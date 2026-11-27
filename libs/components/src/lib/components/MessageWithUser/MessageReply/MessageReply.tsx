@@ -121,7 +121,7 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 						<div className="gap-1 flex flex-row items-center w-full">
 							<span
 								onClick={onClick}
-								className="h-6 text-[#84ADFF] font-bold hover:underline cursor-pointer tracking-wide whitespace-nowrap"
+								className="h-6 text-[var(--mz-link)] font-bold hover:underline cursor-pointer tracking-wide whitespace-nowrap"
 								data-e2e={generateE2eId('replied_message.username')}
 							>
 								{isChannelMode ? nameShowed : priorityDisplayName}
