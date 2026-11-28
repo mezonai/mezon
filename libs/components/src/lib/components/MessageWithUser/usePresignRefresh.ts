@@ -10,7 +10,7 @@ import {
 	parsePresignIngestKeys
 } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 /** How long a pending attachment is given before we suspect the update was lost. */
 const FIRST_REFRESH_DELAY_MS = 15000;
@@ -57,6 +57,10 @@ export function usePresignRefresh({
 	const dispatch = useAppDispatch();
 	// Topic and thread rows do not always carry clan_id on the entity.
 	const currentClanId = useAppSelector(selectCurrentClanId);
+	const attachmentsRef = useRef(attachments);
+	const contentRef = useRef(content);
+	attachmentsRef.current = attachments;
+	contentRef.current = content;
 
 	useEffect(() => {
 		const clan = clanId || currentClanId;
@@ -75,11 +79,14 @@ export function usePresignRefresh({
 		const finishedVideoKeys = new Set<string>();
 
 		const ageMs = () => (createTimeSeconds ? Date.now() - createTimeSeconds * 1000 : 0);
-		const presignIngestKeys = parsePresignIngestKeys(content);
-		const maxAgeSec = Math.max(
-			PRESIGN_PENDING_MAX_AGE_SEC,
-			...(attachments ?? []).map((attachment) => getPresignPendingMaxAgeSec(attachment.url, presignIngestKeys))
-		);
+		const getMaxAgeSec = () => {
+			const currentContent = contentRef.current;
+			const presignIngestKeys = parsePresignIngestKeys(currentContent);
+			return Math.max(
+				PRESIGN_PENDING_MAX_AGE_SEC,
+				...(attachmentsRef.current ?? []).map((attachment) => getPresignPendingMaxAgeSec(attachment.url, presignIngestKeys))
+			);
+		};
 
 		// Last resort. If the sender's patch never landed, the server has no
 		// presign_finish to hand back and the refetch above can only return the same
@@ -88,13 +95,14 @@ export function usePresignRefresh({
 		// the media host sends no CORS header. An <img> load needs none, so let the
 		// picture answer for itself, and record the key it just proved readable.
 		const probeImages = () => {
-			(attachments ?? []).forEach((attachment) => {
+			const currentContent = contentRef.current;
+			(attachmentsRef.current ?? []).forEach((attachment) => {
 				const url = attachment.url;
 				const key = getPresignKeyFromAttachmentUrl(url);
 				if (!url || !key) return;
 				if (!attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX)) return;
 				if ((attachment.size ?? 0) > IMAGE_PROBE_MAX_BYTES) return;
-				if (!isAttachmentPresignPendingForMessage(url, { content })) return;
+				if (!isAttachmentPresignPendingForMessage(url, { content: currentContent })) return;
 
 				const probe = new Image();
 				probe.onload = () => {
@@ -108,13 +116,15 @@ export function usePresignRefresh({
 		};
 
 		const probeFinishedIngestVideos = () => {
-			(attachments ?? []).forEach((attachment) => {
+			const currentContent = contentRef.current;
+			const presignIngestKeys = parsePresignIngestKeys(currentContent);
+			(attachmentsRef.current ?? []).forEach((attachment) => {
 				const url = attachment.url;
 				const key = getPresignKeyFromAttachmentUrl(url);
 				if (!url || !key) return;
 				if (!isPresignIngestAttachment(url, presignIngestKeys)) return;
 				if (probingVideoKeys.has(key) || finishedVideoKeys.has(key)) return;
-				if (!isAttachmentPresignPendingForMessage(url, { content })) return;
+				if (!isAttachmentPresignPendingForMessage(url, { content: currentContent })) return;
 
 				probingVideoKeys.add(key);
 				void (async () => {
@@ -138,7 +148,7 @@ export function usePresignRefresh({
 			if (cancelled) return;
 			// Past the expiry the attachment is dropped from the row entirely, so
 			// there is nothing left to heal.
-			if (ageMs() > maxAgeSec * 1000) return;
+			if (ageMs() > getMaxAgeSec() * 1000) return;
 			dispatch(messagesActions.refreshPresignMessage({ clanId: clan, channelId, messageId, topicId }));
 			refetches += 1;
 			if (refetches >= REFETCHES_BEFORE_IMAGE_PROBE) {
@@ -167,5 +177,5 @@ export function usePresignRefresh({
 			if (timer) clearTimeout(timer);
 			window.removeEventListener('mezon:socket-reconnect', onReconnect);
 		};
-	}, [hasPresignPending, clanId, currentClanId, bucketId, parentChannelId, messageId, createTimeSeconds, attachments, content, dispatch]);
+	}, [hasPresignPending, clanId, currentClanId, bucketId, parentChannelId, messageId, createTimeSeconds, dispatch]);
 }

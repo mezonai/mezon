@@ -1212,4 +1212,30 @@ describe('scoping message update and delete events by conversation', () => {
 		expect(client.writeChatMessage).not.toHaveBeenCalled();
 		expect(toast.error).not.toHaveBeenCalled();
 	});
+
+	it('keeps content reference unchanged in applyPresignRefresh when no new keys are added', () => {
+		const { store } = setup();
+		const initialContent = { t: 'pending', presign_finish: ['key-1'], presign_ingest: ['key-1', 'key-2'] };
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '950',
+				channel_id: 'channel',
+				code: 0,
+				content: initialContent,
+				create_time_seconds: 100
+			} as any)
+		);
+
+		const beforeRef = store.getState().messages.channelMessages.channel.entities['950']?.content;
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: [] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-1'] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-2'] }));
+		const updated = store.getState().messages.channelMessages.channel.entities['950']?.content as { presign_finish?: string[] };
+		expect(updated).not.toBe(beforeRef);
+		expect(updated?.presign_finish).toEqual(['key-1', 'key-2']);
+	});
 });
