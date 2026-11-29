@@ -19,7 +19,9 @@
 			"auditLog": "Dziennik kontroli",
 			"onboarding": "Wprowadzenie",
 			"enableCommunity": "Włącz społeczność",
-			"archivedChannels": "Zarchiwizowane kanały"
+			"archivedChannels": "Zarchiwizowane kanały",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "Dostęp głosowy"
 		}
 	},
 	"clanLogo": {
@@ -112,5 +114,33 @@
 		"notPro": "Ulepsz ten klan do Clan Pro, aby wybrać ramkę.",
 		"saved": "Ramka klanu została zapisana.",
 		"saveFailed": "Nie udało się zapisać ramki klanu. Spróbuj ponownie."
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "Bezpośredni dostęp głosowy",
+		"directVoiceAccessDesc": "Pozwól członkom klanu dołączać bezpośrednio do kanałów głosowych bez czekania. Po wyłączeniu użytkownicy muszą poczekać na akceptację uczestnika. Pierwsza osoba wchodzi natychmiast.",
+		"updateError": "Nie udało się zaktualizować ustawienia bezpośredniego dostępu głosowego."
 	}
 }

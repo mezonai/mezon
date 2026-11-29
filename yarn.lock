@@ -7987,10 +7987,10 @@ domhandler@^5.0.2, domhandler@^5.0.3:
   dependencies:
     domelementtype "^2.3.0"
 
-dompurify@^3.4.16:
-  version "3.4.16"
-  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.4.16.tgz#c51b3709ea15ee9abb07e804f2ef30ea9b953128"
-  integrity sha512-sqo+pNp3qRhCIpbgRi1y8Tgk27Bo2Ry7w0dC1NBeNTdZChWjz9Xb/KOoZbRP/R6pQZ80Qw8YhXw13hWWBbMRnQ==
+dompurify@^3.4.17:
+  version "3.4.17"
+  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.4.17.tgz#074bbb24eaa419535ac19ffe7f663104b0e1543d"
+  integrity sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==
   optionalDependencies:
     "@types/trusted-types" "^2.0.7"
 
@@ -8849,9 +8849,9 @@ fast-levenshtein@^2.0.6:
   integrity sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==
 
 fast-uri@^3.0.1:
-  version "3.1.7"
-  resolved "https://registry.yarnpkg.com/fast-uri/-/fast-uri-3.1.7.tgz#743157d957f3cbb4c65310e033dc2ad4ad7dc60a"
-  integrity sha512-dOvZVzjdZdz7phd9v6jCbwxrBW3fK6n8Rc0CtdmM4bumzMnxywBYhuph6J819RRw/ku+rLbelwfMunktuzVVHg==
+  version "3.1.9"
+  resolved "https://registry.yarnpkg.com/fast-uri/-/fast-uri-3.1.9.tgz#f1deba822b1d6ac79da2f860e872a63470cff203"
+  integrity sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==
 
 fast-xml-parser@^4.2.4:
   version "4.5.7"
@@ -9806,12 +9806,10 @@ i18next-resources-to-backend@^1.2.1:
   dependencies:
     "@babel/runtime" "^7.23.2"
 
-i18next@^23.11.4:
-  version "23.16.8"
-  resolved "https://registry.yarnpkg.com/i18next/-/i18next-23.16.8.tgz#3ae1373d344c2393f465556f394aba5a9233b93a"
-  integrity sha512-06r/TitrM88Mg5FdUXAKL96dJMzgqLE5dv3ryBAra4KCwD9mJ4ndOTS95ZuymIGoE+2hzfdaMak2X11/es7ZWg==
-  dependencies:
-    "@babel/runtime" "^7.23.2"
+i18next@^26.3.4:
+  version "26.3.4"
+  resolved "https://registry.yarnpkg.com/i18next/-/i18next-26.3.4.tgz#a2e8540b0a1a6004eba525c05faa89c256fb57c8"
+  integrity sha512-pa7m0d7pBDqGHZxljT+WPFeyFgQ7P7SciPPo1tTqYuO0z4sqADYhwnBESmmGp/wEof1inwdls/k8ZgTg8rxFHA==
 
 iconv-lite@0.6.3, iconv-lite@^0.6.2, iconv-lite@^0.6.3:
   version "0.6.3"
@@ -12026,21 +12024,21 @@ metro@0.80.12:
     ws "^7.5.10"
     yargs "^17.6.2"
 
-mezon-js-protobuf@1.10.93, mezon-js-protobuf@^1.10.93:
-  version "1.10.93"
-  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.93.tgz#ed5624ad46304e92f6d06071528be0d7a2a5c2cd"
-  integrity sha512-QpQjnb8KWizF2hUpWjw9Ggt9pavGB3kSGr2NErEG51uB2URwHbPezxFyWNT0QoavOthO7QoEKExoF9DlwDY9dw==
+mezon-js-protobuf@1.10.95, mezon-js-protobuf@^1.10.95:
+  version "1.10.95"
+  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.95.tgz#4a4a1e4bac32d4c15c7e5329221e89965b0f8d82"
+  integrity sha512-/5V6GFoVAfSUS7mc2uIPEITZ6yi4MdzhVuy6ywuvXwEnvCImTG24ym1AF7VEGlPVdWfS0LfLDw4M6N0QWcO6zA==
   dependencies:
     protobufjs "^7.2.4"
 
-mezon-js@2.16.31:
-  version "2.16.31"
-  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.31.tgz#f10fd07492b40238cf78f9ba171c5814f388e848"
-  integrity sha512-H/goiglBLjIUKueNC0jnFlNCA3UGJT3HVYPoykWcHk7vfnaOWdaIgM5GUUqEZSjdX9u/3PEUnPp1ZQgOsgwIgQ==
+mezon-js@2.16.33:
+  version "2.16.33"
+  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.33.tgz#c36002356b2f2c85f52d9e52f8bfe76f957033e5"
+  integrity sha512-zbBn9viEOkL8cFS/Jez3e+sC7O9qfNWiL12KC4oCryGvQXsMDupjS3DdCmcMhY1hdHEzOaUEhNsHi7flORsk4A==
   dependencies:
     base64-arraybuffer "^1.0.2"
     js-base64 "^3.7.8"
-    mezon-js-protobuf "^1.10.93"
+    mezon-js-protobuf "^1.10.95"
     whatwg-fetch "^3.6.2"
 
 micromatch@^4.0.2, micromatch@^4.0.4, micromatch@^4.0.5, micromatch@^4.0.8:

@@ -366,12 +366,16 @@
 		"alreadyMember": "Je bent al lid!",
 		"invitedToJoin": "Je bent uitgenodigd om deel te nemen",
 		"defaultClanName": "Clan Mezon",
-		"member": "Lid",
-		"member_plural": "Leden",
+		"member": "Leden",
+		"member_one": "Lid",
+		"member_other": "Leden",
 		"clanSettings": "Claninstellingen",
 		"customizeAnytime": "Je kunt deze instellingen op elk moment aanpassen",
 		"joining": "Aan het joinen...",
-		"acceptInvite": "Uitnodiging accepteren"
+		"acceptInvite": "Uitnodiging accepteren",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -559,5 +563,17 @@
 		"open": "App openen",
 		"dismiss": "Sluiten",
 		"continueInBrowser": "Doorgaan in de browser"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

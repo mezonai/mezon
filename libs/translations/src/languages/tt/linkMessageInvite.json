@@ -7,12 +7,15 @@
 	"goToClan": "Кланга күчү",
 	"unknownClan": "Билгесез клан",
 	"memberCount": "{{count}} катнашучы",
-	"memberCount_plural": "{{count}} катнашучы",
+	"memberCount_one": "{{count}} катнашучы",
+	"memberCount_other": "{{count}} катнашучы",
 	"failedToJoin": "Бу кланга кушылып булмады.",
 	"inviteTo": "{{clanName}} чакыру",
 	"noThanks": "Рәхмәт, кирәкми",
 	"invalidInvite": {
 		"title": "Ярамаган чакыру",
 		"message": "Яңа чакыру җибәреп карагыз!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }
