@@ -19,7 +19,9 @@
 			"auditLog": "Аудит журналы",
 			"onboarding": "Адаптация",
 			"enableCommunity": "Җәмгыятьне кертү",
-			"archivedChannels": "Архивланган каналлар"
+			"archivedChannels": "Архивланган каналлар",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "Voice Access"
 		}
 	},
 	"clanLogo": {
@@ -112,5 +114,33 @@
 		"notPro": "Рамка сайлау өчен бу кланны Clan Pro дәрәҗәсенә күтәрегез.",
 		"saved": "Клан рамкасы сакланды.",
 		"saveFailed": "Клан рамкасын саклап булмады. Зинһар, яңадан тырышып карагыз."
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "Direct Voice Access",
+		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
+		"updateError": "Failed to update Direct Voice Access setting."
 	}
 }
