@@ -562,7 +562,11 @@
 		"title": "Бу сылтаманы Mezon өстәл кушымтасында ачаргамы?",
 		"open": "Кушымтаны ачу",
 		"dismiss": "Ябу",
-		"continueInBrowser": "Браузерда дәвам итү"
+		"continueInBrowser": "Браузерда дәвам итү",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon өстәл кушымтасы табылмады. Аны йөкләгез яки браузерда дәвам итегез.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

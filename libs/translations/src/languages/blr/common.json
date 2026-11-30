@@ -562,7 +562,11 @@
     "title": "Адкрыць гэтую спасылку ў настольнай праграме Mezon?",
     "open": "Адкрыць праграму",
     "dismiss": "Закрыць",
-    "continueInBrowser": "Працягнуць у браўзеры"
+    "continueInBrowser": "Працягнуць у браўзеры",
+    "opening": "Адкрыццё праграмы...",
+    "notInstalled": "Настольная праграма Mezon не знойдзена. Спампуйце яе або працягніце ў браўзеры.",
+    "dontHaveApp": "Няма праграмы?",
+    "download": "Спампаваць Mezon"
   },
   "voiceWaiting": {
     "title": "Waiting for admission...",
