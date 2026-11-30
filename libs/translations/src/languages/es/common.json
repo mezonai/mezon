@@ -562,7 +562,11 @@
 		"title": "¿Abrir este enlace en la aplicación de escritorio de Mezon?",
 		"open": "Abrir app",
 		"dismiss": "Cerrar",
-		"continueInBrowser": "Continuar en el navegador"
+		"continueInBrowser": "Continuar en el navegador",
+		"opening": "Abriendo app...",
+		"notInstalled": "No se detectó la aplicación de escritorio de Mezon. Descárgala o continúa en el navegador.",
+		"dontHaveApp": "¿No tienes la app?",
+		"download": "Descargar Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

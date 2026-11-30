@@ -37,53 +37,12 @@ import {
 	useMediaPermissions
 } from '@mezon/utils';
 import { isNumber } from '@tiptap/core';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-
-// Permissions popup component
-const PermissionsPopup = React.memo(({ onClose }: { onClose: () => void }) => {
-	return (
-		<div
-			className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
-			role="dialog"
-			aria-labelledby="permissions-popup-title"
-			aria-describedby="permissions-popup-description"
-		>
-			<div className="bg-zinc-800 p-6 rounded-lg max-w-md w-full">
-				<h3 id="permissions-popup-title" className="text-xl font-bold mb-3">
-					Camera and Microphone Access Required
-				</h3>
-				<p id="permissions-popup-description" className="text-gray-300 mb-4">
-					Please enable access to your camera and/or microphone to use the meeting features.
-				</p>
-				<ol className="list-decimal list-inside mb-4 text-gray-300 space-y-2">
-					<li>Click the camera/lock icon in your browser's address bar</li>
-					<li>Select "Allow" for camera and microphone permissions</li>
-					<li>Refresh the page after enabling permissions</li>
-				</ol>
-				<div className="flex gap-3">
-					<button
-						onClick={onClose}
-						className="w-1/2 py-2 bg-zinc-700 hover:bg-zinc-600 rounded-md font-medium transition-colors"
-						aria-label="Continue without enabling permissions"
-					>
-						Continue Anyway
-					</button>
-					<button
-						onClick={() => window.location.reload()}
-						className="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 rounded-md font-medium transition-colors"
-						aria-label="Refresh the page"
-					>
-						Refresh Page
-					</button>
-				</div>
-			</div>
-		</div>
-	);
-});
+import { OpenInDesktopAppModal, readLandingMeetingDesktopAppLink } from '../../layouts/OpenInDesktopAppPrompt';
 
 const sanitizeUsername = (val: string) =>
 	val
@@ -117,13 +76,7 @@ export default function PreJoinCalling() {
 	const [joinRole, setJoinRole] = useState<SfuJoinRole>('speaker');
 	const [avatar, setAvatar] = useState('');
 	const [error, setError] = useState<string | null>(null);
-
-	// State for permissions
-	const [permissionsState, setPermissionsState] = useState({
-		camera: false,
-		microphone: false,
-		showPopup: false
-	});
+	const [desktopAppLink, setDesktopAppLink] = useState<string | null>(() => readLandingMeetingDesktopAppLink());
 
 	const rawStreamRef = useRef<MediaStream | null>(null);
 	const currentDeviceIdRef = useRef(selectedCamera);
@@ -131,6 +84,8 @@ export default function PreJoinCalling() {
 	const cameraRequestRef = useRef(0);
 	const cameraStartQueueRef = useRef<Promise<void>>(Promise.resolve());
 	const micLevelRef = useRef<HTMLDivElement>(null);
+	const isMountedRef = useRef(true);
+	const isJoiningRef = useRef(false);
 
 	const dispatch = useAppDispatch();
 	const { code } = useParams<{ code: string }>();
@@ -192,16 +147,15 @@ export default function PreJoinCalling() {
 
 	const serverUrl = process.env.NX_CHAT_APP_SFU_WS_URL || process.env.NX_CHAT_APP_MEET_WS_URL || '';
 
-	const closePermissionsPopup = useCallback(() => {
-		setPermissionsState((prev) => ({
-			...prev,
-			showPopup: false
-		}));
+	const dismissDesktopAppPopup = useCallback(() => {
+		setDesktopAppLink(null);
 	}, []);
 
 	// Clean up all resources when component unmounts
 	useEffect(() => {
+		isMountedRef.current = true;
 		return () => {
+			isMountedRef.current = false;
 			cameraRequestRef.current += 1;
 			if (rawStreamRef.current) {
 				rawStreamRef.current.getTracks().forEach((track) => track.stop());
@@ -301,7 +255,6 @@ export default function PreJoinCalling() {
 						setCameraOn(true);
 					}
 					setError(null);
-					setPermissionsState((prev) => ({ ...prev, camera: true }));
 				} catch (err) {
 					console.error('Error accessing camera:', err);
 					if (request === cameraRequestRef.current) {
@@ -452,9 +405,9 @@ export default function PreJoinCalling() {
 
 	const isUser = !!(getDisplayName && getAvatar);
 
-	// Handle Join Meeting
-	const joinMeeting = useCallback(
+	const executeJoin = useCallback(
 		async (role: SfuJoinRole = 'speaker') => {
+			if (!isMountedRef.current || isJoiningRef.current) return;
 			const trimmed = username.trim();
 			if (!trimmed) {
 				setError('Please enter your name before joining the meeting.');
@@ -466,32 +419,37 @@ export default function PreJoinCalling() {
 				return;
 			}
 
-			requestExternalChatNotificationPermission();
+			isJoiningRef.current = true;
+			try {
+				requestExternalChatNotificationPermission();
 
-			setError(null);
-			setAvatar(avatar as string);
-			setJoinRole(role);
-			stopMicTest();
-			const cameraAllowed = role === 'speaker' && cameraOn;
-			const keepManagedProcessor = cameraAllowed && Boolean(selectedBgRef.current);
-			if (!keepManagedProcessor) {
-				releaseCamera();
-			}
+				setError(null);
+				setAvatar(avatar as string);
+				setJoinRole(role);
+				stopMicTest();
+				const cameraAllowed = role === 'speaker' && cameraOn;
+				const keepManagedProcessor = cameraAllowed && Boolean(selectedBgRef.current);
+				if (!keepManagedProcessor) {
+					releaseCamera();
+				}
 
-			dispatch(voiceActions.setShowCamera(cameraAllowed));
-			dispatch(voiceActions.setShowMicrophone(role === 'speaker' && micOn));
+				dispatch(voiceActions.setShowCamera(cameraAllowed));
+				dispatch(voiceActions.setShowMicrophone(role === 'speaker' && micOn));
 
-			const metadata = trimmed || avatar || getAvatar ? `${trimmed};${avatar || getAvatar || ''}` : '';
-			const result = await dispatch(
-				generateMeetTokenExternal({
-					token: code as string,
-					username: sanitizeUsername(account?.user?.username || trimmed),
-					metadata,
-					isGuest: !isUser as boolean
-				})
-			);
-			if ((!generateMeetTokenExternal.fulfilled.match(result) || !result.payload?.token) && cameraOn && !keepManagedProcessor) {
-				void startCamera(selectedCamera, false);
+				const metadata = trimmed || avatar || getAvatar ? `${trimmed};${avatar || getAvatar || ''}` : '';
+				const result = await dispatch(
+					generateMeetTokenExternal({
+						token: code as string,
+						username: sanitizeUsername(account?.user?.username || trimmed),
+						metadata,
+						isGuest: !isUser as boolean
+					})
+				);
+				if ((!generateMeetTokenExternal.fulfilled.match(result) || !result.payload?.token) && cameraOn && !keepManagedProcessor) {
+					void startCamera(selectedCamera, false);
+				}
+			} finally {
+				isJoiningRef.current = false;
 			}
 		},
 		[
@@ -509,6 +467,45 @@ export default function PreJoinCalling() {
 			selectedCamera,
 			account?.user?.username
 		]
+	);
+
+	const executeJoinRef = useRef(executeJoin);
+	executeJoinRef.current = executeJoin;
+
+	// Handle Join Meeting
+	const joinMeeting = useCallback(
+		async (role: SfuJoinRole = 'speaker') => {
+			const trimmed = username.trim();
+			if (!trimmed) {
+				setError('Please enter your name before joining the meeting.');
+				return;
+			}
+
+			if (!/^[a-zA-Z0-9]+$/.test(trimmed)) {
+				setError('Username must be containing only 0-9, a-z and A-Z.');
+				return;
+			}
+
+			if (isJoiningRef.current) return;
+			setError(null);
+
+			isJoiningRef.current = true;
+			let hasAudioPermission = false;
+			try {
+				hasAudioPermission = await ensureMediaPermission('microphone', () => {
+					void executeJoinRef.current(role);
+				});
+			} finally {
+				isJoiningRef.current = false;
+			}
+
+			if (!hasAudioPermission) {
+				return;
+			}
+
+			await executeJoinRef.current(role);
+		},
+		[username]
 	);
 
 	const handleRefreshToken = useCallback(async () => {
@@ -676,7 +673,9 @@ export default function PreJoinCalling() {
 						</div>
 					</div>
 
-					{permissionsState.showPopup && !getExternalToken && <PermissionsPopup onClose={closePermissionsPopup} />}
+					{desktopAppLink && !getExternalToken && (
+						<OpenInDesktopAppModal link={desktopAppLink} onContinueInBrowser={dismissDesktopAppPopup} />
+					)}
 				</div>
 			)}
 		</div>

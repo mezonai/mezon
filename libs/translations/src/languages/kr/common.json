@@ -562,7 +562,11 @@
 		"title": "이 링크를 Mezon 데스크톱 앱에서 여시겠습니까?",
 		"open": "앱 열기",
 		"dismiss": "닫기",
-		"continueInBrowser": "브라우저에서 계속"
+		"continueInBrowser": "브라우저에서 계속",
+		"opening": "앱 여는 중...",
+		"notInstalled": "Mezon 데스크톱 앱이 감지되지 않았습니다. 앱을 다운로드하거나 브라우저에서 계속하세요.",
+		"dontHaveApp": "앱이 없으신가요?",
+		"download": "Mezon 다운로드"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
