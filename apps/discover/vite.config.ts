@@ -4,6 +4,7 @@ import * as path from 'path';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { DESKTOP_RELEASE_BASE_URL } from './src/app/services/desktopRelease';
 
 function nodePolyfillsPlugin(workspaceRoot: string): Plugin {
 	return {
@@ -43,6 +44,13 @@ export default defineConfig(({ mode }) => {
 			host: '127.0.0.1',
 			open: false,
 			historyApiFallback: true,
+			proxy: {
+				'/desktop-release': {
+					target: DESKTOP_RELEASE_BASE_URL,
+					changeOrigin: true,
+					rewrite: (requestPath: string) => requestPath.replace(/^\/desktop-release/, '')
+				}
+			},
 			fs: {
 				allow: [workspaceRoot, path.join(workspaceRoot, 'libs/assets/src/assets')]
 			}
