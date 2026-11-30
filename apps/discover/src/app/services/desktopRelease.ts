@@ -7,7 +7,7 @@ export interface LinuxRelease {
 export const DESKTOP_RELEASE_BASE_URL = 'https://cdn.komu.vn/release/';
 const MANIFEST_NAME = 'latest-native-linux-x86_64.yml';
 const REQUEST_TIMEOUT_MS = 10000;
-let pendingRelease: Promise<LinuxRelease> | undefined;
+let releasePromise: Promise<LinuxRelease> | undefined;
 
 export const logDesktopDownload = (event: string, details: Record<string, unknown>) => {
 	// eslint-disable-next-line no-console
@@ -61,10 +61,11 @@ const fetchLinuxRelease = async (): Promise<LinuxRelease> => {
 };
 
 export const getLatestLinuxRelease = (): Promise<LinuxRelease> => {
-	if (!pendingRelease) {
-		pendingRelease = fetchLinuxRelease().finally(() => {
-			pendingRelease = undefined;
+	if (!releasePromise) {
+		releasePromise = fetchLinuxRelease().catch((error) => {
+			releasePromise = undefined;
+			throw error;
 		});
 	}
-	return pendingRelease;
+	return releasePromise;
 };

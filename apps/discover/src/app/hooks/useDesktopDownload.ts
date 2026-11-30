@@ -1,10 +1,13 @@
 import { Platform, getPlatform } from '@mezon/utils';
 import type { MouseEventHandler } from 'react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import type { LinuxRelease } from '../services/desktopRelease';
 import { getLatestLinuxRelease, logDesktopDownload } from '../services/desktopRelease';
 
 export const useDesktopDownload = () => {
+	const { t } = useTranslation('homepage');
 	const [release, setRelease] = useState<LinuxRelease>();
 	const platform = getPlatform();
 
@@ -46,7 +49,7 @@ export const useDesktopDownload = () => {
 				logDesktopDownload('download clicked', { ...result });
 				window.location.assign(result.downloadUrl);
 			},
-			() => undefined
+			() => toast.error(t('download.error'), { toastId: 'desktop-download-error', autoClose: 5000 })
 		);
 	};
 
