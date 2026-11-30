@@ -562,7 +562,11 @@
 		"title": "Mở liên kết này bằng ứng dụng Mezon trên máy tính?",
 		"open": "Mở ứng dụng",
 		"dismiss": "Đóng",
-		"continueInBrowser": "Tiếp tục trên trình duyệt"
+		"continueInBrowser": "Tiếp tục trên trình duyệt",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không tìm thấy ứng dụng Mezon trên máy tính. Hãy tải về hoặc tiếp tục trên trình duyệt.",
+		"dontHaveApp": "Chưa có ứng dụng?",
+		"download": "Tải Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Đang chờ được chấp nhận...",

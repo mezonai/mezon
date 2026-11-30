@@ -562,7 +562,11 @@
 		"title": "Öppna länken i Mezons skrivbordsapp?",
 		"open": "Öppna appen",
 		"dismiss": "Stäng",
-		"continueInBrowser": "Fortsätt i webbläsaren"
+		"continueInBrowser": "Fortsätt i webbläsaren",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Mezons skrivbordsapp hittades inte. Ladda ner den eller fortsätt i webbläsaren.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

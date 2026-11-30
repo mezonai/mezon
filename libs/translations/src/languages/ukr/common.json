@@ -562,7 +562,11 @@
 		"title": "Відкрити це посилання в настільному застосунку Mezon?",
 		"open": "Відкрити застосунок",
 		"dismiss": "Закрити",
-		"continueInBrowser": "Продовжити в браузері"
+		"continueInBrowser": "Продовжити в браузері",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Настільний застосунок Mezon не знайдено. Завантажте його або продовжіть у браузері.",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

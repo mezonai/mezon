@@ -1213,6 +1213,95 @@ describe('scoping message update and delete events by conversation', () => {
 		expect(toast.error).not.toHaveBeenCalled();
 	});
 
+	it('does not throw when updateToBeTopicMessage targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'unopened',
+					messageId: 'm1',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened']).toBeUndefined();
+	});
+
+	it('does not throw or mutate existing rows when updateToBeTopicMessage targets an unknown message id', () => {
+		const { store } = setup();
+		store.dispatch(messagesActions.addOneMessage({ id: '100', channel_id: 'loaded', code: TypeMessage.Chat, content: { t: 'keep' } } as any));
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'loaded',
+					messageId: 'unknown',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['loaded'].ids).toEqual(['100']);
+		expect(store.getState().messages.channelMessages['loaded'].entities['100']).toMatchObject({
+			code: TypeMessage.Chat,
+			content: { t: 'keep' }
+		});
+	});
+
+	it('updates code and topic fields while preserving other content keys on updateToBeTopicMessage', () => {
+		const { store } = setup();
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '100',
+				channel_id: 'loaded',
+				code: TypeMessage.Chat,
+				content: { t: 'hello', mk: [{ s: 0, e: 5 }] }
+			} as any)
+		);
+
+		store.dispatch(
+			messagesActions.updateToBeTopicMessage({
+				channelId: 'loaded',
+				messageId: '100',
+				topicId: 'topic-1',
+				creatorId: 'user-1'
+			})
+		);
+
+		const message = store.getState().messages.channelMessages['loaded'].entities['100'];
+		expect(message?.code).toBe(9);
+		expect(message?.content).toEqual({ t: 'hello', mk: [{ s: 0, e: 5 }], tp: 'topic-1', cid: 'user-1' });
+	});
+
+	it('does not throw or create a bucket when ChatRemove targets an unopened topic', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.newMessage({
+					id: '100',
+					channel_id: 'parent',
+					topic_id: 'unopened_topic',
+					code: TypeMessage.ChatRemove
+				} as any)
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened_topic']).toBeUndefined();
+	});
+
+	it('does not throw when remove targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() => store.dispatch(messagesActions.remove({ channelId: 'never', messageId: 'x' }))).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['never']).toBeUndefined();
+	});
+
 	it('keeps content reference unchanged in applyPresignRefresh when no new keys are added', () => {
 		const { store } = setup();
 		const initialContent = { t: 'pending', presign_finish: ['key-1'], presign_ingest: ['key-1', 'key-2'] };
