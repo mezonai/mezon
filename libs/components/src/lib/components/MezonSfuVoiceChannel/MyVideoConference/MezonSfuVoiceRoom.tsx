@@ -78,6 +78,7 @@ import { ReactionCallHandler, useSendReaction } from './Reaction';
 import { ScreenAnnotationCompositor, ScreenDrawLayer, useScreenDraw, type ScreenDrawSession } from './ScreenAnnotation';
 import { SfuVoiceContextMenu } from './VoiceContextMenu';
 import { SfuVoiceInteractiveLayer } from './VoiceContextMenu/SfuVoiceInteractiveLayer';
+import { VoiceWaitingBanner } from './VoiceWaitingBanner';
 import { closeExternalChatNotification, externalChatNotificationTag, notifyExternalChatMessage } from './externalChatNotification';
 import { meetTokenNeedsRefresh } from './meetToken';
 import {
@@ -246,6 +247,14 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 		const lastLoudAtMap = new Map<string, number>();
 
 		const ctx = audioContext;
+		const resumeAudioContext = () => {
+			if (ctx.state === 'suspended') {
+				void ctx.resume().catch(() => undefined);
+			}
+		};
+		resumeAudioContext();
+		window.addEventListener('pointerdown', resumeAudioContext);
+		window.addEventListener('keydown', resumeAudioContext);
 		targetMap.forEach((item, id) => {
 			if (!item.enabled) return;
 			try {
@@ -319,6 +328,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 
 		return () => {
 			cancelAnimationFrame(frameId);
+			window.removeEventListener('pointerdown', resumeAudioContext);
+			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
 				try {
 					node.source.disconnect();
@@ -3609,6 +3620,7 @@ export function MezonSfuVoiceRoom({
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
 
 				<div className="relative flex min-h-0 flex-1 flex-col">
+					<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
 					{isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}

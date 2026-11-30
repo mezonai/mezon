@@ -372,7 +372,10 @@
 		"clanSettings": "Clan Inställningar",
 		"customizeAnytime": "Du kan anpassa dessa när som helst",
 		"joining": "Ansluter...",
-		"acceptInvite": "Acceptera inbjudan"
+		"acceptInvite": "Acceptera inbjudan",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -559,6 +562,22 @@
 		"title": "Öppna länken i Mezons skrivbordsapp?",
 		"open": "Öppna appen",
 		"dismiss": "Stäng",
-		"continueInBrowser": "Fortsätt i webbläsaren"
+		"continueInBrowser": "Fortsätt i webbläsaren",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Mezons skrivbordsapp hittades inte. Ladda ner den eller fortsätt i webbläsaren.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

@@ -9,6 +9,7 @@
 		},
 		"items": {
 			"overview": "Panoramica",
+			"clanPro": "Clan Pro",
 			"roles": "Ruoli",
 			"emoji": "Emoji",
 			"imageStickers": "Sticker immagine",
@@ -18,7 +19,9 @@
 			"auditLog": "Registro attività",
 			"onboarding": "Guida",
 			"enableCommunity": "Attiva community",
-			"archivedChannels": "Canali archiviati"
+			"archivedChannels": "Canali archiviati",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "Accesso vocale"
 		}
 	},
 	"clanLogo": {
@@ -103,5 +106,41 @@
 	"toast": {
 		"clanDeletedSuccess": "Il clan è stato eliminato con successo",
 		"clanCreatedSuccess": "Il clan è stato creato con successo"
+	},
+	"clanPro": {
+		"title": "Cornice icona clan",
+		"description": "Scegli una cornice decorativa Pro da mostrare attorno all'icona del tuo clan.",
+		"noFrame": "Nessuna cornice",
+		"notPro": "Passa questo clan a Clan Pro per scegliere una cornice.",
+		"saved": "Cornice del clan salvata.",
+		"saveFailed": "Impossibile salvare la cornice del clan. Riprova."
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "Accesso vocale diretto",
+		"directVoiceAccessDesc": "Consente ai membri del clan di entrare direttamente nei canali vocali senza attendere. Se disattivato, chi entra in un canale attivo deve attendere che un partecipante lo ammetta. La prima persona entra subito.",
+		"updateError": "Impossibile aggiornare l’impostazione di accesso vocale diretto."
 	}
 }

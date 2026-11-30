@@ -2418,9 +2418,13 @@ export const messagesSlice = createSlice({
 			// Union, not replace: the list only ever grows, and the caller may be
 			// contributing a single key it just proved readable rather than the whole
 			// server-side list.
-			const storedKeys = Array.isArray((base as { presign_finish?: unknown })?.presign_finish)
-				? ((base as { presign_finish: unknown[] }).presign_finish.filter((key): key is string => typeof key === 'string') as string[])
-				: [];
+			const rawStoredKeys = (base as { presign_finish?: unknown })?.presign_finish;
+			const hasStoredList = Array.isArray(rawStoredKeys);
+			const storedKeys = hasStoredList ? (rawStoredKeys.filter((key): key is string => typeof key === 'string') as string[]) : [];
+			const storedSet = new Set(storedKeys);
+			if (hasStoredList && presignFinish.every((key) => storedSet.has(key))) {
+				return;
+			}
 			const merged = {
 				...(base && typeof base === 'object' ? base : {}),
 				presign_finish: [...new Set([...storedKeys, ...presignFinish])]
@@ -2571,9 +2575,11 @@ export const messagesSlice = createSlice({
 				creatorId: string;
 			}>
 		) {
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].code = 9;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.tp = action.payload.topicId;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.cid = action.payload.creatorId;
+			const { channelId, messageId, topicId, creatorId } = action.payload;
+			const message = state.channelMessages[channelId]?.entities?.[messageId];
+			if (!message) return;
+			message.code = 9;
+			message.content = { ...(message.content as IMessageSendPayload | undefined), tp: topicId, cid: creatorId } as MessagesEntity['content'];
 		},
 		updateUserMessage: (
 			state,
@@ -3164,6 +3170,7 @@ const handleSetManyMessages = ({
 
 const handleRemoveOneMessage = ({ state, channelId, messageId }: { state: MessagesState; channelId: string; messageId: string }) => {
 	const channelEntity = state.channelMessages[channelId];
+	if (!channelEntity) return;
 	const index = channelEntity.ids.indexOf(messageId);
 
 	const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[channelId];
