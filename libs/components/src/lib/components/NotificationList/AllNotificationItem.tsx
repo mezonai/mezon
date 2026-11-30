@@ -301,7 +301,10 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 		const filetype = (firstAttachment?.filetype || message.attachment_type || '').toLowerCase();
 		const filename = (firstAttachment?.filename || firstAttachment?.url || message.attachment_link || '').toLowerCase();
 		return Boolean(
-			filetype.startsWith('image/') || filetype.startsWith('video/') || filename.match(/\.(jpeg|jpg|png|gif|webp|svg|mp4|mov|webm)$/i)
+			filetype.startsWith('sticker') ||
+				filetype.startsWith('image/') ||
+				filetype.startsWith('video/') ||
+				filename.match(/\.(jpeg|jpg|png|gif|webp|svg|mp4|mov|webm)$/i)
 		);
 	}, [firstAttachment, message.attachment_type, message.attachment_link]);
 
@@ -405,34 +408,30 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 								<div ref={attachmentContainerRef} className="flex flex-col mt-1">
 									{!isExpanded ? (
 										isFirstAttachmentImageOrVideo ? (
-											<div className="max-h-[150px] max-w-[150px] overflow-hidden rounded-lg">
-												<div>
-													<MessageAttachment
-														mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
-														message={{
-															...{
-																id: message.message_id || '',
-																avatar: message.avatar || '',
-																channel_id: message.channel_id || '',
-																clan_id: message.clan_id || '',
-																channel_label: isChannel
-																	? currentChannel.channel_label || ''
-																	: parentChannel.channel_label || '',
-																content: message.content || '',
-																code: 0,
-																sender_id: message.sender_id || '',
-																user: {
-																	id: message.sender_id || '',
-																	name: message.username || '',
-																	username: message.username || ''
-																}
-															},
-															attachments: [firstAttachment]
-														}}
-														defaultMaxWidth={TOPBARS_MAX_WIDTH}
-													/>
-												</div>
-											</div>
+											<MessageAttachment
+												mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+												message={{
+													...{
+														id: message.message_id || '',
+														avatar: message.avatar || '',
+														channel_id: message.channel_id || '',
+														clan_id: message.clan_id || '',
+														channel_label: isChannel
+															? currentChannel.channel_label || ''
+															: parentChannel.channel_label || '',
+														content: message.content || '',
+														code: 0,
+														sender_id: message.sender_id || '',
+														user: {
+															id: message.sender_id || '',
+															name: message.username || '',
+															username: message.username || ''
+														}
+													},
+													attachments: [firstAttachment]
+												}}
+												defaultMaxWidth={TOPBARS_MAX_WIDTH}
+											/>
 										) : (
 											<div className="w-fit max-w-full">
 												<NotificationAttachmentItem
