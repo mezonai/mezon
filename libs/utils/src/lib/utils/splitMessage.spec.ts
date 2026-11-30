@@ -1,5 +1,7 @@
+import { ID_MENTION_HERE } from '../constant';
 import type { IMessageSendPayload } from '../types';
 import { EBacktickType } from '../types/messageLine';
+import { findMarkdownBlockLines } from './markdownBlocks';
 import {
 	MESSAGE_CHAR_LIMIT,
 	MESSAGE_CHAR_LIMIT_BOT,
@@ -367,6 +369,196 @@ describe('splitMessage', () => {
 
 			expect(parts.map((part) => part.content.t)).toEqual(['a'.repeat(1500), 'b'.repeat(1000)]);
 			expect(parts[0].content.t?.endsWith('\r')).toBe(false);
+		});
+
+		it('repeats the table header and delimiter rows at the start of every part that continues a long table', () => {
+			const header = '| Mục | Nội dung | Ghi chú |';
+			const delimiter = '| --- | --- | --- |';
+			const rows = Array.from(
+				{ length: 40 },
+				(_, index) => `| 1.${index} | ${'Tổ chức dữ liệu train '.repeat(3)}${index} | ghi chú ${index} |`
+			);
+			const text = ['Bảng tổng hợp:', header, delimiter, ...rows].join('\n');
+
+			const parts = splitMessagePayload({ t: text }, [], 2048);
+
+			expect(parts.length).toBeGreaterThan(1);
+			const bodyRows: string[] = [];
+			parts.forEach((part, index) => {
+				const partText = part.content.t ?? '';
+				expect(countMessageChars(partText)).toBeLessThanOrEqual(2048);
+				expect(Buffer.byteLength(JSON.stringify({ ...part.content, mentions: part.mentions }), 'utf8')).toBeLessThanOrEqual(
+					MESSAGE_MAX_PART_BYTES
+				);
+				const tables = findMarkdownBlockLines(partText, []).filter((block) => block.kind === 'table');
+				expect(tables).toHaveLength(1);
+				expect(tables[0].rows?.length).toBeGreaterThan(1);
+				if (index > 0) {
+					expect(partText.startsWith(`${header}\n${delimiter}\n`)).toBe(true);
+				}
+				const lines = partText.split('\n');
+				const headerIndex = lines.indexOf(header);
+				expect(lines[headerIndex + 1]).toBe(delimiter);
+				bodyRows.push(...lines.slice(headerIndex + 2));
+			});
+			expect(bodyRows).toEqual(rows);
+		});
+
+		it('moves a table to the next part instead of leaving its header without body rows', () => {
+			const intro = 'x'.repeat(1900);
+			const header = '| a | b |';
+			const delimiter = '| --- | --- |';
+			const row1 = `| ${'y'.repeat(300)} | 1 |`;
+			const row2 = '| z | 2 |';
+			const text = [intro, header, delimiter, row1, row2].join('\n');
+
+			const parts = splitMessagePayload({ t: text }, [], 2048, Number.POSITIVE_INFINITY);
+
+			expect(parts.map((part) => part.content.t)).toEqual([intro, [header, delimiter, row1, row2].join('\n')]);
+		});
+
+		it('rebases entities after a repeated table header and copies header entities including mentions', () => {
+			const header = '| :smile: | @owner |';
+			const delimiter = '| --- | --- |';
+			const rows = ['| a | @alice |', '| b | text |', '| c | @bob #general |'];
+			const text = [header, delimiter, ...rows].join('\n');
+			const span = (needle: string) => ({ s: text.indexOf(needle), e: text.indexOf(needle) + needle.length });
+			const mentions = [
+				{ user_id: 'owner', ...span('@owner') },
+				{ user_id: 'alice', ...span('@alice') },
+				{ user_id: 'bob', ...span('@bob') }
+			];
+			const payload: IMessageSendPayload = {
+				t: text,
+				ej: [{ ...span(':smile:'), emojiid: 'e1' }],
+				hg: [{ ...span('#general'), channelId: 'c1' }]
+			};
+
+			const parts = splitMessagePayload(payload, mentions, 70, Number.POSITIVE_INFINITY);
+
+			expect(parts).toHaveLength(2);
+			expect(parts[0].content.t).toBe([header, delimiter, rows[0], rows[1]].join('\n'));
+			const second = parts[1];
+			const secondText = second.content.t ?? '';
+			expect(secondText).toBe([header, delimiter, rows[2]].join('\n'));
+			expect(second.content.ej?.map((item) => secondText.slice(item.s, item.e))).toEqual([':smile:']);
+			expect(second.content.hg?.map((item) => secondText.slice(item.s, item.e))).toEqual(['#general']);
+			expect(second.mentions.map((item) => [item.user_id, secondText.slice(item.s, item.e)])).toEqual([
+				['owner', '@owner'],
+				['bob', '@bob']
+			]);
+		});
+
+		it('keeps a header mention containing a pipe so every part still renders as a table, without repeating @here', () => {
+			const header = '| @Dev | Ops | @here | Trạng thái |';
+			const delimiter = '| --- | --- | --- |';
+			const rows = Array.from({ length: 8 }, (_, index) => `| task ${index} | ok | done |`);
+			const text = [header, delimiter, ...rows].join('\n');
+			const span = (needle: string) => ({ s: text.indexOf(needle), e: text.indexOf(needle) + needle.length });
+			const mentions = [
+				{ role_id: 'r1', ...span('@Dev | Ops') },
+				{ user_id: ID_MENTION_HERE, ...span('@here') }
+			];
+
+			const parts = splitMessagePayload({ t: text }, mentions, 130, Number.POSITIVE_INFINITY);
+
+			expect(parts.length).toBeGreaterThan(1);
+			parts.forEach((part, index) => {
+				const partText = part.content.t ?? '';
+				expect(partText.startsWith(`${header}\n${delimiter}\n`)).toBe(true);
+				expect(findMarkdownBlockLines(partText, part.mentions).filter((block) => block.kind === 'table')).toHaveLength(1);
+				expect(part.mentions.map((item) => partText.slice(item.s, item.e))).toEqual(index === 0 ? ['@Dev | Ops', '@here'] : ['@Dev | Ops']);
+			});
+		});
+
+		it('keeps a header link clickable in repeated headers without repeating its embed', () => {
+			const url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+			const header = `| Video ${url} | Note |`;
+			const delimiter = '| --- | --- |';
+			const rows = Array.from({ length: 6 }, (_, index) => `| part ${index} | cut intro |`);
+			const text = [header, delimiter, ...rows].join('\n');
+			const s = text.indexOf(url);
+			const payload: IMessageSendPayload = { t: text, mk: [{ s, e: s + url.length, type: EBacktickType.LINKYOUTUBE }] };
+
+			const parts = splitMessagePayload(payload, [], 160, Number.POSITIVE_INFINITY);
+
+			expect(parts).toHaveLength(2);
+			expect(parts[0].content.mk).toEqual([{ s, e: s + url.length, type: EBacktickType.LINKYOUTUBE }]);
+			expect(parts[1].content.t?.startsWith(`${header}\n${delimiter}\n`)).toBe(true);
+			expect(parts[1].content.mk).toEqual([{ s, e: s + url.length, type: EBacktickType.LINK }]);
+		});
+
+		it('continues an oversized row in its own column under a repeated header, leaving the cells before it empty', () => {
+			const intro = 'intro text';
+			const header = '| a | b | c |';
+			const delimiter = '| --- | --- | --- |';
+			const words = Array.from({ length: 40 }, (_, index) => `word${index}`);
+			const longRow = `| x | ${words.join(' ')} | end |`;
+			const rows = ['| y | 1 | 2 |', '| z | 3 | 4 |'];
+			const text = [intro, header, delimiter, longRow, ...rows].join('\n');
+			const headerBlock = `${header}\n${delimiter}\n`;
+
+			const parts = splitMessagePayload({ t: text }, [], 120, Number.POSITIVE_INFINITY);
+			const texts = parts.map((part) => part.content.t ?? '');
+			const firstBodyRow = (partText: string) => {
+				const table = findMarkdownBlockLines(partText, []).find((block) => block.kind === 'table');
+				return (table?.rows?.[1] ?? []).map((cell) => partText.slice(cell.s, cell.e));
+			};
+
+			expect(texts[0]).toBe(intro);
+			expect(texts[1].startsWith(`${headerBlock}| x | word0`)).toBe(true);
+			const continuations = texts.filter((partText) => partText.startsWith(`${headerBlock}| | `));
+			expect(continuations.length).toBeGreaterThan(0);
+			expect(texts.slice(1).every((partText) => partText.startsWith(headerBlock))).toBe(true);
+			expect([texts[1], ...continuations].map((partText) => firstBodyRow(partText)[1]).join(' ')).toBe(words.join(' '));
+			for (const partText of continuations) {
+				expect(firstBodyRow(partText)[0]).toBe('');
+			}
+			expect(firstBodyRow(continuations[continuations.length - 1])[2]).toBe('end');
+			expect(rows.every((row) => texts.some((partText) => partText.split('\n').includes(row)))).toBe(true);
+		});
+
+		it('rebases entities of a continued row after the repeated header and empty leading cells', () => {
+			const headerBlock = '| a | b |\n| --- | --- |\n';
+			const longRow = `| x | ${'w '.repeat(30)}:smile: tail |`;
+			const text = headerBlock + longRow;
+			const s = text.indexOf(':smile:');
+
+			const parts = splitMessagePayload({ t: text, ej: [{ s, e: s + ':smile:'.length, emojiid: 'e1' }] }, [], 70, Number.POSITIVE_INFINITY);
+
+			expect(parts).toHaveLength(2);
+			expect(parts[0].content.ej).toBeUndefined();
+			const second = parts[1].content.t ?? '';
+			expect(second.startsWith(`${headerBlock}| | w`)).toBe(true);
+			expect(second.endsWith(':smile: tail |')).toBe(true);
+			expect(parts[1].content.ej?.map((item) => second.slice(item.s, item.e))).toEqual([':smile:']);
+		});
+
+		it('does not repeat the header when the next row would no longer fit beside it', () => {
+			const header = '| a | b |';
+			const delimiter = '| --- | --- |';
+			const rows = [`| 1 | ${'p'.repeat(40)} |`, `| 2 | ${'q'.repeat(80)} |`, '| 3 | r |'];
+			const text = [header, delimiter, ...rows].join('\n');
+
+			const parts = splitMessagePayload({ t: text }, [], 100, Number.POSITIVE_INFINITY);
+
+			expect(parts.map((part) => part.content.t)).toEqual([[header, delimiter, rows[0]].join('\n'), [rows[1], rows[2]].join('\n')]);
+		});
+
+		it('does not repeat table headers for table-like text inside a code block', () => {
+			const header = '| a | b |';
+			const delimiter = '| --- | --- |';
+			const rows = Array.from({ length: 10 }, (_, index) => `| ${index} | ${'v'.repeat(10)} |`);
+			const text = ['```', header, delimiter, ...rows, '```'].join('\n');
+			const payload: IMessageSendPayload = { t: text, mk: [{ s: 0, e: text.length, type: EBacktickType.TRIPLE }] };
+
+			const parts = splitMessagePayload(payload, [], 80, Number.POSITIVE_INFINITY);
+
+			expect(parts.length).toBeGreaterThan(1);
+			expect(parts.map((part) => part.content.t).join('\n')).toBe(text);
+			for (const part of parts.slice(1)) {
+				expect(part.content.t?.includes(header)).toBe(false);
+			}
 		});
 	});
 });
