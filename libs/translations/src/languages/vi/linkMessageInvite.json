@@ -7,12 +7,15 @@
 	"goToClan": "Đi đến Clan",
 	"unknownClan": "Clan không xác định",
 	"memberCount": "{{count}} Thành viên",
-	"memberCount_plural": "{{count}} Thành viên",
+	"memberCount_one": "{{count}} Thành viên",
+	"memberCount_other": "{{count}} Thành viên",
 	"failedToJoin": "Không thể tham gia clan này.",
 	"inviteTo": "MỜI THAM GIA {{clanName}}",
 	"noThanks": "Không cảm ơn",
 	"invalidInvite": {
 		"title": "Lời mời không hợp lệ",
 		"message": "Hãy thử gửi một lời mời khác!"
-	}
+	},
+	"requestSent": "Đã gửi yêu cầu",
+	"requestSentDesc": "Yêu cầu tham gia của bạn đang chờ chủ sở hữu clan phê duyệt."
 }

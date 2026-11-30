@@ -366,12 +366,16 @@
 		"alreadyMember": "Sei già un membro!",
 		"invitedToJoin": "Sei stato invitato a unirti",
 		"defaultClanName": "Clan Mezon",
-		"member": "Membro",
-		"member_plural": "Membri",
+		"member": "Membri",
+		"member_one": "Membro",
+		"member_other": "Membri",
 		"clanSettings": "Impostazioni Clan",
 		"customizeAnytime": "Puoi personalizzare queste impostazioni in qualsiasi momento",
 		"joining": "Unione in corso...",
-		"acceptInvite": "Accetta invito"
+		"acceptInvite": "Accetta invito",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -559,5 +563,17 @@
 		"open": "Apri app",
 		"dismiss": "Chiudi",
 		"continueInBrowser": "Continua nel browser"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }
