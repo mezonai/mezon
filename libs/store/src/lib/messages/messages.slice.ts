@@ -2571,9 +2571,11 @@ export const messagesSlice = createSlice({
 				creatorId: string;
 			}>
 		) {
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].code = 9;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.tp = action.payload.topicId;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.cid = action.payload.creatorId;
+			const { channelId, messageId, topicId, creatorId } = action.payload;
+			const message = state.channelMessages[channelId]?.entities?.[messageId];
+			if (!message) return;
+			message.code = 9;
+			message.content = { ...(message.content as IMessageSendPayload | undefined), tp: topicId, cid: creatorId } as MessagesEntity['content'];
 		},
 		updateUserMessage: (
 			state,
@@ -3164,6 +3166,7 @@ const handleSetManyMessages = ({
 
 const handleRemoveOneMessage = ({ state, channelId, messageId }: { state: MessagesState; channelId: string; messageId: string }) => {
 	const channelEntity = state.channelMessages[channelId];
+	if (!channelEntity) return;
 	const index = channelEntity.ids.indexOf(messageId);
 
 	const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[channelId];
