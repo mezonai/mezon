@@ -176,7 +176,7 @@ const sendTransaction = createAsyncThunk(
 		try {
 			const response = isSendByAddress
 				? await mezon.mmnClient.sendTransactionByAddress({
-						sender,
+						sender: currentNonce.address,
 						recipient,
 						amount: scaledAmount,
 						nonce: currentNonce.nonce + 1,
