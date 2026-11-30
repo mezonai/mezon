@@ -90,6 +90,9 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 		}
 		if (response?.user?.id) {
 			thunkAPI.dispatch(settingActions.setSettingLocal(response?.user?.id));
+			if (typeof walletActions.hydrateWalletCredentials === 'function') {
+				thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId: response.user.id }));
+			}
 		}
 
 		if (response.fromCache) {
