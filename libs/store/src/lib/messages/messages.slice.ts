@@ -2418,9 +2418,13 @@ export const messagesSlice = createSlice({
 			// Union, not replace: the list only ever grows, and the caller may be
 			// contributing a single key it just proved readable rather than the whole
 			// server-side list.
-			const storedKeys = Array.isArray((base as { presign_finish?: unknown })?.presign_finish)
-				? ((base as { presign_finish: unknown[] }).presign_finish.filter((key): key is string => typeof key === 'string') as string[])
-				: [];
+			const rawStoredKeys = (base as { presign_finish?: unknown })?.presign_finish;
+			const hasStoredList = Array.isArray(rawStoredKeys);
+			const storedKeys = hasStoredList ? (rawStoredKeys.filter((key): key is string => typeof key === 'string') as string[]) : [];
+			const storedSet = new Set(storedKeys);
+			if (hasStoredList && presignFinish.every((key) => storedSet.has(key))) {
+				return;
+			}
 			const merged = {
 				...(base && typeof base === 'object' ? base : {}),
 				presign_finish: [...new Set([...storedKeys, ...presignFinish])]
