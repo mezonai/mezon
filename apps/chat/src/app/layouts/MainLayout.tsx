@@ -118,7 +118,7 @@ const GlobalEventListener = () => {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [user?.encrypt_private_key, user?.user?.id]);
 
 	return null;
 };
