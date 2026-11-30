@@ -562,7 +562,11 @@
 		"title": "Открыть эту ссылку в настольном приложении Mezon?",
 		"open": "Открыть приложение",
 		"dismiss": "Закрыть",
-		"continueInBrowser": "Продолжить в браузере"
+		"continueInBrowser": "Продолжить в браузере",
+		"opening": "Открытие приложения...",
+		"notInstalled": "Настольное приложение Mezon не обнаружено. Скачайте его или продолжите в браузере.",
+		"dontHaveApp": "Нет приложения?",
+		"download": "Скачать Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
