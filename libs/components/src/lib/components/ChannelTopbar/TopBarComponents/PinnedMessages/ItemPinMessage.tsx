@@ -229,7 +229,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 
 							{remainingCount > 0 && (
 								<div className="bg-theme-setting-primary w-fit text-sm text-theme-primary text-md px-1.5 py-0.5 rounded-full flex items-center justify-center min-h-6 min-w-[35px]">
-									{tPin('modal.remainingImages', { count: remainingCount })}
+									+{remainingCount}
 								</div>
 							)}
 						</div>
