@@ -562,7 +562,11 @@
 		"title": "Otworzyć ten link w aplikacji Mezon na komputer?",
 		"open": "Otwórz aplikację",
 		"dismiss": "Zamknij",
-		"continueInBrowser": "Kontynuuj w przeglądarce"
+		"continueInBrowser": "Kontynuuj w przeglądarce",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie wykryto aplikacji Mezon na komputer. Pobierz ją lub kontynuuj w przeglądarce.",
+		"dontHaveApp": "Nie masz aplikacji?",
+		"download": "Pobierz Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

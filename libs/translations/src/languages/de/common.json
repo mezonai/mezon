@@ -562,7 +562,11 @@
 		"title": "Diesen Link in der Mezon-Desktop-App öffnen?",
 		"open": "App öffnen",
 		"dismiss": "Schließen",
-		"continueInBrowser": "Im Browser fortfahren"
+		"continueInBrowser": "Im Browser fortfahren",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-Desktop-App wurde nicht gefunden. Lade sie herunter oder fahre im Browser fort.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
