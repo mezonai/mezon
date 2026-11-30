@@ -1,14 +1,14 @@
 import type { ApiMessageAttachment } from 'mezon-js';
 import { getPreSendSourceFile } from './file';
-import { hasQrCode } from './imageQrDetector';
+import { IMAGE_QR_MAX_DECODE_EDGE, bitmapHasQrCode } from './imageQrBitmap';
 
 export const IMAGE_QR_CONTENT_VALUE = 'true';
 export const IMAGE_QR_WAIT_MS = 2000;
 
 const IMAGE_QR_MAX_FILE_BYTES = 25 * 1024 * 1024;
-const IMAGE_QR_MAX_DECODE_EDGE = 1600;
 
-type ImageQrContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+let imageQrWorkerFailed = false;
+
 type ImageSize = { width: number; height: number };
 
 export type ImageQrScan = { result: Promise<boolean>; cancel: () => void; hasFound: () => boolean };
@@ -83,14 +83,13 @@ async function decodeImageQrBitmap(blob: Blob): Promise<ImageBitmap> {
 	}
 }
 
-function createImageQrContext(width: number, height: number): ImageQrContext | null {
-	if (typeof OffscreenCanvas !== 'undefined') {
-		return new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
-	}
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
-	return canvas.getContext('2d', { willReadFrequently: true });
+function canUseImageQrWorker(): boolean {
+	return !imageQrWorkerFailed && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
+}
+
+async function bitmapHasQrCodeInWorker(bitmap: ImageBitmap): Promise<boolean> {
+	const { scanBitmapInImageQrWorker } = await import('./imageQrWorkerClient');
+	return scanBitmapInImageQrWorker(bitmap);
 }
 
 function yieldToMainThread(): Promise<void> {
@@ -104,29 +103,29 @@ function yieldToMainThread(): Promise<void> {
 	});
 }
 
-async function blobHasQrCode(blob: Blob, signal: AbortSignal): Promise<boolean> {
+async function blobHasQrCodeOnMainThread(blob: Blob, signal: AbortSignal): Promise<boolean> {
 	const bitmap = await decodeImageQrBitmap(blob);
 	try {
 		if (signal.aborted) return false;
-		const scale = Math.min(1, IMAGE_QR_MAX_DECODE_EDGE / Math.max(bitmap.width, bitmap.height));
-		const width = Math.max(1, Math.round(bitmap.width * scale));
-		const height = Math.max(1, Math.round(bitmap.height * scale));
-		const context = createImageQrContext(width, height);
-		if (!context) return false;
-		context.imageSmoothingEnabled = true;
-		context.imageSmoothingQuality = 'high';
-		context.fillStyle = '#ffffff';
-		context.fillRect(0, 0, width, height);
-		context.drawImage(bitmap, 0, 0, width, height);
-		const rgba = context.getImageData(0, 0, width, height).data;
-		const luma = new Uint8Array(width * height);
-		for (let index = 0, offset = 0; index < luma.length; index++, offset += 4) {
-			luma[index] = (rgba[offset] * 77 + rgba[offset + 1] * 150 + rgba[offset + 2] * 29) >> 8;
-		}
-		return hasQrCode(luma, width, height);
+		return bitmapHasQrCode(bitmap);
 	} finally {
 		bitmap.close();
 	}
+}
+
+async function blobHasQrCode(blob: Blob, signal: AbortSignal): Promise<boolean> {
+	if (canUseImageQrWorker()) {
+		const bitmap = await decodeImageQrBitmap(blob);
+		if (signal.aborted) {
+			bitmap.close();
+			return false;
+		}
+		const found = await bitmapHasQrCodeInWorker(bitmap).catch(() => undefined);
+		bitmap.close();
+		if (found !== undefined) return found;
+		imageQrWorkerFailed = true;
+	}
+	return blobHasQrCodeOnMainThread(blob, signal);
 }
 
 async function attachmentsHaveQrCode(attachments: ApiMessageAttachment[], signal: AbortSignal): Promise<boolean> {
