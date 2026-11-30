@@ -31,8 +31,11 @@ import {
 	isYouTubeLink,
 	mergePresignFinishContent,
 	revokePreSendAttachmentUrls,
+	scanImageQr,
 	toPublicMessageAttachments,
-	withCreateTimeSecondsInUpdateContent
+	waitForImageQr,
+	withCreateTimeSecondsInUpdateContent,
+	withImageQrFlag
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
@@ -1405,6 +1408,30 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		: attachmentsMessage;
 
 	let content = payload.content;
+	const imageQrScan = scanImageQr(sourceAttachments);
+	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
+		if (!(await imageQrScan.result)) return;
+		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
+		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
+		await thunkAPI
+			.dispatch(
+				editMessageViaApi({
+					content: withImageQrFlag(sentContent),
+					channelId,
+					clanId,
+					isPublic,
+					messageId,
+					mentions,
+					mode,
+					hideEditted: true,
+					topicId,
+					isTopic: Boolean(topicId)
+				})
+			)
+			.unwrap()
+			.catch(() => undefined);
+	};
 	const clientSendTime = Date.now();
 	const tempId = `${storeChannelId}-${Snowflake.generate()}`;
 	const originalSendPayload: SendMessagePayload = {
@@ -1683,6 +1710,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			if (needUpload && !usePresignFirst && attachments) {
 				await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
+				if (anonymous && (await waitForImageQr(imageQrScan))) {
+					content = withImageQrFlag(content);
+					fakeMess = { ...fakeMess, content: content as MessagesEntity['content'] };
+				}
 			}
 
 			const SEND_TIMEOUT_MS = 30_000;
@@ -1730,6 +1761,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			finishMessageAck();
 			finishMessageAck = undefined;
 
+			if (!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id) {
+				void syncLateImageQr(messageResult.message_id, content);
+			}
+
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
 				try {
 					const presign_finish = await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
@@ -1743,6 +1778,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						})
 					);
 					await new Promise((resolve) => setTimeout(resolve, 1000));
+					const imageQrInPatch = imageQrScan.hasFound();
+					const patchContent = imageQrInPatch ? withImageQrFlag(content) : content;
 					// This patch is what stops every receiver showing "uploading". It used
 					// to be dispatched once and never checked: one failed request and the
 					// row stayed stuck for everyone until a reload.
@@ -1753,7 +1790,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 							.dispatch(
 								editMessageViaApi({
 									content: {
-										...content,
+										...patchContent,
 										presign_finish
 									},
 									channelId,
@@ -1770,6 +1807,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						for (let attempt = 0; attempt < PRESIGN_PATCH_BACKOFF_MS.length; attempt++) {
 							try {
 								await patch();
+								if (!imageQrInPatch) void syncLateImageQr(presignMessageId, { ...content, presign_finish });
 								return;
 							} catch (e) {
 								console.error(`presign_finish patch failed (attempt ${attempt + 1}/${PRESIGN_PATCH_BACKOFF_MS.length})`, e);
@@ -1784,6 +1822,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			}
 			return true;
 		} catch (error) {
+			imageQrScan.cancel();
 			const payload = originalSendPayload;
 			thunkAPI.dispatch(messagesActions.deleteQueueSending(fakeMess.id));
 			if (sendTimeoutMap.has(tempId)) {

@@ -66,6 +66,7 @@ export * from './forwardSearch';
 export * from './fragmentedMp4';
 export * from './heavyAnimation';
 export * from './hlsDownload';
+export * from './imageQr';
 export * from './inlineMarkdownStyles';
 export * from './markdownBlocks';
 export * from './mediaDimensions';

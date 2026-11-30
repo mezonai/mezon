@@ -1,4 +1,12 @@
-import { Direction_Mode, TypeMessage, generatePathAttachments, getPresignIngestKeys, getWebUploadedAttachments } from '@mezon/utils';
+import {
+	Direction_Mode,
+	TypeMessage,
+	generatePathAttachments,
+	getPresignIngestKeys,
+	getWebUploadedAttachments,
+	scanImageQr,
+	waitForImageQr
+} from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
@@ -38,6 +46,9 @@ jest.mock('@mezon/utils', () => ({
 	getMessageCreateTimeSeconds: () => 1,
 	withCreateTimeSecondsInUpdateContent: (content: unknown) => content,
 	revokePreSendAttachmentUrls: jest.fn(),
+	scanImageQr: jest.fn(() => ({ result: Promise.resolve(false), cancel: jest.fn(), hasFound: () => false })),
+	waitForImageQr: jest.fn(() => Promise.resolve(false)),
+	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' }),
 	isFacebookLink: jest.fn(),
 	isYouTubeLink: jest.fn(),
 	isTikTokLink: jest.fn()
@@ -1300,5 +1311,78 @@ describe('scoping message update and delete events by conversation', () => {
 		expect(() => store.dispatch(messagesActions.remove({ channelId: 'never', messageId: 'x' }))).not.toThrow();
 
 		expect(store.getState().messages.channelMessages['never']).toBeUndefined();
+	});
+});
+
+describe('image QR flag', () => {
+	const scanWith = (result: Promise<boolean>, found = false) => ({ result, cancel: jest.fn(), hasFound: () => found });
+
+	it('puts is_qr into the presign_finish patch when the scan already found a QR code', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+	});
+
+	it('sends a hidden edit with is_qr after the patch when the scan finishes late', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).not.toHaveProperty('is_qr');
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(2);
+		const [, , , , , messageId, content, , , , hideEditted] = client.updateChannelMessage.mock.calls[1];
+		expect(messageId).toBe('900');
+		expect(JSON.parse(content)).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+		expect(hideEditted).toBe(true);
+	});
+
+	it('sends no extra edit when the late scan finds nothing', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		scan.resolve(false);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it('flags a topic reply with a hidden edit instead of delaying the send', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(handleSendTopic({ ...payload, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(waitForImageQr).not.toHaveBeenCalled();
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		const [, , channelId, , , messageId, content, , , , hideEditted, topicId, isTopic] = client.updateChannelMessage.mock.calls[0];
+		expect({ channelId, messageId, hideEditted, topicId, isTopic }).toEqual({
+			channelId: 'channel',
+			messageId: '900',
+			hideEditted: true,
+			topicId: 'topic',
+			isTopic: true
+		});
+		expect(JSON.parse(content)).toMatchObject({ is_qr: 'true' });
+	});
+
+	it('flags an anonymous send before it goes out, because anonymous messages cannot be edited', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		jest.mocked(waitForImageQr).mockResolvedValueOnce(true);
+		const { store, client } = setup();
+		await store.dispatch(sendMessage({ ...payload, anonymous: true })).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
 	});
 });

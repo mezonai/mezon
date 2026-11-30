@@ -462,6 +462,7 @@ export interface IMessageSendPayload {
 	fwd?: boolean;
 	lky?: ILinkYoutubeOnMessage[];
 	isCard?: boolean;
+	is_qr?: string;
 	rpl?: number;
 	lsnt?: number;
 	question?: string;
