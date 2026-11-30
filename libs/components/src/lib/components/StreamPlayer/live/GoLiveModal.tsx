@@ -1,6 +1,6 @@
 import { liveStreamActions, toastActions, useAppDispatch } from '@mezon/store';
 import { Modal } from '@mezon/ui';
-import { ensureMediaPermission, reportMediaAccessError, reportMediaAccessGranted } from '@mezon/utils';
+import { ensureMediaPermission, reportMediaAccessError, reportMediaAccessGranted, useMediaPermissions } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +65,7 @@ export function GoLiveModal({ showModal, onClose, clanId, clanName, channelId, c
 	const { t } = useTranslation(['channelStream', 'common']);
 	const dispatch = useAppDispatch();
 	const startRunRef = useRef(0);
+	const { microphonePermissionState, cameraPermissionState } = useMediaPermissions();
 
 	const canShareScreen = useMemo(() => typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function', []);
 
@@ -119,15 +120,19 @@ export function GoLiveModal({ showModal, onClose, clanId, clanName, channelId, c
 			const wantScreen = canShareScreen && withScreen;
 			const wantCamera = !wantScreen || cameraOn;
 			const wantSystemAudio = wantScreen && systemAudioOn;
-			if (micOn && !(await ensureMediaPermission('microphone'))) {
-				setSubmitting(false);
-				return;
+			const permissionsKnownGranted =
+				(!micOn || microphonePermissionState === 'granted') && (!wantCamera || cameraPermissionState === 'granted');
+			if (!permissionsKnownGranted) {
+				if (micOn && !(await ensureMediaPermission('microphone'))) {
+					setSubmitting(false);
+					return;
+				}
+				if (wantCamera && !(await ensureMediaPermission('camera'))) {
+					setSubmitting(false);
+					return;
+				}
+				if (runId !== startRunRef.current) return;
 			}
-			if (wantCamera && !(await ensureMediaPermission('camera'))) {
-				setSubmitting(false);
-				return;
-			}
-			if (runId !== startRunRef.current) return;
 			const screenPromise = wantScreen ? requestDisplayMedia(true) : null;
 
 			let audioContext: AudioContext | null = null;
@@ -267,7 +272,23 @@ export function GoLiveModal({ showModal, onClose, clanId, clanName, channelId, c
 			setSubmitting(false);
 			onClose();
 		},
-		[cameraOn, canShareScreen, channelId, channelLabel, clanId, clanName, dispatch, micOn, onClose, parentId, submitting, systemAudioOn, t]
+		[
+			cameraOn,
+			cameraPermissionState,
+			canShareScreen,
+			channelId,
+			channelLabel,
+			clanId,
+			clanName,
+			dispatch,
+			micOn,
+			microphonePermissionState,
+			onClose,
+			parentId,
+			submitting,
+			systemAudioOn,
+			t
+		]
 	);
 
 	const handleGoLive = useCallback(() => {
