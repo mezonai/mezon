@@ -1,4 +1,4 @@
-import { getFileIngestUrl, isFileIngestCandidate, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { getFileIngestUrl, isFileIngestCandidate, isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
 import type { ApiMessageAttachment, ApiMessageMention, ApiSession, Client } from 'mezon-js';
 import type { IMessageSendPayload } from '../types';
 import { AttachmentTypeUpload, ETypesCDN } from '../types';
@@ -16,6 +16,16 @@ export function getPresignIngestKeys(attachments: PreparedAttachment[] = []): st
 		const key = getPresignUploadKey(attachment.uploadName);
 		return key && attachment.ingestUrl ? [key] : [];
 	});
+}
+
+export async function getStoredIngestKeys(attachments: PreparedAttachment[] = []): Promise<string[]> {
+	const keys = await Promise.all(
+		attachments.map(async (attachment) => {
+			const key = getPresignUploadKey(attachment.uploadName);
+			return key && attachment.ingestUrl && (await isFileIngestStored(attachment.ingestUrl)) ? [key] : [];
+		})
+	);
+	return keys.flat();
 }
 
 export async function putAttachmentFile(

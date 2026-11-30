@@ -29,6 +29,7 @@ import {
 	getPresignIngestKeys,
 	getPresignUploadKey,
 	getPublicKeys,
+	getStoredIngestKeys,
 	getWebUploadedAttachments,
 	holdPendingUploadLock,
 	isDMStreamMode,
@@ -1356,10 +1357,17 @@ const PENDING_UPLOAD_HEARTBEAT_MS = 30000;
 
 const uploadPendingAttachments = createAsyncThunk(
 	'messages/uploadPendingAttachments',
-	async ({ messageId, attachments }: { messageId: string; attachments: (ApiMessageAttachment & { uploadPath?: string })[] }, thunkAPI) => {
+	async (
+		{
+			messageId,
+			attachments,
+			stored = []
+		}: { messageId: string; attachments: (ApiMessageAttachment & { uploadPath?: string })[]; stored?: string[] },
+		thunkAPI
+	) => {
 		const heartbeat = setInterval(() => void updatePendingUpload(messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
 		try {
-			const presignFinish = await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
+			const presignFinish = [...stored, ...(await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap())];
 			void updatePendingUpload(messageId, { presignFinish }).catch(() => undefined);
 			return presignFinish;
 		} catch (error) {
@@ -1371,24 +1379,47 @@ const uploadPendingAttachments = createAsyncThunk(
 	}
 );
 
+/**
+ * The message as it stands now, so the presign patch keeps an edit made while the upload ran.
+ * The server counts one listChannelMessages as 16 sends, so fetching it for every attachment
+ * send runs into 429 at the default limit: read the store copy whenever the message is loaded.
+ * Not for E2EE, whose store copy holds the decrypted text the patch would publish.
+ */
+const getPendingUploadMessage = async (
+	upload: PendingUpload,
+	thunkAPI: GetThunkAPI<unknown>
+): Promise<Pick<ChannelMessage, 'content' | 'mentions'> | undefined> => {
+	const mezon = await ensureSocket(getMezonCtx(thunkAPI));
+	if (!checkE2EE(upload.clanId, upload.channelId, thunkAPI, upload.mode)) {
+		const loaded = selectMessageByMessageId(thunkAPI.getState() as RootState, upload.channelId, upload.messageId);
+		if (loaded) return loaded;
+	}
+	const response = await mezon.client.listChannelMessages(
+		mezon.session,
+		upload.clanId,
+		upload.channelId,
+		upload.messageId,
+		Direction_Mode.AFTER_TIMESTAMP,
+		1
+	);
+	return response?.messages?.find((message) => (message.id || message.message_id) === upload.messageId);
+};
+
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
 	async ({ upload, presignFinish }: { upload: PendingUpload; presignFinish?: string[] }, thunkAPI) => {
-		const presign = presignFinish
-			? { presign_finish: presignFinish }
-			: { presign_failed: upload.attachments.flatMap((attachment) => getPresignUploadKey(attachment.uploadName) ?? []) };
+		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
+		const presignFailed = upload.attachments.flatMap((attachment) => {
+			const key = getPresignUploadKey(attachment.uploadName);
+			return key && !presignFinish?.includes(key) ? [key] : [];
+		});
+		const presign = {
+			...(presignFinish && { presign_finish: presignFinish }),
+			...(presignFailed.length > 0 && { presign_failed: presignFailed })
+		};
 		for (let attempt = 0; attempt < PRESIGN_PATCH_BACKOFF_MS.length; attempt++) {
 			try {
-				const mezon = await ensureSocket(getMezonCtx(thunkAPI));
-				const response = await mezon.client.listChannelMessages(
-					mezon.session,
-					upload.clanId,
-					upload.channelId,
-					upload.messageId,
-					Direction_Mode.AFTER_TIMESTAMP,
-					1
-				);
-				const current = response?.messages?.find((message) => (message.id || message.message_id) === upload.messageId);
+				const current = await getPendingUploadMessage(upload, thunkAPI);
 				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
 				await thunkAPI
 					.dispatch(
@@ -1436,21 +1467,21 @@ export const resumePendingUploads = createAsyncThunk('messages/resumePendingUplo
 				const pending = await getPendingUpload(messageId).catch(() => undefined);
 				if (!pending) return;
 				const { files, ...upload } = pending;
-				const attachments = upload.attachments.map((attachment, index) => ({
-					...attachment,
-					_sourceFile: files?.[index] as File | undefined
-				}));
-				const resumable =
-					Date.now() - upload.aliveAt < PRESIGN_PENDING_MAX_AGE_SEC * 1000 &&
-					attachments.every((attachment) => !attachment.uploadPath || attachment._sourceFile);
 				let presignFinish = upload.presignFinish;
-				if (!presignFinish && resumable) {
+				const stored = presignFinish ? [] : await getStoredIngestKeys(upload.attachments);
+				const remaining = upload.attachments
+					.map((attachment, index) => ({ ...attachment, _sourceFile: files?.[index] as File | undefined }))
+					.filter((attachment) => attachment.uploadPath && !stored.includes(getPresignUploadKey(attachment.uploadName) ?? ''));
+				const resumable =
+					Date.now() - upload.aliveAt < PRESIGN_PENDING_MAX_AGE_SEC * 1000 && remaining.every((attachment) => attachment._sourceFile);
+				if (!presignFinish && remaining.length > 0 && resumable) {
 					presignFinish = await thunkAPI
-						.dispatch(uploadPendingAttachments({ messageId, attachments }))
+						.dispatch(uploadPendingAttachments({ messageId, attachments: remaining, stored }))
 						.unwrap()
 						.catch(() => undefined);
 					if (presignFinish) await new Promise((resolve) => setTimeout(resolve, 1000));
 				}
+				if (!presignFinish && stored.length > 0) presignFinish = stored;
 				if (!presignFinish) await deletePendingUpload(messageId).catch(() => undefined);
 				await thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish }));
 			} finally {

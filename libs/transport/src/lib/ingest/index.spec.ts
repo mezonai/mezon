@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { uploadFileToPath } from '../minio';
-import { FILE_INGEST_CHUNK_SIZE, getFileIngestUrl, isFileIngestCandidate, moovAfterMdat, nextFileIngestChunk, uploadToFileIngest } from './index';
+import {
+	FILE_INGEST_CHUNK_SIZE,
+	getFileIngestUrl,
+	isFileIngestCandidate,
+	isFileIngestStored,
+	moovAfterMdat,
+	nextFileIngestChunk,
+	uploadToFileIngest
+} from './index';
 
 jest.mock('../minio', () => ({ uploadFileToPath: jest.fn() }));
 
@@ -224,6 +232,25 @@ describe('the chunk order', () => {
 		];
 		expect(nextFileIngestChunk(size, afterTail, 17 * MiB)).toEqual([19 * MiB, size - 1]);
 		expect(nextFileIngestChunk(size, [...afterTail.slice(0, 2), [17 * MiB, size - 1]], 17 * MiB)).toEqual([3 * MiB, 5 * MiB - 1]);
+	});
+});
+
+describe('isFileIngestStored', () => {
+	it('GETs the status once, without credentials or the cache, and is true only once the original is stored', async () => {
+		const log = serve(status(MiB, [[0, MiB - 1]], true));
+		await expect(isFileIngestStored(INGEST)).resolves.toBe(true);
+		expect(log).toEqual([expect.objectContaining({ method: 'GET', url: INGEST, init: { credentials: 'omit', cache: 'no-store' } })]);
+	});
+
+	it.each<[string, Step]>([
+		['the ingest still finishing', status(MiB, [[0, MiB - 1]])],
+		['an upload the ingest lost', answer(404)],
+		['an ingest error', answer(500)],
+		['a dropped connection', 'drop'],
+		['a body that is not JSON', new Response('not json', { status: 200 })]
+	])('is false for %s', async (_name, step) => {
+		serve(step);
+		await expect(isFileIngestStored(INGEST)).resolves.toBe(false);
 	});
 });
 

@@ -7,6 +7,7 @@ import {
 	getPendingUpload,
 	getPendingUploads,
 	getPresignIngestKeys,
+	getStoredIngestKeys,
 	getWebUploadedAttachments,
 	holdPendingUploadLock,
 	savePendingUpload,
@@ -47,6 +48,7 @@ jest.mock('@mezon/utils', () => ({
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
 	getPresignIngestKeys: jest.fn(() => []),
+	getStoredIngestKeys: jest.fn(async () => []),
 	getPresignUploadKey: (uploadName?: string) => uploadName?.split('/').pop()?.split('.')[0],
 	getWebUploadedAttachments: jest.fn(),
 	getMessageCreateTimeSeconds: jest.fn(() => 1),
@@ -537,18 +539,23 @@ it('keeps the upload on disk until its presign_finish edit is saved', async () =
 	expect(deletePendingUpload).toHaveBeenCalledWith('900');
 });
 
-it('patches presign_finish onto the message as the server holds it now, with its mentions', async () => {
+it('patches presign_finish onto the message as the store holds it now, with its mentions, without fetching it', async () => {
 	const { store, client } = setup();
 	const mentions = [{ user_id: 'friend', s: 0, e: 7 }];
-	client.listChannelMessages.mockResolvedValue({
-		messages: [{ id: '900', content: JSON.stringify({ t: 'edited', presign_finish: [] }), mentions }]
-	});
-	await store.dispatch(sendMessage({ ...payload, content: { t: 'typo' } })).unwrap();
+	const upload = deferred<string[]>();
+	jest.mocked(getWebUploadedAttachments).mockReturnValueOnce(upload.promise);
+	const request = store.dispatch(sendMessage({ ...payload, content: { t: 'typo' } }));
+	await new Promise(setImmediate);
+	store.dispatch(
+		messagesActions.newMessage({ id: '900', channel_id: 'channel', code: 1, content: { t: 'edited', presign_finish: [] }, mentions } as any)
+	);
+	upload.resolve(['photo']);
+	await request.unwrap();
 	await new Promise(setImmediate);
 
-	expect(client.listChannelMessages).toHaveBeenCalledWith({}, 'clan', 'channel', '900', Direction_Mode.AFTER_TIMESTAMP, 1);
+	expect(client.listChannelMessages).not.toHaveBeenCalled();
 	expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'edited', presign_finish: ['photo'] });
-	expect(client.updateChannelMessage.mock.calls[0][7]).toBe(mentions);
+	expect(client.updateChannelMessage.mock.calls[0][7]).toEqual(mentions);
 });
 
 it('waits for the socket before it patches presign_finish', async () => {
@@ -620,6 +627,80 @@ describe('an upload left behind by a closed tab', () => {
 		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['photo'] });
 		expect(client.updateChannelMessage.mock.calls[0][9]).toBe(1234);
 		expect(deletePendingUpload).toHaveBeenCalledWith('700');
+	});
+
+	it('fetches the message for the presign patch, since the store does not hold it after a reload', async () => {
+		const mentions = [{ user_id: 'friend', s: 0, e: 7 }];
+		const record = { ...pending, messageId: '710', aliveAt: 0, presignFinish: ['photo'] };
+		jest.mocked(getPendingUploads).mockResolvedValueOnce([record]);
+		jest.mocked(getPendingUpload).mockResolvedValueOnce(record);
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValue({
+			messages: [{ id: '710', content: JSON.stringify({ t: 'edited', presign_finish: [] }), mentions }]
+		});
+		await store.dispatch(messagesActions.resumePendingUploads()).unwrap();
+
+		expect(client.listChannelMessages).toHaveBeenCalledWith({}, 'clan', 'channel', '710', Direction_Mode.AFTER_TIMESTAMP, 1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'edited', presign_finish: ['photo'] });
+		expect(client.updateChannelMessage.mock.calls[0][7]).toBe(mentions);
+	});
+
+	describe('with a video sent through the file ingest', () => {
+		const video = {
+			...prepared,
+			filename: 'clip.mp4',
+			filetype: 'video',
+			uploadName: 'clip.mp4',
+			uploadPath: 'https://upload.example/clip',
+			ingestUrl: 'https://ingest.example/clip'
+		};
+
+		it.each([
+			['the tab has been gone ten minutes', { messageId: '711', aliveAt: Date.now() - 11 * 60 * 1000 }],
+			['its file never reached the disk', { messageId: '712', files: undefined }],
+			['the tab went away within ten minutes', { messageId: '713' }]
+		])('finishes a video the ingest already stored when %s, without uploading it again', async (_when, upload) => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ attachments: [video], ...upload });
+
+			expect(getStoredIngestKeys).toHaveBeenCalledWith([video]);
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['clip'] });
+			expect(deletePendingUpload).toHaveBeenCalledWith(upload.messageId);
+		});
+
+		it('marks a video the ingest did not store failed once the tab has been gone ten minutes', async () => {
+			const client = await resume({ messageId: '714', attachments: [video], aliveAt: Date.now() - 11 * 60 * 1000 });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: [], presign_failed: ['clip'] });
+		});
+
+		it('uploads only what the ingest did not store, finishing both', async () => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ messageId: '715', attachments: [video, prepared], files: [undefined, file] as never });
+
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments).toEqual([{ ...prepared, _sourceFile: file }]);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['clip', 'photo'] });
+		});
+
+		it('finishes the stored video and fails the rest when the rest cannot be uploaded any more', async () => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ messageId: '716', attachments: [video, prepared], aliveAt: Date.now() - 11 * 60 * 1000 });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				t: 'look',
+				presign_finish: ['clip'],
+				presign_failed: ['photo']
+			});
+		});
+
+		it('does not ask the ingest about an upload that finished before the tab went away', async () => {
+			await resume({ messageId: '717', attachments: [video], aliveAt: 0, presignFinish: ['clip'] });
+
+			expect(getStoredIngestKeys).not.toHaveBeenCalled();
+		});
 	});
 
 	it.each([
