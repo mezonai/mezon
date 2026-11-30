@@ -141,6 +141,21 @@ export function withoutPresignMarkers<T extends object>(content: T): Omit<T, Pre
 	return forwarded;
 }
 
+export function getPresignMarkersMaxAgeSec(content: unknown): number {
+	return parsePresignIngestKeys(content).length ? PRESIGN_INGEST_PENDING_MAX_AGE_SEC : PRESIGN_PENDING_MAX_AGE_SEC;
+}
+
+export function withoutExpiredPresignFinish<T extends object>(
+	content: T,
+	messageCreateTimeSeconds?: number,
+	nowSeconds = Math.floor(Date.now() / 1000)
+): T | Omit<T, 'presign_finish'> {
+	if (!('presign_finish' in content) || !messageCreateTimeSeconds) return content;
+	if (nowSeconds - messageCreateTimeSeconds < getPresignMarkersMaxAgeSec(content)) return content;
+	const { presign_finish: _presignFinish, ...rest } = content as T & { presign_finish?: unknown };
+	return rest;
+}
+
 export function isExpiredPresignAttachment(
 	url: string | undefined,
 	presignFinishKeys: string[] | null,
