@@ -57,7 +57,7 @@ const persistedClansReducer = persistReducer(
 	{
 		key: 'clans',
 		storage,
-		blacklist: ['invitePeople', 'checkJoinList']
+		blacklist: ['invitePeople', 'checkJoinList', 'joinRequestsVersion']
 	},
 	clansReducer
 );

@@ -17,5 +17,5 @@
 		"message": "別の招待を送信してください!"
 	},
 	"requestSent": "Request Sent",
-	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
+	"requestSentDesc": "このクランへの参加リクエストは、クランオーナーまたは管理者の承認待ちです。"
 }

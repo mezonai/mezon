@@ -119,9 +119,10 @@
 		"title": "Join mode",
 		"instantTitle": "Join instantly with invite",
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
-		"requestTitle": "Request to join, owner approves",
-		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"requestTitle": "Solicitar unirse, aprueba el propietario o un administrador",
+		"requestDesc": "Los usuarios con un enlace de invitación envían una solicitud pendiente para que la apruebe el propietario del clan o un administrador.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"adminOnly": "Solo el propietario del clan o un administrador puede cambiar el modo de ingreso."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",

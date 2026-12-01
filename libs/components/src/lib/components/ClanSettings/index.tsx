@@ -150,7 +150,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 			case ItemSetting.AUDIT_LOG:
 				return <AuditLog currentClanId={currentClanId} />;
 			case ItemSetting.JOIN_REQUESTS:
-				return isClanOwner ? <JoinRequests currentClanId={currentClanId} /> : null;
+				return isClanOwner || canManageClan ? <JoinRequests currentClanId={currentClanId} /> : null;
 			case ItemSetting.VOICE_ACCESS:
 				return isClanOwner || isAdmin ? <VoiceAccess currentClanId={currentClanId} /> : null;
 			case ItemSetting.ON_BOARDING:

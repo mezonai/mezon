@@ -945,7 +945,10 @@ export enum NotificationCode {
 	USER_REACTIONED = -10,
 	USER_REPLIED = -11,
 	NOTIFICATION_CLAN = -12,
-	NOTIFICATION_TOPIC = -13
+	NOTIFICATION_TOPIC = -13,
+	CLAN_JOIN_REQUEST = -14,
+	CLAN_JOIN_APPROVED = -15,
+	CLAN_JOIN_REJECTED = -16
 }
 
 export enum NotificationCategory {

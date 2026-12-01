@@ -1,6 +1,15 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { configureStore } from '@reduxjs/toolkit';
-import { CLANS_FEATURE_KEY, clansActions, clansReducer, mapClanToEntity, selectCurrentClanProPlan, updateClan } from './clans.slice';
+import { ensureSession } from '../helpers';
+import {
+	CLANS_FEATURE_KEY,
+	clansActions,
+	clansReducer,
+	mapClanToEntity,
+	selectCurrentClanProPlan,
+	selectJoinRequestsVersion,
+	updateClan
+} from './clans.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -201,5 +210,65 @@ describe('clansActions.update frame', () => {
 
 		store.dispatch(updateClan.fulfilled({}, 'req-3', { clan_id: 'clan-1', request: { clan_name: 'One', frame: 0 } }));
 		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.frame).toBe(0);
+	});
+});
+
+describe('joinRequestsVersion', () => {
+	it('returns 0 when no bump has happened for a clan', () => {
+		const store = createClansStore();
+		expect(selectJoinRequestsVersion(store.getState(), 'clan-1')).toBe(0);
+	});
+
+	it('increments version only for the targeted real clan id', () => {
+		const store = createClansStore();
+
+		store.dispatch(clansActions.bumpJoinRequestsVersion('clan-1'));
+		expect(selectJoinRequestsVersion(store.getState(), 'clan-1')).toBe(1);
+		expect(selectJoinRequestsVersion(store.getState(), 'clan-2')).toBe(0);
+
+		store.dispatch(clansActions.bumpJoinRequestsVersion('clan-1'));
+		expect(selectJoinRequestsVersion(store.getState(), 'clan-1')).toBe(2);
+	});
+
+	it('ignores invalid clan ids', () => {
+		const store = createClansStore();
+
+		store.dispatch(clansActions.bumpJoinRequestsVersion(''));
+		store.dispatch(clansActions.bumpJoinRequestsVersion('0'));
+		store.dispatch(clansActions.bumpJoinRequestsVersion('-999001'));
+
+		expect(store.getState()[CLANS_FEATURE_KEY].joinRequestsVersion).toEqual({});
+	});
+
+	it('handles rehydrated state where joinRequestsVersion is undefined', () => {
+		const store = createClansStore();
+		const stateWithoutVersion = {
+			...store.getState()[CLANS_FEATURE_KEY],
+			joinRequestsVersion: undefined as unknown as Record<string, number>
+		};
+
+		const nextState = clansReducer(stateWithoutVersion, clansActions.bumpJoinRequestsVersion('clan-9'));
+		expect(nextState.joinRequestsVersion).toEqual({ 'clan-9': 1 });
+	});
+});
+
+describe('join pending thunks', () => {
+	it('reject without the global error toast so the Join Requests page handles the error itself', async () => {
+		(ensureSession as jest.Mock<() => Promise<unknown>>).mockResolvedValue({
+			session: {},
+			client: {
+				listJoinPending: jest.fn<() => Promise<unknown>>().mockRejectedValue({ code: 0, error: { code: 403 } }),
+				reviewJoinPending: jest.fn<() => Promise<unknown>>().mockRejectedValue({ code: 0, error: { code: 404 } })
+			}
+		});
+		const store = createClansStore();
+
+		const listAction = await store.dispatch(clansActions.listJoinPending({ clan_id: 'c1', limit: 50, cursor: '' }));
+		expect(clansActions.listJoinPending.rejected.match(listAction)).toBe(true);
+		expect((listAction.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
+
+		const reviewAction = await store.dispatch(clansActions.reviewJoinPending({ clan_id: 'c1', user_id: 'u1', approve: true }));
+		expect(clansActions.reviewJoinPending.rejected.match(reviewAction)).toBe(true);
+		expect((reviewAction.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
 	});
 });

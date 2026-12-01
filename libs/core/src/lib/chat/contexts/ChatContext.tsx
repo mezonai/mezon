@@ -1024,6 +1024,19 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(friendsActions.acceptFriend(`${userId}_${notification.sender_id}`));
 				}
 			}
+
+			if (
+				notification.code === NotificationCode.CLAN_JOIN_REQUEST ||
+				notification.code === NotificationCode.CLAN_JOIN_APPROVED ||
+				notification.code === NotificationCode.CLAN_JOIN_REJECTED
+			) {
+				if (notification.subject) {
+					dispatch(toastActions.addToast({ id: notification.id || undefined, message: notification.subject, type: 'info' }));
+				}
+				if (notification.code === NotificationCode.CLAN_JOIN_REQUEST && notification.clan_id) {
+					dispatch(clansActions.bumpJoinRequestsVersion(notification.clan_id));
+				}
+			}
 		},
 		[userId]
 	);

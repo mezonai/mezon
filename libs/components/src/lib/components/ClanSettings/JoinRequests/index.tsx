@@ -1,9 +1,18 @@
-import type { JoinPendingItem } from '@mezon/store';
-import { CLAN_JOIN_MODE_INSTANT, CLAN_JOIN_MODE_REQUEST_APPROVAL, clansActions, selectCurrentClan, toastActions, useAppDispatch } from '@mezon/store';
+import { usePermissionChecker } from '@mezon/core';
+import type { JoinPendingItem, RootState } from '@mezon/store';
+import {
+	CLAN_JOIN_MODE_INSTANT,
+	CLAN_JOIN_MODE_REQUEST_APPROVAL,
+	clansActions,
+	selectCurrentClan,
+	selectJoinRequestsVersion,
+	toastActions,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons48 } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
+import { EPermission, createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
 import { formatDistanceToNow } from 'date-fns';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -18,10 +27,14 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const dispatch = useAppDispatch();
 	const { t, i18n } = useTranslation('clanSettings');
 	const currentClan = useSelector(selectCurrentClan);
+	const [isClanOwner, hasAdminPermission] = usePermissionChecker([EPermission.clanOwner, EPermission.administrator]);
+	const canChangeJoinMode = isClanOwner || hasAdminPermission;
 
 	const [joinMode, setJoinMode] = useState<number>(currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
 	const [savingJoinMode, setSavingJoinMode] = useState<boolean>(false);
+	const isJoinModeDisabled = savingJoinMode || !canChangeJoinMode;
 	const isCommunity = Boolean(currentClan?.is_community);
+	const joinRequestsVersion = useSelector((state: RootState) => selectJoinRequestsVersion(state, currentClanId));
 	const [items, setItems] = useState<JoinPendingItem[]>([]);
 	const [cursor, setCursor] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
@@ -34,7 +47,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	}, [currentClan?.clan_id, currentClan?.join_mode]);
 
 	const handleChangeJoinMode = async (nextMode: number) => {
-		if (!currentClanId || !currentClan || savingJoinMode || nextMode === joinMode) return;
+		if (!canChangeJoinMode || !currentClanId || !currentClan || savingJoinMode || nextMode === joinMode) return;
 		const prevMode = joinMode;
 		setJoinMode(nextMode);
 		setSavingJoinMode(true);
@@ -43,10 +56,8 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 				clansActions.updateClan({
 					clan_id: currentClanId,
 					request: {
-						banner: currentClan.banner ?? '',
 						clan_name: currentClan.clan_name ?? '',
 						creator_id: currentClan.creator_id ?? '',
-						logo: currentClan.logo ?? '',
 						welcome_channel_id: currentClan.welcome_channel_id ?? '',
 						prevent_anonymous: !!currentClan.prevent_anonymous,
 						join_mode: nextMode
@@ -68,9 +79,12 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 		}
 	};
 
+	const fetchSeqRef = useRef(0);
+
 	const fetchRequests = useCallback(
 		async (nextCursor = '', append = false) => {
 			if (!currentClanId) return;
+			const seq = ++fetchSeqRef.current;
 			if (append) {
 				setLoadingMore(true);
 			} else {
@@ -85,10 +99,12 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 						cursor: nextCursor
 					})
 				).unwrap();
+				if (seq !== fetchSeqRef.current) return;
 				const fetchedItems = res.items ?? [];
 				setItems((prev) => (append ? [...prev, ...fetchedItems] : fetchedItems));
 				setCursor(res.cursor ?? '');
 			} catch (error) {
+				if (seq !== fetchSeqRef.current) return;
 				console.error('Failed to load pending join requests:', error);
 				if (!append) {
 					setFetchError(true);
@@ -104,9 +120,8 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 					);
 				}
 			} finally {
-				if (append) {
+				if (seq === fetchSeqRef.current) {
 					setLoadingMore(false);
-				} else {
 					setLoading(false);
 				}
 			}
@@ -117,6 +132,19 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	useEffect(() => {
 		fetchRequests('', false);
 	}, [fetchRequests]);
+
+	const lastJoinRequestsRef = useRef({ clanId: currentClanId, version: joinRequestsVersion });
+
+	useEffect(() => {
+		if (lastJoinRequestsRef.current.clanId !== currentClanId) {
+			lastJoinRequestsRef.current = { clanId: currentClanId, version: joinRequestsVersion };
+			return;
+		}
+		if (lastJoinRequestsRef.current.version !== joinRequestsVersion) {
+			lastJoinRequestsRef.current.version = joinRequestsVersion;
+			fetchRequests('', false);
+		}
+	}, [currentClanId, fetchRequests, joinRequestsVersion]);
 
 	const handleReview = async (userId: string, approve: boolean) => {
 		if (!currentClanId || !userId || reviewingUserId) return;
@@ -146,6 +174,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 					autoClose: 3000
 				})
 			);
+			fetchRequests('', false);
 		} finally {
 			setReviewingUserId(null);
 		}
@@ -161,12 +190,12 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							joinMode === CLAN_JOIN_MODE_INSTANT
 								? 'border-indigo-500 bg-item-theme'
 								: 'border-theme-primary bg-theme-setting-nav hover:bg-item-theme'
-						} ${savingJoinMode ? 'opacity-60 pointer-events-none' : ''}`}
+						} ${isJoinModeDisabled ? 'opacity-60 pointer-events-none' : ''}`}
 					>
 						<input
 							type="radio"
 							name="clan-join-mode"
-							disabled={savingJoinMode}
+							disabled={isJoinModeDisabled}
 							checked={joinMode === CLAN_JOIN_MODE_INSTANT}
 							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_INSTANT)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
@@ -181,12 +210,12 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							joinMode === CLAN_JOIN_MODE_REQUEST_APPROVAL
 								? 'border-indigo-500 bg-item-theme'
 								: 'border-theme-primary bg-theme-setting-nav hover:bg-item-theme'
-						} ${savingJoinMode ? 'opacity-60 pointer-events-none' : ''}`}
+						} ${isJoinModeDisabled ? 'opacity-60 pointer-events-none' : ''}`}
 					>
 						<input
 							type="radio"
 							name="clan-join-mode"
-							disabled={savingJoinMode}
+							disabled={isJoinModeDisabled}
 							checked={joinMode === CLAN_JOIN_MODE_REQUEST_APPROVAL}
 							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_REQUEST_APPROVAL)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
@@ -197,6 +226,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 						</div>
 					</label>
 				</div>
+				{!canChangeJoinMode && <p className="text-xs text-theme-primary opacity-75">{t('joinMode.adminOnly')}</p>}
 				<p
 					className={
 						isCommunity

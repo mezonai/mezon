@@ -75,7 +75,7 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 				return hasClanPermission;
 			}
 			if (item.id === ItemSetting.JOIN_REQUESTS) {
-				return isClanOwner;
+				return isClanOwner || hasClanPermission;
 			}
 			if (item.id === ItemSetting.VOICE_ACCESS) {
 				return isClanOwner || hasAdminPermission;

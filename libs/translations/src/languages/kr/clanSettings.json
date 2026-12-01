@@ -119,9 +119,10 @@
 		"title": "Join mode",
 		"instantTitle": "Join instantly with invite",
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
-		"requestTitle": "Request to join, owner approves",
-		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"requestTitle": "가입 요청, 소유자 또는 관리자 승인",
+		"requestDesc": "초대 링크가 있는 사용자는 클랜 소유자 또는 관리자의 승인을 기다리는 가입 요청을 보냅니다.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"adminOnly": "클랜 소유자 또는 관리자만 가입 모드를 변경할 수 있습니다."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",

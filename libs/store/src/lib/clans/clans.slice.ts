@@ -36,6 +36,7 @@ import { fetchClanMembersWithStatus, usersClanActions } from '../clanMembers/cla
 import { t } from 'i18next';
 import { toast } from 'react-toastify';
 import { emojiSuggestionSlice } from '../emojiSuggestion/emojiSuggestion.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { eventManagementActions } from '../eventManagement/eventManagement.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClient, ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
@@ -97,6 +98,7 @@ export interface ClansState extends EntityState<ClansEntity, string> {
 
 	cache?: CacheMetadata;
 	checkJoinList: Record<string, true>;
+	joinRequestsVersion: Record<string, number>;
 }
 
 export const clansAdapter = createEntityAdapter<ClansEntity>();
@@ -522,7 +524,7 @@ export const updateClan = createAsyncThunk(
 	}
 );
 
-export const listJoinPending = createAsyncThunk<ListJoinPendingResponse, ListJoinPendingRequest>(
+export const listJoinPending = createAsyncThunk<ListJoinPendingResponse, ListJoinPendingRequest, ThunkConfigWithError>(
 	'clans/listJoinPending',
 	async (request, thunkAPI) => {
 		try {
@@ -530,12 +532,12 @@ export const listJoinPending = createAsyncThunk<ListJoinPendingResponse, ListJoi
 			return await mezon.client.listJoinPending(mezon.session, request);
 		} catch (error) {
 			captureSentryError(error, 'clans/listJoinPending');
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 		}
 	}
 );
 
-export const reviewJoinPending = createAsyncThunk<ReviewJoinPendingResponse, ReviewJoinPendingRequest>(
+export const reviewJoinPending = createAsyncThunk<ReviewJoinPendingResponse, ReviewJoinPendingRequest, ThunkConfigWithError>(
 	'clans/reviewJoinPending',
 	async (request, thunkAPI) => {
 		try {
@@ -543,7 +545,7 @@ export const reviewJoinPending = createAsyncThunk<ReviewJoinPendingResponse, Rev
 			return await mezon.client.reviewJoinPending(mezon.session, request);
 		} catch (error) {
 			captureSentryError(error, 'clans/reviewJoinPending');
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 		}
 	}
 );
@@ -778,7 +780,8 @@ export const initialClansState: ClansState = clansAdapter.getInitialState({
 	invitePeople: false,
 	inviteChannelId: undefined,
 	inviteClanId: undefined,
-	checkJoinList: {}
+	checkJoinList: {},
+	joinRequestsVersion: {}
 });
 
 type UpdateClanBadgeCountPayload = {
@@ -951,6 +954,14 @@ export const clansSlice = createSlice({
 
 		clearJoinList: (state) => {
 			state.checkJoinList = {};
+		},
+		bumpJoinRequestsVersion: (state, action: PayloadAction<string>) => {
+			const clanId = action.payload;
+			if (!isRealClanId(clanId)) return;
+			if (!state.joinRequestsVersion) {
+				state.joinRequestsVersion = {};
+			}
+			state.joinRequestsVersion[clanId] = (state.joinRequestsVersion[clanId] ?? 0) + 1;
 		}
 	},
 	extraReducers: (builder) => {
@@ -1176,3 +1187,8 @@ export const selectCountClanJoined = createSelector(getClansState, (state) => st
 export const seletClanNameById = createSelector([getClansState, (state, clanId: string) => clanId], (state, clanId) => {
 	return selectById(state, clanId)?.clan_name || null;
 });
+
+export const selectJoinRequestsVersion = createSelector(
+	[getClansState, (_state: { [CLANS_FEATURE_KEY]: ClansState }, clanId: string) => clanId],
+	(state, clanId) => state?.joinRequestsVersion?.[clanId] ?? 0
+);

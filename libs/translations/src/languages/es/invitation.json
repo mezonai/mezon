@@ -65,7 +65,7 @@
 			"alreadyMember": "¡Ya eres miembro!"
 		},
 		"requestSentTitle": "Join request sent",
-		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"requestSentDesc": "Tu solicitud para unirte a este clan está esperando la aprobación del propietario del clan o de un administrador.",
 		"close": "Close"
 	}
 }

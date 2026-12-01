@@ -374,7 +374,7 @@
 		"joining": "Joining...",
 		"acceptInvite": "Accept Invite",
 		"requestSentTitle": "Join request sent",
-		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner or an admin.",
 		"backToMezon": "Back to Mezon"
 	},
 	"guide": {

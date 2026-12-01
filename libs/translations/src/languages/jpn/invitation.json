@@ -65,7 +65,7 @@
 			"alreadyMember": "すでにメンバーです!"
 		},
 		"requestSentTitle": "Join request sent",
-		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"requestSentDesc": "このクランへの参加リクエストは、クランオーナーまたは管理者の承認待ちです。",
 		"close": "Close"
 	}
 }

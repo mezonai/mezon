@@ -17,5 +17,5 @@
 		"message": "Спробуйте надіслати інше запрошення!"
 	},
 	"requestSent": "Request Sent",
-	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
+	"requestSentDesc": "Ваш запит на вступ до цього клану очікує схвалення власника клану або адміністратора."
 }
