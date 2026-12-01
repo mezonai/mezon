@@ -70,7 +70,7 @@ import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
-import { MezonNsAudioPipeline } from './Media/mezonNs/MezonNsAudioPipeline';
+import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
 import { ScreenShareFocusContext, SfuScreenShareTile } from './ParticipantTile/SfuScreenShareTile';
@@ -1299,7 +1299,10 @@ export function MezonSfuVoiceRoom({
 			if (noiseSuppressionEnabledRef.current) {
 				dispatch(
 					toastActions.addToast({
-						message: 'Noise suppression could not start. Standard noise suppression is used instead.',
+						message:
+							cause instanceof MezonNsUnsupportedError
+								? 'Mezon noise suppression is not supported by this browser version. Please update your browser. Standard noise suppression is used instead.'
+								: 'Noise suppression could not start. Standard noise suppression is used instead.',
 						type: 'warning',
 						autoClose: 5000
 					})
