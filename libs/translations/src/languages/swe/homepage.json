@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "Ladda Ner Från",
-		"cdnUrl": "CDN Url"
+		"cdnUrl": "CDN Url",
+		"error": "Det gick inte att hämta nedladdningslänken. Kontrollera din anslutning och försök igen."
 	},
 	"header": {
 		"home": "Hem",

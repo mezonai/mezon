@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "Consíguelo en",
-		"cdnUrl": "CDN Url"
+		"cdnUrl": "CDN Url",
+		"error": "No se pudo obtener el enlace de descarga. Comprueba tu conexión e inténtalo de nuevo."
 	},
 	"header": {
 		"home": "Inicio",

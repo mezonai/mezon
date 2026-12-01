@@ -1,29 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import type { SupportedLanguage } from '@mezon/translations';
-import type i18next from 'i18next';
+import './mock/memoryLocalStorage';
 
-let i18n: typeof i18next;
-let supportedLanguages: readonly SupportedLanguage[];
+import i18n, { SUPPORTED_LANGUAGES as supportedLanguages } from '@mezon/translations';
 
 beforeAll(async () => {
-	const store = new Map<string, string>();
-	if (typeof globalThis.localStorage === 'undefined') {
-		Object.defineProperty(globalThis, 'localStorage', {
-			value: {
-				getItem: (key: string) => store.get(key) ?? null,
-				setItem: (key: string, value: string) => {
-					store.set(key, value);
-				},
-				removeItem: (key: string) => {
-					store.delete(key);
-				}
-			},
-			configurable: true
-		});
-	}
-	const mod = await import('@mezon/translations');
-	i18n = mod.default;
-	supportedLanguages = mod.SUPPORTED_LANGUAGES;
 	if (!i18n.isInitialized) {
 		await new Promise<void>((resolve) => {
 			i18n.on('initialized', () => resolve());

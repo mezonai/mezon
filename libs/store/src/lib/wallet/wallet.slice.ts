@@ -3,7 +3,7 @@ import { USER_PRO_PLAN_ITEM_TYPE, USER_PRO_PLAN_MIN_PRICE, USER_PRO_PLAN_PRICE, 
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { safeJSONParse } from 'mezon-js';
-import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof } from 'mmn-client-js';
+import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
 import { selectAllAccount } from '../account/account.slice';
 import { ensureSession, getMezonCtx } from '../helpers';
@@ -24,6 +24,14 @@ export interface WalletState {
 	zkProofs?: IZkProof;
 	ephemeralKeyPair?: IEphemeralKeyPair;
 	isEnabled?: boolean;
+}
+
+function isValidMmnAddress(mmnClient: MmnClient, value: string): boolean {
+	try {
+		return Boolean(mmnClient.validateAddress(value));
+	} catch {
+		return false;
+	}
 }
 
 const fetchWalletDetail = createAsyncThunk('wallet/fetchWalletDetail', async ({ userId }: { userId: string }, thunkAPI) => {
@@ -165,18 +173,32 @@ const sendTransaction = createAsyncThunk(
 			return thunkAPI.rejectWithValue(errMsg);
 		}
 
-		const currentNonce = await mezon.mmnClient.getCurrentNonce(sender, 'pending');
+		const senderAddress = isSendByAddress
+			? isValidMmnAddress(mezon.mmnClient, sender)
+				? sender
+				: mezon.mmnClient.getAddressFromUserId(sender)
+			: undefined;
 
-		if (currentNonce?.error) {
-			const errMsg = safeJSONParse(currentNonce.error)?.message || currentNonce.error;
-			notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
-			return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+		if (isSendByAddress && !isValidMmnAddress(mezon.mmnClient, recipient)) {
+			const errMsg = 'Invalid recipient address';
+			notifyError(errMsg);
+			return thunkAPI.rejectWithValue(errMsg);
 		}
 
 		try {
-			const response = isSendByAddress
+			const currentNonce = senderAddress
+				? await mezon.mmnClient.getCurrentNonceByAddress(senderAddress, 'pending')
+				: await mezon.mmnClient.getCurrentNonce(sender, 'pending');
+
+			if (currentNonce?.error) {
+				const errMsg = safeJSONParse(currentNonce.error)?.message || currentNonce.error;
+				notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+				return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+			}
+
+			const response = senderAddress
 				? await mezon.mmnClient.sendTransactionByAddress({
-						sender: currentNonce.address,
+						sender: senderAddress,
 						recipient,
 						amount: scaledAmount,
 						nonce: currentNonce.nonce + 1,

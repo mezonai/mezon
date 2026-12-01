@@ -129,6 +129,10 @@ export default defineConfig(({ mode }) => {
 					{
 						src: path.join(appRoot, 'src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
+					},
+					{
+						src: path.join(appRoot, 'src/robots.txt').replace(/\\/g, '/'),
+						dest: '.'
 					}
 				],
 				watch: {
