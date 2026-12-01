@@ -848,7 +848,8 @@ export const jumpToMessage = createAsyncThunk(
 
 			if (shouldNavigate) {
 				let channelPath = `/chat/clans/${clanId}/channels/${channelId}`;
-				if (isDMStreamMode(mode) || !isRealClanId(clanId)) {
+				// Only a DM or group lacks a real clan id; inbox items label voice, stream, forum and app channels STREAM_MODE_DM.
+				if (!isRealClanId(clanId)) {
 					channelPath = `/chat/direct/message/${channelId}/${mode}`;
 				}
 				found &&
