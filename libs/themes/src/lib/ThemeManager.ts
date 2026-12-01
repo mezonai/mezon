@@ -64,14 +64,21 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 
 const LIGHT_THEMES = ['light', 'sunrise'];
 
-let currentThemeLink: HTMLLinkElement | null = null;
 let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
 let loadingOverlayOwnerId: number | null = null;
 
 const DEFAULT_THEME = 'purple_haze';
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
+const CHAT_APP_BASE_PATH = '/chat';
+
 export class ThemeManager {
+	private static getThemeStylesheetUrl(cssFile: string): string {
+		const pathname = document.location.pathname;
+		const appBasePath = pathname === CHAT_APP_BASE_PATH || pathname.startsWith(`${CHAT_APP_BASE_PATH}/`) ? `${CHAT_APP_BASE_PATH}/` : '/';
+		return `${appBasePath}${cssFile.replace(/^\/+/, '')}`;
+	}
+
 	static isLightTheme(themeName: string): boolean {
 		return LIGHT_THEMES.includes(themeName);
 	}
@@ -158,9 +165,10 @@ export class ThemeManager {
 
 		let pendingThemeLink: HTMLLinkElement | null = null;
 		try {
+			const stylesheetUrl = this.getThemeStylesheetUrl(theme.cssFile);
 			const link = document.createElement('link');
 			link.rel = 'stylesheet';
-			link.href = theme.cssFile;
+			link.href = stylesheetUrl;
 			link.id = `theme-${themeName}-${requestId}`;
 			pendingThemeLink = link;
 
@@ -168,7 +176,7 @@ export class ThemeManager {
 				const timeoutId = setTimeout(() => {
 					link.onload = null;
 					link.onerror = null;
-					reject(new Error(`Timed out loading theme stylesheet "${theme.cssFile}"`));
+					reject(new Error(`Timed out loading theme stylesheet "${stylesheetUrl}"`));
 				}, THEME_STYLESHEET_TIMEOUT_MS);
 
 				const cleanup = () => {
@@ -184,7 +192,7 @@ export class ThemeManager {
 
 				link.onerror = () => {
 					cleanup();
-					reject(new Error(`Failed to load theme stylesheet "${theme.cssFile}"`));
+					reject(new Error(`Failed to load theme stylesheet "${stylesheetUrl}"`));
 				};
 
 				try {
@@ -206,7 +214,6 @@ export class ThemeManager {
 			existingThemeLinks.forEach((existingLink) => {
 				if (existingLink !== link) existingLink.remove();
 			});
-			currentThemeLink = link;
 
 			return this.getAppearanceType(themeName);
 		} catch (error) {
