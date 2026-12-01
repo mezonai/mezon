@@ -36,6 +36,7 @@ export * from './lib/comunity/comunity.slice';
 export * from './lib/dashboard/dashboard.slice';
 export * from './lib/decorations/decorations.slice';
 export * from './lib/devices/devices.slice';
+export * from './lib/direct/direct.selectors';
 export * from './lib/direct/direct.slice';
 export * from './lib/direct/status.slice';
 export * from './lib/dmcall/audioCall.slice';
