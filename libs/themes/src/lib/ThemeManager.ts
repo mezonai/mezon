@@ -68,6 +68,7 @@ let currentThemeLink: HTMLLinkElement | null = null;
 let loadingOverlay: HTMLDivElement | null = null;
 
 const DEFAULT_THEME = 'purple_haze';
+const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
 export class ThemeManager {
 	static isLightTheme(themeName: string): boolean {
 		return LIGHT_THEMES.includes(themeName);
@@ -149,35 +150,60 @@ export class ThemeManager {
 			this.showLoadingOverlay();
 		}
 
+		let pendingThemeLink: HTMLLinkElement | null = null;
 		try {
-			// Remove all existing theme links
-			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
-			existingThemeLinks.forEach((link) => link.remove());
-
 			const link = document.createElement('link');
 			link.rel = 'stylesheet';
 			link.href = theme.cssFile;
 			link.id = `theme-${themeName}`;
-
-			document.head.appendChild(link);
+			pendingThemeLink = link;
 
 			await new Promise<void>((resolve, reject) => {
+				let timeoutId: ReturnType<typeof setTimeout> | undefined;
+				const cleanup = () => {
+					if (timeoutId !== undefined) clearTimeout(timeoutId);
+					link.onload = null;
+					link.onerror = null;
+				};
+
+				timeoutId = setTimeout(() => {
+					cleanup();
+					reject(new Error(`Timed out loading theme stylesheet "${theme.cssFile}"`));
+				}, THEME_STYLESHEET_TIMEOUT_MS);
+
 				link.onload = () => {
+					cleanup();
 					resolve();
 				};
+
+				link.onerror = () => {
+					cleanup();
+					reject(new Error(`Failed to load theme stylesheet "${theme.cssFile}"`));
+				};
+
+				try {
+					document.head.appendChild(link);
+				} catch (error) {
+					cleanup();
+					reject(error);
+				}
+			});
+
+			localStorage.setItem('current-theme', themeName);
+
+			// Keep the current theme until the replacement has loaded successfully.
+			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
+			existingThemeLinks.forEach((existingLink) => {
+				if (existingLink !== link) existingLink.remove();
 			});
 
 			currentThemeLink = link;
-			localStorage.setItem('current-theme', themeName);
 
 			return this.getAppearanceType(themeName);
 		} catch (error) {
 			console.error(`Failed to load theme "${themeName}":`, error);
 
-			const failedLink = document.getElementById(`theme-${themeName}`);
-			if (failedLink) {
-				failedLink.remove();
-			}
+			pendingThemeLink?.remove();
 
 			if (themeName !== DEFAULT_THEME) {
 				console.log(`Falling back to default theme: ${DEFAULT_THEME}`);
