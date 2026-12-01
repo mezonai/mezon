@@ -19,6 +19,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
+import { selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
 import {
@@ -33,6 +34,7 @@ import {
 	selectAttachmentUploadProgress,
 	selectHasMoreBottomByChannelId,
 	selectHasMoreMessageByChannelId,
+	selectLastMessageViewportByChannelId,
 	selectMessageIsLoadingByChannelId,
 	sendMessage
 } from './messages.slice';
@@ -41,7 +43,7 @@ jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -92,7 +94,7 @@ jest.mock('../cache-metadata', () => ({
 jest.mock('../channels/channelmeta.slice', () => ({
 	channelMetaActions: { setChannelLastSeenTimestamp: (payload: unknown) => ({ type: 'test/lastSeen', payload }) },
 	selectDmLastSentMessage: () => undefined,
-	selectLastSentMessageId: () => undefined
+	selectLastSentMessageId: jest.fn(() => undefined)
 }));
 jest.mock('../channels/channels.slice', () => ({
 	selectShowScrollDownButton: () => false,
@@ -151,6 +153,7 @@ function setup() {
 beforeEach(() => {
 	jest.clearAllMocks();
 	jest.mocked(shouldForceApiCall).mockReturnValue(true);
+	jest.mocked(selectLastSentMessageId).mockReturnValue(undefined);
 	jest.mocked(generatePathAttachments).mockResolvedValue([prepared]);
 	jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
 });
@@ -1674,5 +1677,155 @@ describe('image QR flag', () => {
 		await new Promise(setImmediate);
 		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
 		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('paging back down to messages that arrived while reading history', () => {
+	const args = { clanId: 'clan', channelId: 'channel' };
+	const sequenceOf = (id: string) => Number((BigInt(id) >> BigInt(22)) - BigInt(438845456274));
+	const msg = (n: number) => ({ ...serverReply(n), channel_id: 'channel', timestamp_seconds: n });
+	const page = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(to - i));
+
+	function serve(client: ReturnType<typeof setup>['client'], server: { latest: number }) {
+		client.listChannelMessages.mockImplementation(async (_session, _clan, _channel, cursor, direction, limit = 50) => {
+			if (!cursor || cursor === '0') return { messages: page(server.latest - limit + 1, server.latest) };
+			const sequence = sequenceOf(cursor);
+			if (direction === Direction_Mode.AFTER_TIMESTAMP) return { messages: page(sequence, Math.min(sequence + limit - 1, server.latest)) };
+			if (direction === Direction_Mode.AROUND_TIMESTAMP) return { messages: page(sequence - 2, sequence + 47) };
+			return { messages: page(Math.max(1, sequence - limit), sequence - 1) };
+		});
+	}
+
+	it('reaches the newest message although the channel list still holds an older last message', async () => {
+		const { store, client } = setup();
+		const server = { latest: 1000 };
+		serve(client, server);
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(1000) as any);
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...args, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+		server.latest = 1003;
+		for (const n of [1001, 1002, 1003]) await store.dispatch(addNewMessage({ ...msg(n), isMe: false } as any)).unwrap();
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+			expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1003).id);
+		}
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1003).id);
+	});
+
+	it('does not give a topic the parent channel last message', async () => {
+		const { store, client } = setup();
+		const reply = (n: number) => ({ ...serverReply(n), channel_id: 'topic', topic_id: 'topic', timestamp_seconds: n });
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(5000) as any);
+		client.listChannelMessages.mockResolvedValueOnce({ messages: [reply(2), reply(1)] });
+		await store
+			.dispatch(fetchMessages({ ...args, topicId: 'topic', messageId: reply(3).id, direction: Direction_Mode.BEFORE_TIMESTAMP, noCache: true }))
+			.unwrap();
+		expect(store.getState().messages.lastMessageByChannel.topic?.id).not.toBe(msg(5000).id);
+	});
+
+	it('uses the channel-list last message only when the store has none with an id', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(990) as any);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		store.dispatch(messagesActions.setLastMessage({ channel_id: 'channel' } as any));
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(990).id);
+	});
+
+	it('does not bring back a deleted channel-list last message after healing', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(1001) as any);
+		store.dispatch(messagesActions.setLastMessage({ ...msg(1001), channel_id: 'channel' } as any));
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+	});
+
+	it('shows the latest page on its own when the AFTER window cannot cross a run of deleted rows', async () => {
+		const { store, client } = setup();
+		const exists = (n: number) => (n >= 1 && n <= 100) || (n >= 150 && n <= 500);
+		const rows = (from: number, to: number) =>
+			Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => to - i)
+				.filter(exists)
+				.map(msg);
+		client.listChannelMessages.mockImplementation(async (_session, _clan, _channel, cursor, direction, limit = 50) => {
+			if (!cursor || cursor === '0') return { messages: rows(451, 500) };
+			const sequence = sequenceOf(cursor);
+			if (direction === Direction_Mode.AFTER_TIMESTAMP) return { messages: rows(sequence, sequence + limit - 1) };
+			if (direction === Direction_Mode.AROUND_TIMESTAMP) return { messages: rows(sequence - limit / 2, sequence + limit / 2 - 1) };
+			return { messages: rows(sequence - limit, sequence - 1) };
+		});
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...args, messageId: msg(90).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(100).id);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		const viewport = store.getState().messages.channelViewPortMessageIds.channel;
+		expect(viewport).not.toContain(msg(100).id);
+		expect(viewport.at(-1)).toBe(msg(500).id);
+	});
+
+	it('heals a last message the server no longer has once paging reaches the end', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		store.dispatch(messagesActions.setLastMessage({ ...msg(1001), channel_id: 'channel' } as any));
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(true);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+		const calls = client.listChannelMessages.mock.calls.length;
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).toHaveBeenCalledTimes(calls);
+	});
+
+	function windowWithFailedSend(lastId: string, local: object = { isError: true, isSending: false }) {
+		const { store, client } = setup();
+		const failed = { ...msg(0), id: '7533381954785059356', ...local };
+		[...page(901, 950), failed].forEach((message) => store.dispatch(messagesActions.addOneMessage(message as any)));
+		store.dispatch(
+			messagesActions.setViewportIds({
+				channelId: 'channel',
+				viewportIds: [
+					...page(901, 950)
+						.reverse()
+						.map((m) => m.id),
+					failed.id
+				]
+			})
+		);
+		store.dispatch(messagesActions.setLastMessage({ ...msg(sequenceOf(lastId)), channel_id: 'channel' } as any));
+		return { store, client, failed };
+	}
+
+	it.each([
+		['failed', { isError: true, isSending: false }],
+		['sending', { isSending: true }],
+		['ephemeral', { code: TypeMessage.Ephemeral }]
+	])('pages forward from the newest server row instead of a %s row', async (_kind, local) => {
+		const { store, client } = windowWithFailedSend(msg(1000).id, local);
+		client.listChannelMessages.mockResolvedValueOnce({ messages: page(951, 1000) });
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).toHaveBeenCalledTimes(1);
+		expect(client.listChannelMessages.mock.calls[0][3]).toBe(msg(950).id);
+	});
+
+	it('does not page forward once the last message is shown above a failed send', async () => {
+		const { store, client } = windowWithFailedSend(msg(949).id);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).not.toHaveBeenCalled();
+	});
+
+	it('marks the newest server row as seen instead of a failed send', () => {
+		const { store } = windowWithFailedSend(msg(950).id);
+		expect(selectLastMessageViewportByChannelId(store.getState() as any, 'channel')?.id).toBe(msg(950).id);
 	});
 });

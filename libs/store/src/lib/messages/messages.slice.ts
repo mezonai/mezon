@@ -392,6 +392,15 @@ function isOlderMessageId(a?: string, b?: string) {
 	}
 }
 
+// Sending, failed and ephemeral rows carry a client id that the server cannot page from.
+function lastServerMessageId(ids: string[], entities?: Record<string, MessagesEntity | undefined>) {
+	for (let i = ids.length - 1; i >= 0; i--) {
+		const message = entities?.[ids[i]];
+		if (!message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral) return ids[i];
+	}
+	return undefined;
+}
+
 const MESSAGE_ID_SEQUENCE_SHIFT = BigInt(22);
 // mezon-api initializes topic counters with constant.BASE_SEED_GID in createSdTopic.
 const TOPIC_MESSAGE_SEQUENCE_BASE = 438845456274;
@@ -526,8 +535,12 @@ export const fetchMessages = createAsyncThunk(
 				};
 			}
 
+			let fetchedLatestPage = !messageId;
+			// An AFTER page includes its cursor, so nothing newer means the remembered last message is gone.
+			const nothingNewer =
+				direction === Direction_Mode.AFTER_TIMESTAMP && !response.messages?.some((message) => isOlderMessageId(messageId, message.id));
 			// Fallback
-			if (!topicId && messageId && (!response.messages || response.messages.length === 0)) {
+			if (!topicId && messageId && (!response.messages || response.messages.length === 0 || nothingNewer)) {
 				console.error('FALLBACK GET MESSAGES', { clanId, channelId, messageId });
 				response = await fetchMessagesCached(
 					thunkAPI.getState as () => RootState,
@@ -540,6 +553,7 @@ export const fetchMessages = createAsyncThunk(
 					true,
 					thunkAPI.dispatch as AppDispatch
 				);
+				fetchedLatestPage = true;
 			}
 
 			const fromCache = response.fromCache || false;
@@ -549,12 +563,22 @@ export const fetchMessages = createAsyncThunk(
 					messages: []
 				};
 			}
-			const lastSentState = !isRealClanId(clanId) ? selectDmLastSentMessage(state, channelId) : selectLastSentMessageId(state, channelId);
+			const isClanChannel = isRealClanId(clanId);
+			const liveHeader = state.messages.lastMessageByChannel[chlId] as ApiChannelMessageHeader | undefined;
+			const liveLastMessage = liveHeader?.id ? liveHeader : undefined;
+			// Clan channel meta is a channel-list snapshot that neither new nor deleted messages update, and a topic
+			// has none, so it only fills a missing header.
+			const lastSentState = !isClanChannel
+				? selectDmLastSentMessage(state, channelId)
+				: topicId
+					? undefined
+					: selectLastSentMessageId(state, channelId);
 
-			let lastSentMessage = lastSentState || (state.messages.lastMessageByChannel[chlId] as ApiChannelMessageHeader);
+			let lastSentMessage = isClanChannel ? liveLastMessage || lastSentState : lastSentState || liveHeader;
 
 			if (!fromCache) {
-				const newestInBatch = !messageId ? response.messages?.[0] : undefined;
+				// The fallback page is the latest one, so its newest row also heals a tail the server no longer has.
+				const newestInBatch = fetchedLatestPage ? response.messages?.[0] : undefined;
 				lastSentMessage =
 					(response.last_sent_message as ApiChannelMessageHeader) ||
 					(newestInBatch
@@ -647,6 +671,14 @@ export const fetchMessages = createAsyncThunk(
 				);
 			}
 
+			// The AFTER window spans 50 sequence numbers; past a longer run of deleted rows the latest page does not
+			// connect to the cursor, so show it on its own instead of splicing it onto the current window.
+			const fallbackSkipsGap =
+				fetchedLatestPage &&
+				!!messageId &&
+				direction === Direction_Mode.AFTER_TIMESTAMP &&
+				!response.messages.some((message) => message.id === messageId);
+
 			// More messages arrived than one page holds: start over from the latest page instead of leaving a gap.
 			const latestPageSkipsCache =
 				!messageId &&
@@ -662,7 +694,7 @@ export const fetchMessages = createAsyncThunk(
 				isClearMessage,
 				viewingOlder,
 				foundE2ee,
-				toPresent: toPresent || latestPageSkipsCache
+				toPresent: toPresent || latestPageSkipsCache || fallbackSkipsGap
 			};
 		} catch (error) {
 			captureSentryError(error, 'messages/fetchMessages');
@@ -734,8 +766,9 @@ export const loadMoreMessage = createAsyncThunk(
 				);
 			} else {
 				const lastChannelMessageId = selectLatestMessageId(getMessagesRootState(thunkAPI), chlId);
-				const firstScrollMessageId = selectLastLoadedMessageIdByChannelId(chlId)(getMessagesRootState(thunkAPI));
-				if (!lastChannelMessageId || !firstScrollMessageId || lastChannelMessageId === firstScrollMessageId) {
+				const viewportIds = state.channelViewPortMessageIds[chlId] || [];
+				const firstScrollMessageId = lastServerMessageId(viewportIds, state.channelMessages[chlId]?.entities);
+				if (!lastChannelMessageId || !firstScrollMessageId || viewportIds.includes(lastChannelMessageId)) {
 					return;
 				}
 
@@ -3287,11 +3320,14 @@ export const selectLastSentMessageStateByChannelId = createSelector(
 export const selectLastMessageViewportByChannelId = createSelector(
 	[selectMessagesByChannel, selectViewportIdsByChannelId],
 	(channelMessages, ids) => {
-		if (!channelMessages) return null;
+		if (!channelMessages || !ids?.length) return null;
 		const { entities } = channelMessages;
-		const lastId = ids?.at(-1);
-		if (!lastId) return null;
-		return entities[lastId];
+		// A failed send keeps its client id; the newest server row is the one to mark as seen.
+		for (let i = ids.length - 1; i >= 0; i--) {
+			const message = entities[ids[i]];
+			if (!message?.isError) return message;
+		}
+		return null;
 	}
 );
 
