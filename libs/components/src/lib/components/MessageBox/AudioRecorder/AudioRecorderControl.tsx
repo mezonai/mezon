@@ -1,199 +1,183 @@
 import { useChatSending, useCurrentInbox } from '@mezon/core';
 import { referencesActions } from '@mezon/store';
 import { handleUploadFile, useMezon } from '@mezon/transport';
-import { blobToFile, getChannelMode, processFilesForAttachment, reportMediaAccessError } from '@mezon/utils';
-import type { ApiChannelDescription, ApiMessageAttachment } from 'mezon-js';
+import { blobToFile, getChannelMode, processFilesForAttachment, reportMediaAccessError, revokePreSendAttachmentUrls } from '@mezon/utils';
+import type { ApiChannelDescription } from 'mezon-js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { AudioRecorderUI } from './AudioRecorderUI';
+import type { AudioRecording } from './audioRecording';
+import { createAudioRecording } from './audioRecording';
 
 type AudioRecorderProps = {
 	onSendRecord: () => void;
 	outerRecording: boolean;
 };
 
+type RecordingSession = {
+	capture?: AudioRecording;
+	timer?: ReturnType<typeof setInterval>;
+	cancelled: boolean;
+	stopping: boolean;
+	action: 'attach' | 'send';
+};
+
+function clearRecordingTimer(session: RecordingSession) {
+	clearInterval(session.timer);
+	session.timer = undefined;
+}
+
+function cancelSession(session: RecordingSession) {
+	session.cancelled = true;
+	clearRecordingTimer(session);
+	session.capture?.cancel();
+}
+
 const AudioRecorderControl: React.FC<AudioRecorderProps> = React.memo(({ onSendRecord, outerRecording }) => {
-	const [isRecording, setIsRecording] = useState(true);
+	const [isRecording, setIsRecording] = useState(false);
 	const [audioUrl, setAudioUrl] = useState('');
+	const audioUrlRef = useRef('');
 	const [seconds, setSeconds] = useState(0);
-	const [audioList, setAudioList] = useState<ApiMessageAttachment[]>([]);
-	const [isStopping, setIsStopping] = useState(false);
-	const recorderRef = useRef<MediaRecorder | null>(null);
-	const chunksRef = useRef<BlobPart[]>([]);
-	const timerRef = useRef<NodeJS.Timeout | null>(null);
-	const streamRef = useRef<MediaStream | null>(null);
+	const activeSessionRef = useRef<RecordingSession | null>(null);
+	const sessionsRef = useRef(new Set<RecordingSession>());
+	const requestedRecordingRef = useRef(false);
 	const { sessionRef, clientRef } = useMezon();
 	const currentInbox = useCurrentInbox();
+	const channelId = currentInbox?.id;
+	const recordingChannelRef = useRef(channelId);
 	const dispatch = useDispatch();
 	const { sendMessage } = useChatSending({
 		channelOrDirect: currentInbox as ApiChannelDescription,
 		mode: getChannelMode(currentInbox?.type as number)
 	});
 
-	const startRecording = useCallback(async () => {
-		try {
-			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-			streamRef.current = stream;
-
-			const recorder = new MediaRecorder(stream);
-			recorderRef.current = recorder;
-
-			recorder.ondataavailable = (e) => {
-				chunksRef.current.push(e.data);
-			};
-
-			recorder.onstop = () => {
-				const blob = new Blob(chunksRef.current, { type: 'audio/mp3; codecs=opus' });
-				const audioUrl = URL.createObjectURL(blob);
-				setAudioUrl(audioUrl);
-				setIsStopping(true);
-				generateAudioList();
-			};
-
-			recorder.start();
-			setIsRecording(true);
-			setSeconds(0);
-			timerRef.current = setInterval(() => setSeconds((prev) => prev + 1), 1000);
-		} catch (err) {
-			reportMediaAccessError('microphone', err);
-			console.error('Không thể truy cập microphone:', err);
-		}
+	const updateAudioUrl = useCallback((blob?: Blob) => {
+		if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+		audioUrlRef.current = blob ? URL.createObjectURL(blob) : '';
+		setAudioUrl(audioUrlRef.current);
 	}, []);
 
-	const stopRecording = useCallback(async () => {
-		if (!isRecording || !recorderRef.current) return;
+	const completeSession = useCallback(
+		(session: RecordingSession) => {
+			clearRecordingTimer(session);
+			sessionsRef.current.delete(session);
+			if (activeSessionRef.current !== session) return;
+			activeSessionRef.current = null;
+			updateAudioUrl();
+			setSeconds(0);
+			setIsRecording(false);
+			onSendRecord();
+		},
+		[onSendRecord, updateAudioUrl]
+	);
 
-		recorderRef.current.stop();
-		setIsRecording(false);
-		if (timerRef.current) clearInterval(timerRef.current);
-
-		if (streamRef.current) {
-			streamRef.current.getTracks().forEach((track) => track.stop());
-		}
-
-		recorderRef.current.onstop = async () => {
-			if (chunksRef.current.length === 0) {
-				console.error('No audio data available');
+	const startRecording = useCallback(async () => {
+		const session: RecordingSession = { cancelled: false, stopping: false, action: 'attach' };
+		activeSessionRef.current = session;
+		sessionsRef.current.add(session);
+		updateAudioUrl();
+		setSeconds(0);
+		let stream: MediaStream | undefined;
+		try {
+			stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			if (session.cancelled) {
+				stream.getTracks().forEach((track) => track.stop());
 				return;
 			}
+			const capture = createAudioRecording(stream);
+			session.capture = capture;
+			setIsRecording(true);
+			session.timer = setInterval(() => setSeconds((prev) => prev + 1), 1000);
 
-			const blob = new Blob(chunksRef.current, { type: 'audio/mp3; codecs=opus' });
-			const convertedFile = blobToFile(blob);
-			const filesArray = Array.from([convertedFile]);
-			const updatedFiles = await processFilesForAttachment(filesArray);
-			dispatch(
-				referencesActions.setAtachmentAfterUpload({
-					channelId: currentInbox?.id as string,
-					files: updatedFiles
-				})
-			);
-		};
-	}, [currentInbox?.id, dispatch, isRecording]);
+			const blob = await capture.result;
+			session.stopping = true;
+			clearRecordingTimer(session);
+			if (session.cancelled || !blob) return;
+			if (activeSessionRef.current === session) {
+				setIsRecording(false);
+				updateAudioUrl(blob);
+			}
 
+			const file = blobToFile(blob);
+			if (session.action === 'send') {
+				const client = clientRef.current;
+				const authSession = sessionRef.current;
+				if (!client || !authSession) return;
+				const attachment = await handleUploadFile(client, authSession, file.name, file, undefined, channelId);
+				if (!session.cancelled) await sendMessage({}, [], [attachment]);
+			} else {
+				const files = await processFilesForAttachment([file]);
+				if (session.cancelled) {
+					files.forEach((attachment) => revokePreSendAttachmentUrls(attachment));
+					return;
+				}
+				dispatch(referencesActions.setAtachmentAfterUpload({ channelId: channelId as string, files }));
+			}
+		} catch (error) {
+			if (!session.cancelled) {
+				if (!session.capture) reportMediaAccessError('microphone', error);
+				console.error('Unable to record or send audio:', error);
+			}
+			stream?.getTracks().forEach((track) => track.stop());
+		} finally {
+			completeSession(session);
+		}
+	}, [channelId, clientRef, sessionRef, dispatch, sendMessage, completeSession, updateAudioUrl]);
+
+	const finishRecording = useCallback(
+		(action: RecordingSession['action']) => {
+			const session = activeSessionRef.current;
+			if (!session || session.stopping) return;
+			session.stopping = true;
+			session.action = action;
+			clearRecordingTimer(session);
+			setIsRecording(false);
+			if (session.capture) {
+				session.capture.stop();
+			} else {
+				// Releasing the button before microphone permission resolves must not start a recording later.
+				cancelSession(session);
+				completeSession(session);
+			}
+		},
+		[completeSession]
+	);
+	const stopRecording = useCallback(() => finishRecording('attach'), [finishRecording]);
+	const sendRecording = useCallback(() => finishRecording('send'), [finishRecording]);
 	const resetRecording = useCallback(() => {
-		// Revoke blob URL
-		if (audioUrl) {
-			URL.revokeObjectURL(audioUrl);
-		}
+		const session = activeSessionRef.current;
+		if (!session) return;
+		cancelSession(session);
+		completeSession(session);
+	}, [completeSession]);
 
-		setAudioUrl('');
-		setSeconds(0);
-		setIsStopping(false);
+	useEffect(() => {
+		const sessions = sessionsRef.current;
+		updateAudioUrl();
 		setIsRecording(false);
-		if (timerRef.current) clearInterval(timerRef.current);
-		if (streamRef.current) {
-			streamRef.current.getTracks().forEach((track) => track.stop());
-		}
-		streamRef.current = null;
-		recorderRef.current = null;
-		// Clear chunks
-		chunksRef.current = [];
-		onSendRecord();
-	}, [audioUrl, onSendRecord]);
+		setSeconds(0);
+		return () => {
+			activeSessionRef.current = null;
+			requestedRecordingRef.current = false;
+			sessions.forEach(cancelSession);
+			sessions.clear();
+			if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+			audioUrlRef.current = '';
+		};
+	}, [channelId, updateAudioUrl]);
 
-	const generateAudioList = useCallback(async () => {
-		const blob = new Blob(chunksRef.current, { type: 'audio/mp3; codecs=opus' });
-
-		const client = clientRef.current;
-		const session = sessionRef.current;
-		if (!client || !session) return;
-
-		const timestamp = new Date().getTime();
-		const fileUploaded = await handleUploadFile(
-			client,
-			session,
-			`${currentInbox?.id}${timestamp}voice_record.mp3`,
-			blobToFile(blob),
-			undefined,
-			currentInbox?.id
-		);
-
-		const attachmentsArray = [fileUploaded];
-		setAudioList(attachmentsArray);
-
-		return attachmentsArray;
-	}, [clientRef, sessionRef, currentInbox]);
-
-	const sendRecording = useCallback(async () => {
-		if (isStopping) {
-			await sendMessage({}, [], [...audioList]);
-			resetRecording();
-			onSendRecord();
-
+	useEffect(() => {
+		if (recordingChannelRef.current !== channelId) {
+			recordingChannelRef.current = channelId;
+			requestedRecordingRef.current = outerRecording;
+			if (outerRecording) onSendRecord();
 			return;
 		}
-
-		if (recorderRef.current) {
-			recorderRef.current.stop();
-			recorderRef.current.onstop = async () => {
-				const attachmentsArray = await generateAudioList();
-				if (!attachmentsArray) return;
-
-				await sendMessage({}, [], [...attachmentsArray]);
-
-				resetRecording();
-				onSendRecord();
-			};
-		} else if (audioUrl) {
-			resetRecording();
-		}
-	}, [audioUrl, audioList, isStopping, generateAudioList, sendMessage, resetRecording, onSendRecord]);
-
-	useEffect(() => {
-		if (outerRecording) {
-			startRecording();
-			return () => {
-				if (audioUrl) {
-					URL.revokeObjectURL(audioUrl);
-				}
-			};
-		}
-		stopRecording();
-		resetRecording();
-	}, [outerRecording]);
-
-	useEffect(() => {
-		return () => {
-			if (timerRef.current) {
-				clearInterval(timerRef.current);
-				timerRef.current = null;
-			}
-			if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-				try {
-					recorderRef.current.stop();
-				} catch {
-					// Continue releasing the media tracks even if stopping the recorder fails.
-				}
-			}
-			if (streamRef.current) {
-				streamRef.current.getTracks().forEach((track) => track.stop());
-				streamRef.current = null;
-			}
-			if (audioUrl) {
-				URL.revokeObjectURL(audioUrl);
-			}
-		};
-	}, []);
+		if (requestedRecordingRef.current === outerRecording) return;
+		requestedRecordingRef.current = outerRecording;
+		if (outerRecording) void startRecording();
+		else stopRecording();
+	}, [channelId, onSendRecord, outerRecording, startRecording, stopRecording]);
 
 	return (
 		<div className="hidden">
