@@ -2,6 +2,7 @@ import type { MentionDataProps } from '@mezon/utils';
 import { escapeInlineStyles, escapeMatchedInlineStyles, sanitizeMessageHtml } from '@mezon/utils';
 import { ApiMessageEntityTypes, ENTITY_CLASS_BY_NODE_NAME } from '../parseHtmlAsFormattedText';
 import cleanDocsHtml from './cleanDocsHtml';
+import renderText from './renderText';
 
 const STYLE_TAG_REGEX = /<style>(.*?)<\/style>/gs;
 
@@ -17,8 +18,16 @@ export function rememberComposerCopy() {
 	lastComposerCopy = normalizeClipboardText(window.getSelection()?.toString() || '');
 }
 
+export function forgetComposerCopy() {
+	lastComposerCopy = '';
+}
+
+export function isComposerCopy(text: string): boolean {
+	return !!lastComposerCopy && normalizeClipboardText(text) === lastComposerCopy;
+}
+
 export function shouldKeepPastedText(input: HTMLElement | null, text: string): boolean {
-	if (lastComposerCopy && normalizeClipboardText(text) === lastComposerCopy) {
+	if (isComposerCopy(text)) {
 		return true;
 	}
 	const selection = window.getSelection();
@@ -53,16 +62,19 @@ export function preparePastedHtml(html: string, escapeText = false) {
 			node.remove();
 			return;
 		}
+		if (node.dataset.ignoreOnPaste) {
+			node.remove();
+			return;
+		}
 		node.removeAttribute('style');
 		if (node.tagName === 'BR') node.replaceWith(document.createElement('br'));
 		if (node.tagName === 'P') node.appendChild(document.createTextNode('\n'));
 		if (node.tagName === 'IMG' && !node.dataset.entityType) node.replaceWith(node.getAttribute('alt') || '');
-		if (node.dataset.ignoreOnPaste) node.remove();
 
 		if (ENTITY_CLASS_BY_NODE_NAME[node.tagName]) {
 			node.setAttribute('data-entity-type', ENTITY_CLASS_BY_NODE_NAME[node.tagName]);
 		}
-		if (!node.dataset.entityType && node.textContent === node.innerText) node.replaceWith(node.textContent);
+		if (!node.dataset.entityType && node.textContent === node.innerText) node.replaceWith(...Array.from(node.childNodes));
 		if (node.dataset.alt) node.setAttribute('alt', node.dataset.alt);
 		switch (node.dataset.entityType) {
 			case ApiMessageEntityTypes.MentionName:
@@ -193,7 +205,50 @@ function getPasteLinkUrl(href: string | null): string {
 	}
 }
 
-export function convertPastedHtmlToMarkdown(html: string): string {
+const PASTE_ENTITY_PLACEHOLDER = /\uE000(\d+)\uE001/g;
+
+function getPastedImageSizes(node: HTMLElement): number[] {
+	return ['width', 'height'].flatMap((size) => {
+		const value = node.getAttribute(size) ?? node.style.getPropertyValue(size);
+		const match = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/i.exec(value || '');
+		return match ? [Number(match[1])] : [];
+	});
+}
+
+function getPastedEntityHtml(node: HTMLElement): string {
+	const type = node.dataset.documentId ? ApiMessageEntityTypes.CustomEmoji : node.dataset.entityType;
+	const text = (node.dataset.alt || node.getAttribute('alt') || node.textContent || '').trim();
+	const id =
+		type === ApiMessageEntityTypes.CustomEmoji
+			? node.dataset.documentId
+			: type === ApiMessageEntityTypes.Hashtag
+				? node.dataset.id || node.dataset.userId
+				: type === ApiMessageEntityTypes.MentionName || type === ApiMessageEntityTypes.MentionRole
+					? node.dataset.userId
+					: '';
+	if (!id || !text) {
+		return '';
+	}
+	const isEmoji = type === ApiMessageEntityTypes.CustomEmoji;
+	const isHashtag = type === ApiMessageEntityTypes.Hashtag;
+	const element = document.createElement(isEmoji ? 'span' : 'a');
+	element.className = isEmoji ? 'text-entity-emoji' : `text-entity-link ${isHashtag ? 'hashtag' : 'mention'}`;
+	element.dataset.entityType = type;
+	element.setAttribute(isEmoji ? 'data-document-id' : isHashtag ? 'data-id' : 'data-user-id', id);
+	element.setAttribute('contenteditable', 'false');
+	element.setAttribute('dir', 'auto');
+	element.textContent = isHashtag && !text.startsWith('#') ? `#${text}` : text;
+	return element.outerHTML;
+}
+
+export function renderPastedMarkdown(markdown: string, entities: string[] = []): string {
+	return (renderText(markdown, ['escape_html', 'br_html']) as string[])
+		.join('')
+		.replace(/\u200b+/g, '\u200b')
+		.replace(PASTE_ENTITY_PLACEHOLDER, (match, index) => entities[Number(index)] ?? match);
+}
+
+export function convertPastedHtmlToMarkdown(html: string, entities?: string[]): string {
 	let formatted = false;
 
 	const pushText = (tokens: PasteToken[], text: string, marker: string, verbatim: boolean) => {
@@ -221,7 +276,13 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 			pushText(tokens, ctx.code ? text : escapeInlineStyles(text), marker, ctx.keep);
 			return;
 		}
-		if (!(node instanceof HTMLElement) || PASTE_SKIP_TAGS.has(node.tagName)) {
+		if (!(node instanceof HTMLElement) || PASTE_SKIP_TAGS.has(node.tagName) || node.dataset.ignoreOnPaste) {
+			return;
+		}
+		const entityHtml = entities && !ctx.code ? getPastedEntityHtml(node) : '';
+		if (entities && entityHtml) {
+			pushText(tokens, `\uE000${entities.push(entityHtml) - 1}\uE001`, marker, false);
+			formatted = true;
 			return;
 		}
 
@@ -232,8 +293,8 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 		}
 		if (tag === 'IMG') {
 			const alt = node.getAttribute('alt') || '';
-			const src = getPasteLinkUrl(node.getAttribute('src'));
-			const sizes = ['width', 'height'].filter((size) => node.hasAttribute(size)).map((size) => Number(node.getAttribute(size)));
+			const src = getPasteLinkUrl(node.dataset.mdSrc || node.getAttribute('src'));
+			const sizes = getPastedImageSizes(node);
 			const isPixel = sizes.some((size) => size <= 2);
 			const isIcon = /^:[\w+-]+:$/.test(alt) || sizes.some((size) => size <= 32);
 			if (alt && ((isIcon && !isPixel) || !/[\p{L}\p{N}\s]/u.test(alt))) {
@@ -258,6 +319,7 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 		}
 
 		const { fontWeight, fontStyle, fontFamily, whiteSpace, textDecorationLine } = node.style;
+		const isInlineRendered = /^inline/.test(node.style.display) || node.classList.contains('inline');
 		const isCodeBlock =
 			!ctx.code && (tag === 'PRE' || (PASTE_BLOCK_TAGS.has(tag) && /monospace/i.test(fontFamily) && /^pre|break-spaces/.test(whiteSpace)));
 		const isInlineCode = !ctx.code && !isCodeBlock && PASTE_CODE_TAGS.has(tag);
@@ -273,6 +335,15 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 			keep: tag === 'PRE' || (whiteSpace ? /^pre|break-spaces/.test(whiteSpace) : ctx.keep)
 		};
 		const walkChildren = (target: PasteToken[]) => node.childNodes.forEach((child) => walk(child, next, target));
+
+		if (node.dataset.mdPrefix !== undefined && !ctx.code) {
+			const inner: PasteToken[] = [];
+			walkChildren(inner);
+			const content = joinPasteTokens(inner).replace(/\s*\n\s*/g, ' ');
+			tokens.push('break', { text: node.dataset.mdPrefix + content, marker: '', verbatim: true }, 'break');
+			formatted = true;
+			return;
+		}
 
 		if (isCodeBlock || isInlineCode) {
 			const inner: PasteToken[] = [];
@@ -299,6 +370,10 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 				pushText(tokens, /^https?:\/\//i.test(label) ? label : href, '', false);
 				return;
 			}
+			if (href && !label && node.querySelector('img')) {
+				node.childNodes.forEach((child) => walk(child, { ...next, link: false }, tokens));
+				return;
+			}
 			const isNamed = !/[[\]]/.test(label);
 			if (href && label && isNamed) {
 				pushText(tokens, '[', '', false);
@@ -317,7 +392,10 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 			const unstyled = inner.map((token) => (typeof token === 'object' ? { ...token, marker: '' } : token));
 			const text = joinPasteTokens(unstyled).replace(/\s*\n\s*/g, ' ');
 			if (text) {
-				tokens.push('break', { text: `${'#'.repeat(Number(tag[1]))} ${text}`, marker: '', verbatim: true }, 'break');
+				tokens.push('break', { text: `${'#'.repeat(Number(tag[1]))} ${text}`, marker: '', verbatim: true });
+				if (!isInlineRendered) {
+					tokens.push('break');
+				}
 				formatted = true;
 			}
 			return;
@@ -370,7 +448,7 @@ export function convertPastedHtmlToMarkdown(html: string): string {
 		if ((tag === 'TD' || tag === 'TH') && node.previousElementSibling) {
 			pushText(tokens, '\t', '', true);
 		}
-		const isBlock = PASTE_BLOCK_TAGS.has(tag);
+		const isBlock = PASTE_BLOCK_TAGS.has(tag) && !isInlineRendered;
 		if (isBlock && node.textContent?.includes('\u00a0') && !node.textContent.trim()) {
 			tokens.push('break', 'newline');
 			return;
@@ -402,15 +480,22 @@ const normalizeMentionName = (name: string) => name.trim().replace(/^@/, '').nor
 export const clearMentionReplacer = (html: string, users: MentionDataProps[] = []) => {
 	const doc = new DOMParser().parseFromString(html, 'text/html');
 
-	doc.querySelectorAll('a[data-entity-type="MessageEntityMentionName"][data-user-id]').forEach((element) => {
+	doc.querySelectorAll(
+		'a[data-entity-type="MessageEntityMentionName"][data-user-id], a[data-entity-type="MessageEntityMentionRole"][data-user-id]'
+	).forEach((element) => {
 		const userId = element.getAttribute('data-user-id');
-		const pastedName = normalizeMentionName(element.textContent ?? '');
 		const matchedUser = users.find((user) => String(user.id) === userId);
-		const knownNames = [matchedUser?.clanNick, matchedUser?.displayName, matchedUser?.username].filter((name): name is string => !!name?.trim());
-		const shouldKeepMention = knownNames.some((name) => pastedName === normalizeMentionName(name));
-
-		if (!shouldKeepMention) {
+		if (!matchedUser) {
 			element.replaceWith(doc.createTextNode(element.textContent ?? ''));
+			return;
+		}
+		const pastedName = normalizeMentionName(element.textContent ?? '');
+		const knownNames = [matchedUser.display, matchedUser.clanNick, matchedUser.displayName, matchedUser.username].filter(
+			(name): name is string => !!name?.trim()
+		);
+		if (knownNames.length && !knownNames.some((name) => pastedName === normalizeMentionName(name))) {
+			const currentName = knownNames[0].trim();
+			element.textContent = currentName.startsWith('@') ? currentName : `@${currentName}`;
 		}
 	});
 

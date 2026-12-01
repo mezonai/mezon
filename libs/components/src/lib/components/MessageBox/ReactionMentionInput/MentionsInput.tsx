@@ -18,8 +18,16 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MentionData, MentionProps, MentionState } from './Mention';
 import parseHtmlAsFormattedText from './parseHtmlAsFormattedText';
-import { clearMentionReplacer, convertPastedHtmlToMarkdown, preparePastedHtml, rememberComposerCopy, shouldKeepPastedText } from './utils/cleanHtml';
-import renderText from './utils/renderText';
+import {
+	clearMentionReplacer,
+	convertPastedHtmlToMarkdown,
+	forgetComposerCopy,
+	isComposerCopy,
+	preparePastedHtml,
+	rememberComposerCopy,
+	renderPastedMarkdown,
+	shouldKeepPastedText
+} from './utils/cleanHtml';
 
 const escapeMentionText = (value: string): string => {
 	if (value == null) return '';
@@ -411,6 +419,16 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				}
 			}
 		}, [value]);
+
+		useEffect(() => {
+			const forget = () => forgetComposerCopy();
+			document.addEventListener('copy', forget, true);
+			document.addEventListener('cut', forget, true);
+			return () => {
+				document.removeEventListener('copy', forget, true);
+				document.removeEventListener('cut', forget, true);
+			};
+		}, []);
 
 		useEffect(() => {
 			setActiveMentionContext(null);
@@ -998,25 +1016,18 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 
 				let contentToInsert: string;
 
-				if (containsMentionEntities && htmlContent) {
-					const cleanedHtml = preparePastedHtml(htmlContent, !keepLiteral);
-					contentToInsert = clearMentionReplacer(cleanedHtml, mentionUsers);
-				} else if (htmlContent) {
-					contentToInsert = (
-						renderText((!keepLiteral && convertPastedHtmlToMarkdown(htmlContent)) || toPlainMarkdown(plainText || ''), [
-							'escape_html',
-							'br_html'
-						]) as string[]
-					)
-						.join('')
-						.replace(/\u200b+/g, '\u200b');
+				if (containsMentionEntities && keepLiteral && isComposerCopy(plainText)) {
+					contentToInsert = clearMentionReplacer(preparePastedHtml(htmlContent, false), mentionUsers);
 				} else {
-					if (!plainText) {
+					const entities: string[] = [];
+					const markdown = (htmlContent && !keepLiteral && convertPastedHtmlToMarkdown(htmlContent, entities)) || '';
+					if (!markdown && !plainText) {
 						return;
 					}
-					contentToInsert = (renderText(toPlainMarkdown(plainText), ['escape_html', 'br_html']) as string[])
-						.join('')
-						.replace(/\u200b+/g, '\u200b');
+					contentToInsert = renderPastedMarkdown(markdown || toPlainMarkdown(plainText), entities);
+					if (entities.length) {
+						contentToInsert = clearMentionReplacer(contentToInsert, mentionUsers);
+					}
 				}
 
 				insertHtmlInSelection(contentToInsert);
@@ -1044,14 +1055,14 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 
 					inputRef.current.focus();
 					const keepLiteral = shouldKeepPastedText(inputRef.current, plainText);
+					const entities: string[] = [];
 					const clipboardText =
-						(clipboardItem && !keepLiteral && convertPastedHtmlToMarkdown(await readClipboard('text/html'))) ||
+						(clipboardItem && !keepLiteral && convertPastedHtmlToMarkdown(await readClipboard('text/html'), entities)) ||
 						(keepLiteral ? plainText : escapeMatchedInlineStyles(plainText));
 					if (!clipboardText) return;
 
-					const contentToInsert = (renderText(clipboardText, ['escape_html', 'br_html']) as string[])
-						.join('')
-						.replace(/\u200b+/g, '\u200b');
+					const renderedContent = renderPastedMarkdown(clipboardText, entities);
+					const contentToInsert = entities.length ? clearMentionReplacer(renderedContent, mentionUsers) : renderedContent;
 
 					insertHtmlInSelection(contentToInsert);
 					inputRef.current.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1064,7 +1075,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					console.error('Failed to paste from clipboard:', error);
 				}
 			},
-			[disabled, onChange, debouncedDetectMention]
+			[disabled, onChange, debouncedDetectMention, mentionUsers]
 		);
 
 		const handleContextMenu = useCallback(

@@ -87,6 +87,7 @@ const BaseMessageHead = ({
 									loading="lazy"
 									src={createImgproxyUrl(userRolesClan.highestPermissionRoleIcon)}
 									alt=""
+									data-ignore-on-paste="true"
 									className="'w-5 h-5 ml-1"
 								/>
 							)}
