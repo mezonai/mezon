@@ -3,11 +3,13 @@ import {
 	PRESIGN_PENDING_MAX_AGE_SEC,
 	filterExpiredPresignAttachments,
 	getPresignExpiryDelayMs,
+	getPresignMarkersMaxAgeSec,
 	hasActivePresignPendingAttachments,
 	isPresignIngestAttachment,
 	mergePresignFinishContent,
 	parsePresignIngestKeys,
 	shouldHidePresignAttachment,
+	withoutExpiredPresignFinish,
 	withoutPresignMarkers
 } from './presignFinish';
 
@@ -151,4 +153,33 @@ it('drops the markers from forwarded content and keeps the rest', () => {
 	};
 	expect(withoutPresignMarkers(content)).toEqual({ t: 'look', mk: [{ s: 0, e: 4 }] });
 	expect(content.presign_ingest).toEqual(['1846031000000002001_clip']);
+});
+
+describe('withoutExpiredPresignFinish', () => {
+	const photoContent = { t: 'look', presign_finish: [] as string[] };
+	const ingestContent = { t: 'look', presign_finish: [] as string[], presign_ingest: ['1846031000000002001_clip'] };
+
+	it('keeps presign_finish while an upload may still be in flight', () => {
+		expect(withoutExpiredPresignFinish(photoContent, CREATED, CREATED + PRESIGN_PENDING_MAX_AGE_SEC - 1)).toBe(photoContent);
+	});
+
+	it('drops presign_finish once the pending window is over', () => {
+		expect(withoutExpiredPresignFinish(photoContent, CREATED, CREATED + PRESIGN_PENDING_MAX_AGE_SEC)).toEqual({ t: 'look' });
+	});
+
+	it('waits for the ingest window and keeps presign_ingest for the video player', () => {
+		expect(getPresignMarkersMaxAgeSec(ingestContent)).toBe(PRESIGN_INGEST_PENDING_MAX_AGE_SEC);
+		expect(getPresignMarkersMaxAgeSec(photoContent)).toBe(PRESIGN_PENDING_MAX_AGE_SEC);
+		expect(withoutExpiredPresignFinish(ingestContent, CREATED, CREATED + PRESIGN_PENDING_MAX_AGE_SEC)).toBe(ingestContent);
+		expect(withoutExpiredPresignFinish(ingestContent, CREATED, CREATED + PRESIGN_INGEST_PENDING_MAX_AGE_SEC)).toEqual({
+			t: 'look',
+			presign_ingest: ['1846031000000002001_clip']
+		});
+	});
+
+	it('returns the content untouched when there is nothing to drop or the age is unknown', () => {
+		const ingestOnly = { t: 'look', presign_ingest: ['1846031000000002001_clip'] };
+		expect(withoutExpiredPresignFinish(ingestOnly, CREATED, CREATED + PRESIGN_INGEST_PENDING_MAX_AGE_SEC)).toBe(ingestOnly);
+		expect(withoutExpiredPresignFinish(photoContent, undefined, CREATED + PRESIGN_INGEST_PENDING_MAX_AGE_SEC)).toBe(photoContent);
+	});
 });
