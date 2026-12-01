@@ -3577,7 +3577,7 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav">
+				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
 						<strong className="text-base">{channelLabel || roomId}</strong>
