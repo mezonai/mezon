@@ -213,8 +213,8 @@ export const fetchChannelMembersPresence = createAsyncThunk(
 				const isMobile = joinUser.is_mobile;
 				const channelId = channelPresence.channel_id;
 				const state = thunkAPI.getState() as ChannelMemberRootState;
-				const existingMember = state[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels[channelId]?.ids?.findIndex((item) => item === userId);
-				if (!existingMember) {
+				const isExistingMember = state[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels[channelId]?.ids?.includes(userId);
+				if (!isExistingMember) {
 					thunkAPI.dispatch(channelMembersActions.addNewMember({ channel_id: channelPresence.channel_id, user_ids: [userId] }));
 					thunkAPI.dispatch(channelMembersActions.setStatusUser({ userId, online: true, isMobile }));
 				}
