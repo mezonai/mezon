@@ -257,12 +257,6 @@ function findRepeatableTableHeader(
 	if (chars * 2 > limit || (byteLimit !== undefined && bytes * 2 > byteLimit)) {
 		return undefined;
 	}
-	if (
-		atRowStart &&
-		!fitsWithinLimits(text, start, tableRowEnd(text, table, start), limit - chars, byteLimit === undefined ? undefined : byteLimit - bytes)
-	) {
-		return undefined;
-	}
 	return { span: { s: table.s, e: table.bodyStart, ...(rowPrefix ? { rowPrefix } : {}) }, chars, bytes };
 }
 
@@ -279,11 +273,11 @@ function findOversizedFirstRowTable(
 	limit: number,
 	maxBytes?: number
 ): MessageTableSpan | undefined {
-	const table = tables.find((span) => span.s === start);
-	if (!table || end > table.bodyStart || maxEnd <= table.bodyStart) {
+	const table = tables.find((span) => span.s >= start && span.s < end && end <= span.bodyStart);
+	if (!table || maxEnd <= table.bodyStart) {
 		return undefined;
 	}
-	return fitsWithinLimits(text, table.bodyStart, tableRowEnd(text, table, table.bodyStart), limit, maxBytes) ? undefined : table;
+	return fitsWithinLimits(text, table.s, tableRowEnd(text, table, table.bodyStart), limit, maxBytes) ? undefined : table;
 }
 
 export function splitMessageRanges(

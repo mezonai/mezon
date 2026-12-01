@@ -505,12 +505,11 @@ describe('splitMessage', () => {
 				return (table?.rows?.[1] ?? []).map((cell) => partText.slice(cell.s, cell.e));
 			};
 
-			expect(texts[0]).toBe(intro);
-			expect(texts[1].startsWith(`${headerBlock}| x | word0`)).toBe(true);
+			expect(texts[0].startsWith(`${intro}\n${headerBlock}| x | word0`)).toBe(true);
 			const continuations = texts.filter((partText) => partText.startsWith(`${headerBlock}| | `));
 			expect(continuations.length).toBeGreaterThan(0);
 			expect(texts.slice(1).every((partText) => partText.startsWith(headerBlock))).toBe(true);
-			expect([texts[1], ...continuations].map((partText) => firstBodyRow(partText)[1]).join(' ')).toBe(words.join(' '));
+			expect([texts[0], ...continuations].map((partText) => firstBodyRow(partText)[1]).join(' ')).toBe(words.join(' '));
 			for (const partText of continuations) {
 				expect(firstBodyRow(partText)[0]).toBe('');
 			}
@@ -534,15 +533,64 @@ describe('splitMessage', () => {
 			expect(parts[1].content.ej?.map((item) => second.slice(item.s, item.e))).toEqual([':smile:']);
 		});
 
-		it('does not repeat the header when the next row would no longer fit beside it', () => {
+		it('starts a later row longer than one part under the repeated header and continues it in its own column', () => {
 			const header = '| a | b |';
 			const delimiter = '| --- | --- |';
-			const rows = [`| 1 | ${'p'.repeat(40)} |`, `| 2 | ${'q'.repeat(80)} |`, '| 3 | r |'];
+			const headerBlock = `${header}\n${delimiter}\n`;
+			const words = Array.from({ length: 400 }, (_, index) => `word${index}`);
+			const rows = ['| 1 | short |', `| 2 | ${words.join(' ')} |`, '| 3 | r |'];
 			const text = [header, delimiter, ...rows].join('\n');
 
-			const parts = splitMessagePayload({ t: text }, [], 100, Number.POSITIVE_INFINITY);
+			const parts = splitMessagePayload({ t: text }, [], 2048);
+			const texts = parts.map((part) => part.content.t ?? '');
+			const bodyCells = (partText: string) => {
+				const table = findMarkdownBlockLines(partText, []).find((block) => block.kind === 'table');
+				return (table?.rows ?? []).slice(1).map((row) => row.map((cell) => partText.slice(cell.s, cell.e)));
+			};
 
-			expect(parts.map((part) => part.content.t)).toEqual([[header, delimiter, rows[0]].join('\n'), [rows[1], rows[2]].join('\n')]);
+			expect(texts.length).toBeGreaterThan(2);
+			texts.forEach((partText, index) => {
+				expect(countMessageChars(partText)).toBeLessThanOrEqual(2048);
+				expect(partText.startsWith(headerBlock)).toBe(true);
+				expect(bodyCells(partText).length).toBeGreaterThan(0);
+				if (index > 1) {
+					expect(partText.startsWith(`${headerBlock}| | `)).toBe(true);
+				}
+			});
+			expect(texts[0]).toBe([header, delimiter, rows[0]].join('\n'));
+			expect(texts[1].startsWith(`${headerBlock}| 2 | word0`)).toBe(true);
+			expect(
+				texts
+					.slice(1)
+					.map((partText) => bodyCells(partText)[0][1])
+					.join(' ')
+			).toBe(words.join(' '));
+			expect(texts[texts.length - 1].endsWith(`\n${rows[2]}`)).toBe(true);
+		});
+
+		it('keeps the text before a table with the header and the start of row 1 when header plus row 1 exceed one part', () => {
+			const intro = 'Intro text';
+			const header = '| a | b |';
+			const delimiter = '| --- | --- |';
+			const headerBlock = `${header}\n${delimiter}\n`;
+			const row1 = `| x | ${'w '.repeat(40)}|`;
+			const row2 = '| y | z |';
+			const text = [intro, header, delimiter, row1, row2].join('\n');
+
+			expect(countMessageChars(row1)).toBeLessThanOrEqual(100);
+			expect(countMessageChars(headerBlock + row1)).toBeGreaterThan(100);
+
+			const parts = splitMessagePayload({ t: text }, [], 100, Number.POSITIVE_INFINITY);
+			const texts = parts.map((part) => part.content.t ?? '');
+
+			expect(texts).toHaveLength(2);
+			expect(texts[0].startsWith(`${intro}\n${headerBlock}| x | w`)).toBe(true);
+			expect(texts[1].startsWith(`${headerBlock}| | w`)).toBe(true);
+			expect(texts[1].endsWith(`\n${row2}`)).toBe(true);
+			for (const partText of texts) {
+				expect(countMessageChars(partText)).toBeLessThanOrEqual(100);
+				expect(findMarkdownBlockLines(partText, []).find((block) => block.kind === 'table')?.rows?.length).toBeGreaterThan(1);
+			}
 		});
 
 		it('does not repeat table headers for table-like text inside a code block', () => {
