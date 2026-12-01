@@ -2,11 +2,11 @@ import { ID_MENTION_HERE, TypeMessage, isDMStreamMode, isRealClanId } from '@mez
 import type { ApiMessageMention, ChannelMessage } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
 import { Subject, merge, type Subscription } from 'rxjs';
-import { bufferTime, distinctUntilChanged, filter, groupBy, map, mergeMap } from 'rxjs/operators';
+import { bufferTime, debounceTime, distinctUntilChanged, filter, groupBy, map, mergeMap } from 'rxjs/operators';
 import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
 import { selectMemberClanByUserId } from '../clanMembers/clan.members';
-import { clansActions } from '../clans/clans.slice';
+import { clansActions, serverClanBadgeDelta } from '../clans/clans.slice';
 import { directMetaActions } from '../direct/direct.slice';
 import { selectLatestMessageId } from '../messages/messages.slice';
 import type { AppDispatch, RootState } from '../store';
@@ -66,6 +66,11 @@ type ClanSyncEvent = {
 	clanId: string;
 };
 
+type ClanServerSyncEvent = {
+	type: 'CLAN_SERVER_SYNC';
+	clanId: string;
+};
+
 type MarkAsReadClanEvent = {
 	type: 'MARK_AS_READ_CLAN';
 	clanId: string;
@@ -98,6 +103,7 @@ type BadgeEvent =
 	| DmResetEvent
 	| DmIncrementEvent
 	| ClanSyncEvent
+	| ClanServerSyncEvent
 	| MarkAsReadClanEvent
 	| MarkAsReadCategoryEvent
 	| MarkAsReadChannelEvent;
@@ -283,6 +289,16 @@ class BadgeService extends EventEmitter {
 		this.events$.next({ type: 'CLAN_SYNC', clanId });
 	}
 
+	wasResetRecently(channelId: string, withinMs: number): boolean {
+		const resetAt = this.lastResetAt.get(channelId);
+		return resetAt !== undefined && Date.now() - resetAt < withinMs;
+	}
+
+	syncClanFromServer(clanId: string) {
+		if (!isRealClanId(clanId)) return;
+		this.events$.next({ type: 'CLAN_SERVER_SYNC', clanId });
+	}
+
 	handleMessageDeleted(message: ChannelMessage, userId: string) {
 		if (!message || message?.code !== TypeMessage.ChatRemove || message.sender_id === userId) {
 			return;
@@ -338,6 +354,12 @@ class BadgeService extends EventEmitter {
 			)
 		);
 
+		const clanServerSyncs$ = this.events$.pipe(
+			filter((e): e is ClanServerSyncEvent => e.type === 'CLAN_SERVER_SYNC'),
+			groupBy((e) => e.clanId),
+			mergeMap((group$) => group$.pipe(debounceTime(1000)))
+		);
+
 		const markAsReadEvents$ = this.events$.pipe(
 			filter(
 				(e): e is MarkAsReadClanEvent | MarkAsReadCategoryEvent | MarkAsReadChannelEvent =>
@@ -353,6 +375,7 @@ class BadgeService extends EventEmitter {
 			dmResets$.pipe(map((e) => () => this.executeDmReset(e))),
 			dmIncrements$.pipe(map((e) => () => this.executeDmIncrement(e))),
 			clanSyncs$.pipe(map((e) => () => this.executeClanSync(e.clanId))),
+			clanServerSyncs$.pipe(map((e) => () => this.executeClanServerSync(e.clanId))),
 			markAsReadEvents$.pipe(map((e) => () => this.executeMarkAsRead(e)))
 		).subscribe((execute) => {
 			try {
@@ -561,6 +584,36 @@ class BadgeService extends EventEmitter {
 		if (totalChannelBadge !== currentClanBadge) {
 			dispatch(clansActions.setClanBadgeCount({ clanId, badgeCount: totalChannelBadge }));
 		}
+	}
+
+	private executeClanServerSync(clanId: string) {
+		const dispatch = this.dispatch;
+		if (!dispatch || !isRealClanId(clanId)) return;
+		void dispatch(clansActions.syncClanBadgeFromServer({ clanId }))
+			.unwrap()
+			.then((server) => this.applyServerClanBadge(clanId, server))
+			.catch(() => undefined);
+	}
+
+	private applyServerClanBadge(clanId: string, server: number | null) {
+		const dispatch = this.dispatch;
+		const state = this.getState?.();
+		if (!dispatch || !state) return;
+		const current = state.clans?.clanUnreadStates?.entities?.[clanId]?.badge ?? 0;
+		const delta = serverClanBadgeDelta(server, current, this.localClanBadge(state, clanId));
+		if (delta < 0) {
+			dispatch(clansActions.updateClanBadgeCount({ clanId, count: delta }));
+		}
+	}
+
+	private localClanBadge(state: RootState, clanId: string): number {
+		const entities = state.channelmeta?.entities ?? {};
+		let total = 0;
+		for (const id in entities) {
+			const entity = entities[id];
+			if (entity?.clanId === clanId) total += entity.count_mess_unread ?? 0;
+		}
+		return Math.max(0, total - this.getAllTopicNotiClan(clanId));
 	}
 
 	private isDuplicateReset(prev: ChannelResetEvent, curr: ChannelResetEvent): boolean {
