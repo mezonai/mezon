@@ -66,6 +66,8 @@ const LIGHT_THEMES = ['light', 'sunrise'];
 
 let currentThemeLink: HTMLLinkElement | null = null;
 let loadingOverlay: HTMLDivElement | null = null;
+let latestThemeLoadId = 0;
+let loadingOverlayOwnerId: number | null = null;
 
 const DEFAULT_THEME = 'purple_haze';
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
@@ -78,8 +80,9 @@ export class ThemeManager {
 		return this.isLightTheme(themeName) ? 'light' : 'dark';
 	}
 
-	private static showLoadingOverlay(): void {
+	private static showLoadingOverlay(ownerId: number): void {
 		this.hideLoadingOverlay();
+		loadingOverlayOwnerId = ownerId;
 
 		loadingOverlay = document.createElement('div');
 		loadingOverlay.id = 'theme-loading-overlay';
@@ -128,11 +131,13 @@ export class ThemeManager {
 		document.body.appendChild(loadingOverlay);
 	}
 
-	private static hideLoadingOverlay(): void {
+	private static hideLoadingOverlay(ownerId?: number): void {
+		if (ownerId !== undefined && loadingOverlayOwnerId !== ownerId) return;
 		if (loadingOverlay) {
 			loadingOverlay.remove();
 			loadingOverlay = null;
 		}
+		loadingOverlayOwnerId = null;
 	}
 
 	static async loadTheme(themeName: string, showLoading = true): Promise<'light' | 'dark'> {
@@ -146,8 +151,9 @@ export class ThemeManager {
 			return this.getAppearanceType(DEFAULT_THEME);
 		}
 
+		const requestId = ++latestThemeLoadId;
 		if (showLoading) {
-			this.showLoadingOverlay();
+			this.showLoadingOverlay(requestId);
 		}
 
 		let pendingThemeLink: HTMLLinkElement | null = null;
@@ -155,21 +161,21 @@ export class ThemeManager {
 			const link = document.createElement('link');
 			link.rel = 'stylesheet';
 			link.href = theme.cssFile;
-			link.id = `theme-${themeName}`;
+			link.id = `theme-${themeName}-${requestId}`;
 			pendingThemeLink = link;
 
 			await new Promise<void>((resolve, reject) => {
-				let timeoutId: ReturnType<typeof setTimeout> | undefined;
+				const timeoutId = setTimeout(() => {
+					link.onload = null;
+					link.onerror = null;
+					reject(new Error(`Timed out loading theme stylesheet "${theme.cssFile}"`));
+				}, THEME_STYLESHEET_TIMEOUT_MS);
+
 				const cleanup = () => {
-					if (timeoutId !== undefined) clearTimeout(timeoutId);
+					clearTimeout(timeoutId);
 					link.onload = null;
 					link.onerror = null;
 				};
-
-				timeoutId = setTimeout(() => {
-					cleanup();
-					reject(new Error(`Timed out loading theme stylesheet "${theme.cssFile}"`));
-				}, THEME_STYLESHEET_TIMEOUT_MS);
 
 				link.onload = () => {
 					cleanup();
@@ -182,6 +188,7 @@ export class ThemeManager {
 				};
 
 				try {
+					// Register handlers before appending so cached stylesheets cannot race the listeners.
 					document.head.appendChild(link);
 				} catch (error) {
 					cleanup();
@@ -189,14 +196,16 @@ export class ThemeManager {
 				}
 			});
 
-			localStorage.setItem('current-theme', themeName);
+			if (requestId !== latestThemeLoadId) {
+				link.remove();
+				return this.getAppearanceType(this.getCurrentTheme());
+			}
 
-			// Keep the current theme until the replacement has loaded successfully.
+			localStorage.setItem('current-theme', themeName);
 			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
 			existingThemeLinks.forEach((existingLink) => {
 				if (existingLink !== link) existingLink.remove();
 			});
-
 			currentThemeLink = link;
 
 			return this.getAppearanceType(themeName);
@@ -204,17 +213,18 @@ export class ThemeManager {
 			console.error(`Failed to load theme "${themeName}":`, error);
 
 			pendingThemeLink?.remove();
+			if (requestId !== latestThemeLoadId) return this.getAppearanceType(this.getCurrentTheme());
 
 			if (themeName !== DEFAULT_THEME) {
 				console.log(`Falling back to default theme: ${DEFAULT_THEME}`);
-				return this.loadTheme(DEFAULT_THEME, false);
+				return await this.loadTheme(DEFAULT_THEME, false);
 			}
 
 			throw error;
 		} finally {
 			if (showLoading) {
 				setTimeout(() => {
-					this.hideLoadingOverlay();
+					this.hideLoadingOverlay(requestId);
 				}, 200);
 			}
 		}
