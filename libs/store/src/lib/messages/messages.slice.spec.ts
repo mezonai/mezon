@@ -11,7 +11,9 @@ import {
 	getWebUploadedAttachments,
 	holdPendingUploadLock,
 	savePendingUpload,
-	updatePendingUpload
+	scanImageQr,
+	updatePendingUpload,
+	waitForImageQr
 } from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
@@ -63,6 +65,9 @@ jest.mock('@mezon/utils', () => ({
 	PRESIGN_PENDING_MAX_AGE_SEC: 600,
 	withCreateTimeSecondsInUpdateContent: (content: unknown) => content,
 	revokePreSendAttachmentUrls: jest.fn(),
+	scanImageQr: jest.fn(() => ({ result: Promise.resolve(false), cancel: jest.fn(), hasFound: () => false })),
+	waitForImageQr: jest.fn(() => Promise.resolve(false)),
+	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' }),
 	isFacebookLink: jest.fn(),
 	isYouTubeLink: jest.fn(),
 	isTikTokLink: jest.fn()
@@ -1481,5 +1486,193 @@ describe('scoping message update and delete events by conversation', () => {
 		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
 		expect(client.writeChatMessage).not.toHaveBeenCalled();
 		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it('does not throw when updateToBeTopicMessage targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'unopened',
+					messageId: 'm1',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened']).toBeUndefined();
+	});
+
+	it('does not throw or mutate existing rows when updateToBeTopicMessage targets an unknown message id', () => {
+		const { store } = setup();
+		store.dispatch(messagesActions.addOneMessage({ id: '100', channel_id: 'loaded', code: TypeMessage.Chat, content: { t: 'keep' } } as any));
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'loaded',
+					messageId: 'unknown',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['loaded'].ids).toEqual(['100']);
+		expect(store.getState().messages.channelMessages['loaded'].entities['100']).toMatchObject({
+			code: TypeMessage.Chat,
+			content: { t: 'keep' }
+		});
+	});
+
+	it('updates code and topic fields while preserving other content keys on updateToBeTopicMessage', () => {
+		const { store } = setup();
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '100',
+				channel_id: 'loaded',
+				code: TypeMessage.Chat,
+				content: { t: 'hello', mk: [{ s: 0, e: 5 }] }
+			} as any)
+		);
+
+		store.dispatch(
+			messagesActions.updateToBeTopicMessage({
+				channelId: 'loaded',
+				messageId: '100',
+				topicId: 'topic-1',
+				creatorId: 'user-1'
+			})
+		);
+
+		const message = store.getState().messages.channelMessages['loaded'].entities['100'];
+		expect(message?.code).toBe(9);
+		expect(message?.content).toEqual({ t: 'hello', mk: [{ s: 0, e: 5 }], tp: 'topic-1', cid: 'user-1' });
+	});
+
+	it('does not throw or create a bucket when ChatRemove targets an unopened topic', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.newMessage({
+					id: '100',
+					channel_id: 'parent',
+					topic_id: 'unopened_topic',
+					code: TypeMessage.ChatRemove
+				} as any)
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened_topic']).toBeUndefined();
+	});
+
+	it('does not throw when remove targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() => store.dispatch(messagesActions.remove({ channelId: 'never', messageId: 'x' }))).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['never']).toBeUndefined();
+	});
+
+	it('keeps content reference unchanged in applyPresignRefresh when no new keys are added', () => {
+		const { store } = setup();
+		const initialContent = { t: 'pending', presign_finish: ['key-1'], presign_ingest: ['key-1', 'key-2'] };
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '950',
+				channel_id: 'channel',
+				code: 0,
+				content: initialContent,
+				create_time_seconds: 100
+			} as any)
+		);
+
+		const beforeRef = store.getState().messages.channelMessages.channel.entities['950']?.content;
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: [] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-1'] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-2'] }));
+		const updated = store.getState().messages.channelMessages.channel.entities['950']?.content as { presign_finish?: string[] };
+		expect(updated).not.toBe(beforeRef);
+		expect(updated?.presign_finish).toEqual(['key-1', 'key-2']);
+	});
+});
+
+describe('image QR flag', () => {
+	const scanWith = (result: Promise<boolean>, found = false) => ({ result, cancel: jest.fn(), hasFound: () => found });
+
+	it('puts is_qr into the presign_finish patch when the scan already found a QR code', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+	});
+
+	it('sends a hidden edit with is_qr after the patch when the scan finishes late', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).not.toHaveProperty('is_qr');
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(2);
+		const [, , , , , messageId, content, , , , hideEditted] = client.updateChannelMessage.mock.calls[1];
+		expect(messageId).toBe('900');
+		expect(JSON.parse(content)).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+		expect(hideEditted).toBe(true);
+	});
+
+	it('sends no extra edit when the late scan finds nothing', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		scan.resolve(false);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it('flags a topic reply with a hidden edit instead of delaying the send', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(handleSendTopic({ ...payload, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(waitForImageQr).not.toHaveBeenCalled();
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		const [, , channelId, , , messageId, content, , , , hideEditted, topicId, isTopic] = client.updateChannelMessage.mock.calls[0];
+		expect({ channelId, messageId, hideEditted, topicId, isTopic }).toEqual({
+			channelId: 'channel',
+			messageId: '900',
+			hideEditted: true,
+			topicId: 'topic',
+			isTopic: true
+		});
+		expect(JSON.parse(content)).toMatchObject({ is_qr: 'true' });
+	});
+
+	it('flags an anonymous send before it goes out, because anonymous messages cannot be edited', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		jest.mocked(waitForImageQr).mockResolvedValueOnce(true);
+		const { store, client } = setup();
+		await store.dispatch(sendMessage({ ...payload, anonymous: true })).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
 	});
 });

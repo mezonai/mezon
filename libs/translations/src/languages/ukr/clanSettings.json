@@ -9,6 +9,7 @@
 		},
 		"items": {
 			"overview": "Огляд",
+			"clanPro": "Clan Pro",
 			"roles": "Ролі",
 			"emoji": "Емодзі",
 			"imageStickers": "Зображення стікери",
@@ -105,6 +106,14 @@
 	"toast": {
 		"clanDeletedSuccess": "Клан успішно видалено",
 		"clanCreatedSuccess": "Клан успішно створено"
+	},
+	"clanPro": {
+		"title": "Рамка значка клану",
+		"description": "Виберіть декоративну рамку Pro для відображення навколо значка вашого клану.",
+		"noFrame": "Без рамки",
+		"notPro": "Покращте цей клан до Clan Pro, щоб вибрати рамку.",
+		"saved": "Рамку клану збережено.",
+		"saveFailed": "Не вдалося зберегти рамку клану. Спробуйте ще раз."
 	},
 	"joinMode": {
 		"title": "Join mode",

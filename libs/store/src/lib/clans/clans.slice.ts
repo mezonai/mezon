@@ -909,7 +909,8 @@ export const clansSlice = createSlice({
 					short_url: rawData.short_url ?? currentClanData?.short_url,
 					hashtags: rawData.hashtags ?? currentClanData?.hashtags,
 					join_mode: dataUpdate.join_mode ?? currentClanData?.join_mode,
-					direct_voice_access: dataUpdate.direct_voice_access ?? currentClanData?.direct_voice_access
+					direct_voice_access: dataUpdate.direct_voice_access ?? currentClanData?.direct_voice_access,
+					frame: dataUpdate.frame ?? currentClanData?.frame
 				}
 			});
 		},
@@ -966,6 +967,15 @@ export const clansSlice = createSlice({
 		builder.addCase(deleteClan.rejected, (state: ClansState, action) => {
 			state.loadingStatus = 'error';
 			state.error = action.error.message;
+		});
+		builder.addCase(updateClan.fulfilled, (state: ClansState, action) => {
+			const { clan_id, request } = action.meta.arg;
+			if (request.frame !== undefined) {
+				clansAdapter.updateOne(state, {
+					id: clan_id,
+					changes: { frame: request.frame }
+				});
+			}
 		});
 		builder.addCase(transferClan.fulfilled, (state: ClansState, action) => {
 			if (!action.payload) return;

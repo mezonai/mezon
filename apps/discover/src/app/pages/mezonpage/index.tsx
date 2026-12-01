@@ -1,8 +1,6 @@
 import { CustomCookieConsent } from '@mezon/components';
-import mezonPackage from '@mezon/package-js';
-import { Platform, getPlatform } from '@mezon/utils';
-
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import Footer from './footer';
 import HeaderMezon from './header';
 import {
@@ -51,7 +49,6 @@ export const useIntersectionObserver = (elementRef: RefObject<Element>, options:
 };
 
 function MezonPage() {
-	const platform = getPlatform();
 	const [sideBarIsOpen, setSideBarIsOpen] = useState(false);
 
 	const homeRef = useRef<HTMLDivElement>(null);
@@ -61,15 +58,7 @@ function MezonPage() {
 		setSideBarIsOpen(!sideBarIsOpen);
 	};
 
-	const version = mezonPackage.desktopVersion;
-	const downloadUrl: string = useMemo(() => {
-		if (platform === Platform.MACOS) {
-			return 'https://apps.apple.com/vn/app/mezon-desktop/id6756601798?mt=12';
-		} else if (platform === Platform.LINUX) {
-			return `${process.env.NX_CLOUDFLARE_CDN_URL}/desktop/release/latest/mezon_${version}_amd64.deb`;
-		}
-		return 'https://apps.microsoft.com/detail/9pf25lf1fj17';
-	}, [platform, version]);
+	const { downloadUrl, version } = useDesktopDownload();
 
 	const scrollToSection = (id: string, event: React.MouseEvent) => {
 		event.preventDefault();

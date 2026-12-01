@@ -39,9 +39,12 @@ import {
 	mergePresignFinishContent,
 	revokePreSendAttachmentUrls,
 	savePendingUpload,
+	scanImageQr,
 	toPublicMessageAttachments,
 	updatePendingUpload,
-	withCreateTimeSecondsInUpdateContent
+	waitForImageQr,
+	withCreateTimeSecondsInUpdateContent,
+	withImageQrFlag
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
@@ -1407,7 +1410,10 @@ const getPendingUploadMessage = async (
 
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
-	async ({ upload, presignFinish }: { upload: PendingUpload; presignFinish?: string[] }, thunkAPI) => {
+	async (
+		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
+		thunkAPI
+	): Promise<IMessageSendPayload | undefined> => {
 		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
 		const presignFailed = upload.attachments.flatMap((attachment) => {
 			const key = getPresignUploadKey(attachment.uploadName);
@@ -1417,14 +1423,17 @@ const patchPendingUpload = createAsyncThunk(
 			...(presignFinish && { presign_finish: presignFinish }),
 			...(presignFailed.length > 0 && { presign_failed: presignFailed })
 		};
+		let patched: IMessageSendPayload | undefined;
 		for (let attempt = 0; attempt < PRESIGN_PATCH_BACKOFF_MS.length; attempt++) {
 			try {
 				const current = await getPendingUploadMessage(upload, thunkAPI);
 				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
+				const content: IMessageSendPayload = { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign };
+				const sent = imageQr ? withImageQrFlag(content) : content;
 				await thunkAPI
 					.dispatch(
 						editMessageViaApi({
-							content: { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign },
+							content: sent,
 							channelId: upload.channelId,
 							clanId: upload.clanId,
 							isPublic: upload.isPublic,
@@ -1436,6 +1445,7 @@ const patchPendingUpload = createAsyncThunk(
 						})
 					)
 					.unwrap();
+				patched = sent;
 				break;
 			} catch (e) {
 				console.error(`presign patch failed (attempt ${attempt + 1}/${PRESIGN_PATCH_BACKOFF_MS.length})`, e);
@@ -1444,6 +1454,7 @@ const patchPendingUpload = createAsyncThunk(
 			}
 		}
 		await deletePendingUpload(upload.messageId).catch(() => undefined);
+		return patched;
 	}
 );
 
@@ -1554,6 +1565,30 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		: attachmentsMessage;
 
 	let content = payload.content;
+	const imageQrScan = scanImageQr(sourceAttachments);
+	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
+		if (!(await imageQrScan.result)) return;
+		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
+		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
+		await thunkAPI
+			.dispatch(
+				editMessageViaApi({
+					content: withImageQrFlag(sentContent),
+					channelId,
+					clanId,
+					isPublic,
+					messageId,
+					mentions,
+					mode,
+					hideEditted: true,
+					topicId,
+					isTopic: Boolean(topicId)
+				})
+			)
+			.unwrap()
+			.catch(() => undefined);
+	};
 	const clientSendTime = Date.now();
 	const tempId = `${storeChannelId}-${Snowflake.generate()}`;
 	const originalSendPayload: SendMessagePayload = {
@@ -1832,6 +1867,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			if (needUpload && !usePresignFirst && attachments) {
 				await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
+				if (anonymous && (await waitForImageQr(imageQrScan))) {
+					content = withImageQrFlag(content);
+					fakeMess = { ...fakeMess, content: content as MessagesEntity['content'] };
+				}
 			}
 
 			const SEND_TIMEOUT_MS = 30_000;
@@ -1879,6 +1918,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			finishMessageAck();
 			finishMessageAck = undefined;
 
+			if (!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id) {
+				void syncLateImageQr(messageResult.message_id, content);
+			}
+
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
 				const pendingUpload: PendingUpload = {
 					messageId: messageResult.message_id,
@@ -1912,13 +1955,21 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						})
 					);
 					await new Promise((resolve) => setTimeout(resolve, 1000));
+					const imageQrInPatch = imageQrScan.hasFound();
 					// This patch is what stops every receiver showing "uploading". It used
 					// to be dispatched once and never checked: one failed request and the
 					// row stayed stuck for everyone until a reload.
-					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish })).finally(() => {
-						presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
-						releaseUpload?.();
-					});
+					void thunkAPI
+						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
+						.unwrap()
+						.then((patched) => {
+							if (patched && !imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+						})
+						.catch(() => undefined)
+						.finally(() => {
+							presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+							releaseUpload?.();
+						});
 				} catch (error) {
 					console.error('error: ', error);
 					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => releaseUpload?.());
@@ -1926,6 +1977,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			}
 			return true;
 		} catch (error) {
+			imageQrScan.cancel();
 			const payload = originalSendPayload;
 			thunkAPI.dispatch(messagesActions.deleteQueueSending(fakeMess.id));
 			if (sendTimeoutMap.has(tempId)) {
@@ -2567,10 +2619,19 @@ export const messagesSlice = createSlice({
 				const keys = (base as Record<string, unknown> | null)?.[field];
 				return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : [];
 			};
+			const finishKeys = storedKeys('presign_finish');
+			const failedKeys = storedKeys('presign_failed');
+			if (
+				Array.isArray((base as Record<string, unknown> | null)?.presign_finish) &&
+				presignFinish.every((key) => finishKeys.includes(key)) &&
+				presignFailed.every((key) => failedKeys.includes(key))
+			) {
+				return;
+			}
 			const merged = {
 				...(base && typeof base === 'object' ? base : {}),
-				presign_finish: [...new Set([...storedKeys('presign_finish'), ...presignFinish])],
-				...(presignFailed.length ? { presign_failed: [...new Set([...storedKeys('presign_failed'), ...presignFailed])] } : {})
+				presign_finish: [...new Set([...finishKeys, ...presignFinish])],
+				...(presignFailed.length ? { presign_failed: [...new Set([...failedKeys, ...presignFailed])] } : {})
 			};
 			channelMessagesAdapter.updateOne(channelEntity, {
 				id: messageId,
@@ -2718,9 +2779,11 @@ export const messagesSlice = createSlice({
 				creatorId: string;
 			}>
 		) {
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].code = 9;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.tp = action.payload.topicId;
-			state.channelMessages[action.payload.channelId].entities[action.payload.messageId].content!.cid = action.payload.creatorId;
+			const { channelId, messageId, topicId, creatorId } = action.payload;
+			const message = state.channelMessages[channelId]?.entities?.[messageId];
+			if (!message) return;
+			message.code = 9;
+			message.content = { ...(message.content as IMessageSendPayload | undefined), tp: topicId, cid: creatorId } as MessagesEntity['content'];
 		},
 		updateUserMessage: (
 			state,
@@ -3316,6 +3379,7 @@ const handleSetManyMessages = ({
 
 const handleRemoveOneMessage = ({ state, channelId, messageId }: { state: MessagesState; channelId: string; messageId: string }) => {
 	const channelEntity = state.channelMessages[channelId];
+	if (!channelEntity) return;
 	const index = channelEntity.ids.indexOf(messageId);
 
 	const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[channelId];

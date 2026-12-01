@@ -562,7 +562,11 @@
 		"title": "Abrir este link no aplicativo Mezon para desktop?",
 		"open": "Abrir app",
 		"dismiss": "Fechar",
-		"continueInBrowser": "Continuar no navegador"
+		"continueInBrowser": "Continuar no navegador",
+		"opening": "Abrindo app...",
+		"notInstalled": "O aplicativo Mezon para desktop não foi detectado. Baixe-o ou continue no navegador.",
+		"dontHaveApp": "Não tem o app?",
+		"download": "Baixar Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
