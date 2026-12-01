@@ -1,5 +1,17 @@
 import type { ChartDataPoint, UsageMetrics } from '../../pages/dashboard/types';
 
+export const formatDateInput = (date: Date): string => {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+};
+
+export const parseDateInput = (value: string): Date => {
+	const [year, month, day] = value.split('-').map(Number);
+	return new Date(year, month - 1, day);
+};
+
 export const calculateMetrics = (chartData: ChartDataPoint[]): UsageMetrics => {
 	if (chartData.length === 0) {
 		return {
@@ -23,8 +35,8 @@ export const calculateMetrics = (chartData: ChartDataPoint[]): UsageMetrics => {
 export const getDateRangeFromPreset = (dateRange: string, customStartDate?: string, customEndDate?: string) => {
 	if (dateRange === 'custom') {
 		return {
-			startStr: customStartDate ? new Date(customStartDate).toISOString().split('T')[0] : '',
-			endStr: customEndDate ? new Date(customEndDate).toISOString().split('T')[0] : ''
+			startStr: customStartDate || '',
+			endStr: customEndDate || ''
 		};
 	}
 
@@ -35,16 +47,16 @@ export const getDateRangeFromPreset = (dateRange: string, customStartDate?: stri
 	startDate.setDate(endDate.getDate() - safeDays + 1);
 
 	return {
-		startStr: startDate.toISOString().split('T')[0],
-		endStr: endDate.toISOString().split('T')[0]
+		startStr: formatDateInput(startDate),
+		endStr: formatDateInput(endDate)
 	};
 };
 
 export const formatDateRangeText = (dateRange: string, customStartDate?: string, customEndDate?: string): string => {
 	if (dateRange === 'custom') {
 		if (customStartDate && customEndDate) {
-			const start = new Date(customStartDate);
-			const end = new Date(customEndDate);
+			const start = parseDateInput(customStartDate);
+			const end = parseDateInput(customEndDate);
 			return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
 		}
 		// Incomplete custom range -> show fallback last 7 days

@@ -1,5 +1,6 @@
 import { DatePickerWrapper } from '@mezon/components';
 import { useTranslation } from 'react-i18next';
+import { formatDateInput, parseDateInput } from '../../utils/dashboard/reportUtils';
 import Button from '../controls/Button';
 import SelectControl from '../controls/SelectControl';
 
@@ -35,16 +36,15 @@ export default function ReportControls({
 	onDateRangeChange
 }: Props) {
 	const { t } = useTranslation('dashboard');
-	const formatDate = (d: Date) => d.toISOString().split('T')[0];
 
 	const handleStartDateChange = (date: Date) => {
-		const v = formatDate(date);
+		const v = formatDateInput(date);
 		setCustomStartDate(v);
 		if (customEndDate && v > customEndDate) setCustomEndDate(v);
 	};
 
 	const handleEndDateChange = (date: Date) => {
-		const v = formatDate(date);
+		const v = formatDateInput(date);
 		setCustomEndDate(v);
 		if (customStartDate && v < customStartDate) setCustomStartDate(v);
 	};
@@ -60,7 +60,7 @@ export default function ReportControls({
 							setDateRange(val);
 							if (onDateRangeChange) onDateRangeChange(val);
 							if (val === 'custom') {
-								const today = new Date().toISOString().split('T')[0];
+								const today = formatDateInput(new Date());
 								setCustomStartDate(customStartDate || today);
 								setCustomEndDate(customEndDate || today);
 							}
@@ -80,20 +80,20 @@ export default function ReportControls({
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.startDate')}</label>
 							<DatePickerWrapper
-								selected={customStartDate ? new Date(customStartDate) : new Date()}
+								selected={customStartDate ? parseDateInput(customStartDate) : new Date()}
 								onChange={handleStartDateChange}
 								dateFormat="yyyy-MM-dd"
-								maxDate={customEndDate ? new Date(customEndDate) : new Date()}
+								maxDate={customEndDate ? parseDateInput(customEndDate) : new Date()}
 								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 							/>
 						</div>
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.endDate')}</label>
 							<DatePickerWrapper
-								selected={customEndDate ? new Date(customEndDate) : new Date()}
+								selected={customEndDate ? parseDateInput(customEndDate) : new Date()}
 								onChange={handleEndDateChange}
 								dateFormat="yyyy-MM-dd"
-								minDate={customStartDate ? new Date(customStartDate) : undefined}
+								minDate={customStartDate ? parseDateInput(customStartDate) : undefined}
 								maxDate={new Date()}
 								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 							/>
