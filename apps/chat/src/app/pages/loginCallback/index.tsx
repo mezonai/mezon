@@ -1,8 +1,8 @@
 import { FailLoginModal } from '@mezon/components';
 import { useAppNavigation } from '@mezon/core';
 import { authActions, selectAllAuth, selectIsLogin, useAppDispatch } from '@mezon/store';
-import { consumePostLoginRedirect, isDeveloperPortalPath, sanitizePostLoginRedirect } from '@mezon/utils';
-import { useEffect } from 'react';
+import { consumeAndVerifyOAuthState, consumePostLoginRedirect, isDeveloperPortalPath, sanitizePostLoginRedirect } from '@mezon/utils';
+import { useEffect, useRef } from 'react';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -24,8 +24,10 @@ const LoginCallback = () => {
 	const [searchParams] = useSearchParams();
 	const isLogin = useSelector(selectIsLogin);
 	const code = searchParams.get('code');
+	const state = searchParams.get('state');
 	const dispatch = useAppDispatch();
 	const { navigate } = useAppNavigation();
+	const processedCallbackRef = useRef<string | null>(null);
 	const [openUnknown] = useModal(() => {
 		return <FailLoginModal />;
 	}, []);
@@ -47,6 +49,17 @@ const LoginCallback = () => {
 					return;
 				}
 				navigate(targetUrl || '/chat/direct/friends');
+				return;
+			}
+
+			const callbackKey = `${code}:${state ?? ''}`;
+			if (processedCallbackRef.current === callbackKey) {
+				return;
+			}
+			processedCallbackRef.current = callbackKey;
+
+			if (!consumeAndVerifyOAuthState(state)) {
+				navigate('/login');
 				return;
 			}
 
@@ -72,7 +85,7 @@ const LoginCallback = () => {
 		};
 
 		handleLogin();
-	}, [code, dispatch, navigate]);
+	}, [code, state, dispatch, navigate]);
 
 	return <div className="bg-[#313338] text-white w-screen h-screen flex justify-center items-center">Processing login...</div>;
 };
