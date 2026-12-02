@@ -17,7 +17,8 @@ export const EmojiMarkup: React.FC<EmojiMarkupOpt> = ({ emojiId, emojiSyntax, on
 		<img
 			title={emojiSyntax}
 			src={srcEmoji}
-			alt={emojiSyntax}
+			alt=""
+			data-alt={emojiSyntax}
 			data-entity-type="MessageEntityCustomEmoji"
 			data-document-id={emojiId}
 			className={`${onlyEmoji ? 'max-w-[48px] h-12 block pt-1' : 'max-w-[24px] h-6'} inline-block relative -top-0.4 m-0 object-contain`}

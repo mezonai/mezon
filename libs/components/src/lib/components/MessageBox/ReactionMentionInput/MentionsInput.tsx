@@ -35,6 +35,19 @@ const escapeMentionText = (value: string): string => {
 	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
 
+const PASTED_ENTITY_MARKERS = [
+	'data-entity-type="MessageEntityMentionName"',
+	'data-entity-type="MessageEntityMentionRole"',
+	'data-entity-type="MessageEntityCustomEmoji"',
+	'data-entity-type="MessageEntityHashtag"',
+	'data-document-id='
+];
+
+const getComposerCopyHtml = (html: string, text: string, users: MentionDataProps[]) =>
+	PASTED_ENTITY_MARKERS.some((marker) => html.includes(marker)) && isComposerCopy(text)
+		? clearMentionReplacer(preparePastedHtml(html, false), users)
+		: '';
+
 export interface User {
 	id: string;
 	username?: string;
@@ -1006,19 +1019,9 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				const keepLiteral = shouldKeepPastedText(inputRef.current, plainText);
 				const toPlainMarkdown = (text: string) => (keepLiteral ? text : escapeMatchedInlineStyles(text));
 
-				const containsMentionEntities =
-					htmlContent &&
-					(htmlContent.includes('data-entity-type="MessageEntityMentionName"') ||
-						htmlContent.includes('data-entity-type="MessageEntityMentionRole"') ||
-						htmlContent.includes('data-entity-type="MessageEntityCustomEmoji"') ||
-						htmlContent.includes('data-entity-type="MessageEntityHashtag"') ||
-						htmlContent.includes('data-document-id='));
+				let contentToInsert = getComposerCopyHtml(htmlContent, plainText, mentionUsers);
 
-				let contentToInsert: string;
-
-				if (containsMentionEntities && keepLiteral && isComposerCopy(plainText)) {
-					contentToInsert = clearMentionReplacer(preparePastedHtml(htmlContent, false), mentionUsers);
-				} else {
+				if (!contentToInsert) {
 					const entities: string[] = [];
 					const markdown = (htmlContent && !keepLiteral && convertPastedHtmlToMarkdown(htmlContent, entities)) || '';
 					if (!markdown && !plainText) {
@@ -1051,18 +1054,22 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					const readClipboard = async (type: string) =>
 						clipboardItem?.types.includes(type) ? (await clipboardItem.getType(type)).text() : '';
 					const plainText = clipboardItem ? await readClipboard('text/plain') : await navigator.clipboard.readText();
+					const htmlContent = clipboardItem ? await readClipboard('text/html') : '';
 					if (!inputRef.current) return;
 
 					inputRef.current.focus();
 					const keepLiteral = shouldKeepPastedText(inputRef.current, plainText);
-					const entities: string[] = [];
-					const clipboardText =
-						(clipboardItem && !keepLiteral && convertPastedHtmlToMarkdown(await readClipboard('text/html'), entities)) ||
-						(keepLiteral ? plainText : escapeMatchedInlineStyles(plainText));
-					if (!clipboardText) return;
+					let contentToInsert = getComposerCopyHtml(htmlContent, plainText, mentionUsers);
+					if (!contentToInsert) {
+						const entities: string[] = [];
+						const clipboardText =
+							(htmlContent && !keepLiteral && convertPastedHtmlToMarkdown(htmlContent, entities)) ||
+							(keepLiteral ? plainText : escapeMatchedInlineStyles(plainText));
+						if (!clipboardText) return;
 
-					const renderedContent = renderPastedMarkdown(clipboardText, entities);
-					const contentToInsert = entities.length ? clearMentionReplacer(renderedContent, mentionUsers) : renderedContent;
+						const renderedContent = renderPastedMarkdown(clipboardText, entities);
+						contentToInsert = entities.length ? clearMentionReplacer(renderedContent, mentionUsers) : renderedContent;
+					}
 
 					insertHtmlInSelection(contentToInsert);
 					inputRef.current.dispatchEvent(new Event('input', { bubbles: true }));

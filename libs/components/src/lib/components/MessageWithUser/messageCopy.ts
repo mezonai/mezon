@@ -51,7 +51,7 @@ const handleCopy = (event: ClipboardEvent) => {
 	const common = range.commonAncestorContainer;
 	const commonElement = common instanceof Element ? common : common.parentElement;
 	const holder = document.createElement('div');
-	holder.style.cssText = 'position:fixed;left:-100000px;top:0;opacity:0;pointer-events:none;';
+	holder.style.cssText = 'position:fixed;left:-100000px;top:0;opacity:0;pointer-events:none;user-select:text;-webkit-user-select:text;';
 	holder.style.whiteSpace = commonElement ? getComputedStyle(commonElement).whiteSpace : '';
 	holder.append(range.cloneContents());
 	document.body.append(holder);
@@ -66,7 +66,7 @@ const handleCopy = (event: ClipboardEvent) => {
 			}
 		});
 		const html = `<div style="white-space: ${holder.style.whiteSpace || 'normal'}">${holder.innerHTML}</div>`;
-		holder.querySelectorAll('img').forEach((image) => image.replaceWith(image.alt || ''));
+		holder.querySelectorAll('img').forEach((image) => image.replaceWith(image.dataset.alt || image.alt || ''));
 		event.clipboardData.setData('text/html', html);
 		event.clipboardData.setData('text/plain', holder.innerText);
 		event.preventDefault();

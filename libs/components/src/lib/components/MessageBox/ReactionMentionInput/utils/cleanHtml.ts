@@ -484,18 +484,13 @@ export const clearMentionReplacer = (html: string, users: MentionDataProps[] = [
 		'a[data-entity-type="MessageEntityMentionName"][data-user-id], a[data-entity-type="MessageEntityMentionRole"][data-user-id]'
 	).forEach((element) => {
 		const userId = element.getAttribute('data-user-id');
-		const matchedUser = users.find((user) => String(user.id) === userId);
-		if (!matchedUser) {
-			element.replaceWith(doc.createTextNode(element.textContent ?? ''));
-			return;
-		}
 		const pastedName = normalizeMentionName(element.textContent ?? '');
-		const knownNames = [matchedUser.display, matchedUser.clanNick, matchedUser.displayName, matchedUser.username].filter(
-			(name): name is string => !!name?.trim()
-		);
-		if (knownNames.length && !knownNames.some((name) => pastedName === normalizeMentionName(name))) {
-			const currentName = knownNames[0].trim();
-			element.textContent = currentName.startsWith('@') ? currentName : `@${currentName}`;
+		const matchedUser = users.find((user) => String(user.id) === userId);
+		const knownNames = [matchedUser?.clanNick, matchedUser?.displayName, matchedUser?.username].filter((name): name is string => !!name?.trim());
+		const shouldKeepMention = knownNames.some((name) => pastedName === normalizeMentionName(name));
+
+		if (!shouldKeepMention) {
+			element.replaceWith(doc.createTextNode(element.textContent ?? ''));
 		}
 	});
 
