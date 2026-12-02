@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Có trường nhập rỗng!",
+			"saveFailed": "Không thể lưu cấu hình OAuth. Vui lòng thử lại. Nếu vẫn gặp lỗi, hãy đăng nhập lại.",
 			"invalidUris": "URI phải hợp lệ!",
 			"redirectUriRequired": "Redirect URI là bắt buộc!"
 		}
 	},
 	"backToApps": "Quay lại Ứng dụng",
+	"appNotFound": {
+		"title": "Không tìm thấy ứng dụng",
+		"description": "Ứng dụng này không tồn tại hoặc bạn không có quyền truy cập."
+	},
 	"selectLabel": "CHỌN {{type}}",
 	"settings": "CÀI ĐẶT",
 	"flows": {

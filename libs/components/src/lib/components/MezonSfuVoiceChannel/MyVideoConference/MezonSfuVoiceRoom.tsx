@@ -2,8 +2,15 @@ import { useAuth } from '@mezon/core';
 import type { BreakoutParticipantItem } from '@mezon/store';
 import {
 	generateMeetToken,
+	getStore,
+	getUsersClanState,
+	selectAllAccount,
+	selectClanMemberByClanId,
+	selectClanRosterCapped,
 	selectEntitesUserClans,
+	selectMemberByIdAndClanId,
 	selectNoiseSuppressionEnabled,
+	selectOpenExternalChatBox,
 	selectShowCamera,
 	selectShowMicrophone,
 	selectShowScreen,
@@ -37,6 +44,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import {
+	LiveCommentInput,
+	LiveCommentStack,
+	canAcceptLiveCommentSender,
+	findMemberInAnyLoadedClan,
+	isClanRosterLoaded,
+	parseRoomComment,
+	resolveLiveCommentSender,
+	truncateLiveComment,
+	useLiveCommentQueue
+} from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
@@ -46,13 +64,13 @@ import { useRecordingBroadcast } from '../Recording/useRecordingBroadcast';
 import { useSfuCallRecorder } from '../Recording/useSfuCallRecorder';
 import type { SfuConnectionState as ConnectionState, SfuRemoteMedia as RemoteMedia, SfuPeer, SfuSignalMessage as SignalMessage } from '../types';
 import type { ExternalChatRef } from './ChatMeeting';
-import ChatStreamExternal from './ChatMeeting';
+import ChatStreamExternal, { ExternalChatUnreadBadge } from './ChatMeeting';
 import { SfuFocusLayoutContainer } from './FocusLayout/SfuFocusLayoutContainer';
 import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
-import { MezonNsAudioPipeline } from './Media/mezonNs/MezonNsAudioPipeline';
+import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
 import { ScreenShareFocusContext, SfuScreenShareTile } from './ParticipantTile/SfuScreenShareTile';
@@ -60,6 +78,8 @@ import { ReactionCallHandler, useSendReaction } from './Reaction';
 import { ScreenAnnotationCompositor, ScreenDrawLayer, useScreenDraw, type ScreenDrawSession } from './ScreenAnnotation';
 import { SfuVoiceContextMenu } from './VoiceContextMenu';
 import { SfuVoiceInteractiveLayer } from './VoiceContextMenu/SfuVoiceInteractiveLayer';
+import { VoiceWaitingBanner } from './VoiceWaitingBanner';
+import { closeExternalChatNotification, externalChatNotificationTag, notifyExternalChatMessage } from './externalChatNotification';
 import { meetTokenNeedsRefresh } from './meetToken';
 import {
 	canReactivateMid,
@@ -80,6 +100,7 @@ import {
 	updateScreenShareQuality,
 	type ScreenShareMode
 } from './screenShareQuality';
+import { isSelfMuteShortcut, runSelfMuteShortcut } from './selfMuteShortcut';
 
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
@@ -226,6 +247,14 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 		const lastLoudAtMap = new Map<string, number>();
 
 		const ctx = audioContext;
+		const resumeAudioContext = () => {
+			if (ctx.state === 'suspended') {
+				void ctx.resume().catch(() => undefined);
+			}
+		};
+		resumeAudioContext();
+		window.addEventListener('pointerdown', resumeAudioContext);
+		window.addEventListener('keydown', resumeAudioContext);
 		targetMap.forEach((item, id) => {
 			if (!item.enabled) return;
 			try {
@@ -299,6 +328,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 
 		return () => {
 			cancelAnimationFrame(frameId);
+			window.removeEventListener('pointerdown', resumeAudioContext);
+			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
 				try {
 					node.source.disconnect();
@@ -344,12 +375,12 @@ const getCameraConstraints = (index: number): MediaTrackConstraints => {
 };
 
 // Prefers the given camera but still opens another one if it is gone
-const withPreferredCamera = (constraints: MediaTrackConstraints, deviceId?: string): MediaTrackConstraints =>
+export const withPreferredCamera = (constraints: MediaTrackConstraints, deviceId?: string): MediaTrackConstraints =>
 	deviceId && deviceId !== 'default' ? { ...constraints, deviceId: { ideal: deviceId } } : constraints;
 
 // Cheap webcams can list a mode they cannot start (e.g. "Timeout starting video source"), so retry once in the camera's own default mode.
 // No retry when the permission was refused or the camera is gone: the same deviceId would fail again
-const openCameraStream = async (video: MediaTrackConstraints): Promise<MediaStream> => {
+export const openCameraStream = async (video: MediaTrackConstraints): Promise<MediaStream> => {
 	try {
 		return await navigator.mediaDevices.getUserMedia({ audio: false, video });
 	} catch (cause) {
@@ -472,6 +503,7 @@ export interface MezonSfuVoiceRoomProps {
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
+	onSfuFailover?: (failedServerUrl: string) => Promise<{ token?: string; url?: string } | undefined>;
 	onLeaveRoom: () => void;
 	onReconnectRequired?: (networkLost: boolean) => void;
 	onFullScreen: () => void;
@@ -502,6 +534,7 @@ export function MezonSfuVoiceRoom({
 	isFullScreen,
 	isExternalCalling,
 	onRefreshToken,
+	onSfuFailover,
 	onLeaveRoom,
 	onReconnectRequired,
 	onFullScreen,
@@ -625,6 +658,8 @@ export function MezonSfuVoiceRoom({
 		if (pc?.getReceivers().some((receiver) => receiver.track === track)) requestManualRejoinRef.current();
 	}, []);
 	const onRefreshTokenRef = useRef(onRefreshToken);
+	const onSfuFailoverRef = useRef(onSfuFailover);
+	onSfuFailoverRef.current = onSfuFailover;
 	const tRef = useRef(t);
 	const muteSyncRef = useRef(new SfuMuteSync());
 	const connectionEpochRef = useRef(0);
@@ -728,8 +763,21 @@ export function MezonSfuVoiceRoom({
 	const [showFocusThumbnails, setShowFocusThumbnails] = useState(true);
 	const [showEmojiPanel, setShowEmojiPanel] = useState(false);
 	const [showSoundPanel, setShowSoundPanel] = useState(false);
-	const [showVoiceInteractivePanel, setShowVoiceInteractivePanel] = useState(false);
 	const [showBreakoutModal, setShowBreakoutModal] = useState(false);
+	const [showCommentInput, setShowCommentInput] = useState(false);
+	const {
+		comments: liveComments,
+		hidden: commentsHidden,
+		hasUnseen: hasUnseenComments,
+		add: addLiveComment,
+		hide: hideLiveComments,
+		show: showLiveComments,
+		reset: resetLiveComments
+	} = useLiveCommentQueue();
+	useEffect(() => {
+		resetLiveComments();
+		setShowCommentInput(false);
+	}, [roomId, resetLiveComments]);
 	const voiceInfo = useSelector(selectVoiceInfo);
 	const activeClanId = voiceInfo?.clanId || '';
 	const channelVoiceMembers = useSelector((state) => selectVoiceChannelMembersByChannelId(state, roomId, activeClanId));
@@ -741,6 +789,16 @@ export function MezonSfuVoiceRoom({
 	const [selectedCamera, setSelectedCamera] = useState('default');
 	// A ref so changing it never restarts the connection effect that opens the camera on join
 	const preferredCameraIdRef = useRef(preferredCameraId);
+	// Refs so toggling virtual backgrounds never restarts the connection effect
+	const cameraManagedExternallyRef = useRef(cameraManagedExternally);
+	cameraManagedExternallyRef.current = cameraManagedExternally;
+	const customVideoTrackRef = useRef(customVideoTrack);
+	customVideoTrackRef.current = customVideoTrack;
+	useEffect(() => {
+		if (preferredCameraId) {
+			preferredCameraIdRef.current = preferredCameraId;
+		}
+	}, [preferredCameraId]);
 	useEffect(() => {
 		const handleOutputDeviceChange = (e: Event) => {
 			const nextId = parseOutputDeviceChangeEventDetail((e as CustomEvent).detail);
@@ -1137,8 +1195,12 @@ export function MezonSfuVoiceRoom({
 		void (async () => {
 			try {
 				let cameraTrack = cameraTrackRef.current;
-				if (cameraEnabled && cameraTrack?.readyState !== 'live') {
-					if (customVideoTrack && customVideoTrack.readyState === 'live') {
+				const hasLiveCustomTrack = Boolean(customVideoTrack && customVideoTrack.readyState === 'live');
+				if (cameraEnabled && (cameraTrack?.readyState !== 'live' || (hasLiveCustomTrack && cameraTrack !== customVideoTrack))) {
+					if (hasLiveCustomTrack && customVideoTrack) {
+						if (cameraTrack && cameraTrack !== customVideoTrack) {
+							cameraTrack.stop();
+						}
 						cameraTrack = customVideoTrack;
 					} else if (!cameraManagedExternally) {
 						const video = withPreferredCamera(getCameraConstraints(cameraQualityTierRef.current), preferredCameraIdRef.current);
@@ -1146,8 +1208,8 @@ export function MezonSfuVoiceRoom({
 							if (reportMediaAccessError('camera', cause)) dispatch(voiceActions.setShowCamera(false));
 							throw cause;
 						});
-						// Turned off while the camera was opening: drop it, the newer run already reported the camera off
-						if (cancelled || !desiredMediaRef.current.cameraEnabled) {
+						// Turned off or handed to external camera management while opening: drop it
+						if (cancelled || !desiredMediaRef.current.cameraEnabled || cameraManagedExternallyRef.current) {
 							stream.getTracks().forEach((track) => track.stop());
 							return;
 						}
@@ -1163,7 +1225,7 @@ export function MezonSfuVoiceRoom({
 						localStream.addTrack(cameraTrack);
 						localStreamRef.current = localStream;
 						cameraTrackRef.current = cameraTrack;
-						setSelectedCamera(cameraTrack.getSettings().deviceId || 'default');
+						setSelectedCamera(cameraTrack.getSettings().deviceId || preferredCameraIdRef.current || 'default');
 						setLocalPreview(new MediaStream(localStream.getTracks()));
 					}
 				}
@@ -1213,6 +1275,10 @@ export function MezonSfuVoiceRoom({
 
 	useEffect(() => {
 		if (customVideoTrack && customVideoTrack.readyState === 'live') {
+			const previousTrack = cameraTrackRef.current;
+			if (previousTrack && previousTrack !== customVideoTrack) {
+				previousTrack.stop();
+			}
 			cameraTrackRef.current = customVideoTrack;
 			const localStream = localStreamRef.current || new MediaStream();
 			localStream.getVideoTracks().forEach((track) => localStream.removeTrack(track));
@@ -1220,7 +1286,7 @@ export function MezonSfuVoiceRoom({
 			localStreamRef.current = localStream;
 			setLocalPreview(new MediaStream(localStream.getTracks()));
 			const videoSender = findUplinkVideoSender();
-			if (videoSender && cameraEnabled) {
+			if (videoSender && cameraEnabled && videoSender.track !== customVideoTrack) {
 				void videoSender.replaceTrack(customVideoTrack);
 			}
 		}
@@ -1233,7 +1299,10 @@ export function MezonSfuVoiceRoom({
 			if (noiseSuppressionEnabledRef.current) {
 				dispatch(
 					toastActions.addToast({
-						message: 'Noise suppression could not start. Standard noise suppression is used instead.',
+						message:
+							cause instanceof MezonNsUnsupportedError
+								? 'Mezon noise suppression is not supported by this browser version. Please update your browser. Standard noise suppression is used instead.'
+								: 'Noise suppression could not start. Standard noise suppression is used instead.',
 						type: 'warning',
 						autoClose: 5000
 					})
@@ -1496,6 +1565,10 @@ export function MezonSfuVoiceRoom({
 					setSelectedMicrophone(deviceId);
 					acquiredTrackCommitted = true;
 				} else {
+					if (!desiredMediaRef.current.cameraEnabled || cameraManagedExternallyRef.current) {
+						releaseAcquiredStream();
+						return;
+					}
 					const previousTrack = cameraTrackRef.current;
 					nextTrack.enabled = cameraEnabled;
 					cameraTrackRef.current = nextTrack;
@@ -1541,9 +1614,30 @@ export function MezonSfuVoiceRoom({
 		});
 	}, []);
 	const chatRef = useRef<ExternalChatRef>(null);
-	const handleAddMessage = useCallback((message: string) => {
-		chatRef.current?.setMessages((prev) => [...prev, message]);
-	}, []);
+	const openExternalChat = useCallback(() => {
+		if (!selectOpenExternalChatBox(getStore().getState())) {
+			dispatch(voiceActions.setToggleChatBox());
+		}
+	}, [dispatch]);
+	const handleAddMessage = useCallback(
+		(message: string) => {
+			chatRef.current?.setMessages((prev) => [...prev, message]);
+			dispatch(voiceActions.noteExternalChatMessage());
+			notifyExternalChatMessage(message, externalChatNotificationTag(roomId), openExternalChat);
+		},
+		[dispatch, openExternalChat, roomId]
+	);
+	useEffect(() => {
+		if (!isExternalCalling) {
+			return;
+		}
+		const tag = externalChatNotificationTag(roomId);
+		return () => {
+			closeExternalChatNotification(tag);
+			dispatch(voiceActions.clearExternalChatUnread());
+		};
+	}, [dispatch, isExternalCalling, roomId]);
+	const handleIncomingRoomCommentRef = useRef<(message: SignalMessage) => void>(() => undefined);
 	const [roomPeerId, setRoomPeerId] = useState('');
 	const signalingTokenRef = useRef(token);
 	useEffect(() => {
@@ -1555,6 +1649,8 @@ export function MezonSfuVoiceRoom({
 		setLocalMediaPrepared(false);
 		let reconnectAllowed = true;
 		let sessionToken = signalingTokenRef.current;
+		let sessionServerUrl = serverUrl;
+		let sfuFailoverAttempted = false;
 		let tokenRejected = false;
 		let everJoined = false;
 		let serverRestarting = false;
@@ -1714,8 +1810,11 @@ export function MezonSfuVoiceRoom({
 			let stream: MediaStream;
 			let usingMezonNsCapture = noiseSuppressionEnabledRef.current && !mezonNsUnavailableRef.current;
 			// Joining with the camera off leaves it closed; the camera effect opens it when it is turned on
+			const initialCustomVideoTrack = customVideoTrackRef.current;
 			const shouldOpenNativeCamera =
-				!cameraManagedExternally && desiredMediaRef.current.cameraEnabled && (!customVideoTrack || customVideoTrack.readyState !== 'live');
+				!cameraManagedExternallyRef.current &&
+				desiredMediaRef.current.cameraEnabled &&
+				(!initialCustomVideoTrack || initialCustomVideoTrack.readyState !== 'live');
 			try {
 				stream = await openPreferredMicrophone(
 					getMicrophoneCaptureOptions(),
@@ -1734,19 +1833,24 @@ export function MezonSfuVoiceRoom({
 					stream = new MediaStream();
 				}
 			}
+			const activeCustomVideoTrack = customVideoTrackRef.current;
 			if (disposed) {
 				stream.getTracks().forEach((track) => {
-					if (track !== customVideoTrack) track.stop();
+					if (track !== activeCustomVideoTrack) track.stop();
 				});
 				return stream;
 			}
 			const audioTrack = stream.getAudioTracks()[0];
-			let videoTrack = stream.getVideoTracks()[0];
-			if (customVideoTrack && customVideoTrack.readyState === 'live') {
-				if (videoTrack && videoTrack !== customVideoTrack) videoTrack.stop();
-				videoTrack = customVideoTrack;
+			let videoTrack: MediaStreamTrack | undefined = stream.getVideoTracks()[0];
+			if (activeCustomVideoTrack && activeCustomVideoTrack.readyState === 'live') {
+				if (videoTrack && videoTrack !== activeCustomVideoTrack) videoTrack.stop();
+				videoTrack = activeCustomVideoTrack;
 				stream.getVideoTracks().forEach((t) => stream.removeTrack(t));
-				stream.addTrack(customVideoTrack);
+				stream.addTrack(activeCustomVideoTrack);
+			} else if (cameraManagedExternallyRef.current && videoTrack) {
+				videoTrack.stop();
+				stream.removeTrack(videoTrack);
+				videoTrack = undefined;
 			}
 			if (audioTrack) {
 				microphoneCaptureModeRef.current.set(audioTrack, usingMezonNsCapture ? 'mezon-ns' : 'native');
@@ -1757,7 +1861,7 @@ export function MezonSfuVoiceRoom({
 			if (videoTrack) {
 				videoTrack.enabled = desiredMediaRef.current.cameraEnabled;
 				cameraTrackRef.current = videoTrack;
-				setSelectedCamera(videoTrack.getSettings().deviceId || 'default');
+				setSelectedCamera(videoTrack.getSettings().deviceId || preferredCameraIdRef.current || 'default');
 			}
 			localStreamRef.current = stream;
 			setLocalPreview(stream);
@@ -2068,7 +2172,9 @@ export function MezonSfuVoiceRoom({
 			}
 			resetAndCreatePeerConnection();
 			const secureServerUrl =
-				window.location.protocol === 'https:' && serverUrl.startsWith('ws://') ? `wss://${serverUrl.slice(5)}` : serverUrl;
+				window.location.protocol === 'https:' && sessionServerUrl.startsWith('ws://')
+					? `wss://${sessionServerUrl.slice(5)}`
+					: sessionServerUrl;
 			const wsUrl = new URL(secureServerUrl);
 			wsUrl.searchParams.set('access_token', sessionToken);
 			const ws = new WebSocket(wsUrl.toString());
@@ -2296,7 +2402,11 @@ export function MezonSfuVoiceRoom({
 					});
 				}
 				if (message.type === 'room_message' && message.message) {
-					handleAddMessage(message.message);
+					if (isExternalCalling) {
+						handleAddMessage(message.message);
+					} else {
+						handleIncomingRoomCommentRef.current(message);
+					}
 				}
 				if (message.type === 'error') {
 					const errorMsg = message.message || 'SFU signaling error';
@@ -2398,6 +2508,39 @@ export function MezonSfuVoiceRoom({
 			openSignaling();
 		};
 
+		const failOverToAnotherSfuOrFail = () => {
+			const provideSfuFailover = onSfuFailoverRef.current;
+			if (sfuFailoverAttempted || !provideSfuFailover) {
+				endCallAfterReconnectFailure();
+				return;
+			}
+			sfuFailoverAttempted = true;
+			const failedServerUrl = sessionServerUrl;
+			refreshingTokenRef.current = true;
+			void withSfuTimeout(
+				Promise.resolve().then(() => provideSfuFailover(failedServerUrl)),
+				10_000
+			)
+				.catch(() => undefined)
+				.then((next) => {
+					if (disposed || !reconnectAllowed) return;
+					refreshingTokenRef.current = false;
+					const nextToken = next?.token;
+					const nextServerUrl = next?.url;
+					if (!nextToken || !nextServerUrl || nextServerUrl === failedServerUrl) {
+						endCallAfterReconnectFailure();
+						return;
+					}
+					sessionServerUrl = nextServerUrl;
+					sessionToken = nextToken;
+					signalingTokenRef.current = nextToken;
+					tokenRejected = false;
+					reconnectAttempts = 0;
+					dispatch(voiceActions.setToken(nextToken));
+					reconnect();
+				});
+		};
+
 		requestReconnect = () => {
 			if (disposed || !reconnectAllowed || refreshingTokenRef.current || (wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED))
 				return;
@@ -2411,7 +2554,7 @@ export function MezonSfuVoiceRoom({
 				return;
 			}
 			if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-				endCallAfterReconnectFailure();
+				failOverToAnotherSfuOrFail();
 				return;
 			}
 			const delayMs = sfuReconnectDelay(reconnectAttempts);
@@ -2501,7 +2644,7 @@ export function MezonSfuVoiceRoom({
 			mezonNsPipelineRef.current = null;
 			dispatch(voiceActions.setNoiseSuppressionReady(false));
 			localStreamRef.current?.getTracks().forEach((track) => {
-				if (track !== customVideoTrack) track.stop();
+				if (track !== customVideoTrackRef.current) track.stop();
 			});
 			stopScreenAnnotationCompositor();
 			screenAudioMixerRef.current?.stop();
@@ -2527,7 +2670,6 @@ export function MezonSfuVoiceRoom({
 	}, [
 		applyScreenEncodingParams,
 		applySfuPeers,
-		cameraManagedExternally,
 		claimRemoteMid,
 		currentUserId,
 		dispatch,
@@ -2775,6 +2917,18 @@ export function MezonSfuVoiceRoom({
 			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (isSelfMuteShortcut(event)) {
+				if (isTyping(event.target) || isTyping(document.activeElement)) return;
+				if (event.repeat || joinRole === 'audience') return;
+				event.preventDefault();
+				holdToTalkRef.current = false;
+				runSelfMuteShortcut(
+					microphoneEnabledRef.current,
+					() => dispatch(voiceActions.setShowMicrophone(false)),
+					() => void handleRequestMicrophonePermission()
+				);
+				return;
+			}
 			if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 			if (isTyping(event.target) || isTyping(document.activeElement)) return;
 			if ((event.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return;
@@ -2816,7 +2970,7 @@ export function MezonSfuVoiceRoom({
 			window.removeEventListener('blur', onBlur);
 			releaseHoldToTalk();
 		};
-	}, [dispatch, joinRole, releaseHoldToTalk]);
+	}, [dispatch, handleRequestMicrophonePermission, joinRole, releaseHoldToTalk]);
 
 	useEffect(() => {
 		if (joinRole === 'audience' && hasMicrophoneAccess === false) {
@@ -2840,6 +2994,12 @@ export function MezonSfuVoiceRoom({
 	}, [pushToTalkActive]);
 
 	const participants = useMemo(() => getRemoteParticipants(remoteMedia.values(), selfPeerId), [remoteMedia, selfPeerId]);
+	const agentInRoom = useMemo(
+		() =>
+			participants.some((participant) => participant.userId === process.env.NX_VOICE_AGENT_ID) ||
+			channelVoiceMembers.some((member) => member.user_id === process.env.NX_VOICE_AGENT_ID),
+		[channelVoiceMembers, participants]
+	);
 
 	const activeCameraCount = useMemo(() => {
 		const remoteCameras = participants.filter(
@@ -2946,6 +3106,45 @@ export function MezonSfuVoiceRoom({
 		GUEST_NAME;
 
 	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar, localMember?.user?.avatar_url);
+	const handleIncomingRoomComment = useCallback(
+		(message: SignalMessage) => {
+			if (!message.message || !activeClanId || activeClanId === '0' || !message.user_id) return;
+			const parsed = parseRoomComment(message.message);
+			if (!parsed) return;
+			const senderId = message.user_id.trim();
+			const state = getStore().getState();
+			const clanRoster = selectClanMemberByClanId(state, activeClanId);
+			const rosterLoaded = isClanRosterLoaded(clanRoster);
+			const rosterCapped = selectClanRosterCapped(state, activeClanId);
+			const clanMember = selectMemberByIdAndClanId(state, activeClanId, senderId);
+			if (!canAcceptLiveCommentSender({ userId: senderId, inClanRoster: Boolean(clanMember), rosterLoaded, rosterCapped })) return;
+			const account = selectAllAccount(state);
+			const fallbackMember = clanMember
+				? null
+				: (findMemberInAnyLoadedClan(getUsersClanState(state)?.byClans, senderId, activeClanId) ??
+					(account?.user?.id === senderId ? { user: account.user } : null));
+			const participant = clanMember ? undefined : participants.find((item) => item.userId === senderId);
+			const fallbackName = participant ? getParticipantProfile(participant).displayName : undefined;
+			const sender = resolveLiveCommentSender({
+				userId: senderId,
+				clanMember,
+				rosterLoaded,
+				rosterCapped,
+				fallbackMember,
+				fallbackName
+			});
+			if (!sender) return;
+			addLiveComment({
+				senderId: sender.userId,
+				name: sender.name,
+				avatar: sender.avatar,
+				content: parsed.content,
+				timestamp: parsed.timestamp
+			});
+		},
+		[activeClanId, addLiveComment, getParticipantProfile, participants]
+	);
+	handleIncomingRoomCommentRef.current = handleIncomingRoomComment;
 	const presentUserIds = useMemo(
 		() => [currentUserId, ...participants.map((participant) => participant.userId)].filter((id): id is string => !!id),
 		[currentUserId, participants]
@@ -3310,8 +3509,61 @@ export function MezonSfuVoiceRoom({
 	const handleWriteChatExternal = (message: string) => {
 		wsRef.current?.send(JSON.stringify({ type: 'send_message', message }));
 	};
+	const handleToggleComment = useCallback(() => {
+		if (commentsHidden) {
+			showLiveComments();
+			setShowCommentInput(true);
+			return;
+		}
+		setShowCommentInput((prev) => !prev);
+	}, [commentsHidden, showLiveComments]);
+
+	const handleSendLiveComment = useCallback(
+		(text: string): boolean => {
+			const content = truncateLiveComment(text);
+			if (!content) return false;
+			const ws = wsRef.current;
+			if (!joinedRef.current || !ws || ws.readyState !== WebSocket.OPEN) return false;
+			const timestamp = Date.now();
+			const payload = {
+				id: currentUserId,
+				content,
+				timestamp,
+				name: localDisplayName,
+				avatar: localAvatar || ''
+			};
+			try {
+				ws.send(JSON.stringify({ type: 'send_message', message: JSON.stringify(payload) }));
+			} catch {
+				return false;
+			}
+			addLiveComment(
+				{
+					senderId: currentUserId,
+					name: localDisplayName,
+					avatar: localAvatar || '',
+					content,
+					timestamp
+				},
+				{ own: true }
+			);
+			return true;
+		},
+		[addLiveComment, currentUserId, localAvatar, localDisplayName]
+	);
+
+	const liveCommentStackLabels = useMemo(() => ({ hide: t('comment.hide') }), [t]);
+	const liveCommentPlaceholder = useMemo(() => t('comment.placeholder'), [t]);
+	const liveCommentButtonLabel = useMemo(() => t('comment.button'), [t]);
+	const showLiveCommentOverlay = !isExternalCalling && !isFullScreen && (!commentsHidden || showCommentInput);
 	const connectionLabel =
-		connectionState === 'connected' && weakNetwork ? t('weakNetwork') : connectionState === 'awaiting offer' ? 'connecting' : connectionState;
+		connectionState === 'connected'
+			? t(weakNetwork ? 'weakNetwork' : cameraEnabled ? 'videoConnected' : 'voiceConnected')
+			: connectionState === 'disconnected'
+				? t('reconnecting')
+				: connectionState === 'failed'
+					? t('reconnectModal.title')
+					: t('connecting');
 
 	return (
 		<>
@@ -3359,139 +3611,169 @@ export function MezonSfuVoiceRoom({
 						<button
 							type="button"
 							title={t('chat')}
-							className={`${SFU_HEADER_ICON_BUTTON_CLASS} ${isChatOpen ? '[--sfu-header-icon-fill:var(--mz-icon-selected)]' : ''}`}
+							className={`relative ${SFU_HEADER_ICON_BUTTON_CLASS} ${isChatOpen ? '[--sfu-header-icon-fill:var(--mz-icon-selected)]' : ''}`}
 							onClick={onToggleChat}
 							data-e2e={generateE2eId('chat.channel_message.header.button.chat')}
 						>
 							<MezonIcon icon={MzIcons20.mzChat} className="text-[var(--sfu-header-icon-fill)]" />
+							{isExternalCalling && <ExternalChatUnreadBadge />}
 						</button>
 					</div>
 				</header>
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
 
-				{isGridView ? (
-					<SfuGridLayoutContainer
-						ref={gridElRef}
-						onWheel={(e) => {
-							if (gridPagination.totalPageCount <= 1) return;
-							const now = Date.now();
-							if (now - lastGridWheelTimeRef.current < 250) return;
-							if (e.deltaY > 10) {
-								lastGridWheelTimeRef.current = now;
-								gridPagination.nextPage();
-							} else if (e.deltaY < -10) {
-								lastGridWheelTimeRef.current = now;
-								gridPagination.prevPage();
-							}
-						}}
-					>
-						<div
-							className="grid min-h-0 flex-1 gap-2 overflow-hidden"
-							style={{
-								gridTemplateColumns: `repeat(${gridLayout.columns}, minmax(0, 1fr))`,
-								gridTemplateRows: `repeat(${gridLayout.rows}, minmax(0, 1fr))`
+				<div className="relative flex min-h-0 flex-1 flex-col">
+					<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
+					{isGridView ? (
+						<SfuGridLayoutContainer
+							ref={gridElRef}
+							onWheel={(e) => {
+								if (gridPagination.totalPageCount <= 1) return;
+								const now = Date.now();
+								if (now - lastGridWheelTimeRef.current < 250) return;
+								if (e.deltaY > 10) {
+									lastGridWheelTimeRef.current = now;
+									gridPagination.nextPage();
+								} else if (e.deltaY < -10) {
+									lastGridWheelTimeRef.current = now;
+									gridPagination.prevPage();
+								}
 							}}
 						>
-							{gridPagination.pageItems.map((tile) => (
-								<button
-									key={tile.id}
-									data-tile-id={tile.id}
-									data-has-video={tile.hasVideo}
-									type="button"
-									className="relative h-full w-full min-h-0 min-w-0 overflow-hidden text-left [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
-									title="Pin this track"
-									onClick={() => {
-										setPinnedTrackId(tile.id);
-										setIsGridView(false);
-									}}
-									onContextMenu={(event) => handleParticipantContextMenu(event, tile.contextMenuUserId)}
-								>
-									{tile.content}
-								</button>
-							))}
-						</div>
-
-						{gridPagination.totalPageCount > 1 && (
-							<div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
-								{Array.from({ length: gridPagination.totalPageCount }).map((_, idx) => {
-									const pageNum = idx + 1;
-									const isActive = pageNum === gridPagination.currentPage;
-									return (
-										<button
-											key={pageNum}
-											type="button"
-											className={`h-2.5 w-2.5 rounded-full transition-all ${
-												isActive ? 'bg-white opacity-100' : 'bg-white/40 hover:bg-white/70'
-											}`}
-											onClick={() => gridPagination.setPage(pageNum)}
-											title={`Page ${pageNum}`}
-										/>
-									);
-								})}
-							</div>
-						)}
-					</SfuGridLayoutContainer>
-				) : (
-					<SfuFocusLayoutContainer>
-						<div
-							ref={focusVideoContainerRef}
-							className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#5d5f66]"
-						>
 							<div
-								className="relative h-full w-full min-h-0 min-w-0 [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
-								onContextMenu={(event) => handleParticipantContextMenu(event, pinnedTile?.contextMenuUserId)}
+								className="grid min-h-0 flex-1 gap-2 overflow-hidden"
+								style={{
+									gridTemplateColumns: `repeat(${gridLayout.columns}, minmax(0, 1fr))`,
+									gridTemplateRows: `repeat(${gridLayout.rows}, minmax(0, 1fr))`
+								}}
 							>
-								<ScreenShareFocusContext.Provider value={true}>{pinnedTile?.content}</ScreenShareFocusContext.Provider>
-								{screenDrawSession && pinnedTile?.id === screenDrawSession.tileId && (
-									<ScreenDrawLayer session={screenDrawSession} onClose={screenDraw.close} />
-								)}
+								{gridPagination.pageItems.map((tile) => (
+									<button
+										key={tile.id}
+										data-tile-id={tile.id}
+										data-has-video={tile.hasVideo}
+										type="button"
+										className="relative h-full w-full min-h-0 min-w-0 overflow-hidden text-left [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
+										title="Pin this track"
+										onClick={() => {
+											setPinnedTrackId(tile.id);
+											setIsGridView(false);
+										}}
+										onContextMenu={(event) => handleParticipantContextMenu(event, tile.contextMenuUserId)}
+									>
+										{tile.content}
+									</button>
+								))}
 							</div>
-						</div>
-						{focusConferenceTiles.length > 1 && (
-							<>
-								<button
-									type="button"
-									className={`absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-zinc-900/95 px-3 py-1.5 text-sm text-white shadow-lg transition-[bottom,background-color] hover:bg-zinc-800 ${
-										showFocusThumbnails ? 'bottom-[9.25rem]' : 'bottom-3'
-									}`}
-									title={showFocusThumbnails ? 'Hide participants' : 'Show participants'}
-									aria-label={showFocusThumbnails ? 'Hide participants' : 'Show participants'}
-									onClick={() => setShowFocusThumbnails((value) => !value)}
-								>
-									{showFocusThumbnails ? <MezonIcon icon={MzIcons16.mzChevronDown} /> : <MezonIcon icon={MzIcons16.mzChevronUp} />}
-									<MezonIcon icon={MzIcons20.mzMembers} />
-									<span>{participantCount}</span>
-								</button>
-								<div
-									ref={focusThumbnailsRef}
-									className={`${
-										showFocusThumbnails ? 'flex' : 'hidden'
-									} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
-									onWheel={(e) => {
-										e.stopPropagation();
-										e.currentTarget.scrollLeft += e.deltaY;
-									}}
-								>
-									{focusConferenceTiles
-										.filter((tile) => tile.id !== activePinnedTrackId)
-										.map((tile) => (
+
+							{gridPagination.totalPageCount > 1 && (
+								<div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
+									{Array.from({ length: gridPagination.totalPageCount }).map((_, idx) => {
+										const pageNum = idx + 1;
+										const isActive = pageNum === gridPagination.currentPage;
+										return (
 											<button
-												key={tile.id}
-												data-tile-id={tile.id}
-												data-participant-id={tile.participantId}
+												key={pageNum}
 												type="button"
-												className="w-56 shrink-0 overflow-hidden rounded-xl border-2 border-transparent text-left transition-colors"
-												onClick={() => setPinnedTrackId(tile.id)}
-												onContextMenu={(event) => handleParticipantContextMenu(event, tile.contextMenuUserId)}
-											>
-												{tile.content}
-											</button>
-										))}
+												className={`h-2.5 w-2.5 rounded-full transition-all ${
+													isActive ? 'bg-white opacity-100' : 'bg-white/40 hover:bg-white/70'
+												}`}
+												onClick={() => gridPagination.setPage(pageNum)}
+												title={`Page ${pageNum}`}
+											/>
+										);
+									})}
 								</div>
-							</>
-						)}
-					</SfuFocusLayoutContainer>
-				)}
+							)}
+						</SfuGridLayoutContainer>
+					) : (
+						<SfuFocusLayoutContainer>
+							<div
+								ref={focusVideoContainerRef}
+								className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#5d5f66]"
+							>
+								<div
+									className="relative h-full w-full min-h-0 min-w-0 [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
+									onContextMenu={(event) => handleParticipantContextMenu(event, pinnedTile?.contextMenuUserId)}
+								>
+									<ScreenShareFocusContext.Provider value={true}>{pinnedTile?.content}</ScreenShareFocusContext.Provider>
+									{screenDrawSession && pinnedTile?.id === screenDrawSession.tileId && (
+										<ScreenDrawLayer session={screenDrawSession} onClose={screenDraw.close} />
+									)}
+								</div>
+							</div>
+							{focusConferenceTiles.length > 1 && (
+								<>
+									<button
+										type="button"
+										className={`absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-zinc-900/95 px-3 py-1.5 text-sm text-white shadow-lg transition-[bottom,background-color] hover:bg-zinc-800 ${
+											showFocusThumbnails ? 'bottom-[9.25rem]' : 'bottom-3'
+										}`}
+										title={showFocusThumbnails ? 'Hide participants' : 'Show participants'}
+										aria-label={showFocusThumbnails ? 'Hide participants' : 'Show participants'}
+										onClick={() => setShowFocusThumbnails((value) => !value)}
+									>
+										{showFocusThumbnails ? (
+											<MezonIcon icon={MzIcons16.mzChevronDown} />
+										) : (
+											<MezonIcon icon={MzIcons16.mzChevronUp} />
+										)}
+										<MezonIcon icon={MzIcons20.mzMembers} />
+										<span>{participantCount}</span>
+									</button>
+									<div
+										ref={focusThumbnailsRef}
+										className={`${
+											showFocusThumbnails ? 'flex' : 'hidden'
+										} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
+										onWheel={(e) => {
+											e.stopPropagation();
+											e.currentTarget.scrollLeft += e.deltaY;
+										}}
+									>
+										{focusConferenceTiles
+											.filter((tile) => tile.id !== activePinnedTrackId)
+											.map((tile) => (
+												<button
+													key={tile.id}
+													data-tile-id={tile.id}
+													data-participant-id={tile.participantId}
+													type="button"
+													className="w-56 shrink-0 overflow-hidden rounded-xl border-2 border-transparent text-left transition-colors"
+													onClick={() => setPinnedTrackId(tile.id)}
+													onContextMenu={(event) => handleParticipantContextMenu(event, tile.contextMenuUserId)}
+												>
+													{tile.content}
+												</button>
+											))}
+									</div>
+								</>
+							)}
+						</SfuFocusLayoutContainer>
+					)}
+					{showLiveCommentOverlay && (
+						<div className="pointer-events-none absolute bottom-4 right-4 z-30 flex w-[320px] max-w-[calc(100%-2rem)] flex-col items-end gap-2">
+							{!commentsHidden && (
+								<LiveCommentStack
+									comments={liveComments}
+									onHide={hideLiveComments}
+									labels={liveCommentStackLabels}
+									className="w-full"
+								/>
+							)}
+							{showCommentInput && (
+								<LiveCommentInput
+									key={roomId}
+									onSend={handleSendLiveComment}
+									placeholder={liveCommentPlaceholder}
+									sendLabel={liveCommentButtonLabel}
+									autoFocus
+									className="w-full"
+								/>
+							)}
+						</div>
+					)}
+				</div>
 
 				<SfuVoiceContextMenu channelId={roomId} onParticipantAction={handleParticipantAction} />
 				<SfuControlBar
@@ -3518,7 +3800,6 @@ export function MezonSfuVoiceRoom({
 					isGridView={isGridView}
 					showEmojiPanel={showEmojiPanel}
 					showSoundPanel={showSoundPanel}
-					showVoiceInteractivePanel={showVoiceInteractivePanel}
 					microphones={microphones}
 					cameras={cameras}
 					speakers={speakers}
@@ -3530,12 +3811,12 @@ export function MezonSfuVoiceRoom({
 					isExternalCalling={isExternalCalling}
 					onEmojiPanelChange={setShowEmojiPanel}
 					onSoundPanelChange={setShowSoundPanel}
-					onVoiceInteractivePanelChange={setShowVoiceInteractivePanel}
 					onEmojiSelect={sendEmojiReaction}
 					onSoundSelect={sendSoundReaction}
 					onPushToTalk={(active) => void setPushToTalk(active)}
 					pushToTalkHintDismissed={pushToTalkHintDismissed}
 					onDismissPushToTalkHint={() => setPushToTalkHintDismissed(true)}
+					agentActive={agentInRoom}
 					agentHintDismissed={agentHintDismissed}
 					onDismissAgentHint={dismissAgentHint}
 					weakNetwork={connectionState === 'connected' && weakNetwork}
@@ -3547,9 +3828,10 @@ export function MezonSfuVoiceRoom({
 					onScreenShareToggle={() => void toggleScreenShare()}
 					onMicrophoneSelect={(deviceId) => void changeInputDevice('audioinput', deviceId)}
 					onCameraSelect={(deviceId) => {
-						if (onSelectCamera && (cameraManagedExternally || customVideoTrack)) {
+						onSelectCamera?.(deviceId);
+						if (cameraManagedExternally || customVideoTrack) {
 							setSelectedCamera(deviceId);
-							onSelectCamera(deviceId);
+							preferredCameraIdRef.current = deviceId;
 							return;
 						}
 						void changeInputDevice('videoinput', deviceId);
@@ -3560,6 +3842,10 @@ export function MezonSfuVoiceRoom({
 					onFullScreen={onFullScreen}
 					showBreakoutModal={showBreakoutModal}
 					onToggleBreakoutModal={() => setShowBreakoutModal((prev) => !prev)}
+					showCommentInput={showCommentInput}
+					commentsHidden={commentsHidden}
+					hasUnseenComments={hasUnseenComments}
+					onToggleComment={handleToggleComment}
 				/>
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal

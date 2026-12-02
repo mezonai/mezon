@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Er zijn lege invoervelden!",
+			"saveFailed": "De OAuth-instellingen konden niet worden opgeslagen. Probeer het opnieuw. Als het probleem aanhoudt, log dan opnieuw in.",
 			"invalidUris": "URI moet geldig zijn!",
 			"redirectUriRequired": "Redirect URI is verplicht!"
 		}
 	},
 	"backToApps": "Terug naar Apps",
+	"appNotFound": {
+		"title": "App niet gevonden",
+		"description": "Deze app bestaat niet of je hebt er geen toegang toe."
+	},
 	"selectLabel": "KIES {{type}}",
 	"settings": "INSTELLINGEN",
 	"flows": {

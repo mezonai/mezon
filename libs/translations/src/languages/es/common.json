@@ -19,6 +19,7 @@
 	},
 	"newMessage": "Nuevo",
 	"newMention": "Nueva mención",
+	"newMentionsInTopic": "Nuevas menciones en el tema",
 	"clanRailNew": "Nuevo",
 	"discover": "Descubrir",
 	"createClan": "Crear Clan",
@@ -365,12 +366,16 @@
 		"alreadyMember": "¡Ya eres miembro!",
 		"invitedToJoin": "Has sido invitado a unirte",
 		"defaultClanName": "Clan Mezon",
-		"member": "Miembro",
-		"member_plural": "Miembros",
+		"member": "Miembros",
+		"member_one": "Miembro",
+		"member_other": "Miembros",
 		"clanSettings": "Configuración del Clan",
 		"customizeAnytime": "Puedes personalizarlos en cualquier momento",
 		"joining": "Uniendo...",
-		"acceptInvite": "Aceptar invitación"
+		"acceptInvite": "Aceptar invitación",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -552,5 +557,36 @@
 	"formatDate": "d MMMM, yyyy",
 	"cannotSendLocationWithAnonymous": "Incapaz de enviar ubicación usando Anónimo.",
 	"iconAnimations": "Animaciones de iconos",
-	"iconAnimationsDesc": "Anima los iconos al pasar el cursor y mientras hay actividad en vivo, como escribir o una transmisión."
+	"iconAnimationsDesc": "Anima los iconos al pasar el cursor y mientras hay actividad en vivo, como escribir o una transmisión.",
+	"openInDesktopApp": {
+		"title": "¿Abrir este enlace en la aplicación de escritorio de Mezon?",
+		"open": "Abrir app",
+		"dismiss": "Cerrar",
+		"continueInBrowser": "Continuar en el navegador",
+		"opening": "Abriendo app...",
+		"notInstalled": "No se detectó la aplicación de escritorio de Mezon. Descárgala o continúa en el navegador.",
+		"dontHaveApp": "¿No tienes la app?",
+		"download": "Descargar Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Únete a esta reunión en la app de Mezon",
+		"description": "En el móvil, las reuniones solo están disponibles en la app de Mezon.",
+		"open": "Abrir app",
+		"opening": "Abriendo app...",
+		"notInstalled": "No se pudo abrir la app de Mezon. Si aún no la tienes, descárgala. Si ya la tienes, actualízala a la última versión y vuelve a tocar «Abrir app».",
+		"dontHaveApp": "¿No tienes la app?",
+		"download": "Descargar Mezon"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	}
 }

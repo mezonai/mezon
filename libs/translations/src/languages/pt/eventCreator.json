@@ -83,7 +83,7 @@
 		"cover": "Capa",
 		"VoiceChannel": {
 			"title": "Selecionar canal de voz",
-			"privateAudienceTip": "Dica: Para garantir que todos os membros do público possam participar do evento, adicione-os a <channel>#{{channelName}}</channel>."
+			"privateAudienceTip": "Dica: Para garantir que todos os membros do público possam participar do evento, adicione-os a <channel><icon/>{{channelName}}</channel>."
 		}
 	},
 	"actions": {
@@ -137,6 +137,7 @@
 		"channelEvent": "Evento do Canal",
 		"privateEvent": "Evento externo",
 		"privateRoom": "Sala de reunião externa",
+		"privateChannel": "Canal privado",
 		"newEvent": "Novo",
 		"share": "Compartilhar",
 		"noOneInterested": "Ninguém demonstrou interesse neste evento ainda."

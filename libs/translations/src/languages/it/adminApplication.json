@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "C'è un campo vuoto!",
+			"saveFailed": "Impossibile salvare le impostazioni OAuth. Riprova. Se il problema persiste, accedi di nuovo.",
 			"invalidUris": "Gli URI devono essere validi!",
 			"redirectUriRequired": "L'URI di reindirizzamento è obbligatorio!"
 		}
 	},
 	"backToApps": "Torna alle Applicazioni",
+	"appNotFound": {
+		"title": "Applicazione non trovata",
+		"description": "Questa applicazione non esiste oppure non hai accesso."
+	},
 	"selectLabel": "SELEZIONA {{type}}",
 	"settings": "IMPOSTAZIONI",
 	"flows": {

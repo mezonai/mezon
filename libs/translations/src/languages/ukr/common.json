@@ -19,6 +19,7 @@
 	},
 	"newMessage": "Нове повідомлення",
 	"newMention": "Нове згадування",
+	"newMentionsInTopic": "Нові згадування в темі",
 	"clanRailNew": "Нове",
 	"discover": "Відкрити",
 	"createClan": "Створити клан",
@@ -365,12 +366,16 @@
 		"alreadyMember": "Ви вже учасник!",
 		"invitedToJoin": "Ви запрошені приєднатися до",
 		"defaultClanName": "Клан Mezon",
-		"member": "Учасник",
-		"member_plural": "Учасники",
+		"member": "Учасники",
+		"member_one": "Учасник",
+		"member_other": "Учасники",
 		"clanSettings": "Налаштування клану",
 		"customizeAnytime": "Ви можете налаштувати ці параметри будь-коли",
 		"joining": "Приєднання...",
-		"acceptInvite": "Прийняти запрошення"
+		"acceptInvite": "Прийняти запрошення",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "клан",
@@ -552,5 +557,36 @@
 	"formatDate": "d 'січ' M, yyyy",
 	"cannotSendLocationWithAnonymous": "Не можна надсилати місцезнаходження в анонімному режимі.",
 	"iconAnimations": "Анімація значків",
-	"iconAnimationsDesc": "Анімувати значки при наведенні курсора та під час активності в реальному часі, наприклад під час набору тексту чи трансляції."
+	"iconAnimationsDesc": "Анімувати значки при наведенні курсора та під час активності в реальному часі, наприклад під час набору тексту чи трансляції.",
+	"openInDesktopApp": {
+		"title": "Відкрити це посилання в настільному застосунку Mezon?",
+		"open": "Відкрити застосунок",
+		"dismiss": "Закрити",
+		"continueInBrowser": "Продовжити в браузері",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Настільний застосунок Mezon не знайдено. Завантажте його або продовжіть у браузері.",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Приєднайтеся до цієї зустрічі в застосунку Mezon",
+		"description": "На мобільних пристроях зустрічі доступні лише в застосунку Mezon.",
+		"open": "Відкрити застосунок",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Не вдалося відкрити застосунок Mezon. Якщо його ще немає, завантажте його. Якщо він уже встановлений, оновіть його до останньої версії й знову натисніть «Відкрити застосунок».",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	}
 }

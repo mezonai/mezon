@@ -69,6 +69,8 @@
 		"memberSince": "Medlem från",
 		"activity": "Aktivitet",
 		"unknownUser": "Okänd användare",
+		"noInformation": "Ingen användarinformation tillgänglig",
+		"noInformationShort": "Ingen information",
 		"anonymous": "Anonym",
 		"editProfile": "Redigera profil",
 		"note": "NOTERA",
@@ -221,5 +223,9 @@
 		"banList": "Bannlista",
 		"search": "Sök bannlysta användare",
 		"banListEmpty": "Inga bannlysta användare hittades"
+	},
+	"badges": {
+		"mezonPro": "Mezon Pro",
+		"clanPro": "Clan Pro"
 	}
 }

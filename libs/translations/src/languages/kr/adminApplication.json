@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "빈 입력 필드가 있습니다!",
+			"saveFailed": "OAuth 설정을 저장하지 못했습니다. 다시 시도해 주세요. 문제가 계속되면 다시 로그인해 주세요.",
 			"invalidUris": "URI 가 유효해야 합니다!",
 			"redirectUriRequired": "리디렉션 URI 가 필요합니다!"
 		}
 	},
 	"backToApps": "애플리케이션으로 돌아가기",
+	"appNotFound": {
+		"title": "애플리케이션을 찾을 수 없습니다",
+		"description": "이 애플리케이션이 존재하지 않거나 접근 권한이 없습니다."
+	},
 	"selectLabel": "{{type}} 선택",
 	"settings": "설정",
 	"flows": {

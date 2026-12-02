@@ -47,6 +47,7 @@ import { integrationClanWebhookReducer } from './clanWebhook/clanWebhook.slice';
 import { settingChannelReducer } from './clans/clanSettingChannel.slice';
 import { COMUNITY_FEATURE_KEY, comunityReducer } from './comunity/comunity.slice';
 import { dashboardReducer } from './dashboard/dashboard.slice';
+import { DECORATIONS_FEATURE_KEY, decorationsReducer } from './decorations/decorations.slice';
 import { DEVICES_FEATURE_KEY, devicesReducer } from './devices/devices.slice';
 import { USER_STATUS_FEATURE_KEY, statusReducer } from './direct/status.slice';
 import { audioCallReducer } from './dmcall/audioCall.slice';
@@ -77,6 +78,7 @@ import { IsShowReducer, RolesClanReducer, roleIdReducer } from './roleclan/rolec
 import { SEARCH_MESSAGES_FEATURE_KEY, searchMessageReducer } from './searchmessages/searchmessage.slice';
 import { settingStickerReducer } from './settingSticker/settingSticker.slice';
 import { groupCallReducer } from './slices/groupCall.slice';
+import { LIVE_STREAM_FEATURE_KEY, liveStreamReducer } from './stream/liveStream.slice';
 import { usersStreamReducer } from './stream/usersStream.slice';
 import { videoStreamReducer } from './stream/videoStream.slice';
 import { systemMessageReducer } from './systemMessages/systemMessage.slice';
@@ -329,6 +331,7 @@ const persistedSettingUserReducer = persistReducer(
 const reducer = {
 	app: persistedAppReducer,
 	dashboard: dashboardReducer,
+	[DECORATIONS_FEATURE_KEY]: decorationsReducer,
 	account: persistedAccountReducer,
 	auth: persistedReducer,
 	attachments: attachmentReducer,
@@ -368,6 +371,7 @@ const reducer = {
 	voice: voiceReducer,
 	usersstream: usersStreamReducer,
 	videostream: videoStreamReducer,
+	[LIVE_STREAM_FEATURE_KEY]: liveStreamReducer,
 	channelApp: persistedChannelAppReducer,
 	canvasapi: canvasAPIReducer,
 	activitiesapi: persistedActivitiesReducer,

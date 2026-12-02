@@ -1,5 +1,6 @@
 import { captureSentryError } from '@mezon/logger';
 import type { LoadingStatus } from '@mezon/utils';
+import { isRealClanId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { ChannelType } from 'mezon-js';
@@ -117,9 +118,8 @@ export interface AppState {
 	hardwareAcceleration: boolean;
 	isMediaChannelViewMode: boolean;
 	autoHidden: boolean;
-	isOpenRecommand: boolean | null;
-	isSpelling: boolean;
 	isQuickReply: boolean;
+	quickReactionEmoji: { id: string; shortname: string } | null;
 	voiceUserVolumes: Record<string, number>;
 }
 
@@ -171,9 +171,8 @@ export const initialAppState: AppState = {
 	autoStart: false,
 	hardwareAcceleration: true,
 	autoHidden: false,
-	isOpenRecommand: null,
-	isSpelling: false,
 	isQuickReply: false,
+	quickReactionEmoji: null,
 	voiceUserVolumes: {}
 };
 
@@ -195,7 +194,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		const state = thunkAPI.getState() as RootState;
 		const clanId = state?.clans?.currentClanId;
 		thunkAPI.dispatch(directActions.joinDirectMessageSpace({ restart: true }));
-		if (clanId && clanId !== '0') {
+		if (isRealClanId(clanId)) {
 			thunkAPI.dispatch(clansActions.joinClan({ clanId, noCache: true }));
 		}
 		if (!refreshAfterCooldownTimer && cooldownUntil) {
@@ -225,7 +224,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 
 		clearApiCallTracker();
 
-		const isClanView = state?.clans?.currentClanId && state.clans.currentClanId !== '0';
+		const isClanView = isRealClanId(state?.clans?.currentClanId);
 		const currentChannelId = state.channels?.byClans[state.clans?.currentClanId as string]?.currentChannelId;
 		const currentDirectId = state.direct?.currentDirectMessageId;
 		const currentClanId = state.clans?.currentClanId;
@@ -269,7 +268,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 				})
 			);
 
-			if (clanId && clanId !== '0') {
+			if (isRealClanId(clanId)) {
 				thunkAPI.dispatch(overriddenPoliciesActions.fetchMaxChannelPermission({ clanId, channelId, noCache: true }));
 			}
 		}
@@ -328,7 +327,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		badgeService.onReconnect();
-		if (currentClanId && currentClanId !== '0') {
+		if (isRealClanId(currentClanId)) {
 			badgeService.syncClanBadge(currentClanId);
 		}
 
@@ -465,14 +464,11 @@ export const appSlice = createSlice({
 		toggleAutoHidden: (state) => {
 			state.autoHidden = state.autoHidden === undefined ? true : !state.autoHidden;
 		},
-		toggleIsSpelling: (state) => {
-			state.isSpelling = !state.isSpelling;
-		},
 		toggleIsQuickReply: (state) => {
 			state.isQuickReply = !state.isQuickReply;
 		},
-		toggleRecommand: (state) => {
-			state.isOpenRecommand = !state.isOpenRecommand;
+		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
+			state.quickReactionEmoji = action.payload;
 		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
@@ -548,10 +544,8 @@ export const selectHardwareAcceleration = createSelector(getAppState, (state: Ap
 export const selectMediaChannelViewMode = createSelector(getAppState, (state: AppState) => state.isMediaChannelViewMode);
 
 export const selectAutoHidden = createSelector(getAppState, (state: AppState) => state.autoHidden);
-export const selectIsSpelling = createSelector(getAppState, (state: AppState) => state.isSpelling);
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
-
-export const selectIsRecommand = createSelector(getAppState, (state: AppState) => state.isOpenRecommand);
+export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

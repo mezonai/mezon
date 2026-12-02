@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Il y a des champs de saisie vides !",
+			"saveFailed": "Impossible d'enregistrer les paramètres OAuth. Veuillez réessayer. Si le problème persiste, reconnectez-vous.",
 			"invalidUris": "Les URIs doivent être valides !",
 			"redirectUriRequired": "L'URI de redirection est requis !"
 		}
 	},
 	"backToApps": "Retour aux Applications",
+	"appNotFound": {
+		"title": "Application introuvable",
+		"description": "Cette application n'existe pas ou vous n'y avez pas accès."
+	},
 	"selectLabel": "SÉLECTIONNER {{type}}",
 	"settings": "PARAMÈTRES",
 	"flows": {

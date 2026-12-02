@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Ein Eingabefeld ist leer!",
+			"saveFailed": "Die OAuth-Einstellungen konnten nicht gespeichert werden. Bitte versuche es erneut. Wenn das Problem weiterhin besteht, melde dich erneut an.",
 			"invalidUris": "URIs müssen gültig sein!",
 			"redirectUriRequired": "Redirect-URI ist erforderlich!"
 		}
 	},
 	"backToApps": "Zurück zu Anwendungen",
+	"appNotFound": {
+		"title": "Anwendung nicht gefunden",
+		"description": "Diese Anwendung existiert nicht oder du hast keinen Zugriff darauf."
+	},
 	"selectLabel": "{{type}} WÄHLEN",
 	"settings": "EINSTELLUNGEN",
 	"flows": {

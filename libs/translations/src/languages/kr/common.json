@@ -19,6 +19,7 @@
 	},
 	"newMessage": "새 메시지",
 	"newMention": "새 알림",
+	"newMentionsInTopic": "주제의 새 멘션",
 	"clanRailNew": "새",
 	"discover": "탐색",
 	"createClan": "클랜 만들기",
@@ -366,11 +367,15 @@
 		"invitedToJoin": "초대받음",
 		"defaultClanName": "Mezon 클랜",
 		"member": "멤버",
-		"member_plural": "멤버",
+		"member_one": "멤버",
+		"member_other": "멤버",
 		"clanSettings": "클랜 설정",
 		"customizeAnytime": "이것들을 언제든지 커스터마이징할 수 있습니다",
 		"joining": "참가 중...",
-		"acceptInvite": "초대 수락"
+		"acceptInvite": "초대 수락",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "클랜",
@@ -552,5 +557,36 @@
 	"formatDate": "d '월' M, yyyy",
 	"cannotSendLocationWithAnonymous": "익명 상태일 때 위치를 보낼 수 있습니다.",
 	"iconAnimations": "아이콘 애니메이션",
-	"iconAnimationsDesc": "마우스를 올렸을 때와 입력 중이나 스트림 같은 실시간 활동 중에 아이콘을 움직입니다."
+	"iconAnimationsDesc": "마우스를 올렸을 때와 입력 중이나 스트림 같은 실시간 활동 중에 아이콘을 움직입니다.",
+	"openInDesktopApp": {
+		"title": "이 링크를 Mezon 데스크톱 앱에서 여시겠습니까?",
+		"open": "앱 열기",
+		"dismiss": "닫기",
+		"continueInBrowser": "브라우저에서 계속",
+		"opening": "앱 여는 중...",
+		"notInstalled": "Mezon 데스크톱 앱이 감지되지 않았습니다. 앱을 다운로드하거나 브라우저에서 계속하세요.",
+		"dontHaveApp": "앱이 없으신가요?",
+		"download": "Mezon 다운로드"
+	},
+	"openInMobileApp": {
+		"title": "Mezon 앱에서 이 회의에 참여하세요",
+		"description": "모바일에서는 Mezon 앱에서만 회의에 참여할 수 있습니다.",
+		"open": "앱 열기",
+		"opening": "앱 여는 중...",
+		"notInstalled": "Mezon 앱을 열 수 없습니다. 앱이 없다면 다운로드하세요. 이미 설치되어 있다면 최신 버전으로 업데이트한 후 '앱 열기'를 다시 누르세요.",
+		"dontHaveApp": "앱이 없으신가요?",
+		"download": "Mezon 다운로드"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	}
 }

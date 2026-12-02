@@ -5,6 +5,7 @@ import {
 	getStore,
 	selectAllListAttachmentByChannel,
 	selectAttachment,
+	selectAttachmentListChannelId,
 	selectAttachmentPaginationByChannel,
 	selectCurrentAttachmentShowImage,
 	selectCurrentChannelId,
@@ -29,9 +30,12 @@ import {
 	createImgproxyUrl,
 	formatDateI18n,
 	handleSaveImage,
-	isAttachmentPresignPendingForMessage
+	hasVideoExtension,
+	isAttachmentPresignPendingForMessage,
+	normalizeClanId
 } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { MessageContextMenuProps } from '../../ContextMenu';
 import { useMessageContextMenu } from '../../ContextMenu';
@@ -48,14 +52,16 @@ const MessageModalImage = () => {
 
 	const [showList, setShowList] = useState(true);
 	const currentChannelId = useAppSelector(selectCurrentChannelId);
+	const listChannelId = useAppSelector(selectAttachmentListChannelId);
+	const attachmentChannelId = (listChannelId || directId || currentChannelId) as string;
 	const currentClanId = useAppSelector(selectCurrentClanId) ?? '';
-	const attachments = useAppSelector((state) => selectAllListAttachmentByChannel(state, (directId ?? currentChannelId) as string));
-	const paginationState = useAppSelector((state) => selectAttachmentPaginationByChannel(state, (directId ?? currentChannelId) as string));
+	const attachments = useAppSelector((state) => selectAllListAttachmentByChannel(state, attachmentChannelId));
+	const paginationState = useAppSelector((state) => selectAttachmentPaginationByChannel(state, attachmentChannelId));
 	const { setOpenModalAttachment } = useAttachments();
 	const openModalAttachment = useAppSelector(selectOpenModalAttachment);
 	const attachment = useAppSelector(selectAttachment);
 	const currentAttachment = useAppSelector(selectCurrentAttachmentShowImage);
-	const [urlImg, setUrlImg] = useState(attachment);
+	const urlImg = currentAttachment ? (currentAttachment.url ?? '') : attachment;
 	const [currentIndexAtt, setCurrentIndexAtt] = useState(-1);
 	const { showMessageContextMenu, setPositionShow, setImageURL } = useMessageContextMenu();
 	const [isPlaying, setIsPlaying] = useState(false);
@@ -64,31 +70,30 @@ const MessageModalImage = () => {
 	const skeletonTimerRef = useRef<NodeJS.Timeout | null>(null);
 
 	const isVideo = useMemo(() => {
-		if (currentAttachment?.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX)) {
+		if (
+			currentAttachment?.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX) &&
+			!currentAttachment?.filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)
+		) {
 			return true;
 		}
 
-		if (urlImg) {
-			const videoExtensions = ['.mp4', '.webm', '.ogg', '.mov', '.avi', '.mkv', '.m4v'];
-			const imgExtensionSpecial = '.avif';
-			const lowerUrl = urlImg.toLowerCase();
-			if (lowerUrl.includes(imgExtensionSpecial)) {
-				return false;
-			}
-			return videoExtensions.some((ext) => lowerUrl.includes(ext));
-		}
-
-		return false;
+		return hasVideoExtension(urlImg);
 	}, [currentAttachment?.filetype, urlImg]);
 
 	const mode = useAppSelector(selectModeAttachment);
 	const messageId = useAppSelector(selectMessageIdAttachment);
-	const channelIdForAttachments = (directId ?? currentChannelId) as string;
-	const sourceMessage = useAppSelector((state) =>
-		currentAttachment?.message_id && channelIdForAttachments
+	const channelIdForAttachments = attachmentChannelId;
+	const fallbackChannelId = (directId || currentChannelId) as string;
+	const sourceMessage = useAppSelector((state) => {
+		if (!currentAttachment?.message_id) return undefined;
+		const fromAttachmentChannel = channelIdForAttachments
 			? selectMessageByMessageId(state, channelIdForAttachments, currentAttachment.message_id)
-			: undefined
-	);
+			: undefined;
+		if (fromAttachmentChannel) return fromAttachmentChannel;
+		return fallbackChannelId && fallbackChannelId !== channelIdForAttachments
+			? selectMessageByMessageId(state, fallbackChannelId, currentAttachment.message_id)
+			: undefined;
+	});
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);
 	const { signCdnUrl } = useCdnUrlSigner([urlImg]);
 	const signedUrlImg = signCdnUrl(urlImg ?? '');
@@ -96,10 +101,17 @@ const MessageModalImage = () => {
 
 	const getSourceMessageForAttachment = useCallback(
 		(att: AttachmentEntity | undefined) => {
-			if (!att?.message_id || !channelIdForAttachments) return undefined;
-			return selectMessageByMessageId(getStore()?.getState(), channelIdForAttachments, att.message_id);
+			if (!att?.message_id) return undefined;
+			const state = getStore()?.getState();
+			const fromAttachmentChannel = channelIdForAttachments
+				? selectMessageByMessageId(state, channelIdForAttachments, att.message_id)
+				: undefined;
+			if (fromAttachmentChannel) return fromAttachmentChannel;
+			return fallbackChannelId && fallbackChannelId !== channelIdForAttachments
+				? selectMessageByMessageId(state, fallbackChannelId, att.message_id)
+				: undefined;
 		},
-		[channelIdForAttachments]
+		[channelIdForAttachments, fallbackChannelId]
 	);
 
 	const isAttPresignPending = useCallback(
@@ -127,7 +139,7 @@ const MessageModalImage = () => {
 
 	const handleLoadMoreAttachments = useCallback(
 		async (direction: 'before' | 'after') => {
-			const channelId = (directId ?? currentChannelId) as string;
+			const channelId = attachmentChannelId;
 			if (paginationState.isLoading || !channelId) {
 				return;
 			}
@@ -150,7 +162,7 @@ const MessageModalImage = () => {
 						: currentAttachments?.[0]?.create_time_seconds;
 				const timestampNumber = timestamp ? Math.floor(Number(timestamp)) : undefined;
 
-				const clanId = currentClanId === '0' ? '0' : currentClanId;
+				const clanId = normalizeClanId(currentClanId);
 
 				let beforeParam: number | undefined;
 				let afterParam: number | undefined;
@@ -182,8 +194,7 @@ const MessageModalImage = () => {
 			paginationState.limit,
 			paginationState.hasMoreBefore,
 			paginationState.hasMoreAfter,
-			currentChannelId,
-			directId,
+			attachmentChannelId,
 			currentClanId,
 			dispatch
 		]
@@ -216,7 +227,7 @@ const MessageModalImage = () => {
 	}, [isVideoFailed, handleMediaLoaded]);
 
 	useEffect(() => {
-		if (!currentAttachment) return;
+		if (!urlImg) return;
 
 		setIsMediaLoading(true);
 		setShowSkeleton(false);
@@ -234,22 +245,25 @@ const MessageModalImage = () => {
 				clearTimeout(skeletonTimerRef.current);
 			}
 		};
-	}, [currentAttachment]);
+	}, [urlImg]);
 
 	useEffect(() => {
 		setShowList(true);
+		if (openModalAttachment && modalRef.current) {
+			modalRef.current.focus();
+		}
+	}, [openModalAttachment]);
+
+	useEffect(() => {
 		setScale(1);
 		setRotate(0);
-		setUrlImg(attachment);
+		setPosition({ x: 0, y: 0 });
 		setIsPlaying(false);
 		if (videoRef.current) {
 			videoRef.current.pause();
 			videoRef.current.currentTime = 0;
 		}
-		if (openModalAttachment && modalRef.current) {
-			modalRef.current.focus();
-		}
-	}, [openModalAttachment, attachment]);
+	}, [openModalAttachment, urlImg]);
 
 	useEffect(() => {
 		if (attachments && attachments.length > 0 && currentAttachment?.id) {
@@ -302,7 +316,6 @@ const MessageModalImage = () => {
 			setScale(1);
 			setRotate(0);
 			setPosition({ x: 0, y: 0 });
-			setUrlImg(attachments[newIndex]?.url || '');
 			setCurrentIndexAtt(newIndex);
 			dispatch(attachmentActions.setCurrentAttachment(attachments[newIndex]));
 		},
@@ -483,6 +496,7 @@ const MessageModalImage = () => {
 						/>
 					) : (
 						<img
+							key={urlImg}
 							src={createImgproxyUrl(signedUrlImg, { width: 0, height: 0, resizeType: 'force' })}
 							alt={urlImg}
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100vh_-_30px_-_56px)] h-auto' : 'h-auto'}`}
@@ -525,8 +539,6 @@ const MessageModalImage = () => {
 					<ListAttachment
 						attachments={attachments ? attachments : []}
 						channelId={channelIdForAttachments}
-						urlImg={urlImg}
-						setUrlImg={setUrlImg}
 						handleDrag={handleDrag}
 						setScale={setScale}
 						setPosition={setPosition}
@@ -582,17 +594,24 @@ const MessageModalImage = () => {
 };
 
 const SenderUser = () => {
+	const { t } = useTranslation('userProfile');
 	const { directId } = useAppParams();
 	const attachment = useAppSelector(selectCurrentAttachmentShowImage);
 	const currentChannelId = useAppSelector(selectCurrentChannelId);
-	const message = useAppSelector((state) => selectMessageByMessageId(state, currentChannelId, attachment?.message_id || ''));
+	const listChannelId = useAppSelector(selectAttachmentListChannelId);
+	const message = useAppSelector((state) => {
+		const attachmentMessageId = attachment?.message_id || '';
+		if (!attachmentMessageId) return undefined;
+		const fromListChannel = listChannelId ? selectMessageByMessageId(state, listChannelId, attachmentMessageId) : undefined;
+		return fromListChannel ?? selectMessageByMessageId(state, currentChannelId, attachmentMessageId);
+	});
 	const clanUser = useAppSelector((state) => selectMemberClanByUserId(state, attachment?.uploader as string));
 	const dmUser = useAppSelector((state) => selectMemberGroupByUserId(state, directId as string, attachment?.uploader as string));
 	const modeResponsive = useAppSelector(selectModeResponsive);
 	const user = modeResponsive === ModeResponsive.MODE_CLAN ? clanUser : dmUser;
 
 	const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
-	const isAnonymous = !user || !user.user || attachment?.uploader === NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const isAnonymous = attachment?.uploader === NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	const displayName =
 		user?.clan_nick ||
 		user?.user?.display_name ||
@@ -600,7 +619,7 @@ const SenderUser = () => {
 		message?.display_name ||
 		message?.user?.name ||
 		message?.user?.username ||
-		'Anonymous';
+		(isAnonymous ? 'Anonymous' : t('labels.noInformationShort'));
 	const avatarUrl = user?.clan_avatar || user?.user?.avatar_url || message?.avatar || '';
 
 	return (
@@ -613,6 +632,7 @@ const SenderUser = () => {
 					srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
 					className="w-10 h-10 min-w-10 min-h-10 max-w-10 max-h-10"
 					isAnonymous={isAnonymous}
+					useUserPlaceholder={modeResponsive === ModeResponsive.MODE_CLAN}
 				/>
 			</div>
 			<div className="flex flex-col justify-between ">

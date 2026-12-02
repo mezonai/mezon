@@ -1,7 +1,26 @@
-import { Direction_Mode, TypeMessage, generatePathAttachments, getPresignIngestKeys, getWebUploadedAttachments } from '@mezon/utils';
+import {
+	Direction_Mode,
+	TypeMessage,
+	deletePendingUpload,
+	generatePathAttachments,
+	getMessageCreateTimeSeconds,
+	getPendingUpload,
+	getPendingUploads,
+	getPresignIngestKeys,
+	getStoredIngestKeys,
+	getWebUploadedAttachments,
+	holdPendingUploadLock,
+	savePendingUpload,
+	scanImageQr,
+	updatePendingUpload,
+	waitForImageQr
+} from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
+import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
+import { selectLastSentMessageId } from '../channels/channelmeta.slice';
+import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
 import {
 	addNewMessage,
@@ -15,14 +34,16 @@ import {
 	selectAttachmentUploadProgress,
 	selectHasMoreBottomByChannelId,
 	selectHasMoreMessageByChannelId,
+	selectLastMessageViewportByChannelId,
 	selectMessageIsLoadingByChannelId,
 	sendMessage
 } from './messages.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
+	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -31,15 +52,33 @@ jest.mock('@mezon/utils', () => ({
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
 	getPresignIngestKeys: jest.fn(() => []),
+	getStoredIngestKeys: jest.fn(async () => []),
+	getPresignUploadKey: (uploadName?: string) => uploadName?.split('/').pop()?.split('.')[0],
 	getWebUploadedAttachments: jest.fn(),
-	getMessageCreateTimeSeconds: () => 1,
+	getMessageCreateTimeSeconds: jest.fn(() => 1),
+	getPreSendSourceFile: (attachment: { _sourceFile?: File }) => attachment._sourceFile,
+	toPublicMessageAttachments: (attachments: { _sourceFile?: File }[]) => attachments.map(({ _sourceFile, ...attachment }) => attachment),
+	savePendingUpload: jest.fn(async () => undefined),
+	updatePendingUpload: jest.fn(async () => undefined),
+	deletePendingUpload: jest.fn(async () => undefined),
+	getPendingUploads: jest.fn(async () => []),
+	getPendingUpload: jest.fn(async () => undefined),
+	holdPendingUploadLock: jest.fn(async () => () => undefined),
+	PRESIGN_PENDING_MAX_AGE_SEC: 600,
 	withCreateTimeSecondsInUpdateContent: (content: unknown) => content,
 	revokePreSendAttachmentUrls: jest.fn(),
+	scanImageQr: jest.fn(() => ({ result: Promise.resolve(false), cancel: jest.fn(), hasFound: () => false })),
+	waitForImageQr: jest.fn(() => Promise.resolve(false)),
+	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' }),
 	isFacebookLink: jest.fn(),
 	isYouTubeLink: jest.fn(),
 	isTikTokLink: jest.fn()
 }));
-jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse, ChannelStreamMode: { STREAM_MODE_THREAD: 6 } }));
+jest.mock('mezon-js', () => ({
+	safeJSONParse: JSON.parse,
+	ChannelType: { CHANNEL_TYPE_CHANNEL: 1, CHANNEL_TYPE_GROUP: 2, CHANNEL_TYPE_DM: 3, CHANNEL_TYPE_THREAD: 7 },
+	ChannelStreamMode: { STREAM_MODE_CHANNEL: 2, STREAM_MODE_GROUP: 3, STREAM_MODE_DM: 4, STREAM_MODE_THREAD: 6 }
+}));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
 jest.mock('../account/account.slice', () => ({ selectAllAccount: () => ({ user: { id: 'user' } }) }));
@@ -55,7 +94,7 @@ jest.mock('../cache-metadata', () => ({
 jest.mock('../channels/channelmeta.slice', () => ({
 	channelMetaActions: { setChannelLastSeenTimestamp: (payload: unknown) => ({ type: 'test/lastSeen', payload }) },
 	selectDmLastSentMessage: () => undefined,
-	selectLastSentMessageId: () => undefined
+	selectLastSentMessageId: jest.fn(() => undefined)
 }));
 jest.mock('../channels/channels.slice', () => ({
 	selectShowScrollDownButton: () => false,
@@ -95,6 +134,7 @@ function setup() {
 	const client = {
 		writeChatMessage: jest.fn().mockResolvedValue({ message_id: '900' }),
 		sendChannelMessage: jest.fn(),
+		sendChannelMessageApi: jest.fn().mockResolvedValue({ message_id: '901' }),
 		updateChannelMessage: jest.fn().mockResolvedValue({}),
 		listChannelMessages: jest.fn()
 	};
@@ -113,6 +153,7 @@ function setup() {
 beforeEach(() => {
 	jest.clearAllMocks();
 	jest.mocked(shouldForceApiCall).mockReturnValue(true);
+	jest.mocked(selectLastSentMessageId).mockReturnValue(undefined);
 	jest.mocked(generatePathAttachments).mockResolvedValue([prepared]);
 	jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
 });
@@ -450,7 +491,7 @@ describe('a video sent through the file ingest', () => {
 		expect(store.getState().messages.attachmentUploadProgress).toEqual({});
 	});
 
-	it('forgets the progress of a failed upload', async () => {
+	it('forgets the progress of a failed upload, drops it from disk and marks it failed', async () => {
 		jest.mocked(getWebUploadedAttachments).mockImplementation(async ({ onProgress }) => {
 			onProgress?.(key, 0.5);
 			throw new Error('The file ingest answered 409');
@@ -460,7 +501,13 @@ describe('a video sent through the file ingest', () => {
 		await store.dispatch(sendMessage({ ...payload, attachments: [video] })).unwrap();
 		await new Promise(setImmediate);
 		expect(store.getState().messages.attachmentUploadProgress).toEqual({});
-		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+		expect(deletePendingUpload).toHaveBeenCalledWith('900');
+		expect(jest.mocked(deletePendingUpload).mock.invocationCallOrder[0]).toBeLessThan(client.updateChannelMessage.mock.invocationCallOrder[0]);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+			presign_finish: [],
+			presign_ingest: [key],
+			presign_failed: [key]
+		});
 	});
 
 	it('keeps the marker through later edits, as it keeps presign_finish', async () => {
@@ -482,6 +529,245 @@ describe('a video sent through the file ingest', () => {
 			presign_finish: [key],
 			presign_ingest: [key]
 		});
+	});
+});
+
+it('keeps the upload on disk until its presign_finish edit is saved', async () => {
+	const file = new Blob(['photo']);
+	jest.mocked(generatePathAttachments).mockResolvedValueOnce([{ ...prepared, _sourceFile: file } as typeof prepared]);
+	const { store } = setup();
+	await store.dispatch(sendMessage(payload)).unwrap();
+	await new Promise(setImmediate);
+
+	expect(savePendingUpload).toHaveBeenCalledWith(
+		expect.objectContaining({ messageId: '900', channelId: 'channel', content: { presign_finish: [] }, attachments: [prepared] }),
+		[file]
+	);
+	expect(updatePendingUpload).toHaveBeenCalledWith('900', { presignFinish: ['photo'] });
+	expect(deletePendingUpload).toHaveBeenCalledWith('900');
+});
+
+it('patches presign_finish onto the message as the store holds it now, with its mentions, without fetching it', async () => {
+	const { store, client } = setup();
+	const mentions = [{ user_id: 'friend', s: 0, e: 7 }];
+	const upload = deferred<string[]>();
+	jest.mocked(getWebUploadedAttachments).mockReturnValueOnce(upload.promise);
+	const request = store.dispatch(sendMessage({ ...payload, content: { t: 'typo' } }));
+	await new Promise(setImmediate);
+	store.dispatch(
+		messagesActions.newMessage({ id: '900', channel_id: 'channel', code: 1, content: { t: 'edited', presign_finish: [] }, mentions } as any)
+	);
+	upload.resolve(['photo']);
+	await request.unwrap();
+	await new Promise(setImmediate);
+
+	expect(client.listChannelMessages).not.toHaveBeenCalled();
+	expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'edited', presign_finish: ['photo'] });
+	expect(client.updateChannelMessage.mock.calls[0][7]).toEqual(mentions);
+});
+
+it('waits for the socket before it patches presign_finish', async () => {
+	const socket = deferred<unknown>();
+	const { store, client, mezon } = setup();
+	jest.mocked(ensureSocket)
+		.mockImplementationOnce(async () => mezon as never)
+		.mockImplementationOnce(async () => {
+			await socket.promise;
+			return mezon as never;
+		});
+	await store.dispatch(sendMessage(payload)).unwrap();
+	await new Promise(setImmediate);
+	expect(ensureSocket).toHaveBeenCalledTimes(2);
+	expect(client.updateChannelMessage).not.toHaveBeenCalled();
+
+	socket.resolve(undefined);
+	await new Promise(setImmediate);
+	expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ presign_finish: ['photo'] });
+});
+
+it('heals a row that missed its presign_failed edit when the message is refetched', async () => {
+	jest.mocked(getWebUploadedAttachments).mockRejectedValueOnce(new Error('The direct upload failed'));
+	jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	const { store, client } = setup();
+	await store.dispatch(sendMessage(payload)).unwrap();
+	await new Promise(setImmediate);
+	const failed = JSON.parse(client.updateChannelMessage.mock.calls[0][6]);
+	expect(failed).toEqual({ presign_finish: [], presign_failed: ['photo'] });
+	expect(store.getState().messages.channelMessages.channel.entities['900'].content).toEqual({ presign_finish: [] });
+
+	client.listChannelMessages.mockResolvedValue({ messages: [{ id: '900', content: JSON.stringify(failed) }] });
+	await store.dispatch(messagesActions.refreshPresignMessage({ clanId: 'clan', channelId: 'channel', messageId: '900' })).unwrap();
+
+	expect(client.listChannelMessages).toHaveBeenLastCalledWith({}, 'clan', 'channel', '900', 1, 1, undefined);
+	expect(store.getState().messages.channelMessages.channel.entities['900'].content).toEqual({ presign_finish: [], presign_failed: ['photo'] });
+});
+
+describe('an upload left behind by a closed tab', () => {
+	const file = new Blob(['photo']);
+	const pending = {
+		messageId: '700',
+		userId: 'user',
+		clanId: 'clan',
+		channelId: 'channel',
+		mode: 2,
+		isPublic: true,
+		content: { t: 'look', presign_finish: [] },
+		attachments: [prepared],
+		createTimeSeconds: 1234,
+		aliveAt: Date.now(),
+		files: [file]
+	};
+	const resume = async (upload: Partial<typeof pending> & { presignFinish?: string[] }) => {
+		const record = { ...pending, ...upload };
+		jest.mocked(getPendingUploads).mockResolvedValueOnce([{ ...record, files: undefined }]);
+		jest.mocked(getPendingUpload).mockImplementation(async (messageId) => (messageId === record.messageId ? record : undefined));
+		const { store, client } = setup();
+		await store.dispatch(messagesActions.resumePendingUploads()).unwrap();
+		return client;
+	};
+
+	it('carries on uploading within ten minutes of the tab going away', async () => {
+		jest.mocked(getMessageCreateTimeSeconds).mockReturnValueOnce(undefined);
+		const client = await resume({ aliveAt: Date.now() - 9 * 60 * 1000 });
+
+		expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments[0]).toMatchObject({ ...prepared, _sourceFile: file });
+		expect(client.updateChannelMessage.mock.calls[0][5]).toBe('700');
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['photo'] });
+		expect(client.updateChannelMessage.mock.calls[0][9]).toBe(1234);
+		expect(deletePendingUpload).toHaveBeenCalledWith('700');
+	});
+
+	it('fetches the message for the presign patch, since the store does not hold it after a reload', async () => {
+		const mentions = [{ user_id: 'friend', s: 0, e: 7 }];
+		const record = { ...pending, messageId: '710', aliveAt: 0, presignFinish: ['photo'] };
+		jest.mocked(getPendingUploads).mockResolvedValueOnce([record]);
+		jest.mocked(getPendingUpload).mockResolvedValueOnce(record);
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValue({
+			messages: [{ id: '710', content: JSON.stringify({ t: 'edited', presign_finish: [] }), mentions }]
+		});
+		await store.dispatch(messagesActions.resumePendingUploads()).unwrap();
+
+		expect(client.listChannelMessages).toHaveBeenCalledWith({}, 'clan', 'channel', '710', Direction_Mode.AFTER_TIMESTAMP, 1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'edited', presign_finish: ['photo'] });
+		expect(client.updateChannelMessage.mock.calls[0][7]).toBe(mentions);
+	});
+
+	describe('with a video sent through the file ingest', () => {
+		const video = {
+			...prepared,
+			filename: 'clip.mp4',
+			filetype: 'video',
+			uploadName: 'clip.mp4',
+			uploadPath: 'https://upload.example/clip',
+			ingestUrl: 'https://ingest.example/clip'
+		};
+
+		it.each([
+			['the tab has been gone ten minutes', { messageId: '711', aliveAt: Date.now() - 11 * 60 * 1000 }],
+			['its file never reached the disk', { messageId: '712', files: undefined }],
+			['the tab went away within ten minutes', { messageId: '713' }]
+		])('finishes a video the ingest already stored when %s, without uploading it again', async (_when, upload) => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ attachments: [video], ...upload });
+
+			expect(getStoredIngestKeys).toHaveBeenCalledWith([video]);
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['clip'] });
+			expect(deletePendingUpload).toHaveBeenCalledWith(upload.messageId);
+		});
+
+		it('marks a video the ingest did not store failed once the tab has been gone ten minutes', async () => {
+			const client = await resume({ messageId: '714', attachments: [video], aliveAt: Date.now() - 11 * 60 * 1000 });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: [], presign_failed: ['clip'] });
+		});
+
+		it('uploads only what the ingest did not store, finishing both', async () => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ messageId: '715', attachments: [video, prepared], files: [undefined, file] as never });
+
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments).toEqual([{ ...prepared, _sourceFile: file }]);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['clip', 'photo'] });
+		});
+
+		it('finishes the stored video and fails the rest when the rest cannot be uploaded any more', async () => {
+			jest.mocked(getStoredIngestKeys).mockResolvedValueOnce(['clip']);
+			const client = await resume({ messageId: '716', attachments: [video, prepared], aliveAt: Date.now() - 11 * 60 * 1000 });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				t: 'look',
+				presign_finish: ['clip'],
+				presign_failed: ['photo']
+			});
+		});
+
+		it('does not ask the ingest about an upload that finished before the tab went away', async () => {
+			await resume({ messageId: '717', attachments: [video], aliveAt: 0, presignFinish: ['clip'] });
+
+			expect(getStoredIngestKeys).not.toHaveBeenCalled();
+		});
+	});
+
+	it.each([
+		['the tab has been gone ten minutes', { messageId: '701', aliveAt: Date.now() - 11 * 60 * 1000 }],
+		['its file never reached the disk', { messageId: '702', files: undefined }]
+	])('marks the upload failed when %s', async (_reason, upload) => {
+		const client = await resume(upload);
+
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: [], presign_failed: ['photo'] });
+		expect(deletePendingUpload).toHaveBeenCalledWith(upload.messageId);
+		expect(jest.mocked(deletePendingUpload).mock.invocationCallOrder[0]).toBeLessThan(client.updateChannelMessage.mock.invocationCallOrder[0]);
+	});
+
+	it.each([
+		['still within ten minutes', { messageId: '706', aliveAt: Date.now() }, false],
+		['gone over ten minutes', { messageId: '707', aliveAt: Date.now() - 11 * 60 * 1000 }, true],
+		['saved before uploads were tied to a user', { messageId: '708', userId: undefined, aliveAt: 0 }, true]
+	])('leaves an upload of another account alone, deleting it only once %s', async (_when, upload, deleted) => {
+		const client = await resume({ ...upload, userId: 'userId' in upload ? upload.userId : 'someone-else' } as Partial<typeof pending>);
+
+		expect(holdPendingUploadLock).not.toHaveBeenCalled();
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+		expect(jest.mocked(deletePendingUpload).mock.calls).toEqual(deleted ? [[upload.messageId]] : []);
+	});
+
+	it('skips an upload that another tab finished while this one waited for the lock', async () => {
+		jest.mocked(getPendingUploads).mockResolvedValueOnce([{ ...pending, messageId: '709' }]);
+		jest.mocked(getPendingUpload).mockResolvedValue(undefined);
+		const { store, client } = setup();
+		await store.dispatch(messagesActions.resumePendingUploads()).unwrap();
+
+		expect(getPendingUpload).toHaveBeenCalledWith('709');
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+
+	it('marks the upload failed when the resumed upload fails', async () => {
+		jest.mocked(getWebUploadedAttachments).mockRejectedValueOnce(new Error('The direct upload failed'));
+		const client = await resume({ messageId: '703' });
+
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: [], presign_failed: ['photo'] });
+	});
+
+	it('only saves the edit of an upload that finished before the tab went away', async () => {
+		const client = await resume({ messageId: '704', aliveAt: 0, presignFinish: ['photo'] });
+
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ t: 'look', presign_finish: ['photo'] });
+	});
+
+	it('leaves an upload that another tab is still running', async () => {
+		jest.mocked(holdPendingUploadLock).mockResolvedValueOnce(undefined);
+		const client = await resume({ messageId: '705' });
+
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+		expect(deletePendingUpload).not.toHaveBeenCalled();
 	});
 });
 
@@ -894,10 +1180,33 @@ describe('reopening a channel that missed messages while offline', () => {
 	it('fetches the missed messages in order instead of the page before its newest cached row', async () => {
 		const { store, client } = await openThenMiss(1003);
 		await store.dispatch(fetchMessages(args)).unwrap();
-		expect(client.listChannelMessages.mock.calls.at(-1)).toEqual([{}, 'clan', 'channel', '0', undefined, 50, undefined]);
+		expect(client.listChannelMessages.mock.calls.at(-1)).toEqual([{}, 'clan', 'channel', '0', undefined, 50, undefined, msg(1000).id]);
 		expect(store.getState().messages.channelViewPortMessageIds.channel.slice(-4)).toEqual(ids(1000, 1003));
 		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1003).id);
 		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+	});
+
+	it('keeps cached messages and refreshes cache metadata when server returns empty for matching lastSeenMessageId', async () => {
+		const { store, client } = await openThenMiss(1000);
+		client.listChannelMessages.mockResolvedValueOnce({ messages: [] });
+		const beforeCache = store.getState().messages.channelMessages.channel.cache;
+
+		await store.dispatch(fetchMessages(args)).unwrap();
+
+		expect(client.listChannelMessages.mock.calls.at(-1)).toEqual([{}, 'clan', 'channel', '0', undefined, 50, undefined, msg(1000).id]);
+		expect(store.getState().messages.channelViewPortMessageIds.channel).toEqual(ids(951, 1000));
+		expect(store.getState().messages.channelMessages.channel.cache).toBeDefined();
+		expect(store.getState().messages.channelMessages.channel.cache).not.toBe(beforeCache);
+	});
+
+	it('does not send lastSeenMessageId when channel only has an unfetched realtime message', async () => {
+		const { store, client } = setup();
+		store.dispatch(messagesActions.addOneMessage({ ...msg(1000) } as any));
+		client.listChannelMessages.mockResolvedValueOnce({ messages: page(951, 1000), last_sent_message: msg(1000) });
+
+		await store.dispatch(fetchMessages(args)).unwrap();
+
+		expect(client.listChannelMessages.mock.calls.at(-1)).toEqual([{}, 'clan', 'channel', '0', undefined, 50, undefined]);
 	});
 
 	it('replaces a cache that no longer connects to the latest page', async () => {
@@ -985,5 +1294,538 @@ describe('scoping message update and delete events by conversation', () => {
 		store.dispatch(messagesActions.newMessage({ id: '100', channel_id: 'parent', topic_id: '0', code: TypeMessage.ChatRemove } as any));
 
 		expect(store.getState().messages.channelMessages.topic.entities['100']).toBeUndefined();
+	});
+
+	it('normalizes negative synthetic DM/Group clan_id when fetching and sending messages', async () => {
+		const { store, client, mezon } = setup();
+		client.listChannelMessages.mockResolvedValue({ messages: [] });
+
+		await fetchMessagesCached(store.getState as any, mezon as any, '-999001', 'dm-channel', '0', undefined, undefined, true);
+		expect(client.listChannelMessages).toHaveBeenCalledWith({}, '0', 'dm-channel', '0', undefined, 50, undefined);
+
+		await store
+			.dispatch(
+				sendMessage({
+					clanId: '-999001',
+					channelId: 'dm-channel',
+					senderId: 'user',
+					mode: ChannelStreamMode.STREAM_MODE_DM,
+					isPublic: false,
+					content: { t: 'hello dm' }
+				})
+			)
+			.unwrap();
+
+		const sentMessages = Object.values(store.getState().messages.channelMessages['dm-channel']?.entities ?? {});
+		expect(sentMessages.length).toBeGreaterThan(0);
+		expect(sentMessages[0]?.clan_id).toBeUndefined();
+	});
+
+	it('routes payloads exceeding 4 KB over HTTP sendChannelMessageApi instead of writeChatMessage', async () => {
+		const { store, client, mezon } = setup();
+		const references = [{ message_ref_id: 'ref-1', content: JSON.stringify({ t: 'q'.repeat(3000) }) }];
+		const longContent = { t: 'a'.repeat(1500) };
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: longContent,
+				attachments: [],
+				references: references as any,
+				topicId: 'topic'
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(result.payload).toBe(true);
+		expect(client.writeChatMessage).not.toHaveBeenCalled();
+		expect(client.sendChannelMessage).not.toHaveBeenCalled();
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessageApi).toHaveBeenCalledWith(
+			mezon.sessionRef.current,
+			'clan',
+			'channel',
+			2,
+			true,
+			longContent,
+			undefined,
+			[],
+			references,
+			undefined,
+			undefined,
+			'',
+			undefined,
+			'topic'
+		);
+		expect(store.getState().messages.channelMessages.topic.ids).toEqual(['901']);
+		expect(store.getState().messages.channelMessages.topic.entities['901']?.isSending).toBe(false);
+	});
+
+	it('routes small payloads over writeChatMessage and returns true', async () => {
+		const { store, client } = setup();
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: { t: 'short message' },
+				attachments: []
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(result.payload).toBe(true);
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessageApi).not.toHaveBeenCalled();
+	});
+
+	it('removes the optimistic row and resolves false on SEND_TIMEOUT', async () => {
+		jest.useFakeTimers();
+		try {
+			const { store, client } = setup();
+			client.writeChatMessage.mockReturnValue(deferred<{ message_id: string }>().promise);
+			const request = store.dispatch(sendMessage({ ...payload, attachments: [], content: { t: 'Timeout' } }));
+			await jest.advanceTimersByTimeAsync(0);
+			expect(store.getState().messages.channelMessages.channel.ids).toHaveLength(1);
+			await jest.advanceTimersByTimeAsync(30_000);
+			const result = await request;
+			expect(result.meta.requestStatus).toBe('fulfilled');
+			expect(result.payload).toBe(false);
+			expect(store.getState().messages.channelMessages.channel.ids).toEqual([]);
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('refuses a presign-first channel message when its presign_finish patch would exceed 4 KB', async () => {
+		const longPrepared = Array.from({ length: 8 }, (_, index) => ({
+			...prepared,
+			filename: `photo-${index}.png`,
+			url: `https://cdn.example/${'x'.repeat(180)}-${index}.png`,
+			uploadPath: `https://upload.example/${index}`,
+			uploadName: `clan/channel/${index}_photo.png`
+		}));
+		jest.mocked(generatePathAttachments).mockResolvedValueOnce(longPrepared);
+		const { store, client } = setup();
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: { t: 'a'.repeat(3900) },
+				attachments: Array.from({ length: 8 }, (_, index) => ({ ...attachment, filename: `photo-${index}.png` }))
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(result.payload).toBe(false);
+		expect(toast.error).toHaveBeenCalledWith('message:tooLongMessage');
+		expect(client.writeChatMessage).not.toHaveBeenCalled();
+		expect(client.sendChannelMessageApi).not.toHaveBeenCalled();
+		expect(store.getState().messages.channelMessages.channel.ids).toEqual([]);
+		expect(store.getState().messages.queueSending).toEqual({});
+	});
+
+	it('sends a presign-first message whose upload patch fits even though its full payload with long attachment URLs does not', async () => {
+		const longPrepared = Array.from({ length: 8 }, (_, index) => ({
+			...prepared,
+			filename: `photo-${index}.png`,
+			url: `https://cdn.example/${'x'.repeat(180)}-${index}.png`,
+			uploadPath: `https://upload.example/${index}`,
+			uploadName: `clan/channel/${index}_photo.png`
+		}));
+		jest.mocked(generatePathAttachments).mockResolvedValueOnce(longPrepared);
+		const { store, client } = setup();
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: { t: 'a'.repeat(3000) },
+				attachments: Array.from({ length: 8 }, (_, index) => ({ ...attachment, filename: `photo-${index}.png` }))
+			})
+		);
+
+		expect(result.payload).toBe(true);
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['a 403 without a message', { status: 403 }],
+		['a request timeout', new Error('Request timed out.')]
+	])('does not retry an oversized HTTP send after %s and leaves the row failed', async (_label, failure) => {
+		const { store, client } = setup();
+		client.sendChannelMessageApi.mockRejectedValue(failure);
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: { t: 'a'.repeat(5000) },
+				attachments: []
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('rejected');
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage).not.toHaveBeenCalled();
+		const channel = store.getState().messages.channelMessages.channel;
+		expect(channel?.ids).toHaveLength(1);
+		expect(channel?.entities[channel.ids[0] as string]?.isError).toBe(true);
+	});
+
+	it('sends a presign-first channel reply with a long quoted message over HTTP when its patch stays under 4 KB', async () => {
+		const { store, client } = setup();
+		const references = [{ message_ref_id: 'ref-1', content: JSON.stringify({ t: 'q'.repeat(4000) }) }];
+
+		const result = await store.dispatch(
+			sendMessage({
+				...payload,
+				content: { t: 'ok' },
+				attachments: [attachment],
+				references: references as any
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(result.payload).toBe(true);
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage).not.toHaveBeenCalled();
+		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it('does not throw when updateToBeTopicMessage targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'unopened',
+					messageId: 'm1',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened']).toBeUndefined();
+	});
+
+	it('does not throw or mutate existing rows when updateToBeTopicMessage targets an unknown message id', () => {
+		const { store } = setup();
+		store.dispatch(messagesActions.addOneMessage({ id: '100', channel_id: 'loaded', code: TypeMessage.Chat, content: { t: 'keep' } } as any));
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.updateToBeTopicMessage({
+					channelId: 'loaded',
+					messageId: 'unknown',
+					topicId: 't1',
+					creatorId: 'u1'
+				})
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['loaded'].ids).toEqual(['100']);
+		expect(store.getState().messages.channelMessages['loaded'].entities['100']).toMatchObject({
+			code: TypeMessage.Chat,
+			content: { t: 'keep' }
+		});
+	});
+
+	it('updates code and topic fields while preserving other content keys on updateToBeTopicMessage', () => {
+		const { store } = setup();
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '100',
+				channel_id: 'loaded',
+				code: TypeMessage.Chat,
+				content: { t: 'hello', mk: [{ s: 0, e: 5 }] }
+			} as any)
+		);
+
+		store.dispatch(
+			messagesActions.updateToBeTopicMessage({
+				channelId: 'loaded',
+				messageId: '100',
+				topicId: 'topic-1',
+				creatorId: 'user-1'
+			})
+		);
+
+		const message = store.getState().messages.channelMessages['loaded'].entities['100'];
+		expect(message?.code).toBe(9);
+		expect(message?.content).toEqual({ t: 'hello', mk: [{ s: 0, e: 5 }], tp: 'topic-1', cid: 'user-1' });
+	});
+
+	it('does not throw or create a bucket when ChatRemove targets an unopened topic', () => {
+		const { store } = setup();
+
+		expect(() =>
+			store.dispatch(
+				messagesActions.newMessage({
+					id: '100',
+					channel_id: 'parent',
+					topic_id: 'unopened_topic',
+					code: TypeMessage.ChatRemove
+				} as any)
+			)
+		).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['unopened_topic']).toBeUndefined();
+	});
+
+	it('does not throw when remove targets a channel never loaded', () => {
+		const { store } = setup();
+
+		expect(() => store.dispatch(messagesActions.remove({ channelId: 'never', messageId: 'x' }))).not.toThrow();
+
+		expect(store.getState().messages.channelMessages['never']).toBeUndefined();
+	});
+
+	it('keeps content reference unchanged in applyPresignRefresh when no new keys are added', () => {
+		const { store } = setup();
+		const initialContent = { t: 'pending', presign_finish: ['key-1'], presign_ingest: ['key-1', 'key-2'] };
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '950',
+				channel_id: 'channel',
+				code: 0,
+				content: initialContent,
+				create_time_seconds: 100
+			} as any)
+		);
+
+		const beforeRef = store.getState().messages.channelMessages.channel.entities['950']?.content;
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: [] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-1'] }));
+		expect(store.getState().messages.channelMessages.channel.entities['950']?.content).toBe(beforeRef);
+
+		store.dispatch(messagesActions.applyPresignRefresh({ channelId: 'channel', messageId: '950', presignFinish: ['key-2'] }));
+		const updated = store.getState().messages.channelMessages.channel.entities['950']?.content as { presign_finish?: string[] };
+		expect(updated).not.toBe(beforeRef);
+		expect(updated?.presign_finish).toEqual(['key-1', 'key-2']);
+	});
+});
+
+describe('image QR flag', () => {
+	const scanWith = (result: Promise<boolean>, found = false) => ({ result, cancel: jest.fn(), hasFound: () => found });
+
+	it('puts is_qr into the presign_finish patch when the scan already found a QR code', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+	});
+
+	it('sends a hidden edit with is_qr after the patch when the scan finishes late', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).not.toHaveProperty('is_qr');
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(2);
+		const [, , , , , messageId, content, , , , hideEditted] = client.updateChannelMessage.mock.calls[1];
+		expect(messageId).toBe('900');
+		expect(JSON.parse(content)).toMatchObject({ presign_finish: ['photo'], is_qr: 'true' });
+		expect(hideEditted).toBe(true);
+	});
+
+	it('sends no extra edit when the late scan finds nothing', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		scan.resolve(false);
+		await new Promise(setImmediate);
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it('flags a topic reply with a hidden edit instead of delaying the send', async () => {
+		const scan = deferred<boolean>();
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(scan.promise));
+		const { store, client } = setup();
+		await store.dispatch(handleSendTopic({ ...payload, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage.mock.calls[0][5]).not.toHaveProperty('is_qr');
+		expect(waitForImageQr).not.toHaveBeenCalled();
+		scan.resolve(true);
+		await new Promise(setImmediate);
+		const [, , channelId, , , messageId, content, , , , hideEditted, topicId, isTopic] = client.updateChannelMessage.mock.calls[0];
+		expect({ channelId, messageId, hideEditted, topicId, isTopic }).toEqual({
+			channelId: 'channel',
+			messageId: '900',
+			hideEditted: true,
+			topicId: 'topic',
+			isTopic: true
+		});
+		expect(JSON.parse(content)).toMatchObject({ is_qr: 'true' });
+	});
+
+	it('flags an anonymous send before it goes out, because anonymous messages cannot be edited', async () => {
+		jest.mocked(scanImageQr).mockReturnValueOnce(scanWith(Promise.resolve(true), true));
+		jest.mocked(waitForImageQr).mockResolvedValueOnce(true);
+		const { store, client } = setup();
+		await store.dispatch(sendMessage({ ...payload, anonymous: true })).unwrap();
+		await new Promise(setImmediate);
+		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('paging back down to messages that arrived while reading history', () => {
+	const args = { clanId: 'clan', channelId: 'channel' };
+	const sequenceOf = (id: string) => Number((BigInt(id) >> BigInt(22)) - BigInt(438845456274));
+	const msg = (n: number) => ({ ...serverReply(n), channel_id: 'channel', timestamp_seconds: n });
+	const page = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(to - i));
+
+	function serve(client: ReturnType<typeof setup>['client'], server: { latest: number }) {
+		client.listChannelMessages.mockImplementation(async (_session, _clan, _channel, cursor, direction, limit = 50) => {
+			if (!cursor || cursor === '0') return { messages: page(server.latest - limit + 1, server.latest) };
+			const sequence = sequenceOf(cursor);
+			if (direction === Direction_Mode.AFTER_TIMESTAMP) return { messages: page(sequence, Math.min(sequence + limit - 1, server.latest)) };
+			if (direction === Direction_Mode.AROUND_TIMESTAMP) return { messages: page(sequence - 2, sequence + 47) };
+			return { messages: page(Math.max(1, sequence - limit), sequence - 1) };
+		});
+	}
+
+	it('reaches the newest message although the channel list still holds an older last message', async () => {
+		const { store, client } = setup();
+		const server = { latest: 1000 };
+		serve(client, server);
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(1000) as any);
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...args, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+		server.latest = 1003;
+		for (const n of [1001, 1002, 1003]) await store.dispatch(addNewMessage({ ...msg(n), isMe: false } as any)).unwrap();
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+			expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1003).id);
+		}
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1003).id);
+	});
+
+	it('does not give a topic the parent channel last message', async () => {
+		const { store, client } = setup();
+		const reply = (n: number) => ({ ...serverReply(n), channel_id: 'topic', topic_id: 'topic', timestamp_seconds: n });
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(5000) as any);
+		client.listChannelMessages.mockResolvedValueOnce({ messages: [reply(2), reply(1)] });
+		await store
+			.dispatch(fetchMessages({ ...args, topicId: 'topic', messageId: reply(3).id, direction: Direction_Mode.BEFORE_TIMESTAMP, noCache: true }))
+			.unwrap();
+		expect(store.getState().messages.lastMessageByChannel.topic?.id).not.toBe(msg(5000).id);
+	});
+
+	it('uses the channel-list last message only when the store has none with an id', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(990) as any);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		store.dispatch(messagesActions.setLastMessage({ channel_id: 'channel' } as any));
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(990).id);
+	});
+
+	it('does not bring back a deleted channel-list last message after healing', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(selectLastSentMessageId).mockReturnValue(msg(1001) as any);
+		store.dispatch(messagesActions.setLastMessage({ ...msg(1001), channel_id: 'channel' } as any));
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+	});
+
+	it('shows the latest page on its own when the AFTER window cannot cross a run of deleted rows', async () => {
+		const { store, client } = setup();
+		const exists = (n: number) => (n >= 1 && n <= 100) || (n >= 150 && n <= 500);
+		const rows = (from: number, to: number) =>
+			Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => to - i)
+				.filter(exists)
+				.map(msg);
+		client.listChannelMessages.mockImplementation(async (_session, _clan, _channel, cursor, direction, limit = 50) => {
+			if (!cursor || cursor === '0') return { messages: rows(451, 500) };
+			const sequence = sequenceOf(cursor);
+			if (direction === Direction_Mode.AFTER_TIMESTAMP) return { messages: rows(sequence, sequence + limit - 1) };
+			if (direction === Direction_Mode.AROUND_TIMESTAMP) return { messages: rows(sequence - limit / 2, sequence + limit / 2 - 1) };
+			return { messages: rows(sequence - limit, sequence - 1) };
+		});
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...args, messageId: msg(90).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(100).id);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		const viewport = store.getState().messages.channelViewPortMessageIds.channel;
+		expect(viewport).not.toContain(msg(100).id);
+		expect(viewport.at(-1)).toBe(msg(500).id);
+	});
+
+	it('heals a last message the server no longer has once paging reaches the end', async () => {
+		const { store, client } = setup();
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		store.dispatch(messagesActions.setLastMessage({ ...msg(1001), channel_id: 'channel' } as any));
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(true);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+		const calls = client.listChannelMessages.mock.calls.length;
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).toHaveBeenCalledTimes(calls);
+	});
+
+	function windowWithFailedSend(lastId: string, local: object = { isError: true, isSending: false }) {
+		const { store, client } = setup();
+		const failed = { ...msg(0), id: '7533381954785059356', ...local };
+		[...page(901, 950), failed].forEach((message) => store.dispatch(messagesActions.addOneMessage(message as any)));
+		store.dispatch(
+			messagesActions.setViewportIds({
+				channelId: 'channel',
+				viewportIds: [
+					...page(901, 950)
+						.reverse()
+						.map((m) => m.id),
+					failed.id
+				]
+			})
+		);
+		store.dispatch(messagesActions.setLastMessage({ ...msg(sequenceOf(lastId)), channel_id: 'channel' } as any));
+		return { store, client, failed };
+	}
+
+	it.each([
+		['failed', { isError: true, isSending: false }],
+		['sending', { isSending: true }],
+		['ephemeral', { code: TypeMessage.Ephemeral }]
+	])('pages forward from the newest server row instead of a %s row', async (_kind, local) => {
+		const { store, client } = windowWithFailedSend(msg(1000).id, local);
+		client.listChannelMessages.mockResolvedValueOnce({ messages: page(951, 1000) });
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).toHaveBeenCalledTimes(1);
+		expect(client.listChannelMessages.mock.calls[0][3]).toBe(msg(950).id);
+	});
+
+	it('does not page forward once the last message is shown above a failed send', async () => {
+		const { store, client } = windowWithFailedSend(msg(949).id);
+		await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(client.listChannelMessages).not.toHaveBeenCalled();
+	});
+
+	it('marks the newest server row as seen instead of a failed send', () => {
+		const { store } = windowWithFailedSend(msg(950).id);
+		expect(selectLastMessageViewportByChannelId(store.getState() as any, 'channel')?.id).toBe(msg(950).id);
 	});
 });

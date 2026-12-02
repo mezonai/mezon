@@ -170,6 +170,12 @@
 		"keepMuted": "O áudio está pausado. Clique para manter o microfone silenciado."
 	},
 	"weakNetwork": "Rede fraca",
+	"connecting": "A ligar…",
+	"reconnecting": "A reconectar…",
+	"raiseHand": "Levantar a mão",
+	"lowerHand": "Baixar a mão",
+	"addAgent": "Adicionar agente de IA",
+	"removeAgent": "Remover agente de IA",
 	"networkWarning": {
 		"title": "Sua conexão de internet está instável",
 		"body": "Verifique sua conexão de rede."
@@ -245,5 +251,11 @@
 		"you": "Tu",
 		"enlarge": "Ampliar {{name}}",
 		"restoreLayout": "Voltar à vista lado a lado"
+	},
+	"comment": {
+		"button": "Comentar",
+		"placeholder": "Escreve um comentário…",
+		"hide": "Ocultar comentários flutuantes",
+		"show": "Mostrar comentários flutuantes"
 	}
 }

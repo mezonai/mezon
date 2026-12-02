@@ -12,9 +12,10 @@ export type MemberItemProps = {
 	isDM?: boolean;
 	isMe?: boolean;
 	createId?: string;
+	isPro?: boolean;
 };
 
-function MemberItem({ user, directMessageId, isDM = true, isMe, createId }: MemberItemProps) {
+function MemberItem({ user, directMessageId, isDM = true, isMe, createId, isPro }: MemberItemProps) {
 	const userMetaById = useMemberStatus(user.id);
 	const currentUserCustomStatus = useSelector(selectAccountCustomStatus);
 	const status = useMemberStatus(user?.id);
@@ -37,6 +38,7 @@ function MemberItem({ user, directMessageId, isDM = true, isMe, createId }: Memb
 				}}
 				isOwner={createId === user?.user?.id}
 				userStatus={isMe ? currentUserCustomStatus : status.user_status}
+				isPro={isPro}
 				onContextMenu={showContextMenu}
 				onClick={handleClick}
 			/>

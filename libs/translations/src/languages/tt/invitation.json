@@ -54,7 +54,8 @@
 		"title": "Кланга кушылу",
 		"invitedToJoin": "Сезне чакырдылар",
 		"memberCount": "{{count}} катнашучы",
-		"memberCount_plural": "{{count}} катнашучы",
+		"memberCount_one": "{{count}} катнашучы",
+		"memberCount_other": "{{count}} катнашучы",
 		"clanSettings": "Клан көйләнмәләре",
 		"customizeAnytime": "Сез аларны теләгән вакытта үзгәртә аласыз",
 		"noThanks": "Рәхмәт, кирәкми",
@@ -62,6 +63,9 @@
 		"joining": "Кушылу...",
 		"toast": {
 			"alreadyMember": "Сез инде катнашучысыз!"
-		}
+		},
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"close": "Close"
 	}
 }

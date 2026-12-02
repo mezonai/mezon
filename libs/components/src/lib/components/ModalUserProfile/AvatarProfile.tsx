@@ -1,12 +1,20 @@
-import { channelMembersActions, selectCurrentClanId, useAppDispatch, userClanProfileActions } from '@mezon/store';
+import {
+	channelMembersActions,
+	selectCurrentClanId,
+	selectUserDecorationFrame,
+	useAppDispatch,
+	useAppSelector,
+	userClanProfileActions
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity, EUserStatus, IUserAccount } from '@mezon/utils';
-import { ActivitiesType, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { ActivitiesType, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
 import type { ApiUserActivity } from 'mezon-js';
 import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { UserStatusIcon } from '../MemberProfile/IconStatus';
+import { ProAvatarFrame } from '../ProfileBadges';
 type AvatarProfileProps = {
 	avatar?: string;
 	username?: string;
@@ -16,11 +24,14 @@ type AvatarProfileProps = {
 	styleAvatar?: string;
 	positionType?: string;
 	userID?: string;
+	frameUserId?: string;
 	isFooterProfile?: boolean;
 	activityByUserId?: ApiUserActivity;
 	statusOnline?: EUserStatus;
 	identifierE2E?: string;
 	isMobile?: boolean;
+	isPro?: boolean;
+	frame?: number;
 };
 
 const AvatarProfile = ({
@@ -30,10 +41,13 @@ const AvatarProfile = ({
 	isAnonymous,
 	styleAvatar,
 	userID,
+	frameUserId,
 	isFooterProfile,
 	activityByUserId,
 	statusOnline,
-	isMobile
+	isMobile,
+	isPro,
+	frame
 }: AvatarProfileProps) => {
 	const currentClanId = useSelector(selectCurrentClanId);
 
@@ -53,8 +67,11 @@ const AvatarProfile = ({
 	};
 
 	const isUserLeft = !avatar && !username;
-	const avatarChar = username?.charAt(0)?.toUpperCase() || '';
-	const displayAvatar = isUserLeft ? avatarChar : avatar || '';
+	const showProFrame = Boolean(isPro && !isUserLeft && !isAnonymous);
+	const resolvedFrameUserId = frameUserId || userID || '';
+	const storedFrame = useAppSelector((state) => (frame === undefined ? selectUserDecorationFrame(state, resolvedFrameUserId) : undefined));
+	const effectiveFrame = frame !== undefined ? frame : storedFrame;
+	const resolvedFrameId = userFrameId(showProFrame, effectiveFrame, resolvedFrameUserId);
 	const activityStatus = useMemo(() => {
 		return typeof customStatus === 'string'
 			? customStatus
@@ -67,18 +84,21 @@ const AvatarProfile = ({
 			data-e2e={generateE2eId('user_setting.profile.user_profile.preview.avatar')}
 		>
 			<div className="relative h-fit">
-				<AvatarImage
-					alt={username || ''}
-					username={username || ''}
-					className={`w-[90px] h-[90px] min-w-[90px] min-h-[90px] xl:w-[90px] xl:h-[90px] rounded-[50px] border-[6px] border-color-avatar object-cover my-0 ${styleAvatar} ${isUserLeft ? 'opacity-60' : ''}`}
-					srcImgProxy={displayAvatar ? createImgproxyUrl(displayAvatar, { width: 300, height: 300, resizeType: 'fill-down' }) : undefined}
-					src={displayAvatar || ''}
-					isAnonymous={isUserLeft || isAnonymous}
-					classNameText="!text-5xl"
-				/>
+				<ProAvatarFrame isPro={Boolean(resolvedFrameId)} userId="" frameId={resolvedFrameId} animated>
+					<AvatarImage
+						alt={username || ''}
+						username={username || ''}
+						className={`w-[90px] h-[90px] min-w-[90px] min-h-[90px] xl:w-[90px] xl:h-[90px] rounded-[50px] border-[6px] border-color-avatar object-cover my-0 ${styleAvatar} ${isUserLeft ? 'opacity-60' : ''}`}
+						srcImgProxy={avatar ? createImgproxyUrl(avatar, { width: 300, height: 300, resizeType: 'fill-down' }) : undefined}
+						src={avatar || ''}
+						isAnonymous={isAnonymous}
+						useUserPlaceholder
+						classNameText="!text-5xl"
+					/>
+				</ProAvatarFrame>
 
 				{userID !== '0' && !isUserLeft && (
-					<div className="absolute bottom-1 right-2" data-e2e={generateE2eId('icon.profile_status')}>
+					<div className="absolute bottom-1 right-2 z-10" data-e2e={generateE2eId('icon.profile_status')}>
 						<UserStatusIcon status={statusOnline} />
 					</div>
 				)}

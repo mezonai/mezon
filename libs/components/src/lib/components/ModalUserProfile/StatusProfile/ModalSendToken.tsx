@@ -1,8 +1,9 @@
 import type { FriendsEntity, ISendTokenDetailType } from '@mezon/store';
 import { selectAllCtrlK, selectAllFriends, selectWalletDetail, useAppDispatch, userChannelsActions } from '@mezon/store';
+import { useMezon } from '@mezon/transport';
 import { ButtonLoading, Input, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { SearchItemProps } from '@mezon/utils';
-import { createImgproxyUrl, formatNumber, generateE2eId } from '@mezon/utils';
+import { compareBigInt, createImgproxyUrl, formatNumber, generateE2eId } from '@mezon/utils';
 import Dropdown from 'rc-dropdown';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,13 +58,20 @@ const ModalSendToken = ({
 	const { t, i18n } = useTranslation(['userProfile', 'message'], { keyPrefix: 'statusProfile.sendTokenModal' });
 	const friends = useSelector(selectAllFriends);
 	const walletDetail = useSelector(selectWalletDetail);
+	const { mmnRef } = useMezon();
 	const searchCtrlK = useSelector(selectAllCtrlK);
 	const [searchTerm, setSearchTerm] = useState(infoSendToken?.receiver_name || '');
 	const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 	const [tokenNumber, setTokenNumber] = useState('');
 	const [noteSendToken, setNoteSendToken] = useState(note || '');
-	const [walletBalanceError, setWalletBalanceError] = useState<string | null>(null);
 	const dispatch = useAppDispatch();
+	const mmnClient = mmnRef.current;
+	const isValidToken = Number.isSafeInteger(token) && token > 0;
+	const walletBalanceError =
+		isValidToken && mmnClient && compareBigInt(walletDetail?.balance || '0', mmnClient.scaleAmountToDecimals(token)) < 0
+			? t('errors.exceedWalletBalance')
+			: null;
+	const isSendDisabled = isButtonDisabled || !selectedUserId || !isValidToken || !mmnClient || !!walletBalanceError;
 
 	useEffect(() => {
 		return () => {
@@ -72,19 +80,27 @@ const ModalSendToken = ({
 		};
 	}, [setToken]);
 
+	const searchAbortRef = useRef<AbortController | null>(null);
+
 	useEffect(() => {
-		setWalletBalanceError(null);
-	}, [walletDetail?.balance]);
+		return () => {
+			searchAbortRef.current?.abort();
+		};
+	}, []);
 
 	const handleChangeSearchTerm = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const value = e.target.value;
 		setSearchTerm(value);
 		setSelectedUserId('');
 		setIsDropdownOpen(true);
+		searchAbortRef.current?.abort();
 		debouncedSearch(value);
 	};
 	const debouncedSearch = useDebouncedCallback((value: string) => {
-		dispatch(userChannelsActions.fetchSearchCtrlK({ textSearch: `${value}` }));
+		searchAbortRef.current?.abort();
+		const controller = new AbortController();
+		searchAbortRef.current = controller;
+		dispatch(userChannelsActions.fetchSearchCtrlK({ textSearch: `${value}`, signal: controller.signal }));
 	}, 500);
 	const handleSelectUser = useCallback(
 		(id: string, name: string) => {
@@ -103,17 +119,8 @@ const ModalSendToken = ({
 		const cleanedValue = rawValue.replace(/[^0-9]/g, '');
 		const numericValue = Number(cleanedValue);
 
-		const walletBalanceRaw = Number(walletDetail?.balance || 0);
-		const walletBalance = walletBalanceRaw;
-
 		setTokenNumber(formatNumber(numericValue, i18n.language === 'vi' ? 'vi-VN' : 'en-US'));
 		setToken(numericValue);
-
-		setWalletBalanceError(null);
-
-		if (numericValue > walletBalance) {
-			setWalletBalanceError(t('errors.exceedWalletBalance'));
-		}
 	};
 
 	const handleChangeNote = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -207,6 +214,7 @@ const ModalSendToken = ({
 	}, [token, i18n.language]);
 
 	const handleSendToken = () => {
+		if (isSendDisabled) return;
 		const userData = mergedUsers.find((user) => user.id === selectedUserId);
 		handleSaveSendToken(userData?.id, userData?.username, userData?.avatar_url, userData?.display_name);
 	};
@@ -312,7 +320,7 @@ const ModalSendToken = ({
 					<ButtonLoading
 						className="flex-1 h-12 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 hover:text-white text-white font-medium"
 						onClick={handleSendToken}
-						disabled={isButtonDisabled || !selectedUserId || token <= 0 || !!walletBalanceError}
+						disabled={isSendDisabled}
 						label={t('buttons.sendTokens')}
 						data-e2e={generateE2eId('send_token.modal.send.button.send')}
 					/>

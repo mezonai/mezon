@@ -12,7 +12,7 @@ import {
 	selectLastEmojiRecent,
 	useAppDispatch
 } from '@mezon/store';
-import { transformPayloadWriteSocket } from '@mezon/utils';
+import { isDMStreamMode, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
 import type { ApiClanEmoji } from 'mezon-js';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -40,6 +40,25 @@ interface ReactionMessageDispatchParams {
 	isFocusTopicBox?: boolean;
 	channelIdOnMessage?: string;
 }
+
+const REACTION_EFFECT_TTL = 5000;
+const pendingReactionEffects = new Map<string, number>();
+
+const markReactionEffect = (messageId: string, emojiId: string) => {
+	const now = Date.now();
+	pendingReactionEffects.forEach((markedAt, key) => {
+		if (now - markedAt > REACTION_EFFECT_TTL) pendingReactionEffects.delete(key);
+	});
+	pendingReactionEffects.set(`${messageId}_${emojiId}`, now);
+};
+
+export const consumeReactionEffect = (messageId: string, emojiId: string) => {
+	const key = `${messageId}_${emojiId}`;
+	const markedAt = pendingReactionEffects.get(key);
+	if (!markedAt) return false;
+	pendingReactionEffects.delete(key);
+	return Date.now() - markedAt <= REACTION_EFFECT_TTL;
+};
 
 export function useChatReaction({ isMobile = false, isClanViewMobile = undefined }: ChatReactionProps = {}) {
 	const dispatch = useAppDispatch();
@@ -125,7 +144,7 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 			channelIdOnMessage
 		}: ReactionMessageDispatchParams) => {
 			const mode = getActiveMode(channelId);
-			const checkIsClanView = clanId && clanId !== '0';
+			const checkIsClanView = !isDMStreamMode(mode) && isRealClanId(clanId);
 			const isClanView = isClanViewMobile !== undefined ? isClanViewMobile : checkIsClanView;
 
 			isClanView && addMemberToThread(userId || '');
@@ -153,6 +172,7 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 				emoji_recent_id,
 				sender_name: userName
 			};
+			if (!action_delete) markReactionEffect(messageId, emoji_id);
 			return dispatch(reactionActions.writeMessageReaction(payloadDispatchReaction)).unwrap();
 		},
 		[userId, userName, emojiRecentId, addMemberToThread]

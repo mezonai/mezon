@@ -1,5 +1,6 @@
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
-import { ID_MENTION_HERE, IS_MAC_OS, IS_SAFARI, generateE2eId, getPastedFiles, sanitizeMessageHtml } from '@mezon/utils';
+import type { MentionDataProps } from '@mezon/utils';
+import { ID_MENTION_HERE, IS_MAC_OS, IS_SAFARI, escapeMatchedInlineStyles, generateE2eId, getPastedFiles, sanitizeMessageHtml } from '@mezon/utils';
 import React, {
 	Children,
 	cloneElement,
@@ -17,7 +18,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MentionData, MentionProps, MentionState } from './Mention';
 import parseHtmlAsFormattedText from './parseHtmlAsFormattedText';
-import { clearMentionReplacer, convertPastedHtmlToMarkdown, preparePastedHtml } from './utils/cleanHtml';
+import { clearMentionReplacer, convertPastedHtmlToMarkdown, preparePastedHtml, rememberComposerCopy, shouldKeepPastedText } from './utils/cleanHtml';
 import renderText from './utils/renderText';
 
 const escapeMentionText = (value: string): string => {
@@ -88,6 +89,7 @@ export interface MentionsInputProps {
 	currentChannelId?: string;
 	allowEmptySend?: boolean;
 	keepTextOnSend?: boolean;
+	mentionUsers?: MentionDataProps[];
 }
 
 export interface MentionsInputHandle {
@@ -344,7 +346,8 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 			setCaretToEnd = false,
 			currentChannelId,
 			allowEmptySend = false,
-			keepTextOnSend = false
+			keepTextOnSend = false,
+			mentionUsers = []
 		},
 		ref
 	) => {
@@ -982,6 +985,8 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 
 				const htmlContent = asPlainText ? '' : e.clipboardData.getData('text/html');
 				const plainText = e.clipboardData.getData('text/plain');
+				const keepLiteral = shouldKeepPastedText(inputRef.current, plainText);
+				const toPlainMarkdown = (text: string) => (keepLiteral ? text : escapeMatchedInlineStyles(text));
 
 				const containsMentionEntities =
 					htmlContent &&
@@ -994,14 +999,14 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				let contentToInsert: string;
 
 				if (containsMentionEntities && htmlContent) {
-					const cleanedHtml = preparePastedHtml(htmlContent);
-					contentToInsert = cleanedHtml;
-					if (cleanedHtml.trim() !== inputRef.current?.innerHTML.trim()) {
-						contentToInsert = clearMentionReplacer(cleanedHtml);
-					}
+					const cleanedHtml = preparePastedHtml(htmlContent, !keepLiteral);
+					contentToInsert = clearMentionReplacer(cleanedHtml, mentionUsers);
 				} else if (htmlContent) {
 					contentToInsert = (
-						renderText(convertPastedHtmlToMarkdown(htmlContent) || plainText || '', ['escape_html', 'br_html']) as string[]
+						renderText((!keepLiteral && convertPastedHtmlToMarkdown(htmlContent)) || toPlainMarkdown(plainText || ''), [
+							'escape_html',
+							'br_html'
+						]) as string[]
 					)
 						.join('')
 						.replace(/\u200b+/g, '\u200b');
@@ -1009,7 +1014,9 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					if (!plainText) {
 						return;
 					}
-					contentToInsert = (renderText(plainText, ['escape_html', 'br_html']) as string[]).join('').replace(/\u200b+/g, '\u200b');
+					contentToInsert = (renderText(toPlainMarkdown(plainText), ['escape_html', 'br_html']) as string[])
+						.join('')
+						.replace(/\u200b+/g, '\u200b');
 				}
 
 				insertHtmlInSelection(contentToInsert);
@@ -1018,7 +1025,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				onChange?.(e.currentTarget.innerHTML);
 				debouncedDetectMention();
 			},
-			[disabled, onChange, debouncedDetectMention, onHandlePaste, onLongTextPaste]
+			[disabled, onChange, debouncedDetectMention, onHandlePaste, onLongTextPaste, mentionUsers]
 		);
 
 		const { t } = useTranslation('message');
@@ -1032,12 +1039,15 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					const [clipboardItem] = asPlainText ? [] : await navigator.clipboard.read();
 					const readClipboard = async (type: string) =>
 						clipboardItem?.types.includes(type) ? (await clipboardItem.getType(type)).text() : '';
-					const clipboardText = clipboardItem
-						? convertPastedHtmlToMarkdown(await readClipboard('text/html')) || (await readClipboard('text/plain'))
-						: await navigator.clipboard.readText();
-					if (!clipboardText || !inputRef.current) return;
+					const plainText = clipboardItem ? await readClipboard('text/plain') : await navigator.clipboard.readText();
+					if (!inputRef.current) return;
 
 					inputRef.current.focus();
+					const keepLiteral = shouldKeepPastedText(inputRef.current, plainText);
+					const clipboardText =
+						(clipboardItem && !keepLiteral && convertPastedHtmlToMarkdown(await readClipboard('text/html'))) ||
+						(keepLiteral ? plainText : escapeMatchedInlineStyles(plainText));
+					if (!clipboardText) return;
 
 					const contentToInsert = (renderText(clipboardText, ['escape_html', 'br_html']) as string[])
 						.join('')
@@ -1398,11 +1408,12 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 			handleSelectionUnresolved
 		]);
 
+		const isCommandSuggestion = activeTrigger === '/';
 		const { refs, floatingStyles } = useFloating({
 			open: !!activeMentionContext,
 			placement: 'top-start',
 			strategy: 'fixed',
-			middleware: [offset({ mainAxis: 8, crossAxis: -55 }), flip(), shift({ padding: 8 })],
+			middleware: [offset({ mainAxis: 8, crossAxis: isCommandSuggestion ? 0 : -55 }), flip(), shift({ padding: 8 })],
 			whileElementsMounted: autoUpdate
 		});
 
@@ -1411,18 +1422,24 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				if (anchorRef) {
 					(anchorRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
 				}
-				refs.setReference(node);
+				const reference = isCommandSuggestion
+					? node?.closest('.max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView') || node?.parentElement || null
+					: node;
+				refs.setReference(reference);
 			},
-			[refs]
+			[refs, isCommandSuggestion]
 		);
 
 		useEffect(() => {
-			if (activeMentionContext && inputRef.current) {
-				const parentElement = inputRef.current.closest('.max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView');
-				const width = parentElement ? parentElement.getBoundingClientRect().width : inputRef.current.getBoundingClientRect().width;
-				setInputWidth(width);
-			}
-		}, [activeMentionContext]);
+			if (!activeTrigger || !inputRef.current) return;
+			const parentElement = inputRef.current.closest('.max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView');
+			const element = parentElement || (activeTrigger === '/' ? inputRef.current.parentElement : null) || inputRef.current;
+			const updateWidth = () => setInputWidth(element.getBoundingClientRect().width);
+			updateWidth();
+			const observer = new ResizeObserver(updateWidth);
+			observer.observe(element);
+			return () => observer.disconnect();
+		}, [activeTrigger]);
 
 		const handleFloatingRef = useCallback(
 			(node: HTMLDivElement | null) => {
@@ -1447,13 +1464,14 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 						border: '1px solid var(--border-color)',
 						boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
 						padding: 0,
-						width: inputWidth
+						width: inputWidth,
+						maxWidth: isCommandSuggestion ? 'calc(100vw - 16px)' : undefined
 					}}
 				>
 					{mentionContent}
 				</div>
 			);
-		}, [mentionContent, refs, floatingStyles, activeMentionContext, inputWidth]);
+		}, [mentionContent, handleFloatingRef, floatingStyles, activeMentionContext, inputWidth, isCommandSuggestion]);
 
 		return (
 			<div className={`mention-input relative ${className} `} style={style} onContextMenu={handleContextMenu}>
@@ -1467,6 +1485,8 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					onKeyDown={handleKeyDown}
 					onMouseDown={cancelPendingPick}
 					onPaste={handlePaste}
+					onCopy={rememberComposerCopy}
+					onCut={rememberComposerCopy}
 					onContextMenu={handleContextMenu}
 					onBlur={saveCaretPosition}
 					onMouseUp={saveCaretPosition}
@@ -1521,6 +1541,7 @@ const MentionsInput = memo(MentionsInputComponent, (prevProps, nextProps) => {
 		prevProps.disabled !== nextProps.disabled ||
 		prevProps.placeholder !== nextProps.placeholder ||
 		prevProps.currentChannelId !== nextProps.currentChannelId ||
+		prevProps.mentionUsers !== nextProps.mentionUsers ||
 		prevProps.hasFilesToSend !== nextProps.hasFilesToSend ||
 		prevProps.setCaretToEnd !== nextProps.setCaretToEnd ||
 		prevProps.children !== nextProps.children

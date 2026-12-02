@@ -44,7 +44,7 @@
 		},
 		"VoiceChannel": {
 			"title": "Тавышлы канал сайлагыз",
-			"privateAudienceTip": "Киңәш: Барлык тыңлаучылар чарага кушыла алсын өчен, аларны <channel>#{{channelName}}</channel> каналына өстәгез."
+			"privateAudienceTip": "Киңәш: Барлык тыңлаучылар чарага кушыла алсын өчен, аларны <channel><icon/>{{channelName}}</channel> каналына өстәгез."
 		},
 		"address": {
 			"title": "Урыннар",
@@ -137,6 +137,7 @@
 		"channelEvent": "Канал чарасы",
 		"privateEvent": "Тышкы чара",
 		"privateRoom": "Очрашу өчен тышкы бүлмә",
+		"privateChannel": "Шәхси канал",
 		"newEvent": "Яңа",
 		"share": "Уртаклашу",
 		"noOneInterested": "Әлегә бу чара белән беркем дә кызыксынмады."

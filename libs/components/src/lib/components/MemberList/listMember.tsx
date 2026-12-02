@@ -1,18 +1,21 @@
 import { useMemberStatus } from '@mezon/core';
 import {
 	EInvoice,
+	selectAccountProPlan,
 	selectChannelMembersSortedByStatus,
 	selectCurrentChannelId,
 	selectCurrentClanCreatorId,
 	selectCurrentClanId,
+	selectCurrentUserId,
 	selectMemberClanByUserId,
 	selectMemberCustomStatusByUserId,
 	selectStatusInVoice,
 	selectTheme,
+	selectUserDecorationFrame,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import { EUserStatus, createImgproxyUrl, generateE2eId, useWindowSize } from '@mezon/utils';
+import { EUserStatus, createImgproxyUrl, generateE2eId, useWindowSize, userFrameId } from '@mezon/utils';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -20,15 +23,19 @@ import { AvatarImage, useVirtualizer } from '../../components';
 import { useMemberContextMenu } from '../../contexts';
 import { UserStatusIconClan } from '../MemberProfile';
 import { BaseMemberProfile, ClanUserName } from '../MemberProfile/MemberProfile';
+import { ProAvatarFrame } from '../ProfileBadges';
+
+type WithProPlan = { pro_plan?: boolean };
 
 const heightTopBar = 50;
 
 type TempMemberItemProps = {
 	id: string;
 	isOwner?: boolean;
+	ownProUserId?: string;
 };
 
-const TempMemberItem = memo(({ id, isOwner }: TempMemberItemProps) => {
+const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps) => {
 	const { t } = useTranslation('memberPage');
 	const user = useAppSelector((state) => selectMemberClanByUserId(state, id));
 	const userMeta = useMemberStatus(id);
@@ -38,6 +45,11 @@ const TempMemberItem = memo(({ id, isOwner }: TempMemberItemProps) => {
 	const avatar = user.clan_avatar ? user.clan_avatar : (user?.user?.avatar_url ?? '');
 	const username = user?.clan_nick || user?.user?.display_name || user?.user?.username || '';
 	const isOffline = userMeta?.status === EUserStatus.INVISIBLE || !userMeta?.online;
+	const memberUser = user?.user as WithProPlan | undefined;
+	const isOwnPro = Boolean(ownProUserId && id === ownProUserId);
+	const isPro = Boolean(memberUser?.pro_plan) || isOwnPro;
+	const frame = useAppSelector((state) => selectUserDecorationFrame(state, id));
+	const resolvedFrameId = userFrameId(isPro, frame, id);
 	const secondaryLine =
 		userVoiceStatus && userMeta?.online ? (
 			<span className="flex items-center gap-1" data-e2e={generateE2eId('clan_page.secondary_side_bar.member.in_voice')}>
@@ -61,15 +73,17 @@ const TempMemberItem = memo(({ id, isOwner }: TempMemberItemProps) => {
 		<div className={`relative group w-full ${isOffline ? 'opacity-50' : ''}`}>
 			<div className="cursor-pointer flex items-center gap-[9px] relative">
 				<div className="relative">
-					<AvatarImage
-						alt={username}
-						username={user?.user?.username ?? username}
-						className="min-w-8 min-h-8 max-w-8 max-h-8"
-						classNameText="font-semibold"
-						srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={avatar}
-					/>
-					<div className="rounded-full right-[-4px] absolute bottom-0 inline-flex items-center justify-center gap-1 p-[3px] text-sm text-theme-primary">
+					<ProAvatarFrame isPro={Boolean(resolvedFrameId)} userId="" frameId={resolvedFrameId}>
+						<AvatarImage
+							alt={username}
+							username={user?.user?.username ?? username}
+							className="min-w-8 min-h-8 max-w-8 max-h-8"
+							classNameText="font-semibold"
+							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatar}
+						/>
+					</ProAvatarFrame>
+					<div className="rounded-full right-[-4px] absolute bottom-0 z-10 inline-flex items-center justify-center gap-1 p-[3px] text-sm text-theme-primary">
 						<UserStatusIconClan channelId={currentChannelID || ''} userId={id || ''} status={userMeta?.status} />
 					</div>
 				</div>
@@ -91,11 +105,12 @@ type MemberClanProps = {
 	isOwner?: boolean;
 	temp: boolean;
 	clanId: string;
+	ownProUserId: string;
 };
 
 const MemoizedMemberItem = memo((props: MemberClanProps) => {
 	const { t } = useTranslation('memberPage');
-	const { id, isOwner, temp, clanId } = props;
+	const { id, isOwner, temp, clanId, ownProUserId } = props;
 	const user = useAppSelector((state) => selectMemberClanByUserId(state, id));
 	const userMeta = useMemberStatus(id);
 	const userCustomStatus = useAppSelector((state) => selectMemberCustomStatusByUserId(state, user?.user?.id || ''));
@@ -111,7 +126,7 @@ const MemoizedMemberItem = memo((props: MemberClanProps) => {
 		openProfileItem(event, user);
 	};
 	return temp ? (
-		<TempMemberItem id={id} isOwner={isOwner} />
+		<TempMemberItem id={id} isOwner={isOwner} ownProUserId={ownProUserId} />
 	) : (
 		<BaseMemberProfile
 			userStatus={
@@ -142,6 +157,7 @@ const MemoizedMemberItem = memo((props: MemberClanProps) => {
 			username={username}
 			id={id}
 			isOwner={isOwner}
+			ownProUserId={ownProUserId}
 			onContextMenu={showContextMenu}
 			onClick={handleClick}
 		/>
@@ -203,6 +219,9 @@ const ListMember = () => {
 	}, [members, showFullList, height]);
 
 	const appearanceTheme = useSelector(selectTheme);
+	const currentUserId = useSelector(selectCurrentUserId);
+	const isOwnPro = useSelector(selectAccountProPlan);
+	const ownProUserId = isOwnPro ? currentUserId : '';
 
 	useWindowSize(() => {
 		setHeight(window.innerHeight - heightTopBar);
@@ -275,6 +294,7 @@ const ListMember = () => {
 										temp={!showFullList}
 										isOwner={currentClanCreatorId === user}
 										clanId={currentClanId || ''}
+										ownProUserId={ownProUserId}
 									/>
 								)}
 							</div>

@@ -15,20 +15,17 @@ import {
 	selectHasFetchedTopics,
 	selectIsShowCanvas,
 	selectIsShowCreateTopic,
-	selectIsShowMemberList,
 	selectLastMessageByChannelId,
-	selectMediaChannelViewMode,
 	selectMemberClanByUserId,
 	selectMessageByMessageId,
 	selectPinMessageByChannelId,
-	selectTimelineViewMode,
 	threadsActions,
 	topicsActions,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { NX_CHAT_APP_ANNONYMOUS_USER_ID, TypeMessage, createImgproxyUrl, generateE2eId, isImageFileType } from '@mezon/utils';
+import { NX_CHAT_APP_ANNONYMOUS_USER_ID, TypeMessage, createImgproxyUrl, generateE2eId, isImageFileType, isRealClanId } from '@mezon/utils';
 import { format } from 'date-fns';
 import type { ApiSdTopic } from 'mezon-js';
 import { ChannelType, decodeAttachments, safeJSONParse } from 'mezon-js';
@@ -423,13 +420,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const channelType = useSelector(selectCurrentChannelType);
 	const channelAgeRestricted = useSelector(selectCurrentChannelAgeRestricted);
 	const isShowCanvas = useSelector(selectIsShowCanvas);
-	const isShowMemberList = useSelector(selectIsShowMemberList);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const currentTopicId = useSelector(selectCurrentTopicId);
-	const isTimelineView = useAppSelector(selectTimelineViewMode);
-	const isMediaChannelView = useAppSelector(selectMediaChannelViewMode);
-	const isSpecialView = Boolean(isTimelineView || isMediaChannelView);
-	const isMemberListOpen = Boolean(isShowMemberList && !isSpecialView);
 
 	const memberPath = `/chat/clans/${currentClanId}/member-safety`;
 	const channelSettingPath = `/chat/clans/${currentClanId}/channel-setting`;
@@ -489,15 +481,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		channelAgeRestricted !== 1 || (isAgeGatePassed && checkAgeGatePassed(currentChannelId, channelAgeRestricted, dobSeconds));
 
 	useEffect(() => {
-		if (
-			currentClanId &&
-			currentClanId !== '0' &&
-			currentChannelId &&
-			isChannelKnown &&
-			!isExcludedRoute &&
-			!isVoiceOrStream &&
-			isChannelGatePassed
-		) {
+		if (isRealClanId(currentClanId) && currentChannelId && isChannelKnown && !isExcludedRoute && !isVoiceOrStream && isChannelGatePassed) {
 			dispatch(pinMessageActions.fetchChannelPinMessages({ channelId: currentChannelId, clanId: currentClanId }));
 			if (!hasFetchedTopics) {
 				dispatch(topicsActions.fetchTopics({ clanId: currentClanId }));
@@ -536,7 +520,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 
 	useEffect(() => {
 		const topicId = latestTopic?.id;
-		if (!topicId || !currentClanId || currentClanId === '0' || !currentChannelId || isExcludedRoute || isVoiceOrStream || !isChannelGatePassed) {
+		if (!topicId || !isRealClanId(currentClanId) || !currentChannelId || isExcludedRoute || isVoiceOrStream || !isChannelGatePassed) {
 			return;
 		}
 
@@ -1085,8 +1069,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	);
 
 	if (
-		!currentClanId ||
-		currentClanId === '0' ||
+		!isRealClanId(currentClanId) ||
 		isExcludedRoute ||
 		isVoiceOrStream ||
 		(!latestTopic && !latestPin) ||
@@ -1100,12 +1083,9 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const hasBoth = Boolean(latestTopic && latestPin);
 
 	return (
-		<>
-			<div className="w-full h-14 shrink-0 pointer-events-none" />
-
+		<div className="relative w-full h-14 shrink-0 pointer-events-none">
 			<div
-				className="absolute top-2 left-0 z-20 px-4 pointer-events-none transition-[right] duration-200"
-				style={{ right: isMemberListOpen ? 245 : 0 }}
+				className="absolute top-2 inset-x-0 z-20 px-4 pointer-events-none"
 				data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.container')}
 			>
 				<div className="flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-lg overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
@@ -1200,7 +1180,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 					</button>
 				</div>
 			</div>
-		</>
+		</div>
 	);
 });
 

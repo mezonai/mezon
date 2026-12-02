@@ -4,7 +4,6 @@ import {
 	selectCloseMenu,
 	selectDataReferences,
 	selectIsQuickReply,
-	selectIsSpelling,
 	selectStatusMenu,
 	useAppDispatch,
 	useAppSelector
@@ -52,6 +51,7 @@ export type MessageBoxProps = {
 	readonly currentChannelId?: string;
 	readonly currentClanId?: string;
 	readonly mode?: number;
+	readonly wrapQuickReplies?: boolean;
 };
 
 const MessageBox = (props: MessageBoxProps): ReactElement => {
@@ -129,7 +129,6 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 		onStart: () => setIsRecording(true),
 		onFinish: () => setIsRecording(false)
 	});
-	const isCheckSpelling = useSelector(selectIsSpelling);
 	const isCheckQuickReply = useSelector(selectIsQuickReply);
 	const updateRef = useRef<(input: RequestInput) => void>(null);
 	const dataReferences = useAppSelector((state) => selectDataReferences(state, currentChannelId ?? ''));
@@ -146,13 +145,13 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 	useEscapeKey(handleCloseReplyMessageBox, { preventEvent: !dataReferences.message_ref_id });
 	return (
 		<div className="relative max-sm:-pb-2">
-			{(isCheckSpelling || isCheckQuickReply) && (
+			{isCheckQuickReply && (
 				<Suspense fallback={null}>
 					<Spelling
 						updateDraft={updateRef}
-						isSpelling={isCheckSpelling}
 						isQuickReply={isCheckQuickReply}
 						channelId={currentChannelId || ''}
+						wrap={props.wrapQuickReplies}
 					/>
 				</Suspense>
 			)}

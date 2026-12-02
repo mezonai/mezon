@@ -38,6 +38,7 @@ export const DATA_E2E_IDENTIFIER = {
 	short_profile: {
 		display_name: '',
 		username: '',
+		no_information: '',
 		activity_status: {
 			button: {
 				custom: '',
@@ -490,7 +491,8 @@ export const DATA_E2E_IDENTIFIER = {
 					},
 					message_management: ''
 				},
-				prevent_anonymous: ''
+				prevent_anonymous: '',
+				join_mode: ''
 			},
 			upload: {
 				clan_logo_input: '',
@@ -618,12 +620,7 @@ export const DATA_E2E_IDENTIFIER = {
 					kick: '',
 					mute_mic: '',
 					record: '',
-					open_context: '',
-					open_interactive_apps: ''
-				},
-				interactive_apps: {
-					item: '',
-					window: ''
+					open_context: ''
 				},
 				time_record: '',
 				username: ''
@@ -761,9 +758,6 @@ export const DATA_E2E_IDENTIFIER = {
 		}
 	},
 	chat: {
-		spelling: {
-			recommendation: ''
-		},
 		message_box: {
 			input: {
 				no_permission: ''
@@ -1117,7 +1111,6 @@ export const DATA_E2E_IDENTIFIER = {
 		},
 		chat: {
 			tab: '',
-			spelling_switch: '',
 			quick_reply_switch: '',
 			only_friends_dm_switch: ''
 		}
@@ -1146,6 +1139,12 @@ export const DATA_E2E_IDENTIFIER = {
 			button: {
 				confirm: '',
 				cancel: ''
+			}
+		},
+		long_message: {
+			button: {
+				cancel: '',
+				convert: ''
 			}
 		},
 		voice_management: {
@@ -1216,7 +1215,8 @@ export const DATA_E2E_IDENTIFIER = {
 			send_friend_request: '',
 			accept_friend_request: '',
 			reject_friend_request: '',
-			cancel_friend_request: ''
+			cancel_friend_request: '',
+			sort: ''
 		},
 		input: {
 			search: '',

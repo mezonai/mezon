@@ -206,6 +206,8 @@
 		"memberSince": "Шуннан әгъза",
 		"activity": "Эшчәнлек",
 		"unknownUser": "Билгесез кулланучы",
+		"noInformation": "Кулланучы турында мәгълүмат юк",
+		"noInformationShort": "Мәгълүмат юк",
 		"anonymous": "Аноним",
 		"editProfile": "Профильне үзгәртү",
 		"note": "Искәрмә",
@@ -221,5 +223,9 @@
 	},
 	"placeholders": {
 		"messageUser": "Хәбәр @ {{кулланучы исеме}}{{username}}"
+	},
+	"badges": {
+		"mezonPro": "Mezon Pro",
+		"clanPro": "Clan Pro"
 	}
 }

@@ -2,7 +2,7 @@ import { useCdnUrlSigner } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import { attachmentActions, selectMessageByMessageId, useAppDispatch, useAppSelector } from '@mezon/store';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
-import { EMimeTypes, ETypeLinkMedia, createImgproxyUrl, isAttachmentPresignPendingForMessage } from '@mezon/utils';
+import { EMimeTypes, ETypeLinkMedia, createImgproxyUrl, isAttachmentPresignPendingForMessage, isTranscodedVideoContainer } from '@mezon/utils';
 
 type ItemAttachmentProps = {
 	attachment: AttachmentEntity;
@@ -10,7 +10,6 @@ type ItemAttachmentProps = {
 	previousDate: any;
 	selectedImageRef: React.MutableRefObject<HTMLDivElement | null>;
 	showDate: boolean;
-	setUrlImg: React.Dispatch<React.SetStateAction<string>>;
 	handleDrag: (e: any) => void;
 	index: number;
 	setCurrentIndexAtt: React.Dispatch<React.SetStateAction<number>>;
@@ -18,8 +17,7 @@ type ItemAttachmentProps = {
 };
 
 const ItemAttachment = (props: ItemAttachmentProps) => {
-	const { attachment, channelId, previousDate, selectedImageRef, showDate, setUrlImg, handleDrag, setCurrentIndexAtt, index, currentIndexAtt } =
-		props;
+	const { attachment, channelId, previousDate, selectedImageRef, showDate, handleDrag, setCurrentIndexAtt, index, currentIndexAtt } = props;
 	const dispatch = useAppDispatch();
 	const isSelected = index === currentIndexAtt;
 	const sourceMessage = useAppSelector((state) =>
@@ -30,16 +28,16 @@ const ItemAttachment = (props: ItemAttachmentProps) => {
 
 	const handleSelectImage = () => {
 		if (isPresignPending) return;
-		setUrlImg(attachment.url || '');
 		setCurrentIndexAtt(index);
 		dispatch(attachmentActions.setCurrentAttachment(attachment));
 	};
 
 	const isVideo =
 		(attachment as any).isVideo ||
-		attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX) ||
+		(attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX) && !attachment.filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) ||
 		attachment.filetype?.includes(EMimeTypes.mp4) ||
-		attachment.filetype?.includes(EMimeTypes.mov);
+		attachment.filetype?.includes(EMimeTypes.mov) ||
+		isTranscodedVideoContainer(attachment.url);
 
 	const thumbnailClassName = `block w-[120px] h-[90px] max-sbm:w-16 max-sbm:h-12 object-cover rounded ${
 		isPresignPending ? 'cursor-default' : 'cursor-pointer'

@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Det finns tomt fält!",
+			"saveFailed": "Det gick inte att spara OAuth-inställningarna. Försök igen. Om problemet kvarstår, logga in igen.",
 			"invalidUris": "URI måste vara giltig!",
 			"redirectUriRequired": "Redirect URI är obligatorisk!"
 		}
 	},
 	"backToApps": "Tillbaka till Applikationer",
+	"appNotFound": {
+		"title": "Applikationen hittades inte",
+		"description": "Den här applikationen finns inte eller så har du inte åtkomst till den."
+	},
 	"selectLabel": "VÄLJ {{type}}",
 	"settings": "INSTÄLLNINGAR",
 	"flows": {

@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "There is empty input!",
+			"saveFailed": "Could not save OAuth settings. Please try again. If the problem persists, sign in again.",
 			"invalidUris": "URIs must be valid!",
 			"redirectUriRequired": "Redirect URI is required!"
 		}
 	},
 	"backToApps": "Back to Applications",
+	"appNotFound": {
+		"title": "Application not found",
+		"description": "This application doesn't exist, or you don't have access to it."
+	},
 	"selectLabel": "SELECT {{type}}",
 	"settings": "SETTINGS",
 	"flows": {

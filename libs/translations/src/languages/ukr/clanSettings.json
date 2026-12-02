@@ -9,6 +9,7 @@
 		},
 		"items": {
 			"overview": "Огляд",
+			"clanPro": "Clan Pro",
 			"roles": "Ролі",
 			"emoji": "Емодзі",
 			"imageStickers": "Зображення стікери",
@@ -18,7 +19,9 @@
 			"auditLog": "Журнал аудитів",
 			"onboarding": "Вступ",
 			"enableCommunity": "Увімкнути спільноту",
-			"archivedChannels": "Архівовані канали"
+			"archivedChannels": "Архівовані канали",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "Голосовий доступ"
 		}
 	},
 	"clanLogo": {
@@ -103,5 +106,41 @@
 	"toast": {
 		"clanDeletedSuccess": "Клан успішно видалено",
 		"clanCreatedSuccess": "Клан успішно створено"
+	},
+	"clanPro": {
+		"title": "Рамка значка клану",
+		"description": "Виберіть декоративну рамку Pro для відображення навколо значка вашого клану.",
+		"noFrame": "Без рамки",
+		"notPro": "Покращте цей клан до Clan Pro, щоб вибрати рамку.",
+		"saved": "Рамку клану збережено.",
+		"saveFailed": "Не вдалося зберегти рамку клану. Спробуйте ще раз."
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "Прямий голосовий доступ",
+		"directVoiceAccessDesc": "Дозволити учасникам клану приєднуватися до голосових каналів напряму без очікування. Коли вимкнено, користувачі повинні дочекатися допуску від учасника. Перший учасник заходить одразу.",
+		"updateError": "Не вдалося оновити налаштування прямого голосового доступу."
 	}
 }

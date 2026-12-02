@@ -19,6 +19,7 @@
 	},
 	"newMessage": "Nytt meddelande",
 	"newMention": "Ny nämning",
+	"newMentionsInTopic": "Nya omnämnanden i ämnet",
 	"clanRailNew": "Nytt",
 	"discover": "Upptäcka",
 	"createClan": "Skapa Clan",
@@ -365,12 +366,16 @@
 		"alreadyMember": "Du är redan medlem!",
 		"invitedToJoin": "Du är inbjuden att gå med i",
 		"defaultClanName": "Mezon Clan",
-		"member": "Medlem",
-		"member_plural": "Medlemmar",
+		"member": "Medlemmar",
+		"member_one": "Medlem",
+		"member_other": "Medlemmar",
 		"clanSettings": "Clan Inställningar",
 		"customizeAnytime": "Du kan anpassa dessa när som helst",
 		"joining": "Ansluter...",
-		"acceptInvite": "Acceptera inbjudan"
+		"acceptInvite": "Acceptera inbjudan",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -552,5 +557,36 @@
 	"formatDate": "d 'månad' M, yyyy",
 	"cannotSendLocationWithAnonymous": "Kunde inte skicka plats när anonym.",
 	"iconAnimations": "Ikonanimationer",
-	"iconAnimationsDesc": "Animera ikoner vid hovring och under pågående aktivitet, till exempel när någon skriver eller vid en stream."
+	"iconAnimationsDesc": "Animera ikoner vid hovring och under pågående aktivitet, till exempel när någon skriver eller vid en stream.",
+	"openInDesktopApp": {
+		"title": "Öppna länken i Mezons skrivbordsapp?",
+		"open": "Öppna appen",
+		"dismiss": "Stäng",
+		"continueInBrowser": "Fortsätt i webbläsaren",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Mezons skrivbordsapp hittades inte. Ladda ner den eller fortsätt i webbläsaren.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Gå med i mötet i Mezon-appen",
+		"description": "På mobilen är möten bara tillgängliga i Mezon-appen.",
+		"open": "Öppna appen",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Det gick inte att öppna Mezon-appen. Om du inte har appen än, ladda ner den. Om du redan har den, uppdatera den till den senaste versionen och tryck sedan på ”Öppna appen” igen.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	}
 }

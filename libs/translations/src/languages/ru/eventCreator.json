@@ -44,7 +44,7 @@
 		},
 		"VoiceChannel": {
 			"title": "Выберите голосовой канал",
-			"privateAudienceTip": "Совет: Чтобы все зрители могли присоединиться к событию, добавьте их в <channel>#{{channelName}}</channel>."
+			"privateAudienceTip": "Совет: Чтобы все зрители могли присоединиться к событию, добавьте их в <channel><icon/>{{channelName}}</channel>."
 		},
 		"address": {
 			"title": "Локации",
@@ -137,6 +137,7 @@
 		"channelEvent": "Событие канала",
 		"privateEvent": "Внешнее событие",
 		"privateRoom": "Внешняя комната для встречи",
+		"privateChannel": "Приватный канал",
 		"newEvent": "Новое",
 		"share": "Поделиться",
 		"noOneInterested": "Пока никто не заинтересовался этим событием."

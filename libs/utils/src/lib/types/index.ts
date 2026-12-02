@@ -68,6 +68,7 @@ export type LoadingStatus = 'not loaded' | 'loading' | 'loaded' | 'error';
 export type IClan = ApiClanDesc & {
 	id: string;
 	hashtags?: string;
+	pro_plan?: boolean;
 };
 
 export type IChannelAttachment = ApiChannelAttachment & {
@@ -461,6 +462,7 @@ export interface IMessageSendPayload {
 	fwd?: boolean;
 	lky?: ILinkYoutubeOnMessage[];
 	isCard?: boolean;
+	is_qr?: string;
 	rpl?: number;
 	lsnt?: number;
 	question?: string;
@@ -478,6 +480,7 @@ export interface IMessageSendPayload {
 	type?: EPollType;
 	presign_finish?: string[];
 	presign_ingest?: string[];
+	presign_failed?: string[];
 	create_time_seconds?: number;
 }
 
@@ -569,7 +572,10 @@ export interface ThreadProps {
 	name: string;
 }
 
-export type IUserAccount = ApiAccount;
+export type IUserAccount = ApiAccount & {
+	pro_plan?: boolean;
+	user?: ApiUser & { pro_plan?: boolean };
+};
 
 export type IPermission = ApiPermission;
 
@@ -882,7 +888,7 @@ export enum MentionTypeEnum {
 	EMOJI_SYNTAX = 'EMOJI_SYNTAX'
 }
 
-export type ContenSubmitEventProps = {
+export type ContentSubmitEventProps = {
 	topic: string;
 	timeStart: number;
 	timeEnd: number;

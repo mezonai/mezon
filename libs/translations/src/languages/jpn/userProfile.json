@@ -69,6 +69,8 @@
 		"memberSince": "メンバー desde",
 		"activity": "アクティビティ",
 		"unknownUser": "不明なユーザー",
+		"noInformation": "ユーザー情報がありません",
+		"noInformationShort": "情報なし",
 		"anonymous": "匿名",
 		"editProfile": "プロフィールを編集",
 		"note": "メモ",
@@ -221,5 +223,9 @@
 		"banList": "禁止リスト",
 		"search": "禁止されたユーザーを検索",
 		"banListEmpty": "禁止されたユーザーが見つかりません"
+	},
+	"badges": {
+		"mezonPro": "Mezon Pro",
+		"clanPro": "Clan Pro"
 	}
 }

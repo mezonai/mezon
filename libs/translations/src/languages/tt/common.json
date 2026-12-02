@@ -93,6 +93,7 @@
 	},
 	"newMessage": "Яңа",
 	"newMention": "Яңа искә алу",
+	"newMentionsInTopic": "Темадагы яңа искә алулар",
 	"clanRailNew": "Яңа",
 	"discover": "Ачыклагыз",
 	"createClan": "Клан булдыру",
@@ -365,12 +366,16 @@
 		"alreadyMember": "Сез инде әгъза!",
 		"invitedToJoin": "Сезне кушылырга чакырдылар",
 		"defaultClanName": "Мезон Клан",
-		"member": "Әгъза",
-		"member_plural": "Әгъзалар",
+		"member": "Әгъзалар",
+		"member_one": "Әгъза",
+		"member_other": "Әгъзалар",
 		"clanSettings": "Клан көйләүләре",
 		"customizeAnytime": "Сез аларны теләсә кайсы вакытта көйли аласыз",
 		"joining": "Кушылу ...",
-		"acceptInvite": "Чакыруны кабул итегез"
+		"acceptInvite": "Чакыруны кабул итегез",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "клан",
@@ -387,7 +392,7 @@
 	},
 	"updateUsername": {
 		"enterUsername": "Mezon исемен кертегез",
-		"usernamePreview": "Кулланучы исеме: {{кулланучы исеме}}{{username}}",
+		"usernamePreview": "Кулланучы исеме: {{username}}",
 		"yourName": "Синең исемең ...",
 		"usernamePlaceholder": "Зинһар өчен, үзегезнең исемегезне кулланыгыз, кешеләргә сезне тану җиңел булсын.",
 		"update": "Яңарту",
@@ -552,5 +557,36 @@
 	"formatDate": "MMMM d, yyyy",
 	"cannotSendLocationWithAnonymous": "Аноним ярдәмендә урын җибәрә алмый.",
 	"iconAnimations": "Тамгалар анимациясе",
-	"iconAnimationsDesc": "Курсор өстенә китергәндә һәм язу яки трансляция кебек турыдан-туры эшчәнлек вакытында тамгаларны хәрәкәтләндерергә."
+	"iconAnimationsDesc": "Курсор өстенә китергәндә һәм язу яки трансляция кебек турыдан-туры эшчәнлек вакытында тамгаларны хәрәкәтләндерергә.",
+	"openInDesktopApp": {
+		"title": "Бу сылтаманы Mezon өстәл кушымтасында ачаргамы?",
+		"open": "Кушымтаны ачу",
+		"dismiss": "Ябу",
+		"continueInBrowser": "Браузерда дәвам итү",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon өстәл кушымтасы табылмады. Аны йөкләгез яки браузерда дәвам итегез.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
+	},
+	"openInMobileApp": {
+		"title": "Бу очрашуга Mezon кушымтасында кушылыгыз",
+		"description": "Мобиль җайланмаларда очрашулар Mezon кушымтасында гына бар.",
+		"open": "Кушымтаны ачу",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon кушымтасын ачып булмады. Әгәр ул әле юк икән, аны йөкләгез. Әгәр урнаштырылган булса, аны соңгы версиягә яңартыгыз һәм «Кушымтаны ачу» төймәсенә кабат басыгыз.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	}
 }

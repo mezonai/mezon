@@ -184,11 +184,16 @@
 		},
 		"toasts": {
 			"emptyInput": "Mają puste pola wprowadzania!",
+			"saveFailed": "Nie udało się zapisać ustawień OAuth. Spróbuj ponownie. Jeśli problem będzie się powtarzał, zaloguj się ponownie.",
 			"invalidUris": "URI musi być poprawne!",
 			"redirectUriRequired": "Redirect URI jest wymagany!"
 		}
 	},
 	"backToApps": "Powrót do Zastosowań",
+	"appNotFound": {
+		"title": "Nie znaleziono aplikacji",
+		"description": "Ta aplikacja nie istnieje lub nie masz do niej dostępu."
+	},
 	"selectLabel": "WYBIERZ {{type}}",
 	"settings": "USTAWIENIA",
 	"flows": {

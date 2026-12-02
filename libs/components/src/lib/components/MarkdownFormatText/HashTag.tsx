@@ -16,6 +16,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
+import { isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import { memo, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -102,7 +103,7 @@ const ChannelHashtag = ({
 					openUnknown();
 					return;
 				}
-				const detailClanId = detail.clan_id && detail.clan_id !== '0' ? detail.clan_id : clanId;
+				const detailClanId = isRealClanId(detail.clan_id) ? detail.clan_id : clanId;
 				const opened = putFetchedChannel(dispatch, detailClanId, detail);
 				dispatch(categoriesActions.setCtrlKFocusChannel({ id: opened.id, parentId: opened.parent_id ?? '' }));
 				navigate(toChannelPage(opened.id, detailClanId));
@@ -153,7 +154,7 @@ const ChannelHashtag = ({
 	return isValidChannel ? (
 		<span
 			onClick={tokenClickAble}
-			className={`no-underline font-medium rounded-sm inline whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
+			className={`no-underline font-medium rounded-sm ${isStreamingChannel ? 'inline-flex items-center gap-0.5 align-baseline' : 'inline'} whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
 		>
 			{isVoiceChannel ? (
 				channel.channel_private ? (
@@ -162,7 +163,7 @@ const ChannelHashtag = ({
 					<MezonIcon icon={MzIcons16.mzSpeaker} className={`inline mt-[-0.2rem]`} />
 				)
 			) : isStreamingChannel ? (
-				<MezonIcon icon={MzIcons16.mzLive} className={`inline mt-[-0.2rem] text-[#3297FF]`} />
+				<MezonIcon icon={MzIcons16.mzLive} className="shrink-0 text-[#3297FF]" />
 			) : isAppChannel ? (
 				<MezonIcon icon={MzIcons16.mzChannelApp} className={`inline mt-[-0.2rem]`} />
 			) : isTextChannel ? (

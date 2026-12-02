@@ -21,7 +21,7 @@ import {
 import classNames from 'classnames';
 import { ChannelStreamMode } from 'mezon-js';
 import type { ReactNode } from 'react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import CallLogMessage from '../CallLogMessage/CallLogMessage';
@@ -34,11 +34,13 @@ import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
 import MessageHead from './MessageHead';
 import MessageInput from './MessageInput';
-import MessageReaction from './MessageReaction/MessageReaction';
+import MessageReaction, { QuickReaction } from './MessageReaction/MessageReaction';
 import MessageReply from './MessageReply/MessageReply';
 import { PollMessage } from './PollMessage';
 
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
+
+const MessageHoverContext = createContext(false);
 
 export type ReactedOutsideOptional = {
 	id: string;
@@ -76,12 +78,14 @@ const PollMessageWrapper = ({
 	message,
 	observeIntersectionForLoading,
 	interactionDisabled,
-	isDirect
+	isDirect,
+	quickReaction
 }: {
 	message: MessagesEntity;
 	observeIntersectionForLoading?: ObserveFn;
 	interactionDisabled?: boolean;
 	isDirect?: boolean;
+	quickReaction?: ReactNode;
 }) => {
 	const dispatch = useAppDispatch();
 	const { t } = useTranslation();
@@ -135,6 +139,7 @@ const PollMessageWrapper = ({
 			channelId={message.channel_id}
 			interactionDisabled={interactionDisabled}
 			isDirect={isDirect}
+			quickReaction={quickReaction}
 		/>
 	);
 };
@@ -207,6 +212,30 @@ function MessageWithUser({
 	const isEphemeralMessage = message?.code === TypeMessage.Ephemeral;
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
+
+	const quickReactionTarget = (() => {
+		if (!popup || isEphemeralMessage || isSearchMessage || message?.isError) return undefined;
+		if (message?.code === TypeMessage.Poll) return 'poll';
+		if (message?.content?.callLog?.callLogType) return 'callLog';
+		if (message?.code === TypeMessage.SendToken) return 'token';
+		if (!isTopic && message?.code === TypeMessage.Topic) return 'topic';
+		if (message?.content?.embed?.length) return 'embed';
+		if (message?.attachments?.length) return 'attachment';
+		if (message?.content?.t?.trim()) return 'text';
+		return undefined;
+	})();
+
+	const isQuickReactionBurstingRef = useRef(false);
+	const renderQuickReaction = (target: typeof quickReactionTarget, className: string) =>
+		quickReactionTarget === target ? (
+			<MessageHoverContext.Consumer>
+				{(isHover) =>
+					(isHover || isQuickReactionBurstingRef.current) && (
+						<QuickReaction message={message} isTopic={!!isTopic} className={className} isBurstingRef={isQuickReactionBurstingRef} />
+					)
+				}
+			</MessageHoverContext.Consumer>
+		) : undefined;
 
 	const handleOpenShortUser = useCallback(
 		(e: React.MouseEvent<HTMLImageElement, MouseEvent>, userId: string, isClickOnReply = false) => {
@@ -327,7 +356,7 @@ function MessageWithUser({
 						/>
 					)}
 					<div
-						className={`pl-[72px] justify-start inline-flex flex-wrap w-full mb-1 relative h-fit overflow-visible ${isSearchMessage ? '' : 'pr-12'}`}
+						className={`pl-[72px] justify-start inline-flex flex-wrap w-full mb-1 relative h-fit overflow-visible ${isSearchMessage ? 'pr-4 [&>*]:min-w-0' : 'pr-12'}`}
 						data-e2e={generateE2eId('base_profile.anonymous')}
 					>
 						{showMessageHead && (
@@ -394,6 +423,7 @@ function MessageWithUser({
 									isInTopic={isTopic}
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
+									quickReaction={renderQuickReaction('text', 'left-1 -top-3')}
 								/>
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
@@ -411,8 +441,10 @@ function MessageWithUser({
 								channelId={channelId || message.channel_id}
 								onContextMenu={onContextMenu}
 								isInSearchMessage={isSearchMessage}
+								isTopic={isTopic}
 								defaultMaxWidth={isTopic ? TOPIC_MAX_WIDTH : undefined}
 								isPreview={isPreview}
+								quickReaction={renderQuickReaction('attachment', '-right-2 -bottom-2 z-[2]')}
 							/>
 						)}
 						{Array.isArray(message?.content?.embed) && (
@@ -423,23 +455,29 @@ function MessageWithUser({
 								messageId={message?.id}
 								channelId={message.channel_id}
 								code={message?.code}
+								quickReaction={renderQuickReaction('embed', '-right-3 -bottom-3 z-[2]')}
 							/>
 						)}
 						{!isTopic && message?.code === TypeMessage.Topic && (
 							<div className="w-full flex">
-								<TopicViewButton message={message} />
+								<TopicViewButton message={message} quickReaction={renderQuickReaction('topic', '-right-2 -bottom-2 z-[2]')} />
 							</div>
 						)}
 						{!!message?.content?.callLog?.callLogType && (
-							<CallLogMessage
-								userId={userId || ''}
-								username={message?.display_name || message?.username || ''}
-								channelId={message?.channel_id}
-								messageId={message?.id}
-								senderId={message?.sender_id}
-								callLog={message?.content?.callLog}
-								contentMsg={message?.content?.t || ''}
-							/>
+							<div className="w-full">
+								<div className={quickReactionTarget === 'callLog' ? 'relative w-fit max-w-full' : ''}>
+									<CallLogMessage
+										userId={userId || ''}
+										username={message?.display_name || message?.username || ''}
+										channelId={message?.channel_id}
+										messageId={message?.id}
+										senderId={message?.sender_id}
+										callLog={message?.content?.callLog}
+										contentMsg={message?.content?.t || ''}
+									/>
+									{renderQuickReaction('callLog', '-right-3 -bottom-3 z-[2]')}
+								</div>
+							</div>
 						)}
 						{message.code === TypeMessage.Poll && (
 							<PollMessageWrapper
@@ -447,9 +485,12 @@ function MessageWithUser({
 								observeIntersectionForLoading={observeIntersectionForLoading}
 								interactionDisabled={!!isSearchMessage}
 								isDirect={isDM}
+								quickReaction={renderQuickReaction('poll', '-right-3 -bottom-3 z-[2]')}
 							/>
 						)}
-						{!!(message.code === TypeMessage.SendToken) && <TokenTransactionMessage message={message} />}
+						{!!(message.code === TypeMessage.SendToken) && (
+							<TokenTransactionMessage message={message} quickReaction={renderQuickReaction('token', '-right-3 -bottom-3 z-[2]')} />
+						)}
 						{message?.content?.components &&
 							message?.content.components.map((actionRow, index) => (
 								<div className={'flex flex-col w-full'} key={index}>
@@ -551,7 +592,7 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 			className={classNames(
 				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
 				{
-					'w-full': isSearchMessage
+					'w-full min-w-0': isSearchMessage
 				},
 				className
 			)}
@@ -561,7 +602,7 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 			id={`msg-${messageId}`}
 			data-e2e={generateE2eId(`message.item`)}
 		>
-			{children}
+			<MessageHoverContext.Provider value={isHover}>{children}</MessageHoverContext.Provider>
 			{isHover && (
 				<>
 					{!showMessageHead && create_time && (

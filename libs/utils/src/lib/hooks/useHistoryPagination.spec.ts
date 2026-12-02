@@ -167,6 +167,19 @@ it('loads forwards while keeping only one direction active for short pages', () 
 	h.unmount();
 });
 
+it('keeps paging forwards when a failed send stays last in the window', () => {
+	const h = setup();
+	h.move(-2000, 650);
+	h.intersect(['bottom']);
+	h.update({ isLoading: true });
+	h.update({ isLoading: false }, ['50', '75', '100']);
+	expect(h.load.mock.calls).toEqual([['bottom'], ['bottom']]);
+	h.update({ isLoading: true });
+	h.update({ isLoading: false });
+	expect(h.load).toHaveBeenCalledTimes(2);
+	h.unmount();
+});
+
 it('resets attempts across scopes and cancels queued work on unmount', () => {
 	const h = setup();
 	h.intersect();

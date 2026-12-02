@@ -1,8 +1,22 @@
 import { toMembersPage } from '@mezon/core';
-import { channelsActions, getStore, inviteActions, selectAppChannelById, selectClanExists, selectTheme, useAppDispatch } from '@mezon/store';
+import {
+	channelAppActions,
+	channelsActions,
+	getChannelsState,
+	getStore,
+	inviteActions,
+	selectAppChannelById,
+	selectAppChannelsList,
+	selectChannelById,
+	selectClanExists,
+	selectTheme,
+	seletClanNameById,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import {
 	EBacktickType,
+	buildChannelAppLaunchUrl,
 	getFacebookEmbedSize,
 	getFacebookEmbedUrl,
 	getTikTokEmbedSize,
@@ -36,6 +50,7 @@ type MarkdownContentOpt = {
 	isSearchMessage?: boolean;
 	messageId?: string;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
+	quickReaction?: React.ReactNode;
 };
 
 const extractChannelParams = (url: string) => {
@@ -268,6 +283,33 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 				} else {
 					try {
 						const parsedContent = new URL(content);
+						const state = store.getState();
+						const toPathPrefix = (url: string) => `${url.split(/[?#]/)[0].replace(/\/+$/, '')}/`;
+						const linkPrefix = toPathPrefix(content);
+						const appChannel = [
+							...selectAppChannelsList(state),
+							...Object.values(getChannelsState(state).byClans).flatMap((clan) => Object.values(clan.appChannelsList ?? {}))
+						]
+							.filter((app) => app.app_id && app.app_url && linkPrefix.startsWith(toPathPrefix(app.app_url)))
+							.sort((a, b) => toPathPrefix(b.app_url ?? '').length - toPathPrefix(a.app_url ?? '').length)[0];
+						if (appChannel?.app_id) {
+							const hashData = await dispatch(channelAppActions.generateAppUserHash({ appId: appChannel.app_id })).unwrap();
+							if (hashData.web_app_data) {
+								const clanId = appChannel.clan_id ?? '';
+								parsedContent.searchParams.delete('clanName');
+								const urlWithHash = buildChannelAppLaunchUrl(parsedContent.toString(), {
+									webAppData: hashData.web_app_data,
+									clanId,
+									clanName: seletClanNameById(state, clanId) ?? ''
+								});
+								window.open(
+									urlWithHash,
+									selectChannelById(state, appChannel.channel_id ?? '')?.channel_label,
+									'width=900,height=700,noopener,noreferrer'
+								);
+							}
+							return;
+						}
 						if (parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:' || parsedContent.protocol === 'mailto:') {
 							window.open(content, '_blank', 'noopener,noreferrer');
 						}
@@ -342,7 +384,8 @@ export const MarkdownContent: React.FC<MarkdownContentOpt> = ({
 	isSearchMessage,
 	messageId,
 	onContextMenu,
-	language
+	language,
+	quickReaction
 }) => {
 	const appearanceTheme = useSelector(selectTheme);
 
@@ -371,7 +414,15 @@ export const MarkdownContent: React.FC<MarkdownContentOpt> = ({
 				/>
 			)}
 
-			{isSocialLink && <SocialEmbed url={content} platform={typeOfBacktick} isSearchMessage={isSearchMessage} isInPinMsg={isInPinMsg} />}
+			{isSocialLink && (
+				<SocialEmbed
+					url={content}
+					platform={typeOfBacktick}
+					isSearchMessage={isSearchMessage}
+					isInPinMsg={isInPinMsg}
+					quickReaction={quickReaction}
+				/>
+			)}
 			{!isLink && isBacktick && (typeOfBacktick === EBacktickType.SINGLE || typeOfBacktick === EBacktickType.CODE) ? (
 				<SingleBacktick contentBacktick={content} isInPinMsg={isInPinMsg} isLightMode={isLightMode} posInNotification={posInNotification} />
 			) : isBacktick && (typeOfBacktick === EBacktickType.TRIPLE || typeOfBacktick === EBacktickType.PRE) && !isLink ? (
@@ -547,7 +598,8 @@ const SocialEmbed: React.FC<{
 	isSearchMessage?: boolean;
 	isInPinMsg?: boolean;
 	observeIntersection?: ObserveFn;
-}> = ({ url, platform, isSearchMessage, isInPinMsg, observeIntersection }) => {
+	quickReaction?: React.ReactNode;
+}> = ({ url, platform, isSearchMessage, isInPinMsg, observeIntersection, quickReaction }) => {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [isIntersecting, setIsIntersecting] = useState(!observeIntersection);
 
@@ -617,7 +669,7 @@ const SocialEmbed: React.FC<{
 			{isIntersecting && (
 				<>
 					<div className="border-l-4 rounded-l" style={{ borderColor }}></div>
-					<div className={`p-4 bg-[#2b2d31] rounded ${isInPinMsg ? 'flex-1 min-w-0' : ''}`}>
+					<div className={`relative p-4 bg-[#2b2d31] rounded ${isInPinMsg ? 'flex-1 min-w-0' : ''}`}>
 						{embedData.type === 'youtube' && embedData.videoId && (
 							<lite-youtube
 								videoid={embedData.videoId}
@@ -651,6 +703,7 @@ const SocialEmbed: React.FC<{
 								referrerPolicy={'strict-origin-when-cross-origin'}
 							/>
 						)}
+						{quickReaction}
 					</div>
 				</>
 			)}

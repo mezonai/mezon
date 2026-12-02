@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { uploadFileToPath } from '../minio';
-import { FILE_INGEST_CHUNK_SIZE, getFileIngestUrl, isFileIngestCandidate, moovAfterMdat, nextFileIngestChunk, uploadToFileIngest } from './index';
+import {
+	FILE_INGEST_CHUNK_SIZE,
+	getFileIngestUrl,
+	isFileIngestCandidate,
+	isFileIngestStored,
+	moovAfterMdat,
+	nextFileIngestChunk,
+	uploadToFileIngest
+} from './index';
 
 jest.mock('../minio', () => ({ uploadFileToPath: jest.fn() }));
 
@@ -227,6 +235,25 @@ describe('the chunk order', () => {
 	});
 });
 
+describe('isFileIngestStored', () => {
+	it('GETs the status once, without credentials or the cache, and is true only once the original is stored', async () => {
+		const log = serve(status(MiB, [[0, MiB - 1]], true));
+		await expect(isFileIngestStored(INGEST)).resolves.toBe(true);
+		expect(log).toEqual([expect.objectContaining({ method: 'GET', url: INGEST, init: { credentials: 'omit', cache: 'no-store' } })]);
+	});
+
+	it.each<[string, Step]>([
+		['the ingest still finishing', status(MiB, [[0, MiB - 1]])],
+		['an upload the ingest lost', answer(404)],
+		['an ingest error', answer(500)],
+		['a dropped connection', 'drop'],
+		['a body that is not JSON', new Response('not json', { status: 200 })]
+	])('is false for %s', async (_name, step) => {
+		serve(step);
+		await expect(isFileIngestStored(INGEST)).resolves.toBe(false);
+	});
+});
+
 describe('uploadToFileIngest', () => {
 	const flat = (size: number) => new Blob([new Uint8Array(size)]);
 
@@ -314,7 +341,7 @@ describe('uploadToFileIngest', () => {
 		await run(uploadToFileIngest(file, PRESIGNED, INGEST));
 
 		expect(log).toHaveLength(1);
-		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size);
+		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined);
 	});
 
 	it('fails when the direct PUT after a full ingest fails too', async () => {
@@ -328,7 +355,36 @@ describe('uploadToFileIngest', () => {
 		jest.mocked(uploadFileToPath).mockResolvedValue(new Response(null, { status: 200 }));
 		serve(answer(403));
 		await run(uploadToFileIngest(file, PRESIGNED, INGEST));
-		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size);
+		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined);
+	});
+
+	it("reports the direct PUT's progress after a 403", async () => {
+		const file = flat(MiB);
+		const progress: number[] = [];
+		jest.mocked(uploadFileToPath).mockImplementation(async (_url, _file, _size, onProgress) => {
+			onProgress?.(0.25);
+			onProgress?.(1);
+			return new Response(null, { status: 200 });
+		});
+		serve(answer(403));
+
+		await run(uploadToFileIngest(file, PRESIGNED, INGEST, (fraction) => progress.push(fraction)));
+
+		expect(progress).toEqual([0.25, 1]);
+	});
+
+	it('counts up from 0 again after the ingest refuses a file it already holds', async () => {
+		const size = MiB;
+		const progress: number[] = [];
+		jest.mocked(uploadFileToPath).mockImplementation(async (_url, _file, _size, onProgress) => {
+			onProgress?.(0.5);
+			return new Response(null, { status: 200 });
+		});
+		serve(status(size, [[0, size - 1]]), answer(404), answer(403));
+
+		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST, (fraction) => progress.push(fraction)));
+
+		expect(progress).toEqual([1, 0, 0.5]);
 	});
 
 	it('reports a 409 as a failure', async () => {

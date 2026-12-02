@@ -18,7 +18,16 @@ import {
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
-import { TypeMessage, getMessageCreateTimeSeconds, withCreateTimeSecondsInUpdateContent } from '@mezon/utils';
+import {
+	TypeMessage,
+	getMessageCreateTimeSeconds,
+	hasImageQrFlag,
+	isDMStreamMode,
+	isDmOrGroupChannelType,
+	isRealClanId,
+	withCreateTimeSecondsInUpdateContent,
+	withImageQrFlag
+} from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ApiSdTopic, ApiSdTopicRequest } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
 import React, { useCallback, useMemo, useRef } from 'react';
@@ -30,10 +39,16 @@ export type UseChatSendingOptions = {
 	fromTopic?: boolean;
 };
 
+function isDispatchFailed(result: { meta: { requestStatus: string }; payload?: unknown }): boolean {
+	return result.meta.requestStatus === 'rejected' || result.payload === false;
+}
+
 // TODO: separate this hook into 2 hooks for send and edit message
 export function useChatSending({ mode, channelOrDirect, fromTopic = false }: UseChatSendingOptions) {
 	const dispatch = useAppDispatch();
 	const getClanId = channelOrDirect?.clan_id;
+	const isClanChannel = !isDMStreamMode(mode) && !isDmOrGroupChannelType(channelOrDirect?.type) && isRealClanId(getClanId);
+	const effectiveClanId = isClanChannel ? getClanId : '0';
 	const isPublic = !channelOrDirect?.channel_private;
 	const channelIdOrDirectId = channelOrDirect?.channel_id;
 	const currentTopicId = useSelector(selectCurrentTopicId);
@@ -59,7 +74,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 	const currentUserId = userProfile?.user?.id || '';
 	const anonymousMode = useSelector((state) => selectAnonymousMode(state, channelOrDirect?.channel_id as string));
 	const topicAnonymousMode = useSelector(selectTopicAnonymousMode);
-	const isAnonymousSend = getClanId !== '0' && (fromTopic ? !!currentTopicId && topicAnonymousMode : anonymousMode);
+	const isAnonymousSend = isClanChannel && (fromTopic ? !!currentTopicId && topicAnonymousMode : anonymousMode);
 	const initTopicMessageId = useSelector(selectInitTopicMessageId);
 	const { clientRef, sessionRef } = useMezon();
 	const isCreatingTopicRef = useRef(false);
@@ -92,11 +107,11 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			addChannelLinkDetails(moreContent);
 
 			if (ephemeralReceiverId) {
-				await dispatch(
+				const result = await dispatch(
 					messagesActions.sendEphemeralMessage({
 						receiverId: ephemeralReceiverId,
 						channelId: channelIdOrDirectId ?? '',
-						clanId: getClanId || '',
+						clanId: effectiveClanId,
 						mode,
 						isPublic,
 						content,
@@ -108,6 +123,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 						username: priorityNameToShow
 					})
 				);
+				if (isDispatchFailed(result)) {
+					return false;
+				}
 				return;
 			}
 
@@ -125,11 +143,11 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 					try {
 						const topic = (await createTopic()) as ApiSdTopic;
 						if (!topic?.id) {
-							return;
+							return false;
 						}
 
 						dispatch(topicsActions.setCurrentTopicId(topic.id as string));
-						await dispatch(
+						const result = await dispatch(
 							topicsActions.handleSendTopic({
 								clanId: getClanId as string,
 								channelId: channelIdOrDirectId as string,
@@ -150,18 +168,21 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 								username: priorityNameToShow
 							})
 						);
+						if (isDispatchFailed(result)) {
+							return false;
+						}
 						return;
 					} finally {
 						isCreatingTopicRef.current = false;
 					}
 				}
 
-				dispatch(
+				const result = await dispatch(
 					topicsActions.handleSendTopic({
 						clanId: getClanId as string,
 						channelId: channelIdOrDirectId as string,
 						mode,
-						anonymous: getClanId !== '0' ? topicAnonymousMode : false,
+						anonymous: isClanChannel ? topicAnonymousMode : false,
 						attachments,
 						code: code ?? 0,
 						content,
@@ -176,20 +197,23 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 						username: priorityNameToShow
 					})
 				);
+				if (isDispatchFailed(result)) {
+					return false;
+				}
 				return;
 			}
 
-			await dispatch(
+			const result = await dispatch(
 				messagesActions.sendMessage({
 					channelId: channelIdOrDirectId ?? '',
-					clanId: getClanId || '',
+					clanId: effectiveClanId,
 					mode,
 					isPublic,
 					content,
 					mentions: isAnonymousSend ? [] : mentions,
 					attachments,
 					references,
-					anonymous: getClanId !== '0' ? anonymousMode : false,
+					anonymous: isClanChannel ? anonymousMode : false,
 					mentionEveryone: isAnonymousSend ? false : mentionEveryone,
 					senderId: currentUserId,
 					avatar: priorityAvatar,
@@ -197,12 +221,17 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 					code
 				})
 			);
+			if (isDispatchFailed(result)) {
+				return false;
+			}
 		},
 		[
 			fromTopic,
 			dispatch,
 			channelIdOrDirectId,
 			getClanId,
+			isClanChannel,
+			effectiveClanId,
 			mode,
 			isPublic,
 			currentUserId,
@@ -220,7 +249,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 		if (!anonymousMode) {
 			dispatch(
 				messagesActions.sendTypingUser({
-					clanId: getClanId || '0',
+					clanId: effectiveClanId,
 					channelId: channelIdOrDirectId ?? '0',
 					mode,
 					isPublic,
@@ -229,7 +258,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				})
 			);
 		}
-	}, [anonymousMode, dispatch, getClanId, channelIdOrDirectId, mode, isPublic, priorityNameToShow, fromTopic, currentTopicId]);
+	}, [anonymousMode, dispatch, effectiveClanId, channelIdOrDirectId, mode, isPublic, priorityNameToShow, fromTopic, currentTopicId]);
 
 	// Move this function to to a new action of messages slice
 	const editSendMessage = React.useCallback(
@@ -261,12 +290,15 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			addChannelLinkDetails(trimContent);
 			if (hasExistingAttachments && !isAttachmentFieldUpdate) {
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
+				if (hasImageQrFlag(existingMessage?.content)) {
+					trimContent = withImageQrFlag(trimContent);
+				}
 			}
 			const updateAttachments = isAttachmentFieldUpdate ? attachments : undefined;
 			try {
 				await client.updateChannelMessage(
 					session,
-					getClanId || '0',
+					effectiveClanId,
 					channelIdOrDirectId ?? '0',
 					mode,
 					isPublic,
@@ -283,7 +315,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				console.error(e);
 			}
 		},
-		[sessionRef, clientRef, channelOrDirect, dispatch, getClanId, channelIdOrDirectId, mode, isPublic, currentTopicId]
+		[sessionRef, clientRef, channelOrDirect, dispatch, effectiveClanId, channelIdOrDirectId, mode, isPublic, currentTopicId]
 	);
 
 	return useMemo(
@@ -307,7 +339,14 @@ function findLinkedChannel(state: RootState, channelId: string): ApiChannelDescr
 }
 
 function channelLinkDetails(channel: ApiChannelDescription | null | undefined) {
-	if (!channel?.channel_id || !channel.clan_id || !channel.channel_label || channel.channel_private) return undefined;
+	if (
+		!channel?.channel_id ||
+		isDmOrGroupChannelType(channel.type) ||
+		!isRealClanId(channel.clan_id) ||
+		!channel.channel_label ||
+		channel.channel_private
+	)
+		return undefined;
 	return {
 		clanId: channel.clan_id,
 		channelLabel: channel.channel_label,

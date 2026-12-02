@@ -1,108 +1,80 @@
-import { authActions, selectAllSession } from '@mezon/store';
-import { useAdminMezon } from '@mezon/transport';
-import type { ApiSession } from 'mezon-js';
-import { Session, SessionRefreshRequest } from 'mezon-js-protobuf';
-import { useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { authActions, ensureAdminSession, isAdminSessionExpiredError, selectAllSession, useAppDispatch } from '@mezon/store';
+import { sanitizePostLoginRedirect, savePostLoginRedirect } from '@mezon/utils';
+import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 
-function isTokenExpired(token: string) {
+function clearPersistedAuthSession(): void {
+	if (typeof localStorage === 'undefined') return;
 	try {
-		const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-
-		const expiresAt = payload.exp * 1000;
-		const now = Date.now();
-
-		return expiresAt >= now;
+		const raw = localStorage.getItem('persist:auth');
+		if (!raw) return;
+		const outer = JSON.parse(raw);
+		outer.session = 'null';
+		outer.isLogin = 'false';
+		localStorage.setItem('persist:auth', JSON.stringify(outer));
 	} catch {
-		return false;
+		return;
 	}
 }
 
 export default function AdminGate({ children }: { children: React.ReactNode }) {
 	const session = useSelector(selectAllSession);
-	const admin = useAdminMezon();
-	const dispatch = useDispatch();
-	const isValidToken = useMemo(() => {
-		const token = session?.token;
-
-		return token ? isTokenExpired(token) : false;
-	}, [session?.token]);
-	const [loading, setLoading] = useState(true);
-	const [authorized, setAuthorized] = useState(isValidToken);
+	const dispatch = useAppDispatch();
+	const [status, setStatus] = useState<'loading' | 'authorized' | 'unauthenticated' | 'error'>('loading');
+	const [retryCount, setRetryCount] = useState(0);
 
 	useEffect(() => {
-		async function checkAuth() {
-			try {
-				// Access token còn hạn
-				if (isValidToken) {
-					setAuthorized(true);
-					return;
-				}
+		let active = true;
+		dispatch(ensureAdminSession())
+			.unwrap()
+			.then(() => {
+				if (active) setStatus('authorized');
+			})
+			.catch((error) => {
+				if (!active) return;
+				setStatus(isAdminSessionExpiredError(error) ? 'unauthenticated' : 'error');
+			});
 
-				// Hết hạn -> refresh
-				if (!isValidToken && session?.refresh_token) {
-					const encodedBody = SessionRefreshRequest.encode(
-						SessionRefreshRequest.fromPartial({
-							token: session.refresh_token,
-							is_remember: session.is_remember
-						})
-					).finish();
+		return () => {
+			active = false;
+		};
+	}, [dispatch, session?.token, session?.refresh_token, retryCount]);
 
-					try {
-						const url = `https://${admin.client.host}:${admin.client.port}/mezon.api.Mezon/SessionRefresh`;
+	useEffect(() => {
+		if (status !== 'unauthenticated' && !(status === 'authorized' && !session)) return;
+		const returnTo = sanitizePostLoginRedirect(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+		savePostLoginRedirect(returnTo);
+		dispatch(authActions.resetSession());
+		clearPersistedAuthSession();
+		const redirectOrigin = (process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin).replace(/\/+$/, '');
+		const loginUrl = returnTo ? `${redirectOrigin}/login?redirect=${encodeURIComponent(returnTo)}` : `${redirectOrigin}/login`;
+		window.location.replace(loginUrl);
+	}, [status, session, dispatch]);
 
-						const response = await fetch(url, {
-							method: 'POST',
-							headers: {
-								Authorization: `Basic ${btoa(`${admin.client?.serverkey?.trim() || ''}:`)}`,
-								Accept: 'application/proto',
-								'Content-Type': 'application/proto'
-							},
-							body: Uint8Array.from(encodedBody)
-						});
-						if (!response.ok) {
-							throw new Error(`SessionRefresh HTTP ${response.status}`);
-						}
-
-						const buffer = await response.arrayBuffer();
-						const session = Session.decode(new Uint8Array(buffer)) as ApiSession;
-						dispatch(
-							authActions.setSessionToken({
-								token: session.token || '',
-								refresh_token: session.refresh_token || '',
-								api_url: session.api_url || '',
-								created: !!session.created,
-								created_at: Date.now()
-							})
-						);
-						setAuthorized(true);
-						return;
-					} catch (error) {
-						console.error('error: ', error);
-						setAuthorized(false);
-						return;
-					}
-				}
-
-				setAuthorized(false);
-			} catch {
-				setAuthorized(false);
-			} finally {
-				setLoading(false);
-			}
-		}
-
-		checkAuth();
-	}, [isValidToken, session?.refresh_token]);
-
-	if (loading) {
+	if (status === 'loading') {
 		return <div>Loading...</div>;
 	}
 
-	if (!authorized) {
-		window.location.replace(`${process.env.NX_CHAT_APP_REDIRECT_URI}/login`);
+	if (status === 'error') {
+		return (
+			<div className="flex flex-col items-center justify-center min-h-screen gap-4 p-4">
+				<div>Unable to verify your session. Please try again.</div>
+				<button
+					className="px-4 py-2 rounded bg-buttonPrimary text-white cursor-pointer"
+					onClick={() => {
+						setStatus('loading');
+						setRetryCount((count) => count + 1);
+					}}
+				>
+					Retry
+				</button>
+			</div>
+		);
+	}
+
+	if (!session || status !== 'authorized') {
 		return null;
 	}
 
-	return <>{children}</>;
+	return children;
 }

@@ -1,15 +1,16 @@
-import { ID_MENTION_HERE, TypeMessage } from '@mezon/utils';
+import { ID_MENTION_HERE, TypeMessage, isDMStreamMode, isRealClanId } from '@mezon/utils';
 import type { ApiMessageMention, ChannelMessage } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
 import { Subject, merge, type Subscription } from 'rxjs';
-import { bufferTime, distinctUntilChanged, filter, groupBy, map, mergeMap } from 'rxjs/operators';
+import { bufferTime, debounceTime, distinctUntilChanged, filter, groupBy, map, mergeMap } from 'rxjs/operators';
 import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
 import { selectMemberClanByUserId } from '../clanMembers/clan.members';
-import { clansActions } from '../clans/clans.slice';
+import { clansActions, serverClanBadgeDelta } from '../clans/clans.slice';
 import { directMetaActions } from '../direct/direct.slice';
 import { selectLatestMessageId } from '../messages/messages.slice';
 import type { AppDispatch, RootState } from '../store';
+import { topicsActions } from '../topicDiscussion/topicDiscussions.slice';
 
 import EventEmitter from 'events';
 
@@ -65,6 +66,11 @@ type ClanSyncEvent = {
 	clanId: string;
 };
 
+type ClanServerSyncEvent = {
+	type: 'CLAN_SERVER_SYNC';
+	clanId: string;
+};
+
 type MarkAsReadClanEvent = {
 	type: 'MARK_AS_READ_CLAN';
 	clanId: string;
@@ -97,6 +103,7 @@ type BadgeEvent =
 	| DmResetEvent
 	| DmIncrementEvent
 	| ClanSyncEvent
+	| ClanServerSyncEvent
 	| MarkAsReadClanEvent
 	| MarkAsReadCategoryEvent
 	| MarkAsReadChannelEvent;
@@ -104,6 +111,8 @@ type BadgeEvent =
 const DEDUP_WINDOW = 3000;
 const BATCH_INTERVAL = 50;
 const MAX_CACHE_SIZE = 500;
+type TopicBadge = { clanId: string; parentChannelId: string; count: number; messageId?: string };
+
 export enum EventName {
 	INCREASE_BADGE_TOPIC = 'increase_badge_topic'
 }
@@ -117,7 +126,7 @@ class BadgeService extends EventEmitter {
 	private lastResetAt = new Map<string, number>();
 	private processedBadgeMessageIds = new Set<string>();
 	private topicBadgesByParent = new Map<string, number>();
-	private topicParentMap = new Map<string, { clanId: string; parentChannelId: string; count: number; messageId?: string }>();
+	private topicParentMap = new Map<string, TopicBadge>();
 	private isInitialized = false;
 
 	init(dispatch: AppDispatch, getState: () => RootState) {
@@ -136,19 +145,18 @@ class BadgeService extends EventEmitter {
 		this.processedResets.clear();
 		this.lastResetAt.clear();
 		this.processedBadgeMessageIds.clear();
-		this.topicBadgesByParent.clear();
-		this.topicParentMap.clear();
+		const clearedTopics = this.clearTopicBadges();
 		this.isInitialized = false;
 		this.dispatch = null;
 		this.getState = null;
+		this.notifyClearedTopics(clearedTopics);
 	}
 
 	onReconnect() {
 		this.processedResets.clear();
 		this.lastResetAt.clear();
 		this.processedBadgeMessageIds.clear();
-		this.topicBadgesByParent.clear();
-		this.topicParentMap.clear();
+		this.notifyClearedTopics(this.clearTopicBadges());
 	}
 
 	resetChannel(params: { clanId: string; channelId: string; badgeCount?: number; timestamp?: number; messageId?: string; isTopic?: boolean }) {
@@ -169,27 +177,40 @@ class BadgeService extends EventEmitter {
 
 	incrementChannelIfMentioned(message: ChannelMessage, currentUserId: string): boolean {
 		const state = this.getState?.();
-		if (!state || !message.clan_id || !message.message_id || !message.channel_id || message.channel_id === '0') return false;
+		if (
+			!state ||
+			isDMStreamMode(message.mode) ||
+			!isRealClanId(message.clan_id) ||
+			!message.message_id ||
+			!message.channel_id ||
+			message.channel_id === '0'
+		)
+			return false;
+		if (!this.isMessageMentionOrReply(state, message, currentUserId)) return false;
+
+		if (message.topic_id && message.topic_id !== '0') {
+			return this.incrementChannelForTopic(message.clan_id, message.channel_id, message.topic_id, message.message_id);
+		}
 
 		const badgeKey = `${message.channel_id}_${message.message_id}`;
 		if (this.processedBadgeMessageIds.has(badgeKey)) {
 			return false;
 		}
 
-		if (this.isMessageMentionOrReply(state, message, currentUserId)) {
-			this.processedBadgeMessageIds.add(badgeKey);
-			this.cleanupProcessedMessageIds();
-			this.incrementChannel(message.clan_id, message.channel_id, 1);
-			return true;
-		}
-		return false;
+		this.processedBadgeMessageIds.add(badgeKey);
+		this.cleanupProcessedMessageIds();
+		this.incrementChannel(message.clan_id, message.channel_id, 1);
+		return true;
 	}
 
 	incrementChannelForTopic(clanId: string, parentChannelId: string, topicId: string, messageId?: string) {
+		const dispatch = this.dispatch;
+		if (!dispatch || !parentChannelId || parentChannelId === '0' || !topicId || topicId === '0') return false;
+
 		if (messageId) {
-			const badgeKey = `${topicId}_${messageId}`;
+			const badgeKey = `topic_${topicId}_${messageId}`;
 			if (this.processedBadgeMessageIds.has(badgeKey)) {
-				return;
+				return false;
 			}
 			this.processedBadgeMessageIds.add(badgeKey);
 			this.cleanupProcessedMessageIds();
@@ -199,12 +220,14 @@ class BadgeService extends EventEmitter {
 		const topicBadge = this.topicParentMap.get(topicId)?.count ?? 0;
 		this.topicParentMap.set(topicId, { clanId, parentChannelId, count: topicBadge + 1, messageId });
 		this.topicBadgesByParent.set(parentChannelId, current + 1);
-		this.emit(EventName.INCREASE_BADGE_TOPIC, { topicId, count: 1, channelId: parentChannelId });
 
-		if (this.dispatch) {
-			this.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId: parentChannelId, count: 1 }));
-			this.dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId: parentChannelId, count: 1 }));
-		}
+		// Keep topic, parent and clan counts in sync before a listener can mark the topic as read.
+		dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId: topicId, count: 1 }));
+		dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId: parentChannelId, count: 1 }));
+		dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId: parentChannelId, count: 1 }));
+		dispatch(clansActions.updateClanBadgeCount({ clanId, count: 1 }));
+		this.emit(EventName.INCREASE_BADGE_TOPIC, { topicId, count: 1, channelId: parentChannelId });
+		return true;
 	}
 
 	incrementChannelFromNotification(clanId: string, channelId: string, messageId?: string) {
@@ -222,15 +245,8 @@ class BadgeService extends EventEmitter {
 	}
 
 	incrementChannelFromNotificationForTopic(clanId: string, parentChannelId: string, topicId: string, messageId?: string) {
-		const badgeKey = messageId && messageId !== '0' ? `${parentChannelId}_${messageId}` : '';
-		if (!badgeKey || this.processedBadgeMessageIds.has(badgeKey)) {
-			return;
-		}
-		if (badgeKey) {
-			this.processedBadgeMessageIds.add(badgeKey);
-			this.cleanupProcessedMessageIds();
-		}
-		this.incrementChannelForTopic(clanId, parentChannelId, topicId);
+		if (!messageId || messageId === '0') return;
+		this.incrementChannelForTopic(clanId, parentChannelId, topicId, messageId);
 	}
 
 	decrementChannel(clanId: string, channelId: string, count = 1) {
@@ -273,6 +289,16 @@ class BadgeService extends EventEmitter {
 		this.events$.next({ type: 'CLAN_SYNC', clanId });
 	}
 
+	wasResetRecently(channelId: string, withinMs: number): boolean {
+		const resetAt = this.lastResetAt.get(channelId);
+		return resetAt !== undefined && Date.now() - resetAt < withinMs;
+	}
+
+	syncClanFromServer(clanId: string) {
+		if (!isRealClanId(clanId)) return;
+		this.events$.next({ type: 'CLAN_SERVER_SYNC', clanId });
+	}
+
 	handleMessageDeleted(message: ChannelMessage, userId: string) {
 		if (!message || message?.code !== TypeMessage.ChatRemove || message.sender_id === userId) {
 			return;
@@ -283,7 +309,7 @@ class BadgeService extends EventEmitter {
 		const messageTimestamp =
 			message.update_time_seconds && message.update_time_seconds > 0 ? message.update_time_seconds : message.create_time_seconds || 0;
 
-		if (!message.clan_id || message.clan_id === '0') {
+		if (isDMStreamMode(message.mode) || !isRealClanId(message.clan_id)) {
 			this.handleDmMessageDeleted(state, message, messageTimestamp);
 		} else {
 			this.handleChannelMessageDeleted(state, message, messageTimestamp, userId);
@@ -328,6 +354,12 @@ class BadgeService extends EventEmitter {
 			)
 		);
 
+		const clanServerSyncs$ = this.events$.pipe(
+			filter((e): e is ClanServerSyncEvent => e.type === 'CLAN_SERVER_SYNC'),
+			groupBy((e) => e.clanId),
+			mergeMap((group$) => group$.pipe(debounceTime(1000)))
+		);
+
 		const markAsReadEvents$ = this.events$.pipe(
 			filter(
 				(e): e is MarkAsReadClanEvent | MarkAsReadCategoryEvent | MarkAsReadChannelEvent =>
@@ -343,6 +375,7 @@ class BadgeService extends EventEmitter {
 			dmResets$.pipe(map((e) => () => this.executeDmReset(e))),
 			dmIncrements$.pipe(map((e) => () => this.executeDmIncrement(e))),
 			clanSyncs$.pipe(map((e) => () => this.executeClanSync(e.clanId))),
+			clanServerSyncs$.pipe(map((e) => () => this.executeClanServerSync(e.clanId))),
 			markAsReadEvents$.pipe(map((e) => () => this.executeMarkAsRead(e)))
 		).subscribe((execute) => {
 			try {
@@ -402,23 +435,20 @@ class BadgeService extends EventEmitter {
 
 		const topicParent = this.topicParentMap.get(topicId);
 		if (topicParent) {
+			this.clearTopicBadges(([id]) => id === topicId);
 			const { clanId: parentClanId, parentChannelId } = topicParent;
-			const parentTopicBadge = this.topicBadgesByParent.get(parentChannelId) ?? 0;
-			if (parentTopicBadge > 0) {
-				const decrement = topicParent.count ?? 0;
-				this.topicBadgesByParent.set(parentChannelId, parentTopicBadge - decrement);
-				this.emit(EventName.INCREASE_BADGE_TOPIC, { topicId, count: -decrement, channelId: parentChannelId });
-				dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: parentClanId, channelId: topicId, count: -decrement }));
-				dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: parentClanId, channelId: parentChannelId, count: -decrement }));
-				dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId: parentChannelId, count: -decrement }));
-				dispatch(clansActions.updateClanBadgeCount({ clanId, count: -parentTopicBadge, isReset: false }));
-			}
-			this.topicParentMap.delete(topicId);
+			const decrement = topicParent.count;
+			dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: parentClanId, channelId: topicId, count: -decrement }));
+			dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: parentClanId, channelId: parentChannelId, count: -decrement }));
+			dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId: parentChannelId, count: -decrement }));
+			dispatch(clansActions.updateClanBadgeCount({ clanId: parentClanId, count: -decrement, isReset: false }));
 		}
 
+		dispatch(topicsActions.markTopicRead({ topicId }));
 		dispatch(channelMetaActions.setChannelLastSeenTimestamp({ channelId: topicId, timestamp: now, messageId, clanId }));
 		dispatch(listChannelsByUserActions.updateLastSeenTime({ channelId: topicId }));
 		this.markResetProcessed(topicId, messageId);
+		if (topicParent) this.notifyClearedTopics([[topicId, topicParent]]);
 	}
 
 	private executeChannelIncrements(aggregated: Map<string, { clanId: string; channelId: string; totalCount: number }>) {
@@ -429,7 +459,9 @@ class BadgeService extends EventEmitter {
 			if (totalCount <= 0) continue;
 			dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId, count: totalCount }));
 			dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId, count: totalCount }));
-			dispatch(clansActions.updateClanBadgeCount({ clanId, count: totalCount }));
+			if (isRealClanId(clanId)) {
+				dispatch(clansActions.updateClanBadgeCount({ clanId, count: totalCount }));
+			}
 		}
 	}
 
@@ -439,11 +471,11 @@ class BadgeService extends EventEmitter {
 		if (!dispatch || !state) return;
 
 		const { clanId, channelId, count } = event;
-		const currentClanBadge = state.clans?.clanUnreadStates?.entities?.[clanId]?.badge ?? 0;
+		const currentClanBadge = isRealClanId(clanId) ? (state.clans?.clanUnreadStates?.entities?.[clanId]?.badge ?? 0) : 0;
 
 		dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId, count: -count }));
 		dispatch(listChannelsByUserActions.updateChannelBadgeCount({ channelId, count: -count }));
-		if (currentClanBadge > 0) {
+		if (isRealClanId(clanId) && currentClanBadge > 0) {
 			dispatch(clansActions.updateClanBadgeCount({ clanId, count: -count }));
 		}
 	}
@@ -473,33 +505,62 @@ class BadgeService extends EventEmitter {
 		const dispatch = this.dispatch;
 		if (!dispatch) return;
 
-		let categoryBadgeTotal = 0;
-		if (event.type === 'MARK_AS_READ_CATEGORY') {
-			categoryBadgeTotal = this.sumChannelBadges(event.clanId, event.channelIds);
+		const channelIds = new Set(event.channelIds);
+		if (event.type === 'MARK_AS_READ_CHANNEL') channelIds.add(event.channelId);
+		const clearedTopics = this.clearTopicBadges(
+			([, topic]) => topic.clanId === event.clanId && (event.type === 'MARK_AS_READ_CLAN' || channelIds.has(topic.parentChannelId))
+		);
+		for (const [, topic] of clearedTopics) channelIds.add(topic.parentChannelId);
+		const badgeTotal = this.sumChannelBadges(event.clanId, [...channelIds]);
+		const topicUpdates = clearedTopics.map(([topicId, topic]) => ({ channelId: topicId, messageId: topic.messageId }));
+		for (const [topicId] of clearedTopics) {
+			channelIds.add(topicId);
+			this.lastResetAt.set(topicId, Date.now());
 		}
 
-		dispatch(channelMetaActions.setChannelsLastSeenTimestamp(event.channelUpdates));
-		dispatch(channelMetaActions.resetChannelsCount({ channelIds: event.channelIds }));
-		dispatch(listChannelsByUserActions.markAsReadChannel(event.channelIds));
+		dispatch(channelMetaActions.setChannelsLastSeenTimestamp([...event.channelUpdates, ...topicUpdates]));
+		dispatch(channelMetaActions.resetChannelsCount({ channelIds: [...channelIds] }));
+		dispatch(listChannelsByUserActions.markAsReadChannel([...channelIds]));
 
 		switch (event.type) {
 			case 'MARK_AS_READ_CLAN':
 				dispatch(clansActions.updateClanBadgeCount({ clanId: event.clanId, count: 0, isReset: true }));
 				break;
 
+			case 'MARK_AS_READ_CHANNEL':
 			case 'MARK_AS_READ_CATEGORY': {
-				if (categoryBadgeTotal > 0) {
+				if (badgeTotal > 0) {
 					const currentClanBadge = this.getState?.()?.clans?.clanUnreadStates?.entities?.[event.clanId]?.badge ?? 0;
-					const decrement = Math.min(categoryBadgeTotal, currentClanBadge);
+					const decrement = Math.min(badgeTotal, currentClanBadge);
 					dispatch(clansActions.updateClanBadgeCount({ clanId: event.clanId, count: -decrement, isReset: decrement >= currentClanBadge }));
 				}
 
 				break;
 			}
+		}
+		if (event.type === 'MARK_AS_READ_CHANNEL') {
+			dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId: event.clanId }));
+		}
+		this.notifyClearedTopics(clearedTopics);
+	}
 
-			case 'MARK_AS_READ_CHANNEL':
-				dispatch(clansActions.updateClanBadgeCountFromChannels({ clanId: event.clanId, channels: event.channels }));
-				break;
+	private clearTopicBadges(matches: (entry: [string, TopicBadge]) => boolean = () => true) {
+		const clearedTopics = [...this.topicParentMap.entries()].filter(matches);
+		for (const [topicId, topic] of clearedTopics) {
+			this.topicParentMap.delete(topicId);
+			const remaining = (this.topicBadgesByParent.get(topic.parentChannelId) ?? 0) - topic.count;
+			if (remaining > 0) {
+				this.topicBadgesByParent.set(topic.parentChannelId, remaining);
+			} else {
+				this.topicBadgesByParent.delete(topic.parentChannelId);
+			}
+		}
+		return clearedTopics;
+	}
+
+	private notifyClearedTopics(topics: Array<[string, TopicBadge]>) {
+		for (const [topicId, topic] of topics) {
+			this.emit(EventName.INCREASE_BADGE_TOPIC, { topicId, count: -topic.count, channelId: topic.parentChannelId });
 		}
 	}
 
@@ -523,6 +584,36 @@ class BadgeService extends EventEmitter {
 		if (totalChannelBadge !== currentClanBadge) {
 			dispatch(clansActions.setClanBadgeCount({ clanId, badgeCount: totalChannelBadge }));
 		}
+	}
+
+	private executeClanServerSync(clanId: string) {
+		const dispatch = this.dispatch;
+		if (!dispatch || !isRealClanId(clanId)) return;
+		void dispatch(clansActions.syncClanBadgeFromServer({ clanId }))
+			.unwrap()
+			.then((server) => this.applyServerClanBadge(clanId, server))
+			.catch(() => undefined);
+	}
+
+	private applyServerClanBadge(clanId: string, server: number | null) {
+		const dispatch = this.dispatch;
+		const state = this.getState?.();
+		if (!dispatch || !state) return;
+		const current = state.clans?.clanUnreadStates?.entities?.[clanId]?.badge ?? 0;
+		const delta = serverClanBadgeDelta(server, current, this.localClanBadge(state, clanId));
+		if (delta < 0) {
+			dispatch(clansActions.updateClanBadgeCount({ clanId, count: delta }));
+		}
+	}
+
+	private localClanBadge(state: RootState, clanId: string): number {
+		const entities = state.channelmeta?.entities ?? {};
+		let total = 0;
+		for (const id in entities) {
+			const entity = entities[id];
+			if (entity?.clanId === clanId) total += entity.count_mess_unread ?? 0;
+		}
+		return Math.max(0, total - this.getAllTopicNotiClan(clanId));
 	}
 
 	private isDuplicateReset(prev: ChannelResetEvent, curr: ChannelResetEvent): boolean {

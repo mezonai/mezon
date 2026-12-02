@@ -1,7 +1,8 @@
 import { captureSentryError } from '@mezon/logger';
 import type { MezonContextValue } from '@mezon/transport';
-import { publishSessionUpdate, resolveSessionWsUrl, subscribeSessionUpdate } from '@mezon/transport';
+import { grpcCodeFromEnvelopeStatus, publishSessionUpdate, resolveSessionWsUrl, subscribeSessionUpdate } from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
+import { clearPendingUploads } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
@@ -12,6 +13,7 @@ import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { fcmActions } from '../fcm/fcm.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
+import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
 import { voiceActions } from '../voice/voice.slice';
@@ -241,7 +243,10 @@ export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platfo
 	const mezon = getMezonCtx(thunkAPI);
 	const sessionState = selectOthersSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
 	const streamState = getVideoStreamState(thunkAPI.getState() as unknown as { [VIDEO_STREAM_FEATURE_KEY]: StreamState });
-	if (streamState.isJoin && streamState.streamInfo) thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
+	if (streamState?.isJoin && streamState.streamInfo) {
+		thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
+	}
+	thunkAPI.dispatch(liveStreamActions.requestStop('user'));
 	thunkAPI.dispatch(authActions.setLogout());
 	publishSessionUpdate(null, 'logout');
 	thunkAPI.dispatch(walletActions.setLogout());
@@ -251,13 +256,14 @@ export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platfo
 	thunkAPI.dispatch(videoStreamActions.resetPlayback());
 	thunkAPI.dispatch(fcmActions.clearGotifyToken());
 	clearApiCallTracker();
+	void clearPendingUploads().catch(() => undefined);
 	const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
 	if (sessionState) {
 		restoreKey.push('mezon_session');
 	}
 	restoreLocalStorage(restoreKey);
 	try {
-		await mezon?.logOutMezon(device_id, platform, !sessionState);
+		await mezon?.logOutMezon?.(device_id, platform, !sessionState);
 	} catch (error) {
 		console.error('error: ', error);
 	}
@@ -341,16 +347,36 @@ export const registrationPassword = createAsyncThunk(
 			return response;
 		} catch (error: any) {
 			captureSentryError(error, `auth/registrationPassword`);
-			const errPayload = await error?.json();
+			let errorCode: number | undefined;
+			let errorMessage = '';
+			if (typeof error?.json === 'function') {
+				try {
+					const errPayload = await error.json();
+					errorCode = errPayload?.code;
+					errorMessage = typeof errPayload?.message === 'string' ? errPayload.message : '';
+				} catch {
+					errorCode = undefined;
+				}
+			} else if (typeof error?.error?.code === 'number') {
+				errorCode = grpcCodeFromEnvelopeStatus(error.error.code);
+				errorMessage = typeof error?.error?.message === 'string' ? error.error.message : '';
+			} else if (typeof error?.code === 'number') {
+				errorCode = error.code;
+				errorMessage = typeof error?.message === 'string' ? error.message : '';
+			} else if (typeof error?.message === 'string') {
+				errorMessage = error.message;
+			} else if (typeof error === 'string') {
+				errorMessage = error;
+			}
 			toast.error(
 				oldPassword
-					? errPayload?.code === 3
+					? errorCode === 3
 						? t(`accountSetting:setPasswordAccount.error.incorrectCurrent`)
 						: t('accountSetting:setPasswordAccount.error.updateFail')
 					: t('accountSetting:setPasswordAccount.error.createFail')
 			);
 			if (isMobile) {
-				return thunkAPI.rejectWithValue({ ...error, message: errPayload?.message || '' });
+				return thunkAPI.rejectWithValue({ ...(typeof error === 'object' && error !== null ? error : {}), message: errorMessage });
 			}
 		}
 	}

@@ -69,6 +69,8 @@
 		"memberSince": "Lid sinds",
 		"activity": "Activiteit",
 		"unknownUser": "Onbekende gebruiker",
+		"noInformation": "Geen gebruikersinformatie beschikbaar",
+		"noInformationShort": "Geen informatie",
 		"anonymous": "Anoniem",
 		"editProfile": "Profiel bewerken",
 		"note": "NOTITIE",
@@ -221,5 +223,9 @@
 		"banList": "Verbannen lijst",
 		"search": "Gebruikers zoeken die zijn verbannen",
 		"banListEmpty": "Geen verbannen gebruikers gevonden"
+	},
+	"badges": {
+		"mezonPro": "Mezon Pro",
+		"clanPro": "Clan Pro"
 	}
 }

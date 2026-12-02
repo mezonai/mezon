@@ -69,6 +69,8 @@
 		"memberSince": "Membro desde",
 		"activity": "Atividade",
 		"unknownUser": "Usuário desconhecido",
+		"noInformation": "Nenhuma informação do usuário disponível",
+		"noInformationShort": "Sem informações",
 		"anonymous": "Anônimo",
 		"editProfile": "Editar perfil",
 		"note": "NOTA",
@@ -221,5 +223,9 @@
 		"banList": "Lista de banidos",
 		"search": "Pesquisar usuários banidos",
 		"banListEmpty": "Nenhum usuário banido encontrado"
+	},
+	"badges": {
+		"mezonPro": "Mezon Pro",
+		"clanPro": "Clan Pro"
 	}
 }

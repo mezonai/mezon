@@ -15,6 +15,7 @@ import { mainLoader, shouldRevalidateMain } from '../loaders/mainLoader';
 import { Canvas } from '@mezon/components';
 import { MemberProvider } from '@mezon/core';
 import { appActions, useAppDispatch } from '@mezon/store';
+import { getDeveloperPortalRedirect } from '@mezon/utils';
 import { canvasLoader, shouldRevalidateCanvas } from '../loaders/canvasLoader';
 import { inviteLoader, shouldRevalidateInvite } from '../loaders/inviteLoader';
 import { loginDeeplinkLoader, shouldRevalidateLoginDeeplink } from '../loaders/loginDeeplinkLoader';
@@ -49,7 +50,6 @@ const FriendsPage = lazy(() => import(/* webpackChunkName: "dm-pages" */ '../pag
 const GuideMain = lazy(() => import(/* webpackChunkName: "guide-pages" */ '../pages/guide'));
 const InvitePage = lazy(() => import(/* webpackChunkName: "invite-pages" */ '../pages/invite'));
 const LoginDeeplinkPage = lazy(() => import(/* webpackChunkName: "login-deeplink-pages" */ '../pages/loginDeeplink'));
-const Login = lazy(() => import(/* webpackChunkName: "auth-pages" */ '../pages/login'));
 const LoginCallback = lazy(() => import(/* webpackChunkName: "auth-pages" */ '../pages/loginCallback'));
 const LogoutCallback = lazy(() => import(/* webpackChunkName: "auth-pages" */ '../pages/logoutCallback'));
 const Main = lazy(() => import(/* webpackChunkName: "main-pages" */ '../pages/main'));
@@ -75,6 +75,18 @@ const SuspenseFallback = () => {
 
 // Add a simple HydrateFallback component for the initial hydration
 const HydrateFallback = () => null;
+
+const DeveloperRedirectRoute = () => {
+	useEffect(() => {
+		const target =
+			typeof window !== 'undefined'
+				? (getDeveloperPortalRedirect(window.location.pathname, window.location.search, window.location.hash) ?? '/developers/')
+				: '/developers/';
+		window.location.replace(target);
+	}, []);
+
+	return null;
+};
 
 const RouterMonitor = () => {
 	const navigation = useNavigation();
@@ -258,6 +270,10 @@ export const Routes = memo(() => {
 															</Suspense>
 														),
 														children: [
+															{
+																path: '',
+																element: <ChannelIndex />
+															},
 															{
 																path: 'member-safety',
 																element: (
@@ -500,6 +516,14 @@ export const Routes = memo(() => {
 								)
 							}
 						]
+					},
+					{
+						path: 'developer/*',
+						element: <DeveloperRedirectRoute />
+					},
+					{
+						path: 'developer',
+						element: <DeveloperRedirectRoute />
 					},
 					{
 						path: '*',

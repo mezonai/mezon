@@ -8,14 +8,37 @@ type generateMeetTokenPayload = {
 	channelId: string;
 	roomName: string;
 	metadata?: string;
+	avoidingSfuUrl?: string;
 };
 
-const generateMeetTokenCached = async (mezon: MezonValueContext, channelId: string, roomName: string, metadata?: string) => {
-	const body: ApiGenerateMeetTokenRequest = {
+type GenerateMeetTokenBody = ApiGenerateMeetTokenRequest & { current_endpoint_id?: number };
+
+const SFU_CLUSTER_HOST_PATTERN = /^(?:test-)?sfu(\d*)(?:-test)?\.(?:mezon|nccsoft)\.vn$/;
+const MAX_SFU_CLUSTER_NUMBER = 0x7fffffff;
+
+const sfuClusterIndex = (sfuUrl: string): number | undefined => {
+	const value = sfuUrl.trim();
+	let host: string;
+	try {
+		host = new URL(value.includes('://') ? value : `wss://${value}`).hostname.toLowerCase();
+	} catch {
+		return undefined;
+	}
+	const match = SFU_CLUSTER_HOST_PATTERN.exec(host);
+	if (!match) return undefined;
+	if (!match[1]) return 0;
+	const sfuNumber = Number(match[1]);
+	return sfuNumber >= 1 && sfuNumber <= MAX_SFU_CLUSTER_NUMBER ? sfuNumber - 1 : undefined;
+};
+
+const generateMeetTokenCached = async (mezon: MezonValueContext, channelId: string, roomName: string, metadata?: string, avoidingSfuUrl?: string) => {
+	const body: GenerateMeetTokenBody = {
 		channel_id: channelId,
 		room_name: roomName,
 		metadata
 	};
+	const currentEndpointId = avoidingSfuUrl ? sfuClusterIndex(avoidingSfuUrl) : undefined;
+	if (currentEndpointId !== undefined) body.current_endpoint_id = currentEndpointId;
 	return await mezon.client.generateMeetToken(mezon.session, body);
 };
 
@@ -36,12 +59,12 @@ const normalizeSfuWsUrl = (raw?: string): string => {
 
 export const generateMeetToken = createAsyncThunk(
 	'meet/generateMeetToken',
-	async ({ channelId, roomName, metadata }: generateMeetTokenPayload, thunkAPI) => {
+	async ({ channelId, roomName, metadata, avoidingSfuUrl }: generateMeetTokenPayload, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 
-			const response = await generateMeetTokenCached(mezon, channelId, roomName || '0', metadata);
-			return { token: response?.token, url: normalizeSfuWsUrl(response?.url) };
+			const response = await generateMeetTokenCached(mezon, channelId, roomName || '0', metadata, avoidingSfuUrl);
+			return { token: response?.token ?? '', url: normalizeSfuWsUrl(response?.url) };
 		} catch (error) {
 			captureSentryError(error, 'meet/generateMeetToken');
 			return thunkAPI.rejectWithValue(error);
@@ -78,15 +101,15 @@ export const handleAddAgentToVoice = createAsyncThunk(
 	}
 );
 
-export const handleKichAgentFromVoice = createAsyncThunk(
-	'meet/handleKichAgentFromVoice',
+export const handleKickAgentFromVoice = createAsyncThunk(
+	'meet/handleKickAgentFromVoice',
 	async ({ channel_id, room_name }: { channel_id: string; room_name: string }, thunkAPI) => {
 		try {
 			const mezon = await ensureSocket(getMezonCtx(thunkAPI));
 			const response = await mezon.client.disconnectAgent(mezon.session, room_name, channel_id);
 			return response;
 		} catch (error) {
-			captureSentryError(error, 'meet/handleKichAgentFromVoice');
+			captureSentryError(error, 'meet/handleKickAgentFromVoice');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
