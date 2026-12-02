@@ -55,8 +55,32 @@
 		"processing": "Апрацоўка...",
 		"invitePeople": "Запрасіць людзей",
 		"clanSettings": "Налады клана",
+		"clanBenefits": "Уключыць Pro Plan",
 		"notificationSettings": "Налады апавяшчэнняў",
 		"showEmptyCategories": "Паказаць пустыя катэгорыі",
 		"leaveClan": "Пакінуць клан"
+	},
+	"proPlanConfirm": {
+		"title": "Пацвердзіць куплю Clan Pro",
+		"message": "Уключыць Clan Pro для {{clanName}} за {{price}} токенаў у год?",
+		"yourClan": "вашага клана",
+		"confirmButton": "Пацвердзіць куплю",
+		"processing": "Апрацоўка куплі…",
+		"purchaseUnavailable": "Купля недаступная, пакуль не настроены ID атрымальніка.",
+		"purchaseSubmitted": "Аплата Clan Pro адпраўлена.",
+		"couponTitle": "Пацвердзіць купон Clan Pro",
+		"couponMessage": "Вы ўпэўнены, што хочаце ўключыць Clan Pro для {{clanName}} з гэтым купонам?",
+		"couponConfirmButton": "Уключыць Clan Pro",
+		"couponProcessing": "Прымяненне купона…",
+		"couponApplied": "Купон паспяхова прыменены.",
+		"couponFailed": "Не ўдалося прымяніць гэты купон.",
+		"couponNotFound": "Гэты купон не знойдзены.",
+		"couponExpiredOrWrongPlan": "Тэрмін дзеяння купона скончыўся або ён не падыходзіць для гэтага плана.",
+		"couponAlreadyUsed": "Гэты купон ужо быў выкарыстаны.",
+		"couponNotClanOwner": "Толькі ўладальнік клана можа актываваць гэты купон.",
+		"userCouponTitle": "Пацвердзіць купон User Pro",
+		"userCouponMessage": "Вы ўпэўнены, што хочаце ўключыць User Pro для {{userName}} з гэтым купонам?",
+		"userCouponConfirmButton": "Уключыць User Pro",
+		"yourAccount": "вашага акаўнта"
 	}
 }
