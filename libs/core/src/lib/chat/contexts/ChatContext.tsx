@@ -334,6 +334,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 	const { t } = useTranslation('token');
 	const { t: tChannelMenu } = useTranslation('channelMenu');
 	const { t: tCommon } = useTranslation('common');
+	const { t: tClanOverview } = useTranslation('clanOverviewSetting');
 	const { clientRef, sessionRef, mmnRef, askHealthyEndpoint, connectSocket, reconnectSocket } = useMezon();
 	const { userId } = useAuth();
 	const dispatch = useAppDispatch();
@@ -2791,15 +2792,33 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
-	const onclanupdated = useCallback(async (clanUpdatedEvent: ClanUpdatedEvent) => {
-		if (!clanUpdatedEvent) return;
-		dispatch(clansSlice.actions.update({ dataUpdate: clanUpdatedEvent }));
-		if (clanUpdatedEvent.prevent_anonymous) {
-			const store = getStore();
-			const clanIdActive = selectCurrentClanId(store.getState());
-			dispatch(accountActions.turnOffAnonymous({ id: clanUpdatedEvent.clan_id, topic: clanIdActive === clanUpdatedEvent.clan_id }));
-		}
-	}, []);
+	const onclanupdated = useCallback(
+		(clanUpdatedEvent: ClanUpdatedEvent) => {
+			if (!clanUpdatedEvent?.clan_id) return;
+			const state = getStore().getState();
+			const clanIdActive = selectCurrentClanId(state);
+			const previousClan = selectClansEntities(state)[clanUpdatedEvent.clan_id];
+			dispatch(clansSlice.actions.update({ dataUpdate: clanUpdatedEvent }));
+			if (clanUpdatedEvent.prevent_anonymous) {
+				dispatch(accountActions.turnOffAnonymous({ id: clanUpdatedEvent.clan_id, topic: clanIdActive === clanUpdatedEvent.clan_id }));
+			}
+			if (
+				previousClan &&
+				clanIdActive === clanUpdatedEvent.clan_id &&
+				typeof clanUpdatedEvent.prevent_anonymous === 'boolean' &&
+				!!previousClan.prevent_anonymous !== clanUpdatedEvent.prevent_anonymous
+			) {
+				dispatch(
+					toastActions.addToast({
+						id: `CLAN_OVERVIEW_SAVED_${clanUpdatedEvent.clan_id}`,
+						message: tClanOverview('toast.saveSuccess'),
+						type: 'success'
+					})
+				);
+			}
+		},
+		[dispatch, tClanOverview]
+	);
 
 	const onsdtopicevent = useCallback(async (sdTopicEvent: SdTopicEvent) => {
 		if (!sdTopicEvent) return;
