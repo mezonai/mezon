@@ -8,6 +8,7 @@ export type FriendListRow = { type: 'header'; key: 'recent' | 'others' } | { typ
 export interface BuildFriendRowsOptions {
 	friends: FriendsEntity[];
 	sortOrder: FriendSortOrder;
+	dmFriendIds: string[];
 	recentFriendIds: string[];
 	withRecentLayer: boolean;
 }
@@ -31,31 +32,36 @@ export const compareFriendNames = (a: FriendsEntity, b: FriendsEntity): number =
 	return nameA.localeCompare(nameB);
 };
 
-export const buildFriendRows = ({ friends, sortOrder, recentFriendIds, withRecentLayer }: BuildFriendRowsOptions): FriendListRow[] => {
-	let orderedFriends = friends;
+export const buildFriendRows = ({ friends, sortOrder, dmFriendIds, recentFriendIds, withRecentLayer }: BuildFriendRowsOptions): FriendListRow[] => {
+	const friendsByUserId = new Map(friends.map((friend) => [friend.user?.id || friend.id, friend]));
+	const dmFriends = [...new Set(dmFriendIds)].flatMap((id) => {
+		const friend = friendsByUserId.get(id);
+		return friend ? [friend] : [];
+	});
+	const dmFriendSet = new Set(dmFriends);
+	const interactionOrderedFriends = [...new Set([...recentFriendIds, ...dmFriendIds])].flatMap((id) => {
+		const friend = friendsByUserId.get(id);
+		return friend && dmFriendSet.has(friend) ? [friend] : [];
+	});
+
+	let orderedFriends = dmFriends;
 	switch (sortOrder) {
 		case 'least':
-			orderedFriends = [...friends].reverse();
+			orderedFriends = [...interactionOrderedFriends].reverse();
 			break;
 		case 'name':
-			orderedFriends = [...friends].sort(compareFriendNames);
+			orderedFriends = [...dmFriends].sort(compareFriendNames);
 			break;
 		case 'name-desc':
-			orderedFriends = [...friends].sort((a, b) => compareFriendNames(b, a));
+			orderedFriends = [...dmFriends].sort((a, b) => compareFriendNames(b, a));
 			break;
 	}
 
-	if (!withRecentLayer) {
+	if (!withRecentLayer || sortOrder === 'least') {
 		return orderedFriends.map((friend): FriendListRow => ({ type: 'friend', friend }));
 	}
 
-	const friendsByUserId = new Map(friends.map((friend) => [friend.user?.id || friend.id, friend]));
-	const recentFriends = [...new Set(recentFriendIds)]
-		.flatMap((id) => {
-			const friend = friendsByUserId.get(id);
-			return friend ? [friend] : [];
-		})
-		.slice(0, RECENT_FRIENDS_LIMIT);
+	const recentFriends = interactionOrderedFriends.slice(0, RECENT_FRIENDS_LIMIT);
 
 	if (recentFriends.length === 0) {
 		return orderedFriends.map((friend): FriendListRow => ({ type: 'friend', friend }));

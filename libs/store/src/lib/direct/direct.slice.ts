@@ -63,6 +63,7 @@ const dmSettingSaveQueues = new WeakMap<() => unknown, Promise<unknown>>();
 type SavedDMSetting = { onlyFriendsDM: boolean; resetGeneration: number };
 
 export interface DirectState extends EntityState<DirectEntity, string> {
+	apiOrderedIds?: string[];
 	loadingStatus: LoadingStatus;
 	socketStatus: LoadingStatus;
 	error?: string | null;
@@ -340,8 +341,10 @@ export const fetchDirectMessage = createAsyncThunk(
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.listChannelDescs(mezon.session, DM_PAGE_SIZE, 1, 1, '0', channelType, false);
 			if (!response.channeldesc || response.channeldesc.length === 0) {
+				thunkAPI.dispatch(directActions.setApiOrderedIds([]));
 				return { channels: [], hasMore: false, page: 1 };
 			}
+			const apiOrderedIds = response.channeldesc.map((channel) => channel.channel_id || '0');
 
 			const state = thunkAPI.getState() as RootState;
 			const checkJoinDM = state.clans?.checkJoinList?.['0'];
@@ -352,7 +355,7 @@ export const fetchDirectMessage = createAsyncThunk(
 			const channels = processDmChannels(response.channeldesc, existingEntities, userProfile, thunkAPI);
 
 			thunkAPI.dispatch(directActions.setDirectMetaEntities(channels));
-			thunkAPI.dispatch(directActions.setAll(channels));
+			thunkAPI.dispatch(directActions.setAll({ channels, apiOrderedIds }));
 
 			if (!checkJoinDM) {
 				try {
@@ -437,7 +440,7 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			const { hasMore, currentPage } = currentState[DIRECT_FEATURE_KEY];
 
 			if (!hasMore) {
-				return { channels: [], hasMore: false, page: currentPage };
+				return { channels: [], apiOrderedIds: [], hasMore: false, page: currentPage };
 			}
 
 			const nextPage = currentPage + 1;
@@ -445,8 +448,9 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			const response = await mezon.client.listChannelDescs(mezon.session, DM_PAGE_SIZE, 1, nextPage, '0', channelType);
 
 			if (!response.channeldesc || response.channeldesc.length === 0) {
-				return { channels: [], hasMore: false, page: nextPage };
+				return { channels: [], apiOrderedIds: [], hasMore: false, page: nextPage };
 			}
+			const apiOrderedIds = response.channeldesc.map((channel) => channel.channel_id || '0');
 
 			const state = thunkAPI.getState() as RootState;
 			const existingEntities = selectAllDirectMessages(state);
@@ -456,7 +460,7 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			thunkAPI.dispatch(directActions.setDirectMetaEntities(channels));
 
 			const hasMoreResult = response.channeldesc.length >= DM_PAGE_SIZE;
-			return { channels, hasMore: hasMoreResult, page: nextPage };
+			return { channels, apiOrderedIds, hasMore: hasMoreResult, page: nextPage };
 		} catch (error) {
 			captureSentryError(error, 'direct/fetchMoreDirectMessages');
 			return thunkAPI.rejectWithValue(error);
@@ -728,6 +732,7 @@ export const addGroupUserWS = createAsyncThunk('direct/addGroupUserWS', async (p
 });
 
 export const initialDirectState: DirectState = directAdapter.getInitialState({
+	apiOrderedIds: [],
 	loadingStatus: 'not loaded',
 	socketStatus: 'not loaded',
 	error: null,
@@ -790,8 +795,15 @@ export const directSlice = createSlice({
 			directAdapter.upsertOne(state, dataUpdate);
 		},
 		update: directAdapter.updateOne,
-		setAll: (state, action) => {
-			const entitiesWithPreservedBadges = action.payload.map((newEntity: DirectEntity) => {
+		setApiOrderedIds: (state, action: PayloadAction<string[]>) => {
+			state.apiOrderedIds = [...new Set(action.payload)];
+		},
+		setAll: (state, action: PayloadAction<DirectEntity[] | { channels: DirectEntity[]; apiOrderedIds: string[] }>) => {
+			const channels = Array.isArray(action.payload) ? action.payload : action.payload.channels;
+			if (!Array.isArray(action.payload)) {
+				state.apiOrderedIds = [...new Set(action.payload.apiOrderedIds)];
+			}
+			const entitiesWithPreservedBadges = channels.map((newEntity: DirectEntity) => {
 				const existingEntity = state.entities[newEntity.id];
 				return {
 					...newEntity,
@@ -1169,6 +1181,7 @@ export const directSlice = createSlice({
 				state.currentPage = action.payload.page;
 				state.hasMore = action.payload.hasMore;
 				if (action.payload.channels.length > 0) {
+					state.apiOrderedIds = [...new Set([...(state.apiOrderedIds ?? state.ids), ...action.payload.apiOrderedIds])];
 					directAdapter.upsertMany(state, action.payload.channels);
 				}
 			})

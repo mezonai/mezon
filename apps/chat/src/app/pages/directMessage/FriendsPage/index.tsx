@@ -4,6 +4,7 @@ import {
 	EStateFriend,
 	channelsActions,
 	friendsActions,
+	selectApiOrderedDirectMessages,
 	selectBlockedUsers,
 	selectCloseMenu,
 	selectCurrentTabStatus,
@@ -46,8 +47,10 @@ const FriendsPage = () => {
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const [sortOrder, setSortOrder] = useState<FriendSortOrder>('recent');
 	const directMessages = useSelector(selectOrderedDirectMessages);
+	const apiDirectMessages = useSelector(selectApiOrderedDirectMessages);
 	const currentUserId = useSelector(selectCurrentUserId);
 	const recentFriendIds = useMemo(() => getDmFriendIds(directMessages, currentUserId), [directMessages, currentUserId]);
+	const dmFriendIds = useMemo(() => getDmFriendIds(apiDirectMessages, currentUserId), [apiDirectMessages, currentUserId]);
 
 	const handleChangeTab = (valueTab: string) => {
 		dispatch(friendsActions.changeCurrentStatusTab(valueTab));
@@ -150,25 +153,26 @@ const FriendsPage = () => {
 		[blockedUsers, currentTabStatus]
 	);
 
-	const listFriendFilter = useMemo(
-		() =>
-			filterStatus(friends).filter((obj) => {
-				const normalizedUsername = (obj.user?.username || '').toLowerCase();
-				const normalizedDisplayName = (obj.user?.display_name || '').toLowerCase();
-				const normalizedSearchText = textSearch.toLowerCase();
-
-				return normalizedUsername.includes(normalizedSearchText) || normalizedDisplayName.includes(normalizedSearchText);
-			}),
-		[filterStatus, friends, textSearch]
-	);
-
 	const isSortableTab = currentTabStatus === 'all' || currentTabStatus === 'online';
+
+	const listFriendFilter = useMemo(() => {
+		const dmFriendIdSet = new Set(dmFriendIds);
+		return filterStatus(friends).filter((obj) => {
+			if (isSortableTab && !dmFriendIdSet.has(obj.user?.id || obj.id)) return false;
+			const normalizedUsername = (obj.user?.username || '').toLowerCase();
+			const normalizedDisplayName = (obj.user?.display_name || '').toLowerCase();
+			const normalizedSearchText = textSearch.toLowerCase();
+
+			return normalizedUsername.includes(normalizedSearchText) || normalizedDisplayName.includes(normalizedSearchText);
+		});
+	}, [dmFriendIds, filterStatus, friends, isSortableTab, textSearch]);
 
 	const friendRows = useMemo(() => {
 		if (isSortableTab) {
 			return buildFriendRows({
 				friends: listFriendFilter,
 				sortOrder,
+				dmFriendIds,
 				recentFriendIds,
 				withRecentLayer: !textSearch.trim()
 			});
@@ -184,7 +188,7 @@ const FriendsPage = () => {
 				return nameStart.localeCompare(nameNext);
 			})
 			.map((friend): FriendListRow => ({ type: 'friend', friend }));
-	}, [currentTabStatus, isSortableTab, listFriendFilter, recentFriendIds, sortOrder, textSearch]);
+	}, [currentTabStatus, dmFriendIds, isSortableTab, listFriendFilter, recentFriendIds, sortOrder, textSearch]);
 
 	const getEmptyStateMessage = (tab: string) => {
 		if (textSearch.trim()) {

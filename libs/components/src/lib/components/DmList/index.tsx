@@ -1,5 +1,5 @@
 import { useFriends } from '@mezon/core';
-import { appActions, selectOrderedDirectMessageIds, selectPinnedDms, useAppDispatch } from '@mezon/store';
+import { appActions, selectDmSort, selectOrderedDirectMessageIds, selectPinnedDms, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { memo, useEffect, useMemo, useRef } from 'react';
@@ -16,6 +16,8 @@ export type CategoriesState = Record<string, boolean>;
 function DirectMessageList() {
 	const { t } = useTranslation('directMessage');
 	const dmGroupChatList = useSelector(selectOrderedDirectMessageIds);
+	// DM metadata is persisted, so it can prevent redirects while direct messages reload.
+	const dmSort = useSelector(selectDmSort);
 	const { quantityPendingRequest } = useFriends();
 	const pinnedDmIds = useSelector(selectPinnedDms);
 	const pinnedDmSet = useMemo(() => new Set(pinnedDmIds), [pinnedDmIds]);
@@ -35,7 +37,7 @@ function DirectMessageList() {
 		<>
 			<div className="mt-5 px-2 py-1">
 				<div className="w-full flex flex-row items-center">
-					<FriendsButton navigateToFriend={dmGroupChatList?.length === 0} />
+					<FriendsButton navigateToFriend={dmSort.length === 0} />
 					{quantityPendingRequest > 0 ? (
 						<div className="absolute w-[16px] h-[16px] rounded-full bg-colorDanger text-[#fff] font-bold flex items-center justify-center right-[25px]">
 							<div className="text-[9px] leading-[9px]">{quantityPendingRequest}</div>

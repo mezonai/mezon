@@ -1,6 +1,16 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { selectDmSort } from '../channels/channelmeta.slice';
-import { selectDirectMessageEntities, selectDirectMessageIds } from './direct.slice';
+import { getDirectState, selectDirectMessageEntities, selectDirectMessageIds } from './direct.slice';
+
+const selectDirectApiOrderedIds = createSelector(getDirectState, (state) => state.apiOrderedIds ?? state.ids);
+
+export const selectApiOrderedDirectMessages = createSelector(
+	[selectDirectApiOrderedIds, selectDirectMessageIds, selectDirectMessageEntities],
+	(apiOrderedIds, directIds, entities) => {
+		const directIdSet = new Set(directIds);
+		return [...new Set([...apiOrderedIds, ...directIds])].flatMap((id) => (directIdSet.has(id) && entities[id] ? [entities[id]] : []));
+	}
+);
 
 export const selectOrderedDirectMessageIds = createSelector([selectDmSort, selectDirectMessageIds], (sortedIds, directIds) => {
 	const directIdSet = new Set(directIds);
