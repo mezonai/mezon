@@ -70,6 +70,7 @@ jest.mock('@mezon/utils', () => ({
 	scanImageQr: jest.fn(() => ({ result: Promise.resolve(false), cancel: jest.fn(), hasFound: () => false })),
 	waitForImageQr: jest.fn(() => Promise.resolve(false)),
 	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' }),
+	MessageCrypt: { decryptMessages: async (messages: unknown[]) => messages },
 	isFacebookLink: jest.fn(),
 	isYouTubeLink: jest.fn(),
 	isTikTokLink: jest.fn()
@@ -1677,6 +1678,21 @@ describe('image QR flag', () => {
 		await new Promise(setImmediate);
 		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
 		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('jumping to a message from a notification', () => {
+	it.each([
+		['a clan channel the inbox labels as a DM', 'clan-b', ChannelStreamMode.STREAM_MODE_DM, '/chat/clans/clan-b/channels/target'],
+		['a DM', '0', ChannelStreamMode.STREAM_MODE_DM, '/chat/direct/message/target/4'],
+		['a group with a synthetic clan id', '-999001', ChannelStreamMode.STREAM_MODE_GROUP, '/chat/direct/message/target/3']
+	])('opens %s at its own route', async (_case, clanId, mode, path) => {
+		const { store, client } = setup();
+		const target = { ...serverReply(5), channel_id: 'target' };
+		client.listChannelMessages.mockResolvedValue({ messages: [target] });
+		const navigate = jest.fn();
+		await store.dispatch(jumpToMessage({ clanId, channelId: 'target', messageId: target.id, mode, navigate })).unwrap();
+		expect(navigate).toHaveBeenCalledWith(path);
 	});
 });
 

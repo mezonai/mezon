@@ -18,7 +18,7 @@ import { selectTotalUnreadDM, useAppSelector } from '@mezon/store';
 import { MezonSuspense } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
 
-import { memo, useContext, useEffect, useMemo } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef } from 'react';
 import { useDispatch } from 'react-redux';
 import { Outlet } from 'react-router-dom';
 import MezonSfuChannelVoice from '../pages/channel/MezonSfuChannelVoice';
@@ -100,9 +100,12 @@ const GlobalEventListener = () => {
 		};
 	}, [dispatch, user?.encrypt_private_key, user?.user?.id]);
 
+	const encryptPrivateKeyRef = useRef(user?.encrypt_private_key);
+	encryptPrivateKeyRef.current = user?.encrypt_private_key;
+
 	useEffect(() => {
 		const userId = user?.user?.id;
-		if (user?.encrypt_private_key || !userId) return;
+		if (encryptPrivateKeyRef.current || !userId) return;
 		let cancelled = false;
 		MessageCrypt.checkExistingKeys(userId as string)
 			.then((found) => {
@@ -118,7 +121,7 @@ const GlobalEventListener = () => {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [user?.user?.id]);
 
 	return null;
 };

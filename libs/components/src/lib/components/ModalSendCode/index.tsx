@@ -271,6 +271,10 @@ export const ModalConfirmPin = ({
 				}
 			} else {
 				if (otpCode === pinCode) {
+					const pubkeyToPush = pubkey ?? (await MessageCrypt.initializeKeys(userProfile?.user?.id as string));
+					if (!pubkeyToPush) {
+						throw new Error('Failed to initialize E2EE public key');
+					}
 					const encryptWithPIN = await MessageCrypt.encryptPrivateKeyWithPIN(userProfile?.user?.id as string, otpCode);
 					dispatch(
 						clansActions.updateUser({
@@ -288,7 +292,7 @@ export const ModalConfirmPin = ({
 					if (currentDmId) {
 						dispatch(messagesActions.fetchMessages({ clanId: '0', channelId: currentDmId as string, foundE2ee: true }));
 					}
-					dispatch(e2eeActions.pushPubKey(pubkey as ApiPubKey));
+					dispatch(e2eeActions.pushPubKey(pubkeyToPush as ApiPubKey));
 					dispatch(e2eeActions.setHasKey(true));
 					onClose(true);
 				} else {

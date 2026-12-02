@@ -59,7 +59,9 @@ button.bg-button-add-friend {
 	background: var(--bg-secondary-button-hover);
 }
 
-.bg-theme-input {
+/* Button variants outrank Tailwind Preflight's [type='button'] background reset. */
+.bg-theme-input,
+button.bg-theme-input {
 	background: var(--bg-tertiary);
 }
 
@@ -403,7 +405,9 @@ input.bg-theme-input-primary::placeholder {
 .bg-markdown-code {
 	background: var(--bg-markdown-code);
 }
-.btn-primary {
+/* Keep primary button fills above Tailwind Preflight's button reset. */
+.btn-primary,
+button.btn-primary {
 	background: var(--button-theme-primary);
 	color: white;
 }

@@ -19,7 +19,8 @@ jest.mock('@mezon/store', () => ({ selectIsLogin: () => mockIsLogin }), { virtua
 jest.mock(
 	'@mezon/utils',
 	() => ({
-		...jest.requireActual<object>('../../../../../libs/utils/src/lib/utils/developerPortalRedirect')
+		...jest.requireActual<object>('../../../../../libs/utils/src/lib/utils/developerPortalRedirect'),
+		...jest.requireActual<object>('../../../../../libs/utils/src/lib/utils/oauthState')
 	}),
 	{ virtual: true }
 );
@@ -86,6 +87,9 @@ describe('InitialRoutes', () => {
 		expect(sessionStore.get('mezon_post_login_redirect')).toBe('/developers/applications');
 		expect(renderer.root.findAllByProps({ 'data-desktop-prompt': 'true' })).toHaveLength(0);
 		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
+		const savedState = sessionStore.get('oauth_state');
+		expect(savedState).toMatch(/^[0-9a-f]{48}$/);
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining(`&state=${savedState}`));
 		renderer.unmount();
 	});
 
@@ -99,6 +103,7 @@ describe('InitialRoutes', () => {
 		});
 
 		expect(replaceMock).toHaveBeenCalledWith('/developers/applications?tab=1');
+		expect(sessionStore.has('oauth_state')).toBe(false);
 		expect(renderer.root.findAllByProps({ 'data-navigate': '/chat/direct/friends' })).toHaveLength(0);
 		renderer.unmount();
 	});
