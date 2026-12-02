@@ -7,8 +7,7 @@ import type {
 	IMessageWithUser,
 	LoadingStatus,
 	PendingUpload,
-	PreSendMediaAttachment,
-	PublicKeyMaterial
+	PreSendMediaAttachment
 } from '@mezon/utils';
 import {
 	Direction_Mode,
@@ -18,6 +17,7 @@ import {
 	LIMIT_MESSAGE,
 	MessageCrypt,
 	PRESIGN_PENDING_MAX_AGE_SEC,
+	PublicKeyMaterial,
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
@@ -63,8 +63,8 @@ import { channelMetaActions, selectDmLastSentMessage, selectLastSentMessageId } 
 import { channelsActions, selectChannelById, selectLoadingStatus, selectShowScrollDownButton } from '../channels/channels.slice';
 import { selectUserClanProfileByClanID } from '../clanProfile/clanProfile.slice';
 import { clansActions, selectClanExists, selectClanHasUnreadMessage, selectClansLoadingStatus } from '../clans/clans.slice';
-import { selectCurrentDM, selectDirectMessageEntities } from '../direct/direct.slice';
-import { checkE2EE, selectE2eeByUserIds } from '../e2ee/e2ee.slice';
+import { selectDirectById, selectDirectMessageEntities } from '../direct/direct.slice';
+import { checkE2EE, e2eeActions, selectE2eeByUserIds, selectE2eeMessageEntities } from '../e2ee/e2ee.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, getMezonCtx, isMezonClientSocketOpen, withRetry } from '../helpers';
 import { overriddenPoliciesActions } from '../policies/overriddenPolicies.slice';
@@ -228,6 +228,44 @@ function getMessagesRootState(thunkAPI: GetThunkAPI<unknown>): MessagesRootState
 	return thunkAPI.getState() as MessagesRootState;
 }
 
+async function resolveSenderPublicKeys(
+	senderIds: Array<string | undefined>,
+	currentUserId: string | undefined,
+	thunkAPI: GetThunkAPI<unknown>
+): Promise<Map<string, PublicKeyMaterial>> {
+	const uniqueRemoteIds = Array.from(new Set(senderIds.filter((id): id is string => Boolean(id) && id !== currentUserId)));
+	const resolved = new Map<string, PublicKeyMaterial>();
+	if (uniqueRemoteIds.length === 0) {
+		return resolved;
+	}
+
+	const getEntities = () =>
+		typeof selectE2eeMessageEntities === 'function' ? (selectE2eeMessageEntities(thunkAPI.getState() as RootState) ?? {}) : {};
+
+	let entities = getEntities();
+	const missingIds = uniqueRemoteIds.filter((id) => !entities[id]?.PK);
+
+	if (missingIds.length > 0 && typeof e2eeActions?.getPubKeys === 'function') {
+		const batchAction = await thunkAPI.dispatch(e2eeActions.getPubKeys({ userIds: missingIds }));
+		if (e2eeActions.getPubKeys.rejected?.match(batchAction) && missingIds.length > 1) {
+			await Promise.allSettled(missingIds.map((userId) => thunkAPI.dispatch(e2eeActions.getPubKeys({ userIds: [userId] }))));
+		}
+		entities = getEntities();
+	}
+
+	for (const senderId of uniqueRemoteIds) {
+		const pk = entities[senderId]?.PK;
+		if (!pk) continue;
+		try {
+			resolved.set(senderId, await PublicKeyMaterial.fromJsonable(pk));
+		} catch {
+			continue;
+		}
+	}
+
+	return resolved;
+}
+
 export const mapMessageChannelToEntityAction = createAsyncThunk(
 	'messages/mapMessageChannelToEntity',
 	async (
@@ -239,11 +277,14 @@ export const mapMessageChannelToEntityAction = createAsyncThunk(
 		const mapMessage = mapMessageChannelToEntity(message);
 
 		if (checkEnableE2EE && mapMessage.content?.t) {
+			const currentUserId = currentUser?.user?.id as string;
+			const senderKeys = await resolveSenderPublicKeys([message.sender_id], currentUserId, thunkAPI);
+			const senderPublicKey = message.sender_id ? senderKeys.get(message.sender_id) : undefined;
 			const data = {
 				...mapMessage,
 				content: {
 					...(mapMessage.content as object),
-					t: await MessageCrypt.mapE2EEcontent(mapMessage.content.t, currentUser?.user?.id as string, lock),
+					t: await MessageCrypt.mapE2EEcontent(mapMessage.content.t, currentUserId, lock, senderPublicKey, message.sender_id),
 					e2ee: 1
 				}
 			} as IMessageWithUser;
@@ -659,7 +700,12 @@ export const fetchMessages = createAsyncThunk(
 			});
 
 			if (!isRealClanId(clanId)) {
-				messages = await MessageCrypt.decryptMessages(messages, currentUser?.user?.id as string);
+				const e2eeSenderIds = messages.filter((item) => Boolean(item.content?.e2ee && item.content?.t)).map((item) => item.sender_id);
+				if (e2eeSenderIds.length > 0) {
+					const currentUserId = currentUser?.user?.id as string;
+					const senderPublicKeys = await resolveSenderPublicKeys(e2eeSenderIds, currentUserId, thunkAPI);
+					messages = await MessageCrypt.decryptMessages(messages, currentUserId, senderPublicKeys);
+				}
 			}
 
 			if (!state.messages.channelMessages?.[channelId]?.cache && response.last_seen_message?.id) {
@@ -1645,8 +1691,18 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 		const state = thunkAPI.getState() as RootState;
 		if (checkEnableE2EE) {
-			const currentDM = selectCurrentDM(state);
-			const keys = selectE2eeByUserIds(state, currentDM.user_ids as string[]);
+			const targetDM = selectDirectById(state, channelId);
+			const allParticipants = Array.from(new Set((targetDM?.user_ids ?? []).filter((id): id is string => Boolean(id))));
+			if (allParticipants.length === 0) {
+				throw new Error('Unable to resolve E2EE recipients for this conversation.');
+			}
+			const recipientUserIds = allParticipants.filter((id) => id !== senderId);
+			let keys = recipientUserIds.length > 0 ? selectE2eeByUserIds(state, recipientUserIds) : [];
+			const missingUserIds = recipientUserIds.filter((_, index) => !keys[index]?.PK);
+			if (missingUserIds.length > 0 && typeof e2eeActions?.getPubKeys === 'function') {
+				await thunkAPI.dispatch(e2eeActions.getPubKeys({ userIds: missingUserIds }));
+				keys = selectE2eeByUserIds(thunkAPI.getState() as RootState, recipientUserIds);
+			}
 
 			const missingKeys = keys.filter((entity) => !entity?.PK);
 			if (missingKeys.length > 0) {

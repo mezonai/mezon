@@ -1,17 +1,12 @@
 export const isNode = typeof process !== 'undefined' && process.versions != null && process.versions.node != null;
 
-export function concatArrayBuffers(...args: Array<ArrayBuffer>) {
-	const buffers = Array.prototype.slice.call(args);
-	const buffersLengths = buffers.map((b) => {
-		return b.byteLength;
-	});
-	const totalBufferlength = buffersLengths.reduce((p, c) => {
-		return p + c;
-	}, 0);
+export function concatArrayBuffers(...args: Array<ArrayBuffer | Uint8Array>) {
+	const buffers = args.map((b) => (b instanceof Uint8Array ? b : new Uint8Array(b)));
+	const totalBufferlength = buffers.reduce((p, c) => p + c.byteLength, 0);
 	const unit8Arr = new Uint8Array(totalBufferlength);
-	buffersLengths.reduce((p, c, i) => {
-		unit8Arr.set(new Uint8Array(buffers[i]), p);
-		return p + c;
+	buffers.reduce((offset, chunk) => {
+		unit8Arr.set(chunk, offset);
+		return offset + chunk.byteLength;
 	}, 0);
 	return unit8Arr.buffer;
 }
