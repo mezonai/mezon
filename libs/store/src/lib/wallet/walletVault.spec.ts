@@ -234,4 +234,41 @@ describe('walletVault', () => {
 		expect(extractUserIdFromJwt('not-a-jwt')).toBe('');
 		expect(extractUserIdFromJwt('')).toBe('');
 	});
+
+	it('shares a single in-flight wrap key generation across concurrent first saves', async () => {
+		const otherCredentials = {
+			ephemeralKeyPair: {
+				privateKey: '302e020100300506032b6570042204200123456789abcdef',
+				publicKey: 'other_base58_public_key'
+			},
+			zkProofs: {
+				proof: 'other_zk_proof',
+				public_input: 'other_zk_pub'
+			}
+		};
+		const generateKeySpy = jest.spyOn(globalThis.crypto.subtle, 'generateKey');
+
+		const [saved1, saved2] = await Promise.all([
+			saveWalletCredentials('user-1', sampleCredentials),
+			saveWalletCredentials('user-2', otherCredentials)
+		]);
+
+		expect(saved1).toBe(true);
+		expect(saved2).toBe(true);
+		expect(generateKeySpy).toHaveBeenCalledTimes(1);
+		expect(await loadWalletCredentials('user-1')).toEqual(sampleCredentials);
+		expect(await loadWalletCredentials('user-2')).toEqual(otherCredentials);
+
+		generateKeySpy.mockRestore();
+	});
+
+	it('clears the in-flight wrap key promise after a failure so subsequent saves succeed', async () => {
+		const generateKeySpy = jest.spyOn(globalThis.crypto.subtle, 'generateKey').mockRejectedValueOnce(new Error('transient crypto error'));
+
+		expect(await saveWalletCredentials('user-1', sampleCredentials)).toBe(false);
+		expect(await saveWalletCredentials('user-1', sampleCredentials)).toBe(true);
+		expect(await loadWalletCredentials('user-1')).toEqual(sampleCredentials);
+
+		generateKeySpy.mockRestore();
+	});
 });

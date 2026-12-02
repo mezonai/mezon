@@ -25,6 +25,7 @@ const AES_GCM_IV_BYTES = 12;
 export const LEGACY_PERSIST_WALLET_KEY = 'persist:wallet';
 
 let pendingLegacyCredentials: WalletVaultCredentials | null = null;
+let inFlightWrapKeyPromise: Promise<CryptoKey> | null = null;
 
 function getWebCrypto(): Crypto | null {
 	const cryptoObj = globalThis.crypto;
@@ -124,14 +125,35 @@ function idbClearAll(db: IDBDatabase): Promise<void> {
 	});
 }
 
-async function getOrCreateWrapKey(db: IDBDatabase, cryptoObj: Crypto): Promise<CryptoKey> {
-	const existing = await idbGet<StoredKeyRecord>(db, KEYS_STORE, WRAP_KEY_ID);
-	if (existing?.key) {
-		return existing.key;
+function getOrCreateWrapKey(cryptoObj: Crypto): Promise<CryptoKey> {
+	if (inFlightWrapKeyPromise) {
+		return inFlightWrapKeyPromise;
 	}
-	const key = await cryptoObj.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-	await idbPut(db, KEYS_STORE, { id: WRAP_KEY_ID, key } satisfies StoredKeyRecord);
-	return key;
+	const promise = (async () => {
+		const db = await openVaultDb();
+		if (!db) {
+			throw new Error('Wallet vault database unavailable');
+		}
+		try {
+			const existing = await idbGet<StoredKeyRecord>(db, KEYS_STORE, WRAP_KEY_ID);
+			if (existing?.key) {
+				return existing.key;
+			}
+			const key = await cryptoObj.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+			await idbPut(db, KEYS_STORE, { id: WRAP_KEY_ID, key } satisfies StoredKeyRecord);
+			return key;
+		} finally {
+			db.close();
+		}
+	})();
+	inFlightWrapKeyPromise = promise;
+	const clearInFlight = () => {
+		if (inFlightWrapKeyPromise === promise) {
+			inFlightWrapKeyPromise = null;
+		}
+	};
+	promise.then(clearInFlight, clearInFlight);
+	return promise;
 }
 
 export async function saveWalletCredentials(userId: string, credentials: WalletVaultCredentials): Promise<boolean> {
@@ -143,12 +165,17 @@ export async function saveWalletCredentials(userId: string, credentials: WalletV
 	if (!cryptoObj) {
 		return false;
 	}
+	let key: CryptoKey;
+	try {
+		key = await getOrCreateWrapKey(cryptoObj);
+	} catch {
+		return false;
+	}
 	const db = await openVaultDb();
 	if (!db) {
 		return false;
 	}
 	try {
-		const key = await getOrCreateWrapKey(db, cryptoObj);
 		const iv = cryptoObj.getRandomValues(new Uint8Array(AES_GCM_IV_BYTES));
 		const plaintext = new TextEncoder().encode(JSON.stringify(credentials));
 		const ciphertext = await cryptoObj.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encodeAad(normalizedUserId) }, key, plaintext);
@@ -202,12 +229,15 @@ export async function loadWalletCredentials(userId: string): Promise<WalletVault
 
 export async function clearWalletCredentials(userId?: string): Promise<void> {
 	pendingLegacyCredentials = null;
+	const normalizedUserId = userId?.trim();
+	if (!normalizedUserId && inFlightWrapKeyPromise) {
+		await inFlightWrapKeyPromise.catch(() => undefined);
+	}
 	const db = await openVaultDb();
 	if (!db) {
 		return;
 	}
 	try {
-		const normalizedUserId = userId?.trim();
 		if (normalizedUserId) {
 			await idbDelete(db, CREDENTIALS_STORE, normalizedUserId);
 		} else {
