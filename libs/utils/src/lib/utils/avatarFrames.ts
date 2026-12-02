@@ -110,7 +110,7 @@ export function defaultAvatarFrameForUser(userId: string): UserFrameId {
 }
 
 export function avatarFrameUrl(id: AvatarFrameId, animated: boolean): string {
-	return `/assets/images/avatar-frames/${id}.${animated ? 'webp' : 'png'}`;
+	return `${process.env.NODE_ENV === 'production' ? '/chat' : ''}/assets/images/avatar-frames/${id}.${animated ? 'webp' : 'png'}`;
 }
 
 export function clanFrameId(proPlan?: boolean, frame?: number): AvatarFrameId | undefined {

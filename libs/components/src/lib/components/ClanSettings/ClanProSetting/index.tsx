@@ -139,7 +139,7 @@ const ClanProSetting = () => {
 				</ProAvatarFrame>
 			</div>
 
-			<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] md:grid-cols-5 gap-3">
 				<button
 					type="button"
 					disabled={!canSelectNoFrame}
