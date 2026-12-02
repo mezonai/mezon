@@ -705,6 +705,35 @@ export const listClanBadgeCount = createAsyncThunk<any, void>('clans/listClanBad
 	}
 });
 
+export const serverClanBadgeDelta = (server: number | null, current: number, localFloor: number): number => {
+	if (server === null) return 0;
+	const target = Math.max(server, localFloor, 0);
+	return target < current ? target - current : 0;
+};
+
+export const syncClanBadgeFromServer = createAsyncThunk<number | null, { clanId: string }>(
+	'clans/syncClanBadgeFromServer',
+	async ({ clanId }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await fetchDataWithSocketFallback(
+				mezon,
+				{
+					api_name: 'ListClanBadgeCount'
+				},
+				(session) => mezon.client.listClanBadgeCount(session),
+				'clan_badge_count'
+			);
+
+			const item = response?.list_badge?.find((entry) => entry.clan_id === clanId);
+			return item ? Math.max(0, item.badge ?? 0) : null;
+		} catch (error) {
+			captureSentryError(error, 'clans/syncClanBadgeFromServer');
+			return null;
+		}
+	}
+);
+
 export const updateHasUnreadBasedOnChannels = createAsyncThunk<{ clanId: string; hasUnread: boolean }, { clanId: string }>(
 	'clans/updateHasUnreadBasedOnChannels',
 	async ({ clanId }, thunkAPI) => {
@@ -1024,6 +1053,40 @@ export const clansSlice = createSlice({
 				state.loadingStatus = 'loaded';
 			}
 		});
+		builder
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunity/fulfilled' || action.type === 'comunity/updateCommunityStatus/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; enabled?: boolean }>) => {
+					const { clan_id, enabled } = action.payload ?? {};
+					if (!clan_id || typeof enabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: enabled }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunityShortUrl/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string }>) => {
+					const { clan_id } = action.payload ?? {};
+					if (!clan_id) return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: true }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/getCommunityInfo/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; isCommunityEnabled?: boolean }>) => {
+					const { clan_id, isCommunityEnabled } = action.payload ?? {};
+					if (!clan_id || typeof isCommunityEnabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: isCommunityEnabled }
+					});
+				}
+			);
 	}
 });
 
@@ -1067,6 +1130,7 @@ export const clansActions = {
 	buyClanProPlan,
 	updateHasUnreadBasedOnChannels,
 	listClanBadgeCount,
+	syncClanBadgeFromServer,
 	listChannelBadgeCount,
 	applyCouponPro
 };

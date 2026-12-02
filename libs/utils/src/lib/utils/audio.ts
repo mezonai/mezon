@@ -41,10 +41,30 @@ export const getBlobDuration = async (blob: string | Blob): Promise<number> => {
 	}
 };
 
-export const blobToFile = (blob: Blob): File => {
-	const timestamp = new Date().getTime();
-	return new File([blob], `audio-${timestamp}.ogg`, { type: 'audio/mp3' });
+export const getAudioFileExtension = (mimeType: string, filename?: string): string => {
+	const extensions: Record<string, string> = {
+		'audio/mp4': 'm4a',
+		'audio/m4a': 'm4a',
+		'audio/x-m4a': 'm4a',
+		'audio/webm': 'webm',
+		'audio/ogg': 'ogg',
+		'audio/mpeg': 'mp3',
+		'audio/mp3': 'mp3',
+		'audio/aac': 'aac',
+		'audio/wav': 'wav',
+		'audio/x-wav': 'wav',
+		'audio/flac': 'flac'
+	};
+	const mimeExtension = extensions[mimeType.split(';')[0].trim().toLowerCase()];
+	if (mimeExtension) return mimeExtension;
+	const fileExtension = filename
+		?.split(/[?#]/)[0]
+		.match(/\.([a-z0-9]+)$/i)?.[1]
+		.toLowerCase();
+	return fileExtension && Object.values(extensions).includes(fileExtension) ? fileExtension : 'bin';
 };
+
+export const blobToFile = (blob: Blob): File => new File([blob], `audio-${Date.now()}.${getAudioFileExtension(blob.type)}`, { type: blob.type });
 
 export type MezonAudioCaptureOptions = MediaTrackConstraints & {
 	voiceIsolation?: ConstrainBoolean;

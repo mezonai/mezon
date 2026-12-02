@@ -1,13 +1,14 @@
-import { uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
 import type { ApiSession, Client } from 'mezon-js';
-import { generatePathAttachments, getPresignIngestKeys, putAttachmentFile } from './presignUpload';
+import { generatePathAttachments, getPresignIngestKeys, getStoredIngestKeys, putAttachmentFile } from './presignUpload';
 
 jest.mock(
 	'@mezon/transport',
 	() => ({
 		...jest.requireActual('../../../../transport/src/lib/ingest'),
 		uploadFileToPath: jest.fn(async () => new Response(null, { status: 200 })),
-		uploadToFileIngest: jest.fn(async () => undefined)
+		uploadToFileIngest: jest.fn(async () => undefined),
+		isFileIngestStored: jest.fn(async () => false)
 	}),
 	{ virtual: true }
 );
@@ -161,6 +162,18 @@ describe('the presign_ingest marker', () => {
 		process.env.NX_CHAT_APP_FILE_INGEST = '';
 		expect(getPresignIngestKeys((await prepare([clip], true)).result)).toEqual([]);
 		expect(getPresignIngestKeys(undefined)).toEqual([]);
+	});
+});
+
+describe('getStoredIngestKeys', () => {
+	it('asks the ingest only about ingest uploads, and keeps the keys of those it stored', async () => {
+		const stored = prepared('clip.mp4', 'video', 4, true);
+		const finishing = prepared('IMG_0001.mov', 'video', 4, true);
+		jest.mocked(isFileIngestStored).mockImplementation(async (url) => url === stored.ingestUrl);
+
+		await expect(getStoredIngestKeys([stored, prepared('photo.png', 'image', 4), finishing])).resolves.toEqual(['1846031000000002001_clip']);
+		expect(jest.mocked(isFileIngestStored).mock.calls).toEqual([[stored.ingestUrl], [finishing.ingestUrl]]);
+		await expect(getStoredIngestKeys(undefined)).resolves.toEqual([]);
 	});
 });
 

@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement } from 'react';
+import { AvatarImage } from '../AvatarImage/AvatarImage';
 import AvatarProfile from './AvatarProfile';
 
 type ImgElement = { type: string; props: { src?: string } };
+type AvatarElement = { props: { className?: string } };
 type RenderResult = {
-	root: { findAllByType: (type: string) => ImgElement[] };
+	root: {
+		findAllByType: {
+			(type: 'img'): ImgElement[];
+			(type: ComponentType<never>): AvatarElement[];
+		};
+	};
 	unmount: () => void;
 };
 
@@ -108,5 +115,21 @@ describe('AvatarProfile frame rendering', () => {
 		const r = renderAvatarProfile(undefined, false);
 		expect(getFrameImages(r)).toHaveLength(0);
 		r.unmount();
+	});
+
+	it('drops the 6px avatar ring when a frame is rendered and keeps it without Pro', () => {
+		mockStoreState = { decorations: { frames: { [USER_ID]: 5 } } };
+		const framed = renderAvatarProfile();
+		const framedAvatar = framed.root.findAllByType(AvatarImage as ComponentType<never>);
+		expect(framedAvatar).toHaveLength(1);
+		expect(framedAvatar[0].props.className).not.toContain('border-[6px]');
+		expect(framedAvatar[0].props.className).not.toContain('border-color-avatar');
+		framed.unmount();
+
+		const unframed = renderAvatarProfile(undefined, false);
+		const unframedAvatar = unframed.root.findAllByType(AvatarImage as ComponentType<never>);
+		expect(unframedAvatar).toHaveLength(1);
+		expect(unframedAvatar[0].props.className).toContain('border-[6px] border-color-avatar');
+		unframed.unmount();
 	});
 });

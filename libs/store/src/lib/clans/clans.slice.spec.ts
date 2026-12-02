@@ -202,4 +202,21 @@ describe('clansActions.update frame', () => {
 		store.dispatch(updateClan.fulfilled({}, 'req-3', { clan_id: 'clan-1', request: { clan_name: 'One', frame: 0 } }));
 		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.frame).toBe(0);
 	});
+
+	it('syncs is_community when community slice actions fulfill', () => {
+		const store = createClansStore();
+		store.dispatch(clansActions.add(mapClanToEntity({ clan_id: 'clan-1', clan_name: 'One', is_community: false } as never)));
+
+		store.dispatch({ type: 'comunity/updateCommunity/fulfilled', payload: { clan_id: 'clan-1', enabled: true } });
+		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.is_community).toBe(true);
+
+		store.dispatch({ type: 'comunity/updateCommunityStatus/fulfilled', payload: { clan_id: 'clan-1', enabled: false } });
+		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.is_community).toBe(false);
+
+		store.dispatch({ type: 'comunity/updateCommunityShortUrl/fulfilled', payload: { clan_id: 'clan-1', short_url: 'one' } });
+		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.is_community).toBe(true);
+
+		store.dispatch({ type: 'comunity/getCommunityInfo/fulfilled', payload: { clan_id: 'clan-1', isCommunityEnabled: false } });
+		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.is_community).toBe(false);
+	});
 });

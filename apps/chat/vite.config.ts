@@ -133,6 +133,10 @@ export default defineConfig(({ mode }) => {
 					{
 						src: path.join(appRoot, 'src/robots.txt').replace(/\\/g, '/'),
 						dest: '.'
+					},
+					{
+						src: path.join(appRoot, 'src/sitemap.xml').replace(/\\/g, '/'),
+						dest: '.'
 					}
 				],
 				watch: {

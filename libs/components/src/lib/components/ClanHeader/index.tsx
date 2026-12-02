@@ -240,13 +240,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 							: isUserCoupon
 								? 'clanMenu:proPlanConfirm.userCouponConfirmButton'
 								: 'clanMenu:proPlanConfirm.couponConfirmButton';
+					const clanName = currentClanName || t('clanMenu:proPlanConfirm.yourClan');
+					const price = new Intl.NumberFormat(i18n.language).format(clanProPlanPrice);
 					return {
 						title: t(titleKey),
 						message: t(messageKey, {
-							clanName: currentClanName || t('clanMenu:proPlanConfirm.yourClan'),
+							clanName,
 							userName: userProfile?.user?.username || t('clanMenu:proPlanConfirm.yourAccount'),
-							price: new Intl.NumberFormat(i18n.language).format(clanProPlanPrice)
+							price
 						}),
+						highlightTerms: action === 'purchase' && plan === 'clan' ? [clanName, price] : undefined,
 						buttonName: t(buttonKey),
 						processingButtonName: t(
 							action === 'coupon' ? 'clanMenu:proPlanConfirm.couponProcessing' : 'clanMenu:proPlanConfirm.processing'

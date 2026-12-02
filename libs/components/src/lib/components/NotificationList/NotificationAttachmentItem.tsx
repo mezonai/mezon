@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { usePopup } from '../DraggablePopup';
 import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { RenderAttachmentThumbnail } from '../ThumbnailAttachmentRender';
+import { isNotificationVisualAttachment } from './notificationAttachment';
 
 const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
 
@@ -60,11 +61,7 @@ export const NotificationAttachmentItem = ({
 	const { t } = useTranslation(['channelTopbar', 'common']);
 	const dispatch = useAppDispatch();
 	const isPDF = Boolean(attachment?.filetype === 'application/pdf' || attachment?.filename?.toLowerCase().endsWith('.pdf'));
-	const isImageOrVideo = Boolean(
-		attachment?.filetype?.startsWith('image/') ||
-			attachment?.filetype?.startsWith('video/') ||
-			attachment?.filename?.match(/\.(jpeg|jpg|png|gif|webp|svg|mp4|mov|webm)$/i)
-	);
+	const isImageOrVideo = isNotificationVisualAttachment(attachment?.filetype, attachment?.filename);
 
 	const isMedia = isPDF || isImageOrVideo;
 

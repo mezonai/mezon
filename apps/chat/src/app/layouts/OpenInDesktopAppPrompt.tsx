@@ -251,7 +251,6 @@ export const OpenInDesktopAppModal = ({ link, onContinueInBrowser }: { link: str
 					</a>
 				) : (
 					<button
-						type="button"
 						disabled={launchState === 'opening'}
 						onClick={handleOpenInApp}
 						className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover disabled:cursor-wait disabled:opacity-60"
@@ -260,7 +259,6 @@ export const OpenInDesktopAppModal = ({ link, onContinueInBrowser }: { link: str
 					</button>
 				)}
 				<button
-					type="button"
 					onClick={onContinueInBrowser}
 					className="w-full mt-3 py-[10px] text-sm font-medium rounded-md bg-button-secondary bg-secondary-button-hover text-theme-primary-active"
 				>

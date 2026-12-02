@@ -455,181 +455,183 @@ const SettingRightUser = ({
 	};
 	return (
 		<>
-			<div className="flex-1 flex z-0 gap-x-8 sbm:flex-row flex-col">
-				<div className="flex-1 ">
-					<div data-e2e={generateE2eId(`user_setting.profile.user_profile.input.display_name`)}>
-						<label htmlFor="inputField" className="font-semibold tracking-wide text-sm">
-							{t('displayName')}
-						</label>
-						<br />
-						<InputField
-							id="inputField"
-							onChange={handleDisplayName}
-							type="text"
-							className="rounded-lg color-text-secondary bg-input-theme w-full px-4 py-2 mt-2 focus:outline-none font-normal text-sm tracking-wide border-theme-primary"
-							placeholder={valueDisplayName || name}
-							value={valueDisplayName}
-							maxLength={32}
-						/>
-					</div>
+			<div className="flex-1 flex flex-col min-w-0 z-0">
+				<div className="flex gap-8 sbm:flex-row flex-col">
+					<div className="flex-1 ">
+						<div data-e2e={generateE2eId(`user_setting.profile.user_profile.input.display_name`)}>
+							<label htmlFor="inputField" className="font-semibold tracking-wide text-sm">
+								{t('displayName')}
+							</label>
+							<br />
+							<InputField
+								id="inputField"
+								onChange={handleDisplayName}
+								type="text"
+								className="rounded-lg color-text-secondary bg-input-theme w-full px-4 py-2 mt-2 focus:outline-none font-normal text-sm tracking-wide border-theme-primary"
+								placeholder={valueDisplayName || name}
+								value={valueDisplayName}
+								maxLength={32}
+							/>
+						</div>
 
-					<div className="mt-8">
-						<p className="font-semibold tracking-wide text-sm">{t('avatar')}</p>
-						<div className="flex mt-[10px] gap-x-5">
-							<label>
-								<div className="font-medium btn-primary btn-primary-hover rounded-lg p-[8px] pr-[10px] pl-[10px] cursor-pointer text-[14px]">
-									{t('changeAvatar')}
+						<div className="mt-8">
+							<p className="font-semibold tracking-wide text-sm">{t('avatar')}</p>
+							<div className="flex mt-[10px] gap-x-5">
+								<label>
+									<div className="font-medium btn-primary btn-primary-hover rounded-lg p-[8px] pr-[10px] pl-[10px] cursor-pointer text-[14px]">
+										{t('changeAvatar')}
+									</div>
+									<input type="file" onChange={(e) => handleFile(e)} className="w-full text-sm  hidden" />
+								</label>
+								<button
+									className="bg-theme-input text-theme-primary-hover bg-secondary-button-hover border-theme-primary  font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+									onClick={handleRemoveButtonClick}
+								>
+									{t('removeAvatar')}
+								</button>
+							</div>
+							<div className="mt-[30px] w-full">
+								<textarea
+									className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${appearanceTheme === 'light' ? 'customScrollLightMode' : ''}`}
+									onChange={(e) => {
+										onchangeAboutUser(e);
+									}}
+									value={editAboutUser}
+									rows={4}
+									maxLength={128}
+									data-e2e={generateE2eId('user_setting.profile.user_profile.input.about_me')}
+								></textarea>
+								<div className="w-full flex justify-end">
+									<span
+										className={`text-${editAboutUser.length > 128 ? '[#EF1515]' : '[#797878]'}`}
+										data-e2e={generateE2eId('user_setting.profile.user_profile.text.about_me_length')}
+									>
+										{editAboutUser.length}/{128}
+									</span>
 								</div>
-								<input type="file" onChange={(e) => handleFile(e)} className="w-full text-sm  hidden" />
-							</label>
-							<button
-								className="bg-theme-input text-theme-primary-hover bg-secondary-button-hover border-theme-primary  font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
-								onClick={handleRemoveButtonClick}
-							>
-								{t('removeAvatar')}
-							</button>
-						</div>
-						<div className="mt-[30px] w-full">
-							<textarea
-								className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${appearanceTheme === 'light' ? 'customScrollLightMode' : ''}`}
-								onChange={(e) => {
-									onchangeAboutUser(e);
-								}}
-								value={editAboutUser}
-								rows={4}
-								maxLength={128}
-								data-e2e={generateE2eId('user_setting.profile.user_profile.input.about_me')}
-							></textarea>
-							<div className="w-full flex justify-end">
-								<span
-									className={`text-${editAboutUser.length > 128 ? '[#EF1515]' : '[#797878]'}`}
-									data-e2e={generateE2eId('user_setting.profile.user_profile.text.about_me_length')}
-								>
-									{editAboutUser.length}/{128}
-								</span>
 							</div>
 						</div>
-					</div>
 
-					<div
-						className="mt-8 flex items-center  bg-theme-input border-theme-primary p-4 rounded-lg justify-between"
-						onContextMenu={handleMouseClick}
-					>
-						<p className="font-semibold tracking-wide text-sm">{t('directMessageIcon')}</p>
-						<div className="flex gap-x-5  text-theme-primary text-theme-primary-hover bg-secondary-button-hover bg-button-secondary rounded-lg border-theme-primary group/mzi">
-							<label
-								htmlFor="logo"
-								className=" relative  font-medium flex items-center w-11 aspect-square justify-center  rounded-lg cursor-pointer text-[14px]"
-							>
-								{logoCustom ? (
-									<img
-										src={createImgproxyUrl(logoCustom, { width: 100, height: 100, resizeType: 'fill-down' })}
-										className="w-11 aspect-square object-cover rounded"
+						<div
+							className="mt-8 flex items-center  bg-theme-input border-theme-primary p-4 rounded-lg justify-between"
+							onContextMenu={handleMouseClick}
+						>
+							<p className="font-semibold tracking-wide text-sm">{t('directMessageIcon')}</p>
+							<div className="flex gap-x-5  text-theme-primary text-theme-primary-hover bg-secondary-button-hover bg-button-secondary rounded-lg border-theme-primary group/mzi">
+								<label
+									htmlFor="logo"
+									className=" relative  font-medium flex items-center w-11 aspect-square justify-center  rounded-lg cursor-pointer text-[14px]"
+								>
+									{logoCustom ? (
+										<img
+											src={createImgproxyUrl(logoCustom, { width: 100, height: 100, resizeType: 'fill-down' })}
+											className="w-11 aspect-square object-cover rounded"
+										/>
+									) : (
+										<MezonIcon
+											icon={MzIcons32.mzPlusCircle}
+											className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
+										/>
+									)}
+
+									<input
+										accept="image/*"
+										type="file"
+										name="logo"
+										id="logo"
+										onChange={handleChangeLogo}
+										className="w-full absolute top-0 left-0 h-full text-sm hidden"
+										data-e2e={generateE2eId('user_setting.profile.user_profile.upload.direct_message_icon_input')}
 									/>
-								) : (
-									<MezonIcon
-										icon={MzIcons32.mzPlusCircle}
-										className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-									/>
-								)}
-
-								<input
-									accept="image/*"
-									type="file"
-									name="logo"
-									id="logo"
-									onChange={handleChangeLogo}
-									className="w-full absolute top-0 left-0 h-full text-sm hidden"
-									data-e2e={generateE2eId('user_setting.profile.user_profile.upload.direct_message_icon_input')}
-								/>
-							</label>
+								</label>
+							</div>
 						</div>
 					</div>
-					<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
-						<h3 className="text-base font-semibold text-theme-primary-active mb-1">{t('proAvatarFrame.title')}</h3>
-						<p className="text-sm text-theme-primary mb-4">{t('proAvatarFrame.description')}</p>
-
-						{!isPro && (
-							<div className="mb-4 rounded-lg border-theme-primary bg-item-theme px-4 py-3 text-sm text-theme-primary">
-								{t('proAvatarFrame.notPro')}
-							</div>
-						)}
-
-						<div className="p-6 mb-4 rounded-lg bg-item-theme border-theme-primary flex items-center justify-center">
-							<ProAvatarFrame isPro={Boolean(sectionPreviewFrameId)} userId="" frameId={sectionPreviewFrameId} animated>
-								<UserFrameAvatar size="lg" avatar={previewAvatar} username={previewUsername} />
-							</ProAvatarFrame>
-						</div>
-
-						<div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-							<UserFrameTile
-								frameValue={USER_FRAME_HIDDEN}
-								label={t('proAvatarFrame.noFrame')}
-								selected={draftFrame === USER_FRAME_HIDDEN}
-								disabled={!canSelectFallback}
-								avatar={previewAvatar}
-								username={previewUsername}
-								onSelect={handleSelectFrame}
-							/>
-							<UserFrameTile
-								frameId={autoFrameId}
-								frameValue={USER_FRAME_AUTO}
-								label={t('proAvatarFrame.automatic')}
-								selected={draftFrame === USER_FRAME_AUTO}
-								disabled={!canSelectFallback}
-								avatar={previewAvatar}
-								username={previewUsername}
-								onSelect={handleSelectFrame}
-							/>
-							{AVATAR_FRAMES.map((frameId, idx) => (
-								<UserFrameTile
-									key={frameId}
-									frameId={frameId}
-									frameValue={idx + 1}
-									selected={draftFrame === idx + 1}
-									disabled={!isPro}
-									avatar={previewAvatar}
-									username={previewUsername}
-									onSelect={handleSelectFrame}
-								/>
-							))}
-						</div>
-
-						{hasFrameChanges && (
-							<div className="mt-4 flex items-center justify-end gap-3">
-								<button
-									type="button"
-									disabled={isSavingFrame}
-									onClick={handleResetFrame}
-									className="rounded-[4px] px-3 py-1.5 hover:underline text-sm disabled:opacity-50"
-								>
-									{t('reset')}
-								</button>
-								<button
-									type="button"
-									disabled={isSavingFrame}
-									onClick={handleSaveFrame}
-									className="btn-primary btn-primary-hover rounded-lg px-3 py-1.5 text-nowrap text-sm disabled:opacity-50"
-								>
-									{t('saveChanges')}
-								</button>
-							</div>
-						)}
-					</div>
-					<div className="mt-8">
-						<div className="flex mt-[10px] gap-x-5">
-							<button
-								className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
-								onClick={handleOpenModalDeleteAcc}
-							>
-								{tAccount('deleteAccount')}
-							</button>
-						</div>
+					<div className="flex-1 flex flex-col gap-2 relative">
+						<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
+						<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} />
 					</div>
 				</div>
-				<div className="flex-1 flex flex-col gap-2 relative">
-					<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
-					<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} />
+				<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
+					<h3 className="text-base font-semibold text-theme-primary-active mb-1">{t('proAvatarFrame.title')}</h3>
+					<p className="text-sm text-theme-primary mb-4">{t('proAvatarFrame.description')}</p>
+
+					{!isPro && (
+						<div className="mb-4 rounded-lg border-theme-primary bg-item-theme px-4 py-3 text-sm text-theme-primary">
+							{t('proAvatarFrame.notPro')}
+						</div>
+					)}
+
+					<div className="p-6 mb-4 rounded-lg bg-item-theme border-theme-primary flex items-center justify-center">
+						<ProAvatarFrame isPro={Boolean(sectionPreviewFrameId)} userId="" frameId={sectionPreviewFrameId} animated>
+							<UserFrameAvatar size="lg" avatar={previewAvatar} username={previewUsername} />
+						</ProAvatarFrame>
+					</div>
+
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-3">
+						<UserFrameTile
+							frameValue={USER_FRAME_HIDDEN}
+							label={t('proAvatarFrame.noFrame')}
+							selected={draftFrame === USER_FRAME_HIDDEN}
+							disabled={!canSelectFallback}
+							avatar={previewAvatar}
+							username={previewUsername}
+							onSelect={handleSelectFrame}
+						/>
+						<UserFrameTile
+							frameId={autoFrameId}
+							frameValue={USER_FRAME_AUTO}
+							label={t('proAvatarFrame.automatic')}
+							selected={draftFrame === USER_FRAME_AUTO}
+							disabled={!canSelectFallback}
+							avatar={previewAvatar}
+							username={previewUsername}
+							onSelect={handleSelectFrame}
+						/>
+						{AVATAR_FRAMES.map((frameId, idx) => (
+							<UserFrameTile
+								key={frameId}
+								frameId={frameId}
+								frameValue={idx + 1}
+								selected={draftFrame === idx + 1}
+								disabled={!isPro}
+								avatar={previewAvatar}
+								username={previewUsername}
+								onSelect={handleSelectFrame}
+							/>
+						))}
+					</div>
+
+					{hasFrameChanges && (
+						<div className="mt-4 flex items-center justify-end gap-3">
+							<button
+								type="button"
+								disabled={isSavingFrame}
+								onClick={handleResetFrame}
+								className="rounded-[4px] px-3 py-1.5 hover:underline text-sm disabled:opacity-50"
+							>
+								{t('reset')}
+							</button>
+							<button
+								type="button"
+								disabled={isSavingFrame}
+								onClick={handleSaveFrame}
+								className="btn-primary btn-primary-hover rounded-lg px-3 py-1.5 text-nowrap text-sm disabled:opacity-50"
+							>
+								{t('saveChanges')}
+							</button>
+						</div>
+					)}
+				</div>
+				<div className="mt-8">
+					<div className="flex mt-[10px] gap-x-5">
+						<button
+							className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							onClick={handleOpenModalDeleteAcc}
+						>
+							{tAccount('deleteAccount')}
+						</button>
+					</div>
 				</div>
 			</div>
 			{(urlImage !== avatar && flags) ||

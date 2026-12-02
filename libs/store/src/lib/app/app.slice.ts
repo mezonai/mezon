@@ -6,7 +6,6 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
@@ -280,7 +279,6 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		const fetchClansPromise = thunkAPI.dispatch(clansActions.fetchClans({}));
-		thunkAPI.dispatch(listChannelsByUserActions.fetchListChannelsByUser({}));
 
 		if (isClanView && currentClanId) {
 			await yieldToMain();
