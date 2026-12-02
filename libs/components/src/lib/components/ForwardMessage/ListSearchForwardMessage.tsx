@@ -13,18 +13,23 @@ type ListSearchForwardMessageProps = {
 	searchText: string;
 	selectedObjectIdSends: any[];
 	handleToggle: (id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => void;
+	keepOrder?: boolean;
 };
 
 const ListSearchForwardMessage = (props: ListSearchForwardMessageProps) => {
-	const { listSearch, searchText, selectedObjectIdSends, handleToggle } = props;
+	const { listSearch, searchText, selectedObjectIdSends, handleToggle, keepOrder } = props;
 
 	const filteredList = useMemo(() => filterListByName(listSearch, searchText, false), [listSearch, searchText]);
-	const sortedList = useMemo(() => sortFilteredList(filteredList, searchText, false), [filteredList, searchText]);
+	const sortedList = useMemo(
+		() => (keepOrder ? filteredList : sortFilteredList(filteredList, searchText, false)),
+		[filteredList, searchText, keepOrder]
+	);
 	const visibleList = useMemo(() => {
+		if (keepOrder) return sortedList;
 		let local = 0;
 		let searched = 0;
 		return sortedList.filter((item) => (item.isSearchedOnServer ? ++searched : ++local) <= MAX_ROWS_PER_SOURCE);
-	}, [sortedList]);
+	}, [sortedList, keepOrder]);
 
 	const onToggleChannel = useCallback(
 		(id: string, type: number, isPublic: boolean, clanId: string, channelLabel: string) => {
