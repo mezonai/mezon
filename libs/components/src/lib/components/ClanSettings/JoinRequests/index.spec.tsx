@@ -5,6 +5,8 @@ import JoinRequests from './index';
 type NodeProps = {
 	type?: string;
 	name?: string;
+	className?: string;
+	children?: unknown;
 	checked?: boolean;
 	disabled?: boolean;
 	onChange?: () => void;
@@ -28,6 +30,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockClan: Record<string, unknown> | null = null;
+let mockIsCommunityEnabled = false;
 const mockDispatch = jest.fn<(action: { type?: string }) => unknown>();
 const mockUpdateClan = jest.fn((payload: unknown) => ({ type: 'clans/updateClans', payload }));
 const mockListJoinPending = jest.fn((payload: unknown) => ({ type: 'clans/listJoinPending', payload }));
@@ -45,6 +48,7 @@ jest.mock(
 			reviewJoinPending: (payload: unknown) => mockReviewJoinPending(payload)
 		},
 		selectCurrentClan: () => mockClan,
+		selectIsCommunityEnabled: () => mockIsCommunityEnabled,
 		toastActions: {
 			addToast: (payload: unknown) => mockAddToast(payload)
 		},
@@ -56,7 +60,7 @@ jest.mock(
 jest.mock(
 	'react-redux',
 	() => ({
-		useSelector: (selector: () => unknown) => selector()
+		useSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
 );
@@ -105,6 +109,7 @@ describe('JoinRequests join mode save bar', () => {
 
 	beforeEach(() => {
 		updateShouldReject = false;
+		mockIsCommunityEnabled = false;
 		mockClan = {
 			clan_id: 'clan-1',
 			clan_name: 'Test Clan',
@@ -233,6 +238,34 @@ describe('JoinRequests join mode save bar', () => {
 		expect(r.root.findAllByType(MockModalSaveChanges)).toHaveLength(1);
 
 		errorSpy.mockRestore();
+		r.unmount();
+	});
+
+	it('renders community note with mezon-desktop #f0b232 border and text when clan is a community clan', async () => {
+		mockClan = { ...mockClan, is_community: true };
+		const r = await renderJoinRequests();
+		const note = r.root.findAllByType('p').find((node) => node.props.children === 'joinMode.communityNote');
+		expect(note).toBeDefined();
+		expect(note?.props.className).toContain('border-[#f0b232]');
+		expect(note?.props.className).toContain('text-[#f0b232]');
+		r.unmount();
+	});
+
+	it('renders community note with #f0b232 when community store marks the clan as community', async () => {
+		mockIsCommunityEnabled = true;
+		const r = await renderJoinRequests();
+		const note = r.root.findAllByType('p').find((node) => node.props.children === 'joinMode.communityNote');
+		expect(note).toBeDefined();
+		expect(note?.props.className).toContain('border-[#f0b232]');
+		expect(note?.props.className).toContain('text-[#f0b232]');
+		r.unmount();
+	});
+
+	it('renders community note as plain secondary text when clan is not a community clan', async () => {
+		const r = await renderJoinRequests();
+		const note = r.root.findAllByType('p').find((node) => node.props.children === 'joinMode.communityNote');
+		expect(note).toBeDefined();
+		expect(note?.props.className).toBe('text-xs text-theme-primary');
 		r.unmount();
 	});
 });

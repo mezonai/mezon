@@ -1,5 +1,13 @@
-import type { JoinPendingItem } from '@mezon/store';
-import { CLAN_JOIN_MODE_INSTANT, CLAN_JOIN_MODE_REQUEST_APPROVAL, clansActions, selectCurrentClan, toastActions, useAppDispatch } from '@mezon/store';
+import type { JoinPendingItem, RootState } from '@mezon/store';
+import {
+	CLAN_JOIN_MODE_INSTANT,
+	CLAN_JOIN_MODE_REQUEST_APPROVAL,
+	clansActions,
+	selectCurrentClan,
+	selectIsCommunityEnabled,
+	toastActions,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons48 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -24,7 +32,8 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const [joinMode, setJoinMode] = useState<number>(persistedJoinMode);
 	const [savedJoinMode, setSavedJoinMode] = useState<number>(persistedJoinMode);
 	const [savingJoinMode, setSavingJoinMode] = useState<boolean>(false);
-	const isCommunity = Boolean(currentClan?.is_community);
+	const isCommunityFromStore = useSelector((state: RootState) => (currentClanId ? selectIsCommunityEnabled(state, currentClanId) : false));
+	const isCommunity = Boolean(currentClan?.is_community || isCommunityFromStore);
 	const hasJoinModeChanges = joinMode !== savedJoinMode;
 	const [items, setItems] = useState<JoinPendingItem[]>([]);
 	const [cursor, setCursor] = useState<string>('');
@@ -212,9 +221,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 				</div>
 				<p
 					className={
-						isCommunity
-							? 'text-xs rounded-md px-3 py-2 border border-amber-500/40 bg-amber-500/10 text-amber-500'
-							: 'text-xs text-theme-primary opacity-75'
+						isCommunity ? 'text-xs rounded-md px-[10px] py-2 border border-[#f0b232] text-[#f0b232]' : 'text-xs text-theme-primary'
 					}
 				>
 					{t('joinMode.communityNote')}
