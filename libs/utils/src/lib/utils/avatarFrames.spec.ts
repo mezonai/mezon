@@ -56,6 +56,17 @@ describe('avatarFrames', () => {
 		expect(avatarFrameUrl('edu_2', true)).toBe('/assets/images/avatar-frames/edu_2.webp');
 	});
 
+	it('serves frame urls under the /chat base in a production build', () => {
+		const previous = process.env.NODE_ENV;
+		process.env.NODE_ENV = 'production';
+		try {
+			expect(avatarFrameUrl('edu_2', false)).toBe('/chat/assets/images/avatar-frames/edu_2.png');
+			expect(avatarFrameUrl('edu_2', true)).toBe('/chat/assets/images/avatar-frames/edu_2.webp');
+		} finally {
+			process.env.NODE_ENV = previous;
+		}
+	});
+
 	it.each([
 		[false, 5, undefined],
 		[true, 0, undefined],

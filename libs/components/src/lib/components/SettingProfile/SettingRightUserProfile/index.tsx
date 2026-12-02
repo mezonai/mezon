@@ -561,7 +561,7 @@ const SettingRightUser = ({
 							</ProAvatarFrame>
 						</div>
 
-						<div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+						<div className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-3">
 							<UserFrameTile
 								frameValue={USER_FRAME_HIDDEN}
 								label={t('proAvatarFrame.noFrame')}
