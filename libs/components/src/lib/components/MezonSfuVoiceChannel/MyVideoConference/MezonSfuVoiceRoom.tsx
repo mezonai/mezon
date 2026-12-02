@@ -70,7 +70,7 @@ import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
-import { MezonNsAudioPipeline } from './Media/mezonNs/MezonNsAudioPipeline';
+import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
 import { ScreenShareFocusContext, SfuScreenShareTile } from './ParticipantTile/SfuScreenShareTile';
@@ -247,6 +247,14 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 		const lastLoudAtMap = new Map<string, number>();
 
 		const ctx = audioContext;
+		const resumeAudioContext = () => {
+			if (ctx.state === 'suspended') {
+				void ctx.resume().catch(() => undefined);
+			}
+		};
+		resumeAudioContext();
+		window.addEventListener('pointerdown', resumeAudioContext);
+		window.addEventListener('keydown', resumeAudioContext);
 		targetMap.forEach((item, id) => {
 			if (!item.enabled) return;
 			try {
@@ -320,6 +328,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 
 		return () => {
 			cancelAnimationFrame(frameId);
+			window.removeEventListener('pointerdown', resumeAudioContext);
+			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
 				try {
 					node.source.disconnect();
@@ -1289,7 +1299,10 @@ export function MezonSfuVoiceRoom({
 			if (noiseSuppressionEnabledRef.current) {
 				dispatch(
 					toastActions.addToast({
-						message: 'Noise suppression could not start. Standard noise suppression is used instead.',
+						message:
+							cause instanceof MezonNsUnsupportedError
+								? 'Mezon noise suppression is not supported by this browser version. Please update your browser. Standard noise suppression is used instead.'
+								: 'Noise suppression could not start. Standard noise suppression is used instead.',
 						type: 'warning',
 						autoClose: 5000
 					})

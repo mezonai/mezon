@@ -55,8 +55,32 @@
 		"processing": "Wird verarbeitet...",
 		"invitePeople": "Leute einladen",
 		"clanSettings": "Clan-Einstellungen",
+		"clanBenefits": "Pro-Plan aktivieren",
 		"notificationSettings": "Benachrichtigungseinstellungen",
 		"showEmptyCategories": "Leere Kategorien anzeigen",
 		"leaveClan": "Clan verlassen"
+	},
+	"proPlanConfirm": {
+		"title": "Clan-Pro-Kauf bestätigen",
+		"message": "Clan Pro für {{clanName}} für {{price}} Token pro Jahr aktivieren?",
+		"yourClan": "deinen Clan",
+		"confirmButton": "Kauf bestätigen",
+		"processing": "Kauf wird verarbeitet…",
+		"purchaseUnavailable": "Käufe sind erst verfügbar, wenn eine Empfänger-Benutzer-ID konfiguriert ist.",
+		"purchaseSubmitted": "Clan-Pro-Zahlung übermittelt.",
+		"couponTitle": "Clan-Pro-Gutschein bestätigen",
+		"couponMessage": "Möchtest du Clan Pro für {{clanName}} wirklich mit diesem Gutschein aktivieren?",
+		"couponConfirmButton": "Clan Pro aktivieren",
+		"couponProcessing": "Gutschein wird angewendet…",
+		"couponApplied": "Gutschein erfolgreich angewendet.",
+		"couponFailed": "Dieser Gutschein konnte nicht angewendet werden.",
+		"couponNotFound": "Dieser Gutschein wurde nicht gefunden.",
+		"couponExpiredOrWrongPlan": "Dieser Gutschein ist abgelaufen oder für diesen Plan nicht gültig.",
+		"couponAlreadyUsed": "Dieser Gutschein wurde bereits verwendet.",
+		"couponNotClanOwner": "Nur der Clan-Besitzer kann diesen Gutschein einlösen.",
+		"userCouponTitle": "User-Pro-Gutschein bestätigen",
+		"userCouponMessage": "Möchtest du User Pro für {{userName}} wirklich mit diesem Gutschein aktivieren?",
+		"userCouponConfirmButton": "User Pro aktivieren",
+		"yourAccount": "dein Konto"
 	}
 }

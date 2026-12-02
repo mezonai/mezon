@@ -562,7 +562,20 @@
 		"title": "Mở liên kết này bằng ứng dụng Mezon trên máy tính?",
 		"open": "Mở ứng dụng",
 		"dismiss": "Đóng",
-		"continueInBrowser": "Tiếp tục trên trình duyệt"
+		"continueInBrowser": "Tiếp tục trên trình duyệt",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không tìm thấy ứng dụng Mezon trên máy tính. Hãy tải về hoặc tiếp tục trên trình duyệt.",
+		"dontHaveApp": "Chưa có ứng dụng?",
+		"download": "Tải Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Tham gia cuộc họp này bằng ứng dụng Mezon",
+		"description": "Trên điện thoại, cuộc họp chỉ khả dụng trong ứng dụng Mezon.",
+		"open": "Mở ứng dụng",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không mở được ứng dụng Mezon. Nếu chưa cài, hãy tải về. Nếu đã cài, hãy cập nhật lên bản mới nhất rồi nhấn Mở ứng dụng lần nữa.",
+		"dontHaveApp": "Chưa có ứng dụng?",
+		"download": "Tải Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Đang chờ được chấp nhận...",

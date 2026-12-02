@@ -705,6 +705,35 @@ export const listClanBadgeCount = createAsyncThunk<any, void>('clans/listClanBad
 	}
 });
 
+export const serverClanBadgeDelta = (server: number | null, current: number, localFloor: number): number => {
+	if (server === null) return 0;
+	const target = Math.max(server, localFloor, 0);
+	return target < current ? target - current : 0;
+};
+
+export const syncClanBadgeFromServer = createAsyncThunk<number | null, { clanId: string }>(
+	'clans/syncClanBadgeFromServer',
+	async ({ clanId }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await fetchDataWithSocketFallback(
+				mezon,
+				{
+					api_name: 'ListClanBadgeCount'
+				},
+				(session) => mezon.client.listClanBadgeCount(session),
+				'clan_badge_count'
+			);
+
+			const item = response?.list_badge?.find((entry) => entry.clan_id === clanId);
+			return item ? Math.max(0, item.badge ?? 0) : null;
+		} catch (error) {
+			captureSentryError(error, 'clans/syncClanBadgeFromServer');
+			return null;
+		}
+	}
+);
+
 export const updateHasUnreadBasedOnChannels = createAsyncThunk<{ clanId: string; hasUnread: boolean }, { clanId: string }>(
 	'clans/updateHasUnreadBasedOnChannels',
 	async ({ clanId }, thunkAPI) => {
@@ -909,7 +938,8 @@ export const clansSlice = createSlice({
 					short_url: rawData.short_url ?? currentClanData?.short_url,
 					hashtags: rawData.hashtags ?? currentClanData?.hashtags,
 					join_mode: dataUpdate.join_mode ?? currentClanData?.join_mode,
-					direct_voice_access: dataUpdate.direct_voice_access ?? currentClanData?.direct_voice_access
+					direct_voice_access: dataUpdate.direct_voice_access ?? currentClanData?.direct_voice_access,
+					frame: dataUpdate.frame ?? currentClanData?.frame
 				}
 			});
 		},
@@ -966,6 +996,15 @@ export const clansSlice = createSlice({
 		builder.addCase(deleteClan.rejected, (state: ClansState, action) => {
 			state.loadingStatus = 'error';
 			state.error = action.error.message;
+		});
+		builder.addCase(updateClan.fulfilled, (state: ClansState, action) => {
+			const { clan_id, request } = action.meta.arg;
+			if (request.frame !== undefined) {
+				clansAdapter.updateOne(state, {
+					id: clan_id,
+					changes: { frame: request.frame }
+				});
+			}
 		});
 		builder.addCase(transferClan.fulfilled, (state: ClansState, action) => {
 			if (!action.payload) return;
@@ -1057,6 +1096,7 @@ export const clansActions = {
 	buyClanProPlan,
 	updateHasUnreadBasedOnChannels,
 	listClanBadgeCount,
+	syncClanBadgeFromServer,
 	listChannelBadgeCount,
 	applyCouponPro
 };

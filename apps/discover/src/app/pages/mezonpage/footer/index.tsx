@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
 import { Link } from 'react-router-dom';
+import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
 
 const APPLE_LOGO_PATH =
 	'M22.5,18c0-3,2.4-4.5,2.5-4.6c-1.4-2.1-3.6-2.4-4.4-2.4c-1.9-0.2-3.8,1.1-4.8,1.1c-1,0-2.5-1.1-4.1-1.1 c-2.1,0-4,1.2-5,3c-2.1,3.6-0.5,8.9,1.5,11.8c1,1.4,2.2,3,3.7,2.9c1.5-0.1,2-1,3.8-1c1.8,0,2.3,1,3.8,1c1.6,0,2.6-1.4,3.6-2.9 c1.2-1.7,1.7-3.4,1.7-3.5C24.8,22.3,22.5,21.5,22.5,18z M18.9,10.2c0.8-1,1.4-2.4,1.2-3.8c-1.2,0.1-2.6,0.8-3.5,1.9 c-0.8,0.9-1.4,2.3-1.2,3.7C16.6,12.1,18,11.3,18.9,10.2z';
@@ -59,7 +60,7 @@ const DesktopIcons = {
 };
 
 interface FooterProps {
-	downloadUrl: string;
+	downloadUrl: string | undefined;
 }
 
 /**
@@ -122,6 +123,7 @@ const OrbitBeamWrapper = ({
 };
 
 const Footer = ({ downloadUrl }: FooterProps) => {
+	const { downloadUrl: resolvedDownloadUrl, onDownloadClick } = useDesktopDownload();
 	const { t } = useTranslation('homepage');
 	const platform = getPlatform();
 	const [isOpen, setIsOpen] = useState(false);
@@ -378,10 +380,13 @@ const Footer = ({ downloadUrl }: FooterProps) => {
 										) : platform === Platform.LINUX ? (
 											<a
 												className="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl transition-all group"
-												href={downloadUrl}
+												href={downloadUrl ?? resolvedDownloadUrl}
 												target="_blank"
 												rel="noreferrer"
-												onClick={() => trackFooterDownloadEvent('Linux', 'DEB Package')}
+												onClick={(event) => {
+													onDownloadClick(event);
+													trackFooterDownloadEvent('Linux', 'DEB Package');
+												}}
 											>
 												<div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center text-green-400 group-hover:scale-110 transition-transform">
 													<DesktopIcons.Linux className="w-6 h-6" />

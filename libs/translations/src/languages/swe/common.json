@@ -562,7 +562,20 @@
 		"title": "Öppna länken i Mezons skrivbordsapp?",
 		"open": "Öppna appen",
 		"dismiss": "Stäng",
-		"continueInBrowser": "Fortsätt i webbläsaren"
+		"continueInBrowser": "Fortsätt i webbläsaren",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Mezons skrivbordsapp hittades inte. Ladda ner den eller fortsätt i webbläsaren.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Gå med i mötet i Mezon-appen",
+		"description": "På mobilen är möten bara tillgängliga i Mezon-appen.",
+		"open": "Öppna appen",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Det gick inte att öppna Mezon-appen. Om du inte har appen än, ladda ner den. Om du redan har den, uppdatera den till den senaste versionen och tryck sedan på ”Öppna appen” igen.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

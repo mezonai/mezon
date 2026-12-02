@@ -562,7 +562,20 @@
 		"title": "Otworzyć ten link w aplikacji Mezon na komputer?",
 		"open": "Otwórz aplikację",
 		"dismiss": "Zamknij",
-		"continueInBrowser": "Kontynuuj w przeglądarce"
+		"continueInBrowser": "Kontynuuj w przeglądarce",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie wykryto aplikacji Mezon na komputer. Pobierz ją lub kontynuuj w przeglądarce.",
+		"dontHaveApp": "Nie masz aplikacji?",
+		"download": "Pobierz Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Dołącz do tego spotkania w aplikacji Mezon",
+		"description": "Na urządzeniach mobilnych spotkania są dostępne tylko w aplikacji Mezon.",
+		"open": "Otwórz aplikację",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie udało się otworzyć aplikacji Mezon. Jeśli jej nie masz, pobierz ją. Jeśli już ją masz, zaktualizuj ją do najnowszej wersji i ponownie stuknij „Otwórz aplikację”.",
+		"dontHaveApp": "Nie masz aplikacji?",
+		"download": "Pobierz Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

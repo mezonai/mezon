@@ -562,7 +562,20 @@
 		"title": "¿Abrir este enlace en la aplicación de escritorio de Mezon?",
 		"open": "Abrir app",
 		"dismiss": "Cerrar",
-		"continueInBrowser": "Continuar en el navegador"
+		"continueInBrowser": "Continuar en el navegador",
+		"opening": "Abriendo app...",
+		"notInstalled": "No se detectó la aplicación de escritorio de Mezon. Descárgala o continúa en el navegador.",
+		"dontHaveApp": "¿No tienes la app?",
+		"download": "Descargar Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Únete a esta reunión en la app de Mezon",
+		"description": "En el móvil, las reuniones solo están disponibles en la app de Mezon.",
+		"open": "Abrir app",
+		"opening": "Abriendo app...",
+		"notInstalled": "No se pudo abrir la app de Mezon. Si aún no la tienes, descárgala. Si ya la tienes, actualízala a la última versión y vuelve a tocar «Abrir app».",
+		"dontHaveApp": "¿No tienes la app?",
+		"download": "Descargar Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

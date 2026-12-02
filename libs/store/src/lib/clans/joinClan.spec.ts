@@ -6,6 +6,7 @@ const mockFetchChannels = jest.fn();
 const mockJoinClanChat = jest.fn();
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/translations', () => ({ __esModule: true, default: { t: (k: string) => k }, t: (k: string) => k }), { virtual: true });
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	FOR_1_HOUR_SEC: 3600,

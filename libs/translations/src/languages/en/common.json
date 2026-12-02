@@ -562,7 +562,20 @@
 		"title": "Open this link in the Mezon desktop app?",
 		"open": "Open app",
 		"dismiss": "Close",
-		"continueInBrowser": "Continue in browser"
+		"continueInBrowser": "Continue in browser",
+		"opening": "Opening app...",
+		"notInstalled": "Mezon desktop app wasn't detected. Download it or continue in browser.",
+		"dontHaveApp": "Don't have the app?",
+		"download": "Download Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Join this meeting in the Mezon app",
+		"description": "On mobile, meetings are only available in the Mezon app.",
+		"open": "Open app",
+		"opening": "Opening app...",
+		"notInstalled": "Couldn't open the Mezon app. If you don't have it yet, download it. If you do, update it to the latest version, then tap Open app again.",
+		"dontHaveApp": "Don't have the app?",
+		"download": "Download Mezon"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

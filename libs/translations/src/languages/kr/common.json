@@ -562,7 +562,20 @@
 		"title": "이 링크를 Mezon 데스크톱 앱에서 여시겠습니까?",
 		"open": "앱 열기",
 		"dismiss": "닫기",
-		"continueInBrowser": "브라우저에서 계속"
+		"continueInBrowser": "브라우저에서 계속",
+		"opening": "앱 여는 중...",
+		"notInstalled": "Mezon 데스크톱 앱이 감지되지 않았습니다. 앱을 다운로드하거나 브라우저에서 계속하세요.",
+		"dontHaveApp": "앱이 없으신가요?",
+		"download": "Mezon 다운로드"
+	},
+	"openInMobileApp": {
+		"title": "Mezon 앱에서 이 회의에 참여하세요",
+		"description": "모바일에서는 Mezon 앱에서만 회의에 참여할 수 있습니다.",
+		"open": "앱 열기",
+		"opening": "앱 여는 중...",
+		"notInstalled": "Mezon 앱을 열 수 없습니다. 앱이 없다면 다운로드하세요. 이미 설치되어 있다면 최신 버전으로 업데이트한 후 '앱 열기'를 다시 누르세요.",
+		"dontHaveApp": "앱이 없으신가요?",
+		"download": "Mezon 다운로드"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
