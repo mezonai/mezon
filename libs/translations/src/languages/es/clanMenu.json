@@ -1,62 +1,86 @@
 {
-    "menu": {
-        "watchMenu": {
-            "title": "",
-            "markAsRead": "Marcar como leído",
-            "browseChannels": "Explorar Canales"
-        },
-        "organizationMenu": {
-            "title": "",
-            "createChannel": "Crear Canal",
-            "createCategory": "Crear Categoría",
-            "createEvent": "Crear Evento"
-        },
-        "optionsMenu": {
-            "title": "",
-            "editServerProfile": "Editar Perfil del Clan",
-            "showAllChannels": "Mostrar Todos los Canales",
-            "hideMutedChannels": "Ocultar Canales Silenciados",
-            "allowDirectMessage": "Permitir Mensaje Directo",
-            "allowMessageRequest": "Permitir Solicitud de Mensaje",
-            "reportServer": "Informar Clan",
-            "leaveServer": "Salir del Clan",
-            "deleteClan": "Eliminar Clan",
-            "auditLog": "Registro de Auditoría"
-        },
-        "optionShowEmptyCategories": {
-            "title": "Mostrar Categorías Vacías",
-            "show": "Mostrar",
-            "hide": "Ocultar"
-        },
-        "devMode": {
-            "title": "Modo Desarrollo",
-            "copyServerID": "Copiar ID del Clan",
-            "serverIDCopied": "ID del Clan copiado"
-        }
-    },
-    "actions": {
-        "boot": "Boots",
-        "invite": "Invitar",
-        "notifications": "Notificaciones",
-        "settings": "Configuración"
-    },
-    "info": {
-        "online": "En línea",
-        "members": "Miembros"
-    },
-    "common": {
-        "search": "Buscar",
-        "community": "Comunidad",
-        "searchMembers": "Buscar Miembros"
-    },
-    "modalPanel": {
-        "createCategory": "Crear Categoría",
-        "markAsRead": "Marcar como leído",
-        "processing": "Procesando...",
-        "invitePeople": "Invitar Personas",
-        "clanSettings": "Configuración del Clan",
-        "notificationSettings": "Configuración de Notificaciones",
-        "showEmptyCategories": "Mostrar Categorías Vacías",
-        "leaveClan": "Salir del Clan"
-    }
+	"menu": {
+		"watchMenu": {
+			"title": "",
+			"markAsRead": "Marcar como leído",
+			"browseChannels": "Explorar Canales"
+		},
+		"organizationMenu": {
+			"title": "",
+			"createChannel": "Crear Canal",
+			"createCategory": "Crear Categoría",
+			"createEvent": "Crear Evento"
+		},
+		"optionsMenu": {
+			"title": "",
+			"editServerProfile": "Editar Perfil del Clan",
+			"showAllChannels": "Mostrar Todos los Canales",
+			"hideMutedChannels": "Ocultar Canales Silenciados",
+			"allowDirectMessage": "Permitir Mensaje Directo",
+			"allowMessageRequest": "Permitir Solicitud de Mensaje",
+			"reportServer": "Informar Clan",
+			"leaveServer": "Salir del Clan",
+			"deleteClan": "Eliminar Clan",
+			"auditLog": "Registro de Auditoría"
+		},
+		"optionShowEmptyCategories": {
+			"title": "Mostrar Categorías Vacías",
+			"show": "Mostrar",
+			"hide": "Ocultar"
+		},
+		"devMode": {
+			"title": "Modo Desarrollo",
+			"copyServerID": "Copiar ID del Clan",
+			"serverIDCopied": "ID del Clan copiado"
+		}
+	},
+	"actions": {
+		"boot": "Boots",
+		"invite": "Invitar",
+		"notifications": "Notificaciones",
+		"settings": "Configuración"
+	},
+	"info": {
+		"online": "En línea",
+		"members": "Miembros"
+	},
+	"common": {
+		"search": "Buscar",
+		"community": "Comunidad",
+		"searchMembers": "Buscar Miembros"
+	},
+	"modalPanel": {
+		"createCategory": "Crear Categoría",
+		"markAsRead": "Marcar como leído",
+		"processing": "Procesando...",
+		"invitePeople": "Invitar Personas",
+		"clanSettings": "Configuración del Clan",
+		"clanBenefits": "Activar el plan Pro",
+		"notificationSettings": "Configuración de Notificaciones",
+		"showEmptyCategories": "Mostrar Categorías Vacías",
+		"leaveClan": "Salir del Clan"
+	},
+	"proPlanConfirm": {
+		"title": "Confirmar la compra de Clan Pro",
+		"message": "¿Activar Clan Pro para {{clanName}} por {{price}} tokens al año?",
+		"yourClan": "tu clan",
+		"confirmButton": "Confirmar compra",
+		"processing": "Procesando la compra…",
+		"purchaseUnavailable": "Las compras no están disponibles hasta que se configure el ID del usuario destinatario.",
+		"purchaseSubmitted": "Pago de Clan Pro enviado.",
+		"couponTitle": "Confirmar el cupón de Clan Pro",
+		"couponMessage": "¿Seguro que quieres activar Clan Pro para {{clanName}} con este cupón?",
+		"couponConfirmButton": "Activar Clan Pro",
+		"couponProcessing": "Aplicando el cupón…",
+		"couponApplied": "Cupón aplicado correctamente.",
+		"couponFailed": "No se pudo aplicar este cupón.",
+		"couponNotFound": "No se encontró este cupón.",
+		"couponExpiredOrWrongPlan": "Este cupón ha caducado o no es válido para este plan.",
+		"couponAlreadyUsed": "Este cupón ya se ha utilizado.",
+		"couponNotClanOwner": "Solo el propietario del clan puede canjear este cupón.",
+		"userCouponTitle": "Confirmar el cupón de User Pro",
+		"userCouponMessage": "¿Seguro que quieres activar User Pro para {{userName}} con este cupón?",
+		"userCouponConfirmButton": "Activar User Pro",
+		"yourAccount": "tu cuenta"
+	}
 }

@@ -55,8 +55,32 @@
 		"processing": "Przetwarzanie...",
 		"invitePeople": "Zaproś ludzi",
 		"clanSettings": "Ustawienia Clanu",
+		"clanBenefits": "Włącz plan Pro",
 		"notificationSettings": "Ustawienia powiadomień",
 		"showEmptyCategories": "Pokaż puste kategorie",
 		"leaveClan": "Opuść Clan"
+	},
+	"proPlanConfirm": {
+		"title": "Potwierdź zakup Clan Pro",
+		"message": "Włączyć Clan Pro dla {{clanName}} za {{price}} tokenów rocznie?",
+		"yourClan": "Twojego klanu",
+		"confirmButton": "Potwierdź zakup",
+		"processing": "Przetwarzanie zakupu…",
+		"purchaseUnavailable": "Zakupy są niedostępne, dopóki nie zostanie skonfigurowany identyfikator użytkownika odbiorcy.",
+		"purchaseSubmitted": "Płatność za Clan Pro została wysłana.",
+		"couponTitle": "Potwierdź kupon Clan Pro",
+		"couponMessage": "Czy na pewno chcesz włączyć Clan Pro dla {{clanName}} za pomocą tego kuponu?",
+		"couponConfirmButton": "Włącz Clan Pro",
+		"couponProcessing": "Realizowanie kuponu…",
+		"couponApplied": "Kupon został zrealizowany.",
+		"couponFailed": "Nie udało się zrealizować tego kuponu.",
+		"couponNotFound": "Nie znaleziono tego kuponu.",
+		"couponExpiredOrWrongPlan": "Ten kupon wygasł lub nie jest ważny dla tego planu.",
+		"couponAlreadyUsed": "Ten kupon został już wykorzystany.",
+		"couponNotClanOwner": "Tylko właściciel klanu może zrealizować ten kupon.",
+		"userCouponTitle": "Potwierdź kupon User Pro",
+		"userCouponMessage": "Czy na pewno chcesz włączyć User Pro dla {{userName}} za pomocą tego kuponu?",
+		"userCouponConfirmButton": "Włącz User Pro",
+		"yourAccount": "Twojego konta"
 	}
 }
