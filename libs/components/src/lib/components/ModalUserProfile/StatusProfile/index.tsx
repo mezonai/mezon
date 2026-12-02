@@ -114,18 +114,24 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				couponPlans={['user']}
 				onConfirmPlan={handleBuyUserProPlan}
 				onApplyCoupon={handleApplyUserProCoupon}
-				getConfirmation={(_plan, action) => ({
-					title: t(action === 'coupon' ? 'statusProfile.userProPlan.couponTitle' : 'statusProfile.userProPlan.confirmTitle'),
-					message: t(action === 'coupon' ? 'statusProfile.userProPlan.couponMessage' : 'statusProfile.userProPlan.confirmMessage', {
-						price: new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE),
-						userName: userProfile?.user?.username || t('statusProfile.userProPlan.yourAccount')
-					}),
-					buttonName: t(action === 'coupon' ? 'statusProfile.userProPlan.couponConfirmButton' : 'statusProfile.userProPlan.confirmButton'),
-					processingButtonName: t(
-						action === 'coupon' ? 'statusProfile.userProPlan.couponProcessing' : 'statusProfile.userProPlan.processing'
-					),
-					buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
-				})}
+				getConfirmation={(_plan, action) => {
+					const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
+					return {
+						title: t(action === 'coupon' ? 'statusProfile.userProPlan.couponTitle' : 'statusProfile.userProPlan.confirmTitle'),
+						message: t(action === 'coupon' ? 'statusProfile.userProPlan.couponMessage' : 'statusProfile.userProPlan.confirmMessage', {
+							price,
+							userName: userProfile?.user?.username || t('statusProfile.userProPlan.yourAccount')
+						}),
+						highlightTerms: action === 'purchase' ? [price] : undefined,
+						buttonName: t(
+							action === 'coupon' ? 'statusProfile.userProPlan.couponConfirmButton' : 'statusProfile.userProPlan.confirmButton'
+						),
+						processingButtonName: t(
+							action === 'coupon' ? 'statusProfile.userProPlan.couponProcessing' : 'statusProfile.userProPlan.processing'
+						),
+						buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
+					};
+				}}
 			/>
 		),
 		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, t, userProfile?.user?.username]

@@ -6,6 +6,7 @@ import type {
 	IMessageSendPayload,
 	IMessageWithUser,
 	LoadingStatus,
+	PendingUpload,
 	PreSendMediaAttachment,
 	PublicKeyMaterial
 } from '@mezon/utils';
@@ -19,20 +20,31 @@ import {
 	PRESIGN_PENDING_MAX_AGE_SEC,
 	TypeMessage,
 	createLocalPreviewUrl,
+	deletePendingUpload,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
+	getPendingUpload,
+	getPendingUploads,
+	getPreSendSourceFile,
 	getPresignIngestKeys,
 	getPresignUploadKey,
 	getPublicKeys,
+	getStoredIngestKeys,
 	getWebUploadedAttachments,
+	holdPendingUploadLock,
 	isDMStreamMode,
 	isRealClanId,
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
 	revokePreSendAttachmentUrls,
+	savePendingUpload,
+	scanImageQr,
 	toPublicMessageAttachments,
-	withCreateTimeSecondsInUpdateContent
+	updatePendingUpload,
+	waitForImageQr,
+	withCreateTimeSecondsInUpdateContent,
+	withImageQrFlag
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
@@ -380,6 +392,15 @@ function isOlderMessageId(a?: string, b?: string) {
 	}
 }
 
+// Sending, failed and ephemeral rows carry a client id that the server cannot page from.
+function lastServerMessageId(ids: string[], entities?: Record<string, MessagesEntity | undefined>) {
+	for (let i = ids.length - 1; i >= 0; i--) {
+		const message = entities?.[ids[i]];
+		if (!message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral) return ids[i];
+	}
+	return undefined;
+}
+
 const MESSAGE_ID_SEQUENCE_SHIFT = BigInt(22);
 // mezon-api initializes topic counters with constant.BASE_SEED_GID in createSdTopic.
 const TOPIC_MESSAGE_SEQUENCE_BASE = 438845456274;
@@ -514,8 +535,12 @@ export const fetchMessages = createAsyncThunk(
 				};
 			}
 
+			let fetchedLatestPage = !messageId;
+			// An AFTER page includes its cursor, so nothing newer means the remembered last message is gone.
+			const nothingNewer =
+				direction === Direction_Mode.AFTER_TIMESTAMP && !response.messages?.some((message) => isOlderMessageId(messageId, message.id));
 			// Fallback
-			if (!topicId && messageId && (!response.messages || response.messages.length === 0)) {
+			if (!topicId && messageId && (!response.messages || response.messages.length === 0 || nothingNewer)) {
 				console.error('FALLBACK GET MESSAGES', { clanId, channelId, messageId });
 				response = await fetchMessagesCached(
 					thunkAPI.getState as () => RootState,
@@ -528,6 +553,7 @@ export const fetchMessages = createAsyncThunk(
 					true,
 					thunkAPI.dispatch as AppDispatch
 				);
+				fetchedLatestPage = true;
 			}
 
 			const fromCache = response.fromCache || false;
@@ -537,12 +563,22 @@ export const fetchMessages = createAsyncThunk(
 					messages: []
 				};
 			}
-			const lastSentState = !isRealClanId(clanId) ? selectDmLastSentMessage(state, channelId) : selectLastSentMessageId(state, channelId);
+			const isClanChannel = isRealClanId(clanId);
+			const liveHeader = state.messages.lastMessageByChannel[chlId] as ApiChannelMessageHeader | undefined;
+			const liveLastMessage = liveHeader?.id ? liveHeader : undefined;
+			// Clan channel meta is a channel-list snapshot that neither new nor deleted messages update, and a topic
+			// has none, so it only fills a missing header.
+			const lastSentState = !isClanChannel
+				? selectDmLastSentMessage(state, channelId)
+				: topicId
+					? undefined
+					: selectLastSentMessageId(state, channelId);
 
-			let lastSentMessage = lastSentState || (state.messages.lastMessageByChannel[chlId] as ApiChannelMessageHeader);
+			let lastSentMessage = isClanChannel ? liveLastMessage || lastSentState : lastSentState || liveHeader;
 
 			if (!fromCache) {
-				const newestInBatch = !messageId ? response.messages?.[0] : undefined;
+				// The fallback page is the latest one, so its newest row also heals a tail the server no longer has.
+				const newestInBatch = fetchedLatestPage ? response.messages?.[0] : undefined;
 				lastSentMessage =
 					(response.last_sent_message as ApiChannelMessageHeader) ||
 					(newestInBatch
@@ -635,6 +671,14 @@ export const fetchMessages = createAsyncThunk(
 				);
 			}
 
+			// The AFTER window spans 50 sequence numbers; past a longer run of deleted rows the latest page does not
+			// connect to the cursor, so show it on its own instead of splicing it onto the current window.
+			const fallbackSkipsGap =
+				fetchedLatestPage &&
+				!!messageId &&
+				direction === Direction_Mode.AFTER_TIMESTAMP &&
+				!response.messages.some((message) => message.id === messageId);
+
 			// More messages arrived than one page holds: start over from the latest page instead of leaving a gap.
 			const latestPageSkipsCache =
 				!messageId &&
@@ -650,7 +694,7 @@ export const fetchMessages = createAsyncThunk(
 				isClearMessage,
 				viewingOlder,
 				foundE2ee,
-				toPresent: toPresent || latestPageSkipsCache
+				toPresent: toPresent || latestPageSkipsCache || fallbackSkipsGap
 			};
 		} catch (error) {
 			captureSentryError(error, 'messages/fetchMessages');
@@ -722,8 +766,9 @@ export const loadMoreMessage = createAsyncThunk(
 				);
 			} else {
 				const lastChannelMessageId = selectLatestMessageId(getMessagesRootState(thunkAPI), chlId);
-				const firstScrollMessageId = selectLastLoadedMessageIdByChannelId(chlId)(getMessagesRootState(thunkAPI));
-				if (!lastChannelMessageId || !firstScrollMessageId || lastChannelMessageId === firstScrollMessageId) {
+				const viewportIds = state.channelViewPortMessageIds[chlId] || [];
+				const firstScrollMessageId = lastServerMessageId(viewportIds, state.channelMessages[chlId]?.entities);
+				if (!lastChannelMessageId || !firstScrollMessageId || viewportIds.includes(lastChannelMessageId)) {
 					return;
 				}
 
@@ -1265,10 +1310,12 @@ export type EditMessageViaApiPayload = {
 	hideEditted?: boolean;
 	topicId?: string;
 	isTopic?: boolean;
+	createTimeSeconds?: number;
 };
 
 export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', async (payload: EditMessageViaApiPayload, thunkAPI) => {
-	const { channelId, clanId, mode, isPublic, messageId, content, mentions, attachments, hideEditted, topicId, isTopic } = payload;
+	const { channelId, clanId, mode, isPublic, messageId, content, mentions, attachments, hideEditted, topicId, isTopic, createTimeSeconds } =
+		payload;
 
 	// eslint-disable-next-line no-useless-catch
 	try {
@@ -1287,8 +1334,8 @@ export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', 
 		const state = thunkAPI.getState() as RootState;
 		const existingMessage = selectMessageByMessageId(state, channelId, messageId);
 		const isAttachmentFieldUpdate = attachments !== undefined;
-		const hasExistingAttachments = (existingMessage?.attachments?.length ?? 0) > 0;
-		const messageCreateTimeSeconds = getMessageCreateTimeSeconds(existingMessage ?? {});
+		const hasExistingAttachments = (existingMessage?.attachments?.length ?? 0) > 0 || createTimeSeconds !== undefined;
+		const messageCreateTimeSeconds = getMessageCreateTimeSeconds(existingMessage ?? {}) ?? createTimeSeconds;
 
 		let contentForUpdate = trimContent;
 		if (hasExistingAttachments && !isAttachmentFieldUpdate) {
@@ -1341,6 +1388,152 @@ export const handleUploadFileToMinIO = createAsyncThunk(
 		}
 	}
 );
+
+const PENDING_UPLOAD_HEARTBEAT_MS = 30000;
+
+const uploadPendingAttachments = createAsyncThunk(
+	'messages/uploadPendingAttachments',
+	async (
+		{
+			messageId,
+			attachments,
+			stored = []
+		}: { messageId: string; attachments: (ApiMessageAttachment & { uploadPath?: string })[]; stored?: string[] },
+		thunkAPI
+	) => {
+		const heartbeat = setInterval(() => void updatePendingUpload(messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
+		try {
+			const presignFinish = [...stored, ...(await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap())];
+			void updatePendingUpload(messageId, { presignFinish }).catch(() => undefined);
+			return presignFinish;
+		} catch (error) {
+			void deletePendingUpload(messageId).catch(() => undefined);
+			throw error;
+		} finally {
+			clearInterval(heartbeat);
+		}
+	}
+);
+
+/**
+ * The message as it stands now, so the presign patch keeps an edit made while the upload ran.
+ * The server counts one listChannelMessages as 16 sends, so fetching it for every attachment
+ * send runs into 429 at the default limit: read the store copy whenever the message is loaded.
+ * Not for E2EE, whose store copy holds the decrypted text the patch would publish.
+ */
+const getPendingUploadMessage = async (
+	upload: PendingUpload,
+	thunkAPI: GetThunkAPI<unknown>
+): Promise<Pick<ChannelMessage, 'content' | 'mentions'> | undefined> => {
+	const mezon = await ensureSocket(getMezonCtx(thunkAPI));
+	if (!checkE2EE(upload.clanId, upload.channelId, thunkAPI, upload.mode)) {
+		const loaded = selectMessageByMessageId(thunkAPI.getState() as RootState, upload.channelId, upload.messageId);
+		if (loaded) return loaded;
+	}
+	const response = await mezon.client.listChannelMessages(
+		mezon.session,
+		upload.clanId,
+		upload.channelId,
+		upload.messageId,
+		Direction_Mode.AFTER_TIMESTAMP,
+		1
+	);
+	return response?.messages?.find((message) => (message.id || message.message_id) === upload.messageId);
+};
+
+const patchPendingUpload = createAsyncThunk(
+	'messages/patchPendingUpload',
+	async (
+		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
+		thunkAPI
+	): Promise<IMessageSendPayload | undefined> => {
+		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
+		const presignFailed = upload.attachments.flatMap((attachment) => {
+			const key = getPresignUploadKey(attachment.uploadName);
+			return key && !presignFinish?.includes(key) ? [key] : [];
+		});
+		const presign = {
+			...(presignFinish && { presign_finish: presignFinish }),
+			...(presignFailed.length > 0 && { presign_failed: presignFailed })
+		};
+		let patched: IMessageSendPayload | undefined;
+		for (let attempt = 0; attempt < PRESIGN_PATCH_BACKOFF_MS.length; attempt++) {
+			try {
+				const current = await getPendingUploadMessage(upload, thunkAPI);
+				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
+				const content: IMessageSendPayload = { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign };
+				const sent = imageQr ? withImageQrFlag(content) : content;
+				await thunkAPI
+					.dispatch(
+						editMessageViaApi({
+							content: sent,
+							channelId: upload.channelId,
+							clanId: upload.clanId,
+							isPublic: upload.isPublic,
+							messageId: upload.messageId,
+							mentions: current ? current.mentions : upload.mentions,
+							mode: upload.mode,
+							hideEditted: true,
+							createTimeSeconds: upload.createTimeSeconds
+						})
+					)
+					.unwrap();
+				patched = sent;
+				break;
+			} catch (e) {
+				console.error(`presign patch failed (attempt ${attempt + 1}/${PRESIGN_PATCH_BACKOFF_MS.length})`, e);
+				const wait = PRESIGN_PATCH_BACKOFF_MS[attempt];
+				if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+			}
+		}
+		await deletePendingUpload(upload.messageId).catch(() => undefined);
+		return patched;
+	}
+);
+
+const resumedUploads = new Set<string>();
+
+export const resumePendingUploads = createAsyncThunk('messages/resumePendingUploads', async (_: void, thunkAPI) => {
+	const userId = selectAllAccount(thunkAPI.getState() as RootState)?.user?.id;
+	if (!userId) return;
+	const uploads = await getPendingUploads().catch(() => [] as PendingUpload[]);
+	await Promise.all(
+		uploads.map(async ({ messageId, userId: ownerId, aliveAt }) => {
+			if (ownerId !== userId) {
+				if (Date.now() - aliveAt >= PRESIGN_PENDING_MAX_AGE_SEC * 1000) await deletePendingUpload(messageId).catch(() => undefined);
+				return;
+			}
+			if (resumedUploads.has(messageId)) return;
+			resumedUploads.add(messageId);
+			const release = await holdPendingUploadLock(messageId);
+			if (!release) return;
+			try {
+				const pending = await getPendingUpload(messageId).catch(() => undefined);
+				if (!pending) return;
+				const { files, ...upload } = pending;
+				let presignFinish = upload.presignFinish;
+				const stored = presignFinish ? [] : await getStoredIngestKeys(upload.attachments);
+				const remaining = upload.attachments
+					.map((attachment, index) => ({ ...attachment, _sourceFile: files?.[index] as File | undefined }))
+					.filter((attachment) => attachment.uploadPath && !stored.includes(getPresignUploadKey(attachment.uploadName) ?? ''));
+				const resumable =
+					Date.now() - upload.aliveAt < PRESIGN_PENDING_MAX_AGE_SEC * 1000 && remaining.every((attachment) => attachment._sourceFile);
+				if (!presignFinish && remaining.length > 0 && resumable) {
+					presignFinish = await thunkAPI
+						.dispatch(uploadPendingAttachments({ messageId, attachments: remaining, stored }))
+						.unwrap()
+						.catch(() => undefined);
+					if (presignFinish) await new Promise((resolve) => setTimeout(resolve, 1000));
+				}
+				if (!presignFinish && stored.length > 0) presignFinish = stored;
+				if (!presignFinish) await deletePendingUpload(messageId).catch(() => undefined);
+				await thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish }));
+			} finally {
+				release();
+			}
+		})
+	);
+});
 
 export const addRealMessage = createAsyncThunk('chat/addRealMessage', async (payload: MessagesEntity, thunkAPI) => {
 	const state = thunkAPI.getState() as RootState;
@@ -1405,6 +1598,30 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		: attachmentsMessage;
 
 	let content = payload.content;
+	const imageQrScan = scanImageQr(sourceAttachments);
+	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
+		if (!(await imageQrScan.result)) return;
+		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
+		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
+		await thunkAPI
+			.dispatch(
+				editMessageViaApi({
+					content: withImageQrFlag(sentContent),
+					channelId,
+					clanId,
+					isPublic,
+					messageId,
+					mentions,
+					mode,
+					hideEditted: true,
+					topicId,
+					isTopic: Boolean(topicId)
+				})
+			)
+			.unwrap()
+			.catch(() => undefined);
+	};
 	const clientSendTime = Date.now();
 	const tempId = `${storeChannelId}-${Snowflake.generate()}`;
 	const originalSendPayload: SendMessagePayload = {
@@ -1683,6 +1900,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			if (needUpload && !usePresignFirst && attachments) {
 				await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
+				if (anonymous && (await waitForImageQr(imageQrScan))) {
+					content = withImageQrFlag(content);
+					fakeMess = { ...fakeMess, content: content as MessagesEntity['content'] };
+				}
 			}
 
 			const SEND_TIMEOUT_MS = 30_000;
@@ -1730,9 +1951,33 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			finishMessageAck();
 			finishMessageAck = undefined;
 
+			if (!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id) {
+				void syncLateImageQr(messageResult.message_id, content);
+			}
+
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
+				const pendingUpload: PendingUpload = {
+					messageId: messageResult.message_id,
+					userId: senderId,
+					clanId,
+					channelId,
+					mode,
+					isPublic,
+					content,
+					mentions,
+					attachments: toPublicMessageAttachments(attachments),
+					createTimeSeconds: clientSendTime / 1000,
+					aliveAt: Date.now()
+				};
+				void savePendingUpload(
+					pendingUpload,
+					attachments.map((attachment) => getPreSendSourceFile(attachment))
+				).catch(() => undefined);
+				const releaseUpload = await holdPendingUploadLock(pendingUpload.messageId);
 				try {
-					const presign_finish = await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
+					const presign_finish = await thunkAPI
+						.dispatch(uploadPendingAttachments({ messageId: pendingUpload.messageId, attachments }))
+						.unwrap();
 					presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
 
 					thunkAPI.dispatch(
@@ -1743,47 +1988,29 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						})
 					);
 					await new Promise((resolve) => setTimeout(resolve, 1000));
+					const imageQrInPatch = imageQrScan.hasFound();
 					// This patch is what stops every receiver showing "uploading". It used
 					// to be dispatched once and never checked: one failed request and the
 					// row stayed stuck for everyone until a reload.
-					// Capture the id — the closure below outlives the guard above.
-					const presignMessageId = messageResult.message_id as string;
-					const patch = () =>
-						thunkAPI
-							.dispatch(
-								editMessageViaApi({
-									content: {
-										...content,
-										presign_finish
-									},
-									channelId,
-									clanId,
-									isPublic,
-									messageId: presignMessageId,
-									mentions,
-									mode,
-									hideEditted: true
-								})
-							)
-							.unwrap();
-					void (async () => {
-						for (let attempt = 0; attempt < PRESIGN_PATCH_BACKOFF_MS.length; attempt++) {
-							try {
-								await patch();
-								return;
-							} catch (e) {
-								console.error(`presign_finish patch failed (attempt ${attempt + 1}/${PRESIGN_PATCH_BACKOFF_MS.length})`, e);
-								const wait = PRESIGN_PATCH_BACKOFF_MS[attempt];
-								if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-							}
-						}
-					})().finally(() => presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }))));
+					void thunkAPI
+						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
+						.unwrap()
+						.then((patched) => {
+							if (patched && !imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+						})
+						.catch(() => undefined)
+						.finally(() => {
+							presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+							releaseUpload?.();
+						});
 				} catch (error) {
 					console.error('error: ', error);
+					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => releaseUpload?.());
 				}
 			}
 			return true;
 		} catch (error) {
+			imageQrScan.cancel();
 			const payload = originalSendPayload;
 			thunkAPI.dispatch(messagesActions.deleteQueueSending(fakeMess.id));
 			if (sendTimeoutMap.has(tempId)) {
@@ -2398,8 +2625,11 @@ export const messagesSlice = createSlice({
 				changes: { attachments: withLocalSource }
 			});
 		},
-		applyPresignRefresh: (state, action: PayloadAction<{ channelId: string; messageId: string; presignFinish: string[] }>) => {
-			const { channelId, messageId, presignFinish } = action.payload;
+		applyPresignRefresh: (
+			state,
+			action: PayloadAction<{ channelId: string; messageId: string; presignFinish: string[]; presignFailed?: string[] }>
+		) => {
+			const { channelId, messageId, presignFinish, presignFailed = [] } = action.payload;
 			const channelEntity = state.channelMessages[channelId];
 			const existing = channelEntity?.entities[messageId];
 			if (!existing) {
@@ -2418,12 +2648,23 @@ export const messagesSlice = createSlice({
 			// Union, not replace: the list only ever grows, and the caller may be
 			// contributing a single key it just proved readable rather than the whole
 			// server-side list.
-			const storedKeys = Array.isArray((base as { presign_finish?: unknown })?.presign_finish)
-				? ((base as { presign_finish: unknown[] }).presign_finish.filter((key): key is string => typeof key === 'string') as string[])
-				: [];
+			const storedKeys = (field: 'presign_finish' | 'presign_failed') => {
+				const keys = (base as Record<string, unknown> | null)?.[field];
+				return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : [];
+			};
+			const finishKeys = storedKeys('presign_finish');
+			const failedKeys = storedKeys('presign_failed');
+			if (
+				Array.isArray((base as Record<string, unknown> | null)?.presign_finish) &&
+				presignFinish.every((key) => finishKeys.includes(key)) &&
+				presignFailed.every((key) => failedKeys.includes(key))
+			) {
+				return;
+			}
 			const merged = {
 				...(base && typeof base === 'object' ? base : {}),
-				presign_finish: [...new Set([...storedKeys, ...presignFinish])]
+				presign_finish: [...new Set([...finishKeys, ...presignFinish])],
+				...(presignFailed.length ? { presign_failed: [...new Set([...failedKeys, ...presignFailed])] } : {})
 			};
 			channelMessagesAdapter.updateOne(channelEntity, {
 				id: messageId,
@@ -2877,7 +3118,10 @@ export const refreshPresignMessage = createAsyncThunk(
 		// Take the keys verbatim rather than the parsed/normalised form: they end up
 		// back in `content`, which a later edit re-sends to the server.
 		const freshContent = typeof fresh.content === 'string' ? safeJSONParse(fresh.content) : fresh.content;
-		const presignFinish = (freshContent as { presign_finish?: unknown } | null)?.presign_finish;
+		const { presign_finish: presignFinish, presign_failed: presignFailed } = (freshContent ?? {}) as {
+			presign_finish?: unknown;
+			presign_failed?: unknown;
+		};
 		if (!Array.isArray(presignFinish)) {
 			return;
 		}
@@ -2885,7 +3129,8 @@ export const refreshPresignMessage = createAsyncThunk(
 			messagesActions.applyPresignRefresh({
 				channelId: topicId || channelId,
 				messageId,
-				presignFinish: presignFinish.filter((key): key is string => typeof key === 'string')
+				presignFinish: presignFinish.filter((key): key is string => typeof key === 'string'),
+				presignFailed: Array.isArray(presignFailed) ? presignFailed.filter((key): key is string => typeof key === 'string') : []
 			})
 		);
 	}
@@ -2897,6 +3142,7 @@ export const messagesActions = {
 	sendMessage,
 	sendMessageViaApi,
 	editMessageViaApi,
+	resumePendingUploads,
 	resendMessage,
 	sendEphemeralMessage,
 	fetchMessages,
@@ -3074,11 +3320,14 @@ export const selectLastSentMessageStateByChannelId = createSelector(
 export const selectLastMessageViewportByChannelId = createSelector(
 	[selectMessagesByChannel, selectViewportIdsByChannelId],
 	(channelMessages, ids) => {
-		if (!channelMessages) return null;
+		if (!channelMessages || !ids?.length) return null;
 		const { entities } = channelMessages;
-		const lastId = ids?.at(-1);
-		if (!lastId) return null;
-		return entities[lastId];
+		// A failed send keeps its client id; the newest server row is the one to mark as seen.
+		for (let i = ids.length - 1; i >= 0; i--) {
+			const message = entities[ids[i]];
+			if (!message?.isError) return message;
+		}
+		return null;
 	}
 );
 

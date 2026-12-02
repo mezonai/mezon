@@ -125,6 +125,9 @@ export default function ClanDetailPage() {
 		setMeta('twitter:description', description, 'name');
 		if (clan.banner) {
 			setMeta('og:image', clan.banner);
+			if (clan.banner.startsWith('https://')) {
+				setMeta('og:image:secure_url', clan.banner);
+			}
 			setMeta('twitter:image', clan.banner, 'name');
 		}
 		setMeta('description', description, 'name');

@@ -2,12 +2,13 @@ import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import { usePresignRefresh } from './usePresignRefresh';
 
-type ReactTestRenderer = { unmount: () => void };
+type ReactTestRenderer = { unmount: () => void; update: (element: ReactElement) => void };
 const { act, create } = jest.requireActual<{
 	act: { (callback: () => Promise<void>): Promise<void>; (callback: () => void): void };
 	create: (element: ReactElement) => ReactTestRenderer;
 }>('react-test-renderer');
 
+const mockDispatch = () => undefined;
 const mockRefetchedAt: number[] = [];
 const mockAppliedFinishes: Array<{ channelId: string; messageId: string; presignFinish: string[] }> = [];
 const mockHasFinishedHlsCopy = jest.fn<(url?: string, signal?: AbortSignal) => Promise<boolean>>(async () => false);
@@ -25,7 +26,7 @@ jest.mock(
 			}
 		},
 		selectCurrentClanId: () => 'clan',
-		useAppDispatch: () => () => undefined,
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: () => 'clan'
 	}),
 	{ virtual: true }
@@ -54,9 +55,19 @@ const secondVideo = {
 
 let reconnectHandler: (() => void) | undefined;
 
-function Row({ ageSec, content, attachments = [video] }: { ageSec: number; content: unknown; attachments?: (typeof video)[] }) {
+function Row({
+	ageSec,
+	content,
+	attachments = [video],
+	hasPresignPending = true
+}: {
+	ageSec: number;
+	content: unknown;
+	attachments?: (typeof video)[];
+	hasPresignPending?: boolean;
+}) {
 	usePresignRefresh({
-		hasPresignPending: true,
+		hasPresignPending,
 		clanId: 'clan',
 		bucketId: 'channel',
 		parentChannelId: 'channel',
@@ -205,5 +216,45 @@ it('skips HLS probing for non-ingest videos and already-finished ingest videos',
 	});
 	expect(mockHasFinishedHlsCopy).not.toHaveBeenCalled();
 	expect(mockAppliedFinishes).toEqual([]);
+	row?.unmount();
+});
+
+it('keeps an in-flight HLS probe alive across content and attachment reference updates while still pending', async () => {
+	let resolveProbe!: (value: boolean) => void;
+	let receivedSignal: AbortSignal | undefined;
+	mockHasFinishedHlsCopy.mockImplementation(
+		(_url, signal) =>
+			new Promise<boolean>((resolve) => {
+				receivedSignal = signal;
+				resolveProbe = resolve;
+			})
+	);
+
+	let row: ReactTestRenderer | undefined;
+	act(() => {
+		row = create(<Row ageSec={0} attachments={[video]} content={{ presign_finish: [], presign_ingest: [KEY] }} />);
+	});
+
+	await act(async () => {
+		await jest.advanceTimersByTimeAsync(30000);
+	});
+	expect(mockHasFinishedHlsCopy).toHaveBeenCalledTimes(1);
+	expect(receivedSignal?.aborted).toBe(false);
+
+	act(() => {
+		row?.update(<Row ageSec={0} attachments={[{ ...video }]} content={{ presign_finish: [], presign_ingest: [KEY] }} />);
+	});
+	expect(receivedSignal?.aborted).toBe(false);
+
+	await act(async () => {
+		resolveProbe(true);
+		await Promise.resolve();
+	});
+	expect(mockAppliedFinishes).toEqual([{ channelId: 'channel', messageId: '900', presignFinish: [KEY] }]);
+
+	act(() => {
+		row?.update(<Row ageSec={0} hasPresignPending={false} attachments={[video]} content={{ presign_finish: [KEY], presign_ingest: [KEY] }} />);
+	});
+	expect(receivedSignal?.aborted).toBe(true);
 	row?.unmount();
 });

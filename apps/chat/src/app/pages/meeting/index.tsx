@@ -43,6 +43,7 @@ import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { OpenInDesktopAppModal, readLandingMeetingDesktopAppLink } from '../../layouts/OpenInDesktopAppPrompt';
+import { OpenInMobileAppModal, meetingMobileAppLinkFor } from '../../layouts/OpenInMobileAppPrompt';
 
 const sanitizeUsername = (val: string) =>
 	val
@@ -89,6 +90,7 @@ export default function PreJoinCalling() {
 
 	const dispatch = useAppDispatch();
 	const { code } = useParams<{ code: string }>();
+	const mobileAppLink = useMemo(() => meetingMobileAppLinkFor(code), [code]);
 
 	const getExternalToken = useSelector(selectExternalToken);
 	const getJoinCallExtStatus = useSelector(selectJoinCallExtStatus);
@@ -673,6 +675,7 @@ export default function PreJoinCalling() {
 						</div>
 					</div>
 
+					{mobileAppLink && <OpenInMobileAppModal link={mobileAppLink} />}
 					{desktopAppLink && !getExternalToken && (
 						<OpenInDesktopAppModal link={desktopAppLink} onContinueInBrowser={dismissDesktopAppPopup} />
 					)}
