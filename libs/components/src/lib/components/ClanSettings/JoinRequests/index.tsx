@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import ModalSaveChanges from '../ClanSettingOverview/ModalSaveChanges';
 
 type JoinRequestsProps = {
 	currentClanId: string;
@@ -19,9 +20,12 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const { t, i18n } = useTranslation('clanSettings');
 	const currentClan = useSelector(selectCurrentClan);
 
-	const [joinMode, setJoinMode] = useState<number>(currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
+	const persistedJoinMode = currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT;
+	const [joinMode, setJoinMode] = useState<number>(persistedJoinMode);
+	const [savedJoinMode, setSavedJoinMode] = useState<number>(persistedJoinMode);
 	const [savingJoinMode, setSavingJoinMode] = useState<boolean>(false);
 	const isCommunity = Boolean(currentClan?.is_community);
+	const hasJoinModeChanges = joinMode !== savedJoinMode;
 	const [items, setItems] = useState<JoinPendingItem[]>([]);
 	const [cursor, setCursor] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
@@ -30,13 +34,22 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const [reviewingUserId, setReviewingUserId] = useState<string | null>(null);
 
 	useEffect(() => {
-		setJoinMode(currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
-	}, [currentClan?.clan_id, currentClan?.join_mode]);
+		setJoinMode(persistedJoinMode);
+		setSavedJoinMode(persistedJoinMode);
+	}, [currentClan?.clan_id, persistedJoinMode]);
 
-	const handleChangeJoinMode = async (nextMode: number) => {
-		if (!currentClanId || !currentClan || savingJoinMode || nextMode === joinMode) return;
-		const prevMode = joinMode;
+	const handleSelectJoinMode = (nextMode: number) => {
+		if (savingJoinMode) return;
 		setJoinMode(nextMode);
+	};
+
+	const handleResetJoinMode = () => {
+		if (savingJoinMode) return;
+		setJoinMode(savedJoinMode);
+	};
+
+	const handleSaveJoinMode = async () => {
+		if (!currentClanId || !currentClan || savingJoinMode || !hasJoinModeChanges) return;
 		setSavingJoinMode(true);
 		try {
 			await dispatch(
@@ -47,15 +60,15 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 						clan_name: currentClan.clan_name ?? '',
 						creator_id: currentClan.creator_id ?? '',
 						logo: currentClan.logo ?? '',
-						welcome_channel_id: currentClan.welcome_channel_id ?? '',
+						welcome_channel_id: currentClan.welcome_channel_id || '0',
 						prevent_anonymous: !!currentClan.prevent_anonymous,
-						join_mode: nextMode
+						join_mode: joinMode
 					}
 				})
 			).unwrap();
+			setSavedJoinMode(joinMode);
 		} catch (error) {
 			console.error('Failed to update join mode:', error);
-			setJoinMode(prevMode);
 			dispatch(
 				toastActions.addToast({
 					message: t('joinRequests.reviewError'),
@@ -152,7 +165,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	};
 
 	return (
-		<div className="pt-2 pb-10">
+		<div className={`pt-2 ${hasJoinModeChanges ? 'pb-24' : 'pb-10'}`}>
 			<div className="flex flex-col gap-3 mb-8" data-e2e={generateE2eId('clan_page.settings.overview.join_mode')}>
 				<h3 className="text-sm font-bold uppercase">{t('joinMode.title')}</h3>
 				<div className="flex flex-col gap-2">
@@ -168,7 +181,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							name="clan-join-mode"
 							disabled={savingJoinMode}
 							checked={joinMode === CLAN_JOIN_MODE_INSTANT}
-							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_INSTANT)}
+							onChange={() => handleSelectJoinMode(CLAN_JOIN_MODE_INSTANT)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
 						/>
 						<div className="flex flex-col">
@@ -188,7 +201,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							name="clan-join-mode"
 							disabled={savingJoinMode}
 							checked={joinMode === CLAN_JOIN_MODE_REQUEST_APPROVAL}
-							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_REQUEST_APPROVAL)}
+							onChange={() => handleSelectJoinMode(CLAN_JOIN_MODE_REQUEST_APPROVAL)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
 						/>
 						<div className="flex flex-col">
@@ -327,6 +340,10 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 					</div>
 				)}
 			</div>
+
+			{hasJoinModeChanges && (
+				<ModalSaveChanges onSave={handleSaveJoinMode} onReset={handleResetJoinMode} isLoading={savingJoinMode} disableSave={!currentClan} />
+			)}
 		</div>
 	);
 };
