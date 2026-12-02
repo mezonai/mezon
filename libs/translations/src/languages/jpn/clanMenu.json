@@ -55,8 +55,32 @@
 		"processing": "処理中...",
 		"invitePeople": "人を招待",
 		"clanSettings": "クラン設定",
+		"clanBenefits": "Proプランを有効化",
 		"notificationSettings": "通知設定",
 		"showEmptyCategories": "空のカテゴリを表示",
 		"leaveClan": "クランから退出"
+	},
+	"proPlanConfirm": {
+		"title": "Clan Proの購入を確認",
+		"message": "{{clanName}} のClan Proを年間 {{price}} トークンで有効にしますか？",
+		"yourClan": "あなたのクラン",
+		"confirmButton": "購入を確認",
+		"processing": "購入を処理中…",
+		"purchaseUnavailable": "受取人ユーザーIDが設定されるまで購入は利用できません。",
+		"purchaseSubmitted": "Clan Proの支払いが送信されました。",
+		"couponTitle": "Clan Proクーポンを確認",
+		"couponMessage": "このクーポンを使用して {{clanName}} のClan Proを有効にしてもよろしいですか？",
+		"couponConfirmButton": "Clan Proを有効化",
+		"couponProcessing": "クーポンを適用中…",
+		"couponApplied": "クーポンが正常に適用されました。",
+		"couponFailed": "このクーポンを適用できませんでした。",
+		"couponNotFound": "このクーポンは見つかりませんでした。",
+		"couponExpiredOrWrongPlan": "このクーポンは有効期限が切れているか、このプランでは無効です。",
+		"couponAlreadyUsed": "このクーポンはすでに使用されています。",
+		"couponNotClanOwner": "このクーポンを利用できるのはクランのオーナーのみです。",
+		"userCouponTitle": "User Proクーポンを確認",
+		"userCouponMessage": "このクーポンを使用して {{userName}} のUser Proを有効にしてもよろしいですか？",
+		"userCouponConfirmButton": "User Proを有効化",
+		"yourAccount": "あなたのアカウント"
 	}
 }

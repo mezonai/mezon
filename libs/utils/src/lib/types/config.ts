@@ -8,7 +8,7 @@ export const INACTIVE_MARKER = '[Inactive]';
 export const DEBUG_PAYMENT_SMART_GLOCAL = false;
 
 // Whole token units; the MMN client scales prices by 10^6 before submission.
-export const USER_PRO_PLAN_MIN_PRICE = 50_000;
+export const USER_PRO_PLAN_MIN_PRICE = 500_000;
 export const CLAN_PRO_PLAN_MIN_PRICE = 2_000_000;
 const userProPlanPrice = Number(process.env.NX_PRO_PLAN_USER_PRICE || 0);
 export const USER_PRO_PLAN_PRICE =

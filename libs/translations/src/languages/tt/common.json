@@ -568,6 +568,15 @@
 		"dontHaveApp": "Кушымта юкмы?",
 		"download": "Mezon йөкләү"
 	},
+	"openInMobileApp": {
+		"title": "Бу очрашуга Mezon кушымтасында кушылыгыз",
+		"description": "Мобиль җайланмаларда очрашулар Mezon кушымтасында гына бар.",
+		"open": "Кушымтаны ачу",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon кушымтасын ачып булмады. Әгәр ул әле юк икән, аны йөкләгез. Әгәр урнаштырылган булса, аны соңгы версиягә яңартыгыз һәм «Кушымтаны ачу» төймәсенә кабат басыгыз.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

@@ -568,6 +568,15 @@
 		"dontHaveApp": "Немає застосунку?",
 		"download": "Завантажити Mezon"
 	},
+	"openInMobileApp": {
+		"title": "Приєднайтеся до цієї зустрічі в застосунку Mezon",
+		"description": "На мобільних пристроях зустрічі доступні лише в застосунку Mezon.",
+		"open": "Відкрити застосунок",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Не вдалося відкрити застосунок Mezon. Якщо його ще немає, завантажте його. Якщо він уже встановлений, оновіть його до останньої версії й знову натисніть «Відкрити застосунок».",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

@@ -55,8 +55,32 @@
 		"processing": "Обробка...",
 		"invitePeople": "Запросити людей",
 		"clanSettings": "Налаштування клану",
+		"clanBenefits": "Увімкнути Pro-план",
 		"notificationSettings": "Налаштування сповіщень",
 		"showEmptyCategories": "Показати порожні категорії",
 		"leaveClan": "Покинути клан"
+	},
+	"proPlanConfirm": {
+		"title": "Підтвердити покупку Clan Pro",
+		"message": "Увімкнути Clan Pro для {{clanName}} за {{price}} токенів на рік?",
+		"yourClan": "вашого клану",
+		"confirmButton": "Підтвердити покупку",
+		"processing": "Обробка покупки…",
+		"purchaseUnavailable": "Покупки недоступні, доки не налаштовано ID користувача-отримувача.",
+		"purchaseSubmitted": "Платіж за Clan Pro надіслано.",
+		"couponTitle": "Підтвердити купон Clan Pro",
+		"couponMessage": "Ви впевнені, що хочете увімкнути Clan Pro для {{clanName}} за допомогою цього купона?",
+		"couponConfirmButton": "Увімкнути Clan Pro",
+		"couponProcessing": "Застосування купона…",
+		"couponApplied": "Купон успішно застосовано.",
+		"couponFailed": "Не вдалося застосувати цей купон.",
+		"couponNotFound": "Цей купон не знайдено.",
+		"couponExpiredOrWrongPlan": "Термін дії купона минув або він не підходить для цього тарифу.",
+		"couponAlreadyUsed": "Цей купон уже використано.",
+		"couponNotClanOwner": "Лише власник клану може активувати цей купон.",
+		"userCouponTitle": "Підтвердити купон User Pro",
+		"userCouponMessage": "Ви впевнені, що хочете увімкнути User Pro для {{userName}} за допомогою цього купона?",
+		"userCouponConfirmButton": "Увімкнути User Pro",
+		"yourAccount": "вашого акаунту"
 	}
 }

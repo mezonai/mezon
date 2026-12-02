@@ -55,6 +55,7 @@ import {
 	rolesClanActions,
 	selectAllAccount,
 	selectAllChannels,
+	selectBadgeClanById,
 	selectCategoryById,
 	selectChannelById,
 	selectChannelByIdAndClanId,
@@ -1112,12 +1113,17 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDM) {
 				const channel = selectChannelMetaById(state, channel_id);
 				badge_count = channel?.count_mess_unread || 0;
+				const needsServerSync =
+					selectBadgeClanById(state, clan_id) > (channel?.count_mess_unread || 0) && !badgeService.wasResetRecently(channel_id, 5000);
 				badgeService.resetChannel({
 					clanId: clan_id,
 					channelId: channel_id,
 					badgeCount: badge_count,
 					messageId: message_id
 				});
+				if (needsServerSync) {
+					badgeService.syncClanFromServer(clan_id);
+				}
 			} else {
 				badgeService.resetDm(channel_id, undefined, message_id);
 			}

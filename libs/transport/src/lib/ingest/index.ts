@@ -37,6 +37,7 @@ function ingestBaseUrls(): Map<string, string> {
 }
 
 export function isFileIngestCandidate({ type, name, size = 0 }: FileIngestFile): boolean {
+	if (type === 'audio' || type?.startsWith('audio/')) return false;
 	const dot = name?.lastIndexOf('.') ?? -1;
 	const isVideo = Boolean(type?.startsWith('video')) || (dot > 0 && VIDEO_EXTENSIONS.has((name ?? '').slice(dot + 1).toLowerCase()));
 	return isVideo && size >= 1 && size <= FILE_INGEST_MAX_SIZE && ingestBaseUrls().size > 0;

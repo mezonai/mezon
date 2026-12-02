@@ -568,6 +568,15 @@
 		"dontHaveApp": "Du hast die App noch nicht?",
 		"download": "Mezon herunterladen"
 	},
+	"openInMobileApp": {
+		"title": "Nimm in der Mezon-App an diesem Meeting teil",
+		"description": "Auf Mobilgeräten sind Meetings nur in der Mezon-App verfügbar.",
+		"open": "App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Wenn du sie noch nicht hast, lade sie herunter. Wenn du sie schon hast, aktualisiere sie auf die neueste Version und tippe dann erneut auf „App öffnen“.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

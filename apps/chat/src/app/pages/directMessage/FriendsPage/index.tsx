@@ -75,7 +75,7 @@ const FriendsPage = () => {
 
 	const handleChange = (key: string, value: string) => {
 		const limitedValue = (value || '').slice(0, 40);
-		const isValidInput = limitedValue.length > 0 && /^[\p{L}0-9+-_.]+$/u.test(limitedValue);
+		const isValidInput = limitedValue.length > 0 && /^[\p{L}0-9+_.-]+$/u.test(limitedValue);
 
 		setIsInvalidInput(!isValidInput && value !== '');
 
@@ -112,7 +112,7 @@ const FriendsPage = () => {
 	const handleAddFriend = async () => {
 		const rawUsernames = requestAddFriend?.usernames;
 		const username = (Array.isArray(rawUsernames) ? rawUsernames[0] : rawUsernames)?.trim().toLowerCase();
-		if (!username) return;
+		if (!username || isInvalidInput) return;
 
 		const isBlocked = blockedUsers.some((u) => u.user?.username === requestAddFriend.usernames);
 		if (isBlocked) {

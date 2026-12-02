@@ -36,6 +36,7 @@ import { MessageLine } from '../MessageWithUser/MessageLine';
 import getPendingNames from '../MessageWithUser/usePendingNames';
 import ShareContactCard from '../ShareContact/ShareContactCard';
 import { NotificationAttachmentItem } from './NotificationAttachmentItem';
+import { isNotificationVisualAttachment } from './notificationAttachment';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
 	onCloseTooltip?: () => void;
@@ -300,9 +301,7 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 	const isFirstAttachmentImageOrVideo = useMemo(() => {
 		const filetype = (firstAttachment?.filetype || message.attachment_type || '').toLowerCase();
 		const filename = (firstAttachment?.filename || firstAttachment?.url || message.attachment_link || '').toLowerCase();
-		return Boolean(
-			filetype.startsWith('image/') || filetype.startsWith('video/') || filename.match(/\.(jpeg|jpg|png|gif|webp|svg|mp4|mov|webm)$/i)
-		);
+		return isNotificationVisualAttachment(filetype, filename);
 	}, [firstAttachment, message.attachment_type, message.attachment_link]);
 
 	return (
