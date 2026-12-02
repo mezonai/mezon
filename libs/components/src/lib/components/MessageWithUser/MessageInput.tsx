@@ -302,6 +302,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 										showAvatar={suggestion.display !== TITLE_MENTION_HERE}
 										display={suggestion.display}
 										color={suggestion.color as string}
+										userId={!suggestion.isRole && suggestion.display !== TITLE_MENTION_HERE ? suggestion.id : undefined}
 									/>
 								</div>
 							);

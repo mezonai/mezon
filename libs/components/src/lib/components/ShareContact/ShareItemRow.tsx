@@ -10,6 +10,7 @@ type ShareItem = {
 	avatarUser: string;
 	displayName: string;
 	type: ShareItemType;
+	userId?: string;
 	channelId?: string;
 	clanId?: string;
 	clanName?: string;
@@ -74,6 +75,7 @@ export const ShareItemRow = ({ item, isSelected, onToggle, searchText, t }: Shar
 						wrapSuggestItemStyle="gap-x-1"
 						subTextStyle="text-[13px]"
 						emojiId=""
+						userId={item.userId}
 					/>
 				</div>
 			)}

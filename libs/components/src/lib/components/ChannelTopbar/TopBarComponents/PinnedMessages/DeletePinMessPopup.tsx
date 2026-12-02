@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import BaseProfile from '../../../MemberProfile/BaseProfile';
 import MessageAttachment from '../../../MessageWithUser/MessageAttachment';
 import { MessageLine } from '../../../MessageWithUser/MessageLine';
+import { ProNameBadge } from '../../../ProfileBadges';
 import ShareContactCard from '../../../ShareContact/ShareContactCard';
 type ModalDeletePinMessProps = {
 	pinMessage: PinMessageEntity;
@@ -54,10 +55,20 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 				<div className="px-4 pb-2 max-h-[60vh] overflow-y-auto hide-scrollbar w-full">
 					<div className="flex items-start gap-2 p-2 shadow-md rounded bg-theme-setting-secondary">
 						<div className="flex-shrink-0">
-							<BaseProfile avatar={avatarToShow} name={nameToShow} hideIcon={true} hideName={true} isAnonymous={checkAnonymous} />
+							<BaseProfile
+								avatar={avatarToShow}
+								name={nameToShow}
+								hideIcon={true}
+								hideName={true}
+								isAnonymous={checkAnonymous}
+								userId={senderId}
+							/>
 						</div>
 						<div className="flex text-sm flex-col gap-1 text-left flex-1 min-w-0">
-							<div className="font-medium">{nameToShow}</div>
+							<div className="font-medium flex items-center">
+								{nameToShow}
+								<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
+							</div>
 							{isShareContact && shareContactEmbed ? (
 								<ShareContactCard embed={shareContactEmbed} />
 							) : (

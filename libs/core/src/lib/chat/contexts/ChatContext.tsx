@@ -2140,7 +2140,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
-					frame: event.frame
+					frame: event.frame,
+					pro_plan: event.pro_plan
 				})
 			);
 		},
@@ -2984,7 +2985,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 		const shownDecorationIds = collectShownDecorationUserIds(rootState);
 		if (shownDecorationIds.length > 0) {
-			dispatch(decorationsActions.fetchUserDecorations(shownDecorationIds));
+			dispatch(decorationsActions.fetchUnknownUserDecorations(shownDecorationIds));
 		}
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('mezon:socket-reconnect', { detail: { success: true } }));

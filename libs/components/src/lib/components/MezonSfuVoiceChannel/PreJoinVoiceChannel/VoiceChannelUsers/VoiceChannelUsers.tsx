@@ -3,6 +3,7 @@ import { selectMemberClanByUserId, useAppSelector } from '@mezon/store';
 import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize, useSyncEffect, useWindowSize } from '@mezon/utils';
 import { useCallback, useState } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { UserAvatarFrame } from '../../../ProfileBadges';
 
 export type VoiceChannelUsersProps = {
 	voiceChannelMembers: VoiceUserData[];
@@ -67,14 +68,16 @@ export function VoiceUserItem({ userId, userName, userAvatar }: { userId: string
 
 	return (
 		<div className="size-14 rounded-full">
-			<AvatarImage
-				alt={username || ''}
-				username={username}
-				className="size-14"
-				classNameText="font-semibold !text-xl"
-				srcImgProxy={avatarUrl}
-				src={avatar}
-			/>
+			<UserAvatarFrame userId={userId}>
+				<AvatarImage
+					alt={username || ''}
+					username={username}
+					className="size-14"
+					classNameText="font-semibold !text-xl"
+					srcImgProxy={avatarUrl}
+					src={avatar}
+				/>
+			</UserAvatarFrame>
 		</div>
 	);
 }

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { toast } from 'react-toastify';
 import ModalConfirm from '../../ModalConfirm';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import ModalUploadSound from './ModalUploadSound';
 
 export type SoundType = {
@@ -191,21 +192,29 @@ const CreatorInfo = ({ creatorId }: { creatorId: string }) => {
 	if (!creator) return null;
 	return (
 		<div className="flex items-center justify-center gap-1 mt-1">
-			{avatarUrl ? (
-				<img
-					className="w-4 h-4 rounded-full select-none object-cover"
-					src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-					alt="User avatar"
-				/>
-			) : (
-				<div className="size-4 rounded-full bg-bgDisable flex items-center justify-center">
-					<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
-				</div>
-			)}
+			<UserAvatarFrame userId={creatorId}>
+				{avatarUrl ? (
+					<img
+						className="w-4 h-4 rounded-full select-none object-cover"
+						src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+						alt="User avatar"
+					/>
+				) : (
+					<div className="size-4 rounded-full bg-bgDisable flex items-center justify-center">
+						<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
+					</div>
+				)}
+			</UserAvatarFrame>
 
-			<p className="text-xs text-theme-primary max-w-20 truncate" data-e2e={generateE2eId('clan_page.settings.voice_sticker.item.created_by')}>
-				{creator?.clan_nick || creator?.user?.username}
-			</p>
+			<div className="flex items-center min-w-0">
+				<p
+					className="text-xs text-theme-primary max-w-20 truncate"
+					data-e2e={generateE2eId('clan_page.settings.voice_sticker.item.created_by')}
+				>
+					{creator?.clan_nick || creator?.user?.username}
+				</p>
+				<ProNameBadge userId={creatorId} className="ml-1" />
+			</div>
 		</div>
 	);
 };

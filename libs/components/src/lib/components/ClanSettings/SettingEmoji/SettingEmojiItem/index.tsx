@@ -17,6 +17,7 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import ModalConfirm from '../../../ModalConfirm';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 
 type SettingEmojiItemProp = {
 	emoji: ClanEmoji;
@@ -168,23 +169,28 @@ const SettingEmojiItem = ({ emoji, onUpdateEmoji: _onUpdateEmoji }: SettingEmoji
 					</div>
 				</div>
 
-				<div className={'flex-1 flex gap-[6px]  select-none max-md:min-w-[40%]'}>
-					<div className={'w-6 h-6 rounded-[50%] overflow-hidden flex items-center justify-center'}>
-						{avatarUrl ? (
-							<img
-								className={'w-full h-auto object-cover'}
-								src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-								alt="User avatar"
-							/>
-						) : (
-							<div className="w-full h-full bg-bgDisable flex items-center justify-center">
-								<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
-							</div>
-						)}
+				<div className={'flex-1 flex items-center gap-[6px]  select-none max-md:min-w-[40%]'}>
+					<UserAvatarFrame userId={emoji.creator_id}>
+						<div className={'w-6 h-6 rounded-[50%] overflow-hidden flex items-center justify-center'}>
+							{avatarUrl ? (
+								<img
+									className={'w-full h-auto object-cover'}
+									src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+									alt="User avatar"
+								/>
+							) : (
+								<div className="w-full h-full bg-bgDisable flex items-center justify-center">
+									<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
+								</div>
+							)}
+						</div>
+					</UserAvatarFrame>
+					<div className="flex items-center min-w-0">
+						<p className={'text-sm h-auto leading-6 truncate'} data-e2e={generateE2eId('clan_page.settings.emoji.item.created_by')}>
+							{dataAuthor?.clan_nick || dataAuthor?.user?.username}
+						</p>
+						<ProNameBadge userId={emoji.creator_id} className="ml-1" />
 					</div>
-					<p className={'text-sm h-auto leading-6'} data-e2e={generateE2eId('clan_page.settings.emoji.item.created_by')}>
-						{dataAuthor?.clan_nick || dataAuthor?.user?.username}
-					</p>
 				</div>
 
 				{showDelete && (

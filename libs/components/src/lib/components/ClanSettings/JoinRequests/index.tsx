@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 type JoinRequestsProps = {
 	currentClanId: string;
@@ -264,20 +265,25 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 									className="flex items-center justify-between gap-4 bg-item-theme rounded-lg px-4 py-3 shadow"
 								>
 									<div className="flex items-center gap-3 min-w-0 flex-1">
-										<AvatarImage
-											alt={primaryName}
-											username={item.username || primaryName}
-											className="w-10 h-10 rounded-full flex-shrink-0"
-											srcImgProxy={createImgproxyUrl(item.avatar_url ?? '', {
-												width: 100,
-												height: 100,
-												resizeType: 'fill-down'
-											})}
-											src={item.avatar_url ?? ''}
-										/>
+										<UserAvatarFrame userId={item.user_id} className="flex-shrink-0">
+											<AvatarImage
+												alt={primaryName}
+												username={item.username || primaryName}
+												className="w-10 h-10 rounded-full flex-shrink-0"
+												srcImgProxy={createImgproxyUrl(item.avatar_url ?? '', {
+													width: 100,
+													height: 100,
+													resizeType: 'fill-down'
+												})}
+												src={item.avatar_url ?? ''}
+											/>
+										</UserAvatarFrame>
 										<div className="min-w-0 flex-1">
 											<div className="flex items-center gap-2 min-w-0">
-												<span className="font-semibold text-theme-primary-active text-base truncate">{primaryName}</span>
+												<div className="flex items-center min-w-0">
+													<span className="font-semibold text-theme-primary-active text-base truncate">{primaryName}</span>
+													<ProNameBadge userId={item.user_id} className="ml-1" />
+												</div>
 												{secondaryUsername && (
 													<span className="text-xs text-theme-primary opacity-70 truncate">{secondaryUsername}</span>
 												)}

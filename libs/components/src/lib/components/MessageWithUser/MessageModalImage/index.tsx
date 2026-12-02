@@ -39,6 +39,7 @@ import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { MessageContextMenuProps } from '../../ContextMenu';
 import { useMessageContextMenu } from '../../ContextMenu';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { useVideoSource } from '../useVideoSource';
 import ListAttachment from './listAttachment';
 export const MAX_SCALE_IMAGE = 5;
@@ -623,20 +624,25 @@ const SenderUser = () => {
 	const avatarUrl = user?.clan_avatar || user?.user?.avatar_url || message?.avatar || '';
 
 	return (
-		<div className="flex gap-2 overflow-hidden ">
-			<div className="w-10 aspect-square object-cover overflow-hidden">
-				<AvatarImage
-					alt={displayName || 'user-avatar'}
-					username={displayName}
-					src={avatarUrl}
-					srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-					className="w-10 h-10 min-w-10 min-h-10 max-w-10 max-h-10"
-					isAnonymous={isAnonymous}
-					useUserPlaceholder={modeResponsive === ModeResponsive.MODE_CLAN}
-				/>
-			</div>
-			<div className="flex flex-col justify-between ">
-				<div className="text-[14px] font-semibold text-textDarkTheme truncate max-sm:w-12">{displayName}</div>
+		<div className="flex gap-2 items-center">
+			<UserAvatarFrame userId={attachment?.uploader} anonymous={isAnonymous}>
+				<div className="w-10 aspect-square object-cover overflow-hidden">
+					<AvatarImage
+						alt={displayName || 'user-avatar'}
+						username={displayName}
+						src={avatarUrl}
+						srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+						className="w-10 h-10 min-w-10 min-h-10 max-w-10 max-h-10"
+						isAnonymous={isAnonymous}
+						useUserPlaceholder={modeResponsive === ModeResponsive.MODE_CLAN}
+					/>
+				</div>
+			</UserAvatarFrame>
+			<div className="flex flex-col justify-between min-w-0 overflow-hidden">
+				<div className="flex items-center min-w-0">
+					<div className="text-[14px] font-semibold text-textDarkTheme truncate max-sm:w-12">{displayName}</div>
+					<ProNameBadge userId={attachment?.uploader} anonymous={isAnonymous} className="ml-1" />
+				</div>
 				<div className="text-[12px] text-bgTextarea truncate max-sm:w-12">
 					{attachment?.create_time
 						? formatDateI18n(new Date(attachment.create_time), 'en', 'dd/MM/yyyy')

@@ -28,6 +28,7 @@ import React, { memo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { UserAvatarFrame } from '../ProfileBadges';
 import { MessageLine } from './MessageLine';
 import { parsePollData } from './parsePollData';
 import { PollMessage } from './PollMessage';
@@ -95,6 +96,7 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 	const rplCount = topicMeata?.rpl || 0;
 	const topicCreator = useAppSelector((state) => selectMemberClanByUserId(state, message?.content?.cid as string));
 	const avatarToDisplay = topicCreator?.clan_avatar ? topicCreator?.clan_avatar : topicCreator?.user?.avatar_url;
+	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || (message?.content?.cid as string | undefined);
 	const handleOpenTopic = useCallback(() => {
 		dispatch(topicsActions.setIsShowCreateTopic(true));
 		dispatch(threadsActions.setIsShowCreateThread({ channelId: message.channel_id as string, isShowCreateThread: false }));
@@ -111,13 +113,17 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 			data-e2e={generateE2eId('chat.topic.button.view_topic')}
 		>
 			<div className="flex items-center gap-2 text-sm h-fit flex-1 min-w-0">
-				<AvatarImage
-					alt={`${topicCreator?.user?.username}'s avatar`}
-					username={topicCreator?.user?.username}
-					className="!size-7 rounded-md object-cover flex-shrink-0"
-					srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-					src={avatarToDisplay}
-				/>
+				<div className="shrink-0">
+					<UserAvatarFrame userId={topicCreatorId}>
+						<AvatarImage
+							alt={`${topicCreator?.user?.username}'s avatar`}
+							username={topicCreator?.user?.username}
+							className="!size-7 rounded-md object-cover"
+							srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatarToDisplay}
+						/>
+					</UserAvatarFrame>
+				</div>
 				<div className="flex flex-wrap items-center gap-x-2 flex-1 min-w-0">
 					<p className="break-words color-mention min-w-0 font-medium" data-e2e={generateE2eId('chat.topic.number_replies')}>
 						{rplCount > 0

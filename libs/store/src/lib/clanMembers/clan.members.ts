@@ -8,7 +8,12 @@ import { batch } from 'react-redux';
 import { ACCOUNT_FEATURE_KEY, selectAllAccount, selectCurrentUserId, type AccountState } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import { fetchClanUserDecorations } from '../decorations/decorations.slice';
+import {
+	fetchClanUserDecorations,
+	selectUserDecorationPro,
+	type DECORATIONS_FEATURE_KEY,
+	type DecorationsState
+} from '../decorations/decorations.slice';
 import { convertStatusClan, selectStatusEntities, statusActions } from '../direct/status.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
@@ -865,36 +870,48 @@ export const selectBanMemberByChannelId = createSelector(
 type ProUserRootState = {
 	[ACCOUNT_FEATURE_KEY]?: AccountState;
 	[USERS_CLANS_FEATURE_KEY]?: UsersClanState;
+	[DECORATIONS_FEATURE_KEY]?: DecorationsState;
 	clans?: { currentClanId?: string | null };
 };
 
-export const selectIsProUser = createSelector(
-	[
-		(state: ProUserRootState) => state[ACCOUNT_FEATURE_KEY]?.userProfile,
-		(state: ProUserRootState) => state[USERS_CLANS_FEATURE_KEY]?.byClans,
-		(state: ProUserRootState) => state.clans?.currentClanId,
-		(_state: ProUserRootState, userId?: string) => userId
-	],
-	(accountProfile, byClans, currentClanId, userId): boolean => {
-		if (!userId) return false;
-		if (accountProfile?.user?.id === userId) {
-			return Boolean(readProPlan(accountProfile) || readProPlan(accountProfile?.user));
-		}
-		if (!byClans) return false;
-		if (currentClanId) {
-			const currentMember = byClans[currentClanId]?.entities?.entities?.[userId];
-			const currentPro = readProPlan(currentMember?.user);
-			if (currentPro !== undefined) {
-				return Boolean(currentPro);
-			}
-		}
+const EMPTY_PRO_USER_SET: ReadonlySet<string> = new Set();
+
+export const selectProUserIdSet = createSelector(
+	[(state: ProUserRootState) => state[USERS_CLANS_FEATURE_KEY]?.byClans],
+	(byClans): ReadonlySet<string> => {
+		if (!byClans) return EMPTY_PRO_USER_SET;
+		const ids = new Set<string>();
 		for (const clanId of Object.keys(byClans)) {
-			if (clanId === currentClanId) continue;
-			const member = byClans[clanId]?.entities?.entities?.[userId];
-			if (readProPlan(member?.user)) {
-				return true;
+			const entities = byClans[clanId]?.entities?.entities;
+			if (!entities) continue;
+			for (const memberId of Object.keys(entities)) {
+				if (readProPlan(entities[memberId]?.user)) {
+					ids.add(memberId);
+				}
 			}
 		}
-		return false;
+		return ids;
 	}
 );
+
+export const selectIsProUser = (state: ProUserRootState, userId?: string): boolean => {
+	if (!userId) return false;
+	const accountProfile = state[ACCOUNT_FEATURE_KEY]?.userProfile;
+	if (accountProfile?.user?.id === userId) {
+		return Boolean(readProPlan(accountProfile) || readProPlan(accountProfile?.user));
+	}
+	if (selectUserDecorationPro(state, userId) === true) {
+		return true;
+	}
+	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
+	if (!byClans) return false;
+	const currentClanId = state.clans?.currentClanId;
+	if (currentClanId) {
+		const currentMember = byClans[currentClanId]?.entities?.entities?.[userId];
+		const currentPro = readProPlan(currentMember?.user);
+		if (currentPro !== undefined) {
+			return Boolean(currentPro);
+		}
+	}
+	return selectProUserIdSet(state).has(userId);
+};

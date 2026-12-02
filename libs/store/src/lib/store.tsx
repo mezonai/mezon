@@ -47,7 +47,13 @@ import { integrationClanWebhookReducer } from './clanWebhook/clanWebhook.slice';
 import { settingChannelReducer } from './clans/clanSettingChannel.slice';
 import { COMUNITY_FEATURE_KEY, comunityReducer } from './comunity/comunity.slice';
 import { dashboardReducer } from './dashboard/dashboard.slice';
-import { DECORATIONS_FEATURE_KEY, decorationsReducer } from './decorations/decorations.slice';
+import {
+	DECORATIONS_FEATURE_KEY,
+	DECORATIONS_PERSISTED_KEYS,
+	decorationsPersistTransform,
+	decorationsReducer,
+	reconcileRehydratedDecorations
+} from './decorations/decorations.slice';
 import { DEVICES_FEATURE_KEY, devicesReducer } from './devices/devices.slice';
 import { USER_STATUS_FEATURE_KEY, statusReducer } from './direct/status.slice';
 import { audioCallReducer } from './dmcall/audioCall.slice';
@@ -90,6 +96,17 @@ import { voiceReducer } from './voice/voice.slice';
 import { TRANSACTION_HISTORY_FEATURE_KEY, transactionHistoryReducer } from './wallet/transactionHistory.slice';
 import { WALLET_FEATURE_KEY, walletReducer } from './wallet/wallet.slice';
 import { integrationWebhookReducer } from './webhook/webhook.slice';
+const persistedDecorationsReducer = persistReducer(
+	{
+		key: DECORATIONS_FEATURE_KEY,
+		storage,
+		whitelist: DECORATIONS_PERSISTED_KEYS,
+		transforms: [decorationsPersistTransform],
+		stateReconciler: reconcileRehydratedDecorations
+	},
+	decorationsReducer
+);
+
 const persistedPollsReducer = persistReducer(
 	{
 		key: 'polls',
@@ -331,7 +348,7 @@ const persistedSettingUserReducer = persistReducer(
 const reducer = {
 	app: persistedAppReducer,
 	dashboard: dashboardReducer,
-	[DECORATIONS_FEATURE_KEY]: decorationsReducer,
+	[DECORATIONS_FEATURE_KEY]: persistedDecorationsReducer,
 	account: persistedAccountReducer,
 	auth: persistedReducer,
 	attachments: attachmentReducer,
