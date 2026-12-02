@@ -1,15 +1,27 @@
 import type { ChartDataPoint, UsageMetrics } from '../../pages/dashboard/types';
 
 export const formatDateInput = (date: Date): string => {
-	const year = date.getFullYear();
+	const year = String(date.getFullYear()).padStart(4, '0');
 	const month = String(date.getMonth() + 1).padStart(2, '0');
 	const day = String(date.getDate()).padStart(2, '0');
 	return `${year}-${month}-${day}`;
 };
 
+export const formatUtcDateInput = (date: Date): string => {
+	const year = String(date.getUTCFullYear()).padStart(4, '0');
+	const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+	const day = String(date.getUTCDate()).padStart(2, '0');
+	return `${year}-${month}-${day}`;
+};
+
+export const getCurrentUtcDateInput = (): string => formatUtcDateInput(new Date());
+
 export const parseDateInput = (value: string): Date => {
 	const [year, month, day] = value.split('-').map(Number);
-	return new Date(year, month - 1, day);
+	const date = new Date(0);
+	date.setFullYear(year, month - 1, day);
+	date.setHours(0, 0, 0, 0);
+	return date;
 };
 
 export const calculateMetrics = (chartData: ChartDataPoint[]): UsageMetrics => {
@@ -34,16 +46,21 @@ export const calculateMetrics = (chartData: ChartDataPoint[]): UsageMetrics => {
 
 export const getDateRangeFromPreset = (dateRange: string, customStartDate?: string, customEndDate?: string) => {
 	if (dateRange === 'custom') {
+		const latestUtcDate = getCurrentUtcDateInput();
+		const endStr = customEndDate ? (customEndDate > latestUtcDate ? latestUtcDate : customEndDate) : '';
+		const boundedStartDate = customStartDate && customStartDate > latestUtcDate ? latestUtcDate : customStartDate;
+		const startStr = boundedStartDate && endStr && boundedStartDate > endStr ? endStr : boundedStartDate || '';
+
 		return {
-			startStr: customStartDate || '',
-			endStr: customEndDate || ''
+			startStr,
+			endStr
 		};
 	}
 
 	const days = parseInt(dateRange);
 	const safeDays = Number.isNaN(days) ? 7 : days;
-	const endDate = new Date();
-	const startDate = new Date();
+	const endDate = parseDateInput(getCurrentUtcDateInput());
+	const startDate = new Date(endDate);
 	startDate.setDate(endDate.getDate() - safeDays + 1);
 
 	return {
@@ -60,15 +77,15 @@ export const formatDateRangeText = (dateRange: string, customStartDate?: string,
 			return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
 		}
 		// Incomplete custom range -> show fallback last 7 days
-		const endDate = new Date();
-		const startDate = new Date();
+		const endDate = parseDateInput(getCurrentUtcDateInput());
+		const startDate = new Date(endDate);
 		startDate.setDate(startDate.getDate() - 6);
 		return `${startDate.toLocaleDateString('en-GB')} - ${endDate.toLocaleDateString('en-GB')}`;
 	}
 
 	const days = parseInt(dateRange);
-	const endDate = new Date();
-	const startDate = new Date();
+	const endDate = parseDateInput(getCurrentUtcDateInput());
+	const startDate = new Date(endDate);
 	const safeDays = Number.isNaN(days) ? 7 : days;
 	startDate.setDate(startDate.getDate() - (safeDays - 1));
 	return `${startDate.toLocaleDateString('en-GB')} - ${endDate.toLocaleDateString('en-GB')}`;
