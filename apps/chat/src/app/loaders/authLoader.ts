@@ -7,7 +7,6 @@ import {
 	emojiSuggestionActions,
 	fcmActions,
 	friendsActions,
-	listChannelsByUserActions,
 	messagesActions,
 	stickerSettingActions
 } from '@mezon/store';
@@ -32,7 +31,6 @@ let stopReloadOnConnect: (() => void) | null = null;
 const loadSignedInData = async (dispatch: AppDispatch) => {
 	await dispatch(accountActions.getUserProfile());
 	dispatch(stickerSettingActions.fetchStickerByUserId({ clanId: '' }));
-	dispatch(listChannelsByUserActions.fetchListChannelsByUser({}));
 	dispatch(clansActions.fetchClans({}));
 	dispatch(clansActions.listClanBadgeCount());
 	dispatch(friendsActions.fetchListFriends({}));
