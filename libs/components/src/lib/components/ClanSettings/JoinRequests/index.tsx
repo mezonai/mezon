@@ -80,7 +80,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 			console.error('Failed to update join mode:', error);
 			dispatch(
 				toastActions.addToast({
-					message: t('joinRequests.reviewError'),
+					message: t('joinMode.updateError'),
 					type: 'error',
 					autoClose: 3000
 				})

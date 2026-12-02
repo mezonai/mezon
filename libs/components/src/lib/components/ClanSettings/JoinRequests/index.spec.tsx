@@ -230,7 +230,7 @@ describe('JoinRequests join mode save bar', () => {
 
 		expect(mockUpdateClan).toHaveBeenCalledTimes(1);
 		expect(mockAddToast).toHaveBeenCalledWith({
-			message: 'joinRequests.reviewError',
+			message: 'joinMode.updateError',
 			type: 'error',
 			autoClose: 3000
 		});
