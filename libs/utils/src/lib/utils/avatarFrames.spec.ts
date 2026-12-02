@@ -1,5 +1,6 @@
 import {
 	AVATAR_FRAMES,
+	CLAN_FRAMES,
 	USER_FRAME_AUTO,
 	USER_FRAME_HIDDEN,
 	avatarFrameUrl,
@@ -61,7 +62,7 @@ describe('avatarFrames', () => {
 		[true, 0, undefined],
 		[true, 1, 'edu_1'],
 		[true, 18, 'food_2'],
-		[true, 19, undefined],
+		[true, 25, undefined],
 		[true, -1, undefined],
 		[true, undefined, undefined]
 	])('clanFrameId(%s, %s) returns %s', (proPlan, frame, expected) => {
@@ -95,5 +96,23 @@ describe('avatarFrames', () => {
 		[true, undefined, '', undefined]
 	])('userFrameId(%s, %s, %s) returns %s', (proPlan, frame, userId, expected) => {
 		expect(userFrameId(proPlan, frame, userId)).toBe(expected);
+	});
+
+	it('has 24 unique clan frame ids starting with AVATAR_FRAMES followed by clan_1..clan_6', () => {
+		expect(CLAN_FRAMES).toHaveLength(24);
+		expect(new Set(CLAN_FRAMES).size).toBe(24);
+		expect(CLAN_FRAMES).toEqual([...AVATAR_FRAMES, 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6']);
+	});
+
+	it.each([
+		[true, 19, 'clan_1'],
+		[true, 24, 'clan_6'],
+		[false, 19, undefined]
+	])('resolves vip clanFrameId(%s, %s) to %s', (proPlan, frame, expected) => {
+		expect(clanFrameId(proPlan, frame)).toBe(expected);
+	});
+
+	it('does not resolve clan frames for users', () => {
+		expect(userFrameId(true, 19, '1')).toBe(defaultAvatarFrameForUser('1'));
 	});
 });
