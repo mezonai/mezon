@@ -19,7 +19,11 @@ export const AVATAR_FRAMES = [
 	'food_2'
 ] as const;
 
-export type AvatarFrameId = (typeof AVATAR_FRAMES)[number];
+export const CLAN_FRAMES = [...AVATAR_FRAMES, 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6'] as const;
+
+export type UserFrameId = (typeof AVATAR_FRAMES)[number];
+
+export type AvatarFrameId = (typeof CLAN_FRAMES)[number];
 
 const utf8Encoder = new TextEncoder();
 
@@ -33,7 +37,7 @@ function fnv1a32(input: string): number {
 	return h;
 }
 
-export function defaultAvatarFrameForUser(userId: string): AvatarFrameId {
+export function defaultAvatarFrameForUser(userId: string): UserFrameId {
 	return AVATAR_FRAMES[fnv1a32(userId) % AVATAR_FRAMES.length];
 }
 
@@ -42,10 +46,10 @@ export function avatarFrameUrl(id: AvatarFrameId, animated: boolean): string {
 }
 
 export function clanFrameId(proPlan?: boolean, frame?: number): AvatarFrameId | undefined {
-	if (!proPlan || typeof frame !== 'number' || !Number.isInteger(frame) || frame < 1 || frame > AVATAR_FRAMES.length) {
+	if (!proPlan || typeof frame !== 'number' || !Number.isInteger(frame) || frame < 1 || frame > CLAN_FRAMES.length) {
 		return undefined;
 	}
-	return AVATAR_FRAMES[frame - 1];
+	return CLAN_FRAMES[frame - 1];
 }
 
 export const USER_FRAME_HIDDEN = -1;
