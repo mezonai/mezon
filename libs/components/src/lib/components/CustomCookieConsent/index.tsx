@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 const COOKIE_NAME = 'mezon_cookie_consent';
 
@@ -57,9 +58,9 @@ export default function CustomCookieConsent() {
 						<div className="font-semibold text-[15px]">Essential</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of essential cookies in our{' '}
-							<a href="/privacy-policy" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<span className="text-[13px] text-gray-500 mr-2">Always active</span>
@@ -70,9 +71,9 @@ export default function CustomCookieConsent() {
 						<div className="font-semibold text-[15px]">Marketing/Tracking</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of marketing/tracking cookies in our{' '}
-							<a href="/privacy-policy" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<input
@@ -93,9 +94,9 @@ export default function CustomCookieConsent() {
 						<div className="font-semibold text-[15px]">Statistics</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of statistics cookies in our{' '}
-							<a href="/privacy-policy" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<input
@@ -137,9 +138,9 @@ export default function CustomCookieConsent() {
 						</button>{' '}
 						to manage your preferences. If you choose <b>Reject all</b>, we will only use necessary cookies. To learn more, please read
 						our{' '}
-						<a href="/privacy-policy" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+						<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 							Cookie Policy
-						</a>
+						</Link>
 						.
 					</div>
 					<div className="flex items-center justify-center gap-4 mt-4">
