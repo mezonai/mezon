@@ -70,12 +70,11 @@ let loadingOverlayOwnerId: number | null = null;
 
 const DEFAULT_THEME = 'purple_haze';
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
-const CHAT_APP_BASE_PATH = '/chat';
+const CHAT_APP_BASE_PATH = '/chat/';
 
 export class ThemeManager {
 	private static getThemeStylesheetUrl(cssFile: string): string {
-		const pathname = document.location.pathname;
-		const appBasePath = pathname === CHAT_APP_BASE_PATH || pathname.startsWith(`${CHAT_APP_BASE_PATH}/`) ? `${CHAT_APP_BASE_PATH}/` : '/';
+		const appBasePath = process.env['NODE_ENV'] === 'production' ? CHAT_APP_BASE_PATH : '/';
 		return `${appBasePath}${cssFile.replace(/^\/+/, '')}`;
 	}
 
@@ -169,7 +168,7 @@ export class ThemeManager {
 			const link = document.createElement('link');
 			link.rel = 'stylesheet';
 			link.href = stylesheetUrl;
-			link.id = `theme-${themeName}-${requestId}`;
+			link.id = `theme-${themeName}`;
 			pendingThemeLink = link;
 
 			await new Promise<void>((resolve, reject) => {
