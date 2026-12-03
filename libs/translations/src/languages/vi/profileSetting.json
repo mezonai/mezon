@@ -82,6 +82,13 @@
 		"saved": "Đã lưu khung ảnh đại diện.",
 		"saveFailed": "Lưu khung ảnh đại diện thất bại. Vui lòng thử lại.",
 		"rateLimited": "Vui lòng đợi vài giây trước khi đổi khung ảnh đại diện lần nữa.",
-		"unsupported": "Cập nhật khung ảnh đại diện tạm thời không khả dụng. Vui lòng thử lại sau."
+		"unsupported": "Cập nhật khung ảnh đại diện tạm thời không khả dụng. Vui lòng thử lại sau.",
+		"groups": {
+			"basic": "Cơ bản",
+			"tet": "Tết",
+			"xmas": "Giáng sinh",
+			"legend": "Huyền thoại",
+			"it": "Dân IT"
+		}
 	}
 }

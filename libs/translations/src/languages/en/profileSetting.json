@@ -82,6 +82,13 @@
 		"saved": "Avatar frame saved.",
 		"saveFailed": "Failed to save avatar frame. Please try again.",
 		"rateLimited": "Please wait a few seconds before changing your avatar frame again.",
-		"unsupported": "Avatar frame updates are temporarily unavailable. Please try again later."
+		"unsupported": "Avatar frame updates are temporarily unavailable. Please try again later.",
+		"groups": {
+			"basic": "Basic",
+			"tet": "Lunar New Year",
+			"xmas": "Christmas",
+			"legend": "Legendary",
+			"it": "Tech crew"
+		}
 	}
 }
