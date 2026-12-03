@@ -55,8 +55,33 @@
 		"processing": "Bearbetar...",
 		"invitePeople": "Bjud In Deltagare",
 		"clanSettings": "Clan Inställningar",
+		"clanBenefits": "Aktivera Pro-plan",
+		"clanIsPro": "Din klan är nu Pro!",
 		"notificationSettings": "Notis Inställningar",
 		"showEmptyCategories": "Visa Tomma Kategorier",
 		"leaveClan": "Lämna Clan"
+	},
+	"proPlanConfirm": {
+		"title": "Bekräfta köp av Clan Pro",
+		"message": "Aktivera Clan Pro för {{clanName}} för {{price}} tokens per år?",
+		"yourClan": "din klan",
+		"confirmButton": "Bekräfta köp",
+		"processing": "Bearbetar köp…",
+		"purchaseUnavailable": "Köp är inte tillgängliga förrän ett mottagar-användar-ID har konfigurerats.",
+		"purchaseSubmitted": "Betalning för Clan Pro skickad.",
+		"couponTitle": "Bekräfta Clan Pro-kupong",
+		"couponMessage": "Är du säker på att du vill aktivera Clan Pro för {{clanName}} med denna kupong?",
+		"couponConfirmButton": "Aktivera Clan Pro",
+		"couponProcessing": "Tillämpar kupong…",
+		"couponApplied": "Kupongen har tillämpats.",
+		"couponFailed": "Det gick inte att tillämpa denna kupong.",
+		"couponNotFound": "Denna kupong hittades inte.",
+		"couponExpiredOrWrongPlan": "Denna kupong har gått ut eller gäller inte för denna plan.",
+		"couponAlreadyUsed": "Denna kupong har redan använts.",
+		"couponNotClanOwner": "Endast klanägaren kan lösa in denna kupong.",
+		"userCouponTitle": "Bekräfta User Pro-kupong",
+		"userCouponMessage": "Är du säker på att du vill aktivera User Pro för {{userName}} med denna kupong?",
+		"userCouponConfirmButton": "Aktivera User Pro",
+		"yourAccount": "ditt konto"
 	}
 }

@@ -94,7 +94,8 @@ import { TOASTS_FEATURE_KEY, toastsReducer } from './toasts/toasts.slice';
 import { topicsReducer } from './topicDiscussion/topicDiscussions.slice';
 import { voiceReducer } from './voice/voice.slice';
 import { TRANSACTION_HISTORY_FEATURE_KEY, transactionHistoryReducer } from './wallet/transactionHistory.slice';
-import { WALLET_FEATURE_KEY, walletReducer } from './wallet/wallet.slice';
+import { WALLET_FEATURE_KEY, walletReducer, walletVaultListenerMiddleware } from './wallet/wallet.slice';
+import { captureAndScrubLegacyWalletStorage } from './wallet/walletVault';
 import { integrationWebhookReducer } from './webhook/webhook.slice';
 const persistedDecorationsReducer = persistReducer(
 	{
@@ -298,7 +299,8 @@ const persistedCompose = persistReducer(
 const persistedWalletStore = persistReducer(
 	{
 		key: WALLET_FEATURE_KEY,
-		storage
+		storage,
+		whitelist: ['wallet', 'isEnabled']
 	},
 	walletReducer
 );
@@ -477,7 +479,11 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 				serializableCheck: false
 			});
 
-			const withListeners = base.prepend(errorListenerMiddleware.middleware, toastListenerMiddleware.middleware);
+			const withListeners = base.prepend(
+				errorListenerMiddleware.middleware,
+				toastListenerMiddleware.middleware,
+				walletVaultListenerMiddleware.middleware
+			);
 
 			if (isDev) {
 				return withListeners.prepend(thunkNameLogger);
@@ -494,6 +500,8 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 	import('./badge/badgeService').then(({ badgeService }) => {
 		badgeService.init(store.dispatch, store.getState);
 	});
+
+	captureAndScrubLegacyWalletStorage();
 
 	const persistor = persistStore(store);
 

@@ -104,7 +104,7 @@ function Canvas() {
 							type="button"
 							onClick={saveCanvas}
 							disabled={isSaving}
-							className="inline-flex items-center gap-2 border-none px-[18px] py-2.5 rounded-lg text-sm font-medium cursor-pointer transition-all duration-150 bg-transparent text-theme-primary hover:text-white btn-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
+							className="inline-flex items-center gap-2 border-none px-[18px] py-2.5 rounded-lg text-sm font-medium cursor-pointer transition-all duration-150 btn-primary btn-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
 							data-e2e={generateE2eId('clan_page.screen.canvas_editor.button.save')}
 						>
 							{isSaving ? t('actions.saving') : t('actions.save')}
