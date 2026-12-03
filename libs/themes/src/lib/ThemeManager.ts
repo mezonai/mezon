@@ -5,6 +5,8 @@ export interface ThemeConfig {
 	color: string;
 }
 
+export type ThemeName = 'dark' | 'light' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset';
+
 export const AVAILABLE_THEMES: ThemeConfig[] = [
 	{
 		name: 'dark',
@@ -62,7 +64,7 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 	}
 ];
 
-const LIGHT_THEMES = ['light', 'sunrise'];
+const LIGHT_THEMES: string[] = ['light', 'sunrise', 'cisher'];
 
 let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
@@ -236,10 +238,10 @@ export class ThemeManager {
 		}
 	}
 
-	static getCurrentTheme(): 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' {
-		const stored = localStorage.getItem('current-theme');
+	static getCurrentTheme(): ThemeName {
+		const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('current-theme') : null;
 		if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
-			return stored as 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+			return stored as ThemeName;
 		}
 		return DEFAULT_THEME;
 	}

@@ -129,9 +129,12 @@ const persistedAppReducer = persistReducer(
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
+			'themeApp',
 			'history',
 			'isOpenRecommand'
-		]
+		],
+		stateReconciler: (inboundState, _originalState, reducedState) =>
+			inboundState ? { ...reducedState, ...inboundState, themeApp: reducedState.themeApp } : reducedState
 	},
 	appReducer
 );
