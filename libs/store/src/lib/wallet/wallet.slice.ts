@@ -34,6 +34,8 @@ export interface WalletState {
 	ownerUserId?: string;
 }
 
+let sendTransactionLock: Promise<void> = Promise.resolve();
+
 function isValidMmnAddress(mmnClient: MmnClient, value: string): boolean {
 	try {
 		return Boolean(mmnClient.validateAddress(value));
@@ -99,7 +101,7 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.zkClient || !mezon.mmnClient) {
-			return;
+			return thunkAPI.rejectWithValue('ZkClient or MmnClient not initialized');
 		}
 		const ephemeralKeyPair = await mezon.mmnClient.generateEphemeralKeyPair();
 		const store = thunkAPI.getState() as RootState;
@@ -133,6 +135,7 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 				})
 			);
 		}
+		return thunkAPI.rejectWithValue(error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred'));
 	}
 });
 
@@ -230,6 +233,13 @@ const sendTransaction = createAsyncThunk(
 			return thunkAPI.rejectWithValue(errMsg);
 		}
 
+		const previousSend = sendTransactionLock;
+		let releaseSendLock: () => void = () => undefined;
+		sendTransactionLock = new Promise<void>((resolve) => {
+			releaseSendLock = resolve;
+		});
+		await previousSend;
+
 		try {
 			const currentNonce = senderAddress
 				? await mezon.mmnClient.getCurrentNonceByAddress(senderAddress, 'pending')
@@ -278,6 +288,8 @@ const sendTransaction = createAsyncThunk(
 			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
 			notifyError(errMsg);
 			return thunkAPI.rejectWithValue(errMsg);
+		} finally {
+			releaseSendLock();
 		}
 	}
 );

@@ -256,4 +256,39 @@ describe('wallet slice encrypted vault persistence', () => {
 		persistor.pause();
 		reloaded.persistor.pause();
 	});
+
+	it('rejects and keeps the existing zk proofs when refetching them fails', async () => {
+		const { store, persistor, zkClient } = createWalletStore(createMemoryPersistStorage(), 'user-42');
+		await store.dispatch(walletActions.fetchZkProofs({ jwt: createTestJwt('user-42') }));
+		zkClient.getZkProofs.mockRejectedValueOnce(new Error('zk down'));
+
+		const res = await store.dispatch(walletActions.fetchZkProofs({ jwt: createTestJwt('user-42') }));
+
+		expect(res.meta.requestStatus).toBe('rejected');
+		expect(res.payload).toBe('zk down');
+		expect(selectZkProofs(store.getState() as never)).toEqual({ proof: 'zk_proof_abc', public_input: 'zk_pub_xyz' });
+		expect(selectIsWalletAvailable(store.getState() as never)).toBe(true);
+		persistor.pause();
+	});
+
+	it('serializes concurrent transfers so each one gets its own nonce', async () => {
+		let pendingNonce = 0;
+		const { store, persistor, mmnClient } = createWalletStore(createMemoryPersistStorage(), 'user-42', {
+			getCurrentNonce: jest.fn(async () => ({ nonce: pendingNonce })),
+			sendTransaction: jest.fn(async () => {
+				pendingNonce += 1;
+				return { ok: true, tx_hash: `0xtx${pendingNonce}` };
+			})
+		});
+		await store.dispatch(walletActions.fetchZkProofs({ jwt: createTestJwt('user-42') }));
+
+		const results = await Promise.all([
+			store.dispatch(walletActions.sendTransaction({ sender: 'user-42', recipient: 'user-99', amount: 10 })),
+			store.dispatch(walletActions.sendTransaction({ sender: 'user-42', recipient: 'user-77', amount: 10 }))
+		]);
+
+		expect(results.map((r) => r.meta.requestStatus)).toEqual(['fulfilled', 'fulfilled']);
+		expect((mmnClient.sendTransaction as jest.Mock).mock.calls.map(([tx]) => tx.nonce)).toEqual([1, 2]);
+		persistor.pause();
+	});
 });

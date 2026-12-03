@@ -1343,40 +1343,18 @@ export const searchNormalizeText = (string?: string, search?: string) => {
 };
 
 export function formatBalanceToString(balance?: string, decimals = 6): string {
-	if (!balance) return '0';
-	try {
-		const big = BigInt(balance);
-		let divisor = BigInt(1);
-		for (let i = 0; i < decimals; i++) {
-			divisor *= BigInt(10);
-		}
+	const value = balance?.trim() ?? '';
+	if (!/^-?\d+$/.test(value)) return '0';
 
-		const integerPart = big / divisor;
-		const fractionalPart = big % divisor;
+	const big = BigInt(value);
+	const sign = big < 0n ? '-' : '';
+	const absolute = big < 0n ? -big : big;
+	const divisor = 10n ** BigInt(decimals);
 
-		if (integerPart !== BigInt(0)) {
-			return formatNumber(Number(integerPart), CURRENCY.CODE);
-		}
+	const integerPart = new Intl.NumberFormat(CURRENCY.CODE).format(absolute / divisor);
+	const fractionalPart = (absolute % divisor).toString().padStart(decimals, '0').replace(/0+$/, '');
 
-		if (fractionalPart === BigInt(0)) {
-			return integerPart.toString();
-		}
-
-		// Pad fractional part to ensure correct number of decimal places
-		const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
-
-		// Remove trailing zeros
-		const fractionalTrimmed = fractionalStr.replace(/0+$/, '');
-
-		// If all fractional digits were zeros, return just the integer part
-		if (fractionalTrimmed === '') {
-			return integerPart.toString();
-		}
-
-		return `${integerPart.toString()},${fractionalTrimmed}`;
-	} catch {
-		throw new Error(`Invalid balance string: ${balance}`);
-	}
+	return fractionalPart ? `${sign}${integerPart},${fractionalPart}` : `${sign}${integerPart}`;
 }
 
 export function compareBigInt(a: string, b: string): -1 | 0 | 1 {
