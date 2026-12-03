@@ -577,6 +577,14 @@
 		"dontHaveApp": "Кушымта юкмы?",
 		"download": "Mezon йөкләү"
 	},
+	"mobileDownload": {
+		"title": "Мобиль җайланмалар өчен Mezon йөкләү",
+		"description": "Телефоныгыз белән QR-кодны сканерлагыз яки түбәннән кушымталар кибетен сайлагыз.",
+		"iosDevices": "iPhone һәм iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} аша Mezon йөкләү",
+		"openStore": "{{store}} ачу"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
