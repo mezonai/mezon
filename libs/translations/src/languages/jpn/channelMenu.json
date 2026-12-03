@@ -33,7 +33,7 @@
 			"muteThreadStatus": "スレッドの通知をミュート",
 			"unmuteChannelStatus": "チャンネルの通知をミュート解除",
 			"unmuteThreadStatus": "スレッドの通知をミュート解除",
-			"mutedUntil": "{{date}}までミュート",
+			"mutedUntil": "ミュート終了日時：",
 			"muteSuccess": "通知をミュートしました!",
 			"unMuteSuccess": "通知をミュート解除しました!",
 			"muteFailed": "通知をミュートできませんでした!",

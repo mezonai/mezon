@@ -33,11 +33,11 @@
 			"confirm": "Potwierdź"
 		},
 		"errors": {
-			"nameRequired": "Nazwa jest wymagana, aby utworzyć nowe {type}.",
+			"nameRequired": "Nazwa jest wymagana, aby utworzyć nowe {{type}}.",
 			"urlRequired": "URL jest wymagany, aby utworzyć nowe zastosowanie.",
 			"invalidUrl": "Proszę wprowadzić poprawny URL (np. https://przyklad.com).",
 			"createFailed": "Nie można utworzyć zastosowania lub brakuje ID w odpowiedzi",
-			"unexpectedError": "Wystąpił nieoczekiwany błąd.{message}"
+			"unexpectedError": "Wystąpił nieoczekiwany błąd. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "W trybie ukrytym bot może otrzymywać wszystkie wiadomości wysyłane do twórcy, ale nie może wysyłać wiadomości."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "Ikona zastosowania",
 			"remove": "Usuń",
-			"size": "Rozmiar: {size}"
+			"size": "Rozmiar: {{size}}"
 		},
 		"form": {
 			"name": "Nazwa",
