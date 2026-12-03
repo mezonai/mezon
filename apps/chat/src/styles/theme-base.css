@@ -2,7 +2,7 @@
 	--color-theme-link: #1d4ed8;
 	--color-theme-role-default: #52636d;
 	--color-theme-name-default: #147d64;
-	--color-danger-text-readable: #a61b1b;
+	--color-danger-text-readable: #ef4444;
 	--color-danger-surface-readable: #b42318;
 	--color-danger-surface-hover: #8f1d14;
 	--bg-disabled-control: #e3e5e8;
@@ -13,7 +13,7 @@ html.dark {
 	--color-theme-link: #84adff;
 	--color-theme-role-default: #99aab5;
 	--color-theme-name-default: #39c9a7;
-	--color-danger-text-readable: #ff6b6b;
+	--color-danger-text-readable: #ef4444;
 	--bg-disabled-control: #3a3c42;
 	--text-disabled-control: #e6e8eb;
 }
