@@ -306,6 +306,20 @@ export const fetchClans = createAsyncThunk(
 	}
 );
 
+export const applyClanUpdatedEvent = createAsyncThunk<void, ClanUpdatedEvent>(
+	'clans/applyClanUpdatedEvent',
+	async (event, { dispatch, getState }) => {
+		if (!event?.clan_id) return;
+
+		const state = getState() as RootState;
+		dispatch(clansActions.update({ dataUpdate: event }));
+
+		if (event.prevent_anonymous) {
+			dispatch(accountActions.turnOffAnonymous({ id: event.clan_id, topic: state.clans.currentClanId === event.clan_id }));
+		}
+	}
+);
+
 type CreatePayload = {
 	clan_name: string;
 	logo?: string;
@@ -1082,6 +1096,7 @@ export const clansReducer = clansSlice.reducer;
 export const clansActions = {
 	...clansSlice.actions,
 	fetchClans,
+	applyClanUpdatedEvent,
 	createClan,
 	updateClan,
 	listJoinPending,

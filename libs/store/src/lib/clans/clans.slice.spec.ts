@@ -1,5 +1,9 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { Middleware } from '@reduxjs/toolkit';
 import { configureStore } from '@reduxjs/toolkit';
+import type { ClanUpdatedEvent } from 'mezon-js';
+import { accountActions } from '../account/account.slice';
+import { fetchDataWithSocketFallback } from '../helpers';
 import { CLANS_FEATURE_KEY, clansActions, clansReducer, mapClanToEntity, selectCurrentClanProPlan, updateClan } from './clans.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
@@ -15,7 +19,9 @@ jest.mock('mmn-client-js', () => ({ ETransferType: {} }));
 jest.mock('react-redux', () => ({ batch: (fn: () => void) => fn() }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: jest.fn() }));
-jest.mock('../account/account.slice', () => ({ accountActions: {} }));
+jest.mock('../account/account.slice', () => ({
+	accountActions: { turnOffAnonymous: jest.fn((payload) => ({ type: 'account/turnOffAnonymous', payload })) }
+}));
 jest.mock('../application/adminAPI.slice', () => ({ callApiAdmin: jest.fn() }));
 jest.mock('../avatarOverride/avatarOverride', () => ({ setUserAvatarOverride: jest.fn() }));
 jest.mock('../channels/channelmeta.slice', () => ({ channelMetaActions: {} }));
@@ -201,5 +207,111 @@ describe('clansActions.update frame', () => {
 
 		store.dispatch(updateClan.fulfilled({}, 'req-3', { clan_id: 'clan-1', request: { clan_name: 'One', frame: 0 } }));
 		expect(store.getState()[CLANS_FEATURE_KEY].entities['clan-1']?.frame).toBe(0);
+	});
+});
+
+describe('clansActions.applyClanUpdatedEvent', () => {
+	const clan = { clan_id: 'clan-1', clan_name: 'One', prevent_anonymous: true, welcome_channel_id: 'channel-1' };
+	// Both backend implementations include the stored flag in system-message events.
+	const systemMessageEvent: ClanUpdatedEvent = {
+		clan_id: clan.clan_id,
+		clan_name: clan.clan_name,
+		logo: '',
+		banner: '',
+		status: 0,
+		is_onboarding: false,
+		welcome_channel_id: 'channel-2',
+		onboarding_banner: '',
+		about: '',
+		prevent_anonymous: true
+	};
+
+	const setup = (preventAnonymous = true) => {
+		const actions: string[] = [];
+		const trackActions: Middleware = () => (next) => (action) => {
+			actions.push((action as { type: string }).type);
+			return next(action);
+		};
+		const store = configureStore({
+			reducer: { [CLANS_FEATURE_KEY]: clansReducer },
+			middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(trackActions)
+		});
+		store.dispatch(clansActions.add(mapClanToEntity({ ...clan, prevent_anonymous: preventAnonymous })));
+		store.dispatch(clansActions.setCurrentClanId(clan.clan_id));
+		return { store, actions };
+	};
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		jest.mocked(fetchDataWithSocketFallback).mockReset();
+	});
+
+	it('keeps the stored anonymous restriction when system messages change, without a success toast', async () => {
+		const { store, actions } = setup();
+		await store.dispatch(clansActions.applyClanUpdatedEvent(systemMessageEvent));
+
+		expect(store.getState().clans.entities[clan.clan_id]).toMatchObject({ prevent_anonymous: true, welcome_channel_id: 'channel-2' });
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+		expect(actions.some((type) => type.startsWith('toasts/'))).toBe(false);
+	});
+
+	it('keeps the latest realtime state without starting a request that could overwrite it', async () => {
+		const { store } = setup();
+		const disable = store.dispatch(clansActions.applyClanUpdatedEvent({ ...systemMessageEvent, prevent_anonymous: false }));
+		expect(store.getState().clans.entities[clan.clan_id]?.prevent_anonymous).toBe(false);
+		const enable = store.dispatch(clansActions.applyClanUpdatedEvent(systemMessageEvent));
+		expect(store.getState().clans.entities[clan.clan_id]?.prevent_anonymous).toBe(true);
+		await Promise.all([disable, enable]);
+
+		expect(store.getState().clans.entities[clan.clan_id]?.prevent_anonymous).toBe(true);
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+	});
+
+	it('keeps other clans and the list loading status when one clan changes', async () => {
+		const { store } = setup();
+		store.dispatch(clansActions.add(mapClanToEntity({ clan_id: 'clan-2', clan_name: 'Other clan' })));
+		const previousClan = store.getState().clans.entities['clan-2'];
+		const previousLoadingStatus = store.getState().clans.loadingStatus;
+		jest.mocked(fetchDataWithSocketFallback).mockResolvedValue({ clandesc: [clan] });
+
+		await store.dispatch(clansActions.applyClanUpdatedEvent({ ...systemMessageEvent, prevent_anonymous: false }));
+
+		expect(store.getState().clans.entities['clan-2']).toBe(previousClan);
+		expect(store.getState().clans.loadingStatus).toBe(previousLoadingStatus);
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+	});
+
+	it('applies a real disable immediately without depending on another request or showing a success toast', async () => {
+		const { store, actions } = setup();
+		jest.mocked(fetchDataWithSocketFallback).mockRejectedValue({ message: 'Network error' });
+		const update = store.dispatch(clansActions.applyClanUpdatedEvent({ ...systemMessageEvent, prevent_anonymous: false }));
+		expect(store.getState().clans.entities[clan.clan_id]?.prevent_anonymous).toBe(false);
+		await update;
+
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+		expect(accountActions.turnOffAnonymous).not.toHaveBeenCalled();
+		expect(actions.some((type) => type.startsWith('toasts/'))).toBe(false);
+	});
+
+	it.each([true, false])('immediately blocks anonymous mode without a success toast (active clan: %s)', async (active) => {
+		const { store, actions } = setup(false);
+		if (!active) store.dispatch(clansActions.setCurrentClanId('another-clan'));
+
+		await store.dispatch(clansActions.applyClanUpdatedEvent(systemMessageEvent));
+
+		expect(store.getState().clans.entities[clan.clan_id]?.prevent_anonymous).toBe(true);
+		expect(accountActions.turnOffAnonymous).toHaveBeenCalledWith({ id: clan.clan_id, topic: active });
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+		expect(actions.some((type) => type.startsWith('toasts/'))).toBe(false);
+	});
+
+	it('ignores events without a clan id', async () => {
+		const { store } = setup();
+		const previousState = store.getState();
+		await store.dispatch(clansActions.applyClanUpdatedEvent({ ...systemMessageEvent, clan_id: '' }));
+
+		expect(store.getState()).toBe(previousState);
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+		expect(accountActions.turnOffAnonymous).not.toHaveBeenCalled();
 	});
 });
