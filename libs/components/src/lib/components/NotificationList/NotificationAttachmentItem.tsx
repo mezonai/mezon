@@ -1,15 +1,10 @@
 import { useCdnUrlSigner } from '@mezon/core';
-import { attachmentActions, useAppDispatch } from '@mezon/store';
 import { Button, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ApiMessageAttachment } from 'mezon-js';
-import { Suspense, lazy, useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePopup } from '../DraggablePopup';
-import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { RenderAttachmentThumbnail } from '../ThumbnailAttachmentRender';
-import { isNotificationVisualAttachment } from './notificationAttachment';
-
-const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
+import { isNotificationImageAttachment } from './notificationAttachment';
 
 function formatFileSize(bytes?: number) {
 	if (!bytes || typeof bytes !== 'number' || isNaN(bytes) || bytes <= 0) return '';
@@ -21,22 +16,6 @@ function formatFileSize(bytes?: number) {
 		return `${bytes} bytes`;
 	}
 }
-
-const PDFLoadingFallback = () => {
-	const { t } = useTranslation();
-	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-			<div className="relative w-[90vw] h-[90vh] max-w-4xl bg-gray-50 dark:bg-[#2f3136] rounded-lg shadow-xl flex items-center justify-center">
-				<div className="flex flex-col items-center space-y-4">
-					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-200 dark:border-[#202225]" />
-					<p className="text-sm transition-colors duration-200 text-gray-600 dark:text-[#b9bbbe]">
-						{t('loadingPdfViewer', { defaultValue: 'Loading PDF Viewer...' })}
-					</p>
-				</div>
-			</div>
-		</div>
-	);
-};
 
 export type NotificationAttachmentItemProps = {
 	readonly attachment: ApiMessageAttachment;
@@ -59,48 +38,10 @@ export const NotificationAttachmentItem = ({
 		[rawAttachment, signCdnUrl]
 	);
 	const { t } = useTranslation(['channelTopbar', 'common']);
-	const dispatch = useAppDispatch();
-	const isPDF = Boolean(attachment?.filetype === 'application/pdf' || attachment?.filename?.toLowerCase().endsWith('.pdf'));
-	const isImageOrVideo = isNotificationVisualAttachment(attachment?.filetype, attachment?.filename);
-
-	const isMedia = isPDF || isImageOrVideo;
-
-	const createPDFHeader = useCallback(
-		(closePopup: () => void, maximizeToggle: () => void) => {
-			return isPDF ? <PDFHeader filename={attachment?.filename || 'Document'} onClose={closePopup} onMaximize={maximizeToggle} /> : undefined;
-		},
-		[isPDF, attachment?.filename]
-	);
-
-	const createPDFFooter = useCallback(
-		(_closePopup: () => void, _maximizeToggle: () => void) => {
-			return isPDF ? <PDFFooter filename={attachment?.filename || 'Document'} /> : undefined;
-		},
-		[isPDF, attachment?.filename]
-	);
-
-	const [openPDFViewer] = usePopup(
-		({ closePopup }: { closePopup: () => void }) => {
-			if (isPDF && attachment?.url) {
-				return (
-					<Suspense fallback={<PDFLoadingFallback />}>
-						<PDFViewerModal isOpen={true} onClose={closePopup} pdfUrl={attachment.url} filename={attachment.filename} />
-					</Suspense>
-				);
-			}
-			return null;
-		},
-		{
-			customHeaderFactory: ({ closePopup, maximizeToggle }) => createPDFHeader(closePopup, maximizeToggle),
-			customFooterFactory: ({ closePopup, maximizeToggle }) => createPDFFooter(closePopup, maximizeToggle),
-			initialPosition: 'center',
-			initialWidth: 800,
-			initialHeight: 600,
-			minWidth: 600,
-			minHeight: 400,
-			popupId: `pdf-viewer-${attachment?.filename || 'doc'}-${attachment?.url || index}`
-		}
-	);
+	const attachmentType = attachment?.filetype?.split(';', 1)[0].trim().toLowerCase();
+	const attachmentFilename = attachment?.filename || '';
+	const attachmentUrl = attachment?.url || '';
+	const isImage = isNotificationImageAttachment(attachmentType, attachmentFilename, attachmentUrl);
 
 	const handleDownload = async (event: React.MouseEvent) => {
 		event.stopPropagation();
@@ -127,27 +68,6 @@ export const NotificationAttachmentItem = ({
 		}
 	};
 
-	const handleView = (event: React.MouseEvent) => {
-		event.stopPropagation();
-		if (isPDF) {
-			openPDFViewer();
-		} else if (isImageOrVideo && rawAttachment?.url) {
-			dispatch(
-				attachmentActions.setCurrentAttachment({
-					id: rawAttachment.url,
-					url: rawAttachment.url,
-					filetype: attachment.filetype || '',
-					filename: attachment.filename || '',
-					filesize: String(attachment.size || 0)
-				})
-			);
-			dispatch(attachmentActions.setAttachment(rawAttachment.url));
-			dispatch(attachmentActions.setOpenModalAttachment(true));
-		} else if (attachment?.url) {
-			handleDownload(event);
-		}
-	};
-
 	const displayName = useMemo(() => {
 		if (attachment?.filename) return attachment.filename;
 		if (attachment?.url) {
@@ -164,31 +84,40 @@ export const NotificationAttachmentItem = ({
 	}, [attachment?.filename, attachment?.url, index, t]);
 
 	const sizeText = formatFileSize(attachment?.size);
-	const thumbnail = RenderAttachmentThumbnail({
-		attachment: {
-			...attachment,
-			filename: attachment?.filename || displayName
-		},
-		size: compact ? 'w-8 h-8' : 'w-10 h-10',
-		isFileList: true,
-		isPresignPending
-	});
+	const thumbnailSize = compact ? 'w-8 h-8' : 'w-10 h-10';
+	const thumbnail = isImage ? (
+		isPresignPending ? (
+			<div className={`${thumbnailSize} rounded bg-bgLightSecondary dark:bg-bgSecondary`} />
+		) : (
+			<img src={attachment.url} alt="" className={`${thumbnailSize} object-contain`} />
+		)
+	) : (
+		RenderAttachmentThumbnail({
+			attachment: {
+				...attachment,
+				filename: attachment?.filename || displayName
+			},
+			size: thumbnailSize,
+			isFileList: true,
+			isPresignPending
+		})
+	);
 
 	return (
 		<div
-			className={`flex items-center justify-between w-[245px] max-w-full ${
+			className={`flex items-center justify-between w-[280px] max-w-full ${
 				compact ? 'gap-2 p-2' : 'gap-3 p-3'
 			} rounded-lg bg-item-theme hover:bg-item-theme-hover transition-colors group border-theme-primary`}
 		>
 			<div className={`flex items-center ${compact ? 'gap-2' : 'gap-3'} min-w-0 flex-1`}>
-				<div className="shrink-0 flex items-center justify-center cursor-pointer" onClick={handleView}>
+				<div className="shrink-0 flex items-center justify-center cursor-pointer" onClick={handleDownload}>
 					{thumbnail}
 				</div>
 				<div className="min-w-0 flex-1">
 					<p
 						className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-theme-primary truncate hover:text-blue-400 cursor-pointer`}
 						title={displayName}
-						onClick={handleView}
+						onClick={handleDownload}
 					>
 						{displayName}
 					</p>
@@ -197,17 +126,6 @@ export const NotificationAttachmentItem = ({
 			</div>
 
 			<div className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2'} shrink-0`}>
-				{isMedia && (
-					<Button
-						onClick={handleView}
-						className={`${
-							compact ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'
-						} rounded transition-all duration-200 btn-primary btn-primary-hover text-white font-medium cursor-pointer`}
-						title={t('view', { ns: 'common', defaultValue: 'View' })}
-					>
-						{t('view', { ns: 'common', defaultValue: 'View' })}
-					</Button>
-				)}
 				<Button
 					onClick={handleDownload}
 					className={`rounded-md ${
