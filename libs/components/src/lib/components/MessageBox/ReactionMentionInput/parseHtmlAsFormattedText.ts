@@ -1,6 +1,6 @@
 import { extractInlineStyles, parenBalance, sanitizeMessageHtml } from '@mezon/utils';
 
-function escapeHtmlText(value: string): string {
+export function escapeHtmlText(value: string): string {
 	return value.replace(/[&<>"']/g, (ch) => {
 		switch (ch) {
 			case '&':
@@ -447,7 +447,7 @@ function parseMarkdown(html: string) {
 }
 
 function cleanCodeMatch(match: string): string {
-	const div = document.createElement('div');
+	const div = document.implementation.createHTMLDocument('').createElement('div');
 	div.innerHTML = match;
 	div.querySelectorAll('div').forEach((d) => {
 		if (d.innerHTML === '<br>' || d.innerHTML === '<br/>') {

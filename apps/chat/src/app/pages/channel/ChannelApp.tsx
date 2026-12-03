@@ -15,7 +15,13 @@ import { useSelector } from 'react-redux';
 const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
 	if (!appChannel?.app_url) return '';
 
-	const url = new URL(appChannel.app_url);
+	let url: URL;
+	try {
+		url = new URL(appChannel.app_url);
+	} catch {
+		return '';
+	}
+	if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
 
 	if (appChannel.subpath) {
 		url.pathname = `${url.pathname}${appChannel.subpath}`.replace(/\/\/+/g, '/');
@@ -55,13 +61,15 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 		}
 	}, [sendTokenEvent]);
 
-	return appChannel?.app_url ? (
+	const appUrl = buildAppUrl(appChannel);
+
+	return appUrl ? (
 		<div className="relative w-full h-full rounded-b-lg">
 			<div className="w-full h-full">
 				<iframe
 					allow="clipboard-read; clipboard-write; camera"
 					title={appChannel?.app_url}
-					src={buildAppUrl(appChannel)}
+					src={appUrl}
 					className="w-full h-full rounded-b-lg"
 				/>
 			</div>

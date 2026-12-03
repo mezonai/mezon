@@ -239,7 +239,9 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 						clanId: currentChannel?.clan_id ?? '',
 						clanName: launchClanName
 					});
-					window.open(urlWithHash, currentChannel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+					if (urlWithHash) {
+						window.open(urlWithHash, currentChannel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+					}
 				}
 			}
 		}

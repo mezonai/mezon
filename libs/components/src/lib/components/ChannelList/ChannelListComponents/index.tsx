@@ -318,7 +318,9 @@ const ChannelAppList = memo(() => {
 					clanId: currentClanId ?? '',
 					clanName: currentClanName
 				});
-				window.open(urlWithHash, channel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+				if (urlWithHash) {
+					window.open(urlWithHash, channel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+				}
 			}
 		}
 	};

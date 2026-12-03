@@ -17,7 +17,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MentionData, MentionProps, MentionState } from './Mention';
-import parseHtmlAsFormattedText from './parseHtmlAsFormattedText';
+import parseHtmlAsFormattedText, { escapeHtmlText } from './parseHtmlAsFormattedText';
 import {
 	clearMentionReplacer,
 	convertPastedHtmlToMarkdown,
@@ -855,11 +855,11 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 
 				const htmlToInsert = `<span
 			data-entity-type="MessageEntityCustomEmoji"
-			data-document-id="${emojiId}"
+			data-document-id="${escapeHtmlText(emojiId)}"
 			contenteditable="false"
 			class="text-entity-emoji"
 			dir="auto"
-		>${emojiDisplay}</span>&nbsp;`;
+		>${escapeHtmlText(emojiDisplay)}</span>&nbsp;`;
 
 				insertHtmlInSelection(htmlToInsert);
 
@@ -901,7 +901,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				selection?.removeAllRanges();
 				selection?.addRange(range);
 
-				const htmlToInsert = content;
+				const htmlToInsert = escapeHtmlText(content);
 				insertHtmlInSelection(htmlToInsert);
 
 				const newHtml = inputEl.innerHTML;

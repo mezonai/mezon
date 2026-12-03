@@ -302,11 +302,13 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 									clanId,
 									clanName: seletClanNameById(state, clanId) ?? ''
 								});
-								window.open(
-									urlWithHash,
-									selectChannelById(state, appChannel.channel_id ?? '')?.channel_label,
-									'width=900,height=700,noopener,noreferrer'
-								);
+								if (urlWithHash) {
+									window.open(
+										urlWithHash,
+										selectChannelById(state, appChannel.channel_id ?? '')?.channel_label,
+										'width=900,height=700,noopener,noreferrer'
+									);
+								}
 							}
 							return;
 						}
