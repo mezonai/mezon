@@ -3,7 +3,7 @@ import { accountActions, authActions, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input, PasswordInput } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail, validatePassword } from '@mezon/utils';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { OtpConfirm } from '../OtpConfirm';
@@ -20,6 +20,9 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 	const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
 	const [reqId, setReqId] = useState('');
 	const [count, setCount] = useState<number | null>(null);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const submittingRef = useRef(false);
+	const formFieldsRef = useRef<HTMLFieldSetElement>(null);
 
 	const translatePasswordError = useCallback(
 		(errorCode: string) => {
@@ -89,67 +92,84 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 		[password, t]
 	);
 
-	const handleSendOtp = useCallback(async (otp: string) => {
-		if (reqId) {
-			await dispatch(authActions.confirmAuthenticateOTP({ otp_code: otp, req_id: reqId })).unwrap();
-			return;
-		}
-		onClose?.();
-	}, []);
+	const handleSendOtp = useCallback(
+		async (otpCode: string) => {
+			if (!reqId || otpCode.length !== 6 || submittingRef.current) return;
 
-	const handleSubmit = useCallback(async () => {
-		if (errors.email || (count !== null && count > 0)) {
-			return;
-		}
-
-		if (!reqId || count === 0) {
-			const response = await dispatch(
-				accountActions.linkEmail({
-					data: {
-						email,
-						password
-					}
-				})
-			).unwrap();
-			if (response && response?.req_id) {
-				setReqId(response.req_id);
-				setCount(60);
-			} else {
-				toast.error('');
+			submittingRef.current = true;
+			setIsSubmitting(true);
+			try {
+				await dispatch(accountActions.confirmLinkMezonOTP({ otp_code: otpCode, req_id: reqId })).unwrap();
+				dispatch(accountActions.updateEmail(email));
+				toast.success(t('emailSetting.verifyEmail.success'));
+				onClose?.();
+			} catch {
+				toast.error(t('emailSetting.updateEmail.failed'));
+				setOtp(Array(6).fill(''));
+			} finally {
+				submittingRef.current = false;
+				setIsSubmitting(false);
 			}
-		} else if (otp.join('').length === 6) {
-			handleSendOtp(otp.join(''));
-		}
-	}, [email, password, confirmPassword, translatePasswordError, t, reqId, otp, count]);
+		},
+		[reqId, dispatch, email, onClose, t]
+	);
+
+	const handleSubmit = useCallback(
+		async (event?: React.SyntheticEvent) => {
+			event?.preventDefault();
+			if (!email || errors.email || isLoading === 'loading' || submittingRef.current || (count !== null && count > 0)) return;
+
+			submittingRef.current = true;
+			setIsSubmitting(true);
+			try {
+				const response = await dispatch(
+					accountActions.linkEmail({
+						data: {
+							email,
+							password
+						}
+					})
+				).unwrap();
+				if (response?.req_id) {
+					setOtp(Array(6).fill(''));
+					setReqId(response.req_id);
+					setCount(60);
+				} else {
+					toast.error(t('emailSetting.updateEmail.failed'));
+				}
+			} catch {
+				// Request errors are displayed by the store error listener.
+			} finally {
+				submittingRef.current = false;
+				setIsSubmitting(false);
+			}
+		},
+		[count, dispatch, email, errors.email, isLoading, password, t]
+	);
 	const handleSetOTP = (e: string[]) => {
 		setOtp(e);
 	};
 
-	const disabled = !!errors.email || !email || isLoading === 'loading';
+	const disabled = !!errors.email || !email || isLoading === 'loading' || isSubmitting;
 
 	useEffect(() => {
-		if (!reqId) return;
-
 		if (otp.join('').length === 6) {
-			handleSendOtp(otp.join(''));
+			void handleSendOtp(otp.join(''));
 		}
-	}, [otp, reqId]);
+	}, [otp, handleSendOtp]);
 
 	useEffect(() => {
-		if (count === null) return;
-		const timer = setInterval(() => {
-			setCount((prev) => {
-				if (prev === null) return prev;
-				if (prev <= 1) {
-					clearInterval(timer);
-					return 0;
-				}
-				return prev - 1;
-			});
-		}, 1000);
+		if (reqId && !isSubmitting && otp.every((digit) => !digit)) {
+			formFieldsRef.current?.querySelector('input')?.focus();
+		}
+	}, [reqId, isSubmitting, otp]);
 
-		return () => clearInterval(timer);
-	}, [count === null]);
+	useEffect(() => {
+		if (count === null || count <= 0) return;
+		const timer = setTimeout(() => setCount(count - 1), 1000);
+
+		return () => clearTimeout(timer);
+	}, [count]);
 
 	const handleOnclose = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
 		e.preventDefault();
@@ -173,7 +193,7 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 				</div>
 
 				<form onSubmit={handleSubmit}>
-					<div className="space-y-4 p-6">
+					<fieldset ref={formFieldsRef} disabled={isSubmitting} className="space-y-4 p-6">
 						{reqId ? (
 							<div className={`flex flex-col gap-2`}>
 								<OtpConfirm otp={otp} handleSetOTP={handleSetOTP} className="pr-[5px]" />
@@ -210,12 +230,13 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 								/>
 							</>
 						)}
-					</div>
+					</fieldset>
 					<div className="p-6 flex gap-2 p-1">
-						<Button className="w-full h-10 rounded-md bg-theme-input" onClick={handleOnclose}>
+						<Button type="button" className="w-full h-10 rounded-md bg-theme-input" onClick={handleOnclose}>
 							{t('emailSetting.cancel')}
 						</Button>
 						<ButtonLoading
+							type="submit"
 							className="w-full h-10 btn-primary btn-primary-hover"
 							disabled={!reqId ? !!errors.email || errors.email === undefined || disabled : disabled || (count !== null && count > 0)}
 							label={`${!reqId ? t('emailSetting.send') : t('emailSetting.resendOtp')} ${count ? `(${count})` : ''}`}
