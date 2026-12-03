@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { createElement, useContext } from 'react';
+import { socketState } from '../socketState';
+import type { MezonContextValue } from './MezonContext';
 import {
 	DEFAULT_WS_URL,
+	MezonContext,
+	MezonContextProvider,
 	SESSION_STORAGE_KEY,
 	extractAndSaveConfig,
 	isAllowedHost,
@@ -8,6 +13,8 @@ import {
 	resolveConnectWsUrl,
 	resolveSessionWsUrl
 } from './MezonContext';
+
+const { create } = jest.requireActual<{ create: (element: unknown) => unknown }>('react-test-renderer');
 
 jest.mock('mezon-js-protobuf', () => ({}));
 jest.mock('mezon-js', () => ({}));
@@ -99,5 +106,79 @@ describe('MezonContext ws_url and host allowlist', () => {
 		const saved = extractAndSaveConfig({ api_url: 'https://dev-mezon.nccsoft.vn:7350', ws_url: 'evil.example:4433' } as never);
 		expect(saved?.wsUrl).toBe(DEFAULT_WS_URL);
 		expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY) as string).ws_url).toBe(DEFAULT_WS_URL);
+	});
+});
+
+describe('logOutMezon', () => {
+	const session = { token: 'jwt-token', refresh_token: 'refresh-token', session_id: 'session-123' };
+	let calls: string[];
+	let sessionLogout: jest.Mock<(...args: unknown[]) => Promise<boolean>>;
+	let disconnect: jest.Mock<(fireDisconnectEvent?: boolean) => void>;
+
+	const renderMezon = () => {
+		let value: MezonContextValue | undefined;
+		const Capture = () => {
+			value = useContext(MezonContext);
+			return null;
+		};
+		create(createElement(MezonContextProvider, { mezon: {} as never, children: createElement(Capture) }));
+		const mezon = value as MezonContextValue;
+		mezon.clientRef.current = { sessionLogout, disconnect } as never;
+		mezon.sessionRef.current = session as never;
+		return mezon;
+	};
+
+	beforeEach(() => {
+		calls = [];
+		sessionLogout = jest.fn(async () => {
+			calls.push('sessionLogout');
+			return true;
+		});
+		disconnect = jest.fn((fireDisconnectEvent?: boolean) => {
+			calls.push(`disconnect:${String(fireDisconnectEvent)}`);
+		});
+		Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true });
+		socketState.status = 'connected';
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('revokes the session on the server before it closes the socket', async () => {
+		const mezon = renderMezon();
+
+		await mezon.logOutMezon('user', 'desktop');
+
+		expect(sessionLogout).toHaveBeenCalledWith(session, 'jwt-token', 'refresh-token', 'user', 'desktop');
+		expect(calls).toEqual(['sessionLogout', 'disconnect:false']);
+		expect(mezon.sessionRef.current).toBeNull();
+		expect(socketState.status).toBe('disconnected');
+	});
+
+	it('skips the server logout without a session but still closes the socket', async () => {
+		const mezon = renderMezon();
+		mezon.sessionRef.current = null;
+
+		await mezon.logOutMezon();
+
+		expect(sessionLogout).not.toHaveBeenCalled();
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(socketState.status).toBe('disconnected');
+	});
+
+	it('closes the socket when the server does not answer the logout in time', async () => {
+		jest.useFakeTimers();
+		sessionLogout.mockImplementation(() => new Promise<boolean>(() => undefined));
+		const mezon = renderMezon();
+
+		const result = expect(mezon.logOutMezon('user', 'desktop')).rejects.toThrow('sessionLogout timed out');
+		expect(disconnect).not.toHaveBeenCalled();
+		jest.advanceTimersByTime(3000);
+		await result;
+
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(mezon.sessionRef.current).toBeNull();
+		expect(socketState.status).toBe('disconnected');
 	});
 });

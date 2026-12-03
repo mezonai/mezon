@@ -48,6 +48,7 @@ let refreshTokenRotationTriedAt = 0;
 const REFRESH_TOKEN_ROTATION_RETRY_MS = 5 * 60 * 1000;
 const REFRESH_REFUSAL_CONFIRM_MS = 2000;
 const SESSION_RECOVERY_LOCK = 'mezon-session-recovery';
+const LOGOUT_TIMEOUT_MS = 3000;
 
 const markSessionIdRefused = (sessionId: string) => {
 	refusedSessionId = sessionId;
@@ -952,14 +953,22 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		clearSessionRefreshFromStorage();
 
 		clearSessionFromStorage();
-		if (clientRef.current && sessionRef.current && sessionRef.current?.token) {
-			await clientRef.current.sessionLogout(
-				sessionRef.current,
-				sessionRef.current?.token,
-				sessionRef.current?.refresh_token || '',
-				device_id || '',
-				platform || ''
-			);
+		const client = clientRef.current;
+		const session = sessionRef.current;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			if (client && session?.token) {
+				await Promise.race([
+					client.sessionLogout(session, session.token, session.refresh_token || '', device_id || '', platform || ''),
+					new Promise((_, reject) => {
+						timer = setTimeout(() => reject(new Error('sessionLogout timed out')), LOGOUT_TIMEOUT_MS);
+					})
+				]);
+			}
+		} finally {
+			clearTimeout(timer);
+			client?.disconnect(false);
+			socketState.status = 'disconnected';
 			sessionRef.current = null;
 		}
 	}, []);
