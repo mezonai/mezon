@@ -22,6 +22,7 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
+	sanitizeHref,
 	type ObserveFn
 } from '@mezon/utils';
 import type { Element, Root } from 'hast';
@@ -355,10 +356,11 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 	);
 
 	const isGoogleMaps = !linkLabel && isGoogleMapsLink(content);
+	const safeHref = sanitizeHref(content);
 
 	return (
 		<a
-			href={content}
+			href={safeHref}
 			title={linkLabel ? content : undefined}
 			onClick={handleClickLink}
 			onContextMenu={handleContextMenu}

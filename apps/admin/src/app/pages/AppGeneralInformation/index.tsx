@@ -2,7 +2,7 @@ import { ModalSaveChanges } from '@mezon/components';
 import { editApplication, selectAppDetail, uploadAppLogoAdmin, useAppDispatch } from '@mezon/store';
 import { uploadImageToMinIO } from '@mezon/transport';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, isHttpOrHttpsUrl } from '@mezon/utils';
 import type { ApiApp, MezonUpdateAppBody } from 'mezon-js';
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -137,7 +137,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const [changeBotShadow, setChangeBotShadow] = useState<boolean>(false);
 	const [isShowDeletePopup, setIsShowDeletePopup] = useState(false);
 	const [openSaveChange, setOpenSaveChange] = useState(false);
-	const [isUrlValid, setIsUrlValid] = useState(true);
+	const [isUrlValid, setIsUrlValid] = useState(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
 	const [visibleToken, setVisibleToken] = useState<string | null>(null);
 	const [tokenCopied, setTokenCopied] = useState(false);
 	const [idCopied, setIdCopied] = useState(false);
@@ -190,6 +190,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setUrlChanged(false);
 		setAboutChanged(false);
 		setShadowModified(false);
+		setIsUrlValid(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
 	}, [appDetail]);
 
 	const toggleDeletePopup = () => {
@@ -212,13 +213,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const handleOpenSaveChangeForUrl = (e: ChangeEvent<HTMLInputElement>) => {
 		const value = e.target.value;
 		setChangeUrl(value);
-
-		try {
-			new URL(value);
-			setIsUrlValid(true);
-		} catch {
-			setIsUrlValid(false);
-		}
+		setIsUrlValid(isHttpOrHttpsUrl(value));
 
 		const isChanged = value !== appDetail.app_url;
 		setUrlChanged(isChanged);
@@ -250,6 +245,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setUrlChanged(false);
 		setAboutChanged(false);
 		setLogoChanged(false);
+		setIsUrlValid(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
 
 		setOpenSaveChange(false);
 	};
@@ -266,7 +262,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		}
 
 		if (changeUrl !== appDetail.app_url) {
-			updateRequest.app_url = changeUrl;
+			if (!changeUrl || !isHttpOrHttpsUrl(changeUrl)) return;
+			updateRequest.app_url = changeUrl.trim();
 		}
 
 		if (changeAboutApp !== appDetail.about) {
