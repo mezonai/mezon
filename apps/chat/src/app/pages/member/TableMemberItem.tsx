@@ -15,7 +15,15 @@ import {
 } from '@mezon/store';
 import { HighlightMatchBold, MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity } from '@mezon/utils';
-import { DEFAULT_ROLE_COLOR, EPermission, EVERYONE_ROLE_TITLE, createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
+import {
+	DEFAULT_ROLE_COLOR,
+	EPermission,
+	EVERYONE_ROLE_TITLE,
+	createImgproxyUrl,
+	generateE2eId,
+	getDateLocale,
+	getRoleDisplayColor
+} from '@mezon/utils';
 import { format } from 'date-fns';
 import Tooltip from 'rc-tooltip';
 import type { MouseEvent } from 'react';
@@ -216,7 +224,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 					<div className="flex flex-col min-w-0">
 						<p
 							className="text-base font-normal truncate"
-							style={{ color: userRolesClan.sortedRoles[0]?.color || DEFAULT_ROLE_COLOR }}
+							style={{ color: getRoleDisplayColor(userRolesClan.sortedRoles[0]?.color) }}
 							data-e2e={generateE2eId('clan_page.member_list.user_info.display_name')}
 						>
 							{HighlightMatchBold(displayName, searchQuery)}
