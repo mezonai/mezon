@@ -82,7 +82,7 @@ describe('NotificationAttachmentItem download fallback', () => {
 	});
 
 	it.each([`${SCRIPT_SCHEME}:alert(document.domain)`, ' JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
-		'never opens a non-http(s) attachment url in a new tab: %s',
+		'never opens a script or data attachment url in a new tab: %s',
 		async (url) => {
 			renderer = renderItem({ url, filename: 'report.zip', filetype: 'application/zip' });
 			await clickDownload(renderer);

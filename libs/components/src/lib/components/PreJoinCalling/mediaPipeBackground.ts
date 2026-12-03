@@ -110,6 +110,9 @@ type WindowWithMediaPipe = Window & {
 	SelfieSegmentation?: new (config: { locateFile: (file: string) => string }) => SelfieSegmentationModel;
 };
 
+export const MEDIAPIPE_CAMERA_UTILS_URL = 'https://cdn.komu.vn/npm/mediapipe/camera_utils/camera_utils.js?v=0.3.1675466862';
+export const MEDIAPIPE_SELFIE_SEGMENTATION_URL = 'https://cdn.komu.vn/npm/mediapipe/selfie_segmentation/selfie_segmentation.js?v=0.1.1675465747';
+
 let scriptLoadingPromise: Promise<void> | null = null;
 
 export function loadMediaPipeScripts(): Promise<void> {
@@ -149,13 +152,10 @@ export function loadMediaPipeScripts(): Promise<void> {
 			});
 		};
 
-		loadScriptWithFallback(
-			'https://cdn.komu.vn/npm/mediapipe/camera_utils/camera_utils.js',
-			'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js'
-		)
+		loadScriptWithFallback(MEDIAPIPE_CAMERA_UTILS_URL, 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js')
 			.then(() =>
 				loadScriptWithFallback(
-					'https://cdn.komu.vn/npm/mediapipe/selfie_segmentation/selfie_segmentation.js',
+					MEDIAPIPE_SELFIE_SEGMENTATION_URL,
 					'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js'
 				)
 			)
