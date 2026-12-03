@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import { AvatarImage, ModalLayout } from '../../../components';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { presetReceiver } from './presetReceiver';
 
 type ModalSendTokenProps = {
 	onClose: () => void;
@@ -221,7 +222,7 @@ const ModalSendToken = ({
 
 	const handleSendToken = () => {
 		if (isSendDisabled) return;
-		const userData = mergedUsers.find((user) => user.id === selectedUserId);
+		const userData = mergedUsers.find((user) => user.id === selectedUserId) ?? presetReceiver(infoSendToken, selectedUserId);
 		handleSaveSendToken(userData?.id, userData?.username, userData?.avatar_url, userData?.display_name);
 	};
 

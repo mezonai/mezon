@@ -577,6 +577,14 @@
     "dontHaveApp": "Няма праграмы?",
     "download": "Спампаваць Mezon"
   },
+  "mobileDownload": {
+    "title": "Спампаваць Mezon для мабільных прылад",
+    "description": "Адсканіруйце QR-код тэлефонам або выберыце краму праграм ніжэй.",
+    "iosDevices": "iPhone і iPad",
+    "androidDevices": "Android",
+    "qrCodeTitle": "Спампаваць Mezon з {{store}}",
+    "openStore": "Адкрыць {{store}}"
+  },
   "voiceWaiting": {
     "title": "Waiting for admission...",
     "subtitle": "Someone in the voice channel needs to admit you before you can join.",

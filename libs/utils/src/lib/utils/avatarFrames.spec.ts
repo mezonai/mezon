@@ -1,110 +1,108 @@
+import fs from 'fs';
+import path from 'path';
 import {
-	AVATAR_FRAMES,
 	CLAN_FRAMES,
 	USER_FRAME_AUTO,
+	USER_FRAME_GROUPS,
 	USER_FRAME_HIDDEN,
 	avatarFrameUrl,
 	clanFrameId,
 	defaultAvatarFrameForUser,
+	isSupportedUserFrameValue,
 	userFrameId
 } from './avatarFrames';
 
+const ALL_GROUP_FRAMES = USER_FRAME_GROUPS.flatMap((group) => group.frames);
+const BASIC_IDS = USER_FRAME_GROUPS[0].frames.map((frame) => frame.id);
+
 describe('avatarFrames', () => {
-	it('has 82 unique frame ids', () => {
-		expect(AVATAR_FRAMES).toHaveLength(82);
-		expect(new Set(AVATAR_FRAMES).size).toBe(82);
+	it('organizes 54 unique kept user frames across basic, tet, xmas, legend, and it groups', () => {
+		expect(USER_FRAME_GROUPS.map((group) => group.key)).toEqual(['basic', 'tet', 'xmas', 'legend', 'it']);
+		expect(USER_FRAME_GROUPS.map((group) => group.frames.length)).toEqual([18, 16, 4, 12, 4]);
+		expect(ALL_GROUP_FRAMES).toHaveLength(54);
+		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.id)).size).toBe(54);
+		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.value)).size).toBe(54);
 	});
 
-	it('locks the exact 18-frame catalog order', () => {
-		expect(AVATAR_FRAMES.slice(0, 18)).toEqual([
-			'edu_1',
-			'edu_2',
-			'fest_1',
-			'fest_2',
-			'tech_1',
-			'tech_2',
-			'mascot_1',
-			'mascot_2',
-			'nature_1',
-			'nature_2',
-			'love_1',
-			'love_2',
-			'fantasy_1',
-			'fantasy_2',
-			'aesthetic_1',
-			'aesthetic_2',
-			'food_1',
-			'food_2'
+	it('locks the exact 18 basic frames and values 1..18', () => {
+		expect(USER_FRAME_GROUPS[0].frames).toEqual([
+			{ value: 1, id: 'edu_1' },
+			{ value: 2, id: 'edu_2' },
+			{ value: 3, id: 'fest_1' },
+			{ value: 4, id: 'fest_2' },
+			{ value: 5, id: 'tech_1' },
+			{ value: 6, id: 'tech_2' },
+			{ value: 7, id: 'mascot_1' },
+			{ value: 8, id: 'mascot_2' },
+			{ value: 9, id: 'nature_1' },
+			{ value: 10, id: 'nature_2' },
+			{ value: 11, id: 'love_1' },
+			{ value: 12, id: 'love_2' },
+			{ value: 13, id: 'fantasy_1' },
+			{ value: 14, id: 'fantasy_2' },
+			{ value: 15, id: 'aesthetic_1' },
+			{ value: 16, id: 'aesthetic_2' },
+			{ value: 17, id: 'food_1' },
+			{ value: 18, id: 'food_2' }
 		]);
 	});
 
-	it('locks the exact 64 new frame catalog order', () => {
-		expect(AVATAR_FRAMES.slice(18)).toEqual([
-			'cyber_1',
-			'cyber_2',
-			'cyber_3',
-			'cyber_4',
-			'element_1',
-			'element_2',
-			'element_3',
-			'element_4',
-			'legend_1',
-			'legend_2',
-			'legend_3',
-			'legend_4',
-			'royal_1',
-			'royal_2',
-			'royal_3',
-			'royal_4',
-			'acc_1',
-			'acc_2',
-			'acc_3',
-			'acc_4',
-			'space_1',
-			'space_2',
-			'space_3',
-			'space_4',
-			'xmas_1',
-			'xmas_2',
-			'xmas_3',
-			'xmas_4',
-			'tet_1',
-			'tet_2',
-			'tet_3',
-			'tet_4',
-			'tet_5',
-			'tet_6',
-			'tet_7',
-			'tet_8',
-			'tet_9',
-			'tet_10',
-			'tet_11',
-			'tet_12',
-			'fan_1',
-			'fan_2',
-			'fan_3',
-			'fan_4',
-			'fan_5',
-			'fan_6',
-			'fan_7',
-			'fan_8',
-			'mo_1',
-			'mo_2',
-			'mo_3',
-			'mo_4',
-			'lx_1',
-			'lx_2',
-			'lx_3',
-			'lx_4',
-			'bv_1',
-			'bv_2',
-			'bv_3',
-			'bv_4',
-			'it_hk',
-			'it_dev',
-			'it_qa',
-			'it_ds'
+	it('locks the exact tet and xmas frame groups and server values', () => {
+		expect(USER_FRAME_GROUPS[1].frames).toEqual([
+			{ value: 47, id: 'tet_1' },
+			{ value: 48, id: 'tet_2' },
+			{ value: 49, id: 'tet_3' },
+			{ value: 50, id: 'tet_4' },
+			{ value: 51, id: 'tet_5' },
+			{ value: 52, id: 'tet_6' },
+			{ value: 53, id: 'tet_7' },
+			{ value: 54, id: 'tet_8' },
+			{ value: 55, id: 'tet_9' },
+			{ value: 56, id: 'tet_10' },
+			{ value: 57, id: 'tet_11' },
+			{ value: 58, id: 'tet_12' },
+			{ value: 71, id: 'lx_1' },
+			{ value: 72, id: 'lx_2' },
+			{ value: 73, id: 'lx_3' },
+			{ value: 74, id: 'lx_4' }
 		]);
+		expect(USER_FRAME_GROUPS[2].frames).toEqual([
+			{ value: 43, id: 'xmas_1' },
+			{ value: 44, id: 'xmas_2' },
+			{ value: 45, id: 'xmas_3' },
+			{ value: 46, id: 'xmas_4' }
+		]);
+	});
+
+	it('locks the exact legend and it frame groups to their original server values', () => {
+		expect(USER_FRAME_GROUPS[3].frames).toEqual([
+			{ value: 23, id: 'element_1' },
+			{ value: 24, id: 'element_2' },
+			{ value: 25, id: 'element_3' },
+			{ value: 27, id: 'legend_1' },
+			{ value: 30, id: 'legend_4' },
+			{ value: 64, id: 'fan_6' },
+			{ value: 65, id: 'fan_7' },
+			{ value: 68, id: 'mo_2' },
+			{ value: 70, id: 'mo_4' },
+			{ value: 75, id: 'bv_1' },
+			{ value: 77, id: 'bv_3' },
+			{ value: 78, id: 'bv_4' }
+		]);
+		expect(USER_FRAME_GROUPS[4].frames).toEqual([
+			{ value: 79, id: 'it_hk' },
+			{ value: 80, id: 'it_dev' },
+			{ value: 81, id: 'it_qa' },
+			{ value: 82, id: 'it_ds' }
+		]);
+	});
+
+	it('has png and webp assets on disk for every kept user frame id', () => {
+		const assetsDir = path.resolve(__dirname, '../../../../assets/src/assets/images/avatar-frames');
+		for (const frame of ALL_GROUP_FRAMES) {
+			expect(fs.existsSync(path.join(assetsDir, `${frame.id}.png`))).toBe(true);
+			expect(fs.existsSync(path.join(assetsDir, `${frame.id}.webp`))).toBe(true);
+		}
 	});
 
 	it.each([
@@ -117,7 +115,7 @@ describe('avatarFrames', () => {
 		['người-dùng-1', 12, 'fantasy_1']
 	])('maps user id %s to index %i (%s)', (userId, expectedIndex, expectedId) => {
 		const frameId = defaultAvatarFrameForUser(userId);
-		expect(AVATAR_FRAMES.indexOf(frameId)).toBe(expectedIndex);
+		expect(BASIC_IDS.indexOf(frameId)).toBe(expectedIndex);
 		expect(frameId).toBe(expectedId);
 	});
 
@@ -158,6 +156,10 @@ describe('avatarFrames', () => {
 		[false, -1, '1775731111020111872', undefined],
 		[false, 0, '1775731111020111872', undefined],
 		[false, 5, '1775731111020111872', undefined],
+		[false, 43, '1775731111020111872', undefined],
+		[false, 47, '1775731111020111872', undefined],
+		[false, 71, '1775731111020111872', undefined],
+		[false, 19, '1775731111020111872', undefined],
 		[undefined, 5, '1775731111020111872', undefined],
 		[true, -1, '1775731111020111872', undefined],
 		[true, -5, '1775731111020111872', undefined],
@@ -170,20 +172,69 @@ describe('avatarFrames', () => {
 		[true, -1.5, '1775731111020111872', 'mascot_2'],
 		[true, 1, '1775731111020111872', 'edu_1'],
 		[true, 18, '1775731111020111872', 'food_2'],
-		[true, 19, '1775731111020111872', 'cyber_1'],
+		[true, 43, '1775731111020111872', 'xmas_1'],
+		[true, 46, '1775731111020111872', 'xmas_4'],
+		[true, 47, '1775731111020111872', 'tet_1'],
+		[true, 58, '1775731111020111872', 'tet_12'],
+		[true, 71, '1775731111020111872', 'lx_1'],
+		[true, 74, '1775731111020111872', 'lx_4'],
+		[true, 19, '1775731111020111872', 'mascot_2'],
+		[true, 42, '1775731111020111872', 'mascot_2'],
+		[true, 59, '1775731111020111872', 'mascot_2'],
+		[true, 22, '1775731111020111872', 'mascot_2'],
+		[true, 26, '1775731111020111872', 'mascot_2'],
+		[true, 69, '1775731111020111872', 'mascot_2'],
+		[true, 76, '1775731111020111872', 'mascot_2'],
+		[true, 23, '1775731111020111872', 'element_1'],
+		[true, 65, '1775731111020111872', 'fan_7'],
+		[true, 70, '1775731111020111872', 'mo_4'],
+		[true, 75, '1775731111020111872', 'bv_1'],
 		[true, 82, '1775731111020111872', 'it_ds'],
 		[true, 1, undefined, 'edu_1'],
 		[true, 0, undefined, undefined],
 		[true, 0, '', undefined],
-		[true, undefined, '', undefined]
+		[true, undefined, '', undefined],
+		[true, 19, undefined, undefined]
 	])('userFrameId(%s, %s, %s) returns %s', (proPlan, frame, userId, expected) => {
 		expect(userFrameId(proPlan, frame, userId)).toBe(expected);
+	});
+
+	it.each([
+		[1, true],
+		[18, true],
+		[43, true],
+		[46, true],
+		[47, true],
+		[58, true],
+		[71, true],
+		[74, true],
+		[-1, false],
+		[0, false],
+		[23, true],
+		[65, true],
+		[70, true],
+		[75, true],
+		[82, true],
+		[19, false],
+		[22, false],
+		[26, false],
+		[42, false],
+		[59, false],
+		[69, false],
+		[76, false],
+		[83, false],
+		[99, false],
+		[1.5, false],
+		[Number.NaN, false],
+		[undefined, false]
+	])('isSupportedUserFrameValue(%s) returns %s', (frame, expected) => {
+		expect(isSupportedUserFrameValue(frame)).toBe(expected);
 	});
 
 	it('has 24 unique clan frame ids starting with the 18 original frames followed by clan_1..clan_6', () => {
 		expect(CLAN_FRAMES).toHaveLength(24);
 		expect(new Set(CLAN_FRAMES).size).toBe(24);
-		expect(CLAN_FRAMES).toEqual([...AVATAR_FRAMES.slice(0, 18), 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6']);
+		expect(CLAN_FRAMES).toEqual([...BASIC_IDS, 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6']);
 	});
 
 	it.each([
@@ -195,7 +246,7 @@ describe('avatarFrames', () => {
 	});
 
 	it('does not resolve clan frames for users', () => {
-		expect(userFrameId(true, 19, '1')).toBe('cyber_1');
-		expect(AVATAR_FRAMES.some((id) => id.startsWith('clan_'))).toBe(false);
+		expect(userFrameId(true, 19, '1')).toBe('tech_1');
+		expect(ALL_GROUP_FRAMES.some((frame) => frame.id.startsWith('clan_'))).toBe(false);
 	});
 });

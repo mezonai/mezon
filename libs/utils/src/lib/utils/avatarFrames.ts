@@ -19,79 +19,103 @@ const AUTOMATIC_FRAMES = [
 	'food_2'
 ] as const;
 
-export const AVATAR_FRAMES = [
-	...AUTOMATIC_FRAMES,
-	'cyber_1',
-	'cyber_2',
-	'cyber_3',
-	'cyber_4',
-	'element_1',
-	'element_2',
-	'element_3',
-	'element_4',
-	'legend_1',
-	'legend_2',
-	'legend_3',
-	'legend_4',
-	'royal_1',
-	'royal_2',
-	'royal_3',
-	'royal_4',
-	'acc_1',
-	'acc_2',
-	'acc_3',
-	'acc_4',
-	'space_1',
-	'space_2',
-	'space_3',
-	'space_4',
-	'xmas_1',
-	'xmas_2',
-	'xmas_3',
-	'xmas_4',
-	'tet_1',
-	'tet_2',
-	'tet_3',
-	'tet_4',
-	'tet_5',
-	'tet_6',
-	'tet_7',
-	'tet_8',
-	'tet_9',
-	'tet_10',
-	'tet_11',
-	'tet_12',
-	'fan_1',
-	'fan_2',
-	'fan_3',
-	'fan_4',
-	'fan_5',
-	'fan_6',
-	'fan_7',
-	'fan_8',
-	'mo_1',
-	'mo_2',
-	'mo_3',
-	'mo_4',
-	'lx_1',
-	'lx_2',
-	'lx_3',
-	'lx_4',
-	'bv_1',
-	'bv_2',
-	'bv_3',
-	'bv_4',
-	'it_hk',
-	'it_dev',
-	'it_qa',
-	'it_ds'
+export const USER_FRAME_GROUPS = [
+	{
+		key: 'basic',
+		frames: [
+			{ value: 1, id: 'edu_1' },
+			{ value: 2, id: 'edu_2' },
+			{ value: 3, id: 'fest_1' },
+			{ value: 4, id: 'fest_2' },
+			{ value: 5, id: 'tech_1' },
+			{ value: 6, id: 'tech_2' },
+			{ value: 7, id: 'mascot_1' },
+			{ value: 8, id: 'mascot_2' },
+			{ value: 9, id: 'nature_1' },
+			{ value: 10, id: 'nature_2' },
+			{ value: 11, id: 'love_1' },
+			{ value: 12, id: 'love_2' },
+			{ value: 13, id: 'fantasy_1' },
+			{ value: 14, id: 'fantasy_2' },
+			{ value: 15, id: 'aesthetic_1' },
+			{ value: 16, id: 'aesthetic_2' },
+			{ value: 17, id: 'food_1' },
+			{ value: 18, id: 'food_2' }
+		]
+	},
+	{
+		key: 'tet',
+		frames: [
+			{ value: 47, id: 'tet_1' },
+			{ value: 48, id: 'tet_2' },
+			{ value: 49, id: 'tet_3' },
+			{ value: 50, id: 'tet_4' },
+			{ value: 51, id: 'tet_5' },
+			{ value: 52, id: 'tet_6' },
+			{ value: 53, id: 'tet_7' },
+			{ value: 54, id: 'tet_8' },
+			{ value: 55, id: 'tet_9' },
+			{ value: 56, id: 'tet_10' },
+			{ value: 57, id: 'tet_11' },
+			{ value: 58, id: 'tet_12' },
+			{ value: 71, id: 'lx_1' },
+			{ value: 72, id: 'lx_2' },
+			{ value: 73, id: 'lx_3' },
+			{ value: 74, id: 'lx_4' }
+		]
+	},
+	{
+		key: 'xmas',
+		frames: [
+			{ value: 43, id: 'xmas_1' },
+			{ value: 44, id: 'xmas_2' },
+			{ value: 45, id: 'xmas_3' },
+			{ value: 46, id: 'xmas_4' }
+		]
+	},
+	{
+		key: 'legend',
+		frames: [
+			{ value: 23, id: 'element_1' },
+			{ value: 24, id: 'element_2' },
+			{ value: 25, id: 'element_3' },
+			{ value: 27, id: 'legend_1' },
+			{ value: 30, id: 'legend_4' },
+			{ value: 64, id: 'fan_6' },
+			{ value: 65, id: 'fan_7' },
+			{ value: 68, id: 'mo_2' },
+			{ value: 70, id: 'mo_4' },
+			{ value: 75, id: 'bv_1' },
+			{ value: 77, id: 'bv_3' },
+			{ value: 78, id: 'bv_4' }
+		]
+	},
+	{
+		key: 'it',
+		frames: [
+			{ value: 79, id: 'it_hk' },
+			{ value: 80, id: 'it_dev' },
+			{ value: 81, id: 'it_qa' },
+			{ value: 82, id: 'it_ds' }
+		]
+	}
 ] as const;
 
 export const CLAN_FRAMES = [...AUTOMATIC_FRAMES, 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6'] as const;
 
-export type UserFrameId = (typeof AVATAR_FRAMES)[number];
+type UserFrameGroup = (typeof USER_FRAME_GROUPS)[number];
+
+export type UserFrameGroupKey = UserFrameGroup['key'];
+
+export type UserFrameEntry = UserFrameGroup['frames'][number];
+
+export type UserFrameId = UserFrameEntry['id'];
 
 export type AvatarFrameId = UserFrameId | (typeof CLAN_FRAMES)[number];
+
+const USER_FRAME_BY_VALUE: ReadonlyMap<number, UserFrameId> = new Map(
+	USER_FRAME_GROUPS.flatMap((group) => group.frames.map((frame) => [frame.value, frame.id] as const))
+);
 
 const utf8Encoder = new TextEncoder();
 
@@ -123,7 +147,11 @@ export function clanFrameId(proPlan?: boolean, frame?: number): AvatarFrameId | 
 export const USER_FRAME_HIDDEN = -1;
 export const USER_FRAME_AUTO = 0;
 
-export function userFrameId(proPlan?: boolean, frame?: number, userId?: string): AvatarFrameId | undefined {
+export function isSupportedUserFrameValue(frame?: number): frame is number {
+	return frame !== undefined && USER_FRAME_BY_VALUE.has(frame);
+}
+
+export function userFrameId(proPlan?: boolean, frame?: number, userId?: string): UserFrameId | undefined {
 	if (!proPlan) {
 		return undefined;
 	}
@@ -131,8 +159,9 @@ export function userFrameId(proPlan?: boolean, frame?: number, userId?: string):
 		if (frame < 0) {
 			return undefined;
 		}
-		if (frame >= 1 && frame <= AVATAR_FRAMES.length) {
-			return AVATAR_FRAMES[frame - 1];
+		const mapped = USER_FRAME_BY_VALUE.get(frame);
+		if (mapped) {
+			return mapped;
 		}
 	}
 	return userId ? defaultAvatarFrameForUser(userId) : undefined;

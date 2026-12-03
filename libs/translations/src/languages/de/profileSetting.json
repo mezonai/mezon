@@ -82,6 +82,13 @@
 		"saved": "Avatar-Rahmen gespeichert.",
 		"saveFailed": "Avatar-Rahmen konnte nicht gespeichert werden. Bitte versuche es erneut.",
 		"rateLimited": "Bitte warte ein paar Sekunden, bevor du deinen Avatar-Rahmen erneut änderst.",
-		"unsupported": "Avatar-Rahmen-Updates sind vorübergehend nicht verfügbar. Bitte versuche es später erneut."
+		"unsupported": "Avatar-Rahmen-Updates sind vorübergehend nicht verfügbar. Bitte versuche es später erneut.",
+		"groups": {
+			"basic": "Basis",
+			"tet": "Mondneujahr",
+			"xmas": "Weihnachten",
+			"legend": "Legendär",
+			"it": "Tech-Crew"
+		}
 	}
 }
