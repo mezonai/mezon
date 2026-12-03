@@ -170,7 +170,7 @@
 		"quickReplies": "Réponses rapides",
 		"quickRepliesDescription": "Afficher des suggestions de réponses rapides basées sur le dernier message du canal.",
 		"quickReaction": "Réaction rapide",
-		"quickReactionDescription": "S'affiche dans le coin du message au survol.",
+		"quickReactionDescription": "S'affiche à côté du message au survol. Maintenez un emoji enfoncé à côté d'un message ou dans sa barre d'outils pour ouvrir ce paramètre.",
 		"quickReactionChange": "Modifier",
 		"onlyFriendsDm": {
 			"title": "Ne pas recevoir de messages d'inconnus",
