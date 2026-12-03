@@ -18,7 +18,9 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { ESummaryInfo, generateE2eId } from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
 import { useSelector } from 'react-redux';
+import { ProNameBadge } from '../ProfileBadges';
 
 interface StreamInfoProps {
 	type?: string;
@@ -103,6 +105,7 @@ const StreamInfo = ({ type }: StreamInfoProps) => {
 				: '';
 
 	const isLightMode = appearanceTheme === 'light';
+	const callPeerUserId = type === ESummaryInfo.CALL && currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP ? dmUserId || undefined : undefined;
 
 	return (
 		<div
@@ -117,9 +120,12 @@ const StreamInfo = ({ type }: StreamInfoProps) => {
 							{type === ESummaryInfo.CALL ? `${isJoinedCall ? 'Call Connected' : 'Calling...'}` : 'Stream Connected'}
 						</span>
 					</div>
-					<button className="w-fit" onClick={handleClick}>
-						<div className="hover:underline font-medium text-xs text-theme-primary">
-							{streamAddress.length > 30 ? `${streamAddress.substring(0, 30)}...` : streamAddress}
+					<button className="w-fit max-w-full" onClick={handleClick}>
+						<div className="flex items-center font-medium text-xs text-theme-primary">
+							<span className="hover:underline truncate">
+								{streamAddress.length > 30 ? `${streamAddress.substring(0, 30)}...` : streamAddress}
+							</span>
+							<ProNameBadge userId={callPeerUserId} className="ml-1" />
 						</div>
 					</button>
 				</div>

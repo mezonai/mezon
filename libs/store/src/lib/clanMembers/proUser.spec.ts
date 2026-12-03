@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer } from '../account/account.slice';
+import type * as DecorationsSliceModule from '../decorations/decorations.slice';
+import { DECORATIONS_FEATURE_KEY, decorationsReducer } from '../decorations/decorations.slice';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback } from '../helpers';
 import {
 	USERS_CLANS_FEATURE_KEY,
@@ -7,6 +9,7 @@ import {
 	fetchClanMembersWithStatus,
 	fetchUsersClan,
 	selectIsProUser,
+	selectProUserIdSet,
 	usersClanActions,
 	usersClanReducer
 } from './clan.members';
@@ -23,6 +26,7 @@ jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn
 jest.mock('../auth/auth.slice', () => ({ authActions: {} }));
 jest.mock('../app/setting.slice', () => ({ settingActions: {} }));
 jest.mock('../decorations/decorations.slice', () => ({
+	...jest.requireActual<typeof DecorationsSliceModule>('../decorations/decorations.slice'),
 	fetchClanUserDecorations: jest.fn((clanId: string) => ({ type: 'decorations/fetchClanUserDecorations', payload: clanId }))
 }));
 jest.mock('../wallet/wallet.slice', () => ({ walletActions: {} }));
@@ -209,6 +213,60 @@ describe('selectIsProUser and pro_plan preservation', () => {
 			clans: { currentClanId: CLAN_1 }
 		};
 		expect(selectIsProUser(state, ME)).toBe(true);
+	});
+
+	it('memoizes selectProUserIdSet on byClans across clan switches and updates on member pro changes', () => {
+		const state = makeRootState({
+			accountProfile: { user: { id: ME } },
+			clan1Users: [
+				{ id: PEER_PRO, user: { id: PEER_PRO, pro_plan: true } },
+				{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: false } }
+			],
+			clan2Users: [{ id: 'other-pro', user: { id: 'other-pro', pro_plan: true } }],
+			currentClanId: CLAN_1
+		});
+
+		const firstSet = selectProUserIdSet(state);
+		expect(firstSet.has(PEER_PRO)).toBe(true);
+		expect(firstSet.has('other-pro')).toBe(true);
+		expect(firstSet.has(PEER_FREE)).toBe(false);
+
+		const sameByClansState = { ...state, clans: { currentClanId: '0' } };
+		expect(selectProUserIdSet(sameByClansState)).toBe(firstSet);
+
+		const updatedUsersClan = usersClanReducer(
+			state[USERS_CLANS_FEATURE_KEY],
+			usersClanActions.upsertMany({
+				clanId: CLAN_2,
+				users: [{ id: 'new-pro', user: { id: 'new-pro', pro_plan: true } }] as never
+			})
+		);
+		const updatedSet = selectProUserIdSet({ ...state, [USERS_CLANS_FEATURE_KEY]: updatedUsersClan });
+		expect(updatedSet).not.toBe(firstSet);
+		expect(updatedSet.has('new-pro')).toBe(true);
+		expect(updatedSet.has(PEER_PRO)).toBe(true);
+	});
+	it('returns true for a non-clan user when decoration pro is true alone and preserves own account precedence', () => {
+		const decorations = {
+			...decorationsReducer(undefined, { type: 'init' }),
+			pro: {
+				'dm-only-pro': true,
+				[ME]: true,
+				[PEER_FREE]: false
+			}
+		};
+		const state = {
+			...makeRootState({
+				accountProfile: { pro_plan: false, user: { id: ME, pro_plan: false } },
+				clan1Users: [{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: true } }]
+			}),
+			[DECORATIONS_FEATURE_KEY]: decorations
+		};
+		expect(selectIsProUser(state, 'dm-only-pro')).toBe(true);
+		expect(selectIsProUser(state, ME)).toBe(false);
+		expect(selectIsProUser(state, PEER_FREE)).toBe(true);
+		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'dm-only-pro')).toBe(true);
+		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'unknown')).toBe(false);
 	});
 });
 

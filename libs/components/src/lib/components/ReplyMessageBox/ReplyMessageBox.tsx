@@ -6,6 +6,7 @@ import classNames from 'classnames';
 import type { ApiMessageRef } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
+import { ProNameBadge } from '../ProfileBadges';
 
 type MessageReplyProps = {
 	channelId: string;
@@ -39,8 +40,11 @@ export function ReplyMessageBox({ channelId, dataReferences, className }: Messag
 				className
 			)}
 		>
-			<div className="text-theme-primary">
-				{t('replyingTo')} <span className=" text-theme-primary-active font-semibold">{nameShowed}</span>
+			<div className="text-theme-primary flex items-center">
+				<span>
+					{t('replyingTo')} <span className=" text-theme-primary-active font-semibold">{nameShowed}</span>
+				</span>
+				<ProNameBadge userId={dataReferences.message_sender_id} className="ml-1" />
 			</div>
 			<button className="relative text-theme-primary-active" onClick={handleRemoveReply}>
 				<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />

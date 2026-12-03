@@ -1,6 +1,7 @@
 import { captureSentryError } from '@mezon/logger';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createTransform } from 'redux-persist';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
@@ -9,17 +10,85 @@ export const DECORATIONS_FEATURE_KEY = 'decorations';
 export const DECORATIONS_CHUNK_SIZE = 500;
 export const DECORATIONS_RETRY_PAUSE_MS = 10_000;
 export const DECORATIONS_CLAN_FRESHNESS_MS = 5 * 60 * 1000;
+export const DECORATIONS_PERSIST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const DECORATIONS_PERSIST_MAX_ENTRIES = 4096;
 
 export interface DecorationsState {
 	frames: Record<string, number>;
+	pro: Record<string, boolean>;
+	fetchedAt: Record<string, number>;
 	stale: Record<string, true>;
 	generation: number;
 }
 
 export const initialDecorationsState: DecorationsState = {
 	frames: {},
+	pro: {},
+	fetchedAt: {},
 	stale: {},
 	generation: 0
+};
+
+type PersistedDecorations = Pick<DecorationsState, 'frames' | 'pro' | 'fetchedAt'>;
+
+export const pickPersistableDecorations = (state: Partial<PersistedDecorations>, now: number): PersistedDecorations => {
+	const frames = state.frames ?? {};
+	const pro = state.pro ?? {};
+	const fetchedAt = state.fetchedAt ?? {};
+	const ids = Object.keys(fetchedAt).filter((id) => {
+		const at = fetchedAt[id];
+		return (
+			typeof at === 'number' &&
+			at <= now &&
+			now - at < DECORATIONS_PERSIST_TTL_MS &&
+			typeof frames[id] === 'number' &&
+			typeof pro[id] === 'boolean'
+		);
+	});
+	if (ids.length > DECORATIONS_PERSIST_MAX_ENTRIES) {
+		ids.sort((a, b) => fetchedAt[b] - fetchedAt[a]);
+		ids.length = DECORATIONS_PERSIST_MAX_ENTRIES;
+	}
+	const picked: PersistedDecorations = { frames: {}, pro: {}, fetchedAt: {} };
+	for (const id of ids) {
+		picked.frames[id] = frames[id];
+		picked.pro[id] = pro[id];
+		picked.fetchedAt[id] = fetchedAt[id];
+	}
+	return picked;
+};
+
+let persistSource: PersistedDecorations | undefined;
+let persistPicked: PersistedDecorations = { frames: {}, pro: {}, fetchedAt: {} };
+
+const persistableDecorationsOf = (state: DecorationsState): PersistedDecorations => {
+	if (persistSource?.frames !== state.frames || persistSource.pro !== state.pro || persistSource.fetchedAt !== state.fetchedAt) {
+		persistSource = { frames: state.frames, pro: state.pro, fetchedAt: state.fetchedAt };
+		persistPicked = pickPersistableDecorations(state, Date.now());
+	}
+	return persistPicked;
+};
+
+export const DECORATIONS_PERSISTED_KEYS: Array<keyof PersistedDecorations> = ['frames', 'pro', 'fetchedAt'];
+
+export const decorationsPersistTransform = createTransform<unknown, unknown, DecorationsState>(
+	(_subState, key, state) => persistableDecorationsOf(state)[key as keyof PersistedDecorations],
+	null,
+	{ whitelist: DECORATIONS_PERSISTED_KEYS }
+);
+
+export const reconcileRehydratedDecorations = (
+	inbound: Partial<PersistedDecorations>,
+	_original: DecorationsState,
+	reduced: DecorationsState
+): DecorationsState => {
+	const restored = pickPersistableDecorations(inbound, Date.now());
+	return {
+		...reduced,
+		frames: { ...restored.frames, ...reduced.frames },
+		pro: { ...restored.pro, ...reduced.pro },
+		fetchedAt: { ...restored.fetchedAt, ...reduced.fetchedAt }
+	};
 };
 
 export type DecorationSaveErrorReason = 'notPro' | 'rateLimited' | 'unsupported' | 'failed';
@@ -119,7 +188,14 @@ export const getDecorationsState = (rootState: DecorationsRootState): Decoration
 	rootState[DECORATIONS_FEATURE_KEY] ?? initialDecorationsState;
 
 export const fetchUserDecorations = createAsyncThunk<
-	{ frames: Record<string, number>; generation: number; startEpoch: number; startMutationSeq: number },
+	{
+		frames: Record<string, number>;
+		pro: Record<string, boolean>;
+		fetchedAt: number;
+		generation: number;
+		startEpoch: number;
+		startMutationSeq: number;
+	},
 	string[]
 >('decorations/fetchUserDecorations', async (rawIds, thunkAPI) => {
 	const decoState = getDecorationsState(thunkAPI.getState() as DecorationsRootState);
@@ -149,7 +225,7 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	if (idsToFetch.length === 0) {
-		return { frames: {}, generation: startGeneration, startEpoch, startMutationSeq };
+		return { frames: {}, pro: {}, fetchedAt: now, generation: startGeneration, startEpoch, startMutationSeq };
 	}
 
 	for (const id of idsToFetch) {
@@ -157,6 +233,7 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	const fetchedFrames: Record<string, number> = {};
+	const fetchedPro: Record<string, boolean> = {};
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -170,11 +247,13 @@ export const fetchUserDecorations = createAsyncThunk<
 				const response = await mezon.client.listUserDecorations(mezon.session, chunk);
 				for (const id of chunk) {
 					fetchedFrames[id] = 0;
+					fetchedPro[id] = false;
 					failedUntilById.delete(id);
 				}
 				for (const item of response?.decorations ?? []) {
 					if (item?.user_id) {
 						fetchedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
+						fetchedPro[item.user_id] = Boolean(item.pro_plan);
 					}
 				}
 			} catch {
@@ -202,16 +281,34 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	if (staleEpoch !== startEpoch) {
-		return { frames: {}, generation: startGeneration, startEpoch, startMutationSeq };
+		return { frames: {}, pro: {}, fetchedAt: Date.now(), generation: startGeneration, startEpoch, startMutationSeq };
 	}
-	return { frames: fetchedFrames, generation: startGeneration, startEpoch, startMutationSeq };
+	return { frames: fetchedFrames, pro: fetchedPro, fetchedAt: Date.now(), generation: startGeneration, startEpoch, startMutationSeq };
 });
+
+export const fetchUnknownUserDecorations = (rawIds: string[]) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
+	const state = getState() as RootState;
+	const accountProfile = state.account?.userProfile as { pro_plan?: boolean; user?: { id?: string; pro_plan?: boolean } } | null | undefined;
+	const ownId = accountProfile?.user?.id;
+	const ownPro = Boolean(accountProfile?.pro_plan || accountProfile?.user?.pro_plan);
+	const rosters = Object.values(state.usersClan?.byClans ?? {});
+	const isKnownNonPro = (id: string) => {
+		const plans = rosters.map((clan) => (clan?.entities?.entities?.[id]?.user as { pro_plan?: boolean } | undefined)?.pro_plan);
+		return plans.includes(false) && !plans.includes(true);
+	};
+	const ids = rawIds.filter((id) => (id === ownId ? ownPro : !isKnownNonPro(id)));
+	if (ids.length > 0) {
+		dispatch(fetchUserDecorations(ids));
+	}
+};
 
 export const fetchClanUserDecorations = createAsyncThunk<
 	{
 		clanId: string;
 		frames: Record<string, number>;
+		pro: Record<string, boolean>;
 		absentZeroIds: string[];
+		fetchedAt: number;
 		generation: number;
 		startEpoch: number;
 		startMutationSeq: number;
@@ -224,7 +321,16 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	const startGeneration = decoState.generation;
 	const startEpoch = staleEpoch;
 	const startMutationSeq = mutationSeq;
-	const emptyResult = { clanId, frames: {}, absentZeroIds: [], generation: startGeneration, startEpoch, startMutationSeq };
+	const emptyResult = {
+		clanId,
+		frames: {},
+		pro: {},
+		absentZeroIds: [],
+		fetchedAt: Date.now(),
+		generation: startGeneration,
+		startEpoch,
+		startMutationSeq
+	};
 
 	if (!clanId || clanId === '0') {
 		return emptyResult;
@@ -265,9 +371,11 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		failedUntilByClan.delete(clanId);
 
 		const returnedFrames: Record<string, number> = {};
+		const returnedPro: Record<string, boolean> = {};
 		for (const item of response?.decorations ?? []) {
 			if (item?.user_id && item.user_id !== '0') {
 				returnedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
+				returnedPro[item.user_id] = Boolean(item.pro_plan);
 			}
 		}
 
@@ -300,7 +408,9 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		return {
 			clanId,
 			frames: returnedFrames,
+			pro: returnedPro,
 			absentZeroIds,
+			fetchedAt: Date.now(),
 			generation: startGeneration,
 			startEpoch,
 			startMutationSeq
@@ -317,55 +427,60 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	}
 });
 
-export const updateUserDecoration = createAsyncThunk<{ userId: string; frame: number; generation: number }, number, ThunkConfigWithError>(
-	'decorations/updateUserDecoration',
-	async (frame, thunkAPI) => {
-		const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
-		try {
-			const mezon = await ensureSession(getMezonCtx(thunkAPI));
-			const response = await mezon.client.updateUserDecoration(mezon.session, frame);
-			if (!response?.user_id || response.user_id === '0') {
-				return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
-			}
-			const ownUserId = (thunkAPI.getState() as RootState).account?.userProfile?.user?.id || '';
-			const userId = response.user_id || ownUserId;
-			const savedFrame = typeof response.frame === 'number' ? response.frame : frame;
-			return { userId, frame: savedFrame, generation: startGeneration };
-		} catch (error) {
-			if (classifyDecorationSaveError(error) === 'failed') {
-				captureSentryError(error, 'decorations/updateUserDecoration');
-			}
-			if (error && typeof (error as { json?: unknown }).json === 'function') {
-				const body = await (error as { json: () => Promise<{ code?: unknown }> }).json().catch(() => null);
-				const status = (error as { status?: unknown }).status;
-				if (body && typeof body.code === 'number') {
-					return thunkAPI.rejectWithValue(
-						{ code: body.code, ...(typeof status === 'number' ? { status } : {}) },
-						{ error: { toast: false } }
-					);
-				}
-			}
-			return thunkAPI.rejectWithValue(error ?? null, { error: { toast: false } });
+export const updateUserDecoration = createAsyncThunk<
+	{ userId: string; frame: number; fetchedAt: number; generation: number },
+	number,
+	ThunkConfigWithError
+>('decorations/updateUserDecoration', async (frame, thunkAPI) => {
+	const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
+	try {
+		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		const response = await mezon.client.updateUserDecoration(mezon.session, frame);
+		if (!response?.user_id || response.user_id === '0') {
+			return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
 		}
+		const ownUserId = (thunkAPI.getState() as RootState).account?.userProfile?.user?.id || '';
+		const userId = response.user_id || ownUserId;
+		const savedFrame = typeof response.frame === 'number' ? response.frame : frame;
+		return { userId, frame: savedFrame, fetchedAt: Date.now(), generation: startGeneration };
+	} catch (error) {
+		if (classifyDecorationSaveError(error) === 'failed') {
+			captureSentryError(error, 'decorations/updateUserDecoration');
+		}
+		if (error && typeof (error as { json?: unknown }).json === 'function') {
+			const body = await (error as { json: () => Promise<{ code?: unknown }> }).json().catch(() => null);
+			const status = (error as { status?: unknown }).status;
+			if (body && typeof body.code === 'number') {
+				return thunkAPI.rejectWithValue({ code: body.code, ...(typeof status === 'number' ? { status } : {}) }, { error: { toast: false } });
+			}
+		}
+		return thunkAPI.rejectWithValue(error ?? null, { error: { toast: false } });
 	}
-);
+});
 
 export const decorationsSlice = createSlice({
 	name: DECORATIONS_FEATURE_KEY,
 	initialState: initialDecorationsState,
 	reducers: {
-		receiveDecorationUpdated(state, action: PayloadAction<{ userId: string; frame: number }>) {
-			const { userId, frame } = action.payload;
-			if (!userId || typeof frame !== 'number') {
-				return;
+		receiveDecorationUpdated: {
+			reducer(state, action: PayloadAction<{ userId: string; frame: number; pro_plan: boolean; fetchedAt: number }>) {
+				const { userId, frame, pro_plan, fetchedAt } = action.payload;
+				if (!userId || typeof frame !== 'number') {
+					return;
+				}
+				recordUserMutation(userId);
+				if (state.frames[userId] === frame && state.pro[userId] === pro_plan && !state.stale[userId]) {
+					return;
+				}
+				state.frames[userId] = frame;
+				state.pro[userId] = pro_plan;
+				state.fetchedAt[userId] = fetchedAt;
+				delete state.stale[userId];
+				failedUntilById.delete(userId);
+			},
+			prepare(payload: { userId: string; frame: number; pro_plan: boolean }) {
+				return { payload: { ...payload, fetchedAt: Date.now() } };
 			}
-			recordUserMutation(userId);
-			if (state.frames[userId] === frame && !state.stale[userId]) {
-				return;
-			}
-			state.frames[userId] = frame;
-			delete state.stale[userId];
-			failedUntilById.delete(userId);
 		},
 		markAllStale(state) {
 			failedUntilById.clear();
@@ -383,6 +498,8 @@ export const decorationsSlice = createSlice({
 		reset(state) {
 			resetTracking();
 			state.frames = {};
+			state.pro = {};
+			state.fetchedAt = {};
 			state.stale = {};
 			state.generation += 1;
 		}
@@ -393,7 +510,7 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation || action.payload.startEpoch !== staleEpoch) {
 					return;
 				}
-				const { frames, startMutationSeq } = action.payload;
+				const { frames, pro, fetchedAt, startMutationSeq } = action.payload;
 				for (const [userId, frame] of Object.entries(frames)) {
 					if ((userMutationSeq.get(userId) ?? 0) > startMutationSeq) {
 						continue;
@@ -401,6 +518,11 @@ export const decorationsSlice = createSlice({
 					if (state.frames[userId] !== frame) {
 						state.frames[userId] = frame;
 					}
+					const nextPro = Boolean(pro[userId]);
+					if (state.pro[userId] !== nextPro) {
+						state.pro[userId] = nextPro;
+					}
+					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
 				}
 			})
@@ -408,7 +530,7 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation || action.payload.startEpoch !== staleEpoch) {
 					return;
 				}
-				const { frames, absentZeroIds, startMutationSeq } = action.payload;
+				const { frames, pro, absentZeroIds, fetchedAt, startMutationSeq } = action.payload;
 				for (const [userId, frame] of Object.entries(frames)) {
 					if ((userMutationSeq.get(userId) ?? 0) > startMutationSeq) {
 						continue;
@@ -416,6 +538,11 @@ export const decorationsSlice = createSlice({
 					if (state.frames[userId] !== frame) {
 						state.frames[userId] = frame;
 					}
+					const nextPro = Boolean(pro[userId]);
+					if (state.pro[userId] !== nextPro) {
+						state.pro[userId] = nextPro;
+					}
+					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
 					failedUntilById.delete(userId);
 				}
@@ -426,6 +553,10 @@ export const decorationsSlice = createSlice({
 					if (state.frames[userId] !== 0) {
 						state.frames[userId] = 0;
 					}
+					if (state.pro[userId] !== false) {
+						state.pro[userId] = false;
+					}
+					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
 					failedUntilById.delete(userId);
 				}
@@ -434,7 +565,7 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation) {
 					return;
 				}
-				const { userId, frame } = action.payload;
+				const { userId, frame, fetchedAt } = action.payload;
 				if (!userId) {
 					return;
 				}
@@ -442,18 +573,23 @@ export const decorationsSlice = createSlice({
 				if (state.frames[userId] !== frame) {
 					state.frames[userId] = frame;
 				}
+				state.fetchedAt[userId] = fetchedAt;
 				delete state.stale[userId];
 				failedUntilById.delete(userId);
 			})
 			.addCase('auth/setLogout', (state) => {
 				resetTracking();
 				state.frames = {};
+				state.pro = {};
+				state.fetchedAt = {};
 				state.stale = {};
 				state.generation += 1;
 			})
 			.addCase('auth/resetSession', (state) => {
 				resetTracking();
 				state.frames = {};
+				state.pro = {};
+				state.fetchedAt = {};
 				state.stale = {};
 				state.generation += 1;
 			});
@@ -465,12 +601,16 @@ export const decorationsReducer = decorationsSlice.reducer;
 export const decorationsActions = {
 	...decorationsSlice.actions,
 	fetchUserDecorations,
+	fetchUnknownUserDecorations,
 	fetchClanUserDecorations,
 	updateUserDecoration
 };
 
 export const selectUserDecorationFrame = (rootState: DecorationsRootState, userId?: string): number | undefined =>
 	userId ? rootState[DECORATIONS_FEATURE_KEY]?.frames[userId] : undefined;
+
+export const selectUserDecorationPro = (rootState: DecorationsRootState, userId?: string): boolean | undefined =>
+	userId ? rootState[DECORATIONS_FEATURE_KEY]?.pro?.[userId] : undefined;
 
 export const collectShownDecorationUserIds = (state: RootState): string[] => {
 	const ids = new Set<string>();

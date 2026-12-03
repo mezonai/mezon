@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import { AvatarImage, ModalLayout } from '../../../components';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { presetReceiver } from './presetReceiver';
 
 type ModalSendTokenProps = {
@@ -185,15 +186,20 @@ const ModalSendToken = ({
 							className="flex items-center gap-3 p-3 bg-item-theme-hover cursor-pointer transition-colors h-12 w-full min-w-0"
 							data-e2e={generateE2eId('send_token.modal.send.select.item')}
 						>
-							<AvatarImage
-								alt={user?.username ?? ''}
-								username={user?.username ?? ''}
-								srcImgProxy={createImgproxyUrl(user.avatar_url ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-								src={user.avatar_url}
-								className="w-8 h-8 flex-shrink-0"
-								classNameText="text-xs w-8 h-8"
-							/>
-							<span className="font-medium truncate flex-1 min-w-0">{user.username}</span>
+							<UserAvatarFrame userId={user.id}>
+								<AvatarImage
+									alt={user?.username ?? ''}
+									username={user?.username ?? ''}
+									srcImgProxy={createImgproxyUrl(user.avatar_url ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+									src={user.avatar_url}
+									className="w-8 h-8 flex-shrink-0"
+									classNameText="text-xs w-8 h-8"
+								/>
+							</UserAvatarFrame>
+							<div className="flex items-center flex-1 min-w-0">
+								<span className="font-medium truncate">{user.username}</span>
+								<ProNameBadge userId={user.id} className="ml-1" />
+							</div>
 						</div>
 					))
 				) : (

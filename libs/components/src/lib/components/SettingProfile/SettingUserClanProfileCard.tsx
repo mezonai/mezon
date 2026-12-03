@@ -5,6 +5,7 @@ import { generateE2eId } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import AvatarProfile from '../ModalUserProfile/AvatarProfile';
+import { ProNameBadge } from '../ProfileBadges';
 import { getColorAverageFromURL } from './AverageColor';
 export type Profilesform = {
 	displayName: string;
@@ -61,12 +62,15 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 			<div className="p-4 flex flex-col gap-4">
 				<div className="bg-theme-setting-primary text-theme-primary border-theme-primary shadow w-full p-4 rounded-[10px] flex flex-col gap-y-6 xl:gap-y-7">
 					<div className="w-[300px]">
-						<p
-							className="font-bold tracking-wider text-xl one-line"
-							data-e2e={generateE2eId('user_setting.profile.user_profile.preview.display_name')}
-						>
-							{profiles.displayName || currentDisplayName || userProfile?.user?.username}
-						</p>
+						<div className="flex items-center min-w-0">
+							<p
+								className="font-bold tracking-wider text-xl one-line"
+								data-e2e={generateE2eId('user_setting.profile.user_profile.preview.display_name')}
+							>
+								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
+							</p>
+							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+						</div>
 						<p className="font-medium tracking-wide text-sm">{userProfile?.user?.username}</p>
 					</div>
 				</div>
