@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import '../MessageWithUser/lite-embeds';
 import { MarkdownContent } from './MarkdownContent';
@@ -18,22 +18,37 @@ const { create } = jest.requireActual<{
 	create: (element: ReactElement) => TestRenderer;
 }>('react-test-renderer');
 
+type MockAppChannel = {
+	app_id?: string;
+	app_url?: string;
+	clan_id?: string;
+	channel_id?: string;
+};
+
+let mockAppChannelsList: MockAppChannel[] = [];
+let mockChannelsByClans: Record<string, { appChannelsList?: Record<string, MockAppChannel> }> = {};
+const mockGenerateAppUserHash = jest.fn((payload: { appId: string }) => ({ type: 'generateAppUserHash', payload }));
+const mockDispatch = jest.fn();
+const mockSelectChannelById = jest.fn((_state: unknown, channelId: string) => (channelId ? { channel_label: 'legit-channel' } : undefined));
+const mockSeletClanNameById = jest.fn((_state: unknown, clanId: string) => (clanId ? 'TestClan' : undefined));
+const mockWindowOpen = jest.fn();
+
 jest.mock('@mezon/core', () => ({ toMembersPage: (id: string) => `/members/${id}` }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({
-		channelAppActions: { generateAppUserHash: jest.fn() },
+		channelAppActions: { generateAppUserHash: (payload: { appId: string }) => mockGenerateAppUserHash(payload) },
 		channelsActions: { setAppChannelsListShowOnPopUp: jest.fn() },
-		getChannelsState: () => ({ byClans: {} }),
+		getChannelsState: () => ({ byClans: mockChannelsByClans }),
 		getStore: () => ({ getState: () => ({}) }),
 		inviteActions: { inviteUser: jest.fn(), setIsClickInvite: jest.fn(), getLinkInvite: jest.fn() },
 		selectAppChannelById: () => undefined,
-		selectAppChannelsList: () => [],
-		selectChannelById: () => undefined,
+		selectAppChannelsList: () => mockAppChannelsList,
+		selectChannelById: (state: unknown, channelId: string) => mockSelectChannelById(state, channelId),
 		selectClanExists: () => false,
 		selectTheme: () => 'dark',
-		seletClanNameById: () => undefined,
-		useAppDispatch: () => jest.fn()
+		seletClanNameById: (state: unknown, clanId: string) => mockSeletClanNameById(state, clanId),
+		useAppDispatch: () => mockDispatch
 	}),
 	{ virtual: true }
 );
@@ -127,5 +142,119 @@ describe('MarkdownContent LinkContent href sanitization', () => {
 		const mailtoAnchor = mailtoRenderer.root.findAllByType('a')[0];
 		expect(mailtoAnchor.props.href).toBe('mailto:user@example.com');
 		mailtoRenderer.unmount();
+	});
+});
+
+describe('MarkdownContent LinkContent channel-app URL matching', () => {
+	let originalWindow: unknown;
+	let hadWindow = false;
+
+	const clickLink = async (content: string) => {
+		const renderer = create(<MarkdownContent content={content} isLink={true} isJumMessageEnabled={false} isTokenClickAble={true} />);
+		const anchor = renderer.root.findAllByType('a')[0];
+		await (anchor.props.onClick as (event: { preventDefault: () => void }) => Promise<void>)({ preventDefault: jest.fn() });
+		renderer.unmount();
+	};
+
+	beforeEach(() => {
+		hadWindow = 'window' in globalThis;
+		originalWindow = (globalThis as { window?: unknown }).window;
+		(globalThis as unknown as { window: { open: jest.Mock } }).window = { open: mockWindowOpen };
+		jest.clearAllMocks();
+		mockChannelsByClans = {};
+		mockAppChannelsList = [
+			{
+				app_id: 'legit-app-id',
+				app_url: 'https://shared.host/legit-app/',
+				clan_id: 'clan-1',
+				channel_id: 'ch-1'
+			}
+		];
+		mockDispatch.mockReturnValue({
+			unwrap: () => Promise.resolve({ web_app_data: 'signed-legit-hash' })
+		});
+	});
+
+	afterEach(() => {
+		if (hadWindow) {
+			(globalThis as { window?: unknown }).window = originalWindow;
+		} else {
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+
+	it('does not launch the legit app with its hash for a .. traversal link', async () => {
+		await clickLink('https://shared.host/legit-app/../evil/');
+
+		expect(mockGenerateAppUserHash).not.toHaveBeenCalled();
+		expect(mockWindowOpen).toHaveBeenCalledWith('https://shared.host/legit-app/../evil/', '_blank', 'noopener,noreferrer');
+		for (const call of mockWindowOpen.mock.calls) {
+			expect(String(call[0])).not.toContain('signed-legit-hash');
+		}
+	});
+
+	it('does not launch the legit app with its hash for a %2e%2e traversal link', async () => {
+		await clickLink('https://shared.host/legit-app/%2e%2e/evil/');
+
+		expect(mockGenerateAppUserHash).not.toHaveBeenCalled();
+		expect(mockWindowOpen).toHaveBeenCalledWith('https://shared.host/legit-app/%2e%2e/evil/', '_blank', 'noopener,noreferrer');
+	});
+
+	it('launches the legit app with its hash for a normal link under app_url', async () => {
+		await clickLink('https://shared.host/legit-app/dashboard');
+
+		expect(mockGenerateAppUserHash).toHaveBeenCalledWith({ appId: 'legit-app-id' });
+		expect(mockWindowOpen).toHaveBeenCalledWith(
+			'https://shared.host/legit-app/dashboard?data=signed-legit-hash&clanId=clan-1&clanName=TestClan',
+			'legit-channel',
+			'width=900,height=700,noopener,noreferrer'
+		);
+	});
+
+	it('matches an app whose app_url differs only in host case', async () => {
+		mockAppChannelsList = [
+			{
+				app_id: 'legit-app-id',
+				app_url: 'https://SHARED.HOST/legit-app/',
+				clan_id: 'clan-1',
+				channel_id: 'ch-1'
+			}
+		];
+
+		await clickLink('https://shared.host/legit-app/dashboard');
+
+		expect(mockGenerateAppUserHash).toHaveBeenCalledWith({ appId: 'legit-app-id' });
+		expect(mockWindowOpen).toHaveBeenCalledWith(
+			'https://shared.host/legit-app/dashboard?data=signed-legit-hash&clanId=clan-1&clanName=TestClan',
+			'legit-channel',
+			'width=900,height=700,noopener,noreferrer'
+		);
+	});
+
+	it('ignores unparsable app_url entries without throwing and picks the longest normalized prefix', async () => {
+		mockAppChannelsList = [
+			{
+				app_id: 'bad-app',
+				app_url: 'not a valid url',
+				clan_id: 'clan-1',
+				channel_id: 'ch-bad'
+			},
+			{
+				app_id: 'root-app',
+				app_url: 'https://SHARED.HOST:443/',
+				clan_id: 'clan-1',
+				channel_id: 'ch-root'
+			},
+			{
+				app_id: 'legit-app-id',
+				app_url: 'https://shared.host/legit-app/',
+				clan_id: 'clan-1',
+				channel_id: 'ch-1'
+			}
+		];
+
+		await clickLink('https://shared.host/legit-app/page');
+
+		expect(mockGenerateAppUserHash).toHaveBeenCalledWith({ appId: 'legit-app-id' });
 	});
 });
