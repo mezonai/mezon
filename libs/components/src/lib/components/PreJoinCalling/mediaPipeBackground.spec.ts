@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import {
 	BACKGROUND_FRAME_INTERVAL_MS,
 	FOREGROUND_FRAME_INTERVAL_MS,
+	MEDIAPIPE_CAMERA_UTILS_URL,
+	MEDIAPIPE_SELFIE_SEGMENTATION_URL,
 	MediaPipeBackgroundProcessor,
 	getTargetFrameIntervalMs
 } from './mediaPipeBackground';
@@ -391,5 +395,19 @@ describe('MediaPipeBackgroundProcessor background-tab pipeline', () => {
 		expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0);
 
 		processor.destroy();
+	});
+});
+
+describe('MediaPipe scripts in apps/chat/src/index.html', () => {
+	it('are the versioned URLs loadMediaPipeScripts looks up, each pinned with SRI and loaded in CORS mode', () => {
+		const html = readFileSync(resolve(__dirname, '../../../../../../apps/chat/src/index.html'), 'utf8');
+		const tags = html.match(/<script\s[^>]*cdn\.komu\.vn\/npm\/mediapipe[^>]*>/g) ?? [];
+		const srcs = tags.map((tag) => /src="([^"]+)"/.exec(tag)?.[1]);
+
+		expect(srcs).toEqual([MEDIAPIPE_CAMERA_UTILS_URL, MEDIAPIPE_SELFIE_SEGMENTATION_URL]);
+		for (const tag of tags) {
+			expect(tag).toMatch(/integrity="sha384-[A-Za-z0-9+/]{64}"/);
+			expect(tag).toContain('crossorigin="anonymous"');
+		}
 	});
 });
