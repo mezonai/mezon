@@ -82,6 +82,13 @@
 		"saved": "Moldura de avatar salva.",
 		"saveFailed": "Falha ao salvar a moldura de avatar. Tente novamente.",
 		"rateLimited": "Aguarde alguns segundos antes de alterar sua moldura de avatar novamente.",
-		"unsupported": "As atualizações de moldura de avatar estão temporariamente indisponíveis. Tente novamente mais tarde."
+		"unsupported": "As atualizações de moldura de avatar estão temporariamente indisponíveis. Tente novamente mais tarde.",
+		"groups": {
+			"basic": "Básico",
+			"tet": "Ano Novo Lunar",
+			"xmas": "Natal",
+			"legend": "Lendário",
+			"it": "Equipe de TI"
+		}
 	}
 }
