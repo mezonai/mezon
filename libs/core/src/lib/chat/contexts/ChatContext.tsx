@@ -184,7 +184,6 @@ import type {
 	ChannelCreatedEvent,
 	ChannelDeletedEvent,
 	ChannelMessage,
-	ChannelPresenceEvent,
 	ChannelUpdatedEvent,
 	ClanDeletedEvent,
 	ClanProfileUpdatedEvent,
@@ -850,13 +849,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			}
 		},
 		[userId]
-	);
-
-	const onchannelpresence = useCallback(
-		(channelPresence: ChannelPresenceEvent) => {
-			dispatch(channelMembersActions.fetchChannelMembersPresence(channelPresence));
-		},
-		[dispatch]
 	);
 
 	const statusPresenceQueue = useRef<StatusPresenceEvent[]>([]);
@@ -3062,8 +3054,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 			socket.onchannelmessage = onchannelmessage;
 
-			socket.onchannelpresence = onchannelpresence;
-
 			socket.ondisconnect = ondisconnect;
 			socket.onerror = onerror;
 
@@ -3180,7 +3170,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			oncategoryevent,
 			onchanneldeleted,
 			onchannelmessage,
-			onchannelpresence,
 			onchannelupdated,
 			onuserprofileupdate,
 			onuserdecorationupdated,
@@ -3499,8 +3488,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onchannelmessage = () => {};
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onchannelpresence = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onnotification = () => {};
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onreconnect = () => {};
@@ -3585,7 +3572,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		};
 	}, [
 		onchannelmessage,
-		onchannelpresence,
 		ondisconnect,
 		onHeartbeatTimeout,
 		onServerDisconnectStreakLogout,
