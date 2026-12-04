@@ -25,7 +25,7 @@ import {
 } from '@mezon/store';
 
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { DONE_ONBOARDING_STATUS, EPermission, buildChannelAppLaunchUrl, generateE2eId } from '@mezon/utils';
+import { DONE_ONBOARDING_STATUS, EPermission, buildChannelAppLaunchUrl, generateE2eId, isHttpOrHttpsUrl } from '@mezon/utils';
 import type { ApiChannelAppResponse } from 'mezon-js';
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -304,7 +304,7 @@ const ChannelAppList = memo(() => {
 	};
 
 	const handleOpenApp = async (appChannel: ApiChannelAppResponse) => {
-		if (appChannel.app_id && appChannel.app_url && appChannel.channel_id) {
+		if (appChannel.app_id && isHttpOrHttpsUrl(appChannel.app_url) && appChannel.channel_id) {
 			const hashData = await dispatch(
 				channelAppActions.generateAppUserHash({
 					appId: appChannel.app_id

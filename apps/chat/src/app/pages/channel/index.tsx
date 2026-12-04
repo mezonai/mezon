@@ -56,6 +56,7 @@ import {
 	buildChannelAppLaunchUrl,
 	generateE2eId,
 	isBackgroundModeActive,
+	isHttpOrHttpsUrl,
 	titleMission,
 	useBackgroundMode
 } from '@mezon/utils';
@@ -227,7 +228,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 		if (isAppChannel) {
 			const store = getStore();
 			const appChannel = selectAppChannelById(store.getState(), channelId);
-			if (appChannel.app_id && appChannel.app_url) {
+			if (appChannel.app_id && isHttpOrHttpsUrl(appChannel.app_url)) {
 				const hashData = await dispatch(
 					channelAppActions.generateAppUserHash({
 						appId: appChannel.app_id

@@ -90,7 +90,7 @@ export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	if (!/^https?:\/\//i.test(trimmed)) return false;
 	try {
 		const parsed = new URL(trimmed);
-		return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+		return Boolean(parsed.hostname);
 	} catch {
 		return false;
 	}

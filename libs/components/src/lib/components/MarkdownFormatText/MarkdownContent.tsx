@@ -22,6 +22,7 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
+	isHttpOrHttpsUrl,
 	sanitizeHref,
 	type ObserveFn
 } from '@mezon/utils';
@@ -286,20 +287,14 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 						const parsedContent = new URL(content);
 						const state = store.getState();
 						const toPathPrefix = (url: string) => `${url.split(/[?#]/)[0].replace(/\/+$/, '')}/`;
-						const toNormalizedPathPrefix = (url: string) => {
-							try {
-								return toPathPrefix(new URL(url).toString());
-							} catch {
-								return null;
-							}
-						};
 						const linkPrefix = toPathPrefix(parsedContent.toString());
 						const appChannel = [
 							...selectAppChannelsList(state),
 							...Object.values(getChannelsState(state).byClans).flatMap((clan) => Object.values(clan.appChannelsList ?? {}))
 						]
 							.flatMap((app) => {
-								const appPrefix = app.app_id && app.app_url ? toNormalizedPathPrefix(app.app_url) : null;
+								const appPrefix =
+									app.app_id && isHttpOrHttpsUrl(app.app_url) ? toPathPrefix(new URL(app.app_url.trim()).toString()) : null;
 								return appPrefix && linkPrefix.startsWith(appPrefix) ? [{ app, appPrefix }] : [];
 							})
 							.sort((a, b) => b.appPrefix.length - a.appPrefix.length)[0]?.app;

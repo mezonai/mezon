@@ -1,6 +1,6 @@
 import { extractInlineStyles, parenBalance, sanitizeMessageHtml } from '@mezon/utils';
 
-export function escapeHtmlText(value: string): string {
+function escapeHtmlText(value: string): string {
 	return value.replace(/[&<>"']/g, (ch) => {
 		switch (ch) {
 			case '&':

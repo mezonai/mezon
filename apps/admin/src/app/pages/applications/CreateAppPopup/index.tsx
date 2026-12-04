@@ -56,7 +56,7 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 				);
 				return;
 			}
-			if (!isUrlValid || !isHttpOrHttpsUrl(formValues.url)) {
+			if (!isHttpOrHttpsUrl(formValues.url)) {
 				setNotification(
 					<div className="p-3 dark:bg-[#6b373b] bg-[#fbc5c6] border border-red-500 rounded-md">{t('createPopup.errors.invalidUrl')}</div>
 				);

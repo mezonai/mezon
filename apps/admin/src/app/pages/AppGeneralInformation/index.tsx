@@ -262,7 +262,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		}
 
 		if (changeUrl !== appDetail.app_url) {
-			if (!changeUrl || !isHttpOrHttpsUrl(changeUrl)) return;
+			if (!isHttpOrHttpsUrl(changeUrl)) return;
 			updateRequest.app_url = changeUrl.trim();
 		}
 

@@ -257,4 +257,20 @@ describe('MarkdownContent LinkContent channel-app URL matching', () => {
 
 		expect(mockGenerateAppUserHash).toHaveBeenCalledWith({ appId: 'legit-app-id' });
 	});
+
+	it('ignores legacy non-http(s) app_url entries without generating an app user hash', async () => {
+		mockAppChannelsList = [
+			{
+				app_id: 'legacy-js-app',
+				app_url: 'javascript://shared.host/evil/',
+				clan_id: 'clan-1',
+				channel_id: 'ch-js'
+			}
+		];
+
+		await clickLink('javascript://shared.host/evil/page');
+
+		expect(mockGenerateAppUserHash).not.toHaveBeenCalled();
+		expect(mockWindowOpen).not.toHaveBeenCalled();
+	});
 });

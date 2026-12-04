@@ -9,19 +9,14 @@ import {
 } from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend } from '@mezon/utils';
+import { isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 
 const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
-	if (!appChannel?.app_url) return '';
+	if (!appChannel || !isHttpOrHttpsUrl(appChannel.app_url)) return '';
 
-	let url: URL;
-	try {
-		url = new URL(appChannel.app_url);
-	} catch {
-		return '';
-	}
-	if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+	const url = new URL(appChannel.app_url.trim());
 
 	if (appChannel.subpath) {
 		url.pathname = `${url.pathname}${appChannel.subpath}`.replace(/\/\/+/g, '/');
