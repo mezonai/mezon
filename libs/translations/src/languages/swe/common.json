@@ -577,6 +577,14 @@
 		"dontHaveApp": "Har du inte appen?",
 		"download": "Ladda ner Mezon"
 	},
+	"mobileDownload": {
+		"title": "Ladda ner Mezon för mobilen",
+		"description": "Skanna en QR-kod med telefonen eller välj din appbutik nedan.",
+		"iosDevices": "iPhone och iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Ladda ner Mezon från {{store}}",
+		"openStore": "Öppna {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

@@ -55,8 +55,33 @@
 		"processing": "Aan het verwerken...",
 		"invitePeople": "Mensen uitnodigen",
 		"clanSettings": "Claninstellingen",
+		"clanBenefits": "Pro-abonnement activeren",
+		"clanIsPro": "Je clan is nu Pro!",
 		"notificationSettings": "Meldingsinstellingen",
 		"showEmptyCategories": "Lege categorieën tonen",
 		"leaveClan": "Clan verlaten"
+	},
+	"proPlanConfirm": {
+		"title": "Aankoop van Clan Pro bevestigen",
+		"message": "Clan Pro voor {{clanName}} activeren voor {{price}} tokens per jaar?",
+		"yourClan": "je clan",
+		"confirmButton": "Aankoop bevestigen",
+		"processing": "Aankoop wordt verwerkt…",
+		"purchaseUnavailable": "Aankopen zijn niet beschikbaar totdat de gebruikers-ID van de ontvanger is ingesteld.",
+		"purchaseSubmitted": "Betaling voor Clan Pro ingediend.",
+		"couponTitle": "Coupon voor Clan Pro bevestigen",
+		"couponMessage": "Weet je zeker dat je Clan Pro voor {{clanName}} wilt activeren met deze coupon?",
+		"couponConfirmButton": "Clan Pro activeren",
+		"couponProcessing": "Coupon wordt toegepast…",
+		"couponApplied": "Coupon succesvol toegepast.",
+		"couponFailed": "Deze coupon kon niet worden toegepast.",
+		"couponNotFound": "Deze coupon is niet gevonden.",
+		"couponExpiredOrWrongPlan": "Deze coupon is verlopen of is niet geldig voor dit abonnement.",
+		"couponAlreadyUsed": "Deze coupon is al gebruikt.",
+		"couponNotClanOwner": "Alleen de claneigenaar kan deze coupon inwisselen.",
+		"userCouponTitle": "Coupon voor User Pro bevestigen",
+		"userCouponMessage": "Weet je zeker dat je User Pro voor {{userName}} wilt activeren met deze coupon?",
+		"userCouponConfirmButton": "User Pro activeren",
+		"yourAccount": "je account"
 	}
 }

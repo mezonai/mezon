@@ -93,6 +93,10 @@ jest.mock(
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('../../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
+jest.mock('../../ProfileBadges', () => ({
+	UserAvatarFrame: ({ children }: { children: ReactElement }) => children,
+	ProNameBadge: () => null
+}));
 jest.mock('../../ContextMenu', () => ({
 	useMessageContextMenu: () => ({
 		showMessageContextMenu: jest.fn(),

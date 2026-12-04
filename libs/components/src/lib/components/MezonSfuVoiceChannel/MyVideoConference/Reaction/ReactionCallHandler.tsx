@@ -280,7 +280,7 @@ export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = 
 					</div>
 					{!!raisingList.length && (
 						<div className="absolute z-30 flex items-center justify-center w-fit right-0">
-							<div className="absolute w-80 right-2 top-[68px] flex flex-col gap-1 items-end">
+							<div className="absolute w-80 right-2 top-[50px] flex flex-col gap-1 items-end">
 								{raisingList.map((item) => (
 									<div
 										className="w-40 h-9 bg-white rounded-full flex gap-2 items-center justify-center p-1 hover:w-fit"

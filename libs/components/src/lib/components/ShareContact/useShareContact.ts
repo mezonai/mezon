@@ -26,6 +26,7 @@ export type ShareItem = {
 	avatarUser: string;
 	displayName: string;
 	type: ShareItemType;
+	userId?: string;
 	channelId?: string;
 	clanId?: string;
 	clanName?: string;
@@ -106,7 +107,8 @@ export const useShareContact = ({ contactUser, t }: UseShareContactProps) => {
 				name: f?.user?.username ?? '',
 				avatarUser: f?.user?.avatar_url ?? '',
 				displayName: f?.user?.display_name ?? f?.user?.username ?? '',
-				type: 'friend' as const
+				type: 'friend' as const,
+				userId: f?.user?.id
 			}));
 
 		const dmGroupItems = activeDirectMessages
@@ -119,6 +121,7 @@ export const useShareContact = ({ contactUser, t }: UseShareContactProps) => {
 					avatarUser: (isDirect ? dm.avatars?.[0] : dm.channel_avatar) || '',
 					displayName: dm.channel_label || dm.display_names?.join(', ') || '',
 					type: (dm.type === ChannelType.CHANNEL_TYPE_GROUP ? 'group' : 'dm') as ShareItemType,
+					userId: isDirect ? dm.user_ids?.[0] : undefined,
 					channelId: dm.id
 				};
 			});

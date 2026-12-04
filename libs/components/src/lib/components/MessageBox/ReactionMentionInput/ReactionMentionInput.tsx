@@ -1238,6 +1238,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 										showAvatar={suggestion.display !== TITLE_MENTION_HERE}
 										display={suggestion.display}
 										color={suggestion.color}
+										userId={!suggestion.isRole && suggestion.display !== TITLE_MENTION_HERE ? suggestion.id : undefined}
 									/>
 								</div>
 							);

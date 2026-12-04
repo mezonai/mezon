@@ -82,6 +82,13 @@
 		"saved": "Cadre d'avatar enregistré.",
 		"saveFailed": "Échec de l'enregistrement du cadre d'avatar. Veuillez réessayer.",
 		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau votre cadre d'avatar.",
-		"unsupported": "Les mises à jour du cadre d'avatar sont temporairement indisponibles. Veuillez réessayer plus tard."
+		"unsupported": "Les mises à jour du cadre d'avatar sont temporairement indisponibles. Veuillez réessayer plus tard.",
+		"groups": {
+			"basic": "Basique",
+			"tet": "Nouvel An lunaire",
+			"xmas": "Noël",
+			"legend": "Légendaire",
+			"it": "Équipe tech"
+		}
 	}
 }

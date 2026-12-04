@@ -96,7 +96,7 @@ const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 				<p className="mt-2 text-xs text-white/70">{t('agentHint.body')}</p>
 				<span
 					aria-hidden="true"
-					className="absolute -bottom-[5px] left-[40px] h-2 w-2 rotate-45 border-b border-r border-white/10 bg-zinc-800"
+					className="absolute -bottom-[5px] left-[34px] h-2 w-2 rotate-45 border-b border-r border-white/10 bg-zinc-800"
 				/>
 			</div>
 		</div>

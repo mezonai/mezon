@@ -52,6 +52,7 @@ const ShareContactModal = ({ contactUser, onClose }: ShareContactModalProps) => 
 		);
 	}, [shareItemsList, suggestedItems, normalizedSearchText]);
 
+	const contactUserId = (contactUser?.user?.id || contactUser?.id)?.toString() || '';
 	const displayName = contactUser?.clan_nick || contactUser?.user?.display_name || contactUser?.user?.username || '';
 	const username = contactUser?.user?.username || '';
 	const avatar = contactUser?.clan_avatar || contactUser?.user?.avatar_url || '';
@@ -95,7 +96,7 @@ const ShareContactModal = ({ contactUser, onClose }: ShareContactModalProps) => 
 					</div>
 				</div>
 
-				<ContactPreview displayName={displayName} username={username} avatar={avatar} t={t} />
+				<ContactPreview userId={contactUserId} displayName={displayName} username={username} avatar={avatar} t={t} />
 
 				<div className="flex justify-end p-4 rounded-b gap-4">
 					<button

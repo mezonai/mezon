@@ -2,8 +2,14 @@ try {
 	let theme = localStorage.getItem('current-theme');
 	if (!theme) {
 		const appData = JSON.parse(localStorage.getItem('persist:apps') || '{}');
-		// redux-persist serializes each field separately inside persist:apps.
-		theme = appData?.themeApp ? JSON.parse(appData.themeApp) : appData?.theme;
+		const serializedTheme = appData?.themeApp ?? appData?.theme;
+		if (typeof serializedTheme === 'string') {
+			try {
+				theme = JSON.parse(serializedTheme);
+			} catch {
+				theme = serializedTheme;
+			}
+		}
 	}
 	if (typeof theme === 'string') {
 		// Keep light appearances aligned with ThemeManager.isLightTheme.

@@ -577,6 +577,14 @@
 		"dontHaveApp": "Heb je de app niet?",
 		"download": "Mezon downloaden"
 	},
+	"mobileDownload": {
+		"title": "Download Mezon voor mobiel",
+		"description": "Scan een QR-code met je telefoon of kies hieronder je appwinkel.",
+		"iosDevices": "iPhone en iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Download Mezon via {{store}}",
+		"openStore": "{{store}} openen"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

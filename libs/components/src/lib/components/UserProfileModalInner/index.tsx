@@ -76,12 +76,13 @@ const UserProfileModalInner = ({
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
+	const shouldFetchDecoration = Boolean(userId && (isPro || !isSelf));
 	const dispatch = useAppDispatch();
 	useEffect(() => {
-		if (userId && isPro) {
-			dispatch(decorationsActions.fetchUserDecorations([userId]));
+		if (userId && shouldFetchDecoration) {
+			dispatch(decorationsActions.fetchUnknownUserDecorations([userId]));
 		}
-	}, [dispatch, userId, isPro]);
+	}, [dispatch, userId, shouldFetchDecoration]);
 	const proPalette = useProPalette();
 	const cardStyle = useMemo(() => (isPro ? proCardStyle(proPalette) : undefined), [isPro, proPalette]);
 	const [isOPenEditOption, setIsOPenEditOption] = useState(false);

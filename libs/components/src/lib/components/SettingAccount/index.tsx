@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import QrProfile from './QrProfile';
 import SetEmail from './SettingEmail';
@@ -101,15 +102,20 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 				<div style={{ backgroundColor: color }} className="h-[100px]  "></div>
 				<div className="flex justify-between relative -top-5 px-4 flex-col sbm:flex-row sbm:items-center">
 					<div className="flex items-center gap-x-4" data-e2e={generateE2eId(`user_setting.account.info`)}>
-						<AvatarImage
-							alt={userProfile?.user?.username || ''}
-							username={userProfile?.user?.username}
-							className="w-[90px] h-[90px] xl:w-[100px] xl:h-[100px] rounded-[50px] border-[6px] border-solid border-user object-cover"
-							srcImgProxy={createImgproxyUrl(urlImg ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
-							src={urlImg}
-							classNameText="!text-5xl"
-						/>
-						<div className="font-semibold text-lg">{userProfile?.user?.display_name}</div>
+						<UserAvatarFrame userId={userProfile?.user?.id}>
+							<AvatarImage
+								alt={userProfile?.user?.username || ''}
+								username={userProfile?.user?.username}
+								className="w-[90px] h-[90px] xl:w-[100px] xl:h-[100px] rounded-[50px] border-[6px] border-solid border-user object-cover"
+								srcImgProxy={createImgproxyUrl(urlImg ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
+								src={urlImg}
+								classNameText="!text-5xl"
+							/>
+						</UserAvatarFrame>
+						<div className="flex items-center font-semibold text-lg">
+							{userProfile?.user?.display_name}
+							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+						</div>
 					</div>
 					<div className="flex gap-2">
 						<div onClick={openQR} className=" flex items-center justify-center p-2 bg-white mt-8 h-fit rounded-md cursor-pointer">

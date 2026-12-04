@@ -15,7 +15,7 @@ jest.mock('@mezon/utils', () => ({
 	isCtrlkSearchTooShort: (text: string) => [...text.trim()].length < 2
 }));
 jest.mock('../decorations/decorations.slice', () => ({
-	fetchUserDecorations: jest.fn((ids: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: ids }))
+	fetchUnknownUserDecorations: jest.fn((ids: string[]) => ({ type: 'decorations/fetchUnknownUserDecorations', payload: ids }))
 }));
 jest.mock('../helpers', () => ({ ensureSession: jest.fn(), fetchDataWithSocketFallback: jest.fn(), getMezonCtx: jest.fn() }));
 
@@ -197,7 +197,7 @@ describe('Ctrl+K server search', () => {
 });
 
 describe('fetchUserChannels group decoration fetch', () => {
-	it('dispatches fetchUserDecorations with group member ids when isGroup is true', async () => {
+	it('dispatches fetchUnknownUserDecorations with group member ids when isGroup is true', async () => {
 		(ensureSession as jest.Mock).mockResolvedValue({ client: { listChannelUsersUC: jest.fn() }, session: { token: 't' } });
 		(fetchDataWithSocketFallback as jest.Mock).mockResolvedValueOnce({ user_ids: ['u-1', 'u-2'] });
 
@@ -209,6 +209,6 @@ describe('fetchUserChannels group decoration fetch', () => {
 		const getState = () => ({ [ALL_USERS_BY_ADD_CHANNEL]: initialUserChannelState, auth: { session: { token: 't' } } });
 
 		await fetchUserChannels({ channelId: 'grp-1', isGroup: true, noCache: true })(dispatch as never, getState, undefined);
-		expect(dispatched).toContainEqual({ type: 'decorations/fetchUserDecorations', payload: ['u-1', 'u-2'] });
+		expect(dispatched).toContainEqual({ type: 'decorations/fetchUnknownUserDecorations', payload: ['u-1', 'u-2'] });
 	});
 });
