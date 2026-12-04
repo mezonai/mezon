@@ -577,6 +577,14 @@
 		"dontHaveApp": "앱이 없으신가요?",
 		"download": "Mezon 다운로드"
 	},
+	"mobileDownload": {
+		"title": "모바일용 Mezon 다운로드",
+		"description": "휴대폰으로 QR 코드를 스캔하거나 아래에서 앱 스토어를 선택하세요.",
+		"iosDevices": "iPhone 및 iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}}에서 Mezon 다운로드",
+		"openStore": "{{store}} 열기"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

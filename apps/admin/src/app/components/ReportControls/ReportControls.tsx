@@ -1,5 +1,6 @@
 import { DatePickerWrapper } from '@mezon/components';
 import { useTranslation } from 'react-i18next';
+import { formatDateInput, getCurrentUtcDateInput, parseDateInput } from '../../utils/dashboard/reportUtils';
 import Button from '../controls/Button';
 import SelectControl from '../controls/SelectControl';
 
@@ -35,16 +36,24 @@ export default function ReportControls({
 	onDateRangeChange
 }: Props) {
 	const { t } = useTranslation('dashboard');
-	const formatDate = (d: Date) => d.toISOString().split('T')[0];
+	const todayUtc = getCurrentUtcDateInput();
+	const latestAllowedDate = parseDateInput(todayUtc);
+	const safeCustomStartDate = customStartDate && customStartDate <= todayUtc ? customStartDate : todayUtc;
+	const safeCustomEndDate = customEndDate && customEndDate <= todayUtc ? customEndDate : todayUtc;
+	const maxStartDate = parseDateInput(safeCustomEndDate < todayUtc ? safeCustomEndDate : todayUtc);
+	const clampToUtcToday = (date: Date) => {
+		const value = formatDateInput(date);
+		return value > todayUtc ? todayUtc : value;
+	};
 
 	const handleStartDateChange = (date: Date) => {
-		const v = formatDate(date);
+		const v = clampToUtcToday(date);
 		setCustomStartDate(v);
 		if (customEndDate && v > customEndDate) setCustomEndDate(v);
 	};
 
 	const handleEndDateChange = (date: Date) => {
-		const v = formatDate(date);
+		const v = clampToUtcToday(date);
 		setCustomEndDate(v);
 		if (customStartDate && v < customStartDate) setCustomStartDate(v);
 	};
@@ -60,9 +69,10 @@ export default function ReportControls({
 							setDateRange(val);
 							if (onDateRangeChange) onDateRangeChange(val);
 							if (val === 'custom') {
-								const today = new Date().toISOString().split('T')[0];
-								setCustomStartDate(customStartDate || today);
-								setCustomEndDate(customEndDate || today);
+								const startDate = safeCustomStartDate;
+								const endDate = safeCustomEndDate < startDate ? startDate : safeCustomEndDate;
+								setCustomStartDate(startDate);
+								setCustomEndDate(endDate);
 							}
 						}}
 						options={[
@@ -80,21 +90,21 @@ export default function ReportControls({
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.startDate')}</label>
 							<DatePickerWrapper
-								selected={customStartDate ? new Date(customStartDate) : new Date()}
+								selected={parseDateInput(safeCustomStartDate)}
 								onChange={handleStartDateChange}
 								dateFormat="yyyy-MM-dd"
-								maxDate={customEndDate ? new Date(customEndDate) : new Date()}
+								maxDate={maxStartDate}
 								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 							/>
 						</div>
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.endDate')}</label>
 							<DatePickerWrapper
-								selected={customEndDate ? new Date(customEndDate) : new Date()}
+								selected={parseDateInput(safeCustomEndDate)}
 								onChange={handleEndDateChange}
 								dateFormat="yyyy-MM-dd"
-								minDate={customStartDate ? new Date(customStartDate) : undefined}
-								maxDate={new Date()}
+								minDate={parseDateInput(safeCustomStartDate)}
+								maxDate={latestAllowedDate}
 								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 							/>
 						</div>

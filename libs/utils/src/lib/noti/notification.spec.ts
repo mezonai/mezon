@@ -1,3 +1,4 @@
+import type { PublicKeyMaterial } from '../e2ee';
 import { MessageCrypt } from '../e2ee';
 import { MezonNotificationService } from './notification';
 
@@ -30,6 +31,7 @@ describe('Gotify reconnect lifecycle', () => {
 
 	beforeEach(() => {
 		jest.useFakeTimers();
+		jest.mocked(MessageCrypt.mapE2EEcontent).mockReset();
 		jest.spyOn(Math, 'random').mockReturnValue(0);
 		process.env.NX_CHAT_APP_NOTIFICATION_WS_URL = 'wss://notify.example.test/gotify';
 		sockets = [];
@@ -338,6 +340,40 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(notificationMock).toHaveBeenCalledTimes(1);
 		service.disconnectAll();
 		expect(notificationMock.mock.results[0].value.close).toHaveBeenCalledTimes(1);
+	});
+
+	it('uses the sender public key and connection user to decrypt after reconnect', async () => {
+		const senderPublicKey = {} as PublicKeyMaterial;
+		const resolvePublicKey = jest.fn().mockResolvedValue(senderPublicKey);
+		service.setE2eeSenderPublicKeyResolver(resolvePublicKey);
+		jest.mocked(MessageCrypt.mapE2EEcontent).mockResolvedValue('decrypted message');
+		await service.connect('token', 'receiver');
+		sockets[0].onerror?.();
+		await jest.advanceTimersByTimeAsync(500);
+		sockets[1].onopen?.();
+		await sockets[1].onmessage?.({
+			data: JSON.stringify({ title: 'Message', message: 'encrypted', sender_id: 'sender', extras: { e2eemess: 'true' } })
+		});
+
+		expect(resolvePublicKey).toHaveBeenCalledWith('sender');
+		expect(MessageCrypt.mapE2EEcontent).toHaveBeenCalledWith('encrypted', 'receiver', true, senderPublicKey, 'sender');
+		expect(notificationMock).toHaveBeenCalledWith('Message', expect.objectContaining({ body: 'decrypted message' }));
+	});
+
+	it('ignores a sender public key that arrives after logout', async () => {
+		let resolvePublicKey!: (key: PublicKeyMaterial) => void;
+		service.setE2eeSenderPublicKeyResolver(() => new Promise((resolve) => (resolvePublicKey = resolve)));
+		await service.connect('token', 'receiver');
+		sockets[0].onopen?.();
+		const message = sockets[0].onmessage?.({
+			data: JSON.stringify({ message: 'encrypted', sender_id: 'sender', extras: { e2eemess: 'true' } })
+		});
+		service.disconnectAll();
+		resolvePublicKey({} as PublicKeyMaterial);
+		await message;
+
+		expect(MessageCrypt.mapE2EEcontent).not.toHaveBeenCalled();
+		expect(notificationMock).not.toHaveBeenCalled();
 	});
 
 	it('does not show a decrypted message after logout', async () => {

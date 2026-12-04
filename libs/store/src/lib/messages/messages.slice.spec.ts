@@ -20,6 +20,7 @@ import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
 import { selectLastSentMessageId } from '../channels/channelmeta.slice';
+import { fetchUserDecorations } from '../decorations/decorations.slice';
 import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
 import {
@@ -70,6 +71,7 @@ jest.mock('@mezon/utils', () => ({
 	scanImageQr: jest.fn(() => ({ result: Promise.resolve(false), cancel: jest.fn(), hasFound: () => false })),
 	waitForImageQr: jest.fn(() => Promise.resolve(false)),
 	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' }),
+	MessageCrypt: { decryptMessages: async (messages: unknown[]) => messages },
 	isFacebookLink: jest.fn(),
 	isYouTubeLink: jest.fn(),
 	isTikTokLink: jest.fn()
@@ -103,6 +105,9 @@ jest.mock('../channels/channels.slice', () => ({
 jest.mock('../clanProfile/clanProfile.slice', () => ({ selectUserClanProfileByClanID: () => () => undefined }));
 jest.mock('../clans/clans.slice', () => ({ selectClanExists: () => () => true }));
 jest.mock('../direct/direct.slice', () => ({}));
+jest.mock('../decorations/decorations.slice', () => ({
+	fetchUserDecorations: jest.fn((ids: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: ids }))
+}));
 jest.mock('../e2ee/e2ee.slice', () => ({ checkE2EE: () => false }));
 jest.mock('../threads/threads.slice', () => ({}));
 jest.mock('../helpers', () => ({
@@ -1677,6 +1682,39 @@ describe('image QR flag', () => {
 		await new Promise(setImmediate);
 		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
 		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('fetchMessages decoration dispatch', () => {
+	it('never asks for the decorations of the people who sent the loaded messages', async () => {
+		jest.mocked(fetchUserDecorations).mockClear();
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValueOnce({
+			messages: [
+				{ id: '1', channel_id: 'channel', sender_id: 'sender-1', create_time_seconds: 10 },
+				{ id: '2', channel_id: 'channel', sender_id: 'sender-2', create_time_seconds: 11 }
+			],
+			last_sent_message: { id: '2', sender_id: 'sender-2', timestamp_seconds: 11 }
+		});
+
+		await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', noCache: true, toPresent: true })).unwrap();
+
+		expect(fetchUserDecorations).not.toHaveBeenCalled();
+	});
+});
+
+describe('jumping to a message from a notification', () => {
+	it.each([
+		['a clan channel the inbox labels as a DM', 'clan-b', ChannelStreamMode.STREAM_MODE_DM, '/chat/clans/clan-b/channels/target'],
+		['a DM', '0', ChannelStreamMode.STREAM_MODE_DM, '/chat/direct/message/target/4'],
+		['a group with a synthetic clan id', '-999001', ChannelStreamMode.STREAM_MODE_GROUP, '/chat/direct/message/target/3']
+	])('opens %s at its own route', async (_case, clanId, mode, path) => {
+		const { store, client } = setup();
+		const target = { ...serverReply(5), channel_id: 'target' };
+		client.listChannelMessages.mockResolvedValue({ messages: [target] });
+		const navigate = jest.fn();
+		await store.dispatch(jumpToMessage({ clanId, channelId: 'target', messageId: target.id, mode, navigate })).unwrap();
+		expect(navigate).toHaveBeenCalledWith(path);
 	});
 });
 

@@ -12,6 +12,7 @@ const { act, create } = jest.requireActual<{
 let mockIsLogin = false;
 let mockRedirectUrl: string | null = null;
 let mockCode: string | null = 'auth-code';
+let mockState: string | null = 'valid-oauth-state';
 const mockNavigate = jest.fn();
 const mockSetRedirectUrl = jest.fn((value: string | null) => ({ type: 'auth/setRedirectUrl', payload: value }));
 const mockAuthAction = {
@@ -47,14 +48,15 @@ jest.mock(
 jest.mock(
 	'@mezon/utils',
 	() => ({
-		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/developerPortalRedirect')
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/developerPortalRedirect'),
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/oauthState')
 	}),
 	{ virtual: true }
 );
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn()] }), { virtual: true });
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({
-	useSearchParams: () => [{ get: (key: string) => (key === 'code' ? mockCode : null) }]
+	useSearchParams: () => [{ get: (key: string) => (key === 'code' ? mockCode : key === 'state' ? mockState : null) }]
 }));
 
 let replaceMock: jest.Mock;
@@ -65,12 +67,14 @@ beforeEach(() => {
 	mockIsLogin = false;
 	mockRedirectUrl = null;
 	mockCode = 'auth-code';
+	mockState = 'valid-oauth-state';
 	mockNavigate.mockClear();
 	mockSetRedirectUrl.mockClear();
 	mockDispatch.mockClear();
 	replaceMock = jest.fn();
 	localStore = new Map();
 	sessionStore = new Map();
+	sessionStore.set('oauth_state', 'valid-oauth-state');
 
 	Object.defineProperty(globalThis, 'window', {
 		value: { location: { replace: replaceMock } },
@@ -140,5 +144,72 @@ describe('LoginCallback', () => {
 		expect(replaceMock).toHaveBeenCalledWith('/developers/dashboard');
 		expect(mockNavigate).not.toHaveBeenCalled();
 		renderer.unmount();
+	});
+
+	it('rejects OAuth callback when state parameter is missing and does not call authenticateMezon', async () => {
+		mockState = null;
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(sessionStore.has('oauth_state')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('rejects OAuth callback when state parameter does not match stored oauth_state', async () => {
+		mockState = 'attacker-forged-state';
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(sessionStore.has('oauth_state')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('rejects OAuth callback when no oauth_state was stored in sessionStorage', async () => {
+		sessionStore.clear();
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		renderer.unmount();
+	});
+
+	it('consumes oauth_state once so a replayed callback fails verification', async () => {
+		let first!: TestRenderer;
+		await act(async () => {
+			first = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'auth/authenticateMezon', payload: 'auth-code' });
+		expect(sessionStore.has('oauth_state')).toBe(false);
+		first.unmount();
+
+		mockDispatch.mockClear();
+		mockNavigate.mockClear();
+
+		let replay!: TestRenderer;
+		await act(async () => {
+			replay = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		replay.unmount();
 	});
 });

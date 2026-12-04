@@ -1,5 +1,13 @@
-import type { JoinPendingItem } from '@mezon/store';
-import { CLAN_JOIN_MODE_INSTANT, CLAN_JOIN_MODE_REQUEST_APPROVAL, clansActions, selectCurrentClan, toastActions, useAppDispatch } from '@mezon/store';
+import type { JoinPendingItem, RootState } from '@mezon/store';
+import {
+	CLAN_JOIN_MODE_INSTANT,
+	CLAN_JOIN_MODE_REQUEST_APPROVAL,
+	clansActions,
+	selectCurrentClan,
+	selectIsCommunityEnabled,
+	toastActions,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons48 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -7,6 +15,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import ModalSaveChanges from '../ClanSettingOverview/ModalSaveChanges';
 
 type JoinRequestsProps = {
 	currentClanId: string;
@@ -19,9 +29,13 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const { t, i18n } = useTranslation('clanSettings');
 	const currentClan = useSelector(selectCurrentClan);
 
-	const [joinMode, setJoinMode] = useState<number>(currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
+	const persistedJoinMode = currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT;
+	const [joinMode, setJoinMode] = useState<number>(persistedJoinMode);
+	const [savedJoinMode, setSavedJoinMode] = useState<number>(persistedJoinMode);
 	const [savingJoinMode, setSavingJoinMode] = useState<boolean>(false);
-	const isCommunity = Boolean(currentClan?.is_community);
+	const isCommunityFromStore = useSelector((state: RootState) => (currentClanId ? selectIsCommunityEnabled(state, currentClanId) : false));
+	const isCommunity = Boolean(currentClan?.is_community || isCommunityFromStore);
+	const hasJoinModeChanges = joinMode !== savedJoinMode;
 	const [items, setItems] = useState<JoinPendingItem[]>([]);
 	const [cursor, setCursor] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
@@ -30,13 +44,22 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	const [reviewingUserId, setReviewingUserId] = useState<string | null>(null);
 
 	useEffect(() => {
-		setJoinMode(currentClan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
-	}, [currentClan?.clan_id, currentClan?.join_mode]);
+		setJoinMode(persistedJoinMode);
+		setSavedJoinMode(persistedJoinMode);
+	}, [currentClan?.clan_id, persistedJoinMode]);
 
-	const handleChangeJoinMode = async (nextMode: number) => {
-		if (!currentClanId || !currentClan || savingJoinMode || nextMode === joinMode) return;
-		const prevMode = joinMode;
+	const handleSelectJoinMode = (nextMode: number) => {
+		if (savingJoinMode) return;
 		setJoinMode(nextMode);
+	};
+
+	const handleResetJoinMode = () => {
+		if (savingJoinMode) return;
+		setJoinMode(savedJoinMode);
+	};
+
+	const handleSaveJoinMode = async () => {
+		if (!currentClanId || !currentClan || savingJoinMode || !hasJoinModeChanges) return;
 		setSavingJoinMode(true);
 		try {
 			await dispatch(
@@ -47,18 +70,18 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 						clan_name: currentClan.clan_name ?? '',
 						creator_id: currentClan.creator_id ?? '',
 						logo: currentClan.logo ?? '',
-						welcome_channel_id: currentClan.welcome_channel_id ?? '',
+						welcome_channel_id: currentClan.welcome_channel_id || '0',
 						prevent_anonymous: !!currentClan.prevent_anonymous,
-						join_mode: nextMode
+						join_mode: joinMode
 					}
 				})
 			).unwrap();
+			setSavedJoinMode(joinMode);
 		} catch (error) {
 			console.error('Failed to update join mode:', error);
-			setJoinMode(prevMode);
 			dispatch(
 				toastActions.addToast({
-					message: t('joinRequests.reviewError'),
+					message: t('joinMode.updateError'),
 					type: 'error',
 					autoClose: 3000
 				})
@@ -152,7 +175,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 	};
 
 	return (
-		<div className="pt-2 pb-10">
+		<div className={`pt-2 ${hasJoinModeChanges ? 'pb-24' : 'pb-10'}`}>
 			<div className="flex flex-col gap-3 mb-8" data-e2e={generateE2eId('clan_page.settings.overview.join_mode')}>
 				<h3 className="text-sm font-bold uppercase">{t('joinMode.title')}</h3>
 				<div className="flex flex-col gap-2">
@@ -168,7 +191,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							name="clan-join-mode"
 							disabled={savingJoinMode}
 							checked={joinMode === CLAN_JOIN_MODE_INSTANT}
-							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_INSTANT)}
+							onChange={() => handleSelectJoinMode(CLAN_JOIN_MODE_INSTANT)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
 						/>
 						<div className="flex flex-col">
@@ -188,7 +211,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 							name="clan-join-mode"
 							disabled={savingJoinMode}
 							checked={joinMode === CLAN_JOIN_MODE_REQUEST_APPROVAL}
-							onChange={() => handleChangeJoinMode(CLAN_JOIN_MODE_REQUEST_APPROVAL)}
+							onChange={() => handleSelectJoinMode(CLAN_JOIN_MODE_REQUEST_APPROVAL)}
 							className="mt-1 accent-indigo-500 cursor-pointer"
 						/>
 						<div className="flex flex-col">
@@ -199,9 +222,7 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 				</div>
 				<p
 					className={
-						isCommunity
-							? 'text-xs rounded-md px-3 py-2 border border-amber-500/40 bg-amber-500/10 text-amber-500'
-							: 'text-xs text-theme-primary opacity-75'
+						isCommunity ? 'text-xs rounded-md px-[10px] py-2 border border-[#f0b232] text-[#f0b232]' : 'text-xs text-theme-primary'
 					}
 				>
 					{t('joinMode.communityNote')}
@@ -264,20 +285,25 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 									className="flex items-center justify-between gap-4 bg-item-theme rounded-lg px-4 py-3 shadow"
 								>
 									<div className="flex items-center gap-3 min-w-0 flex-1">
-										<AvatarImage
-											alt={primaryName}
-											username={item.username || primaryName}
-											className="w-10 h-10 rounded-full flex-shrink-0"
-											srcImgProxy={createImgproxyUrl(item.avatar_url ?? '', {
-												width: 100,
-												height: 100,
-												resizeType: 'fill-down'
-											})}
-											src={item.avatar_url ?? ''}
-										/>
+										<UserAvatarFrame userId={item.user_id} className="flex-shrink-0">
+											<AvatarImage
+												alt={primaryName}
+												username={item.username || primaryName}
+												className="w-10 h-10 rounded-full flex-shrink-0"
+												srcImgProxy={createImgproxyUrl(item.avatar_url ?? '', {
+													width: 100,
+													height: 100,
+													resizeType: 'fill-down'
+												})}
+												src={item.avatar_url ?? ''}
+											/>
+										</UserAvatarFrame>
 										<div className="min-w-0 flex-1">
 											<div className="flex items-center gap-2 min-w-0">
-												<span className="font-semibold text-theme-primary-active text-base truncate">{primaryName}</span>
+												<div className="flex items-center min-w-0">
+													<span className="font-semibold text-theme-primary-active text-base truncate">{primaryName}</span>
+													<ProNameBadge userId={item.user_id} className="ml-1" />
+												</div>
 												{secondaryUsername && (
 													<span className="text-xs text-theme-primary opacity-70 truncate">{secondaryUsername}</span>
 												)}
@@ -327,6 +353,10 @@ const JoinRequests = ({ currentClanId }: JoinRequestsProps) => {
 					</div>
 				)}
 			</div>
+
+			{hasJoinModeChanges && (
+				<ModalSaveChanges onSave={handleSaveJoinMode} onReset={handleResetJoinMode} isLoading={savingJoinMode} disableSave={!currentClan} />
+			)}
 		</div>
 	);
 };

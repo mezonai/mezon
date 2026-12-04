@@ -257,8 +257,8 @@
 	"todayAt": "Бүген",
 	"today": "Бүген",
 	"yesterdayAt": "Кичә",
-	"todayAtTime": "Бүген {{вакыт} at{{time}}",
-	"yesterdayAtTime": "Кичә {{вакыт} at{{time}}",
+	"todayAtTime": "Бүген {{time}}",
+	"yesterdayAtTime": "Кичә {{time}}",
 	"justNow": "Хәзер",
 	"sampleMessage": "Миңа кара, мин матур күбәләк",
 	"switchingTheme": "Теманы күчү ...",
@@ -284,7 +284,7 @@
 	"copiedCanvasLink": "Күчерелгән картиналар буфер тактасына сылтама",
 	"forwarded": "Алга",
 	"dropFilesToUploadToTopic": "Темага йөкләү өчен монда файлларны ташлагыз",
-	"uploadToChannel": "# {{ChannelName} to йөкләү{{channelName}}",
+	"uploadToChannel": "#{{channelName}} каналына йөкләү",
 	"uploadInstructions": "Йөкләгәнче аңлатмалар өсти аласыз. Турыдан-туры йөкләү өчен сменаны тотыгыз.",
 	"login": {
 		"welcomeBack": "КЕРЕК",
@@ -426,7 +426,7 @@
 		"notificationTitle": "Хәбәрләр рөхсәте",
 		"notificationError": "Хәбәр итү рөхсәте кире кагылды.",
 		"typeTitle": "{{type}}мөмкин түгел",
-		"typeDesc": "Мезонга сезнең {{тибыгыз} to рөхсәтен бирегез{{type}}",
+		"typeDesc": "Mezon кушымтасына {{type}} кулланырга рөхсәт итү",
 		"endCallTitle": "Соңгы шалтырату",
 		"endCallDesc": "Зинһар, шалтыратуны туктатырга телисезме?",
 		"permissionRequired": "Рөхсәт кирәк",
@@ -576,6 +576,14 @@
 		"notInstalled": "Mezon кушымтасын ачып булмады. Әгәр ул әле юк икән, аны йөкләгез. Әгәр урнаштырылган булса, аны соңгы версиягә яңартыгыз һәм «Кушымтаны ачу» төймәсенә кабат басыгыз.",
 		"dontHaveApp": "Кушымта юкмы?",
 		"download": "Mezon йөкләү"
+	},
+	"mobileDownload": {
+		"title": "Мобиль җайланмалар өчен Mezon йөкләү",
+		"description": "Телефоныгыз белән QR-кодны сканерлагыз яки түбәннән кушымталар кибетен сайлагыз.",
+		"iosDevices": "iPhone һәм iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} аша Mezon йөкләү",
+		"openStore": "{{store}} ачу"
 	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",

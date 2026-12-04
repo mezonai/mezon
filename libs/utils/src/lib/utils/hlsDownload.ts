@@ -104,7 +104,15 @@ export async function fetchHlsCopy(url: string, signal?: AbortSignal): Promise<B
 }
 
 export async function fetchDownloadBlob(url: string, signal?: AbortSignal, init: RequestInit = {}): Promise<Blob | undefined> {
-	const response = await fetch(url, { ...init, signal });
+	let response: Response;
+	try {
+		response = await fetch(url, { ...init, signal });
+	} catch (error) {
+		if (signal?.aborted) {
+			throw error;
+		}
+		return fetchHlsCopy(url, signal);
+	}
 	if (response.ok) {
 		return response.blob();
 	}

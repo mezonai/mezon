@@ -1,4 +1,5 @@
 import { safeJSONParse } from 'mezon-js';
+import type { PublicKeyMaterial } from '../e2ee';
 import { MessageCrypt } from '../e2ee';
 import { isBackgroundModeActive } from '../hooks/useBackgroundMode';
 import { EUserStatus } from '../types';
@@ -64,6 +65,8 @@ export class MezonNotificationService {
 
 	private userStatuses: Map<string, string> = new Map();
 
+	private e2eeSenderPublicKeyResolver: ((senderId: string) => Promise<PublicKeyMaterial | undefined>) | null = null;
+
 	public static instance: MezonNotificationService;
 
 	public static getInstance() {
@@ -75,6 +78,10 @@ export class MezonNotificationService {
 
 	public setCurrentActiveUserId = (userId: string) => {
 		this.currentActiveUserId = userId;
+	};
+
+	public setE2eeSenderPublicKeyResolver = (resolver: ((senderId: string) => Promise<PublicKeyMaterial | undefined>) | null) => {
+		this.e2eeSenderPublicKeyResolver = resolver;
 	};
 
 	public getCurrentActiveUserId = (): string | null => {
@@ -198,7 +205,12 @@ export class MezonNotificationService {
 					}
 					let msgContent = message;
 					if (e2eemess === 'true') {
-						msgContent = await MessageCrypt.mapE2EEcontent(message, connection.userId, true);
+						const senderPublicKey =
+							msg?.sender_id && msg.sender_id !== connection.userId && this.e2eeSenderPublicKeyResolver
+								? await this.e2eeSenderPublicKeyResolver(msg.sender_id)
+								: undefined;
+						if (!isCurrentSocket()) return;
+						msgContent = await MessageCrypt.mapE2EEcontent(message, connection.userId, true, senderPublicKey, msg?.sender_id);
 					}
 					if (!isCurrentSocket()) return;
 					this.pushNotification(title, msgContent, image, link, msg, connection);

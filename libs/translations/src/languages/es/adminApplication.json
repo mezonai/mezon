@@ -33,11 +33,11 @@
 			"confirm": "Confirmar"
 		},
 		"errors": {
-			"nameRequired": "Se requiere un nombre para crear tu {type}.",
+			"nameRequired": "Se requiere un nombre para crear tu {{type}}.",
 			"urlRequired": "Se requiere una URL para crear tu nueva aplicación.",
 			"invalidUrl": "Introduce una URL válida (ej. https://example.com).",
 			"createFailed": "Fallo al crear la aplicación o falta el ID en la respuesta",
-			"unexpectedError": "Ocurrió un error inesperado.{message}"
+			"unexpectedError": "Ocurrió un error inesperado. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "En modo shadow, el bot puede recibir todos los mensajes enviados al creador, pero no puede enviar mensajes."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "Icono de App",
 			"remove": "Eliminar",
-			"size": "Tamaño: {size}"
+			"size": "Tamaño: {{size}}"
 		},
 		"form": {
 			"name": "Nombre",

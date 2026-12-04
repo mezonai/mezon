@@ -577,6 +577,14 @@
 		"dontHaveApp": "Chưa có ứng dụng?",
 		"download": "Tải Mezon"
 	},
+	"mobileDownload": {
+		"title": "Tải Mezon cho thiết bị di động",
+		"description": "Quét mã QR bằng điện thoại hoặc chọn cửa hàng ứng dụng bên dưới.",
+		"iosDevices": "iPhone và iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Tải Mezon từ {{store}}",
+		"openStore": "Mở {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Đang chờ được chấp nhận...",
 		"subtitle": "Một thành viên trong kênh thoại cần chấp nhận để bạn có thể tham gia.",

@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { WalletDetail } from '../..';
 import { selectAllAccount, selectIsEnabledWallet, selectIsWalletAvailable, selectWalletDetail, useAppDispatch, walletActions } from '../..';
+import { clearWalletCredentials, scrubLegacyWalletStorage } from './walletVault';
 
 export function useWallet(): {
 	isEnableWallet?: boolean;
@@ -31,7 +32,9 @@ export function useWallet(): {
 	}, [userProfile, sessionRef]);
 
 	const disableWallet = useCallback(async () => {
-		await dispatch(walletActions.resetState());
+		scrubLegacyWalletStorage();
+		await clearWalletCredentials();
+		dispatch(walletActions.resetState());
 	}, [dispatch]);
 
 	return { isEnableWallet, walletDetail, isWalletAvailable, enableWallet, disableWallet };

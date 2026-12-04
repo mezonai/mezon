@@ -238,6 +238,7 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { useCustomNavigate } from '../hooks/useCustomNavigate';
 import { isKnownPeerSession, readSignalSessionId, rememberPeerSession } from '../hooks/useWebRTCCall';
 import { isTopicConversationVisible } from '../utils/isTopicConversationVisible';
+import { showBrowserNotification } from '../utils/showBrowserNotification';
 import {
 	beginReconnectWave,
 	getReconnectWaveAttempts,
@@ -2137,7 +2138,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
-					frame: event.frame
+					frame: event.frame,
+					pro_plan: event.pro_plan
 				})
 			);
 		},
@@ -2511,31 +2513,37 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
-	const oncoffeegiven = useCallback(async (coffeeEvent: ApiGiveCoffeeEvent) => {
-		const store = await getStoreAsync();
-		const isReceiverGiveCoffee = coffeeEvent.receiver_id === userId;
+	const oncoffeegiven = useCallback(
+		async (coffeeEvent: ApiGiveCoffeeEvent) => {
+			const store = await getStoreAsync();
+			const isReceiverGiveCoffee = coffeeEvent.receiver_id === userId;
 
-		if (isReceiverGiveCoffee) {
-			const senderToken = coffeeEvent.sender_id;
-			if (!senderToken) {
-				return;
+			if (isReceiverGiveCoffee) {
+				const senderToken = coffeeEvent.sender_id;
+				if (!senderToken) {
+					return;
+				}
+				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
+
+				const member = allMembersClan[senderToken];
+				if (!member) return;
+				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
+				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+
+				const title = t('tokensSent');
+				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
+
+				const shown = await showBrowserNotification(title, {
+					body,
+					icon: prioritizedAvatar ?? ''
+				});
+				if (!shown) {
+					dispatch(toastActions.addToast({ message: `${title}: ${body}`, type: 'info' }));
+				}
 			}
-			const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
-
-			const member = allMembersClan[senderToken];
-			if (!member) return;
-			const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-			const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
-
-			const title = t('tokensSent');
-			const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
-
-			return new Notification(title, {
-				body,
-				icon: prioritizedAvatar ?? ''
-			});
-		}
-	}, []);
+		},
+		[dispatch, t, userId]
+	);
 
 	const onroleevent = useCallback(
 		async (roleEvent: RoleEvent) => {
@@ -2981,7 +2989,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 		const shownDecorationIds = collectShownDecorationUserIds(rootState);
 		if (shownDecorationIds.length > 0) {
-			dispatch(decorationsActions.fetchUserDecorations(shownDecorationIds));
+			dispatch(decorationsActions.fetchUnknownUserDecorations(shownDecorationIds));
 		}
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('mezon:socket-reconnect', { detail: { success: true } }));
