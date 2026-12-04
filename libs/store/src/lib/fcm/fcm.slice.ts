@@ -1,5 +1,4 @@
 import { notificationService } from '@mezon/utils';
-import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { ApiSession } from 'mezon-js';
 import { selectCurrentUserId } from '../account/account.slice';
@@ -12,6 +11,7 @@ export const FCM_FEATURE_KEY = 'fcm';
 export interface fcm {
 	token: string | null;
 	deviceId?: string | null;
+	connectionRequestId?: string;
 }
 
 const initialState: fcm = {
@@ -55,9 +55,24 @@ export const registFcmDeviceToken = createAsyncThunk(
 export const connectNotificationService = createAsyncThunk('fcm/connectNotificationService', async (_, thunkAPI) => {
 	try {
 		const state = thunkAPI.getState() as RootState;
+		const session = state.auth?.session;
+		const isCurrentSession = () => {
+			const currentState = thunkAPI.getState() as RootState;
+			const currentSession = currentState.auth?.session;
+			return (
+				state.auth?.isLogin &&
+				session &&
+				currentState.auth?.isLogin &&
+				currentSession &&
+				currentSession.user_id === session.user_id &&
+				currentState.fcm.connectionRequestId === thunkAPI.requestId
+			);
+		};
+		if (!isCurrentSession()) return null;
 		const userId =
 			selectCurrentUserId(state) || (typeof state.auth?.session?.user_id === 'string' ? state.auth.session.user_id.trim() : '') || '';
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		if (!isCurrentSession()) return null;
 
 		const response = await withRetry((session) => mezon.client.registFCMDeviceToken(session, state.fcm.deviceId || '', '', 'desktop', ''), {
 			maxRetries: 3,
@@ -65,6 +80,8 @@ export const connectNotificationService = createAsyncThunk('fcm/connectNotificat
 			scope: 'regist-fcm-connect',
 			mezon
 		});
+		// A registration response must not reopen Gotify after logout or an account switch.
+		if (!isCurrentSession()) return null;
 
 		const notifyToken = `${response.token || state.fcm.token || ''}`.trim();
 		if (!notifyToken) {
@@ -96,10 +113,24 @@ export const fcmSlice = createSlice({
 		clearGotifyToken(state) {
 			state.token = null;
 			state.deviceId = null;
+			delete state.connectionRequestId;
 		}
 	},
 	extraReducers: (builder) => {
-		builder.addCase(connectNotificationService.fulfilled, (state, action: PayloadAction<{ token: string; deviceId?: string }>) => {
+		// Invalidate requests even when a revoked session logs out without the logOut thunk.
+		// Use action types to avoid a circular import from auth, which already imports fcm.
+		builder.addCase('auth/setLogout', () => initialState);
+		builder.addCase('auth/resetSession', () => initialState);
+		builder.addCase(connectNotificationService.pending, (state, action) => {
+			state.connectionRequestId = action.meta.requestId;
+		});
+		builder.addCase(connectNotificationService.rejected, (state, action) => {
+			if (state.connectionRequestId === action.meta.requestId) delete state.connectionRequestId;
+		});
+		builder.addCase(connectNotificationService.fulfilled, (state, action) => {
+			if (state.connectionRequestId !== action.meta.requestId) return;
+			delete state.connectionRequestId;
+			if (!action.payload) return;
 			const { token, deviceId } = action.payload;
 			if (!state.deviceId && deviceId) {
 				state.deviceId = deviceId;
