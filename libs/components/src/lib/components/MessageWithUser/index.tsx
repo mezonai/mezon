@@ -195,7 +195,7 @@ function MessageWithUser({
 	const checkReplied = userId && message?.references && message?.references[0]?.message_sender_id === userId;
 
 	const hasIncludeMention = (() => {
-		if (!userId) return false;
+		if (!userId || message?.content?.fwd) return false;
 		if (!checkAnonymous && typeof message?.content?.t == 'string') {
 			if (Array.isArray(message?.mentions) && message?.mentions?.some((mention) => mention?.user_id === ID_MENTION_HERE)) return true;
 		}
