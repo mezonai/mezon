@@ -156,16 +156,14 @@ const FriendsPage = () => {
 	const isSortableTab = currentTabStatus === 'all' || currentTabStatus === 'online';
 
 	const listFriendFilter = useMemo(() => {
-		const dmFriendIdSet = new Set(dmFriendIds);
 		return filterStatus(friends).filter((obj) => {
-			if (isSortableTab && !dmFriendIdSet.has(obj.user?.id || obj.id)) return false;
 			const normalizedUsername = (obj.user?.username || '').toLowerCase();
 			const normalizedDisplayName = (obj.user?.display_name || '').toLowerCase();
 			const normalizedSearchText = textSearch.toLowerCase();
 
 			return normalizedUsername.includes(normalizedSearchText) || normalizedDisplayName.includes(normalizedSearchText);
 		});
-	}, [dmFriendIds, filterStatus, friends, isSortableTab, textSearch]);
+	}, [filterStatus, friends, textSearch]);
 
 	const friendRows = useMemo(() => {
 		if (isSortableTab) {

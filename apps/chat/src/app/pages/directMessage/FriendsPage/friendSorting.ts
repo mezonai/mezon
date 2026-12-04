@@ -39,21 +39,22 @@ export const buildFriendRows = ({ friends, sortOrder, dmFriendIds, recentFriendI
 		return friend ? [friend] : [];
 	});
 	const dmFriendSet = new Set(dmFriends);
+	const friendsWithoutDm = [...friendsByUserId.values()].filter((friend) => !dmFriendSet.has(friend));
 	const interactionOrderedFriends = [...new Set([...recentFriendIds, ...dmFriendIds])].flatMap((id) => {
 		const friend = friendsByUserId.get(id);
 		return friend && dmFriendSet.has(friend) ? [friend] : [];
 	});
 
-	let orderedFriends = dmFriends;
+	let orderedFriends = [...dmFriends, ...friendsWithoutDm];
 	switch (sortOrder) {
 		case 'least':
-			orderedFriends = [...interactionOrderedFriends].reverse();
+			orderedFriends = [...friendsWithoutDm, ...[...interactionOrderedFriends].reverse()];
 			break;
 		case 'name':
-			orderedFriends = [...dmFriends].sort(compareFriendNames);
+			orderedFriends.sort(compareFriendNames);
 			break;
 		case 'name-desc':
-			orderedFriends = [...dmFriends].sort((a, b) => compareFriendNames(b, a));
+			orderedFriends.sort((a, b) => compareFriendNames(b, a));
 			break;
 	}
 
