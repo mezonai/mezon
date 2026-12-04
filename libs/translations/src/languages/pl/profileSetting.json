@@ -82,6 +82,13 @@
 		"saved": "Ramka awatara została zapisana.",
 		"saveFailed": "Nie udało się zapisać ramki awatara. Spróbuj ponownie.",
 		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ramki awatara.",
-		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później."
+		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później.",
+		"groups": {
+			"basic": "Podstawowe",
+			"tet": "Księżycowy Nowy Rok",
+			"xmas": "Boże Narodzenie",
+			"legend": "Legendarne",
+			"it": "Ekipa IT"
+		}
 	}
 }

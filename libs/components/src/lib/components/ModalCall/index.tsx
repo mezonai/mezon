@@ -8,6 +8,7 @@ import { safeJSONParse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 interface ModalCallProps {
 	dataCall: WebrtcSignalingFwd;
@@ -91,17 +92,22 @@ const ModalCall = ({ dataCall, userId, triggerCall, clearCallState }: ModalCallP
 		<div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50">
 			<div className="bg-black p-6 rounded-lg shadow-xl flex flex-col gap-6 items-center justify-center w-[232px]">
 				<div className="w-16 h-16">
-					<AvatarImage
-						className="w-16 h-16"
-						alt="user avatar"
-						username={callerName}
-						srcImgProxy={createImgproxyUrl(callerAvatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={callerAvatar}
-					/>
+					<UserAvatarFrame userId={dataCall?.caller_id}>
+						<AvatarImage
+							className="w-16 h-16"
+							alt="user avatar"
+							username={callerName}
+							srcImgProxy={createImgproxyUrl(callerAvatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={callerAvatar}
+						/>
+					</UserAvatarFrame>
 				</div>
 
-				<div className="text-center">
-					<p className="font-semibold text-xl">{callerName}</p>
+				<div className="text-center max-w-full">
+					<div className="flex items-center justify-center max-w-full">
+						<p className="font-semibold text-xl truncate">{callerName}</p>
+						<ProNameBadge userId={dataCall?.caller_id} className="ml-1" />
+					</div>
 					<p className="text-gray-600">Incoming Call...</p>
 				</div>
 

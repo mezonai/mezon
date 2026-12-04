@@ -568,6 +568,23 @@
 		"dontHaveApp": "Non hai l'app?",
 		"download": "Scarica Mezon"
 	},
+	"openInMobileApp": {
+		"title": "Partecipa a questa riunione nell'app Mezon",
+		"description": "Sui dispositivi mobili, le riunioni sono disponibili solo nell'app Mezon.",
+		"open": "Apri app",
+		"opening": "Apertura dell'app...",
+		"notInstalled": "Impossibile aprire l'app Mezon. Se non ce l'hai ancora, scaricala. Se ce l'hai già, aggiornala all'ultima versione e tocca di nuovo «Apri app».",
+		"dontHaveApp": "Non hai l'app?",
+		"download": "Scarica Mezon"
+	},
+	"mobileDownload": {
+		"title": "Scarica Mezon per dispositivi mobili",
+		"description": "Scansiona un codice QR con il telefono o scegli il tuo app store qui sotto.",
+		"iosDevices": "iPhone e iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Scarica Mezon da {{store}}",
+		"openStore": "Apri {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

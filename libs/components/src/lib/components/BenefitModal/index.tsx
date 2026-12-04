@@ -32,6 +32,7 @@ export type BenefitConfirmationAction = 'purchase' | 'coupon';
 export type BenefitConfirmation = {
 	title: string;
 	message: string;
+	highlightTerms?: string[];
 	buttonName: string;
 	processingButtonName: string;
 	buttonColor?: string;
@@ -323,6 +324,8 @@ export default function BenefitModal({
 		clan: null
 	});
 	const [confirmAction, setConfirmAction] = useState<BenefitConfirmationAction>('purchase');
+	const centeredPlan: BenefitPlanId = availablePlans?.length === 1 && availablePlans[0] === 'clan' ? 'clan' : 'user';
+	const displayPlans = centeredPlan === 'clan' ? [plans[0], plans[2], plans[1]] : plans;
 	const enabledCouponPlans = couponPlans ?? availablePlans;
 	const confirmation = confirmPlan ? getConfirmation?.(confirmPlan, confirmAction) : undefined;
 
@@ -429,9 +432,9 @@ export default function BenefitModal({
 				</header>
 
 				<div className="relative min-h-0 flex-1 overflow-y-auto thread-scroll px-1 pb-4 sm:px-2">
-					<div className="grid grid-cols-1 items-stretch gap-5 pt-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
-						{plans.map((plan) => (
-							<div key={plan.variant} className={plan.variant === 'user' ? 'relative z-[1] xl:-my-2' : ''}>
+					<div className="grid grid-cols-1 items-stretch gap-5 pt-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+						{displayPlans.map((plan) => (
+							<div key={plan.variant} className={plan.variant === centeredPlan ? 'relative z-[1] xl:-my-2' : ''}>
 								<PlanCard
 									plan={plan}
 									onSelectPlan={onConfirmPlan ? handleSelectPlan : undefined}
@@ -475,7 +478,9 @@ export default function BenefitModal({
 								buttonName={isConfirming ? confirmation?.processingButtonName : confirmation?.buttonName}
 								buttonColor={confirmation?.buttonColor || 'bg-indigo-600 hover:bg-indigo-700'}
 								customTitle={confirmation?.message}
+								customTitleHighlights={confirmation?.highlightTerms}
 								disableEnterKey
+								variant={confirmAction === 'purchase' ? 'premium' : 'default'}
 							/>
 						</div>
 					</div>

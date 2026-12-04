@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "Download von",
-		"cdnUrl": "CDN URL"
+		"cdnUrl": "CDN URL",
+		"error": "Der Download-Link konnte nicht abgerufen werden. Bitte überprüfe deine Verbindung und versuche es erneut."
 	},
 	"header": {
 		"home": "Startseite",

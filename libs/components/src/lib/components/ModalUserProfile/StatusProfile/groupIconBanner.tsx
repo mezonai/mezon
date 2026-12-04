@@ -136,7 +136,10 @@ const GroupIconBanner = (props: GroupIconBannerProps) => {
 				amount: 0,
 				note,
 				extra_attribute: transferDetail?.extra_attribute ?? '',
-				receiver_name: user ? (user.name ? user.name : user.user?.username) : ''
+				receiver_name: user ? (user.name ? user.name : user.user?.username) : '',
+				receiver_username: user?.user?.username,
+				receiver_display_name: user?.user?.display_name,
+				receiver_avatar: user?.user?.avatar_url
 			})
 		);
 		dispatch(giveCoffeeActions.setShowModalSendToken(true));

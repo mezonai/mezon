@@ -568,6 +568,23 @@
 		"dontHaveApp": "Heb je de app niet?",
 		"download": "Mezon downloaden"
 	},
+	"openInMobileApp": {
+		"title": "Neem deel aan deze vergadering in de Mezon-app",
+		"description": "Op mobiel zijn vergaderingen alleen beschikbaar in de Mezon-app.",
+		"open": "App openen",
+		"opening": "App openen...",
+		"notInstalled": "De Mezon-app kon niet worden geopend. Heb je de app nog niet, download hem dan. Heb je hem al, werk hem bij naar de nieuwste versie en tik opnieuw op 'App openen'.",
+		"dontHaveApp": "Heb je de app niet?",
+		"download": "Mezon downloaden"
+	},
+	"mobileDownload": {
+		"title": "Download Mezon voor mobiel",
+		"description": "Scan een QR-code met je telefoon of kies hieronder je appwinkel.",
+		"iosDevices": "iPhone en iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Download Mezon via {{store}}",
+		"openStore": "{{store}} openen"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

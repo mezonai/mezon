@@ -112,12 +112,15 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
+	const shouldFetchDecoration = Boolean(
+		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
+	);
 	const dispatch = useAppDispatch();
 	useEffect(() => {
-		if (effectiveUserId && isPro) {
-			dispatch(decorationsActions.fetchUserDecorations([effectiveUserId]));
+		if (effectiveUserId && shouldFetchDecoration) {
+			dispatch(decorationsActions.fetchUnknownUserDecorations([effectiveUserId]));
 		}
-	}, [dispatch, effectiveUserId, isPro]);
+	}, [dispatch, effectiveUserId, shouldFetchDecoration]);
 	const proPalette = useProPalette();
 	const isDmPanel = Boolean(isDM && showPopupLeft);
 	const showProCardGlow = isPro && !isFooterProfile && !isDmPanel;

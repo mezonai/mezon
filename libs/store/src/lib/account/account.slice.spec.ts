@@ -102,6 +102,28 @@ describe('buildOwnProfileAccountPatch and getUserProfile decoration fetch', () =
 		expect(state.userProfile?.pro_plan).toBe(true);
 	});
 
+	it('preserves encrypt_private_key when setUpdateAccount applies profile edits without encrypt_private_key', () => {
+		let state = accountReducer(undefined, { type: 'init' });
+		state = {
+			...state,
+			userProfile: {
+				encrypt_private_key: 'enc-existing',
+				user: { id: 'u-1', display_name: 'Old Name' }
+			} as never
+		};
+
+		state = accountReducer(
+			state,
+			accountActions.setUpdateAccount({
+				encrypt_private_key: undefined,
+				user: { display_name: 'New Name' }
+			} as never)
+		);
+
+		expect(state.userProfile?.encrypt_private_key).toBe('enc-existing');
+		expect(state.userProfile?.user?.display_name).toBe('New Name');
+	});
+
 	it('dispatches fetchUserDecorations for own Pro account after getUserProfile loads and skips non-Pro', async () => {
 		const dispatched: unknown[] = [];
 		const dispatch = jest.fn((action: unknown) => {

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import { AvatarImage } from '../../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../../ProfileBadges';
 import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../useRemoteClanMembers';
 import type { PermissionMemberRow } from '../permissionMemberList';
 import {
@@ -174,7 +175,10 @@ const EntityRow = memo(({ row, selected, onSelect, onPrefetch }: EntityRowProps)
 		>
 			<EntityGlyph row={row} />
 			<div className="flex flex-col flex-1 min-w-0">
-				<p className="truncate text-sm">{row.title}</p>
+				<div className="flex items-center min-w-0">
+					<p className="truncate text-sm">{row.title}</p>
+					{row.member && <ProNameBadge userId={row.id} className="ml-1" />}
+				</div>
 				{showSubtitle && <p className="truncate text-xs opacity-80">{row.subtitle}</p>}
 			</div>
 		</div>
@@ -185,14 +189,16 @@ const EntityRow = memo(({ row, selected, onSelect, onPrefetch }: EntityRowProps)
 const EntityGlyph = ({ row }: { row: PermissionEntityRow }) => {
 	if (row.member) {
 		return (
-			<AvatarImage
-				alt={row.member.name}
-				username={row.member.username || row.member.name}
-				className="min-w-6 min-h-6 max-w-6 max-h-6"
-				srcImgProxy={createImgproxyUrl(row.member.avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={row.member.avatar}
-				classNameText="text-[9px] pt-[3px]"
-			/>
+			<UserAvatarFrame userId={row.id}>
+				<AvatarImage
+					alt={row.member.name}
+					username={row.member.username || row.member.name}
+					className="min-w-6 min-h-6 max-w-6 max-h-6"
+					srcImgProxy={createImgproxyUrl(row.member.avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={row.member.avatar}
+					classNameText="text-[9px] pt-[3px]"
+				/>
+			</UserAvatarFrame>
 		);
 	}
 	if (row.role?.role_icon) {
@@ -392,6 +398,7 @@ const AddCandidateList = memo(({ roles, members, searching, onAddRole, onAddUser
 					{members.map((item) => (
 						<div key={item.id} onClick={() => onAddUser(item.id)}>
 							<ItemUser
+								userId={item.id}
 								username={item.user?.username}
 								displayName={item.user?.display_name}
 								clanName={item.clan_nick}
@@ -407,6 +414,7 @@ const AddCandidateList = memo(({ roles, members, searching, onAddRole, onAddUser
 });
 
 type ItemUserProps = {
+	userId?: string;
 	username?: string;
 	displayName?: string;
 	clanName?: string;
@@ -415,19 +423,24 @@ type ItemUserProps = {
 };
 
 const ItemUser = (props: ItemUserProps) => {
-	const { username = '', displayName = '', clanName = '', avatar = '', avatarClan = '' } = props;
+	const { userId, username = '', displayName = '', clanName = '', avatar = '', avatarClan = '' } = props;
 	const namePrioritize = getNameForPrioritize(clanName, displayName, username);
 	const avatarPrioritize = getAvatarForPrioritize(avatarClan, avatar);
 	return (
 		<div className="rounded px-3 py-2 font-semibold dark:hover:bg-bgModifierHover hover:bg-bgLightModeButton dark:hover:text-white hover:text-black flex items-center gap-x-2">
-			<AvatarImage
-				alt={username}
-				username={username}
-				className="min-w-8 min-h-8 max-w-8 max-h-8"
-				srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={avatarPrioritize}
-			/>
-			<p className="font-medium">{namePrioritize}</p>
+			<UserAvatarFrame userId={userId}>
+				<AvatarImage
+					alt={username}
+					username={username}
+					className="min-w-8 min-h-8 max-w-8 max-h-8"
+					srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={avatarPrioritize}
+				/>
+			</UserAvatarFrame>
+			<div className="flex items-center min-w-0">
+				<p className="font-medium truncate">{namePrioritize}</p>
+				<ProNameBadge userId={userId} className="ml-1" />
+			</div>
 		</div>
 	);
 };

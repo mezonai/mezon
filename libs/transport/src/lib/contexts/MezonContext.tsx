@@ -145,7 +145,10 @@ const saveMezonConfigToStorage = (host: string, port: string, useSSL: boolean, a
 
 		const trimmedIncoming = wsUrl?.trim();
 		const trimmedExisting = typeof existingWsUrl === 'string' ? existingWsUrl.trim() : '';
-		const finalWsUrl = trimmedIncoming || trimmedExisting || DEFAULT_WS_URL;
+		const finalWsUrl =
+			(trimmedIncoming && isAllowedWsUrl(trimmedIncoming) ? trimmedIncoming : '') ||
+			(trimmedExisting && isAllowedWsUrl(trimmedExisting) ? trimmedExisting : '') ||
+			DEFAULT_WS_URL;
 
 		localStorage.setItem(
 			SESSION_STORAGE_KEY,
@@ -183,19 +186,67 @@ export type MezonConfigResult = CreateMezonClientOptions & {
 	ws_url?: string;
 };
 
-// Allowlist of hosts the client is permitted to talk to. Values come from the build-time env.
-// Any tampered `mezon_session` pointing to a different host will be rejected and we fall back to env defaults.
-const ALLOWED_HOST_SUFFIXES: string[] = (() => {
-	const defaults = [process.env.NX_CHAT_APP_API_GW_HOST, process.env.NX_CHAT_APP_API_HOST, 'mezon.ai', 'mezon.vn']
-		.filter((h): h is string => typeof h === 'string' && h.length > 0)
-		.map((h) => h.toLowerCase());
-	return Array.from(new Set(defaults));
-})();
+const PUBLIC_MULTI_LABEL_SUFFIXES = new Set([
+	'ac.uk',
+	'co.in',
+	'co.jp',
+	'co.kr',
+	'co.uk',
+	'com.au',
+	'com.br',
+	'com.cn',
+	'com.sg',
+	'com.vn',
+	'edu.vn',
+	'gov.vn',
+	'net.vn',
+	'org.uk',
+	'org.vn'
+]);
 
-const isAllowedHost = (host: string | undefined): boolean => {
+const getAllowedHostSuffixes = (): string[] => {
+	const configured = [process.env.NX_CHAT_APP_API_GW_HOST, process.env.NX_CHAT_APP_API_HOST]
+		.filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+		.map((h) => h.trim().toLowerCase());
+	const suffixes = new Set<string>(['mezon.ai', 'mezon.vn']);
+	for (const host of configured) {
+		suffixes.add(host);
+		const parts = host.split('.');
+		if (parts.length >= 3 && !/^\d+(\.\d+){3}$/.test(host)) {
+			const parent = parts.slice(1).join('.');
+			if (parent.includes('.') && !PUBLIC_MULTI_LABEL_SUFFIXES.has(parent)) {
+				suffixes.add(parent);
+			}
+		}
+	}
+	return Array.from(suffixes);
+};
+
+export const isAllowedHost = (host: string | undefined): boolean => {
 	if (!host || typeof host !== 'string') return false;
-	const lower = host.toLowerCase();
-	return ALLOWED_HOST_SUFFIXES.some((suffix) => lower === suffix || lower.endsWith(`.${suffix}`));
+	const lower = host.trim().toLowerCase();
+	if (!lower) return false;
+	return getAllowedHostSuffixes().some((suffix) => lower === suffix || lower.endsWith(`.${suffix}`));
+};
+
+const parseWsHost = (wsUrl: string | undefined): string | null => {
+	if (!wsUrl || typeof wsUrl !== 'string') return null;
+	const trimmed = wsUrl.trim();
+	if (!trimmed || /[\s/@?#\\]/.test(trimmed)) return null;
+	try {
+		const parsed = new URL(`wss://${trimmed}`);
+		if (parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+			return null;
+		}
+		return parsed.hostname.toLowerCase();
+	} catch {
+		return null;
+	}
+};
+
+export const isAllowedWsUrl = (wsUrl: string | undefined): boolean => {
+	const host = parseWsHost(wsUrl);
+	return host !== null && isAllowedHost(host);
 };
 
 // The session's api host, as long as it is one we talk to; otherwise the configured host, the way
@@ -232,7 +283,11 @@ export const getMezonConfig = (): MezonConfigResult => {
 
 export function resolveSessionWsUrl(session: Pick<ApiSession, 'ws_url'>): string {
 	const cfg = getMezonConfig();
-	return ((session.ws_url ?? '').trim() || cfg.ws_url || DEFAULT_WS_URL) as string;
+	const candidate = (session.ws_url ?? '').trim();
+	if (candidate && isAllowedWsUrl(candidate)) {
+		return candidate;
+	}
+	return (cfg.ws_url || DEFAULT_WS_URL) as string;
 }
 
 // The node the socket actually dials. A pinned server wins over the one the gateway handed out,
@@ -240,7 +295,7 @@ export function resolveSessionWsUrl(session: Pick<ApiSession, 'ws_url'>): string
 // still there.
 export function resolveConnectWsUrl(session: Pick<ApiSession, 'ws_url'>): string {
 	const pinned = pinnedRealtimeServerHost();
-	if (pinned && isAllowedHost(pinned)) {
+	if (pinned && isAllowedWsUrl(pinned)) {
 		return pinned;
 	}
 	return resolveSessionWsUrl(session);
@@ -251,6 +306,7 @@ export const extractAndSaveConfig = (session: ApiSession | null, isFromMobile?: 
 	try {
 		const url = new URL(session.api_url);
 		const host = url.hostname;
+		if (!isAllowedHost(host)) return null;
 		const port = url.port || (process.env.NX_CHAT_APP_API_GW_PORT as string);
 		const useSSL = url.protocol === 'https:';
 		const wsUrlResolved = resolveSessionWsUrl(session);
@@ -791,7 +847,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 				// The gateway answers with `host` on production but `host:port` elsewhere; the allowlist only
 				// knows hostnames. The node this session already dials needs no allowlist: on dev its host is
 				// not under the api's domain, and refusing it threw away the session id minted with it.
-				const host = answeredHost && (answeredHost === previousHost || isAllowedHost(answeredHost.split(':')[0])) ? answeredHost : '';
+				const host = answeredHost && isAllowedWsUrl(answeredHost) ? answeredHost : '';
 				if (answeredHost && !host) {
 					console.error('[healthyEndpoint] gateway named a host we do not talk to:', answeredHost);
 				}

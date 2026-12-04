@@ -36,12 +36,13 @@ export class KeyStore {
 	}
 
 	static async open(): Promise<KeyStore> {
-		if (navigator.storage && navigator.storage.persist) {
+		if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
 			await navigator.storage.persist();
 		}
 		return new Promise((fulfill, reject) => {
-			if (!window.indexedDB) {
+			if (typeof indexedDB === 'undefined') {
 				reject(new Error('IndexedDB is not supported by this browser.'));
+				return;
 			}
 
 			const objectStoreName = 'keys';
@@ -73,6 +74,7 @@ export class KeyStore {
 		return new Promise((fulfill, reject) => {
 			if (!this.db) {
 				reject(new Error('KeyStore is not open.'));
+				return;
 			}
 
 			const transaction = this.db.transaction([this.objectStoreName], 'readwrite');
@@ -100,6 +102,7 @@ export class KeyStore {
 		return new Promise((fulfill, reject) => {
 			if (!this.db) {
 				reject(new Error('KeyStore is not open.'));
+				return;
 			}
 
 			const transaction = this.db.transaction([this.objectStoreName], 'readonly');
@@ -126,6 +129,7 @@ export class KeyStore {
 		return new Promise((fulfill, reject) => {
 			if (!this.db) {
 				reject(new Error('KeyStore is not open.'));
+				return;
 			}
 
 			this.db.close();
@@ -135,6 +139,11 @@ export class KeyStore {
 
 	async deleteKey(name: string): Promise<void> {
 		return new Promise((fulfill, reject) => {
+			if (!this.db) {
+				reject(new Error('KeyStore is not open.'));
+				return;
+			}
+
 			const transaction = this.db.transaction([this.objectStoreName], 'readwrite');
 			const objectStore = transaction.objectStore(this.objectStoreName);
 			const request = objectStore.delete(name);

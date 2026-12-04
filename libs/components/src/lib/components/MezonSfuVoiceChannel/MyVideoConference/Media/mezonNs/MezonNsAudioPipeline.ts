@@ -5,6 +5,43 @@ const MODEL_FILE = 'mezon_ns_asym.onnx';
 const LOG_PREFIX = '[MezonSFU][Mezon-NS]';
 const READY_TIMEOUT_MS = 5000;
 let resourcesPromise: Promise<{ model: Uint8Array; wasm: Uint8Array }> | undefined;
+let resampledMicrophoneSupported: boolean | undefined;
+
+export class MezonNsUnsupportedError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'MezonNsUnsupportedError';
+	}
+}
+
+const supportsResampledMicrophone = (): boolean => {
+	if (resampledMicrophoneSupported !== undefined) return resampledMicrophoneSupported;
+	if (typeof window === 'undefined' || !window.AudioContext) return true;
+	let native: AudioContext | undefined;
+	let narrow: AudioContext | undefined;
+	let stream: MediaStream | undefined;
+	let supported = true;
+	try {
+		native = new window.AudioContext();
+		narrow = new window.AudioContext({ sampleRate: 16000 });
+		if (narrow.sampleRate === 16000) {
+			stream = native.createMediaStreamDestination().stream;
+			try {
+				narrow.createMediaStreamSource(stream);
+			} catch (error) {
+				if (error instanceof DOMException && error.name === 'NotSupportedError') supported = false;
+			}
+		}
+	} catch {
+		supported = true;
+	} finally {
+		stream?.getTracks().forEach((track) => track.stop());
+		void native?.close().catch(() => undefined);
+		void narrow?.close().catch(() => undefined);
+	}
+	resampledMicrophoneSupported = supported;
+	return supported;
+};
 
 const download = async (file: string, signal: AbortSignal) => {
 	const isModel = file === MODEL_FILE;
@@ -83,6 +120,7 @@ export class MezonNsAudioPipeline {
 	}
 
 	static async preload(): Promise<void> {
+		if (!supportsResampledMicrophone()) return;
 		await loadResources();
 	}
 
@@ -158,6 +196,7 @@ export class MezonNsAudioPipeline {
 	): Promise<MezonNsAudioPipeline> {
 		if (!window.AudioContext || typeof AudioWorkletNode === 'undefined' || typeof Worker === 'undefined' || typeof MessageChannel === 'undefined')
 			throw new Error('Mezon-NS audio workers are unavailable');
+		if (!supportsResampledMicrophone()) throw new MezonNsUnsupportedError('Mezon-NS needs a browser that can resample microphone audio');
 		const { model, wasm } = await loadResources();
 		let context: AudioContext | undefined;
 		let analysisTrack: MediaStreamTrack | undefined;

@@ -56,6 +56,7 @@ import {
 	useLiveCommentQueue
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { RecordingIndicator } from '../Recording/RecordingIndicator';
@@ -70,7 +71,7 @@ import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
-import { MezonNsAudioPipeline } from './Media/mezonNs/MezonNsAudioPipeline';
+import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
 import { ScreenShareFocusContext, SfuScreenShareTile } from './ParticipantTile/SfuScreenShareTile';
@@ -1299,7 +1300,10 @@ export function MezonSfuVoiceRoom({
 			if (noiseSuppressionEnabledRef.current) {
 				dispatch(
 					toastActions.addToast({
-						message: 'Noise suppression could not start. Standard noise suppression is used instead.',
+						message:
+							cause instanceof MezonNsUnsupportedError
+								? 'Mezon noise suppression is not supported by this browser version. Please update your browser. Standard noise suppression is used instead.'
+								: 'Noise suppression could not start. Standard noise suppression is used instead.',
 						type: 'warning',
 						autoClose: 5000
 					})
@@ -3213,20 +3217,23 @@ export function MezonSfuVoiceRoom({
 					<SfuVideo stream={localPreview} muted mirrored />
 				) : (
 					<div className="flex h-full items-center justify-center bg-[#5d5f66]">
-						<AvatarImage
-							username={localDisplayName}
-							alt={localDisplayName}
-							src={localAvatar}
-							srcImgProxy={
-								localAvatar ? createImgproxyUrl(localAvatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined
-							}
-							className="!h-20 !w-20 !min-h-20 !min-w-20"
-						/>
+						<UserAvatarFrame userId={currentUserId}>
+							<AvatarImage
+								username={localDisplayName}
+								alt={localDisplayName}
+								src={localAvatar}
+								srcImgProxy={
+									localAvatar ? createImgproxyUrl(localAvatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined
+								}
+								className="!h-20 !w-20 !min-h-20 !min-w-20"
+							/>
+						</UserAvatarFrame>
 					</div>
 				)}
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
 					{!isLocalAudioEnabled ? <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" /> : null}
 					<span className="truncate whitespace-nowrap py-0.5">{localDisplayName}</span>
+					<ProNameBadge userId={currentUserId} />
 				</div>
 				{joinRole === 'audience' && (
 					<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
@@ -3574,7 +3581,7 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav">
+				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
 						<strong className="text-base">{channelLabel || roomId}</strong>

@@ -568,6 +568,23 @@
 		"dontHaveApp": "Har du inte appen?",
 		"download": "Ladda ner Mezon"
 	},
+	"openInMobileApp": {
+		"title": "Gå med i mötet i Mezon-appen",
+		"description": "På mobilen är möten bara tillgängliga i Mezon-appen.",
+		"open": "Öppna appen",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Det gick inte att öppna Mezon-appen. Om du inte har appen än, ladda ner den. Om du redan har den, uppdatera den till den senaste versionen och tryck sedan på ”Öppna appen” igen.",
+		"dontHaveApp": "Har du inte appen?",
+		"download": "Ladda ner Mezon"
+	},
+	"mobileDownload": {
+		"title": "Ladda ner Mezon för mobilen",
+		"description": "Skanna en QR-kod med telefonen eller välj din appbutik nedan.",
+		"iosDevices": "iPhone och iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Ladda ner Mezon från {{store}}",
+		"openStore": "Öppna {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

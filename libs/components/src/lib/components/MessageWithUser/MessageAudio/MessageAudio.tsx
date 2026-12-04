@@ -1,3 +1,4 @@
+import { getAudioFileExtension } from '@mezon/utils';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageAudioControl } from './MessageAudioControl';
@@ -52,7 +53,7 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(({ audioUrl,
 
 			const link = document.createElement('a');
 			link.href = blobUrl;
-			link.download = 'audio-file.mp3';
+			link.download = `audio-file.${getAudioFileExtension(blob.type, audioUrl)}`;
 			document.body.appendChild(link);
 			link.click();
 			link.remove();
