@@ -5,7 +5,19 @@ type SessionCredentials = Pick<ApiSession, 'token' | 'refresh_token'>;
 function tokenUserId(token: string | undefined): string | null {
 	if (!token) return null;
 	try {
-		const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+		const rawPayload = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+		const payload = JSON.parse(rawPayload);
+		if (typeof payload?.uid === 'number') {
+			if (Number.isSafeInteger(payload.uid)) return String(payload.uid);
+			if (!Number.isInteger(payload.uid)) return null;
+			// Gateway UIDs are int64 JSON numbers. Preserve their original digits so distinct
+			// accounts cannot compare equal after JavaScript rounds an unsafe integer.
+			// Match whole strings first so digits inside keys or string claims stay untouched.
+			const exactPayload = JSON.parse(
+				rawPayload.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (value) => (/^-?\d+$/.test(value) ? `"${value}"` : value))
+			);
+			return typeof exactPayload.uid === 'string' ? exactPayload.uid : null;
+		}
 		return typeof payload?.uid === 'string' && payload.uid.trim() ? payload.uid : null;
 	} catch {
 		return null;
