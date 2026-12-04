@@ -1,8 +1,8 @@
 'use client';
 import { accountActions, authActions, useAppDispatch } from '@mezon/store';
-import { Button, ButtonLoading, Input, PasswordInput } from '@mezon/ui';
+import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
-import { validateEmail, validatePassword } from '@mezon/utils';
+import { validateEmail } from '@mezon/utils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -14,7 +14,7 @@ interface SetEmailProps {
 	onClose?: () => void;
 }
 
-export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEmailProps) {
+export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 	const { t } = useTranslation('accountSetting');
 	const dispatch = useAppDispatch();
 	const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
@@ -24,14 +24,6 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 	const submittingRef = useRef(false);
 	const formFieldsRef = useRef<HTMLFieldSetElement>(null);
 
-	const translatePasswordError = useCallback(
-		(errorCode: string) => {
-			if (!errorCode) return '';
-			return t(`setPasswordAccount.error.${errorCode}`);
-		},
-		[t]
-	);
-
 	const translateEmailError = useCallback(
 		(errorCode: string) => {
 			if (!errorCode) return '';
@@ -40,12 +32,8 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 		[t]
 	);
 	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
-	const [confirmPassword, setConfirmPassword] = useState('');
 	const [errors, setErrors] = useState<{
 		email?: string;
-		password?: string;
-		confirmPassword?: string;
 	}>({});
 
 	useEffect(() => {
@@ -63,33 +51,6 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 			}));
 		},
 		[translateEmailError]
-	);
-
-	const handlePasswordChange = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const value = e.target.value;
-			setPassword(value);
-
-			setErrors((prev) => ({
-				...prev,
-				password: translatePasswordError(validatePassword(value)),
-				confirmPassword: confirmPassword && value !== confirmPassword ? t('setPasswordAccount.error.notEqual') : ''
-			}));
-		},
-		[confirmPassword, translatePasswordError, t]
-	);
-
-	const handleConfirmPasswordChange = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const value = e.target.value;
-			setConfirmPassword(value);
-
-			setErrors((prev) => ({
-				...prev,
-				confirmPassword: value !== password ? t('emailSetting.error.notEqual') : ''
-			}));
-		},
-		[password, t]
 	);
 
 	const handleSendOtp = useCallback(
@@ -125,8 +86,7 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 				const response = await dispatch(
 					accountActions.linkEmail({
 						data: {
-							email,
-							password
+							email
 						}
 					})
 				).unwrap();
@@ -144,7 +104,7 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 				setIsSubmitting(false);
 			}
 		},
-		[count, dispatch, email, errors.email, isLoading, password, t]
+		[count, dispatch, email, errors.email, isLoading, t]
 	);
 	const handleSetOTP = (e: string[]) => {
 		setOtp(e);
@@ -199,36 +159,15 @@ export default function SetEmail({ submitButtonText, isLoading, onClose }: SetEm
 								<OtpConfirm otp={otp} handleSetOTP={handleSetOTP} className="pr-[5px]" />
 							</div>
 						) : (
-							<>
-								<Input
-									id="new-email"
-									label={t('emailSetting.updateEmail.newEmail')}
-									value={email}
-									onChange={handleEmailChange}
-									className={`w-full px-3 py-2 rounded-md pr-10 border bg-theme-input text-theme-primary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 ${errors.email ? 'border-red-500 dark:border-red-400' : 'border-theme-primary'}`}
-									placeholder={'example@gmail.com'}
-									error={errors.email}
-								/>
-
-								<div className="space-y-2">
-									<PasswordInput
-										id="password"
-										label={t('setPasswordAccount.password')}
-										value={password}
-										onChange={handlePasswordChange}
-										error={errors.password}
-										className="p-1"
-									/>
-								</div>
-								<PasswordInput
-									id="confirmPassword"
-									label={t('setPasswordAccount.confirmPassword')}
-									value={confirmPassword}
-									onChange={handleConfirmPasswordChange}
-									error={errors.confirmPassword}
-									className="p-1"
-								/>
-							</>
+							<Input
+								id="new-email"
+								label={t('emailSetting.updateEmail.newEmail')}
+								value={email}
+								onChange={handleEmailChange}
+								className={`w-full px-3 py-2 rounded-md pr-10 border bg-theme-input text-theme-primary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 ${errors.email ? 'border-red-500 dark:border-red-400' : 'border-theme-primary'}`}
+								placeholder={'example@gmail.com'}
+								error={errors.email}
+							/>
 						)}
 					</fieldset>
 					<div className="p-6 flex gap-2 p-1">
