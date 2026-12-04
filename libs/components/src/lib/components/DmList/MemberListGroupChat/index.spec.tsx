@@ -43,6 +43,7 @@ type MockStoreState = {
 	};
 	decorations: {
 		frames: Record<string, number | undefined>;
+		pro?: Record<string, true>;
 	};
 	clans: { currentClanId: string };
 	groupMembers: MockMemberRow[];
@@ -51,7 +52,7 @@ type MockStoreState = {
 let mockStoreState: MockStoreState = {
 	account: {},
 	usersClan: { byClans: {} },
-	decorations: { frames: {} },
+	decorations: { frames: {}, pro: {} },
 	clans: { currentClanId: 'clan-1' },
 	groupMembers: []
 };
@@ -79,6 +80,9 @@ jest.mock(
 			if (accountProfile?.user?.id === userId) {
 				return Boolean(accountProfile.pro_plan || accountProfile.user?.pro_plan);
 			}
+			if (state.decorations?.pro?.[userId]) {
+				return true;
+			}
 			const byClans = state.usersClan?.byClans;
 			if (!byClans) return false;
 			const currentClanId = state.clans?.currentClanId;
@@ -94,6 +98,7 @@ jest.mock(
 		selectMemberByGroupId: (state: MockStoreState) => state.groupMembers,
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (state: MockStoreState, userId?: string) => (userId ? state.decorations?.frames?.[userId] : undefined),
+		selectUserDecorationPro: (state: MockStoreState, userId?: string) => Boolean(userId && state.decorations?.pro?.[userId]),
 		useAppSelector: (selector: (state: MockStoreState) => unknown) => selector(mockStoreState)
 	}),
 	{ virtual: true }
@@ -117,6 +122,11 @@ jest.mock(
 
 jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (key: string) => key })
+}));
+
+jest.mock('rc-tooltip', () => ({
+	__esModule: true,
+	default: ({ children }: { children: ReactNode }) => children
 }));
 
 jest.mock('react-redux', () => {
@@ -154,7 +164,7 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		mockStoreState = {
 			account: {},
 			usersClan: { byClans: {} },
-			decorations: { frames: {} },
+			decorations: { frames: {}, pro: {} },
 			clans: { currentClanId: 'clan-1' },
 			groupMembers: []
 		};
@@ -275,5 +285,59 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		);
 		expect(getFrameImages(hiddenPropRender)).toHaveLength(0);
 		hiddenPropRender.unmount();
+	});
+
+	it('renders the frame for a group DM member whose Pro status is only in decorations.pro', () => {
+		mockStoreState = {
+			account: {},
+			usersClan: { byClans: {} },
+			decorations: { frames: { [PEER_ID]: 5 }, pro: { [PEER_ID]: true } },
+			clans: { currentClanId: 'clan-1' },
+			groupMembers: [
+				{
+					id: PEER_ID,
+					user: {
+						id: PEER_ID,
+						username: 'alice',
+						display_name: 'Alice',
+						avatar_url: 'https://cdn/avt.png'
+					}
+				}
+			]
+		};
+
+		const r = create(<MemberListGroupChat directMessageId="dm-group-1" />);
+		const imgs = getFrameImages(r);
+		expect(imgs).toHaveLength(1);
+		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		r.unmount();
+	});
+
+	it('reads BaseMemberProfile Pro status from decorations.pro when isPro prop is omitted', () => {
+		mockStoreState.decorations = {
+			frames: { [PEER_ID]: 5 },
+			pro: { [PEER_ID]: true }
+		};
+
+		const rendered = create(
+			<BaseMemberProfile
+				id={PEER_ID}
+				user={
+					{
+						id: PEER_ID,
+						user: { id: PEER_ID, username: 'alice' }
+					} as never
+				}
+				avatar="https://cdn/avt.png"
+				username="Alice"
+				userMeta={{ online: true }}
+				onContextMenu={jest.fn()}
+				onClick={jest.fn()}
+			/>
+		);
+		const imgs = getFrameImages(rendered);
+		expect(imgs).toHaveLength(1);
+		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		rendered.unmount();
 	});
 });

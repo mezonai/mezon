@@ -61,6 +61,7 @@ const ListSearchForwardMessage = (props: ListSearchForwardMessageProps) => {
 							onToggle={onToggleDm}
 							typeChat={item.typeChat}
 							isFriend={item.isFriend}
+							userId={item.typeChat === ChannelType.CHANNEL_TYPE_DM ? item.id : undefined}
 						/>
 					) : (
 						<ItemChannel
@@ -97,10 +98,11 @@ type ItemDmProps = {
 	onToggle: (id: string, type: number, isFriend: boolean) => void;
 	typeChat?: number;
 	isFriend?: boolean;
+	userId?: string;
 };
 
 const ItemDm = memo((props: ItemDmProps) => {
-	const { id, name, avatar, searchText, checked, username, hiddenSubText, onToggle, typeChat, isFriend } = props;
+	const { id, name, avatar, searchText, checked, username, hiddenSubText, onToggle, typeChat, isFriend, userId } = props;
 
 	const handleToggle = useCallback(() => {
 		onToggle(id, typeChat || 0, Boolean(isFriend));
@@ -118,6 +120,7 @@ const ItemDm = memo((props: ItemDmProps) => {
 					wrapSuggestItemStyle="gap-x-1"
 					subTextStyle="text-[13px]"
 					emojiId=""
+					userId={userId}
 				/>
 			</div>
 			<Checkbox className="w-4 h-4 focus:ring-transparent" id={`checkbox-item-${id}`} checked={checked} onChange={handleToggle} />

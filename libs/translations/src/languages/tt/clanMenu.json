@@ -1,87 +1,87 @@
 {
-    "menu": {
-        "watchMenu": {
-            "title": "",
-            "markAsRead": "Укылган дип билгеләү",
-            "browseChannels": "Каналларны карау"
-        },
-        "organizationMenu": {
-            "title": "",
-            "createChannel": "Канал булдыру",
-            "createCategory": "Төркемчә булдыру",
-            "createEvent": "Вакыйга булдыру"
-        },
-        "optionsMenu": {
-            "title": "",
-            "editServerProfile": "Клан профилен үзгәртү",
-            "showAllChannels": "Барлык каналларны күрсәтү",
-            "hideMutedChannels": "Тындырылган каналларны яшерү",
-            "allowDirectMessage": "Туры хәбәрләргә рөхсәт итү",
-            "allowMessageRequest": "Аралашу соравына рөхсәт итү",
-            "reportServer": "Кланга шикаять итү",
-            "leaveServer": "Кланны ташлап чыгу",
-            "deleteClan": "Кланны бетерү",
-            "auditLog": "Аудит журналы"
-        },
-        "optionShowEmptyCategories": {
-            "title": "Буш төркемчәләрне күрсәтү",
-            "show": "Күрсәтү",
-            "hide": "Яшерү"
-        },
-        "devMode": {
-            "title": "Эшкәртү режимы",
-            "copyServerID": "Клан идентификаторын күчерү",
-            "serverIDCopied": "Клан идентификаторы күчерелде"
-        }
-    },
-    "actions": {
-        "boot": "Бут",
-        "invite": "Чакыру",
-        "notifications": "Белдермәләр",
-        "settings": "Көйләнмәләр"
-    },
-    "info": {
-        "online": "Онлайн",
-        "members": "Катнашучылар"
-    },
-    "common": {
-        "search": "Эзләү",
-        "community": "Җәмгыять",
-        "searchMembers": "Катнашучыларны эзләү"
-    },
-    "modalPanel": {
-        "createCategory": "Төркемчә булдыру",
-        "markAsRead": "Укылган дип билгеләү",
-        "processing": "Эшкәртү...",
-        "invitePeople": "Кешеләрне чакыру",
-        "clanSettings": "Клан көйләнмәләре",
-        "clanBenefits": "Pro планын кабызу",
-        "clanIsPro": "Сезнең клан хәзер Pro!",
-        "notificationSettings": "Белдермә көйләнмәләре",
-        "showEmptyCategories": "Буш төркемчәләрне күрсәтү",
-        "leaveClan": "Кланны ташлап чыгу"
-    },
-    "proPlanConfirm": {
-        "title": "Clan Pro сатып алуны раслау",
-        "message": "{{clanName}} өчен Clan Pro планын елына {{price}} токенга кабызыргамы?",
-        "yourClan": "кланыгыз",
-        "confirmButton": "Сатып алуны раслау",
-        "processing": "Сатып алу эшкәртелә…",
-        "purchaseUnavailable": "Алучы кулланучы ID көйләнмәгәнче сатып алу мөмкин түгел.",
-        "purchaseSubmitted": "Clan Pro түләве җибәрелде.",
-        "couponTitle": "Clan Pro купонын раслау",
-        "couponMessage": "Бу купон белән {{clanName}} өчен Clan Pro кабызырга телисезме?",
-        "couponConfirmButton": "Clan Pro кабызу",
-        "couponProcessing": "Купон кулланыла…",
-        "couponApplied": "Купон уңышлы кулланылды.",
-        "couponFailed": "Бу купонны кулланып булмады.",
-        "couponNotFound": "Бу купон табылмады.",
-        "couponExpiredOrWrongPlan": "Бу купонның вакыты чыккан яки ул бу план өчен яраксыз.",
-        "couponAlreadyUsed": "Бу купон инде кулланылган.",
-        "couponNotClanOwner": "Бу купонны бары тик клан хуҗасы гына куллана ала.",
-        "userCouponTitle": "User Pro купонын раслау",
-        "userCouponMessage": "Бу купон белән {{userName}} өчен User Pro кабызырга телисезме?",
-        "userCouponConfirmButton": "User Pro кабызу",
-        "yourAccount": "аккаунтыгыз"
-    }
+	"menu": {
+		"watchMenu": {
+			"title": "",
+			"markAsRead": "Укылган дип билгеләү",
+			"browseChannels": "Каналларны карау"
+		},
+		"organizationMenu": {
+			"title": "",
+			"createChannel": "Канал булдыру",
+			"createCategory": "Төркемчә булдыру",
+			"createEvent": "Вакыйга булдыру"
+		},
+		"optionsMenu": {
+			"title": "",
+			"editServerProfile": "Клан профилен үзгәртү",
+			"showAllChannels": "Барлык каналларны күрсәтү",
+			"hideMutedChannels": "Тындырылган каналларны яшерү",
+			"allowDirectMessage": "Туры хәбәрләргә рөхсәт итү",
+			"allowMessageRequest": "Аралашу соравына рөхсәт итү",
+			"reportServer": "Кланга шикаять итү",
+			"leaveServer": "Кланны ташлап чыгу",
+			"deleteClan": "Кланны бетерү",
+			"auditLog": "Аудит журналы"
+		},
+		"optionShowEmptyCategories": {
+			"title": "Буш төркемчәләрне күрсәтү",
+			"show": "Күрсәтү",
+			"hide": "Яшерү"
+		},
+		"devMode": {
+			"title": "Эшкәртү режимы",
+			"copyServerID": "Клан идентификаторын күчерү",
+			"serverIDCopied": "Клан идентификаторы күчерелде"
+		}
+	},
+	"actions": {
+		"boot": "Бут",
+		"invite": "Чакыру",
+		"notifications": "Белдермәләр",
+		"settings": "Көйләнмәләр"
+	},
+	"info": {
+		"online": "Онлайн",
+		"members": "Катнашучылар"
+	},
+	"common": {
+		"search": "Эзләү",
+		"community": "Җәмгыять",
+		"searchMembers": "Катнашучыларны эзләү"
+	},
+	"modalPanel": {
+		"createCategory": "Төркемчә булдыру",
+		"markAsRead": "Укылган дип билгеләү",
+		"processing": "Эшкәртү...",
+		"invitePeople": "Кешеләрне чакыру",
+		"clanSettings": "Клан көйләнмәләре",
+		"clanBenefits": "Pro планын кабызу",
+		"clanIsPro": "Сезнең клан хәзер Pro!",
+		"notificationSettings": "Белдермә көйләнмәләре",
+		"showEmptyCategories": "Буш төркемчәләрне күрсәтү",
+		"leaveClan": "Кланны ташлап чыгу"
+	},
+	"proPlanConfirm": {
+		"title": "Clan Pro сатып алуны раслау",
+		"message": "{{clanName}} өчен Clan Pro планын елына {{price}} токенга кабызыргамы?",
+		"yourClan": "сезнең клан",
+		"confirmButton": "Сатып алуны раслау",
+		"processing": "Сатып алу эшкәртелә…",
+		"purchaseUnavailable": "Акча алучының кулланучы IDсы көйләнгәнче сатып алып булмый.",
+		"purchaseSubmitted": "Clan Pro өчен түләү җибәрелде.",
+		"couponTitle": "Clan Pro купонын раслау",
+		"couponMessage": "Бу купон белән {{clanName}} өчен Clan Pro планын кабызырга телисезме?",
+		"couponConfirmButton": "Clan Pro кабызу",
+		"couponProcessing": "Купон кулланыла…",
+		"couponApplied": "Купон уңышлы кулланылды.",
+		"couponFailed": "Бу купонны кулланып булмады.",
+		"couponNotFound": "Бу купон табылмады.",
+		"couponExpiredOrWrongPlan": "Бу купонның вакыты чыккан яки ул бу план өчен яраксыз.",
+		"couponAlreadyUsed": "Бу купон инде кулланылган.",
+		"couponNotClanOwner": "Бу купонны клан хуҗасы гына куллана ала.",
+		"userCouponTitle": "User Pro купонын раслау",
+		"userCouponMessage": "Бу купон белән {{userName}} өчен User Pro планын кабызырга телисезме?",
+		"userCouponConfirmButton": "User Pro кабызу",
+		"yourAccount": "сезнең хисап язмасы"
+	}
 }

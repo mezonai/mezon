@@ -18,8 +18,8 @@ import {
 	getNameForPrioritize
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
-import type { RefObject } from 'react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import ModalUserProfile from '../ModalUserProfile';
@@ -155,11 +155,26 @@ const MentionUser = ({
 		[checkAnonymous, mode, onCloseTooltip, openProfileItem, showProfileUser]
 	);
 
+	const renderPerLine = (render: (line: string) => ReactNode) =>
+		`${displayToken?.display ?? ''}`.split('\n').map((line, index) => (
+			<Fragment key={index}>
+				{index > 0 && '\n'}
+				{line && render(line)}
+			</Fragment>
+		));
+
 	return (
 		<>
-			{displayToken?.type === MentionType.ROLE_EXIST && (
-				<span className="font-medium px-[0.1rem] rounded-sm color-mention-everyone-hover bg-mention-everyone-hover bg-mention-everyone color-mention-everyone   ">{`${displayToken.display}`}</span>
-			)}
+			{displayToken?.type === MentionType.ROLE_EXIST &&
+				renderPerLine((line) => (
+					<span
+						data-entity-type="MessageEntityMentionRole"
+						data-user-id={tagRoleId}
+						className="font-medium px-[0.1rem] rounded-sm color-mention-everyone-hover bg-mention-everyone-hover bg-mention-everyone color-mention-everyone   "
+					>
+						{line}
+					</span>
+				))}
 			{displayToken?.type === MentionType.HERE && (
 				<span
 					className={`font-medium px-0.1 rounded-sm cursor-text whitespace-nowrap bg-mention color-mention   ${isJumMessageEnabled ? 'hover-mention underline decoration-1' : 'hover:none'}`}
@@ -167,19 +182,20 @@ const MentionUser = ({
 					{displayToken.display}
 				</span>
 			)}
-			{displayToken?.type === MentionType.USER_EXIST && (
-				<a
-					contentEditable="false"
-					data-entity-type="MessageEntityMentionName"
-					data-user-id={tagUserId}
-					onMouseDown={!isJumMessageEnabled || isTokenClickAble ? (e) => handleOpenShortUser(e) : () => {}}
-					className={`no-underline select-all cursor-pointer outline-none font-medium px-0.1 rounded-sm whitespace-nowrap bg-mention color-mention hover-mention   ${isJumMessageEnabled ? '' : 'hover:none'}`}
-					suppressContentEditableWarning={true}
-					data-e2e={generateE2eId('chat.channel_message.mention_user')}
-				>
-					{displayToken.display}
-				</a>
-			)}
+			{displayToken?.type === MentionType.USER_EXIST &&
+				renderPerLine((line) => (
+					<a
+						contentEditable="false"
+						data-entity-type="MessageEntityMentionName"
+						data-user-id={tagUserId}
+						onMouseDown={!isJumMessageEnabled || isTokenClickAble ? (e) => handleOpenShortUser(e) : () => {}}
+						className={`no-underline select-all cursor-pointer outline-none font-medium px-0.1 rounded-sm whitespace-nowrap bg-mention color-mention hover-mention   ${isJumMessageEnabled ? '' : 'hover:none'}`}
+						suppressContentEditableWarning={true}
+						data-e2e={generateE2eId('chat.channel_message.mention_user')}
+					>
+						{line}
+					</a>
+				))}
 		</>
 	);
 };

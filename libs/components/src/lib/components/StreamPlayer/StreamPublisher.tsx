@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { VoiceChannelUsers } from '../MezonSfuVoiceChannel/PreJoinVoiceChannel/VoiceChannelUsers/VoiceChannelUsers';
+import { UserAvatarFrame } from '../ProfileBadges';
 
 export type StreamPublisherInfo = { userId: string; name: string; avatar: string };
 
@@ -29,14 +30,16 @@ export function StreamPublisherAvatar({
 	classNameText: string;
 }) {
 	return (
-		<AvatarImage
-			alt={publisher.name}
-			username={publisher.name}
-			className={className}
-			classNameText={classNameText}
-			srcImgProxy={publisher.avatar ? createImgproxyUrl(publisher.avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined}
-			src={publisher.avatar}
-		/>
+		<UserAvatarFrame userId={publisher.userId}>
+			<AvatarImage
+				alt={publisher.name}
+				username={publisher.name}
+				className={className}
+				classNameText={classNameText}
+				srcImgProxy={publisher.avatar ? createImgproxyUrl(publisher.avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined}
+				src={publisher.avatar}
+			/>
+		</UserAvatarFrame>
 	);
 }
 

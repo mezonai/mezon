@@ -25,6 +25,7 @@ import type { ChannelMetaEntity } from '../channels/channelmeta.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
 import { channelsActions } from '../channels/channels.slice';
 import { joinClan, listChannelBadgeCount } from '../clans/clans.slice';
+import { fetchUnknownUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { MessagesEntity } from '../messages/messages.slice';
@@ -147,6 +148,15 @@ export const updateDMSetting = createAsyncThunk<SavedDMSetting | undefined, ApiU
 	}
 );
 
+const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state: RootState, direct?: DirectEntity) => {
+	if (!direct || direct.type !== ChannelType.CHANNEL_TYPE_DM || direct.id !== selectDmGroupCurrentId(state)) return;
+	const ownId = selectAllAccount(state)?.user?.id;
+	const peerIds = (direct.user_ids ?? []).filter((id) => id && id !== ownId);
+	if (peerIds.length) {
+		dispatch(fetchUnknownUserDecorations(peerIds));
+	}
+};
+
 export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', async ({ directId }: { directId: string }, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -157,7 +167,9 @@ export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', as
 			mezon
 		});
 
-		return mapDmGroupToEntity(response);
+		const direct = mapDmGroupToEntity(response);
+		fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
+		return direct;
 	} catch (error) {
 		captureSentryError(error, 'direct/fetchDirectDetail');
 		return thunkAPI.rejectWithValue(error);
@@ -348,11 +360,17 @@ export const fetchDirectMessage = createAsyncThunk(
 
 			const existingEntities = selectAllDirectMessages(state);
 			const userProfile = selectAllAccount(state)?.user;
+			const openDmId = selectDmGroupCurrentId(state);
+			const openDmPeerKnown = Boolean(openDmId && selectDirectById(state, openDmId)?.user_ids?.some((id) => id && id !== userProfile?.id));
 
 			const channels = processDmChannels(response.channeldesc, existingEntities, userProfile, thunkAPI);
 
 			thunkAPI.dispatch(directActions.setDirectMetaEntities(channels));
 			thunkAPI.dispatch(directActions.setAll(channels));
+			if (openDmId && !openDmPeerKnown) {
+				const loadedState = thunkAPI.getState() as RootState;
+				fetchOpenDmPeerDecoration(thunkAPI.dispatch, loadedState, selectDirectById(loadedState, selectDmGroupCurrentId(loadedState)));
+			}
 
 			if (!checkJoinDM) {
 				try {
@@ -552,6 +570,8 @@ export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload
 			if (directMessageId !== '') {
 				thunkAPI.dispatch(directActions.setDmGroupCurrentId(directMessageId));
 				thunkAPI.dispatch(directActions.setDmGroupCurrentType(type ?? ChannelType.CHANNEL_TYPE_DM));
+				const openedState = thunkAPI.getState() as RootState;
+				fetchOpenDmPeerDecoration(thunkAPI.dispatch, openedState, selectDirectById(openedState, directMessageId));
 				thunkAPI.dispatch(cdnSignatureActions.fetchCdnSignature({ channelId: directMessageId }));
 				thunkAPI.dispatch(
 					messagesActions.fetchMessages({
