@@ -148,7 +148,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			const response = await createDirectMessageWithUser(userId, display_name, username, avatar);
 			if (response?.channel_id) {
 				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
-				sendInviteMessage(
+				await sendInviteMessage(
 					`Funds Transferred: ${formatMoney(tokenValue)}₫ | ${note}`,
 					response.channel_id,
 					channelMode,

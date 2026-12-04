@@ -6,6 +6,7 @@ import { safeJSONParse } from 'mezon-js';
 import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
 import { selectAllAccount } from '../account/account.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
 import { EErrorType, toastActions } from '../toasts';
@@ -97,11 +98,15 @@ const hydrateWalletCredentials = createAsyncThunk('wallet/hydrateWalletCredentia
 	};
 });
 
-const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt: string; userId?: string }, thunkAPI) => {
+const fetchZkProofs = createAsyncThunk<
+	{ response: IZkProof; ephemeralKeyPair: IEphemeralKeyPair; userId: string },
+	{ jwt: string; userId?: string },
+	ThunkConfigWithError
+>('wallet/fetchZkProofs', async (req, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.zkClient || !mezon.mmnClient) {
-			return thunkAPI.rejectWithValue('ZkClient or MmnClient not initialized');
+			return thunkAPI.rejectWithValue('ZkClient or MmnClient not initialized', { error: { toast: false } });
 		}
 		const ephemeralKeyPair = await mezon.mmnClient.generateEphemeralKeyPair();
 		const store = thunkAPI.getState() as RootState;
@@ -135,7 +140,9 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 				})
 			);
 		}
-		return thunkAPI.rejectWithValue(error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred'));
+		return thunkAPI.rejectWithValue(error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred'), {
+			error: { toast: false }
+		});
 	}
 });
 
