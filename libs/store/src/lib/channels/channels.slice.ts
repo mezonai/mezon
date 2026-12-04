@@ -8,16 +8,7 @@ import type {
 	IChannel,
 	LoadingStatus
 } from '@mezon/utils';
-import {
-	MAX_RECENT_CHANNELS,
-	ModeResponsive,
-	ThreadStatus,
-	TypeCheck,
-	checkIsThread,
-	isDmOrGroupChannelType,
-	isRealClanId,
-	mapChannelToAppEntity
-} from '@mezon/utils';
+import { ModeResponsive, ThreadStatus, TypeCheck, checkIsThread, isDmOrGroupChannelType, isRealClanId, mapChannelToAppEntity } from '@mezon/utils';
 import type { Dispatch, EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
@@ -139,7 +130,6 @@ export interface ChannelsState {
 	error?: string | null;
 	scrollPosition: Record<string, { messageId?: string; offset?: number }>;
 	showScrollDownButton: Record<string, boolean>;
-	recentChannels: Array<{ clanId: string; channelId: string }>;
 }
 
 const channelsAdapter = createEntityAdapter<ChannelsEntity>();
@@ -1114,8 +1104,7 @@ export const initialChannelsState: ChannelsState = {
 	socketStatus: 'not loaded',
 	scrollPosition: {},
 	error: null,
-	showScrollDownButton: {},
-	recentChannels: []
+	showScrollDownButton: {}
 };
 
 export const channelsSlice = createSlice({
@@ -1378,16 +1367,6 @@ export const channelsSlice = createSlice({
 
 		setPreviousChannels: (state: ChannelsState, action: PayloadAction<{ clanId: string; channelId: string }>) => {
 			const { clanId, channelId } = action.payload;
-			const channelType = state.byClans[clanId]?.entities.entities[channelId]?.type;
-			if (
-				channelId &&
-				(!isRealClanId(clanId) || channelType === ChannelType.CHANNEL_TYPE_CHANNEL || channelType === ChannelType.CHANNEL_TYPE_THREAD)
-			) {
-				state.recentChannels = [{ clanId, channelId }, ...state.recentChannels.filter((item) => item.channelId !== channelId)].slice(
-					0,
-					MAX_RECENT_CHANNELS
-				);
-			}
 			if (!state.byClans[clanId]) return;
 
 			state.byClans[clanId].previousChannels = [{ clanId, channelId }, ...(state.byClans[clanId].previousChannels || []).slice(0, 4)];
@@ -1395,7 +1374,6 @@ export const channelsSlice = createSlice({
 
 		removePreviousChannel: (state: ChannelsState, action: PayloadAction<{ clanId: string; channelId: string }>) => {
 			const { clanId, channelId } = action.payload;
-			state.recentChannels = state.recentChannels.filter((item) => item.channelId !== channelId);
 			if (!state.byClans[clanId]?.previousChannels) return;
 
 			state.byClans[clanId].previousChannels = state.byClans[clanId].previousChannels.filter(
@@ -1631,13 +1609,6 @@ export const channelsSlice = createSlice({
 		}
 	},
 	extraReducers: (builder) => {
-		builder
-			.addCase('auth/setLogout', (state: ChannelsState) => {
-				state.recentChannels = [];
-			})
-			.addCase('auth/resetSession', (state: ChannelsState) => {
-				state.recentChannels = [];
-			});
 		builder.addCase(applyChannelArchiveState.pending, (state, action) => {
 			const { clanId, channelId, isArchive } = action.meta.arg;
 			const clan = (state.byClans[clanId] ??= getInitialClanState());
@@ -1962,8 +1933,6 @@ export const selectFavoriteChannelsByClanId = (state: RootState, clanId: string)
 
 export const selectChannelFetchSuccessByClanId = (state: RootState, clanId: string) =>
 	state[CHANNELS_FEATURE_KEY].byClans[clanId]?.fetchChannelSuccess ?? false;
-
-export const selectRecentChannels = (state: RootState) => state[CHANNELS_FEATURE_KEY].recentChannels;
 
 export const selectPreviousChannels = createSelector(
 	[getChannelsState, (state: RootState) => state.clans.currentClanId as string],
