@@ -110,7 +110,12 @@ describe('MezonContext ws_url and host allowlist', () => {
 });
 
 describe('logOutMezon', () => {
-	const session = { token: 'jwt-token', refresh_token: 'refresh-token', session_id: 'session-123' };
+	const jwt = (expiresInS: number) =>
+		`header.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expiresInS })).toString('base64url')}.signature`;
+	const freshToken = jwt(600);
+	const expiredToken = jwt(-600);
+	const refreshToken = jwt(30 * 24 * 60 * 60);
+	let session: { token: string; refresh_token?: string; session_id: string };
 	let calls: string[];
 	let sessionLogout: jest.Mock<(...args: unknown[]) => Promise<boolean>>;
 	let disconnect: jest.Mock<(fireDisconnectEvent?: boolean) => void>;
@@ -129,6 +134,7 @@ describe('logOutMezon', () => {
 	};
 
 	beforeEach(() => {
+		session = { token: freshToken, refresh_token: refreshToken, session_id: 'session-123' };
 		calls = [];
 		sessionLogout = jest.fn(async () => {
 			calls.push('sessionLogout');
@@ -150,10 +156,29 @@ describe('logOutMezon', () => {
 
 		await mezon.logOutMezon('user', 'desktop');
 
-		expect(sessionLogout).toHaveBeenCalledWith(session, 'jwt-token', 'refresh-token', 'user', 'desktop');
+		expect(sessionLogout).toHaveBeenCalledWith(session, freshToken, refreshToken, 'user', 'desktop');
 		expect(calls).toEqual(['sessionLogout', 'disconnect:false']);
 		expect(mezon.sessionRef.current).toBeNull();
 		expect(socketState.status).toBe('disconnected');
+	});
+
+	it('leaves an expired JWT out so the server still revokes the refresh token and removes the push token', async () => {
+		session.token = expiredToken;
+		const mezon = renderMezon();
+
+		await mezon.logOutMezon('user', 'desktop');
+
+		expect(sessionLogout).toHaveBeenCalledWith(session, '', refreshToken, 'user', 'desktop');
+	});
+
+	it('keeps an expired JWT when there is no refresh token, since both empty would revoke every session', async () => {
+		session.token = expiredToken;
+		session.refresh_token = undefined;
+		const mezon = renderMezon();
+
+		await mezon.logOutMezon('user', 'desktop');
+
+		expect(sessionLogout).toHaveBeenCalledWith(session, expiredToken, '', 'user', 'desktop');
 	});
 
 	it('skips the server logout without a session but still closes the socket', async () => {

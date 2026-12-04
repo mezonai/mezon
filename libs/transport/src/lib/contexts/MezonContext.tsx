@@ -958,8 +958,10 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			if (client && session?.token) {
+				const refreshToken = session.refresh_token || '';
+				const token = refreshToken && isJwtExpired(session.token) ? '' : session.token;
 				await Promise.race([
-					client.sessionLogout(session, session.token, session.refresh_token || '', device_id || '', platform || ''),
+					client.sessionLogout(session, token, refreshToken, device_id || '', platform || ''),
 					new Promise((_, reject) => {
 						timer = setTimeout(() => reject(new Error('sessionLogout timed out')), LOGOUT_TIMEOUT_MS);
 					})
