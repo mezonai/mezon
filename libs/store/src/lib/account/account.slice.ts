@@ -267,14 +267,14 @@ export const accountSlice = createSlice({
 		setAccount(state, action) {
 			state.account = action.payload;
 		},
-		turnOffAnonymous(state, action: PayloadAction<{ id: string; topic: boolean }>) {
-			const { id, topic } = action.payload;
-			if (state.anonymousMode?.[id]) {
-				const next = { ...state.anonymousMode };
-				delete next[id];
-				state.anonymousMode = next;
+		turnOffAnonymous(state, action: PayloadAction<({ id: string } | { channelIds: string[] }) & { topic: boolean }>) {
+			const channelIds = 'channelIds' in action.payload ? action.payload.channelIds : [action.payload.id];
+			for (const channelId of channelIds) {
+				if (state.anonymousMode?.[channelId]) {
+					delete state.anonymousMode[channelId];
+				}
 			}
-			if (topic) {
+			if (action.payload.topic) {
 				state.topicAnonymousMode = false;
 			}
 		},

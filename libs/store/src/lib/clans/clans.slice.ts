@@ -315,7 +315,14 @@ export const applyClanUpdatedEvent = createAsyncThunk<void, ClanUpdatedEvent>(
 		dispatch(clansActions.update({ dataUpdate: event }));
 
 		if (event.prevent_anonymous) {
-			dispatch(accountActions.turnOffAnonymous({ id: event.clan_id, topic: state.clans.currentClanId === event.clan_id }));
+			const clanChannels = state.channels?.byClans[event.clan_id];
+			const channelIds = Object.keys(state.account?.anonymousMode ?? {}).filter(
+				(channelId) =>
+					clanChannels?.entities.entities[channelId] ||
+					clanChannels?.currentChannelId === channelId ||
+					state.listchannelbyusers?.entities[channelId]?.clan_id === event.clan_id
+			);
+			dispatch(accountActions.turnOffAnonymous({ channelIds, topic: state.clans.currentClanId === event.clan_id }));
 		}
 	}
 );
