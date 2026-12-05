@@ -34,7 +34,7 @@ export interface AuthState {
 export interface ISession {
 	readonly created: boolean;
 	token: string;
-	readonly created_at: number;
+	readonly created_at?: number;
 	expires_at?: number;
 	refresh_expires_at?: number;
 	refresh_token: string;
