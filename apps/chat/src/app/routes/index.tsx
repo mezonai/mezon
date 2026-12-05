@@ -1,6 +1,6 @@
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo } from 'react';
 import type { LoaderFunctionArgs } from 'react-router-dom';
-import { Navigate, Outlet, RouterProvider, createBrowserRouter, useNavigation } from 'react-router-dom';
+import { Navigate, RouterProvider, createBrowserRouter, useNavigation } from 'react-router-dom';
 
 import type { CustomLoaderFunction } from '../loaders/appLoader';
 import { appLoader, shouldRevalidateApp } from '../loaders/appLoader';
@@ -34,13 +34,11 @@ import { externalLoader } from '../loaders/externalLoader';
 const AppLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/AppLayout'));
 const GuessLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/GuessLayout'));
 const MainLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/MainLayout'));
-const CanvasLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/CanvasLayout'));
 const ChannelLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/ChannelLayout'));
 const ClanLayout = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/ClanLayout'));
 const ClanIndex = lazy(() => import(/* webpackChunkName: "clan-index" */ '../pages/clan/ClanIndex'));
 const ChannelIndex = lazy(() => import(/* webpackChunkName: "channel-index" */ '../pages/channel/ChannelIndex'));
 const DirectMessageIndex = lazy(() => import(/* webpackChunkName: "dm-index" */ '../pages/directMessage/DirectMessageIndex'));
-const ChannelAppLayoutMobile = lazy(() => import(/* webpackChunkName: "layouts" */ '../layouts/ChannelAppLayoutMobile'));
 const PreJoinCalling = lazy(() => import(/* webpackChunkName: "ui-components" */ '../pages/meeting'));
 const MeetPage = lazy(() => import(/* webpackChunkName: "meet-page" */ '../pages/meet'));
 const ChannelMain = lazy(() => import(/* webpackChunkName: "channel-pages" */ '../pages/channel'));
@@ -407,57 +405,6 @@ export const Routes = memo(() => {
 																element: (
 																	<Suspense fallback={<SuspenseFallback />}>
 																		<DirectMessage />
-																	</Suspense>
-																)
-															}
-														]
-													}
-												]
-											},
-											{
-												path: 'canvas-mobile',
-												element: <Outlet />,
-												children: [
-													{
-														path: ':clanId',
-														shouldRevalidate: shouldRevalidateServer,
-														element: <Outlet />,
-														children: [
-															{
-																path: ':channelId',
-																shouldRevalidate: shouldRevalidateChannel,
-																element: <Outlet />,
-																children: [
-																	{
-																		path: ':canvasId',
-																		shouldRevalidate: shouldRevalidateCanvas,
-																		element: (
-																			<Suspense fallback={<SuspenseFallback />}>
-																				<CanvasLayout />
-																			</Suspense>
-																		)
-																	}
-																]
-															}
-														]
-													}
-												]
-											},
-											{
-												path: 'apps-mobile',
-												element: <Outlet />,
-												children: [
-													{
-														path: ':clanId',
-														shouldRevalidate: shouldRevalidateServer,
-														element: <Outlet />,
-														children: [
-															{
-																path: ':channelId',
-																shouldRevalidate: shouldRevalidateChannel,
-																element: (
-																	<Suspense fallback={<SuspenseFallback />}>
-																		<ChannelAppLayoutMobile />
 																	</Suspense>
 																)
 															}
