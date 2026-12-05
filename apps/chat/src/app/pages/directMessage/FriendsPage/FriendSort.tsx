@@ -95,7 +95,9 @@ const FriendSort = ({ value, onChange }: FriendSortProps) => {
 				className="flex flex-col gap-1"
 			>
 				<SortOptionRow optionValue="recent" label={t('sort.recent')} selected={value === 'recent'} onSelect={handleSelect} />
+				<SortOptionRow optionValue="least" label={t('sort.least')} selected={value === 'least'} onSelect={handleSelect} />
 				<SortOptionRow optionValue="name" label={t('sort.name')} selected={value === 'name'} onSelect={handleSelect} />
+				<SortOptionRow optionValue="name-desc" label={t('sort.nameDescending')} selected={value === 'name-desc'} onSelect={handleSelect} />
 			</div>
 		),
 		[handleRadioGroupFocus, handleRadioGroupKeyDown, handleSelect, t, value]
