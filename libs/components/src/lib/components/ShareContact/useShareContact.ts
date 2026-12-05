@@ -9,10 +9,11 @@ import {
 	selectAllFriends,
 	selectBlockedUsers,
 	selectClansEntities,
+	selectRecentChannels,
 	toastActions,
 	useAppDispatch
 } from '@mezon/store';
-import { SHARE_CONTACT_KEY, TypeMessage } from '@mezon/utils';
+import { SHARE_CONTACT_KEY, TypeMessage, pickRecentSuggestions } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -25,6 +26,7 @@ export type ShareItem = {
 	avatarUser: string;
 	displayName: string;
 	type: ShareItemType;
+	userId?: string;
 	channelId?: string;
 	clanId?: string;
 	clanName?: string;
@@ -76,39 +78,53 @@ export const useShareContact = ({ contactUser, t }: UseShareContactProps) => {
 	const allDirectMessages = useSelector(selectAllDirectMessages);
 	const allChannels = useSelector(selectAllChannelsByUser);
 	const clansEntities = useSelector(selectClansEntities);
+	const recentChannels = useSelector(selectRecentChannels);
 
 	const blockedUserIds = useMemo(() => new Set(blockedUsers.map((b) => b?.user?.id)), [blockedUsers]);
 
 	const shareItemsList: ShareItem[] = useMemo(() => {
 		const contactUserId = contactUser?.user?.id;
-		const currentUserId = currentUser?.user?.id;
+
+		const activeDirectMessages = allDirectMessages.filter((dm) => {
+			if (dm.active !== 1) return false;
+			if (dm.type === ChannelType.CHANNEL_TYPE_DM) {
+				return !dm.user_ids?.includes(contactUserId as string) && !blockedUserIds.has(dm.user_ids?.[0]);
+			}
+			return true;
+		});
+		const dmUserIds = new Set(activeDirectMessages.filter((dm) => dm.type === ChannelType.CHANNEL_TYPE_DM).map((dm) => dm.user_ids?.[0]));
 
 		const friendItems = allFriends
-			.filter((f) => f.state === EStateFriend.FRIEND && f?.user?.id !== contactUserId && !blockedUserIds.has(f?.user?.id))
+			.filter(
+				(f) =>
+					f.state === EStateFriend.FRIEND &&
+					f?.user?.id !== contactUserId &&
+					!blockedUserIds.has(f?.user?.id) &&
+					!dmUserIds.has(f?.user?.id)
+			)
 			.map((f) => ({
 				id: f?.user?.id ?? '',
 				name: f?.user?.username ?? '',
 				avatarUser: f?.user?.avatar_url ?? '',
 				displayName: f?.user?.display_name ?? f?.user?.username ?? '',
-				type: 'friend' as const
+				type: 'friend' as const,
+				userId: f?.user?.id
 			}));
 
-		const dmGroupItems = allDirectMessages
-			.filter((dm) => {
-				if (dm.active !== 1) return false;
-				if (dm.type === ChannelType.CHANNEL_TYPE_DM) {
-					return !dm.user_ids?.includes(contactUserId as string) && dm.user_ids?.includes(currentUserId as string);
-				}
-				return true;
-			})
-			.map((dm) => ({
-				id: dm.id,
-				name: dm.channel_label || dm.usernames?.join(', ') || '',
-				avatarUser: dm.channel_avatar || dm.avatars?.[0] || '',
-				displayName: dm.channel_label || dm.display_names?.join(', ') || '',
-				type: (dm.type === ChannelType.CHANNEL_TYPE_GROUP ? 'group' : 'dm') as ShareItemType,
-				channelId: dm.id
-			}));
+		const dmGroupItems = activeDirectMessages
+			.sort((a, b) => (b.last_sent_message?.timestamp_seconds || 0) - (a.last_sent_message?.timestamp_seconds || 0))
+			.map((dm) => {
+				const isDirect = dm.type === ChannelType.CHANNEL_TYPE_DM;
+				return {
+					id: dm.id,
+					name: (isDirect ? dm.usernames?.[0] : dm.channel_label || dm.usernames?.join(', ')) || '',
+					avatarUser: (isDirect ? dm.avatars?.[0] : dm.channel_avatar) || '',
+					displayName: dm.channel_label || dm.display_names?.join(', ') || '',
+					type: (dm.type === ChannelType.CHANNEL_TYPE_GROUP ? 'group' : 'dm') as ShareItemType,
+					userId: isDirect ? dm.user_ids?.[0] : undefined,
+					channelId: dm.id
+				};
+			});
 
 		const channelItems = allChannels
 			.filter((ch) => ch.type === ChannelType.CHANNEL_TYPE_CHANNEL || ch.type === ChannelType.CHANNEL_TYPE_THREAD)
@@ -126,7 +142,18 @@ export const useShareContact = ({ contactUser, t }: UseShareContactProps) => {
 			}));
 
 		return [...friendItems, ...dmGroupItems, ...channelItems];
-	}, [allFriends, allDirectMessages, allChannels, contactUser, currentUser, blockedUserIds, clansEntities]);
+	}, [allFriends, allDirectMessages, allChannels, contactUser, blockedUserIds, clansEntities]);
+
+	const suggestedItems = useMemo(
+		() =>
+			pickRecentSuggestions(
+				recentChannels.map((item) => item.channelId),
+				shareItemsList,
+				(item) => item.id,
+				[...shareItemsList.filter((item) => item.type === 'dm' || item.type === 'group'), ...shareItemsList]
+			),
+		[shareItemsList, recentChannels]
+	);
 
 	const handleToggleItem = (itemId: string) => {
 		setSelectedItemIds((prev) => (prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]));
@@ -229,6 +256,7 @@ export const useShareContact = ({ contactUser, t }: UseShareContactProps) => {
 		selectedItemIds,
 		isSending,
 		shareItemsList,
+		suggestedItems,
 		handleToggleItem,
 		handleShareContact,
 		setSelectedItemIds

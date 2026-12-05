@@ -185,7 +185,6 @@ import type {
 	ChannelCreatedEvent,
 	ChannelDeletedEvent,
 	ChannelMessage,
-	ChannelPresenceEvent,
 	ChannelUpdatedEvent,
 	ClanDeletedEvent,
 	ClanProfileUpdatedEvent,
@@ -238,6 +237,7 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { useCustomNavigate } from '../hooks/useCustomNavigate';
 import { isKnownPeerSession, readSignalSessionId, rememberPeerSession } from '../hooks/useWebRTCCall';
 import { isTopicConversationVisible } from '../utils/isTopicConversationVisible';
+import { showBrowserNotification } from '../utils/showBrowserNotification';
 import {
 	MAX_RECONNECT_WAVES_BEFORE_LOGOUT,
 	beginReconnectWave,
@@ -853,13 +853,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[userId]
 	);
 
-	const onchannelpresence = useCallback(
-		(channelPresence: ChannelPresenceEvent) => {
-			dispatch(channelMembersActions.fetchChannelMembersPresence(channelPresence));
-		},
-		[dispatch]
-	);
-
 	const statusPresenceQueue = useRef<StatusPresenceEvent[]>([]);
 	const statusPresenceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -1020,9 +1013,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 			if (notification.code === NotificationCode.FRIEND_REQUEST || notification.code === NotificationCode.FRIEND_ACCEPT) {
 				dispatch(toastActions.addToast({ message: notification.subject, type: 'info', id: 'ACTION_FRIEND' }));
-				if (notification.code === NotificationCode.FRIEND_ACCEPT) {
-					dispatch(friendsActions.acceptFriend(`${userId}_${notification.sender_id}`));
-				}
 			}
 		},
 		[userId]
@@ -2140,7 +2130,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
-					frame: event.frame
+					frame: event.frame,
+					pro_plan: event.pro_plan
 				})
 			);
 		},
@@ -2514,31 +2505,37 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
-	const oncoffeegiven = useCallback(async (coffeeEvent: ApiGiveCoffeeEvent) => {
-		const store = await getStoreAsync();
-		const isReceiverGiveCoffee = coffeeEvent.receiver_id === userId;
+	const oncoffeegiven = useCallback(
+		async (coffeeEvent: ApiGiveCoffeeEvent) => {
+			const store = await getStoreAsync();
+			const isReceiverGiveCoffee = coffeeEvent.receiver_id === userId;
 
-		if (isReceiverGiveCoffee) {
-			const senderToken = coffeeEvent.sender_id;
-			if (!senderToken) {
-				return;
+			if (isReceiverGiveCoffee) {
+				const senderToken = coffeeEvent.sender_id;
+				if (!senderToken) {
+					return;
+				}
+				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
+
+				const member = allMembersClan[senderToken];
+				if (!member) return;
+				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
+				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+
+				const title = t('tokensSent');
+				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
+
+				const shown = await showBrowserNotification(title, {
+					body,
+					icon: prioritizedAvatar ?? ''
+				});
+				if (!shown) {
+					dispatch(toastActions.addToast({ message: `${title}: ${body}`, type: 'info' }));
+				}
 			}
-			const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
-
-			const member = allMembersClan[senderToken];
-			if (!member) return;
-			const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-			const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
-
-			const title = t('tokensSent');
-			const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
-
-			return new Notification(title, {
-				body,
-				icon: prioritizedAvatar ?? ''
-			});
-		}
-	}, []);
+		},
+		[dispatch, t, userId]
+	);
 
 	const onroleevent = useCallback(
 		async (roleEvent: RoleEvent) => {
@@ -2791,15 +2788,12 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
-	const onclanupdated = useCallback(async (clanUpdatedEvent: ClanUpdatedEvent) => {
-		if (!clanUpdatedEvent) return;
-		dispatch(clansSlice.actions.update({ dataUpdate: clanUpdatedEvent }));
-		if (clanUpdatedEvent.prevent_anonymous) {
-			const store = getStore();
-			const clanIdActive = selectCurrentClanId(store.getState());
-			dispatch(accountActions.turnOffAnonymous({ id: clanUpdatedEvent.clan_id, topic: clanIdActive === clanUpdatedEvent.clan_id }));
-		}
-	}, []);
+	const onclanupdated = useCallback(
+		(clanUpdatedEvent: ClanUpdatedEvent) => {
+			dispatch(clansActions.applyClanUpdatedEvent(clanUpdatedEvent));
+		},
+		[dispatch]
+	);
 
 	const onsdtopicevent = useCallback(async (sdTopicEvent: SdTopicEvent) => {
 		if (!sdTopicEvent) return;
@@ -2984,7 +2978,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 		const shownDecorationIds = collectShownDecorationUserIds(rootState);
 		if (shownDecorationIds.length > 0) {
-			dispatch(decorationsActions.fetchUserDecorations(shownDecorationIds));
+			dispatch(decorationsActions.fetchUnknownUserDecorations(shownDecorationIds));
 		}
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('mezon:socket-reconnect', { detail: { success: true } }));
@@ -3070,8 +3064,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			socket.onstreamingchannelleaved = onstreamingchannelleaved;
 
 			socket.onchannelmessage = onchannelmessage;
-
-			socket.onchannelpresence = onchannelpresence;
 
 			socket.ondisconnect = ondisconnect;
 			socket.onerror = onerror;
@@ -3189,7 +3181,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			oncategoryevent,
 			onchanneldeleted,
 			onchannelmessage,
-			onchannelpresence,
 			onchannelupdated,
 			onuserprofileupdate,
 			onuserdecorationupdated,
@@ -3508,8 +3499,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onchannelmessage = () => {};
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onchannelpresence = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onnotification = () => {};
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onreconnect = () => {};
@@ -3594,7 +3583,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		};
 	}, [
 		onchannelmessage,
-		onchannelpresence,
 		ondisconnect,
 		onHeartbeatTimeout,
 		onServerDisconnectStreakLogout,

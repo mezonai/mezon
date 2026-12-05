@@ -9,6 +9,7 @@ import QRCode from 'react-qr-code';
 import { toast } from 'react-toastify';
 import { ModalLayout } from '../../components';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 const DEFAULT_LOGO = mezonAppIcon;
 const QR_SIZE = 175;
@@ -627,14 +628,19 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 
 				<div className="w-full flex flex-col items-center px-6 pt-1 pb-5 text-center">
 					<div className="flex items-center gap-2.5">
-						<AvatarImage
-							alt={username}
-							username={username}
-							className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
-							srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={avatarUrl}
-						/>
-						<h2 className="text-lg font-bold text-theme-primary tracking-tight uppercase line-clamp-1">{displayName}</h2>
+						<UserAvatarFrame userId={userProfile?.user?.id}>
+							<AvatarImage
+								alt={username}
+								username={username}
+								className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
+								srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+								src={avatarUrl}
+							/>
+						</UserAvatarFrame>
+						<div className="flex items-center min-w-0">
+							<h2 className="text-lg font-bold text-theme-primary tracking-tight uppercase line-clamp-1">{displayName}</h2>
+							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+						</div>
 					</div>
 
 					{username && (

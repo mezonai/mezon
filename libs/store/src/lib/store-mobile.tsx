@@ -81,7 +81,7 @@ import { TOASTS_FEATURE_KEY, toastsReducer } from './toasts/toasts.slice';
 import { topicsReducer } from './topicDiscussion/topicDiscussions.slice';
 import { VOICE_FEATURE_KEY, voiceReducer } from './voice/voice.slice';
 import { TRANSACTION_HISTORY_FEATURE_KEY, transactionHistoryReducer } from './wallet/transactionHistory.slice';
-import { WALLET_FEATURE_KEY, walletReducer } from './wallet/wallet.slice';
+import { WALLET_FEATURE_KEY, walletReducer, walletVaultListenerMiddleware } from './wallet/wallet.slice';
 import { integrationWebhookReducer } from './webhook/webhook.slice';
 
 // import storage from '@react-native-async-storage/async-storage';
@@ -436,7 +436,8 @@ const persistedAttachmentReducer = persistReducer(
 const persistedWalletStore = persistReducer(
 	{
 		key: WALLET_FEATURE_KEY,
-		storage
+		storage,
+		whitelist: ['wallet', 'isEnabled']
 	},
 	walletReducer
 );
@@ -576,7 +577,12 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 				},
 				immutableCheck: false,
 				serializableCheck: false
-			}).prepend(errorListenerMiddleware.middleware, toastListenerMiddleware.middleware, limitDataMiddleware)
+			}).prepend(
+				errorListenerMiddleware.middleware,
+				toastListenerMiddleware.middleware,
+				walletVaultListenerMiddleware.middleware,
+				limitDataMiddleware
+			)
 	});
 	storeInstance = store;
 	storeCreated = true;

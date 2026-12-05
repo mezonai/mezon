@@ -1,13 +1,13 @@
 import { useColorsRoleById } from '@mezon/core';
 import type { ChannelMembersEntity } from '@mezon/store';
-import { selectCurrentChannelId, selectCurrentDmChannelId, selectUserDecorationFrame, useAppSelector } from '@mezon/store';
+import { selectCurrentChannelId, selectCurrentDmChannelId, selectUserDecorationFrame, selectUserDecorationPro, useAppSelector } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
 import { EUserStatus, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../components';
-import { ProAvatarFrame } from '../ProfileBadges';
+import { ProAvatarFrame, ProNameBadge } from '../ProfileBadges';
 import { UserStatusIconClan } from './IconStatus';
 
 type WithProPlan = { pro_plan?: boolean };
@@ -62,8 +62,9 @@ export const BaseMemberProfile = ({
 	const isOffline = userMeta?.status === EUserStatus.INVISIBLE || !userMeta?.online;
 	const memberUser = user?.user as WithProPlan | undefined;
 	const isOwnPro = Boolean(ownProUserId && id === ownProUserId);
-	const isPro = isProProp ?? (Boolean(memberUser?.pro_plan) || isOwnPro);
 	const frameUserId = user?.user?.id || user?.id || id;
+	const decorationPro = useAppSelector((state) => isProProp === undefined && selectUserDecorationPro(state, frameUserId) === true);
+	const isPro = isProProp ?? (Boolean(memberUser?.pro_plan) || isOwnPro || decorationPro);
 	const storedFrame = useAppSelector((state) => (frameProp === undefined ? selectUserDecorationFrame(state, frameUserId) : undefined));
 	const frame = frameProp !== undefined ? frameProp : storedFrame;
 	const resolvedFrameId = userFrameId(isPro, frame, frameUserId);
@@ -99,8 +100,8 @@ export const BaseMemberProfile = ({
 					</div>
 				</div>
 
-				<div className="flex flex-col font-medium">
-					<ClanUserName userId={user?.id} name={username} isOwner={!!isOwner} />
+				<div className="flex flex-col font-medium min-w-0 flex-1">
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
 					<p
 						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[150px] ${typeof userStatus === 'string' ? 'opacity-60' : ''}`}
 						data-e2e={generateE2eId('clan_page.secondary_side_bar.member.user_status')}
@@ -113,11 +114,11 @@ export const BaseMemberProfile = ({
 	);
 };
 
-export function ClanUserName({ name, userId, isOwner }: { name: string; userId: string; isOwner: boolean }) {
+export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; userId: string; isOwner: boolean; isPro: boolean }) {
 	const userRolesClan = useColorsRoleById(userId || '');
 
 	return (
-		<div className="flex text-start gap-1">
+		<div className="flex items-center text-start gap-1 min-w-0">
 			<span
 				style={{ color: userRolesClan.highestPermissionRoleColor }}
 				className="one-line text-start "
@@ -125,6 +126,7 @@ export function ClanUserName({ name, userId, isOwner }: { name: string; userId: 
 			>
 				{name}
 			</span>
+			<ProNameBadge isPro={isPro} />
 
 			{isOwner && (
 				<button className="w-[14px] text-center h-[14px] pt-[4px]" data-e2e={generateE2eId('icon.owner')}>

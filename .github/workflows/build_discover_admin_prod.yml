@@ -1,0 +1,130 @@
+name: Build Mezon Discover & Admin Prod
+permissions:
+  contents: read
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'App bundle(s) to build and package'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - discover
+          - admin
+
+concurrency:
+  group: build-discover-admin-prod-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: mezon-build-linux
+    name: Build Discover & Admin Artifacts
+    environment: prod
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.5.0'
+
+      - name: Install dependencies
+        run: |
+          yarn install --frozen-lockfile
+
+      - name: Reset Nx cache
+        run: |
+          yarn nx reset
+
+      - name: Build Discover
+        if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'discover'
+        env:
+          BABEL_ENV: 'remove-e2e'
+        run: |
+          yarn build:discover
+          test -f dist/apps/discover/index.html
+          test -f dist/apps/discover/assets/images/preview.png
+          mkdir -p artifacts
+          (cd dist/apps/discover && zip -r ../../../artifacts/mezon-discover-prod.zip .)
+
+      - name: Upload Discover Artifact
+        if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'discover'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mezon-discover-prod
+          path: artifacts/mezon-discover-prod.zip
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Prepare Admin Prod Env
+        if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'admin'
+        env:
+          NX_CHAT_APP_API_HOST: ${{ secrets.NX_CHAT_APP_API_HOST_PROD }}
+          NX_CHAT_APP_API_PORT: ${{ secrets.NX_CHAT_APP_API_PORT_PROD }}
+          NX_CHAT_APP_API_KEY: ${{ secrets.NX_CHAT_APP_API_KEY_PROD }}
+          NX_CHAT_APP_API_SECURE: ${{ secrets.NX_CHAT_APP_API_SECURE_PROD }}
+          NX_IMGPROXY_BASE_URL: ${{ secrets.NX_IMGPROXY_BASE_URL }}
+          NX_IMGPROXY_KEY: ${{ secrets.NX_IMGPROXY_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "apps/admin/.env";
+            const overrides = [
+              "NX_CHAT_APP_API_HOST",
+              "NX_CHAT_APP_API_PORT",
+              "NX_CHAT_APP_API_KEY",
+              "NX_CHAT_APP_API_SECURE",
+              "NX_IMGPROXY_BASE_URL",
+              "NX_IMGPROXY_KEY"
+            ];
+            const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/) : [];
+            const seen = new Set();
+            const out = lines.map((line) => {
+              const idx = line.indexOf("=");
+              if (idx <= 0 || line.trim().startsWith("#")) return line;
+              const key = line.slice(0, idx).trim();
+              if (overrides.includes(key) && process.env[key]) {
+                seen.add(key);
+                return `${key}=${process.env[key]}`;
+              }
+              return line;
+            });
+            for (const key of overrides) {
+              if (!seen.has(key) && process.env[key]) {
+                out.push(`${key}=${process.env[key]}`);
+              }
+            }
+            fs.writeFileSync(file, out.join("\n") + "\n", "utf8");
+          '
+
+      - name: Build Admin
+        if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'admin'
+        env:
+          NODE_ENV: 'production'
+          BABEL_ENV: 'remove-e2e'
+        run: |
+          yarn build:admin
+          test -f dist/apps/admin/index.html
+          test -f dist/apps/admin/assets/images/preview.png
+          mkdir -p artifacts
+          (cd dist/apps/admin && zip -r ../../../artifacts/mezon-admin-prod.zip .)
+
+      - name: Restore Admin Env
+        if: always()
+        run: |
+          git checkout -- apps/admin/.env
+
+      - name: Upload Admin Artifact
+        if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'admin'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mezon-admin-prod
+          path: artifacts/mezon-admin-prod.zip
+          retention-days: 14
+          if-no-files-found: error

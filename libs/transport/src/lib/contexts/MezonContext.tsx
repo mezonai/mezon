@@ -28,6 +28,7 @@ import {
 } from '../mezon';
 import { isRealtimeServerPinned, pinnedRealtimeServerHost } from '../realtimeServer';
 import { publishSessionUpdate, subscribeSessionUpdate } from '../sessionBridge';
+import { isSameSessionAccount, persistSessionTokens, readStoredSession, withSessionRecoveryLock } from '../sessionRecovery';
 import { socketState } from '../socketState';
 
 let connectInFlight: Promise<ApiSession | null> | null = null;
@@ -47,7 +48,6 @@ let refreshTokenRotated = false;
 let refreshTokenRotationTriedAt = 0;
 const REFRESH_TOKEN_ROTATION_RETRY_MS = 5 * 60 * 1000;
 const REFRESH_REFUSAL_CONFIRM_MS = 2000;
-const SESSION_RECOVERY_LOCK = 'mezon-session-recovery';
 
 const markSessionIdRefused = (sessionId: string) => {
 	refusedSessionId = sessionId;
@@ -70,30 +70,13 @@ export function resolveSessionApiCredential(session: Pick<ApiSession, 'session_i
 
 // A renewal or a minted session id that lands after a logout or an account switch must not be written
 // over whoever is signed in by then.
-const isSameAccount = (current: ApiSession | null, session: ApiSession): current is ApiSession => {
-	if (!current) return false;
-	const currentUser = (current as { user_id?: string }).user_id;
-	const sessionUser = (session as { user_id?: string }).user_id;
-	return !currentUser || !sessionUser || currentUser === sessionUser;
-};
+const isSameAccount = isSameSessionAccount;
 
-const readStoredSession = (): ApiSession | null => {
-	try {
-		const raw = localStorage.getItem('persist:auth');
-		const outer = raw ? JSON.parse(raw) : null;
-		const session = outer?.session ? JSON.parse(outer.session) : null;
-		return session && typeof session === 'object' ? (session as ApiSession) : null;
-	} catch {
-		return null;
-	}
-};
-
-// Tabs restored together all find the same session id dead. One at a time, the first renews and mints and
-// the rest pick up what it stored, instead of each spending a SessionRefresh and one of the user's ten
-// gateway slots.
-const withRecoveryLock = <T,>(work: () => Promise<T>): Promise<T> => {
-	const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-	return locks?.request ? locks.request(SESSION_RECOVERY_LOCK, work) : work();
+// Storage events may still be queued when an HTTP response arrives. Check the persisted account too
+// so that a logout/account switch in another tab cannot be undone by that response.
+const isStoredAccountCurrent = (session: ApiSession, storedAtStart: ApiSession | null): boolean => {
+	const stored = readStoredSession();
+	return stored ? isSameAccount(stored, session) : !storedAtStart;
 };
 
 export type ReconnectSocketStatus = 'SUCCESS' | 'RECONNECTING' | 'MISSING_SESSION';
@@ -145,7 +128,10 @@ const saveMezonConfigToStorage = (host: string, port: string, useSSL: boolean, a
 
 		const trimmedIncoming = wsUrl?.trim();
 		const trimmedExisting = typeof existingWsUrl === 'string' ? existingWsUrl.trim() : '';
-		const finalWsUrl = trimmedIncoming || trimmedExisting || DEFAULT_WS_URL;
+		const finalWsUrl =
+			(trimmedIncoming && isAllowedWsUrl(trimmedIncoming) ? trimmedIncoming : '') ||
+			(trimmedExisting && isAllowedWsUrl(trimmedExisting) ? trimmedExisting : '') ||
+			DEFAULT_WS_URL;
 
 		localStorage.setItem(
 			SESSION_STORAGE_KEY,
@@ -183,19 +169,67 @@ export type MezonConfigResult = CreateMezonClientOptions & {
 	ws_url?: string;
 };
 
-// Allowlist of hosts the client is permitted to talk to. Values come from the build-time env.
-// Any tampered `mezon_session` pointing to a different host will be rejected and we fall back to env defaults.
-const ALLOWED_HOST_SUFFIXES: string[] = (() => {
-	const defaults = [process.env.NX_CHAT_APP_API_GW_HOST, process.env.NX_CHAT_APP_API_HOST, 'mezon.ai', 'mezon.vn']
-		.filter((h): h is string => typeof h === 'string' && h.length > 0)
-		.map((h) => h.toLowerCase());
-	return Array.from(new Set(defaults));
-})();
+const PUBLIC_MULTI_LABEL_SUFFIXES = new Set([
+	'ac.uk',
+	'co.in',
+	'co.jp',
+	'co.kr',
+	'co.uk',
+	'com.au',
+	'com.br',
+	'com.cn',
+	'com.sg',
+	'com.vn',
+	'edu.vn',
+	'gov.vn',
+	'net.vn',
+	'org.uk',
+	'org.vn'
+]);
 
-const isAllowedHost = (host: string | undefined): boolean => {
+const getAllowedHostSuffixes = (): string[] => {
+	const configured = [process.env.NX_CHAT_APP_API_GW_HOST, process.env.NX_CHAT_APP_API_HOST]
+		.filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+		.map((h) => h.trim().toLowerCase());
+	const suffixes = new Set<string>(['mezon.ai', 'mezon.vn']);
+	for (const host of configured) {
+		suffixes.add(host);
+		const parts = host.split('.');
+		if (parts.length >= 3 && !/^\d+(\.\d+){3}$/.test(host)) {
+			const parent = parts.slice(1).join('.');
+			if (parent.includes('.') && !PUBLIC_MULTI_LABEL_SUFFIXES.has(parent)) {
+				suffixes.add(parent);
+			}
+		}
+	}
+	return Array.from(suffixes);
+};
+
+export const isAllowedHost = (host: string | undefined): boolean => {
 	if (!host || typeof host !== 'string') return false;
-	const lower = host.toLowerCase();
-	return ALLOWED_HOST_SUFFIXES.some((suffix) => lower === suffix || lower.endsWith(`.${suffix}`));
+	const lower = host.trim().toLowerCase();
+	if (!lower) return false;
+	return getAllowedHostSuffixes().some((suffix) => lower === suffix || lower.endsWith(`.${suffix}`));
+};
+
+const parseWsHost = (wsUrl: string | undefined): string | null => {
+	if (!wsUrl || typeof wsUrl !== 'string') return null;
+	const trimmed = wsUrl.trim();
+	if (!trimmed || /[\s/@?#\\]/.test(trimmed)) return null;
+	try {
+		const parsed = new URL(`wss://${trimmed}`);
+		if (parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+			return null;
+		}
+		return parsed.hostname.toLowerCase();
+	} catch {
+		return null;
+	}
+};
+
+export const isAllowedWsUrl = (wsUrl: string | undefined): boolean => {
+	const host = parseWsHost(wsUrl);
+	return host !== null && isAllowedHost(host);
 };
 
 // The session's api host, as long as it is one we talk to; otherwise the configured host, the way
@@ -232,7 +266,11 @@ export const getMezonConfig = (): MezonConfigResult => {
 
 export function resolveSessionWsUrl(session: Pick<ApiSession, 'ws_url'>): string {
 	const cfg = getMezonConfig();
-	return ((session.ws_url ?? '').trim() || cfg.ws_url || DEFAULT_WS_URL) as string;
+	const candidate = (session.ws_url ?? '').trim();
+	if (candidate && isAllowedWsUrl(candidate)) {
+		return candidate;
+	}
+	return (cfg.ws_url || DEFAULT_WS_URL) as string;
 }
 
 // The node the socket actually dials. A pinned server wins over the one the gateway handed out,
@@ -240,7 +278,7 @@ export function resolveSessionWsUrl(session: Pick<ApiSession, 'ws_url'>): string
 // still there.
 export function resolveConnectWsUrl(session: Pick<ApiSession, 'ws_url'>): string {
 	const pinned = pinnedRealtimeServerHost();
-	if (pinned && isAllowedHost(pinned)) {
+	if (pinned && isAllowedWsUrl(pinned)) {
 		return pinned;
 	}
 	return resolveSessionWsUrl(session);
@@ -251,6 +289,7 @@ export const extractAndSaveConfig = (session: ApiSession | null, isFromMobile?: 
 	try {
 		const url = new URL(session.api_url);
 		const host = url.hostname;
+		if (!isAllowedHost(host)) return null;
 		const port = url.port || (process.env.NX_CHAT_APP_API_GW_PORT as string);
 		const useSSL = url.protocol === 'https:';
 		const wsUrlResolved = resolveSessionWsUrl(session);
@@ -606,25 +645,39 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 	const adoptSession = useCallback(
 		(next: ApiSession) => {
 			sessionRef.current = next;
-			try {
-				const raw = localStorage.getItem('persist:auth');
-				const outer = raw ? JSON.parse(raw) : {};
-				outer.session = JSON.stringify(next);
-				localStorage.setItem('persist:auth', JSON.stringify(outer));
-			} catch (error) {
-				console.error('[healthyEndpoint] could not persist the new session', error);
-			}
+			persistSessionTokens(next);
 			extractAndSaveConfig(next, isFromMobile);
 			publishSessionUpdate(next, 'refresh');
 		},
 		[isFromMobile]
 	);
 
+	// Callers hold the shared recovery lock, including proactive rotation. Keeping the unlocked worker
+	// here avoids acquiring the same non-reentrant Web Lock again during gateway recovery.
 	// `refused` only when the api turned the refresh token down, or there is none to send; a refresh it
 	// could not answer, or could not be sent for want of an api host or a server key, keeps the session.
 	const renewSessionTokens = useCallback(
 		async (session: ApiSession): Promise<{ tokens: RenewedTokens | null; refused: boolean }> => {
-			const refreshToken = session.refresh_token?.trim();
+			const storedAtStart = readStoredSession();
+			const canContinue = () => isSameAccount(sessionRef.current, session) && isStoredAccountCurrent(session, storedAtStart);
+			const currentAtStart = sessionRef.current;
+			if (!isSameAccount(currentAtStart, session) || !canContinue()) return { tokens: null, refused: false };
+			// The lock may have been held by Admin or another Chat tab. Its JWT can be fresh even when
+			// the gateway session_id has not changed.
+			const latest =
+				isSameAccount(storedAtStart, session) &&
+				(storedAtStart.token !== session.token || storedAtStart.refresh_token !== session.refresh_token)
+					? storedAtStart
+					: currentAtStart;
+			if (
+				(latest.token !== session.token || latest.refresh_token !== session.refresh_token) &&
+				isTokenFresh(latest.token) &&
+				latest.refresh_token
+			) {
+				adoptSession(latest);
+				return { tokens: { token: latest.token, refresh_token: latest.refresh_token }, refused: false };
+			}
+			const refreshToken = latest.refresh_token?.trim();
 			if (!refreshToken) {
 				return { tokens: null, refused: true };
 			}
@@ -634,25 +687,51 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 				return { tokens: null, refused: false };
 			}
 			const isRemember = !!session.is_remember;
+			let requestedSession = latest;
+			const reuseNewerTokens = (): RenewedTokens | null => {
+				// Also covers browsers without Web Locks and tabs running an older build: a sibling
+				// may have refreshed while this request was pending, including during the retry.
+				for (const candidate of [readStoredSession(), sessionRef.current]) {
+					if (
+						isSameAccount(candidate, session) &&
+						(candidate.token !== requestedSession.token || candidate.refresh_token !== requestedSession.refresh_token) &&
+						isTokenFresh(candidate.token) &&
+						candidate.refresh_token
+					) {
+						adoptSession(candidate);
+						return { token: candidate.token, refresh_token: candidate.refresh_token };
+					}
+				}
+				return null;
+			};
 			let { status, tokens } = await fetchSessionRefresh(apiUrl, serverKey, refreshToken, isRemember);
+			if (!canContinue()) return { tokens: null, refused: false };
 			// A refresh token past its own expiry is beyond doubt; otherwise one more try a moment later
 			// confirms the refusal before it costs the user their session. Another tab
 			// may have rotated the token meanwhile (which is what gets this one refused where the api revokes
 			// on refresh), so the retry uses whatever is stored by then.
 			if (!tokens && isRefreshRefused(status) && !isJwtExpired(refreshToken)) {
 				await new Promise((resolve) => setTimeout(resolve, REFRESH_REFUSAL_CONFIRM_MS));
+				if (!canContinue()) return { tokens: null, refused: false };
+				const recovered = reuseNewerTokens();
+				if (recovered) return { tokens: recovered, refused: false };
 				const stored = readStoredSession();
-				const latest = stored && isSameAccount(stored, session) ? stored.refresh_token?.trim() || refreshToken : refreshToken;
-				({ status, tokens } = await fetchSessionRefresh(apiUrl, serverKey, latest, isRemember));
+				requestedSession = isSameAccount(stored, session) ? stored : latest;
+				const latestRefreshToken = requestedSession.refresh_token?.trim() || refreshToken;
+				({ status, tokens } = await fetchSessionRefresh(apiUrl, serverKey, latestRefreshToken, isRemember));
 			}
 			const current = sessionRef.current;
-			if (!isSameAccount(current, session)) {
+			if (!isSameAccount(current, session) || !canContinue()) {
 				return { tokens: null, refused: false };
 			}
+			const recovered = reuseNewerTokens();
+			if (recovered) return { tokens: recovered, refused: false };
 			if (tokens) {
+				const nextSession = { ...current, ...tokens };
+				if (!isSameAccount(nextSession, session)) return { tokens: null, refused: false };
 				renewedToken = tokens.token;
 				renewedTokenAt = Date.now();
-				adoptSession({ ...current, ...tokens });
+				adoptSession(nextSession);
 			}
 			return { tokens, refused: !tokens && isRefreshRefused(status) };
 		},
@@ -676,9 +755,12 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			return;
 		}
 		refreshTokenRotationTriedAt = now;
-		void renewSessionTokens(session).then(({ tokens, refused }) => {
+		const storedAtStart = readStoredSession();
+		void withSessionRecoveryLock(async () => {
+			if (!isSameAccount(sessionRef.current, session) || !isStoredAccountCurrent(session, storedAtStart)) return;
+			const { tokens, refused } = await renewSessionTokens(session);
 			refreshTokenRotated = !!tokens || refused;
-		});
+		}).catch((error) => console.error('[Session Recovery] Failed to rotate refresh token:', error));
 	}, [renewSessionTokens]);
 
 	React.useEffect(
@@ -705,6 +787,8 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			if (!session || !credential || !canAskHealthyEndpoint(force)) {
 				return 'skipped';
 			}
+			const storedAtStart = readStoredSession();
+			const canContinue = () => isSameAccount(sessionRef.current, session) && isStoredAccountCurrent(session, storedAtStart);
 			const pinned = isRealtimeServerPinned();
 			const apiUrl = allowedApiUrl(session);
 			// Asking about a session id that was just refused only costs another round trip.
@@ -764,6 +848,10 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			// What the answers add up to, adopted while this tab still holds the recovery lock so a tab waiting
 			// on it finds the new session id already stored.
 			const settle = (): HealthyEndpointResult => {
+				if (!canContinue()) {
+					noteHealthyEndpointAsked(false);
+					return 'skipped';
+				}
 				if (!payload) {
 					noteHealthyEndpointAsked(true);
 					// 401/403 is the gateway saying this session is gone, unless the api has just renewed it: a
@@ -786,22 +874,29 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 				if (!isSameAccount(current, session)) {
 					return 'skipped';
 				}
+				// The initial gateway request runs outside the recovery lock. Admin may have rotated
+				// tokens meanwhile, before this tab received the storage event; keep those credentials.
+				const stored = readStoredSession();
+				const latest =
+					isSameAccount(stored, session) && (stored.token !== session.token || stored.refresh_token !== session.refresh_token)
+						? { ...current, ...stored }
+						: current;
 				const previousHost = resolveSessionWsUrl(session);
 				const answeredHost = (payload.ws_url ?? '').trim();
 				// The gateway answers with `host` on production but `host:port` elsewhere; the allowlist only
 				// knows hostnames. The node this session already dials needs no allowlist: on dev its host is
 				// not under the api's domain, and refusing it threw away the session id minted with it.
-				const host = answeredHost && (answeredHost === previousHost || isAllowedHost(answeredHost.split(':')[0])) ? answeredHost : '';
+				const host = answeredHost && isAllowedWsUrl(answeredHost) ? answeredHost : '';
 				if (answeredHost && !host) {
 					console.error('[healthyEndpoint] gateway named a host we do not talk to:', answeredHost);
 				}
 				// The gateway mints a session id for every answer and may retire the old one, so the new
 				// session id has to be adopted even when it keeps us on the same node, or names one we stay off.
 				adoptSession({
-					...current,
-					ws_url: host || current.ws_url,
-					api_url: (payload.api_url ?? '').trim() || current.api_url,
-					session_id: (payload.session_id ?? '').trim() || current.session_id
+					...latest,
+					ws_url: host || latest.ws_url,
+					api_url: (payload.api_url ?? '').trim() || latest.api_url,
+					session_id: (payload.session_id ?? '').trim() || latest.session_id
 				});
 
 				if (!pinned && host && host !== previousHost) {
@@ -818,7 +913,11 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			if (sessionId && credential === sessionId && !refusedByProbe && !knownRefused) {
 				markSessionIdRefused(sessionId);
 			}
-			return withRecoveryLock(async (): Promise<HealthyEndpointResult> => {
+			return withSessionRecoveryLock(async (): Promise<HealthyEndpointResult> => {
+				if (!canContinue()) {
+					noteHealthyEndpointAsked(false);
+					return 'skipped';
+				}
 				// Another tab may have recovered while this one waited: what it stored is the way back.
 				const stored = readStoredSession();
 				const storedSessionId = stored?.session_id?.trim();
@@ -830,7 +929,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 					!isSessionIdRefused(storedSessionId) &&
 					isSameAccount(current, stored)
 				) {
-					sessionRef.current = { ...current, ...stored };
+					adoptSession({ ...current, ...stored });
 					noteHealthyEndpointAsked(false);
 					return 'renewed';
 				}

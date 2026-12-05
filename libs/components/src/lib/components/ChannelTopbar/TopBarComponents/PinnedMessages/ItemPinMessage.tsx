@@ -29,6 +29,7 @@ import BaseProfile from '../../../MemberProfile/BaseProfile';
 import MessageAttachment from '../../../MessageWithUser/MessageAttachment';
 import { MessageLine } from '../../../MessageWithUser/MessageLine';
 import { PollMessage } from '../../../MessageWithUser/PollMessage';
+import { ProNameBadge } from '../../../ProfileBadges';
 import ShareContactCard from '../../../ShareContact/ShareContactCard';
 type ItemPinMessageProps = {
 	pinMessage: PinMessageEntity;
@@ -152,12 +153,22 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 		>
 			<div className="flex items-start gap-2 w-full ">
 				<div className="pointer-events-none">
-					<BaseProfile avatar={avatarToShow || ''} name={nameToShow} hideIcon={true} hideName={true} isAnonymous={checkAnonymous} />
+					<BaseProfile
+						avatar={avatarToShow || ''}
+						name={nameToShow}
+						hideIcon={true}
+						hideName={true}
+						isAnonymous={checkAnonymous}
+						userId={senderId}
+					/>
 				</div>
 
 				<div className="relative flex flex-col gap-1 text-left w-[85%] enableSelectText cursor-text">
 					<div className="flex items-center gap-4">
-						<div className="font-medium ">{nameToShow}</div>
+						<div className="font-medium inline-flex items-center">
+							{nameToShow}
+							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
+						</div>
 						<div className=" text-[10px]">{messageTime}</div>
 					</div>
 					<div className="leading-6">

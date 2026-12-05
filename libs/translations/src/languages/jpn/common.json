@@ -577,6 +577,14 @@
 		"dontHaveApp": "アプリをお持ちではありませんか？",
 		"download": "Mezon をダウンロード"
 	},
+	"mobileDownload": {
+		"title": "モバイル版 Mezon をダウンロード",
+		"description": "スマートフォンで QR コードをスキャンするか、以下からアプリストアを選択してください。",
+		"iosDevices": "iPhone と iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} から Mezon をダウンロード",
+		"openStore": "{{store}} を開く"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

@@ -144,7 +144,7 @@ const ModalPanel: React.FC<ModalPanelProps> = ({
 						onClick={isClanPro ? undefined : handleShowClanBenefits}
 						hoverTextColor={false}
 						disabled={isClanPro}
-						children={t('modalPanel.clanBenefits')}
+						children={isClanPro ? t('modalPanel.clanIsPro') : t('modalPanel.clanBenefits')}
 						endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isClanPro ? 'text-theme-secondary' : 'text-white'} />}
 					/>
 				)}

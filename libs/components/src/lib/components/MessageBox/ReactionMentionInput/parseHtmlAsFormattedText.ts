@@ -263,10 +263,68 @@ function getCleanUrlAndTrailing(match: string, fullText: string, matchIndex: num
 
 const LINK_TEMPLATE = /(?:\w+:)?\/\/[^\s<>]+/gi;
 
+const ATOMIC_ENTITY_SELECTOR = [
+	ApiMessageEntityTypes.MentionName,
+	ApiMessageEntityTypes.MentionRole,
+	ApiMessageEntityTypes.Hashtag,
+	ApiMessageEntityTypes.CustomEmoji
+]
+	.map((type) => `[data-entity-type="${type}"]`)
+	.join(', ');
+const ATOMIC_ENTITY_PLACEHOLDER = /\uE002(\d+)\uE003/g;
+
+function protectAtomicEntities(html: string): { html: string; entities: string[] } {
+	if (!html.includes('data-entity-type')) {
+		return { html, entities: [] };
+	}
+	const body = new DOMParser().parseFromString(html, 'text/html').body;
+	const entities: string[] = [];
+	body.querySelectorAll(ATOMIC_ENTITY_SELECTOR).forEach((element) => {
+		if (element.parentElement?.closest(ATOMIC_ENTITY_SELECTOR)) {
+			return;
+		}
+		element.replaceWith(`\uE002${entities.push(sanitizeMessageHtml(element.outerHTML)) - 1}\uE003`);
+	});
+	return entities.length ? { html: body.innerHTML, entities } : { html, entities };
+}
+
+function restoreAtomicEntities(fragment: HTMLElement, entities: string[]) {
+	if (!entities.length) {
+		return;
+	}
+	const textNodes: Text[] = [];
+	const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		if (node.nodeValue?.includes('\uE002')) {
+			textNodes.push(node as Text);
+		}
+	}
+	textNodes.forEach((node) => {
+		const isCode = !!node.parentElement?.closest('code, pre');
+		const parts = (node.nodeValue || '').split(ATOMIC_ENTITY_PLACEHOLDER);
+		node.replaceWith(
+			...parts.map((part, index) => {
+				if (index % 2 === 0) {
+					return part;
+				}
+				const entity = entities[Number(part)];
+				if (entity === undefined) {
+					return `\uE002${part}\uE003`;
+				}
+				const template = document.createElement('template');
+				template.innerHTML = entity;
+				return isCode ? template.content.textContent || '' : template.content;
+			})
+		);
+	});
+}
+
 export default function parseHtmlAsFormattedToText(html: string, withMarkdownLinks = true, skipMarkdown = false): ApiFormattedText {
 	const fragment = document.createElement('div');
-	const prepared = skipMarkdown ? html : withMarkdownLinks ? parseMarkdown(parseMarkdownLinks(html)) : parseMarkdown(html);
+	const { html: protectedHtml, entities: atomicEntities } = skipMarkdown ? { html, entities: [] } : protectAtomicEntities(html);
+	const prepared = skipMarkdown ? html : withMarkdownLinks ? parseMarkdown(parseMarkdownLinks(protectedHtml)) : parseMarkdown(protectedHtml);
 	fragment.innerHTML = sanitizeMessageHtml(prepared);
+	restoreAtomicEntities(fragment, atomicEntities);
 	fixImageContent(fragment);
 	removeZeroWidthSpaces(fragment);
 	const text = fragment.innerText.trim();

@@ -98,6 +98,9 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 		}
 		if (response?.user?.id) {
 			thunkAPI.dispatch(settingActions.setSettingLocal(response?.user?.id));
+			if (typeof walletActions.hydrateWalletCredentials === 'function') {
+				thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId: response.user.id }));
+			}
 		}
 		const ownUserId = response?.user?.id;
 		const isOwnPro = Boolean(
@@ -292,14 +295,14 @@ export const accountSlice = createSlice({
 		setAccount(state, action) {
 			state.account = action.payload;
 		},
-		turnOffAnonymous(state, action: PayloadAction<{ id: string; topic: boolean }>) {
-			const { id, topic } = action.payload;
-			if (state.anonymousMode?.[id]) {
-				const next = { ...state.anonymousMode };
-				delete next[id];
-				state.anonymousMode = next;
+		turnOffAnonymous(state, action: PayloadAction<({ id: string } | { channelIds: string[] }) & { topic: boolean }>) {
+			const channelIds = 'channelIds' in action.payload ? action.payload.channelIds : [action.payload.id];
+			for (const channelId of channelIds) {
+				if (state.anonymousMode?.[channelId]) {
+					delete state.anonymousMode[channelId];
+				}
 			}
-			if (topic) {
+			if (action.payload.topic) {
 				state.topicAnonymousMode = false;
 			}
 		},
@@ -378,6 +381,8 @@ export const accountSlice = createSlice({
 			const nextUser = action.payload.user as (NonNullable<IUserAccount['user']> & WithProPlan) | undefined;
 			const preservedProPlan = nextProfile.pro_plan !== undefined ? nextProfile.pro_plan : prevProfile?.pro_plan;
 			const preservedUserProPlan = nextUser?.pro_plan !== undefined ? nextUser.pro_plan : prevUser?.pro_plan;
+			const preservedEncryptPrivateKey =
+				action.payload.encrypt_private_key !== undefined ? action.payload.encrypt_private_key : state.userProfile?.encrypt_private_key;
 			const mergedUser: (NonNullable<IUserAccount['user']> & WithProPlan) | undefined =
 				state.userProfile?.user || action.payload.user
 					? {
@@ -390,7 +395,7 @@ export const accountSlice = createSlice({
 				...state.userProfile,
 				...action.payload,
 				user: mergedUser,
-				encrypt_private_key: action.payload.encrypt_private_key,
+				encrypt_private_key: preservedEncryptPrivateKey,
 				...(preservedProPlan !== undefined ? { pro_plan: preservedProPlan } : {})
 			};
 			state.userProfile = mergedProfile;

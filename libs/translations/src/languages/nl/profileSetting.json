@@ -82,6 +82,13 @@
 		"saved": "Avatarkader opgeslagen.",
 		"saveFailed": "Opslaan van avatarkader mislukt. Probeer het opnieuw.",
 		"rateLimited": "Wacht een paar seconden voordat je je avatarkader opnieuw wijzigt.",
-		"unsupported": "Updates voor avatarkaders zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
+		"unsupported": "Updates voor avatarkaders zijn tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+		"groups": {
+			"basic": "Basis",
+			"tet": "Maannieuwjaar",
+			"xmas": "Kerstmis",
+			"legend": "Legendarisch",
+			"it": "Techteam"
+		}
 	}
 }

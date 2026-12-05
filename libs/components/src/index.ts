@@ -4,6 +4,7 @@ export * from './lib/components/ChannelList';
 export * from './lib/components/ClanGroup';
 export * from './lib/components/ClanLimitModal';
 export * from './lib/components/DraggablePopup';
+export { ProNameBadge, UserAvatarFrame } from './lib/components/ProfileBadges';
 export * from './lib/contexts/DirectMessageContextMenu';
 export * from './lib/contexts/MemberContextMenu';
 export * from './lib/hooks';

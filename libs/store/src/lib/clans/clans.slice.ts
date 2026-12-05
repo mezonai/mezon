@@ -306,6 +306,27 @@ export const fetchClans = createAsyncThunk(
 	}
 );
 
+export const applyClanUpdatedEvent = createAsyncThunk<void, ClanUpdatedEvent>(
+	'clans/applyClanUpdatedEvent',
+	async (event, { dispatch, getState }) => {
+		if (!event?.clan_id) return;
+
+		const state = getState() as RootState;
+		dispatch(clansActions.update({ dataUpdate: event }));
+
+		if (event.prevent_anonymous) {
+			const clanChannels = state.channels?.byClans[event.clan_id];
+			const channelIds = Object.keys(state.account?.anonymousMode ?? {}).filter(
+				(channelId) =>
+					clanChannels?.entities.entities[channelId] ||
+					clanChannels?.currentChannelId === channelId ||
+					state.listchannelbyusers?.entities[channelId]?.clan_id === event.clan_id
+			);
+			dispatch(accountActions.turnOffAnonymous({ channelIds, topic: state.clans.currentClanId === event.clan_id }));
+		}
+	}
+);
+
 type CreatePayload = {
 	clan_name: string;
 	logo?: string;
@@ -1053,6 +1074,40 @@ export const clansSlice = createSlice({
 				state.loadingStatus = 'loaded';
 			}
 		});
+		builder
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunity/fulfilled' || action.type === 'comunity/updateCommunityStatus/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; enabled?: boolean }>) => {
+					const { clan_id, enabled } = action.payload ?? {};
+					if (!clan_id || typeof enabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: enabled }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunityShortUrl/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string }>) => {
+					const { clan_id } = action.payload ?? {};
+					if (!clan_id) return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: true }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/getCommunityInfo/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; isCommunityEnabled?: boolean }>) => {
+					const { clan_id, isCommunityEnabled } = action.payload ?? {};
+					if (!clan_id || typeof isCommunityEnabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: isCommunityEnabled }
+					});
+				}
+			);
 	}
 });
 
@@ -1082,6 +1137,7 @@ export const clansReducer = clansSlice.reducer;
 export const clansActions = {
 	...clansSlice.actions,
 	fetchClans,
+	applyClanUpdatedEvent,
 	createClan,
 	updateClan,
 	listJoinPending,

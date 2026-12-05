@@ -29,7 +29,7 @@ interface SfuVoiceContextMenuProps {
 const TOKEN_SEND_FLOWER = 50000;
 const FLOWER_COOLDOWN_MS = 5000;
 
-export const SfuVoiceContextMenu = ({ channelId, onParticipantAction }: SfuVoiceContextMenuProps) => {
+export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenuProps) => {
 	const { t } = useTranslation(['contextMenu', 'token']);
 	const dispatch = useAppDispatch();
 	const contextMenu = useAppSelector(selectVoiceContextMenu);
@@ -145,7 +145,7 @@ export const SfuVoiceContextMenu = ({ channelId, onParticipantAction }: SfuVoice
 						receiver_name: member?.user?.username || ''
 					}
 				})
-			);
+			).unwrap();
 			await dispatch(voiceActions.giveFlowers({ receiver_id: receiverId })).unwrap();
 
 			const response = await createDirectMessageWithUser(

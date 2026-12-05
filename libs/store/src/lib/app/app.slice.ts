@@ -6,7 +6,6 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
@@ -120,6 +119,7 @@ export interface AppState {
 	autoHidden: boolean;
 	isQuickReply: boolean;
 	quickReactionEmoji: { id: string; shortname: string } | null;
+	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 }
 
@@ -173,6 +173,7 @@ export const initialAppState: AppState = {
 	autoHidden: false,
 	isQuickReply: false,
 	quickReactionEmoji: null,
+	isQuickReactionEnabled: true,
 	voiceUserVolumes: {}
 };
 
@@ -280,7 +281,6 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		const fetchClansPromise = thunkAPI.dispatch(clansActions.fetchClans({}));
-		thunkAPI.dispatch(listChannelsByUserActions.fetchListChannelsByUser({}));
 
 		if (isClanView && currentClanId) {
 			await yieldToMain();
@@ -470,6 +470,9 @@ export const appSlice = createSlice({
 		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
 			state.quickReactionEmoji = action.payload;
 		},
+		toggleIsQuickReactionEnabled: (state) => {
+			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
+		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
 			if (!userId) return;
@@ -546,6 +549,7 @@ export const selectMediaChannelViewMode = createSelector(getAppState, (state: Ap
 export const selectAutoHidden = createSelector(getAppState, (state: AppState) => state.autoHidden);
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
 export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
+export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

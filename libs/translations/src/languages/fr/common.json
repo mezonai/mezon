@@ -577,6 +577,14 @@
 		"dontHaveApp": "Vous n'avez pas l'app ?",
 		"download": "Télécharger Mezon"
 	},
+	"mobileDownload": {
+		"title": "Télécharger Mezon pour mobile",
+		"description": "Scannez un code QR avec votre téléphone ou choisissez votre boutique d'applications ci-dessous.",
+		"iosDevices": "iPhone et iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Télécharger Mezon depuis {{store}}",
+		"openStore": "Ouvrir {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",

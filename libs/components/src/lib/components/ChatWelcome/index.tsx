@@ -28,6 +28,7 @@ import { useEditGroupModal } from '../../hooks/useEditGroupModal';
 import { useRemoveFriendModal } from '../../hooks/useRemoveFriendModal';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import ModalEditGroup from '../ModalEditGroup';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import WaveButtonDM from './WaveButtonDM';
 
 export type ChatWelComeProp = {
@@ -225,6 +226,7 @@ const WelComeDm = (props: WelComeDmProps) => {
 	const { name = '', username = '', avatar = '', classNameSubtext, isDmGroup, onEditGroup, t } = props;
 
 	const userID = useSelector(selectUserIdCurrentDm);
+	const dmPeerUserId = !isDmGroup ? userID?.[0] : undefined;
 	const infoFriend = useAppSelector((state: RootState) => selectFriendById(state, userID?.[0] || ''));
 	const checkAddFriend = useMemo(() => {
 		return infoFriend?.state;
@@ -232,17 +234,20 @@ const WelComeDm = (props: WelComeDmProps) => {
 
 	return (
 		<>
-			<AvatarImage
-				height={'75px'}
-				alt={username}
-				username={username}
-				className="min-w-[75px] min-h-[75px] max-w-[75px] max-h-[75px] font-semibold"
-				srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
-				src={avatar}
-				classNameText="!text-4xl font-semibold"
-			/>
-			<div>
+			<UserAvatarFrame userId={dmPeerUserId}>
+				<AvatarImage
+					height={'75px'}
+					alt={username}
+					username={username}
+					className="min-w-[75px] min-h-[75px] max-w-[75px] max-h-[75px] font-semibold"
+					srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
+					src={avatar}
+					classNameText="!text-4xl font-semibold"
+				/>
+			</UserAvatarFrame>
+			<div className="flex items-center">
 				<p className="text-xl md:text-3xl font-bold pt-1 text-theme-primary-active break-words">{name}</p>
+				<ProNameBadge userId={dmPeerUserId} className="ml-1" />
 			</div>
 			{!isDmGroup && <p className="font-medium text-2xl text-theme-primary">{username}</p>}
 			<div className="text-base">

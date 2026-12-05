@@ -1,12 +1,13 @@
-import { selectCurrentClanLogo, selectCurrentClanName } from '@mezon/store';
+import { selectCurrentClan, selectCurrentClanLogo, selectCurrentClanName } from '@mezon/store';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { MAX_FILE_SIZE_1MB, ValidateSpecialCharacters, createImgproxyUrl, fileTypeImage, generateE2eId } from '@mezon/utils';
+import { MAX_FILE_SIZE_1MB, ValidateSpecialCharacters, clanFrameId, createImgproxyUrl, fileTypeImage, generateE2eId } from '@mezon/utils';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ELimitSize } from '../../../ModalValidateFile';
 import { ModalErrorTypeUpload, ModalOverData } from '../../../ModalValidateFile/ModalOverData';
+import { ProAvatarFrame } from '../../../ProfileBadges';
 
 type ClanLogoNameProps = {
 	onUpload: (url: string) => void;
@@ -20,8 +21,10 @@ type ClanLogoNameProps = {
 const ClanLogoName = ({ onUpload, onGetClanName, resetTrigger, onResetComplete, handleRemovelogo, onValidationChange }: ClanLogoNameProps) => {
 	const { t } = useTranslation('clanSettings');
 	const { sessionRef, clientRef } = useMezon();
+	const currentClan = useSelector(selectCurrentClan);
 	const currentClanLogo = useSelector(selectCurrentClanLogo);
 	const currentClanName = useSelector(selectCurrentClanName);
+	const frameId = clanFrameId(currentClan?.pro_plan, currentClan?.frame);
 
 	const [urlLogo, setUrlLogo] = useState<string | undefined>(currentClanLogo ?? '');
 	const [clanName, setClanName] = useState<string | undefined>(currentClanName ?? '');
@@ -98,51 +101,57 @@ const ClanLogoName = ({ onUpload, onGetClanName, resetTrigger, onResetComplete, 
 		handleRemovelogo?.();
 	};
 
+	const logoCircle = (
+		<div className="relative flex items-center justify-center w-[100px] h-[100px] rounded-full shadow border-theme-primary ">
+			<label className="w-full h-full">
+				<div
+					style={{
+						backgroundImage: `url(${createImgproxyUrl(urlLogo ?? '', { width: 100, height: 100, resizeType: 'fill-down' })})`
+					}}
+					className={`flex items-center justify-center bg-cover bg-no-repeat bg-center w-[100px] h-[100px] bg-transparent rounded-full relative cursor-pointer overflow-hidden`}
+				>
+					{!urlLogo && (
+						<span className={'max-w-[70px] overflow-hidden text-theme-primary-active whitespace-nowrap text-lg max-h-[100px]'}>
+							{currentClanName}
+						</span>
+					)}
+				</div>
+				<input
+					ref={fileInputRef}
+					id="upload_logo"
+					onChange={(e) => handleFile(e)}
+					type="file"
+					className="hidden"
+					data-e2e={generateE2eId('clan_page.settings.upload.clan_logo_input')}
+				/>
+			</label>
+			{urlLogo ? (
+				<div
+					onClick={handledeleteLogo}
+					className="absolute text-sm right-[-15px] cursor-pointer top-[2px] p-[3px] text-theme-primary text-red-500 rounded-full z-50 shadow-xl border-theme-primary"
+				>
+					<MezonIcon icon={MzIcons20.mzCloseCircle} />
+				</div>
+			) : (
+				<div className="absolute right-[-10px] top-0 p-[5px] text-theme-primary rounded-full z-50 shadow-xl border-theme-primary">
+					<MezonIcon icon={MzIcons20.mzImageAdd} className="text-[var(--mz-icon)]" />
+				</div>
+			)}
+		</div>
+	);
+
 	return (
 		<div className="flex sbm:flex-row flex-col gap-[10px]">
 			<div className="flex flex-row flex-1 gap-x-[10px]">
 				<div className="flex flex-2 gap-x-[10px]">
 					<div className="flex flex-col">
-						<div className="relative flex items-center justify-center w-[100px] h-[100px] rounded-full shadow border-theme-primary ">
-							<label className="w-full h-full">
-								<div
-									style={{
-										backgroundImage: `url(${createImgproxyUrl(urlLogo ?? '', { width: 100, height: 100, resizeType: 'fill-down' })})`
-									}}
-									className={`flex items-center justify-center bg-cover bg-no-repeat bg-center w-[100px] h-[100px] bg-transparent rounded-full relative cursor-pointer overflow-hidden`}
-								>
-									{!urlLogo && (
-										<span
-											className={
-												'max-w-[70px] overflow-hidden text-theme-primary-active whitespace-nowrap text-lg max-h-[100px]'
-											}
-										>
-											{currentClanName}
-										</span>
-									)}
-								</div>
-								<input
-									ref={fileInputRef}
-									id="upload_logo"
-									onChange={(e) => handleFile(e)}
-									type="file"
-									className="hidden"
-									data-e2e={generateE2eId('clan_page.settings.upload.clan_logo_input')}
-								/>
-							</label>
-							{urlLogo ? (
-								<div
-									onClick={handledeleteLogo}
-									className="absolute text-sm right-[-15px] cursor-pointer top-[2px] p-[3px] text-theme-primary text-red-500 rounded-full z-50 shadow-xl border-theme-primary"
-								>
-									<MezonIcon icon={MzIcons20.mzCloseCircle} />
-								</div>
-							) : (
-								<div className="absolute right-[-10px] top-0 p-[5px] text-theme-primary rounded-full z-50 shadow-xl border-theme-primary">
-									<MezonIcon icon={MzIcons20.mzImageAdd} className="text-[var(--mz-icon)]" />
-								</div>
-							)}
-						</div>
+						{frameId ? (
+							<ProAvatarFrame isPro userId="" frameId={frameId}>
+								{logoCircle}
+							</ProAvatarFrame>
+						) : (
+							logoCircle
+						)}
 					</div>
 				</div>
 				<div className="flex flex-3 flex-col ml-[10px]">

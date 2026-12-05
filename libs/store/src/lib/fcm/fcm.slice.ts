@@ -1,7 +1,7 @@
-import { notificationService } from '@mezon/utils';
+import { PublicKeyMaterial, notificationService } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import type { ApiSession } from 'mezon-js';
+import type { ApiPubKey, ApiSession } from 'mezon-js';
 import { selectCurrentUserId } from '../account/account.slice';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { RootState } from '../store';
@@ -72,6 +72,26 @@ export const connectNotificationService = createAsyncThunk('fcm/connectNotificat
 		} else if (!userId) {
 			console.warn('connectNotificationService: userId missing (profile and session); WebSocket not started.');
 		} else {
+			notificationService.setE2eeSenderPublicKeyResolver?.(async (senderId: string) => {
+				let pk: ApiPubKey | undefined = (thunkAPI.getState() as RootState).e2ee?.entities?.[senderId]?.PK;
+				if (!pk) {
+					try {
+						const latestMezon = await ensureSession(getMezonCtx(thunkAPI));
+						const pubKeysResp = await latestMezon.client.getPubKeys(latestMezon.session, [senderId]);
+						pk = pubKeysResp.pub_keys?.find((item) => item.user_id === senderId)?.PK;
+					} catch {
+						return undefined;
+					}
+				}
+				if (!pk) {
+					return undefined;
+				}
+				try {
+					return await PublicKeyMaterial.fromJsonable(pk);
+				} catch {
+					return undefined;
+				}
+			});
 			void notificationService.connect(notifyToken, userId);
 		}
 

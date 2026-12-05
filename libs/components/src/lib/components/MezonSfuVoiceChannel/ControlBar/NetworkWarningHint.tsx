@@ -30,7 +30,7 @@ export const NetworkWarningHint = ({ onDismiss }: NetworkWarningHintProps) => {
 					<MezonIcon icon={MzIcons16.mzClose} />
 				</button>
 			</div>
-			<svg className="ml-[38px] block h-[6px] w-3 text-[#fde8d7]" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
+			<svg className="ml-[32px] block h-[6px] w-3 text-[#fde8d7]" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
 				<path d="M6 6 0 0h12Z" />
 			</svg>
 		</div>

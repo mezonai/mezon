@@ -1,6 +1,7 @@
 import { useCdnUrlSigner } from '@mezon/core';
 import { attachmentActions, useAppDispatch } from '@mezon/store';
 import { Button, MezonIcon, MzIcons20 } from '@mezon/ui';
+import { handleOpenLink } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
 import { Suspense, lazy, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -110,7 +111,7 @@ export const NotificationAttachmentItem = ({
 		try {
 			const response = await fetch(url);
 			if (!response.ok) {
-				window.open(url, '_blank');
+				handleOpenLink(url);
 				return;
 			}
 			const blob = await response.blob();
@@ -123,7 +124,7 @@ export const NotificationAttachmentItem = ({
 			document.body.removeChild(a);
 			URL.revokeObjectURL(dataUrl);
 		} catch {
-			window.open(url, '_blank');
+			handleOpenLink(url);
 		}
 	};
 

@@ -414,6 +414,20 @@ export const comunitySlice = createSlice({
 					if (dataUpdate.short_url !== undefined) state.byClanId[clanId].short_url = dataUpdate.short_url;
 					if (dataUpdate.hashtags !== undefined) state.byClanId[clanId].hashtags = parseHashtags(dataUpdate.hashtags);
 				}
+			)
+			.addMatcher(
+				(action) => action.type === 'clans/fetchClans/fulfilled',
+				(state, action: PayloadAction<{ clans?: Array<Partial<ClanDescWithHashtags>>; fromCache?: boolean }>) => {
+					if (action.payload?.fromCache || !Array.isArray(action.payload?.clans)) return;
+					for (const clan of action.payload.clans) {
+						const clanId = clan.clan_id;
+						if (!clanId || clan.is_community === undefined) continue;
+						if (!state.byClanId[clanId]) {
+							state.byClanId[clanId] = createEmptyClanCommunityState();
+						}
+						state.byClanId[clanId].isCommunityEnabled = Boolean(clan.is_community);
+					}
+				}
 			);
 	}
 });

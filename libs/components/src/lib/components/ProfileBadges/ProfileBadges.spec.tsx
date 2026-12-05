@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { ReactElement, ReactNode } from 'react';
+import { ProNameBadge } from './ProfileBadges';
+
+type SpanInstance = { type: string; props: Record<string, unknown>; children: unknown[] };
+type TestRenderer = {
+	root: {
+		findAllByType: (type: string) => SpanInstance[];
+	};
+	toJSON: () => unknown;
+	unmount: () => void;
+};
+
+const { create } = jest.requireActual<{
+	create: (element: ReactElement) => TestRenderer;
+}>('react-test-renderer');
+
+type MockState = {
+	proUsers: Record<string, boolean>;
+	frames: Record<string, number | undefined>;
+	theme: string;
+};
+
+let mockState: MockState = {
+	proUsers: {},
+	frames: {},
+	theme: 'dark'
+};
+
+const mockSelectIsProUser = jest.fn((state: MockState, userId?: string) => Boolean(userId && state.proUsers[userId]));
+const mockSelectUserDecorationFrame = jest.fn((state: MockState, userId?: string) => (userId ? state.frames[userId] : undefined));
+
+jest.mock(
+	'@mezon/store',
+	() => ({
+		selectIsProUser: (state: MockState, userId?: string) => mockSelectIsProUser(state, userId),
+		selectTheme: (state: MockState) => state.theme,
+		selectUserDecorationFrame: (state: MockState, userId?: string) => mockSelectUserDecorationFrame(state, userId),
+		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState)
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/utils',
+	() => {
+		const frames = jest.requireActual<Record<string, unknown>>('../../../../../utils/src/lib/utils/avatarFrames');
+		return {
+			...frames,
+			NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
+			SYSTEM_SENDER_ID: '0'
+		};
+	},
+	{ virtual: true }
+);
+
+jest.mock('react-redux', () => ({
+	useSelector: (selector: (state: MockState) => unknown) => selector(mockState)
+}));
+
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (key: string) => key })
+}));
+
+jest.mock('rc-tooltip', () => ({
+	__esModule: true,
+	default: ({ children }: { children: ReactNode }) => children
+}));
+
+describe('ProNameBadge', () => {
+	beforeEach(() => {
+		mockSelectIsProUser.mockClear();
+		mockSelectUserDecorationFrame.mockClear();
+		mockState = {
+			proUsers: { 'pro-user': true },
+			frames: {},
+			theme: 'dark'
+		};
+	});
+
+	it('renders nothing for non-Pro users', () => {
+		const renderer = create(<ProNameBadge userId="free-user" />);
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
+	});
+
+	it('renders nothing when anonymous is true even for Pro users', () => {
+		const renderer = create(<ProNameBadge userId="pro-user" anonymous />);
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
+	});
+
+	it('renders compact PRO pill for Pro users by default', () => {
+		const renderer = create(<ProNameBadge userId="pro-user" />);
+		const spans = renderer.root.findAllByType('span');
+		const pill = spans.find((span) => span.props['aria-label'] === 'badges.mezonPro');
+		expect(pill).toBeDefined();
+		expect(String(pill?.props.className)).toContain('h-[14px]');
+		expect(pill?.children).toEqual(['PRO']);
+		renderer.unmount();
+	});
+
+	it('does not subscribe to selectUserDecorationFrame', () => {
+		mockState.frames['pro-user'] = 3;
+		const renderer = create(<ProNameBadge userId="pro-user" />);
+		expect(mockSelectUserDecorationFrame).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('uses explicit isPro prop without querying selectIsProUser', () => {
+		const proRenderer = create(<ProNameBadge userId="free-user" isPro />);
+		expect(mockSelectIsProUser).not.toHaveBeenCalled();
+		expect(mockSelectUserDecorationFrame).not.toHaveBeenCalled();
+		expect(proRenderer.root.findAllByType('span').find((span) => span.props['aria-label'] === 'badges.mezonPro')).toBeDefined();
+		proRenderer.unmount();
+
+		const freeRenderer = create(<ProNameBadge userId="pro-user" isPro={false} />);
+		expect(freeRenderer.toJSON()).toBeNull();
+		expect(mockSelectIsProUser).not.toHaveBeenCalled();
+		freeRenderer.unmount();
+
+		const anonRenderer = create(<ProNameBadge userId="pro-user" isPro anonymous />);
+		expect(anonRenderer.toJSON()).toBeNull();
+		expect(mockSelectIsProUser).not.toHaveBeenCalled();
+		anonRenderer.unmount();
+	});
+});

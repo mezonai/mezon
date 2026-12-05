@@ -84,6 +84,20 @@ describe('confirmLinkMezonOTP', () => {
 	});
 });
 
+describe('turnOffAnonymous', () => {
+	it.each([true, false])('still clears a single channel without changing other channels (reset topic: %s)', (topic) => {
+		const store = createStore();
+		store.dispatch(accountActions.setAnonymousMode('channel-1'));
+		store.dispatch(accountActions.setAnonymousMode('channel-2'));
+		store.dispatch(accountActions.setTopicAnonymousMode());
+
+		store.dispatch(accountActions.turnOffAnonymous({ id: 'channel-1', topic }));
+
+		expect(store.getState().account.anonymousMode).toEqual({ 'channel-2': true });
+		expect(store.getState().account.topicAnonymousMode).toBe(!topic);
+	});
+});
+
 describe('updateAccountUsername', () => {
 	beforeEach(() => {
 		mockUpdateUsername.mockReset();
@@ -148,6 +162,28 @@ describe('buildOwnProfileAccountPatch and getUserProfile decoration fetch', () =
 
 		expect(state.userProfile?.encrypt_private_key).toBe('enc-new');
 		expect(state.userProfile?.pro_plan).toBe(true);
+	});
+
+	it('preserves encrypt_private_key when setUpdateAccount applies profile edits without encrypt_private_key', () => {
+		let state = accountReducer(undefined, { type: 'init' });
+		state = {
+			...state,
+			userProfile: {
+				encrypt_private_key: 'enc-existing',
+				user: { id: 'u-1', display_name: 'Old Name' }
+			} as never
+		};
+
+		state = accountReducer(
+			state,
+			accountActions.setUpdateAccount({
+				encrypt_private_key: undefined,
+				user: { display_name: 'New Name' }
+			} as never)
+		);
+
+		expect(state.userProfile?.encrypt_private_key).toBe('enc-existing');
+		expect(state.userProfile?.user?.display_name).toBe('New Name');
 	});
 
 	it('dispatches fetchUserDecorations for own Pro account after getUserProfile loads and skips non-Pro', async () => {

@@ -6,10 +6,12 @@ import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
 import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { setupAuthStorageSync } from './auth/authStorageSync';
 import { categoriesReducer } from './categories/categories.slice';
 import { channelMembersReducer } from './channelmembers/channel.members';
 import type { ChannelsState } from './channels/channels.slice';
 import { channelsReducer } from './channels/channels.slice';
+import { RECENT_CHANNELS_FEATURE_KEY, recentChannelsReducer } from './channels/recentChannels.slice';
 import { usersClanReducer } from './clanMembers/clan.members';
 import { userClanProfileReducer } from './clanProfile/clanProfile.slice';
 import { clansReducer } from './clans/clans.slice';
@@ -27,9 +29,7 @@ import { POLICIES_FEATURE_KEY, policiesReducer } from './policies/policies.slice
 import { reactionReducer } from './reactionMessage/reactionMessage.slice';
 
 import type { MezonContextValue } from '@mezon/transport';
-import { publishSessionUpdate } from '@mezon/transport';
 import { setEmojiSourceResolver } from '@mezon/utils';
-import { safeJSONParse } from 'mezon-js';
 import { ACTIVITIES_API_FEATURE_KEY, activitiesAPIReducer } from './activities/activitiesAPI.slice';
 import { SETTING_USER_FEATURE_KEY, settingUserReducer } from './app/setting.slice';
 import { adminApplicationReducer } from './application/applications.slice';
@@ -47,7 +47,13 @@ import { integrationClanWebhookReducer } from './clanWebhook/clanWebhook.slice';
 import { settingChannelReducer } from './clans/clanSettingChannel.slice';
 import { COMUNITY_FEATURE_KEY, comunityReducer } from './comunity/comunity.slice';
 import { dashboardReducer } from './dashboard/dashboard.slice';
-import { DECORATIONS_FEATURE_KEY, decorationsReducer } from './decorations/decorations.slice';
+import {
+	DECORATIONS_FEATURE_KEY,
+	DECORATIONS_PERSISTED_KEYS,
+	decorationsPersistTransform,
+	decorationsReducer,
+	reconcileRehydratedDecorations
+} from './decorations/decorations.slice';
 import { DEVICES_FEATURE_KEY, devicesReducer } from './devices/devices.slice';
 import { USER_STATUS_FEATURE_KEY, statusReducer } from './direct/status.slice';
 import { audioCallReducer } from './dmcall/audioCall.slice';
@@ -88,8 +94,20 @@ import { TOASTS_FEATURE_KEY, toastsReducer } from './toasts/toasts.slice';
 import { topicsReducer } from './topicDiscussion/topicDiscussions.slice';
 import { voiceReducer } from './voice/voice.slice';
 import { TRANSACTION_HISTORY_FEATURE_KEY, transactionHistoryReducer } from './wallet/transactionHistory.slice';
-import { WALLET_FEATURE_KEY, walletReducer } from './wallet/wallet.slice';
+import { WALLET_FEATURE_KEY, walletReducer, walletVaultListenerMiddleware } from './wallet/wallet.slice';
+import { captureAndScrubLegacyWalletStorage } from './wallet/walletVault';
 import { integrationWebhookReducer } from './webhook/webhook.slice';
+const persistedDecorationsReducer = persistReducer(
+	{
+		key: DECORATIONS_FEATURE_KEY,
+		storage,
+		whitelist: DECORATIONS_PERSISTED_KEYS,
+		transforms: [decorationsPersistTransform],
+		stateReconciler: reconcileRehydratedDecorations
+	},
+	decorationsReducer
+);
+
 const persistedPollsReducer = persistReducer(
 	{
 		key: 'polls',
@@ -182,6 +200,14 @@ const persistedChannelReducer = persistReducer(
 		transforms: [channelsTransform]
 	},
 	channelsReducer
+);
+
+const persistedRecentChannelsReducer = persistReducer(
+	{
+		key: RECENT_CHANNELS_FEATURE_KEY,
+		storage
+	},
+	recentChannelsReducer
 );
 
 const persistedThreadReducer = persistReducer(
@@ -281,7 +307,8 @@ const persistedCompose = persistReducer(
 const persistedWalletStore = persistReducer(
 	{
 		key: WALLET_FEATURE_KEY,
-		storage
+		storage,
+		whitelist: ['wallet', 'isEnabled']
 	},
 	walletReducer
 );
@@ -331,7 +358,7 @@ const persistedSettingUserReducer = persistReducer(
 const reducer = {
 	app: persistedAppReducer,
 	dashboard: dashboardReducer,
-	[DECORATIONS_FEATURE_KEY]: decorationsReducer,
+	[DECORATIONS_FEATURE_KEY]: persistedDecorationsReducer,
 	account: persistedAccountReducer,
 	auth: persistedReducer,
 	attachments: attachmentReducer,
@@ -339,6 +366,7 @@ const reducer = {
 	channelMedia: channelMediaReducer,
 	clans: persistedClansReducer,
 	channels: persistedChannelReducer,
+	[RECENT_CHANNELS_FEATURE_KEY]: persistedRecentChannelsReducer,
 	channelmeta: persistedChannelMetaReducer,
 	settingSticker: persistedsettingClanStickerReducer,
 	allUsersByAddChannel: userChannelsReducer,
@@ -460,7 +488,11 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 				serializableCheck: false
 			});
 
-			const withListeners = base.prepend(errorListenerMiddleware.middleware, toastListenerMiddleware.middleware);
+			const withListeners = base.prepend(
+				errorListenerMiddleware.middleware,
+				toastListenerMiddleware.middleware,
+				walletVaultListenerMiddleware.middleware
+			);
 
 			if (isDev) {
 				return withListeners.prepend(thunkNameLogger);
@@ -478,47 +510,13 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 		badgeService.init(store.dispatch, store.getState);
 	});
 
+	captureAndScrubLegacyWalletStorage();
+
 	const persistor = persistStore(store);
 
-	if (typeof window !== 'undefined') {
-		let lastStorageValue: string | null = null;
-		const handleStorageChange = async (e: StorageEvent) => {
-			if (e.key !== 'persist:auth') return;
-			if (e.newValue === lastStorageValue) return;
-			lastStorageValue = e.newValue;
-
-			try {
-				const currentState = store.getState();
-				const currentSession = currentState.auth?.session;
-
-				if (!e.newValue) {
-					if (currentSession) {
-						publishSessionUpdate(null, 'cross-tab');
-					}
-					return;
-				}
-
-				const newAuthState = safeJSONParse(e.newValue);
-				const sessionData = newAuthState?.session ? safeJSONParse(newAuthState.session) : null;
-				const newSession = sessionData ?? null;
-
-				const hasSessionChanged =
-					newSession?.token !== currentSession?.token ||
-					newSession?.refresh_token !== currentSession?.refresh_token ||
-					newSession?.session_id !== currentSession?.session_id;
-
-				if (!hasSessionChanged) return;
-
-				publishSessionUpdate(newSession, 'cross-tab');
-			} catch (err) {
-				console.error('[Storage Sync] Failed to sync auth state:', err);
-			}
-		};
-
-		if (!_storageListenerActive) {
-			window.addEventListener('storage', handleStorageChange);
-			_storageListenerActive = true;
-		}
+	if (typeof window !== 'undefined' && !_storageListenerActive) {
+		setupAuthStorageSync(() => storeInstance.getState().auth?.session);
+		_storageListenerActive = true;
 	}
 
 	setupSessionSyncListener(store);

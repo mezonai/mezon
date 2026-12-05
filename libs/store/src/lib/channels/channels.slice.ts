@@ -834,15 +834,7 @@ export const addThreadToChannels = createAsyncThunk(
 				return false;
 			}
 
-			thunkAPI.dispatch(
-				channelsActions.upsertOne({
-					clanId,
-					channel: {
-						...data,
-						active: data.active
-					} as ChannelsEntity
-				})
-			);
+			putFetchedChannel(thunkAPI.dispatch, clanId, data);
 			return true;
 		} catch (error) {
 			return false;
