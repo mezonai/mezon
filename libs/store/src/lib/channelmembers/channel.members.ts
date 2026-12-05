@@ -9,7 +9,7 @@ import {
 } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
-import type { ChannelPresenceEvent, ChannelUserListChannelUser, StatusPresenceEvent } from 'mezon-js';
+import type { ChannelUserListChannelUser, StatusPresenceEvent } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
 import { accountActions, selectAllAccount } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
@@ -198,29 +198,6 @@ export const fetchChannelMembers = createAsyncThunk(
 			return { channel_users: response.channel_users, fromCache: false, channelId };
 		} catch (error) {
 			captureSentryError(error, 'channelMembers/fetchChannelMembers');
-			return thunkAPI.rejectWithValue(error);
-		}
-	}
-);
-
-export const fetchChannelMembersPresence = createAsyncThunk(
-	'channelMembers/fetchChannelMembersPresence',
-	async (channelPresence: ChannelPresenceEvent, thunkAPI) => {
-		try {
-			if (channelPresence.joins.length > 0) {
-				const joinUser = channelPresence.joins[0];
-				const userId = joinUser.user_id;
-				const isMobile = joinUser.is_mobile;
-				const channelId = channelPresence.channel_id;
-				const state = thunkAPI.getState() as ChannelMemberRootState;
-				const existingMember = state[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels[channelId]?.ids?.findIndex((item) => item === userId);
-				if (!existingMember) {
-					thunkAPI.dispatch(channelMembersActions.addNewMember({ channel_id: channelPresence.channel_id, user_ids: [userId] }));
-					thunkAPI.dispatch(channelMembersActions.setStatusUser({ userId, online: true, isMobile }));
-				}
-			}
-		} catch (error) {
-			captureSentryError(error, 'channelMembers/fetchChannelMembersPresence');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
@@ -618,7 +595,6 @@ export const channelMembersReducer = channelMembers.reducer;
 export const channelMembersActions = {
 	...channelMembers.actions,
 	fetchChannelMembers,
-	fetchChannelMembersPresence,
 	updateStatusUser,
 	removeMemberChannel,
 	updateCustomStatus,

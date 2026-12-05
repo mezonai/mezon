@@ -1,8 +1,9 @@
-import { useAuth, useChatReaction } from '@mezon/core';
+import { useAuth, useChatReaction, useSettingFooter } from '@mezon/core';
 import { selectCurrentChannelId, selectCurrentChannelParentId, selectCurrentChannelPrivate, selectEmojiSrcById, useAppSelector } from '@mezon/store';
 import type { IMessageWithUser } from '@mezon/utils';
-import { getSrcEmoji, isPublicChannel } from '@mezon/utils';
-import { memo, useCallback } from 'react';
+import { EUserSettings, getSrcEmoji, isPublicChannel } from '@mezon/utils';
+import type { MouseEvent, PointerEvent } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 
 interface IReactionItem {
@@ -14,9 +15,22 @@ interface IReactionItem {
 	message: IMessageWithUser;
 	isTopic: boolean;
 	className?: string;
+	openSettingOnLongPress?: boolean;
 }
 
-const ReactionItem: React.FC<IReactionItem> = ({ emojiShortCode, emojiId, messageId, isOption, isAddReactionPanel, message, isTopic, className }) => {
+const LONG_PRESS_DELAY = 500;
+
+const ReactionItem: React.FC<IReactionItem> = ({
+	emojiShortCode,
+	emojiId,
+	messageId,
+	isOption,
+	isAddReactionPanel,
+	message,
+	isTopic,
+	className,
+	openSettingOnLongPress
+}) => {
 	const { reactionMessageDispatch } = useChatReaction();
 	const emojiSrc = useAppSelector((state) => selectEmojiSrcById(state, emojiId));
 	const getUrl = getSrcEmoji(emojiId, emojiSrc);
@@ -55,9 +69,47 @@ const ReactionItem: React.FC<IReactionItem> = ({ emojiShortCode, emojiId, messag
 		isTopic
 	]);
 
+	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab } = useSettingFooter();
+	const longPressTimerRef = useRef<ReturnType<typeof setTimeout>>();
+	const isLongPressedRef = useRef(false);
+
+	const cancelLongPress = useCallback(() => clearTimeout(longPressTimerRef.current), []);
+
+	useEffect(() => cancelLongPress, [cancelLongPress]);
+
+	const handlePointerDown = useCallback(
+		(event: PointerEvent) => {
+			isLongPressedRef.current = false;
+			clearTimeout(longPressTimerRef.current);
+			if (event.button !== 0) return;
+			longPressTimerRef.current = setTimeout(() => {
+				isLongPressedRef.current = true;
+				setIsShowSettingFooterInitTab(EUserSettings.CHAT);
+				setIsShowSettingFooterStatus(true);
+			}, LONG_PRESS_DELAY);
+		},
+		[setIsShowSettingFooterInitTab, setIsShowSettingFooterStatus]
+	);
+
+	const handleClick = useCallback(
+		(event: MouseEvent) => {
+			if (isLongPressedRef.current) {
+				isLongPressedRef.current = false;
+				event.stopPropagation();
+				return;
+			}
+			handleClickEmoji();
+		},
+		[handleClickEmoji]
+	);
+
 	return (
 		<div
-			onClick={handleClickEmoji}
+			onClick={handleClick}
+			onPointerDown={openSettingOnLongPress ? handlePointerDown : undefined}
+			onPointerUp={openSettingOnLongPress ? cancelLongPress : undefined}
+			onPointerLeave={openSettingOnLongPress ? cancelLongPress : undefined}
+			onPointerCancel={openSettingOnLongPress ? cancelLongPress : undefined}
 			className={
 				className ??
 				(isOption

@@ -36,6 +36,20 @@ jest.mock('../wallet/wallet.slice', () => ({
 
 const createStore = () => configureStore({ reducer: { [ACCOUNT_FEATURE_KEY]: accountReducer, auth: () => ({ session: null }) } });
 
+describe('turnOffAnonymous', () => {
+	it.each([true, false])('still clears a single channel without changing other channels (reset topic: %s)', (topic) => {
+		const store = createStore();
+		store.dispatch(accountActions.setAnonymousMode('channel-1'));
+		store.dispatch(accountActions.setAnonymousMode('channel-2'));
+		store.dispatch(accountActions.setTopicAnonymousMode());
+
+		store.dispatch(accountActions.turnOffAnonymous({ id: 'channel-1', topic }));
+
+		expect(store.getState().account.anonymousMode).toEqual({ 'channel-2': true });
+		expect(store.getState().account.topicAnonymousMode).toBe(!topic);
+	});
+});
+
 describe('updateAccountUsername', () => {
 	beforeEach(() => {
 		mockUpdateUsername.mockReset();
