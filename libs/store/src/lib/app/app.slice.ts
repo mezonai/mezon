@@ -88,7 +88,7 @@ export interface showSettingFooterProps {
 }
 
 export interface AppState {
-	themeApp: 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+	themeApp: 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset' | 'contrast';
 	currentLanguage: 'en' | 'vi';
 	loadingStatus: LoadingStatus;
 	error?: string | null;
