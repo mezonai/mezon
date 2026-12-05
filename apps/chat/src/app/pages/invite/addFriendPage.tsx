@@ -3,9 +3,8 @@ import { ProNameBadge, UserAvatarFrame } from '@mezon/components';
 import { useAuth } from '@mezon/core';
 import { checkMutableRelationship, selectAddFriendRequestLoading, sendRequestAddFriend, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, decodeChatInviteData, normalizeChatInviteBase64 } from '@mezon/utils';
 import type { ApiIsFollowerResponse } from 'mezon-js';
-import { safeJSONParse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
@@ -31,26 +30,16 @@ export default function AddFriendPage() {
 	const { userProfile } = useAuth();
 	const [error, setError] = useState<ErrorTypeMutable | null>(null);
 	const [loading, setLoading] = useState(true);
-	const dataEncode: { id: string; name: string; avatar: string } | null | undefined = useMemo(() => {
-		if (data) {
-			try {
-				const jsonStr = atob(data);
-				const parsed = safeJSONParse(decodeURIComponent(jsonStr));
-				return parsed as { id: string; name: string; avatar: string };
-			} catch (err) {
-				console.error('Decode data error:', err);
-				return null;
-			}
-		}
-	}, [data]);
+	const dataEncode = useMemo(() => decodeChatInviteData(data), [data]);
+	const normalizedData = useMemo(() => (data ? normalizeChatInviteBase64(data) : data), [data]);
 
 	const qrValue = useMemo(() => {
 		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
-		if (data) {
-			return `${origin}/chat/${username}?data=${data}`;
+		if (normalizedData) {
+			return `${origin}/chat/${username}?data=${normalizedData}`;
 		}
 		return `${origin}/chat/${username}`;
-	}, [username, data]);
+	}, [username, normalizedData]);
 
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -83,7 +72,7 @@ export default function AddFriendPage() {
 
 	const navigateDeeplinkMobile = () => {
 		if (isMobileBrowser()) {
-			openAppDeeplink(`invite/chat/${username}?data=${data}`);
+			openAppDeeplink(`invite/chat/${username}?data=${normalizedData}`);
 		}
 	};
 

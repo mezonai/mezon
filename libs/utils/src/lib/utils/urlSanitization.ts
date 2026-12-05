@@ -84,6 +84,18 @@ export function sanitizeUrl(url: string | undefined, options: SecureURLOptions =
 	}
 }
 
+export function isHttpOrHttpsUrl(url: string | undefined): url is string {
+	if (!url) return false;
+	const trimmed = url.trim();
+	if (!/^https?:\/\//i.test(trimmed)) return false;
+	try {
+		const parsed = new URL(trimmed);
+		return Boolean(parsed.hostname);
+	} catch {
+		return false;
+	}
+}
+
 export function sanitizeHref(url: string | undefined): string | undefined {
 	if (!url) return undefined;
 	const trimmed = url.trim();
