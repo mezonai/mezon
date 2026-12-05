@@ -34,6 +34,7 @@ const DEFAULT_MAX_RECONNECT_ATTEMPTS = 10;
 const DEFAULT_RECONNECT_INTERVAL = 1000; // 1s
 const DEFAULT_MAX_RECONNECT_INTERVAL = 32000; // 32s (after 5 reconnect attempts)
 const PING_TIMEOUT = 60000; // 60 seconds
+const AUTH_CHECK_TIMEOUT = 5000;
 
 interface UserNotificationConnection {
 	userId: string;
@@ -41,6 +42,9 @@ interface UserNotificationConnection {
 	wsActive: boolean;
 	reconnectAttempts: number;
 	reconnectInterval: number;
+	reconnectTimer: NodeJS.Timeout | null;
+	isDisconnected: boolean;
+	authController: AbortController | null;
 	currentChannelId: string | undefined;
 	pingTimeout: NodeJS.Timeout | null;
 	previousAppId: number;
@@ -102,37 +106,29 @@ export class MezonNotificationService {
 	};
 
 	public connect = async (token: string, userId: string) => {
-		const hasPermission = await this.checkNotificationPermission();
-
-		if (!hasPermission) {
-			return;
-		}
-
 		if (!token || !userId) {
 			return;
 		}
 
-		// Check if user already has an active connection
 		const existingConnection = this.userConnections.get(userId);
-		if (existingConnection && existingConnection.wsActive) {
+		// A pending connection or retry already owns this token, including its retry budget.
+		if (existingConnection?.token === token) {
 			return;
 		}
 
-		// Close existing connection if it exists but not active
 		if (existingConnection) {
 			this.closeUserConnection(userId);
 		}
 
-		const wsUrl = process.env.NX_CHAT_APP_NOTIFICATION_WS_URL;
-		const ws = new WebSocket(`${wsUrl}/stream?token=${token}`);
-
-		// Create new connection object
 		const connection: UserNotificationConnection = {
 			userId,
-			ws,
+			ws: null,
 			wsActive: false,
 			reconnectAttempts: 0,
 			reconnectInterval: DEFAULT_RECONNECT_INTERVAL,
+			reconnectTimer: null,
+			isDisconnected: false,
+			authController: null,
 			currentChannelId: undefined,
 			pingTimeout: null,
 			previousAppId: 0,
@@ -140,13 +136,51 @@ export class MezonNotificationService {
 			token
 		};
 
+		// Register before awaiting permission so logout can invalidate this attempt too.
+		this.userConnections.set(userId, connection);
+		let hasPermission: boolean | undefined;
+		try {
+			hasPermission = await this.checkNotificationPermission();
+		} catch {
+			if (this.isCurrentConnection(connection)) this.disconnect(userId);
+			return;
+		}
+		if (!this.isCurrentConnection(connection)) return;
+		if (!hasPermission) {
+			this.disconnect(userId);
+			return;
+		}
+
+		this.setCurrentActiveUserId(userId);
+		this.openConnection(connection);
+	};
+
+	private isCurrentConnection = (connection: UserNotificationConnection): boolean =>
+		!connection.isDisconnected && this.userConnections.get(connection.userId) === connection;
+
+	private openConnection = (connection: UserNotificationConnection) => {
+		if (!this.isCurrentConnection(connection)) return;
+
+		const wsUrl = process.env.NX_CHAT_APP_NOTIFICATION_WS_URL;
+		let ws: WebSocket;
+		try {
+			ws = new WebSocket(`${wsUrl}/stream?token=${encodeURIComponent(connection.token)}`);
+		} catch {
+			this.reconnect(connection);
+			return;
+		}
+		connection.ws = ws;
+		const isCurrentSocket = () => this.isCurrentConnection(connection) && connection.ws === ws;
+
 		ws.onopen = (_event) => {
+			if (!isCurrentSocket()) return;
 			connection.wsActive = true;
 			this.restReconnectParam(connection);
 			this.startPingMonitoring(connection);
 		};
 
 		ws.onmessage = async (data: MessageEvent<string>) => {
+			if (!isCurrentSocket()) return;
 			try {
 				const objMsg = safeJSONParse(data.data);
 				if (objMsg === 'ping') {
@@ -172,11 +206,13 @@ export class MezonNotificationService {
 					let msgContent = message;
 					if (e2eemess === 'true') {
 						const senderPublicKey =
-							msg?.sender_id && msg.sender_id !== userId && this.e2eeSenderPublicKeyResolver
+							msg?.sender_id && msg.sender_id !== connection.userId && this.e2eeSenderPublicKeyResolver
 								? await this.e2eeSenderPublicKeyResolver(msg.sender_id)
 								: undefined;
-						msgContent = await MessageCrypt.mapE2EEcontent(message, userId, true, senderPublicKey, msg?.sender_id);
+						if (!isCurrentSocket()) return;
+						msgContent = await MessageCrypt.mapE2EEcontent(message, connection.userId, true, senderPublicKey, msg?.sender_id);
 					}
+					if (!isCurrentSocket()) return;
 					this.pushNotification(title, msgContent, image, link, msg, connection);
 				}
 			} catch (err) {
@@ -186,17 +222,14 @@ export class MezonNotificationService {
 		};
 
 		ws.onerror = () => {
-			connection.wsActive = false;
+			if (!isCurrentSocket()) return;
 			this.reconnect(connection);
 		};
 
 		ws.onclose = () => {
-			connection.wsActive = false;
+			if (!isCurrentSocket()) return;
+			this.reconnect(connection);
 		};
-
-		// Store the connection
-		this.userConnections.set(userId, connection);
-		this.setCurrentActiveUserId(userId);
 	};
 
 	public disconnect = (userId: string) => {
@@ -381,15 +414,36 @@ export class MezonNotificationService {
 		const connection = this.userConnections.get(userId);
 		if (!connection) return;
 
-		connection.ws?.close(1000, 'WebSocketStore#close');
+		connection.isDisconnected = true;
+		if (connection.reconnectTimer !== null) {
+			clearTimeout(connection.reconnectTimer);
+			connection.reconnectTimer = null;
+		}
+		connection.authController?.abort();
+		this.closeSocket(connection);
+
+		// Close all active notifications for this user
+		connection.activeNotifications.forEach((notification) => notification.close());
+		connection.activeNotifications.clear();
+	};
+
+	private closeSocket = (connection: UserNotificationConnection) => {
+		connection.wsActive = false;
 		if (connection.pingTimeout) {
 			clearTimeout(connection.pingTimeout);
 			connection.pingTimeout = null;
 		}
 
-		// Close all active notifications for this user
-		connection.activeNotifications.forEach((notification) => notification.close());
-		connection.activeNotifications.clear();
+		const ws = connection.ws;
+		connection.ws = null;
+		if (ws) {
+			// Closing intentionally must not schedule another retry from a late socket event.
+			ws.onopen = null;
+			ws.onmessage = null;
+			ws.onerror = null;
+			ws.onclose = null;
+			ws.close(1000, 'WebSocketStore#close');
+		}
 	};
 
 	public setCurrentChannelId = (channelId: string, userId?: string) => {
@@ -403,16 +457,49 @@ export class MezonNotificationService {
 	};
 
 	private reconnect = (connection: UserNotificationConnection) => {
-		if (connection.reconnectAttempts < this.maxReconnectAttempts) {
-			setTimeout(() => {
-				connection.reconnectAttempts++;
-				this.connect(connection.token, connection.userId);
-			}, connection.reconnectInterval);
+		if (!this.isCurrentConnection(connection) || connection.reconnectTimer !== null || connection.authController) return;
+		this.closeSocket(connection);
+		if (connection.reconnectAttempts >= this.maxReconnectAttempts) {
+			this.closeUserConnection(connection.userId);
+			return;
+		}
 
-			// Exponentially increase the interval for the next reconnection attempt
-			if (connection.reconnectInterval < this.maxReconnectInterval) {
-				connection.reconnectInterval = connection.reconnectInterval * 2;
+		// Equal jitter keeps retries spread out, including once the backoff reaches its cap.
+		const delay = connection.reconnectInterval * (0.5 + Math.random() * 0.5);
+		connection.reconnectInterval = Math.min(connection.reconnectInterval * 2, this.maxReconnectInterval);
+		connection.reconnectTimer = setTimeout(async () => {
+			connection.reconnectTimer = null;
+			if (!this.isCurrentConnection(connection)) return;
+			connection.reconnectAttempts++;
+			const rejected = await this.isTokenRejected(connection);
+			if (!this.isCurrentConnection(connection)) return;
+			if (rejected) {
+				this.closeUserConnection(connection.userId);
+				return;
 			}
+			this.openConnection(connection);
+		}, delay);
+	};
+
+	private isTokenRejected = async (connection: UserNotificationConnection): Promise<boolean> => {
+		const controller = new AbortController();
+		connection.authController = controller;
+		const timeout = setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT);
+		try {
+			// Browsers hide the HTTP status of a failed WebSocket handshake. Check the same
+			// client token over HTTP; only a visible 401 proves it must no longer be retried.
+			const url = new URL(`${process.env.NX_CHAT_APP_NOTIFICATION_WS_URL}/current/user`);
+			if (url.protocol === 'wss:') url.protocol = 'https:';
+			else if (url.protocol === 'ws:') url.protocol = 'http:';
+			url.searchParams.set('token', connection.token);
+			const response = await fetch(url.toString(), { signal: controller.signal, credentials: 'omit', cache: 'no-store' });
+			return response.status === 401;
+		} catch {
+			// Network/CORS failures and timeouts do not establish that the token was revoked.
+			return false;
+		} finally {
+			clearTimeout(timeout);
+			connection.authController = null;
 		}
 	};
 
@@ -422,6 +509,7 @@ export class MezonNotificationService {
 	};
 
 	public startPingMonitoring = (connection: UserNotificationConnection) => {
+		if (!this.isCurrentConnection(connection)) return;
 		if (connection.pingTimeout) {
 			clearTimeout(connection.pingTimeout);
 		}
