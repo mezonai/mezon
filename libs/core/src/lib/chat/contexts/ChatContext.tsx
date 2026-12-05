@@ -2788,15 +2788,12 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
-	const onclanupdated = useCallback(async (clanUpdatedEvent: ClanUpdatedEvent) => {
-		if (!clanUpdatedEvent) return;
-		dispatch(clansSlice.actions.update({ dataUpdate: clanUpdatedEvent }));
-		if (clanUpdatedEvent.prevent_anonymous) {
-			const store = getStore();
-			const clanIdActive = selectCurrentClanId(store.getState());
-			dispatch(accountActions.turnOffAnonymous({ id: clanUpdatedEvent.clan_id, topic: clanIdActive === clanUpdatedEvent.clan_id }));
-		}
-	}, []);
+	const onclanupdated = useCallback(
+		(clanUpdatedEvent: ClanUpdatedEvent) => {
+			dispatch(clansActions.applyClanUpdatedEvent(clanUpdatedEvent));
+		},
+		[dispatch]
+	);
 
 	const onsdtopicevent = useCallback(async (sdTopicEvent: SdTopicEvent) => {
 		if (!sdTopicEvent) return;

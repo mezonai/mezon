@@ -306,6 +306,27 @@ export const fetchClans = createAsyncThunk(
 	}
 );
 
+export const applyClanUpdatedEvent = createAsyncThunk<void, ClanUpdatedEvent>(
+	'clans/applyClanUpdatedEvent',
+	async (event, { dispatch, getState }) => {
+		if (!event?.clan_id) return;
+
+		const state = getState() as RootState;
+		dispatch(clansActions.update({ dataUpdate: event }));
+
+		if (event.prevent_anonymous) {
+			const clanChannels = state.channels?.byClans[event.clan_id];
+			const channelIds = Object.keys(state.account?.anonymousMode ?? {}).filter(
+				(channelId) =>
+					clanChannels?.entities.entities[channelId] ||
+					clanChannels?.currentChannelId === channelId ||
+					state.listchannelbyusers?.entities[channelId]?.clan_id === event.clan_id
+			);
+			dispatch(accountActions.turnOffAnonymous({ channelIds, topic: state.clans.currentClanId === event.clan_id }));
+		}
+	}
+);
+
 type CreatePayload = {
 	clan_name: string;
 	logo?: string;
@@ -1116,6 +1137,7 @@ export const clansReducer = clansSlice.reducer;
 export const clansActions = {
 	...clansSlice.actions,
 	fetchClans,
+	applyClanUpdatedEvent,
 	createClan,
 	updateClan,
 	listJoinPending,
