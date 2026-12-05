@@ -548,8 +548,41 @@ export function filterListByName(listSearch: SearchItemProps[], searchText: stri
 	return result;
 }
 
+export const MAX_RECENT_CHANNELS = 20;
+
+export function pickRecentSuggestions<T>(
+	recentChannelIds: string[],
+	items: T[],
+	getChannelId: (item: T) => string | undefined,
+	fallbackItems: T[],
+	excludeChannelId?: string
+): T[] {
+	const itemsByChannelId = new Map<string, T>();
+	for (const item of items) {
+		const channelId = getChannelId(item);
+		if (channelId && !itemsByChannelId.has(channelId)) itemsByChannelId.set(channelId, item);
+	}
+	const result: T[] = [];
+	const seen = new Set<string>();
+	const append = (item?: T) => {
+		const channelId = item ? getChannelId(item) : undefined;
+		if (!item || !channelId || channelId === excludeChannelId || seen.has(channelId)) return;
+		seen.add(channelId);
+		result.push(item);
+	};
+	for (const channelId of recentChannelIds) {
+		if (result.length >= MAX_RECENT_CHANNELS) break;
+		append(itemsByChannelId.get(channelId));
+	}
+	for (const item of fallbackItems) {
+		if (result.length >= MAX_RECENT_CHANNELS) break;
+		append(item);
+	}
+	return result;
+}
+
 export function sortFilteredList(filteredList: SearchItemProps[], searchText: string, isSearchByUsername: boolean): SearchItemProps[] {
-	return filteredList.sort((a: SearchItemProps, b: SearchItemProps) => {
+	return [...filteredList].sort((a: SearchItemProps, b: SearchItemProps) => {
 		if (searchText === '' || searchText.startsWith('@')) {
 			return (b.lastSentTimeStamp || 0) - (a.lastSentTimeStamp || 0);
 		} else if (searchText.startsWith('#')) {

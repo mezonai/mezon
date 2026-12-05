@@ -10,6 +10,7 @@ import { categoriesReducer } from './categories/categories.slice';
 import { channelMembersReducer } from './channelmembers/channel.members';
 import type { ChannelsState } from './channels/channels.slice';
 import { channelsReducer } from './channels/channels.slice';
+import { RECENT_CHANNELS_FEATURE_KEY, recentChannelsReducer } from './channels/recentChannels.slice';
 import { usersClanReducer } from './clanMembers/clan.members';
 import { userClanProfileReducer } from './clanProfile/clanProfile.slice';
 import { clansReducer } from './clans/clans.slice';
@@ -202,6 +203,14 @@ const persistedChannelReducer = persistReducer(
 	channelsReducer
 );
 
+const persistedRecentChannelsReducer = persistReducer(
+	{
+		key: RECENT_CHANNELS_FEATURE_KEY,
+		storage
+	},
+	recentChannelsReducer
+);
+
 const persistedThreadReducer = persistReducer(
 	{
 		key: 'threads',
@@ -358,6 +367,7 @@ const reducer = {
 	channelMedia: channelMediaReducer,
 	clans: persistedClansReducer,
 	channels: persistedChannelReducer,
+	[RECENT_CHANNELS_FEATURE_KEY]: persistedRecentChannelsReducer,
 	channelmeta: persistedChannelMetaReducer,
 	settingSticker: persistedsettingClanStickerReducer,
 	allUsersByAddChannel: userChannelsReducer,
