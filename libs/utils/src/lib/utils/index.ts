@@ -613,7 +613,7 @@ export function addMention(obj: IMessageSendPayload | string, mentionValue: IMen
 	} else {
 		updatedObj = {
 			...obj,
-			mentions: mentionValue
+			mentions: obj.fwd ? [] : mentionValue
 		};
 	}
 
