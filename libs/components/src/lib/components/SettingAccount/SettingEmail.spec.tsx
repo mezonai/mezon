@@ -2,18 +2,29 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes } from 'react';
+import { ModalProvider } from 'react-modal-hook';
 import SetEmail from './SettingEmail';
+import SettingAccount from './index';
 
 type Action = { type: string; payload?: unknown };
+let mockProfileEmail = '';
 const mockRequestOtp = jest.fn<() => Promise<{ req_id?: string }>>();
 const mockVerifyOtp = jest.fn<() => Promise<unknown>>();
 const mockDispatch = jest.fn((action: Action) => {
 	if (action.type === 'account/linkEmail') return { unwrap: mockRequestOtp };
 	if (action.type === 'account/confirmLinkMezonOTP') return { unwrap: mockVerifyOtp };
+	if (action.type === 'account/updateEmail') mockProfileEmail = action.payload as string;
 	return action;
 });
 const mockToastError = jest.fn();
 const mockToastSuccess = jest.fn();
+
+jest.mock('@mezon/core', () => ({ useAuth: () => ({ userProfile: { email: mockProfileEmail } }) }), { virtual: true });
+jest.mock('react-redux', () => ({ useSelector: () => 'idle' }));
+jest.mock('../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
+jest.mock('../ProfileBadges', () => ({ ProNameBadge: () => null, UserAvatarFrame: () => null }));
+jest.mock('./QrProfile', () => () => null);
+jest.mock('./SettingPhone', () => () => null);
 
 jest.mock(
 	'@mezon/store',
@@ -44,6 +55,8 @@ jest.mock(
 		);
 		return {
 			Input,
+			MezonIcon: () => null,
+			MzIcons24: {},
 			PasswordInput: Input,
 			Button: (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} />,
 			ButtonLoading: ({ label, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) => <button {...props}>{label}</button>
@@ -52,9 +65,16 @@ jest.mock(
 	{ virtual: true }
 );
 
-jest.mock('@mezon/utils', () => ({ validateEmail: (value: string) => (value.includes('@') ? '' : 'invalid') }), {
-	virtual: true
-});
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		createImgproxyUrl: (url: string) => url,
+		generateE2eId: (id: string) => id,
+		validateEmail: (value: string) => (value.includes('@') ? '' : 'invalid'),
+		validatePassword: () => ''
+	}),
+	{ virtual: true }
+);
 jest.mock('react-i18next', () => {
 	const t = (key: string) => key;
 	return { useTranslation: () => ({ t }) };
@@ -106,6 +126,7 @@ describe('SetEmail OTP linking', () => {
 	beforeEach(() => {
 		jest.useFakeTimers();
 		jest.clearAllMocks();
+		mockProfileEmail = '';
 		mockRequestOtp.mockReset().mockResolvedValue({ req_id: 'request-1' });
 		mockVerifyOtp.mockReset().mockResolvedValue({});
 	});
@@ -114,6 +135,26 @@ describe('SetEmail OTP linking', () => {
 		cleanup();
 		jest.clearAllTimers();
 		jest.useRealTimers();
+	});
+
+	it('allows setting a password with the newly linked email without reopening account settings', async () => {
+		render(
+			<ModalProvider>
+				<SettingAccount onSettingProfile={jest.fn()} menuIsOpen={false} />
+			</ModalProvider>
+		);
+		fireEvent.click(screen.getByText('setEmail'));
+		await requestOtp();
+		await act(async () => {
+			pasteOtp('123456');
+		});
+
+		fireEvent.click(screen.getByText('setPassword'));
+		expect(screen.getByLabelText<HTMLInputElement>('setPasswordAccount.email').value).toBe(email);
+		const password = 'NewPassword1!';
+		fireEvent.change(screen.getByLabelText('setPasswordAccount.password'), { target: { value: password } });
+		fireEvent.change(screen.getByLabelText('setPasswordAccount.confirmPassword'), { target: { value: password } });
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'setPasswordAccount.confirm' }).disabled).toBe(false);
 	});
 
 	it('only asks for an email and blocks empty or invalid addresses', async () => {
