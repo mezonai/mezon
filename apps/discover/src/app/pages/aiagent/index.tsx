@@ -281,8 +281,6 @@ const AiAgentPage = () => {
 					</div>
 				</div>
 			</section>
-
-			{/* FAQ Section */}
 			<section className="w-full bg-white py-16 md:py-24 lg:py-22">
 				<div className="max-w-[1600px] 2xl:max-w-[2400px] mx-auto px-10">
 					<div className="max-w-4xl mx-auto">
