@@ -7,7 +7,7 @@ import {
 	emojiSuggestionActions,
 	fcmActions,
 	friendsActions,
-	listChannelsByUserActions,
+	messagesActions,
 	stickerSettingActions
 } from '@mezon/store';
 import { isOnline, socketState, waitForOnline } from '@mezon/transport';
@@ -31,13 +31,13 @@ let stopReloadOnConnect: (() => void) | null = null;
 const loadSignedInData = async (dispatch: AppDispatch) => {
 	await dispatch(accountActions.getUserProfile());
 	dispatch(stickerSettingActions.fetchStickerByUserId({ clanId: '' }));
-	dispatch(listChannelsByUserActions.fetchListChannelsByUser({}));
 	dispatch(clansActions.fetchClans({}));
 	dispatch(clansActions.listClanBadgeCount());
 	dispatch(friendsActions.fetchListFriends({}));
 	dispatch(directActions.joinDirectMessageSpace({ restart: true }));
 	dispatch(emojiRecentActions.fetchEmojiRecent({}));
 	dispatch(emojiSuggestionActions.fetchEmoji({ clanId: '0' }));
+	dispatch(messagesActions.resumePendingUploads());
 
 	connectNotification(dispatch);
 };

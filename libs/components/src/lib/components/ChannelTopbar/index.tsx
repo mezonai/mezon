@@ -82,6 +82,7 @@ import CreateMessageGroup from '../DmList/CreateMessageGroup';
 import { UserStatusIconDM } from '../MemberProfile';
 import ModalEditGroup from '../ModalEditGroup';
 import { NotificationTooltip } from '../NotificationList';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import SearchMessageChannel from '../SearchMessageChannel';
 import { GalleryModal, useGalleryTarget } from './GalleryModal';
 import CanvasModal from './TopBarComponents/Canvas/CanvasModal';
@@ -214,6 +215,7 @@ const TopBarChannelText = memo(() => {
 	}, [isChannelPath, isGuidePath, isMemberPath, t]);
 	const userStatus = useMemberStatus(currentDmGroup?.user_ids?.[0] || '');
 	const checkInvoice = useSelector((state) => selectStatusInVoice(state, currentDmGroup?.user_ids?.[0] || ''));
+	const dmPeerUserId = currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP ? currentDmGroup?.user_ids?.[0] : undefined;
 
 	const handleJoinVoice = () => {
 		if (!checkInvoice || currentDmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP) {
@@ -259,13 +261,14 @@ const TopBarChannelText = memo(() => {
 
 				{!isRealClanId(currentClanId) && (
 					<div
-						className="h-9 flex items-center gap-3 flex-1 overflow-hidden relative"
+						className="h-9 flex items-center gap-3 flex-1 min-w-0 relative"
 						data-e2e={generateE2eId(`chat.direct_message.header.left_container`)}
 					>
 						<DmTopbarAvatar
 							isGroup={currentDmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP}
 							avatar={dmUserAvatar}
 							avatarName={currentDmGroup?.usernames?.at(0)}
+							userId={dmPeerUserId}
 						/>
 						{currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP && (
 							<div className="absolute top-6 left-5 w-3 h-3" data-e2e={generateE2eId('icon.profile_status')}>
@@ -283,8 +286,11 @@ const TopBarChannelText = memo(() => {
 							title={currentDmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP ? t('tooltips.clickToEdit') : channelDmGroupLabel}
 							data-e2e={generateE2eId(`chat.direct_message.chat_item.namegroup`)}
 						>
-							<div className="flex flex-col justify-center gap-1 h-8">
-								<span className="truncate min-w-0 h-4 leading-4">{channelDmGroupLabel}</span>
+							<div className="flex flex-col justify-center gap-1 h-8 min-w-0">
+								<div className="flex items-center min-w-0">
+									<span className="truncate min-w-0 h-4 leading-4">{channelDmGroupLabel}</span>
+									<ProNameBadge userId={dmPeerUserId} className="ml-1 pointer-events-auto" />
+								</div>
 								{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP && currentDmGroup.channel_id && (
 									<MemberGroup channelId={currentDmGroup.channel_id} />
 								)}
@@ -522,7 +528,7 @@ const ChannelTopbarTools = memo(
 	}
 );
 
-const DmTopbarAvatar = ({ isGroup, avatar, avatarName }: { isGroup: boolean; avatar?: string; avatarName?: string }) => {
+const DmTopbarAvatar = ({ isGroup, avatar, avatarName, userId }: { isGroup: boolean; avatar?: string; avatarName?: string; userId?: string }) => {
 	if (isGroup) {
 		if (avatar) {
 			return (
@@ -544,18 +550,20 @@ const DmTopbarAvatar = ({ isGroup, avatar, avatarName }: { isGroup: boolean; ava
 	}
 	return (
 		<div className="flex items-center justify-center ">
-			{avatar ? (
-				<img
-					className="w-8 h-8 flex-shrink-0 rounded-full object-cover "
-					src={createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
-					alt=""
-					data-e2e={generateE2eId(`avatar.image`)}
-				/>
-			) : (
-				<div className="size-8 rounded-full bg-bgDisable flex items-center justify-center">
-					<MezonIcon icon={MzIcons20.mzUser} className="text-[var(--mz-icon)]" />
-				</div>
-			)}
+			<UserAvatarFrame userId={userId}>
+				{avatar ? (
+					<img
+						className="w-8 h-8 flex-shrink-0 rounded-full object-cover "
+						src={createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
+						alt=""
+						data-e2e={generateE2eId(`avatar.image`)}
+					/>
+				) : (
+					<div className="size-8 rounded-full bg-bgDisable flex items-center justify-center">
+						<MezonIcon icon={MzIcons20.mzUser} className="text-[var(--mz-icon)]" />
+					</div>
+				)}
+			</UserAvatarFrame>
 		</div>
 	);
 };

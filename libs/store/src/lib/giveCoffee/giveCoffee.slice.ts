@@ -22,6 +22,9 @@ export interface GiveCoffeeEntity {
 
 export interface ISendTokenDetailType extends ApiTokenSentEvent {
 	receiver_name?: string;
+	receiver_username?: string;
+	receiver_display_name?: string;
+	receiver_avatar?: string;
 }
 
 export interface IUpdateGiveCoffeeParams {

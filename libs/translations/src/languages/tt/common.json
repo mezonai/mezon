@@ -257,8 +257,8 @@
 	"todayAt": "Бүген",
 	"today": "Бүген",
 	"yesterdayAt": "Кичә",
-	"todayAtTime": "Бүген {{вакыт} at{{time}}",
-	"yesterdayAtTime": "Кичә {{вакыт} at{{time}}",
+	"todayAtTime": "Бүген {{time}}",
+	"yesterdayAtTime": "Кичә {{time}}",
 	"justNow": "Хәзер",
 	"sampleMessage": "Миңа кара, мин матур күбәләк",
 	"switchingTheme": "Теманы күчү ...",
@@ -284,7 +284,7 @@
 	"copiedCanvasLink": "Күчерелгән картиналар буфер тактасына сылтама",
 	"forwarded": "Алга",
 	"dropFilesToUploadToTopic": "Темага йөкләү өчен монда файлларны ташлагыз",
-	"uploadToChannel": "# {{ChannelName} to йөкләү{{channelName}}",
+	"uploadToChannel": "#{{channelName}} каналына йөкләү",
 	"uploadInstructions": "Йөкләгәнче аңлатмалар өсти аласыз. Турыдан-туры йөкләү өчен сменаны тотыгыз.",
 	"login": {
 		"welcomeBack": "КЕРЕК",
@@ -366,12 +366,16 @@
 		"alreadyMember": "Сез инде әгъза!",
 		"invitedToJoin": "Сезне кушылырга чакырдылар",
 		"defaultClanName": "Мезон Клан",
-		"member": "Әгъза",
-		"member_plural": "Әгъзалар",
+		"member": "Әгъзалар",
+		"member_one": "Әгъза",
+		"member_other": "Әгъзалар",
 		"clanSettings": "Клан көйләүләре",
 		"customizeAnytime": "Сез аларны теләсә кайсы вакытта көйли аласыз",
 		"joining": "Кушылу ...",
-		"acceptInvite": "Чакыруны кабул итегез"
+		"acceptInvite": "Чакыруны кабул итегез",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "клан",
@@ -422,7 +426,7 @@
 		"notificationTitle": "Хәбәрләр рөхсәте",
 		"notificationError": "Хәбәр итү рөхсәте кире кагылды.",
 		"typeTitle": "{{type}}мөмкин түгел",
-		"typeDesc": "Мезонга сезнең {{тибыгыз} to рөхсәтен бирегез{{type}}",
+		"typeDesc": "Mezon кушымтасына {{type}} кулланырга рөхсәт итү",
 		"endCallTitle": "Соңгы шалтырату",
 		"endCallDesc": "Зинһар, шалтыратуны туктатырга телисезме?",
 		"permissionRequired": "Рөхсәт кирәк",
@@ -558,6 +562,39 @@
 		"title": "Бу сылтаманы Mezon өстәл кушымтасында ачаргамы?",
 		"open": "Кушымтаны ачу",
 		"dismiss": "Ябу",
-		"continueInBrowser": "Браузерда дәвам итү"
+		"continueInBrowser": "Браузерда дәвам итү",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon өстәл кушымтасы табылмады. Аны йөкләгез яки браузерда дәвам итегез.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
+	},
+	"openInMobileApp": {
+		"title": "Бу очрашуга Mezon кушымтасында кушылыгыз",
+		"description": "Мобиль җайланмаларда очрашулар Mezon кушымтасында гына бар.",
+		"open": "Кушымтаны ачу",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon кушымтасын ачып булмады. Әгәр ул әле юк икән, аны йөкләгез. Әгәр урнаштырылган булса, аны соңгы версиягә яңартыгыз һәм «Кушымтаны ачу» төймәсенә кабат басыгыз.",
+		"dontHaveApp": "Кушымта юкмы?",
+		"download": "Mezon йөкләү"
+	},
+	"mobileDownload": {
+		"title": "Мобиль җайланмалар өчен Mezon йөкләү",
+		"description": "Телефоныгыз белән QR-кодны сканерлагыз яки түбәннән кушымталар кибетен сайлагыз.",
+		"iosDevices": "iPhone һәм iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} аша Mezon йөкләү",
+		"openStore": "{{store}} ачу"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

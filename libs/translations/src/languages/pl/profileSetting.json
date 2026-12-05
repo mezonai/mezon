@@ -82,5 +82,23 @@
 		"tooLarge": "Zdjęcia w tle nie mogą przekraczać 10 MB.",
 		"invalidImage": "Nie można otworzyć tego obrazu. Wybierz inny obraz.",
 		"uploadFailed": "Nie udało się przesłać zdjęcia w tle. Spróbuj ponownie."
+	},
+	"proAvatarFrame": {
+		"title": "Ramka awatara Pro",
+		"description": "Wybierz dekoracyjną ramkę Pro wyświetlaną wokół awatara.",
+		"noFrame": "Brak ramki",
+		"automatic": "Automatycznie",
+		"notPro": "Ulepsz do Mezon Pro, aby wybrać ramkę awatara.",
+		"saved": "Ramka awatara została zapisana.",
+		"saveFailed": "Nie udało się zapisać ramki awatara. Spróbuj ponownie.",
+		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ramki awatara.",
+		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później.",
+		"groups": {
+			"basic": "Podstawowe",
+			"tet": "Księżycowy Nowy Rok",
+			"xmas": "Boże Narodzenie",
+			"legend": "Legendarne",
+			"it": "Ekipa IT"
+		}
 	}
 }

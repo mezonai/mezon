@@ -1,5 +1,8 @@
 import { CLAN_EVENTS_REFRESH_DELAY_MS, createClanEventsRefresher } from './clanEventsRefresh';
 
+// The @mezon/utils barrel pulls in browser-only crypto; only the clan id check is needed here.
+jest.mock('@mezon/utils', () => ({ isRealClanId: jest.requireActual('../../../../../utils/src/lib/utils/clanChannel').isRealClanId }));
+
 describe('createClanEventsRefresher', () => {
 	beforeEach(() => jest.useFakeTimers());
 	afterEach(() => jest.useRealTimers());
@@ -45,6 +48,7 @@ describe('createClanEventsRefresher', () => {
 
 		refresher.schedule('0');
 		refresher.schedule('');
+		refresher.schedule('-836852876862664945');
 
 		jest.advanceTimersByTime(CLAN_EVENTS_REFRESH_DELAY_MS * 2);
 		expect(refresh).not.toHaveBeenCalled();

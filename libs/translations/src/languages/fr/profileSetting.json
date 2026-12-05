@@ -82,5 +82,23 @@
 		"tooLarge": "La photo de couverture ne doit pas dépasser 10 Mo.",
 		"invalidImage": "Impossible d’ouvrir cette image. Choisissez une autre image.",
 		"uploadFailed": "Impossible de téléverser la photo de couverture. Veuillez réessayer."
+	},
+	"proAvatarFrame": {
+		"title": "Cadre d'avatar Pro",
+		"description": "Choisissez un cadre décoratif Pro à afficher autour de votre avatar.",
+		"noFrame": "Sans cadre",
+		"automatic": "Automatique",
+		"notPro": "Passez à Mezon Pro pour choisir un cadre d'avatar.",
+		"saved": "Cadre d'avatar enregistré.",
+		"saveFailed": "Échec de l'enregistrement du cadre d'avatar. Veuillez réessayer.",
+		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau votre cadre d'avatar.",
+		"unsupported": "Les mises à jour du cadre d'avatar sont temporairement indisponibles. Veuillez réessayer plus tard.",
+		"groups": {
+			"basic": "Basique",
+			"tet": "Nouvel An lunaire",
+			"xmas": "Noël",
+			"legend": "Légendaire",
+			"it": "Équipe tech"
+		}
 	}
 }

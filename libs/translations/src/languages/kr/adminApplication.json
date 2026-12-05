@@ -33,11 +33,11 @@
 			"confirm": "확인"
 		},
 		"errors": {
-			"nameRequired": "새 {type} 를 만들려면 이름이 필요합니다.",
+			"nameRequired": "새 {{type}} 를 만들려면 이름이 필요합니다.",
 			"urlRequired": "새 애플리케이션을 만들려면 URL 이 필요합니다.",
 			"invalidUrl": "유효한 URL 을 입력하세요 (예: https://example.com).",
 			"createFailed": "애플리케이션을 만들지 못하거나 응답에 ID 가 누락되었습니다",
-			"unexpectedError": "예상치 못한 오류가 발생했습니다.{message}"
+			"unexpectedError": "예상치 못한 오류가 발생했습니다. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "잠복 모드에서 봇은 작성자에게 보낸 모든 메시지를 받을 수 있지만 메시지를 보낼 수는 없습니다."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "애플리케이션 아이콘",
 			"remove": "제거",
-			"size": "크기: {size}"
+			"size": "크기: {{size}}"
 		},
 		"form": {
 			"name": "이름",
@@ -190,6 +190,10 @@
 		}
 	},
 	"backToApps": "애플리케이션으로 돌아가기",
+	"appNotFound": {
+		"title": "애플리케이션을 찾을 수 없습니다",
+		"description": "이 애플리케이션이 존재하지 않거나 접근 권한이 없습니다."
+	},
 	"selectLabel": "{{type}} 선택",
 	"settings": "설정",
 	"flows": {

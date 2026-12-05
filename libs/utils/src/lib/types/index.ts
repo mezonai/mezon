@@ -462,6 +462,7 @@ export interface IMessageSendPayload {
 	fwd?: boolean;
 	lky?: ILinkYoutubeOnMessage[];
 	isCard?: boolean;
+	is_qr?: string;
 	rpl?: number;
 	lsnt?: number;
 	question?: string;
@@ -479,6 +480,7 @@ export interface IMessageSendPayload {
 	type?: EPollType;
 	presign_finish?: string[];
 	presign_ingest?: string[];
+	presign_failed?: string[];
 	create_time_seconds?: number;
 }
 
@@ -1036,6 +1038,7 @@ export type SearchItemProps = {
 	clanId?: string;
 	searchName?: string;
 	isSearchedOnServer?: boolean;
+	isFriend?: boolean;
 };
 
 export enum EEmojiCategory {

@@ -33,11 +33,11 @@
 			"confirm": "Bestätigen"
 		},
 		"errors": {
-			"nameRequired": "Ein Name ist erforderlich, um deine neue {type} zu erstellen.",
+			"nameRequired": "Ein Name ist erforderlich, um deine neue {{type}} zu erstellen.",
 			"urlRequired": "Eine URL ist erforderlich, um deine neue Anwendung zu erstellen.",
 			"invalidUrl": "Bitte gib eine gültige URL ein (z. B. https://example.com).",
 			"createFailed": "Anwendung konnte nicht erstellt werden oder Antwort enthielt keine ID",
-			"unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. {message}"
+			"unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "Im Shadow-Modus kann der Bot alle Nachrichten empfangen, die an den Ersteller gesendet werden, aber selbst keine Nachrichten senden."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "App-Icon",
 			"remove": "Entfernen",
-			"size": "Größe: {size}"
+			"size": "Größe: {{size}}"
 		},
 		"form": {
 			"name": "Name",
@@ -190,6 +190,10 @@
 		}
 	},
 	"backToApps": "Zurück zu Anwendungen",
+	"appNotFound": {
+		"title": "Anwendung nicht gefunden",
+		"description": "Diese Anwendung existiert nicht oder du hast keinen Zugriff darauf."
+	},
 	"selectLabel": "{{type}} WÄHLEN",
 	"settings": "EINSTELLUNGEN",
 	"flows": {

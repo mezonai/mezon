@@ -18,6 +18,7 @@ const AvatarPlaceholder = ({ className = '', onClick }: { className?: string; on
 		className={`flex items-center justify-center rounded-full bg-bgDisable ${onClick ? 'cursor-pointer' : ''} ${className}`}
 		onClick={onClick}
 		data-e2e={generateE2eId('avatar.image')}
+		data-ignore-on-paste="true"
 	>
 		<MezonIcon icon={MzIcons24.mzUser} className="w-[60%] h-[60%] text-[var(--mz-icon)]" />
 	</div>
@@ -37,7 +38,7 @@ export const AvatarImage = ({
 }: AvatarImageProp) => {
 	const [isError, setIsError] = useState(false);
 
-	const computedClassName = `size-10 rounded-full object-cover min-w-5 min-h-5 cursor-pointer ${className}`;
+	const computedClassName = `size-10 rounded-full object-cover min-w-5 min-h-5 cursor-pointer select-none ${className}`;
 	const handleError = () => {
 		setIsError(true);
 	};
@@ -57,7 +58,17 @@ export const AvatarImage = ({
 	}
 
 	if (srcImgProxy && src && isError) {
-		return <img loading="lazy" className={computedClassName} src={src} alt={alt} {...rest} data-e2e={generateE2eId('avatar.image')} />;
+		return (
+			<img
+				loading="lazy"
+				className={computedClassName}
+				src={src}
+				alt={alt}
+				{...rest}
+				data-e2e={generateE2eId('avatar.image')}
+				data-ignore-on-paste="true"
+			/>
+		);
 	}
 
 	if (!src || isError) {
@@ -78,6 +89,7 @@ export const AvatarImage = ({
 			alt={alt}
 			{...rest}
 			data-e2e={generateE2eId('avatar.image')}
+			data-ignore-on-paste="true"
 		/>
 	);
 };

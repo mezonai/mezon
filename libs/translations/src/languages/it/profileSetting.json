@@ -82,5 +82,23 @@
 		"tooLarge": "Le immagini di copertina non devono superare i 10 MB.",
 		"invalidImage": "Impossibile aprire questa immagine. Scegline un’altra.",
 		"uploadFailed": "Impossibile caricare l’immagine di copertina. Riprova."
+	},
+	"proAvatarFrame": {
+		"title": "Cornice avatar Pro",
+		"description": "Scegli una cornice decorativa Pro da mostrare attorno al tuo avatar.",
+		"noFrame": "Nessuna cornice",
+		"automatic": "Automatico",
+		"notPro": "Passa a Mezon Pro per scegliere una cornice avatar.",
+		"saved": "Cornice avatar salvata.",
+		"saveFailed": "Impossibile salvare la cornice avatar. Riprova.",
+		"rateLimited": "Attendi qualche secondo prima di cambiare di nuovo la cornice del tuo avatar.",
+		"unsupported": "Gli aggiornamenti della cornice avatar non sono temporaneamente disponibili. Riprova più tardi.",
+		"groups": {
+			"basic": "Base",
+			"tet": "Capodanno lunare",
+			"xmas": "Natale",
+			"legend": "Leggendario",
+			"it": "Team tech"
+		}
 	}
 }

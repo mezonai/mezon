@@ -56,6 +56,7 @@ import {
 	useLiveCommentQueue
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { RecordingIndicator } from '../Recording/RecordingIndicator';
@@ -70,7 +71,7 @@ import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
-import { MezonNsAudioPipeline } from './Media/mezonNs/MezonNsAudioPipeline';
+import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
 import { ScreenShareFocusContext, SfuScreenShareTile } from './ParticipantTile/SfuScreenShareTile';
@@ -78,6 +79,7 @@ import { ReactionCallHandler, useSendReaction } from './Reaction';
 import { ScreenAnnotationCompositor, ScreenDrawLayer, useScreenDraw, type ScreenDrawSession } from './ScreenAnnotation';
 import { SfuVoiceContextMenu } from './VoiceContextMenu';
 import { SfuVoiceInteractiveLayer } from './VoiceContextMenu/SfuVoiceInteractiveLayer';
+import { VoiceWaitingBanner } from './VoiceWaitingBanner';
 import { closeExternalChatNotification, externalChatNotificationTag, notifyExternalChatMessage } from './externalChatNotification';
 import { meetTokenNeedsRefresh } from './meetToken';
 import {
@@ -99,6 +101,7 @@ import {
 	updateScreenShareQuality,
 	type ScreenShareMode
 } from './screenShareQuality';
+import { isSelfMuteShortcut, runSelfMuteShortcut } from './selfMuteShortcut';
 
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
@@ -245,6 +248,14 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 		const lastLoudAtMap = new Map<string, number>();
 
 		const ctx = audioContext;
+		const resumeAudioContext = () => {
+			if (ctx.state === 'suspended') {
+				void ctx.resume().catch(() => undefined);
+			}
+		};
+		resumeAudioContext();
+		window.addEventListener('pointerdown', resumeAudioContext);
+		window.addEventListener('keydown', resumeAudioContext);
 		targetMap.forEach((item, id) => {
 			if (!item.enabled) return;
 			try {
@@ -318,6 +329,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 
 		return () => {
 			cancelAnimationFrame(frameId);
+			window.removeEventListener('pointerdown', resumeAudioContext);
+			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
 				try {
 					node.source.disconnect();
@@ -491,6 +504,7 @@ export interface MezonSfuVoiceRoomProps {
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
+	onSfuFailover?: (failedServerUrl: string) => Promise<{ token?: string; url?: string } | undefined>;
 	onLeaveRoom: () => void;
 	onReconnectRequired?: (networkLost: boolean) => void;
 	onFullScreen: () => void;
@@ -521,6 +535,7 @@ export function MezonSfuVoiceRoom({
 	isFullScreen,
 	isExternalCalling,
 	onRefreshToken,
+	onSfuFailover,
 	onLeaveRoom,
 	onReconnectRequired,
 	onFullScreen,
@@ -644,6 +659,8 @@ export function MezonSfuVoiceRoom({
 		if (pc?.getReceivers().some((receiver) => receiver.track === track)) requestManualRejoinRef.current();
 	}, []);
 	const onRefreshTokenRef = useRef(onRefreshToken);
+	const onSfuFailoverRef = useRef(onSfuFailover);
+	onSfuFailoverRef.current = onSfuFailover;
 	const tRef = useRef(t);
 	const muteSyncRef = useRef(new SfuMuteSync());
 	const connectionEpochRef = useRef(0);
@@ -747,7 +764,6 @@ export function MezonSfuVoiceRoom({
 	const [showFocusThumbnails, setShowFocusThumbnails] = useState(true);
 	const [showEmojiPanel, setShowEmojiPanel] = useState(false);
 	const [showSoundPanel, setShowSoundPanel] = useState(false);
-	const [showVoiceInteractivePanel, setShowVoiceInteractivePanel] = useState(false);
 	const [showBreakoutModal, setShowBreakoutModal] = useState(false);
 	const [showCommentInput, setShowCommentInput] = useState(false);
 	const {
@@ -1284,7 +1300,10 @@ export function MezonSfuVoiceRoom({
 			if (noiseSuppressionEnabledRef.current) {
 				dispatch(
 					toastActions.addToast({
-						message: 'Noise suppression could not start. Standard noise suppression is used instead.',
+						message:
+							cause instanceof MezonNsUnsupportedError
+								? 'Mezon noise suppression is not supported by this browser version. Please update your browser. Standard noise suppression is used instead.'
+								: 'Noise suppression could not start. Standard noise suppression is used instead.',
 						type: 'warning',
 						autoClose: 5000
 					})
@@ -1631,6 +1650,8 @@ export function MezonSfuVoiceRoom({
 		setLocalMediaPrepared(false);
 		let reconnectAllowed = true;
 		let sessionToken = signalingTokenRef.current;
+		let sessionServerUrl = serverUrl;
+		let sfuFailoverAttempted = false;
 		let tokenRejected = false;
 		let everJoined = false;
 		let serverRestarting = false;
@@ -2152,7 +2173,9 @@ export function MezonSfuVoiceRoom({
 			}
 			resetAndCreatePeerConnection();
 			const secureServerUrl =
-				window.location.protocol === 'https:' && serverUrl.startsWith('ws://') ? `wss://${serverUrl.slice(5)}` : serverUrl;
+				window.location.protocol === 'https:' && sessionServerUrl.startsWith('ws://')
+					? `wss://${sessionServerUrl.slice(5)}`
+					: sessionServerUrl;
 			const wsUrl = new URL(secureServerUrl);
 			wsUrl.searchParams.set('access_token', sessionToken);
 			const ws = new WebSocket(wsUrl.toString());
@@ -2486,6 +2509,39 @@ export function MezonSfuVoiceRoom({
 			openSignaling();
 		};
 
+		const failOverToAnotherSfuOrFail = () => {
+			const provideSfuFailover = onSfuFailoverRef.current;
+			if (sfuFailoverAttempted || !provideSfuFailover) {
+				endCallAfterReconnectFailure();
+				return;
+			}
+			sfuFailoverAttempted = true;
+			const failedServerUrl = sessionServerUrl;
+			refreshingTokenRef.current = true;
+			void withSfuTimeout(
+				Promise.resolve().then(() => provideSfuFailover(failedServerUrl)),
+				10_000
+			)
+				.catch(() => undefined)
+				.then((next) => {
+					if (disposed || !reconnectAllowed) return;
+					refreshingTokenRef.current = false;
+					const nextToken = next?.token;
+					const nextServerUrl = next?.url;
+					if (!nextToken || !nextServerUrl || nextServerUrl === failedServerUrl) {
+						endCallAfterReconnectFailure();
+						return;
+					}
+					sessionServerUrl = nextServerUrl;
+					sessionToken = nextToken;
+					signalingTokenRef.current = nextToken;
+					tokenRejected = false;
+					reconnectAttempts = 0;
+					dispatch(voiceActions.setToken(nextToken));
+					reconnect();
+				});
+		};
+
 		requestReconnect = () => {
 			if (disposed || !reconnectAllowed || refreshingTokenRef.current || (wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED))
 				return;
@@ -2499,7 +2555,7 @@ export function MezonSfuVoiceRoom({
 				return;
 			}
 			if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-				endCallAfterReconnectFailure();
+				failOverToAnotherSfuOrFail();
 				return;
 			}
 			const delayMs = sfuReconnectDelay(reconnectAttempts);
@@ -2862,6 +2918,18 @@ export function MezonSfuVoiceRoom({
 			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (isSelfMuteShortcut(event)) {
+				if (isTyping(event.target) || isTyping(document.activeElement)) return;
+				if (event.repeat || joinRole === 'audience') return;
+				event.preventDefault();
+				holdToTalkRef.current = false;
+				runSelfMuteShortcut(
+					microphoneEnabledRef.current,
+					() => dispatch(voiceActions.setShowMicrophone(false)),
+					() => void handleRequestMicrophonePermission()
+				);
+				return;
+			}
 			if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 			if (isTyping(event.target) || isTyping(document.activeElement)) return;
 			if ((event.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return;
@@ -2903,7 +2971,7 @@ export function MezonSfuVoiceRoom({
 			window.removeEventListener('blur', onBlur);
 			releaseHoldToTalk();
 		};
-	}, [dispatch, joinRole, releaseHoldToTalk]);
+	}, [dispatch, handleRequestMicrophonePermission, joinRole, releaseHoldToTalk]);
 
 	useEffect(() => {
 		if (joinRole === 'audience' && hasMicrophoneAccess === false) {
@@ -3149,20 +3217,23 @@ export function MezonSfuVoiceRoom({
 					<SfuVideo stream={localPreview} muted mirrored />
 				) : (
 					<div className="flex h-full items-center justify-center bg-[#5d5f66]">
-						<AvatarImage
-							username={localDisplayName}
-							alt={localDisplayName}
-							src={localAvatar}
-							srcImgProxy={
-								localAvatar ? createImgproxyUrl(localAvatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined
-							}
-							className="!h-20 !w-20 !min-h-20 !min-w-20"
-						/>
+						<UserAvatarFrame userId={currentUserId}>
+							<AvatarImage
+								username={localDisplayName}
+								alt={localDisplayName}
+								src={localAvatar}
+								srcImgProxy={
+									localAvatar ? createImgproxyUrl(localAvatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined
+								}
+								className="!h-20 !w-20 !min-h-20 !min-w-20"
+							/>
+						</UserAvatarFrame>
 					</div>
 				)}
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
 					{!isLocalAudioEnabled ? <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" /> : null}
 					<span className="truncate whitespace-nowrap py-0.5">{localDisplayName}</span>
+					<ProNameBadge userId={currentUserId} />
 				</div>
 				{joinRole === 'audience' && (
 					<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
@@ -3510,7 +3581,7 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav">
+				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
 						<strong className="text-base">{channelLabel || roomId}</strong>
@@ -3556,6 +3627,7 @@ export function MezonSfuVoiceRoom({
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
 
 				<div className="relative flex min-h-0 flex-1 flex-col">
+					<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
 					{isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}
@@ -3732,7 +3804,6 @@ export function MezonSfuVoiceRoom({
 					isGridView={isGridView}
 					showEmojiPanel={showEmojiPanel}
 					showSoundPanel={showSoundPanel}
-					showVoiceInteractivePanel={showVoiceInteractivePanel}
 					microphones={microphones}
 					cameras={cameras}
 					speakers={speakers}
@@ -3744,7 +3815,6 @@ export function MezonSfuVoiceRoom({
 					isExternalCalling={isExternalCalling}
 					onEmojiPanelChange={setShowEmojiPanel}
 					onSoundPanelChange={setShowSoundPanel}
-					onVoiceInteractivePanelChange={setShowVoiceInteractivePanel}
 					onEmojiSelect={sendEmojiReaction}
 					onSoundSelect={sendSoundReaction}
 					onPushToTalk={(active) => void setPushToTalk(active)}

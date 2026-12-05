@@ -37,6 +37,7 @@ function ingestBaseUrls(): Map<string, string> {
 }
 
 export function isFileIngestCandidate({ type, name, size = 0 }: FileIngestFile): boolean {
+	if (type === 'audio' || type?.startsWith('audio/')) return false;
 	const dot = name?.lastIndexOf('.') ?? -1;
 	const isVideo = Boolean(type?.startsWith('video')) || (dot > 0 && VIDEO_EXTENSIONS.has((name ?? '').slice(dot + 1).toLowerCase()));
 	return isVideo && size >= 1 && size <= FILE_INGEST_MAX_SIZE && ingestBaseUrls().size > 0;
@@ -102,6 +103,17 @@ function isPresignedUrlExpired(url: string): boolean {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Whether the ingest has stored the original. The ingest finishes an upload on its own once it holds every byte,
+ * so a tab that went away while "Finishing" may still have delivered the file.
+ */
+export async function isFileIngestStored(ingestUrl: string): Promise<boolean> {
+	const response = await fetch(ingestUrl, { credentials: 'omit', cache: 'no-store' }).catch(() => undefined);
+	if (response?.status !== 200) return false;
+	const status = (await response.json().catch(() => undefined)) as FileIngestStatus | undefined;
+	return status?.stored === true;
+}
+
+/**
  * Uploads `file` as mezon-streaming-server's docs/protocol/file-ingest.md asks; resolves once the original is stored.
  * `onSent` runs whenever the ingest holds every byte, before the wait for the original to be stored.
  */
@@ -150,7 +162,7 @@ export async function uploadToFileIngest(
 			continue;
 		}
 		if (chunk && (response?.status === 403 || (!status && (response?.status === 503 || response?.status === 413)))) {
-			if (!(await uploadFileToPath(presignedUrl, file, size))) throw new Error('The direct upload failed');
+			if (!(await uploadFileToPath(presignedUrl, file, size, onProgress))) throw new Error('The direct upload failed');
 			return;
 		}
 		if (!chunk && response?.status === 404) {

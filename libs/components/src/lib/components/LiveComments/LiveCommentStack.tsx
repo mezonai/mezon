@@ -2,6 +2,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import type { LiveCommentItem } from './liveCommentSender';
 
 export interface LiveCommentStackLabels {
@@ -36,15 +37,20 @@ const LiveCommentBubble = memo(({ comment }: { comment: LiveCommentItem }) => {
 			className={`pointer-events-none relative isolate flex max-w-full items-start gap-2 rounded-2xl border-theme-primary px-3 py-2 shadow-lg backdrop-blur-sm transition-all duration-200 ease-out ${motionClassName}`}
 		>
 			<span aria-hidden="true" className="absolute inset-0 -z-10 rounded-2xl bg-theme-setting-primary opacity-85" />
-			<AvatarImage
-				alt={comment.name}
-				username={comment.name}
-				src={comment.avatar}
-				srcImgProxy={avatarSrcImgProxy}
-				className="!h-[26px] !w-[26px] !min-h-[26px] !min-w-[26px] shrink-0 !cursor-default"
-			/>
+			<UserAvatarFrame userId={comment.senderId}>
+				<AvatarImage
+					alt={comment.name}
+					username={comment.name}
+					src={comment.avatar}
+					srcImgProxy={avatarSrcImgProxy}
+					className="!h-[26px] !w-[26px] !min-h-[26px] !min-w-[26px] shrink-0 !cursor-default"
+				/>
+			</UserAvatarFrame>
 			<div className="min-w-0 flex-1">
-				<div className="truncate text-xs font-semibold leading-tight text-theme-primary">{comment.name}</div>
+				<div className="flex items-center min-w-0">
+					<span className="truncate text-xs font-semibold leading-tight text-theme-primary">{comment.name}</span>
+					<ProNameBadge userId={comment.senderId} className="ml-1" />
+				</div>
 				<p className="line-clamp-3 break-words text-sm leading-snug text-theme-message">{comment.content}</p>
 			</div>
 		</div>

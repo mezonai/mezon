@@ -195,7 +195,7 @@ function MessageWithUser({
 	const checkReplied = userId && message?.references && message?.references[0]?.message_sender_id === userId;
 
 	const hasIncludeMention = (() => {
-		if (!userId) return false;
+		if (!userId || message?.content?.fwd) return false;
 		if (!checkAnonymous && typeof message?.content?.t == 'string') {
 			if (Array.isArray(message?.mentions) && message?.mentions?.some((mention) => mention?.user_id === ID_MENTION_HERE)) return true;
 		}
@@ -356,7 +356,7 @@ function MessageWithUser({
 						/>
 					)}
 					<div
-						className={`pl-[72px] justify-start inline-flex flex-wrap w-full mb-1 relative h-fit overflow-visible ${isSearchMessage ? '' : 'pr-12'}`}
+						className={`pl-[72px] justify-start inline-flex flex-wrap w-full mb-1 relative h-fit overflow-visible ${isSearchMessage ? 'pr-4 [&>*]:min-w-0' : 'pr-12'}`}
 						data-e2e={generateE2eId('base_profile.anonymous')}
 					>
 						{showMessageHead && (
@@ -423,7 +423,7 @@ function MessageWithUser({
 									isInTopic={isTopic}
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
-									quickReaction={renderQuickReaction('text', 'left-1 -top-3')}
+									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
 								/>
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
@@ -592,7 +592,7 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 			className={classNames(
 				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
 				{
-					'w-full': isSearchMessage
+					'w-full min-w-0': isSearchMessage
 				},
 				className
 			)}
@@ -606,7 +606,9 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 			{isHover && (
 				<>
 					{!showMessageHead && create_time && (
-						<span className="absolute text-theme-primary left-[24px] top-[4px] text-[11px]">{convertTimeHour(create_time)}</span>
+						<span className="absolute text-theme-primary left-[24px] top-[4px] text-[11px] select-none">
+							{convertTimeHour(create_time)}
+						</span>
 					)}
 					{renderPopup()}
 				</>

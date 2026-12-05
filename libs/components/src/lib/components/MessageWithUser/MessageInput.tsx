@@ -264,6 +264,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 					placeholder="Edit message..."
 					className={`w-full bg-theme-surface border-theme-primary rounded-lg p-[10px] text-theme-message customScrollLightMode mt-[5px] min-h-[40px]`}
 					allowEmptySend={true}
+					mentionUsers={mentionListData}
 				>
 					<Mention
 						trigger="@"
@@ -302,6 +303,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 										showAvatar={suggestion.display !== TITLE_MENTION_HERE}
 										display={suggestion.display}
 										color={suggestion.color as string}
+										userId={!suggestion.isRole && suggestion.display !== TITLE_MENTION_HERE ? suggestion.id : undefined}
 									/>
 								</div>
 							);

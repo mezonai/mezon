@@ -82,5 +82,23 @@
 		"tooLarge": "Cover photos must be 10 MB or smaller.",
 		"invalidImage": "This image could not be opened. Choose another image.",
 		"uploadFailed": "Could not upload the cover photo. Please try again."
+	},
+	"proAvatarFrame": {
+		"title": "Pro Avatar Frame",
+		"description": "Choose a Pro decoration frame to display around your avatar.",
+		"noFrame": "No frame",
+		"automatic": "Automatic",
+		"notPro": "Upgrade to Mezon Pro to choose an avatar frame.",
+		"saved": "Avatar frame saved.",
+		"saveFailed": "Failed to save avatar frame. Please try again.",
+		"rateLimited": "Please wait a few seconds before changing your avatar frame again.",
+		"unsupported": "Avatar frame updates are temporarily unavailable. Please try again later.",
+		"groups": {
+			"basic": "Basic",
+			"tet": "Lunar New Year",
+			"xmas": "Christmas",
+			"legend": "Legendary",
+			"it": "Tech crew"
+		}
 	}
 }

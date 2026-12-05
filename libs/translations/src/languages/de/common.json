@@ -366,12 +366,16 @@
 		"alreadyMember": "Du bist bereits Mitglied!",
 		"invitedToJoin": "Du wurdest eingeladen",
 		"defaultClanName": "Mezon Clan",
-		"member": "Mitglied",
-		"member_plural": "Mitglieder",
+		"member": "Mitglieder",
+		"member_one": "Mitglied",
+		"member_other": "Mitglieder",
 		"clanSettings": "Clan-Einstellungen",
 		"customizeAnytime": "Du kannst diese Einstellungen jederzeit anpassen",
 		"joining": "Tritt bei...",
-		"acceptInvite": "Einladung annehmen"
+		"acceptInvite": "Einladung annehmen",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "Clan",
@@ -558,6 +562,39 @@
 		"title": "Diesen Link in der Mezon-Desktop-App öffnen?",
 		"open": "App öffnen",
 		"dismiss": "Schließen",
-		"continueInBrowser": "Im Browser fortfahren"
+		"continueInBrowser": "Im Browser fortfahren",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-Desktop-App wurde nicht gefunden. Lade sie herunter oder fahre im Browser fort.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
+	},
+	"openInMobileApp": {
+		"title": "Nimm in der Mezon-App an diesem Meeting teil",
+		"description": "Auf Mobilgeräten sind Meetings nur in der Mezon-App verfügbar.",
+		"open": "App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Wenn du sie noch nicht hast, lade sie herunter. Wenn du sie schon hast, aktualisiere sie auf die neueste Version und tippe dann erneut auf „App öffnen“.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
+	},
+	"mobileDownload": {
+		"title": "Mezon für Mobilgeräte herunterladen",
+		"description": "Scanne mit deinem Smartphone einen QR-Code oder wähle unten deinen App-Store aus.",
+		"iosDevices": "iPhone und iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Mezon aus {{store}} herunterladen",
+		"openStore": "{{store}} öffnen"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

@@ -20,12 +20,13 @@ import {
 	styleSegments
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { CanvasHashtag, ChannelHashtag, EmojiMarkup, MarkdownContent, MentionUser, PlainText } from '../../components';
 import OgpEmbed from './OgpEmbed';
+import { installMessageCopyHandler } from './messageCopy';
 
 interface RenderContentProps {
 	content: IExtendedMessage;
@@ -148,6 +149,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
 	const [joining, setJoining] = useState(false);
+	const [joinPending, setJoinPending] = useState(false);
 	const [error, setError] = useState('');
 	const inviteId = url.slice(-19);
 	const joinedClan = useSelector(selectClanById(element?.clanId || ''));
@@ -165,10 +167,15 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 			navigate(`/chat/clans/${element?.clanId}/member-safety`);
 			return;
 		}
+		if (joinPending) return;
 		try {
 			setJoining(true);
 			setError('');
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
+			if (res?.join_pending) {
+				setJoinPending(true);
+				return;
+			}
 			if (res?.clan_id) {
 				dispatch(clansActions.fetchClans({ noCache: true }));
 				navigate(`/chat/clans/${res.clan_id}/member-safety`);
@@ -243,13 +250,16 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 						</span>
 					</div>
 					{error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
+					{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
 					<button
-						className="mt-4 w-full h-10 rounded-lg bg-[#0a9f59] text-white font-semibold text-base hover:bg-[#0b8a4f] disabled:opacity-60"
+						className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
+							joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a9f59] hover:bg-[#0b8a4f]'
+						}`}
 						onClick={handleJoinOrGoTo}
-						disabled={joining}
+						disabled={joining || (joinPending && !isJoined)}
 						data-e2e={generateE2eId('invite_card.button.goto_clan')}
 					>
-						{joining ? t('joining') : isJoined ? t('goToClan') : t('join')}
+						{joining ? t('joining') : isJoined ? t('goToClan') : joinPending ? t('requestSent') : t('join')}
 					</button>
 				</div>
 			</div>
@@ -521,7 +531,7 @@ export const MessageLine = ({
 								key={`${keyPrefix}linkChannel${s}-${messageId}`}
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
-								channelHastagId={channelId}
+								channelHashtagId={channelId}
 								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
@@ -556,6 +566,7 @@ export const MessageLine = ({
 								<span className="hidden">{label}</span>
 								<img
 									src={createImgproxyUrl(contentInElement, { width: 0, height: 0, resizeType: 'force' })}
+									data-md-src={contentInElement}
 									alt={label}
 									title={label || undefined}
 									loading="lazy"
@@ -632,7 +643,7 @@ export const MessageLine = ({
 							key={elemKey}
 							isTokenClickAble={isTokenClickAble}
 							isJumMessageEnabled={isJumMessageEnabled}
-							channelHastagId={element.channelId || ''}
+							channelHashtagId={element.channelId || ''}
 							channelLabel={element.channelLabel}
 							channelType={element.channelType}
 							channelPrivate={element.channelPrivate}
@@ -821,7 +832,7 @@ export const MessageLine = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5 top-1'}`}
 			>
 				{quickReaction}
 			</span>
@@ -851,7 +862,11 @@ export const MessageLine = ({
 
 				if (block.kind === 'quote') {
 					formattedContent.push(
-						<div key={`quote-${block.lineStart}-${messageId}`} className="border-l-4 border-[var(--text-theme-primary)] pl-3 opacity-90">
+						<div
+							key={`quote-${block.lineStart}-${messageId}`}
+							className="border-l-4 border-[var(--text-theme-primary)] pl-3 opacity-90"
+							data-md-prefix={t.slice(block.lineStart, block.contentStart)}
+						>
 							<span className="hidden">{t.slice(block.markerStart, block.contentStart)}</span>
 							{renderRange(block.contentStart, block.lineEnd, `b${blockIdx}-`)}
 							{blockQuickReaction}
@@ -930,10 +945,15 @@ export const MessageLine = ({
 				} else {
 					const markerEnd = block.markerStart + block.marker.length;
 					formattedContent.push(
-						<div key={`list-${block.lineStart}-${messageId}`} className="flex" style={{ paddingLeft: block.depth * 20 }}>
+						<div
+							key={`list-${block.lineStart}-${messageId}`}
+							className="flex"
+							style={{ paddingLeft: block.depth * 20 }}
+							data-md-prefix={t.slice(block.lineStart, block.contentStart)}
+						>
 							<span className="hidden">{t.slice(block.lineStart, block.markerStart)}</span>
 							{block.checked !== undefined ? (
-								<span className="select-none w-5 shrink-0 flex justify-center pt-[0.2em]">
+								<span className="select-none w-5 shrink-0 flex justify-center pt-[0.2em]" data-ignore-on-paste="true">
 									<input
 										type="checkbox"
 										checked={block.checked}
@@ -943,9 +963,13 @@ export const MessageLine = ({
 									/>
 								</span>
 							) : block.kind === 'ul' ? (
-								<span className="select-none w-5 shrink-0 text-center">{block.marker}</span>
+								<span className="select-none w-5 shrink-0 text-center" data-ignore-on-paste="true">
+									{block.marker}
+								</span>
 							) : (
-								<span className="min-w-[1.5rem] shrink-0 text-right pr-1">{block.marker}</span>
+								<span className="min-w-[1.5rem] shrink-0 text-right pr-1" data-ignore-on-paste="true">
+									{block.marker}
+								</span>
 							)}
 							<span className="hidden">{t.slice(markerEnd, block.contentStart)}</span>
 							<div className="min-w-0 flex-1">
@@ -995,6 +1019,8 @@ export const MessageLine = ({
 	})();
 
 	const divRef = useRef<HTMLDivElement>(null);
+
+	useEffect(installMessageCopyHandler, []);
 
 	const handleCopy = (event: React.ClipboardEvent<HTMLDivElement>) => {
 		const { startIndex, endIndex } = getSelectionRange(divRef.current);

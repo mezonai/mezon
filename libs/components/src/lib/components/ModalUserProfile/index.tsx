@@ -15,11 +15,13 @@ import {
 import type { RootState } from '@mezon/store';
 import {
 	EStateFriend,
+	decorationsActions,
 	selectAllAccount,
 	selectFriendById,
 	selectIsProUser,
 	selectProfileBannerByUserId,
 	selectStatusInVoice,
+	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
@@ -113,6 +115,15 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
+	const shouldFetchDecoration = Boolean(
+		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
+	);
+	const dispatch = useAppDispatch();
+	useEffect(() => {
+		if (effectiveUserId && shouldFetchDecoration) {
+			dispatch(decorationsActions.fetchUnknownUserDecorations([effectiveUserId]));
+		}
+	}, [dispatch, effectiveUserId, shouldFetchDecoration]);
 	const proPalette = useProPalette();
 	const isDmPanel = Boolean(isDM && showPopupLeft);
 	const showProCardGlow = isPro && !isFooterProfile && !isDmPanel;
@@ -303,11 +314,11 @@ const ModalUserProfile = ({
 				customStatus={status.user_status}
 				isAnonymous={checkAnonymous}
 				userID={userID}
+				frameUserId={effectiveUserId}
 				positionType={positionType}
 				isFooterProfile={isFooterProfile}
 				statusOnline={userStatus?.status as EUserStatus}
 				isPro={showProAvatar}
-				proPalette={proPalette}
 			/>
 			<div className="px-[16px]">
 				<div className=" w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">

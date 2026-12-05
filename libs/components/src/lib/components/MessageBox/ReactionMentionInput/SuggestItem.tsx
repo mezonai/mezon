@@ -6,6 +6,7 @@ import { ChannelType } from 'mezon-js';
 import { memo, useMemo } from 'react';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { AppChannelListIcon } from '../../ChannelList/AppChannelListIcon';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 type SuggestItemProps = {
 	avatarUrl?: string;
@@ -30,6 +31,7 @@ type SuggestItemProps = {
 	channelPrivate?: number;
 	isAgeRestricted?: boolean;
 	parentId?: string;
+	userId?: string;
 };
 
 const SuggestItem = ({
@@ -52,7 +54,8 @@ const SuggestItem = ({
 	channelType,
 	channelPrivate,
 	isAgeRestricted,
-	parentId
+	parentId,
+	userId
 }: SuggestItemProps) => {
 	const channel_type = channelType ?? channel?.type;
 	const channel_private = channelPrivate ?? channel?.channel_private;
@@ -127,20 +130,22 @@ const SuggestItem = ({
 			className={`group relative flex flex-row items-center h-[24px] w-full ${wrapSuggestItemStyle ?? 'justify-between'}`}
 			data-e2e={generateE2eId('suggest_item')}
 		>
-			<div className="flex flex-row items-center gap-2 py-[3px] text-theme-primary text-theme-primary-hover group/mzi">
+			<div className="flex flex-row items-center gap-2 py-[3px] min-w-0 text-theme-primary text-theme-primary-hover group/mzi">
 				{showAvatar && (
 					<div>
 						{color && !avatarUrl ? (
 							<MezonIcon icon={MzIcons20.mzRole} className="text-[var(--mz-icon)]" />
 						) : (
-							<AvatarImage
-								alt={subText || ''}
-								username={Array.isArray(subText) ? subText[0] : subText}
-								srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-								src={avatarUrl}
-								className="size-4"
-								classNameText="text-[9px] min-w-5 min-h-5 pt-[3px]"
-							/>
+							<UserAvatarFrame userId={userId}>
+								<AvatarImage
+									alt={subText || ''}
+									username={Array.isArray(subText) ? subText[0] : subText}
+									srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+									src={avatarUrl}
+									className="size-4"
+									classNameText="text-[9px] min-w-5 min-h-5 pt-[3px]"
+								/>
+							</UserAvatarFrame>
 						)}
 					</div>
 				)}
@@ -150,13 +155,14 @@ const SuggestItem = ({
 				{channelIcon}
 
 				{display && (
-					<span className={`text-[15px] font-thin text-theme-primary one-line flex items-center`}>
+					<span className="text-[15px] font-thin text-theme-primary flex items-center min-w-0">
 						<span
-							className={`${isUnread || (count && count > 0) ? 'text-theme-primary-active font-semibold' : 'font-medium text-theme-primary '}`}
+							className={`truncate ${isUnread || (count && count > 0) ? 'text-theme-primary-active font-semibold' : 'font-medium text-theme-primary '}`}
 							style={{ color }}
 						>
 							{isHightLight ? HighlightMatchBold(display ?? '', valueHightLight ?? '') : display}
 						</span>
+						<ProNameBadge userId={userId} className="ml-1" />
 						{Number(count) > 0 && (
 							<span
 								className="h-8 px-2 bg-red-500 rounded-sm font-semibold text-white ml-2"

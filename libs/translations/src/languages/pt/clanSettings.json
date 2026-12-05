@@ -9,6 +9,7 @@
 		},
 		"items": {
 			"overview": "Visão geral",
+			"clanPro": "Clan Pro",
 			"roles": "Cargos",
 			"emoji": "Emoji",
 			"imageStickers": "Figurinhas de imagem",
@@ -18,7 +19,9 @@
 			"auditLog": "Log de auditoria",
 			"onboarding": "Guia",
 			"enableCommunity": "Ativar comunidade",
-			"archivedChannels": "Canais arquivados"
+			"archivedChannels": "Canais arquivados",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "Acesso de voz"
 		}
 	},
 	"clanLogo": {
@@ -103,5 +106,42 @@
 	"toast": {
 		"clanDeletedSuccess": "O clã foi excluído com sucesso",
 		"clanCreatedSuccess": "O clã foi criado com sucesso"
+	},
+	"clanPro": {
+		"title": "Moldura do ícone do clã",
+		"description": "Escolha uma moldura decorativa Pro para exibir ao redor do ícone do seu clã.",
+		"noFrame": "Sem moldura",
+		"notPro": "Atualize este clã para Clan Pro para escolher uma moldura.",
+		"saved": "Moldura do clã salva.",
+		"saveFailed": "Falha ao salvar a moldura do clã. Tente novamente."
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "Acesso direto à voz",
+		"directVoiceAccessDesc": "Permite que membros do clã entrem diretamente nos canais de voz sem esperar. Quando desativado, quem entra em um canal ativo precisa aguardar um participante admiti-lo. A primeira pessoa entra imediatamente.",
+		"updateError": "Falha ao atualizar a configuração de acesso direto à voz."
 	}
 }

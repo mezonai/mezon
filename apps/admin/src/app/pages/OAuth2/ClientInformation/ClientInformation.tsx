@@ -1,5 +1,6 @@
 import type { IApplicationEntity } from '@mezon/store';
 import { editMezonOauthClient, fetchMezonOauthClient, useAppDispatch } from '@mezon/store';
+import { generateSecureRandomString } from '@mezon/utils';
 import type { ApiMezonOauthClient } from 'mezon-js';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,21 +79,13 @@ enum PASSWORD_LENGTH {
 	THIRTY_TWO_CHARS = 32
 }
 
-const generateRandomPassword = () => {
+export const generateRandomPassword = () => {
 	const symbols = '!@#$%&*_+=[]{}|;:,.<>';
 	const numbers = '0123456789';
 	const lowercase = 'abcdefghijklmnopqrstuvwxyz';
 	const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-	const allChars = symbols + numbers + lowercase + uppercase;
-	let password = '';
-
-	for (let i = 0; i < PASSWORD_LENGTH.THIRTY_TWO_CHARS; i++) {
-		const randomIndex = Math.floor(Math.random() * allChars.length);
-		password += allChars[randomIndex];
-	}
-
-	return password;
+	return generateSecureRandomString(PASSWORD_LENGTH.THIRTY_TWO_CHARS, symbols + numbers + lowercase + uppercase);
 };
 
 interface IResetSecretPopupProps {

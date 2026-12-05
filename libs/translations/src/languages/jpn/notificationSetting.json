@@ -1,7 +1,7 @@
 {
 	"bottomSheet": {
 		"title": "通知設定",
-		"muteUntil": "このチャンネルの通知を{{until}}までミュートしました",
+		"muteUntil": "このチャンネルの通知のミュート終了日時：",
 		"unMute": "通知をミュート解除",
 		"mute": "通知をミュート",
 		"labelOptions": {
@@ -11,7 +11,7 @@
 			"notThingMessage": "なし",
 			"mentionMessage": "@メンションのみ"
 		},
-		"muteCategoryUntil": "このカテゴリの通知を{{until}}までミュートしました"
+		"muteCategoryUntil": "このカテゴリの通知のミュート終了日時："
 	},
 	"notifySettingThreadModal": {
 		"headerTitleMuteThread": "このスレッドの通知をミュート",

@@ -366,12 +366,16 @@
 		"alreadyMember": "Você já é um membro!",
 		"invitedToJoin": "Você foi convidado para participar",
 		"defaultClanName": "Clã Mezon",
-		"member": "Membro",
-		"member_plural": "Membros",
+		"member": "Membros",
+		"member_one": "Membro",
+		"member_other": "Membros",
 		"clanSettings": "Configurações do Clã",
 		"customizeAnytime": "Você pode personalizar essas configurações a qualquer momento",
 		"joining": "Entrando...",
-		"acceptInvite": "Aceitar convite"
+		"acceptInvite": "Aceitar convite",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clã",
@@ -558,6 +562,39 @@
 		"title": "Abrir este link no aplicativo Mezon para desktop?",
 		"open": "Abrir app",
 		"dismiss": "Fechar",
-		"continueInBrowser": "Continuar no navegador"
+		"continueInBrowser": "Continuar no navegador",
+		"opening": "Abrindo app...",
+		"notInstalled": "O aplicativo Mezon para desktop não foi detectado. Baixe-o ou continue no navegador.",
+		"dontHaveApp": "Não tem o app?",
+		"download": "Baixar Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Participe desta reunião no app Mezon",
+		"description": "No celular, as reuniões estão disponíveis apenas no app Mezon.",
+		"open": "Abrir app",
+		"opening": "Abrindo app...",
+		"notInstalled": "Não foi possível abrir o app Mezon. Se você ainda não tem o app, baixe-o. Se já tem, atualize-o para a versão mais recente e toque em “Abrir app” novamente.",
+		"dontHaveApp": "Não tem o app?",
+		"download": "Baixar Mezon"
+	},
+	"mobileDownload": {
+		"title": "Baixe o Mezon para dispositivos móveis",
+		"description": "Escaneie um código QR com seu celular ou escolha sua loja de aplicativos abaixo.",
+		"iosDevices": "iPhone e iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Baixe o Mezon na {{store}}",
+		"openStore": "Abrir {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

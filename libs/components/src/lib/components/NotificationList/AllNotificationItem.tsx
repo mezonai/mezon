@@ -12,6 +12,7 @@ import {
 	DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR,
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	NotificationCategory,
+	NotificationCode,
 	TOPBARS_MAX_WIDTH,
 	adjustMentionsForStrippedMarkers,
 	convertTimeString,
@@ -34,8 +35,10 @@ import ButtonCopy from '../ButtonSwitchCustom/CopyButtonComponent';
 import MessageAttachment from '../MessageWithUser/MessageAttachment';
 import { MessageLine } from '../MessageWithUser/MessageLine';
 import getPendingNames from '../MessageWithUser/usePendingNames';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import ShareContactCard from '../ShareContact/ShareContactCard';
 import { NotificationAttachmentItem } from './NotificationAttachmentItem';
+import { isNotificationVisualAttachment } from './notificationAttachment';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
 	onCloseTooltip?: () => void;
@@ -143,6 +146,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 	const allTabProps = {
 		subject: notify.subject,
 		category: notify.category,
+		code: notify.code,
 		clanId,
 		senderId: contentSenderId && contentSenderId !== '0' ? contentSenderId : notify.sender_id,
 		embed: notify?.content?.embed as IEmbedProps[] | undefined,
@@ -210,13 +214,14 @@ interface IMentionTabContent {
 	message: INotificationContent;
 	subject?: string;
 	category?: number;
+	code?: number;
 	clanId?: string;
 	senderId?: string;
 	embed?: IEmbedProps[];
 	onCloseTooltip?: () => void;
 }
 
-function AllTabContent({ message, subject, category, clanId, senderId, embed, onCloseTooltip }: IMentionTabContent) {
+function AllTabContent({ message, subject, category, code, clanId, senderId, embed, onCloseTooltip }: IMentionTabContent) {
 	const { t } = useTranslation(['channelTopbar', 'common', 'message']);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const attachmentContainerRef = useRef<HTMLDivElement>(null);
@@ -244,6 +249,11 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 			? selectMessageByMessageId(state, message.tp && message.tp !== '0' ? message.tp : message.channel_id || '', message.message_id)
 			: undefined
 	);
+
+	const isWebhookOrSystem =
+		code === NotificationCode.NOTIFICATION_CLAN || code === NotificationCode.SINGLE_SOCKET || code === NotificationCode.USER_BANNED;
+	const isAnonymousSender = Boolean(sourceMessage?.isAnonymous);
+	const decorUserId = isWebhookOrSystem ? undefined : resolvedSenderId;
 
 	const clanAvatar = senderClanMember?.clan_avatar || senderClanMember?.user?.avatar_url;
 	const avatar = (isMessageNotification ? clanAvatar : priorityAvatar) || message.avatar || user?.avatar_url;
@@ -300,25 +310,27 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 	const isFirstAttachmentImageOrVideo = useMemo(() => {
 		const filetype = (firstAttachment?.filetype || message.attachment_type || '').toLowerCase();
 		const filename = (firstAttachment?.filename || firstAttachment?.url || message.attachment_link || '').toLowerCase();
-		return Boolean(
-			filetype.startsWith('image/') || filetype.startsWith('video/') || filename.match(/\.(jpeg|jpg|png|gif|webp|svg|mp4|mov|webm)$/i)
-		);
+		return isNotificationVisualAttachment(filetype, filename);
 	}, [firstAttachment, message.attachment_type, message.attachment_link]);
 
 	return (
 		<div className="flex flex-col p-2 bg-item-theme rounded-lg overflow-hidden">
 			<div className="flex flex-row items-start p-1 w-full gap-4 rounded-lg ">
-				<AvatarImage
-					alt="user avatar"
-					className="w-10 h-10 min-w-10 flex-shrink-0"
-					username={username}
-					srcImgProxy={createImgproxyUrl(avatar ?? '', {
-						width: 100,
-						height: 100,
-						resizeType: 'fill-down'
-					})}
-					src={avatar}
-				/>
+				<div className="shrink-0">
+					<UserAvatarFrame userId={decorUserId} anonymous={isAnonymousSender}>
+						<AvatarImage
+							alt="user avatar"
+							className="w-10 h-10 min-w-10"
+							username={username}
+							srcImgProxy={createImgproxyUrl(avatar ?? '', {
+								width: 100,
+								height: 100,
+								resizeType: 'fill-down'
+							})}
+							src={avatar}
+						/>
+					</UserAvatarFrame>
+				</div>
 
 				<div className="h-full w-full min-w-0 flex-1">
 					<div className="flex flex-col gap-[2px] text-[12px] font-bold ">
@@ -385,6 +397,8 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 									create_time_seconds: message.create_time_seconds || 0
 								}}
 								mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+								decorUserId={decorUserId}
+								isAnonymous={isAnonymousSender}
 							/>
 							{isShareContact && shareContactEmbed ? (
 								<ShareContactCard embed={shareContactEmbed} />
@@ -511,11 +525,13 @@ function AllTabContent({ message, subject, category, clanId, senderId, embed, on
 type IMessageHeadProps = {
 	message: IMessageWithUser;
 	mode?: number;
+	decorUserId?: string;
+	isAnonymous?: boolean;
 	onClick?: (e: React.MouseEvent<HTMLImageElement, MouseEvent>) => void;
 };
 
 // fix later
-const MessageHead = ({ message, mode, onClick }: IMessageHeadProps) => {
+const MessageHead = ({ message, mode, decorUserId, isAnonymous, onClick }: IMessageHeadProps) => {
 	const messageTime = message?.create_time_seconds ? convertTimeString(message?.create_time_seconds * 1000) : '';
 	const usernameSender = message?.username;
 	const clanNick = message?.clan_nick;
@@ -542,19 +558,22 @@ const MessageHead = ({ message, mode, onClick }: IMessageHeadProps) => {
 
 	return (
 		<div className="flex flex-row">
-			<div
-				className="text-base font-medium tracking-normal cursor-pointer break-all username hover:underline"
-				onClick={onClick}
-				role="button"
-				style={{
-					letterSpacing: '-0.01rem',
-					color:
-						mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
-							? userRolesClan.highestPermissionRoleColor
-							: DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR
-				}}
-			>
-				{mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD ? nameShowed : priorityName}
+			<div className="inline-flex items-center min-w-0">
+				<div
+					className="text-base font-medium tracking-normal cursor-pointer break-all username hover:underline"
+					onClick={onClick}
+					role="button"
+					style={{
+						letterSpacing: '-0.01rem',
+						color:
+							mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
+								? userRolesClan.highestPermissionRoleColor
+								: DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR
+					}}
+				>
+					{mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD ? nameShowed : priorityName}
+				</div>
+				<ProNameBadge userId={decorUserId} anonymous={isAnonymous} className="ml-1" />
 			</div>
 			<div className="ml-1 pt-[3px] dark:text-zinc-400 text-colorTextLightMode text-[10px] cursor-default">{messageTime}</div>
 		</div>

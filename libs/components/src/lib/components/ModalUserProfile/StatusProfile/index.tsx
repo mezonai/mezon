@@ -1,7 +1,16 @@
 import { useAuth, useMemberStatus } from '@mezon/core';
 import type { ChannelMembersEntity } from '@mezon/store';
-import { accountActions, giveCoffeeActions, toastActions, useAppDispatch, useWallet, userClanProfileActions, walletActions } from '@mezon/store';
-import { Menu, MezonIcon, MzIcons16, MzIcons20, MzIcons32 } from '@mezon/ui';
+import {
+	accountActions,
+	clansActions,
+	giveCoffeeActions,
+	toastActions,
+	useAppDispatch,
+	useWallet,
+	userClanProfileActions,
+	walletActions
+} from '@mezon/store';
+import { Menu, MezonIcon, MzIcons16 } from '@mezon/ui';
 
 import {
 	CURRENCY,
@@ -15,9 +24,11 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useModal } from 'react-modal-hook';
 import { ButtonCopy } from '../../../components';
+import BenefitModal, { type BenefitPlanId, type CouponValidationResult } from '../../BenefitModal';
+import { getCouponFailureKey } from '../../BenefitModal/couponError';
 import ItemModal from '../../ClanHeader/ItemModal';
-import ModalConfirm from '../../ModalConfirm';
 import TransactionHistory from '../../TransactionHistory';
 import ItemStatus from './ItemStatus';
 import ItemStatusUpdate from './ItemStatusUpdate';
@@ -41,7 +52,6 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 	const { userProfile } = useAuth();
 	const proPlanRecipientUserId = process.env.NX_PRO_PLAN_RECIPIENT_ID?.trim() ?? '';
 	const isUserPro = Boolean(userProfile?.pro_plan || userProfile?.user?.pro_plan);
-	const [isUserProConfirmOpen, setIsUserProConfirmOpen] = useState(false);
 	const [isBuyingUserPro, setIsBuyingUserPro] = useState(false);
 
 	const status = useMemo(() => {
@@ -56,12 +66,12 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 	const [isShowModalHistory, setIsShowModalHistory] = useState<boolean>(false);
 
 	const { walletDetail } = useWallet();
-	const handleBuyUserProPlan = async () => {
+	const handleBuyUserProPlan = useCallback(async (): Promise<boolean> => {
 		const senderUserId = userProfile?.user?.id;
-		if (!senderUserId || isUserPro || isBuyingUserPro) return;
+		if (!senderUserId || isUserPro || isBuyingUserPro) return false;
 		if (!proPlanRecipientUserId || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
 			dispatch(toastActions.addToast({ message: t('statusProfile.userProPlan.purchaseUnavailable'), type: 'error' }));
-			return;
+			return false;
 		}
 
 		setIsBuyingUserPro(true);
@@ -75,12 +85,57 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 			);
 			if (walletActions.buyUserProPlan.fulfilled.match(result)) {
 				dispatch(toastActions.addToast({ message: t('statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
-				setIsUserProConfirmOpen(false);
+				return true;
 			}
+			return false;
 		} finally {
 			setIsBuyingUserPro(false);
 		}
-	};
+	}, [dispatch, isBuyingUserPro, isUserPro, proPlanRecipientUserId, t, userProfile?.user?.id, userProfile?.user?.username]);
+	const handleApplyUserProCoupon = useCallback(
+		async (_plan: BenefitPlanId, couponCode: string): Promise<CouponValidationResult> => {
+			const result = await dispatch(clansActions.applyCouponPro({ clanId: undefined, code: couponCode }));
+			const success = clansActions.applyCouponPro.fulfilled.match(result);
+			if (success) dispatch(accountActions.setUserProPlan(true));
+			const messageKey = success ? 'couponApplied' : getCouponFailureKey(result.payload ?? result.error);
+			return {
+				success,
+				message: t(`statusProfile.userProPlan.${messageKey}`)
+			};
+		},
+		[dispatch, t]
+	);
+	const [openUserBenefitModal, closeUserBenefitModal] = useModal(
+		() => (
+			<BenefitModal
+				open
+				onClose={closeUserBenefitModal}
+				availablePlans={['user']}
+				couponPlans={['user']}
+				onConfirmPlan={handleBuyUserProPlan}
+				onApplyCoupon={handleApplyUserProCoupon}
+				getConfirmation={(_plan, action) => {
+					const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
+					return {
+						title: t(action === 'coupon' ? 'statusProfile.userProPlan.couponTitle' : 'statusProfile.userProPlan.confirmTitle'),
+						message: t(action === 'coupon' ? 'statusProfile.userProPlan.couponMessage' : 'statusProfile.userProPlan.confirmMessage', {
+							price,
+							userName: userProfile?.user?.username || t('statusProfile.userProPlan.yourAccount')
+						}),
+						highlightTerms: action === 'purchase' ? [price] : undefined,
+						buttonName: t(
+							action === 'coupon' ? 'statusProfile.userProPlan.couponConfirmButton' : 'statusProfile.userProPlan.confirmButton'
+						),
+						processingButtonName: t(
+							action === 'coupon' ? 'statusProfile.userProPlan.couponProcessing' : 'statusProfile.userProPlan.processing'
+						),
+						buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
+					};
+				}}
+			/>
+		),
+		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, t, userProfile?.user?.username]
+	);
 
 	const handleSendToken = () => {
 		dispatch(giveCoffeeActions.setShowModalSendToken(true));
@@ -259,120 +314,14 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 								backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
 							}
 				}
-				onClick={() => setIsUserProConfirmOpen(true)}
+				onClick={openUserBenefitModal}
 				hoverTextColor={false}
 				disabled={isUserPro}
 				children={t('statusProfile.userProPlan.enable')}
-				endIcon={<MezonIcon icon={MzIcons16.mzSparkles} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
+				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
-			{isUserProConfirmOpen && (
-				<ModalConfirm
-					handleCancel={() => setIsUserProConfirmOpen(false)}
-					handleConfirm={handleBuyUserProPlan}
-					title={t('statusProfile.userProPlan.confirmTitle')}
-					buttonName={isBuyingUserPro ? t('statusProfile.userProPlan.processing') : t('statusProfile.userProPlan.confirmButton')}
-					buttonColor="bg-indigo-600 hover:bg-indigo-700"
-					customTitle={t('statusProfile.userProPlan.confirmMessage', {
-						price: new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE)
-					})}
-				/>
-			)}
 		</>
-	);
-};
-
-const WalletIcon = () => <MezonIcon icon={MzIcons32.mzWallet} />;
-
-const AddAccountModal = ({
-	handleSetAccount,
-	handleCloseModalAddAccount
-}: {
-	handleCloseModalAddAccount: () => void;
-	handleSetAccount: (email: string, password: string) => void;
-}) => {
-	const { t } = useTranslation('userProfile');
-	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
-
-	const isFormValid = email.trim() !== '' && password.trim() !== '';
-
-	const handleAddAccount = (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!isFormValid) return;
-		handleSetAccount(email, password);
-	};
-
-	return (
-		<div
-			onClick={(e) => {
-				e.stopPropagation();
-			}}
-			className="w-[100dvw] h-[100dvh] bg-theme-setting-primary z-30 flex items-center justify-center bg-opacity-60 fixed top-0"
-		>
-			<form className="space-y-2 bg-theme-surface p-12 rounded-lg w-[400px]">
-				<label htmlFor="email" className="block text-sm font-medium text-theme-primary">
-					{t('statusProfile.addAccountModal.email')}
-					<span className="text-red-500">*</span>
-				</label>
-				<div className="space-y-2">
-					<input
-						value={email}
-						onChange={(e) => setEmail(e.target.value)}
-						id="email"
-						className="w-full px-3 py-2 rounded-md border-theme-primary focus:outline-none focus:ring-2 focus:ring-blue-500 bg-input-secondary text-theme-message"
-						type="email"
-						placeholder={t('statusProfile.addAccountModal.emailPlaceholder')}
-					/>
-				</div>
-				<div className="min-h-[20px]"></div>
-				<div className="space-y-2">
-					<label htmlFor="password" className="block text-sm font-medium text-theme-primary">
-						{t('statusProfile.addAccountModal.password')}
-						<span className="text-red-500">*</span>
-					</label>
-					<div className="relative">
-						<input
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							id="password"
-							type="password"
-							className="w-full px-3 py-2 rounded-md pr-10 text-theme-message bg-input-secondary border-theme-primary
-
-
-
-						focus:outline-none focus:ring-2 focus:ring-blue-500  "
-							autoComplete="off"
-							placeholder={t('statusProfile.addAccountModal.passwordPlaceholder')}
-						/>
-						<button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-primary">
-							<MezonIcon icon={MzIcons20.mzEye} className="text-[var(--mz-icon)]" />
-						</button>
-					</div>
-				</div>
-				<div className="min-h-[20px]"></div>
-				<div className="flex gap-2">
-					<button
-						className="w-full px-4 py-2 font-medium focus:outline-none  cursor-pointer  rounded-lg  text-[16px] leading-[24px] hover:underline text-theme-primary   whitespace-nowrap"
-						onClick={handleCloseModalAddAccount}
-					>
-						{t('statusProfile.addAccountModal.cancel')}
-					</button>
-					<button
-						onClick={handleAddAccount}
-						type="submit"
-						disabled={!isFormValid}
-						className={`
-              w-full rounded-lg px-4 py-2 font-medium leading-[24px] focus:outline-none
-              ${isFormValid ? 'bg-[#5265ec] text-white hover:bg-[#4654c0]' : 'bg-gray-500 text-white'}
-              disabled:opacity-50 disabled:cursor-not-allowed
-            `}
-					>
-						{t('statusProfile.addAccountModal.logIn')}
-					</button>
-				</div>
-			</form>
-		</div>
 	);
 };
 

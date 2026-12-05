@@ -1,6 +1,7 @@
-import { useClans } from '@mezon/core';
+import type { ClanUpdateDescRequest } from '@mezon/store';
 import {
 	checkDuplicateNameApi,
+	clansActions,
 	fetchSystemMessageByClanId,
 	selectCurrentClan,
 	toastActions,
@@ -9,7 +10,7 @@ import {
 } from '@mezon/store';
 import { TypeCheck, generateE2eId } from '@mezon/utils';
 import { unwrapResult } from '@reduxjs/toolkit';
-import type { ApiSystemMessage, ApiSystemMessageRequest, MezonUpdateClanDescBody, MezonUpdateSystemMessageBody } from 'mezon-js';
+import type { ApiSystemMessage, ApiSystemMessageRequest, MezonUpdateSystemMessageBody } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -19,18 +20,20 @@ import ModalSaveChanges from './ModalSaveChanges';
 import SystemMessagesManagement, { ToggleItem } from './SystemMessagesManagement';
 
 const ClanSettingOverview = () => {
-	const { updateClan } = useClans();
 	const currentClan = useSelector(selectCurrentClan);
+	const currentPreventAnonymous = !!currentClan?.prevent_anonymous;
 
-	const [clanRequest, setClanRequest] = useState<MezonUpdateClanDescBody>({
+	const [clanRequest, setClanRequest] = useState<ClanUpdateDescRequest>({
 		banner: currentClan?.banner ?? '',
 		clan_name: currentClan?.clan_name ?? '',
 		creator_id: currentClan?.creator_id ?? '',
 		logo: currentClan?.logo ?? '',
 		welcome_channel_id: currentClan?.welcome_channel_id ?? '',
-		prevent_anonymous: !!currentClan?.prevent_anonymous
+		prevent_anonymous: currentPreventAnonymous
 	});
+	const [syncedPreventAnonymous, setSyncedPreventAnonymous] = useState(currentPreventAnonymous);
 	const { t } = useTranslation('clanSettings');
+	const { t: tOverview } = useTranslation('clanOverviewSetting');
 	const [systemMessage, setSystemMessage] = useState<ApiSystemMessage | null>(null);
 	const [updateSystemMessageRequest, setUpdateSystemMessageRequest] = useState<ApiSystemMessageRequest | null>(null);
 	const [resetTrigger, setResetTrigger] = useState<boolean>(false);
@@ -49,6 +52,14 @@ const ClanSettingOverview = () => {
 	useEffect(() => {
 		fetchSystemMessage();
 	}, []);
+
+	if (syncedPreventAnonymous !== currentPreventAnonymous) {
+		setSyncedPreventAnonymous(currentPreventAnonymous);
+		setClanRequest((previous) => ({
+			...previous,
+			prevent_anonymous: currentPreventAnonymous
+		}));
+	}
 
 	const handleUploadBackground = (urlImage: string) => {
 		setClanRequest({ ...clanRequest, banner: urlImage });
@@ -89,6 +100,7 @@ const ClanSettingOverview = () => {
 				) {
 					return clanRequest[typedKey] !== currentClan[typedKey];
 				}
+				return false;
 			});
 			if (hasChanges) {
 				return true;
@@ -99,7 +111,8 @@ const ClanSettingOverview = () => {
 	}, [currentClan, clanRequest]);
 
 	const handleSave = useCallback(async () => {
-		if (currentClan?.clan_id) {
+		if (!currentClan?.clan_id || (!hasClanChanges && !hasSystemMessageChanges)) return;
+		try {
 			if (hasClanChanges) {
 				if (currentClan.clan_name !== clanRequest.clan_name) {
 					try {
@@ -119,16 +132,27 @@ const ClanSettingOverview = () => {
 						console.error('Check duplicate name Failed', error);
 					}
 				}
-				await updateClan({
-					clan_id: currentClan?.clan_id as string,
-					request: clanRequest
-				});
+				await dispatch(
+					clansActions.updateClan({
+						clan_id: currentClan.clan_id,
+						request: clanRequest
+					})
+				).then(unwrapResult);
 			}
 			if (hasSystemMessageChanges) {
 				await updateSystemMessages();
 			}
+			dispatch(
+				toastActions.addToast({
+					id: `CLAN_OVERVIEW_SAVED_${currentClan.clan_id}`,
+					message: tOverview('toast.saveSuccess'),
+					type: 'success'
+				})
+			);
+		} catch {
+			dispatch(toastActions.addToast({ message: tOverview('toast.saveError'), type: 'error' }));
 		}
-	}, [currentClan, hasSystemMessageChanges, hasClanChanges, clanRequest, updateSystemMessageRequest, systemMessage, dispatch, updateClan]);
+	}, [currentClan, hasSystemMessageChanges, hasClanChanges, clanRequest, updateSystemMessageRequest, systemMessage, dispatch, tOverview]);
 
 	const updateSystemMessages = async () => {
 		if (systemMessage && Object.keys(systemMessage).length > 0 && currentClan?.clan_id && updateSystemMessageRequest) {
@@ -146,7 +170,7 @@ const ClanSettingOverview = () => {
 				newMessage: cachedMessageUpdate,
 				cachedMessage: updateSystemMessageRequest
 			};
-			await dispatch(updateSystemMessage(request));
+			await dispatch(updateSystemMessage(request)).then(unwrapResult);
 			setSystemMessage(updateSystemMessageRequest);
 			setUpdateSystemMessageRequest(updateSystemMessageRequest);
 		} else if (updateSystemMessageRequest) {

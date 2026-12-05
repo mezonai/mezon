@@ -366,12 +366,16 @@
 		"alreadyMember": "Vous êtes déjà membre !",
 		"invitedToJoin": "Vous êtes invité à rejoindre",
 		"defaultClanName": "Clan Mezon",
-		"member": "Membre",
-		"member_plural": "Membres",
+		"member": "Membres",
+		"member_one": "Membre",
+		"member_other": "Membres",
 		"clanSettings": "Paramètres du Clan",
 		"customizeAnytime": "Vous pouvez personnaliser ces paramètres à tout moment",
 		"joining": "Rejoindre...",
-		"acceptInvite": "Accepter l'invitation"
+		"acceptInvite": "Accepter l'invitation",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -558,6 +562,39 @@
 		"title": "Ouvrir ce lien dans l'application de bureau Mezon ?",
 		"open": "Ouvrir l'app",
 		"dismiss": "Fermer",
-		"continueInBrowser": "Continuer dans le navigateur"
+		"continueInBrowser": "Continuer dans le navigateur",
+		"opening": "Ouverture de l'app...",
+		"notInstalled": "L'application de bureau Mezon n'a pas été détectée. Téléchargez-la ou continuez dans le navigateur.",
+		"dontHaveApp": "Vous n'avez pas l'app ?",
+		"download": "Télécharger Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Rejoignez cette réunion dans l'app Mezon",
+		"description": "Sur mobile, les réunions sont uniquement disponibles dans l'app Mezon.",
+		"open": "Ouvrir l'app",
+		"opening": "Ouverture de l'app...",
+		"notInstalled": "Impossible d'ouvrir l'app Mezon. Si vous ne l'avez pas encore, téléchargez-la. Si vous l'avez déjà, mettez-la à jour vers la dernière version, puis touchez à nouveau « Ouvrir l'app ».",
+		"dontHaveApp": "Vous n'avez pas l'app ?",
+		"download": "Télécharger Mezon"
+	},
+	"mobileDownload": {
+		"title": "Télécharger Mezon pour mobile",
+		"description": "Scannez un code QR avec votre téléphone ou choisissez votre boutique d'applications ci-dessous.",
+		"iosDevices": "iPhone et iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Télécharger Mezon depuis {{store}}",
+		"openStore": "Ouvrir {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
 	}
 }

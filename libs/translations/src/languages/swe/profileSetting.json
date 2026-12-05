@@ -82,5 +82,23 @@
 		"tooLarge": "Omslagsbilder får vara högst 10 MB stora.",
 		"invalidImage": "Det gick inte att öppna bilden. Välj en annan bild.",
 		"uploadFailed": "Det gick inte att ladda upp omslagsbilden. Försök igen."
+	},
+	"proAvatarFrame": {
+		"title": "Pro-avatarram",
+		"description": "Välj en Pro-dekorationsram att visa runt din avatar.",
+		"noFrame": "Ingen ram",
+		"automatic": "Automatisk",
+		"notPro": "Uppgradera till Mezon Pro för att välja en avatarram.",
+		"saved": "Avatarramen har sparats.",
+		"saveFailed": "Det gick inte att spara avatarramen. Försök igen.",
+		"rateLimited": "Vänta några sekunder innan du ändrar din avatarram igen.",
+		"unsupported": "Uppdateringar av avatarram är tillfälligt otillgängliga. Försök igen senare.",
+		"groups": {
+			"basic": "Grundläggande",
+			"tet": "Månnyår",
+			"xmas": "Jul",
+			"legend": "Legendariskt",
+			"it": "Techteamet"
+		}
 	}
 }

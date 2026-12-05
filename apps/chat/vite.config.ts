@@ -95,7 +95,7 @@ export default defineConfig(({ mode }) => {
 					`connect-src 'self' ws: wss: https: blob: *.mezon.ai media.tenor.com *.googletagmanager.com *.google-analytics.com *.googleapis.com *.gstatic.com ${streamingUrl}`,
 					`media-src 'self' blob: https: *.mezon.ai media.tenor.com ${streamingUrl}`,
 					"child-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com",
-					"frame-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com https://quiz.mezon.ai https://blackboard.mezon.ai https://interactive.mezon.ai",
+					"frame-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com",
 					"base-uri 'self'",
 					"form-action 'self' *.mezon.ai",
 					"frame-ancestors 'self'"
@@ -133,12 +133,24 @@ export default defineConfig(({ mode }) => {
 			viteStaticCopy({
 				targets: [
 					{
+						src: path.join(appRoot, 'src/notification-sw.js').replace(/\\/g, '/'),
+						dest: mode === 'production' ? '.' : 'chat'
+					},
+					{
 						src: path.join(workspaceRoot, 'libs/assets/src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
 					},
 					{
 						src: path.join(appRoot, 'src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
+					},
+					{
+						src: path.join(appRoot, 'src/robots.txt').replace(/\\/g, '/'),
+						dest: '.'
+					},
+					{
+						src: path.join(appRoot, 'src/sitemap.xml').replace(/\\/g, '/'),
+						dest: '.'
 					}
 				],
 				watch: {

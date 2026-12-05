@@ -1,12 +1,14 @@
 import { useEscapeKeyClose, useMemberStatus, useOnClickOutside, useSettingFooter, useUserById } from '@mezon/core';
 import type { ChannelMembersEntity, RootState } from '@mezon/store';
 import {
+	decorationsActions,
 	selectCurrentClanId,
 	selectCurrentUserId,
 	selectFriendById,
 	selectIsProUser,
 	selectModeResponsive,
 	selectProfileBannerByUserId,
+	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
@@ -77,6 +79,13 @@ const UserProfileModalInner = ({
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
+	const shouldFetchDecoration = Boolean(userId && (isPro || !isSelf));
+	const dispatch = useAppDispatch();
+	useEffect(() => {
+		if (userId && shouldFetchDecoration) {
+			dispatch(decorationsActions.fetchUnknownUserDecorations([userId]));
+		}
+	}, [dispatch, userId, shouldFetchDecoration]);
 	const proPalette = useProPalette();
 	const cardStyle = useMemo(() => (isPro ? proCardStyle(proPalette) : undefined), [isPro, proPalette]);
 	const [isOPenEditOption, setIsOPenEditOption] = useState(false);
@@ -185,7 +194,6 @@ const UserProfileModalInner = ({
 							statusOnline={userStatus?.status}
 							styleAvatar="w-[120px] h-[120px] rounded-full"
 							isPro={isPro}
-							proPalette={proPalette}
 						/>
 						{isSelf ? (
 							<div className="flex items-end pr-4">

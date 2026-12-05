@@ -33,11 +33,11 @@
 			"confirm": "Bekräfta"
 		},
 		"errors": {
-			"nameRequired": "Namn är obligatoriskt för att skapa din nya {type}.",
+			"nameRequired": "Namn är obligatoriskt för att skapa din nya {{type}}.",
 			"urlRequired": "URL är obligatorisk för att skapa din nya applikation.",
 			"invalidUrl": "Vänligen ange giltig URL (t.ex. https://example.com).",
 			"createFailed": "Kunde inte skapa applikation eller saknas ID i svar",
-			"unexpectedError": "Ett oväntat fel uppstod. {message}"
+			"unexpectedError": "Ett oväntat fel uppstod. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "I skuggläge kan boten ta emot alla meddelanden som skickas till skaparen, men kan inte skicka meddelanden."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "Applikationsikon",
 			"remove": "Ta bort",
-			"size": "Storlek: {size}"
+			"size": "Storlek: {{size}}"
 		},
 		"form": {
 			"name": "Namn",
@@ -190,6 +190,10 @@
 		}
 	},
 	"backToApps": "Tillbaka till Applikationer",
+	"appNotFound": {
+		"title": "Applikationen hittades inte",
+		"description": "Den här applikationen finns inte eller så har du inte åtkomst till den."
+	},
 	"selectLabel": "VÄLJ {{type}}",
 	"settings": "INSTÄLLNINGAR",
 	"flows": {

@@ -475,7 +475,7 @@ const KeyPressListener = ({ currentChannel, mode, isBlocked }: KeyPressListenerP
 		isListenerAttached.current = true;
 
 		const handleKeyPress = (event: KeyboardEvent) => {
-			if (event.ctrlKey && (event.key === 'g' || event.key === 'G')) {
+			if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
 				event.preventDefault();
 				if (!isBlockedRef.current) {
 					openModalBuzz();

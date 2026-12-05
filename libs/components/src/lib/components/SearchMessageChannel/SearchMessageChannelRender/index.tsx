@@ -14,9 +14,17 @@ import {
 } from '@mezon/store';
 import { Pagination } from '@mezon/ui';
 import type { IMessageWithUser, UsersClanEntity } from '@mezon/utils';
-import { SIZE_PAGE_SEARCH, isRealClanId } from '@mezon/utils';
+import {
+	SIZE_PAGE_SEARCH,
+	TypeMessage,
+	getMessageCreateTimeSeconds,
+	getPresignExpiryDelayMs,
+	getPresignMarkersMaxAgeSec,
+	isRealClanId,
+	withoutExpiredPresignFinish
+} from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -154,7 +162,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 							{totalResult > 25 && (
 								<div className="mt-4 h-10">
 									<Pagination
-										totalPages={Math.floor(totalResult / SIZE_PAGE_SEARCH)}
+										totalPages={Math.ceil(totalResult / SIZE_PAGE_SEARCH)}
 										currentPage={currentPage}
 										onPageChange={onPageChange}
 									/>
@@ -186,8 +194,30 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 		!isDm && isRealClanId(clanId) ? selectMemberByIdAndClanId(state, clanId, searchMessage.sender_id || '') : null
 	);
 
+	const createTimeSeconds = getMessageCreateTimeSeconds(searchMessage);
+	const hasPresignFinish = !!searchMessage.content && 'presign_finish' in searchMessage.content;
+	const presignMarkersMaxAgeSec = getPresignMarkersMaxAgeSec(searchMessage.content);
+	const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000));
+
+	useEffect(() => {
+		if (!hasPresignFinish) return;
+		const delay = getPresignExpiryDelayMs(createTimeSeconds, Date.now(), presignMarkersMaxAgeSec);
+		if (delay === null) return;
+		if (delay === 0) {
+			setNowSeconds(Math.floor(Date.now() / 1000));
+			return;
+		}
+		const timeout = setTimeout(() => setNowSeconds(Math.floor(Date.now() / 1000)), delay);
+		return () => clearTimeout(timeout);
+	}, [hasPresignFinish, createTimeSeconds, presignMarkersMaxAgeSec]);
+
+	const content = searchMessage.content ? withoutExpiredPresignFinish(searchMessage.content, createTimeSeconds, nowSeconds) : searchMessage.content;
+	const isPoll = !!content && ('poll_id' in content || 'question' in content || 'answer_counts' in content);
+
 	const convertedMessage = {
 		...searchMessage,
+		content,
+		code: isPoll ? TypeMessage.Poll : undefined,
 		clan_avatar: sender?.clan_avatar,
 		clan_nick: sender?.clan_nick,
 		user: {

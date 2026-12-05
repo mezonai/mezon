@@ -9,6 +9,7 @@
 		},
 		"items": {
 			"overview": "概要",
+			"clanPro": "Clan Pro",
 			"roles": "ロール",
 			"emoji": "絵文字",
 			"imageStickers": "画像スタンプ",
@@ -18,7 +19,9 @@
 			"auditLog": "監査ログ",
 			"onboarding": "オンボーディング",
 			"enableCommunity": "コミュニティを有効化",
-			"archivedChannels": "アーカイブ済みチャンネル"
+			"archivedChannels": "アーカイブ済みチャンネル",
+			"joinRequests": "Join Requests",
+			"voiceAccess": "ボイスアクセス"
 		}
 	},
 	"clanLogo": {
@@ -103,5 +106,42 @@
 	"toast": {
 		"clanDeletedSuccess": "クランを削除しました",
 		"clanCreatedSuccess": "クランを作成しました"
+	},
+	"clanPro": {
+		"title": "クランアイコンフレーム",
+		"description": "クランアイコンの周りに表示するProデコレーションフレームを選択します。",
+		"noFrame": "フレームなし",
+		"notPro": "フレームを選択するには、このクランをClan Proにアップグレードしてください。",
+		"saved": "クランフレームを保存しました。",
+		"saveFailed": "クランフレームの保存に失敗しました。もう一度お試しください。"
+	},
+	"joinMode": {
+		"title": "Join mode",
+		"instantTitle": "Join instantly with invite",
+		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
+		"requestTitle": "Request to join, owner approves",
+		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
+	},
+	"joinRequests": {
+		"description": "Review pending requests from users who tried to join this clan via an invite link.",
+		"emptyState": "No pending join requests.",
+		"fetchError": "Failed to load pending join requests.",
+		"retry": "Retry",
+		"refresh": "Refresh",
+		"loadMore": "Load more",
+		"loading": "Loading...",
+		"requested": "Requested",
+		"approve": "Approve",
+		"reject": "Reject",
+		"approveSuccess": "Member approved and added to the clan.",
+		"rejectSuccess": "Join request rejected.",
+		"reviewError": "Failed to update join request."
+	},
+	"voiceAccess": {
+		"directVoiceAccessTitle": "ダイレクトボイスアクセス",
+		"directVoiceAccessDesc": "クランメンバーが待機なしで直接ボイスチャンネルに参加できるようにします。オフにすると、参加者がいるチャンネルに入る際に既存の参加者からの承認が必要になります。最初の参加者はすぐに入室できます。",
+		"updateError": "ダイレクトボイスアクセス設定の更新に失敗しました。"
 	}
 }

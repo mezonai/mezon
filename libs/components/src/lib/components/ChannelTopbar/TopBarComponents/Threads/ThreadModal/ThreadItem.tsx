@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import AvatarGroup, { AvatarCount } from '../../../../Avatar/AvatarGroup';
 import { AvatarImage } from '../../../../AvatarImage/AvatarImage';
 import { useMessageSender } from '../../../../MessageWithUser/useMessageSender';
+import { ProNameBadge, UserAvatarFrame } from '../../../../ProfileBadges';
 import ThreadModalContent from './ThreadModalContent';
 
 type ThreadItemProps = {
@@ -40,9 +41,8 @@ const ThreadItem = ({ thread, isPublicThread = false, preventClosePannel }: Thre
 	const message = useAppSelector((state) =>
 		selectMessageEntityById(state, thread.channel_id as string, messageId || thread?.last_sent_message?.id)
 	);
-	const user = useAppSelector((state) =>
-		selectMemberClanByUserId(state, (message?.user?.id || thread?.last_sent_message?.sender_id || thread?.creator_id) as string)
-	) as IChannelMember;
+	const senderId = (message?.user?.id || thread?.last_sent_message?.sender_id || thread?.creator_id) as string;
+	const user = useAppSelector((state) => selectMemberClanByUserId(state, senderId)) as IChannelMember;
 	const { avatarImg, username } = useMessageSender(user);
 	const senderDisplayName = user?.clan_nick || user?.user?.display_name || username || user?.user?.username || '';
 	const senderAvatarUrl = user?.clan_avatar || user?.user?.avatar_url || avatarImg || '';
@@ -94,16 +94,24 @@ const ThreadItem = ({ thread, isPublicThread = false, preventClosePannel }: Thre
 				<div className="flex flex-col gap-1 flex-1 min-w-0">
 					<p className="text-base font-semibold leading-5 one-line">{thread?.channel_label}</p>
 					<div className="flex flex-row items-center h-6 min-w-0">
-						<AvatarImage
-							alt={`${senderDisplayName}'s avatar`}
-							username={senderDisplayName}
-							className="size-4 rounded-md object-cover mr-2"
-							srcImgProxy={createImgproxyUrl(senderAvatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={senderAvatarUrl}
-						/>
-						<span className="max-w-[150px] overflow-hidden text-ellipsis whitespace-nowrap text-[#17AC86] text-sm font-semibold leading-4">
-							{senderDisplayName}:&nbsp;
-						</span>
+						<div className="mr-2 shrink-0">
+							<UserAvatarFrame userId={senderId}>
+								<AvatarImage
+									alt={`${senderDisplayName}'s avatar`}
+									username={senderDisplayName}
+									className="size-4 rounded-md object-cover"
+									srcImgProxy={createImgproxyUrl(senderAvatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+									src={senderAvatarUrl}
+								/>
+							</UserAvatarFrame>
+						</div>
+						<div className="inline-flex items-center shrink-0">
+							<span className="max-w-[150px] overflow-hidden text-ellipsis whitespace-nowrap text-[#17AC86] text-sm font-semibold leading-4">
+								{senderDisplayName}
+							</span>
+							<ProNameBadge userId={senderId} className="ml-1" />
+							<span className="text-[#17AC86] text-sm font-semibold leading-4">:&nbsp;</span>
+						</div>
 						<div className="min-w-0 flex-1">
 							<ThreadModalContent message={message} thread={thread as ChannelsEntity} />
 						</div>
@@ -120,18 +128,22 @@ const ThreadItem = ({ thread, isPublicThread = false, preventClosePannel }: Thre
 					{threadMembers && (
 						<AvatarGroup className="flex justify-end items-center">
 							{previewAvatarList?.map((avatar, index) => (
-								<AvatarImage
+								<UserAvatarFrame
 									key={(avatar.clan_avatar || avatar.user?.avatar_url || avatar.id) + index}
-									alt={avatar?.clan_nick || avatar?.user?.display_name || avatar?.user?.username || 'avatar'}
-									username={avatar?.clan_nick || avatar?.user?.display_name || avatar?.user?.username || ''}
-									src={avatar.clan_avatar || avatar.user?.avatar_url || ''}
-									srcImgProxy={createImgproxyUrl(avatar.clan_avatar || avatar.user?.avatar_url || '', {
-										width: 100,
-										height: 100,
-										resizeType: 'fill-down'
-									})}
-									className="object-cover h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6 rounded-full"
-								/>
+									userId={avatar?.user?.id || avatar?.id}
+								>
+									<AvatarImage
+										alt={avatar?.clan_nick || avatar?.user?.display_name || avatar?.user?.username || 'avatar'}
+										username={avatar?.clan_nick || avatar?.user?.display_name || avatar?.user?.username || ''}
+										src={avatar.clan_avatar || avatar.user?.avatar_url || ''}
+										srcImgProxy={createImgproxyUrl(avatar.clan_avatar || avatar.user?.avatar_url || '', {
+											width: 100,
+											height: 100,
+											resizeType: 'fill-down'
+										})}
+										className="object-cover h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6 rounded-full"
+									/>
+								</UserAvatarFrame>
 							))}
 							{threadMembers && threadMembers.length > 5 && (
 								<AvatarCount number={threadMembers?.length - 5 > 50 ? 50 : threadMembers?.length - 5} />
