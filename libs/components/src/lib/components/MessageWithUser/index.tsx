@@ -423,7 +423,7 @@ function MessageWithUser({
 									isInTopic={isTopic}
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
-									quickReaction={renderQuickReaction('text', 'left-1 -top-3')}
+									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
 								/>
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
