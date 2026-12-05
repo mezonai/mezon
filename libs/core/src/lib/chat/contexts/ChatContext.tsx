@@ -2088,6 +2088,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onuserprofileupdate = useCallback(
 		(userUpdated: UserProfileUpdatedEvent) => {
+			dispatch(accountActions.profileBannerUpdated({ userId: userUpdated.user_id, banner: userUpdated.banner }));
 			if (userUpdated.user_id === userId) {
 				const rootState = getStore().getState() as unknown as RootState;
 				const currentEncryptKey = selectAllAccount(rootState)?.encrypt_private_key;
