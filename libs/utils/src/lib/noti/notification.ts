@@ -30,9 +30,8 @@ export enum NotificationPermissionStatus {
 	GRANTED = 'granted'
 }
 
-const DEFAULT_MAX_RECONNECT_ATTEMPTS = 10;
 const DEFAULT_RECONNECT_INTERVAL = 1000; // 1s
-const DEFAULT_MAX_RECONNECT_INTERVAL = 32000; // 32s (after 5 reconnect attempts)
+const MAX_RECONNECT_INTERVAL = 32000; // 32s
 const PING_TIMEOUT = 60000; // 60 seconds
 const AUTH_CHECK_TIMEOUT = 5000;
 
@@ -40,7 +39,6 @@ interface UserNotificationConnection {
 	userId: string;
 	ws: WebSocket | null;
 	wsActive: boolean;
-	reconnectAttempts: number;
 	reconnectInterval: number;
 	reconnectTimer: NodeJS.Timeout | null;
 	isDisconnected: boolean;
@@ -54,9 +52,6 @@ interface UserNotificationConnection {
 }
 
 export class MezonNotificationService {
-	private maxReconnectAttempts = DEFAULT_MAX_RECONNECT_ATTEMPTS;
-	private maxReconnectInterval = DEFAULT_MAX_RECONNECT_INTERVAL;
-
 	// Track connections per user ID
 	private userConnections: Map<string, UserNotificationConnection> = new Map();
 
@@ -111,7 +106,7 @@ export class MezonNotificationService {
 		}
 
 		const existingConnection = this.userConnections.get(userId);
-		// A pending connection or retry already owns this token, including its retry budget.
+		// Preserve pending retries and avoid reconnecting with a token already rejected by Gotify.
 		if (existingConnection?.token === token) {
 			return;
 		}
@@ -124,7 +119,6 @@ export class MezonNotificationService {
 			userId,
 			ws: null,
 			wsActive: false,
-			reconnectAttempts: 0,
 			reconnectInterval: DEFAULT_RECONNECT_INTERVAL,
 			reconnectTimer: null,
 			isDisconnected: false,
@@ -175,15 +169,16 @@ export class MezonNotificationService {
 		ws.onopen = (_event) => {
 			if (!isCurrentSocket()) return;
 			connection.wsActive = true;
-			this.restReconnectParam(connection);
 			this.startPingMonitoring(connection);
 		};
 
 		ws.onmessage = async (data: MessageEvent<string>) => {
 			if (!isCurrentSocket()) return;
 			try {
-				const objMsg = safeJSONParse(data.data);
+				const objMsg = data.data === 'ping' ? 'ping' : safeJSONParse(data.data);
 				if (objMsg === 'ping') {
+					// Gotify can drop a newly opened socket before enrollment succeeds.
+					connection.reconnectInterval = DEFAULT_RECONNECT_INTERVAL;
 					this.handlePong(connection);
 					this.startPingMonitoring(connection);
 				} else {
@@ -458,24 +453,22 @@ export class MezonNotificationService {
 
 	private reconnect = (connection: UserNotificationConnection) => {
 		if (!this.isCurrentConnection(connection) || connection.reconnectTimer !== null || connection.authController) return;
+		const handshakeFailed = !connection.wsActive;
 		this.closeSocket(connection);
-		if (connection.reconnectAttempts >= this.maxReconnectAttempts) {
-			this.closeUserConnection(connection.userId);
-			return;
-		}
 
 		// Equal jitter keeps retries spread out, including once the backoff reaches its cap.
 		const delay = connection.reconnectInterval * (0.5 + Math.random() * 0.5);
-		connection.reconnectInterval = Math.min(connection.reconnectInterval * 2, this.maxReconnectInterval);
+		connection.reconnectInterval = Math.min(connection.reconnectInterval * 2, MAX_RECONNECT_INTERVAL);
 		connection.reconnectTimer = setTimeout(async () => {
 			connection.reconnectTimer = null;
 			if (!this.isCurrentConnection(connection)) return;
-			connection.reconnectAttempts++;
-			const rejected = await this.isTokenRejected(connection);
-			if (!this.isCurrentConnection(connection)) return;
-			if (rejected) {
-				this.closeUserConnection(connection.userId);
-				return;
+			if (handshakeFailed) {
+				const rejected = await this.isTokenRejected(connection);
+				if (!this.isCurrentConnection(connection)) return;
+				if (rejected) {
+					this.closeUserConnection(connection.userId);
+					return;
+				}
 			}
 			this.openConnection(connection);
 		}, delay);
@@ -503,20 +496,12 @@ export class MezonNotificationService {
 		}
 	};
 
-	private restReconnectParam = (connection: UserNotificationConnection) => {
-		connection.reconnectAttempts = 0;
-		connection.reconnectInterval = DEFAULT_RECONNECT_INTERVAL;
-	};
-
 	public startPingMonitoring = (connection: UserNotificationConnection) => {
 		if (!this.isCurrentConnection(connection)) return;
 		if (connection.pingTimeout) {
 			clearTimeout(connection.pingTimeout);
 		}
-		connection.pingTimeout = setTimeout(() => {
-			connection.wsActive = false;
-			this.reconnect(connection);
-		}, PING_TIMEOUT);
+		connection.pingTimeout = setTimeout(() => this.reconnect(connection), PING_TIMEOUT);
 	};
 
 	private handlePong = (connection: UserNotificationConnection) => {

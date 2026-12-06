@@ -87,9 +87,10 @@ describe('Gotify reconnect lifecycle', () => {
 		else process.env.NX_CHAT_APP_NOTIFICATION_WS_URL = originalWsUrl;
 	});
 
-	it('preserves exponential backoff across sockets, caps it and stops after ten retries', async () => {
+	it('keeps retrying at the capped backoff through a long outage and recovers with the same token', async () => {
 		await service.connect('token', 'user');
-		const delays = [500, 1000, 2000, 4000, 8000, 16000, 16000, 16000, 16000, 16000];
+		// With minimum jitter, the 32s cap gives a 16s delay.
+		const delays = [500, 1000, 2000, 4000, 8000, ...Array(12).fill(16000)];
 		for (let attempt = 0; attempt < delays.length; attempt++) {
 			sockets[attempt].onerror?.();
 			await jest.advanceTimersByTimeAsync(delays[attempt] - 1);
@@ -97,12 +98,13 @@ describe('Gotify reconnect lifecycle', () => {
 			await jest.advanceTimersByTimeAsync(1);
 			expect(sockets).toHaveLength(attempt + 2);
 		}
-		sockets[10].onerror?.();
-		await jest.advanceTimersByTimeAsync(300000);
-		await service.connect('token', 'user');
-		expect(sockets).toHaveLength(11);
-		expect(fetchMock).toHaveBeenCalledTimes(10);
-		expect(jest.getTimerCount()).toBe(0);
+		expect(fetchMock).toHaveBeenCalledTimes(delays.length);
+		const recovered = sockets[delays.length];
+		expect(recovered.url).toBe(sockets[0].url);
+		recovered.onopen?.();
+		await recovered.onmessage?.({ data: JSON.stringify('ping') });
+		await recovered.onmessage?.({ data: JSON.stringify({ title: 'Back online', message: 'hello' }) });
+		expect(notificationMock).toHaveBeenCalledTimes(1);
 	});
 
 	it('adds jitter to the retry delay', async () => {
@@ -115,17 +117,30 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(sockets).toHaveLength(2);
 	});
 
-	it('resets the retry budget after a successful connection', async () => {
+	it('backs off across sockets that open and drop before the first ping', async () => {
+		await service.connect('token', 'user');
+		for (const [index, delay] of [500, 1000, 2000].entries()) {
+			sockets[index].onopen?.();
+			sockets[index].onclose?.();
+			await jest.advanceTimersByTimeAsync(delay - 1);
+			expect(sockets).toHaveLength(index + 1);
+			await jest.advanceTimersByTimeAsync(1);
+			expect(sockets).toHaveLength(index + 2);
+		}
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['ping', JSON.stringify('ping')])('resets the backoff after receiving %s', async (ping) => {
 		await service.connect('token', 'user');
 		sockets[0].onerror?.();
 		await jest.advanceTimersByTimeAsync(500);
+		sockets[1].onopen?.();
+		await sockets[1].onmessage?.({ data: ping });
+		expect(sockets[1].send).toHaveBeenCalledWith('pong');
 		sockets[1].onerror?.();
-		await jest.advanceTimersByTimeAsync(1000);
-		sockets[2].onopen?.();
-		expect(service.isUserConnected('user')).toBe(true);
-		sockets[2].onerror?.();
 		await jest.advanceTimersByTimeAsync(500);
-		expect(sockets).toHaveLength(4);
+		expect(sockets).toHaveLength(3);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
 	it('does not duplicate a connection or a retry when connect is called again', async () => {
@@ -142,13 +157,20 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(sockets).toHaveLength(2);
 	});
 
-	it('reconnects when the server closes the socket without an error event', async () => {
+	it('skips the token probe after an open socket closes but probes if the next handshake fails', async () => {
+		fetchMock.mockResolvedValue({ status: 401 });
 		await service.connect('token', 'user');
 		sockets[0].onopen?.();
 		sockets[0].onclose?.();
 		expect(service.isActive).toBe(false);
 		await jest.advanceTimersByTimeAsync(500);
+		expect(fetchMock).not.toHaveBeenCalled();
 		expect(sockets).toHaveLength(2);
+		sockets[1].onclose?.();
+		await jest.advanceTimersByTimeAsync(1000);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(sockets).toHaveLength(2);
+		expect(jest.getTimerCount()).toBe(0);
 	});
 
 	it('cancels pending retries on disconnect and ignores queued events from the old socket', async () => {
@@ -312,7 +334,7 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(service.isUserConnected('user')).toBe(true);
 	});
 
-	it('keeps retry budgets independent and preserves the active user during background reconnect', async () => {
+	it('keeps retry delays independent and preserves the active user during background reconnect', async () => {
 		await service.connect('token-a', 'a');
 		await service.connect('token-b', 'b');
 		sockets[0].onerror?.();
@@ -399,5 +421,6 @@ describe('Gotify reconnect lifecycle', () => {
 		await jest.advanceTimersByTimeAsync(501);
 		expect(sockets).toHaveLength(2);
 		expect(sockets[0].close).toHaveBeenCalledTimes(1);
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

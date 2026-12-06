@@ -244,7 +244,6 @@ import {
 	getReconnectWaveAttempts,
 	markNetworkProbeCompleted,
 	refundReconnectAttempt,
-	resetExhaustedWaveCount,
 	resetReconnectWave,
 	shouldProbeNetworkBeforeConnect,
 	waitForNetworkProbeSlot
@@ -2977,7 +2976,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 		reconnectRecoveryPendingRef.current = false;
 		resetReconnectWave();
-		resetExhaustedWaveCount();
 		dispatch(toastActions.removeToast('SOCKET_RECONNECTING'));
 		dispatch(toastActions.removeToast('SOCKET_RECONNECTING_ERROR'));
 		dispatch(toastActions.removeToast('SOCKET_CONNECTION_ERROR'));
@@ -3464,7 +3462,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			clientRef.current?.disconnect(false);
 			socketState.status = 'connecting';
 			resetReconnectWave();
-			resetExhaustedWaveCount();
 			reconnectRecoveryPendingRef.current = true;
 			setTimeout(() => {
 				connectSocket({ createStatus: true, force: true })
