@@ -20,7 +20,6 @@ import { selectAllAccount } from '../account/account.slice';
 import { settingActions } from '../app/setting.slice';
 import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import { userChannelsActions } from '../channelmembers/AllUsersChannelByAddChannel.slice';
-import type { StatusUserArgs } from '../channelmembers/channel.members';
 import type { ChannelMetaEntity } from '../channels/channelmeta.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
 import { channelsActions } from '../channels/channels.slice';
@@ -900,31 +899,6 @@ export const directSlice = createSlice({
 			}
 		},
 
-		updateStatusByUserId: (state, action: PayloadAction<StatusUserArgs[]>) => {
-			const { ids, entities } = state;
-			const statusUpdates = action.payload;
-
-			for (const { userId, online } of statusUpdates) {
-				for (let index = 0; index < ids?.length; index++) {
-					const item = entities?.[ids[index]];
-					if (!item) continue;
-
-					const userIndex = item.user_ids?.indexOf(userId);
-					if (userIndex === -1 || userIndex === undefined) continue;
-
-					const currentStatusOnlines = item.onlines || [];
-					const updatedStatusOnlines = [...currentStatusOnlines];
-					updatedStatusOnlines[userIndex] = online;
-
-					directAdapter.updateOne(state, {
-						id: item.id,
-						changes: {
-							onlines: updatedStatusOnlines
-						}
-					});
-				}
-			}
-		},
 		setBuzzStateDirect: (state, action: PayloadAction<{ channelId: string; buzzState: BuzzArgs | null }>) => {
 			state.buzzStateDirect[action.payload.channelId] = action.payload.buzzState;
 		},
