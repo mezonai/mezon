@@ -2,7 +2,14 @@ import { getStore, selectCurrentChannel, selectCurrentDM, selectCurrentUserId, s
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20, SpinningIcon } from '@mezon/ui';
 import type { IMessageSendPayload } from '@mezon/utils';
-import { EBacktickType, createImgproxyUrl, getMessageCreateTimeSeconds, withCreateTimeSecondsInUpdateContent } from '@mezon/utils';
+import {
+	EBacktickType,
+	createImgproxyUrl,
+	getMessageCreateTimeSeconds,
+	isHttpOrHttpsUrl,
+	sanitizeHref,
+	withCreateTimeSecondsInUpdateContent
+} from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +35,7 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, mes
 			<div
 				className="group relative flex flex-col gap-1.5 rounded-lg p-2.5 shadow-lg transition-all bg-highlight-no-hover-left-meta bg-theme-setting-nav cursor-pointer"
 				onClick={() => {
-					if (url) {
+					if (isHttpOrHttpsUrl(url)) {
 						window.open(url, '_blank', 'noopener,noreferrer');
 					}
 				}}
@@ -37,7 +44,7 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, mes
 					<div className="flex flex-col gap-0.5">
 						{!!title && (
 							<a
-								href={url || '#'}
+								href={sanitizeHref(url) || '#'}
 								onClick={(e) => e.preventDefault()}
 								className="text-[14px] font-bold text-blue-500 hover:text-blue-400 hover:underline transition-colors line-clamp-2 leading-snug"
 							>
