@@ -95,6 +95,7 @@ import {
 	selectLiveInfo,
 	selectLoadingStatus,
 	selectMessageByMessageId,
+	selectNumberMemberVoiceChannel,
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
@@ -265,6 +266,8 @@ const RECONNECT_WAVE_COOLDOWN_MS = 10000;
 // A node at the user's connection limit completes the handshake and drops the socket a few ms later.
 const RECONNECT_SETTLE_MS = 1500;
 
+const VOICE_JOIN_SOUND_SILENT_FROM_MEMBERS = 20;
+
 function randomReconnectSpacingMs(): number {
 	return RECONNECT_RETRY_BASE_MS + Math.floor(Math.random() * RECONNECT_RETRY_JITTER_MS);
 }
@@ -367,8 +370,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				const voiceOfMe = selectVoiceInfo(state);
 				const currentUserId = selectCurrentUserId(state);
 				const hasJoinSoundEffect = voiceOfMe?.channelId === voice.voice_channel_id || currentUserId === voice.user_id;
+				const isRoomBelowJoinSoundLimit =
+					selectNumberMemberVoiceChannel(state, voice.voice_channel_id, voice.clan_id) + 1 < VOICE_JOIN_SOUND_SILENT_FROM_MEMBERS;
 
-				if (voiceChannel?.type === ChannelType.CHANNEL_TYPE_MEZON_VOICE && hasJoinSoundEffect) {
+				if (voiceChannel?.type === ChannelType.CHANNEL_TYPE_MEZON_VOICE && hasJoinSoundEffect && isRoomBelowJoinSoundLimit) {
 					const joinSoundElement = document.createElement('audio');
 					joinSoundElement.src = '/assets/audio/joincallsound.mp3';
 					joinSoundElement.preload = 'auto';
