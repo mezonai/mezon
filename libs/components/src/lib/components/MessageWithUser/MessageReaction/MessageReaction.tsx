@@ -3,7 +3,7 @@ import { selectBanMeInChannel, selectEmojiSrcById, selectIsQuickReactionEnabled,
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
 import { getSrcEmoji } from '@mezon/utils';
 import type { CSSProperties, MutableRefObject } from 'react';
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
 import ItemEmojiSkeleton from './ItemEmojiSkeleton';
@@ -110,10 +110,22 @@ const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic }) =
 const MessageReaction: React.FC<MessageReactionProps> = ({ message, isTopic }) => {
 	const messageReaction = useAppSelector((state) => selectMessageByMessageId(state, message.channel_id, message.id));
 
-	if (messageReaction?.reactions && messageReaction?.reactions?.length > 0) {
-		return (
-			<ReactionContent message={{ ...message, reactions: combineMessageReactions(messageReaction.reactions, message.id) }} isTopic={isTopic} />
-		);
+	const combinedReactions = useMemo(() => {
+		if (!messageReaction?.reactions || messageReaction.reactions.length === 0) {
+			return null;
+		}
+		return combineMessageReactions(messageReaction.reactions, message.id);
+	}, [messageReaction?.reactions, message.id]);
+
+	const messageWithReactions = useMemo(() => {
+		if (!combinedReactions) {
+			return null;
+		}
+		return { ...message, reactions: combinedReactions };
+	}, [message, combinedReactions]);
+
+	if (messageWithReactions) {
+		return <ReactionContent message={messageWithReactions} isTopic={isTopic} />;
 	}
 	return null;
 };
