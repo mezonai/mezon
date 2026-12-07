@@ -47,13 +47,37 @@ jobs:
         env:
           BABEL_ENV: 'remove-e2e'
           DISCOVER_SUPPORT_PEER_ID: ${{ secrets.NX_DISCOVER_SUPPORT_PEER_ID }}
+          DISCOVER_SUPPORT_TITLE: ${{ vars.NX_DISCOVER_SUPPORT_TITLE }}
+          DISCOVER_FEATURED_CLAN_ID: ${{ secrets.NX_DISCOVER_FEATURED_CLAN_ID }}
           DISCOVER_API_KEY: ${{ secrets.NX_CHAT_APP_API_KEY_PROD }}
+          DISCOVER_API_GW_HOST: ${{ secrets.NX_CHAT_APP_API_GW_HOST }}
+          DISCOVER_API_GW_PORT: ${{ secrets.NX_CHAT_APP_API_GW_PORT }}
+          DISCOVER_API_SECURE: ${{ secrets.NX_CHAT_APP_API_SECURE_PROD }}
+          DISCOVER_REDIRECT_URI: ${{ secrets.NX_CHAT_APP_REDIRECT_URI_PROD }}
         run: |
           if [ -n "$DISCOVER_SUPPORT_PEER_ID" ]; then
             export NX_DISCOVER_SUPPORT_PEER_ID="$DISCOVER_SUPPORT_PEER_ID"
           fi
+          if [ -n "$DISCOVER_SUPPORT_TITLE" ]; then
+            export NX_DISCOVER_SUPPORT_TITLE="$DISCOVER_SUPPORT_TITLE"
+          fi
+          if [ -n "$DISCOVER_FEATURED_CLAN_ID" ]; then
+            export NX_DISCOVER_FEATURED_CLAN_ID="$DISCOVER_FEATURED_CLAN_ID"
+          fi
           if [ -n "$DISCOVER_API_KEY" ]; then
             export NX_CHAT_APP_API_KEY="$DISCOVER_API_KEY"
+          fi
+          if [ -n "$DISCOVER_API_GW_HOST" ]; then
+            export NX_CHAT_APP_API_GW_HOST="$DISCOVER_API_GW_HOST"
+          fi
+          if [ -n "$DISCOVER_API_GW_PORT" ]; then
+            export NX_CHAT_APP_API_GW_PORT="$DISCOVER_API_GW_PORT"
+          fi
+          if [ -n "$DISCOVER_API_SECURE" ]; then
+            export NX_CHAT_APP_API_SECURE="$DISCOVER_API_SECURE"
+          fi
+          if [ -n "$DISCOVER_REDIRECT_URI" ]; then
+            export NX_CHAT_APP_REDIRECT_URI="$DISCOVER_REDIRECT_URI"
           fi
           yarn build:discover
           test -f dist/apps/discover/index.html

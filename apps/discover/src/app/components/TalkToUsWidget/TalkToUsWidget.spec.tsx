@@ -45,7 +45,7 @@ let latestClientInstance: {
 } | null = null;
 
 jest.mock('@mezon/assets', () => ({ mezonMarkOnDark: 'mezon-mark-on-dark.svg' }), { virtual: true });
-jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808' }));
+jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808', SUPPORT_DISPLAY_NAME: 'Mezon Support' }));
 jest.mock('react-router-dom', () => ({
 	useLocation: () => mockLocation
 }));
@@ -495,5 +495,75 @@ describe('TalkToUsWidget', () => {
 			renderer.unmount();
 		});
 		expect(mockDisconnect).toHaveBeenCalledWith(false);
+	});
+
+	it('keeps input enabled and preserves focus while sending a message', async () => {
+		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		let resolveSend!: (value: { message_id: string }) => void;
+		mockWriteChatMessage.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSend = resolve;
+				})
+		);
+
+		const focusMock = jest.fn();
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = (create as unknown as (el: ReactElement, opts?: { createNodeMock?: (el: { type: string }) => unknown }) => TestRenderer)(
+				<TalkToUsWidget peerId="1783755414765047808" />,
+				{
+					createNodeMock: (el) => (el.type === 'textarea' ? { focus: focusMock } : null)
+				}
+			);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		focusMock.mockClear();
+		act(() => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Keep focus' } });
+		});
+
+		act(() => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onKeyDown as (e: { key: string; shiftKey: boolean; preventDefault: () => void }) => void)({
+				key: 'Enter',
+				shiftKey: false,
+				preventDefault: jest.fn()
+			});
+		});
+
+		expect(renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' }).props.disabled).toBe(false);
+		expect(renderer.root.findByProps({ 'data-testid': 'talk-to-us-send-btn' }).props.disabled).toBe(true);
+		expect(focusMock).toHaveBeenCalled();
+
+		await act(async () => {
+			resolveSend({ message_id: 'msg-focus-1' });
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' }).props.disabled).toBe(false);
+		expect(focusMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+		act(() => {
+			renderer.unmount();
+		});
 	});
 });

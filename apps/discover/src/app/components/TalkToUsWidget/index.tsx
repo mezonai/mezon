@@ -1,7 +1,7 @@
 import { mezonMarkOnDark } from '@mezon/assets';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { SUPPORT_PEER_ID } from '../../constants/constants';
+import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../../constants/constants';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
 	QUICK_CHAT_MIN_DESKTOP_WIDTH,
@@ -286,10 +286,12 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 		const trimmed = draft.trim();
 		if (!trimmed || isSending || status !== 'ready') return;
 		setDraft('');
+		inputRef.current?.focus();
 		const sent = await sendMessage(trimmed);
 		if (!sent) {
 			setDraft(trimmed);
 		}
+		inputRef.current?.focus();
 	}, [draft, isSending, status, sendMessage]);
 
 	const handleFormSubmit = useCallback(
@@ -341,7 +343,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								)}
 							</div>
 							<div className="min-w-0">
-								<div className="font-semibold text-[15px] leading-tight truncate">Mezon Support</div>
+								<div className="font-semibold text-[15px] leading-tight truncate">{SUPPORT_DISPLAY_NAME}</div>
 								<div className="text-[12px] text-white/85 truncate">{statusLabel}</div>
 							</div>
 						</div>
@@ -460,7 +462,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 									<div key={msg.id} className={`flex flex-col ${msg.isOwn ? 'items-end' : 'items-start'}`}>
 										{!msg.isOwn && (
 											<span className="text-[11px] font-medium text-slate-500 ml-1 mb-0.5">
-												{msg.senderId === peerId ? 'Mezon Support' : msg.senderName}
+												{msg.senderId === peerId ? SUPPORT_DISPLAY_NAME : msg.senderName}
 											</span>
 										)}
 										<div
@@ -492,7 +494,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										value={draft}
 										onChange={(event) => setDraft(event.target.value)}
 										onKeyDown={handleKeyDown}
-										disabled={status !== 'ready' || isSending}
+										disabled={status !== 'ready'}
 										placeholder={status === 'ready' ? 'Type a message...' : 'Connecting...'}
 										aria-label="Message Mezon support"
 										data-testid="talk-to-us-input"
@@ -501,6 +503,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 									<button
 										type="submit"
 										disabled={!draft.trim() || status !== 'ready' || isSending}
+										onMouseDown={(event) => event.preventDefault()}
 										aria-label="Send message"
 										data-testid="talk-to-us-send-btn"
 										className="w-9 h-9 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] disabled:bg-slate-300 text-white flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"

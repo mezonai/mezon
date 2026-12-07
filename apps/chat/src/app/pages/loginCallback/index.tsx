@@ -24,6 +24,9 @@ function persistAuthenticatedSession(session: unknown): void {
 		const outer = raw ? JSON.parse(raw) : {};
 		outer.session = JSON.stringify(session);
 		outer.isLogin = 'true';
+		if (!outer._persist) {
+			outer._persist = JSON.stringify({ version: -1, rehydrated: true });
+		}
 		localStorage.setItem('persist:auth', JSON.stringify(outer));
 	} catch {
 		return;

@@ -51,10 +51,10 @@ const MESSAGE_HISTORY_LIMIT = 30;
 const CHAT_MESSAGE_CODE_DELETE = 2;
 
 function getGatewayConfig() {
-	const host = (process.env.NX_CHAT_APP_API_GW_HOST || 'gw.mezon.ai').trim();
-	const port = (process.env.NX_CHAT_APP_API_GW_PORT || '443').trim();
-	const useSSL = process.env.NX_CHAT_APP_API_SECURE !== 'false';
-	const serverKey = (process.env.NX_CHAT_APP_API_KEY || 'defaultkey').trim();
+	const host = (process.env.NX_CHAT_APP_API_GW_HOST || '').trim() || 'gw.mezon.ai';
+	const port = (process.env.NX_CHAT_APP_API_GW_PORT || '').trim() || '443';
+	const useSSL = (process.env.NX_CHAT_APP_API_SECURE || '').trim().toLowerCase() !== 'false';
+	const serverKey = (process.env.NX_CHAT_APP_API_KEY || '').trim() || 'defaultkey';
 	const basePath = `${useSSL ? 'https://' : 'http://'}${host}:${port}`;
 	return { host, port, useSSL, serverKey, basePath };
 }
