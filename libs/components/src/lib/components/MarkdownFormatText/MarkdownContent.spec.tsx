@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { EBacktickType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import '../MessageWithUser/lite-embeds';
 import { MarkdownContent } from './MarkdownContent';
@@ -14,7 +15,8 @@ type TestRenderer = {
 	unmount: () => void;
 };
 
-const { create } = jest.requireActual<{
+const { act, create } = jest.requireActual<{
+	act: { (callback: () => Promise<void>): Promise<void>; (callback: () => void): void };
 	create: (element: ReactElement) => TestRenderer;
 }>('react-test-renderer');
 
@@ -86,12 +88,12 @@ jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn(), jest.fn()] })
 jest.mock(
 	'lowlight',
 	() => ({
-		common: {},
-		createLowlight: () => ({
-			registered: () => false,
-			highlight: () => ({ type: 'root', children: [] }),
-			highlightAuto: () => ({ type: 'root', children: [] })
-		})
+		common: { ts: {} },
+		createLowlight: jest.fn(() => ({
+			registered: jest.fn(() => false),
+			highlight: jest.fn(() => ({ type: 'root', children: [] })),
+			highlightAuto: jest.fn(() => ({ type: 'root', children: [] }))
+		}))
 	}),
 	{ virtual: true }
 );
@@ -99,6 +101,63 @@ jest.mock('./highlight-github-dark.scss', () => ({}), { virtual: true });
 jest.mock('../MessageWithUser/lite-embeds', () => ({}), { virtual: true });
 jest.mock('../ContextMenu', () => ({ useMessageContextMenu: () => ({ showMessageContextMenu: jest.fn() }) }));
 jest.mock('../InviteAcceptModal', () => ({ __esModule: true, default: () => null }));
+
+const { createLowlight: mockCreateLowlight, common: mockLowlightCommon } = jest.requireMock<{
+	createLowlight: jest.Mock;
+	common: unknown;
+}>('lowlight');
+const createLowlightCallsOnImport = mockCreateLowlight.mock.calls.length;
+
+describe('MarkdownContent lazy lowlight initialization', () => {
+	it('does not initialize lowlight on module import or non-code renders, and initializes once on first code highlight', () => {
+		expect(createLowlightCallsOnImport).toBe(0);
+		expect(mockCreateLowlight).not.toHaveBeenCalled();
+
+		let linkRenderer!: TestRenderer;
+		act(() => {
+			linkRenderer = create(
+				<MarkdownContent content="https://mezon.ai/docs" isLink={true} isJumMessageEnabled={false} isTokenClickAble={true} />
+			);
+		});
+		expect(mockCreateLowlight).not.toHaveBeenCalled();
+		act(() => linkRenderer.unmount());
+
+		let codeRenderer1!: TestRenderer;
+		act(() => {
+			codeRenderer1 = create(
+				<MarkdownContent
+					content={'ts\nconst x = 1;'}
+					isBacktick={true}
+					typeOfBacktick={EBacktickType.TRIPLE}
+					language="ts"
+					isLink={false}
+					isJumMessageEnabled={false}
+					isTokenClickAble={true}
+				/>
+			);
+		});
+		expect(mockCreateLowlight).toHaveBeenCalledTimes(1);
+		expect(mockCreateLowlight).toHaveBeenCalledWith(mockLowlightCommon);
+		act(() => codeRenderer1.unmount());
+
+		let codeRenderer2!: TestRenderer;
+		act(() => {
+			codeRenderer2 = create(
+				<MarkdownContent
+					content={'js\nconst y = 2;'}
+					isBacktick={true}
+					typeOfBacktick={EBacktickType.TRIPLE}
+					language="js"
+					isLink={false}
+					isJumMessageEnabled={false}
+					isTokenClickAble={true}
+				/>
+			);
+		});
+		expect(mockCreateLowlight).toHaveBeenCalledTimes(1);
+		act(() => codeRenderer2.unmount());
+	});
+});
 
 describe('MarkdownContent LinkContent href sanitization', () => {
 	it('omits unsafe javascript: and data: hrefs while keeping click handler and label intact', () => {
