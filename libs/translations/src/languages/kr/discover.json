@@ -170,6 +170,7 @@
 			"emptyGreeting": "안녕하세요! 메시지를 보내주시면 이곳에서 바로 답변해 드리겠습니다.",
 			"tryAgain": "다시 시도",
 			"sending": "전송 중...",
+			"attachment": "[첨부 파일]",
 			"inputPlaceholder": "메시지를 입력하세요...",
 			"inputAriaLabel": "Mezon 지원팀에 메시지 보내기",
 			"sendAriaLabel": "메시지 전송"

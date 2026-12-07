@@ -19,6 +19,7 @@ export interface QuickChatMessage {
 	senderId: string;
 	senderName: string;
 	text: string;
+	hasAttachment?: boolean;
 	timestampSeconds: number;
 	isOwn: boolean;
 	pending?: boolean;
@@ -154,16 +155,16 @@ export function buildCenteredPopupFeatures(width = 520, height = 680): string {
 	return `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
 }
 
-export function extractMessageText(content: unknown, attachmentCount = 0): string {
+export function extractMessageText(content: unknown): string {
 	if (content === null || content === undefined) {
-		return attachmentCount > 0 ? '[Attachment]' : '';
+		return '';
 	}
 
 	let parsed: unknown = content;
 	if (typeof content === 'string') {
 		const trimmed = content.trim();
 		if (!trimmed) {
-			return attachmentCount > 0 ? '[Attachment]' : '';
+			return '';
 		}
 		if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
 			parsed = safeJSONParse(trimmed);
@@ -183,7 +184,7 @@ export function extractMessageText(content: unknown, attachmentCount = 0): strin
 		return parsed;
 	}
 
-	return attachmentCount > 0 ? '[Attachment]' : '';
+	return '';
 }
 
 export function normalizeChannelMessage(message: ChannelMessage, currentUserId: string | null): QuickChatMessage | null {
@@ -197,8 +198,8 @@ export function normalizeChannelMessage(message: ChannelMessage, currentUserId: 
 	}
 
 	const attachmentCount = Array.isArray(message.attachments) ? message.attachments.length : 0;
-	const text = extractMessageText(message.content, attachmentCount);
-	if (!text) {
+	const text = extractMessageText(message.content);
+	if (!text && attachmentCount === 0) {
 		return null;
 	}
 
@@ -211,8 +212,9 @@ export function normalizeChannelMessage(message: ChannelMessage, currentUserId: 
 	return {
 		id,
 		senderId,
-		senderName: message.display_name || message.username || (senderId && senderId === currentUserId ? 'You' : 'Mezon Support'),
+		senderName: message.display_name || message.username || '',
 		text,
+		hasAttachment: attachmentCount > 0,
 		timestampSeconds,
 		isOwn: Boolean(currentUserId && senderId === currentUserId)
 	};

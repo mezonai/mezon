@@ -170,6 +170,7 @@
 			"emptyGreeting": "こんにちは！メッセージを送信していただければ、こちらで返信いたします。",
 			"tryAgain": "再試行",
 			"sending": "送信中...",
+			"attachment": "[添付ファイル]",
 			"inputPlaceholder": "メッセージを入力...",
 			"inputAriaLabel": "Mezon サポートへメッセージ",
 			"sendAriaLabel": "メッセージを送信"

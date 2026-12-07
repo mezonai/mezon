@@ -170,6 +170,7 @@
 			"emptyGreeting": "Здравствуйте! Напишите нам, и наша команда ответит прямо здесь.",
 			"tryAgain": "Повторить",
 			"sending": "Отправка...",
+			"attachment": "[Вложение]",
 			"inputPlaceholder": "Введите сообщение...",
 			"inputAriaLabel": "Сообщение в поддержку Mezon",
 			"sendAriaLabel": "Отправить сообщение"

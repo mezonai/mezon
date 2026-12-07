@@ -170,6 +170,7 @@
 			"emptyGreeting": "Hallo! Stuur ons een bericht en ons team antwoordt hier direct.",
 			"tryAgain": "Opnieuw proberen",
 			"sending": "Verzenden...",
+			"attachment": "[Bijlage]",
 			"inputPlaceholder": "Typ een bericht...",
 			"inputAriaLabel": "Bericht aan Mezon support",
 			"sendAriaLabel": "Bericht verzenden"

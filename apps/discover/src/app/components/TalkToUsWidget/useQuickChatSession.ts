@@ -168,13 +168,9 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 	const authStateRef = useRef<QuickChatAuthState>(authState);
 	const userIdRef = useRef<string | null>(authState.userId);
 	const isOpenRef = useRef(isOpen);
-	const hasOpenedRef = useRef(false);
 
 	authStateRef.current = authState;
 	isOpenRef.current = isOpen;
-	if (isOpen) {
-		hasOpenedRef.current = true;
-	}
 
 	const disconnectClient = useCallback(() => {
 		const client = clientRef.current;
@@ -267,7 +263,8 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			setStatus('unauthenticated');
 			return;
 		}
-		if (!isOpen && !hasOpenedRef.current) {
+		if (!isOpen) {
+			setStatus((prev) => (prev === 'connecting' ? 'idle' : prev));
 			return;
 		}
 		if (clientRef.current?.isOpen() && channelIdRef.current) {
@@ -275,10 +272,14 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		}
 
 		let cancelled = false;
+		let finished = false;
+		let aborted = false;
 		const cfg = getGatewayConfig();
 		const client = new Client(cfg.serverKey, cfg.host, cfg.port, cfg.useSSL);
 
 		const abortClient = () => {
+			if (aborted) return;
+			aborted = true;
 			client.onchannelmessage = () => undefined;
 			client.ondisconnect = () => undefined;
 			if (clientRef.current === client) {
@@ -345,13 +346,14 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 						return;
 					}
 					activeSession = retryRefresh.session;
+					if (!retryRefresh.refreshed && (!activeSession.token?.trim() || isJwtExpired(activeSession.token))) {
+						throw new Error('Unable to refresh session.');
+					}
 					const healthy = await resolveHealthySession(activeSession);
 					if (cancelled) return;
-					if (healthy.rejected) {
-						expireSession();
-						return;
+					if (!healthy.rejected) {
+						activeSession = healthy.session;
 					}
-					activeSession = healthy.session;
 					await sleep(SOCKET_RETRY_DELAY_MS);
 					if (cancelled) return;
 					await connectWithSession(activeSession, true);
@@ -446,6 +448,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				.filter((item): item is QuickChatMessage => item !== null);
 			setMessages(mergeQuickChatMessages([], normalizedHistory));
 			setSessionExpired(false);
+			finished = true;
 			setStatus('ready');
 		};
 
@@ -458,6 +461,9 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 		return () => {
 			cancelled = true;
+			if (!finished) {
+				abortClient();
+			}
 		};
 	}, [enabled, isOpen, peerId, authSessionKey, connectAttempt, disconnectClient, expireSession]);
 
@@ -501,7 +507,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			const optimistic: QuickChatMessage = {
 				id: tempId,
 				senderId: userIdRef.current || '',
-				senderName: 'You',
+				senderName: '',
 				text: trimmed,
 				timestampSeconds: nowSeconds,
 				isOwn: true,

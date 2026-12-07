@@ -170,6 +170,7 @@
 			"emptyGreeting": "Olá! Envie uma mensagem e nossa equipe responderá por aqui.",
 			"tryAgain": "Tentar novamente",
 			"sending": "Enviando...",
+			"attachment": "[Anexo]",
 			"inputPlaceholder": "Digite uma mensagem...",
 			"inputAriaLabel": "Mensagem para suporte Mezon",
 			"sendAriaLabel": "Enviar mensagem"

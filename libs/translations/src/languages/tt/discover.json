@@ -170,6 +170,7 @@
 			"emptyGreeting": "Сәлам! Хәбәр языгыз, һәм безнең команда монда җавап бирер.",
 			"tryAgain": "Кабат карау",
 			"sending": "Җибәрелә...",
+			"attachment": "[Кушымта]",
 			"inputPlaceholder": "Хәбәр языгыз...",
 			"inputAriaLabel": "Mezon ярдәменә хәбәр",
 			"sendAriaLabel": "Хәбәр җибәрү"

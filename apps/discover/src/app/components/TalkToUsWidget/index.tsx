@@ -457,7 +457,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 									<div key={msg.id} className={`flex flex-col ${msg.isOwn ? 'items-end' : 'items-start'}`}>
 										{!msg.isOwn && (
 											<span className="text-[11px] font-medium text-slate-500 ml-1 mb-0.5">
-												{msg.senderId === peerId ? supportTitle : msg.senderName}
+												{msg.senderId === peerId || !msg.senderName ? supportTitle : msg.senderName}
 											</span>
 										)}
 										<div
@@ -467,7 +467,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 													: 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
 											} ${msg.pending ? 'opacity-75' : ''}`}
 										>
-											{msg.text}
+											{msg.text || (msg.hasAttachment ? t('talkToUs.chat.attachment') : '')}
 										</div>
 										<span className="text-[10px] text-slate-400 mt-0.5 px-1">
 											{msg.pending ? t('talkToUs.chat.sending') : formatQuickChatTime(msg.timestampSeconds)}

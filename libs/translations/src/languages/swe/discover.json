@@ -170,6 +170,7 @@
 			"emptyGreeting": "Hej! Skicka ett meddelande så svarar vårt team direkt här.",
 			"tryAgain": "Försök igen",
 			"sending": "Skickar...",
+			"attachment": "[Bilaga]",
 			"inputPlaceholder": "Skriv ett meddelande...",
 			"inputAriaLabel": "Meddelande till Mezon support",
 			"sendAriaLabel": "Skicka meddelande"

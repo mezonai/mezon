@@ -34,6 +34,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockLocation = { pathname: '/', search: '', hash: '' };
+let mockLanguage = 'en';
 const mockConnect = jest.fn(async () => undefined);
 const mockDisconnect = jest.fn();
 const mockIsOpen = jest.fn(() => true);
@@ -52,12 +53,22 @@ let latestClientInstance: {
 jest.mock('react-i18next', () => {
 	const fs = jest.requireActual<{ readFileSync: (p: string, enc: string) => string }>('fs');
 	const path = jest.requireActual<{ resolve: (...parts: string[]) => string }>('path');
-	const dict = JSON.parse(
-		fs.readFileSync(path.resolve(__dirname, '../../../../../../libs/translations/src/languages/en/discover.json'), 'utf8')
-	) as Record<string, unknown>;
+	const dicts = new Map<string, Record<string, unknown>>();
+	const loadDict = (lang: string) => {
+		if (!dicts.has(lang)) {
+			dicts.set(
+				lang,
+				JSON.parse(
+					fs.readFileSync(path.resolve(__dirname, `../../../../../../libs/translations/src/languages/${lang}/discover.json`), 'utf8')
+				) as Record<string, unknown>
+			);
+		}
+		return dicts.get(lang) as Record<string, unknown>;
+	};
 	return {
 		useTranslation: () => ({
 			t: (key: string) => {
+				const dict = loadDict(mockLanguage);
 				const value = key.split('.').reduce<unknown>((acc, part) => {
 					if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
 						return (acc as Record<string, unknown>)[part];
@@ -221,8 +232,11 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockLanguage = 'en';
 	localStore = new Map();
 	latestClientInstance = null;
+	mockConnect.mockReset();
+	mockConnect.mockResolvedValue(undefined);
 	mockIsOpen.mockReturnValue(true);
 	mockIsJwtExpired.mockReturnValue(false);
 	mockFetchHealthyEndpoint.mockResolvedValue({ status: 200, payload: null });
@@ -304,8 +318,29 @@ describe('quickChatHelpers', () => {
 
 	it('extracts plain text safely and merges messages chronologically without duplicates', () => {
 		expect(extractMessageText(JSON.stringify({ t: '<img src=x onerror=alert(1)>' }))).toBe('<img src=x onerror=alert(1)>');
-		expect(extractMessageText('', 1)).toBe('[Attachment]');
-		expect(extractMessageText('', 0)).toBe('');
+		expect(extractMessageText('')).toBe('');
+		expect(extractMessageText(null)).toBe('');
+
+		const attachmentOnly = normalizeChannelMessage(
+			{
+				id: '15',
+				channel_id: 'ch-1',
+				channel_label: '',
+				code: 0,
+				content: '{}',
+				attachments: [{ url: 'https://cdn.mezon.ai/file.png' }],
+				sender_id: 'peer',
+				create_time_seconds: 150
+			},
+			'me'
+		);
+		expect(attachmentOnly).toMatchObject({ id: '15', text: '', hasAttachment: true, senderName: '', isOwn: false });
+
+		const emptyWithoutAttachment = normalizeChannelMessage(
+			{ id: '16', channel_id: 'ch-1', channel_label: '', code: 0, content: '{}', sender_id: 'peer', create_time_seconds: 160 },
+			'me'
+		);
+		expect(emptyWithoutAttachment).toBeNull();
 
 		const m1 = normalizeChannelMessage(
 			{ id: '20', channel_id: 'ch-1', channel_label: '', code: 0, content: '{"t":"second"}', sender_id: 'peer', create_time_seconds: 200 },
@@ -821,6 +856,249 @@ describe('TalkToUsWidget', () => {
 		} finally {
 			jest.useRealTimers();
 		}
+	});
+
+	it('keeps persisted auth intact when refresh fails transiently with 5xx instead of being refused', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(1440, '/about', '?openChat=1', '');
+			const expiredToken = createFakeJwt({ uid: '999', exp: 1 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token: expiredToken,
+						refresh_token: 'valid-refresh',
+						session_id: 'sid-stale',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+			mockIsJwtExpired.mockReturnValue(true);
+			mockConnect.mockRejectedValue(new Error('HTTP Authentication failed'));
+			mockFetchSessionRefresh.mockResolvedValue({ status: 500, tokens: null });
+			mockFetchHealthyEndpoint.mockResolvedValue({ status: 401, payload: null });
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+			});
+
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+
+			const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+			expect(persisted.isLogin).toBe('true');
+			expect(persisted.session).not.toBe('null');
+			expect(readPersistedQuickChatSession().isLoggedIn).toBe(true);
+			expect(mockFetchHealthyEndpoint).not.toHaveBeenCalled();
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-guest-view' })).toHaveLength(0);
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-retry-btn' })).toHaveLength(1);
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('keeps persisted auth intact when healthy endpoint returns 401 after non-refused refresh', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(1440, '/about', '?openChat=1', '');
+			const validToken = createFakeJwt({ uid: '999', exp: 9999999999 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token: validToken,
+						refresh_token: 'valid-refresh',
+						session_id: 'sid-stale',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+			mockIsJwtExpired.mockReturnValue(false);
+			mockConnect.mockRejectedValue(new Error('HTTP Authentication failed'));
+			mockFetchSessionRefresh.mockResolvedValue({ status: 503, tokens: null });
+			mockFetchHealthyEndpoint.mockResolvedValue({ status: 401, payload: null });
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+			});
+
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+
+			const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+			expect(persisted.isLogin).toBe('true');
+			expect(readPersistedQuickChatSession().isLoggedIn).toBe(true);
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-guest-view' })).toHaveLength(0);
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-retry-btn' })).toHaveLength(1);
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('does not dial a new Client when closing the panel while connecting or after an error', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(1440, '/', '?openChat=1', '');
+			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: 'sid-1',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+
+			let resolvePendingConnect!: () => void;
+			mockConnect.mockImplementationOnce(
+				() =>
+					new Promise<void>((resolve) => {
+						resolvePendingConnect = resolve;
+					})
+			);
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+			});
+			expect(mockConnect).toHaveBeenCalledTimes(1);
+
+			act(() => {
+				(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+			});
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-panel' })).toHaveLength(0);
+			expect(mockConnect).toHaveBeenCalledTimes(1);
+			expect(mockDisconnect).toHaveBeenCalledTimes(1);
+
+			await act(async () => {
+				resolvePendingConnect();
+				await Promise.resolve();
+			});
+			expect(mockConnect).toHaveBeenCalledTimes(1);
+
+			mockConnect
+				.mockRejectedValueOnce(new Error('network'))
+				.mockRejectedValueOnce(new Error('network'))
+				.mockRejectedValueOnce(new Error('network'));
+			mockFetchSessionRefresh.mockResolvedValue({ status: 500, tokens: null });
+
+			await act(async () => {
+				(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+				await Promise.resolve();
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-retry-btn' })).toHaveLength(1);
+			const connectCallsBeforeErrorClose = mockConnect.mock.calls.length;
+
+			act(() => {
+				(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+			});
+			expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-panel' })).toHaveLength(0);
+			expect(mockConnect).toHaveBeenCalledTimes(connectCallsBeforeErrorClose);
+
+			mockConnect.mockResolvedValueOnce(undefined);
+			await act(async () => {
+				(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+				await Promise.resolve();
+				await Promise.resolve();
+				await Promise.resolve();
+			});
+			expect(mockConnect).toHaveBeenCalledTimes(connectCallsBeforeErrorClose + 1);
+			expect(collectText(renderer.toJSON())).toContain('Online');
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('renders localized attachment placeholder for attachment-only messages across locales', async () => {
+		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+		mockListChannelMessages.mockResolvedValue({
+			messages: [
+				{
+					id: 'msg-att-1',
+					channel_id: 'dm-100',
+					channel_label: '',
+					code: 0,
+					content: '{}',
+					attachments: [{ url: 'https://cdn.mezon.ai/image.png' }],
+					sender_id: '1783755414765047808',
+					create_time_seconds: 1700000005
+				}
+			]
+		});
+
+		let enRenderer!: TestRenderer;
+		await act(async () => {
+			enRenderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(enRenderer.toJSON())).toContain('[Attachment]');
+		act(() => {
+			enRenderer.unmount();
+		});
+
+		mockLanguage = 'vi';
+		let viRenderer!: TestRenderer;
+		await act(async () => {
+			viRenderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(viRenderer.toJSON())).toContain('[Tệp đính kèm]');
+		expect(collectText(viRenderer.toJSON())).not.toContain('[Attachment]');
+		act(() => {
+			viRenderer.unmount();
+		});
 	});
 
 	it('clears persisted session helper safely', () => {

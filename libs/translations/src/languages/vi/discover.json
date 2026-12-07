@@ -170,6 +170,7 @@
 			"emptyGreeting": "Xin chào! Hãy gửi tin nhắn và đội ngũ của chúng tôi sẽ phản hồi ngay tại đây.",
 			"tryAgain": "Thử lại",
 			"sending": "Đang gửi...",
+			"attachment": "[Tệp đính kèm]",
 			"inputPlaceholder": "Nhập tin nhắn...",
 			"inputAriaLabel": "Nhắn tin cho hỗ trợ Mezon",
 			"sendAriaLabel": "Gửi tin nhắn"
