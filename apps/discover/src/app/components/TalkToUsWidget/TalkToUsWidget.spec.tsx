@@ -309,13 +309,13 @@ describe('quickChatHelpers', () => {
 		expect(readPersistedQuickChatSession(mockStorage).isLoggedIn).toBe(false);
 	});
 
-	it('builds same-origin login redirect URLs preserving query and hash with openChat=1', () => {
-		expect(buildQuickChatLoginUrl('/', '', '', 'https://mezon.ai', 'https://mezon.ai')).toBe('/mezon?redirect=%2F%3FopenChat%3D1');
-		expect(buildQuickChatLoginUrl('/clans', '?sort=largest', '#list', 'https://mezon.ai', 'https://mezon.ai')).toBe(
-			'/mezon?redirect=%2Fclans%3Fsort%3Dlargest%26openChat%3D1%23list'
+	it('builds same-origin login URLs with quickChatReturn and never passes ?redirect=', () => {
+		expect(buildQuickChatLoginUrl('/', '', '', 'https://mezon.ai', 'https://mezon.ai')).toBe('/mezon?quickChatReturn=%2F%3FopenChat%3D1');
+		expect(buildQuickChatLoginUrl('/clans', '?sort=largest', '#list', 'https://mezon.ai', 'https://mezon.ai', true)).toBe(
+			'/mezon?quickChatReturn=%2Fclans%3Fsort%3Dlargest%26openChat%3D1%23list&quickChatPopup=1'
 		);
-		expect(buildQuickChatLoginUrl('/about', '', '', 'https://dev-mezon.nccsoft.vn', 'http://127.0.0.1:4200')).toBe(
-			'https://dev-mezon.nccsoft.vn/mezon?redirect=%2Fabout%3FopenChat%3D1'
+		expect(buildQuickChatLoginUrl('/about', '?ref=nav', '', 'https://dev-mezon.nccsoft.vn', 'http://127.0.0.1:4200')).toBe(
+			'https://dev-mezon.nccsoft.vn/mezon?quickChatReturn=%2F%3FopenChat%3D1'
 		);
 		expect(hasOpenChatQueryParam('?foo=1&openChat=1')).toBe(true);
 		expect(hasOpenChatQueryParam('?foo=1')).toBe(false);
@@ -400,7 +400,7 @@ describe('TalkToUsWidget', () => {
 		renderer.unmount();
 	});
 
-	it('uses same-tab login redirect instead of window.open on mobile viewports and clears clan detail mobile CTA bar', () => {
+	it('opens a new auth tab without popup feature flags on mobile viewports and clears clan detail mobile CTA bar', () => {
 		setupBrowserEnv(375, '/clans/12345', '?ref=mobile', '');
 		let renderer!: TestRenderer;
 		act(() => {
@@ -418,8 +418,11 @@ describe('TalkToUsWidget', () => {
 			(loginBtn.props.onClick as () => void)();
 		});
 
-		expect(openMock).not.toHaveBeenCalled();
-		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fclans%2F12345%3Fref%3Dmobile%26openChat%3D1');
+		expect(openMock).toHaveBeenCalledWith(
+			'/mezon?quickChatReturn=%2Fclans%2F12345%3Fref%3Dmobile%26openChat%3D1&quickChatPopup=1',
+			'mezon-quick-chat-login'
+		);
+		expect(assignMock).not.toHaveBeenCalled();
 		act(() => {
 			renderer.unmount();
 		});
@@ -456,7 +459,7 @@ describe('TalkToUsWidget', () => {
 		});
 
 		expect(openMock).toHaveBeenCalledWith(
-			'/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1%26chatAuthPopup%3D1',
+			'/mezon?quickChatReturn=%2F%3FopenChat%3D1&quickChatPopup=1',
 			'mezon-quick-chat-login',
 			expect.stringContaining('popup=yes')
 		);
@@ -519,7 +522,7 @@ describe('TalkToUsWidget', () => {
 			(loginBtn.props.onClick as () => void)();
 		});
 
-		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1');
+		expect(assignMock).toHaveBeenCalledWith('/mezon?quickChatReturn=%2F%3FopenChat%3D1');
 		act(() => {
 			renderer.unmount();
 		});
@@ -1162,5 +1165,145 @@ describe('TalkToUsWidget', () => {
 		expect(parsed.isLogin).toBe('false');
 		expect(parsed.session).toBe('null');
 		expect(parsed._persist).toBe('{"version":-1,"rehydrated":true}');
+	});
+
+	it('retries automatically when server drops socket right after connect resolves during bootstrap', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(390, '/', '?openChat=1', '');
+			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: 'sid-1',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+
+			mockCreateChannelDesc.mockImplementationOnce(
+				() =>
+					new Promise(() => {
+						void Promise.resolve().then(() => {
+							latestClientInstance?.ondisconnect?.();
+						});
+					})
+			);
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+				await Promise.resolve();
+				await Promise.resolve();
+			});
+
+			expect(mockConnect).toHaveBeenCalledTimes(1);
+
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+
+			expect(mockConnect).toHaveBeenCalledTimes(2);
+			expect(collectText(renderer.toJSON())).toContain('Online');
+			expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('recovers stale session_id using fresh JWT without calling SessionRefresh or clearing persisted auth', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(390, '/', '?openChat=1', '');
+			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'rotated-refresh-tok',
+						session_id: 'stale-sid',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+			mockConnect
+				.mockRejectedValueOnce(new Error('HTTP Authentication failed'))
+				.mockRejectedValueOnce(new Error('HTTP Authentication failed'))
+				.mockResolvedValueOnce(undefined);
+			mockFetchSessionRefresh.mockResolvedValue({ status: 401, tokens: null });
+			mockFetchHealthyEndpoint.mockResolvedValueOnce({
+				status: 200,
+				payload: { ws_url: 'dev-sock.nccsoft.vn', session_id: 'fresh-sid' }
+			});
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+
+			expect(mockFetchSessionRefresh).not.toHaveBeenCalled();
+			expect(mockFetchHealthyEndpoint).toHaveBeenCalledTimes(1);
+			expect(mockConnect).toHaveBeenNthCalledWith(3, token, 'dev-sock.nccsoft.vn', true);
+			expect(collectText(renderer.toJSON())).toContain('Online');
+			expect(readPersistedQuickChatSession().isLoggedIn).toBe(true);
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('shows unable-to-connect placeholder instead of connecting when status is error', async () => {
+		setupBrowserEnv(390, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestClientInstance?.ondisconnect?.();
+		});
+
+		const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+		expect(input.props.disabled).toBe(true);
+		expect(input.props.placeholder).toBe('Unable to connect');
+		act(() => {
+			renderer.unmount();
+		});
 	});
 });

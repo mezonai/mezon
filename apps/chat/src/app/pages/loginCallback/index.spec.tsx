@@ -184,6 +184,44 @@ describe('LoginCallback', () => {
 		renderer.unmount();
 	});
 
+	it('persists session, notifies opener, and closes popup via dedicated quickChat sessionStorage keys', async () => {
+		sessionStore.set('mezon_quick_chat_return', '/?openChat=1');
+		sessionStore.set('mezon_quick_chat_popup', '1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(persisted.isLogin).toBe('true');
+		expect(openerPostMessageMock).toHaveBeenCalledWith({ type: 'mezon:quick-chat-auth-complete' }, 'https://mezon.ai');
+		expect(closeMock).toHaveBeenCalledTimes(1);
+		expect(replaceMock).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(sessionStore.has('mezon_quick_chat_return')).toBe(false);
+		expect(sessionStore.has('mezon_quick_chat_popup')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('falls back to full-page replace to quickChatReturn when opener is gone after mobile OAuth login', async () => {
+		Object.defineProperty(globalThis.window, 'opener', { configurable: true, writable: true, value: null });
+		sessionStore.set('mezon_quick_chat_return', '/clans?openChat=1');
+		sessionStore.set('mezon_quick_chat_popup', '1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(closeMock).not.toHaveBeenCalled();
+		expect(replaceMock).toHaveBeenCalledWith('/clans?openChat=1');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
 	it('navigates to /chat/direct/friends when no sessionStorage redirect was saved even if localStorage has stale keys', async () => {
 		localStore.set(
 			'mezon_quick_chat_auth_pending',
