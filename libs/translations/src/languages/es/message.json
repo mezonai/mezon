@@ -269,5 +269,8 @@
 	},
 	"unknown": "desconocido",
 	"turnOffAnonymousToCreateTopic": "Desactiva el modo anónimo antes de crear un tema",
-	"failAttachment": "Error al subir el archivo"
+	"failAttachment": "Error al subir el archivo",
+	"retryUpload": "Reintentar",
+	"retryingUpload": "Subiendo…",
+	"retryUploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo."
 }

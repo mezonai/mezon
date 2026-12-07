@@ -3,6 +3,7 @@ import {
 	attachmentActions,
 	buildTopicAttachmentList,
 	getStore,
+	messagesActions,
 	selectCurrentChannel,
 	selectCurrentClanId,
 	selectCurrentDM,
@@ -11,6 +12,7 @@ import {
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIdsByChannelId,
+	selectPresignUploadStatus,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -40,6 +42,7 @@ import { MezonIcon, MzIcons40 } from '@mezon/ui';
 import type { ApiMessageAttachment, ChannelStreamMode } from 'mezon-js';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import Album from './Album';
 import { MessageAudio } from './MessageAudio/MessageAudio';
 import MessageLinkFile from './MessageLinkFile';
@@ -289,6 +292,37 @@ const Attachments: React.FC<{
 
 Attachments.displayName = 'Attachments';
 
+const PresignUploadRetry = memo(({ messageId, showFailedText, className }: { messageId: string; showFailedText?: boolean; className?: string }) => {
+	const { t } = useTranslation('message');
+	const dispatch = useAppDispatch();
+	const status = useAppSelector((state) => selectPresignUploadStatus(state, messageId));
+	const handleRetry = useCallback(() => {
+		dispatch(messagesActions.retryPresignUpload({ messageId }))
+			.unwrap()
+			.catch(() => toast.error(t('retryUploadFailed')));
+	}, [dispatch, messageId, t]);
+
+	if (!status) {
+		return null;
+	}
+
+	return (
+		<div className={`flex items-center gap-2 shrink-0 ${className ?? ''}`}>
+			{showFailedText && status === 'failed' && <span className="text-sm text-red-500">{t('failAttachment')}</span>}
+			<button
+				type="button"
+				onClick={handleRetry}
+				disabled={status === 'retrying'}
+				className="px-3 py-1 text-sm font-medium rounded transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
+			>
+				{status === 'retrying' ? t('retryingUpload') : t('retryUpload')}
+			</button>
+		</div>
+	);
+});
+
+PresignUploadRetry.displayName = 'PresignUploadRetry';
+
 // TODO: refactor component for message lines
 const MessageAttachment = memo(
 	({
@@ -330,6 +364,7 @@ const MessageAttachment = memo(
 
 			return visibleAttachments.length ? visibleAttachments : null;
 		}, [message.attachments, message.content, messageCreateTimeSeconds, nowSeconds]);
+		const canRetryUpload = !isPreview && !isInSearchMessage;
 		if (!message?.attachments?.length) {
 			return null;
 		}
@@ -351,22 +386,26 @@ const MessageAttachment = memo(
 						<p className="text-red-500">{attachment?.filename ?? t('attachments.attachment')}</p>
 						<p className="text-theme-primary">{t('failAttachment')}</p>
 					</div>
+					{canRetryUpload && <PresignUploadRetry messageId={message.id} />}
 					{quickReaction}
 				</div>
 			);
 		}
 		return (
-			<Attachments
-				mode={mode}
-				message={message}
-				attachments={validateAttachment}
-				onContextMenu={onContextMenu}
-				observeIntersectionForLoading={observeIntersectionForLoading}
-				isInSearchMessage={isInSearchMessage}
-				isTopic={isTopic}
-				defaultMaxWidth={defaultMaxWidth}
-				quickReaction={quickReaction}
-			/>
+			<>
+				<Attachments
+					mode={mode}
+					message={message}
+					attachments={validateAttachment}
+					onContextMenu={onContextMenu}
+					observeIntersectionForLoading={observeIntersectionForLoading}
+					isInSearchMessage={isInSearchMessage}
+					isTopic={isTopic}
+					defaultMaxWidth={defaultMaxWidth}
+					quickReaction={quickReaction}
+				/>
+				{canRetryUpload && <PresignUploadRetry messageId={message.id} showFailedText className="mt-1" />}
+			</>
 		);
 	},
 	(prev, next) =>

@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "Сораштыру төзеп булмады"
 	},
 	"turnOffAnonymousToCreateTopic": "Тема ясаганчы аноним режимны сүндерегез",
-	"failAttachment": "Файлны йөкләп булмады"
+	"failAttachment": "Файлны йөкләп булмады",
+	"retryUpload": "Кабатлау",
+	"retryingUpload": "Йөкләнә…",
+	"retryUploadFailed": "Файлны йөкләп булмады. Кабатлап карагыз."
 }

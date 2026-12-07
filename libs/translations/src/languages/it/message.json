@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "Impossibile creare il sondaggio"
 	},
 	"turnOffAnonymousToCreateTopic": "Disattiva la modalità anonima prima di creare un argomento",
-	"failAttachment": "Caricamento del file non riuscito"
+	"failAttachment": "Caricamento del file non riuscito",
+	"retryUpload": "Riprova",
+	"retryingUpload": "Caricamento…",
+	"retryUploadFailed": "Impossibile caricare il file. Riprova."
 }

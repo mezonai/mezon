@@ -37,12 +37,14 @@ import {
 	selectHasMoreMessageByChannelId,
 	selectLastMessageViewportByChannelId,
 	selectMessageIsLoadingByChannelId,
+	selectPresignUploadStatus,
 	sendMessage
 } from './messages.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
+	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
 	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
@@ -778,12 +780,139 @@ describe('an upload left behind by a closed tab', () => {
 
 it('keeps the topic ID on the HTTP fallback', async () => {
 	const { store, client } = setup();
-	client.writeChatMessage.mockRejectedValue(new Error('socket disconnected'));
-	client.sendChannelMessage.mockResolvedValue({ message_id: '901' });
+	client.writeChatMessage.mockRejectedValue('Socket connection has not been established yet.');
 	await store.dispatch(handleSendTopic({ ...payload, topicId: 'topic' })).unwrap();
-	expect(client.sendChannelMessage.mock.calls[0][2]).toBe('channel');
-	expect(client.sendChannelMessage.mock.calls[0][13]).toBe('topic');
+	expect(client.sendChannelMessageApi.mock.calls[0][2]).toBe('channel');
+	expect(client.sendChannelMessageApi.mock.calls[0][13]).toBe('topic');
 	expect(store.getState().messages.channelMessages.topic.ids).toEqual(['901']);
+});
+
+describe('a send the socket does not acknowledge', () => {
+	const text = { ...payload, attachments: [], content: { t: 'hi' } };
+
+	it.each([
+		['the socket timeout', 'The socket timed out while waiting for a response.'],
+		['the request timeout', new Error('Request timed out.')]
+	])('is never sent a second time after %s, since the server may already hold it', async (_label, timeout) => {
+		const { store, client } = setup();
+		client.writeChatMessage.mockRejectedValue(timeout);
+
+		await expect(store.dispatch(sendMessage(text)).unwrap()).rejects.toMatchObject({ name: 'SocketTimeoutError' });
+
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessage).not.toHaveBeenCalled();
+		expect(client.sendChannelMessageApi).not.toHaveBeenCalled();
+		const [id] = store.getState().messages.channelMessages.channel.ids;
+		expect(store.getState().messages.channelMessages.channel.entities[id]).toMatchObject({ isError: true, isSending: false });
+	});
+
+	it('goes over HTTP exactly once when the socket closed before the message left', async () => {
+		const { store, client } = setup();
+		client.writeChatMessage.mockRejectedValue('Socket connection has not been established yet.');
+		client.sendChannelMessageApi.mockRejectedValue(new Error('offline'));
+
+		await expect(store.dispatch(sendMessage(text)).unwrap()).rejects.toMatchObject({ message: 'offline' });
+
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessage).not.toHaveBeenCalled();
+	});
+
+	it('retries once over the socket when the server rejected the send', async () => {
+		const { store, client } = setup();
+		client.writeChatMessage.mockRejectedValueOnce({ code: 13, error: 'internal' }).mockResolvedValueOnce({ message_id: '900' });
+
+		await store.dispatch(sendMessage(text)).unwrap();
+
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(2);
+		expect(client.sendChannelMessage).not.toHaveBeenCalled();
+		expect(client.sendChannelMessageApi).not.toHaveBeenCalled();
+		expect(store.getState().messages.channelMessages.channel.ids).toEqual(['900']);
+	});
+});
+
+describe('an attachment upload that fails after its message was posted', () => {
+	const status = (store: ReturnType<typeof setup>['store'], messageId = '900') => selectPresignUploadStatus(store.getState() as any, messageId);
+
+	beforeEach(() => {
+		jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	});
+
+	it('marks the upload failed for the sender and uploads again on retry', async () => {
+		jest.mocked(getWebUploadedAttachments).mockRejectedValueOnce(new Error('upload failed'));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ presign_finish: [], presign_failed: ['photo'] });
+		expect(status(store)).toBe('failed');
+
+		const retry = store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' }));
+		expect(status(store)).toBe('retrying');
+		await retry.unwrap();
+
+		expect(getWebUploadedAttachments).toHaveBeenCalledTimes(2);
+		expect(jest.mocked(getWebUploadedAttachments).mock.calls[1][0].attachments[0]).toMatchObject({ uploadPath: prepared.uploadPath });
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(2);
+		expect(client.updateChannelMessage.mock.calls[1][5]).toBe('900');
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({ presign_finish: ['photo'] });
+		expect(status(store)).toBeUndefined();
+		expect(store.getState().messages.channelMessages.channel.entities['900'].attachments?.[0]).toMatchObject({ url: prepared.url });
+	});
+
+	it('stays retryable when the retried upload fails again', async () => {
+		jest.mocked(getWebUploadedAttachments).mockRejectedValue(new Error('upload failed'));
+		const { store, client } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' })).unwrap()).rejects.toMatchObject({
+			message: 'upload failed'
+		});
+		expect(status(store)).toBe('failed');
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({ presign_finish: [], presign_failed: ['photo'] });
+
+		jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
+		await store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' })).unwrap();
+		expect(status(store)).toBeUndefined();
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({ presign_finish: ['photo'] });
+	});
+
+	it('retries only the presign patch when the upload finished but the patch never landed', async () => {
+		jest.useFakeTimers();
+		try {
+			const { store, client } = setup();
+			client.updateChannelMessage.mockRejectedValue(new Error('offline'));
+			const request = store.dispatch(sendMessage(payload));
+			await jest.advanceTimersByTimeAsync(10_000);
+			await request.unwrap();
+
+			expect(client.updateChannelMessage).toHaveBeenCalledTimes(3);
+			expect(status(store)).toBe('failed');
+
+			client.updateChannelMessage.mockResolvedValue({});
+			const retry = store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' }));
+			await jest.advanceTimersByTimeAsync(0);
+			await retry.unwrap();
+
+			expect(getWebUploadedAttachments).toHaveBeenCalledTimes(1);
+			expect(client.updateChannelMessage).toHaveBeenCalledTimes(4);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[3][6])).toEqual({ presign_finish: ['photo'] });
+			expect(status(store)).toBeUndefined();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('does not offer a retry for a message whose upload did not fail here', async () => {
+		const { store } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(status(store)).toBeUndefined();
+
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ messageId: 'unknown' })).unwrap()).rejects.toBeDefined();
+		expect(status(store, 'unknown')).toBeUndefined();
+	});
 });
 
 it.each([undefined, 'topic'])('retains the video poster through metadata, ACK and upload completion in %s', async (topicId) => {
@@ -959,7 +1088,6 @@ it.each([false, true])('retains other-device messages when an active send fails:
 	const ack = deferred<{ message_id: string }>();
 	const { store, client } = setup();
 	client.writeChatMessage.mockReturnValue(ack.promise);
-	client.sendChannelMessage.mockRejectedValue(new Error('offline'));
 	const request = store.dispatch(sendMessage({ ...payload, attachments: [], content: { t: 'Local' } }));
 	await new Promise(setImmediate);
 	const other = { ...serverReply(6), channel_id: 'channel', isMe: true, sender_id: 'user' };

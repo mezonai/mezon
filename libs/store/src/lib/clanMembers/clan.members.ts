@@ -567,20 +567,16 @@ export const UsersClanSlice = createSlice({
 		},
 		removeBannedUser: (state, action: PayloadAction<{ clanId: string; channelId: string; userIds: string[] }>) => {
 			const { clanId, channelId, userIds } = action.payload;
-			const banList: Update<UsersClanEntity, string>[] = userIds.map((id) => {
-				const oldBanList = state.byClans?.[clanId]?.entities?.entities[id].ban_list || {};
-				const newBanList = { ...oldBanList };
+			const clanEntities = state.byClans?.[clanId]?.entities;
+			if (!clanEntities || !userIds?.length) return;
+			const banList: Update<UsersClanEntity, string>[] = userIds.flatMap((id) => {
+				const member = clanEntities.entities[id];
+				if (!member) return [];
+				const newBanList = { ...(member.ban_list || {}) };
 				delete newBanList[channelId];
-				return {
-					id,
-					changes: {
-						ban_list: newBanList
-					}
-				};
+				return [{ id, changes: { ban_list: newBanList } }];
 			});
-			if (state.byClans[clanId]?.entities) {
-				UsersClanAdapter.updateMany(state.byClans[clanId]?.entities, banList);
-			}
+			UsersClanAdapter.updateMany(clanEntities, banList);
 		},
 		upsertBanFromChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; users: ChannelUserListChannelUser[] }>) => {
 			const { clanId, channelId, users } = action.payload;

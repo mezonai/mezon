@@ -24,12 +24,16 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+const mockDispatch = jest.fn((action: unknown) => ({ action, unwrap: () => Promise.resolve() }));
+const mockPresignUploadStatus = jest.fn((_state: unknown, _messageId?: string): string | undefined => undefined);
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		attachmentActions: {},
 		buildTopicAttachmentList: () => [],
 		getStore: () => ({ getState: () => ({}) }),
+		messagesActions: { retryPresignUpload: (arg: { messageId: string }) => ({ type: 'messages/retryPresignUpload', arg }) },
 		selectCurrentChannel: () => undefined,
 		selectCurrentClanId: () => 'clan',
 		selectCurrentDM: () => undefined,
@@ -38,7 +42,8 @@ jest.mock(
 		selectMessageByMessageId: () => undefined,
 		selectMessageEntitiesByChannelId: () => ({}),
 		selectMessageIdsByChannelId: () => [],
-		useAppDispatch: () => jest.fn(),
+		selectPresignUploadStatus: (state: unknown, messageId?: string) => mockPresignUploadStatus(state, messageId),
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
@@ -86,6 +91,74 @@ const makeMessage = (attachments: IMessageWithUser['attachments']): IMessageWith
 
 beforeEach(() => {
 	process.env.NX_MEZON_CDN_URL = 'https://cdn-dev.nccsoft.vn';
+	mockDispatch.mockClear();
+	mockPresignUploadStatus.mockReset();
+	mockPresignUploadStatus.mockReturnValue(undefined);
+});
+
+describe('MessageAttachment upload retry for the sender', () => {
+	const pdf = { filename: 'report.pdf', filetype: 'application/pdf', url: 'https://cdn.mezon.ai/1/300_report.pdf' };
+	const failedMessage = {
+		...makeMessage([pdf]),
+		create_time_seconds: 1000,
+		content: { t: '', presign_finish: [], presign_failed: ['300_report'] }
+	} as unknown as IMessageWithUser;
+	const findButtons = (renderer: TestRenderer) => renderer.root.findAllByProps({ type: 'button' });
+	const renderAttachment = (message: IMessageWithUser, props: Record<string, unknown> = {}) => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageAttachment message={message} mode={2} {...props} />);
+		});
+		return renderer;
+	};
+
+	it('offers a retry on the failed card and dispatches it for this message', () => {
+		mockPresignUploadStatus.mockReturnValue('failed');
+		const renderer = renderAttachment(failedMessage);
+
+		expect(renderer.root.findAllByProps({ 'aria-label': 'failAttachment' })).toHaveLength(1);
+		const [button] = findButtons(renderer);
+		expect(button.props.children).toBe('retryUpload');
+		expect(mockPresignUploadStatus).toHaveBeenCalledWith({}, 'm1');
+
+		act(() => {
+			(button.props.onClick as () => void)();
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'messages/retryPresignUpload', arg: { messageId: 'm1' } });
+		renderer.unmount();
+	});
+
+	it('shows the failure and a retry under attachments still waiting on their upload', () => {
+		mockPresignUploadStatus.mockReturnValue('failed');
+		const renderer = renderAttachment(makeMessage([pdf]));
+
+		expect(renderer.root.findAllByProps({ 'data-kind': 'document' })).toHaveLength(1);
+		expect(renderer.root.findAllByProps({ children: 'failAttachment' }).length).toBeGreaterThan(0);
+		expect(findButtons(renderer)[0].props.children).toBe('retryUpload');
+		renderer.unmount();
+	});
+
+	it('disables the button while the retry runs', () => {
+		mockPresignUploadStatus.mockReturnValue('retrying');
+		const renderer = renderAttachment(failedMessage);
+
+		const [button] = findButtons(renderer);
+		expect(button.props.disabled).toBe(true);
+		expect(button.props.children).toBe('retryingUpload');
+		renderer.unmount();
+	});
+
+	it.each([
+		['no failed upload on this client', undefined, {}],
+		['a search result', 'failed', { isInSearchMessage: true }],
+		['a preview', 'failed', { isPreview: true }]
+	])('offers no retry for %s', (_label, status, props) => {
+		mockPresignUploadStatus.mockReturnValue(status);
+		const renderer = renderAttachment(failedMessage, props);
+
+		expect(findButtons(renderer)).toHaveLength(0);
+		renderer.unmount();
+	});
 });
 
 describe('MessageAttachment video container classification', () => {

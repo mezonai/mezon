@@ -10,6 +10,7 @@ jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/e2ee'),
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
+	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
 	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
 	EMessageCode: { FIRST_MESSAGE: 4 },

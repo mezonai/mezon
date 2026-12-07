@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "Не ўдалося стварыць апытанне"
 	},
 	"turnOffAnonymousToCreateTopic": "Выключыце ананімны рэжым перад стварэннем тэмы",
-	"failAttachment": "Не ўдалося загрузіць файл"
+	"failAttachment": "Не ўдалося загрузіць файл",
+	"retryUpload": "Паўтарыць",
+	"retryingUpload": "Загрузка…",
+	"retryUploadFailed": "Не ўдалося загрузіць файл. Паспрабуйце яшчэ раз."
 }

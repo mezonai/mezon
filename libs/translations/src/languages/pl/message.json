@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "Nie udało się utworzyć ankiety"
 	},
 	"turnOffAnonymousToCreateTopic": "Wyłącz tryb anonimowy przed utworzeniem tematu",
-	"failAttachment": "Nie udało się przesłać pliku"
+	"failAttachment": "Nie udało się przesłać pliku",
+	"retryUpload": "Ponów",
+	"retryingUpload": "Przesyłanie…",
+	"retryUploadFailed": "Nie udało się przesłać pliku. Spróbuj ponownie."
 }

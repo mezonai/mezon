@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "투표를 만들지 못했습니다"
 	},
 	"turnOffAnonymousToCreateTopic": "주제를 만들기 전에 익명 모드를 끄세요",
-	"failAttachment": "파일 업로드에 실패했습니다"
+	"failAttachment": "파일 업로드에 실패했습니다",
+	"retryUpload": "다시 시도",
+	"retryingUpload": "업로드 중…",
+	"retryUploadFailed": "파일을 업로드할 수 없습니다. 다시 시도해 주세요."
 }

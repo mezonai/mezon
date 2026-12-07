@@ -269,5 +269,8 @@
 	},
 	"unknown": "неизвестно",
 	"turnOffAnonymousToCreateTopic": "Отключите анонимный режим перед созданием темы",
-	"failAttachment": "Не удалось загрузить файл"
+	"failAttachment": "Не удалось загрузить файл",
+	"retryUpload": "Повторить",
+	"retryingUpload": "Загрузка…",
+	"retryUploadFailed": "Не удалось загрузить файл. Попробуйте ещё раз."
 }

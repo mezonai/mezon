@@ -269,5 +269,8 @@
 		"failedToCreatePoll": "Échec de la création du sondage"
 	},
 	"turnOffAnonymousToCreateTopic": "Désactivez le mode anonyme avant de créer un sujet",
-	"failAttachment": "Échec du téléversement du fichier"
+	"failAttachment": "Échec du téléversement du fichier",
+	"retryUpload": "Réessayer",
+	"retryingUpload": "Téléversement…",
+	"retryUploadFailed": "Impossible de téléverser le fichier. Veuillez réessayer."
 }

@@ -34,6 +34,8 @@ import {
 	holdPendingUploadLock,
 	isDMStreamMode,
 	isRealClanId,
+	isSocketNotOpenError,
+	isSocketTimeoutError,
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
@@ -180,6 +182,7 @@ export interface MessagesState {
 	presignRefreshAt: Record<string, number>;
 	/** presign key -> share of the file the file ingest holds, while this client uploads it. */
 	attachmentUploadProgress: Record<string, number>;
+	presignUploadStatus?: Record<string, PresignUploadStatus>;
 	isJumpingToPresent: Record<string, boolean>;
 	channelMessages: Record<
 		string,
@@ -1538,6 +1541,72 @@ const patchPendingUpload = createAsyncThunk(
 	}
 );
 
+export type PresignUploadStatus = 'failed' | 'retrying';
+
+type PresignUploadRetry = {
+	upload: PendingUpload;
+	attachments: (ApiMessageAttachment & { uploadPath?: string })[];
+	publicAttachments: ApiMessageAttachment[];
+	storeChannelId: string;
+	presignIngest: string[];
+	hasImageQr: () => boolean;
+	presignFinish?: string[];
+};
+
+const presignUploadRetries = new Map<string, PresignUploadRetry>();
+
+const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, retry: PresignUploadRetry) => {
+	presignUploadRetries.set(retry.upload.messageId, retry);
+	thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId: retry.upload.messageId, status: 'failed' }));
+};
+
+export const retryPresignUpload = createAsyncThunk(
+	'messages/retryPresignUpload',
+	async ({ messageId }: { messageId: string }, thunkAPI): Promise<IMessageSendPayload> => {
+		const retry = presignUploadRetries.get(messageId);
+		if (!retry) {
+			throw new Error('Upload retry is not available for this message');
+		}
+		presignUploadRetries.delete(messageId);
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId, status: 'retrying' }));
+		const release = await holdPendingUploadLock(messageId);
+		let presignFinish = retry.presignFinish;
+		try {
+			if (!presignFinish) {
+				try {
+					presignFinish = await thunkAPI.dispatch(uploadPendingAttachments({ messageId, attachments: retry.attachments })).unwrap();
+				} catch (error) {
+					await thunkAPI.dispatch(patchPendingUpload({ upload: retry.upload }));
+					throw error;
+				}
+				retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
+				thunkAPI.dispatch(
+					messagesActions.updateSendingMessageAttachments({
+						channelId: retry.storeChannelId,
+						messageId,
+						attachments: retry.publicAttachments
+					})
+				);
+				await new Promise((resolve) => setTimeout(resolve, 1000));
+			}
+			const patched = await thunkAPI
+				.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish, imageQr: retry.hasImageQr() }))
+				.unwrap();
+			if (!patched) {
+				throw new Error('Presign patch failed');
+			}
+			thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId }));
+			return patched;
+		} catch (error) {
+			markPresignUploadFailed(thunkAPI, { ...retry, presignFinish });
+			throw error;
+		} finally {
+			retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+			release?.();
+		}
+	}
+);
+
 const resumedUploads = new Set<string>();
 
 export const resumePendingUploads = createAsyncThunk('messages/resumePendingUploads', async (_: void, thunkAPI) => {
@@ -1722,11 +1791,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 		const frameBytes = Buffer.byteLength(JSON.stringify({ ...payload, content, attachments: attachmentsMessage }), 'utf8');
 
-		let res;
-
-		if (frameBytes > SOCKET_MESSAGE_MAX_BYTES) {
+		const sendOverHttp = () => {
 			sentOverHttp = true;
-			res = await client.sendChannelMessageApi(
+			return client.sendChannelMessageApi(
 				session,
 				clanId,
 				channelId,
@@ -1742,46 +1809,33 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				code,
 				topicId
 			);
+		};
+
+		let res;
+
+		if (frameBytes > SOCKET_MESSAGE_MAX_BYTES) {
+			res = await sendOverHttp();
 		} else {
 			try {
-				if (client) {
-					res = await client.writeChatMessage(
-						mezon.session,
-						clanId,
-						channelId,
-						mode,
-						isPublic,
-						content,
-						anonymous && !topicId ? undefined : mentions,
-						attachmentsMessage,
-						references,
-						anonymous,
-						mentionEveryone,
-						'',
-						code,
-						topicId
-					);
-				} else {
-					throw new Error('Socket not connected');
-				}
-			} catch (err) {
-				if (isMessagePermissionDenied(err)) throw err;
-				res = await client.sendChannelMessage(
-					session,
+				res = await client.writeChatMessage(
+					mezon.session,
 					clanId,
 					channelId,
 					mode,
 					isPublic,
-					typeof content === 'object' ? JSON.stringify(content) : content,
+					content,
 					anonymous && !topicId ? undefined : mentions,
 					attachmentsMessage,
 					references,
 					anonymous,
 					mentionEveryone,
-					avatar,
+					'',
 					code,
 					topicId
 				);
+			} catch (err) {
+				if (!isSocketNotOpenError(err)) throw err;
+				res = await sendOverHttp();
 			}
 		}
 		thunkAPI.dispatch(referencesActions.clearOgpData());
@@ -1796,7 +1850,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		} catch (error) {
 			if (isMessagePermissionDenied(error)) throw error;
 			if (sentOverHttp) throw error;
-			if (error === 'The socket timed out while waiting for a response.') {
+			if (isSocketTimeoutError(error)) {
 				const timeoutError = new Error('SOCKET_TIMEOUT');
 				timeoutError.name = 'SocketTimeoutError';
 				throw timeoutError;
@@ -2031,6 +2085,14 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					attachments.map((attachment) => getPreSendSourceFile(attachment))
 				).catch(() => undefined);
 				const releaseUpload = await holdPendingUploadLock(pendingUpload.messageId);
+				const uploadRetry: PresignUploadRetry = {
+					upload: pendingUpload,
+					attachments,
+					publicAttachments: attachmentsMessage,
+					storeChannelId,
+					presignIngest,
+					hasImageQr: () => imageQrScan.hasFound()
+				};
 				try {
 					const presign_finish = await thunkAPI
 						.dispatch(uploadPendingAttachments({ messageId: pendingUpload.messageId, attachments }))
@@ -2053,7 +2115,11 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
 						.unwrap()
 						.then((patched) => {
-							if (patched && !imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+							if (!patched) {
+								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
+								return;
+							}
+							if (!imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
 						})
 						.catch(() => undefined)
 						.finally(() => {
@@ -2062,7 +2128,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						});
 				} catch (error) {
 					console.error('error: ', error);
-					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => releaseUpload?.());
+					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => {
+						releaseUpload?.();
+						markPresignUploadFailed(thunkAPI, uploadRetry);
+					});
 				}
 			}
 			return true;
@@ -2410,6 +2479,7 @@ export const initialMessagesState: MessagesState = {
 	channelDraftMessage: {},
 	presignRefreshAt: {},
 	attachmentUploadProgress: {},
+	presignUploadStatus: {},
 	isFocused: false,
 	isViewingOlderMessagesByChannelId: {},
 	isJumpingToPresent: {},
@@ -2750,6 +2820,17 @@ export const messagesSlice = createSlice({
 				delete state.attachmentUploadProgress[key];
 			} else {
 				state.attachmentUploadProgress[key] = progress;
+			}
+		},
+		setPresignUploadStatus: (state, action: PayloadAction<{ messageId: string; status?: PresignUploadStatus }>) => {
+			const { messageId, status } = action.payload;
+			if (!state.presignUploadStatus) {
+				state.presignUploadStatus = {};
+			}
+			if (status) {
+				state.presignUploadStatus[messageId] = status;
+			} else {
+				delete state.presignUploadStatus[messageId];
 			}
 		},
 		markAsError: (
@@ -3200,6 +3281,7 @@ export const messagesActions = {
 	sendMessageViaApi,
 	editMessageViaApi,
 	resumePendingUploads,
+	retryPresignUpload,
 	resendMessage,
 	sendEphemeralMessage,
 	fetchMessages,
@@ -3257,6 +3339,9 @@ export const selectOpenOptionMessageState = createSelector(getMessagesState, (st
 
 export const selectAttachmentUploadProgress = (state: RootState, key?: string): number | undefined =>
 	key === undefined ? undefined : getMessagesState(state).attachmentUploadProgress?.[key];
+
+export const selectPresignUploadStatus = (state: RootState, messageId?: string): PresignUploadStatus | undefined =>
+	messageId === undefined ? undefined : getMessagesState(state).presignUploadStatus?.[messageId];
 
 export const selectUnreadMessageEntries = createSelector(getMessagesState, (state) => state.unreadMessagesEntries);
 

@@ -269,5 +269,8 @@
 		"pollLabel": "[Poll]",
 		"failedToCreatePoll": "Failed to create poll"
 	},
-	"failAttachment": "File upload failed"
+	"failAttachment": "File upload failed",
+	"retryUpload": "Retry",
+	"retryingUpload": "Uploading…",
+	"retryUploadFailed": "Couldn't upload the file. Please try again."
 }
