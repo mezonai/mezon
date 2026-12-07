@@ -122,6 +122,9 @@ export const handleOpenLink = (urlData: string) => {
 		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'mailto:') {
 			return;
 		}
+		if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && (parsed.username || parsed.password)) {
+			return;
+		}
 	} catch {
 		return;
 	}

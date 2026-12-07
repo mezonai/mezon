@@ -431,7 +431,7 @@ export default ModalSticker;
 const PreviewStickerBox = ({ preview }: { preview: string }) => {
 	const sanitizedPreview = sanitizeUrlSecure(preview, {
 		allowedProtocols: ['https:', 'http:', 'data:', 'blob:'],
-		allowedDomains: ['cdn.komu.vn', 'tenor.com'],
+		allowedDomains: ['cdn.komu.vn', 'tenor.com', 'media.tenor.com'],
 		maxLength: 2048
 	});
 

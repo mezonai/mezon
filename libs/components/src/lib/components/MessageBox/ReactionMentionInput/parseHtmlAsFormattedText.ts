@@ -446,9 +446,9 @@ function parseMarkdown(html: string) {
 	return parsedHtml;
 }
 
-function cleanCodeMatch(match: string): string {
+export function cleanCodeMatch(match: string): string {
 	const div = document.implementation.createHTMLDocument('').createElement('div');
-	div.innerHTML = match;
+	div.innerHTML = sanitizeMessageHtml(match);
 	div.querySelectorAll('div').forEach((d) => {
 		if (d.innerHTML === '<br>' || d.innerHTML === '<br/>') {
 			d.replaceWith('\n');

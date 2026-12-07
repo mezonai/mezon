@@ -11,13 +11,23 @@ export function isFromAllowedDomain(url: string | undefined, allowedDomains: str
 
 	try {
 		const parsedUrl = new URL(url);
-		const hostname = parsedUrl.origin.toLowerCase();
+		if ((parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || parsedUrl.username || parsedUrl.password) return false;
+		const hostname = parsedUrl.hostname.toLowerCase();
 
 		return allowedDomains.some((domain) => {
-			const normalizedDomain = domain.toLowerCase();
-			return hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`);
+			const trimmedDomain = domain.trim();
+			if (!trimmedDomain) return false;
+
+			try {
+				const normalizedDomain = new URL(
+					/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmedDomain) ? trimmedDomain : `https://${trimmedDomain}`
+				).hostname.toLowerCase();
+				return hostname === normalizedDomain;
+			} catch {
+				return false;
+			}
 		});
-	} catch (error) {
+	} catch {
 		return false;
 	}
 }
@@ -61,9 +71,12 @@ export function sanitizeUrl(url: string | undefined, options: SecureURLOptions =
 		if (!allowedProtocols.includes(parsed.protocol)) {
 			return '';
 		}
+		if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && (parsed.username || parsed.password)) {
+			return '';
+		}
 
-		if (parsed.protocol === 'data:' && encodedUrl.startsWith('data:image/')) {
-			return encodedUrl;
+		if (parsed.protocol === 'data:') {
+			return /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,/i.test(encodedUrl) ? encodedUrl : '';
 		}
 
 		if (parsed.protocol === 'blob:') {
@@ -90,7 +103,7 @@ export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	if (!/^https?:\/\//i.test(trimmed)) return false;
 	try {
 		const parsed = new URL(trimmed);
-		return Boolean(parsed.hostname);
+		return Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 	} catch {
 		return false;
 	}
@@ -100,6 +113,7 @@ export function sanitizeHref(url: string | undefined): string | undefined {
 	if (!url) return undefined;
 	const trimmed = url.trim();
 	if (!trimmed) return undefined;
+	if (/^[\\/]{2}/.test(trimmed)) return undefined;
 	if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('?')) return trimmed;
 	const lower = trimmed.toLowerCase();
 	if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:') || lower.startsWith('file:')) {
@@ -107,6 +121,7 @@ export function sanitizeHref(url: string | undefined): string | undefined {
 	}
 	try {
 		const parsed = new URL(trimmed);
+		if (parsed.username || parsed.password) return undefined;
 		if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') {
 			return parsed.toString();
 		}

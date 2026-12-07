@@ -22,7 +22,6 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
-	isHttpOrHttpsUrl,
 	sanitizeHref,
 	type ObserveFn
 } from '@mezon/utils';
@@ -36,6 +35,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useMessageContextMenu } from '../ContextMenu';
 import InviteAcceptModal from '../InviteAcceptModal';
+import { findMatchingChannelApp } from './channelAppUrl';
 import './highlight-github-dark.scss';
 
 type MarkdownContentOpt = {
@@ -286,18 +286,10 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 					try {
 						const parsedContent = new URL(content);
 						const state = store.getState();
-						const toPathPrefix = (url: string) => `${url.split(/[?#]/)[0].replace(/\/+$/, '')}/`;
-						const linkPrefix = toPathPrefix(parsedContent.toString());
-						const appChannel = [
+						const appChannel = findMatchingChannelApp(parsedContent.toString(), [
 							...selectAppChannelsList(state),
 							...Object.values(getChannelsState(state).byClans).flatMap((clan) => Object.values(clan.appChannelsList ?? {}))
-						]
-							.flatMap((app) => {
-								const appPrefix =
-									app.app_id && isHttpOrHttpsUrl(app.app_url) ? toPathPrefix(new URL(app.app_url.trim()).toString()) : null;
-								return appPrefix && linkPrefix.startsWith(appPrefix) ? [{ app, appPrefix }] : [];
-							})
-							.sort((a, b) => b.appPrefix.length - a.appPrefix.length)[0]?.app;
+						]);
 						if (appChannel?.app_id) {
 							const hashData = await dispatch(channelAppActions.generateAppUserHash({ appId: appChannel.app_id })).unwrap();
 							if (hashData.web_app_data) {
@@ -318,8 +310,13 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 							}
 							return;
 						}
-						if (parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:' || parsedContent.protocol === 'mailto:') {
-							window.open(content, '_blank', 'noopener,noreferrer');
+						if (
+							((parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:') &&
+								!parsedContent.username &&
+								!parsedContent.password) ||
+							parsedContent.protocol === 'mailto:'
+						) {
+							window.open(parsedContent.toString(), '_blank', 'noopener,noreferrer');
 						}
 					} catch (error) {
 						console.error(error);
