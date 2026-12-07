@@ -4,12 +4,12 @@ import {
 	EStateFriend,
 	channelsActions,
 	friendsActions,
-	selectAllDirectMessages,
+	selectApiOrderedDirectMessages,
 	selectBlockedUsers,
 	selectCloseMenu,
 	selectCurrentTabStatus,
 	selectCurrentUserId,
-	selectDmMetaEntities,
+	selectOrderedDirectMessages,
 	selectStatusMenu,
 	useAppDispatch
 } from '@mezon/store';
@@ -22,7 +22,7 @@ import ActivityList from './ActivityList';
 import FriendSort from './FriendSort';
 import FriendList from './FriendsList';
 import type { FriendListRow, FriendSortOrder } from './friendSorting';
-import { buildFriendRows, getFriendInteractionTimes } from './friendSorting';
+import { buildFriendRows, getDmFriendIds } from './friendSorting';
 const FriendsPage = () => {
 	const { t } = useTranslation('friendsPage');
 	const dispatch = useAppDispatch();
@@ -46,14 +46,11 @@ const FriendsPage = () => {
 	const currentTabStatus = useSelector(selectCurrentTabStatus);
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const [sortOrder, setSortOrder] = useState<FriendSortOrder>('recent');
-	const directMessages = useSelector(selectAllDirectMessages);
-	const dmMetaEntities = useSelector(selectDmMetaEntities);
+	const directMessages = useSelector(selectOrderedDirectMessages);
+	const apiDirectMessages = useSelector(selectApiOrderedDirectMessages);
 	const currentUserId = useSelector(selectCurrentUserId);
-
-	const dmTimes = useMemo(
-		() => getFriendInteractionTimes(directMessages, dmMetaEntities, currentUserId),
-		[directMessages, dmMetaEntities, currentUserId]
-	);
+	const recentFriendIds = useMemo(() => getDmFriendIds(directMessages, currentUserId), [directMessages, currentUserId]);
+	const dmFriendIds = useMemo(() => getDmFriendIds(apiDirectMessages, currentUserId), [apiDirectMessages, currentUserId]);
 
 	const handleChangeTab = (valueTab: string) => {
 		dispatch(friendsActions.changeCurrentStatusTab(valueTab));
@@ -156,27 +153,25 @@ const FriendsPage = () => {
 		[blockedUsers, currentTabStatus]
 	);
 
-	const listFriendFilter = useMemo(
-		() =>
-			filterStatus(friends).filter((obj) => {
-				const normalizedUsername = (obj.user?.username || '').toLowerCase();
-				const normalizedDisplayName = (obj.user?.display_name || '').toLowerCase();
-				const normalizedSearchText = textSearch.toLowerCase();
-
-				return normalizedUsername.includes(normalizedSearchText) || normalizedDisplayName.includes(normalizedSearchText);
-			}),
-		[filterStatus, friends, textSearch]
-	);
-
 	const isSortableTab = currentTabStatus === 'all' || currentTabStatus === 'online';
+
+	const listFriendFilter = useMemo(() => {
+		return filterStatus(friends).filter((obj) => {
+			const normalizedUsername = (obj.user?.username || '').toLowerCase();
+			const normalizedDisplayName = (obj.user?.display_name || '').toLowerCase();
+			const normalizedSearchText = textSearch.toLowerCase();
+
+			return normalizedUsername.includes(normalizedSearchText) || normalizedDisplayName.includes(normalizedSearchText);
+		});
+	}, [filterStatus, friends, textSearch]);
 
 	const friendRows = useMemo(() => {
 		if (isSortableTab) {
 			return buildFriendRows({
 				friends: listFriendFilter,
 				sortOrder,
-				dmTimes,
-				nowSeconds: Date.now() / 1000,
+				dmFriendIds,
+				recentFriendIds,
 				withRecentLayer: !textSearch.trim()
 			});
 		}
@@ -191,7 +186,7 @@ const FriendsPage = () => {
 				return nameStart.localeCompare(nameNext);
 			})
 			.map((friend): FriendListRow => ({ type: 'friend', friend }));
-	}, [currentTabStatus, dmTimes, isSortableTab, listFriendFilter, sortOrder, textSearch]);
+	}, [currentTabStatus, dmFriendIds, isSortableTab, listFriendFilter, recentFriendIds, sortOrder, textSearch]);
 
 	const getEmptyStateMessage = (tab: string) => {
 		if (textSearch.trim()) {

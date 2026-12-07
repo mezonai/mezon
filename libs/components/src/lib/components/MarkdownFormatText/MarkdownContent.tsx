@@ -22,6 +22,8 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
+	isHttpOrHttpsUrl,
+	sanitizeHref,
 	type ObserveFn
 } from '@mezon/utils';
 import type { Element, Root } from 'hast';
@@ -285,13 +287,17 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 						const parsedContent = new URL(content);
 						const state = store.getState();
 						const toPathPrefix = (url: string) => `${url.split(/[?#]/)[0].replace(/\/+$/, '')}/`;
-						const linkPrefix = toPathPrefix(content);
+						const linkPrefix = toPathPrefix(parsedContent.toString());
 						const appChannel = [
 							...selectAppChannelsList(state),
 							...Object.values(getChannelsState(state).byClans).flatMap((clan) => Object.values(clan.appChannelsList ?? {}))
 						]
-							.filter((app) => app.app_id && app.app_url && linkPrefix.startsWith(toPathPrefix(app.app_url)))
-							.sort((a, b) => toPathPrefix(b.app_url ?? '').length - toPathPrefix(a.app_url ?? '').length)[0];
+							.flatMap((app) => {
+								const appPrefix =
+									app.app_id && isHttpOrHttpsUrl(app.app_url) ? toPathPrefix(new URL(app.app_url.trim()).toString()) : null;
+								return appPrefix && linkPrefix.startsWith(appPrefix) ? [{ app, appPrefix }] : [];
+							})
+							.sort((a, b) => b.appPrefix.length - a.appPrefix.length)[0]?.app;
 						if (appChannel?.app_id) {
 							const hashData = await dispatch(channelAppActions.generateAppUserHash({ appId: appChannel.app_id })).unwrap();
 							if (hashData.web_app_data) {
@@ -302,11 +308,13 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 									clanId,
 									clanName: seletClanNameById(state, clanId) ?? ''
 								});
-								window.open(
-									urlWithHash,
-									selectChannelById(state, appChannel.channel_id ?? '')?.channel_label,
-									'width=900,height=700,noopener,noreferrer'
-								);
+								if (urlWithHash) {
+									window.open(
+										urlWithHash,
+										selectChannelById(state, appChannel.channel_id ?? '')?.channel_label,
+										'width=900,height=700,noopener,noreferrer'
+									);
+								}
 							}
 							return;
 						}
@@ -353,10 +361,11 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 	);
 
 	const isGoogleMaps = !linkLabel && isGoogleMapsLink(content);
+	const safeHref = sanitizeHref(content);
 
 	return (
 		<a
-			href={content}
+			href={safeHref}
 			title={linkLabel ? content : undefined}
 			onClick={handleClickLink}
 			onContextMenu={handleContextMenu}

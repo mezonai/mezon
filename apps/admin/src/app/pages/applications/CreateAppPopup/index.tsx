@@ -1,6 +1,7 @@
 import { useAuth } from '@mezon/core';
 import { createApplication, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
+import { isHttpOrHttpsUrl } from '@mezon/utils';
 import type { ApiAddAppRequest } from 'mezon-js';
 import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
@@ -55,7 +56,7 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 				);
 				return;
 			}
-			if (!isUrlValid) {
+			if (!isHttpOrHttpsUrl(formValues.url)) {
 				setNotification(
 					<div className="p-3 dark:bg-[#6b373b] bg-[#fbc5c6] border border-red-500 rounded-md">{t('createPopup.errors.invalidUrl')}</div>
 				);
@@ -131,12 +132,7 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 		}));
 
 		if (name === 'url') {
-			try {
-				new URL(value);
-				setIsUrlValid(true);
-			} catch {
-				setIsUrlValid(false);
-			}
+			setIsUrlValid(isHttpOrHttpsUrl(value));
 		}
 	};
 

@@ -21,17 +21,16 @@ import {
 	ETypeLinkMedia,
 	generateE2eId,
 	isValidEmojiData,
-	patchLinkTokens
+	patchLinkTokens,
+	TypeMessage
 } from '@mezon/utils';
-import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
+import { safeJSONParse } from 'mezon-js';
 import React, { memo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { UserAvatarFrame } from '../ProfileBadges';
 import { MessageLine } from './MessageLine';
-import { parsePollData } from './parsePollData';
-import { PollMessage } from './PollMessage';
 
 type IMessageContentProps = {
 	message: IMessageWithUser;
@@ -230,24 +229,12 @@ const MessageText = ({
 
 	const hasLinkMarkdown = !!linkFromMarkdown;
 
-	const pollData = displayLine ? parsePollData(displayLine) : null;
+	const isPollMessage = message.code === TypeMessage.Poll;
 
 	return (
 		// eslint-disable-next-line react/jsx-no-useless-fragment
 		<>
-			{pollData ? (
-				<PollMessage
-					question={pollData.question}
-					answers={pollData.answers}
-					duration={pollData.duration}
-					allowMultipleAnswers={pollData.allowMultipleAnswers}
-					messageId={message.id}
-					channelId={message.channel_id}
-					interactionDisabled={!!isSearchMessage}
-					isDirect={mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP}
-					quickReaction={quickReaction && <span className="absolute right-4 bottom-0 w-0 h-0">{quickReaction}</span>}
-				/>
-			) : displayLine?.length > 0 || hasLinkMarkdown ? (
+			{!isPollMessage && (displayLine?.length > 0 || hasLinkMarkdown) ? (
 				<MessageLine
 					isEditted={showEditted}
 					isHideLinkOneImage={checkOneLinkImage}

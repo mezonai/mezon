@@ -18,12 +18,13 @@ import {
 	selectLoadingStatus,
 	selectMessageByMessageId,
 	selectModeResponsive,
+	selectRecentChannels,
 	toggleIsShowPopupForwardFalse,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, SpinningIcon } from '@mezon/ui';
-import type { ChannelThreads, UsersClanEntity } from '@mezon/utils';
+import type { ChannelThreads, SearchItemProps, UsersClanEntity } from '@mezon/utils';
 import {
 	ModeResponsive,
 	TypeSearch,
@@ -37,6 +38,7 @@ import {
 	isImageFileType,
 	isVideoFileType,
 	normalizeString,
+	pickRecentSuggestions,
 	removeDuplicatesById
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
@@ -484,10 +486,27 @@ const ForwardMessageModal = () => {
 	const addPropsIntoListMember = useMemo(() => addAttributesSearchList(listMemSearch, membersInClan), [listMemSearch, membersInClan]);
 	const totalsSearch = useMemo(() => [...addPropsIntoListMember, ...listAllChannelSearch], [addPropsIntoListMember, listAllChannelSearch]);
 
+	const recentChannels = useSelector(selectRecentChannels);
+	const suggestionList = useMemo(() => {
+		const directItems = addPropsIntoListMember.filter((item) => !item.isFriend);
+		const latestDirectItems = [...directItems].sort((a, b) => (b.lastSentTimeStamp || 0) - (a.lastSentTimeStamp || 0));
+		const isTopicMessage = !!selectedMessage?.topic_id && selectedMessage.topic_id !== '0';
+		return pickRecentSuggestions<SearchItemProps>(
+			recentChannels.map((item) => item.channelId),
+			[...directItems, ...listChannelSearch],
+			(item) => item.idDM || item.id,
+			[...latestDirectItems, ...addPropsIntoListMember, ...listChannelSearch],
+			isTopicMessage ? undefined : selectedMessage?.channel_id
+		);
+	}, [addPropsIntoListMember, listChannelSearch, recentChannels, selectedMessage?.topic_id, selectedMessage?.channel_id]);
+
 	const normalizedSearchText = normalizeString(searchText.trim());
 	const channelSearchText = normalizedSearchText.slice(1).trim();
 
-	const isNoResult = useMemo(() => filterListByName(totalsSearch, normalizedSearchText, false).length === 0, [totalsSearch, normalizedSearchText]);
+	const isNoResult = useMemo(
+		() => (normalizedSearchText ? filterListByName(totalsSearch, normalizedSearchText, false).length === 0 : suggestionList.length === 0),
+		[totalsSearch, normalizedSearchText, suggestionList]
+	);
 	const isNoChannelResult = useMemo(
 		() => filterListByName(listAllChannelSearch, channelSearchText, false).length === 0,
 		[listAllChannelSearch, channelSearchText]
@@ -608,10 +627,11 @@ const ForwardMessageModal = () => {
 						{!normalizedSearchText.startsWith('@') && !normalizedSearchText.startsWith('#') ? (
 							<>
 								<ListSearchForwardMessage
-									listSearch={totalsSearch}
+									listSearch={normalizedSearchText ? totalsSearch : suggestionList}
 									searchText={normalizedSearchText}
 									selectedObjectIdSends={selectedObjectIdSends}
 									handleToggle={handleToggle}
+									keepOrder={!normalizedSearchText}
 								/>
 								{isNoResult && emptyState}
 							</>

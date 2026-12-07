@@ -150,7 +150,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			const response = await createDirectMessageWithUser(userId, display_name, username, avatar);
 			if (response?.channel_id) {
 				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
-				sendInviteMessage(
+				await sendInviteMessage(
 					`Funds Transferred: ${formatMoney(tokenValue)}₫ | ${note}`,
 					response.channel_id,
 					channelMode,
@@ -167,7 +167,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			setUserSearchError('Please select a user');
 			return;
 		}
-		if (token <= 0) {
+		if (!Number.isSafeInteger(token) || token <= 0) {
 			setError(t('token:toast.error.amountMustThanZero'));
 			return;
 		}
@@ -203,7 +203,9 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			).unwrap();
 			dispatch(giveCoffeeActions.setSendTokenEvent({ tokenEvent, status: TOKEN_SUCCESS_STATUS }));
 			if (id) {
-				await sendNotificationMessage(id, token, note ?? '', username, avatar, display_name);
+				await sendNotificationMessage(id, token, note ?? '', username, avatar, display_name).catch((notifyError) =>
+					console.error('Failed to send token notification:', notifyError)
+				);
 			}
 		} catch (err) {
 			dispatch(giveCoffeeActions.setSendTokenEvent({ tokenEvent, status: TOKEN_FAILED_STATUS }));

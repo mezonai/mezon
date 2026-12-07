@@ -5,6 +5,7 @@ import {
 	accountActions,
 	accountReducer,
 	buildOwnProfileAccountPatch,
+	confirmLinkMezonOTP,
 	getUserProfile,
 	updateAccountUsername
 } from './account.slice';
@@ -35,6 +36,67 @@ jest.mock('../wallet/wallet.slice', () => ({
 }));
 
 const createStore = () => configureStore({ reducer: { [ACCOUNT_FEATURE_KEY]: accountReducer, auth: () => ({ session: null }) } });
+
+describe('confirmLinkMezonOTP', () => {
+	const mockConfirmLinkMezonOTP = jest.fn();
+	const session = { token: 'existing-session' };
+	const request = { req_id: 'email-request', otp_code: '123456' };
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		mockConfirmLinkMezonOTP.mockReset();
+		jest.mocked(ensureSession).mockResolvedValue({
+			client: { confirmLinkMezonOTP: mockConfirmLinkMezonOTP },
+			session
+		} as never);
+	});
+
+	it('confirms the link using the existing session', async () => {
+		mockConfirmLinkMezonOTP.mockResolvedValueOnce({});
+		const store = createStore();
+
+		await expect(store.dispatch(accountActions.confirmLinkMezonOTP(request)).unwrap()).resolves.toEqual({});
+
+		expect(mockConfirmLinkMezonOTP).toHaveBeenCalledWith(session, request);
+	});
+
+	it.each([{ code: 3, message: 'Invalid OTP' }, undefined])('rejects failed OTPs so the modal can display one local error: %p', async (error) => {
+		mockConfirmLinkMezonOTP.mockRejectedValueOnce(error);
+		const result = createStore().dispatch(confirmLinkMezonOTP(request));
+
+		await expect(result.unwrap()).rejects.toEqual(error ?? 'Unable to confirm link OTP');
+		const action = await result;
+		expect(confirmLinkMezonOTP.rejected.match(action)).toBe(true);
+		expect((action.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
+	});
+
+	it('does not treat a missing API response as a successful confirmation', async () => {
+		mockConfirmLinkMezonOTP.mockResolvedValueOnce(undefined);
+
+		await expect(createStore().dispatch(confirmLinkMezonOTP(request)).unwrap()).rejects.toBe('Invalid link email confirmation');
+	});
+
+	it('rejects session failures without calling the confirmation API', async () => {
+		jest.mocked(ensureSession).mockRejectedValueOnce(new Error('Session unavailable'));
+
+		await expect(createStore().dispatch(confirmLinkMezonOTP(request)).unwrap()).rejects.toBe('Session unavailable');
+		expect(mockConfirmLinkMezonOTP).not.toHaveBeenCalled();
+	});
+});
+
+describe('turnOffAnonymous', () => {
+	it.each([true, false])('still clears a single channel without changing other channels (reset topic: %s)', (topic) => {
+		const store = createStore();
+		store.dispatch(accountActions.setAnonymousMode('channel-1'));
+		store.dispatch(accountActions.setAnonymousMode('channel-2'));
+		store.dispatch(accountActions.setTopicAnonymousMode());
+
+		store.dispatch(accountActions.turnOffAnonymous({ id: 'channel-1', topic }));
+
+		expect(store.getState().account.anonymousMode).toEqual({ 'channel-2': true });
+		expect(store.getState().account.topicAnonymousMode).toBe(!topic);
+	});
+});
 
 describe('updateAccountUsername', () => {
 	beforeEach(() => {

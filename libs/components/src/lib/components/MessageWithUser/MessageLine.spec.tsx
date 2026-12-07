@@ -46,6 +46,7 @@ jest.mock(
 		...jest.requireActual<object>('../../../../../utils/src/lib/types/messageLine'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/inlineMarkdownStyles'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/markdownBlocks'),
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
 		ETokenMessage: {
 			MENTIONS: 'mentions',
 			EMOJIS: 'ej',

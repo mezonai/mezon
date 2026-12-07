@@ -6,10 +6,12 @@ import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
 import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { setupAuthStorageSync } from './auth/authStorageSync';
 import { categoriesReducer } from './categories/categories.slice';
 import { channelMembersReducer } from './channelmembers/channel.members';
 import type { ChannelsState } from './channels/channels.slice';
 import { channelsReducer } from './channels/channels.slice';
+import { RECENT_CHANNELS_FEATURE_KEY, recentChannelsReducer } from './channels/recentChannels.slice';
 import { usersClanReducer } from './clanMembers/clan.members';
 import { userClanProfileReducer } from './clanProfile/clanProfile.slice';
 import { clansReducer } from './clans/clans.slice';
@@ -27,9 +29,7 @@ import { POLICIES_FEATURE_KEY, policiesReducer } from './policies/policies.slice
 import { reactionReducer } from './reactionMessage/reactionMessage.slice';
 
 import type { MezonContextValue } from '@mezon/transport';
-import { publishSessionUpdate } from '@mezon/transport';
 import { setEmojiSourceResolver } from '@mezon/utils';
-import { safeJSONParse } from 'mezon-js';
 import { ACTIVITIES_API_FEATURE_KEY, activitiesAPIReducer } from './activities/activitiesAPI.slice';
 import { SETTING_USER_FEATURE_KEY, settingUserReducer } from './app/setting.slice';
 import { adminApplicationReducer } from './application/applications.slice';
@@ -202,6 +202,14 @@ const persistedChannelReducer = persistReducer(
 	channelsReducer
 );
 
+const persistedRecentChannelsReducer = persistReducer(
+	{
+		key: RECENT_CHANNELS_FEATURE_KEY,
+		storage
+	},
+	recentChannelsReducer
+);
+
 const persistedThreadReducer = persistReducer(
 	{
 		key: 'threads',
@@ -358,6 +366,7 @@ const reducer = {
 	channelMedia: channelMediaReducer,
 	clans: persistedClansReducer,
 	channels: persistedChannelReducer,
+	[RECENT_CHANNELS_FEATURE_KEY]: persistedRecentChannelsReducer,
 	channelmeta: persistedChannelMetaReducer,
 	settingSticker: persistedsettingClanStickerReducer,
 	allUsersByAddChannel: userChannelsReducer,
@@ -505,45 +514,9 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 
 	const persistor = persistStore(store);
 
-	if (typeof window !== 'undefined') {
-		let lastStorageValue: string | null = null;
-		const handleStorageChange = async (e: StorageEvent) => {
-			if (e.key !== 'persist:auth') return;
-			if (e.newValue === lastStorageValue) return;
-			lastStorageValue = e.newValue;
-
-			try {
-				const currentState = store.getState();
-				const currentSession = currentState.auth?.session;
-
-				if (!e.newValue) {
-					if (currentSession) {
-						publishSessionUpdate(null, 'cross-tab');
-					}
-					return;
-				}
-
-				const newAuthState = safeJSONParse(e.newValue);
-				const sessionData = newAuthState?.session ? safeJSONParse(newAuthState.session) : null;
-				const newSession = sessionData ?? null;
-
-				const hasSessionChanged =
-					newSession?.token !== currentSession?.token ||
-					newSession?.refresh_token !== currentSession?.refresh_token ||
-					newSession?.session_id !== currentSession?.session_id;
-
-				if (!hasSessionChanged) return;
-
-				publishSessionUpdate(newSession, 'cross-tab');
-			} catch (err) {
-				console.error('[Storage Sync] Failed to sync auth state:', err);
-			}
-		};
-
-		if (!_storageListenerActive) {
-			window.addEventListener('storage', handleStorageChange);
-			_storageListenerActive = true;
-		}
+	if (typeof window !== 'undefined' && !_storageListenerActive) {
+		setupAuthStorageSync(() => storeInstance.getState().auth?.session);
+		_storageListenerActive = true;
 	}
 
 	setupSessionSyncListener(store);

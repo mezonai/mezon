@@ -45,14 +45,14 @@ export const convertMessageToHtml = (message: IExtendedMessage): string => {
 				allEntities.push({
 					start,
 					end,
-					html: `<a class="text-entity-link mention" data-entity-type="MessageEntityMentionName" data-user-id="${mention.user_id}" contenteditable="false" dir="auto">${mentionText}</a>`,
+					html: `<a class="text-entity-link mention" data-entity-type="MessageEntityMentionName" data-user-id="${escapeHtml(String(mention.user_id))}" contenteditable="false" dir="auto">${escapeHtml(mentionText)}</a>`,
 					type: 'mention'
 				});
 			} else if (mention.role_id && mention.role_id !== '0') {
 				allEntities.push({
 					start,
 					end,
-					html: `<a class="text-entity-link mention" data-entity-type="MessageEntityMentionRole" data-user-id="${mention.role_id}" contenteditable="false" dir="auto">${mentionText}</a>`,
+					html: `<a class="text-entity-link mention" data-entity-type="MessageEntityMentionRole" data-user-id="${escapeHtml(String(mention.role_id))}" contenteditable="false" dir="auto">${escapeHtml(mentionText)}</a>`,
 					type: 'mention'
 				});
 			}
@@ -67,7 +67,7 @@ export const convertMessageToHtml = (message: IExtendedMessage): string => {
 				allEntities.push({
 					start: hashtag.s,
 					end: hashtag.e,
-					html: `<a class="text-entity-link hashtag" data-entity-type="MessageEntityHashtag" data-id="${hashtag.channelId}" contenteditable="false" dir="auto">${hashtagText}</a>`,
+					html: `<a class="text-entity-link hashtag" data-entity-type="MessageEntityHashtag" data-id="${escapeHtml(String(hashtag.channelId))}" contenteditable="false" dir="auto">${escapeHtml(hashtagText)}</a>`,
 					type: 'hashtag'
 				});
 			}
@@ -82,7 +82,7 @@ export const convertMessageToHtml = (message: IExtendedMessage): string => {
 				allEntities.push({
 					start: emoji.s,
 					end: emoji.e,
-					html: `<span class="text-entity-link emoji" data-entity-type="MessageEntityCustomEmoji" data-document-id="${emoji.emojiid}" contenteditable="false">${emojiText}</span>`,
+					html: `<span class="text-entity-link emoji" data-entity-type="MessageEntityCustomEmoji" data-document-id="${escapeHtml(String(emoji.emojiid))}" contenteditable="false">${escapeHtml(emojiText)}</span>`,
 					type: 'emoji'
 				});
 			}

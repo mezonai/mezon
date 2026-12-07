@@ -86,8 +86,10 @@
 	},
 	"sort": {
 		"label": "Sắp xếp",
-		"recent": "Tương tác gần đây",
-		"name": "Tên (A–Z)"
+		"recent": "Bạn bè tương tác gần đây",
+		"least": "Bạn bè ít tương tác nhất",
+		"name": "Tên (A–Z)",
+		"nameDescending": "Tên (Z–A)"
 	},
 	"sections": {
 		"recent": "Gần đây",

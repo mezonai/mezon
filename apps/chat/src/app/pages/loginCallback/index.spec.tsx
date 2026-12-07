@@ -53,6 +53,9 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (key: string) => key })
+}));
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn()] }), { virtual: true });
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({
@@ -60,6 +63,8 @@ jest.mock('react-router-dom', () => ({
 }));
 
 let replaceMock: jest.Mock;
+let closeMock: jest.Mock;
+let openerPostMessageMock: jest.Mock;
 let localStore: Map<string, string>;
 let sessionStore: Map<string, string>;
 
@@ -72,19 +77,26 @@ beforeEach(() => {
 	mockSetRedirectUrl.mockClear();
 	mockDispatch.mockClear();
 	replaceMock = jest.fn();
+	closeMock = jest.fn();
+	openerPostMessageMock = jest.fn();
 	localStore = new Map();
 	sessionStore = new Map();
 	sessionStore.set('oauth_state', 'valid-oauth-state');
 
 	Object.defineProperty(globalThis, 'window', {
-		value: { location: { replace: replaceMock } },
+		value: {
+			location: { origin: 'https://mezon.ai', replace: replaceMock },
+			close: closeMock,
+			opener: { closed: false, postMessage: openerPostMessageMock }
+		},
 		configurable: true,
 		writable: true
 	});
 	Object.defineProperty(globalThis, 'localStorage', {
 		value: {
 			getItem: (key: string) => localStore.get(key) ?? null,
-			setItem: (key: string, value: string) => localStore.set(key, value)
+			setItem: (key: string, value: string) => localStore.set(key, value),
+			removeItem: (key: string) => localStore.delete(key)
 		},
 		configurable: true,
 		writable: true
@@ -119,13 +131,72 @@ describe('LoginCallback', () => {
 		renderer.unmount();
 	});
 
-	it('navigates to /chat/direct/friends when no developer redirect was saved', async () => {
+	it('persists session and full-page redirects to saved discover quick-chat path after OAuth login', async () => {
+		sessionStore.set('mezon_post_login_redirect', '/contact-us?openChat=1');
+
 		let renderer!: TestRenderer;
 		await act(async () => {
 			renderer = create(<LoginCallback />);
 			await Promise.resolve();
 		});
 
+		const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(persisted.isLogin).toBe('true');
+		expect(JSON.parse(persisted.session)).toEqual(mockAuthAction.payload);
+		expect(replaceMock).toHaveBeenCalledWith('/contact-us?openChat=1');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(sessionStore.has('mezon_post_login_redirect')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('full-page redirects to saved discover quick-chat path when already logged in', async () => {
+		mockIsLogin = true;
+		sessionStore.set('mezon_post_login_redirect', '/?openChat=1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(replaceMock).toHaveBeenCalledWith('/?openChat=1');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('persists session, notifies opener, and closes popup without navigating to /chat after quick-chat popup OAuth login', async () => {
+		sessionStore.set('mezon_post_login_redirect', '/about?openChat=1&chatAuthPopup=1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(persisted.isLogin).toBe('true');
+		expect(JSON.parse(persisted.session)).toEqual(mockAuthAction.payload);
+		expect(openerPostMessageMock).toHaveBeenCalledWith({ type: 'mezon:quick-chat-auth-complete' }, 'https://mezon.ai');
+		expect(closeMock).toHaveBeenCalledTimes(1);
+		expect(replaceMock).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(sessionStore.has('mezon_post_login_redirect')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('navigates to /chat/direct/friends when no sessionStorage redirect was saved even if localStorage has stale keys', async () => {
+		localStore.set(
+			'mezon_quick_chat_auth_pending',
+			JSON.stringify({ targetUrl: '/about?openChat=1&chatAuthPopup=1', expiresAt: Date.now() + 60_000 })
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(closeMock).not.toHaveBeenCalled();
 		expect(replaceMock).not.toHaveBeenCalled();
 		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/friends');
 		renderer.unmount();
