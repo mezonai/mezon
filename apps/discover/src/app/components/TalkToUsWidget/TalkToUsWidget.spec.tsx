@@ -124,17 +124,27 @@ function collectText(node: unknown): string {
 
 let localStore: Map<string, string>;
 let assignMock: jest.Mock;
+let openMock: jest.Mock;
+let popupWindowMock: { closed: boolean; close: jest.Mock; focus: jest.Mock };
 let replaceStateMock: jest.Mock;
+let messageListeners: Array<(event: MessageEvent) => void>;
 
 function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') {
 	mockLocation = { pathname, search, hash };
 	assignMock = jest.fn();
+	popupWindowMock = { closed: false, close: jest.fn(), focus: jest.fn() };
+	openMock = jest.fn(() => popupWindowMock);
 	replaceStateMock = jest.fn();
+	messageListeners = [];
 	Object.defineProperty(globalThis, 'window', {
 		configurable: true,
 		writable: true,
 		value: {
 			innerWidth: width,
+			outerWidth: width,
+			outerHeight: 900,
+			screenX: 0,
+			screenY: 0,
 			location: {
 				origin: 'https://mezon.ai',
 				pathname,
@@ -142,12 +152,23 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 				hash,
 				assign: assignMock
 			},
+			open: openMock,
 			history: {
 				state: null,
 				replaceState: replaceStateMock
 			},
-			addEventListener: jest.fn(),
-			removeEventListener: jest.fn(),
+			setInterval: jest.fn(() => 1),
+			clearInterval: jest.fn(),
+			addEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
+				if (event === 'message') {
+					messageListeners.push(cb);
+				}
+			}),
+			removeEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
+				if (event === 'message') {
+					messageListeners = messageListeners.filter((item) => item !== cb);
+				}
+			}),
 			matchMedia: jest.fn().mockImplementation((query: string) => {
 				const match = /min-width:\s*(\d+)px/.exec(query);
 				const minWidth = match ? Number(match[1]) : 0;
@@ -292,7 +313,7 @@ describe('TalkToUsWidget', () => {
 		renderer.unmount();
 	});
 
-	it('renders launcher on desktop, shows guest greeting, and redirects to /mezon with openChat=1', () => {
+	it('renders launcher on desktop, opens centered login popup, and connects DM after same-origin auth message', async () => {
 		setupBrowserEnv(1440, '/about', '?ref=nav', '');
 		let renderer!: TestRenderer;
 		act(() => {
@@ -312,9 +333,74 @@ describe('TalkToUsWidget', () => {
 			(loginBtn.props.onClick as () => void)();
 		});
 
-		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1');
+		expect(openMock).toHaveBeenCalledWith(
+			'/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1%26chatAuthPopup%3D1',
+			'mezon-quick-chat-login',
+			expect.stringContaining('popup=yes')
+		);
+		expect(assignMock).not.toHaveBeenCalled();
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-auth-waiting' })).toHaveLength(1);
+
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		act(() => {
+			for (const listener of messageListeners) {
+				listener({ origin: 'https://evil.example', data: { type: 'mezon:quick-chat-auth-complete' } } as MessageEvent);
+			}
+		});
 		expect(mockConnect).not.toHaveBeenCalled();
-		renderer.unmount();
+
+		await act(async () => {
+			for (const listener of messageListeners) {
+				listener({ origin: 'https://mezon.ai', data: { type: 'mezon:quick-chat-auth-complete' } } as MessageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(popupWindowMock.close).toHaveBeenCalledTimes(1);
+		expect(mockConnect).toHaveBeenCalledTimes(1);
+		expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('falls back to same-tab redirect when popup window is blocked', () => {
+		setupBrowserEnv(1440, '/about', '?ref=nav', '');
+		openMock.mockReturnValueOnce(null);
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+		});
+
+		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
+		act(() => {
+			(launcher.props.onClick as () => void)();
+		});
+		const loginBtn = renderer.root.findByProps({ 'data-testid': 'talk-to-us-login-btn' });
+		act(() => {
+			(loginBtn.props.onClick as () => void)();
+		});
+
+		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1');
+		act(() => {
+			renderer.unmount();
+		});
 	});
 
 	it('auto-opens via ?openChat=1, connects DM, sends message, and receives realtime reply when authenticated', async () => {

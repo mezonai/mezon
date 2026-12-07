@@ -1,8 +1,18 @@
 import { FailLoginModal } from '@mezon/components';
 import { useAppNavigation } from '@mezon/core';
 import { authActions, selectAllAuth, selectIsLogin, useAppDispatch } from '@mezon/store';
-import { consumeAndVerifyOAuthState, consumePostLoginRedirect, isExternalPostLoginPath, sanitizePostLoginRedirect } from '@mezon/utils';
-import { useEffect, useRef } from 'react';
+import {
+	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
+	clearPendingQuickChatRedirect,
+	consumeAndVerifyOAuthState,
+	consumePendingQuickChatRedirect,
+	consumePostLoginRedirect,
+	isDiscoverQuickChatPopupPath,
+	isExternalPostLoginPath,
+	sanitizePostLoginRedirect,
+	stripQuickChatPopupParam
+} from '@mezon/utils';
+import { useEffect, useRef, useState } from 'react';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -20,6 +30,22 @@ function persistAuthenticatedSession(session: unknown): void {
 	}
 }
 
+function notifyQuickChatOpenerAndClose(): void {
+	if (typeof window === 'undefined') return;
+	try {
+		if (window.opener && !window.opener.closed && window.location?.origin) {
+			window.opener.postMessage({ type: QUICK_CHAT_AUTH_COMPLETE_MESSAGE }, window.location.origin);
+		}
+	} catch {
+		void 0;
+	}
+	try {
+		window.close();
+	} catch {
+		void 0;
+	}
+}
+
 const LoginCallback = () => {
 	const [searchParams] = useSearchParams();
 	const isLogin = useSelector(selectIsLogin);
@@ -28,6 +54,7 @@ const LoginCallback = () => {
 	const dispatch = useAppDispatch();
 	const { navigate } = useAppNavigation();
 	const processedCallbackRef = useRef<string | null>(null);
+	const [popupFallbackHref, setPopupFallbackHref] = useState<string | null>(null);
 	const [openUnknown] = useModal(() => {
 		return <FailLoginModal />;
 	}, []);
@@ -42,8 +69,14 @@ const LoginCallback = () => {
 			}
 
 			if (isLogin) {
-				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
+				const targetUrl = consumePostLoginRedirect() || consumePendingQuickChatRedirect() || sanitizePostLoginRedirect(redirectUrl);
+				clearPendingQuickChatRedirect();
 				dispatch(authActions.setRedirectUrl(null));
+				if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
+					setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
+					notifyQuickChatOpenerAndClose();
+					return;
+				}
 				if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 					window.location.replace(targetUrl);
 					return;
@@ -67,8 +100,15 @@ const LoginCallback = () => {
 				const action = await dispatch(authActions.authenticateMezon(code));
 
 				if (authActions.authenticateMezon.fulfilled.match(action)) {
-					const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
+					const targetUrl = consumePostLoginRedirect() || consumePendingQuickChatRedirect() || sanitizePostLoginRedirect(redirectUrl);
+					clearPendingQuickChatRedirect();
 					dispatch(authActions.setRedirectUrl(null));
+					if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
+						persistAuthenticatedSession(action.payload);
+						setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
+						notifyQuickChatOpenerAndClose();
+						return;
+					}
 					if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 						persistAuthenticatedSession(action.payload);
 						window.location.replace(targetUrl);
@@ -86,6 +126,18 @@ const LoginCallback = () => {
 
 		handleLogin();
 	}, [code, state, dispatch, navigate]);
+
+	if (popupFallbackHref) {
+		return (
+			<div className="bg-[#313338] text-white w-screen h-screen flex flex-col gap-3 justify-center items-center px-6 text-center">
+				<p className="text-base font-semibold">Signed in to Mezon</p>
+				<p className="text-sm text-white/75">You can close this window and return to chat.</p>
+				<a href={popupFallbackHref} className="mt-1 px-4 py-2 rounded-lg bg-[#8960e0] text-white text-sm font-semibold">
+					Continue
+				</a>
+			</div>
+		);
+	}
 
 	return <div className="bg-[#313338] text-white w-screen h-screen flex justify-center items-center">Processing login...</div>;
 };

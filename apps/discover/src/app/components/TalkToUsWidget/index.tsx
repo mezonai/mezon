@@ -3,11 +3,16 @@ import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { SUPPORT_PEER_ID } from '../../constants/constants';
 import {
+	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
 	QUICK_CHAT_MIN_DESKTOP_WIDTH,
+	buildCenteredPopupFeatures,
 	buildQuickChatLoginUrl,
+	buildQuickChatReturnPath,
+	clearQuickChatPendingAuth,
 	formatQuickChatTime,
 	hasOpenChatQueryParam,
 	isDesktopQuickChatViewport,
+	saveQuickChatPendingAuth,
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
 import { useQuickChatSession } from './useQuickChatSession';
@@ -97,9 +102,11 @@ const SendIcon = () => (
 const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	const location = useLocation();
 	const [isOpen, setIsOpen] = useState<boolean>(() => (typeof window !== 'undefined' ? hasOpenChatQueryParam(window.location.search) : false));
+	const [isAuthenticating, setIsAuthenticating] = useState(false);
 	const [draft, setDraft] = useState('');
 	const messagesEndRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const authPopupRef = useRef<Window | null>(null);
 
 	const {
 		status,
@@ -114,7 +121,8 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 		isSending,
 		sendMessage,
 		retry,
-		clearUnread
+		clearUnread,
+		refreshAuth
 	} = useQuickChatSession({
 		enabled: true,
 		isOpen,
@@ -153,6 +161,64 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 		}
 	}, [isOpen, status]);
 
+	const closeAuthPopup = useCallback(() => {
+		const popup = authPopupRef.current;
+		authPopupRef.current = null;
+		setIsAuthenticating(false);
+		clearQuickChatPendingAuth();
+		if (popup && !popup.closed) {
+			try {
+				popup.close();
+			} catch {
+				void 0;
+			}
+		}
+	}, []);
+
+	useEffect(() => {
+		if (isAuthenticated && isAuthenticating) {
+			closeAuthPopup();
+		}
+	}, [isAuthenticated, isAuthenticating, closeAuthPopup]);
+
+	useEffect(() => {
+		if (!isAuthenticating || typeof window === 'undefined') return;
+
+		const handleAuthMessage = (event: MessageEvent) => {
+			if (event.origin !== window.location.origin) return;
+			if (!event.data || typeof event.data !== 'object') return;
+			if ((event.data as { type?: unknown }).type !== QUICK_CHAT_AUTH_COMPLETE_MESSAGE) return;
+			if (refreshAuth()) {
+				closeAuthPopup();
+			}
+		};
+
+		window.addEventListener('message', handleAuthMessage);
+		const pollTimer = window.setInterval(() => {
+			if (refreshAuth()) {
+				closeAuthPopup();
+				return;
+			}
+			const popup = authPopupRef.current;
+			if (popup && popup.closed) {
+				authPopupRef.current = null;
+				setIsAuthenticating(false);
+				clearQuickChatPendingAuth();
+			}
+		}, 500);
+
+		return () => {
+			window.removeEventListener('message', handleAuthMessage);
+			window.clearInterval(pollTimer);
+		};
+	}, [isAuthenticating, refreshAuth, closeAuthPopup]);
+
+	useEffect(() => {
+		return () => {
+			closeAuthPopup();
+		};
+	}, [closeAuthPopup]);
+
 	const handleToggle = useCallback(() => {
 		setIsOpen((prev) => {
 			const next = !prev;
@@ -165,14 +231,40 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	const handleLoginClick = useCallback(() => {
 		if (typeof window === 'undefined') return;
-		const loginUrl = buildQuickChatLoginUrl(
+		const existingPopup = authPopupRef.current;
+		if (existingPopup && !existingPopup.closed) {
+			existingPopup.focus();
+			setIsAuthenticating(true);
+			return;
+		}
+		const popupReturnPath = buildQuickChatReturnPath(window.location.pathname, window.location.search, window.location.hash, true);
+		const popupLoginUrl = buildQuickChatLoginUrl(
 			window.location.pathname,
 			window.location.search,
 			window.location.hash,
 			process.env.NX_CHAT_APP_REDIRECT_URI,
-			window.location.origin
+			window.location.origin,
+			true
 		);
-		window.location.assign(loginUrl);
+		saveQuickChatPendingAuth(popupReturnPath);
+		const popup = window.open(popupLoginUrl, 'mezon-quick-chat-login', buildCenteredPopupFeatures());
+		if (popup) {
+			authPopupRef.current = popup;
+			setIsAuthenticating(true);
+			popup.focus();
+			return;
+		}
+		const fallbackReturnPath = buildQuickChatReturnPath(window.location.pathname, window.location.search, window.location.hash, false);
+		saveQuickChatPendingAuth(fallbackReturnPath);
+		const fallbackLoginUrl = buildQuickChatLoginUrl(
+			window.location.pathname,
+			window.location.search,
+			window.location.hash,
+			process.env.NX_CHAT_APP_REDIRECT_URI,
+			window.location.origin,
+			false
+		);
+		window.location.assign(fallbackLoginUrl);
 	}, []);
 
 	const handleSend = useCallback(async () => {
@@ -270,16 +362,46 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 							</div>
 
 							<div className="flex flex-col gap-2.5">
-								<button
-									type="button"
-									onClick={handleLoginClick}
-									data-testid="talk-to-us-login-btn"
-									className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-								>
-									<img src={mezonAppIcon} alt="" className="w-5 h-5 object-contain" />
-									<span>Login with Mezon</span>
-								</button>
-								<p className="text-[11px] text-center text-slate-500">You will return right here after signing in.</p>
+								{isAuthenticating ? (
+									<>
+										<div
+											className="w-full rounded-xl bg-white border border-[#8960e0]/20 px-4 py-3 text-center shadow-sm"
+											data-testid="talk-to-us-auth-waiting"
+										>
+											<div className="mx-auto mb-2 w-6 h-6 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
+											<p className="text-[13px] font-medium text-slate-800">Complete sign-in in the Mezon popup</p>
+										</div>
+										<div className="flex items-center gap-2">
+											<button
+												type="button"
+												onClick={handleLoginClick}
+												className="flex-1 py-2.5 px-3 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] text-white font-semibold text-[13px] transition-colors cursor-pointer"
+											>
+												Open sign-in window
+											</button>
+											<button
+												type="button"
+												onClick={closeAuthPopup}
+												className="py-2.5 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-[13px] transition-colors cursor-pointer"
+											>
+												Cancel
+											</button>
+										</div>
+									</>
+								) : (
+									<>
+										<button
+											type="button"
+											onClick={handleLoginClick}
+											data-testid="talk-to-us-login-btn"
+											className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+										>
+											<img src={mezonAppIcon} alt="" className="w-5 h-5 object-contain" />
+											<span>Login with Mezon</span>
+										</button>
+										<p className="text-[11px] text-center text-slate-500">Opens a sign-in popup without leaving this page.</p>
+									</>
+								)}
 							</div>
 						</div>
 					) : (

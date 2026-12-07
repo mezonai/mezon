@@ -6,6 +6,7 @@ type TestInstance = {
 	props: Record<string, unknown>;
 	parent: TestInstance | null;
 	findByProps: (props: Record<string, unknown>) => TestInstance;
+	findAllByProps: (props: Record<string, unknown>) => TestInstance[];
 };
 
 type TestRenderer = {
@@ -20,7 +21,7 @@ const { act, create } = jest.requireActual<{
 
 let mockPathname = '/';
 
-jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'mezon-logo-dark.svg' }), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'mezon-logo-dark.svg', mezonMarkOnDark: 'mezon-mark-dark.svg' }), { virtual: true });
 jest.mock(
 	'@mezon/ui',
 	() => ({
@@ -66,7 +67,7 @@ beforeEach(() => {
 });
 
 describe('HeaderMezon mobile logo', () => {
-	it('renders logo wrapper visible on mobile and tablet without hidden class', () => {
+	it('renders circular mark on mobile/tablet and full wordmark on desktop', () => {
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} scrollToSection={jest.fn()} />);
@@ -77,8 +78,13 @@ describe('HeaderMezon mobile logo', () => {
 		expect(wrapperClass.split(/\s+/)).toContain('flex');
 		expect(wrapperClass.split(/\s+/)).not.toContain('hidden');
 
-		const logoImg = renderer.root.findByProps({ alt: 'Mezon' });
-		expect(logoImg.props.src).toBe('mezon-logo-dark.svg');
+		const logoImgs = renderer.root.findAllByProps({ alt: 'Mezon' });
+		const mobileMark = logoImgs.find((node) => node.props.src === 'mezon-mark-dark.svg');
+		const desktopWordmark = logoImgs.find((node) => node.props.src === 'mezon-logo-dark.svg');
+		expect(mobileMark).toBeTruthy();
+		expect(String(mobileMark?.props.className || '').split(/\s+/)).toContain('lg:hidden');
+		expect(desktopWordmark).toBeTruthy();
+		expect(String(desktopWordmark?.props.className || '').split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'lg:block']));
 		renderer.unmount();
 	});
 

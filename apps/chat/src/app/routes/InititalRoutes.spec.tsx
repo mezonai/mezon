@@ -36,17 +36,23 @@ jest.mock('../layouts/OpenInDesktopAppPrompt', () => ({
 }));
 
 let replaceMock: jest.Mock;
+let closeMock: jest.Mock;
+let openerPostMessageMock: jest.Mock;
 let sessionStore: Map<string, string>;
+let localStore: Map<string, string>;
 
-const setLocation = (search: string) => {
+const setLocation = (search: string, withOpener = false) => {
 	Object.defineProperty(globalThis, 'window', {
 		value: {
 			location: {
+				origin: 'https://mezon.ai',
 				pathname: '/login',
 				search,
 				hash: '',
 				replace: replaceMock
-			}
+			},
+			close: closeMock,
+			opener: withOpener ? { closed: false, postMessage: openerPostMessageMock } : null
 		},
 		configurable: true,
 		writable: true
@@ -56,7 +62,10 @@ const setLocation = (search: string) => {
 beforeEach(() => {
 	mockIsLogin = false;
 	replaceMock = jest.fn();
+	closeMock = jest.fn();
+	openerPostMessageMock = jest.fn();
 	sessionStore = new Map();
+	localStore = new Map();
 	process.env.NX_CHAT_APP_OAUTH2_AUTHORIZE_URL = 'https://oauth2.mezon.ai/oauth2/auth';
 	process.env.NX_CHAT_APP_OAUTH2_CLIENT_ID = 'client-1';
 	process.env.NX_CHAT_APP_OAUTH2_REDIRECT_URI = 'https://mezon.ai/login/callback';
@@ -69,6 +78,15 @@ beforeEach(() => {
 			getItem: (key: string) => sessionStore.get(key) ?? null,
 			setItem: (key: string, value: string) => sessionStore.set(key, value),
 			removeItem: (key: string) => sessionStore.delete(key)
+		},
+		configurable: true,
+		writable: true
+	});
+	Object.defineProperty(globalThis, 'localStorage', {
+		value: {
+			getItem: (key: string) => localStore.get(key) ?? null,
+			setItem: (key: string, value: string) => localStore.set(key, value),
+			removeItem: (key: string) => localStore.delete(key)
 		},
 		configurable: true,
 		writable: true
@@ -132,6 +150,22 @@ describe('InitialRoutes', () => {
 		});
 
 		expect(replaceMock).toHaveBeenCalledWith('/clans?sort=newest&openChat=1');
+		expect(renderer.root.findAllByProps({ 'data-navigate': '/chat/direct/friends' })).toHaveLength(0);
+		renderer.unmount();
+	});
+
+	it('notifies opener with same-origin postMessage and closes popup when already logged in with chatAuthPopup=1', () => {
+		mockIsLogin = true;
+		setLocation('?redirect=%2Fabout%3FopenChat%3D1%26chatAuthPopup%3D1', true);
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(openerPostMessageMock).toHaveBeenCalledWith({ type: 'mezon:quick-chat-auth-complete' }, 'https://mezon.ai');
+		expect(closeMock).toHaveBeenCalledTimes(1);
+		expect(replaceMock).not.toHaveBeenCalled();
 		expect(renderer.root.findAllByProps({ 'data-navigate': '/chat/direct/friends' })).toHaveLength(0);
 		renderer.unmount();
 	});

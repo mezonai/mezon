@@ -1,4 +1,4 @@
-import { mezonLogoOnDark } from '@mezon/assets';
+import { mezonLogoOnDark, mezonMarkOnDark } from '@mezon/assets';
 import { Image, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import throttle from 'lodash/throttle';
@@ -116,7 +116,8 @@ const HeaderMezon = memo((props: HeaderProps) => {
 							aria-label="Mezon Home"
 							className="flex items-center hover:scale-110 transition-transform duration-300 active:scale-95"
 						>
-							<Image src={mezonLogoOnDark} alt="Mezon" className="h-6 sm:h-7 w-auto object-contain" />
+							<Image src={mezonMarkOnDark} alt="Mezon" className="lg:hidden h-8 w-8 object-contain" />
+							<Image src={mezonLogoOnDark} alt="Mezon" className="hidden lg:block h-7 w-auto object-contain" />
 						</Link>
 					</div>
 					<nav className="hidden lg:flex items-center justify-center flex-1 min-w-0 gap-x-1 xl:gap-x-1.5 2xl:gap-x-2">

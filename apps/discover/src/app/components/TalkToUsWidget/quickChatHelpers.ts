@@ -4,7 +4,11 @@ import { safeJSONParse } from 'mezon-js';
 
 export const QUICK_CHAT_MIN_DESKTOP_WIDTH = 1024;
 export const QUICK_CHAT_OPEN_PARAM = 'openChat';
+export const QUICK_CHAT_POPUP_PARAM = 'chatAuthPopup';
 export const QUICK_CHAT_AUTH_STORAGE_KEY = 'persist:auth';
+export const QUICK_CHAT_AUTH_COMPLETE_MESSAGE = 'mezon:quick-chat-auth-complete';
+export const QUICK_CHAT_AUTH_PENDING_STORAGE_KEY = 'mezon_quick_chat_auth_pending';
+const QUICK_CHAT_AUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 
 export interface QuickChatAuthState {
 	isLoggedIn: boolean;
@@ -80,19 +84,32 @@ export function stripOpenChatQueryParam(pathname: string, search: string, hash: 
 	const safePathname = pathname.startsWith('/') ? pathname : `/${pathname}`;
 	const params = new URLSearchParams(search);
 	params.delete(QUICK_CHAT_OPEN_PARAM);
+	params.delete(QUICK_CHAT_POPUP_PARAM);
 	const nextSearch = params.toString();
 	return `${safePathname}${nextSearch ? `?${nextSearch}` : ''}${hash || ''}`;
 }
 
-export function buildQuickChatReturnPath(pathname: string, search: string, hash: string): string {
+export function buildQuickChatReturnPath(pathname: string, search: string, hash: string, popup = false): string {
 	const safePathname = pathname && pathname.startsWith('/') ? pathname : '/';
 	const params = new URLSearchParams(search);
 	params.set(QUICK_CHAT_OPEN_PARAM, '1');
+	if (popup) {
+		params.set(QUICK_CHAT_POPUP_PARAM, '1');
+	} else {
+		params.delete(QUICK_CHAT_POPUP_PARAM);
+	}
 	return `${safePathname}?${params.toString()}${hash || ''}`;
 }
 
-export function buildQuickChatLoginUrl(pathname: string, search: string, hash: string, redirectBaseUri?: string, currentOrigin?: string): string {
-	const returnPath = buildQuickChatReturnPath(pathname, search, hash);
+export function buildQuickChatLoginUrl(
+	pathname: string,
+	search: string,
+	hash: string,
+	redirectBaseUri?: string,
+	currentOrigin?: string,
+	popup = false
+): string {
+	const returnPath = buildQuickChatReturnPath(pathname, search, hash, popup);
 	const query = `redirect=${encodeURIComponent(returnPath)}`;
 	const normalizedBase = (redirectBaseUri || '').trim().replace(/\/+$/, '');
 	if (!normalizedBase) {
@@ -107,6 +124,45 @@ export function buildQuickChatLoginUrl(pathname: string, search: string, hash: s
 	} catch {
 		return `/mezon?${query}`;
 	}
+}
+
+export function saveQuickChatPendingAuth(returnPath: string, storage?: Pick<Storage, 'setItem'> | null): void {
+	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+	if (!targetStorage) return;
+	try {
+		targetStorage.setItem(
+			QUICK_CHAT_AUTH_PENDING_STORAGE_KEY,
+			JSON.stringify({
+				targetUrl: returnPath,
+				expiresAt: Date.now() + QUICK_CHAT_AUTH_PENDING_TTL_MS
+			})
+		);
+	} catch {
+		return;
+	}
+}
+
+export function clearQuickChatPendingAuth(storage?: Pick<Storage, 'removeItem'> | null): void {
+	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+	if (!targetStorage) return;
+	try {
+		targetStorage.removeItem(QUICK_CHAT_AUTH_PENDING_STORAGE_KEY);
+	} catch {
+		return;
+	}
+}
+
+export function buildCenteredPopupFeatures(width = 520, height = 680): string {
+	if (typeof window === 'undefined') {
+		return `popup=yes,width=${width},height=${height},resizable=yes,scrollbars=yes`;
+	}
+	const screenLeft = typeof window.screenX === 'number' ? window.screenX : 0;
+	const screenTop = typeof window.screenY === 'number' ? window.screenY : 0;
+	const outerWidth = typeof window.outerWidth === 'number' && window.outerWidth > 0 ? window.outerWidth : 1280;
+	const outerHeight = typeof window.outerHeight === 'number' && window.outerHeight > 0 ? window.outerHeight : 800;
+	const left = Math.max(0, Math.round(screenLeft + (outerWidth - width) / 2));
+	const top = Math.max(0, Math.round(screenTop + (outerHeight - height) / 2));
+	return `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
 }
 
 export function extractMessageText(content: unknown, attachmentCount = 0): string {

@@ -46,6 +46,7 @@ export interface UseQuickChatSessionResult {
 	sendMessage: (text: string) => Promise<boolean>;
 	retry: () => void;
 	clearUnread: () => void;
+	refreshAuth: () => boolean;
 }
 
 const DEFAULT_PEER_NAME = 'Mezon Support';
@@ -196,7 +197,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		}
 	}, []);
 
-	const syncAuthFromStorage = useCallback(() => {
+	const syncAuthFromStorage = useCallback((): boolean => {
 		const next = readPersistedQuickChatSession();
 		setAuthState((prev) => {
 			if (
@@ -217,9 +218,11 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			setUnreadCount(0);
 			setError(null);
 			setStatus('unauthenticated');
+			return false;
 		} else {
 			setSessionExpired(false);
 			setStatus((prev) => (prev === 'unauthenticated' ? 'idle' : prev));
+			return true;
 		}
 	}, [disconnectClient]);
 
@@ -538,6 +541,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		isSending,
 		sendMessage,
 		retry,
-		clearUnread
+		clearUnread,
+		refreshAuth: syncAuthFromStorage
 	};
 }
