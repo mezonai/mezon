@@ -173,6 +173,37 @@ describe('InitialRoutes', () => {
 		renderer.unmount();
 	});
 
+	it('saves quickChatReturn and quickChatPopup without touching mezon_post_login_redirect when unauthenticated', () => {
+		setLocation('?quickChatReturn=%2F%3FopenChat%3D1&quickChatPopup=1');
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(sessionStore.get('mezon_quick_chat_return')).toBe('/?openChat=1');
+		expect(sessionStore.get('mezon_quick_chat_popup')).toBe('1');
+		expect(sessionStore.has('mezon_post_login_redirect')).toBe(false);
+		expect(renderer.root.findAllByProps({ 'data-desktop-prompt': 'true' })).toHaveLength(0);
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
+		renderer.unmount();
+	});
+
+	it('redirects via full-page replace when quickChatPopup=1 is opened without an opener and already logged in', () => {
+		mockIsLogin = true;
+		setLocation('?quickChatReturn=%2Fclans%3FopenChat%3D1&quickChatPopup=1', false);
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(openerPostMessageMock).not.toHaveBeenCalled();
+		expect(closeMock).not.toHaveBeenCalled();
+		expect(replaceMock).toHaveBeenCalledWith('/clans?openChat=1');
+		renderer.unmount();
+	});
+
 	it('navigates to /chat/direct/friends when already logged in without developer redirect', () => {
 		mockIsLogin = true;
 

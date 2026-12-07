@@ -199,19 +199,33 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	useEffect(() => {
 		if (!isAuthenticating || typeof window === 'undefined') return;
 
+		const checkAuth = () => {
+			if (refreshAuth()) {
+				closeAuthPopup();
+				return true;
+			}
+			return false;
+		};
+
 		const handleAuthMessage = (event: MessageEvent) => {
 			if (event.origin !== window.location.origin) return;
 			if (!event.data || typeof event.data !== 'object') return;
 			if ((event.data as { type?: unknown }).type !== QUICK_CHAT_AUTH_COMPLETE_MESSAGE) return;
-			if (refreshAuth()) {
-				closeAuthPopup();
-			}
+			checkAuth();
+		};
+
+		const handleFocusOrVisibility = () => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			checkAuth();
 		};
 
 		window.addEventListener('message', handleAuthMessage);
+		window.addEventListener('focus', handleFocusOrVisibility);
+		if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+			document.addEventListener('visibilitychange', handleFocusOrVisibility);
+		}
 		const pollTimer = window.setInterval(() => {
-			if (refreshAuth()) {
-				closeAuthPopup();
+			if (checkAuth()) {
 				return;
 			}
 			const popup = authPopupRef.current;
@@ -223,6 +237,10 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 		return () => {
 			window.removeEventListener('message', handleAuthMessage);
+			window.removeEventListener('focus', handleFocusOrVisibility);
+			if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+				document.removeEventListener('visibilitychange', handleFocusOrVisibility);
+			}
 			window.clearInterval(pollTimer);
 		};
 	}, [isAuthenticating, refreshAuth, closeAuthPopup]);
@@ -245,28 +263,28 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	const handleLoginClick = useCallback(() => {
 		if (typeof window === 'undefined') return;
-		if (shouldUsePopupQuickChatLogin(window.innerWidth)) {
-			const existingPopup = authPopupRef.current;
-			if (existingPopup && !existingPopup.closed) {
-				existingPopup.focus();
-				setIsAuthenticating(true);
-				return;
-			}
-			const popupLoginUrl = buildQuickChatLoginUrl(
-				window.location.pathname,
-				window.location.search,
-				window.location.hash,
-				process.env.NX_CHAT_APP_REDIRECT_URI,
-				window.location.origin,
-				true
-			);
-			const popup = window.open(popupLoginUrl, 'mezon-quick-chat-login', buildCenteredPopupFeatures());
-			if (popup) {
-				authPopupRef.current = popup;
-				setIsAuthenticating(true);
-				popup.focus();
-				return;
-			}
+		const existingPopup = authPopupRef.current;
+		if (existingPopup && !existingPopup.closed) {
+			existingPopup.focus();
+			setIsAuthenticating(true);
+			return;
+		}
+		const popupLoginUrl = buildQuickChatLoginUrl(
+			window.location.pathname,
+			window.location.search,
+			window.location.hash,
+			process.env.NX_CHAT_APP_REDIRECT_URI,
+			window.location.origin,
+			true
+		);
+		const popup = shouldUsePopupQuickChatLogin(window.innerWidth)
+			? window.open(popupLoginUrl, 'mezon-quick-chat-login', buildCenteredPopupFeatures())
+			: window.open(popupLoginUrl, 'mezon-quick-chat-login');
+		if (popup) {
+			authPopupRef.current = popup;
+			setIsAuthenticating(true);
+			popup.focus();
+			return;
 		}
 		const fallbackLoginUrl = buildQuickChatLoginUrl(
 			window.location.pathname,
@@ -504,7 +522,13 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										onChange={(event) => setDraft(event.target.value)}
 										onKeyDown={handleKeyDown}
 										disabled={status !== 'ready'}
-										placeholder={status === 'ready' ? t('talkToUs.chat.inputPlaceholder') : t('talkToUs.status.connecting')}
+										placeholder={
+											status === 'ready'
+												? t('talkToUs.chat.inputPlaceholder')
+												: status === 'error'
+													? t('talkToUs.status.unableToConnect')
+													: t('talkToUs.status.connecting')
+										}
 										aria-label={t('talkToUs.chat.inputAriaLabel')}
 										data-testid="talk-to-us-input"
 										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] sm:text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8960e0] focus:bg-white max-h-[88px] disabled:opacity-60"

@@ -1,6 +1,9 @@
 import {
 	POST_LOGIN_REDIRECT_STORAGE_KEY,
+	QUICK_CHAT_POPUP_STORAGE_KEY,
+	QUICK_CHAT_RETURN_STORAGE_KEY,
 	consumePostLoginRedirect,
+	consumeQuickChatAuthFlow,
 	getDeveloperPortalRedirect,
 	isDeveloperPortalPath,
 	isDiscoverQuickChatPath,
@@ -8,6 +11,7 @@ import {
 	isExternalPostLoginPath,
 	sanitizePostLoginRedirect,
 	savePostLoginRedirect,
+	saveQuickChatAuthFlow,
 	stripQuickChatPopupParam
 } from './developerPortalRedirect';
 
@@ -97,6 +101,16 @@ describe('developerPortalRedirect', () => {
 
 			savePostLoginRedirect('https://evil.example');
 			expect(store.has(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe(false);
+
+			saveQuickChatAuthFlow('/clans?openChat=1', true);
+			expect(store.get(QUICK_CHAT_RETURN_STORAGE_KEY)).toBe('/clans?openChat=1');
+			expect(store.get(QUICK_CHAT_POPUP_STORAGE_KEY)).toBe('1');
+			expect(store.has(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe(false);
+			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: '/clans?openChat=1', popup: true });
+			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: null, popup: false });
+
+			saveQuickChatAuthFlow('https://evil.example/?openChat=1', false);
+			expect(store.has(QUICK_CHAT_RETURN_STORAGE_KEY)).toBe(false);
 		} finally {
 			Object.defineProperty(globalThis, 'sessionStorage', { value: prev, configurable: true, writable: true });
 		}

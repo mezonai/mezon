@@ -180,6 +180,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		if (client) {
 			client.onchannelmessage = () => undefined;
 			client.ondisconnect = () => undefined;
+			client.onrefreshsession = () => undefined;
 			client.disconnect(false);
 		}
 	}, []);
@@ -237,9 +238,21 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				syncAuthFromStorage();
 			}
 		};
+		const handleFocusOrVisibility = () => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			syncAuthFromStorage();
+		};
 		window.addEventListener('storage', handleStorage);
+		window.addEventListener('focus', handleFocusOrVisibility);
+		if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+			document.addEventListener('visibilitychange', handleFocusOrVisibility);
+		}
 		return () => {
 			window.removeEventListener('storage', handleStorage);
+			window.removeEventListener('focus', handleFocusOrVisibility);
+			if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+				document.removeEventListener('visibilitychange', handleFocusOrVisibility);
+			}
 		};
 	}, [enabled, syncAuthFromStorage, disconnectClient]);
 
@@ -282,6 +295,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			aborted = true;
 			client.onchannelmessage = () => undefined;
 			client.ondisconnect = () => undefined;
+			client.onrefreshsession = () => undefined;
 			if (clientRef.current === client) {
 				clientRef.current = null;
 				channelIdRef.current = null;
@@ -318,7 +332,31 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				}
 			}
 
-			const connectWithSession = async (candidate: ApiSession, useToken = false): Promise<void> => {
+			const persistRefreshedSessionId = (nextSidRaw?: string) => {
+				const nextSid = nextSidRaw?.trim();
+				const baseSession = sessionRef.current || activeSession;
+				if (!nextSid || !baseSession || baseSession.session_id === nextSid) {
+					return;
+				}
+				const updated: ApiSession = { ...baseSession, session_id: nextSid };
+				activeSession = updated;
+				if (sessionRef.current) {
+					sessionRef.current = updated;
+				}
+				const currentStored = readStoredSession();
+				if (!currentStored || isSameSessionAccount(currentStored, baseSession)) {
+					persistSessionTokens(updated);
+				}
+			};
+
+			client.onrefreshsession = (refreshed: ApiSession) => {
+				persistRefreshedSessionId(refreshed?.session_id);
+			};
+
+			const openSessionAndConversation = async (
+				candidate: ApiSession,
+				useToken = false
+			): Promise<{ channelId: string; historyMessages: ChannelMessage[] }> => {
 				const credential = useToken
 					? candidate.token?.trim() || candidate.session_id?.trim() || ''
 					: candidate.session_id?.trim() || candidate.token?.trim() || '';
@@ -326,37 +364,129 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 					throw new Error('Missing session credential');
 				}
 				const wsUrl = resolveSessionWsUrl(candidate);
-				await client.connect(credential, wsUrl, true);
+
+				let rejectOnDisconnect: ((err: Error) => void) | null = null;
+				let droppedDuringBootstrap = false;
+				const disconnectGuard = new Promise<never>((_, reject) => {
+					rejectOnDisconnect = reject;
+				});
+				disconnectGuard.catch(() => undefined);
+
+				client.ondisconnect = () => {
+					droppedDuringBootstrap = true;
+					rejectOnDisconnect?.(new Error('Socket disconnected during bootstrap'));
+				};
+
+				const raceWithDisconnect = async <T>(work: Promise<T>): Promise<T> => {
+					work.catch(() => undefined);
+					if (droppedDuringBootstrap || !client.isOpen()) {
+						throw new Error('Socket disconnected during bootstrap');
+					}
+					return Promise.race([work, disconnectGuard]);
+				};
+
+				try {
+					await client.connect(credential, wsUrl, true);
+					if (cancelled) {
+						throw new Error('Cancelled');
+					}
+					if (droppedDuringBootstrap || !client.isOpen()) {
+						throw new Error('Socket disconnected after handshake');
+					}
+
+					const dmChannel = await raceWithDisconnect(
+						client.createChannelDesc(candidate, {
+							clan_id: '0',
+							type: ChannelType.CHANNEL_TYPE_DM,
+							channel_private: 1,
+							user_ids: [peerId]
+						})
+					);
+					if (cancelled) {
+						throw new Error('Cancelled');
+					}
+
+					const resolvedChannelId = dmChannel?.channel_id;
+					if (!resolvedChannelId) {
+						throw new Error('Unable to open support conversation.');
+					}
+
+					await raceWithDisconnect(client.joinChat(candidate, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false));
+					if (cancelled) {
+						throw new Error('Cancelled');
+					}
+
+					const history = await raceWithDisconnect(
+						client.listChannelMessages(candidate, '0', resolvedChannelId, undefined, undefined, MESSAGE_HISTORY_LIMIT)
+					);
+					if (cancelled) {
+						throw new Error('Cancelled');
+					}
+					if (droppedDuringBootstrap || !client.isOpen()) {
+						throw new Error('Socket disconnected during bootstrap');
+					}
+
+					return {
+						channelId: resolvedChannelId,
+						historyMessages: history?.messages || []
+					};
+				} catch (err) {
+					client.ondisconnect = () => undefined;
+					client.disconnect(false);
+					throw err;
+				}
 			};
 
+			let opened: { channelId: string; historyMessages: ChannelMessage[] };
 			try {
-				await connectWithSession(activeSession, false);
+				opened = await openSessionAndConversation(activeSession, false);
 			} catch {
 				if (cancelled) return;
 				await sleep(SOCKET_RETRY_DELAY_MS);
 				if (cancelled) return;
 				try {
-					await connectWithSession(activeSession, false);
+					opened = await openSessionAndConversation(activeSession, false);
 				} catch {
 					if (cancelled) return;
-					const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
-					if (cancelled) return;
-					if (retryRefresh.refused) {
-						expireSession();
-						return;
+					let hasForcedRefresh = false;
+					const currentToken = activeSession.token?.trim() || '';
+					const tokenFreshBeforeRecovery = Boolean(currentToken) && !isJwtExpired(currentToken);
+					if (!tokenFreshBeforeRecovery) {
+						const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
+						hasForcedRefresh = true;
+						if (cancelled) return;
+						if (retryRefresh.refused) {
+							expireSession();
+							return;
+						}
+						activeSession = retryRefresh.session;
+						if (!retryRefresh.refreshed && (!activeSession.token?.trim() || isJwtExpired(activeSession.token))) {
+							throw new Error('Unable to refresh session.');
+						}
 					}
-					activeSession = retryRefresh.session;
-					if (!retryRefresh.refreshed && (!activeSession.token?.trim() || isJwtExpired(activeSession.token))) {
-						throw new Error('Unable to refresh session.');
-					}
-					const healthy = await resolveHealthySession(activeSession);
+
+					let healthy = await resolveHealthySession(activeSession);
 					if (cancelled) return;
+					if (healthy.rejected && !hasForcedRefresh) {
+						const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
+						if (cancelled) return;
+						if (retryRefresh.refused) {
+							expireSession();
+							return;
+						}
+						activeSession = retryRefresh.session;
+						if (!retryRefresh.refreshed && (!activeSession.token?.trim() || isJwtExpired(activeSession.token))) {
+							throw new Error('Unable to refresh session.');
+						}
+						healthy = await resolveHealthySession(activeSession);
+						if (cancelled) return;
+					}
 					if (!healthy.rejected) {
 						activeSession = healthy.session;
 					}
 					await sleep(SOCKET_RETRY_DELAY_MS);
 					if (cancelled) return;
-					await connectWithSession(activeSession, true);
+					opened = await openSessionAndConversation(activeSession, true);
 				}
 			}
 
@@ -366,9 +496,12 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			}
 
 			const currentUserId = getSessionUserId(activeSession) || authStateRef.current.userId;
+			const resolvedChannelId = opened.channelId;
 			userIdRef.current = currentUserId;
 			sessionRef.current = activeSession;
 			clientRef.current = client;
+			channelIdRef.current = resolvedChannelId;
+			setChannelId(resolvedChannelId);
 
 			client.ondisconnect = () => {
 				if (clientRef.current !== client) {
@@ -386,31 +519,6 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				setError('disconnected');
 				setStatus('error');
 			};
-
-			const dmChannel = await client.createChannelDesc(activeSession, {
-				clan_id: '0',
-				type: ChannelType.CHANNEL_TYPE_DM,
-				channel_private: 1,
-				user_ids: [peerId]
-			});
-			if (cancelled) {
-				abortClient();
-				return;
-			}
-
-			const resolvedChannelId = dmChannel?.channel_id;
-			if (!resolvedChannelId) {
-				throw new Error('Unable to open support conversation.');
-			}
-
-			channelIdRef.current = resolvedChannelId;
-			setChannelId(resolvedChannelId);
-
-			await client.joinChat(activeSession, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false);
-			if (cancelled) {
-				abortClient();
-				return;
-			}
 
 			client.onchannelmessage = (incoming: ChannelMessage) => {
 				if (clientRef.current !== client || incoming.channel_id !== resolvedChannelId) {
@@ -437,13 +545,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				}
 			};
 
-			const history = await client.listChannelMessages(activeSession, '0', resolvedChannelId, undefined, undefined, MESSAGE_HISTORY_LIMIT);
-			if (cancelled) {
-				abortClient();
-				return;
-			}
-
-			const normalizedHistory = (history?.messages || [])
+			const normalizedHistory = opened.historyMessages
 				.map((item) => normalizeChannelMessage(item, currentUserId))
 				.filter((item): item is QuickChatMessage => item !== null);
 			setMessages(mergeQuickChatMessages([], normalizedHistory));
