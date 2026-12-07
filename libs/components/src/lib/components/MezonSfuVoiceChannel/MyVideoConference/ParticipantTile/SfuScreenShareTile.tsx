@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SfuVideo } from '../Media/SfuVideo';
@@ -63,8 +64,8 @@ export const SfuScreenShareTile = ({
 			observer.observe(element);
 		} else {
 			checkVisibility();
-			window.addEventListener('scroll', checkVisibility, true);
-			window.addEventListener('resize', checkVisibility);
+			window.addEventListener(WINDOW_EVENTS.scroll, checkVisibility, true);
+			window.addEventListener(WINDOW_EVENTS.resize, checkVisibility);
 			if (typeof ResizeObserver !== 'undefined') {
 				resizeObserver = new ResizeObserver(checkVisibility);
 				resizeObserver.observe(element);
@@ -73,8 +74,8 @@ export const SfuScreenShareTile = ({
 		return () => {
 			observer?.disconnect();
 			resizeObserver?.disconnect();
-			window.removeEventListener('scroll', checkVisibility, true);
-			window.removeEventListener('resize', checkVisibility);
+			window.removeEventListener(WINDOW_EVENTS.scroll, checkVisibility, true);
+			window.removeEventListener(WINDOW_EVENTS.resize, checkVisibility);
 			recovery.unregister(source);
 			if (sourceRef.current === source) sourceRef.current = undefined;
 		};

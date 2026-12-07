@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useEffect } from 'react';
 import type { AnyToVoidFunction } from '../types';
 import { createCallbackManager } from '../utils';
@@ -16,7 +17,7 @@ function ensureBackgroundFocusListeners(): void {
 	}
 	backgroundFocusListenersAttached = true;
 	isFocused = document.hasFocus();
-	window.addEventListener('blur', () => {
+	window.addEventListener(WINDOW_EVENTS.blur, () => {
 		if (!isFocused) {
 			return;
 		}
@@ -25,7 +26,7 @@ function ensureBackgroundFocusListeners(): void {
 		blurCallbacks.runCallbacks();
 	});
 
-	window.addEventListener('focus', () => {
+	window.addEventListener(WINDOW_EVENTS.focus, () => {
 		isFocused = true;
 		focusCallbacks.runCallbacks();
 	});

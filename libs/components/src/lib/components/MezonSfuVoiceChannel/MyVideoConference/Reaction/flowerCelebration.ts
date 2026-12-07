@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 const MAX_PARTICLES = 420;
 
 const PINK = '#ff6ed4';
@@ -819,7 +820,7 @@ export const attachFlowerCelebration = (canvas: HTMLCanvasElement): FlowerCelebr
 
 	const destroy = () => {
 		destroyed = true;
-		window.removeEventListener('resize', resize);
+		window.removeEventListener(WINDOW_EVENTS.resize, resize);
 		resizeObserver.disconnect();
 		stop();
 	};
@@ -829,7 +830,7 @@ export const attachFlowerCelebration = (canvas: HTMLCanvasElement): FlowerCelebr
 	});
 
 	resizeObserver.observe(canvas.parentElement ?? canvas);
-	window.addEventListener('resize', resize);
+	window.addEventListener(WINDOW_EVENTS.resize, resize);
 	resize();
 
 	return {

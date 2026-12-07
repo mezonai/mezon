@@ -1,4 +1,5 @@
 import { useHandlePopupQuickMess } from '@mezon/core';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { memo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,10 +16,10 @@ const PopupQuickMess = memo(() => {
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		};
 	}, []);
 	return (

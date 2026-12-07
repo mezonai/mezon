@@ -1,5 +1,6 @@
 import type { ClanGroupItem } from '@mezon/store';
 import { settingActions } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 
@@ -188,12 +189,12 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 			setDraggedFromGroup(null);
 		};
 
-		window.addEventListener('mousemove', onMove);
-		window.addEventListener('mouseup', onUp);
+		window.addEventListener(WINDOW_EVENTS.mouseMove, onMove);
+		window.addEventListener(WINDOW_EVENTS.mouseUp, onUp);
 
 		return () => {
-			window.removeEventListener('mousemove', onMove);
-			window.removeEventListener('mouseup', onUp);
+			window.removeEventListener(WINDOW_EVENTS.mouseMove, onMove);
+			window.removeEventListener(WINDOW_EVENTS.mouseUp, onUp);
 		};
 	}, [startPoint, potentialDrag, isDragging, draggedItem, overItem, dropZone, items, dispatch, setItems, draggedFromGroup]);
 
@@ -342,12 +343,12 @@ export function useExpandedGroupDragAndDrop(groupId: string, clanIds: string[]) 
 			setDropZone(null);
 		};
 
-		window.addEventListener('mousemove', onMove);
-		window.addEventListener('mouseup', onUp);
+		window.addEventListener(WINDOW_EVENTS.mouseMove, onMove);
+		window.addEventListener(WINDOW_EVENTS.mouseUp, onUp);
 
 		return () => {
-			window.removeEventListener('mousemove', onMove);
-			window.removeEventListener('mouseup', onUp);
+			window.removeEventListener(WINDOW_EVENTS.mouseMove, onMove);
+			window.removeEventListener(WINDOW_EVENTS.mouseUp, onUp);
 		};
 	}, [startPoint, potentialDrag, isDragging, draggedItem, overItem, dropZone, clanIds, groupId, dispatch]);
 

@@ -10,6 +10,7 @@ import {
 	selectCurrentClanName,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import { EPermission, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -121,8 +122,8 @@ const ClanSetting = (props: ModalSettingProps) => {
 			}
 		};
 		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, []);
 
 	const currentSettingPage = () => {

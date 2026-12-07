@@ -11,6 +11,7 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT } from '@mezon/transport';
 import type { IMessageWithUser } from '@mezon/utils';
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
@@ -30,8 +31,15 @@ export const useNotificationJump = ({ messageId, channelId, clanId, topicId, isT
 	const navigate = useNavigate();
 	const dispatch = useAppDispatch();
 	const isShowCanvas = useSelector(selectIsShowCanvas);
+	const closeSettingsBeforeNavigation = useCallback(() => {
+		dispatch(appActions.setIsShowSettingFooterStatus(false));
+		window.dispatchEvent(new Event(CLOSE_CLAN_SETTINGS_EVENT));
+	}, [dispatch]);
+
 	const handleJumpToTopic = useCallback(async () => {
 		if (!topicId || !channelId || !clanId) return;
+
+		closeSettingsBeforeNavigation();
 
 		try {
 			const currentState = getStore().getState();
@@ -106,10 +114,12 @@ export const useNotificationJump = ({ messageId, channelId, clanId, topicId, isT
 		} catch (error) {
 			console.error('Error jumping to topic:', error);
 		}
-	}, [clanId, channelId, topicId, messageId, mode, navigate, dispatch]);
+	}, [clanId, channelId, topicId, messageId, mode, navigate, dispatch, closeSettingsBeforeNavigation]);
 
 	const handleJumpToMessage = useCallback(() => {
 		if (!messageId || !channelId || !clanId) return;
+
+		closeSettingsBeforeNavigation();
 
 		dispatch(
 			messagesActions.jumpToMessage({
@@ -120,7 +130,7 @@ export const useNotificationJump = ({ messageId, channelId, clanId, topicId, isT
 				navigate
 			})
 		);
-	}, [dispatch, messageId, channelId, clanId, mode, navigate]);
+	}, [dispatch, messageId, channelId, clanId, mode, navigate, closeSettingsBeforeNavigation]);
 
 	const handleClickJump = useCallback(async () => {
 		onCloseTooltip?.();

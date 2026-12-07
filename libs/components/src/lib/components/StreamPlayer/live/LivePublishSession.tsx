@@ -9,6 +9,7 @@ import {
 	useAppDispatch,
 	usersStreamActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { ChannelType } from 'mezon-js';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -181,9 +182,9 @@ export function LivePublishSession() {
 			disposePendingCapture(pending);
 			getLiveSession()?.stop(true);
 		};
-		window.addEventListener('pagehide', handlePageHide);
+		window.addEventListener(WINDOW_EVENTS.pageHide, handlePageHide);
 		return () => {
-			window.removeEventListener('pagehide', handlePageHide);
+			window.removeEventListener(WINDOW_EVENTS.pageHide, handlePageHide);
 		};
 	}, []);
 

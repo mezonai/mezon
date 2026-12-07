@@ -11,6 +11,7 @@ import {
 	useAppSelector,
 	type ChannelsEntity
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { CHANNEL_INPUT_ID, GENERAL_INPUT_ID, generateE2eId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { useEffect, useRef } from 'react';
@@ -110,8 +111,8 @@ const KeyPressListener = ({ currentChannel, mode }: KeyPressListenerProps) => {
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyPress);
-		return () => window.removeEventListener('keydown', handleKeyPress);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 	}, [isBanned, openModalBuzz, currentChannel, mode]);
 
 	return null;

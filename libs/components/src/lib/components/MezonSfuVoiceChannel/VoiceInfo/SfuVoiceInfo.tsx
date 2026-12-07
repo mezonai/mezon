@@ -9,6 +9,7 @@ import {
 	useAppDispatch,
 	voiceActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { generateE2eId, useMediaPermissions } from '@mezon/utils';
 import Tooltip from 'rc-tooltip';
@@ -70,7 +71,7 @@ const SfuVoiceInfo = React.memo(() => {
 
 	const setPushToTalk = useCallback((active: boolean) => {
 		setPushToTalkActive(active);
-		window.dispatchEvent(new CustomEvent('mezon-sfu-push-to-talk', { detail: { active } }));
+		window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.mezonSfuPushToTalk, { detail: { active } }));
 	}, []);
 
 	useEffect(() => {
@@ -79,8 +80,8 @@ const SfuVoiceInfo = React.memo(() => {
 			if (typeof active === 'boolean') setPushToTalkActive(active);
 		};
 
-		window.addEventListener('mezon-sfu-push-to-talk-changed', handlePushToTalkChanged);
-		return () => window.removeEventListener('mezon-sfu-push-to-talk-changed', handlePushToTalkChanged);
+		window.addEventListener(WINDOW_EVENTS.mezonSfuPushToTalkChanged, handlePushToTalkChanged);
+		return () => window.removeEventListener(WINDOW_EVENTS.mezonSfuPushToTalkChanged, handlePushToTalkChanged);
 	}, []);
 
 	const linkVoice = useMemo(() => {

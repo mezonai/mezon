@@ -1,4 +1,5 @@
 import { getStore, handleTopicNotification, selectDirectMessageEntities, selectMessageIsLoading, useAppDispatch } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useCallback, useEffect } from 'react';
 import { useCustomNavigate } from '../../chat/hooks/useCustomNavigate';
 
@@ -106,10 +107,10 @@ export const useMezonNavigateEvent = () => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('mezon:navigate', handleMezonNavigateEvent);
+		window.addEventListener(WINDOW_EVENTS.mezonNavigate, handleMezonNavigateEvent);
 
 		return () => {
-			window.removeEventListener('mezon:navigate', handleMezonNavigateEvent);
+			window.removeEventListener(WINDOW_EVENTS.mezonNavigate, handleMezonNavigateEvent);
 		};
 	}, [handleMezonNavigateEvent]);
 

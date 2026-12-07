@@ -1,4 +1,5 @@
 import { getStore, voiceActions } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { AudioMixer } from './AudioMixer';
 import { CanvasCompositor } from './CanvasCompositor';
 import type { RecordingSink } from './RecordingSink';
@@ -275,7 +276,7 @@ class CallRecorderEngine {
 		}
 
 		this.patchStore({ status: 'recording', startedAt: this.startedAt, deadlineAt, streamingToDisk: this.sink.streaming });
-		window.addEventListener('beforeunload', this.handleBeforeUnload);
+		window.addEventListener(WINDOW_EVENTS.beforeUnload, this.handleBeforeUnload);
 		this.emit({ type: 'started' });
 		return true;
 	}
@@ -299,7 +300,7 @@ class CallRecorderEngine {
 	}
 
 	private async finish(): Promise<void> {
-		window.removeEventListener('beforeunload', this.handleBeforeUnload);
+		window.removeEventListener(WINDOW_EVENTS.beforeUnload, this.handleBeforeUnload);
 		if (this.deadlineTimer) {
 			window.clearTimeout(this.deadlineTimer);
 			this.deadlineTimer = null;

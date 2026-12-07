@@ -15,6 +15,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32, SpinningIcon } from '@mezon/ui';
 import type { IEmoji, RequestInput } from '@mezon/utils';
 import {
@@ -310,11 +311,11 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 			setShiftPressed(false);
 		};
 
-		window.addEventListener('keydown', handleShiftKeyDown);
-		window.addEventListener('keyup', handleShiftKeyUp);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleShiftKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyUp, handleShiftKeyUp);
 		return () => {
-			window.removeEventListener('keydown', handleShiftKeyDown);
-			window.removeEventListener('keyup', handleShiftKeyUp);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleShiftKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.keyUp, handleShiftKeyUp);
 		};
 	}, [setShiftPressed]);
 

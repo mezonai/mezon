@@ -1,4 +1,5 @@
 import { selectBadgeClanById, selectCurrentClanId } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import Tooltip from 'rc-tooltip';
@@ -40,11 +41,11 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 		};
 
 		if (visible) {
-			window.addEventListener('keydown', handleKeyDown);
+			window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		}
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		};
 	}, [visible]);
 

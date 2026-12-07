@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 export const MIN_NETWORK_PROBE_INTERVAL_MS = 4000;
 
 export const MAX_RECONNECT_ATTEMPTS_PER_WAVE = 5;
@@ -70,7 +71,7 @@ export function resetExhaustedWaveCount(): void {
 export function resetReconnectWave(): void {
 	waveConnectAttempts = 0;
 	if (typeof window !== 'undefined') {
-		window.dispatchEvent(new CustomEvent('mezon:reconnect-wave-reset'));
+		window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.mezonReconnectWaveReset));
 	}
 }
 

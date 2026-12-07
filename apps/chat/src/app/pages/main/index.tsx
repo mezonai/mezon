@@ -59,6 +59,7 @@ import {
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { PLATFORM_ENV, Platform, TIME_OF_SHOWING_FIRST_POPUP, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
@@ -138,11 +139,11 @@ function MyApp() {
 	);
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown);
-		window.addEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.openSearchModal, handleOpenSearchModal as EventListener);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
-			window.removeEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.openSearchModal, handleOpenSearchModal as EventListener);
 		};
 	}, [handleKeyDown, handleOpenSearchModal]);
 
@@ -314,10 +315,10 @@ const SidebarMenu = memo(
 				handleSizeWidth();
 			};
 
-			window.addEventListener('resize', handleResize);
+			window.addEventListener(WINDOW_EVENTS.resize, handleResize);
 
 			return () => {
-				window.removeEventListener('resize', handleResize);
+				window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 			};
 		}, []);
 

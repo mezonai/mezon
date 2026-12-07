@@ -20,6 +20,7 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import { useEffect, useRef } from 'react';
@@ -70,10 +71,10 @@ const ClanEffects: React.FC<{
 		};
 
 		updateChatStreamWidth();
-		window.addEventListener('resize', updateChatStreamWidth);
+		window.addEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
 
 		return () => {
-			window.removeEventListener('resize', updateChatStreamWidth);
+			window.removeEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
 		};
 	}, [isShowChatStream, chatStreamRef, dispatch]);
 

@@ -1,4 +1,5 @@
 import { mezonMarkOnDark } from '@mezon/assets';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { IS_ANDROID, IS_IOS } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ export const OpenInMobileAppModal = ({ link }: { link: string }) => {
 
 		const cleanup = () => {
 			clearTimeout(timer);
-			window.removeEventListener('pagehide', handleAppLaunched);
+			window.removeEventListener(WINDOW_EVENTS.pageHide, handleAppLaunched);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			cleanupLaunchProbeRef.current = null;
 		};
@@ -66,7 +67,7 @@ export const OpenInMobileAppModal = ({ link }: { link: string }) => {
 		}, MOBILE_LAUNCH_TIMEOUT_MS);
 
 		cleanupLaunchProbeRef.current = cleanup;
-		window.addEventListener('pagehide', handleAppLaunched);
+		window.addEventListener(WINDOW_EVENTS.pageHide, handleAppLaunched);
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 
 		window.location.href = link;

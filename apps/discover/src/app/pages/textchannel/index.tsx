@@ -1,4 +1,5 @@
-'use client';
+import { WINDOW_EVENTS } from '@mezon/transport';
+('use client');
 
 import { Button, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -74,10 +75,10 @@ const TextChannelPage = () => {
 		};
 
 		checkMobile();
-		window.addEventListener('resize', checkMobile);
+		window.addEventListener(WINDOW_EVENTS.resize, checkMobile);
 
 		return () => {
-			window.removeEventListener('resize', checkMobile);
+			window.removeEventListener(WINDOW_EVENTS.resize, checkMobile);
 		};
 	}, []);
 

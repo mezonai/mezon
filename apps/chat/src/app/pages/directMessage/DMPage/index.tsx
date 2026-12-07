@@ -52,6 +52,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { EmojiPlaces, generateE2eId, isBackgroundModeActive, SubPanelName, useBackgroundMode } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { DragEvent } from 'react';
@@ -483,10 +484,10 @@ const KeyPressListener = ({ currentChannel, mode, isBlocked }: KeyPressListenerP
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyPress);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyPress);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 			isListenerAttached.current = false;
 		};
 	}, [openModalBuzz]);

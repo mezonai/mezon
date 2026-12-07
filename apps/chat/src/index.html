@@ -46,6 +46,8 @@
 		<link rel="stylesheet" href="./bootstrap/splash.css" />
 		<script>
 			(function () {
+				const WINDOW_ERROR_EVENT = 'error';
+				const VITE_PRELOAD_ERROR_EVENT = 'vite:preloadError';
 				var reloadKey = 'mezon-stale-build-reload-at';
 				var started = false;
 				function showReloadMessage() {
@@ -107,7 +109,7 @@
 					);
 				}
 				window.addEventListener(
-					'error',
+					WINDOW_ERROR_EVENT,
 					function (event) {
 						var target = event.target;
 						if (target && target.tagName === 'SCRIPT' && target.type === 'module' && target.src.indexOf(location.origin + '/') === 0) {
@@ -116,7 +118,7 @@
 					},
 					true
 				);
-				window.addEventListener('vite:preloadError', recover);
+				window.addEventListener(VITE_PRELOAD_ERROR_EVENT, recover);
 			})();
 		</script>
 		<script src="%BASE_URL%assets/theme-early.js?v=20261202"></script>
