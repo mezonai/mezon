@@ -269,5 +269,17 @@
 		"failedToCreatePoll": "Falha ao criar a enquete"
 	},
 	"turnOffAnonymousToCreateTopic": "Desativa o modo anónimo antes de criares um tópico",
-	"failAttachment": "Falha ao carregar o ficheiro"
+	"failAttachment": "Falha ao carregar o ficheiro",
+	"translation": {
+		"translating": "Traduzindo...",
+		"translatedTo": "Traduzido para",
+		"hide": "Ocultar tradução",
+		"retry": "Tentar novamente",
+		"copy": "Copiar tradução",
+		"copied": "Tradução copiada",
+		"failed": "Falha na tradução",
+		"targetLanguage": "Idioma de destino",
+		"showOriginal": "Mostrar original",
+		"showTranslation": "Mostrar tradução"
+	}
 }
