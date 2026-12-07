@@ -133,7 +133,13 @@ interface ActiveMentionContext {
 	mentionState: MentionState;
 }
 
-const prepareForRegExp = (html: string): string => {
+let lastPreparedHtml: string | undefined;
+let lastPreparedText = '';
+
+export const prepareForRegExp = (html: string): string => {
+	if (html === lastPreparedHtml) {
+		return lastPreparedText;
+	}
 	const tempDiv = document.createElement('div');
 	tempDiv.innerHTML = sanitizeMessageHtml(html);
 
@@ -145,6 +151,8 @@ const prepareForRegExp = (html: string): string => {
 	textContent = textContent.replace(/(&nbsp;|\u00A0)/g, ' ');
 	textContent = textContent.replace(/\n/g, ' ');
 	textContent = textContent.replace(/\n$/i, '');
+	lastPreparedHtml = html;
+	lastPreparedText = textContent;
 	return textContent;
 };
 

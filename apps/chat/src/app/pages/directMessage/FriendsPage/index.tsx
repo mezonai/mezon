@@ -15,14 +15,70 @@ import {
 } from '@mezon/store';
 import { Button, Image, InputField, MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { EUserStatus, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import type { ChangeEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { useDebouncedCallback } from 'use-debounce';
 import ActivityList from './ActivityList';
 import FriendSort from './FriendSort';
 import FriendList from './FriendsList';
 import type { FriendListRow, FriendSortOrder } from './friendSorting';
 import { buildFriendRows, getDmFriendIds } from './friendSorting';
+
+const SEARCH_DEBOUNCE_MS = 180;
+
+type FriendSearchInputProps = {
+	initialValue: string;
+	onSearchChange: (value: string) => void;
+	placeholder: string;
+	clearLabel: string;
+};
+
+const FriendSearchInput = memo(({ initialValue, onSearchChange, placeholder, clearLabel }: FriendSearchInputProps) => {
+	const [inputValue, setInputValue] = useState(initialValue);
+	const applySearch = useDebouncedCallback(onSearchChange, SEARCH_DEBOUNCE_MS);
+
+	const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+		const nextValue = e.target.value;
+		setInputValue(nextValue);
+		applySearch(nextValue);
+	};
+
+	const handleClear = () => {
+		setInputValue('');
+		applySearch.cancel();
+		onSearchChange('');
+	};
+
+	return (
+		<div className="relative flex-1 min-w-0">
+			<InputField
+				type="text"
+				value={inputValue}
+				onChange={handleInputChange}
+				placeholder={placeholder}
+				needOutline={true}
+				className="mb-6 py-[10px] rounded-lg border-theme-primary bg-theme-input-primary text-[16px] font-normal h-[44px] focus:outline focus:outline-1  outline-[#006ce7] "
+				data-e2e={generateE2eId('friend_page.input.search')}
+			/>
+			{Boolean(inputValue) && (
+				<div
+					className="absolute top-2.5 right-12 text-theme-primary cursor-pointer select-none text-[25px] px-2 leading-none hover:text-red-500"
+					onClick={handleClear}
+					aria-label={clearLabel}
+					title={clearLabel}
+				>
+					×
+				</div>
+			)}
+			<div className="absolute top-3 right-5 text-theme-primary">
+				<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)]" />
+			</div>
+		</div>
+	);
+});
+
 const FriendsPage = () => {
 	const { t } = useTranslation('friendsPage');
 	const dispatch = useAppDispatch();
@@ -274,30 +330,12 @@ const FriendsPage = () => {
 						<>
 							<div className="flex flex-col text-theme-primary px-8 pt-6">
 								<div className="flex gap-3 items-start">
-									<div className="relative flex-1 min-w-0">
-										<InputField
-											type="text"
-											value={textSearch}
-											onChange={(e) => setTextSearch(e.target.value)}
-											placeholder={t('search')}
-											needOutline={true}
-											className="mb-6 py-[10px] rounded-lg border-theme-primary bg-theme-input-primary text-[16px] font-normal h-[44px] focus:outline focus:outline-1  outline-[#006ce7] "
-											data-e2e={generateE2eId('friend_page.input.search')}
-										/>
-										{Boolean(textSearch) && (
-											<div
-												className="absolute top-2.5 right-12 text-theme-primary cursor-pointer select-none text-[25px] px-2 leading-none hover:text-red-500"
-												onClick={() => setTextSearch('')}
-												aria-label={t('clearSearch')}
-												title={t('clearSearch')}
-											>
-												×
-											</div>
-										)}
-										<div className="absolute top-3 right-5 text-theme-primary">
-											<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)]" />
-										</div>
-									</div>
+									<FriendSearchInput
+										initialValue={textSearch}
+										onSearchChange={setTextSearch}
+										placeholder={t('search')}
+										clearLabel={t('clearSearch')}
+									/>
 									{isSortableTab && <FriendSort value={sortOrder} onChange={setSortOrder} />}
 								</div>
 								<span className="text-[14px]  mb-4 font-bold px-[14px]">
