@@ -1,9 +1,9 @@
 import { captureSentryError } from '@mezon/logger';
-import { subscribeSessionUpdate } from '@mezon/transport';
+import { publishSessionUpdate, subscribeSessionUpdate } from '@mezon/transport';
 import { configureStore } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
-import { ensureSession, getMezonCtx } from '../helpers';
-import { AUTH_FEATURE_KEY, authActions, authReducer, authenticateMezon, registrationPassword, setupSessionSyncListener } from './auth.slice';
+import { ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
+import { AUTH_FEATURE_KEY, authActions, authReducer, authenticateMezon, logOut, registrationPassword, setupSessionSyncListener } from './auth.slice';
 
 const mockAuthenticateMezon = jest.fn();
 const mockConnectSocket = jest.fn();
@@ -41,9 +41,9 @@ jest.mock('@mezon/utils', () => ({ clearPendingUploads: jest.fn(async () => unde
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('../cache-metadata', () => ({ clearApiCallTracker: jest.fn() }));
-jest.mock('../cdnSignature/cdnSignature.slice', () => ({ cdnSignatureActions: {} }));
-jest.mock('../channels/channelUser.slice', () => ({ listChannelsByUserActions: {} }));
-jest.mock('../fcm/fcm.slice', () => ({ fcmActions: {} }));
+jest.mock('../cdnSignature/cdnSignature.slice', () => ({ cdnSignatureActions: { removeAll: () => ({ type: 'cdn/removeAll' }) } }));
+jest.mock('../channels/channelUser.slice', () => ({ listChannelsByUserActions: { removeAll: () => ({ type: 'channelUser/removeAll' }) } }));
+jest.mock('../fcm/fcm.slice', () => ({ fcmActions: { clearGotifyToken: () => ({ type: 'fcm/clearGotifyToken' }) } }));
 jest.mock('../helpers', () => ({
 	ensureClientAsync: jest.fn(),
 	ensureSession: jest.fn(),
@@ -52,11 +52,11 @@ jest.mock('../helpers', () => ({
 }));
 jest.mock('../stream/videoStream.slice', () => ({
 	getVideoStreamState: jest.fn(),
-	videoStreamActions: {},
+	videoStreamActions: { resetPlayback: () => ({ type: 'videoStream/resetPlayback' }) },
 	watchStream: jest.fn()
 }));
-jest.mock('../voice/voice.slice', () => ({ voiceActions: {} }));
-jest.mock('../wallet/wallet.slice', () => ({ walletActions: { fetchZkProofs: jest.fn(), setLogout: jest.fn() } }));
+jest.mock('../voice/voice.slice', () => ({ voiceActions: { resetVoiceControl: () => ({ type: 'voice/resetVoiceControl' }) } }));
+jest.mock('../wallet/wallet.slice', () => ({ walletActions: { fetchZkProofs: jest.fn(), setLogout: () => ({ type: 'wallet/setLogout' }) } }));
 
 const sessionWithoutIdToken = {
 	token: 'jwt-token',
@@ -345,5 +345,66 @@ describe('registrationPassword', () => {
 		expect(toast.success).toHaveBeenCalledTimes(1);
 		expect(toast.success).toHaveBeenCalledWith('accountSetting:setPasswordAccount.toast.success');
 		expect(toast.error).not.toHaveBeenCalled();
+	});
+});
+
+describe('logOut', () => {
+	let calls: string[];
+	let finishServerLogout: () => void;
+	let mockLogOutMezon: jest.Mock;
+
+	beforeEach(() => {
+		calls = [];
+		mockLogOutMezon = jest.fn(async () => {
+			calls.push('sessionLogout');
+			await new Promise<void>((resolve) => {
+				finishServerLogout = resolve;
+			});
+			calls.push('disconnect');
+		});
+		jest.mocked(publishSessionUpdate).mockReset();
+		jest.mocked(publishSessionUpdate).mockImplementation((session, source) => {
+			calls.push(`publish:${String(session)}:${source}`);
+			return { session, source, sequence: 1 };
+		});
+		jest.mocked(restoreLocalStorage).mockReset();
+		jest.mocked(restoreLocalStorage).mockImplementation(() => {
+			calls.push('clearStorage');
+		});
+		jest.mocked(getMezonCtx).mockImplementation(() => ({ logOutMezon: mockLogOutMezon }) as never);
+	});
+
+	it('revokes the session and closes the socket before it publishes the logout and clears local state', async () => {
+		const store = createStore();
+		store.dispatch(authActions.setSession(sessionWithoutIdToken));
+
+		const pending = store.dispatch(logOut({ device_id: 'user', platform: 'desktop' }));
+		await Promise.resolve();
+
+		expect(mockLogOutMezon).toHaveBeenCalledWith('user', 'desktop', false);
+		expect(publishSessionUpdate).not.toHaveBeenCalled();
+		expect(restoreLocalStorage).not.toHaveBeenCalled();
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(true);
+
+		finishServerLogout();
+		await pending;
+
+		expect(calls).toEqual(['sessionLogout', 'disconnect', 'publish:null:logout', 'clearStorage']);
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
+		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
+	});
+
+	it('still logs out locally when the server logout fails', async () => {
+		mockLogOutMezon.mockRejectedValueOnce(new Error('sessionLogout timed out'));
+		const store = createStore();
+		store.dispatch(authActions.setSession(sessionWithoutIdToken));
+		const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+		await store.dispatch(logOut({}));
+
+		expect(publishSessionUpdate).toHaveBeenCalledWith(null, 'logout');
+		expect(restoreLocalStorage).toHaveBeenCalledTimes(1);
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
+		consoleError.mockRestore();
 	});
 });
