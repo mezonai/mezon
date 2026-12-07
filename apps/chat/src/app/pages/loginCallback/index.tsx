@@ -1,8 +1,17 @@
 import { FailLoginModal } from '@mezon/components';
 import { useAppNavigation } from '@mezon/core';
 import { authActions, selectAllAuth, selectIsLogin, useAppDispatch } from '@mezon/store';
-import { consumeAndVerifyOAuthState, consumePostLoginRedirect, isDeveloperPortalPath, sanitizePostLoginRedirect } from '@mezon/utils';
-import { useEffect, useRef } from 'react';
+import {
+	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
+	consumeAndVerifyOAuthState,
+	consumePostLoginRedirect,
+	isDiscoverQuickChatPopupPath,
+	isExternalPostLoginPath,
+	sanitizePostLoginRedirect,
+	stripQuickChatPopupParam
+} from '@mezon/utils';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -14,13 +23,33 @@ function persistAuthenticatedSession(session: unknown): void {
 		const outer = raw ? JSON.parse(raw) : {};
 		outer.session = JSON.stringify(session);
 		outer.isLogin = 'true';
+		if (!outer._persist) {
+			outer._persist = JSON.stringify({ version: -1, rehydrated: true });
+		}
 		localStorage.setItem('persist:auth', JSON.stringify(outer));
 	} catch {
 		return;
 	}
 }
 
+function notifyQuickChatOpenerAndClose(): void {
+	if (typeof window === 'undefined') return;
+	try {
+		if (window.opener && !window.opener.closed && window.location?.origin) {
+			window.opener.postMessage({ type: QUICK_CHAT_AUTH_COMPLETE_MESSAGE }, window.location.origin);
+		}
+	} catch {
+		void 0;
+	}
+	try {
+		window.close();
+	} catch {
+		void 0;
+	}
+}
+
 const LoginCallback = () => {
+	const { t } = useTranslation('common');
 	const [searchParams] = useSearchParams();
 	const isLogin = useSelector(selectIsLogin);
 	const code = searchParams.get('code');
@@ -28,6 +57,7 @@ const LoginCallback = () => {
 	const dispatch = useAppDispatch();
 	const { navigate } = useAppNavigation();
 	const processedCallbackRef = useRef<string | null>(null);
+	const [popupFallbackHref, setPopupFallbackHref] = useState<string | null>(null);
 	const [openUnknown] = useModal(() => {
 		return <FailLoginModal />;
 	}, []);
@@ -44,7 +74,12 @@ const LoginCallback = () => {
 			if (isLogin) {
 				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 				dispatch(authActions.setRedirectUrl(null));
-				if (targetUrl && isDeveloperPortalPath(targetUrl)) {
+				if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
+					setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
+					notifyQuickChatOpenerAndClose();
+					return;
+				}
+				if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 					window.location.replace(targetUrl);
 					return;
 				}
@@ -69,7 +104,13 @@ const LoginCallback = () => {
 				if (authActions.authenticateMezon.fulfilled.match(action)) {
 					const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 					dispatch(authActions.setRedirectUrl(null));
-					if (targetUrl && isDeveloperPortalPath(targetUrl)) {
+					if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
+						persistAuthenticatedSession(action.payload);
+						setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
+						notifyQuickChatOpenerAndClose();
+						return;
+					}
+					if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 						persistAuthenticatedSession(action.payload);
 						window.location.replace(targetUrl);
 						return;
@@ -86,6 +127,18 @@ const LoginCallback = () => {
 
 		handleLogin();
 	}, [code, state, dispatch, navigate]);
+
+	if (popupFallbackHref) {
+		return (
+			<div className="bg-[#313338] text-white w-screen h-screen flex flex-col gap-3 justify-center items-center px-6 text-center">
+				<p className="text-base font-semibold">{t('quickChatAuthPopup.title')}</p>
+				<p className="text-sm text-white/75">{t('quickChatAuthPopup.description')}</p>
+				<a href={popupFallbackHref} className="mt-1 px-4 py-2 rounded-lg bg-[#8960e0] text-white text-sm font-semibold">
+					{t('quickChatAuthPopup.continue')}
+				</a>
+			</div>
+		);
+	}
 
 	return <div className="bg-[#313338] text-white w-screen h-screen flex justify-center items-center">Processing login...</div>;
 };

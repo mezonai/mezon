@@ -144,5 +144,41 @@
 	"a11y": {
 		"verified": "đã xác minh",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Trò chuyện với chúng tôi",
+		"supportTitle": "Hỗ trợ Mezon",
+		"panelAriaLabel": "Trò chuyện hỗ trợ Mezon",
+		"openInMezon": "Mở trong Mezon",
+		"closeAriaLabel": "Đóng hộp thoại hỗ trợ",
+		"status": {
+			"hereToHelp": "Chúng tôi luôn sẵn sàng hỗ trợ",
+			"online": "Trực tuyến",
+			"connecting": "Đang kết nối...",
+			"unableToConnect": "Không thể kết nối"
+		},
+		"guest": {
+			"greeting": "Xin chào!",
+			"description": "Chúng tôi có thể giúp gì cho bạn hôm nay? Đăng nhập bằng tài khoản Mezon để trò chuyện trực tiếp với đội ngũ của chúng tôi.",
+			"sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.",
+			"signingIn": "Đang đăng nhập bằng Mezon...",
+			"continue": "Tiếp tục",
+			"cancel": "Hủy",
+			"loginWithMezon": "Đăng nhập bằng Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Xin chào! Hãy gửi tin nhắn và đội ngũ của chúng tôi sẽ phản hồi ngay tại đây.",
+			"tryAgain": "Thử lại",
+			"sending": "Đang gửi...",
+			"attachment": "[Tệp đính kèm]",
+			"inputPlaceholder": "Nhập tin nhắn...",
+			"inputAriaLabel": "Nhắn tin cho hỗ trợ Mezon",
+			"sendAriaLabel": "Gửi tin nhắn"
+		},
+		"errors": {
+			"connectFailed": "Không thể kết nối tới Mezon chat. Vui lòng thử lại.",
+			"disconnected": "Mất kết nối. Vui lòng thử lại.",
+			"sendFailed": "Không thể gửi tin nhắn. Vui lòng thử lại."
+		}
 	}
 }

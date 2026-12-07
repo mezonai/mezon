@@ -1,19 +1,47 @@
 import { selectIsLogin } from '@mezon/store';
-import { consumePostLoginRedirect, createOAuthState, isDeveloperPortalPath, sanitizePostLoginRedirect, savePostLoginRedirect } from '@mezon/utils';
+import {
+	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
+	consumePostLoginRedirect,
+	createOAuthState,
+	isDiscoverQuickChatPopupPath,
+	isExternalPostLoginPath,
+	sanitizePostLoginRedirect,
+	savePostLoginRedirect,
+	stripQuickChatPopupParam
+} from '@mezon/utils';
 import { useSelector } from 'react-redux';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { OpenInDesktopAppPage, landingDesktopAppLink } from '../layouts/OpenInDesktopAppPrompt';
 
+function completeQuickChatPopupAuth(): void {
+	if (typeof window === 'undefined') return;
+	try {
+		if (window.opener && !window.opener.closed && window.location?.origin) {
+			window.opener.postMessage({ type: QUICK_CHAT_AUTH_COMPLETE_MESSAGE }, window.location.origin);
+		}
+	} catch {
+		void 0;
+	}
+	try {
+		window.close();
+	} catch {
+		void 0;
+	}
+}
+
 const InitialRoutes = () => {
+	const { t } = useTranslation('common');
 	const isLogin = useSelector(selectIsLogin);
 	const redirectTarget = useMemo(() => {
 		if (typeof window === 'undefined') return null;
 		const params = new URLSearchParams(window.location.search);
 		return sanitizePostLoginRedirect(params.get('redirect'));
 	}, []);
-	const isDeveloperRedirect = isDeveloperPortalPath(redirectTarget);
+	const isExternalRedirect = isExternalPostLoginPath(redirectTarget);
+	const isQuickChatPopupRedirect = isDiscoverQuickChatPopupPath(redirectTarget);
 	const [continueInBrowser, setContinueInBrowser] = useState(false);
 
 	useEffect(() => {
@@ -23,13 +51,18 @@ const InitialRoutes = () => {
 	}, [redirectTarget]);
 
 	useEffect(() => {
-		if (isLogin && isDeveloperRedirect && redirectTarget) {
+		if (isLogin && isQuickChatPopupRedirect && redirectTarget) {
+			consumePostLoginRedirect();
+			completeQuickChatPopupAuth();
+			return;
+		}
+		if (isLogin && isExternalRedirect && redirectTarget) {
 			consumePostLoginRedirect();
 			window.location.replace(redirectTarget);
 		}
-	}, [isLogin, isDeveloperRedirect, redirectTarget]);
+	}, [isLogin, isExternalRedirect, isQuickChatPopupRedirect, redirectTarget]);
 
-	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !isDeveloperRedirect) {
+	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !isExternalRedirect) {
 		return <OpenInDesktopAppPage link={landingDesktopAppLink} onContinueInBrowser={() => setContinueInBrowser(true)} />;
 	}
 	if (!isLogin) {
@@ -46,7 +79,19 @@ const InitialRoutes = () => {
 		window.location.replace(authUrl);
 		return null;
 	}
-	if (isDeveloperRedirect) {
+	if (isQuickChatPopupRedirect && redirectTarget) {
+		const fallbackHref = stripQuickChatPopupParam(redirectTarget);
+		return (
+			<div className="bg-[#313338] text-white w-screen h-screen flex flex-col gap-3 justify-center items-center px-6 text-center">
+				<p className="text-base font-semibold">{t('quickChatAuthPopup.title')}</p>
+				<p className="text-sm text-white/75">{t('quickChatAuthPopup.description')}</p>
+				<a href={fallbackHref} className="mt-1 px-4 py-2 rounded-lg bg-[#8960e0] text-white text-sm font-semibold">
+					{t('quickChatAuthPopup.continue')}
+				</a>
+			</div>
+		);
+	}
+	if (isExternalRedirect) {
 		return null;
 	}
 	return <Navigate to={redirectTarget || '/chat/direct/friends'} replace />;
