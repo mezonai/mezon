@@ -229,4 +229,15 @@ describe('buildFriendRows', () => {
 			);
 		}
 	);
+
+	it('orders flat search results by recent interaction first when sortOrder is recent and withRecentLayer is false', () => {
+		const older = makeFriend('older');
+		const recent = makeFriend('recent');
+		const noDm = makeFriend('no-dm');
+		const dmFriendIds = [older.id, recent.id];
+		const recentFriendIds = [recent.id, older.id];
+		expect(
+			buildFriendRows({ friends: [noDm, older, recent], sortOrder: 'recent', dmFriendIds, recentFriendIds, withRecentLayer: false })
+		).toEqual(friendRows([recent, older, noDm]));
+	});
 });
