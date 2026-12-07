@@ -59,10 +59,16 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 		displayName: 'Sunset',
 		color: 'linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), linear-gradient(141.68deg, rgb(72, 40, 140) 27.57%, rgb(219, 127, 75) 71.25%)',
 		cssFile: '/assets/themes/sunset.css'
+	},
+	{
+		name: 'contrast',
+		displayName: 'High Contrast',
+		color: '#000000',
+		cssFile: '/assets/themes/contrast.css'
 	}
 ];
 
-const LIGHT_THEMES = ['light', 'sunrise'];
+const LIGHT_THEMES = ['light', 'sunrise', 'cisher'];
 
 let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
@@ -236,15 +242,27 @@ export class ThemeManager {
 		}
 	}
 
-	static getCurrentTheme(): 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' {
+	static getCurrentTheme():
+		| 'light'
+		| 'dark'
+		| 'sunrise'
+		| 'purple_haze'
+		| 'redDark'
+		| 'abyss_dark'
+		| 'berrynade'
+		| 'cisher'
+		| 'sunset'
+		| 'contrast' {
 		const stored = localStorage.getItem('current-theme');
 		if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
-			return stored as 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+			return stored as 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset' | 'contrast';
 		}
 		return DEFAULT_THEME;
 	}
 
-	static async initializeTheme(): Promise<'sunrise' | 'dark' | 'light' | 'purple_haze' | 'redDark' | 'abyss_dark'> {
+	static async initializeTheme(): Promise<
+		'sunrise' | 'dark' | 'light' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset' | 'contrast'
+	> {
 		const currentTheme = this.getCurrentTheme();
 		try {
 			return await this.loadTheme(currentTheme, false);

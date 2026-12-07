@@ -1,4 +1,4 @@
-import { OverflowY } from '@mezon/utils';
+import type { OverflowY } from '@mezon/utils';
 
 export default {
 	control: {
@@ -7,7 +7,7 @@ export default {
 
 	'&multiLine': {
 		control: {
-			fontFamily: 'gg sans, sans-serif',
+			fontFamily: "'Source Sans 3', sans-serif",
 			border: 'none',
 			outline: 'none'
 		},

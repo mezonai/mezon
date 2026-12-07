@@ -8,76 +8,14 @@
 @import '../../../libs/ui/src/lib/mezon-icons/icon-motion.css';
 
 @font-face {
-	font-family: 'gg sans';
-	src: url('/chat/assets/fonts/ggsans-Normal.woff2') format('woff2');
-	font-weight: normal;
+	font-family: 'Source Sans 3';
+	src: url('/chat/assets/fonts/SourceSans3VF-Upright.ttf.woff2') format('woff2');
+	font-weight: 200 900;
 	font-style: normal;
 	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/chat/assets/fonts/ggsans-Medium.woff2') format('woff2');
-	font-weight: 500;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/chat/assets/fonts/ggsans-Semibold.woff2') format('woff2');
-	font-weight: 600;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/chat/assets/fonts/ggsans-Bold.woff2') format('woff2');
-	font-weight: bold;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/chat/assets/fonts/ggsans-ExtraBold.woff2') format('woff2');
-	font-weight: bold;
-	font-style: normal;
-	font-display: swap;
-}
-
-/* SVN-AVO Font Family */
-@font-face {
-	font-family: 'SVN-AVO';
-	src: url('/chat/assets/fonts/SVN-AVO.woff2') format('woff2');
-	font-weight: normal;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'SVN-AVO';
-	src: url('/chat/assets/fonts/SVN-AVO ITALIC.woff2') format('woff2');
-	font-weight: normal;
-	font-style: italic;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'SVN-AVO';
-	src: url('/chat/assets/fonts/SVN-AVO BOLD.woff2') format('woff2');
-	font-weight: bold;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'SVN-AVO';
-	src: url('/chat/assets/fonts/SVN-AVO BOLD ITALIC.woff2') format('woff2');
-	font-weight: bold;
-	font-style: italic;
-	font-display: swap;
+	ascent-override: 101.8%;
+	descent-override: 31.6%;
+	line-gap-override: 0%;
 }
 
 .contain-layout {
@@ -187,7 +125,7 @@
 html,
 body {
 	--tw-bg-opacity: 1;
-	font-family: 'gg sans', sans-serif;
+	font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 	user-select: none;
 	overscroll-behavior: none;
 	// -webkit-font-smoothing: antialiased;
@@ -323,7 +261,7 @@ input:-webkit-autofill:active {
 	font-size: small;
 	caret-color: white;
 	font-size: inherit;
-	font-family: 'gg sans', 'Noto Sans', sans-serif;
+	font-family: 'Source Sans 3', 'Noto Sans', sans-serif;
 }
 
 // text more one line then hidden
@@ -1274,7 +1212,7 @@ input:-webkit-autofill:active {
 	cursor: pointer;
 	direction: ltr;
 	touch-action: pan-x;
-	font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-family: 'Source Sans 3', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 	font-size: 14px;
 	font-weight: 500;
 	line-height: 20px;
@@ -1293,7 +1231,7 @@ input:-webkit-autofill:active {
 	cursor: pointer;
 	direction: ltr;
 	touch-action: pan-x;
-	font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-family: 'Source Sans 3', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 	font-size: 14px;
 	font-weight: 500;
 	line-height: 20px;
@@ -1542,7 +1480,7 @@ input:-webkit-autofill:active {
 	font-size: 14px;
 	font-weight: 500;
 	line-height: 20px;
-	font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-family: 'Source Sans 3', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .mztoast-message {
@@ -1551,7 +1489,7 @@ input:-webkit-autofill:active {
 	font-size: 14px;
 	font-weight: 500;
 	line-height: 20px;
-	font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-family: 'Source Sans 3', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 .Toastify__toast--success::before,
