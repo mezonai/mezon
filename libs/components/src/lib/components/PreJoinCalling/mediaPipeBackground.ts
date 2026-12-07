@@ -107,11 +107,18 @@ interface SelfieSegmentationModel {
 }
 
 type WindowWithMediaPipe = Window & {
+	Camera?: unknown;
 	SelfieSegmentation?: new (config: { locateFile: (file: string) => string }) => SelfieSegmentationModel;
 };
 
 export const MEDIAPIPE_CAMERA_UTILS_URL = 'https://cdn.komu.vn/npm/mediapipe/camera_utils/camera_utils.js?v=0.3.1675466862';
 export const MEDIAPIPE_SELFIE_SEGMENTATION_URL = 'https://cdn.komu.vn/npm/mediapipe/selfie_segmentation/selfie_segmentation.js?v=0.1.1675465747';
+export const MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js';
+export const MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL =
+	'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/selfie_segmentation.js';
+export const MEDIAPIPE_CAMERA_UTILS_INTEGRITY = 'sha384-q1KhAZhJcJXr3zfC3Tz07pBqQSabwFIZhXlmlUAB8s0zk4ETWERkIKGBCFQ5Jc3e';
+export const MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY = 'sha384-J/3LshwuX+2viPOY3En4QiZvdvlffDhZYH5MsMuLGdwcoGcYSA7EV1jXFsys0gIb';
+export const MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747';
 
 let scriptLoadingPromise: Promise<void> | null = null;
 
@@ -121,20 +128,37 @@ export function loadMediaPipeScripts(): Promise<void> {
 	if (scriptLoadingPromise) return scriptLoadingPromise;
 
 	scriptLoadingPromise = new Promise<void>((resolve, reject) => {
-		const loadScript = (src: string): Promise<void> => {
+		const loadScript = (src: string, integrity: string, isReady: () => boolean): Promise<void> => {
 			return new Promise((res, rej) => {
 				const existing = document.querySelector(`script[src="${src}"]`) as HTMLScriptElement | null;
 				if (existing) {
-					if (existing.dataset.loaded === 'true') {
+					if (existing.dataset.loaded === 'true' || isReady()) {
 						res();
+						return;
+					}
+					if (document.readyState === 'complete') {
+						rej(new Error(`${src} did not load`));
 						return;
 					}
 					existing.addEventListener('load', () => res(), { once: true });
 					existing.addEventListener('error', (e) => rej(e), { once: true });
+					window.addEventListener(
+						'load',
+						() => {
+							if (isReady()) {
+								res();
+							} else {
+								rej(new Error(`${src} did not load`));
+							}
+						},
+						{ once: true }
+					);
 					return;
 				}
 				const script = document.createElement('script');
 				script.src = src;
+				script.integrity = integrity;
+				script.crossOrigin = 'anonymous';
 				script.async = true;
 				script.onload = () => {
 					script.dataset.loaded = 'true';
@@ -145,18 +169,22 @@ export function loadMediaPipeScripts(): Promise<void> {
 			});
 		};
 
-		const loadScriptWithFallback = (primarySrc: string, fallbackSrc: string): Promise<void> => {
-			return loadScript(primarySrc).catch((err) => {
+		const loadScriptWithFallback = (primarySrc: string, fallbackSrc: string, integrity: string, isReady: () => boolean): Promise<void> => {
+			return loadScript(primarySrc, integrity, isReady).catch((err) => {
 				console.warn(`Primary script ${primarySrc} not available, trying fallback ${fallbackSrc}:`, err);
-				return loadScript(fallbackSrc);
+				return loadScript(fallbackSrc, integrity, isReady);
 			});
 		};
 
-		loadScriptWithFallback(MEDIAPIPE_CAMERA_UTILS_URL, 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js')
+		loadScriptWithFallback(MEDIAPIPE_CAMERA_UTILS_URL, MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL, MEDIAPIPE_CAMERA_UTILS_INTEGRITY, () =>
+			Boolean((window as WindowWithMediaPipe).Camera)
+		)
 			.then(() =>
 				loadScriptWithFallback(
 					MEDIAPIPE_SELFIE_SEGMENTATION_URL,
-					'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js'
+					MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL,
+					MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY,
+					() => Boolean((window as WindowWithMediaPipe).SelfieSegmentation)
 				)
 			)
 			.then(() => resolve())
@@ -866,7 +894,7 @@ export class MediaPipeBackgroundProcessor {
 					throw new Error('MediaPipe SelfieSegmentation is not available on window');
 				}
 
-				const cdnBase = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation';
+				const cdnBase = MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL;
 
 				const instance = new SelfieSegmentationClass({
 					locateFile: (file: string) => `${cdnBase}/${file}`
