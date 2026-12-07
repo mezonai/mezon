@@ -1,6 +1,5 @@
 import type { MentionDataProps } from '@mezon/utils';
-import { escapeInlineStyles, escapeMatchedInlineStyles, sanitizeMessageHtml } from '@mezon/utils';
-import { ApiMessageEntityTypes, ENTITY_CLASS_BY_NODE_NAME } from '../parseHtmlAsFormattedText';
+import { ApiMessageEntityTypes, ENTITY_CLASS_BY_NODE_NAME, escapeInlineStyles, escapeMatchedInlineStyles, sanitizeMessageHtml } from '@mezon/utils';
 import cleanDocsHtml from './cleanDocsHtml';
 import renderText from './renderText';
 
@@ -111,13 +110,6 @@ export function preparePastedHtml(html: string, escapeText = false) {
 	}
 
 	return fragment.innerHTML.trim();
-}
-
-export function escapeHtml(html: string) {
-	const fragment = document.createElement('div');
-	const text = document.createTextNode(html);
-	fragment.appendChild(text);
-	return fragment.innerHTML;
 }
 
 type PasteContext = { bold: boolean; italic: boolean; strike: boolean; underline: boolean; link: boolean; code: boolean; keep: boolean };
