@@ -1,5 +1,5 @@
 import { selectIsLogin } from '@mezon/store';
-import { consumePostLoginRedirect, createOAuthState, isDeveloperPortalPath, sanitizePostLoginRedirect, savePostLoginRedirect } from '@mezon/utils';
+import { consumePostLoginRedirect, createOAuthState, isExternalPostLoginPath, sanitizePostLoginRedirect, savePostLoginRedirect } from '@mezon/utils';
 import { useSelector } from 'react-redux';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ const InitialRoutes = () => {
 		const params = new URLSearchParams(window.location.search);
 		return sanitizePostLoginRedirect(params.get('redirect'));
 	}, []);
-	const isDeveloperRedirect = isDeveloperPortalPath(redirectTarget);
+	const isExternalRedirect = isExternalPostLoginPath(redirectTarget);
 	const [continueInBrowser, setContinueInBrowser] = useState(false);
 
 	useEffect(() => {
@@ -23,13 +23,13 @@ const InitialRoutes = () => {
 	}, [redirectTarget]);
 
 	useEffect(() => {
-		if (isLogin && isDeveloperRedirect && redirectTarget) {
+		if (isLogin && isExternalRedirect && redirectTarget) {
 			consumePostLoginRedirect();
 			window.location.replace(redirectTarget);
 		}
-	}, [isLogin, isDeveloperRedirect, redirectTarget]);
+	}, [isLogin, isExternalRedirect, redirectTarget]);
 
-	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !isDeveloperRedirect) {
+	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !isExternalRedirect) {
 		return <OpenInDesktopAppPage link={landingDesktopAppLink} onContinueInBrowser={() => setContinueInBrowser(true)} />;
 	}
 	if (!isLogin) {
@@ -46,7 +46,7 @@ const InitialRoutes = () => {
 		window.location.replace(authUrl);
 		return null;
 	}
-	if (isDeveloperRedirect) {
+	if (isExternalRedirect) {
 		return null;
 	}
 	return <Navigate to={redirectTarget || '/chat/direct/friends'} replace />;

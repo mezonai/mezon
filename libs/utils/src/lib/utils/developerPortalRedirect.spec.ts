@@ -3,6 +3,8 @@ import {
 	consumePostLoginRedirect,
 	getDeveloperPortalRedirect,
 	isDeveloperPortalPath,
+	isDiscoverQuickChatPath,
+	isExternalPostLoginPath,
 	sanitizePostLoginRedirect,
 	savePostLoginRedirect
 } from './developerPortalRedirect';
@@ -47,6 +49,28 @@ describe('developerPortalRedirect', () => {
 		expect(sanitizePostLoginRedirect('//evil.example/developers')).toBeNull();
 		expect(sanitizePostLoginRedirect('/developers\r\nLocation: https://evil.example')).toBeNull();
 		expect(sanitizePostLoginRedirect('')).toBeNull();
+	});
+
+	it('identifies safe discover quick-chat redirects and rejects non-discover or unsafe paths', () => {
+		expect(isDiscoverQuickChatPath('/?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/clans?sort=largest&openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/clans/12345?openChat=1#top')).toBe(true);
+		expect(isDiscoverQuickChatPath('/about?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/contact-us/?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about?openChat=0')).toBe(false);
+		expect(isDiscoverQuickChatPath('/chat/direct/friends?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('/developers?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('//evil.example/?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('https://mezon.ai/?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about\\evil?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath(null)).toBe(false);
+
+		expect(isExternalPostLoginPath('/developers/dashboard')).toBe(true);
+		expect(isExternalPostLoginPath('/clans?openChat=1')).toBe(true);
+		expect(isExternalPostLoginPath('/chat/direct/friends')).toBe(false);
+		expect(isExternalPostLoginPath('/clans')).toBe(false);
 	});
 
 	it('saves and consumes post-login redirects via sessionStorage once', () => {

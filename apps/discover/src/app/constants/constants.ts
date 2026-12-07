@@ -71,6 +71,7 @@ export const DISCOVER_LAYOUT = {
 
 /** Clan ID (`clan_id`) pinned to the Discover homepage hero. Set via `NX_DISCOVER_FEATURED_CLAN_ID`. */
 export const FEATURED_CLAN_ID = (process.env.NX_DISCOVER_FEATURED_CLAN_ID || '').trim();
+export const SUPPORT_PEER_ID = (process.env.NX_DISCOVER_SUPPORT_PEER_ID || '').trim();
 
 export {
 	COMMUNITY_HASHTAGS,

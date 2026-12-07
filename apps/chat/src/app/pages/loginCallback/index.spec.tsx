@@ -119,6 +119,39 @@ describe('LoginCallback', () => {
 		renderer.unmount();
 	});
 
+	it('persists session and full-page redirects to saved discover quick-chat path after OAuth login', async () => {
+		sessionStore.set('mezon_post_login_redirect', '/contact-us?openChat=1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		const persisted = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(persisted.isLogin).toBe('true');
+		expect(JSON.parse(persisted.session)).toEqual(mockAuthAction.payload);
+		expect(replaceMock).toHaveBeenCalledWith('/contact-us?openChat=1');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(sessionStore.has('mezon_post_login_redirect')).toBe(false);
+		renderer.unmount();
+	});
+
+	it('full-page redirects to saved discover quick-chat path when already logged in', async () => {
+		mockIsLogin = true;
+		sessionStore.set('mezon_post_login_redirect', '/?openChat=1');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(replaceMock).toHaveBeenCalledWith('/?openChat=1');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
 	it('navigates to /chat/direct/friends when no developer redirect was saved', async () => {
 		let renderer!: TestRenderer;
 		await act(async () => {

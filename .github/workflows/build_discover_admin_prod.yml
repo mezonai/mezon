@@ -46,7 +46,15 @@ jobs:
         if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'discover'
         env:
           BABEL_ENV: 'remove-e2e'
+          DISCOVER_SUPPORT_PEER_ID: ${{ secrets.NX_DISCOVER_SUPPORT_PEER_ID }}
+          DISCOVER_API_KEY: ${{ secrets.NX_CHAT_APP_API_KEY_PROD }}
         run: |
+          if [ -n "$DISCOVER_SUPPORT_PEER_ID" ]; then
+            export NX_DISCOVER_SUPPORT_PEER_ID="$DISCOVER_SUPPORT_PEER_ID"
+          fi
+          if [ -n "$DISCOVER_API_KEY" ]; then
+            export NX_CHAT_APP_API_KEY="$DISCOVER_API_KEY"
+          fi
           yarn build:discover
           test -f dist/apps/discover/index.html
           test -f dist/apps/discover/assets/images/preview.png

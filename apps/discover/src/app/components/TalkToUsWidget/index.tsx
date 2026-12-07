@@ -1,0 +1,414 @@
+import { mezonAppIcon } from '@mezon/assets';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { SUPPORT_PEER_ID } from '../../constants/constants';
+import {
+	QUICK_CHAT_MIN_DESKTOP_WIDTH,
+	buildQuickChatLoginUrl,
+	formatQuickChatTime,
+	hasOpenChatQueryParam,
+	isDesktopQuickChatViewport,
+	stripOpenChatQueryParam
+} from './quickChatHelpers';
+import { useQuickChatSession } from './useQuickChatSession';
+
+interface TalkToUsWidgetProps {
+	peerId?: string;
+}
+
+function useIsDesktopViewport(): boolean {
+	const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+		if (typeof window === 'undefined') return false;
+		if (typeof window.matchMedia === 'function') {
+			return window.matchMedia(`(min-width: ${QUICK_CHAT_MIN_DESKTOP_WIDTH}px)`).matches;
+		}
+		return isDesktopQuickChatViewport(window.innerWidth);
+	});
+
+	useEffect(() => {
+		if (typeof window === 'undefined') return;
+		if (typeof window.matchMedia === 'function') {
+			const mediaQuery = window.matchMedia(`(min-width: ${QUICK_CHAT_MIN_DESKTOP_WIDTH}px)`);
+			const update = () => setIsDesktop(mediaQuery.matches);
+			update();
+			if (typeof mediaQuery.addEventListener === 'function') {
+				mediaQuery.addEventListener('change', update);
+				return () => mediaQuery.removeEventListener('change', update);
+			}
+			mediaQuery.addListener(update);
+			return () => mediaQuery.removeListener(update);
+		}
+		const handleResize = () => setIsDesktop(isDesktopQuickChatViewport(window.innerWidth));
+		handleResize();
+		window.addEventListener('resize', handleResize);
+		return () => window.removeEventListener('resize', handleResize);
+	}, []);
+
+	return isDesktop;
+}
+
+const ChatBubbleIcon = () => (
+	<svg
+		viewBox="0 0 24 24"
+		className="w-5 h-5 flex-shrink-0"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="2"
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+	</svg>
+);
+
+const CloseIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+	<svg
+		viewBox="0 0 24 24"
+		className={className}
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="2.2"
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		<line x1="18" y1="6" x2="6" y2="18" />
+		<line x1="6" y1="6" x2="18" y2="18" />
+	</svg>
+);
+
+const SendIcon = () => (
+	<svg
+		viewBox="0 0 24 24"
+		className="w-4 h-4"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="2.2"
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		<line x1="22" y1="2" x2="11" y2="13" />
+		<polygon points="22 2 15 22 11 13 2 9 22 2" />
+	</svg>
+);
+
+const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
+	const location = useLocation();
+	const [isOpen, setIsOpen] = useState<boolean>(() => (typeof window !== 'undefined' ? hasOpenChatQueryParam(window.location.search) : false));
+	const [draft, setDraft] = useState('');
+	const messagesEndRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLTextAreaElement>(null);
+
+	const {
+		status,
+		isAuthenticated,
+		sessionExpired,
+		channelId,
+		peerName,
+		peerAvatar,
+		messages,
+		unreadCount,
+		error,
+		isSending,
+		sendMessage,
+		retry,
+		clearUnread
+	} = useQuickChatSession({
+		enabled: true,
+		isOpen,
+		peerId
+	});
+
+	useEffect(() => {
+		if (!hasOpenChatQueryParam(location.search)) return;
+		setIsOpen(true);
+		const cleanedUrl = stripOpenChatQueryParam(location.pathname, location.search, location.hash);
+		if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+			window.history.replaceState(window.history.state, '', cleanedUrl);
+		}
+	}, [location.pathname, location.search, location.hash]);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				setIsOpen(false);
+			}
+		};
+		window.addEventListener('keydown', handleKeyDown);
+		return () => window.removeEventListener('keydown', handleKeyDown);
+	}, [isOpen]);
+
+	useEffect(() => {
+		if (isOpen && status === 'ready') {
+			messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+		}
+	}, [isOpen, status, messages.length]);
+
+	useEffect(() => {
+		if (isOpen && status === 'ready') {
+			inputRef.current?.focus();
+		}
+	}, [isOpen, status]);
+
+	const handleToggle = useCallback(() => {
+		setIsOpen((prev) => {
+			const next = !prev;
+			if (next) {
+				clearUnread();
+			}
+			return next;
+		});
+	}, [clearUnread]);
+
+	const handleLoginClick = useCallback(() => {
+		if (typeof window === 'undefined') return;
+		const loginUrl = buildQuickChatLoginUrl(
+			window.location.pathname,
+			window.location.search,
+			window.location.hash,
+			process.env.NX_CHAT_APP_REDIRECT_URI,
+			window.location.origin
+		);
+		window.location.assign(loginUrl);
+	}, []);
+
+	const handleSend = useCallback(async () => {
+		const trimmed = draft.trim();
+		if (!trimmed || isSending || status !== 'ready') return;
+		setDraft('');
+		const sent = await sendMessage(trimmed);
+		if (!sent) {
+			setDraft(trimmed);
+		}
+	}, [draft, isSending, status, sendMessage]);
+
+	const handleFormSubmit = useCallback(
+		(event: React.FormEvent) => {
+			event.preventDefault();
+			void handleSend();
+		},
+		[handleSend]
+	);
+
+	const handleKeyDown = useCallback(
+		(event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+			if (event.key === 'Enter' && !event.shiftKey) {
+				event.preventDefault();
+				void handleSend();
+			}
+		},
+		[handleSend]
+	);
+
+	const statusLabel = !isAuthenticated
+		? 'Sign in with Mezon to chat'
+		: status === 'ready'
+			? 'Online'
+			: status === 'connecting'
+				? 'Connecting...'
+				: status === 'error'
+					? 'Connection interrupted'
+					: 'Ready to chat';
+
+	const chatBaseUrl = (process.env.NX_CHAT_APP_REDIRECT_URI || '').trim().replace(/\/+$/, '');
+	const openInMezonHref = channelId ? `${chatBaseUrl}/chat/direct/message/${channelId}/3` : '';
+
+	return (
+		<div className="fixed bottom-6 right-6 z-[60] flex flex-col items-end font-sans" data-testid="talk-to-us-widget">
+			{isOpen && (
+				<section
+					role="dialog"
+					aria-label="Talk To Us quick chat"
+					data-testid="talk-to-us-panel"
+					className="mb-3 w-[370px] h-[520px] max-h-[calc(100vh-116px)] bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden"
+				>
+					<div className="bg-gradient-to-r from-[#8960e0] to-[#6E4A9E] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
+						<div className="flex items-center gap-3 min-w-0">
+							<div className="relative w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center overflow-hidden flex-shrink-0">
+								<img
+									src={peerAvatar || mezonAppIcon}
+									alt={peerName}
+									className={peerAvatar ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain'}
+								/>
+								{isAuthenticated && status === 'ready' && (
+									<span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#7a54c7]" />
+								)}
+							</div>
+							<div className="min-w-0">
+								<div className="font-semibold text-[15px] leading-tight truncate">{isAuthenticated ? peerName : 'Talk To Us'}</div>
+								<div className="text-[12px] text-white/85 truncate">{statusLabel}</div>
+							</div>
+						</div>
+						<button
+							type="button"
+							onClick={() => setIsOpen(false)}
+							aria-label="Close Talk To Us chat"
+							className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition-colors cursor-pointer flex-shrink-0"
+						>
+							<CloseIcon className="w-4 h-4" />
+						</button>
+					</div>
+
+					{!isAuthenticated ? (
+						<div className="flex-1 flex flex-col justify-between p-5 bg-[#f8f7fc]" data-testid="talk-to-us-guest-view">
+							<div className="flex flex-col items-start gap-3">
+								<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3.5 shadow-sm">
+									<p className="text-[14px] font-semibold text-slate-900 mb-1">Hi there! Welcome to Mezon</p>
+									<p className="text-[13px] leading-relaxed text-slate-600">
+										Have a question about Mezon, clans, or enterprise setup? Sign in with your Mezon account to chat directly with
+										our team.
+									</p>
+								</div>
+								{sessionExpired && (
+									<div className="w-full rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[12px] text-amber-800">
+										Your previous session expired. Sign in again to continue your conversation.
+									</div>
+								)}
+							</div>
+
+							<div className="flex flex-col gap-2.5">
+								<button
+									type="button"
+									onClick={handleLoginClick}
+									data-testid="talk-to-us-login-btn"
+									className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+								>
+									<img src={mezonAppIcon} alt="" className="w-5 h-5 object-contain" />
+									<span>Login with Mezon</span>
+								</button>
+								<p className="text-[11px] text-center text-slate-500">You will return right here after signing in.</p>
+							</div>
+						</div>
+					) : (
+						<>
+							<div className="flex-1 overflow-y-auto px-4 py-3 bg-[#f8f7fc] flex flex-col gap-2.5" data-testid="talk-to-us-messages">
+								{status === 'connecting' && messages.length === 0 && (
+									<div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-slate-500 text-[13px]">
+										<div className="w-7 h-7 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
+										<span>Connecting to Mezon...</span>
+									</div>
+								)}
+
+								{status === 'error' && (
+									<div className="m-auto w-full rounded-xl bg-white border border-rose-200 p-4 text-center shadow-sm">
+										<p className="text-[13px] text-rose-700 mb-3">{error || 'Unable to load chat.'}</p>
+										<button
+											type="button"
+											onClick={retry}
+											className="px-4 py-1.5 rounded-lg bg-[#8960e0] hover:bg-[#744ad1] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+										>
+											Try again
+										</button>
+									</div>
+								)}
+
+								{status === 'ready' && messages.length === 0 && (
+									<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3 shadow-sm max-w-[85%]">
+										<p className="text-[13px] leading-relaxed text-slate-700">
+											Hello! Send us a message below and we will get back to you right here and in Mezon.
+										</p>
+									</div>
+								)}
+
+								{messages.map((msg) => (
+									<div key={msg.id} className={`flex flex-col ${msg.isOwn ? 'items-end' : 'items-start'}`}>
+										{!msg.isOwn && <span className="text-[11px] font-medium text-slate-500 ml-1 mb-0.5">{msg.senderName}</span>}
+										<div
+											className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-xs ${
+												msg.isOwn
+													? 'bg-[#8960e0] text-white rounded-br-sm'
+													: 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
+											} ${msg.pending ? 'opacity-75' : ''}`}
+										>
+											{msg.text}
+										</div>
+										<span className="text-[10px] text-slate-400 mt-0.5 px-1">
+											{msg.pending ? 'Sending...' : formatQuickChatTime(msg.timestampSeconds)}
+										</span>
+									</div>
+								))}
+
+								{error && status === 'ready' && (
+									<div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5 text-[12px] text-rose-700">{error}</div>
+								)}
+								<div ref={messagesEndRef} />
+							</div>
+
+							<form onSubmit={handleFormSubmit} className="border-t border-slate-200 bg-white px-3 pt-2.5 pb-2 flex-shrink-0">
+								<div className="flex items-end gap-2">
+									<textarea
+										ref={inputRef}
+										rows={1}
+										value={draft}
+										onChange={(event) => setDraft(event.target.value)}
+										onKeyDown={handleKeyDown}
+										disabled={status !== 'ready' || isSending}
+										placeholder={status === 'ready' ? 'Type a message...' : 'Connecting...'}
+										aria-label="Message Mezon support"
+										data-testid="talk-to-us-input"
+										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8960e0] focus:bg-white max-h-[88px] disabled:opacity-60"
+									/>
+									<button
+										type="submit"
+										disabled={!draft.trim() || status !== 'ready' || isSending}
+										aria-label="Send message"
+										data-testid="talk-to-us-send-btn"
+										className="w-9 h-9 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] disabled:bg-slate-300 text-white flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+									>
+										<SendIcon />
+									</button>
+								</div>
+								<div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 px-0.5">
+									<span>Powered by Mezon</span>
+									{openInMezonHref && (
+										<a
+											href={openInMezonHref}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="text-[#8960e0] hover:underline font-medium"
+										>
+											Open in Mezon
+										</a>
+									)}
+								</div>
+							</form>
+						</>
+					)}
+				</section>
+			)}
+
+			<button
+				type="button"
+				onClick={handleToggle}
+				aria-expanded={isOpen}
+				aria-label={isOpen ? 'Close Talk To Us chat' : 'Talk To Us'}
+				data-testid="talk-to-us-launcher"
+				className="relative flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#8960e0] hover:bg-[#744ad1] active:scale-95 text-white font-semibold text-[14px] shadow-[0_10px_28px_rgba(137,96,224,0.42)] transition-all duration-200 cursor-pointer"
+			>
+				{isOpen ? <CloseIcon className="w-5 h-5" /> : <ChatBubbleIcon />}
+				<span>Talk To Us</span>
+				{!isOpen && unreadCount > 0 && (
+					<span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow">
+						{unreadCount > 9 ? '9+' : unreadCount}
+					</span>
+				)}
+			</button>
+		</div>
+	);
+});
+
+const TalkToUsWidget = memo(({ peerId = SUPPORT_PEER_ID }: TalkToUsWidgetProps) => {
+	const isDesktop = useIsDesktopViewport();
+	const normalizedPeerId = (peerId || '').trim();
+
+	if (!isDesktop || !normalizedPeerId) {
+		return null;
+	}
+
+	return <TalkToUsPanel peerId={normalizedPeerId} />;
+});
+
+export default TalkToUsWidget;

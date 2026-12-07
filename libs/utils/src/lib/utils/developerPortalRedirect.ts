@@ -2,6 +2,8 @@ export const POST_LOGIN_REDIRECT_STORAGE_KEY = 'mezon_post_login_redirect';
 
 const DEVELOPER_SINGULAR_PREFIX_RE = /^\/developer(\/.*)?$/i;
 const DEVELOPERS_PREFIX_RE = /^\/developers(\/.*)?$/i;
+const DISCOVER_QUICK_CHAT_PATH_RE =
+	/^\/(?:|(?:clans(?:\/.*)?|about|contact-us|terms-of-service|integrations|clanworld|organize|customize|aigeneration|mobile-download|apps|fastmessage|privacy-policy|brand-center|mezondong|aiagent)\/?)$/i;
 const UNSAFE_REDIRECT_CHARS_RE = /[\r\n\\]/;
 
 function splitPathParts(url: string): { pathname: string; search: string; hash: string } {
@@ -27,6 +29,23 @@ export function isDeveloperPortalPath(path?: string | null): boolean {
 	if (!trimmed.startsWith('/') || trimmed.startsWith('//') || UNSAFE_REDIRECT_CHARS_RE.test(trimmed)) return false;
 	const { pathname } = splitPathParts(trimmed);
 	return DEVELOPERS_PREFIX_RE.test(pathname);
+}
+
+export function isDiscoverQuickChatPath(path?: string | null): boolean {
+	if (!path) return false;
+	const trimmed = path.trim();
+	if (!trimmed.startsWith('/') || trimmed.startsWith('//') || UNSAFE_REDIRECT_CHARS_RE.test(trimmed)) return false;
+	const { pathname, search } = splitPathParts(trimmed);
+	if (!DISCOVER_QUICK_CHAT_PATH_RE.test(pathname)) return false;
+	try {
+		return new URLSearchParams(search).get('openChat') === '1';
+	} catch {
+		return false;
+	}
+}
+
+export function isExternalPostLoginPath(path?: string | null): boolean {
+	return isDeveloperPortalPath(path) || isDiscoverQuickChatPath(path);
 }
 
 export function sanitizePostLoginRedirect(path?: string | null): string | null {

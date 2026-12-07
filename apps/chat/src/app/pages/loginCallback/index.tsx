@@ -1,7 +1,7 @@
 import { FailLoginModal } from '@mezon/components';
 import { useAppNavigation } from '@mezon/core';
 import { authActions, selectAllAuth, selectIsLogin, useAppDispatch } from '@mezon/store';
-import { consumeAndVerifyOAuthState, consumePostLoginRedirect, isDeveloperPortalPath, sanitizePostLoginRedirect } from '@mezon/utils';
+import { consumeAndVerifyOAuthState, consumePostLoginRedirect, isExternalPostLoginPath, sanitizePostLoginRedirect } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -44,7 +44,7 @@ const LoginCallback = () => {
 			if (isLogin) {
 				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 				dispatch(authActions.setRedirectUrl(null));
-				if (targetUrl && isDeveloperPortalPath(targetUrl)) {
+				if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 					window.location.replace(targetUrl);
 					return;
 				}
@@ -69,7 +69,7 @@ const LoginCallback = () => {
 				if (authActions.authenticateMezon.fulfilled.match(action)) {
 					const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 					dispatch(authActions.setRedirectUrl(null));
-					if (targetUrl && isDeveloperPortalPath(targetUrl)) {
+					if (targetUrl && isExternalPostLoginPath(targetUrl)) {
 						persistAuthenticatedSession(action.payload);
 						window.location.replace(targetUrl);
 						return;

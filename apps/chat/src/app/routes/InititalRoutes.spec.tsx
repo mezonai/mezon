@@ -108,6 +108,34 @@ describe('InitialRoutes', () => {
 		renderer.unmount();
 	});
 
+	it('saves discover quick-chat return URL, skips desktop prompt, and redirects to OAuth2 when logged out', () => {
+		setLocation('?redirect=%2Fabout%3FopenChat%3D1');
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(sessionStore.get('mezon_post_login_redirect')).toBe('/about?openChat=1');
+		expect(renderer.root.findAllByProps({ 'data-desktop-prompt': 'true' })).toHaveLength(0);
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
+		renderer.unmount();
+	});
+
+	it('performs full-page redirect back to discover route with openChat=1 when already logged in', () => {
+		mockIsLogin = true;
+		setLocation('?redirect=%2Fclans%3Fsort%3Dnewest%26openChat%3D1');
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(replaceMock).toHaveBeenCalledWith('/clans?sort=newest&openChat=1');
+		expect(renderer.root.findAllByProps({ 'data-navigate': '/chat/direct/friends' })).toHaveLength(0);
+		renderer.unmount();
+	});
+
 	it('navigates to /chat/direct/friends when already logged in without developer redirect', () => {
 		mockIsLogin = true;
 

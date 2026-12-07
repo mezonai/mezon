@@ -1,0 +1,543 @@
+import {
+	fetchHealthyEndpoint,
+	fetchSessionRefresh,
+	getSessionUserId,
+	isAllowedHost,
+	isAllowedWsUrl,
+	isJwtExpired,
+	isRefreshRefused,
+	isSameSessionAccount,
+	persistSessionTokens,
+	readStoredSession,
+	resolveSessionWsUrl,
+	withSessionRecoveryLock
+} from '@mezon/transport';
+import type { ApiChannelDescription, ApiSession, ChannelMessage } from 'mezon-js';
+import { ChannelStreamMode, ChannelType, Client } from 'mezon-js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+	QUICK_CHAT_AUTH_STORAGE_KEY,
+	mergeQuickChatMessages,
+	normalizeChannelMessage,
+	readPersistedQuickChatSession,
+	type QuickChatAuthState,
+	type QuickChatMessage
+} from './quickChatHelpers';
+
+export type QuickChatStatus = 'idle' | 'unauthenticated' | 'connecting' | 'ready' | 'error';
+
+export interface UseQuickChatSessionOptions {
+	enabled: boolean;
+	isOpen: boolean;
+	peerId: string;
+}
+
+export interface UseQuickChatSessionResult {
+	status: QuickChatStatus;
+	isAuthenticated: boolean;
+	sessionExpired: boolean;
+	channelId: string | null;
+	peerName: string;
+	peerAvatar: string | null;
+	messages: QuickChatMessage[];
+	unreadCount: number;
+	error: string | null;
+	isSending: boolean;
+	sendMessage: (text: string) => Promise<boolean>;
+	retry: () => void;
+	clearUnread: () => void;
+}
+
+const DEFAULT_PEER_NAME = 'Mezon Support';
+const MESSAGE_HISTORY_LIMIT = 30;
+const CHAT_MESSAGE_CODE_DELETE = 2;
+
+function getGatewayConfig() {
+	const host = (process.env.NX_CHAT_APP_API_GW_HOST || 'gw.mezon.ai').trim();
+	const port = (process.env.NX_CHAT_APP_API_GW_PORT || '443').trim();
+	const useSSL = process.env.NX_CHAT_APP_API_SECURE !== 'false';
+	const serverKey = (process.env.NX_CHAT_APP_API_KEY || 'defaultkey').trim();
+	const basePath = `${useSSL ? 'https://' : 'http://'}${host}:${port}`;
+	return { host, port, useSSL, serverKey, basePath };
+}
+
+function resolveRefreshApiUrl(session: ApiSession, fallbackBasePath: string): string {
+	const candidate = session.api_url?.trim();
+	if (candidate) {
+		try {
+			const parsed = new URL(candidate);
+			if (isAllowedHost(parsed.hostname)) {
+				return candidate;
+			}
+		} catch {
+			return fallbackBasePath;
+		}
+	}
+	return fallbackBasePath;
+}
+
+async function refreshSessionIfNeeded(
+	session: ApiSession,
+	forceRefresh: boolean
+): Promise<{ session: ApiSession; refreshed: boolean; refused: boolean }> {
+	const token = session.token?.trim() || '';
+	const needsRefresh = forceRefresh || (Boolean(token) && isJwtExpired(token)) || (!token && !session.session_id?.trim());
+	if (!needsRefresh) {
+		return { session, refreshed: false, refused: false };
+	}
+
+	const refreshToken = session.refresh_token?.trim();
+	if (!refreshToken) {
+		return { session, refreshed: false, refused: true };
+	}
+
+	return withSessionRecoveryLock(async () => {
+		const latestStored = readStoredSession();
+		const active = isSameSessionAccount(latestStored, session) ? { ...session, ...latestStored } : session;
+		if (!forceRefresh && active.token && !isJwtExpired(active.token)) {
+			return { session: active, refreshed: true, refused: false };
+		}
+
+		const latestRefreshToken = active.refresh_token?.trim();
+		if (!latestRefreshToken) {
+			return { session: active, refreshed: false, refused: true };
+		}
+
+		const cfg = getGatewayConfig();
+		const apiUrl = resolveRefreshApiUrl(active, cfg.basePath);
+		const { status, tokens } = await fetchSessionRefresh(apiUrl, cfg.serverKey, latestRefreshToken, Boolean(active.is_remember));
+		if (tokens) {
+			const nextSession: ApiSession = { ...active, ...tokens };
+			const currentStored = readStoredSession();
+			if (!currentStored || isSameSessionAccount(currentStored, active)) {
+				persistSessionTokens(nextSession);
+			}
+			return { session: nextSession, refreshed: true, refused: false };
+		}
+
+		return { session: active, refreshed: false, refused: isRefreshRefused(status) };
+	});
+}
+
+async function resolveHealthySession(session: ApiSession): Promise<{ session: ApiSession; rejected: boolean }> {
+	const cfg = getGatewayConfig();
+	const credential = session.token?.trim() || session.session_id?.trim();
+	if (!credential) {
+		return { session, rejected: true };
+	}
+
+	const { status, payload } = await fetchHealthyEndpoint(cfg.basePath, credential);
+	if (!payload) {
+		return { session, rejected: status === 401 || status === 403 };
+	}
+
+	const answeredWs = (payload.ws_url || '').trim();
+	const nextWsUrl = answeredWs && isAllowedWsUrl(answeredWs) ? answeredWs : session.ws_url;
+	const nextSession: ApiSession = {
+		...session,
+		ws_url: nextWsUrl,
+		api_url: (payload.api_url || '').trim() || session.api_url,
+		session_id: (payload.session_id || '').trim() || session.session_id
+	};
+	const currentStored = readStoredSession();
+	if (!currentStored || isSameSessionAccount(currentStored, session)) {
+		persistSessionTokens(nextSession);
+	}
+	return { session: nextSession, rejected: false };
+}
+
+function extractPeerDisplay(channel: ApiChannelDescription, peerId: string): { name: string; avatar: string | null } {
+	const ids = channel.user_ids || [];
+	const peerIndex = ids.findIndex((id) => String(id) === peerId);
+	const displayName =
+		(peerIndex >= 0 ? channel.display_names?.[peerIndex] : undefined) ||
+		(peerIndex >= 0 ? channel.usernames?.[peerIndex] : undefined) ||
+		DEFAULT_PEER_NAME;
+	const avatar = (peerIndex >= 0 ? channel.avatars?.[peerIndex] : undefined) || null;
+	return { name: displayName.trim() || DEFAULT_PEER_NAME, avatar };
+}
+
+export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSessionOptions): UseQuickChatSessionResult {
+	const [authState, setAuthState] = useState<QuickChatAuthState>(() => readPersistedQuickChatSession());
+	const [status, setStatus] = useState<QuickChatStatus>(() => (readPersistedQuickChatSession().isLoggedIn ? 'idle' : 'unauthenticated'));
+	const [sessionExpired, setSessionExpired] = useState(false);
+	const [channelId, setChannelId] = useState<string | null>(null);
+	const [peerName, setPeerName] = useState(DEFAULT_PEER_NAME);
+	const [peerAvatar, setPeerAvatar] = useState<string | null>(null);
+	const [messages, setMessages] = useState<QuickChatMessage[]>([]);
+	const [unreadCount, setUnreadCount] = useState(0);
+	const [error, setError] = useState<string | null>(null);
+	const [isSending, setIsSending] = useState(false);
+	const [connectAttempt, setConnectAttempt] = useState(0);
+
+	const clientRef = useRef<Client | null>(null);
+	const sessionRef = useRef<ApiSession | null>(null);
+	const channelIdRef = useRef<string | null>(null);
+	const authStateRef = useRef<QuickChatAuthState>(authState);
+	const userIdRef = useRef<string | null>(authState.userId);
+	const isOpenRef = useRef(isOpen);
+	const hasOpenedRef = useRef(false);
+
+	authStateRef.current = authState;
+	isOpenRef.current = isOpen;
+	if (isOpen) {
+		hasOpenedRef.current = true;
+	}
+
+	const disconnectClient = useCallback(() => {
+		const client = clientRef.current;
+		clientRef.current = null;
+		channelIdRef.current = null;
+		sessionRef.current = null;
+		if (client) {
+			client.onchannelmessage = () => undefined;
+			client.ondisconnect = () => undefined;
+			client.disconnect(false);
+		}
+	}, []);
+
+	const syncAuthFromStorage = useCallback(() => {
+		const next = readPersistedQuickChatSession();
+		setAuthState((prev) => {
+			if (
+				prev.isLoggedIn === next.isLoggedIn &&
+				prev.userId === next.userId &&
+				prev.session?.token === next.session?.token &&
+				prev.session?.session_id === next.session?.session_id
+			) {
+				return prev;
+			}
+			return next;
+		});
+		userIdRef.current = next.userId;
+		if (!next.isLoggedIn) {
+			disconnectClient();
+			setChannelId(null);
+			setMessages([]);
+			setUnreadCount(0);
+			setError(null);
+			setStatus('unauthenticated');
+		} else {
+			setSessionExpired(false);
+			setStatus((prev) => (prev === 'unauthenticated' ? 'idle' : prev));
+		}
+	}, [disconnectClient]);
+
+	useEffect(() => {
+		if (!enabled) {
+			disconnectClient();
+			return;
+		}
+		syncAuthFromStorage();
+		const handleStorage = (event: StorageEvent) => {
+			if (event.key === null || event.key === QUICK_CHAT_AUTH_STORAGE_KEY) {
+				syncAuthFromStorage();
+			}
+		};
+		window.addEventListener('storage', handleStorage);
+		return () => {
+			window.removeEventListener('storage', handleStorage);
+		};
+	}, [enabled, syncAuthFromStorage, disconnectClient]);
+
+	useEffect(() => {
+		if (isOpen) {
+			setUnreadCount(0);
+		}
+	}, [isOpen]);
+
+	const authSessionKey = authState.isLoggedIn
+		? `${authState.userId || ''}:${authState.session?.session_id || ''}:${Boolean(authState.session?.token)}`
+		: '';
+
+	useEffect(() => {
+		if (!enabled || !peerId) {
+			disconnectClient();
+			return;
+		}
+		const currentAuth = authStateRef.current;
+		if (!authSessionKey || !currentAuth.isLoggedIn || !currentAuth.session) {
+			setStatus('unauthenticated');
+			return;
+		}
+		if (!isOpen && !hasOpenedRef.current) {
+			return;
+		}
+		if (clientRef.current?.isOpen() && channelIdRef.current) {
+			return;
+		}
+
+		let cancelled = false;
+		const cfg = getGatewayConfig();
+		const client = new Client(cfg.serverKey, cfg.host, cfg.port, cfg.useSSL);
+
+		const bootstrap = async () => {
+			setStatus('connecting');
+			setError(null);
+
+			let activeSession = readPersistedQuickChatSession().session || authStateRef.current.session;
+			if (!activeSession) {
+				if (!cancelled) {
+					setStatus('unauthenticated');
+				}
+				return;
+			}
+
+			const initialRefresh = await refreshSessionIfNeeded(activeSession, false);
+			if (cancelled) return;
+			if (initialRefresh.refused) {
+				setSessionExpired(true);
+				setStatus('unauthenticated');
+				return;
+			}
+			activeSession = initialRefresh.session;
+
+			if (!activeSession.ws_url || !isAllowedWsUrl(activeSession.ws_url)) {
+				const healthy = await resolveHealthySession(activeSession);
+				if (cancelled) return;
+				if (!healthy.rejected) {
+					activeSession = healthy.session;
+				}
+			}
+
+			const connectWithSession = async (candidate: ApiSession): Promise<void> => {
+				const credential = candidate.session_id?.trim() || candidate.token?.trim() || '';
+				if (!credential) {
+					throw new Error('Missing session credential');
+				}
+				const wsUrl = resolveSessionWsUrl(candidate);
+				await client.connect(credential, wsUrl, true);
+			};
+
+			try {
+				await connectWithSession(activeSession);
+			} catch {
+				if (cancelled) return;
+				const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
+				if (cancelled) return;
+				if (retryRefresh.refused) {
+					setSessionExpired(true);
+					setStatus('unauthenticated');
+					return;
+				}
+				activeSession = retryRefresh.session;
+				const healthy = await resolveHealthySession(activeSession);
+				if (cancelled) return;
+				if (healthy.rejected) {
+					setSessionExpired(true);
+					setStatus('unauthenticated');
+					return;
+				}
+				activeSession = healthy.session;
+				await connectWithSession(activeSession);
+			}
+
+			if (cancelled) {
+				client.disconnect(false);
+				return;
+			}
+
+			const currentUserId = getSessionUserId(activeSession) || authStateRef.current.userId;
+			userIdRef.current = currentUserId;
+			sessionRef.current = activeSession;
+			clientRef.current = client;
+
+			const dmChannel = await client.createChannelDesc(activeSession, {
+				clan_id: '0',
+				type: ChannelType.CHANNEL_TYPE_DM,
+				channel_private: 1,
+				user_ids: [peerId]
+			});
+			if (cancelled) {
+				client.disconnect(false);
+				return;
+			}
+
+			const resolvedChannelId = dmChannel?.channel_id;
+			if (!resolvedChannelId) {
+				throw new Error('Unable to open support conversation.');
+			}
+
+			channelIdRef.current = resolvedChannelId;
+			setChannelId(resolvedChannelId);
+
+			const peerMeta = extractPeerDisplay(dmChannel, peerId);
+			setPeerName(peerMeta.name);
+			setPeerAvatar(peerMeta.avatar);
+
+			await client.joinChat(activeSession, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false);
+			if (cancelled) {
+				client.disconnect(false);
+				return;
+			}
+
+			client.onchannelmessage = (incoming: ChannelMessage) => {
+				if (cancelled || incoming.channel_id !== resolvedChannelId) {
+					return;
+				}
+				if (incoming.code === CHAT_MESSAGE_CODE_DELETE) {
+					const deletedId = String(incoming.message_id || incoming.id || '');
+					if (deletedId) {
+						setMessages((prev) => prev.filter((item) => item.id !== deletedId));
+					}
+					return;
+				}
+				const normalized = normalizeChannelMessage(incoming, userIdRef.current);
+				if (!normalized) return;
+
+				setMessages((prev) => {
+					const withoutMatchingTemp = prev.filter(
+						(item) => !(item.pending && item.isOwn && normalized.isOwn && item.text === normalized.text)
+					);
+					return mergeQuickChatMessages(withoutMatchingTemp, [normalized]);
+				});
+				if (!isOpenRef.current && !normalized.isOwn) {
+					setUnreadCount((count) => count + 1);
+				}
+			};
+
+			const history = await client.listChannelMessages(activeSession, '0', resolvedChannelId, undefined, undefined, MESSAGE_HISTORY_LIMIT);
+			if (cancelled) {
+				client.disconnect(false);
+				return;
+			}
+
+			const normalizedHistory = (history?.messages || [])
+				.map((item) => normalizeChannelMessage(item, currentUserId))
+				.filter((item): item is QuickChatMessage => item !== null);
+			setMessages(mergeQuickChatMessages([], normalizedHistory));
+			setSessionExpired(false);
+			setStatus('ready');
+
+			if (peerMeta.name === DEFAULT_PEER_NAME) {
+				client
+					.listChannelDetail(activeSession, resolvedChannelId)
+					.then((detail) => {
+						if (cancelled || !detail) return;
+						const resolvedMeta = extractPeerDisplay(detail, peerId);
+						if (resolvedMeta.name !== DEFAULT_PEER_NAME) {
+							setPeerName(resolvedMeta.name);
+						}
+						if (resolvedMeta.avatar) {
+							setPeerAvatar(resolvedMeta.avatar);
+						}
+					})
+					.catch(() => undefined);
+			}
+		};
+
+		bootstrap().catch((err: unknown) => {
+			if (cancelled) return;
+			client.disconnect(false);
+			if (clientRef.current === client) {
+				clientRef.current = null;
+			}
+			const message =
+				err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
+					? (err as { message: string }).message
+					: 'Could not connect to Mezon chat. Please try again.';
+			setError(message);
+			setStatus('error');
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [enabled, isOpen, peerId, authSessionKey, connectAttempt, disconnectClient]);
+
+	useEffect(() => {
+		return () => {
+			disconnectClient();
+		};
+	}, [disconnectClient]);
+
+	const sendMessage = useCallback(async (rawText: string): Promise<boolean> => {
+		const trimmed = rawText.trim();
+		const client = clientRef.current;
+		const activeSession = sessionRef.current;
+		const activeChannelId = channelIdRef.current;
+		if (!trimmed || !client || !activeSession || !activeChannelId || !client.isOpen()) {
+			return false;
+		}
+
+		const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+		const nowSeconds = Math.floor(Date.now() / 1000);
+		const optimistic: QuickChatMessage = {
+			id: tempId,
+			senderId: userIdRef.current || '',
+			senderName: 'You',
+			text: trimmed,
+			timestampSeconds: nowSeconds,
+			isOwn: true,
+			pending: true
+		};
+
+		setMessages((prev) => mergeQuickChatMessages(prev, [optimistic]));
+		setIsSending(true);
+		setError(null);
+
+		try {
+			const ack = await client.writeChatMessage(
+				activeSession,
+				'0',
+				activeChannelId,
+				ChannelStreamMode.STREAM_MODE_DM,
+				false,
+				{ t: trimmed },
+				[],
+				[],
+				[],
+				false,
+				false,
+				'',
+				0
+			);
+			const ackId = String(ack?.message_id || '').trim();
+			setMessages((prev) => {
+				const filtered = prev.filter((item) => item.id !== tempId);
+				if (!ackId) {
+					return mergeQuickChatMessages(filtered, [{ ...optimistic, pending: false }]);
+				}
+				return mergeQuickChatMessages(filtered, [
+					{
+						...optimistic,
+						id: ackId,
+						pending: false
+					}
+				]);
+			});
+			return true;
+		} catch {
+			setMessages((prev) => prev.filter((item) => item.id !== tempId));
+			setError('Failed to send message. Please try again.');
+			return false;
+		} finally {
+			setIsSending(false);
+		}
+	}, []);
+
+	const retry = useCallback(() => {
+		disconnectClient();
+		setConnectAttempt((n) => n + 1);
+	}, [disconnectClient]);
+
+	const clearUnread = useCallback(() => {
+		setUnreadCount(0);
+	}, []);
+
+	return {
+		status,
+		isAuthenticated: authState.isLoggedIn && !sessionExpired,
+		sessionExpired,
+		channelId,
+		peerName,
+		peerAvatar,
+		messages,
+		unreadCount,
+		error,
+		isSending,
+		sendMessage,
+		retry,
+		clearUnread
+	};
+}

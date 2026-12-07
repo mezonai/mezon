@@ -1,0 +1,411 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { ChannelMessage } from 'mezon-js';
+import type { ReactElement } from 'react';
+import TalkToUsWidget from './index';
+import {
+	buildQuickChatLoginUrl,
+	extractMessageText,
+	hasOpenChatQueryParam,
+	isDesktopQuickChatViewport,
+	mergeQuickChatMessages,
+	normalizeChannelMessage,
+	readPersistedQuickChatSession,
+	stripOpenChatQueryParam
+} from './quickChatHelpers';
+
+type TestInstance = {
+	type: unknown;
+	props: Record<string, unknown>;
+	children: Array<TestInstance | string>;
+	findByProps: (props: Record<string, unknown>) => TestInstance;
+	findAllByProps: (props: Record<string, unknown>) => TestInstance[];
+};
+
+type TestRenderer = {
+	toJSON: () => unknown;
+	root: TestInstance;
+	unmount: () => void;
+};
+
+const { act, create } = jest.requireActual<{
+	act: { (callback: () => Promise<void>): Promise<void>; (callback: () => void): void };
+	create: (element: ReactElement) => TestRenderer;
+}>('react-test-renderer');
+
+let mockLocation = { pathname: '/', search: '', hash: '' };
+const mockConnect = jest.fn(async () => undefined);
+const mockDisconnect = jest.fn();
+const mockIsOpen = jest.fn(() => true);
+const mockCreateChannelDesc = jest.fn();
+const mockJoinChat = jest.fn(async () => ({}));
+const mockListChannelMessages = jest.fn();
+const mockListChannelDetail = jest.fn(async () => null);
+const mockWriteChatMessage = jest.fn();
+let latestClientInstance: {
+	onchannelmessage?: (msg: ChannelMessage) => void;
+} | null = null;
+
+jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual: true });
+jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808' }));
+jest.mock('react-router-dom', () => ({
+	useLocation: () => mockLocation
+}));
+jest.mock(
+	'mezon-js',
+	() => ({
+		ChannelType: { CHANNEL_TYPE_DM: 3 },
+		ChannelStreamMode: { STREAM_MODE_DM: 4 },
+		safeJSONParse: (raw: string) => {
+			try {
+				return JSON.parse(raw);
+			} catch {
+				return { t: raw };
+			}
+		},
+		Client: jest.fn().mockImplementation(() => {
+			const instance = {
+				connect: mockConnect,
+				disconnect: mockDisconnect,
+				isOpen: mockIsOpen,
+				createChannelDesc: mockCreateChannelDesc,
+				joinChat: mockJoinChat,
+				listChannelMessages: mockListChannelMessages,
+				listChannelDetail: mockListChannelDetail,
+				writeChatMessage: mockWriteChatMessage,
+				onchannelmessage: undefined,
+				ondisconnect: undefined
+			};
+			latestClientInstance = instance;
+			return instance;
+		})
+	}),
+	{ virtual: true }
+);
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		fetchHealthyEndpoint: jest.fn(async () => ({ status: 200, payload: null })),
+		fetchSessionRefresh: jest.fn(async () => ({ status: 200, tokens: null })),
+		getSessionUserId: (session: { token?: string }) => {
+			if (!session?.token) return null;
+			try {
+				const payload = JSON.parse(Buffer.from(session.token.split('.')[1], 'base64').toString('utf8'));
+				return payload?.uid ? String(payload.uid) : null;
+			} catch {
+				return null;
+			}
+		},
+		isAllowedHost: () => true,
+		isAllowedWsUrl: () => true,
+		isJwtExpired: () => false,
+		isRefreshRefused: (status: number) => status === 401 || status === 403,
+		isSameSessionAccount: () => true,
+		persistSessionTokens: jest.fn(),
+		readStoredSession: () => null,
+		resolveSessionWsUrl: (session: { ws_url?: string }) => session.ws_url || 'dev-sock.nccsoft.vn',
+		withSessionRecoveryLock: <T,>(work: () => Promise<T>) => work()
+	}),
+	{ virtual: true }
+);
+
+function createFakeJwt(payload: Record<string, unknown>): string {
+	const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64');
+	const body = Buffer.from(JSON.stringify(payload)).toString('base64');
+	return `${header}.${body}.sig`;
+}
+
+function collectText(node: unknown): string {
+	if (typeof node === 'string' || typeof node === 'number') return String(node);
+	if (!node || typeof node !== 'object') return '';
+	if (Array.isArray(node)) return node.map(collectText).join(' ');
+	const typed = node as { children?: unknown[] };
+	return typed.children ? collectText(typed.children) : '';
+}
+
+let localStore: Map<string, string>;
+let assignMock: jest.Mock;
+let replaceStateMock: jest.Mock;
+
+function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') {
+	mockLocation = { pathname, search, hash };
+	assignMock = jest.fn();
+	replaceStateMock = jest.fn();
+	Object.defineProperty(globalThis, 'window', {
+		configurable: true,
+		writable: true,
+		value: {
+			innerWidth: width,
+			location: {
+				origin: 'https://mezon.ai',
+				pathname,
+				search,
+				hash,
+				assign: assignMock
+			},
+			history: {
+				state: null,
+				replaceState: replaceStateMock
+			},
+			addEventListener: jest.fn(),
+			removeEventListener: jest.fn(),
+			matchMedia: jest.fn().mockImplementation((query: string) => {
+				const match = /min-width:\s*(\d+)px/.exec(query);
+				const minWidth = match ? Number(match[1]) : 0;
+				return {
+					matches: width >= minWidth,
+					media: query,
+					addEventListener: jest.fn(),
+					removeEventListener: jest.fn(),
+					addListener: jest.fn(),
+					removeListener: jest.fn()
+				};
+			})
+		}
+	});
+}
+
+beforeEach(() => {
+	jest.clearAllMocks();
+	localStore = new Map();
+	latestClientInstance = null;
+	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		writable: true,
+		value: {
+			getItem: (key: string) => localStore.get(key) ?? null,
+			setItem: (key: string, value: string) => localStore.set(key, value),
+			removeItem: (key: string) => localStore.delete(key),
+			clear: () => localStore.clear()
+		}
+	});
+	mockCreateChannelDesc.mockResolvedValue({
+		channel_id: 'dm-100',
+		user_ids: ['1783755414765047808'],
+		display_names: ['Huy Support']
+	});
+	mockListChannelMessages.mockResolvedValue({
+		messages: [
+			{
+				id: 'msg-1',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Welcome to Mezon support!' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000001
+			}
+		]
+	});
+	mockWriteChatMessage.mockResolvedValue({ message_id: 'msg-2' });
+});
+
+describe('quickChatHelpers', () => {
+	it('evaluates desktop-only viewport threshold at 1024px', () => {
+		expect(isDesktopQuickChatViewport(360)).toBe(false);
+		expect(isDesktopQuickChatViewport(375)).toBe(false);
+		expect(isDesktopQuickChatViewport(390)).toBe(false);
+		expect(isDesktopQuickChatViewport(768)).toBe(false);
+		expect(isDesktopQuickChatViewport(1023)).toBe(false);
+		expect(isDesktopQuickChatViewport(1024)).toBe(true);
+		expect(isDesktopQuickChatViewport(1440)).toBe(true);
+	});
+
+	it('reads persisted Mezon auth state safely from persist:auth', () => {
+		const token = createFakeJwt({ uid: '2080990409206534144', exp: 9999999999 });
+		const store = new Map<string, string>();
+		const mockStorage = { getItem: (k: string) => store.get(k) ?? null };
+
+		expect(readPersistedQuickChatSession(mockStorage)).toEqual({ isLoggedIn: false, session: null, userId: null });
+
+		store.set('persist:auth', JSON.stringify({ isLogin: 'true', session: JSON.stringify({ token, ws_url: 'dev-sock.nccsoft.vn' }) }));
+		const restored = readPersistedQuickChatSession(mockStorage);
+		expect(restored.isLoggedIn).toBe(true);
+		expect(restored.userId).toBe('2080990409206534144');
+		expect(restored.session?.ws_url).toBe('dev-sock.nccsoft.vn');
+
+		store.set('persist:auth', '{bad-json');
+		expect(readPersistedQuickChatSession(mockStorage).isLoggedIn).toBe(false);
+	});
+
+	it('builds same-origin login redirect URLs preserving query and hash with openChat=1', () => {
+		expect(buildQuickChatLoginUrl('/', '', '', 'https://mezon.ai', 'https://mezon.ai')).toBe('/mezon?redirect=%2F%3FopenChat%3D1');
+		expect(buildQuickChatLoginUrl('/clans', '?sort=largest', '#list', 'https://mezon.ai', 'https://mezon.ai')).toBe(
+			'/mezon?redirect=%2Fclans%3Fsort%3Dlargest%26openChat%3D1%23list'
+		);
+		expect(buildQuickChatLoginUrl('/about', '', '', 'https://dev-mezon.nccsoft.vn', 'http://127.0.0.1:4200')).toBe(
+			'https://dev-mezon.nccsoft.vn/mezon?redirect=%2Fabout%3FopenChat%3D1'
+		);
+		expect(hasOpenChatQueryParam('?foo=1&openChat=1')).toBe(true);
+		expect(hasOpenChatQueryParam('?foo=1')).toBe(false);
+		expect(stripOpenChatQueryParam('/about', '?foo=1&openChat=1', '#team')).toBe('/about?foo=1#team');
+		expect(stripOpenChatQueryParam('/', '?openChat=1', '')).toBe('/');
+	});
+
+	it('extracts plain text safely and merges messages chronologically without duplicates', () => {
+		expect(extractMessageText(JSON.stringify({ t: '<img src=x onerror=alert(1)>' }))).toBe('<img src=x onerror=alert(1)>');
+		expect(extractMessageText('', 1)).toBe('[Attachment]');
+		expect(extractMessageText('', 0)).toBe('');
+
+		const m1 = normalizeChannelMessage(
+			{ id: '20', channel_id: 'ch-1', channel_label: '', code: 0, content: '{"t":"second"}', sender_id: 'peer', create_time_seconds: 200 },
+			'me'
+		);
+		const m2 = normalizeChannelMessage(
+			{ id: '10', channel_id: 'ch-1', channel_label: '', code: 0, content: '{"t":"first"}', sender_id: 'me', create_time_seconds: 100 },
+			'me'
+		);
+		const deleted = normalizeChannelMessage(
+			{ id: '30', channel_id: 'ch-1', channel_label: '', code: 2, content: '{"t":"gone"}', sender_id: 'me', create_time_seconds: 300 },
+			'me'
+		);
+
+		expect(deleted).toBeNull();
+		expect(m1).not.toBeNull();
+		expect(m2).not.toBeNull();
+		const merged = m1 && m2 ? mergeQuickChatMessages([m1], [m2, m1]) : [];
+		expect(merged.map((m) => m.id)).toEqual(['10', '20']);
+		expect(merged[0].isOwn).toBe(true);
+		expect(merged[1].isOwn).toBe(false);
+	});
+});
+
+describe('TalkToUsWidget', () => {
+	it.each([360, 375, 390, 768, 1023])('does not mount on viewport width %ipx', (width) => {
+		setupBrowserEnv(width);
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+		});
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
+	});
+
+	it('does not mount when peerId is empty', () => {
+		setupBrowserEnv(1440);
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="" />);
+		});
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
+	});
+
+	it('renders launcher on desktop, shows guest greeting, and redirects to /mezon with openChat=1', () => {
+		setupBrowserEnv(1440, '/about', '?ref=nav', '');
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+		});
+
+		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-panel' })).toHaveLength(0);
+
+		act(() => {
+			(launcher.props.onClick as () => void)();
+		});
+
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-guest-view' })).toHaveLength(1);
+		const loginBtn = renderer.root.findByProps({ 'data-testid': 'talk-to-us-login-btn' });
+		act(() => {
+			(loginBtn.props.onClick as () => void)();
+		});
+
+		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fabout%3Fref%3Dnav%26openChat%3D1');
+		expect(mockConnect).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('auto-opens via ?openChat=1, connects DM, sends message, and receives realtime reply when authenticated', async () => {
+		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(replaceStateMock).toHaveBeenCalledWith(null, '', '/');
+		expect(mockCreateChannelDesc).toHaveBeenCalledWith(expect.anything(), {
+			clan_id: '0',
+			type: 3,
+			channel_private: 1,
+			user_ids: ['1783755414765047808']
+		});
+		expect(mockJoinChat).toHaveBeenCalledWith(expect.anything(), '0', 'dm-100', 3, false);
+		expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+
+		const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+		const form = renderer.root.findByProps({ 'data-testid': 'talk-to-us-panel' }).findAllByProps({ type: 'submit' })[0];
+		expect(form).toBeTruthy();
+
+		act(() => {
+			(input.props.onChange as (e: { target: { value: string } }) => void)({
+				target: { value: 'Hello support <script>alert(1)</script>' }
+			});
+		});
+
+		await act(async () => {
+			const updatedInput = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(updatedInput.props.onKeyDown as (e: { key: string; shiftKey: boolean; preventDefault: () => void }) => void)({
+				key: 'Enter',
+				shiftKey: false,
+				preventDefault: jest.fn()
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockWriteChatMessage).toHaveBeenCalledWith(
+			expect.anything(),
+			'0',
+			'dm-100',
+			4,
+			false,
+			{ t: 'Hello support <script>alert(1)</script>' },
+			[],
+			[],
+			[],
+			false,
+			false,
+			'',
+			0
+		);
+		expect(collectText(renderer.toJSON())).toContain('Hello support <script>alert(1)</script>');
+
+		await act(async () => {
+			latestClientInstance?.onchannelmessage?.({
+				id: 'msg-3',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Reply from Huy' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000010
+			});
+		});
+
+		expect(collectText(renderer.toJSON())).toContain('Reply from Huy');
+		act(() => {
+			renderer.unmount();
+		});
+		expect(mockDisconnect).toHaveBeenCalledWith(false);
+	});
+});
