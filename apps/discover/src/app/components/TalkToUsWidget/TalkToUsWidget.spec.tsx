@@ -7,6 +7,7 @@ import {
 	clearPersistedQuickChatSession,
 	extractMessageText,
 	hasOpenChatQueryParam,
+	isMobileMenuViewport,
 	mergeQuickChatMessages,
 	normalizeChannelMessage,
 	readPersistedQuickChatSession,
@@ -275,14 +276,20 @@ beforeEach(() => {
 });
 
 describe('quickChatHelpers', () => {
-	it('evaluates popup login viewport threshold at 768px', () => {
+	it('evaluates header menu visibility threshold at 1024px and popup login threshold at 768px', () => {
+		expect(isMobileMenuViewport(360)).toBe(true);
+		expect(isMobileMenuViewport(375)).toBe(true);
+		expect(isMobileMenuViewport(768)).toBe(true);
+		expect(isMobileMenuViewport(1023)).toBe(true);
+		expect(isMobileMenuViewport(1024)).toBe(false);
+		expect(isMobileMenuViewport(1440)).toBe(false);
+
 		expect(shouldUsePopupQuickChatLogin(360)).toBe(false);
 		expect(shouldUsePopupQuickChatLogin(375)).toBe(false);
 		expect(shouldUsePopupQuickChatLogin(390)).toBe(false);
 		expect(shouldUsePopupQuickChatLogin(767)).toBe(false);
 		expect(shouldUsePopupQuickChatLogin(768)).toBe(true);
-		expect(shouldUsePopupQuickChatLogin(1024)).toBe(true);
-		expect(shouldUsePopupQuickChatLogin(1440)).toBe(true);
+		expect(shouldUsePopupQuickChatLogin(1023)).toBe(true);
 	});
 
 	it('reads persisted Mezon auth state safely from persist:auth', () => {
@@ -366,7 +373,7 @@ describe('quickChatHelpers', () => {
 });
 
 describe('TalkToUsWidget', () => {
-	it.each([360, 375, 390, 768, 1023, 1024, 1440])('mounts launcher and opens panel on viewport width %ipx', (width) => {
+	it.each([360, 375, 390, 768, 1023])('mounts launcher and opens panel when mobile menu is visible at %ipx', (width) => {
 		setupBrowserEnv(width);
 		let renderer!: TestRenderer;
 		act(() => {
@@ -381,6 +388,16 @@ describe('TalkToUsWidget', () => {
 		act(() => {
 			renderer.unmount();
 		});
+	});
+
+	it.each([1024, 1280, 1440])('does not mount when header Open Mezon / Login CTA is visible at %ipx', (width) => {
+		setupBrowserEnv(width);
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+		});
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
 	});
 
 	it('uses same-tab login redirect instead of window.open on mobile viewports and clears clan detail mobile CTA bar', () => {
@@ -409,7 +426,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('does not mount when peerId is empty', () => {
-		setupBrowserEnv(1440);
+		setupBrowserEnv(900);
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(<TalkToUsWidget peerId="" />);
@@ -419,7 +436,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('renders launcher on desktop, opens centered login popup, and connects DM after same-origin auth message', async () => {
-		setupBrowserEnv(1440, '/about', '?ref=nav', '');
+		setupBrowserEnv(900, '/about', '?ref=nav', '');
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
@@ -485,7 +502,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('falls back to same-tab redirect when popup window is blocked', () => {
-		setupBrowserEnv(1440, '/about', '?ref=nav', '');
+		setupBrowserEnv(900, '/about', '?ref=nav', '');
 		openMock.mockReturnValueOnce(null);
 
 		let renderer!: TestRenderer;
@@ -509,7 +526,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('auto-opens via ?openChat=1, connects DM, sends message, and receives realtime reply when authenticated', async () => {
-		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		setupBrowserEnv(900, '/', '?openChat=1', '');
 		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 		localStore.set(
 			'persist:auth',
@@ -605,7 +622,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('keeps input enabled and preserves focus while sending a message', async () => {
-		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		setupBrowserEnv(900, '/', '?openChat=1', '');
 		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 		localStore.set(
 			'persist:auth',
@@ -675,7 +692,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('continues receiving messages and unread counts after closing and reopening the panel', async () => {
-		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		setupBrowserEnv(900, '/', '?openChat=1', '');
 		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 		localStore.set(
 			'persist:auth',
@@ -743,7 +760,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('clears persisted dead session on refused refresh so re-login popup is not closed immediately', async () => {
-		setupBrowserEnv(1440, '/about', '?openChat=1', '');
+		setupBrowserEnv(900, '/about', '?openChat=1', '');
 		const expiredToken = createFakeJwt({ uid: '999', exp: 1 });
 		localStore.set(
 			'persist:auth',
@@ -792,7 +809,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('surfaces disconnect error on socket drop and reconnects on online event or retry', async () => {
-		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		setupBrowserEnv(900, '/', '?openChat=1', '');
 		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 		localStore.set(
 			'persist:auth',
@@ -846,7 +863,7 @@ describe('TalkToUsWidget', () => {
 	it('backs off before retrying socket handshake and falls back to JWT token when session_id stays rejected', async () => {
 		jest.useFakeTimers();
 		try {
-			setupBrowserEnv(1440, '/', '?openChat=1', '');
+			setupBrowserEnv(900, '/', '?openChat=1', '');
 			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 			localStore.set(
 				'persist:auth',
@@ -893,7 +910,7 @@ describe('TalkToUsWidget', () => {
 	it('keeps persisted auth intact when refresh fails transiently with 5xx instead of being refused', async () => {
 		jest.useFakeTimers();
 		try {
-			setupBrowserEnv(1440, '/about', '?openChat=1', '');
+			setupBrowserEnv(900, '/about', '?openChat=1', '');
 			const expiredToken = createFakeJwt({ uid: '999', exp: 1 });
 			localStore.set(
 				'persist:auth',
@@ -943,7 +960,7 @@ describe('TalkToUsWidget', () => {
 	it('keeps persisted auth intact when healthy endpoint returns 401 after non-refused refresh', async () => {
 		jest.useFakeTimers();
 		try {
-			setupBrowserEnv(1440, '/about', '?openChat=1', '');
+			setupBrowserEnv(900, '/about', '?openChat=1', '');
 			const validToken = createFakeJwt({ uid: '999', exp: 9999999999 });
 			localStore.set(
 				'persist:auth',
@@ -991,7 +1008,7 @@ describe('TalkToUsWidget', () => {
 	it('does not dial a new Client when closing the panel while connecting or after an error', async () => {
 		jest.useFakeTimers();
 		try {
-			setupBrowserEnv(1440, '/', '?openChat=1', '');
+			setupBrowserEnv(900, '/', '?openChat=1', '');
 			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 			localStore.set(
 				'persist:auth',
@@ -1077,7 +1094,7 @@ describe('TalkToUsWidget', () => {
 	});
 
 	it('renders localized attachment placeholder for attachment-only messages across locales', async () => {
-		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		setupBrowserEnv(900, '/', '?openChat=1', '');
 		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
 		localStore.set(
 			'persist:auth',

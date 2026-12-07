@@ -2,6 +2,7 @@ import { getSessionUserId } from '@mezon/transport';
 import type { ApiSession, ChannelMessage } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
 
+export const QUICK_CHAT_HEADER_MENU_BREAKPOINT = 1024;
 export const QUICK_CHAT_POPUP_MIN_WIDTH = 768;
 export const QUICK_CHAT_OPEN_PARAM = 'openChat';
 export const QUICK_CHAT_POPUP_PARAM = 'chatAuthPopup';
@@ -26,6 +27,10 @@ export interface QuickChatMessage {
 }
 
 const CHAT_MESSAGE_CODE_DELETE = 2;
+
+export function isMobileMenuViewport(width: number): boolean {
+	return Number.isFinite(width) && width < QUICK_CHAT_HEADER_MENU_BREAKPOINT;
+}
 
 export function shouldUsePopupQuickChatLogin(width: number): boolean {
 	return Number.isFinite(width) && width >= QUICK_CHAT_POPUP_MIN_WIDTH;
