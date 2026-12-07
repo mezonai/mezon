@@ -43,6 +43,7 @@ interface UserNotificationConnection {
 	reconnectInterval: number;
 	currentChannelId: string | undefined;
 	pingTimeout: NodeJS.Timeout | null;
+	reconnectTimeout: ReturnType<typeof setTimeout> | null;
 	previousAppId: number;
 	activeNotifications: Map<string, Notification>;
 	token: string;
@@ -62,6 +63,8 @@ export class MezonNotificationService {
 	private userStatuses: Map<string, string> = new Map();
 
 	private e2eeSenderPublicKeyResolver: ((senderId: string) => Promise<PublicKeyMaterial | undefined>) | null = null;
+
+	private connectionGeneration = 0;
 
 	public static instance: MezonNotificationService;
 
@@ -102,7 +105,12 @@ export class MezonNotificationService {
 	};
 
 	public connect = async (token: string, userId: string) => {
+		const generation = this.connectionGeneration;
 		const hasPermission = await this.checkNotificationPermission();
+
+		if (generation !== this.connectionGeneration) {
+			return;
+		}
 
 		if (!hasPermission) {
 			return;
@@ -135,6 +143,7 @@ export class MezonNotificationService {
 			reconnectInterval: DEFAULT_RECONNECT_INTERVAL,
 			currentChannelId: undefined,
 			pingTimeout: null,
+			reconnectTimeout: null,
 			previousAppId: 0,
 			activeNotifications: new Map(),
 			token
@@ -200,11 +209,13 @@ export class MezonNotificationService {
 	};
 
 	public disconnect = (userId: string) => {
+		this.connectionGeneration++;
 		this.closeUserConnection(userId);
 		this.userConnections.delete(userId);
 	};
 
 	public disconnectAll = () => {
+		this.connectionGeneration++;
 		for (const [userId] of this.userConnections) {
 			this.closeUserConnection(userId);
 		}
@@ -353,7 +364,7 @@ export class MezonNotificationService {
 				try {
 					const parsed = new URL(link);
 					if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-						window.location.href = link;
+						window.location.href = `${window.location.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
 					}
 				} catch {
 					// ignore invalid URL
@@ -386,6 +397,10 @@ export class MezonNotificationService {
 			clearTimeout(connection.pingTimeout);
 			connection.pingTimeout = null;
 		}
+		if (connection.reconnectTimeout) {
+			clearTimeout(connection.reconnectTimeout);
+			connection.reconnectTimeout = null;
+		}
 
 		// Close all active notifications for this user
 		connection.activeNotifications.forEach((notification) => notification.close());
@@ -404,7 +419,14 @@ export class MezonNotificationService {
 
 	private reconnect = (connection: UserNotificationConnection) => {
 		if (connection.reconnectAttempts < this.maxReconnectAttempts) {
-			setTimeout(() => {
+			if (connection.reconnectTimeout) {
+				clearTimeout(connection.reconnectTimeout);
+			}
+			connection.reconnectTimeout = setTimeout(() => {
+				connection.reconnectTimeout = null;
+				if (this.userConnections.get(connection.userId) !== connection) {
+					return;
+				}
 				connection.reconnectAttempts++;
 				this.connect(connection.token, connection.userId);
 			}, connection.reconnectInterval);
