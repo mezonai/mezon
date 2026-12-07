@@ -5,10 +5,12 @@ import { useLocation } from 'react-router-dom';
 import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../../constants/constants';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
+	QUICK_CHAT_HEADER_MENU_BREAKPOINT,
 	buildCenteredPopupFeatures,
 	buildQuickChatLoginUrl,
 	formatQuickChatTime,
 	hasOpenChatQueryParam,
+	isMobileMenuViewport,
 	shouldUsePopupQuickChatLogin,
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
@@ -16,6 +18,37 @@ import { useQuickChatSession } from './useQuickChatSession';
 
 interface TalkToUsWidgetProps {
 	peerId?: string;
+}
+
+function useIsMobileMenuViewport(): boolean {
+	const [isMobileMenu, setIsMobileMenu] = useState<boolean>(() => {
+		if (typeof window === 'undefined') return false;
+		if (typeof window.matchMedia === 'function') {
+			return !window.matchMedia(`(min-width: ${QUICK_CHAT_HEADER_MENU_BREAKPOINT}px)`).matches;
+		}
+		return isMobileMenuViewport(window.innerWidth);
+	});
+
+	useEffect(() => {
+		if (typeof window === 'undefined') return;
+		if (typeof window.matchMedia === 'function') {
+			const mediaQuery = window.matchMedia(`(min-width: ${QUICK_CHAT_HEADER_MENU_BREAKPOINT}px)`);
+			const update = () => setIsMobileMenu(!mediaQuery.matches);
+			update();
+			if (typeof mediaQuery.addEventListener === 'function') {
+				mediaQuery.addEventListener('change', update);
+				return () => mediaQuery.removeEventListener('change', update);
+			}
+			mediaQuery.addListener(update);
+			return () => mediaQuery.removeListener(update);
+		}
+		const handleResize = () => setIsMobileMenu(isMobileMenuViewport(window.innerWidth));
+		handleResize();
+		window.addEventListener('resize', handleResize);
+		return () => window.removeEventListener('resize', handleResize);
+	}, []);
+
+	return isMobileMenu;
 }
 
 const ChatBubbleIcon = () => (
@@ -112,9 +145,10 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	});
 
 	useEffect(() => {
-		if (!hasOpenChatQueryParam(location.search)) return;
+		const currentSearch = typeof window !== 'undefined' ? window.location.search : location.search;
+		if (!hasOpenChatQueryParam(currentSearch)) return;
 		setIsOpen(true);
-		const cleanedUrl = stripOpenChatQueryParam(location.pathname, location.search, location.hash);
+		const cleanedUrl = stripOpenChatQueryParam(location.pathname, currentSearch, location.hash);
 		if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
 			window.history.replaceState(window.history.state, '', cleanedUrl);
 		}
@@ -296,8 +330,8 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	return (
 		<div
-			className={`fixed right-3 sm:right-6 z-[60] flex flex-col items-end font-sans ${
-				isClanDetailPage ? 'bottom-[84px] lg:bottom-6' : 'bottom-4 sm:bottom-6'
+			className={`lg:hidden fixed right-3 sm:right-6 z-[60] flex flex-col items-end font-sans ${
+				isClanDetailPage ? 'bottom-[84px]' : 'bottom-4 sm:bottom-6'
 			}`}
 			data-testid="talk-to-us-widget"
 		>
@@ -307,9 +341,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 					aria-label={t('talkToUs.panelAriaLabel')}
 					data-testid="talk-to-us-panel"
 					className={`mb-3 w-[calc(100vw-24px)] max-w-[370px] sm:w-[370px] h-[460px] sm:h-[520px] ${
-						isClanDetailPage
-							? 'max-h-[calc(100vh-168px)] lg:max-h-[calc(100vh-116px)]'
-							: 'max-h-[calc(100vh-100px)] sm:max-h-[calc(100vh-116px)]'
+						isClanDetailPage ? 'max-h-[calc(100vh-168px)]' : 'max-h-[calc(100vh-100px)] sm:max-h-[calc(100vh-116px)]'
 					} bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden`}
 				>
 					<div className="bg-gradient-to-r from-[#8960e0] to-[#6E4A9E] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
@@ -519,9 +551,10 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 });
 
 const TalkToUsWidget = memo(({ peerId = SUPPORT_PEER_ID }: TalkToUsWidgetProps) => {
+	const isMobileMenu = useIsMobileMenuViewport();
 	const normalizedPeerId = (peerId || '').trim();
 
-	if (!normalizedPeerId) {
+	if (!isMobileMenu || !normalizedPeerId) {
 		return null;
 	}
 
