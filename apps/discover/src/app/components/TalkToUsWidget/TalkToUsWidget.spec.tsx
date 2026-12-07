@@ -7,10 +7,10 @@ import {
 	clearPersistedQuickChatSession,
 	extractMessageText,
 	hasOpenChatQueryParam,
-	isDesktopQuickChatViewport,
 	mergeQuickChatMessages,
 	normalizeChannelMessage,
 	readPersistedQuickChatSession,
+	shouldUsePopupQuickChatLogin,
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
 
@@ -275,14 +275,14 @@ beforeEach(() => {
 });
 
 describe('quickChatHelpers', () => {
-	it('evaluates desktop-only viewport threshold at 1024px', () => {
-		expect(isDesktopQuickChatViewport(360)).toBe(false);
-		expect(isDesktopQuickChatViewport(375)).toBe(false);
-		expect(isDesktopQuickChatViewport(390)).toBe(false);
-		expect(isDesktopQuickChatViewport(768)).toBe(false);
-		expect(isDesktopQuickChatViewport(1023)).toBe(false);
-		expect(isDesktopQuickChatViewport(1024)).toBe(true);
-		expect(isDesktopQuickChatViewport(1440)).toBe(true);
+	it('evaluates popup login viewport threshold at 768px', () => {
+		expect(shouldUsePopupQuickChatLogin(360)).toBe(false);
+		expect(shouldUsePopupQuickChatLogin(375)).toBe(false);
+		expect(shouldUsePopupQuickChatLogin(390)).toBe(false);
+		expect(shouldUsePopupQuickChatLogin(767)).toBe(false);
+		expect(shouldUsePopupQuickChatLogin(768)).toBe(true);
+		expect(shouldUsePopupQuickChatLogin(1024)).toBe(true);
+		expect(shouldUsePopupQuickChatLogin(1440)).toBe(true);
 	});
 
 	it('reads persisted Mezon auth state safely from persist:auth', () => {
@@ -366,14 +366,46 @@ describe('quickChatHelpers', () => {
 });
 
 describe('TalkToUsWidget', () => {
-	it.each([360, 375, 390, 768, 1023])('does not mount on viewport width %ipx', (width) => {
+	it.each([360, 375, 390, 768, 1023, 1024, 1440])('mounts launcher and opens panel on viewport width %ipx', (width) => {
 		setupBrowserEnv(width);
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
 		});
-		expect(renderer.toJSON()).toBeNull();
-		renderer.unmount();
+		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
+		expect(launcher).toBeTruthy();
+		act(() => {
+			(launcher.props.onClick as () => void)();
+		});
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-panel' })).toHaveLength(1);
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('uses same-tab login redirect instead of window.open on mobile viewports and clears clan detail mobile CTA bar', () => {
+		setupBrowserEnv(375, '/clans/12345', '?ref=mobile', '');
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+		});
+		const wrapper = renderer.root.findByProps({ 'data-testid': 'talk-to-us-widget' });
+		expect(String(wrapper.props.className)).toContain('bottom-[84px]');
+
+		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
+		act(() => {
+			(launcher.props.onClick as () => void)();
+		});
+		const loginBtn = renderer.root.findByProps({ 'data-testid': 'talk-to-us-login-btn' });
+		act(() => {
+			(loginBtn.props.onClick as () => void)();
+		});
+
+		expect(openMock).not.toHaveBeenCalled();
+		expect(assignMock).toHaveBeenCalledWith('/mezon?redirect=%2Fclans%2F12345%3Fref%3Dmobile%26openChat%3D1');
+		act(() => {
+			renderer.unmount();
+		});
 	});
 
 	it('does not mount when peerId is empty', () => {

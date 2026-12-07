@@ -2,7 +2,7 @@ import { getSessionUserId } from '@mezon/transport';
 import type { ApiSession, ChannelMessage } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
 
-export const QUICK_CHAT_MIN_DESKTOP_WIDTH = 1024;
+export const QUICK_CHAT_POPUP_MIN_WIDTH = 768;
 export const QUICK_CHAT_OPEN_PARAM = 'openChat';
 export const QUICK_CHAT_POPUP_PARAM = 'chatAuthPopup';
 export const QUICK_CHAT_AUTH_STORAGE_KEY = 'persist:auth';
@@ -27,8 +27,8 @@ export interface QuickChatMessage {
 
 const CHAT_MESSAGE_CODE_DELETE = 2;
 
-export function isDesktopQuickChatViewport(width: number): boolean {
-	return Number.isFinite(width) && width >= QUICK_CHAT_MIN_DESKTOP_WIDTH;
+export function shouldUsePopupQuickChatLogin(width: number): boolean {
+	return Number.isFinite(width) && width >= QUICK_CHAT_POPUP_MIN_WIDTH;
 }
 
 export function readPersistedQuickChatSession(storage?: Pick<Storage, 'getItem'> | null): QuickChatAuthState {
