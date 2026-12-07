@@ -1,5 +1,5 @@
-import { getStore, handleTopicNotification, selectDirectMessageEntities, selectMessageIsLoading, useAppDispatch } from '@mezon/store';
-import { WINDOW_EVENTS } from '@mezon/transport';
+import { appActions, getStore, handleTopicNotification, selectDirectMessageEntities, selectMessageIsLoading, useAppDispatch } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { useCallback, useEffect } from 'react';
 import { useCustomNavigate } from '../../chat/hooks/useCustomNavigate';
 
@@ -61,6 +61,9 @@ export const useMezonNavigateEvent = () => {
 
 	const handleNavigation = useCallback(
 		async (url: string, msg?: TopicNotificationMessage) => {
+			dispatch(appActions.setIsShowSettingFooterStatus(false));
+			window.dispatchEvent(new Event(CLOSE_CLAN_SETTINGS_EVENT));
+
 			const dmUrlPattern = /^\/chat\/direct\/message\/([^/]+)\/(\d+)$/;
 			const dmMatch = url.match(dmUrlPattern);
 
