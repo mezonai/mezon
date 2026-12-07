@@ -51,6 +51,11 @@ export interface UseQuickChatSessionResult {
 
 const MESSAGE_HISTORY_LIMIT = 30;
 const CHAT_MESSAGE_CODE_DELETE = 2;
+const SOCKET_RETRY_DELAY_MS = 1100;
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function getGatewayConfig() {
 	const host = (process.env.NX_CHAT_APP_API_GW_HOST || '').trim() || 'gw.mezon.ai';
@@ -312,8 +317,10 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				}
 			}
 
-			const connectWithSession = async (candidate: ApiSession): Promise<void> => {
-				const credential = candidate.session_id?.trim() || candidate.token?.trim() || '';
+			const connectWithSession = async (candidate: ApiSession, useToken = false): Promise<void> => {
+				const credential = useToken
+					? candidate.token?.trim() || candidate.session_id?.trim() || ''
+					: candidate.session_id?.trim() || candidate.token?.trim() || '';
 				if (!credential) {
 					throw new Error('Missing session credential');
 				}
@@ -322,24 +329,33 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			};
 
 			try {
-				await connectWithSession(activeSession);
+				await connectWithSession(activeSession, false);
 			} catch {
 				if (cancelled) return;
-				const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
+				await sleep(SOCKET_RETRY_DELAY_MS);
 				if (cancelled) return;
-				if (retryRefresh.refused) {
-					expireSession();
-					return;
+				try {
+					await connectWithSession(activeSession, false);
+				} catch {
+					if (cancelled) return;
+					const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
+					if (cancelled) return;
+					if (retryRefresh.refused) {
+						expireSession();
+						return;
+					}
+					activeSession = retryRefresh.session;
+					const healthy = await resolveHealthySession(activeSession);
+					if (cancelled) return;
+					if (healthy.rejected) {
+						expireSession();
+						return;
+					}
+					activeSession = healthy.session;
+					await sleep(SOCKET_RETRY_DELAY_MS);
+					if (cancelled) return;
+					await connectWithSession(activeSession, true);
 				}
-				activeSession = retryRefresh.session;
-				const healthy = await resolveHealthySession(activeSession);
-				if (cancelled) return;
-				if (healthy.rejected) {
-					expireSession();
-					return;
-				}
-				activeSession = healthy.session;
-				await connectWithSession(activeSession);
 			}
 
 			if (cancelled) {

@@ -776,6 +776,53 @@ describe('TalkToUsWidget', () => {
 		});
 	});
 
+	it('backs off before retrying socket handshake and falls back to JWT token when session_id stays rejected', async () => {
+		jest.useFakeTimers();
+		try {
+			setupBrowserEnv(1440, '/', '?openChat=1', '');
+			const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: 'rejected-sid',
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+			mockConnect
+				.mockRejectedValueOnce(new Error('HTTP Authentication failed'))
+				.mockRejectedValueOnce(new Error('HTTP Authentication failed'))
+				.mockResolvedValueOnce(undefined);
+
+			let renderer!: TestRenderer;
+			await act(async () => {
+				renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+				await Promise.resolve();
+			});
+
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(1100);
+			});
+
+			expect(mockConnect).toHaveBeenNthCalledWith(1, 'rejected-sid', 'dev-sock.nccsoft.vn', true);
+			expect(mockConnect).toHaveBeenNthCalledWith(2, 'rejected-sid', 'dev-sock.nccsoft.vn', true);
+			expect(mockConnect).toHaveBeenNthCalledWith(3, token, 'dev-sock.nccsoft.vn', true);
+			expect(collectText(renderer.toJSON())).toContain('Online');
+			act(() => {
+				renderer.unmount();
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
 	it('clears persisted session helper safely', () => {
 		const store = new Map<string, string>();
 		const mockStorage = {
