@@ -20,6 +20,10 @@ import { voiceActions } from '../voice/voice.slice';
 import { walletActions } from '../wallet/wallet.slice';
 
 export const AUTH_FEATURE_KEY = 'auth';
+export const LOGOUT_REVOKE_TIMEOUT_MS = 3000;
+let logoutRevokeInFlight: Promise<void> | null = null;
+const hasRevocableToken = (session: ApiSession | null | undefined): session is ApiSession =>
+	Boolean(session?.token?.trim() || session?.refresh_token?.trim());
 
 export interface AuthState {
 	loadingStatus: LoadingStatus;
@@ -239,35 +243,68 @@ export const authenticatePhoneSMSOTPRequest = createAsyncThunk(
 	}
 );
 
-export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platform }: { device_id?: string; platform?: string }, thunkAPI) => {
-	const mezon = getMezonCtx(thunkAPI);
-	const sessionState = selectOthersSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
-	const streamState = getVideoStreamState(thunkAPI.getState() as unknown as { [VIDEO_STREAM_FEATURE_KEY]: StreamState });
-	if (streamState?.isJoin && streamState.streamInfo) {
-		thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
+export const logOut = createAsyncThunk(
+	'auth/logOut',
+	async ({ device_id, platform, skipServerRevoke }: { device_id?: string; platform?: string; skipServerRevoke?: boolean }, thunkAPI) => {
+		const mezon = getMezonCtx(thunkAPI);
+		const sessionState = selectOthersSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
+		const streamState = getVideoStreamState(thunkAPI.getState() as unknown as { [VIDEO_STREAM_FEATURE_KEY]: StreamState });
+		const reduxSession = selectSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
+		const refSession = mezon?.sessionRef?.current;
+		const sessionToRevoke: ApiSession | null = hasRevocableToken(refSession) ? refSession : hasRevocableToken(reduxSession) ? reduxSession : null;
+		if (!skipServerRevoke && sessionToRevoke && mezon?.revokeSession) {
+			if (!logoutRevokeInFlight) {
+				let timeoutId: ReturnType<typeof setTimeout> | undefined;
+				const timeoutPromise = new Promise<void>((resolve) => {
+					timeoutId = setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS);
+				});
+				let revokePromise: Promise<void>;
+				try {
+					revokePromise = mezon.revokeSession(sessionToRevoke, device_id, platform).catch((error) => {
+						console.error('error: ', error);
+					});
+				} catch (error) {
+					console.error('error: ', error);
+					revokePromise = Promise.resolve();
+				}
+				const pending = Promise.race([revokePromise, timeoutPromise]).finally(() => {
+					if (timeoutId !== undefined) {
+						clearTimeout(timeoutId);
+					}
+					if (logoutRevokeInFlight === pending) {
+						logoutRevokeInFlight = null;
+					}
+				});
+				logoutRevokeInFlight = pending;
+			}
+			await logoutRevokeInFlight;
+		}
+		if (streamState?.isJoin && streamState.streamInfo) {
+			thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
+		}
+		thunkAPI.dispatch(liveStreamActions.requestStop('user'));
+		thunkAPI.dispatch(authActions.setLogout());
+		publishSessionUpdate(null, 'logout');
+		thunkAPI.dispatch(walletActions.setLogout());
+		thunkAPI.dispatch(listChannelsByUserActions.removeAll());
+		thunkAPI.dispatch(cdnSignatureActions.removeAll());
+		thunkAPI.dispatch(voiceActions.resetVoiceControl());
+		thunkAPI.dispatch(videoStreamActions.resetPlayback());
+		thunkAPI.dispatch(fcmActions.clearGotifyToken());
+		clearApiCallTracker();
+		void clearPendingUploads().catch(() => undefined);
+		const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
+		if (sessionState) {
+			restoreKey.push('mezon_session');
+		}
+		restoreLocalStorage(restoreKey);
+		try {
+			await mezon?.logOutMezon?.(device_id, platform, !sessionState);
+		} catch (error) {
+			console.error('error: ', error);
+		}
 	}
-	thunkAPI.dispatch(liveStreamActions.requestStop('user'));
-	thunkAPI.dispatch(authActions.setLogout());
-	publishSessionUpdate(null, 'logout');
-	thunkAPI.dispatch(walletActions.setLogout());
-	thunkAPI.dispatch(listChannelsByUserActions.removeAll());
-	thunkAPI.dispatch(cdnSignatureActions.removeAll());
-	thunkAPI.dispatch(voiceActions.resetVoiceControl());
-	thunkAPI.dispatch(videoStreamActions.resetPlayback());
-	thunkAPI.dispatch(fcmActions.clearGotifyToken());
-	clearApiCallTracker();
-	void clearPendingUploads().catch(() => undefined);
-	const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
-	if (sessionState) {
-		restoreKey.push('mezon_session');
-	}
-	restoreLocalStorage(restoreKey);
-	try {
-		await mezon?.logOutMezon?.(device_id, platform, !sessionState);
-	} catch (error) {
-		console.error('error: ', error);
-	}
-});
+);
 
 export const createQRLogin = createAsyncThunk('auth/getQRCode', async (_, thunkAPI) => {
 	const mezon = getMezonCtx(thunkAPI);

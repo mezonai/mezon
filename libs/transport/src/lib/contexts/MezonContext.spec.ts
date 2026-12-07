@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { SessionLogoutRequest } from 'mezon-js-protobuf';
+import React from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
 	DEFAULT_WS_URL,
+	MezonContext,
+	MezonContextProvider,
 	SESSION_STORAGE_KEY,
 	extractAndSaveConfig,
 	isAllowedHost,
 	isAllowedWsUrl,
 	resolveConnectWsUrl,
-	resolveSessionWsUrl
+	resolveSessionWsUrl,
+	type MezonContextValue
 } from './MezonContext';
 
-jest.mock('mezon-js-protobuf', () => ({}));
 jest.mock('mezon-js', () => ({}));
 jest.mock('mmn-client-js', () => ({}));
 
@@ -99,5 +104,187 @@ describe('MezonContext ws_url and host allowlist', () => {
 		const saved = extractAndSaveConfig({ api_url: 'https://dev-mezon.nccsoft.vn:7350', ws_url: 'evil.example:4433' } as never);
 		expect(saved?.wsUrl).toBe(DEFAULT_WS_URL);
 		expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY) as string).ws_url).toBe(DEFAULT_WS_URL);
+	});
+});
+
+const makeJwt = (expSeconds: number): string => {
+	const payload = Buffer.from(JSON.stringify({ exp: expSeconds })).toString('base64url');
+	return `header.${payload}.sig`;
+};
+
+describe('MezonContext revokeSession', () => {
+	const originalFetch = globalThis.fetch;
+	let renderer: ReactTestRenderer | null = null;
+	let ctx: MezonContextValue | null = null;
+
+	const mountContext = () => {
+		const Capture = () => {
+			ctx = React.useContext(MezonContext);
+			return null;
+		};
+		act(() => {
+			renderer = create(
+				React.createElement(
+					MezonContextProvider,
+					{ mezon: { host: 'gw.mezon.ai', port: '443', key: 'key', ssl: true } },
+					React.createElement(Capture)
+				)
+			);
+		});
+		return ctx as MezonContextValue;
+	};
+
+	beforeEach(() => {
+		globalThis.fetch = jest.fn() as unknown as typeof fetch;
+		ctx = null;
+	});
+
+	afterEach(() => {
+		if (renderer) {
+			act(() => {
+				renderer?.unmount();
+			});
+			renderer = null;
+		}
+		globalThis.fetch = originalFetch;
+		jest.restoreAllMocks();
+	});
+
+	it('sends empty token with refresh_token over open socket when JWT is expired', async () => {
+		const context = mountContext();
+		const mockSessionLogout = jest.fn().mockResolvedValue(true);
+		context.clientRef.current = {
+			isOpen: () => true,
+			sessionLogout: mockSessionLogout
+		} as never;
+		const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 300);
+		const session = {
+			token: expiredToken,
+			refresh_token: 'rt-1',
+			session_id: 'sid-123',
+			api_url: 'https://api.mezon.ai'
+		};
+
+		await context.revokeSession(session, 'dev-1', 'web');
+
+		expect(mockSessionLogout).toHaveBeenCalledTimes(1);
+		expect(mockSessionLogout).toHaveBeenCalledWith(session, '', 'rt-1', 'dev-1', 'web');
+		expect(globalThis.fetch).not.toHaveBeenCalled();
+	});
+
+	it('sends fresh JWT with refresh_token over open socket', async () => {
+		const context = mountContext();
+		const mockSessionLogout = jest.fn().mockResolvedValue(true);
+		context.clientRef.current = {
+			isOpen: () => true,
+			sessionLogout: mockSessionLogout
+		} as never;
+		const freshToken = makeJwt(Math.floor(Date.now() / 1000) + 600);
+		const session = {
+			token: freshToken,
+			refresh_token: 'rt-1',
+			session_id: 'sid-123',
+			api_url: 'https://api.mezon.ai'
+		};
+
+		await context.revokeSession(session, 'dev-1', 'web');
+
+		expect(mockSessionLogout).toHaveBeenCalledTimes(1);
+		expect(mockSessionLogout).toHaveBeenCalledWith(session, freshToken, 'rt-1', 'dev-1', 'web');
+		expect(globalThis.fetch).not.toHaveBeenCalled();
+	});
+
+	it('does not send any request when both token and refresh_token are empty or JWT is expired with empty refresh_token', async () => {
+		const context = mountContext();
+		const mockSessionLogout = jest.fn().mockResolvedValue(true);
+		context.clientRef.current = {
+			isOpen: () => true,
+			sessionLogout: mockSessionLogout
+		} as never;
+		const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 300);
+
+		await context.revokeSession({ token: '', refresh_token: '', session_id: 'sid-123', api_url: 'https://api.mezon.ai' }, 'dev-1', 'web');
+		await context.revokeSession(
+			{ token: expiredToken, refresh_token: '', session_id: 'sid-123', api_url: 'https://api.mezon.ai' },
+			'dev-1',
+			'web'
+		);
+
+		expect(mockSessionLogout).not.toHaveBeenCalled();
+		expect(globalThis.fetch).not.toHaveBeenCalled();
+	});
+
+	it('falls back to HTTP fetchSessionLogout with session_id bearer when socket is closed', async () => {
+		const context = mountContext();
+		const mockSessionLogout = jest.fn().mockResolvedValue(true);
+		context.clientRef.current = {
+			isOpen: () => false,
+			sessionLogout: mockSessionLogout
+		} as never;
+		const fetchMock = jest.mocked(globalThis.fetch);
+		fetchMock.mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+		const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 300);
+		const session = {
+			token: expiredToken,
+			refresh_token: 'rt-1',
+			session_id: 'sid-123',
+			api_url: 'https://api.mezon.ai'
+		};
+
+		await context.revokeSession(session, 'dev-1', 'web');
+
+		expect(mockSessionLogout).not.toHaveBeenCalled();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('https://api.mezon.ai/mezon.api.Mezon/SessionLogout');
+		expect(init?.headers).toEqual({
+			Authorization: 'Bearer sid-123',
+			'Content-Type': 'application/proto',
+			Accept: 'application/proto'
+		});
+		expect(SessionLogoutRequest.decode(init?.body as Uint8Array)).toMatchObject({
+			token: '',
+			refresh_token: 'rt-1',
+			device_id: 'dev-1',
+			platform: 'web'
+		});
+	});
+
+	it('falls through to HTTP fetchSessionLogout when socket sessionLogout rejects', async () => {
+		const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		const context = mountContext();
+		const mockSessionLogout = jest.fn().mockRejectedValueOnce(new Error('Socket connection has not been established yet.'));
+		context.clientRef.current = {
+			isOpen: () => true,
+			sessionLogout: mockSessionLogout
+		} as never;
+		const fetchMock = jest.mocked(globalThis.fetch);
+		fetchMock.mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+		const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 300);
+		const session = {
+			token: expiredToken,
+			refresh_token: 'rt-1',
+			session_id: 'sid-123',
+			api_url: 'https://api.mezon.ai'
+		};
+
+		await context.revokeSession(session, 'dev-1', 'web');
+
+		expect(mockSessionLogout).toHaveBeenCalledTimes(1);
+		expect(consoleErrorSpy).toHaveBeenCalled();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('https://api.mezon.ai/mezon.api.Mezon/SessionLogout');
+		expect(init?.headers).toEqual({
+			Authorization: 'Bearer sid-123',
+			'Content-Type': 'application/proto',
+			Accept: 'application/proto'
+		});
+		expect(SessionLogoutRequest.decode(init?.body as Uint8Array)).toMatchObject({
+			token: '',
+			refresh_token: 'rt-1',
+			device_id: 'dev-1',
+			platform: 'web'
+		});
 	});
 });
