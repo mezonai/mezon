@@ -1026,6 +1026,12 @@ export const clansSlice = createSlice({
 					changes: { frame: request.frame }
 				});
 			}
+			if (request.direct_voice_access !== undefined) {
+				clansAdapter.updateOne(state, {
+					id: clan_id,
+					changes: { direct_voice_access: request.direct_voice_access }
+				});
+			}
 		});
 		builder.addCase(transferClan.fulfilled, (state: ClansState, action) => {
 			if (!action.payload) return;

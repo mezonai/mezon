@@ -57,9 +57,10 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	const t = isSticker ? tSticker : tEmoji;
 	const rawSource = isSticker ? (graphic as ClanSticker)?.source : (graphic as ClanEmoji)?.src;
 	const graphicSource = isSticker && !rawSource && graphic?.id ? getSrcSticker(graphic.id) : rawSource;
+	const originalShortName = graphic ? (isSticker ? (graphic.shortname ?? '') : (graphic.shortname?.slice(1, -1) ?? '')) : '';
 	const [editingGraphic, setEditingGraphic] = useState<EditingGraphic>({
 		fileName: graphicSource?.split('/').pop() ?? null,
-		shortname: graphic?.shortname ?? '',
+		shortname: originalShortName,
 		source: graphicSource ?? ''
 	});
 	const [openModal, setOpenModal] = useState(false);
@@ -136,7 +137,7 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	};
 
 	const onSaveChange = async () => {
-		if (graphic && graphic.id && graphic.shortname !== editingGraphic.shortname) {
+		if (graphic && graphic.id && originalShortName !== editingGraphic.shortname) {
 			const updateData: MezonUpdateClanEmojiByIdBody = {
 				source: graphicSource || '0',
 				shortname: isSticker ? editingGraphic.shortname || '' : `:${editingGraphic.shortname}:`,
@@ -228,14 +229,15 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 
 	const handleOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.key === 'Enter' && !validateSaveChange) {
-			handleCreateSticker();
+			event.preventDefault();
+			void onSaveChange();
 		}
 	};
 
 	const validateSaveChange = useMemo(() => {
 		const isValidLength = (editingGraphic?.shortname?.length ?? 0) >= 3 && (editingGraphic?.shortname?.length ?? 0) <= 64;
-		return !(editingGraphic.fileName && editingGraphic.shortname && editingGraphic.shortname !== graphic?.shortname && isValidLength);
-	}, [editingGraphic.fileName, editingGraphic.shortname, graphic?.shortname]);
+		return !(editingGraphic.fileName && editingGraphic.shortname && editingGraphic.shortname !== originalShortName && isValidLength);
+	}, [editingGraphic.fileName, editingGraphic.shortname, originalShortName]);
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, handleCloseModal);
@@ -411,7 +413,7 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 						</Button>
 						<ButtonLoading
 							className="px-2 py-1 h-9 min-w-fit btn-primary btn-primary-hover rounded-lg"
-							label={isSticker ? tStickerNs('btn.upload') : tEmojiNs('button.upload')}
+							label={isSticker ? tStickerNs('btn.upload') : graphic ? tEmojiNs('header.save') : tEmojiNs('button.upload')}
 							disabled={validateSaveChange}
 							onClick={onSaveChange}
 						/>
