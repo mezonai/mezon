@@ -97,6 +97,7 @@
 		"copyUserId": "Копіювати ID користувача",
 		"userProPlan": {
 			"enable": "Увімкнути план User Pro",
+			"active": "Ваша підписка Pro активна.",
 			"confirmTitle": "Підтвердити придбання плану User Pro",
 			"confirmMessage": "Увімкнути план User Pro за {{price}} токенів на рік?",
 			"confirmButton": "Підтвердити придбання",
