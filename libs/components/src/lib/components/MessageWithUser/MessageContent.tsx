@@ -1,7 +1,6 @@
 import {
 	badgeService,
 	EventName,
-	selectActiveMessageTranslation,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectMemberClanByUserId,
@@ -47,18 +46,21 @@ type IMessageContentProps = {
 	isEphemeral?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
 	quickReaction?: React.ReactNode;
+	activeTranslatedText?: string;
+	activeTranslatedContent?: IExtendedMessage;
 };
 
 const MessageContent = ({
 	message,
 	mode,
 	isSearchMessage,
-	isPreview,
 	isInTopic,
 	isEphemeral,
 	isSending,
 	onContextMenu,
-	quickReaction
+	quickReaction,
+	activeTranslatedText,
+	activeTranslatedContent
 }: IMessageContentProps) => {
 	const lines = message?.content?.t;
 	const lineValue = (() => {
@@ -68,11 +70,8 @@ const MessageContent = ({
 			return lines;
 		}
 	})();
-	const activeTranslatedText = useAppSelector((state) =>
-		!isPreview && !isSearchMessage ? selectActiveMessageTranslation(state, message.id, lineValue as string, message.channel_id) : undefined
-	);
 	const contentUpdatedMention = activeTranslatedText
-		? ({ t: activeTranslatedText } as IExtendedMessage)
+		? ((activeTranslatedContent ?? { t: activeTranslatedText }) as IExtendedMessage)
 		: addMention(message.content, message?.mentions as any);
 	const isOnlyContainEmoji = activeTranslatedText ? false : isValidEmojiData(contentUpdatedMention);
 	const displayLines = activeTranslatedText ?? (lineValue as string);
@@ -183,7 +182,9 @@ export default memo(
 		prev.isPreview === curr.isPreview &&
 		prev.isInTopic === curr.isInTopic &&
 		prev.isEphemeral === curr.isEphemeral &&
-		prev.isSending === curr.isSending
+		prev.isSending === curr.isSending &&
+		prev.activeTranslatedText === curr.activeTranslatedText &&
+		prev.activeTranslatedContent === curr.activeTranslatedContent
 );
 
 const MessageText = ({

@@ -19,7 +19,10 @@ import {
 	directActions,
 	gifsStickerEmojiActions,
 	giveCoffeeActions,
+	hasE2EEContent,
+	hasSpoilerMarkup,
 	mapAppLocaleToTranslateLang,
+	maskRichTextForTranslation,
 	messageTranslationActions,
 	messagesActions,
 	notificationActions,
@@ -62,7 +65,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import type { ContextMenuItem, IMessageWithUser } from '@mezon/utils';
+import type { ContextMenuItem, IMentionOnMessage, IMessageWithUser } from '@mezon/utils';
 import {
 	EEventAction,
 	EMOJI_GIVE_COFFEE,
@@ -76,6 +79,7 @@ import {
 	SubPanelName,
 	TOKEN_TO_AMOUNT,
 	TypeMessage,
+	addMention,
 	formatMoney,
 	handleCopyImage,
 	handleCopyLink,
@@ -569,13 +573,21 @@ function MessageContextMenu({
 	const activeTranslatedText =
 		isTranslationReady && !isShowingOriginal && translationEntry?.translatedText ? translationEntry.translatedText : undefined;
 
+	const messageRichContent = useMemo(
+		() => (message?.content ? addMention(message.content, (message.mentions as IMentionOnMessage[]) ?? []) : undefined),
+		[message?.content, message?.mentions]
+	);
+
 	const canTranslateMessage =
 		checkPos &&
 		!isPollMessage &&
 		notAllowedType &&
 		!message?.content?.callLog?.callLogType &&
 		message?.code !== TypeMessage.SendToken &&
-		Boolean(message?.content?.t?.trim());
+		!hasE2EEContent(message?.content) &&
+		!hasSpoilerMarkup(message?.content) &&
+		Boolean(message?.content?.t?.trim()) &&
+		maskRichTextForTranslation(message?.content?.t ?? '', messageRichContent).hasTranslatableText;
 
 	const translateMenuLabel = useMemo(() => {
 		if (!isTranslationVisible) {
@@ -589,7 +601,7 @@ function MessageContextMenu({
 
 	const handleTranslateMessage = useCallback(() => {
 		const messageText = message?.content?.t;
-		if (!message?.id || !messageText?.trim()) return;
+		if (!message?.id || !messageText?.trim() || hasE2EEContent(message?.content) || hasSpoilerMarkup(message?.content)) return;
 		const channelId = message.channel_id;
 		if (isTranslationReady) {
 			dispatch(
@@ -611,10 +623,21 @@ function MessageContextMenu({
 				channelId,
 				messageId: message.id,
 				text: messageText,
-				targetLang
+				targetLang,
+				richContent: messageRichContent
 			})
 		);
-	}, [dispatch, i18n.language, isShowingOriginal, isTranslationReady, isTranslationVisible, message?.channel_id, message?.content?.t, message?.id]);
+	}, [
+		dispatch,
+		i18n.language,
+		isShowingOriginal,
+		isTranslationReady,
+		isTranslationVisible,
+		message?.channel_id,
+		message?.content,
+		message?.id,
+		messageRichContent
+	]);
 
 	const isTopicRootMessage = useMemo(() => message?.code === TypeMessage.Topic, [message?.code]);
 

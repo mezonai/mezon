@@ -1,7 +1,5 @@
 export const DEFAULT_TRANSLATE_API_URL = 'https://talk.mezon.vn/api/translate';
 export const MAX_TRANSLATE_TEXT_LENGTH = 12000;
-export const MAX_TRANSLATE_BATCH_ITEMS = 32;
-export const MAX_TRANSLATE_BATCH_TOTAL_CHARS = 24000;
 export const DEFAULT_TRANSLATE_TIMEOUT_MS = 30000;
 
 export interface TranslateTextParams {
@@ -24,24 +22,248 @@ export interface TranslateTextResponse {
 	usage: Record<string, unknown>;
 }
 
-export interface TranslateTextBatchParams {
-	texts: string[];
-	targetLang: string;
-	sourceLang?: string;
-	tone?: string;
-	preserveFormatting?: boolean;
-	apiUrl?: string;
-	timeoutMs?: number;
-	signal?: AbortSignal;
+export interface TranslateTokenSpan {
+	s?: number;
+	e?: number;
+	type?: string;
+	index?: number;
+	user_id?: string;
+	role_id?: string;
+	username?: string;
+	display?: string;
+	channelId?: string;
+	clanId?: string;
+	parentId?: string;
+	channelIabel?: string;
+	channelLabel?: string;
+	channelType?: number;
+	channelPrivate?: number;
+	emojiid?: string;
+	url?: string;
+	title?: string;
+	description?: string;
+	image?: string;
+	language?: string;
+	member_count?: number;
+	banner?: string;
+	is_community?: boolean;
 }
 
-export interface TranslateTextBatchResponse {
-	translations: string[];
-	source_lang: string;
-	target_lang: string;
-	model: string;
-	latency_ms: number;
+export interface TranslateRichContent {
+	t?: string;
+	e2ee?: number;
+	fwd?: boolean;
+	mentions?: TranslateTokenSpan[];
+	hg?: TranslateTokenSpan[];
+	ej?: TranslateTokenSpan[];
+	mk?: TranslateTokenSpan[];
+	lk?: TranslateTokenSpan[];
+	vk?: TranslateTokenSpan[];
+	lky?: TranslateTokenSpan[];
 }
+
+export interface MaskedTranslationEntry {
+	placeholder: string;
+	rawText: string;
+	arrayKey: 'mentions' | 'hg' | 'ej' | 'mk' | 'lk' | 'vk' | 'lky';
+	item: TranslateTokenSpan;
+}
+
+export interface MaskedTranslationText {
+	maskedText: string;
+	entries: MaskedTranslationEntry[];
+	trailingOgpTokens: TranslateTokenSpan[];
+	hasTranslatableText: boolean;
+}
+
+export interface RestoredTranslationRichText {
+	text: string;
+	content?: TranslateRichContent;
+}
+
+const NON_STYLE_MARKDOWN_TYPES = new Set(['t', 's', 'pre', 'c', 'lk', 'vk', 'lk_yt', 'lk_fb', 'lk_tt', 'lk_ogp']);
+
+export const hasE2EEContent = (content?: { e2ee?: number } | null): boolean => Boolean(content?.e2ee);
+
+export const hasSpoilerMarkup = (content?: { mk?: Array<{ type?: string }> } | null): boolean =>
+	Boolean(Array.isArray(content?.mk) && content.mk.some((item) => item?.type === 'sp'));
+
+export const maskRichTextForTranslation = (text: string, content?: TranslateRichContent | null): MaskedTranslationText => {
+	if (!text) {
+		return { maskedText: '', entries: [], trailingOgpTokens: [], hasTranslatableText: false };
+	}
+
+	type Candidate = {
+		s: number;
+		e: number;
+		arrayKey: MaskedTranslationEntry['arrayKey'];
+		item: TranslateTokenSpan;
+	};
+
+	const candidates: Candidate[] = [];
+	const trailingOgpTokens: TranslateTokenSpan[] = [];
+
+	const collect = (arrayKey: MaskedTranslationEntry['arrayKey'], items?: TranslateTokenSpan[], filter?: (item: TranslateTokenSpan) => boolean) => {
+		if (!Array.isArray(items)) return;
+		for (const item of items) {
+			if (!item) continue;
+			if (filter && !filter(item)) continue;
+			const s = item.s;
+			const e = item.e;
+			if (arrayKey === 'mk' && item.type === 'lk_ogp' && typeof s === 'number' && s >= text.length) {
+				trailingOgpTokens.push(item);
+				continue;
+			}
+			if (typeof s === 'number' && typeof e === 'number' && s >= 0 && e <= text.length && s < e) {
+				candidates.push({ s, e, arrayKey, item });
+			}
+		}
+	};
+
+	if (content) {
+		if (!content.fwd) {
+			collect('mentions', content.mentions);
+		}
+		collect('hg', content.hg);
+		collect('ej', content.ej);
+		collect('mk', content.mk, (item) => typeof item.type === 'string' && NON_STYLE_MARKDOWN_TYPES.has(item.type));
+		collect('lk', content.lk);
+		collect('lky', content.lky);
+		collect('vk', content.vk);
+	}
+
+	if (candidates.length === 0) {
+		return {
+			maskedText: text,
+			entries: [],
+			trailingOgpTokens,
+			hasTranslatableText: text.trim().length > 0
+		};
+	}
+
+	candidates.sort((a, b) => a.s - b.s);
+	const accepted: Candidate[] = [];
+	let acceptedEnd = 0;
+	for (const candidate of candidates) {
+		if (candidate.s < acceptedEnd) continue;
+		accepted.push(candidate);
+		acceptedEnd = candidate.e;
+	}
+
+	let prefix = 'MZT';
+	while (text.includes(`{${prefix}`)) {
+		prefix += 'X';
+	}
+
+	let maskedText = '';
+	const entries: MaskedTranslationEntry[] = [];
+	let cursor = 0;
+	let hasTranslatableText = false;
+
+	accepted.forEach((token, idx) => {
+		if (cursor < token.s) {
+			const gap = text.slice(cursor, token.s);
+			maskedText += gap;
+			if (!hasTranslatableText && gap.trim().length > 0) {
+				hasTranslatableText = true;
+			}
+		}
+		const rawText = text.slice(token.s, token.e);
+		const placeholder = `{${prefix}${idx}}`;
+		maskedText += placeholder;
+		entries.push({ placeholder, rawText, arrayKey: token.arrayKey, item: token.item });
+		cursor = token.e;
+	});
+
+	if (cursor < text.length) {
+		const tail = text.slice(cursor);
+		maskedText += tail;
+		if (!hasTranslatableText && tail.trim().length > 0) {
+			hasTranslatableText = true;
+		}
+	}
+
+	return { maskedText, entries, trailingOgpTokens, hasTranslatableText };
+};
+
+export const restoreRichTextFromTranslation = (translatedText: string, masked: MaskedTranslationText): RestoredTranslationRichText => {
+	if (masked.entries.length === 0 && masked.trailingOgpTokens.length === 0) {
+		return { text: translatedText };
+	}
+
+	const matches: Array<{ start: number; end: number; entry: MaskedTranslationEntry }> = [];
+	for (const entry of masked.entries) {
+		let searchFrom = 0;
+		while (searchFrom < translatedText.length) {
+			const found = translatedText.indexOf(entry.placeholder, searchFrom);
+			if (found < 0) break;
+			matches.push({ start: found, end: found + entry.placeholder.length, entry });
+			searchFrom = found + entry.placeholder.length;
+		}
+	}
+	matches.sort((a, b) => a.start - b.start);
+
+	const buckets: Record<MaskedTranslationEntry['arrayKey'], TranslateTokenSpan[]> = {
+		mentions: [],
+		hg: [],
+		ej: [],
+		mk: [],
+		lk: [],
+		vk: [],
+		lky: []
+	};
+
+	let resultText = '';
+	let cursor = 0;
+
+	for (const match of matches) {
+		if (match.start < cursor) continue;
+		if (match.start > cursor) {
+			resultText += translatedText.slice(cursor, match.start);
+		}
+		const tokenStart = resultText.length;
+		resultText += match.entry.rawText;
+		const tokenEnd = resultText.length;
+		if (tokenEnd > tokenStart) {
+			const cloned: TranslateTokenSpan = {
+				...match.entry.item,
+				s: tokenStart,
+				e: tokenEnd
+			};
+			if (typeof match.entry.item.index === 'number') {
+				cloned.index = tokenStart;
+			}
+			buckets[match.entry.arrayKey].push(cloned);
+		}
+		cursor = match.end;
+	}
+
+	if (cursor < translatedText.length) {
+		resultText += translatedText.slice(cursor);
+	}
+
+	for (const ogp of masked.trailingOgpTokens) {
+		buckets.mk.push({
+			...ogp,
+			s: resultText.length,
+			e: resultText.length
+		});
+	}
+
+	const content: TranslateRichContent = { t: resultText };
+	let hasAnyTokens = false;
+	for (const key of ['mentions', 'hg', 'ej', 'mk', 'lk', 'vk', 'lky'] as const) {
+		if (buckets[key].length > 0) {
+			content[key] = buckets[key];
+			hasAnyTokens = true;
+		}
+	}
+
+	return {
+		text: resultText,
+		content: hasAnyTokens ? content : undefined
+	};
+};
 
 export const normalizeTranslateApiUrl = (rawUrl?: string): string => {
 	const cleaned = rawUrl?.trim();
@@ -62,33 +284,9 @@ export const normalizeTranslateApiUrl = (rawUrl?: string): string => {
 	return `${trimmed}/api/translate`;
 };
 
-export const normalizeTranslateBatchApiUrl = (rawUrl?: string): string => {
-	const cleaned = rawUrl?.trim();
-	if (cleaned) {
-		const trimmed = cleaned.replace(/\/+$/, '');
-		if (trimmed.endsWith('/translate/batch')) {
-			return trimmed;
-		}
-	}
-
-	const singleUrl = normalizeTranslateApiUrl(rawUrl);
-	if (singleUrl.endsWith('/api/translate') || singleUrl.endsWith('/v1/translate')) {
-		return `${singleUrl}/batch`;
-	}
-	if (singleUrl.endsWith('/translate')) {
-		return `${singleUrl.slice(0, -'/translate'.length)}/api/translate/batch`;
-	}
-	return `${singleUrl}/batch`;
-};
-
 export const getTranslateApiUrl = (): string => {
 	const configured = typeof process !== 'undefined' ? process.env.NX_CHAT_APP_TRANSLATE_API_URL : undefined;
 	return normalizeTranslateApiUrl(configured);
-};
-
-export const getTranslateBatchApiUrl = (): string => {
-	const configured = typeof process !== 'undefined' ? process.env.NX_CHAT_APP_TRANSLATE_API_URL : undefined;
-	return normalizeTranslateBatchApiUrl(configured);
 };
 
 const extractApiErrorMessage = async (response: Response): Promise<string> => {
@@ -225,71 +423,6 @@ export const translateText = async ({
 
 	if (!data || typeof data.translated_text !== 'string') {
 		throw new Error('Invalid translation response.');
-	}
-
-	return data;
-};
-
-export const translateTextBatch = async ({
-	texts,
-	targetLang,
-	sourceLang = 'auto',
-	tone = 'natural',
-	preserveFormatting = true,
-	apiUrl,
-	timeoutMs = DEFAULT_TRANSLATE_TIMEOUT_MS,
-	signal
-}: TranslateTextBatchParams): Promise<TranslateTextBatchResponse> => {
-	if (!Array.isArray(texts) || texts.length === 0) {
-		throw new Error('Batch texts must be a non-empty list.');
-	}
-	if (texts.length > MAX_TRANSLATE_BATCH_ITEMS) {
-		throw new Error(`Batch exceeds maximum of ${MAX_TRANSLATE_BATCH_ITEMS} items.`);
-	}
-
-	let totalChars = 0;
-	let hasNonEmpty = false;
-	for (let i = 0; i < texts.length; i++) {
-		const item = texts[i];
-		if (typeof item !== 'string') {
-			throw new Error(`texts[${i}] must be a string.`);
-		}
-		if (item.length > MAX_TRANSLATE_TEXT_LENGTH) {
-			throw new Error(`texts[${i}] exceeds maximum limit of ${MAX_TRANSLATE_TEXT_LENGTH} characters.`);
-		}
-		if (item.trim()) {
-			hasNonEmpty = true;
-		}
-		totalChars += item.length;
-	}
-	if (!hasNonEmpty) {
-		throw new Error('At least one non-empty text is required for batch translation.');
-	}
-	if (totalChars > MAX_TRANSLATE_BATCH_TOTAL_CHARS) {
-		throw new Error(`Total batch size exceeds maximum limit of ${MAX_TRANSLATE_BATCH_TOTAL_CHARS} characters.`);
-	}
-
-	const trimmedTarget = targetLang?.trim();
-	if (!trimmedTarget) {
-		throw new Error('Target language is required.');
-	}
-
-	const endpoint = apiUrl !== undefined ? normalizeTranslateBatchApiUrl(apiUrl) : getTranslateBatchApiUrl();
-	const data = await postTranslateJson<TranslateTextBatchResponse>(
-		endpoint,
-		{
-			texts,
-			target_lang: trimmedTarget,
-			source_lang: sourceLang?.trim() || 'auto',
-			tone: tone?.trim() || 'natural',
-			preserve_formatting: preserveFormatting
-		},
-		timeoutMs,
-		signal
-	);
-
-	if (!data || !Array.isArray(data.translations)) {
-		throw new Error('Invalid batch translation response.');
 	}
 
 	return data;

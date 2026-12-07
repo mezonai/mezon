@@ -1,9 +1,18 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { startCreateTopicFromMessage } from '@mezon/core';
 import type { MessagesEntity, RootState } from '@mezon/store';
-import { getPoll, getStore, selectBanMeInChannel, useAppDispatch } from '@mezon/store';
+import {
+	getPoll,
+	getStore,
+	hasE2EEContent,
+	hasSpoilerMarkup,
+	selectBanMeInChannel,
+	selectMessageTranslationById,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import type { ObserveFn, UsersClanEntity } from '@mezon/utils';
+import type { IExtendedMessage, IMentionOnMessage, ObserveFn, UsersClanEntity } from '@mezon/utils';
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
@@ -13,13 +22,14 @@ import {
 	WIDTH_CHANNEL_LIST_BOX,
 	WIDTH_CLAN_SIDE_BAR,
 	WIDTH_PANEL_PROFILE,
+	addMention,
 	convertDateStringI18n,
 	convertTimeHour,
 	convertTimestampToTimeRemainingI18n,
 	generateE2eId
 } from '@mezon/utils';
 import classNames from 'classnames';
-import { ChannelStreamMode } from 'mezon-js';
+import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
 import type { ReactNode } from 'react';
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,6 +83,7 @@ export type MessageWithUserProps = {
 	previousMessage?: MessagesEntity;
 	channelId?: string;
 	isPreview?: boolean;
+	allowTranslation?: boolean;
 };
 
 const PollMessageWrapper = ({
@@ -167,8 +178,35 @@ function MessageWithUser({
 	isSelected,
 	previousMessage,
 	channelId,
-	isPreview
+	isPreview,
+	allowTranslation
 }: Readonly<MessageWithUserProps>) {
+	const shouldShowTranslation = Boolean(allowTranslation && !isPreview && !isSearchMessage);
+	const translationEntry = useAppSelector((state) =>
+		shouldShowTranslation ? selectMessageTranslationById(state, message?.id, message?.channel_id) : undefined
+	);
+	const parsedMessageContent = typeof message?.content === 'string' ? safeJSONParse(message.content) : message?.content;
+	const originalText = typeof parsedMessageContent?.t === 'string' ? parsedMessageContent.t : undefined;
+	const isTranslationVisible = Boolean(
+		shouldShowTranslation &&
+			translationEntry?.visible &&
+			originalText?.trim() &&
+			translationEntry.sourceText === originalText &&
+			!hasE2EEContent(parsedMessageContent) &&
+			!hasSpoilerMarkup(parsedMessageContent)
+	);
+	const activeTranslatedText =
+		isTranslationVisible && !translationEntry?.showingOriginal && translationEntry?.status === 'succeeded' && translationEntry.translatedText
+			? translationEntry.translatedText
+			: undefined;
+	const activeTranslatedContent = activeTranslatedText ? (translationEntry?.translatedContent as IExtendedMessage | undefined) : undefined;
+	const translationRichContent = useMemo(
+		() =>
+			isTranslationVisible && parsedMessageContent
+				? addMention(parsedMessageContent, (message?.mentions as IMentionOnMessage[]) ?? [])
+				: undefined,
+		[isTranslationVisible, message?.mentions, parsedMessageContent]
+	);
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const userId = user?.user?.id as string;
@@ -426,9 +464,17 @@ function MessageWithUser({
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
 									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
+									activeTranslatedText={activeTranslatedText}
+									activeTranslatedContent={activeTranslatedContent}
 								/>
-								{!isPreview && !isSearchMessage && (
-									<MessageTranslation channelId={message.channel_id} messageId={message.id} originalText={message?.content?.t} />
+								{isTranslationVisible && translationEntry && (
+									<MessageTranslation
+										channelId={message.channel_id}
+										messageId={message.id}
+										originalText={originalText}
+										entry={translationEntry}
+										richContent={translationRichContent}
+									/>
 								)}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">

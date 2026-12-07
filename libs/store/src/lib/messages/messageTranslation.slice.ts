@@ -1,6 +1,7 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { translateText } from './translateApi';
+import type { TranslateRichContent } from './translateApi';
+import { hasE2EEContent, hasSpoilerMarkup, maskRichTextForTranslation, restoreRichTextFromTranslation, translateText } from './translateApi';
 
 // Mirrors TypeMessage.ChatRemove (2) and TypeMessage.DeleteEphemeralMsg (15) in @mezon/utils
 // without importing the @mezon/utils barrel into this standalone slice.
@@ -97,11 +98,13 @@ export interface MessageTranslationEntry {
 	targetLang: string;
 	status: MessageTranslationStatus;
 	translatedText?: string;
+	translatedContent?: TranslateRichContent;
 	error?: string;
 	visible: boolean;
 	showingOriginal: boolean;
 	requestId?: string;
 	cache: Record<string, string>;
+	contentCache: Record<string, TranslateRichContent | undefined>;
 }
 
 export interface MessageTranslationState {
@@ -119,6 +122,7 @@ export interface TranslateMessagePayload {
 	messageId: string;
 	text: string;
 	targetLang: string;
+	richContent?: TranslateRichContent;
 	force?: boolean;
 }
 
@@ -142,6 +146,7 @@ interface TranslateMessageResult {
 	sourceText: string;
 	targetLang: string;
 	translatedText: string;
+	translatedContent?: TranslateRichContent;
 	fromCache: boolean;
 }
 
@@ -176,7 +181,14 @@ export const translateMessage = createAsyncThunk<
 	TranslateMessageResult,
 	TranslateMessagePayload,
 	{ state: RootStateWithTranslation; rejectValue: string }
->('messageTranslation/translateMessage', async ({ channelId, messageId, text, targetLang, force }, thunkAPI) => {
+>('messageTranslation/translateMessage', async ({ channelId, messageId, text, targetLang, richContent, force }, thunkAPI) => {
+	if (hasE2EEContent(richContent)) {
+		return thunkAPI.rejectWithValue('Encrypted messages cannot be translated.');
+	}
+	if (hasSpoilerMarkup(richContent)) {
+		return thunkAPI.rejectWithValue('Messages with spoilers cannot be translated.');
+	}
+
 	const key = makeMessageTranslationKey(channelId, messageId);
 	const state = thunkAPI.getState();
 	const entry = state[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[key];
@@ -189,23 +201,31 @@ export const translateMessage = createAsyncThunk<
 			sourceText: text,
 			targetLang,
 			translatedText: entry.cache[targetLang],
+			translatedContent: entry.contentCache?.[targetLang],
 			fromCache: true
 		};
 	}
 
+	const masked = maskRichTextForTranslation(text, richContent);
+	if (!masked.hasTranslatableText) {
+		return thunkAPI.rejectWithValue('Message has no translatable text.');
+	}
+
 	try {
 		const response = await translateText({
-			text,
+			text: masked.maskedText,
 			targetLang,
 			signal: thunkAPI.signal
 		});
+		const restored = restoreRichTextFromTranslation(response.translated_text, masked);
 		return {
 			key,
 			channelId,
 			messageId,
 			sourceText: text,
 			targetLang,
-			translatedText: response.translated_text,
+			translatedText: restored.text,
+			translatedContent: restored.content,
 			fromCache: false
 		};
 	} catch (error) {
@@ -254,6 +274,7 @@ export const messageTranslationSlice = createSlice({
 				const existing = state.entities[key];
 				const isSameSource = existing?.sourceText === text;
 				const cache = isSameSource ? existing.cache : {};
+				const contentCache = isSameSource ? existing.contentCache : {};
 				const hasCached = !force && Object.prototype.hasOwnProperty.call(cache, targetLang);
 
 				state.entities[key] = {
@@ -261,16 +282,18 @@ export const messageTranslationSlice = createSlice({
 					targetLang,
 					status: hasCached ? 'succeeded' : 'loading',
 					translatedText: hasCached ? cache[targetLang] : undefined,
+					translatedContent: hasCached ? contentCache[targetLang] : undefined,
 					error: undefined,
 					visible: true,
 					showingOriginal: false,
 					requestId: action.meta.requestId,
-					cache
+					cache,
+					contentCache
 				};
 				touchTrackedMessage(state, key);
 			})
 			.addCase(translateMessage.fulfilled, (state, action) => {
-				const { key, sourceText, targetLang, translatedText } = action.payload;
+				const { key, sourceText, targetLang, translatedText, translatedContent } = action.payload;
 				const entry = state.entities[key];
 				if (!entry || entry.requestId !== action.meta.requestId || entry.sourceText !== sourceText) {
 					return;
@@ -278,8 +301,10 @@ export const messageTranslationSlice = createSlice({
 				entry.status = 'succeeded';
 				entry.targetLang = targetLang;
 				entry.translatedText = translatedText;
+				entry.translatedContent = translatedContent;
 				entry.error = undefined;
 				entry.cache[targetLang] = translatedText;
+				entry.contentCache[targetLang] = translatedContent;
 				entry.requestId = undefined;
 			})
 			.addCase(translateMessage.rejected, (state, action) => {

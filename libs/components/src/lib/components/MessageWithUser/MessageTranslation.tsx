@@ -1,11 +1,5 @@
-import {
-	TRANSLATE_TARGET_LANGUAGES,
-	messageTranslationActions,
-	selectMessageTranslationById,
-	translateMessage,
-	useAppDispatch,
-	useAppSelector
-} from '@mezon/store';
+import type { MessageTranslationEntry, TranslateRichContent } from '@mezon/store';
+import { TRANSLATE_TARGET_LANGUAGES, messageTranslationActions, translateMessage, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons16, SpinningIcon } from '@mezon/ui';
 import { handleCopyLink, showSimpleToast } from '@mezon/utils';
 import type { ChangeEvent } from 'react';
@@ -16,12 +10,13 @@ export interface MessageTranslationProps {
 	channelId?: string;
 	messageId: string;
 	originalText?: string;
+	entry: MessageTranslationEntry;
+	richContent?: TranslateRichContent;
 }
 
-const MessageTranslation = ({ channelId, messageId, originalText }: MessageTranslationProps) => {
+const MessageTranslation = ({ channelId, messageId, originalText, entry, richContent }: MessageTranslationProps) => {
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
-	const entry = useAppSelector((state) => selectMessageTranslationById(state, messageId, channelId));
 	const [copied, setCopied] = useState(false);
 	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -55,11 +50,12 @@ const MessageTranslation = ({ channelId, messageId, originalText }: MessageTrans
 					channelId,
 					messageId,
 					text: originalText,
-					targetLang: nextLang
+					targetLang: nextLang,
+					richContent
 				})
 			);
 		},
-		[channelId, dispatch, messageId, originalText]
+		[channelId, dispatch, messageId, originalText, richContent]
 	);
 
 	const handleToggleOriginal = useCallback(() => {
@@ -100,10 +96,11 @@ const MessageTranslation = ({ channelId, messageId, originalText }: MessageTrans
 				messageId,
 				text: originalText,
 				targetLang: entry.targetLang,
+				richContent,
 				force: true
 			})
 		);
-	}, [channelId, dispatch, entry?.targetLang, messageId, originalText]);
+	}, [channelId, dispatch, entry?.targetLang, messageId, originalText, richContent]);
 
 	const handleHide = useCallback(() => {
 		dispatch(messageTranslationActions.hideMessageTranslation({ channelId, messageId }));

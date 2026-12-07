@@ -12,14 +12,14 @@ import {
 } from './messageTranslation.slice';
 import {
 	DEFAULT_TRANSLATE_API_URL,
-	MAX_TRANSLATE_BATCH_ITEMS,
 	MAX_TRANSLATE_TEXT_LENGTH,
 	getTranslateApiUrl,
-	getTranslateBatchApiUrl,
+	hasE2EEContent,
+	hasSpoilerMarkup,
+	maskRichTextForTranslation,
 	normalizeTranslateApiUrl,
-	normalizeTranslateBatchApiUrl,
-	translateText,
-	translateTextBatch
+	restoreRichTextFromTranslation,
+	translateText
 } from './translateApi';
 
 const createTestStore = () =>
@@ -73,7 +73,6 @@ describe('translateApi', () => {
 			expect(normalizeTranslateApiUrl('')).toBe(DEFAULT_TRANSLATE_API_URL);
 			expect(normalizeTranslateApiUrl('   ')).toBe(DEFAULT_TRANSLATE_API_URL);
 			expect(getTranslateApiUrl()).toBe('https://talk.mezon.vn/api/translate');
-			expect(getTranslateBatchApiUrl()).toBe('https://talk.mezon.vn/api/translate/batch');
 		});
 
 		it('normalizes base host URLs by trimming trailing slashes and appending /api/translate', () => {
@@ -86,18 +85,9 @@ describe('translateApi', () => {
 			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/translate/batch')).toBe('https://talk.mezon.vn/api/translate');
 		});
 
-		it('normalizes batch URLs cleanly', () => {
-			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn')).toBe('https://talk.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/api/translate/')).toBe('https://talk.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/v1/translate')).toBe('https://talk.mezon.vn/v1/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/translate')).toBe('https://talk.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/api/translate/batch/')).toBe('https://talk.mezon.vn/api/translate/batch');
-		});
-
 		it('reads NX_CHAT_APP_TRANSLATE_API_URL from process.env', () => {
 			process.env.NX_CHAT_APP_TRANSLATE_API_URL = 'https://translate.example.com/';
 			expect(getTranslateApiUrl()).toBe('https://translate.example.com/api/translate');
-			expect(getTranslateBatchApiUrl()).toBe('https://translate.example.com/api/translate/batch');
 		});
 	});
 
@@ -170,45 +160,58 @@ describe('translateApi', () => {
 		});
 	});
 
-	describe('translateTextBatch', () => {
-		it('posts batch payload to /api/translate/batch and returns translations', async () => {
-			const apiResp = {
-				translations: ['Xin chào', 'Tạm biệt'],
-				source_lang: 'auto',
-				target_lang: 'Vietnamese',
-				model: 'qwen4',
-				latency_ms: 210.0
-			};
-			fetchMock.mockResolvedValueOnce(createMockResponse(200, apiResp));
+	describe('rich text masking and gating', () => {
+		it('detects E2EE and spoiler content accurately', () => {
+			expect(hasE2EEContent({ e2ee: 1 })).toBe(true);
+			expect(hasE2EEContent({ e2ee: 0 })).toBe(false);
+			expect(hasE2EEContent({})).toBe(false);
 
-			const result = await translateTextBatch({
-				texts: ['Hello', 'Goodbye'],
-				targetLang: 'vi',
-				apiUrl: 'https://talk.mezon.vn'
-			});
-
-			expect(result).toEqual(apiResp);
-			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe('https://talk.mezon.vn/api/translate/batch');
-			expect(JSON.parse(init.body)).toEqual({
-				texts: ['Hello', 'Goodbye'],
-				target_lang: 'vi',
-				source_lang: 'auto',
-				tone: 'natural',
-				preserve_formatting: true
-			});
+			expect(hasSpoilerMarkup({ mk: [{ type: 'sp', s: 0, e: 6 }] })).toBe(true);
+			expect(hasSpoilerMarkup({ mk: [{ type: 'lk', s: 0, e: 16 }] })).toBe(false);
+			expect(hasSpoilerMarkup({})).toBe(false);
 		});
 
-		it('validates batch size and content limits', async () => {
-			await expect(translateTextBatch({ texts: [], targetLang: 'en' })).rejects.toThrow('non-empty list');
-			await expect(translateTextBatch({ texts: ['   '], targetLang: 'en' })).rejects.toThrow('At least one non-empty text');
-			await expect(
-				translateTextBatch({
-					texts: Array.from({ length: MAX_TRANSLATE_BATCH_ITEMS + 1 }, () => 'hi'),
-					targetLang: 'en'
-				})
-			).rejects.toThrow(String(MAX_TRANSLATE_BATCH_ITEMS));
-			expect(fetchMock).not.toHaveBeenCalled();
+		it('masks and restores mentions, links, emojis, and code spans across reordered translations', () => {
+			const text = 'Hey @alice check https://mezon.ai :wave: `run()`';
+			const rich = {
+				t: text,
+				mentions: [{ s: 4, e: 10, user_id: 'u1' }],
+				mk: [
+					{ s: 17, e: 33, type: 'lk' },
+					{ s: 41, e: 48, type: 'c' }
+				],
+				ej: [{ s: 34, e: 40, emojiid: 'e99' }]
+			};
+			const masked = maskRichTextForTranslation(text, rich);
+			expect(masked.hasTranslatableText).toBe(true);
+			expect(masked.maskedText).toBe('Hey {MZT0} check {MZT1} {MZT2} {MZT3}');
+
+			const restored = restoreRichTextFromTranslation('Này {MZT0}, chạy {MZT3} rồi xem {MZT1} {MZT2}', masked);
+			expect(restored.text).toBe('Này @alice, chạy `run()` rồi xem https://mezon.ai :wave:');
+			expect(restored.content?.t).toBe(restored.text);
+
+			const m = restored.content?.mentions?.[0];
+			expect(restored.text.slice(m?.s, m?.e)).toBe('@alice');
+			expect(m?.user_id).toBe('u1');
+
+			const ej = restored.content?.ej?.[0];
+			expect(restored.text.slice(ej?.s, ej?.e)).toBe(':wave:');
+			expect(ej?.emojiid).toBe('e99');
+
+			const mks = restored.content?.mk ?? [];
+			expect(mks).toHaveLength(2);
+			expect(restored.text.slice(mks[0].s, mks[0].e)).toBe('`run()`');
+			expect(restored.text.slice(mks[1].s, mks[1].e)).toBe('https://mezon.ai');
+		});
+
+		it('marks token-only messages as not translatable', () => {
+			const text = ':wave: https://mezon.ai';
+			const masked = maskRichTextForTranslation(text, {
+				t: text,
+				ej: [{ s: 0, e: 6, emojiid: 'e99' }],
+				mk: [{ s: 7, e: 23, type: 'lk' }]
+			});
+			expect(masked.hasTranslatableText).toBe(false);
 		});
 	});
 });
@@ -610,5 +613,73 @@ describe('messageTranslationSlice', () => {
 
 		store.dispatch({ type: 'messages/removeAll' });
 		expect(store.getState()[MESSAGE_TRANSLATION_FEATURE_KEY]).toEqual({ entities: {}, order: [] });
+	});
+
+	it('refuses to send E2EE or spoiler messages to the translation API', async () => {
+		const store = createTestStore();
+
+		await store.dispatch(
+			translateMessage({
+				channelId: 'dm-1',
+				messageId: 'm-e2ee',
+				text: 'Secret DM',
+				targetLang: 'vi',
+				richContent: { t: 'Secret DM', e2ee: 1 }
+			})
+		);
+		await store.dispatch(
+			translateMessage({
+				channelId: 'ch-1',
+				messageId: 'm-spoiler',
+				text: 'Hidden secret',
+				targetLang: 'vi',
+				richContent: { t: 'Hidden secret', mk: [{ type: 'sp', s: 7, e: 13 }] }
+			})
+		);
+
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(selectMessageTranslationById(store.getState(), 'm-e2ee', 'dm-1')?.status).toBe('failed');
+		expect(selectMessageTranslationById(store.getState(), 'm-spoiler', 'ch-1')?.status).toBe('failed');
+	});
+
+	it('masks rich tokens when dispatching translateMessage and caches restored translatedContent', async () => {
+		const store = createTestStore();
+		const text = 'Hi @alice see https://mezon.ai';
+		const richContent = {
+			t: text,
+			mentions: [{ s: 3, e: 9, user_id: 'u1' }],
+			mk: [{ s: 14, e: 30, type: 'lk' }]
+		};
+		fetchMock.mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Chào {MZT0} xem {MZT1}',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 40,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-rich', text, targetLang: 'vi', richContent }));
+
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [, init] = fetchMock.mock.calls[0];
+		expect(JSON.parse(init.body).text).toBe('Hi {MZT0} see {MZT1}');
+
+		const entry = selectMessageTranslationById(store.getState(), 'm-rich', 'ch-1');
+		expect(entry?.translatedText).toBe('Chào @alice xem https://mezon.ai');
+		expect(entry?.translatedContent?.mentions?.[0]).toMatchObject({ user_id: 'u1', s: 5, e: 11 });
+		expect(entry?.translatedContent?.mk?.[0]).toMatchObject({ type: 'lk', s: 16, e: 32 });
+
+		// Cache hit preserves translatedContent without another network call
+		store.dispatch(messageTranslationActions.hideMessageTranslation({ channelId: 'ch-1', messageId: 'm-rich' }));
+		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-rich', text, targetLang: 'vi', richContent }));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(selectMessageTranslationById(store.getState(), 'm-rich', 'ch-1')?.translatedContent?.mk?.[0]).toMatchObject({
+			type: 'lk',
+			s: 16,
+			e: 32
+		});
 	});
 });
