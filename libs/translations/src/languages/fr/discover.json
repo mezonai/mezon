@@ -144,5 +144,40 @@
 	"a11y": {
 		"verified": "vérifiée",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Parlez-nous",
+		"supportTitle": "Support Mezon",
+		"panelAriaLabel": "Chat support Mezon",
+		"openInMezon": "Ouvrir dans Mezon",
+		"closeAriaLabel": "Fermer le chat support",
+		"status": {
+			"hereToHelp": "Nous sommes là pour vous aider",
+			"online": "En ligne",
+			"connecting": "Connexion...",
+			"unableToConnect": "Connexion impossible"
+		},
+		"guest": {
+			"greeting": "Bonjour !",
+			"description": "Comment pouvons-nous vous aider aujourd’hui ? Connectez-vous avec votre compte Mezon pour discuter directement avec notre équipe.",
+			"sessionExpired": "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
+			"signingIn": "Connexion avec Mezon...",
+			"continue": "Continuer",
+			"cancel": "Annuler",
+			"loginWithMezon": "Se connecter avec Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Bonjour ! Envoyez-nous un message et notre équipe vous répondra ici.",
+			"tryAgain": "Réessayer",
+			"sending": "Envoi...",
+			"inputPlaceholder": "Écrivez un message...",
+			"inputAriaLabel": "Message au support Mezon",
+			"sendAriaLabel": "Envoyer le message"
+		},
+		"errors": {
+			"connectFailed": "Impossible de se connecter au chat Mezon. Veuillez réessayer.",
+			"disconnected": "Connexion perdue. Veuillez réessayer.",
+			"sendFailed": "Échec de l’envoi du message. Veuillez réessayer."
+		}
 	}
 }

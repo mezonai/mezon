@@ -7,8 +7,6 @@ export const QUICK_CHAT_OPEN_PARAM = 'openChat';
 export const QUICK_CHAT_POPUP_PARAM = 'chatAuthPopup';
 export const QUICK_CHAT_AUTH_STORAGE_KEY = 'persist:auth';
 export const QUICK_CHAT_AUTH_COMPLETE_MESSAGE = 'mezon:quick-chat-auth-complete';
-export const QUICK_CHAT_AUTH_PENDING_STORAGE_KEY = 'mezon_quick_chat_auth_pending';
-const QUICK_CHAT_AUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 
 export interface QuickChatAuthState {
 	isLoggedIn: boolean;
@@ -126,27 +124,18 @@ export function buildQuickChatLoginUrl(
 	}
 }
 
-export function saveQuickChatPendingAuth(returnPath: string, storage?: Pick<Storage, 'setItem'> | null): void {
+export function clearPersistedQuickChatSession(storage?: Pick<Storage, 'getItem' | 'setItem'> | null): void {
 	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
 	if (!targetStorage) return;
 	try {
-		targetStorage.setItem(
-			QUICK_CHAT_AUTH_PENDING_STORAGE_KEY,
-			JSON.stringify({
-				targetUrl: returnPath,
-				expiresAt: Date.now() + QUICK_CHAT_AUTH_PENDING_TTL_MS
-			})
-		);
-	} catch {
-		return;
-	}
-}
-
-export function clearQuickChatPendingAuth(storage?: Pick<Storage, 'removeItem'> | null): void {
-	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-	if (!targetStorage) return;
-	try {
-		targetStorage.removeItem(QUICK_CHAT_AUTH_PENDING_STORAGE_KEY);
+		const raw = targetStorage.getItem(QUICK_CHAT_AUTH_STORAGE_KEY);
+		if (!raw) return;
+		const firstParse = JSON.parse(raw);
+		const outer = typeof firstParse === 'string' ? JSON.parse(firstParse) : firstParse;
+		if (!outer || typeof outer !== 'object' || Array.isArray(outer)) return;
+		outer.session = 'null';
+		outer.isLogin = 'false';
+		targetStorage.setItem(QUICK_CHAT_AUTH_STORAGE_KEY, JSON.stringify(outer));
 	} catch {
 		return;
 	}

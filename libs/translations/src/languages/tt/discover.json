@@ -144,5 +144,40 @@
 	"a11y": {
 		"verified": "расланган",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Безнең белән элемтә",
+		"supportTitle": "Mezon Ярдәм",
+		"panelAriaLabel": "Mezon ярдәм чаты",
+		"openInMezon": "Mezon эчендә ачу",
+		"closeAriaLabel": "Ярдәм чатын ябу",
+		"status": {
+			"hereToHelp": "Без ярдәм итәргә әзер",
+			"online": "Онлайн",
+			"connecting": "Тоташу...",
+			"unableToConnect": "Тоташып булмады"
+		},
+		"guest": {
+			"greeting": "Сәлам!",
+			"description": "Бүген сезгә ничек ярдәм итә алабыз? Безнең команда белән турыдан-туры сөйләшү өчен Mezon аккаунты белән керегез.",
+			"sessionExpired": "Сессия вакыты чыкты. Дәвам итү өчен яңадан керегез.",
+			"signingIn": "Mezon аша керү...",
+			"continue": "Дәвам итү",
+			"cancel": "Баш тарту",
+			"loginWithMezon": "Mezon аша керү"
+		},
+		"chat": {
+			"emptyGreeting": "Сәлам! Хәбәр языгыз, һәм безнең команда монда җавап бирер.",
+			"tryAgain": "Кабат карау",
+			"sending": "Җибәрелә...",
+			"inputPlaceholder": "Хәбәр языгыз...",
+			"inputAriaLabel": "Mezon ярдәменә хәбәр",
+			"sendAriaLabel": "Хәбәр җибәрү"
+		},
+		"errors": {
+			"connectFailed": "Mezon чатына тоташып булмады. Кабат тырышып карагыз.",
+			"disconnected": "Тоташу өзелде. Кабат тырышып карагыз.",
+			"sendFailed": "Хәбәр җибәреп булмады. Кабат тырышып карагыз."
+		}
 	}
 }

@@ -1,9 +1,7 @@
 export const POST_LOGIN_REDIRECT_STORAGE_KEY = 'mezon_post_login_redirect';
-export const QUICK_CHAT_AUTH_PENDING_STORAGE_KEY = 'mezon_quick_chat_auth_pending';
 export const QUICK_CHAT_AUTH_POPUP_PARAM = 'chatAuthPopup';
 export const QUICK_CHAT_AUTH_COMPLETE_MESSAGE = 'mezon:quick-chat-auth-complete';
 
-const QUICK_CHAT_AUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 const DEVELOPER_SINGULAR_PREFIX_RE = /^\/developer(\/.*)?$/i;
 const DEVELOPERS_PREFIX_RE = /^\/developers(\/.*)?$/i;
 const DISCOVER_QUICK_CHAT_PATH_RE =
@@ -68,48 +66,6 @@ export function stripQuickChatPopupParam(path: string): string {
 
 export function isExternalPostLoginPath(path?: string | null): boolean {
 	return isDeveloperPortalPath(path) || isDiscoverQuickChatPath(path);
-}
-
-export function savePendingQuickChatRedirect(path?: string | null, ttlMs = QUICK_CHAT_AUTH_PENDING_TTL_MS): void {
-	const safe = sanitizePostLoginRedirect(path);
-	if (!safe || !isDiscoverQuickChatPath(safe) || typeof localStorage === 'undefined') return;
-	try {
-		localStorage.setItem(
-			QUICK_CHAT_AUTH_PENDING_STORAGE_KEY,
-			JSON.stringify({
-				targetUrl: safe,
-				expiresAt: Date.now() + ttlMs
-			})
-		);
-	} catch {
-		return;
-	}
-}
-
-export function clearPendingQuickChatRedirect(): void {
-	if (typeof localStorage === 'undefined') return;
-	try {
-		localStorage.removeItem(QUICK_CHAT_AUTH_PENDING_STORAGE_KEY);
-	} catch {
-		return;
-	}
-}
-
-export function consumePendingQuickChatRedirect(): string | null {
-	if (typeof localStorage === 'undefined') return null;
-	try {
-		const raw = localStorage.getItem(QUICK_CHAT_AUTH_PENDING_STORAGE_KEY);
-		localStorage.removeItem(QUICK_CHAT_AUTH_PENDING_STORAGE_KEY);
-		if (!raw) return null;
-		const parsed = JSON.parse(raw) as { targetUrl?: unknown; expiresAt?: unknown };
-		if (typeof parsed?.expiresAt !== 'number' || parsed.expiresAt < Date.now()) {
-			return null;
-		}
-		const target = typeof parsed.targetUrl === 'string' ? sanitizePostLoginRedirect(parsed.targetUrl) : null;
-		return target && isDiscoverQuickChatPath(target) ? target : null;
-	} catch {
-		return null;
-	}
 }
 
 export function sanitizePostLoginRedirect(path?: string | null): string | null {

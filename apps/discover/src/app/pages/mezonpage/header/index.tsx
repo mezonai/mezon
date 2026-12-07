@@ -113,7 +113,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 						<Link
 							to="/"
 							onClick={handleLogoClick}
-							aria-label="Mezon Home"
+							aria-label={t('header.home')}
 							className="flex items-center hover:scale-110 transition-transform duration-300 active:scale-95"
 						>
 							<Image src={mezonMarkOnDark} alt="Mezon" className="lg:hidden h-8 w-8 object-contain" />

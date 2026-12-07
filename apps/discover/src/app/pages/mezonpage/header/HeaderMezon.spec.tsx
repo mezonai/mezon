@@ -73,7 +73,7 @@ describe('HeaderMezon mobile logo', () => {
 			renderer = create(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} scrollToSection={jest.fn()} />);
 		});
 
-		const logoLink = renderer.root.findByProps({ 'aria-label': 'Mezon Home' });
+		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
 		const wrapperClass = String(logoLink.parent?.props.className || '');
 		expect(wrapperClass.split(/\s+/)).toContain('flex');
 		expect(wrapperClass.split(/\s+/)).not.toContain('hidden');
@@ -96,7 +96,7 @@ describe('HeaderMezon mobile logo', () => {
 			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} scrollToSection={jest.fn()} />);
 		});
 
-		const logoLink = renderer.root.findByProps({ 'aria-label': 'Mezon Home' });
+		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
 		act(() => {
 			(logoLink.props.onClick as (e: { preventDefault: () => void }) => void)({ preventDefault });
 		});
@@ -116,7 +116,7 @@ describe('HeaderMezon mobile logo', () => {
 			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} scrollToSection={jest.fn()} />);
 		});
 
-		const logoLink = renderer.root.findByProps({ 'aria-label': 'Mezon Home' });
+		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
 		expect(logoLink.props.to).toBe('/');
 		act(() => {
 			(logoLink.props.onClick as (e: { preventDefault: () => void }) => void)({ preventDefault });

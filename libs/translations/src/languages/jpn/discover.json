@@ -144,5 +144,40 @@
 	"a11y": {
 		"verified": "認証済み",
 		"communityCard": "{{name}}{{verified}}、{{members}}"
+	},
+	"talkToUs": {
+		"launcher": "お問い合わせ",
+		"supportTitle": "Mezon サポート",
+		"panelAriaLabel": "Mezon サポートチャット",
+		"openInMezon": "Mezon で開く",
+		"closeAriaLabel": "サポートチャットを閉じる",
+		"status": {
+			"hereToHelp": "お気軽にお問い合わせください",
+			"online": "オンライン",
+			"connecting": "接続中...",
+			"unableToConnect": "接続できません"
+		},
+		"guest": {
+			"greeting": "こんにちは！",
+			"description": "ご用件をお聞かせください。Mezon アカウントでログインするとチームと直接チャットできます。",
+			"sessionExpired": "セッションの有効期限が切れました。続行するには再度ログインしてください。",
+			"signingIn": "Mezon でログイン中...",
+			"continue": "続ける",
+			"cancel": "キャンセル",
+			"loginWithMezon": "Mezon でログイン"
+		},
+		"chat": {
+			"emptyGreeting": "こんにちは！メッセージを送信していただければ、こちらで返信いたします。",
+			"tryAgain": "再試行",
+			"sending": "送信中...",
+			"inputPlaceholder": "メッセージを入力...",
+			"inputAriaLabel": "Mezon サポートへメッセージ",
+			"sendAriaLabel": "メッセージを送信"
+		},
+		"errors": {
+			"connectFailed": "Mezon チャットに接続できませんでした。もう一度お試しください。",
+			"disconnected": "接続が切断されました。もう一度お試しください。",
+			"sendFailed": "メッセージを送信できませんでした。もう一度お試しください。"
+		}
 	}
 }

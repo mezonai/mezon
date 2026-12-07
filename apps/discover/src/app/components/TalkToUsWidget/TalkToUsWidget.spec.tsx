@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import TalkToUsWidget from './index';
 import {
 	buildQuickChatLoginUrl,
+	clearPersistedQuickChatSession,
 	extractMessageText,
 	hasOpenChatQueryParam,
 	isDesktopQuickChatViewport,
@@ -40,12 +41,36 @@ const mockCreateChannelDesc = jest.fn();
 const mockJoinChat = jest.fn(async () => ({}));
 const mockListChannelMessages = jest.fn();
 const mockWriteChatMessage = jest.fn();
+const mockFetchHealthyEndpoint = jest.fn(async () => ({ status: 200, payload: null }));
+const mockFetchSessionRefresh = jest.fn(async () => ({ status: 200, tokens: null }));
+const mockIsJwtExpired = jest.fn(() => false);
 let latestClientInstance: {
 	onchannelmessage?: (msg: ChannelMessage) => void;
+	ondisconnect?: () => void;
 } | null = null;
 
+jest.mock('react-i18next', () => {
+	const fs = jest.requireActual<{ readFileSync: (p: string, enc: string) => string }>('fs');
+	const path = jest.requireActual<{ resolve: (...parts: string[]) => string }>('path');
+	const dict = JSON.parse(
+		fs.readFileSync(path.resolve(__dirname, '../../../../../../libs/translations/src/languages/en/discover.json'), 'utf8')
+	) as Record<string, unknown>;
+	return {
+		useTranslation: () => ({
+			t: (key: string) => {
+				const value = key.split('.').reduce<unknown>((acc, part) => {
+					if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
+						return (acc as Record<string, unknown>)[part];
+					}
+					return undefined;
+				}, dict);
+				return typeof value === 'string' ? value : key;
+			}
+		})
+	};
+});
 jest.mock('@mezon/assets', () => ({ mezonMarkOnDark: 'mezon-mark-on-dark.svg' }), { virtual: true });
-jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808', SUPPORT_DISPLAY_NAME: 'Mezon Support' }));
+jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808', SUPPORT_DISPLAY_NAME: '' }));
 jest.mock('react-router-dom', () => ({
 	useLocation: () => mockLocation
 }));
@@ -82,8 +107,8 @@ jest.mock(
 jest.mock(
 	'@mezon/transport',
 	() => ({
-		fetchHealthyEndpoint: jest.fn(async () => ({ status: 200, payload: null })),
-		fetchSessionRefresh: jest.fn(async () => ({ status: 200, tokens: null })),
+		fetchHealthyEndpoint: (...args: unknown[]) => mockFetchHealthyEndpoint(...args),
+		fetchSessionRefresh: (...args: unknown[]) => mockFetchSessionRefresh(...args),
 		getSessionUserId: (session: { token?: string }) => {
 			if (!session?.token) return null;
 			try {
@@ -95,7 +120,7 @@ jest.mock(
 		},
 		isAllowedHost: () => true,
 		isAllowedWsUrl: () => true,
-		isJwtExpired: () => false,
+		isJwtExpired: (...args: unknown[]) => mockIsJwtExpired(...args),
 		isRefreshRefused: (status: number) => status === 401 || status === 403,
 		isSameSessionAccount: () => true,
 		persistSessionTokens: jest.fn(),
@@ -126,6 +151,8 @@ let openMock: jest.Mock;
 let popupWindowMock: { closed: boolean; close: jest.Mock; focus: jest.Mock };
 let replaceStateMock: jest.Mock;
 let messageListeners: Array<(event: MessageEvent) => void>;
+let onlineListeners: Array<() => void>;
+let intervalCallbacks: Array<() => void>;
 
 function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') {
 	mockLocation = { pathname, search, hash };
@@ -134,6 +161,8 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 	openMock = jest.fn(() => popupWindowMock);
 	replaceStateMock = jest.fn();
 	messageListeners = [];
+	onlineListeners = [];
+	intervalCallbacks = [];
 	Object.defineProperty(globalThis, 'window', {
 		configurable: true,
 		writable: true,
@@ -155,16 +184,23 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 				state: null,
 				replaceState: replaceStateMock
 			},
-			setInterval: jest.fn(() => 1),
+			setInterval: jest.fn((cb: () => void) => {
+				intervalCallbacks.push(cb);
+				return intervalCallbacks.length;
+			}),
 			clearInterval: jest.fn(),
 			addEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
 				if (event === 'message') {
 					messageListeners.push(cb);
+				} else if (event === 'online') {
+					onlineListeners.push(cb as unknown as () => void);
 				}
 			}),
 			removeEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
 				if (event === 'message') {
 					messageListeners = messageListeners.filter((item) => item !== cb);
+				} else if (event === 'online') {
+					onlineListeners = onlineListeners.filter((item) => item !== (cb as unknown as () => void));
 				}
 			}),
 			matchMedia: jest.fn().mockImplementation((query: string) => {
@@ -187,6 +223,10 @@ beforeEach(() => {
 	jest.clearAllMocks();
 	localStore = new Map();
 	latestClientInstance = null;
+	mockIsOpen.mockReturnValue(true);
+	mockIsJwtExpired.mockReturnValue(false);
+	mockFetchHealthyEndpoint.mockResolvedValue({ status: 200, payload: null });
+	mockFetchSessionRefresh.mockResolvedValue({ status: 200, tokens: null });
 	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
 	Object.defineProperty(globalThis, 'localStorage', {
 		configurable: true,
@@ -565,5 +605,188 @@ describe('TalkToUsWidget', () => {
 		act(() => {
 			renderer.unmount();
 		});
+	});
+
+	it('continues receiving messages and unread counts after closing and reopening the panel', async () => {
+		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
+		act(() => {
+			(launcher.props.onClick as () => void)();
+		});
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-panel' })).toHaveLength(0);
+
+		await act(async () => {
+			latestClientInstance?.onchannelmessage?.({
+				id: 'msg-while-closed',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Reply while closed' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000020
+			});
+		});
+
+		expect(collectText(renderer.root.findByProps({ 'data-testid': 'talk-to-us-unread' }))).toContain('1');
+
+		act(() => {
+			(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+		});
+		expect(collectText(renderer.toJSON())).toContain('Reply while closed');
+
+		await act(async () => {
+			latestClientInstance?.onchannelmessage?.({
+				id: 'msg-after-reopen',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Reply after reopen' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000030
+			});
+		});
+		expect(collectText(renderer.toJSON())).toContain('Reply after reopen');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('clears persisted dead session on refused refresh so re-login popup is not closed immediately', async () => {
+		setupBrowserEnv(1440, '/about', '?openChat=1', '');
+		const expiredToken = createFakeJwt({ uid: '999', exp: 1 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token: expiredToken,
+					refresh_token: 'dead-refresh',
+					session_id: 'sid-dead',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+		mockIsJwtExpired.mockReturnValue(true);
+		mockFetchSessionRefresh.mockResolvedValueOnce({ status: 401, tokens: null });
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const cleared = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(cleared.isLogin).toBe('false');
+		expect(cleared.session).toBe('null');
+		expect(readPersistedQuickChatSession().isLoggedIn).toBe(false);
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-guest-view' })).toHaveLength(1);
+
+		const loginBtn = renderer.root.findByProps({ 'data-testid': 'talk-to-us-login-btn' });
+		act(() => {
+			(loginBtn.props.onClick as () => void)();
+		});
+		act(() => {
+			for (const cb of intervalCallbacks) {
+				cb();
+			}
+		});
+
+		expect(popupWindowMock.close).not.toHaveBeenCalled();
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-auth-waiting' })).toHaveLength(1);
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('surfaces disconnect error on socket drop and reconnects on online event or retry', async () => {
+		setupBrowserEnv(1440, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '999', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-1',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(collectText(renderer.toJSON())).toContain('Online');
+
+		act(() => {
+			latestClientInstance?.ondisconnect?.();
+		});
+
+		const disconnectedText = collectText(renderer.toJSON());
+		expect(disconnectedText).toContain('Unable to connect');
+		expect(disconnectedText).toContain('Connection lost. Please try again.');
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-retry-btn' })).toHaveLength(1);
+		expect(renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' }).props.disabled).toBe(true);
+
+		await act(async () => {
+			for (const cb of onlineListeners) {
+				cb();
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockConnect).toHaveBeenCalledTimes(2);
+		expect(collectText(renderer.toJSON())).toContain('Online');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('clears persisted session helper safely', () => {
+		const store = new Map<string, string>();
+		const mockStorage = {
+			getItem: (k: string) => store.get(k) ?? null,
+			setItem: (k: string, v: string) => store.set(k, v)
+		};
+		store.set('persist:auth', JSON.stringify({ isLogin: 'true', session: '{"token":"abc"}', _persist: '{"version":-1,"rehydrated":true}' }));
+		clearPersistedQuickChatSession(mockStorage);
+		const parsed = JSON.parse(store.get('persist:auth') ?? '{}');
+		expect(parsed.isLogin).toBe('false');
+		expect(parsed.session).toBe('null');
+		expect(parsed._persist).toBe('{"version":-1,"rehydrated":true}');
 	});
 });

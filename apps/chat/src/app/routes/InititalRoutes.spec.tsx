@@ -24,6 +24,9 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (key: string) => key })
+}));
 jest.mock('react-redux', () => ({
 	useSelector: (selector: (state: unknown) => unknown) => selector({})
 }));

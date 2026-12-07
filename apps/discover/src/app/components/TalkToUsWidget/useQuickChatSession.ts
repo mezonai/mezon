@@ -17,6 +17,7 @@ import { ChannelStreamMode, ChannelType, Client } from 'mezon-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	QUICK_CHAT_AUTH_STORAGE_KEY,
+	clearPersistedQuickChatSession,
 	mergeQuickChatMessages,
 	normalizeChannelMessage,
 	readPersistedQuickChatSession,
@@ -25,6 +26,7 @@ import {
 } from './quickChatHelpers';
 
 export type QuickChatStatus = 'idle' | 'unauthenticated' | 'connecting' | 'ready' | 'error';
+export type QuickChatErrorCode = 'connectFailed' | 'sendFailed' | 'disconnected';
 
 export interface UseQuickChatSessionOptions {
 	enabled: boolean;
@@ -39,7 +41,7 @@ export interface UseQuickChatSessionResult {
 	channelId: string | null;
 	messages: QuickChatMessage[];
 	unreadCount: number;
-	error: string | null;
+	error: QuickChatErrorCode | null;
 	isSending: boolean;
 	sendMessage: (text: string) => Promise<boolean>;
 	retry: () => void;
@@ -151,7 +153,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 	const [channelId, setChannelId] = useState<string | null>(null);
 	const [messages, setMessages] = useState<QuickChatMessage[]>([]);
 	const [unreadCount, setUnreadCount] = useState(0);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<QuickChatErrorCode | null>(null);
 	const [isSending, setIsSending] = useState(false);
 	const [connectAttempt, setConnectAttempt] = useState(0);
 
@@ -180,6 +182,19 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			client.disconnect(false);
 		}
 	}, []);
+
+	const expireSession = useCallback(() => {
+		clearPersistedQuickChatSession();
+		disconnectClient();
+		userIdRef.current = null;
+		setAuthState({ isLoggedIn: false, session: null, userId: null });
+		setChannelId(null);
+		setMessages([]);
+		setUnreadCount(0);
+		setError(null);
+		setSessionExpired(true);
+		setStatus('unauthenticated');
+	}, [disconnectClient]);
 
 	const syncAuthFromStorage = useCallback((): boolean => {
 		const next = readPersistedQuickChatSession();
@@ -258,6 +273,17 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		const cfg = getGatewayConfig();
 		const client = new Client(cfg.serverKey, cfg.host, cfg.port, cfg.useSSL);
 
+		const abortClient = () => {
+			client.onchannelmessage = () => undefined;
+			client.ondisconnect = () => undefined;
+			if (clientRef.current === client) {
+				clientRef.current = null;
+				channelIdRef.current = null;
+				sessionRef.current = null;
+			}
+			client.disconnect(false);
+		};
+
 		const bootstrap = async () => {
 			setStatus('connecting');
 			setError(null);
@@ -273,8 +299,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			const initialRefresh = await refreshSessionIfNeeded(activeSession, false);
 			if (cancelled) return;
 			if (initialRefresh.refused) {
-				setSessionExpired(true);
-				setStatus('unauthenticated');
+				expireSession();
 				return;
 			}
 			activeSession = initialRefresh.session;
@@ -303,16 +328,14 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
 				if (cancelled) return;
 				if (retryRefresh.refused) {
-					setSessionExpired(true);
-					setStatus('unauthenticated');
+					expireSession();
 					return;
 				}
 				activeSession = retryRefresh.session;
 				const healthy = await resolveHealthySession(activeSession);
 				if (cancelled) return;
 				if (healthy.rejected) {
-					setSessionExpired(true);
-					setStatus('unauthenticated');
+					expireSession();
 					return;
 				}
 				activeSession = healthy.session;
@@ -320,7 +343,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			}
 
 			if (cancelled) {
-				client.disconnect(false);
+				abortClient();
 				return;
 			}
 
@@ -329,6 +352,23 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			sessionRef.current = activeSession;
 			clientRef.current = client;
 
+			client.ondisconnect = () => {
+				if (clientRef.current !== client) {
+					return;
+				}
+				client.onchannelmessage = () => undefined;
+				client.ondisconnect = () => undefined;
+				clientRef.current = null;
+				channelIdRef.current = null;
+				sessionRef.current = null;
+				if (!isOpenRef.current) {
+					setStatus('idle');
+					return;
+				}
+				setError('disconnected');
+				setStatus('error');
+			};
+
 			const dmChannel = await client.createChannelDesc(activeSession, {
 				clan_id: '0',
 				type: ChannelType.CHANNEL_TYPE_DM,
@@ -336,7 +376,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				user_ids: [peerId]
 			});
 			if (cancelled) {
-				client.disconnect(false);
+				abortClient();
 				return;
 			}
 
@@ -350,12 +390,12 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 			await client.joinChat(activeSession, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false);
 			if (cancelled) {
-				client.disconnect(false);
+				abortClient();
 				return;
 			}
 
 			client.onchannelmessage = (incoming: ChannelMessage) => {
-				if (cancelled || incoming.channel_id !== resolvedChannelId) {
+				if (clientRef.current !== client || incoming.channel_id !== resolvedChannelId) {
 					return;
 				}
 				if (incoming.code === CHAT_MESSAGE_CODE_DELETE) {
@@ -381,7 +421,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 			const history = await client.listChannelMessages(activeSession, '0', resolvedChannelId, undefined, undefined, MESSAGE_HISTORY_LIMIT);
 			if (cancelled) {
-				client.disconnect(false);
+				abortClient();
 				return;
 			}
 
@@ -393,24 +433,30 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			setStatus('ready');
 		};
 
-		bootstrap().catch((err: unknown) => {
+		bootstrap().catch(() => {
 			if (cancelled) return;
-			client.disconnect(false);
-			if (clientRef.current === client) {
-				clientRef.current = null;
-			}
-			const message =
-				err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
-					? (err as { message: string }).message
-					: 'Could not connect to Mezon chat. Please try again.';
-			setError(message);
+			abortClient();
+			setError('connectFailed');
 			setStatus('error');
 		});
 
 		return () => {
 			cancelled = true;
 		};
-	}, [enabled, isOpen, peerId, authSessionKey, connectAttempt, disconnectClient]);
+	}, [enabled, isOpen, peerId, authSessionKey, connectAttempt, disconnectClient, expireSession]);
+
+	useEffect(() => {
+		if (!enabled || !isOpen || status !== 'error' || error !== 'disconnected' || typeof window === 'undefined') {
+			return;
+		}
+		const handleOnline = () => {
+			setConnectAttempt((n) => n + 1);
+		};
+		window.addEventListener('online', handleOnline);
+		return () => {
+			window.removeEventListener('online', handleOnline);
+		};
+	}, [enabled, isOpen, status, error]);
 
 	useEffect(() => {
 		return () => {
@@ -418,70 +464,79 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		};
 	}, [disconnectClient]);
 
-	const sendMessage = useCallback(async (rawText: string): Promise<boolean> => {
-		const trimmed = rawText.trim();
-		const client = clientRef.current;
-		const activeSession = sessionRef.current;
-		const activeChannelId = channelIdRef.current;
-		if (!trimmed || !client || !activeSession || !activeChannelId || !client.isOpen()) {
-			return false;
-		}
+	const sendMessage = useCallback(
+		async (rawText: string): Promise<boolean> => {
+			const trimmed = rawText.trim();
+			const client = clientRef.current;
+			const activeSession = sessionRef.current;
+			const activeChannelId = channelIdRef.current;
+			if (!trimmed) {
+				return false;
+			}
+			if (!client || !activeSession || !activeChannelId || !client.isOpen()) {
+				disconnectClient();
+				setError('disconnected');
+				setStatus('error');
+				return false;
+			}
 
-		const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-		const nowSeconds = Math.floor(Date.now() / 1000);
-		const optimistic: QuickChatMessage = {
-			id: tempId,
-			senderId: userIdRef.current || '',
-			senderName: 'You',
-			text: trimmed,
-			timestampSeconds: nowSeconds,
-			isOwn: true,
-			pending: true
-		};
+			const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const nowSeconds = Math.floor(Date.now() / 1000);
+			const optimistic: QuickChatMessage = {
+				id: tempId,
+				senderId: userIdRef.current || '',
+				senderName: 'You',
+				text: trimmed,
+				timestampSeconds: nowSeconds,
+				isOwn: true,
+				pending: true
+			};
 
-		setMessages((prev) => mergeQuickChatMessages(prev, [optimistic]));
-		setIsSending(true);
-		setError(null);
+			setMessages((prev) => mergeQuickChatMessages(prev, [optimistic]));
+			setIsSending(true);
+			setError(null);
 
-		try {
-			const ack = await client.writeChatMessage(
-				activeSession,
-				'0',
-				activeChannelId,
-				ChannelStreamMode.STREAM_MODE_DM,
-				false,
-				{ t: trimmed },
-				[],
-				[],
-				[],
-				false,
-				false,
-				'',
-				0
-			);
-			const ackId = String(ack?.message_id || '').trim();
-			setMessages((prev) => {
-				const filtered = prev.filter((item) => item.id !== tempId);
-				if (!ackId) {
-					return mergeQuickChatMessages(filtered, [{ ...optimistic, pending: false }]);
-				}
-				return mergeQuickChatMessages(filtered, [
-					{
-						...optimistic,
-						id: ackId,
-						pending: false
+			try {
+				const ack = await client.writeChatMessage(
+					activeSession,
+					'0',
+					activeChannelId,
+					ChannelStreamMode.STREAM_MODE_DM,
+					false,
+					{ t: trimmed },
+					[],
+					[],
+					[],
+					false,
+					false,
+					'',
+					0
+				);
+				const ackId = String(ack?.message_id || '').trim();
+				setMessages((prev) => {
+					const filtered = prev.filter((item) => item.id !== tempId);
+					if (!ackId) {
+						return mergeQuickChatMessages(filtered, [{ ...optimistic, pending: false }]);
 					}
-				]);
-			});
-			return true;
-		} catch {
-			setMessages((prev) => prev.filter((item) => item.id !== tempId));
-			setError('Failed to send message. Please try again.');
-			return false;
-		} finally {
-			setIsSending(false);
-		}
-	}, []);
+					return mergeQuickChatMessages(filtered, [
+						{
+							...optimistic,
+							id: ackId,
+							pending: false
+						}
+					]);
+				});
+				return true;
+			} catch {
+				setMessages((prev) => prev.filter((item) => item.id !== tempId));
+				setError('sendFailed');
+				return false;
+			} finally {
+				setIsSending(false);
+			}
+		},
+		[disconnectClient]
+	);
 
 	const retry = useCallback(() => {
 		disconnectClient();

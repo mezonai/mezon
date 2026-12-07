@@ -3,9 +3,7 @@ import { useAppNavigation } from '@mezon/core';
 import { authActions, selectAllAuth, selectIsLogin, useAppDispatch } from '@mezon/store';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
-	clearPendingQuickChatRedirect,
 	consumeAndVerifyOAuthState,
-	consumePendingQuickChatRedirect,
 	consumePostLoginRedirect,
 	isDiscoverQuickChatPopupPath,
 	isExternalPostLoginPath,
@@ -13,6 +11,7 @@ import {
 	stripQuickChatPopupParam
 } from '@mezon/utils';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -50,6 +49,7 @@ function notifyQuickChatOpenerAndClose(): void {
 }
 
 const LoginCallback = () => {
+	const { t } = useTranslation('common');
 	const [searchParams] = useSearchParams();
 	const isLogin = useSelector(selectIsLogin);
 	const code = searchParams.get('code');
@@ -72,8 +72,7 @@ const LoginCallback = () => {
 			}
 
 			if (isLogin) {
-				const targetUrl = consumePostLoginRedirect() || consumePendingQuickChatRedirect() || sanitizePostLoginRedirect(redirectUrl);
-				clearPendingQuickChatRedirect();
+				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 				dispatch(authActions.setRedirectUrl(null));
 				if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
 					setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
@@ -103,8 +102,7 @@ const LoginCallback = () => {
 				const action = await dispatch(authActions.authenticateMezon(code));
 
 				if (authActions.authenticateMezon.fulfilled.match(action)) {
-					const targetUrl = consumePostLoginRedirect() || consumePendingQuickChatRedirect() || sanitizePostLoginRedirect(redirectUrl);
-					clearPendingQuickChatRedirect();
+					const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 					dispatch(authActions.setRedirectUrl(null));
 					if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
 						persistAuthenticatedSession(action.payload);
@@ -133,10 +131,10 @@ const LoginCallback = () => {
 	if (popupFallbackHref) {
 		return (
 			<div className="bg-[#313338] text-white w-screen h-screen flex flex-col gap-3 justify-center items-center px-6 text-center">
-				<p className="text-base font-semibold">Signed in to Mezon</p>
-				<p className="text-sm text-white/75">You can close this window and return to chat.</p>
+				<p className="text-base font-semibold">{t('quickChatAuthPopup.title')}</p>
+				<p className="text-sm text-white/75">{t('quickChatAuthPopup.description')}</p>
 				<a href={popupFallbackHref} className="mt-1 px-4 py-2 rounded-lg bg-[#8960e0] text-white text-sm font-semibold">
-					Continue
+					{t('quickChatAuthPopup.continue')}
 				</a>
 			</div>
 		);

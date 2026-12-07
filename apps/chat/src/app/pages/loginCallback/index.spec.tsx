@@ -53,6 +53,9 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (key: string) => key })
+}));
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn()] }), { virtual: true });
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({
@@ -162,10 +165,7 @@ describe('LoginCallback', () => {
 	});
 
 	it('persists session, notifies opener, and closes popup without navigating to /chat after quick-chat popup OAuth login', async () => {
-		localStore.set(
-			'mezon_quick_chat_auth_pending',
-			JSON.stringify({ targetUrl: '/about?openChat=1&chatAuthPopup=1', expiresAt: Date.now() + 60_000 })
-		);
+		sessionStore.set('mezon_post_login_redirect', '/about?openChat=1&chatAuthPopup=1');
 
 		let renderer!: TestRenderer;
 		await act(async () => {
@@ -180,17 +180,23 @@ describe('LoginCallback', () => {
 		expect(closeMock).toHaveBeenCalledTimes(1);
 		expect(replaceMock).not.toHaveBeenCalled();
 		expect(mockNavigate).not.toHaveBeenCalled();
-		expect(localStore.has('mezon_quick_chat_auth_pending')).toBe(false);
+		expect(sessionStore.has('mezon_post_login_redirect')).toBe(false);
 		renderer.unmount();
 	});
 
-	it('navigates to /chat/direct/friends when no developer redirect was saved', async () => {
+	it('navigates to /chat/direct/friends when no sessionStorage redirect was saved even if localStorage has stale keys', async () => {
+		localStore.set(
+			'mezon_quick_chat_auth_pending',
+			JSON.stringify({ targetUrl: '/about?openChat=1&chatAuthPopup=1', expiresAt: Date.now() + 60_000 })
+		);
+
 		let renderer!: TestRenderer;
 		await act(async () => {
 			renderer = create(<LoginCallback />);
 			await Promise.resolve();
 		});
 
+		expect(closeMock).not.toHaveBeenCalled();
 		expect(replaceMock).not.toHaveBeenCalled();
 		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/friends');
 		renderer.unmount();

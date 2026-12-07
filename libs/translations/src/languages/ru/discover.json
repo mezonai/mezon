@@ -144,5 +144,40 @@
 	"a11y": {
 		"verified": "проверено",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Связаться с нами",
+		"supportTitle": "Поддержка Mezon",
+		"panelAriaLabel": "Чат поддержки Mezon",
+		"openInMezon": "Открыть в Mezon",
+		"closeAriaLabel": "Закрыть чат поддержки",
+		"status": {
+			"hereToHelp": "Мы готовы помочь",
+			"online": "В сети",
+			"connecting": "Подключение...",
+			"unableToConnect": "Не удалось подключиться"
+		},
+		"guest": {
+			"greeting": "Привет!",
+			"description": "Чем мы можем помочь сегодня? Войдите с аккаунтом Mezon, чтобы написать нашей команде напрямую.",
+			"sessionExpired": "Сессия истекла. Войдите снова, чтобы продолжить.",
+			"signingIn": "Вход через Mezon...",
+			"continue": "Продолжить",
+			"cancel": "Отмена",
+			"loginWithMezon": "Войти через Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Здравствуйте! Напишите нам, и наша команда ответит прямо здесь.",
+			"tryAgain": "Повторить",
+			"sending": "Отправка...",
+			"inputPlaceholder": "Введите сообщение...",
+			"inputAriaLabel": "Сообщение в поддержку Mezon",
+			"sendAriaLabel": "Отправить сообщение"
+		},
+		"errors": {
+			"connectFailed": "Не удалось подключиться к чату Mezon. Попробуйте снова.",
+			"disconnected": "Соединение потеряно. Попробуйте снова.",
+			"sendFailed": "Не удалось отправить сообщение. Попробуйте снова."
+		}
 	}
 }

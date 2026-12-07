@@ -144,5 +144,40 @@
 	"a11y": {
 		"verified": "인증됨",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "문의하기",
+		"supportTitle": "Mezon 지원팀",
+		"panelAriaLabel": "Mezon 지원 채팅",
+		"openInMezon": "Mezon에서 열기",
+		"closeAriaLabel": "지원 채팅 닫기",
+		"status": {
+			"hereToHelp": "무엇을 도와드릴까요?",
+			"online": "온라인",
+			"connecting": "연결 중...",
+			"unableToConnect": "연결할 수 없음"
+		},
+		"guest": {
+			"greeting": "안녕하세요!",
+			"description": "오늘 무엇을 도와드릴까요? Mezon 계정으로 로그인하여 저희 팀과 직접 대화해 보세요.",
+			"sessionExpired": "세션이 만료되었습니다. 계속하려면 다시 로그인하세요.",
+			"signingIn": "Mezon으로 로그인 중...",
+			"continue": "계속",
+			"cancel": "취소",
+			"loginWithMezon": "Mezon으로 로그인"
+		},
+		"chat": {
+			"emptyGreeting": "안녕하세요! 메시지를 보내주시면 이곳에서 바로 답변해 드리겠습니다.",
+			"tryAgain": "다시 시도",
+			"sending": "전송 중...",
+			"inputPlaceholder": "메시지를 입력하세요...",
+			"inputAriaLabel": "Mezon 지원팀에 메시지 보내기",
+			"sendAriaLabel": "메시지 전송"
+		},
+		"errors": {
+			"connectFailed": "Mezon 채팅에 연결할 수 없습니다. 다시 시도해 주세요.",
+			"disconnected": "연결이 끊어졌습니다. 다시 시도해 주세요.",
+			"sendFailed": "메시지를 전송하지 못했습니다. 다시 시도해 주세요."
+		}
 	}
 }
