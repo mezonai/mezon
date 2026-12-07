@@ -152,6 +152,9 @@ interface TranslateMessageResult {
 
 type RootStateWithTranslation = {
 	[MESSAGE_TRANSLATION_FEATURE_KEY]?: MessageTranslationState;
+	direct?: {
+		entities?: Record<string, { e2ee?: number } | undefined>;
+	};
 };
 
 const touchTrackedMessage = (state: MessageTranslationState, key: string) => {
@@ -182,7 +185,9 @@ export const translateMessage = createAsyncThunk<
 	TranslateMessagePayload,
 	{ state: RootStateWithTranslation; rejectValue: string }
 >('messageTranslation/translateMessage', async ({ channelId, messageId, text, targetLang, richContent, force }, thunkAPI) => {
-	if (hasE2EEContent(richContent)) {
+	const state = thunkAPI.getState();
+	const isDmE2EE = Boolean(channelId && state.direct?.entities?.[channelId]?.e2ee);
+	if (hasE2EEContent(richContent) || isDmE2EE) {
 		return thunkAPI.rejectWithValue('Encrypted messages cannot be translated.');
 	}
 	if (hasSpoilerMarkup(richContent)) {
@@ -190,7 +195,6 @@ export const translateMessage = createAsyncThunk<
 	}
 
 	const key = makeMessageTranslationKey(channelId, messageId);
-	const state = thunkAPI.getState();
 	const entry = state[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[key];
 
 	if (!force && entry && entry.sourceText === text && Object.prototype.hasOwnProperty.call(entry.cache, targetLang)) {
@@ -370,20 +374,4 @@ export const selectMessageTranslationById = (
 		return undefined;
 	}
 	return rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[makeMessageTranslationKey(channelId, messageId)];
-};
-
-export const selectActiveMessageTranslation = (
-	rootState: RootStateWithTranslation,
-	messageId?: string,
-	originalText?: string,
-	channelId?: string
-): string | undefined => {
-	if (!messageId || !originalText?.trim()) {
-		return undefined;
-	}
-	const entry = rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[makeMessageTranslationKey(channelId, messageId)];
-	if (!entry || !entry.visible || entry.showingOriginal || entry.status !== 'succeeded' || entry.sourceText !== originalText) {
-		return undefined;
-	}
-	return entry.translatedText || undefined;
 };

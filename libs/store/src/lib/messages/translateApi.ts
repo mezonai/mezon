@@ -242,12 +242,14 @@ export const restoreRichTextFromTranslation = (translatedText: string, masked: M
 		resultText += translatedText.slice(cursor);
 	}
 
+	let trailingOgpStart = resultText.length;
 	for (const ogp of masked.trailingOgpTokens) {
 		buckets.mk.push({
 			...ogp,
-			s: resultText.length,
-			e: resultText.length
+			s: trailingOgpStart,
+			e: trailingOgpStart + 1
 		});
+		trailingOgpStart += 1;
 	}
 
 	const content: TranslateRichContent = { t: resultText };
@@ -272,9 +274,6 @@ export const normalizeTranslateApiUrl = (rawUrl?: string): string => {
 	}
 
 	const trimmed = cleaned.replace(/\/+$/, '');
-	if (trimmed.endsWith('/translate/batch')) {
-		return trimmed.slice(0, -'/batch'.length);
-	}
 	if (trimmed.endsWith('/translate')) {
 		return trimmed;
 	}

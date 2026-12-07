@@ -41,6 +41,7 @@ import {
 	selectCurrentClanId,
 	selectCurrentTopicId,
 	selectDefaultCanvasByChannelId,
+	selectDirectById,
 	selectDmChannelIdById,
 	selectDmChannelPrivateById,
 	selectDmCreatorIdById,
@@ -566,8 +567,15 @@ function MessageContextMenu({
 	}, [message?.code]);
 
 	const translationEntry = useAppSelector((state) => selectMessageTranslationById(state, message?.id, message?.channel_id));
+	const isDmE2EE = useAppSelector((state) =>
+		Boolean(
+			(message?.channel_id && selectDirectById(state, message.channel_id)?.e2ee) ||
+				(!isClanView && currentDmId && selectDirectById(state, currentDmId)?.e2ee)
+		)
+	);
+	const isE2EEMessage = hasE2EEContent(message?.content) || isDmE2EE;
 
-	const isTranslationVisible = Boolean(translationEntry?.visible && translationEntry.sourceText === message?.content?.t);
+	const isTranslationVisible = Boolean(!isE2EEMessage && translationEntry?.visible && translationEntry.sourceText === message?.content?.t);
 	const isTranslationReady = isTranslationVisible && translationEntry?.status === 'succeeded';
 	const isShowingOriginal = Boolean(translationEntry?.showingOriginal);
 	const activeTranslatedText =
@@ -584,7 +592,7 @@ function MessageContextMenu({
 		notAllowedType &&
 		!message?.content?.callLog?.callLogType &&
 		message?.code !== TypeMessage.SendToken &&
-		!hasE2EEContent(message?.content) &&
+		!isE2EEMessage &&
 		!hasSpoilerMarkup(message?.content) &&
 		Boolean(message?.content?.t?.trim()) &&
 		maskRichTextForTranslation(message?.content?.t ?? '', messageRichContent).hasTranslatableText;
@@ -601,7 +609,7 @@ function MessageContextMenu({
 
 	const handleTranslateMessage = useCallback(() => {
 		const messageText = message?.content?.t;
-		if (!message?.id || !messageText?.trim() || hasE2EEContent(message?.content) || hasSpoilerMarkup(message?.content)) return;
+		if (!message?.id || !messageText?.trim() || isE2EEMessage || hasSpoilerMarkup(message?.content)) return;
 		const channelId = message.channel_id;
 		if (isTranslationReady) {
 			dispatch(
@@ -630,6 +638,7 @@ function MessageContextMenu({
 	}, [
 		dispatch,
 		i18n.language,
+		isE2EEMessage,
 		isShowingOriginal,
 		isTranslationReady,
 		isTranslationVisible,

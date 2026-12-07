@@ -6,7 +6,6 @@ import {
 	mapAppLocaleToTranslateLang,
 	messageTranslationActions,
 	messageTranslationReducer,
-	selectActiveMessageTranslation,
 	selectMessageTranslationById,
 	translateMessage
 } from './messageTranslation.slice';
@@ -22,10 +21,11 @@ import {
 	translateText
 } from './translateApi';
 
-const createTestStore = () =>
+const createTestStore = (directEntities: Record<string, { e2ee?: number }> = {}) =>
 	configureStore({
 		reducer: {
-			[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer
+			[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer,
+			direct: () => ({ entities: directEntities })
 		}
 	});
 
@@ -82,7 +82,6 @@ describe('translateApi', () => {
 			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/translate/')).toBe('https://talk.mezon.vn/api/translate');
 			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/v1/translate')).toBe('https://talk.mezon.vn/v1/translate');
 			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/translate')).toBe('https://talk.mezon.vn/translate');
-			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/translate/batch')).toBe('https://talk.mezon.vn/api/translate');
 		});
 
 		it('reads NX_CHAT_APP_TRANSLATE_API_URL from process.env', () => {
@@ -212,6 +211,40 @@ describe('translateApi', () => {
 				mk: [{ s: 7, e: 23, type: 'lk' }]
 			});
 			expect(masked.hasTranslatableText).toBe(false);
+		});
+
+		it('preserves trailing OGP preview and invite tokens with e = s + 1 after translation', () => {
+			const text = 'Check out https://mezon.ai/invite/abc';
+			const masked = maskRichTextForTranslation(text, {
+				t: text,
+				mk: [
+					{ s: 10, e: 37, type: 'lk' },
+					{ s: 37, e: 38, type: 'lk_ogp', url: 'https://mezon.ai/invite/abc', title: 'Invite' },
+					{ s: 38, e: 39, type: 'lk_ogp', url: 'https://example.com', title: 'Example' }
+				]
+			});
+			expect(masked.hasTranslatableText).toBe(true);
+			expect(masked.maskedText).toBe('Check out {MZT0}');
+
+			const restored = restoreRichTextFromTranslation('Xem thử {MZT0}', masked);
+			expect(restored.text).toBe('Xem thử https://mezon.ai/invite/abc');
+			const mks = restored.content?.mk ?? [];
+			expect(mks).toHaveLength(3);
+			expect(mks[0]).toMatchObject({ type: 'lk', s: 8, e: 35 });
+			expect(mks[1]).toMatchObject({
+				type: 'lk_ogp',
+				url: 'https://mezon.ai/invite/abc',
+				title: 'Invite',
+				s: restored.text.length,
+				e: restored.text.length + 1
+			});
+			expect(mks[2]).toMatchObject({
+				type: 'lk_ogp',
+				url: 'https://example.com',
+				title: 'Example',
+				s: restored.text.length + 1,
+				e: restored.text.length + 2
+			});
 		});
 	});
 });
@@ -513,7 +546,7 @@ describe('messageTranslationSlice', () => {
 		expect(selectMessageTranslationById(store.getState(), `msg-${MAX_TRACKED_TRANSLATIONS + 4}`)).toBeUndefined();
 	});
 
-	it('toggles showingOriginal and updates selectActiveMessageTranslation for in-place replacement', async () => {
+	it('toggles showingOriginal and resets it when re-translating', async () => {
 		const store = createTestStore();
 		fetchMock.mockResolvedValueOnce(
 			createMockResponse(200, {
@@ -527,23 +560,36 @@ describe('messageTranslationSlice', () => {
 		);
 
 		await store.dispatch(translateMessage({ messageId: 'm-toggle', text: 'Hello', targetLang: 'vi' }));
-		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')).toMatchObject({
+			visible: true,
+			showingOriginal: false,
+			status: 'succeeded',
+			translatedText: 'Xin chào'
+		});
 
 		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: true }));
-		expect(selectMessageTranslationById(store.getState(), 'm-toggle')?.visible).toBe(true);
-		expect(selectMessageTranslationById(store.getState(), 'm-toggle')?.showingOriginal).toBe(true);
-		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBeUndefined();
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')).toMatchObject({
+			visible: true,
+			showingOriginal: true,
+			translatedText: 'Xin chào'
+		});
 
 		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: false }));
-		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
-
-		// Edited source text disables stale active translation
-		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello edited')).toBeUndefined();
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')).toMatchObject({
+			visible: true,
+			showingOriginal: false,
+			translatedText: 'Xin chào'
+		});
 
 		// Switching language while showing original flips back to translated view
 		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: true }));
 		await store.dispatch(translateMessage({ messageId: 'm-toggle', text: 'Hello', targetLang: 'vi' }));
-		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')).toMatchObject({
+			visible: true,
+			showingOriginal: false,
+			status: 'succeeded',
+			translatedText: 'Xin chào'
+		});
 	});
 
 	it('isolates same messageId across channels and clears only the deleted channel entry', async () => {
@@ -573,13 +619,13 @@ describe('messageTranslationSlice', () => {
 		await store.dispatch(translateMessage({ channelId: 'chan-a', messageId: '42', text: 'Hello', targetLang: 'vi' }));
 		await store.dispatch(translateMessage({ channelId: 'chan-b', messageId: '42', text: 'Hello', targetLang: 'vi' }));
 
-		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-a')).toBe('Channel A translation');
-		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-b')).toBe('Channel B translation');
+		expect(selectMessageTranslationById(store.getState(), '42', 'chan-a')?.translatedText).toBe('Channel A translation');
+		expect(selectMessageTranslationById(store.getState(), '42', 'chan-b')?.translatedText).toBe('Channel B translation');
 
 		// Deleting message 42 in chan-a must not clear chan-b's translation
 		store.dispatch({ type: 'messages/remove', payload: { channelId: 'chan-a', messageId: '42' } });
 		expect(selectMessageTranslationById(store.getState(), '42', 'chan-a')).toBeUndefined();
-		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-b')).toBe('Channel B translation');
+		expect(selectMessageTranslationById(store.getState(), '42', 'chan-b')?.translatedText).toBe('Channel B translation');
 
 		// Realtime ChatRemove (code 2) on chan-b clears chan-b
 		store.dispatch({
@@ -615,8 +661,11 @@ describe('messageTranslationSlice', () => {
 		expect(store.getState()[MESSAGE_TRANSLATION_FEATURE_KEY]).toEqual({ entities: {}, order: [] });
 	});
 
-	it('refuses to send E2EE or spoiler messages to the translation API', async () => {
-		const store = createTestStore();
+	it('refuses to send E2EE, E2EE-DM, or spoiler messages to the translation API', async () => {
+		const store = createTestStore({
+			'dm-e2ee': { e2ee: 1 },
+			'dm-plain': { e2ee: 0 }
+		});
 
 		await store.dispatch(
 			translateMessage({
@@ -625,6 +674,15 @@ describe('messageTranslationSlice', () => {
 				text: 'Secret DM',
 				targetLang: 'vi',
 				richContent: { t: 'Secret DM', e2ee: 1 }
+			})
+		);
+		await store.dispatch(
+			translateMessage({
+				channelId: 'dm-e2ee',
+				messageId: 'm-optimistic-e2ee',
+				text: 'Just sent in E2EE DM without content.e2ee',
+				targetLang: 'vi',
+				richContent: { t: 'Just sent in E2EE DM without content.e2ee' }
 			})
 		);
 		await store.dispatch(
@@ -639,7 +697,31 @@ describe('messageTranslationSlice', () => {
 
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(selectMessageTranslationById(store.getState(), 'm-e2ee', 'dm-1')?.status).toBe('failed');
+		expect(selectMessageTranslationById(store.getState(), 'm-optimistic-e2ee', 'dm-e2ee')?.status).toBe('failed');
 		expect(selectMessageTranslationById(store.getState(), 'm-spoiler', 'ch-1')?.status).toBe('failed');
+
+		// Non-E2EE DM still translates normally
+		fetchMock.mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 20,
+				usage: {}
+			})
+		);
+		await store.dispatch(
+			translateMessage({
+				channelId: 'dm-plain',
+				messageId: 'm-plain',
+				text: 'Hello',
+				targetLang: 'vi',
+				richContent: { t: 'Hello' }
+			})
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(selectMessageTranslationById(store.getState(), 'm-plain', 'dm-plain')?.status).toBe('succeeded');
 	});
 
 	it('masks rich tokens when dispatching translateMessage and caches restored translatedContent', async () => {

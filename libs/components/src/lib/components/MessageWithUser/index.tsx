@@ -7,6 +7,7 @@ import {
 	hasE2EEContent,
 	hasSpoilerMarkup,
 	selectBanMeInChannel,
+	selectDirectById,
 	selectMessageTranslationById,
 	useAppDispatch,
 	useAppSelector
@@ -182,9 +183,22 @@ function MessageWithUser({
 	allowTranslation
 }: Readonly<MessageWithUserProps>) {
 	const shouldShowTranslation = Boolean(allowTranslation && !isPreview && !isSearchMessage);
-	const translationEntry = useAppSelector((state) =>
-		shouldShowTranslation ? selectMessageTranslationById(state, message?.id, message?.channel_id) : undefined
-	);
+	const translationEntry = useAppSelector((state) => {
+		if (!shouldShowTranslation) {
+			return undefined;
+		}
+		const entry = selectMessageTranslationById(state, message?.id, message?.channel_id);
+		if (!entry) {
+			return undefined;
+		}
+		if (
+			state.direct &&
+			((message?.channel_id && selectDirectById(state, message.channel_id)?.e2ee) || (channelId && selectDirectById(state, channelId)?.e2ee))
+		) {
+			return undefined;
+		}
+		return entry;
+	});
 	const parsedMessageContent = typeof message?.content === 'string' ? safeJSONParse(message.content) : message?.content;
 	const originalText = typeof parsedMessageContent?.t === 'string' ? parsedMessageContent.t : undefined;
 	const isTranslationVisible = Boolean(
