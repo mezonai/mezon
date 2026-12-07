@@ -11,6 +11,8 @@
 	"createThread": "Создать ветку",
 	"copyText": "Скопировать текст",
 	"copyTextSelected": "Скопировать выделенный текст",
+	"translateMessage": "Перевести сообщение",
+	"hideTranslation": "Скрыть перевод",
 	"quickMenus": "Быстрое меню",
 	"addToInbox": "Добавить в почтовый ящик",
 	"markUnread": "Отметить как непрочитанное",

@@ -1,0 +1,517 @@
+import { configureStore } from '@reduxjs/toolkit';
+import {
+	MAX_TRACKED_TRANSLATIONS,
+	MESSAGE_TRANSLATION_FEATURE_KEY,
+	TRANSLATE_TARGET_LANGUAGES,
+	mapAppLocaleToTranslateLang,
+	messageTranslationActions,
+	messageTranslationReducer,
+	selectActiveMessageTranslation,
+	selectMessageTranslationById,
+	translateMessage
+} from './messageTranslation.slice';
+import {
+	DEFAULT_TRANSLATE_API_URL,
+	MAX_TRANSLATE_BATCH_ITEMS,
+	MAX_TRANSLATE_TEXT_LENGTH,
+	getTranslateApiUrl,
+	getTranslateBatchApiUrl,
+	normalizeTranslateApiUrl,
+	normalizeTranslateBatchApiUrl,
+	translateText,
+	translateTextBatch
+} from './translateApi';
+
+const createTestStore = () =>
+	configureStore({
+		reducer: {
+			[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer
+		}
+	});
+
+const createMockResponse = (status: number, body: unknown): Response =>
+	({
+		ok: status >= 200 && status < 300,
+		status,
+		json: jest.fn().mockResolvedValue(body)
+	}) as unknown as Response;
+
+const createDeferred = <T>() => {
+	let resolve!: (value: T) => void;
+	let reject!: (reason?: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+};
+
+describe('translateApi', () => {
+	const originalFetch = global.fetch;
+	const originalEnvUrl = process.env.NX_CHAT_APP_TRANSLATE_API_URL;
+	let fetchMock: jest.Mock;
+
+	beforeEach(() => {
+		fetchMock = jest.fn();
+		global.fetch = fetchMock as unknown as typeof fetch;
+		delete process.env.NX_CHAT_APP_TRANSLATE_API_URL;
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+		global.fetch = originalFetch;
+		if (originalEnvUrl === undefined) {
+			delete process.env.NX_CHAT_APP_TRANSLATE_API_URL;
+		} else {
+			process.env.NX_CHAT_APP_TRANSLATE_API_URL = originalEnvUrl;
+		}
+	});
+
+	describe('URL normalization', () => {
+		it('falls back to default URL when unset or blank', () => {
+			expect(normalizeTranslateApiUrl()).toBe(DEFAULT_TRANSLATE_API_URL);
+			expect(normalizeTranslateApiUrl('')).toBe(DEFAULT_TRANSLATE_API_URL);
+			expect(normalizeTranslateApiUrl('   ')).toBe(DEFAULT_TRANSLATE_API_URL);
+			expect(getTranslateApiUrl()).toBe('https://ai.mezon.vn/api/translate');
+			expect(getTranslateBatchApiUrl()).toBe('https://ai.mezon.vn/api/translate/batch');
+		});
+
+		it('normalizes base host URLs by trimming trailing slashes and appending /api/translate', () => {
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn')).toBe('https://ai.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn///')).toBe('https://ai.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/')).toBe('https://ai.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/translate/')).toBe('https://ai.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/v1/translate')).toBe('https://ai.mezon.vn/v1/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/translate')).toBe('https://ai.mezon.vn/translate');
+			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/translate/batch')).toBe('https://ai.mezon.vn/api/translate');
+		});
+
+		it('normalizes batch URLs cleanly', () => {
+			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn')).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/api/translate/')).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/v1/translate')).toBe('https://ai.mezon.vn/v1/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/translate')).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/api/translate/batch/')).toBe('https://ai.mezon.vn/api/translate/batch');
+		});
+
+		it('reads NX_CHAT_APP_TRANSLATE_API_URL from process.env', () => {
+			process.env.NX_CHAT_APP_TRANSLATE_API_URL = 'https://translate.example.com/';
+			expect(getTranslateApiUrl()).toBe('https://translate.example.com/api/translate');
+			expect(getTranslateBatchApiUrl()).toBe('https://translate.example.com/api/translate/batch');
+		});
+	});
+
+	describe('translateText', () => {
+		it('sends expected POST payload and headers and returns parsed response', async () => {
+			const apiResp = {
+				translated_text: 'Xin chào thế giới',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 142.5,
+				usage: { total_tokens: 20 }
+			};
+			fetchMock.mockResolvedValueOnce(createMockResponse(200, apiResp));
+
+			const result = await translateText({
+				text: 'Hello world',
+				targetLang: 'vi'
+			});
+
+			expect(result).toEqual(apiResp);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			const [url, init] = fetchMock.mock.calls[0];
+			expect(url).toBe('https://ai.mezon.vn/api/translate');
+			expect(init.method).toBe('POST');
+			expect(init.headers).toEqual({
+				'Content-Type': 'application/json',
+				Accept: 'application/json'
+			});
+			expect(JSON.parse(init.body)).toEqual({
+				text: 'Hello world',
+				target_lang: 'vi',
+				source_lang: 'auto',
+				tone: 'natural',
+				preserve_formatting: true
+			});
+		});
+
+		it('rejects empty text and text over max length without calling fetch', async () => {
+			await expect(translateText({ text: '   ', targetLang: 'en' })).rejects.toThrow('cannot be empty');
+			await expect(translateText({ text: 'a'.repeat(MAX_TRANSLATE_TEXT_LENGTH + 1), targetLang: 'en' })).rejects.toThrow(
+				String(MAX_TRANSLATE_TEXT_LENGTH)
+			);
+			await expect(translateText({ text: 'Hello', targetLang: '  ' })).rejects.toThrow('Target language is required');
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
+		it('surfaces FastAPI JSON detail on HTTP error responses', async () => {
+			fetchMock.mockResolvedValueOnce(createMockResponse(502, { detail: 'Translation backend unreachable' }));
+
+			await expect(translateText({ text: 'Hello', targetLang: 'vi' })).rejects.toThrow('Translation backend unreachable');
+		});
+
+		it('handles request timeout via AbortController', async () => {
+			jest.useFakeTimers();
+			fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+				return new Promise((_resolve, reject) => {
+					init.signal?.addEventListener('abort', () => {
+						const abortErr = new Error('Aborted');
+						abortErr.name = 'AbortError';
+						reject(abortErr);
+					});
+				});
+			});
+
+			const promise = translateText({ text: 'Hello', targetLang: 'vi', timeoutMs: 500 });
+			jest.advanceTimersByTime(500);
+
+			await expect(promise).rejects.toThrow('Translation request timed out.');
+		});
+	});
+
+	describe('translateTextBatch', () => {
+		it('posts batch payload to /api/translate/batch and returns translations', async () => {
+			const apiResp = {
+				translations: ['Xin chào', 'Tạm biệt'],
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 210.0
+			};
+			fetchMock.mockResolvedValueOnce(createMockResponse(200, apiResp));
+
+			const result = await translateTextBatch({
+				texts: ['Hello', 'Goodbye'],
+				targetLang: 'vi',
+				apiUrl: 'https://ai.mezon.vn'
+			});
+
+			expect(result).toEqual(apiResp);
+			const [url, init] = fetchMock.mock.calls[0];
+			expect(url).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(JSON.parse(init.body)).toEqual({
+				texts: ['Hello', 'Goodbye'],
+				target_lang: 'vi',
+				source_lang: 'auto',
+				tone: 'natural',
+				preserve_formatting: true
+			});
+		});
+
+		it('validates batch size and content limits', async () => {
+			await expect(translateTextBatch({ texts: [], targetLang: 'en' })).rejects.toThrow('non-empty list');
+			await expect(translateTextBatch({ texts: ['   '], targetLang: 'en' })).rejects.toThrow('At least one non-empty text');
+			await expect(
+				translateTextBatch({
+					texts: Array.from({ length: MAX_TRANSLATE_BATCH_ITEMS + 1 }, () => 'hi'),
+					targetLang: 'en'
+				})
+			).rejects.toThrow(String(MAX_TRANSLATE_BATCH_ITEMS));
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+	});
+});
+
+describe('mapAppLocaleToTranslateLang', () => {
+	it('maps all 16 Mezon app locales accurately', () => {
+		expect(mapAppLocaleToTranslateLang('en')).toBe('en');
+		expect(mapAppLocaleToTranslateLang('vi')).toBe('vi');
+		expect(mapAppLocaleToTranslateLang('ru')).toBe('ru');
+		expect(mapAppLocaleToTranslateLang('es')).toBe('es');
+		expect(mapAppLocaleToTranslateLang('de')).toBe('de');
+		expect(mapAppLocaleToTranslateLang('it')).toBe('it');
+		expect(mapAppLocaleToTranslateLang('pt')).toBe('pt');
+		expect(mapAppLocaleToTranslateLang('fr')).toBe('fr');
+		expect(mapAppLocaleToTranslateLang('jpn')).toBe('ja');
+		expect(mapAppLocaleToTranslateLang('kr')).toBe('ko');
+		expect(mapAppLocaleToTranslateLang('ukr')).toBe('Ukrainian');
+		expect(mapAppLocaleToTranslateLang('swe')).toBe('Swedish');
+		expect(mapAppLocaleToTranslateLang('blr')).toBe('Belarusian');
+		expect(mapAppLocaleToTranslateLang('pl')).toBe('Polish');
+		expect(mapAppLocaleToTranslateLang('nl')).toBe('Dutch');
+		expect(mapAppLocaleToTranslateLang('tt')).toBe('Tatar');
+	});
+
+	it('handles regional tags, casing, and unknown fallbacks', () => {
+		expect(mapAppLocaleToTranslateLang('EN-US')).toBe('en');
+		expect(mapAppLocaleToTranslateLang('zh-TW')).toBe('zh-tw');
+		expect(mapAppLocaleToTranslateLang('zh_CN')).toBe('zh');
+		expect(mapAppLocaleToTranslateLang(undefined)).toBe('en');
+		expect(mapAppLocaleToTranslateLang('')).toBe('en');
+		expect(mapAppLocaleToTranslateLang('xx-unknown')).toBe('en');
+	});
+
+	it('exposes the supported target languages list', () => {
+		const codes = TRANSLATE_TARGET_LANGUAGES.map((l) => l.code);
+		expect(codes).toEqual(['en', 'vi', 'ja', 'ko', 'zh', 'zh-tw', 'fr', 'de', 'es', 'pt', 'it', 'ru', 'th', 'id', 'ms', 'hi', 'ar']);
+	});
+});
+
+describe('messageTranslationSlice', () => {
+	const originalFetch = global.fetch;
+	let fetchMock: jest.Mock;
+
+	beforeEach(() => {
+		fetchMock = jest.fn();
+		global.fetch = fetchMock as unknown as typeof fetch;
+	});
+
+	afterEach(() => {
+		global.fetch = originalFetch;
+	});
+
+	it('translates a message, caches result, and reuses cache on hide + re-show without network call', async () => {
+		const store = createTestStore();
+		fetchMock.mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 100,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+
+		let entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry).toMatchObject({
+			sourceText: 'Hello',
+			targetLang: 'vi',
+			status: 'succeeded',
+			translatedText: 'Xin chào',
+			visible: true,
+			cache: { vi: 'Xin chào' }
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+
+		// Hide preserves cache
+		store.dispatch(messageTranslationActions.hideMessageTranslation('m1'));
+		entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.visible).toBe(false);
+		expect(entry?.cache).toEqual({ vi: 'Xin chào' });
+
+		// Re-show hits cache without calling fetch
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.visible).toBe(true);
+		expect(entry?.status).toBe('succeeded');
+		expect(entry?.translatedText).toBe('Xin chào');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('switches languages, caches each language, and invalidates cache when source text changes', async () => {
+		const store = createTestStore();
+		fetchMock
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Xin chào',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 100,
+					usage: {}
+				})
+			)
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'こんにちは',
+					source_lang: 'auto',
+					target_lang: 'Japanese',
+					model: 'qwen4',
+					latency_ms: 100,
+					usage: {}
+				})
+			)
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Tạm biệt',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 100,
+					usage: {}
+				})
+			);
+
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'ja' }));
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+
+		// Switching back to vi uses cache
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(selectMessageTranslationById(store.getState(), 'm1')?.translatedText).toBe('Xin chào');
+		expect(selectMessageTranslationById(store.getState(), 'm1')?.cache).toEqual({
+			vi: 'Xin chào',
+			ja: 'こんにちは'
+		});
+
+		// Message edited -> sourceText changed -> cache invalidated & refetched
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Goodbye', targetLang: 'vi' }));
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+		expect(selectMessageTranslationById(store.getState(), 'm1')).toMatchObject({
+			sourceText: 'Goodbye',
+			targetLang: 'vi',
+			translatedText: 'Tạm biệt',
+			cache: { vi: 'Tạm biệt' }
+		});
+	});
+
+	it('ignores stale async response when user switches language mid-request', async () => {
+		const store = createTestStore();
+		const slowVi = createDeferred<Response>();
+		const fastJa = createDeferred<Response>();
+
+		fetchMock.mockReturnValueOnce(slowVi.promise).mockReturnValueOnce(fastJa.promise);
+
+		const viPromise = store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		const jaPromise = store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'ja' }));
+
+		fastJa.resolve(
+			createMockResponse(200, {
+				translated_text: 'こんにちは',
+				source_lang: 'auto',
+				target_lang: 'Japanese',
+				model: 'qwen4',
+				latency_ms: 50,
+				usage: {}
+			})
+		);
+		await jaPromise;
+
+		slowVi.resolve(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 500,
+				usage: {}
+			})
+		);
+		await viPromise;
+
+		const entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.targetLang).toBe('ja');
+		expect(entry?.translatedText).toBe('こんにちは');
+		expect(entry?.status).toBe('succeeded');
+	});
+
+	it('ignores stale async response when user hides translation mid-request', async () => {
+		const store = createTestStore();
+		const deferred = createDeferred<Response>();
+		fetchMock.mockReturnValueOnce(deferred.promise);
+
+		const reqPromise = store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		expect(selectMessageTranslationById(store.getState(), 'm1')?.status).toBe('loading');
+
+		store.dispatch(messageTranslationActions.hideMessageTranslation('m1'));
+		expect(selectMessageTranslationById(store.getState(), 'm1')?.visible).toBe(false);
+
+		deferred.resolve(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 200,
+				usage: {}
+			})
+		);
+		await reqPromise;
+
+		const entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.visible).toBe(false);
+		expect(entry?.translatedText).toBeUndefined();
+		expect(entry?.status).toBe('idle');
+	});
+
+	it('handles API errors and allows force retry to recover', async () => {
+		const store = createTestStore();
+		fetchMock.mockResolvedValueOnce(createMockResponse(504, { detail: 'Translation backend timed out.' })).mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 90,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi' }));
+		let entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.status).toBe('failed');
+		expect(entry?.error).toBe('Translation backend timed out.');
+		expect(entry?.visible).toBe(true);
+
+		await store.dispatch(translateMessage({ messageId: 'm1', text: 'Hello', targetLang: 'vi', force: true }));
+		entry = selectMessageTranslationById(store.getState(), 'm1');
+		expect(entry?.status).toBe('succeeded');
+		expect(entry?.translatedText).toBe('Xin chào');
+		expect(entry?.error).toBeUndefined();
+	});
+
+	it('clears a tracked message entry and enforces max tracked messages cap', async () => {
+		const store = createTestStore();
+		fetchMock.mockImplementation(async () =>
+			createMockResponse(200, {
+				translated_text: 'Translated',
+				source_lang: 'auto',
+				target_lang: 'English',
+				model: 'qwen4',
+				latency_ms: 10,
+				usage: {}
+			})
+		);
+
+		for (let i = 0; i < MAX_TRACKED_TRANSLATIONS + 5; i++) {
+			await store.dispatch(translateMessage({ messageId: `msg-${i}`, text: `Text ${i}`, targetLang: 'en' }));
+		}
+
+		const sliceState = store.getState()[MESSAGE_TRANSLATION_FEATURE_KEY];
+		expect(Object.keys(sliceState.entities).length).toBe(MAX_TRACKED_TRANSLATIONS);
+		expect(sliceState.order.length).toBe(MAX_TRACKED_TRANSLATIONS);
+		expect(selectMessageTranslationById(store.getState(), 'msg-0')).toBeUndefined();
+		expect(selectMessageTranslationById(store.getState(), `msg-${MAX_TRACKED_TRANSLATIONS + 4}`)).toBeDefined();
+
+		store.dispatch(messageTranslationActions.clearMessageTranslation(`msg-${MAX_TRACKED_TRANSLATIONS + 4}`));
+		expect(selectMessageTranslationById(store.getState(), `msg-${MAX_TRACKED_TRANSLATIONS + 4}`)).toBeUndefined();
+	});
+
+	it('toggles showingOriginal and updates selectActiveMessageTranslation for in-place replacement', async () => {
+		const store = createTestStore();
+		fetchMock.mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 80,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ messageId: 'm-toggle', text: 'Hello', targetLang: 'vi' }));
+		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+
+		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: true }));
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')?.visible).toBe(true);
+		expect(selectMessageTranslationById(store.getState(), 'm-toggle')?.showingOriginal).toBe(true);
+		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBeUndefined();
+
+		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: false }));
+		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+
+		// Edited source text disables stale active translation
+		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello edited')).toBeUndefined();
+
+		// Switching language while showing original flips back to translated view
+		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: true }));
+		await store.dispatch(translateMessage({ messageId: 'm-toggle', text: 'Hello', targetLang: 'vi' }));
+		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+	});
+});

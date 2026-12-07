@@ -1,6 +1,7 @@
 import {
 	badgeService,
 	EventName,
+	selectActiveMessageTranslation,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectMemberClanByUserId,
@@ -41,6 +42,7 @@ type IMessageContentProps = {
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isEphemeral?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
@@ -51,6 +53,7 @@ const MessageContent = ({
 	message,
 	mode,
 	isSearchMessage,
+	isPreview,
 	isInTopic,
 	isEphemeral,
 	isSending,
@@ -58,8 +61,6 @@ const MessageContent = ({
 	quickReaction
 }: IMessageContentProps) => {
 	const lines = message?.content?.t;
-	const contentUpdatedMention = addMention(message.content, message?.mentions as any);
-	const isOnlyContainEmoji = isValidEmojiData(contentUpdatedMention);
 	const lineValue = (() => {
 		if (lines === undefined && typeof message.content === 'string') {
 			return safeJSONParse(message.content).t;
@@ -67,6 +68,14 @@ const MessageContent = ({
 			return lines;
 		}
 	})();
+	const activeTranslatedText = useAppSelector((state) =>
+		!isPreview && !isSearchMessage ? selectActiveMessageTranslation(state, message.id, lineValue as string) : undefined
+	);
+	const contentUpdatedMention = activeTranslatedText
+		? ({ t: activeTranslatedText } as IExtendedMessage)
+		: addMention(message.content, message?.mentions as any);
+	const isOnlyContainEmoji = activeTranslatedText ? false : isValidEmojiData(contentUpdatedMention);
+	const displayLines = activeTranslatedText ?? (lineValue as string);
 
 	const handleCopyMessage = (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => {};
 
@@ -77,7 +86,7 @@ const MessageContent = ({
 			isInTopic={isInTopic}
 			content={contentUpdatedMention}
 			message={message}
-			lines={lineValue as string}
+			lines={displayLines}
 			mode={mode}
 			onCopy={handleCopyMessage}
 			isEphemeral={isEphemeral}
@@ -171,6 +180,7 @@ export default memo(
 		prev.message === curr.message &&
 		prev.mode === curr.mode &&
 		prev.isSearchMessage === curr.isSearchMessage &&
+		prev.isPreview === curr.isPreview &&
 		prev.isInTopic === curr.isInTopic &&
 		prev.isEphemeral === curr.isEphemeral &&
 		prev.isSending === curr.isSending
@@ -195,6 +205,7 @@ const MessageText = ({
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isOnlyContainEmoji?: boolean;
 	onCopy?: (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => void;

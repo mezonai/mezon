@@ -36,6 +36,7 @@ import MessageHead from './MessageHead';
 import MessageInput from './MessageInput';
 import MessageReaction, { QuickReaction } from './MessageReaction/MessageReaction';
 import MessageReply from './MessageReply/MessageReply';
+import MessageTranslation from './MessageTranslation';
 import { PollMessage } from './PollMessage';
 
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
@@ -420,11 +421,13 @@ function MessageWithUser({
 									isError={message?.isError}
 									mode={mode}
 									isSearchMessage={isSearchMessage}
+									isPreview={isPreview}
 									isInTopic={isTopic}
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
 									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
 								/>
+								{!isPreview && !isSearchMessage && <MessageTranslation messageId={message.id} originalText={message?.content?.t} />}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />

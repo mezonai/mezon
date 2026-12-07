@@ -19,6 +19,8 @@ import {
 	directActions,
 	gifsStickerEmojiActions,
 	giveCoffeeActions,
+	mapAppLocaleToTranslateLang,
+	messageTranslationActions,
 	messagesActions,
 	notificationActions,
 	pinMessageActions,
@@ -45,6 +47,7 @@ import {
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIdsByChannelId,
+	selectMessageTranslationById,
 	selectModeResponsive,
 	selectQuickMenuByChannelId,
 	selectTheme,
@@ -54,6 +57,7 @@ import {
 	threadsActions,
 	toggleIsShowPopupForwardTrue,
 	topicsActions,
+	translateMessage,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -132,7 +136,7 @@ function MessageContextMenu({
 	linkContent,
 	isLinkContent
 }: MessageContextMenuProps) {
-	const { t } = useTranslation('contextMenu');
+	const { t, i18n } = useTranslation(['contextMenu', 'message']);
 	const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 	const { setOpenThreadMessageState } = useReference();
 	const { startCreateTopicFromMessage } = useTopics();
@@ -557,6 +561,58 @@ function MessageContextMenu({
 		return message?.code === TypeMessage.Poll;
 	}, [message?.code]);
 
+	const translationEntry = useAppSelector((state) => selectMessageTranslationById(state, message?.id));
+
+	const isTranslationVisible = Boolean(translationEntry?.visible && translationEntry.sourceText === message?.content?.t);
+	const isTranslationReady = isTranslationVisible && translationEntry?.status === 'succeeded';
+	const isShowingOriginal = Boolean(translationEntry?.showingOriginal);
+	const activeTranslatedText =
+		isTranslationReady && !isShowingOriginal && translationEntry?.translatedText ? translationEntry.translatedText : undefined;
+
+	const canTranslateMessage =
+		checkPos &&
+		!isPollMessage &&
+		notAllowedType &&
+		!message?.content?.callLog?.callLogType &&
+		message?.code !== TypeMessage.SendToken &&
+		Boolean(message?.content?.t?.trim());
+
+	const translateMenuLabel = useMemo(() => {
+		if (!isTranslationVisible) {
+			return t('translateMessage');
+		}
+		if (isTranslationReady) {
+			return isShowingOriginal ? t('translation.showTranslation', { ns: 'message' }) : t('translation.showOriginal', { ns: 'message' });
+		}
+		return t('hideTranslation');
+	}, [isShowingOriginal, isTranslationReady, isTranslationVisible, t]);
+
+	const handleTranslateMessage = useCallback(() => {
+		const messageText = message?.content?.t;
+		if (!message?.id || !messageText?.trim()) return;
+		if (isTranslationReady) {
+			dispatch(
+				messageTranslationActions.setMessageTranslationShowOriginal({
+					messageId: message.id,
+					showingOriginal: !isShowingOriginal
+				})
+			);
+			return;
+		}
+		if (isTranslationVisible) {
+			dispatch(messageTranslationActions.hideMessageTranslation(message.id));
+			return;
+		}
+		const targetLang = mapAppLocaleToTranslateLang(i18n.language);
+		dispatch(
+			translateMessage({
+				messageId: message.id,
+				text: messageText,
+				targetLang
+			})
+		);
+	}, [dispatch, i18n.language, isShowingOriginal, isTranslationReady, isTranslationVisible, message?.content?.t, message?.id]);
+
 	const isTopicRootMessage = useMemo(() => message?.code === TypeMessage.Topic, [message?.code]);
 
 	const [enableEditMessageItem, enableReportMessageItem] = useMemo(() => {
@@ -831,7 +887,7 @@ function MessageContextMenu({
 				t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(message?.content?.t ?? '');
+						await handleCopyLink(activeTranslatedText ?? message?.content?.t ?? '');
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
 					}
@@ -852,6 +908,14 @@ function MessageContextMenu({
 					}
 				},
 				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(canTranslateMessage, (builder) => {
+			builder.addMenuItem(
+				'translateMessage',
+				translateMenuLabel,
+				handleTranslateMessage,
+				<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
 		builder.when(!isTopic && pinMessageStatus === true, (builder) => {
@@ -1013,7 +1077,12 @@ function MessageContextMenu({
 		isErrorMessage,
 		handleResendMessage,
 		handleDeleteErrorMessage,
-		hasSelectedText
+		hasSelectedText,
+		canTranslateMessage,
+		activeTranslatedText,
+		translateMenuLabel,
+		handleTranslateMessage,
+		t
 	]);
 	/* eslint-disable no-console */
 

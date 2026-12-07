@@ -269,5 +269,17 @@
 		"failedToCreatePoll": "Nie udało się utworzyć ankiety"
 	},
 	"turnOffAnonymousToCreateTopic": "Wyłącz tryb anonimowy przed utworzeniem tematu",
-	"failAttachment": "Nie udało się przesłać pliku"
+	"failAttachment": "Nie udało się przesłać pliku",
+	"translation": {
+		"translating": "Tłumaczenie...",
+		"translatedTo": "Przetłumaczono na",
+		"hide": "Ukryj tłumaczenie",
+		"retry": "Ponów",
+		"copy": "Kopiuj tłumaczenie",
+		"copied": "Skopiowano tłumaczenie",
+		"failed": "Tłumaczenie nie powiodło się",
+		"targetLanguage": "Język docelowy",
+		"showOriginal": "Pokaż oryginał",
+		"showTranslation": "Pokaż tłumaczenie"
+	}
 }

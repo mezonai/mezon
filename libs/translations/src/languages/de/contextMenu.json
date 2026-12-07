@@ -11,6 +11,8 @@
 	"createThread": "Thread erstellen",
 	"copyText": "Text kopieren",
 	"copyTextSelected": "Ausgewählten Text kopieren",
+	"translateMessage": "Nachricht übersetzen",
+	"hideTranslation": "Übersetzung ausblenden",
 	"quickMenus": "Schnellmenüs",
 	"addToInbox": "Zum Posteingang hinzufügen",
 	"markUnread": "Als ungelesen markieren",
