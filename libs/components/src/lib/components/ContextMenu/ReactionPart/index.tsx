@@ -24,6 +24,7 @@ const ReactionPart: React.FC<IReactionPart> = ({ emojiList, messageId, isOption,
 						isOption={isOption}
 						message={message}
 						isTopic={isTopic}
+						openSettingOnLongPress={isOption}
 					/>
 				))}
 		</div>

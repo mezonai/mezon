@@ -2,6 +2,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
 import { createImgproxyUrl, generateE2eId, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 
 type ListMembersProps = {
 	listItem: UsersClanEntity[];
@@ -14,6 +15,7 @@ const ListMembers = (props: ListMembersProps) => {
 	return listItem.map((user: UsersClanEntity) => (
 		<ItemMember
 			key={user?.id}
+			userId={user?.id}
 			username={user?.user?.username}
 			displayName={user?.user?.display_name}
 			clanAvatar={user.clan_avatar}
@@ -28,6 +30,7 @@ const ListMembers = (props: ListMembersProps) => {
 export default ListMembers;
 
 type ItemMemberProps = {
+	userId?: string;
 	username?: string;
 	displayName?: string;
 	clanName?: string;
@@ -38,7 +41,7 @@ type ItemMemberProps = {
 };
 
 const ItemMember = (props: ItemMemberProps) => {
-	const { username = '', displayName = '', clanName = '', clanAvatar = '', avatar = '', checked, onChange } = props;
+	const { userId, username = '', displayName = '', clanName = '', clanAvatar = '', avatar = '', checked, onChange } = props;
 	const namePrioritize = getNameForPrioritize(clanName, displayName, username);
 	const avatarPrioritize = getAvatarForPrioritize(clanAvatar, avatar);
 	return (
@@ -63,22 +66,27 @@ const ItemMember = (props: ItemMemberProps) => {
 						className="absolute invisible peer-checked:visible forced-colors:hidden text-[var(--mz-icon)]"
 					/>
 				</div>
-				<AvatarImage
-					alt={username}
-					username={username}
-					className="min-w-6 min-h-6 max-w-6 max-h-6"
-					srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-					src={avatarPrioritize}
-					classNameText="text-[9px] pt-[3px]"
-				/>
-				<p
-					className="text-sm one-line text-theme-primary-active"
-					data-e2e={generateE2eId(
-						'channel_setting_page.permissions.section.member_role_management.modal.member_list.member_item.name_prioritize'
-					)}
-				>
-					{namePrioritize}
-				</p>
+				<UserAvatarFrame userId={userId}>
+					<AvatarImage
+						alt={username}
+						username={username}
+						className="min-w-6 min-h-6 max-w-6 max-h-6"
+						srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+						src={avatarPrioritize}
+						classNameText="text-[9px] pt-[3px]"
+					/>
+				</UserAvatarFrame>
+				<div className="flex items-center min-w-0">
+					<p
+						className="text-sm one-line text-theme-primary-active"
+						data-e2e={generateE2eId(
+							'channel_setting_page.permissions.section.member_role_management.modal.member_list.member_item.name_prioritize'
+						)}
+					>
+						{namePrioritize}
+					</p>
+					<ProNameBadge userId={userId} className="ml-1" />
+				</div>
 				<p
 					className=" font-light"
 					data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.modal.member_list.member_item.username')}

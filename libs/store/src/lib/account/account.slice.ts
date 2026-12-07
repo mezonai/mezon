@@ -3,7 +3,14 @@ import { notificationService, type IUserAccount, type LoadingStatus } from '@mez
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
-import type { ApiAccountEmail, ApiLinkAccountConfirmRequest, ApiLinkAccountMezon, ApiUpdateUsernameRequest, ApiUserStatusUpdate } from 'mezon-js';
+import type {
+	ApiAccountEmail,
+	ApiLinkAccountConfirmRequest,
+	ApiLinkAccountMezon,
+	ApiSession,
+	ApiUpdateUsernameRequest,
+	ApiUserStatusUpdate
+} from 'mezon-js';
 import { toast } from 'react-toastify';
 import type { ISession } from '../auth/auth.slice';
 import { authActions } from '../auth/auth.slice';
@@ -187,6 +194,24 @@ export const linkEmail = createAsyncThunk(
 	}
 );
 
+export const confirmLinkMezonOTP = createAsyncThunk<ApiSession, ApiLinkAccountConfirmRequest, ThunkConfigWithError>(
+	'account/confirmLinkMezonOTP',
+	async (data, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.confirmLinkMezonOTP(mezon.session, data);
+			if (!response) {
+				throw new Error('Invalid link email confirmation');
+			}
+			return response;
+		} catch (error) {
+			captureSentryError(error, 'account/confirmLinkMezonOTP');
+			const reason = error instanceof Error ? error.message : error;
+			return thunkAPI.rejectWithValue(reason ?? 'Unable to confirm link OTP', { error: { toast: false } });
+		}
+	}
+);
+
 export const verifyPhone = createAsyncThunk(
 	'account/verifyPhone',
 	async ({ data, isMobile = false }: { data: ApiLinkAccountConfirmRequest; isMobile?: boolean }, thunkAPI) => {
@@ -270,14 +295,14 @@ export const accountSlice = createSlice({
 		setAccount(state, action) {
 			state.account = action.payload;
 		},
-		turnOffAnonymous(state, action: PayloadAction<{ id: string; topic: boolean }>) {
-			const { id, topic } = action.payload;
-			if (state.anonymousMode?.[id]) {
-				const next = { ...state.anonymousMode };
-				delete next[id];
-				state.anonymousMode = next;
+		turnOffAnonymous(state, action: PayloadAction<({ id: string } | { channelIds: string[] }) & { topic: boolean }>) {
+			const channelIds = 'channelIds' in action.payload ? action.payload.channelIds : [action.payload.id];
+			for (const channelId of channelIds) {
+				if (state.anonymousMode?.[channelId]) {
+					delete state.anonymousMode[channelId];
+				}
 			}
-			if (topic) {
+			if (action.payload.topic) {
 				state.topicAnonymousMode = false;
 			}
 		},
@@ -436,6 +461,7 @@ export const accountActions = {
 	verifyPhone,
 	updateAccountStatus,
 	linkEmail,
+	confirmLinkMezonOTP,
 	updateAccountUsername
 };
 

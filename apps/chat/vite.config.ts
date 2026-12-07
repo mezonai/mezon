@@ -123,6 +123,10 @@ export default defineConfig(({ mode }) => {
 			viteStaticCopy({
 				targets: [
 					{
+						src: path.join(appRoot, 'src/notification-sw.js').replace(/\\/g, '/'),
+						dest: mode === 'production' ? '.' : 'chat'
+					},
+					{
 						src: path.join(workspaceRoot, 'libs/assets/src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
 					},

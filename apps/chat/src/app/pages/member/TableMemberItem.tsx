@@ -1,6 +1,6 @@
 import type { Coords } from '@mezon/components';
 // eslint-disable-next-line @nx/enforce-module-boundaries
-import { AvatarImage, ModalRemoveMemberClan, PanelMemberTable, UserProfileModalInner } from '@mezon/components';
+import { AvatarImage, ModalRemoveMemberClan, PanelMemberTable, ProNameBadge, UserAvatarFrame, UserProfileModalInner } from '@mezon/components';
 import { useChannelMembersActions, useMemberContext, useOnClickOutside, usePermissionChecker, useRoles } from '@mezon/core';
 import type { RolesClanEntity } from '@mezon/store';
 import {
@@ -206,21 +206,26 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 		>
 			<div className="flex-3 min-w-0 p-1">
 				<div className="flex flex-row gap-2 items-center min-w-0" data-e2e={generateE2eId('clan_page.member_list.user_info')}>
-					<AvatarImage
-						alt={username}
-						username={username}
-						className="min-w-9 min-h-9 max-w-9 max-h-9 shrink-0"
-						srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={avatar}
-					/>
+					<UserAvatarFrame userId={userId}>
+						<AvatarImage
+							alt={username}
+							username={username}
+							className="min-w-9 min-h-9 max-w-9 max-h-9 shrink-0"
+							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatar}
+						/>
+					</UserAvatarFrame>
 					<div className="flex flex-col min-w-0">
-						<p
-							className="text-base font-normal truncate"
-							style={{ color: userRolesClan.sortedRoles[0]?.color || DEFAULT_ROLE_COLOR }}
-							data-e2e={generateE2eId('clan_page.member_list.user_info.display_name')}
-						>
-							{HighlightMatchBold(displayName, searchQuery)}
-						</p>
+						<div className="flex items-center min-w-0">
+							<p
+								className="text-base font-normal truncate"
+								style={{ color: userRolesClan.sortedRoles[0]?.color || DEFAULT_ROLE_COLOR }}
+								data-e2e={generateE2eId('clan_page.member_list.user_info.display_name')}
+							>
+								{HighlightMatchBold(displayName, searchQuery)}
+							</p>
+							<ProNameBadge userId={userId} className="ml-1" />
+						</div>
 						<p className="text-[11px] truncate" data-e2e={generateE2eId('clan_page.member_list.user_info.username')}>
 							{HighlightMatchBold(username, searchQuery)}
 						</p>

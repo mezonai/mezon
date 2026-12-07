@@ -855,11 +855,11 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 
 				const htmlToInsert = `<span
 			data-entity-type="MessageEntityCustomEmoji"
-			data-document-id="${emojiId}"
+			data-document-id="${escapeMentionText(emojiId)}"
 			contenteditable="false"
 			class="text-entity-emoji"
 			dir="auto"
-		>${emojiDisplay}</span>&nbsp;`;
+		>${escapeMentionText(emojiDisplay)}</span>&nbsp;`;
 
 				insertHtmlInSelection(htmlToInsert);
 
@@ -901,7 +901,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				selection?.removeAllRanges();
 				selection?.addRange(range);
 
-				const htmlToInsert = content;
+				const htmlToInsert = escapeMentionText(content);
 				insertHtmlInSelection(htmlToInsert);
 
 				const newHtml = inputEl.innerHTML;

@@ -11,6 +11,7 @@ import {
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
+import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
 
 type IMessageHeadProps = {
@@ -80,6 +81,7 @@ const BaseMessageHead = ({
 					</div>
 				) : (
 					<>
+						<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
 						{userRolesClan?.highestPermissionRoleIcon &&
 							mode !== ChannelStreamMode.STREAM_MODE_DM &&
 							mode !== ChannelStreamMode.STREAM_MODE_GROUP && (

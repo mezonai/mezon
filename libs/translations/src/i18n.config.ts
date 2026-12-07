@@ -2,22 +2,6 @@ import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import resourcesToBackend from 'i18next-resources-to-backend';
 import { initReactI18next } from 'react-i18next';
-import blrTranslations from './languages/blr/index';
-import deTranslations from './languages/de/index';
-import enTranslations from './languages/en/index';
-import esTranslations from './languages/es/index';
-import frTranslations from './languages/fr/index';
-import itTranslations from './languages/it/index';
-import jpnTranslations from './languages/jpn/index';
-import krTranslations from './languages/kr/index';
-import nlTranslations from './languages/nl/index';
-import plTranslations from './languages/pl/index';
-import ptTranslations from './languages/pt/index';
-import ruTranslations from './languages/ru/index';
-import sweTranslations from './languages/swe/index';
-import ttTranslations from './languages/tt/index';
-import ukrTranslations from './languages/ukr/index';
-import viTranslations from './languages/vi/index';
 
 export const defaultNS = 'common';
 const defaultNamespaces = ['common', 'friends', 'errors'];
@@ -106,6 +90,15 @@ type NamespaceBundle = Record<string, unknown>;
 type LanguageBundle = Record<string, NamespaceBundle>;
 const bundleCache = new Map<string, Promise<LanguageBundle>>();
 
+const registerLanguageBundle = (language: string, bundle: LanguageBundle): LanguageBundle => {
+	for (const [namespace, resources] of Object.entries(bundle)) {
+		if (!i18n.hasResourceBundle(language, namespace)) {
+			i18n.addResourceBundle(language, namespace, resources, false, false, { skipCopy: true });
+		}
+	}
+	return bundle;
+};
+
 const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 	let cached = bundleCache.get(language);
 	if (cached) return cached;
@@ -146,7 +139,7 @@ const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 			default:
 				return {} as LanguageBundle;
 		}
-	})();
+	})().then((bundle) => registerLanguageBundle(language, bundle));
 	bundleCache.set(language, cached);
 	return cached;
 };
@@ -164,24 +157,6 @@ i18n.use(languageDetector)
 		ns: defaultNamespaces,
 		fallbackLng: 'en',
 		supportedLngs: [...SUPPORTED_LANGUAGES],
-		resources: {
-			en: enTranslations,
-			vi: viTranslations,
-			ru: ruTranslations,
-			ukr: ukrTranslations,
-			es: esTranslations,
-			tt: ttTranslations,
-			de: deTranslations,
-			pt: ptTranslations,
-			it: itTranslations,
-			jpn: jpnTranslations,
-			pl: plTranslations,
-			kr: krTranslations,
-			swe: sweTranslations,
-			blr: blrTranslations,
-			fr: frTranslations,
-			nl: nlTranslations
-		},
 		detection: {
 			order: ['timezone', 'localStorage', 'navigator', 'htmlTag'],
 			lookupLocalStorage: 'i18nextLng',
@@ -196,7 +171,7 @@ i18n.use(languageDetector)
 		react: {
 			useSuspense: false
 		},
-		partialBundledLanguages: true
+		initAsync: false
 	});
 
 export default i18n;

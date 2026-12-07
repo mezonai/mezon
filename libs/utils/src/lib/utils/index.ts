@@ -214,8 +214,10 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
+export { decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
 export {
 	isFromAllowedDomain,
+	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
@@ -548,8 +550,41 @@ export function filterListByName(listSearch: SearchItemProps[], searchText: stri
 	return result;
 }
 
+export const MAX_RECENT_CHANNELS = 20;
+
+export function pickRecentSuggestions<T>(
+	recentChannelIds: string[],
+	items: T[],
+	getChannelId: (item: T) => string | undefined,
+	fallbackItems: T[],
+	excludeChannelId?: string
+): T[] {
+	const itemsByChannelId = new Map<string, T>();
+	for (const item of items) {
+		const channelId = getChannelId(item);
+		if (channelId && !itemsByChannelId.has(channelId)) itemsByChannelId.set(channelId, item);
+	}
+	const result: T[] = [];
+	const seen = new Set<string>();
+	const append = (item?: T) => {
+		const channelId = item ? getChannelId(item) : undefined;
+		if (!item || !channelId || channelId === excludeChannelId || seen.has(channelId)) return;
+		seen.add(channelId);
+		result.push(item);
+	};
+	for (const channelId of recentChannelIds) {
+		if (result.length >= MAX_RECENT_CHANNELS) break;
+		append(itemsByChannelId.get(channelId));
+	}
+	for (const item of fallbackItems) {
+		if (result.length >= MAX_RECENT_CHANNELS) break;
+		append(item);
+	}
+	return result;
+}
+
 export function sortFilteredList(filteredList: SearchItemProps[], searchText: string, isSearchByUsername: boolean): SearchItemProps[] {
-	return filteredList.sort((a: SearchItemProps, b: SearchItemProps) => {
+	return [...filteredList].sort((a: SearchItemProps, b: SearchItemProps) => {
 		if (searchText === '' || searchText.startsWith('@')) {
 			return (b.lastSentTimeStamp || 0) - (a.lastSentTimeStamp || 0);
 		} else if (searchText.startsWith('#')) {
@@ -580,7 +615,7 @@ export function addMention(obj: IMessageSendPayload | string, mentionValue: IMen
 	} else {
 		updatedObj = {
 			...obj,
-			mentions: mentionValue
+			mentions: obj.fwd ? [] : mentionValue
 		};
 	}
 
@@ -1343,40 +1378,18 @@ export const searchNormalizeText = (string?: string, search?: string) => {
 };
 
 export function formatBalanceToString(balance?: string, decimals = 6): string {
-	if (!balance) return '0';
-	try {
-		const big = BigInt(balance);
-		let divisor = BigInt(1);
-		for (let i = 0; i < decimals; i++) {
-			divisor *= BigInt(10);
-		}
+	const value = balance?.trim() ?? '';
+	if (!/^-?\d+$/.test(value)) return '0';
 
-		const integerPart = big / divisor;
-		const fractionalPart = big % divisor;
+	const big = BigInt(value);
+	const sign = big < 0n ? '-' : '';
+	const absolute = big < 0n ? -big : big;
+	const divisor = 10n ** BigInt(decimals);
 
-		if (integerPart !== BigInt(0)) {
-			return formatNumber(Number(integerPart), CURRENCY.CODE);
-		}
+	const integerPart = new Intl.NumberFormat(CURRENCY.CODE).format(absolute / divisor);
+	const fractionalPart = (absolute % divisor).toString().padStart(decimals, '0').replace(/0+$/, '');
 
-		if (fractionalPart === BigInt(0)) {
-			return integerPart.toString();
-		}
-
-		// Pad fractional part to ensure correct number of decimal places
-		const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
-
-		// Remove trailing zeros
-		const fractionalTrimmed = fractionalStr.replace(/0+$/, '');
-
-		// If all fractional digits were zeros, return just the integer part
-		if (fractionalTrimmed === '') {
-			return integerPart.toString();
-		}
-
-		return `${integerPart.toString()},${fractionalTrimmed}`;
-	} catch {
-		throw new Error(`Invalid balance string: ${balance}`);
-	}
+	return fractionalPart ? `${sign}${integerPart},${fractionalPart}` : `${sign}${integerPart}`;
 }
 
 export function compareBigInt(a: string, b: string): -1 | 0 | 1 {

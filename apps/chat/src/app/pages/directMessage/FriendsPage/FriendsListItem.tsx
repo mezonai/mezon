@@ -255,6 +255,7 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 						}
 						status={userStatus?.status}
 						userStatus={userStatus?.user_status}
+						userId={friend?.user?.id}
 					/>
 				</div>
 				<div className="flex-shrink-0 w-auto min-w-fit" onClick={(e) => e.stopPropagation()}>

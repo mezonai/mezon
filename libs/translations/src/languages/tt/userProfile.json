@@ -13,10 +13,10 @@
 			"confirmMessage": "User Pro планын елына {{price}} токенга кабызыргамы?",
 			"confirmButton": "Сатып алуны раслау",
 			"processing": "Сатып алу эшкәртелә…",
-			"purchaseUnavailable": "Алучы ID һәм бәясе көйләнмәгәнче сатып алу мөмкин түгел.",
-			"purchaseSubmitted": "User Pro түләве җибәрелде.",
+			"purchaseUnavailable": "Акча алучының IDсы һәм бәя көйләнгәнче сатып алып булмый.",
+			"purchaseSubmitted": "User Pro өчен түләү җибәрелде.",
 			"couponTitle": "User Pro купонын раслау",
-			"couponMessage": "Бу купон белән {{userName}} өчен User Pro кабызырга телисезме?",
+			"couponMessage": "Бу купон белән {{userName}} өчен User Pro планын кабызырга телисезме?",
 			"couponConfirmButton": "User Pro кабызу",
 			"couponProcessing": "Купон кулланыла…",
 			"couponApplied": "Купон уңышлы кулланылды.",
@@ -24,8 +24,8 @@
 			"couponNotFound": "Бу купон табылмады.",
 			"couponExpiredOrWrongPlan": "Бу купонның вакыты чыккан яки ул бу план өчен яраксыз.",
 			"couponAlreadyUsed": "Бу купон инде кулланылган.",
-			"couponNotClanOwner": "Бу купонны бары тик клан хуҗасы гына куллана ала.",
-			"yourAccount": "аккаунтыгыз"
+			"couponNotClanOwner": "Бу купонны клан хуҗасы гына куллана ала.",
+			"yourAccount": "сезнең хисап язмасы"
 		},
 		"statusOptions": {
 			"online": "Селтәрдә",
@@ -173,15 +173,15 @@
 	},
 	"kickUserClanModal": {
 		"title": "Кик әгъзасы",
-		"kickFromServer": "Клан {{кулланучы исеме}} Кланнан{{username}}",
-		"description": "Зинһар, кланнан {{кулланучы исеме} kick тибәргә телисезме? Алар яңа чакыру белән кабат кушыла алачаклар.{{username}}",
+		"kickFromServer": "{{username}} кулланучысын кланнан чыгару",
+		"description": "{{username}} кулланучысын кланнан чыгарырга телисезме? Ул яңа чакыру белән яңадан кушыла алачак.",
 		"reasonKick": "Кик өчен сәбәп",
 		"buttonName": "Кик"
 	},
 	"transferOwnershipModal": {
-		"warning": "Бу <highlightClan> {{clanName}} </highlightClan> милеген <highlightUser> {{кулланучы исеме}} </highlightUser> ка күчерәчәк. Моны кире кайтарып булмый!{{username}}",
+		"warning": "Бу <highlightClan>{{clanName}}</highlightClan> кланына хуҗалык хокукын <highlightUser>{{username}}</highlightUser> кулланучысына тапшырачак. Бу гамәлне кире кайтарып булмый!",
 		"sectionTitle": "Күчерү",
-		"acknowledgment": "Бу кланның милеген {{кулланучы исеменә} күчереп, ул рәсми рәвештә аларныкы икәнен таныйм.{{username}}",
+		"acknowledgment": "Бу кланга хуҗалык хокукын {{username}} кулланучысына тапшыргач, клан рәсми рәвештә аныкы булачагын аңлыйм.",
 		"transferButton": "Күчерү",
 		"confirmTitle": "Милекне күчерү?",
 		"confirmDescription": "Милекне күчерергә телисезме, зинһар{{clanName}}to{{username}}? Бу гамәлне кире кайтарып булмый.",
@@ -195,7 +195,7 @@
 		"rejectFriend": "Дус соравына игътибар итмә",
 		"cancelFriendRequest": "Дус соравын кире кагу",
 		"copyUsername": "Кулланучының исемен күчерү",
-		"copiedUserName": "Күчерелгән {{кулланучы исеме}}{{username}}",
+		"copiedUserName": "{{username}} күчерелде",
 		"removeFriend": "Дусны бетер",
 		"viewFullProfile": "Тулы профильне карау"
 	},
@@ -242,7 +242,7 @@
 		"userNotFound": "Кулланучы Кланда түгел"
 	},
 	"placeholders": {
-		"messageUser": "Хәбәр @ {{кулланучы исеме}}{{username}}"
+		"messageUser": "@{{username}} кулланучысына хәбәр язу"
 	},
 	"badges": {
 		"mezonPro": "Mezon Pro",

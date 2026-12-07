@@ -1,4 +1,4 @@
-import { AvatarImage } from '@mezon/components';
+import { AvatarImage, ProNameBadge, UserAvatarFrame } from '@mezon/components';
 import { useAuth } from '@mezon/core';
 import { selectCurrentClanName, selectMemberClanByUserId, useAppSelector } from '@mezon/store';
 import { Button, ButtonLoading, MezonIcon, Modal, MzIcons16, MzIcons48 } from '@mezon/ui';
@@ -17,6 +17,9 @@ const TransferOwnerModal = ({ onClose, member, onClick }: TransferOwnerProps) =>
 	const dataInClan = useAppSelector((state) => selectMemberClanByUserId(state, userProfile?.user?.id || ''));
 	const currentClanName = useAppSelector(selectCurrentClanName);
 	const [checkedTransfer, setCheckedTransfer] = useState(false);
+
+	const currentOwnerId = dataInClan?.user?.id || userProfile?.user?.id;
+	const newOwnerId = member?.user?.id || member?.id;
 
 	const handleCheckInput = (e: React.ChangeEvent<HTMLInputElement>) => {
 		setCheckedTransfer(e.target.checked);
@@ -42,29 +45,41 @@ const TransferOwnerModal = ({ onClose, member, onClick }: TransferOwnerProps) =>
 				</div>
 				<div className="flex gap-3">
 					<div className="flex flex-col items-center justify-center gap-3 w-40 opacity-75">
-						<AvatarImage
-							username={dataInClan?.clan_nick || dataInClan.user?.display_name || dataInClan?.user?.username}
-							srcImgProxy={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
-							src={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
-							alt="Avatar"
-							className="w-20 h-20 rounded-full"
-						/>
-						<p className="text-lg font-semibold">
-							{dataInClan?.clan_nick || dataInClan.user?.display_name || dataInClan?.user?.username}
-						</p>
+						<UserAvatarFrame userId={currentOwnerId}>
+							<AvatarImage
+								username={dataInClan?.clan_nick || dataInClan.user?.display_name || dataInClan?.user?.username}
+								srcImgProxy={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
+								src={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
+								alt="Avatar"
+								className="w-20 h-20 rounded-full"
+							/>
+						</UserAvatarFrame>
+						<div className="flex items-center justify-center max-w-full min-w-0">
+							<p className="text-lg font-semibold truncate">
+								{dataInClan?.clan_nick || dataInClan.user?.display_name || dataInClan?.user?.username}
+							</p>
+							<ProNameBadge userId={currentOwnerId} className="ml-1" />
+						</div>
 					</div>
 					<div className="font-extrabold text-white text-3xl mt-6">
 						<IconTransfer />
 					</div>
 					<div className="flex flex-col items-center justify-center gap-3 w-40 relative">
-						<AvatarImage
-							username={member?.clan_nick || member.user?.display_name || member?.user?.username}
-							srcImgProxy={member?.clan_avatar || member?.user?.avatar_url}
-							src={member?.clan_avatar || member?.user?.avatar_url}
-							alt="Avatar"
-							className="w-20 h-20 rounded-full"
-						/>
-						<p className="text-lg font-semibold">{member?.clan_nick || member.user?.display_name || member?.user?.username}</p>
+						<UserAvatarFrame userId={newOwnerId}>
+							<AvatarImage
+								username={member?.clan_nick || member.user?.display_name || member?.user?.username}
+								srcImgProxy={member?.clan_avatar || member?.user?.avatar_url}
+								src={member?.clan_avatar || member?.user?.avatar_url}
+								alt="Avatar"
+								className="w-20 h-20 rounded-full"
+							/>
+						</UserAvatarFrame>
+						<div className="flex items-center justify-center max-w-full min-w-0">
+							<p className="text-lg font-semibold truncate">
+								{member?.clan_nick || member.user?.display_name || member?.user?.username}
+							</p>
+							<ProNameBadge userId={newOwnerId} className="ml-1" />
+						</div>
 						<MezonIcon icon={MzIcons16.mzOwner} className="absolute -top-6 text-[#F0B132]" />
 					</div>
 				</div>

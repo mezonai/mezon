@@ -1,7 +1,6 @@
-import { MessageCrypt, PublicKeyMaterial } from '@mezon/utils';
+import { KeyStore, KeyStoreError, MessageCrypt, PublicKeyMaterial } from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
-import { KeyStore, KeyStoreError } from '../../../../utils/src/lib/e2ee/keystore';
 import { e2eeReducer } from '../e2ee/e2ee.slice';
 import { fetchMessages, mapMessageChannelToEntityAction, messagesReducer, sendMessage } from './messages.slice';
 

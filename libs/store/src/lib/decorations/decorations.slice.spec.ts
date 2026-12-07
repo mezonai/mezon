@@ -5,14 +5,22 @@ import {
 	DECORATIONS_CHUNK_SIZE,
 	DECORATIONS_CLAN_FRESHNESS_MS,
 	DECORATIONS_FEATURE_KEY,
+	DECORATIONS_PERSIST_MAX_ENTRIES,
+	DECORATIONS_PERSIST_TTL_MS,
 	DECORATIONS_RETRY_PAUSE_MS,
 	classifyDecorationSaveError,
 	collectShownDecorationUserIds,
 	decorationsActions,
+	decorationsPersistTransform,
 	decorationsReducer,
 	fetchClanUserDecorations,
+	fetchUnknownUserDecorations,
 	fetchUserDecorations,
+	initialDecorationsState,
+	pickPersistableDecorations,
+	reconcileRehydratedDecorations,
 	selectUserDecorationFrame,
+	selectUserDecorationPro,
 	updateUserDecoration
 } from './decorations.slice';
 
@@ -367,6 +375,8 @@ describe('decorations.slice', () => {
 		const store = createClanStore({
 			decorations: {
 				frames: { 'u-existing-free': 5, 'u-pro-absent': 9 },
+				pro: {},
+				fetchedAt: {},
 				stale: { 'u-existing-free': true, 'u-pro-absent': true },
 				generation: 0
 			},
@@ -501,7 +511,8 @@ describe('decorations.slice', () => {
 								'u-clan-pro': { id: 'u-clan-pro', user: { id: 'u-clan-pro', pro_plan: true } }
 							}
 						}
-					}
+					},
+					'clan-2': { entities: { entities: { 'u-dm': { id: 'u-dm', user: { id: 'u-dm', pro_plan: true } } } } }
 				}
 			},
 			direct: {
@@ -533,7 +544,8 @@ describe('decorations.slice', () => {
 		await store.dispatch(fetchClanUserDecorations('clan-1'));
 		const shownIds = collectShownDecorationUserIds(store.getState() as never);
 		expect(shownIds).toEqual(['u-dm']);
-		await store.dispatch(fetchUserDecorations(shownIds));
+		store.dispatch(fetchUnknownUserDecorations(shownIds));
+		await new Promise((r) => setTimeout(r, 0));
 
 		expect(mockListUserDecorations).toHaveBeenCalledTimes(3);
 		expect(mockListUserDecorations).toHaveBeenNthCalledWith(2, { token: 't' }, [], 'clan-1');
@@ -585,6 +597,37 @@ describe('decorations.slice', () => {
 		expect(mockListUserDecorations).toHaveBeenCalledTimes(4);
 		expect(selectUserDecorationFrame(store.getState(), 'u-reset')).toBe(15);
 		nowSpy.mockRestore();
+	});
+
+	it('skips by-id asks only for people a loaded roster knows are not Pro, and asks for the own account only when it is Pro', async () => {
+		const member = (id: string, pro_plan?: boolean) => ({ id, user: { id, pro_plan } });
+		const usersClan = {
+			byClans: {
+				c1: { entities: { entities: { me: member('me', false), a: member('a', false), joiner: member('joiner'), b: member('b', false) } } },
+				c2: { entities: { entities: { b: member('b', true) } } }
+			}
+		};
+		const nonPro = createClanStore({ account: { userProfile: { user: { id: 'me' } } }, usersClan });
+		mockListUserDecorations.mockResolvedValue({ decorations: [] });
+		nonPro.dispatch(fetchUnknownUserDecorations(['a', 'me', 'stranger', 'joiner']));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
+		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['stranger', 'joiner']);
+		decorationsReducer(undefined, decorationsActions.reset());
+		mockListUserDecorations.mockClear();
+
+		const store = createClanStore({ account: { userProfile: { pro_plan: true, user: { id: 'me' } } }, usersClan });
+
+		store.dispatch(fetchUnknownUserDecorations(['a', 'b']));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
+		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['b']);
+		mockListUserDecorations.mockClear();
+
+		store.dispatch(fetchUnknownUserDecorations(['a', 'stranger', 'b', 'me']));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
+		expect(mockListUserDecorations).toHaveBeenCalledWith({ token: 't' }, ['stranger', 'me']);
 	});
 
 	it('asks by id for Pro members missing from a clan that was fetched recently', async () => {
@@ -666,5 +709,193 @@ describe('decorations.slice', () => {
 
 		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['u']);
 		expect(selectUserDecorationFrame(store.getState(), 'u')).toBe(6);
+	});
+
+	it('stores pro from user_ids fetch, clears on reset/logout, and leaves unknown ids undefined', async () => {
+		const store = createStore();
+		expect(selectUserDecorationPro(store.getState(), 'u-pro')).toBeUndefined();
+
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [
+				{ user_id: 'u-pro', frame: 7, pro_plan: true },
+				{ user_id: 'u-free', frame: 0, pro_plan: false }
+			]
+		});
+		await store.dispatch(fetchUserDecorations(['u-pro', 'u-free', 'u-missing']));
+
+		expect(selectUserDecorationPro(store.getState(), 'u-pro')).toBe(true);
+		expect(selectUserDecorationPro(store.getState(), 'u-free')).toBe(false);
+		expect(selectUserDecorationPro(store.getState(), 'u-missing')).toBe(false);
+
+		store.dispatch({ type: 'auth/setLogout' });
+		expect(selectUserDecorationPro(store.getState(), 'u-pro')).toBeUndefined();
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].pro).toEqual({});
+
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [{ user_id: 'u-pro-2', frame: 2, pro_plan: true }]
+		});
+		await store.dispatch(fetchUserDecorations(['u-pro-2']));
+		expect(selectUserDecorationPro(store.getState(), 'u-pro-2')).toBe(true);
+
+		store.dispatch(decorationsActions.reset());
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].pro).toEqual({});
+
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [{ user_id: 'u-pro-3', frame: 4, pro_plan: true }]
+		});
+		await store.dispatch(fetchUserDecorations(['u-pro-3']));
+		store.dispatch({ type: 'auth/resetSession' });
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].pro).toEqual({});
+	});
+
+	it('stores pro from clan fetch and sets pro to false for absentZeroIds while keeping absent non-Pro unknown', async () => {
+		const store = createClanStore({
+			decorations: {
+				frames: { 'u-existing': 3 },
+				pro: { 'u-existing': true },
+				fetchedAt: {},
+				stale: {},
+				generation: 0
+			},
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-pro-zero': { id: 'u-pro-zero', user: { id: 'u-pro-zero', pro_plan: true } },
+								'u-existing': { id: 'u-existing', user: { id: 'u-existing', pro_plan: false } },
+								'u-absent-free': { id: 'u-absent-free', user: { id: 'u-absent-free', pro_plan: false } }
+							}
+						}
+					}
+				}
+			}
+		});
+
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [{ user_id: 'u-pro-zero', frame: 0, pro_plan: true }]
+		});
+		await store.dispatch(fetchClanUserDecorations('clan-1'));
+
+		expect(selectUserDecorationPro(store.getState(), 'u-pro-zero')).toBe(true);
+		expect(selectUserDecorationFrame(store.getState(), 'u-pro-zero')).toBe(0);
+		expect(selectUserDecorationPro(store.getState(), 'u-existing')).toBe(false);
+		expect(selectUserDecorationFrame(store.getState(), 'u-existing')).toBe(0);
+		expect(selectUserDecorationPro(store.getState(), 'u-absent-free')).toBeUndefined();
+	});
+
+	it('updates state on receiveDecorationUpdated when pro_plan flips with the same frame', () => {
+		const s1 = decorationsReducer(undefined, decorationsActions.receiveDecorationUpdated({ userId: 'u-1', frame: 5, pro_plan: false }));
+		expect(s1.frames['u-1']).toBe(5);
+		expect(s1.pro['u-1']).toBe(false);
+
+		const duplicate = decorationsReducer(s1, decorationsActions.receiveDecorationUpdated({ userId: 'u-1', frame: 5, pro_plan: false }));
+		expect(duplicate).toBe(s1);
+
+		const unlocked = decorationsReducer(s1, decorationsActions.receiveDecorationUpdated({ userId: 'u-1', frame: 5, pro_plan: true }));
+		expect(unlocked).not.toBe(s1);
+		expect(unlocked.frames['u-1']).toBe(5);
+		expect(unlocked.pro['u-1']).toBe(true);
+
+		const expired = decorationsReducer(unlocked, decorationsActions.receiveDecorationUpdated({ userId: 'u-1', frame: 5, pro_plan: false }));
+		expect(expired).not.toBe(unlocked);
+		expect(expired.frames['u-1']).toBe(5);
+		expect(expired.pro['u-1']).toBe(false);
+	});
+
+	it('stamps fetch time on fetched and realtime entries and clears it on reset and logout', async () => {
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(5_000_000);
+		const store = createStore();
+		mockListUserDecorations.mockResolvedValueOnce({ decorations: [{ user_id: 'u-1', frame: 4, pro_plan: true }] });
+		await store.dispatch(fetchUserDecorations(['u-1', 'u-2']));
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].fetchedAt).toEqual({ 'u-1': 5_000_000, 'u-2': 5_000_000 });
+
+		nowSpy.mockReturnValue(6_000_000);
+		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-3', frame: 2, pro_plan: false }));
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].fetchedAt['u-3']).toBe(6_000_000);
+
+		store.dispatch({ type: 'auth/setLogout' });
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].fetchedAt).toEqual({});
+		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-3', frame: 2, pro_plan: false }));
+		store.dispatch(decorationsActions.reset());
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].fetchedAt).toEqual({});
+		nowSpy.mockRestore();
+	});
+
+	it('keeps only complete entries fetched within seven days, newest first up to the cap', () => {
+		const now = 100 * DECORATIONS_PERSIST_TTL_MS;
+		const picked = pickPersistableDecorations(
+			{
+				frames: { fresh: 3, old: 1, future: 2, noPro: 5 },
+				pro: { fresh: true, old: false, future: false },
+				fetchedAt: {
+					fresh: now - DECORATIONS_PERSIST_TTL_MS + 1,
+					old: now - DECORATIONS_PERSIST_TTL_MS,
+					future: now + 1,
+					noPro: now,
+					orphan: now
+				}
+			},
+			now
+		);
+		expect(picked).toEqual({
+			frames: { fresh: 3 },
+			pro: { fresh: true },
+			fetchedAt: { fresh: now - DECORATIONS_PERSIST_TTL_MS + 1 }
+		});
+
+		const frames: Record<string, number> = {};
+		const pro: Record<string, boolean> = {};
+		const fetchedAt: Record<string, number> = {};
+		for (let i = 0; i < DECORATIONS_PERSIST_MAX_ENTRIES + 2; i += 1) {
+			frames[`u-${i}`] = 1;
+			pro[`u-${i}`] = false;
+			fetchedAt[`u-${i}`] = now - DECORATIONS_PERSIST_MAX_ENTRIES - 2 + i;
+		}
+		const capped = pickPersistableDecorations({ frames, pro, fetchedAt }, now);
+		expect(Object.keys(capped.frames)).toHaveLength(DECORATIONS_PERSIST_MAX_ENTRIES);
+		expect(capped.frames['u-0']).toBeUndefined();
+		expect(capped.frames['u-1']).toBeUndefined();
+		expect(capped.frames[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(1);
+	});
+
+	it('writes only persistable entries and rehydrates them under what is already in memory', () => {
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(50 * DECORATIONS_PERSIST_TTL_MS);
+		const now = Date.now();
+		const state = {
+			...initialDecorationsState,
+			frames: { kept: 2, expired: 4 },
+			pro: { kept: true, expired: false },
+			fetchedAt: { kept: now - 1, expired: now - DECORATIONS_PERSIST_TTL_MS },
+			stale: { kept: true as const }
+		};
+		expect(decorationsPersistTransform.in(state.frames, 'frames', state)).toEqual({ kept: 2 });
+		expect(decorationsPersistTransform.in(state.pro, 'pro', state)).toEqual({ kept: true });
+		expect(decorationsPersistTransform.in(state.fetchedAt, 'fetchedAt', state)).toEqual({ kept: now - 1 });
+
+		const reduced = {
+			...initialDecorationsState,
+			frames: { live: 9, savedOnly: 6, noPro: 4 },
+			pro: { live: false },
+			fetchedAt: { live: now, savedOnly: now, noPro: now }
+		};
+		const rehydrated = reconcileRehydratedDecorations(
+			{
+				frames: { kept: 2, live: 1, expired: 4, savedOnly: 1 },
+				pro: { kept: true, live: true, expired: false, savedOnly: true },
+				fetchedAt: { kept: now - 1, live: now - 5, expired: now - DECORATIONS_PERSIST_TTL_MS, savedOnly: now - DECORATIONS_PERSIST_TTL_MS }
+			},
+			initialDecorationsState,
+			reduced
+		);
+		expect(rehydrated.frames).toEqual({ kept: 2, live: 9, savedOnly: 6, noPro: 4 });
+		expect(rehydrated.pro).toEqual({ kept: true, live: false });
+		expect(rehydrated.fetchedAt).toEqual({ kept: now - 1, live: now, savedOnly: now, noPro: now });
+		expect(rehydrated.stale).toEqual({});
+
+		const rehydratedStore = createStore(rehydrated);
+		rehydratedStore.dispatch(fetchUserDecorations(['kept', 'live']));
+		expect(mockListUserDecorations).not.toHaveBeenCalled();
+		nowSpy.mockRestore();
 	});
 });

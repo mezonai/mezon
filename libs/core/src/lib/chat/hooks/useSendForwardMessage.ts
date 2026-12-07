@@ -1,7 +1,7 @@
 import type { RootState } from '@mezon/store';
 import { getStore, selectCurrentClanId, toastActions, useAppDispatch } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
-import type { IMessageSendPayload, IMessageWithUser } from '@mezon/utils';
+import type { IExtendedMessage, IMessageSendPayload, IMessageWithUser } from '@mezon/utils';
 import {
 	E_ERROR_CHANNEL,
 	MAX_FORWARD_MESSAGE_LENGTH,
@@ -12,7 +12,7 @@ import {
 	normalizeClanId,
 	withoutPresignMarkers
 } from '@mezon/utils';
-import { ChannelStreamMode, ChannelType, safeJSONParse, type ApiMessageAttachment, type ApiMessageMention } from 'mezon-js';
+import { ChannelStreamMode, ChannelType, safeJSONParse, type ApiMessageAttachment } from 'mezon-js';
 import React, { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -21,8 +21,8 @@ const CLAN_CHANNEL_LISTING_LIMIT = 500;
 const CLAN_CHANNEL_LISTING_STATE = 1;
 const FORWARD_SOCKET_PAYLOAD_MAX_BYTES = 4 * 1024;
 
-function forwardPayloadBytes(content: IMessageSendPayload, attachments: ApiMessageAttachment[], mentions: ApiMessageMention[]): number {
-	return new TextEncoder().encode(JSON.stringify({ content, attachments, mentions })).length;
+function forwardPayloadBytes(content: IMessageSendPayload, attachments: ApiMessageAttachment[]): number {
+	return new TextEncoder().encode(JSON.stringify({ content, attachments })).length;
 }
 function generateNewURL(originalUrl: string, newChannelId: string): string {
 	try {
@@ -128,40 +128,8 @@ export function useSendForwardMessage() {
 						? safeJSONParse(message.content) || { t: message.content }
 						: (message.content as IMessageSendPayload) || {};
 
-				const messageMentions = message.mentions ?? (parsedContent as any)?.mentions;
-				let parsedMentions: any[] = [];
-				if (Array.isArray(messageMentions)) {
-					parsedMentions = messageMentions;
-				} else if (typeof messageMentions === 'string' && messageMentions.trim()) {
-					try {
-						const parsed = JSON.parse(messageMentions);
-						parsedMentions = Array.isArray(parsed) ? parsed : [];
-					} catch {
-						parsedMentions = [];
-					}
-				}
-				const sanitizedMentions: ApiMessageMention[] = parsedMentions
-					.filter((m: any) => m && typeof m === 'object')
-					.map((m: any) => {
-						const mention: ApiMessageMention = {};
-						if (m.user_id !== undefined && m.user_id !== null) mention.user_id = String(m.user_id);
-						if (m.username !== undefined && m.username !== null) mention.username = String(m.username);
-						if (m.role_id !== undefined && m.role_id !== null) mention.role_id = String(m.role_id);
-						if (m.rolename !== undefined && m.rolename !== null) mention.rolename = String(m.rolename);
-						if (m.s !== undefined && m.s !== null) {
-							const sNum = Number(m.s);
-							if (!isNaN(sNum)) mention.s = sNum;
-						}
-						if (m.e !== undefined && m.e !== null) {
-							const eNum = Number(m.e);
-							if (!isNaN(eNum)) mention.e = eNum;
-						}
-						return mention;
-					})
-					.filter((m) => Object.keys(m).length > 0);
-
-				const forwardedContent = withoutPresignMarkers(parsedContent);
-				const validatedContent = {
+				const { mentions: _mentions, ...forwardedContent } = withoutPresignMarkers(parsedContent as IExtendedMessage);
+				const validatedContent: IMessageSendPayload = {
 					...forwardedContent,
 					fwd: true
 				};
@@ -191,9 +159,7 @@ export function useSendForwardMessage() {
 					})
 				);
 
-				const mentions = sanitizedMentions;
-
-				if (forwardPayloadBytes(validatedContent, attachmentsMessage, mentions) > FORWARD_SOCKET_PAYLOAD_MAX_BYTES) {
+				if (forwardPayloadBytes(validatedContent, attachmentsMessage) > FORWARD_SOCKET_PAYLOAD_MAX_BYTES) {
 					dispatch(
 						toastActions.addToast({
 							type: 'error',
@@ -211,7 +177,7 @@ export function useSendForwardMessage() {
 
 				await client.joinChat(session, targetClanId, channel_id, type, isPublic);
 
-				await client.writeChatMessage(session, targetClanId, channel_id, mode, isPublic, validatedContent, mentions, attachmentsMessage);
+				await client.writeChatMessage(session, targetClanId, channel_id, mode, isPublic, validatedContent, [], attachmentsMessage);
 
 				if (additionalMessage && additionalMessage.trim()) {
 					const trimmedMessage = additionalMessage.trim();
