@@ -10,29 +10,14 @@ import { viteStaticCopy } from 'vite-plugin-static-copy';
 const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf-8'));
 const APP_VERSION = packageJson.version;
 
-function chatAssetPathsPlugin(path: string): PluginOption {
-	return {
-		name: 'chat-asset-paths',
-		transform(code) {
-			if (!code.includes('/chat/assets/')) {
-				return;
-			}
-
-			const rewritten = code.replace(/(?<!\/chat)\/assets\//g, `${path}assets/`);
-			if (rewritten === code) {
-				return;
-			}
-
-			return { code: rewritten, map: null };
-		}
-	};
-}
-
 export default defineConfig(({ mode }) => {
 	const workspaceRoot = path.resolve(__dirname, '../..');
-	const env = loadEnv(mode, workspaceRoot, 'NX_');
-	const streamingUrl = env.NX_CHAT_APP_STREAMING_URL?.trim() ?? '';
 	const appRoot = path.join(workspaceRoot, 'apps/chat');
+	const env = {
+		...loadEnv(mode, workspaceRoot, 'NX_'),
+		...loadEnv(mode, appRoot, 'NX_')
+	};
+	const streamingUrl = env.NX_CHAT_APP_STREAMING_URL?.trim() ?? '';
 	return {
 		root: path.join(appRoot, 'src'),
 		publicDir: mode === 'production' ? false : path.join(appRoot, 'src/assets'),
@@ -100,7 +85,6 @@ export default defineConfig(({ mode }) => {
 		},
 
 		plugins: [
-			chatAssetPathsPlugin(mode === 'production' ? '/chat' : './chat'),
 			react({
 				babel: {
 					plugins: [

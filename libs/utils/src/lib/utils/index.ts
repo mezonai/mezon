@@ -48,7 +48,6 @@ export * from './animateScroll';
 export * from './audio';
 export * from './avatarFrames';
 export * from './buildClassName';
-export * from './buildStyle';
 export * from './calculateAlbumLayout';
 export * from './call';
 export * from './callbacks';
