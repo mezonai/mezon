@@ -1,4 +1,4 @@
-export const DEFAULT_TRANSLATE_API_URL = 'https://ai.mezon.vn/api/translate';
+export const DEFAULT_TRANSLATE_API_URL = 'https://talk.mezon.vn/api/translate';
 export const MAX_TRANSLATE_TEXT_LENGTH = 12000;
 export const MAX_TRANSLATE_BATCH_ITEMS = 32;
 export const MAX_TRANSLATE_BATCH_TOTAL_CHARS = 24000;

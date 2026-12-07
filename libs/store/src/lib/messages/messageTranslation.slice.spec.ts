@@ -72,26 +72,26 @@ describe('translateApi', () => {
 			expect(normalizeTranslateApiUrl()).toBe(DEFAULT_TRANSLATE_API_URL);
 			expect(normalizeTranslateApiUrl('')).toBe(DEFAULT_TRANSLATE_API_URL);
 			expect(normalizeTranslateApiUrl('   ')).toBe(DEFAULT_TRANSLATE_API_URL);
-			expect(getTranslateApiUrl()).toBe('https://ai.mezon.vn/api/translate');
-			expect(getTranslateBatchApiUrl()).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(getTranslateApiUrl()).toBe('https://talk.mezon.vn/api/translate');
+			expect(getTranslateBatchApiUrl()).toBe('https://talk.mezon.vn/api/translate/batch');
 		});
 
 		it('normalizes base host URLs by trimming trailing slashes and appending /api/translate', () => {
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn')).toBe('https://ai.mezon.vn/api/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn///')).toBe('https://ai.mezon.vn/api/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/')).toBe('https://ai.mezon.vn/api/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/translate/')).toBe('https://ai.mezon.vn/api/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/v1/translate')).toBe('https://ai.mezon.vn/v1/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/translate')).toBe('https://ai.mezon.vn/translate');
-			expect(normalizeTranslateApiUrl('https://ai.mezon.vn/api/translate/batch')).toBe('https://ai.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn')).toBe('https://talk.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn///')).toBe('https://talk.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/')).toBe('https://talk.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/translate/')).toBe('https://talk.mezon.vn/api/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/v1/translate')).toBe('https://talk.mezon.vn/v1/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/translate')).toBe('https://talk.mezon.vn/translate');
+			expect(normalizeTranslateApiUrl('https://talk.mezon.vn/api/translate/batch')).toBe('https://talk.mezon.vn/api/translate');
 		});
 
 		it('normalizes batch URLs cleanly', () => {
-			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn')).toBe('https://ai.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/api/translate/')).toBe('https://ai.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/v1/translate')).toBe('https://ai.mezon.vn/v1/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/translate')).toBe('https://ai.mezon.vn/api/translate/batch');
-			expect(normalizeTranslateBatchApiUrl('https://ai.mezon.vn/api/translate/batch/')).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn')).toBe('https://talk.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/api/translate/')).toBe('https://talk.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/v1/translate')).toBe('https://talk.mezon.vn/v1/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/translate')).toBe('https://talk.mezon.vn/api/translate/batch');
+			expect(normalizeTranslateBatchApiUrl('https://talk.mezon.vn/api/translate/batch/')).toBe('https://talk.mezon.vn/api/translate/batch');
 		});
 
 		it('reads NX_CHAT_APP_TRANSLATE_API_URL from process.env', () => {
@@ -121,7 +121,7 @@ describe('translateApi', () => {
 			expect(result).toEqual(apiResp);
 			expect(fetchMock).toHaveBeenCalledTimes(1);
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe('https://ai.mezon.vn/api/translate');
+			expect(url).toBe('https://talk.mezon.vn/api/translate');
 			expect(init.method).toBe('POST');
 			expect(init.headers).toEqual({
 				'Content-Type': 'application/json',
@@ -184,12 +184,12 @@ describe('translateApi', () => {
 			const result = await translateTextBatch({
 				texts: ['Hello', 'Goodbye'],
 				targetLang: 'vi',
-				apiUrl: 'https://ai.mezon.vn'
+				apiUrl: 'https://talk.mezon.vn'
 			});
 
 			expect(result).toEqual(apiResp);
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe('https://ai.mezon.vn/api/translate/batch');
+			expect(url).toBe('https://talk.mezon.vn/api/translate/batch');
 			expect(JSON.parse(init.body)).toEqual({
 				texts: ['Hello', 'Goodbye'],
 				target_lang: 'vi',
