@@ -7,7 +7,7 @@ try {
 	}
 	if (typeof theme === 'string') {
 		// Keep light appearances aligned with ThemeManager.isLightTheme.
-		document.documentElement.classList.toggle('dark', !['light', 'sunrise'].includes(theme));
+		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
 } catch {
 	// Ignore corrupted persist:apps — fall back to default theme so the app still boots.
