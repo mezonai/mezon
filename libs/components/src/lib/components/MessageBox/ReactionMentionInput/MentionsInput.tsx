@@ -1,6 +1,16 @@
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import type { MentionDataProps } from '@mezon/utils';
-import { ID_MENTION_HERE, IS_MAC_OS, IS_SAFARI, escapeMatchedInlineStyles, generateE2eId, getPastedFiles, sanitizeMessageHtml } from '@mezon/utils';
+import {
+	ID_MENTION_HERE,
+	IS_MAC_OS,
+	IS_SAFARI,
+	escapeHtmlText,
+	escapeMatchedInlineStyles,
+	generateE2eId,
+	getPastedFiles,
+	parseHtmlAsFormattedText,
+	sanitizeMessageHtml
+} from '@mezon/utils';
 import React, {
 	Children,
 	cloneElement,
@@ -17,7 +27,6 @@ import React, {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { MentionData, MentionProps, MentionState } from './Mention';
-import parseHtmlAsFormattedText from './parseHtmlAsFormattedText';
 import {
 	clearMentionReplacer,
 	convertPastedHtmlToMarkdown,
@@ -29,11 +38,7 @@ import {
 	shouldKeepPastedText
 } from './utils/cleanHtml';
 
-const escapeMentionText = (value: string): string => {
-	if (value == null) return '';
-	const str = String(value);
-	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-};
+const escapeMentionText = (value: string): string => (value == null ? '' : escapeHtmlText(String(value)));
 
 const PASTED_ENTITY_MARKERS = [
 	'data-entity-type="MessageEntityMentionName"',
