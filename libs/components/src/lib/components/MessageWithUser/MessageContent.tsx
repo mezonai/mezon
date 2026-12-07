@@ -69,7 +69,7 @@ const MessageContent = ({
 		}
 	})();
 	const activeTranslatedText = useAppSelector((state) =>
-		!isPreview && !isSearchMessage ? selectActiveMessageTranslation(state, message.id, lineValue as string) : undefined
+		!isPreview && !isSearchMessage ? selectActiveMessageTranslation(state, message.id, lineValue as string, message.channel_id) : undefined
 	);
 	const contentUpdatedMention = activeTranslatedText
 		? ({ t: activeTranslatedText } as IExtendedMessage)

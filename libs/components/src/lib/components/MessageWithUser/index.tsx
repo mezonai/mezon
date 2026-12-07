@@ -427,7 +427,9 @@ function MessageWithUser({
 									onContextMenu={onContextMenu}
 									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
 								/>
-								{!isPreview && !isSearchMessage && <MessageTranslation messageId={message.id} originalText={message?.content?.t} />}
+								{!isPreview && !isSearchMessage && (
+									<MessageTranslation channelId={message.channel_id} messageId={message.id} originalText={message?.content?.t} />
+								)}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />

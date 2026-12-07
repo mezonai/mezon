@@ -242,9 +242,37 @@ describe('mapAppLocaleToTranslateLang', () => {
 		expect(mapAppLocaleToTranslateLang('xx-unknown')).toBe('en');
 	});
 
-	it('exposes the supported target languages list', () => {
+	it('exposes the supported target languages list covering every mapped app locale', () => {
 		const codes = TRANSLATE_TARGET_LANGUAGES.map((l) => l.code);
-		expect(codes).toEqual(['en', 'vi', 'ja', 'ko', 'zh', 'zh-tw', 'fr', 'de', 'es', 'pt', 'it', 'ru', 'th', 'id', 'ms', 'hi', 'ar']);
+		expect(codes).toEqual([
+			'en',
+			'vi',
+			'ja',
+			'ko',
+			'zh',
+			'zh-tw',
+			'fr',
+			'de',
+			'es',
+			'pt',
+			'it',
+			'ru',
+			'Ukrainian',
+			'Polish',
+			'Dutch',
+			'Swedish',
+			'Belarusian',
+			'Tatar',
+			'th',
+			'id',
+			'ms',
+			'hi',
+			'ar'
+		]);
+
+		for (const locale of ['en', 'vi', 'ru', 'es', 'de', 'it', 'pt', 'fr', 'jpn', 'kr', 'ukr', 'swe', 'blr', 'pl', 'nl', 'tt']) {
+			expect(codes).toContain(mapAppLocaleToTranslateLang(locale));
+		}
 	});
 });
 
@@ -513,5 +541,74 @@ describe('messageTranslationSlice', () => {
 		store.dispatch(messageTranslationActions.setMessageTranslationShowOriginal({ messageId: 'm-toggle', showingOriginal: true }));
 		await store.dispatch(translateMessage({ messageId: 'm-toggle', text: 'Hello', targetLang: 'vi' }));
 		expect(selectActiveMessageTranslation(store.getState(), 'm-toggle', 'Hello')).toBe('Xin chào');
+	});
+
+	it('isolates same messageId across channels and clears only the deleted channel entry', async () => {
+		const store = createTestStore();
+		fetchMock
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Channel A translation',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 40,
+					usage: {}
+				})
+			)
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Channel B translation',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 40,
+					usage: {}
+				})
+			);
+
+		await store.dispatch(translateMessage({ channelId: 'chan-a', messageId: '42', text: 'Hello', targetLang: 'vi' }));
+		await store.dispatch(translateMessage({ channelId: 'chan-b', messageId: '42', text: 'Hello', targetLang: 'vi' }));
+
+		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-a')).toBe('Channel A translation');
+		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-b')).toBe('Channel B translation');
+
+		// Deleting message 42 in chan-a must not clear chan-b's translation
+		store.dispatch({ type: 'messages/remove', payload: { channelId: 'chan-a', messageId: '42' } });
+		expect(selectMessageTranslationById(store.getState(), '42', 'chan-a')).toBeUndefined();
+		expect(selectActiveMessageTranslation(store.getState(), '42', 'Hello', 'chan-b')).toBe('Channel B translation');
+
+		// Realtime ChatRemove (code 2) on chan-b clears chan-b
+		store.dispatch({
+			type: 'messages/newMessage',
+			payload: { code: 2, channel_id: 'chan-b', id: '42' }
+		});
+		expect(selectMessageTranslationById(store.getState(), '42', 'chan-b')).toBeUndefined();
+	});
+
+	it('resets all entries on logout and messages/removeAll', async () => {
+		const store = createTestStore();
+		fetchMock.mockResolvedValue(
+			createMockResponse(200, {
+				translated_text: 'Secret translation',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 30,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ channelId: 'chan-1', messageId: '1', text: 'Secret', targetLang: 'vi' }));
+		expect(selectMessageTranslationById(store.getState(), '1', 'chan-1')).toBeDefined();
+
+		store.dispatch({ type: 'auth/setLogout' });
+		expect(store.getState()[MESSAGE_TRANSLATION_FEATURE_KEY]).toEqual({ entities: {}, order: [] });
+
+		await store.dispatch(translateMessage({ channelId: 'chan-1', messageId: '2', text: 'Secret 2', targetLang: 'vi' }));
+		expect(selectMessageTranslationById(store.getState(), '2', 'chan-1')).toBeDefined();
+
+		store.dispatch({ type: 'messages/removeAll' });
+		expect(store.getState()[MESSAGE_TRANSLATION_FEATURE_KEY]).toEqual({ entities: {}, order: [] });
 	});
 });

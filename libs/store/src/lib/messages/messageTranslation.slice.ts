@@ -2,6 +2,11 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { translateText } from './translateApi';
 
+// Mirrors TypeMessage.ChatRemove (2) and TypeMessage.DeleteEphemeralMsg (15) in @mezon/utils
+// without importing the @mezon/utils barrel into this standalone slice.
+const CHAT_REMOVE_MESSAGE_CODE = 2;
+const DELETE_EPHEMERAL_MESSAGE_CODE = 15;
+
 export const MESSAGE_TRANSLATION_FEATURE_KEY = 'messageTranslation';
 export const MAX_TRACKED_TRANSLATIONS = 200;
 
@@ -23,6 +28,12 @@ export const TRANSLATE_TARGET_LANGUAGES: readonly TranslateTargetLanguage[] = [
 	{ code: 'pt', label: 'Português' },
 	{ code: 'it', label: 'Italiano' },
 	{ code: 'ru', label: 'Русский' },
+	{ code: 'Ukrainian', label: 'Українська' },
+	{ code: 'Polish', label: 'Polski' },
+	{ code: 'Dutch', label: 'Nederlands' },
+	{ code: 'Swedish', label: 'Svenska' },
+	{ code: 'Belarusian', label: 'Беларуская' },
+	{ code: 'Tatar', label: 'Татарча' },
 	{ code: 'th', label: 'ไทย' },
 	{ code: 'id', label: 'Bahasa Indonesia' },
 	{ code: 'ms', label: 'Bahasa Melayu' },
@@ -104,13 +115,29 @@ export const initialMessageTranslationState: MessageTranslationState = {
 };
 
 export interface TranslateMessagePayload {
+	channelId?: string;
 	messageId: string;
 	text: string;
 	targetLang: string;
 	force?: boolean;
 }
 
+export type MessageTranslationTarget =
+	| string
+	| {
+			channelId?: string;
+			messageId: string;
+	  };
+
+export const makeMessageTranslationKey = (channelId: string | undefined, messageId: string): string =>
+	channelId ? `${channelId}:${messageId}` : messageId;
+
+const resolveTargetKey = (target: MessageTranslationTarget): string =>
+	typeof target === 'string' ? target : makeMessageTranslationKey(target.channelId, target.messageId);
+
 interface TranslateMessageResult {
+	key: string;
+	channelId?: string;
 	messageId: string;
 	sourceText: string;
 	targetLang: string;
@@ -122,18 +149,26 @@ type RootStateWithTranslation = {
 	[MESSAGE_TRANSLATION_FEATURE_KEY]?: MessageTranslationState;
 };
 
-const touchTrackedMessage = (state: MessageTranslationState, messageId: string) => {
-	const existingIndex = state.order.indexOf(messageId);
+const touchTrackedMessage = (state: MessageTranslationState, key: string) => {
+	const existingIndex = state.order.indexOf(key);
 	if (existingIndex !== -1) {
 		state.order.splice(existingIndex, 1);
 	}
-	state.order.push(messageId);
+	state.order.push(key);
 
 	while (state.order.length > MAX_TRACKED_TRANSLATIONS) {
-		const evictedId = state.order.shift();
-		if (evictedId) {
-			delete state.entities[evictedId];
+		const evictedKey = state.order.shift();
+		if (evictedKey) {
+			delete state.entities[evictedKey];
 		}
+	}
+};
+
+const deleteTrackedMessage = (state: MessageTranslationState, key: string) => {
+	delete state.entities[key];
+	const idx = state.order.indexOf(key);
+	if (idx !== -1) {
+		state.order.splice(idx, 1);
 	}
 };
 
@@ -141,12 +176,15 @@ export const translateMessage = createAsyncThunk<
 	TranslateMessageResult,
 	TranslateMessagePayload,
 	{ state: RootStateWithTranslation; rejectValue: string }
->('messageTranslation/translateMessage', async ({ messageId, text, targetLang, force }, thunkAPI) => {
+>('messageTranslation/translateMessage', async ({ channelId, messageId, text, targetLang, force }, thunkAPI) => {
+	const key = makeMessageTranslationKey(channelId, messageId);
 	const state = thunkAPI.getState();
-	const entry = state[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[messageId];
+	const entry = state[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[key];
 
 	if (!force && entry && entry.sourceText === text && Object.prototype.hasOwnProperty.call(entry.cache, targetLang)) {
 		return {
+			key,
+			channelId,
 			messageId,
 			sourceText: text,
 			targetLang,
@@ -162,6 +200,8 @@ export const translateMessage = createAsyncThunk<
 			signal: thunkAPI.signal
 		});
 		return {
+			key,
+			channelId,
 			messageId,
 			sourceText: text,
 			targetLang,
@@ -178,17 +218,19 @@ export const messageTranslationSlice = createSlice({
 	name: MESSAGE_TRANSLATION_FEATURE_KEY,
 	initialState: initialMessageTranslationState,
 	reducers: {
-		setMessageTranslationShowOriginal: (state, action: PayloadAction<{ messageId: string; showingOriginal: boolean }>) => {
-			const { messageId, showingOriginal } = action.payload;
-			const entry = state.entities[messageId];
+		setMessageTranslationShowOriginal: (state, action: PayloadAction<{ channelId?: string; messageId: string; showingOriginal: boolean }>) => {
+			const { channelId, messageId, showingOriginal } = action.payload;
+			const key = makeMessageTranslationKey(channelId, messageId);
+			const entry = state.entities[key];
 			if (!entry || !entry.visible) {
 				return;
 			}
 			entry.showingOriginal = showingOriginal;
-			touchTrackedMessage(state, messageId);
+			touchTrackedMessage(state, key);
 		},
-		hideMessageTranslation: (state, action: PayloadAction<string>) => {
-			const entry = state.entities[action.payload];
+		hideMessageTranslation: (state, action: PayloadAction<MessageTranslationTarget>) => {
+			const key = resolveTargetKey(action.payload);
+			const entry = state.entities[key];
 			if (!entry) {
 				return;
 			}
@@ -199,24 +241,22 @@ export const messageTranslationSlice = createSlice({
 				entry.status = 'idle';
 			}
 		},
-		clearMessageTranslation: (state, action: PayloadAction<string>) => {
-			delete state.entities[action.payload];
-			const idx = state.order.indexOf(action.payload);
-			if (idx !== -1) {
-				state.order.splice(idx, 1);
-			}
-		}
+		clearMessageTranslation: (state, action: PayloadAction<MessageTranslationTarget>) => {
+			deleteTrackedMessage(state, resolveTargetKey(action.payload));
+		},
+		resetMessageTranslations: () => initialMessageTranslationState
 	},
 	extraReducers: (builder) => {
 		builder
 			.addCase(translateMessage.pending, (state, action) => {
-				const { messageId, text, targetLang, force } = action.meta.arg;
-				const existing = state.entities[messageId];
+				const { channelId, messageId, text, targetLang, force } = action.meta.arg;
+				const key = makeMessageTranslationKey(channelId, messageId);
+				const existing = state.entities[key];
 				const isSameSource = existing?.sourceText === text;
 				const cache = isSameSource ? existing.cache : {};
 				const hasCached = !force && Object.prototype.hasOwnProperty.call(cache, targetLang);
 
-				state.entities[messageId] = {
+				state.entities[key] = {
 					sourceText: text,
 					targetLang,
 					status: hasCached ? 'succeeded' : 'loading',
@@ -227,11 +267,11 @@ export const messageTranslationSlice = createSlice({
 					requestId: action.meta.requestId,
 					cache
 				};
-				touchTrackedMessage(state, messageId);
+				touchTrackedMessage(state, key);
 			})
 			.addCase(translateMessage.fulfilled, (state, action) => {
-				const { messageId, sourceText, targetLang, translatedText } = action.payload;
-				const entry = state.entities[messageId];
+				const { key, sourceText, targetLang, translatedText } = action.payload;
+				const entry = state.entities[key];
 				if (!entry || entry.requestId !== action.meta.requestId || entry.sourceText !== sourceText) {
 					return;
 				}
@@ -243,15 +283,46 @@ export const messageTranslationSlice = createSlice({
 				entry.requestId = undefined;
 			})
 			.addCase(translateMessage.rejected, (state, action) => {
-				const { messageId, text } = action.meta.arg;
-				const entry = state.entities[messageId];
+				const { channelId, messageId, text } = action.meta.arg;
+				const key = makeMessageTranslationKey(channelId, messageId);
+				const entry = state.entities[key];
 				if (!entry || entry.requestId !== action.meta.requestId || entry.sourceText !== text) {
 					return;
 				}
 				entry.status = 'failed';
 				entry.error = action.payload || action.error.message || 'Translation failed.';
 				entry.requestId = undefined;
-			});
+			})
+			.addMatcher(
+				(action) => action.type === 'auth/setLogout' || action.type === 'auth/resetSession' || action.type === 'messages/removeAll',
+				() => initialMessageTranslationState
+			)
+			.addMatcher(
+				(action): action is PayloadAction<{ channelId?: string; messageId?: string }> => action.type === 'messages/remove',
+				(state, action) => {
+					const { channelId, messageId } = action.payload ?? {};
+					if (!messageId) {
+						return;
+					}
+					deleteTrackedMessage(state, makeMessageTranslationKey(channelId, messageId));
+				}
+			)
+			.addMatcher(
+				(action): action is PayloadAction<{ code?: number; channel_id?: string; topic_id?: string; id?: string }> =>
+					action.type === 'messages/newMessage',
+				(state, action) => {
+					const { code, channel_id: channelId, topic_id: topicId, id: messageId } = action.payload ?? {};
+					if (!messageId || (code !== CHAT_REMOVE_MESSAGE_CODE && code !== DELETE_EPHEMERAL_MESSAGE_CODE)) {
+						return;
+					}
+					if (channelId) {
+						deleteTrackedMessage(state, makeMessageTranslationKey(channelId, messageId));
+					}
+					if (topicId && topicId !== '0') {
+						deleteTrackedMessage(state, makeMessageTranslationKey(topicId, messageId));
+					}
+				}
+			);
 	}
 });
 
@@ -265,22 +336,27 @@ export const messageTranslationActions = {
 export const getMessageTranslationState = (rootState: RootStateWithTranslation): MessageTranslationState | undefined =>
 	rootState[MESSAGE_TRANSLATION_FEATURE_KEY];
 
-export const selectMessageTranslationById = (rootState: RootStateWithTranslation, messageId?: string): MessageTranslationEntry | undefined => {
+export const selectMessageTranslationById = (
+	rootState: RootStateWithTranslation,
+	messageId?: string,
+	channelId?: string
+): MessageTranslationEntry | undefined => {
 	if (!messageId) {
 		return undefined;
 	}
-	return rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[messageId];
+	return rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[makeMessageTranslationKey(channelId, messageId)];
 };
 
 export const selectActiveMessageTranslation = (
 	rootState: RootStateWithTranslation,
 	messageId?: string,
-	originalText?: string
+	originalText?: string,
+	channelId?: string
 ): string | undefined => {
 	if (!messageId || !originalText?.trim()) {
 		return undefined;
 	}
-	const entry = rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[messageId];
+	const entry = rootState[MESSAGE_TRANSLATION_FEATURE_KEY]?.entities[makeMessageTranslationKey(channelId, messageId)];
 	if (!entry || !entry.visible || entry.showingOriginal || entry.status !== 'succeeded' || entry.sourceText !== originalText) {
 		return undefined;
 	}

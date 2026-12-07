@@ -561,7 +561,7 @@ function MessageContextMenu({
 		return message?.code === TypeMessage.Poll;
 	}, [message?.code]);
 
-	const translationEntry = useAppSelector((state) => selectMessageTranslationById(state, message?.id));
+	const translationEntry = useAppSelector((state) => selectMessageTranslationById(state, message?.id, message?.channel_id));
 
 	const isTranslationVisible = Boolean(translationEntry?.visible && translationEntry.sourceText === message?.content?.t);
 	const isTranslationReady = isTranslationVisible && translationEntry?.status === 'succeeded';
@@ -590,9 +590,11 @@ function MessageContextMenu({
 	const handleTranslateMessage = useCallback(() => {
 		const messageText = message?.content?.t;
 		if (!message?.id || !messageText?.trim()) return;
+		const channelId = message.channel_id;
 		if (isTranslationReady) {
 			dispatch(
 				messageTranslationActions.setMessageTranslationShowOriginal({
+					channelId,
 					messageId: message.id,
 					showingOriginal: !isShowingOriginal
 				})
@@ -600,18 +602,19 @@ function MessageContextMenu({
 			return;
 		}
 		if (isTranslationVisible) {
-			dispatch(messageTranslationActions.hideMessageTranslation(message.id));
+			dispatch(messageTranslationActions.hideMessageTranslation({ channelId, messageId: message.id }));
 			return;
 		}
 		const targetLang = mapAppLocaleToTranslateLang(i18n.language);
 		dispatch(
 			translateMessage({
+				channelId,
 				messageId: message.id,
 				text: messageText,
 				targetLang
 			})
 		);
-	}, [dispatch, i18n.language, isShowingOriginal, isTranslationReady, isTranslationVisible, message?.content?.t, message?.id]);
+	}, [dispatch, i18n.language, isShowingOriginal, isTranslationReady, isTranslationVisible, message?.channel_id, message?.content?.t, message?.id]);
 
 	const isTopicRootMessage = useMemo(() => message?.code === TypeMessage.Topic, [message?.code]);
 

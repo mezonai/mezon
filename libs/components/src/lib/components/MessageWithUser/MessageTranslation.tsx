@@ -13,14 +13,15 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface MessageTranslationProps {
+	channelId?: string;
 	messageId: string;
 	originalText?: string;
 }
 
-const MessageTranslation = ({ messageId, originalText }: MessageTranslationProps) => {
+const MessageTranslation = ({ channelId, messageId, originalText }: MessageTranslationProps) => {
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
-	const entry = useAppSelector((state) => selectMessageTranslationById(state, messageId));
+	const entry = useAppSelector((state) => selectMessageTranslationById(state, messageId, channelId));
 	const [copied, setCopied] = useState(false);
 	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -51,13 +52,14 @@ const MessageTranslation = ({ messageId, originalText }: MessageTranslationProps
 			}
 			dispatch(
 				translateMessage({
+					channelId,
 					messageId,
 					text: originalText,
 					targetLang: nextLang
 				})
 			);
 		},
-		[dispatch, messageId, originalText]
+		[channelId, dispatch, messageId, originalText]
 	);
 
 	const handleToggleOriginal = useCallback(() => {
@@ -66,11 +68,12 @@ const MessageTranslation = ({ messageId, originalText }: MessageTranslationProps
 		}
 		dispatch(
 			messageTranslationActions.setMessageTranslationShowOriginal({
+				channelId,
 				messageId,
 				showingOriginal: !entry.showingOriginal
 			})
 		);
-	}, [dispatch, entry, messageId]);
+	}, [channelId, dispatch, entry, messageId]);
 
 	const handleCopy = useCallback(() => {
 		if (!entry?.translatedText) {
@@ -93,17 +96,18 @@ const MessageTranslation = ({ messageId, originalText }: MessageTranslationProps
 		}
 		dispatch(
 			translateMessage({
+				channelId,
 				messageId,
 				text: originalText,
 				targetLang: entry.targetLang,
 				force: true
 			})
 		);
-	}, [dispatch, entry?.targetLang, messageId, originalText]);
+	}, [channelId, dispatch, entry?.targetLang, messageId, originalText]);
 
 	const handleHide = useCallback(() => {
-		dispatch(messageTranslationActions.hideMessageTranslation(messageId));
-	}, [dispatch, messageId]);
+		dispatch(messageTranslationActions.hideMessageTranslation({ channelId, messageId }));
+	}, [channelId, dispatch, messageId]);
 
 	if (!entry || !entry.visible || !originalText?.trim() || entry.sourceText !== originalText) {
 		return null;
