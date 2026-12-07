@@ -1,4 +1,4 @@
-import { mezonAppIcon } from '@mezon/assets';
+import { mezonMarkOnDark } from '@mezon/assets';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { SUPPORT_PEER_ID } from '../../constants/constants';
@@ -99,6 +99,23 @@ const SendIcon = () => (
 	</svg>
 );
 
+const ExternalLinkIcon = () => (
+	<svg
+		viewBox="0 0 24 24"
+		className="w-4 h-4"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="2"
+		strokeLinecap="round"
+		strokeLinejoin="round"
+		aria-hidden="true"
+	>
+		<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+		<polyline points="15 3 21 3 21 9" />
+		<line x1="10" y1="14" x2="21" y2="3" />
+	</svg>
+);
+
 const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	const location = useLocation();
 	const [isOpen, setIsOpen] = useState<boolean>(() => (typeof window !== 'undefined' ? hasOpenChatQueryParam(window.location.search) : false));
@@ -113,8 +130,6 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 		isAuthenticated,
 		sessionExpired,
 		channelId,
-		peerName,
-		peerAvatar,
 		messages,
 		unreadCount,
 		error,
@@ -296,14 +311,14 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	);
 
 	const statusLabel = !isAuthenticated
-		? 'Sign in with Mezon to chat'
+		? "We're here to help"
 		: status === 'ready'
 			? 'Online'
 			: status === 'connecting'
 				? 'Connecting...'
 				: status === 'error'
-					? 'Connection interrupted'
-					: 'Ready to chat';
+					? 'Unable to connect'
+					: "We're here to help";
 
 	const chatBaseUrl = (process.env.NX_CHAT_APP_REDIRECT_URI || '').trim().replace(/\/+$/, '');
 	const openInMezonHref = channelId ? `${chatBaseUrl}/chat/direct/message/${channelId}/3` : '';
@@ -313,50 +328,59 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 			{isOpen && (
 				<section
 					role="dialog"
-					aria-label="Talk To Us quick chat"
+					aria-label="Mezon Support chat"
 					data-testid="talk-to-us-panel"
 					className="mb-3 w-[370px] h-[520px] max-h-[calc(100vh-116px)] bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden"
 				>
 					<div className="bg-gradient-to-r from-[#8960e0] to-[#6E4A9E] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
 						<div className="flex items-center gap-3 min-w-0">
-							<div className="relative w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center overflow-hidden flex-shrink-0">
-								<img
-									src={peerAvatar || mezonAppIcon}
-									alt={peerName}
-									className={peerAvatar ? 'w-full h-full object-cover' : 'w-6 h-6 object-contain'}
-								/>
+							<div className="relative w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center flex-shrink-0">
+								<img src={mezonMarkOnDark} alt="Mezon" className="w-6 h-6 object-contain" />
 								{isAuthenticated && status === 'ready' && (
-									<span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#7a54c7]" />
+									<span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#7a54c7]" />
 								)}
 							</div>
 							<div className="min-w-0">
-								<div className="font-semibold text-[15px] leading-tight truncate">{isAuthenticated ? peerName : 'Talk To Us'}</div>
+								<div className="font-semibold text-[15px] leading-tight truncate">Mezon Support</div>
 								<div className="text-[12px] text-white/85 truncate">{statusLabel}</div>
 							</div>
 						</div>
-						<button
-							type="button"
-							onClick={() => setIsOpen(false)}
-							aria-label="Close Talk To Us chat"
-							className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition-colors cursor-pointer flex-shrink-0"
-						>
-							<CloseIcon className="w-4 h-4" />
-						</button>
+						<div className="flex items-center gap-1 flex-shrink-0">
+							{isAuthenticated && openInMezonHref && (
+								<a
+									href={openInMezonHref}
+									target="_blank"
+									rel="noopener noreferrer"
+									title="Open in Mezon"
+									aria-label="Open in Mezon"
+									className="w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/15 transition-colors"
+								>
+									<ExternalLinkIcon />
+								</a>
+							)}
+							<button
+								type="button"
+								onClick={() => setIsOpen(false)}
+								aria-label="Close Talk To Us chat"
+								className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+							>
+								<CloseIcon className="w-4 h-4" />
+							</button>
+						</div>
 					</div>
 
 					{!isAuthenticated ? (
 						<div className="flex-1 flex flex-col justify-between p-5 bg-[#f8f7fc]" data-testid="talk-to-us-guest-view">
 							<div className="flex flex-col items-start gap-3">
 								<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3.5 shadow-sm">
-									<p className="text-[14px] font-semibold text-slate-900 mb-1">Hi there! Welcome to Mezon</p>
+									<p className="text-[14px] font-semibold text-slate-900 mb-1">Hi there!</p>
 									<p className="text-[13px] leading-relaxed text-slate-600">
-										Have a question about Mezon, clans, or enterprise setup? Sign in with your Mezon account to chat directly with
-										our team.
+										How can we help you today? Sign in with your Mezon account to chat directly with our team.
 									</p>
 								</div>
 								{sessionExpired && (
 									<div className="w-full rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[12px] text-amber-800">
-										Your previous session expired. Sign in again to continue your conversation.
+										Your session has expired. Please sign in again to continue.
 									</div>
 								)}
 							</div>
@@ -365,11 +389,11 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								{isAuthenticating ? (
 									<>
 										<div
-											className="w-full rounded-xl bg-white border border-[#8960e0]/20 px-4 py-3 text-center shadow-sm"
+											className="w-full rounded-xl bg-white border border-[#8960e0]/20 px-4 py-3.5 text-center shadow-sm"
 											data-testid="talk-to-us-auth-waiting"
 										>
 											<div className="mx-auto mb-2 w-6 h-6 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
-											<p className="text-[13px] font-medium text-slate-800">Complete sign-in in the Mezon popup</p>
+											<p className="text-[13px] font-medium text-slate-800">Signing in with Mezon...</p>
 										</div>
 										<div className="flex items-center gap-2">
 											<button
@@ -377,7 +401,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 												onClick={handleLoginClick}
 												className="flex-1 py-2.5 px-3 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] text-white font-semibold text-[13px] transition-colors cursor-pointer"
 											>
-												Open sign-in window
+												Continue
 											</button>
 											<button
 												type="button"
@@ -389,28 +413,25 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										</div>
 									</>
 								) : (
-									<>
-										<button
-											type="button"
-											onClick={handleLoginClick}
-											data-testid="talk-to-us-login-btn"
-											className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2 cursor-pointer"
-										>
-											<img src={mezonAppIcon} alt="" className="w-5 h-5 object-contain" />
-											<span>Login with Mezon</span>
-										</button>
-										<p className="text-[11px] text-center text-slate-500">Opens a sign-in popup without leaving this page.</p>
-									</>
+									<button
+										type="button"
+										onClick={handleLoginClick}
+										data-testid="talk-to-us-login-btn"
+										className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+									>
+										<img src={mezonMarkOnDark} alt="" className="w-5 h-5 object-contain" />
+										<span>Login with Mezon</span>
+									</button>
 								)}
 							</div>
 						</div>
 					) : (
 						<>
-							<div className="flex-1 overflow-y-auto px-4 py-3 bg-[#f8f7fc] flex flex-col gap-2.5" data-testid="talk-to-us-messages">
+							<div className="flex-1 overflow-y-auto px-4 py-3.5 bg-[#f8f7fc] flex flex-col gap-2.5" data-testid="talk-to-us-messages">
 								{status === 'connecting' && messages.length === 0 && (
 									<div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-slate-500 text-[13px]">
 										<div className="w-7 h-7 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
-										<span>Connecting to Mezon...</span>
+										<span>Connecting...</span>
 									</div>
 								)}
 
@@ -430,14 +451,18 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								{status === 'ready' && messages.length === 0 && (
 									<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3 shadow-sm max-w-[85%]">
 										<p className="text-[13px] leading-relaxed text-slate-700">
-											Hello! Send us a message below and we will get back to you right here and in Mezon.
+											Hello! Send us a message and our team will reply right here.
 										</p>
 									</div>
 								)}
 
 								{messages.map((msg) => (
 									<div key={msg.id} className={`flex flex-col ${msg.isOwn ? 'items-end' : 'items-start'}`}>
-										{!msg.isOwn && <span className="text-[11px] font-medium text-slate-500 ml-1 mb-0.5">{msg.senderName}</span>}
+										{!msg.isOwn && (
+											<span className="text-[11px] font-medium text-slate-500 ml-1 mb-0.5">
+												{msg.senderId === peerId ? 'Mezon Support' : msg.senderName}
+											</span>
+										)}
 										<div
 											className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-xs ${
 												msg.isOwn
@@ -459,7 +484,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								<div ref={messagesEndRef} />
 							</div>
 
-							<form onSubmit={handleFormSubmit} className="border-t border-slate-200 bg-white px-3 pt-2.5 pb-2 flex-shrink-0">
+							<form onSubmit={handleFormSubmit} className="border-t border-slate-200 bg-white p-3 flex-shrink-0">
 								<div className="flex items-end gap-2">
 									<textarea
 										ref={inputRef}
@@ -482,19 +507,6 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 									>
 										<SendIcon />
 									</button>
-								</div>
-								<div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 px-0.5">
-									<span>Powered by Mezon</span>
-									{openInMezonHref && (
-										<a
-											href={openInMezonHref}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="text-[#8960e0] hover:underline font-medium"
-										>
-											Open in Mezon
-										</a>
-									)}
 								</div>
 							</form>
 						</>

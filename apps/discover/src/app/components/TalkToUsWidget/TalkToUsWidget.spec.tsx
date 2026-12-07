@@ -39,13 +39,12 @@ const mockIsOpen = jest.fn(() => true);
 const mockCreateChannelDesc = jest.fn();
 const mockJoinChat = jest.fn(async () => ({}));
 const mockListChannelMessages = jest.fn();
-const mockListChannelDetail = jest.fn(async () => null);
 const mockWriteChatMessage = jest.fn();
 let latestClientInstance: {
 	onchannelmessage?: (msg: ChannelMessage) => void;
 } | null = null;
 
-jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonMarkOnDark: 'mezon-mark-on-dark.svg' }), { virtual: true });
 jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808' }));
 jest.mock('react-router-dom', () => ({
 	useLocation: () => mockLocation
@@ -70,7 +69,6 @@ jest.mock(
 				createChannelDesc: mockCreateChannelDesc,
 				joinChat: mockJoinChat,
 				listChannelMessages: mockListChannelMessages,
-				listChannelDetail: mockListChannelDetail,
 				writeChatMessage: mockWriteChatMessage,
 				onchannelmessage: undefined,
 				ondisconnect: undefined
@@ -435,7 +433,11 @@ describe('TalkToUsWidget', () => {
 			user_ids: ['1783755414765047808']
 		});
 		expect(mockJoinChat).toHaveBeenCalledWith(expect.anything(), '0', 'dm-100', 3, false);
-		expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+		const renderedText = collectText(renderer.toJSON());
+		expect(renderedText).toContain('Mezon Support');
+		expect(renderedText).toContain('Welcome to Mezon support!');
+		expect(renderedText).not.toContain('Powered by Mezon');
+		expect(renderedText).not.toContain('Huy Support');
 
 		const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
 		const form = renderer.root.findByProps({ 'data-testid': 'talk-to-us-panel' }).findAllByProps({ type: 'submit' })[0];

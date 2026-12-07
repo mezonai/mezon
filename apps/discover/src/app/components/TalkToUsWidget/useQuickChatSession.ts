@@ -12,7 +12,7 @@ import {
 	resolveSessionWsUrl,
 	withSessionRecoveryLock
 } from '@mezon/transport';
-import type { ApiChannelDescription, ApiSession, ChannelMessage } from 'mezon-js';
+import type { ApiSession, ChannelMessage } from 'mezon-js';
 import { ChannelStreamMode, ChannelType, Client } from 'mezon-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -37,8 +37,6 @@ export interface UseQuickChatSessionResult {
 	isAuthenticated: boolean;
 	sessionExpired: boolean;
 	channelId: string | null;
-	peerName: string;
-	peerAvatar: string | null;
 	messages: QuickChatMessage[];
 	unreadCount: number;
 	error: string | null;
@@ -49,7 +47,6 @@ export interface UseQuickChatSessionResult {
 	refreshAuth: () => boolean;
 }
 
-const DEFAULT_PEER_NAME = 'Mezon Support';
 const MESSAGE_HISTORY_LIMIT = 30;
 const CHAT_MESSAGE_CODE_DELETE = 2;
 
@@ -147,24 +144,11 @@ async function resolveHealthySession(session: ApiSession): Promise<{ session: Ap
 	return { session: nextSession, rejected: false };
 }
 
-function extractPeerDisplay(channel: ApiChannelDescription, peerId: string): { name: string; avatar: string | null } {
-	const ids = channel.user_ids || [];
-	const peerIndex = ids.findIndex((id) => String(id) === peerId);
-	const displayName =
-		(peerIndex >= 0 ? channel.display_names?.[peerIndex] : undefined) ||
-		(peerIndex >= 0 ? channel.usernames?.[peerIndex] : undefined) ||
-		DEFAULT_PEER_NAME;
-	const avatar = (peerIndex >= 0 ? channel.avatars?.[peerIndex] : undefined) || null;
-	return { name: displayName.trim() || DEFAULT_PEER_NAME, avatar };
-}
-
 export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSessionOptions): UseQuickChatSessionResult {
 	const [authState, setAuthState] = useState<QuickChatAuthState>(() => readPersistedQuickChatSession());
 	const [status, setStatus] = useState<QuickChatStatus>(() => (readPersistedQuickChatSession().isLoggedIn ? 'idle' : 'unauthenticated'));
 	const [sessionExpired, setSessionExpired] = useState(false);
 	const [channelId, setChannelId] = useState<string | null>(null);
-	const [peerName, setPeerName] = useState(DEFAULT_PEER_NAME);
-	const [peerAvatar, setPeerAvatar] = useState<string | null>(null);
 	const [messages, setMessages] = useState<QuickChatMessage[]>([]);
 	const [unreadCount, setUnreadCount] = useState(0);
 	const [error, setError] = useState<string | null>(null);
@@ -364,10 +348,6 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			channelIdRef.current = resolvedChannelId;
 			setChannelId(resolvedChannelId);
 
-			const peerMeta = extractPeerDisplay(dmChannel, peerId);
-			setPeerName(peerMeta.name);
-			setPeerAvatar(peerMeta.avatar);
-
 			await client.joinChat(activeSession, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false);
 			if (cancelled) {
 				client.disconnect(false);
@@ -411,22 +391,6 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			setMessages(mergeQuickChatMessages([], normalizedHistory));
 			setSessionExpired(false);
 			setStatus('ready');
-
-			if (peerMeta.name === DEFAULT_PEER_NAME) {
-				client
-					.listChannelDetail(activeSession, resolvedChannelId)
-					.then((detail) => {
-						if (cancelled || !detail) return;
-						const resolvedMeta = extractPeerDisplay(detail, peerId);
-						if (resolvedMeta.name !== DEFAULT_PEER_NAME) {
-							setPeerName(resolvedMeta.name);
-						}
-						if (resolvedMeta.avatar) {
-							setPeerAvatar(resolvedMeta.avatar);
-						}
-					})
-					.catch(() => undefined);
-			}
 		};
 
 		bootstrap().catch((err: unknown) => {
@@ -533,8 +497,6 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		isAuthenticated: authState.isLoggedIn && !sessionExpired,
 		sessionExpired,
 		channelId,
-		peerName,
-		peerAvatar,
 		messages,
 		unreadCount,
 		error,
