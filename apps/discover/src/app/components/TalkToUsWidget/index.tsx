@@ -5,49 +5,17 @@ import { useLocation } from 'react-router-dom';
 import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../../constants/constants';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
-	QUICK_CHAT_MIN_DESKTOP_WIDTH,
 	buildCenteredPopupFeatures,
 	buildQuickChatLoginUrl,
 	formatQuickChatTime,
 	hasOpenChatQueryParam,
-	isDesktopQuickChatViewport,
+	shouldUsePopupQuickChatLogin,
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
 import { useQuickChatSession } from './useQuickChatSession';
 
 interface TalkToUsWidgetProps {
 	peerId?: string;
-}
-
-function useIsDesktopViewport(): boolean {
-	const [isDesktop, setIsDesktop] = useState<boolean>(() => {
-		if (typeof window === 'undefined') return false;
-		if (typeof window.matchMedia === 'function') {
-			return window.matchMedia(`(min-width: ${QUICK_CHAT_MIN_DESKTOP_WIDTH}px)`).matches;
-		}
-		return isDesktopQuickChatViewport(window.innerWidth);
-	});
-
-	useEffect(() => {
-		if (typeof window === 'undefined') return;
-		if (typeof window.matchMedia === 'function') {
-			const mediaQuery = window.matchMedia(`(min-width: ${QUICK_CHAT_MIN_DESKTOP_WIDTH}px)`);
-			const update = () => setIsDesktop(mediaQuery.matches);
-			update();
-			if (typeof mediaQuery.addEventListener === 'function') {
-				mediaQuery.addEventListener('change', update);
-				return () => mediaQuery.removeEventListener('change', update);
-			}
-			mediaQuery.addListener(update);
-			return () => mediaQuery.removeListener(update);
-		}
-		const handleResize = () => setIsDesktop(isDesktopQuickChatViewport(window.innerWidth));
-		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
-	}, []);
-
-	return isDesktop;
 }
 
 const ChatBubbleIcon = () => (
@@ -170,7 +138,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 	}, [isOpen, status, messages.length]);
 
 	useEffect(() => {
-		if (isOpen && status === 'ready') {
+		if (isOpen && status === 'ready' && typeof window !== 'undefined' && shouldUsePopupQuickChatLogin(window.innerWidth)) {
 			inputRef.current?.focus();
 		}
 	}, [isOpen, status]);
@@ -243,26 +211,28 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	const handleLoginClick = useCallback(() => {
 		if (typeof window === 'undefined') return;
-		const existingPopup = authPopupRef.current;
-		if (existingPopup && !existingPopup.closed) {
-			existingPopup.focus();
-			setIsAuthenticating(true);
-			return;
-		}
-		const popupLoginUrl = buildQuickChatLoginUrl(
-			window.location.pathname,
-			window.location.search,
-			window.location.hash,
-			process.env.NX_CHAT_APP_REDIRECT_URI,
-			window.location.origin,
-			true
-		);
-		const popup = window.open(popupLoginUrl, 'mezon-quick-chat-login', buildCenteredPopupFeatures());
-		if (popup) {
-			authPopupRef.current = popup;
-			setIsAuthenticating(true);
-			popup.focus();
-			return;
+		if (shouldUsePopupQuickChatLogin(window.innerWidth)) {
+			const existingPopup = authPopupRef.current;
+			if (existingPopup && !existingPopup.closed) {
+				existingPopup.focus();
+				setIsAuthenticating(true);
+				return;
+			}
+			const popupLoginUrl = buildQuickChatLoginUrl(
+				window.location.pathname,
+				window.location.search,
+				window.location.hash,
+				process.env.NX_CHAT_APP_REDIRECT_URI,
+				window.location.origin,
+				true
+			);
+			const popup = window.open(popupLoginUrl, 'mezon-quick-chat-login', buildCenteredPopupFeatures());
+			if (popup) {
+				authPopupRef.current = popup;
+				setIsAuthenticating(true);
+				popup.focus();
+				return;
+			}
 		}
 		const fallbackLoginUrl = buildQuickChatLoginUrl(
 			window.location.pathname,
@@ -322,15 +292,25 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	const chatBaseUrl = (process.env.NX_CHAT_APP_REDIRECT_URI || '').trim().replace(/\/+$/, '');
 	const openInMezonHref = channelId ? `${chatBaseUrl}/chat/direct/message/${channelId}/3` : '';
+	const isClanDetailPage = /^\/clans\/[^/]+/.test(location.pathname);
 
 	return (
-		<div className="fixed bottom-6 right-6 z-[60] flex flex-col items-end font-sans" data-testid="talk-to-us-widget">
+		<div
+			className={`fixed right-3 sm:right-6 z-[60] flex flex-col items-end font-sans ${
+				isClanDetailPage ? 'bottom-[84px] lg:bottom-6' : 'bottom-4 sm:bottom-6'
+			}`}
+			data-testid="talk-to-us-widget"
+		>
 			{isOpen && (
 				<section
 					role="dialog"
 					aria-label={t('talkToUs.panelAriaLabel')}
 					data-testid="talk-to-us-panel"
-					className="mb-3 w-[370px] h-[520px] max-h-[calc(100vh-116px)] bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden"
+					className={`mb-3 w-[calc(100vw-24px)] max-w-[370px] sm:w-[370px] h-[460px] sm:h-[520px] ${
+						isClanDetailPage
+							? 'max-h-[calc(100vh-168px)] lg:max-h-[calc(100vh-116px)]'
+							: 'max-h-[calc(100vh-100px)] sm:max-h-[calc(100vh-116px)]'
+					} bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden`}
 				>
 					<div className="bg-gradient-to-r from-[#8960e0] to-[#6E4A9E] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
 						<div className="flex items-center gap-3 min-w-0">
@@ -495,7 +475,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										placeholder={status === 'ready' ? t('talkToUs.chat.inputPlaceholder') : t('talkToUs.status.connecting')}
 										aria-label={t('talkToUs.chat.inputAriaLabel')}
 										data-testid="talk-to-us-input"
-										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8960e0] focus:bg-white max-h-[88px] disabled:opacity-60"
+										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] sm:text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8960e0] focus:bg-white max-h-[88px] disabled:opacity-60"
 									/>
 									<button
 										type="submit"
@@ -519,11 +499,12 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 				onClick={handleToggle}
 				aria-expanded={isOpen}
 				aria-label={isOpen ? closeLabel : launcherLabel}
+				title={isOpen ? closeLabel : launcherLabel}
 				data-testid="talk-to-us-launcher"
-				className="relative flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#8960e0] hover:bg-[#744ad1] active:scale-95 text-white font-semibold text-[14px] shadow-[0_10px_28px_rgba(137,96,224,0.42)] transition-all duration-200 cursor-pointer"
+				className="relative flex items-center justify-center gap-2.5 w-[52px] h-[52px] p-0 sm:w-auto sm:h-auto sm:px-5 sm:py-3 rounded-full bg-[#8960e0] hover:bg-[#744ad1] active:scale-95 text-white font-semibold text-[14px] shadow-[0_10px_28px_rgba(137,96,224,0.42)] transition-all duration-200 cursor-pointer"
 			>
 				{isOpen ? <CloseIcon className="w-5 h-5" /> : <ChatBubbleIcon />}
-				<span>{launcherLabel}</span>
+				<span className="hidden sm:inline">{launcherLabel}</span>
 				{!isOpen && unreadCount > 0 && (
 					<span
 						data-testid="talk-to-us-unread"
@@ -538,10 +519,9 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 });
 
 const TalkToUsWidget = memo(({ peerId = SUPPORT_PEER_ID }: TalkToUsWidgetProps) => {
-	const isDesktop = useIsDesktopViewport();
 	const normalizedPeerId = (peerId || '').trim();
 
-	if (!isDesktop || !normalizedPeerId) {
+	if (!normalizedPeerId) {
 		return null;
 	}
 
