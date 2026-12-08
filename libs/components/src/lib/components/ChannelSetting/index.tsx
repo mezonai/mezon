@@ -184,7 +184,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 						/>
 					</div>
 					<div className="flex-1 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
-						<div className="flex flex-row flex-1 justify-start h-full">
+						<div className="flex flex-row flex-1 justify-start items-start min-h-full">
 							<div className="w-full max-w-[740px] pl-4 pr-4 sbm:w-auto sbm:max-w-none sbm:pl-0 sbm:pr-0">
 								<div className="relative max-h-full text-theme-primary pt-[70px] sbm:pt-0">
 									{currentSetting === EChannelSettingTab.OVERVIEW && (

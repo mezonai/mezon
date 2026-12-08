@@ -51,7 +51,7 @@ const AboutMe = ({ createTime, userId, isDM }: AboutMeProps) => {
 
 			{showClanRoles && (
 				<div className="pt-3 border-t border-color-primary">
-					<RoleUserProfile userID={userId} />
+					<RoleUserProfile userID={userId} dropdownPlacement="inline" />
 				</div>
 			)}
 		</div>

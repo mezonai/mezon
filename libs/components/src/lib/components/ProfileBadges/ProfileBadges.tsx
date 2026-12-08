@@ -1,4 +1,3 @@
-import { MezonIcon, MzIcons24, MzIcons32 } from '@mezon/ui';
 import Tooltip from 'rc-tooltip';
 import type { CSSProperties } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -10,6 +9,55 @@ import { useIsProUser } from './useUserDecor';
 const TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover', 'focus'];
 const HOVER_ONLY_TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover'];
 const OVERLAY_INNER_STYLE: CSSProperties = { minHeight: 'auto', padding: 0, background: 'transparent' };
+
+export type ProMarkSvgProps = {
+	compact?: boolean;
+	inverted?: boolean;
+	accentColor?: string;
+	className?: string;
+};
+
+export const ProMarkSvg = memo(({ compact = false, inverted = false, accentColor, className }: ProMarkSvgProps) => {
+	const width = compact ? 36 : 41;
+	const height = compact ? 16 : 18;
+	const pillFill = inverted ? 'rgba(255, 255, 255, 0.22)' : accentColor || 'var(--mz-accent, #6d28d9)';
+	const pillStroke = inverted ? 'rgba(255, 255, 255, 0.45)' : 'none';
+	const inkFill = inverted ? '#ffffff' : 'var(--mz-on-accent, #ffffff)';
+
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			width={width}
+			height={height}
+			viewBox="0 0 41 18"
+			fill="none"
+			aria-hidden="true"
+			data-pro-mark="mezon-orbital"
+			className={className ? `block shrink-0 ${className}` : 'block shrink-0'}
+		>
+			<rect x="0.5" y="0.5" width="40" height="17" rx="5.5" fill={pillFill} stroke={pillStroke} strokeWidth={inverted ? 1 : 0} />
+			<path
+				fillRule="evenodd"
+				clipRule="evenodd"
+				fill={inkFill}
+				d="M5.8 4.7 H10.25 A2.7 2.7 0 0 1 10.25 10.1 H7.65 V13.5 H5.8 Z M7.65 6.25 V8.55 H10.15 A1.15 1.15 0 0 0 10.15 6.25 Z"
+			/>
+			<path
+				fillRule="evenodd"
+				clipRule="evenodd"
+				fill={inkFill}
+				d="M14.95 4.7 H19.4 A2.7 2.7 0 0 1 21.06 9.53 L23.15 13.5 H21.0 L19.15 10.1 H16.8 V13.5 H14.95 Z M16.8 6.25 V8.55 H19.3 A1.15 1.15 0 0 0 19.3 6.25 Z"
+			/>
+			<path
+				fillRule="evenodd"
+				clipRule="evenodd"
+				fill={inkFill}
+				d="M30.7 5.3 A4.05 4.05 0 1 0 30.7 13.4 A4.05 4.05 0 1 0 30.7 5.3 Z M30.7 7.05 A2.3 2.3 0 1 1 30.7 11.65 A2.3 2.3 0 1 1 30.7 7.05 Z"
+			/>
+			<path fill={inkFill} fillOpacity="0.82" d="M27.52 12.84 A4.92 4.92 0 1 1 34.19 6.17 A4.72 4.72 0 1 0 27.52 12.84 Z" />
+		</svg>
+	);
+});
 
 type ProBadgeTileProps = {
 	label: string;
@@ -31,7 +79,6 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 	}, []);
 
 	const accentColor = `var(--mz-accent, ${palette.start})`;
-	const onAccentColor = 'var(--mz-on-accent, #ffffff)';
 
 	const tileStyle = useMemo<CSSProperties>(() => {
 		const base: CSSProperties = {
@@ -57,11 +104,7 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 
 	const tooltipTrigger = focusable ? TOOLTIP_TRIGGER : HOVER_ONLY_TOOLTIP_TRIGGER;
 	const tabIndex = focusable ? 0 : undefined;
-	const sizeClassName = compact ? 'w-[24px] h-[16px]' : 'w-[32px] h-[20px]';
-	const backplateClassName = compact
-		? 'pointer-events-none absolute inset-[3px_3px] rounded-[3px]'
-		: 'pointer-events-none absolute inset-[3px_4px] rounded-[4px]';
-	const tileClassName = `relative inline-flex items-center justify-center leading-none select-none shrink-0 transition-all duration-150 ${sizeClassName} ${cursorClassName}`;
+	const tileClassName = `relative inline-flex items-center justify-center leading-none select-none shrink-0 transition-all duration-150 ${cursorClassName}`;
 
 	return (
 		<Tooltip placement="top" trigger={tooltipTrigger} overlay={overlay} overlayInnerStyle={OVERLAY_INNER_STYLE} destroyTooltipOnHide>
@@ -73,8 +116,7 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 				aria-label={label}
 				tabIndex={tabIndex}
 			>
-				<span aria-hidden="true" className={backplateClassName} style={{ backgroundColor: onAccentColor }} />
-				<MezonIcon icon={compact ? MzIcons24.mzProFill : MzIcons32.mzProFill} className="relative z-10 block shrink-0" />
+				<ProMarkSvg compact={compact} accentColor={accentColor} />
 			</span>
 		</Tooltip>
 	);

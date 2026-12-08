@@ -20,7 +20,7 @@ const ExitSetting = (props: ModalExitProps) => {
 	};
 
 	return (
-		<div className="sticky top-[84px] shrink-0 hidden sbm:flex flex-col items-center pr-6 pt-0 z-20">
+		<div className="sticky top-0 self-start shrink-0 hidden sbm:flex flex-col items-center pr-6 pt-[84px] z-20">
 			<div className="w-fit flex flex-col items-center gap-1.5 text-theme-primary text-theme-primary-hover group/mzi">
 				<button
 					type="button"

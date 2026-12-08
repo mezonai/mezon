@@ -5,10 +5,10 @@ import {
 	ETypeMission,
 	fetchOnboarding,
 	onboardingActions,
+	selectAllUserClans,
 	selectAnswerByClanId,
 	selectAnswerByQuestionId,
 	selectChannelById,
-	selectClanMemberWithStatusIds,
 	selectCurrentClanId,
 	selectFormOnboarding,
 	selectMembersClanCount,
@@ -16,6 +16,7 @@ import {
 	selectMissionSum,
 	selectOnboardingByClan,
 	selectOnboardingMode,
+	selectOnlineUserIdsSet,
 	selectProcessingByClan,
 	useAppDispatch,
 	useAppSelector
@@ -39,8 +40,17 @@ function GuideBody() {
 	const selectUserProcessing = useSelector((state) => selectProcessingByClan(state, currentClanId as string));
 	const answerByClanId = useAppSelector((state) => selectAnswerByClanId(state, currentClanId as string));
 	const totalMembers = useAppSelector(selectMembersClanCount);
-	const membersStatus = useAppSelector(selectClanMemberWithStatusIds);
-	const onlineCount = membersStatus?.online?.length ?? 0;
+	const onlineCount = useAppSelector((state) => {
+		const members = selectAllUserClans(state);
+		const onlineIds = selectOnlineUserIdsSet(state);
+		let count = 0;
+		for (let i = 0; i < members.length; i++) {
+			if (onlineIds.has(members[i].id)) {
+				count++;
+			}
+		}
+		return count;
+	});
 
 	const doneAllMission = (indexMision: number) => {
 		if (indexMision + 1 === missionSum) {

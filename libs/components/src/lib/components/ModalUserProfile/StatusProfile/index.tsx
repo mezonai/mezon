@@ -10,7 +10,7 @@ import {
 	userClanProfileActions,
 	walletActions
 } from '@mezon/store';
-import { Menu, MezonIcon, MzIcons16, MzIcons24 } from '@mezon/ui';
+import { Menu, MezonIcon, MzIcons16 } from '@mezon/ui';
 
 import {
 	CURRENCY,
@@ -29,6 +29,7 @@ import { ButtonCopy } from '../../../components';
 import BenefitModal, { type BenefitPlanId, type CouponValidationResult } from '../../BenefitModal';
 import { getCouponFailureKey } from '../../BenefitModal/couponError';
 import ItemModal from '../../ClanHeader/ItemModal';
+import { ProMarkSvg } from '../../ProfileBadges';
 import TransactionHistory from '../../TransactionHistory';
 import ItemStatus from './ItemStatus';
 import ItemStatusUpdate from './ItemStatusUpdate';
@@ -323,19 +324,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				hoverTextColor={false}
 				disabled={isUserPro}
 				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
-				endIcon={
-					isUserPro ? (
-						<span className="relative inline-flex items-center justify-center w-[24px] h-[16px] shrink-0 text-[var(--mz-accent)]">
-							<span
-								aria-hidden="true"
-								className="pointer-events-none absolute inset-[3px_3px] rounded-[3px] bg-[var(--mz-on-accent,#ffffff)]"
-							/>
-							<MezonIcon icon={MzIcons24.mzProFill} className="relative z-10 block shrink-0" />
-						</span>
-					) : (
-						<MezonIcon icon={MzIcons24.mzProFill} className="shrink-0 text-white" />
-					)
-				}
+				endIcon={<ProMarkSvg compact inverted={!isUserPro} />}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>

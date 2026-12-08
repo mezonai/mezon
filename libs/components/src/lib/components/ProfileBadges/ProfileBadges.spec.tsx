@@ -102,7 +102,7 @@ describe('ProNameBadge', () => {
 		renderer.unmount();
 	});
 
-	it('renders compact themed mzProFill badge for Pro users by default', () => {
+	it('renders compact themed Mezon orbital PRO badge for Pro users by default', () => {
 		const renderer = create(<ProNameBadge userId="pro-user" />);
 		const spans = renderer.root.findAllByType('span');
 		const pill = spans.find((span) => span.props['aria-label'] === 'badges.mezonPro');
@@ -114,8 +114,9 @@ describe('ProNameBadge', () => {
 		);
 		const icon = renderer.root.findAllByType('svg')[0];
 		expect(icon).toBeDefined();
-		expect(icon?.props['data-icon-id']).toBe('pro-fill');
-		expect(icon?.props['data-icon-size']).toBe(24);
+		expect(icon?.props['data-pro-mark']).toBe('mezon-orbital');
+		expect(icon?.props.width).toBe(36);
+		expect(icon?.props.height).toBe(16);
 		renderer.unmount();
 	});
 
