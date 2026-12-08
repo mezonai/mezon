@@ -240,19 +240,16 @@ import { isKnownPeerSession, readSignalSessionId, rememberPeerSession } from '..
 import { isTopicConversationVisible } from '../utils/isTopicConversationVisible';
 import { showBrowserNotification } from '../utils/showBrowserNotification';
 import {
-	MAX_RECONNECT_WAVES_BEFORE_LOGOUT,
 	beginReconnectWave,
-	consumeReconnectAttempt,
 	getReconnectWaveAttempts,
 	markNetworkProbeCompleted,
-	noteReconnectWaveExhausted,
 	refundReconnectAttempt,
-	resetExhaustedWaveCount,
 	resetReconnectWave,
 	shouldProbeNetworkBeforeConnect,
 	waitForNetworkProbeSlot
 } from '../utils/socketReconnectBudget';
 import { createClanEventsRefresher } from './clanEventsRefresh';
+import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
 
 const MobileEventEmitter = new EventEmitter();
@@ -262,7 +259,6 @@ const RECONNECT_CONNECT_WATCHDOG_MS = Client.DefaultConnectTimeoutMs + 8000;
 const RECONNECT_RETRY_BASE_MS = 500;
 const RECONNECT_RETRY_JITTER_MS = 400;
 
-const RECONNECT_WAVE_COOLDOWN_MS = 10000;
 // A node at the user's connection limit completes the handshake and drops the socket a few ms later.
 const RECONNECT_SETTLE_MS = 1500;
 
@@ -2971,7 +2967,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 		reconnectRecoveryPendingRef.current = false;
 		resetReconnectWave();
-		resetExhaustedWaveCount();
 		dispatch(toastActions.removeToast('SOCKET_RECONNECTING'));
 		dispatch(toastActions.removeToast('SOCKET_RECONNECTING_ERROR'));
 		dispatch(toastActions.removeToast('SOCKET_CONNECTION_ERROR'));
@@ -3323,37 +3318,22 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 								return 'SKIP';
 							}
 
-							// The first attempt already failed on the node we have: ask the gateway
-							// whether it wants to move us before burning the rest of the wave on it.
-							if (getReconnectWaveAttempts() >= 1) {
-								const verdict = await askHealthyEndpoint();
-								// A node we have never tried, or a session id the gateway has just minted,
-								// deserves a full budget instead of the cooldown this wave was about to hit.
-								if (verdict === 'changed' || verdict === 'renewed') {
-									resetReconnectWave();
-								}
-							}
-
-							if (!consumeReconnectAttempt()) {
-								// A pinned server that never answers must not cost the user their session.
-								const exhaustedWaves = isRealtimeServerPinned() ? 0 : noteReconnectWaveExhausted();
-								if (
-									exhaustedWaves >= MAX_RECONNECT_WAVES_BEFORE_LOGOUT &&
-									(await askHealthyEndpoint({ force: true })) === 'rejected'
-								) {
+							const attempt = await prepareReconnectAttempt({
+								askHealthyEndpoint,
+								onSessionRejected: () => {
 									reconnectRecoveryPendingRef.current = false;
 									socketState.status = 'disconnected';
 									resetRefreshState();
 									dispatch(authActions.setLogout());
 									dispatch(walletActions.setLogout());
 									publishSessionUpdate(null, 'logout');
-									return 'ATTEMPTS_EXHAUSTED';
+								},
+								onWaveExhausted: () => {
+									socketState.status = 'disconnected';
 								}
-
-								socketState.status = 'disconnected';
-								resetReconnectWave();
-								await new Promise((resolve) => setTimeout(resolve, RECONNECT_WAVE_COOLDOWN_MS));
-								return 'WAVE_COOLDOWN';
+							});
+							if (attempt !== 'READY') {
+								return attempt;
 							}
 
 							try {
@@ -3470,7 +3450,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			clientRef.current?.disconnect(false);
 			socketState.status = 'connecting';
 			resetReconnectWave();
-			resetExhaustedWaveCount();
 			reconnectRecoveryPendingRef.current = true;
 			setTimeout(() => {
 				connectSocket({ createStatus: true, force: true })

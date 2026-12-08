@@ -5,6 +5,7 @@ import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
 	consumeAndVerifyOAuthState,
 	consumePostLoginRedirect,
+	consumeQuickChatAuthFlow,
 	isDiscoverQuickChatPopupPath,
 	isExternalPostLoginPath,
 	sanitizePostLoginRedirect,
@@ -32,10 +33,12 @@ function persistAuthenticatedSession(session: unknown): void {
 	}
 }
 
-function notifyQuickChatOpenerAndClose(): void {
-	if (typeof window === 'undefined') return;
+function notifyQuickChatOpenerAndClose(): boolean {
+	if (typeof window === 'undefined') return false;
+	const hasOpener = Boolean(window.opener && !window.opener.closed);
+	if (!hasOpener) return false;
 	try {
-		if (window.opener && !window.opener.closed && window.location?.origin) {
+		if (window.location?.origin) {
 			window.opener.postMessage({ type: QUICK_CHAT_AUTH_COMPLETE_MESSAGE }, window.location.origin);
 		}
 	} catch {
@@ -46,6 +49,7 @@ function notifyQuickChatOpenerAndClose(): void {
 	} catch {
 		void 0;
 	}
+	return true;
 }
 
 const LoginCallback = () => {
@@ -72,11 +76,20 @@ const LoginCallback = () => {
 			}
 
 			if (isLogin) {
+				const quickChatFlow = consumeQuickChatAuthFlow();
 				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 				dispatch(authActions.setRedirectUrl(null));
-				if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
-					setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
-					notifyQuickChatOpenerAndClose();
+				if (quickChatFlow.popup || (targetUrl && isDiscoverQuickChatPopupPath(targetUrl))) {
+					const fallbackHref = quickChatFlow.returnPath || (targetUrl ? stripQuickChatPopupParam(targetUrl) : '/?openChat=1');
+					if (notifyQuickChatOpenerAndClose()) {
+						setPopupFallbackHref(fallbackHref);
+						return;
+					}
+					window.location.replace(fallbackHref);
+					return;
+				}
+				if (quickChatFlow.returnPath) {
+					window.location.replace(quickChatFlow.returnPath);
 					return;
 				}
 				if (targetUrl && isExternalPostLoginPath(targetUrl)) {
@@ -102,12 +115,22 @@ const LoginCallback = () => {
 				const action = await dispatch(authActions.authenticateMezon(code));
 
 				if (authActions.authenticateMezon.fulfilled.match(action)) {
+					const quickChatFlow = consumeQuickChatAuthFlow();
 					const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 					dispatch(authActions.setRedirectUrl(null));
-					if (targetUrl && isDiscoverQuickChatPopupPath(targetUrl)) {
+					if (quickChatFlow.popup || (targetUrl && isDiscoverQuickChatPopupPath(targetUrl))) {
 						persistAuthenticatedSession(action.payload);
-						setPopupFallbackHref(stripQuickChatPopupParam(targetUrl));
-						notifyQuickChatOpenerAndClose();
+						const fallbackHref = quickChatFlow.returnPath || (targetUrl ? stripQuickChatPopupParam(targetUrl) : '/?openChat=1');
+						if (notifyQuickChatOpenerAndClose()) {
+							setPopupFallbackHref(fallbackHref);
+							return;
+						}
+						window.location.replace(fallbackHref);
+						return;
+					}
+					if (quickChatFlow.returnPath) {
+						persistAuthenticatedSession(action.payload);
+						window.location.replace(quickChatFlow.returnPath);
 						return;
 					}
 					if (targetUrl && isExternalPostLoginPath(targetUrl)) {

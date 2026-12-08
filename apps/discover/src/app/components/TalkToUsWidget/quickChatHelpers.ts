@@ -6,6 +6,8 @@ export const QUICK_CHAT_HEADER_MENU_BREAKPOINT = 1024;
 export const QUICK_CHAT_POPUP_MIN_WIDTH = 768;
 export const QUICK_CHAT_OPEN_PARAM = 'openChat';
 export const QUICK_CHAT_POPUP_PARAM = 'chatAuthPopup';
+export const QUICK_CHAT_RETURN_QUERY_PARAM = 'quickChatReturn';
+export const QUICK_CHAT_POPUP_QUERY_PARAM = 'quickChatPopup';
 export const QUICK_CHAT_AUTH_STORAGE_KEY = 'persist:auth';
 export const QUICK_CHAT_AUTH_COMPLETE_MESSAGE = 'mezon:quick-chat-auth-complete';
 
@@ -93,16 +95,14 @@ export function stripOpenChatQueryParam(pathname: string, search: string, hash: 
 	return `${safePathname}${nextSearch ? `?${nextSearch}` : ''}${hash || ''}`;
 }
 
-export function buildQuickChatReturnPath(pathname: string, search: string, hash: string, popup = false): string {
-	const safePathname = pathname && pathname.startsWith('/') ? pathname : '/';
-	const params = new URLSearchParams(search);
+export function buildQuickChatReturnPath(pathname: string, search: string, hash: string): string {
+	const normalizedPath = pathname && pathname.startsWith('/') ? pathname : '/';
+	const isDirectDiscoverRoute = normalizedPath === '/' || /^\/clans(?:\/.*)?$/i.test(normalizedPath);
+	const safePathname = isDirectDiscoverRoute ? normalizedPath : '/';
+	const params = new URLSearchParams(isDirectDiscoverRoute ? search : '');
 	params.set(QUICK_CHAT_OPEN_PARAM, '1');
-	if (popup) {
-		params.set(QUICK_CHAT_POPUP_PARAM, '1');
-	} else {
-		params.delete(QUICK_CHAT_POPUP_PARAM);
-	}
-	return `${safePathname}?${params.toString()}${hash || ''}`;
+	params.delete(QUICK_CHAT_POPUP_PARAM);
+	return `${safePathname}?${params.toString()}${isDirectDiscoverRoute ? hash || '' : ''}`;
 }
 
 export function buildQuickChatLoginUrl(
@@ -113,8 +113,8 @@ export function buildQuickChatLoginUrl(
 	currentOrigin?: string,
 	popup = false
 ): string {
-	const returnPath = buildQuickChatReturnPath(pathname, search, hash, popup);
-	const query = `redirect=${encodeURIComponent(returnPath)}`;
+	const returnPath = buildQuickChatReturnPath(pathname, search, hash);
+	const query = `${QUICK_CHAT_RETURN_QUERY_PARAM}=${encodeURIComponent(returnPath)}${popup ? `&${QUICK_CHAT_POPUP_QUERY_PARAM}=1` : ''}`;
 	const normalizedBase = (redirectBaseUri || '').trim().replace(/\/+$/, '');
 	if (!normalizedBase) {
 		return `/mezon?${query}`;

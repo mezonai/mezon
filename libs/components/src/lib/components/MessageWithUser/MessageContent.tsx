@@ -41,10 +41,13 @@ type IMessageContentProps = {
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isEphemeral?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
 	quickReaction?: React.ReactNode;
+	activeTranslatedText?: string;
+	activeTranslatedContent?: IExtendedMessage;
 };
 
 const MessageContent = ({
@@ -55,11 +58,11 @@ const MessageContent = ({
 	isEphemeral,
 	isSending,
 	onContextMenu,
-	quickReaction
+	quickReaction,
+	activeTranslatedText,
+	activeTranslatedContent
 }: IMessageContentProps) => {
 	const lines = message?.content?.t;
-	const contentUpdatedMention = addMention(message.content, message?.mentions as any);
-	const isOnlyContainEmoji = isValidEmojiData(contentUpdatedMention);
 	const lineValue = (() => {
 		if (lines === undefined && typeof message.content === 'string') {
 			return safeJSONParse(message.content).t;
@@ -67,6 +70,11 @@ const MessageContent = ({
 			return lines;
 		}
 	})();
+	const contentUpdatedMention = activeTranslatedText
+		? ((activeTranslatedContent ?? { t: activeTranslatedText }) as IExtendedMessage)
+		: addMention(message.content, message?.mentions as any);
+	const isOnlyContainEmoji = activeTranslatedText ? false : isValidEmojiData(contentUpdatedMention);
+	const displayLines = activeTranslatedText ?? (lineValue as string);
 
 	const handleCopyMessage = (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => {};
 
@@ -77,7 +85,7 @@ const MessageContent = ({
 			isInTopic={isInTopic}
 			content={contentUpdatedMention}
 			message={message}
-			lines={lineValue as string}
+			lines={displayLines}
 			mode={mode}
 			onCopy={handleCopyMessage}
 			isEphemeral={isEphemeral}
@@ -171,9 +179,12 @@ export default memo(
 		prev.message === curr.message &&
 		prev.mode === curr.mode &&
 		prev.isSearchMessage === curr.isSearchMessage &&
+		prev.isPreview === curr.isPreview &&
 		prev.isInTopic === curr.isInTopic &&
 		prev.isEphemeral === curr.isEphemeral &&
-		prev.isSending === curr.isSending
+		prev.isSending === curr.isSending &&
+		prev.activeTranslatedText === curr.activeTranslatedText &&
+		prev.activeTranslatedContent === curr.activeTranslatedContent
 );
 
 const MessageText = ({
@@ -195,6 +206,7 @@ const MessageText = ({
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isOnlyContainEmoji?: boolean;
 	onCopy?: (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => void;

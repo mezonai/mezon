@@ -238,6 +238,12 @@ const RowVirtualizerDynamic = memo(
 
 		const items = virtualizer.getVirtualItems();
 
+		const badgeChannelIndex = useMemo(() => {
+			const channelId = firstChannelWithBadgeCount?.id;
+			if (!channelId) return -1;
+			return data.findIndex((item) => item.id === channelId && item.category_id !== FAVORITE_CATEGORY_ID);
+		}, [data, firstChannelWithBadgeCount?.id]);
+
 		const findScrollIndex = () => {
 			const channelId = firstChannelWithBadgeCount?.id;
 			const index = data.findIndex((item) => item.id === channelId && item.category_id !== FAVORITE_CATEGORY_ID);
@@ -277,11 +283,7 @@ const RowVirtualizerDynamic = memo(
 			}
 		};
 
-		const isChannelRefOutOfViewport = () => {
-			const { index, currentScrollIndex } = findScrollIndex();
-			if (index === -1) return false;
-			return currentScrollIndex === -1;
-		};
+		const isChannelRefOutOfViewport = badgeChannelIndex !== -1 && items.findIndex((item) => item.index === badgeChannelIndex) === -1;
 		const dragItemIndex = useRef<{ idElement: string; indexEnd: number } | null>(null);
 		const dragInfor = useRef<ICategoryChannel | null>(null);
 		const isDraggingRef = useRef(false);
@@ -467,7 +469,7 @@ const RowVirtualizerDynamic = memo(
 						height: virtualizer.getTotalSize()
 					}}
 				>
-					{firstChannelWithBadgeCount && isChannelRefOutOfViewport() && (
+					{firstChannelWithBadgeCount && isChannelRefOutOfViewport && (
 						<div className={'sticky top-0 z-10 w-full flex justify-center'}>
 							<MentionFloatButton onClick={handleScrollChannelIntoView} />
 						</div>

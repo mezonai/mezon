@@ -258,9 +258,9 @@ const DirectMessage = () => {
 		}
 	}, [isShowCreateThread, setIsShowMemberList]);
 
-	const setMarginleft = messagesContainerRef?.current?.getBoundingClientRect()
-		? window.innerWidth - messagesContainerRef?.current?.getBoundingClientRect().right + 155
-		: 0;
+	const messagesContainerRect =
+		subPanelActive === SubPanelName.EMOJI_REACTION_RIGHT ? messagesContainerRef.current?.getBoundingClientRect() : undefined;
+	const setMarginleft = messagesContainerRect ? window.innerWidth - messagesContainerRect.right + 155 : 0;
 
 	const isDmChannel = useMemo(
 		() => (currentDmGroup?.type ?? resolvedChannelType) !== ChannelType.CHANNEL_TYPE_GROUP,

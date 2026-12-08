@@ -1,5 +1,9 @@
 export const POST_LOGIN_REDIRECT_STORAGE_KEY = 'mezon_post_login_redirect';
 export const QUICK_CHAT_AUTH_POPUP_PARAM = 'chatAuthPopup';
+export const QUICK_CHAT_RETURN_PARAM = 'quickChatReturn';
+export const QUICK_CHAT_POPUP_QUERY_PARAM = 'quickChatPopup';
+export const QUICK_CHAT_RETURN_STORAGE_KEY = 'mezon_quick_chat_return';
+export const QUICK_CHAT_POPUP_STORAGE_KEY = 'mezon_quick_chat_popup';
 export const QUICK_CHAT_AUTH_COMPLETE_MESSAGE = 'mezon:quick-chat-auth-complete';
 
 const DEVELOPER_SINGULAR_PREFIX_RE = /^\/developer(\/.*)?$/i;
@@ -94,5 +98,39 @@ export function consumePostLoginRedirect(): string | null {
 		return sanitizePostLoginRedirect(raw);
 	} catch {
 		return null;
+	}
+}
+
+export function saveQuickChatAuthFlow(returnPath?: string | null, popup = false): void {
+	if (typeof sessionStorage === 'undefined') return;
+	const safe = returnPath && isDiscoverQuickChatPath(returnPath) ? stripQuickChatPopupParam(returnPath.trim()) : null;
+	if (!safe && !popup) return;
+	try {
+		if (safe) {
+			sessionStorage.setItem(QUICK_CHAT_RETURN_STORAGE_KEY, safe);
+		}
+		if (popup) {
+			sessionStorage.setItem(QUICK_CHAT_POPUP_STORAGE_KEY, '1');
+		} else {
+			sessionStorage.removeItem(QUICK_CHAT_POPUP_STORAGE_KEY);
+		}
+	} catch {
+		return;
+	}
+}
+
+export function consumeQuickChatAuthFlow(): { returnPath: string | null; popup: boolean } {
+	if (typeof sessionStorage === 'undefined') {
+		return { returnPath: null, popup: false };
+	}
+	try {
+		const rawReturn = sessionStorage.getItem(QUICK_CHAT_RETURN_STORAGE_KEY);
+		const rawPopup = sessionStorage.getItem(QUICK_CHAT_POPUP_STORAGE_KEY);
+		sessionStorage.removeItem(QUICK_CHAT_RETURN_STORAGE_KEY);
+		sessionStorage.removeItem(QUICK_CHAT_POPUP_STORAGE_KEY);
+		const returnPath = rawReturn && isDiscoverQuickChatPath(rawReturn) ? stripQuickChatPopupParam(rawReturn.trim()) : null;
+		return { returnPath, popup: rawPopup === '1' };
+	} catch {
+		return { returnPath: null, popup: false };
 	}
 }
