@@ -1225,7 +1225,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem
@@ -1258,7 +1258,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							<div
 								key={suggestion.id}
 								className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-									focused ? 'bg-item-theme text-white' : ''
+									focused ? 'bg-item-theme text-theme-primary-active' : ''
 								}`}
 							>
 								<SuggestItem
@@ -1293,7 +1293,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem

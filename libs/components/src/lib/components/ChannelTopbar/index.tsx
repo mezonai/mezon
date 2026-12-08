@@ -25,7 +25,6 @@ import {
 	selectAllAccount,
 	selectAllTopics,
 	selectChannelById,
-	selectCloseMenu,
 	selectCurrentChannel,
 	selectCurrentChannelAgeRestricted,
 	selectCurrentChannelCategoryId,
@@ -60,7 +59,6 @@ import {
 	selectPinMessageByChannelId,
 	selectSession,
 	selectStatusInVoice,
-	selectStatusMenu,
 	selectTimelineViewMode,
 	selectUpdateDmGroupError,
 	selectUpdateDmGroupLoading,
@@ -102,9 +100,7 @@ export type ChannelTopbarProps = {
 	isChannelPath?: boolean;
 };
 
-const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
-	const closeMenu = useSelector(selectCloseMenu);
-	const statusMenu = useSelector(selectStatusMenu);
+const ChannelTopbar = memo(({ children, isSidePanelOpen = false }: { children?: ReactNode; isSidePanelOpen?: boolean }) => {
 	const { setSubPanelActive } = useGifsStickersEmoji();
 
 	const dispatch = useDispatch();
@@ -114,17 +110,14 @@ const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};
 	return (
-		<div
-			onMouseDown={onMouseDownTopbar}
-			className={`h-full max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
-		>
-			<TopBarChannelText />
+		<div onMouseDown={onMouseDownTopbar} className="h-full max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink">
+			<TopBarChannelText isSidePanelOpen={isSidePanelOpen} />
 			{children}
 		</div>
 	);
 });
 
-const TopBarChannelText = memo(() => {
+const TopBarChannelText = memo(({ isSidePanelOpen = false }: { isSidePanelOpen?: boolean }) => {
 	const { t } = useTranslation('channelTopbar');
 	const channelParentId = useSelector(selectCurrentChannelParentId);
 	const channelLabel = useSelector(selectCurrentChannelLabel);
@@ -230,7 +223,9 @@ const TopBarChannelText = memo(() => {
 
 	return (
 		<>
-			<div className="flex relative flex-1 min-w-0 items-center gap-2 text-theme-primary mr-5">
+			<div
+				className={`flex relative flex-1 min-w-0 overflow-hidden items-center gap-2 text-theme-primary ${isSidePanelOpen ? 'mr-2' : 'mr-5'}`}
+			>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
 				</div>
@@ -257,10 +252,11 @@ const TopBarChannelText = memo(() => {
 								label={channelLabel || ''}
 								type={channelType || ChannelType.CHANNEL_TYPE_CHANNEL}
 								onClick={handleCloseCanvas}
+								compact={isSidePanelOpen}
 							/>
 							{isRealClanId(currentClanId) &&
 								channelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
-								channelType !== ChannelType.CHANNEL_TYPE_STREAMING && <ActivityStripToggleButton />}
+								channelType !== ChannelType.CHANNEL_TYPE_STREAMING && <ActivityStripToggleButton compact={isSidePanelOpen} />}
 						</>
 					)
 				)}
@@ -308,12 +304,12 @@ const TopBarChannelText = memo(() => {
 									>
 										{checkInvoice?.status === EInvoice.INVOICE ? (
 											<>
-												<MezonIcon icon={MzIcons16.mzSpeaker} className="text-green-500" />
+												<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[var(--mz-online,#23a55a)]" />
 												{t('invoice')}
 											</>
 										) : (
 											<>
-												<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[#22c55e]" />
+												<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[var(--mz-online,#23a55a)]" />
 												{t('shareScreen')}
 											</>
 										)}
@@ -330,7 +326,7 @@ const TopBarChannelText = memo(() => {
 					</div>
 				)}
 			</div>
-			<div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+			<div className={`flex items-center flex-shrink-0 ${isSidePanelOpen ? 'gap-2' : 'gap-2 sm:gap-4'}`}>
 				{!pagePathTitle &&
 					(channelType ? (
 						<ChannelTopbarTools
@@ -339,13 +335,16 @@ const TopBarChannelText = memo(() => {
 							isVoice={channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE}
 							isApp={channelType === ChannelType.CHANNEL_TYPE_APP}
 							isThread={!!(channelParentId !== '0' && channelParentId)}
+							compact={isSidePanelOpen}
 						/>
 					) : (
 						<DmTopbarTools />
 					))}
 
 				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-					<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
+					<div className={isSidePanelOpen ? 'hidden min-[1360px]:block' : undefined}>
+						<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
+					</div>
 				)}
 			</div>
 
@@ -366,7 +365,7 @@ const TopBarChannelText = memo(() => {
 	);
 });
 
-const ActivityStripToggleButton = memo(() => {
+const ActivityStripToggleButton = memo(({ compact = false }: { compact?: boolean }) => {
 	const { t } = useTranslation('channelTopbar');
 	const currentChannelId = useSelector(selectCurrentChannelId);
 	const isShowCanvas = useSelector(selectIsShowCanvas);
@@ -405,7 +404,7 @@ const ActivityStripToggleButton = memo(() => {
 			aria-label={tooltip}
 			title={tooltip}
 			onClick={toggleCollapsed}
-			className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer"
+			className={`hidden sm:inline-flex items-center gap-1.5 ${compact ? 'px-1.5 py-1' : 'px-2.5 py-1'} rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer`}
 			style={{
 				background: collapsed ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
 				borderColor: collapsed ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',
@@ -413,7 +412,7 @@ const ActivityStripToggleButton = memo(() => {
 			}}
 		>
 			<MezonIcon icon={collapsed ? MzIcons16.mzChevronDown : MzIcons16.mzChevronUp} className="text-[var(--mz-icon)] shrink-0" />
-			<span className="truncate max-w-[180px]">{summaryParts.join(' · ')}</span>
+			<span className={compact ? 'hidden 2xl:inline truncate max-w-[180px]' : 'truncate max-w-[180px]'}>{summaryParts.join(' · ')}</span>
 		</button>
 	);
 });
@@ -424,13 +423,15 @@ const ChannelTopbarLabel = memo(
 		label,
 		isPrivate,
 		isAgeRestricted = false,
-		onClick
+		onClick,
+		compact = false
 	}: {
 		type: ChannelType;
 		label: string;
 		isPrivate: boolean;
 		isAgeRestricted?: boolean;
 		onClick?: () => void;
+		compact?: boolean;
 	}) => {
 		const { setStatusMenu } = useMenu();
 
@@ -479,7 +480,7 @@ const ChannelTopbarLabel = memo(
 		};
 
 		return (
-			<div className="flex items-center text-lg gap-3 min-w-0" onClick={onClick}>
+			<div className={`flex items-center text-lg ${compact ? 'gap-1.5' : 'gap-3'} min-w-0`} onClick={onClick}>
 				<div className="flex flex-shrink-0 items-center justify-center text-theme-message">{renderIcon()}</div>
 				<p className="flex-1 min-w-0 text-base font-semibold leading-5 truncate text-theme-message">{label}</p>
 			</div>
@@ -493,13 +494,15 @@ const ChannelTopbarTools = memo(
 		isThread,
 		isApp,
 		isVoice,
-		isStream
+		isStream,
+		compact = false
 	}: {
 		isVoice: boolean;
 		isPagePath: boolean;
 		isThread: boolean;
 		isApp: boolean;
 		isStream: boolean;
+		compact?: boolean;
 	}) => {
 		const dispatch = useAppDispatch();
 		const isTimelineView = useAppSelector(selectTimelineViewMode);
@@ -547,8 +550,8 @@ const ChannelTopbarTools = memo(
 			<div className={`items-center h-full flex`}>
 				{!isStream ? (
 					<div className="items-center gap-2 flex">
-						<div className="relative items-center gap-4 hidden sbm:flex sbm:flex-row-reverse">
-							<div className="relative leading-5 h-5 border-left-theme-primary pl-4">
+						<div className={`relative items-center ${compact ? 'gap-2' : 'gap-4'} hidden sbm:flex sbm:flex-row-reverse`}>
+							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-2' : 'pl-4'}`}>
 								<InboxButton />
 							</div>
 							<FileButton />

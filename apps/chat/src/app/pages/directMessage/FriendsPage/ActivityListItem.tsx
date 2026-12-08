@@ -58,7 +58,7 @@ const ActivityItem = ({ user, activity }: { user?: IUserProfileActivity; activit
 						<span className="text-base font-medium truncate">{username}</span>
 						<ProNameBadge userId={user?.id} className="ml-1" />
 					</div>
-					{subtitle && <p className="w-full text-[12px] opacity-60 truncate">{subtitle}</p>}
+					{subtitle && <p className="w-full text-[12px] text-theme-muted truncate">{subtitle}</p>}
 				</div>
 			</div>
 		</div>

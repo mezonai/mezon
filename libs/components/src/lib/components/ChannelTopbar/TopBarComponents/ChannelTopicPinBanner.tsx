@@ -14,6 +14,7 @@ import {
 	selectCurrentTopicId,
 	selectHasFetchedTopics,
 	selectIsShowCanvas,
+	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectLastMessageByChannelId,
 	selectMemberClanByUserId,
@@ -423,6 +424,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const channelAgeRestricted = useSelector(selectCurrentChannelAgeRestricted);
 	const isShowCanvas = useSelector(selectIsShowCanvas);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
+	const isShowCreateThread = useAppSelector((state) => selectIsShowCreateThread(state, currentChannelId || ''));
+	const isSidePanelOpen = Boolean(isShowCreateTopic || isShowCreateThread);
 	const currentTopicId = useSelector(selectCurrentTopicId);
 
 	const memberPath = `/chat/clans/${currentClanId}/member-safety`;
@@ -1058,7 +1061,6 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 				title={t('topicPinBanner.dismissModal.title')}
 				message={t('topicPinBanner.dismissModal.message')}
 				buttonName={t('topicPinBanner.dismissModal.confirm')}
-				buttonColor="bg-red-600 hover:bg-red-700"
 			/>
 		),
 		[handleConfirmDismiss, t]
@@ -1095,7 +1097,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 				className="absolute top-2 inset-x-0 z-20 px-4 pointer-events-none"
 				data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.container')}
 			>
-				<div className="flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-lg overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
+				<div className="flex items-stretch w-full bg-theme-setting-primary border-theme-primary rounded-lg overflow-hidden [box-shadow:var(--mz-shadow-card,0_4px_16px_rgba(0,0,0,0.2))] transition-shadow duration-200 pointer-events-auto">
 					{latestTopic && (
 						<div
 							className={`mz-hover flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
@@ -1132,7 +1134,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 						</div>
 					)}
 
-					{hasBoth && <div className="w-[1px] my-2 border-r border-theme-primary shrink-0" />}
+					{hasBoth && <div className="w-px my-2 bg-[var(--mz-line,var(--border-color-primary))] shrink-0" />}
 
 					{latestPin && (
 						<div
@@ -1160,7 +1162,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 									/>
 								</UserAvatarFrame>
 							</div>
-							<div className="flex flex-col min-w-0 flex-1 justify-center">
+							<div className="flex flex-col min-w-0 flex-1 justify-center overflow-hidden">
 								<div className="flex items-center gap-2 min-w-0">
 									<span className="inline-flex items-center min-w-0">
 										<span className="text-sm font-semibold text-theme-primary-active truncate leading-tight">
@@ -1169,7 +1171,11 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 										<ProNameBadge userId={pinSenderId} anonymous={isPinDecorAnonymous} className="ml-1" />
 									</span>
 									{pinFormattedTime && (
-										<span className="text-xs text-theme-primary font-normal shrink-0 leading-tight">{pinFormattedTime}</span>
+										<span
+											className={`text-xs text-theme-primary font-normal shrink-0 leading-tight ${hasBoth ? (isSidePanelOpen ? 'hidden 2xl:inline' : 'hidden md:inline') : 'hidden sm:inline'}`}
+										>
+											{pinFormattedTime}
+										</span>
 									)}
 								</div>
 								{pinContent && <div className="text-xs text-theme-primary truncate leading-tight mt-0.5">{pinContent}</div>}
@@ -1178,7 +1184,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 						</div>
 					)}
 
-					<div className="w-[1px] my-2 border-r border-theme-primary shrink-0" />
+					<div className="w-px my-2 bg-[var(--mz-line,var(--border-color-primary))] shrink-0" />
 
 					<button
 						type="button"

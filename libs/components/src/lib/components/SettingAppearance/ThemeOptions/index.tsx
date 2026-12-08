@@ -69,7 +69,10 @@ const ThemeOptions = ({ onSelectStandardTheme, activeThemeOverride }: ThemeOptio
 					<div style={{ background: railBg }} />
 					<div style={{ background: sideBg }} />
 					<div style={{ background: chatBg }} />
-					<span className="absolute right-1.5 bottom-1.5 w-3.5 h-3.5 rounded-full border border-white/80" style={{ background: accent }} />
+					<span
+						className={`absolute ${isSelected ? 'right-6' : 'right-1.5'} bottom-1.5 w-3.5 h-3.5 rounded-full border border-white/80`}
+						style={{ background: accent }}
+					/>
 					{isSelected && (
 						<span
 							className="absolute top-1 right-1 w-4 h-4 rounded-full flex items-center justify-center"
@@ -135,7 +138,7 @@ const ThemeOptions = ({ onSelectStandardTheme, activeThemeOverride }: ThemeOptio
 					</span>
 					<span className="text-[11.5px] text-[var(--mz-muted,var(--text-muted))]">{t('themeStudio.freeForAll')}</span>
 				</div>
-				<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{quyDaoCards.map(renderPresetCard)}</div>
+				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{quyDaoCards.map(renderPresetCard)}</div>
 			</section>
 
 			<section

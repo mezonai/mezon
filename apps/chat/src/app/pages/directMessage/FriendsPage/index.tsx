@@ -52,27 +52,28 @@ const FriendSearchInput = memo(({ initialValue, onSearchChange, placeholder, cle
 	};
 
 	return (
-		<div className="relative flex-1 min-w-0">
+		<div className="relative flex-1 min-w-0 mb-6">
 			<InputField
 				type="text"
 				value={inputValue}
 				onChange={handleInputChange}
 				placeholder={placeholder}
 				needOutline={true}
-				className="mb-6 py-[10px] rounded-lg border-theme-primary bg-theme-input-primary text-[16px] font-normal h-[44px] focus:outline focus:outline-1  outline-[#006ce7] "
+				className={`py-[10px] rounded-lg border-theme-primary bg-input-secondary placeholder:text-[var(--text-muted)] text-[16px] font-normal h-[44px] focus:border-[var(--border-focus)] ${inputValue ? 'pr-20' : 'pr-12'}`}
 				data-e2e={generateE2eId('friend_page.input.search')}
 			/>
 			{Boolean(inputValue) && (
-				<div
-					className="absolute top-2.5 right-12 text-theme-primary cursor-pointer select-none text-[25px] px-2 leading-none hover:text-red-500"
+				<button
+					type="button"
+					className="absolute top-1/2 -translate-y-1/2 right-11 text-theme-primary cursor-pointer select-none text-[22px] w-7 h-7 flex items-center justify-center rounded leading-none hover:text-[var(--mz-danger)] transition-colors"
 					onClick={handleClear}
 					aria-label={clearLabel}
 					title={clearLabel}
 				>
 					×
-				</div>
+				</button>
 			)}
-			<div className="absolute top-3 right-5 text-theme-primary">
+			<div className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-4 text-theme-primary flex items-center">
 				<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)]" />
 			</div>
 		</div>
@@ -278,47 +279,52 @@ const FriendsPage = () => {
 	const statusMenu = useSelector(selectStatusMenu);
 
 	const closeMenuMobile = closeMenu && !statusMenu;
+	const hasAddFriendError = isAlreadyFriend !== null || isInvalidInput || isBlockedUser;
 	return (
-		<div className="flex flex-col flex-1 shrink min-w-0  h-[100%]">
-			<div className={`flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}>
+		<div className="flex flex-col flex-1 shrink min-w-0 h-[100%]">
+			<div className="flex min-w-0 items-center bg-theme-chat px-6 justify-start h-heightHeader border-b-theme-primary">
 				{closeMenuMobile && (
-					<div className="text-theme-primary" onClick={() => setStatusMenu(true)}>
+					<button type="button" className="text-theme-primary flex items-center justify-center" onClick={() => setStatusMenu(true)}>
 						<MezonIcon icon={MzIcons24.mzMenu} className="text-[var(--mz-icon)]" />
-					</div>
+					</button>
 				)}
-				<div className={`gap-3 flex overflow-x-scroll hide-scrollbar ${closeMenuMobile ? 'ml-7' : ''}`}>
-					<div className="flex flex-row gap-2 items-center text-theme-primary-active font-medium">
-						<MezonIcon icon={MzIcons20.mzFriends} className="text-[var(--mz-icon)]" />
+				<div className={`gap-3 flex items-center h-full py-1.5 px-1 -mx-1 overflow-x-auto hide-scrollbar ${closeMenuMobile ? 'ml-7' : ''}`}>
+					<div className="flex flex-row gap-2 items-center text-theme-primary-active font-medium shrink-0">
+						<MezonIcon icon={MzIcons20.mzFriends} className="text-[var(--mz-icon-selected)]" />
 						{t('friends')}
 					</div>
-					<div className="flex flex-row gap-2 items-center text-theme-primary">
+					<div className="flex flex-row gap-2 items-center text-theme-primary shrink-0">
 						<MezonIcon icon={MzIcons16.mzDot} className="text-[var(--mz-icon)]" />
 					</div>
-					<div className="flex flex-row gap-4 pr-4">
-						{tabData.map((tab, index) => (
-							<div key={index} className="relative flex items-center justify-center">
-								<button
-									className={`px-3 py-[6px] font-medium rounded-lg text-theme-primary text-theme-primary-hover shadow-none border-none bg-button-hover ${currentTabStatus === tab.value && !openModalAddFriend ? 'bg-active-button text-theme-primary-active' : ''} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[30px]' : ''}`}
-									tabIndex={index}
-									onClick={() => handleChangeTab(tab.value)}
-									data-e2e={generateE2eId(`friend_page.tab`)}
-								>
-									{tab.title}
-								</button>
-								{tab.value === 'pending' && quantityPendingRequest !== 0 && (
-									<div
-										className="absolute grid place-items-center w-[20px] h-[20px] rounded-full bg-colorDanger text-[10px] font-medium top-[2px] right-3"
-										data-e2e={generateE2eId('badge.friend_pending')}
+					<div className="flex flex-row gap-4 pr-4 items-center">
+						{tabData.map((tab) => {
+							const isTabActive = currentTabStatus === tab.value && !openModalAddFriend;
+							return (
+								<div key={tab.value} className="relative flex items-center justify-center">
+									<button
+										type="button"
+										className={`whitespace-nowrap px-3 py-1.5 font-medium rounded-lg border transition-colors ${isTabActive ? '[background:var(--bg-active-button)] text-theme-primary-active border-color-primary' : 'border-transparent text-theme-primary text-theme-primary-hover bg-item-hover'} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[34px]' : ''}`}
+										onClick={() => handleChangeTab(tab.value)}
+										data-e2e={generateE2eId(`friend_page.tab`)}
 									>
-										{quantityPendingRequest}
-									</div>
-								)}
-							</div>
-						))}
+										{tab.title}
+									</button>
+									{tab.value === 'pending' && quantityPendingRequest !== 0 && (
+										<div
+											className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-2 grid place-items-center min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--mz-danger)] text-[var(--mz-on-danger)] text-[10px] font-semibold leading-none"
+											data-e2e={generateE2eId('badge.friend_pending')}
+										>
+											{quantityPendingRequest}
+										</div>
+									)}
+								</div>
+							);
+						})}
 					</div>
 					<Button
+						type="button"
 						onClick={handleOpenRequestFriend}
-						className={`whitespace-nowrap  px-2 rounded-lg font-medium   ${openModalAddFriend ? ' cursor-not-allowed button-add-friend-active' : 'btn-primary btn-primary-hover '}`}
+						className={`whitespace-nowrap normal-case px-3 py-1.5 rounded-lg font-medium border ${openModalAddFriend ? 'cursor-not-allowed button-add-friend-active [background:var(--bg-button-add-friend-active)] border-color-primary' : 'border-transparent btn-primary btn-primary-hover'}`}
 					>
 						{t('addFriend')}
 					</Button>
@@ -369,38 +375,29 @@ const FriendsPage = () => {
 											}
 										}}
 										type="text"
-										className={`mb-2 bg-input-secondary rounded-lg mt-1 py-3 pr-[90px] md:pr-[140px] ${isAlreadyFriend !== null || isBlockedUser ? 'border border-red-600 outline-none' : 'focus:outline focus:outline-1 dark:outline-[#00a8fc] outline-[#006ce7]'}`}
+										className={`mb-2 bg-input-secondary placeholder:text-[var(--text-muted)] rounded-lg mt-1 py-3 pr-[96px] md:pr-[148px] ${hasAddFriendError ? 'border border-[var(--mz-danger)]' : 'border-theme-primary focus:border-[var(--border-focus)]'}`}
 										value={requestAddFriend.usernames}
 										placeholder={t('addFriendModal.placeholder')}
 										needOutline={true}
 										data-e2e={generateE2eId('friend_page.input.add_friend')}
 									/>
 									{isAlreadyFriend !== null && (
-										<div
-											className="text-red-500 dark:text-red-400 text-[14px] pb-5"
-											data-e2e={generateE2eId('friend_page.input.error')}
-										>
+										<div className="text-[var(--mz-danger)] text-[14px] pb-5" data-e2e={generateE2eId('friend_page.input.error')}>
 											{isAlreadyFriend ? t('addFriendModal.waitAccept') : t('addFriendModal.alreadyFriends')}
 										</div>
 									)}
 									{isInvalidInput && (
-										<div
-											className="text-red-500 dark:text-red-400 text-[14px] pb-5"
-											data-e2e={generateE2eId('friend_page.input.error')}
-										>
+										<div className="text-[var(--mz-danger)] text-[14px] pb-5" data-e2e={generateE2eId('friend_page.input.error')}>
 											{t('addFriendModal.invalidInput')}
 										</div>
 									)}
 									{isBlockedUser && (
-										<div
-											className="text-red-500 dark:text-red-400 text-[14px] pb-5"
-											data-e2e={generateE2eId('friend_page.input.error')}
-										>
+										<div className="text-[var(--mz-danger)] text-[14px] pb-5" data-e2e={generateE2eId('friend_page.input.error')}>
 											{t('addFriendModal.blockedUser')}
 										</div>
 									)}
 									<Button
-										className="absolute btn-primary btn-primary-hover rounded-lg px-2 top-3 right-2 text-[14px] py-[5px] min-w-[80px] md:min-w-[130px]"
+										className="absolute normal-case btn-primary btn-primary-hover rounded-lg px-3 top-3 right-2 text-[14px] py-[5px] min-w-[80px] md:min-w-[130px]"
 										disabled={
 											!requestAddFriend.usernames?.length ||
 											isInvalidInput ||
@@ -432,7 +429,7 @@ const FriendsPage = () => {
 						</div>
 					)}
 				</div>
-				<div className="contain-strict w-[416px] max-w-2/5  lg:flex hidden bg-active-friend-list">
+				<div className="contain-strict w-[416px] max-w-2/5 lg:flex hidden bg-active-friend-list border-left-theme-primary">
 					<ActivityList listFriend={friends} />
 				</div>
 			</div>

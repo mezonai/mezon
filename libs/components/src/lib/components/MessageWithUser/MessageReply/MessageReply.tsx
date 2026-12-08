@@ -148,7 +148,7 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 							) : isPollMessageRef ? (
 								<div
 									onClick={getIdMessageToJump}
-									className="flex flex-row items-center gap-1 text-theme-primary opacity-60 cursor-pointer italic text-[14px]"
+									className="flex flex-row items-center gap-1 text-theme-muted cursor-pointer italic text-[14px]"
 								>
 									<span>📊</span>
 									<span>{t('poll.pollLabel', { defaultValue: '[Poll]' })}</span>

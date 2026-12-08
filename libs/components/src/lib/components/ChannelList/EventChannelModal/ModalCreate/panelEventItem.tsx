@@ -55,7 +55,10 @@ function PanelEventItem(props: PanelEventItemProps) {
 		}
 	};
 	return (
-		<div className="bg-option-theme rounded-md shadow-lg w-[200px] py-[10px] px-[10px]" onClick={onHandle}>
+		<div
+			className="bg-option-theme border-theme-primary text-theme-primary rounded-md shadow-lg w-[200px] py-[10px] px-[10px]"
+			onClick={onHandle}
+		>
 			{canModifyEvent && (
 				<>
 					<ItemPanel children={t('actions.editEvent')} onClick={handleUpdateEvent} />

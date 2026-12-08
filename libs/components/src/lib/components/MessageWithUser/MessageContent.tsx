@@ -170,7 +170,12 @@ const NumberTopicBadge = memo(({ channel_id }: { channel_id: string }) => {
 		};
 	}, []);
 	if (!value) return null;
-	return <div className="w-4 h-4 text-xs text-white flex items-center justify-center rounded-full bg-red-600"> {value} </div>;
+	return (
+		<div className="w-4 h-4 text-xs text-[var(--mz-on-danger)] flex items-center justify-center rounded-full bg-[var(--mz-danger)]">
+			{' '}
+			{value}{' '}
+		</div>
+	);
 });
 
 export default memo(

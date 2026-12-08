@@ -328,7 +328,7 @@ const OverviewChannel = (props: OverviewChannelProps) => {
 					data-e2e={generateE2eId('channel_setting_page.overview.input.channel_name')}
 				/>
 				{(checkValidateEmpty || checkValidate) && (
-					<p className="text-[#e44141] text-xs italic font-thin">{checkValidateEmpty || checkValidate}</p>
+					<p className="text-[var(--mz-danger)] text-xs italic font-thin">{checkValidateEmpty || checkValidate}</p>
 				)}
 
 				{channel.type === ChannelType.CHANNEL_TYPE_APP && (
@@ -343,7 +343,7 @@ const OverviewChannel = (props: OverviewChannelProps) => {
 							onChange={handleDisplayAppUrl}
 							className="pl-3 py-2 w-full border-theme-primary outline-none rounded-lg bg-input-secondary"
 						/>
-						{checkValidateUrl && <p className="text-[#e44141] text-xs italic font-thin">{messages.INVALID_URL}</p>}
+						{checkValidateUrl && <p className="text-[var(--mz-danger)] text-xs italic font-thin">{messages.INVALID_URL}</p>}
 					</>
 				)}
 
@@ -437,7 +437,7 @@ const BottomBlock = ({
 					onClick={() => {
 						setHideTimeDropdown(item);
 					}}
-					className="truncate !bg-var(--theme-setting-nav) bg-item-hover"
+					className="truncate !bg-[var(--theme-setting-nav)] bg-item-hover"
 				>
 					{item}
 				</Dropdown.Item>
@@ -448,8 +448,8 @@ const BottomBlock = ({
 	return (
 		channelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
 		channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-			<div className="flex flex-col gap-10 mt-10 text-sm text-colorTextLightMode dark:text-textPrimary">
-				<hr className="border-t border-solid dark:border-borderDivider" />
+			<div className="flex flex-col gap-10 mt-10 text-sm text-theme-primary">
+				<hr className="border-t-theme-primary" />
 				{channelType !== ChannelType.CHANNEL_TYPE_THREAD && (
 					<div>
 						<div className="flex flex-col gap-3">
@@ -457,14 +457,12 @@ const BottomBlock = ({
 								<div className="font-semibold text-base text-theme-primary">{t('overview.ageRestricted.title')}</div>
 								<input
 									className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
-						bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
-						after:bg-slate-500 after:transition-all
-						checked:bg-[#5265EC] checked:after:left-4 checked:after:bg-white
-						hover:bg-slate-400 after:hover:bg-slate-600
-						checked:hover:bg-[#4654C0] checked:after:hover:bg-white
-						focus:outline-none checked:focus:bg-[#4654C0] checked:after:focus:bg-white
-						focus-visible:outline-none disabled:cursor-not-allowed
-						disabled:bg-slate-200 disabled:after:bg-slate-300"
+						bg-[var(--mz-hover-strong)] ring-1 ring-inset ring-[var(--mz-line)] transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
+						after:bg-[var(--mz-t2)] after:transition-all
+						checked:bg-[var(--mz-accent)] checked:ring-transparent checked:after:left-4 checked:after:bg-[var(--mz-on-accent)]
+						checked:hover:bg-[var(--mz-accent-hover)]
+						focus:outline-none focus-visible:outline focus-visible:outline-[length:var(--mz-focus-w,2px)] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mz-orbit)]
+						disabled:cursor-not-allowed disabled:opacity-50"
 									type="checkbox"
 									checked={isAgeRestricted === 1}
 									onChange={handleCheckboxAgeRestricted}
@@ -472,7 +470,7 @@ const BottomBlock = ({
 							</div>
 							<div className="text-theme-primary">{t('overview.ageRestricted.description')}</div>
 						</div>
-						<hr className="border-t border-solid dark:border-borderDivider mt-10" />
+						<hr className="border-t-theme-primary mt-10" />
 					</div>
 				)}
 				<div className="flex flex-col gap-2">

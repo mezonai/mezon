@@ -397,7 +397,7 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 					{isShowMemberList && !isChannelMezonVoice && !isChannelStream && !isSpecialView && (
 						<div
 							onContextMenu={(event) => event.preventDefault()}
-							className={`border-l border-solid border-color-primary text-theme-primary relative overflow-y-scroll hide-scrollbar flex} ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
+							className={`border-l border-solid border-color-primary text-theme-primary relative overflow-hidden hide-scrollbar flex ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
 							id="memberList"
 							data-e2e={generateE2eId('clan_page.secondary_side_bar')}
 						>

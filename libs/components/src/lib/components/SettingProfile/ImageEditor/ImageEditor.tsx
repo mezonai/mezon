@@ -193,7 +193,7 @@ const ImageEditor = React.memo(({ imageSource, onClose, setImageObject, setImage
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-70 z-[99999]">
-			<div className="bg-[#313338] rounded-lg text-white text-center flex flex-col items-center w-[600px] h-fit ">
+			<div className="bg-theme-setting-primary border-theme-primary rounded-lg text-theme-primary-active text-center flex flex-col items-center w-[600px] max-w-[95vw] h-fit overflow-hidden">
 				<ImageEditorHeader handleClose={handleClose} t={t} />
 				<ImageEditorCanvas
 					bgCanvasRef={bgCanvasRef}
@@ -219,9 +219,14 @@ type ImageEditorHeaderProps = {
 };
 
 const ImageEditorHeader = React.memo(({ handleClose, t }: ImageEditorHeaderProps) => (
-	<div className="flex items-center justify-between px-4 py-4 rounded-t-lg w-full font-semibold text-base">
+	<div className="flex items-center justify-between px-4 py-4 rounded-t-lg w-full font-semibold text-base border-b-theme-primary">
 		<span>{t('editImage')}</span>
-		<button onClick={handleClose} className="text-gray-400 hover:text-white text-base" title={t('close')}>
+		<button
+			type="button"
+			onClick={handleClose}
+			className="text-theme-primary text-theme-primary-hover text-base cursor-pointer"
+			title={t('close')}
+		>
 			✕
 		</button>
 	</div>
@@ -262,7 +267,7 @@ type ImageControlsProps = {
 
 const ImageControls = React.memo(({ zoom, handleZoom, handleRotate, t }: ImageControlsProps) => (
 	<div className="flex flex-row items-center gap-2 p-0.5">
-		<MezonIcon icon={MzIcons16.mzFileImage} />
+		<MezonIcon icon={MzIcons16.mzFileImage} className="text-[var(--mz-icon)]" />
 		<input
 			type="range"
 			min="0.5"
@@ -271,10 +276,18 @@ const ImageControls = React.memo(({ zoom, handleZoom, handleRotate, t }: ImageCo
 			value={zoom}
 			onChange={handleZoom}
 			className="w-[150px] my-4 cursor-pointer"
+			style={{ accentColor: 'var(--mz-accent-ink, var(--mz-accent, var(--button-theme-primary)))' }}
 			title={t('adjustZoom')}
 		/>
-		<MezonIcon icon={MzIcons20.mzFileImage} />
-		<MezonIcon icon={MzIcons20.mzRotateRight} onClick={handleRotate} className="cursor-pointer text-[#AEAEAE] hover:text-gray-300" />
+		<MezonIcon icon={MzIcons20.mzFileImage} className="text-[var(--mz-icon)]" />
+		<button
+			type="button"
+			onClick={handleRotate}
+			className="p-1 rounded cursor-pointer text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]"
+			aria-label={t('rotate', { defaultValue: 'Rotate' })}
+		>
+			<MezonIcon icon={MzIcons20.mzRotateRight} />
+		</button>
 	</div>
 ));
 // Footer
@@ -286,17 +299,30 @@ type ImageEditorFooterProps = {
 };
 
 const ImageEditorFooter = React.memo(({ handleReset, handleClose, handleApply, t }: ImageEditorFooterProps) => (
-	<div className="flex items-center justify-between px-4 py-4 bg-[#2B2D31] rounded-b-lg w-full">
-		<button onClick={handleReset} className="text-gray-400 hover:text-gray-300 text-sm" title={t('resetChanges')} data-e2e={'button.base'}>
+	<div className="flex items-center justify-between px-4 py-4 bg-theme-setting-nav border-t-theme-primary rounded-b-lg w-full">
+		<button
+			type="button"
+			onClick={handleReset}
+			className="text-theme-primary text-theme-primary-hover text-sm cursor-pointer"
+			title={t('resetChanges')}
+			data-e2e={'button.base'}
+		>
 			{t('reset')}
 		</button>
 		<div className="flex gap-2">
-			<button onClick={handleClose} className="text-white text-sm hover:underline" title={t('cancelEditing')} data-e2e={'button.base'}>
+			<button
+				type="button"
+				onClick={handleClose}
+				className="text-theme-primary-active text-sm hover:underline cursor-pointer"
+				title={t('cancelEditing')}
+				data-e2e={'button.base'}
+			>
 				{t('cancel')}
 			</button>
 			<button
+				type="button"
 				onClick={handleApply}
-				className="bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm px-4 py-2 rounded-md"
+				className="btn-primary btn-primary-hover text-sm px-4 py-2 rounded-md cursor-pointer"
 				title={t('applyChanges')}
 				data-e2e={generateE2eId('user_setting.profile.user_profile.upload.avatar_input.apply_button')}
 			>

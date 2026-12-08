@@ -60,7 +60,7 @@ const BaseProfile = ({
 					)}
 					{userStatus && (
 						<span
-							className="text-[11px] text-left text-theme-primary opacity-60 line-clamp-1 truncate"
+							className="text-[11px] text-left text-theme-muted line-clamp-1 truncate"
 							data-e2e={generateE2eId('base_profile.user_status')}
 						>
 							{userStatus}

@@ -10,7 +10,8 @@ import type {
 } from '@mezon/themes';
 import { MAX_CUSTOM_THEMES, SAMPLE_PRO_MODS, deriveCustomTheme, sanitizeThemeName } from '@mezon/themes';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import { useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ContrastAuditPanel from './ContrastAuditPanel';
 import ImportExportModal from './ImportExportModal';
@@ -27,6 +28,58 @@ const OVERRIDE_FIELDS: Array<{ key: keyof CustomThemeSurfaceOverrides; i18nKey: 
 ];
 
 type EditorSubTab = 'quick' | 'advanced' | 'contrast';
+
+interface HexInputProps {
+	id?: string;
+	value: string;
+	allowEmpty?: boolean;
+	placeholder?: string;
+	style?: CSSProperties;
+	className?: string;
+	onCommit: (nextHex: string) => void;
+}
+
+const HexInput = ({ id, value, allowEmpty = false, placeholder, style, className, onCommit }: HexInputProps) => {
+	const [draft, setDraft] = useState(value);
+
+	useEffect(() => {
+		setDraft(value);
+	}, [value]);
+
+	return (
+		<input
+			id={id}
+			type="text"
+			maxLength={7}
+			value={draft}
+			placeholder={placeholder}
+			onChange={(e) => {
+				const raw = e.target.value;
+				setDraft(raw);
+				const trimmed = raw.trim().toLowerCase();
+				if (allowEmpty && !trimmed) {
+					onCommit('');
+				} else if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+					onCommit(trimmed);
+				}
+			}}
+			onBlur={() => {
+				const trimmed = draft.trim().toLowerCase();
+				if (allowEmpty && !trimmed) {
+					setDraft('');
+					if (value !== '') onCommit('');
+				} else if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+					setDraft(trimmed);
+					if (value !== trimmed) onCommit(trimmed);
+				} else {
+					setDraft(value);
+				}
+			}}
+			className={className}
+			style={style}
+		/>
+	);
+};
 
 export interface ProModStudioProps {
 	isPro: boolean;
@@ -153,7 +206,10 @@ const ProModStudio = ({
 								color: 'var(--mz-t1, var(--text-theme-message))'
 							}}
 						>
-							<span className="w-3 h-3 rounded-full shrink-0 border border-white/40" style={{ background: modDerived.tokens.accent }} />
+							<span
+								className="w-3 h-3 rounded-full shrink-0 border border-[var(--mz-line,var(--border-primary))]"
+								style={{ background: modDerived.tokens.accent }}
+							/>
 							<span>{mod.name}</span>
 							{!isPro && <MezonIcon icon={MzIcons16.mzLock} className="text-[var(--mz-muted,var(--text-muted))]" />}
 						</button>
@@ -303,39 +359,42 @@ const ProModStudio = ({
 								className="w-8 h-[30px] shrink-0 rounded-md border cursor-pointer bg-transparent p-0"
 								style={{ borderColor: 'var(--mz-line, var(--border-primary))' }}
 							/>
-							<input
+							<HexInput
 								id="mz-accent-hex-input"
-								type="text"
-								maxLength={7}
 								value={editingSpec.seed.accentHex}
-								onChange={(e) => {
-									const v = e.target.value.trim().toLowerCase();
-									if (/^#[0-9a-f]{6}$/i.test(v)) {
-										onEditSpec((draft) => {
-											draft.seed.accentHex = v;
-										});
-									}
+								onCommit={(v) => {
+									onEditSpec((draft) => {
+										draft.seed.accentHex = v;
+									});
 								}}
 								className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border font-mono text-xs"
 								style={inputStyle}
 							/>
 						</div>
 						<div className="grid grid-cols-5 gap-1.5 w-fit">
-							{ACCENT_SWATCHES.map((hex) => (
-								<button
-									key={hex}
-									type="button"
-									title={hex}
-									aria-label={`${t('themeStudio.accentColor')} ${hex}`}
-									onClick={() =>
-										onEditSpec((draft) => {
-											draft.seed.accentHex = hex;
-										})
-									}
-									className="w-6 h-[22px] rounded-md border border-white/35 cursor-pointer"
-									style={{ background: hex }}
-								/>
-							))}
+							{ACCENT_SWATCHES.map((hex) => {
+								const isSelected = editingSpec.seed.accentHex.toLowerCase() === hex;
+								return (
+									<button
+										key={hex}
+										type="button"
+										title={hex}
+										aria-label={`${t('themeStudio.accentColor')} ${hex}`}
+										aria-pressed={isSelected}
+										onClick={() =>
+											onEditSpec((draft) => {
+												draft.seed.accentHex = hex;
+											})
+										}
+										className={`w-6 h-[22px] rounded-md border border-[var(--mz-line,var(--border-primary))] cursor-pointer ${
+											isSelected
+												? 'ring-2 ring-offset-1 ring-[var(--mz-t1,var(--text-theme-message))] ring-offset-[var(--mz-raised,var(--bg-modal-theme))]'
+												: ''
+										}`}
+										style={{ background: hex }}
+									/>
+								);
+							})}
 						</div>
 					</div>
 
@@ -370,19 +429,15 @@ const ProModStudio = ({
 								className="w-8 h-[30px] shrink-0 rounded-md border cursor-pointer bg-transparent p-0"
 								style={{ borderColor: 'var(--mz-line, var(--border-primary))' }}
 							/>
-							<input
+							<HexInput
 								id="mz-orbit-hex-input"
-								type="text"
-								maxLength={7}
 								value={editingSpec.seed.orbitHex || ''}
+								allowEmpty
 								placeholder={t('themeStudio.orbitPlaceholder')}
-								onChange={(e) => {
-									const v = e.target.value.trim().toLowerCase();
-									if (!v || /^#[0-9a-f]{6}$/i.test(v)) {
-										onEditSpec((draft) => {
-											draft.seed.orbitHex = v;
-										});
-									}
+								onCommit={(v) => {
+									onEditSpec((draft) => {
+										draft.seed.orbitHex = v;
+									});
 								}}
 								className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border font-mono text-xs"
 								style={inputStyle}
@@ -466,7 +521,7 @@ const ProModStudio = ({
 						<span className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))]">{t('themeStudio.radiusAndDensity')}</span>
 						<div className="flex gap-1.5">
 							<select
-								aria-label={t('themeStudio.radiusAndDensity')}
+								aria-label={t('themeStudio.radiusLabel', { defaultValue: 'Corner radius' })}
 								value={editingSpec.chrome?.radius ?? 'default'}
 								onChange={(e) =>
 									onEditSpec((draft) => {
@@ -486,7 +541,7 @@ const ProModStudio = ({
 								<option value="soft">{t('themeStudio.radiusSoft')}</option>
 							</select>
 							<select
-								aria-label={t('themeStudio.radiusAndDensity')}
+								aria-label={t('themeStudio.densityLabel', { defaultValue: 'UI density' })}
 								value={editingSpec.chrome?.density ?? 'comfortable'}
 								onChange={(e) =>
 									onEditSpec((draft) => {
@@ -535,6 +590,7 @@ const ProModStudio = ({
 									})
 								}
 								className="w-4 h-4 cursor-pointer"
+								style={{ accentColor: 'var(--mz-accent, var(--button-theme-primary))' }}
 							/>
 						</div>
 					</div>
@@ -572,11 +628,15 @@ const ProModStudio = ({
 								</div>
 							</div>
 							<div className="flex flex-col gap-1">
-								<label className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))] flex justify-between">
+								<label
+									htmlFor="mz-gradient-angle-slider"
+									className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))] flex justify-between"
+								>
 									<span>{t('themeStudio.gradientAngle')}</span>
 									<span className="font-mono">{editingSpec.backdrop.angle}°</span>
 								</label>
 								<input
+									id="mz-gradient-angle-slider"
 									type="range"
 									min={0}
 									max={360}
@@ -591,11 +651,15 @@ const ProModStudio = ({
 								/>
 							</div>
 							<div className="sm:col-span-2 flex flex-col gap-1">
-								<label className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))] flex justify-between">
+								<label
+									htmlFor="mz-gradient-intensity-slider"
+									className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))] flex justify-between"
+								>
 									<span>{t('themeStudio.gradientIntensity')}</span>
 									<span className="font-mono">{editingSpec.backdrop.intensity}%</span>
 								</label>
 								<input
+									id="mz-gradient-intensity-slider"
 									type="range"
 									min={0}
 									max={100}
@@ -640,6 +704,7 @@ const ProModStudio = ({
 									})
 								}
 								className="w-4 h-4 cursor-pointer"
+								style={{ accentColor: 'var(--mz-accent, var(--button-theme-primary))' }}
 							/>
 						</div>
 					</div>
@@ -675,9 +740,12 @@ const ProModStudio = ({
 						return (
 							<div key={key} className="flex flex-col gap-1">
 								<div className="flex items-center justify-between">
-									<span className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))]">
+									<label
+										htmlFor={`mz-override-${key}-input`}
+										className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))]"
+									>
 										{t(`themeStudio.${i18nKey}`)}
-									</span>
+									</label>
 									<button
 										type="button"
 										onClick={() =>
@@ -704,18 +772,17 @@ const ProModStudio = ({
 										className="w-8 h-[30px] shrink-0 rounded-md border cursor-pointer bg-transparent p-0"
 										style={{ borderColor: 'var(--mz-line, var(--border-primary))' }}
 									/>
-									<input
-										type="text"
-										maxLength={7}
+									<HexInput
+										id={`mz-override-${key}-input`}
 										value={ovHex}
+										allowEmpty
 										placeholder={t('themeStudio.autoOklchPlaceholder')}
-										onChange={(e) => {
-											const v = e.target.value.trim().toLowerCase();
+										onCommit={(v) => {
 											if (!v) {
 												onEditSpec((draft) => {
 													if (draft.surfaceOverrides) delete draft.surfaceOverrides[key];
 												});
-											} else if (/^#[0-9a-f]{6}$/i.test(v)) {
+											} else {
 												onEditSpec((draft) => {
 													draft.surfaceOverrides = { ...(draft.surfaceOverrides ?? {}), [key]: v };
 												});
@@ -789,10 +856,10 @@ const ProModStudio = ({
 						style={{
 							background: 'color-mix(in srgb, var(--mz-danger, #fa6863) 14%, transparent)',
 							borderColor: 'color-mix(in srgb, var(--mz-danger, #fa6863) 55%, transparent)',
-							color: 'var(--mz-danger, #fa6863)'
+							color: 'var(--mz-t1, var(--text-theme-message))'
 						}}
 					>
-						<MezonIcon icon={MzIcons16.mzTrash} />
+						<MezonIcon icon={MzIcons16.mzTrash} className="text-[var(--mz-danger,#fa6863)]" />
 						<span>{t('themeStudio.delete')}</span>
 					</button>
 				</div>

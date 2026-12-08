@@ -24,11 +24,8 @@ const HAS_OPTIONS: HasOption[] = [
 const SearchInput = ({
 	channelId,
 	mode,
-	currentClanId,
 	valueInputSearch,
 	valueDisplay,
-	appearanceTheme,
-	lightMentionsInputStyle,
 	darkMentionsInputStyle,
 	searchRef,
 	onInputClick,
@@ -85,18 +82,23 @@ const SearchInput = ({
 	const renderSuggestionsContainer = useCallback(
 		(children: any) => (
 			<div
-				className={`absolute left-0 top-10 pb-3 bg-theme-setting-primary ${valueInputSearch ? 'pt-0' : 'pt-3'} rounded  z-[9999] w-widthModalSearch min-h-heightModalSearch shadow`}
+				className={`absolute right-0 top-10 pb-3 bg-theme-setting-primary border border-theme-primary ${valueInputSearch ? 'pt-0' : 'pt-3'} rounded z-[9999] w-widthModalSearch max-w-[calc(100vw-24px)] min-h-heightModalSearch shadow`}
 			>
 				{valueInputSearch && (
-					<div className="first:mt-0 mt-3 p-3 rounded-t border-b last:border-b-0 last:bottom-b-0">
+					<div className="first:mt-0 mt-3 p-3 rounded-t border-b border-color-primary last:border-b-0">
 						<div className="flex items-center justify-between">
 							<div className="flex flex-row items-center flex-1 overflow-x-hidden">
-								<h3 className="text-xs font-medium  uppercase mr-1 flex-shrink-0">{t('searchFor')}</h3>
+								<h3 className="text-xs font-medium uppercase mr-1 flex-shrink-0">{t('searchFor')}</h3>
 								<p className="text-sm font-semibold w-full mr-[10px] whitespace-normal text-ellipsis overflow-x-hidden">
 									{valueDisplay}
 								</p>
 							</div>
-							<button className="px-1 h-5 w-10 text-xs  font-semibold rounded bg-borderDividerLight ">{t('enter')}</button>
+							<button
+								type="button"
+								className="px-1 h-5 w-10 text-xs font-semibold rounded bg-theme-input border border-theme-primary text-theme-message"
+							>
+								{t('enter')}
+							</button>
 						</div>
 					</div>
 				)}
@@ -112,9 +114,9 @@ const SearchInput = ({
 			placeholder={t('searchPlaceholder')}
 			value={valueInputSearch ?? ''}
 			style={{
-				...(appearanceTheme === 'light' ? lightMentionsInputStyle : darkMentionsInputStyle),
+				...darkMentionsInputStyle,
 				suggestions: {
-					...(appearanceTheme === 'light' ? lightMentionsInputStyle.suggestions : darkMentionsInputStyle.suggestions),
+					...darkMentionsInputStyle.suggestions,
 					width: '100%',
 					left: '0px'
 				}

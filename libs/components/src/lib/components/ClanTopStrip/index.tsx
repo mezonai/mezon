@@ -143,7 +143,7 @@ const ClanTopStrip = memo(() => {
 	const onboardingPct = missionSum > 0 ? Math.min(100, Math.max(0, Math.round((missionDone / missionSum) * 100))) : 0;
 
 	const tabBaseClass =
-		'relative h-full px-3 inline-flex items-center gap-1.5 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer select-none focus-visible:outline-none';
+		'group mz-hover relative h-full px-3 inline-flex items-center gap-1.5 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer select-none focus-visible:outline-none';
 
 	return (
 		<nav
@@ -169,7 +169,11 @@ const ClanTopStrip = memo(() => {
 				>
 					<MezonIcon
 						icon={MzIcons16.mzChat}
-						className={isChatTabActive ? 'text-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-[var(--mz-icon)]'}
+						className={
+							isChatTabActive
+								? 'text-[var(--mz-accent-ink,var(--mz-accent))]'
+								: 'text-[var(--mz-icon)] group-hover:text-[var(--mz-icon-selected)]'
+						}
 					/>
 					<span>{t('navigation.chat', { defaultValue: 'Chat' })}</span>
 					{isChatTabActive && (
@@ -187,7 +191,7 @@ const ClanTopStrip = memo(() => {
 					onClick={handleOpenEvents}
 					className={`${tabBaseClass} text-[var(--mz-t2,var(--text-theme-primary))] hover:text-[var(--mz-t1,var(--text-theme-message))]`}
 				>
-					<MezonIcon icon={MzIcons16.mzEvent} className="text-[var(--mz-icon)]" />
+					<MezonIcon icon={MzIcons16.mzEvent} className="text-[var(--mz-icon)] group-hover:text-[var(--mz-icon-selected)]" />
 					<span>
 						{numberEventManagement === 0
 							? t('navigation.events')
@@ -223,7 +227,11 @@ const ClanTopStrip = memo(() => {
 					>
 						<MezonIcon
 							icon={MzIcons16.mzChannelBrowse}
-							className={isSettingPath ? 'text-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-[var(--mz-icon)]'}
+							className={
+								isSettingPath
+									? 'text-[var(--mz-accent-ink,var(--mz-accent))]'
+									: 'text-[var(--mz-icon)] group-hover:text-[var(--mz-icon-selected)]'
+							}
 						/>
 						<span>{t('navigation.channels')}</span>
 						{isSettingPath && (
@@ -249,7 +257,11 @@ const ClanTopStrip = memo(() => {
 				>
 					<MezonIcon
 						icon={MzIcons16.mzMembers}
-						className={isMemberPath ? 'text-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-[var(--mz-icon)]'}
+						className={
+							isMemberPath
+								? 'text-[var(--mz-accent-ink,var(--mz-accent))]'
+								: 'text-[var(--mz-icon)] group-hover:text-[var(--mz-icon-selected)]'
+						}
 					/>
 					<span>{t('navigation.members')}</span>
 					{isMemberPath && (

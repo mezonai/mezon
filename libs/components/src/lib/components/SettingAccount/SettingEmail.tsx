@@ -136,18 +136,20 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 		e.stopPropagation();
 		onClose?.();
 	};
+	const isSubmitDisabled = !reqId ? !!errors.email || errors.email === undefined || disabled : disabled || (count !== null && count > 0);
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-full max-w-md rounded-lg shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
+			<div className="w-full max-w-md rounded-lg border-theme-primary shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
 				<button
+					type="button"
 					onClick={onClose}
 					title={t('setPasswordModal.close')}
-					className="absolute top-4 right-4  focus:outline-none text-theme-primary-active hover:text-red-500"
+					className="absolute top-4 right-4 text-theme-primary-active hover:text-[var(--mz-danger,#fa6863)]"
 				>
 					✕
 				</button>
 
-				<div className="p-6 border-b bg-theme-setting-nav">
+				<div className="p-6 border-b-theme-primary bg-theme-setting-nav">
 					<div className="text-xl font-semibold text-theme-primary">{reqId ? t('emailSetting.fillOTP') : t('setEmail')}</div>
 					<p className="mt-1 text-sm text-theme-primary">{reqId ? t('emailSetting.otpDescription') : t('emailSetting.description')}</p>
 				</div>
@@ -164,20 +166,24 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 								label={t('emailSetting.updateEmail.newEmail')}
 								value={email}
 								onChange={handleEmailChange}
-								className={`w-full px-3 py-2 rounded-md pr-10 border bg-theme-input text-theme-primary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 ${errors.email ? 'border-red-500 dark:border-red-400' : 'border-theme-primary'}`}
+								className={`w-full px-3 py-2 rounded-md pr-10 border bg-theme-input text-theme-primary focus-input focus:ring-2 focus:ring-[var(--focus-input,var(--mz-orbit))] ${errors.email ? '!border-[var(--mz-danger,#fa6863)]' : 'border-theme-primary'}`}
 								placeholder={'example@gmail.com'}
 								error={errors.email}
 							/>
 						)}
 					</fieldset>
-					<div className="p-6 flex gap-2 p-1">
-						<Button type="button" className="w-full h-10 rounded-md bg-theme-input" onClick={handleOnclose}>
+					<div className="p-6 flex gap-2">
+						<Button type="button" className="w-full h-10 rounded-md bg-theme-input border-theme-primary" onClick={handleOnclose}>
 							{t('emailSetting.cancel')}
 						</Button>
 						<ButtonLoading
 							type="submit"
-							className="w-full h-10 btn-primary btn-primary-hover"
-							disabled={!reqId ? !!errors.email || errors.email === undefined || disabled : disabled || (count !== null && count > 0)}
+							className={`w-full h-10 rounded-md font-medium ${
+								isSubmitDisabled
+									? 'bg-theme-input text-theme-muted border-theme-primary cursor-not-allowed disabled:opacity-100'
+									: 'btn-primary btn-primary-hover cursor-pointer'
+							}`}
+							disabled={isSubmitDisabled}
 							label={`${!reqId ? t('emailSetting.send') : t('emailSetting.resendOtp')} ${count ? `(${count})` : ''}`}
 							onClick={handleSubmit}
 						/>

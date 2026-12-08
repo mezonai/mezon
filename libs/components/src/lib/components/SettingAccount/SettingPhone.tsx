@@ -130,16 +130,17 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 	const disabled = count > 0 || !!errors.phone || isLoading === 'loading' || !phone;
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-[90%] md:w-full max-w-md bg-theme-setting-primary rounded-lg shadow-lg relative text-theme-primary-active">
+			<div className="w-[90%] md:w-full max-w-md bg-theme-setting-primary border-theme-primary rounded-lg shadow-lg relative text-theme-primary-active">
 				<button
+					type="button"
 					onClick={onClose}
 					title={t('setPhoneModal.close')}
-					className="absolute top-4 right-4  focus:outline-none text-theme-primary-active hover:text-red-500"
+					className="absolute top-4 right-4 text-theme-primary-active hover:text-[var(--mz-danger,#fa6863)]"
 				>
 					✕
 				</button>
 
-				<div className="p-6 border-b border-gray-200 dark:border-gray-600">
+				<div className="p-6 border-b-theme-primary">
 					<div className="text-xl font-semibold text-theme-primary-active">{title || t('setPhoneNumber')}</div>
 					<p className="mt-1 text-sm text-theme-primary">{description || t('setPhoneModal.description')}</p>
 				</div>
@@ -160,7 +161,7 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 										type="text"
 										value={phone}
 										onChange={handleChangePhone}
-										className={`bg-theme-input ${errors.phone ? 'border-red-500 dark:border-red-400' : ''}`}
+										className={`bg-theme-input focus-input focus:ring-2 focus:ring-[var(--focus-input,var(--mz-orbit))] ${errors.phone ? '!border-[var(--mz-danger,#fa6863)]' : 'border-theme-primary'}`}
 										label={t('setPhoneModal.phoneNumber')}
 									/>
 									{errors.phone && <FormError message={errors.phone} />}
@@ -201,7 +202,7 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 											setErrors({});
 											setCount(0);
 										}}
-										className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors font-medium"
+										className="flex items-center gap-2 text-sm text-[var(--mz-link,var(--mention-color))] hover:underline transition-colors font-medium"
 									>
 										<MezonIcon icon={MzIcons16.mzArrowLeft} />
 										{t('setPhoneModal.backToPhoneInput')}
@@ -214,12 +215,11 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 						<Button
 							type="submit"
 							disabled={disabled}
-							className={`w-full px-4 py-2 rounded-md font-medium focus:outline-none
-										${
-											disabled
-												? 'bg-gray-400 text-white cursor-not-allowed dark:bg-gray-600 dark:text-gray-300'
-												: 'bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer dark:bg-indigo-500 dark:hover:bg-indigo-600'
-										}`}
+							className={`w-full px-4 py-2 rounded-md font-medium ${
+								disabled
+									? 'bg-theme-input text-theme-muted border-theme-primary cursor-not-allowed disabled:opacity-100'
+									: 'btn-primary btn-primary-hover cursor-pointer'
+							}`}
 							onClick={handleSendOTPChangePhone}
 						>
 							{isLoading === 'loading'
@@ -257,7 +257,7 @@ export const SelectCountry = ({ country, setCountry }: { country: string; setCou
 						key={index}
 						onClick={() => setCountry(option.dial)}
 						className={`truncate px-3 py-2 rounded-md bg-item-theme-hover cursor-pointer transition-colors duration-150 ${
-							country === option.code ? 'bg-theme-input  font-medium' : 'text-theme-primary'
+							country === option.dial ? 'bg-theme-input font-medium text-theme-primary-active' : 'text-theme-primary'
 						}`}
 					>
 						{option.name}

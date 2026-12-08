@@ -84,7 +84,7 @@ const SettingCategoryChannel = (props: CategoryChannelProps) => {
 				</div>
 				<p className="text-xs font-bold text-theme-primary mt-4">{t('categoryManagement.category')}</p>
 
-				<Menu menu={menu} className="h-fit max-h-[260px] overflow-y-auto customSmallScrollLightMode">
+				<Menu menu={menu} className="h-fit max-h-[260px] overflow-y-auto thread-scroll border-theme-primary">
 					<div
 						className="w-full h-12 rounded-md border-theme-primary text-theme-message bg-input-secondary  flex flex-row px-3 justify-between items-center uppercase"
 						data-e2e={generateE2eId('channel_setting_page.category.dropdown')}

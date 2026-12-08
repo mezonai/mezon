@@ -1,5 +1,4 @@
 import type { ThreadsEntity } from '@mezon/store';
-import { selectTheme, useAppSelector } from '@mezon/store';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import GroupThreads from './GroupThreads';
@@ -18,13 +17,8 @@ export default function ThreadList({ isLoading, threads, loadMore, preventCloseP
 
 	const { listJoin, listArchived, listOther } = filterThreadList(threads);
 
-	const appearanceTheme = useAppSelector(selectTheme);
-
 	return (
-		<ul
-			ref={ulRef}
-			className={`pb-4 pr-4 pl-4 overflow-y-auto overflow-x-hidden h-[500px] ${appearanceTheme === 'light' ? 'customScrollLightMode' : 'app-scroll'}`}
-		>
+		<ul ref={ulRef} className="pb-4 pr-4 pl-4 overflow-y-auto overflow-x-hidden h-[500px] app-scroll">
 			<GroupThreads preventClosePannel={preventClosePannel} title={t('joinedThreads')} threads={listJoin} />
 			<GroupThreads preventClosePannel={preventClosePannel} title={t('activeThreads')} threads={listOther} />
 			<GroupThreads preventClosePannel={preventClosePannel} title={t('archivedThreads')} threads={listArchived} />

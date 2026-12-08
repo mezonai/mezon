@@ -37,7 +37,7 @@ const PaginationLoadingIndicator = memo(({ isFetchingRef }: { isFetchingRef: Mut
 
 	return (
 		<div className="flex justify-center py-2">
-			<div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+			<div className="w-5 h-5 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin" />
 		</div>
 	);
 });

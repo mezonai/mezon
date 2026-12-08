@@ -145,6 +145,8 @@ export interface DerivedThemeResult {
 	mode: ThemeBaseMode;
 	isLight: boolean;
 	railIsDark: boolean;
+	worstChatHex: string;
+	worstSideHex: string;
 	mentionBgHex: string;
 	tokens: DerivedThemeTokens;
 	cssVars: Record<string, string>;

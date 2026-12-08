@@ -92,7 +92,7 @@ const GifStickerEmojiButtons = memo(
 					>
 						<MezonIcon
 							icon={MzIcons20.mzMic}
-							className={`${isRecording ? 'text-red-600' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}`}
+							className={`${isRecording ? 'text-[var(--mz-danger)]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}`}
 						/>
 					</div>
 				)}
@@ -100,12 +100,12 @@ const GifStickerEmojiButtons = memo(
 				{!isThreadbox && (
 					<div
 						onClick={handleOpenGifs}
-						className={`block text-theme-primary-hover max-sm:hidden w-5 h-5 ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+						className={`block max-sm:hidden w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 						data-e2e={generateE2eId('mention.button.gif')}
 					>
 						<MezonIcon
 							icon={MzIcons20.mzGif}
-							className={`${subPanelActive === SubPanelName.GIFS ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+							className={`group-hover/mzi:text-[var(--mz-icon-selected)] ${subPanelActive === SubPanelName.GIFS ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
 						/>
 					</div>
 				)}
@@ -113,7 +113,7 @@ const GifStickerEmojiButtons = memo(
 				{!isThreadbox && (
 					<div
 						onClick={handleOpenStickers}
-						className={`block text-theme-primary-hover max-sm:hidden w-5 h-5 ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'} group/mzi`}
+						className={`block max-sm:hidden w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 						data-e2e={generateE2eId('mention.button.sticker')}
 					>
 						<MezonIcon
@@ -125,12 +125,13 @@ const GifStickerEmojiButtons = memo(
 
 				<div
 					onClick={handleOpenEmoji}
-					className={`w-5 h-5 ${
-						subPanelActive === SubPanelName.EMOJI ? 'text-theme-primary-active' : 'text-theme-primary text-theme-primary-hover'
-					} ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+					className={`w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 					data-e2e={generateE2eId('mention.button.emoji')}
 				>
-					<MezonIcon icon={MzIcons20.mzEmoji} className="text-inherit" />
+					<MezonIcon
+						icon={MzIcons20.mzEmoji}
+						className={`group-hover/mzi:text-[var(--mz-icon-selected)] ${subPanelActive === SubPanelName.EMOJI ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+					/>
 				</div>
 			</div>
 		);

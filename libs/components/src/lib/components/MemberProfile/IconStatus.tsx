@@ -11,7 +11,7 @@ export const UserStatusIconDM = ({ status }: { status?: EUserStatus }) => {
 			return (
 				<span className="flex justify-end items-end h-full w-[10px] h-[10px]">
 					<span className="flex rounded-full bg-theme-primary p-[2px]">
-						<MezonIcon icon={MzIcons16.mzMoon} className="w-2 h-2 text-[#F0B232] -rotate-90" />
+						<MezonIcon icon={MzIcons16.mzMoon} className="w-2 h-2 text-[var(--mz-idle,#F0B132)] -rotate-90" />
 					</span>
 				</span>
 			);
@@ -29,7 +29,7 @@ export const UserStatusIcon = ({ status }: { status?: EUserStatus }) => {
 		case EUserStatus.IDLE:
 			return (
 				<span className="inline-flex rounded-full bg-theme-primary p-1">
-					<MezonIcon icon={MzIcons20.mzMoon} className="text-[#F0B232] -rotate-90" />
+					<MezonIcon icon={MzIcons20.mzMoon} className="text-[var(--mz-idle,#F0B132)] -rotate-90" />
 				</span>
 			);
 		case EUserStatus.DO_NOT_DISTURB:
@@ -57,7 +57,7 @@ export const UserStatusIconClan = ({
 
 	switch (status) {
 		case EUserStatus.IDLE:
-			return <MezonIcon icon={MzIcons16.mzMoon} className="text-[#F0B232] -rotate-90" />;
+			return <MezonIcon icon={MzIcons16.mzMoon} className="text-[var(--mz-idle,#F0B132)] -rotate-90" />;
 		case EUserStatus.DO_NOT_DISTURB:
 			return <StatusUser status="dnd" />;
 		case EUserStatus.ONLINE:

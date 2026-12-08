@@ -135,7 +135,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 	if (isWatching) {
 		const membersLabel = showMembers ? t('hideMembers') : t('showMembers');
 		return (
-			<div className="flex h-full w-full flex-col p-4 dark:bg-[var(--theme-setting-primary)] max-md:p-2">
+			<div className="flex h-full w-full flex-col p-4 bg-theme-setting-primary max-md:p-2">
 				<div className="min-h-0 flex-1">
 					<StreamStage channelId={channelId} clanId={streamClanId} poster={streamPoster} onLeave={handleLeaveChannel} />
 				</div>
@@ -147,7 +147,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 							aria-label={membersLabel}
 							aria-expanded={showMembers}
 							onClick={() => setShowMembers((shown) => !shown)}
-							className="flex items-center gap-1 rounded-3xl bg-neutral-700 text-white px-2 py-[6px] hover:bg-bgSecondary600"
+							className="flex items-center gap-1 rounded-3xl bg-theme-surface border-theme-primary text-theme-primary-active px-2 py-[6px] bg-item-hover"
 						>
 							<MezonIcon icon={MzIcons20.mzChevronDown} className={`transition-all duration-300 ${showMembers ? '' : '-rotate-180'}`} />
 							<MezonIcon icon={MzIcons20.mzMembers} />
@@ -160,28 +160,28 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 	}
 
 	return (
-		<div className="flex h-full w-full items-center justify-center bg-gray-300 dark:bg-[var(--theme-setting-primary)]">
+		<div className="flex h-full w-full items-center justify-center bg-theme-setting-primary">
 			<div className="flex w-full max-w-xl flex-col items-center gap-4 px-4 text-center">
 				{publisher ? (
 					<StreamPublisherAvatar publisher={publisher} className="!size-20 shrink-0" classNameText="font-semibold !text-3xl" />
 				) : (
-					<div className="flex size-20 items-center justify-center rounded-full bg-gray-400/40 text-gray-800 dark:bg-white/10 dark:text-white">
+					<div className="flex size-20 items-center justify-center rounded-full bg-item-theme text-theme-primary-active">
 						<MezonIcon icon={MzIcons40.mzLive} />
 					</div>
 				)}
 				<div className="flex max-w-full items-center gap-2">
-					<span className="truncate text-3xl font-bold text-gray-800 dark:text-white">{currentChannel?.channel_label}</span>
+					<span className="truncate text-3xl font-bold text-theme-primary-active">{currentChannel?.channel_label}</span>
 					{publisher && <StreamLiveBadge />}
 				</div>
-				<p className="text-gray-800 dark:text-white">{publisher ? t('isLive', { name: publisher.name }) : t('noOneInStream')}</p>
-				{publisher && <StreamViewerCount channelId={channelId} className="text-gray-700 dark:text-gray-300" />}
+				<p className="text-theme-primary">{publisher ? t('isLive', { name: publisher.name }) : t('noOneInStream')}</p>
+				{publisher && <StreamViewerCount channelId={channelId} className="text-theme-muted" />}
 				{publisher && <StreamViewers channelId={channelId} />}
-				{publisher && listedViewers > 0 && <p className="text-gray-800 dark:text-white">{t('everyoneWaiting')}</p>}
+				{publisher && listedViewers > 0 && <p className="text-theme-primary">{t('everyoneWaiting')}</p>}
 				{publisher ? (
 					<button
 						type="button"
 						disabled={isJoining}
-						className="w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-green-700"
+						className="w-64 max-w-full rounded-3xl btn-primary btn-primary-hover px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
 						onClick={handleJoinChannel}
 					>
 						{isJoining ? t('common:joining') : t('joinStream')}
@@ -191,7 +191,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 						<button
 							type="button"
 							disabled
-							className="w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 text-sm font-semibold text-white opacity-50 cursor-not-allowed"
+							className="w-64 max-w-full rounded-3xl bg-item-theme text-theme-muted border-theme-primary px-4 py-2 text-sm font-semibold opacity-60 cursor-not-allowed"
 						>
 							{t('joinStream')}
 						</button>
@@ -199,8 +199,8 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 							type="button"
 							aria-disabled={isLiveElsewhere}
 							title={goLiveTitle}
-							className={`w-64 max-w-full rounded-3xl bg-[#5865f2] px-4 py-2 text-sm font-semibold text-white transition-colors ${
-								isLiveElsewhere ? 'cursor-not-allowed opacity-50' : 'hover:bg-[#4752c4]'
+							className={`w-64 max-w-full rounded-3xl btn-primary px-4 py-2 text-sm font-semibold transition-colors ${
+								isLiveElsewhere ? 'cursor-not-allowed opacity-50' : 'btn-primary-hover'
 							}`}
 							onClick={handleOpenGoLive}
 						>

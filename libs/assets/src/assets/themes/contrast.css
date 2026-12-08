@@ -56,7 +56,7 @@
 	--text-count-page: #cccccc;
 	--bg-count-page-hover: #303030;
 	--text-count-page-hover: #e0e0e0;
-	--bg-count-page-active: #3366cc;
+	--bg-count-page-active: #5c0f97;
 	--text-count-page-active: #ffffff;
 	--bg-item-theme-hover: rgba(255, 255, 255, 0.08);
 	--bg-modal-theme: #16161a;
@@ -72,6 +72,8 @@
 	--bg-theme-pop: #16161a;
 	--border-highlight-react-theme: #5c0f97;
 	--bg-highlight-react-theme: #3a2a4a;
+	--bg-button-primary: #5c0f97;
+	--bg-button-secondary: #26262c;
 	--bg-button-primary-hover: #49007c;
 	--button-theme-primary: #5c0f97;
 	--border-color-avatar: #16161a;
@@ -95,6 +97,7 @@
 	--border-color: #9a9aa6;
 	--input-secondary: #16161a;
 	--mz-rail: #000000;
+	--mz-rail-bg: #000000;
 	--mz-side: #0b0b0d;
 	--mz-chat: #000000;
 	--mz-raised: #16161a;
@@ -124,5 +127,9 @@
 	--mz-orbit-pill-bg: #ff8cff;
 	--mz-on-orbit: #131118;
 	--mz-orbit-on-rail: #ff8cff;
+	--mz-rail-ink: #ffffff;
+	--mz-rail-muted: #d6d6dc;
+	--mz-rail-btn: #26262c;
 	--mz-focus-w: 3px;
+	--mz-shadow-card: none;
 }

@@ -23,16 +23,21 @@ const ProfileTabs = ({ activeTab, onActiveTabChange }: ProfileTabsProps) => {
 
 	return (
 		<div className="mt-4 mx-4">
-			<ul className="flex gap-8 h-[25px] text-theme-primary border-b-[1px] border-[var(--text-theme-primary)]">
-				{profileTabs.map((tab) => (
-					<li
-						key={tab.id}
-						onClick={() => handleClickTab(tab.id)}
-						className={`text-sm font-normal hover:border-white border-b-[1px] cursor-pointer ${activeTab === tab.id ? '' : 'border-transparent'}`}
-					>
-						{tab.name}
-					</li>
-				))}
+			<ul className="flex gap-8 text-theme-primary border-b border-color-primary">
+				{profileTabs.map((tab) => {
+					const isActive = activeTab === tab.id;
+					return (
+						<li key={tab.id} className="-mb-px">
+							<button
+								type="button"
+								onClick={() => handleClickTab(tab.id)}
+								className={`pb-2 text-sm border-b-2 cursor-pointer transition-colors ${isActive ? 'font-medium text-theme-primary-active border-[var(--mz-accent-ink)]' : 'font-normal text-theme-primary text-theme-primary-hover border-transparent hover:border-[var(--mz-muted)]'}`}
+							>
+								{tab.name}
+							</button>
+						</li>
+					);
+				})}
 			</ul>
 		</div>
 	);

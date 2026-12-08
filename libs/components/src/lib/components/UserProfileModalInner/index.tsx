@@ -159,15 +159,15 @@ const UserProfileModalInner = ({
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center text-theme-primary"
+			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay flex flex-row justify-center items-center text-theme-primary"
 		>
 			<div
 				ref={userProfileRef}
-				className="w-[600px] h-[90vh] bg-theme-setting-primary rounded-lg flex-col justify-start items-start inline-flex"
+				className="w-[600px] h-[90vh] bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.32))] rounded-lg flex-col justify-start items-start inline-flex"
 				style={cardStyle}
 			>
 				<div
-					className={`relative flex justify-end w-full h-[210px] rounded-t-md ${!color && 'dark:bg-bgAvatarDark bg-bgAvatarLight'}`}
+					className={`relative flex justify-end w-full h-[210px] rounded-t-md ${!color ? 'bg-theme-setting-nav' : ''}`}
 					style={{ backgroundColor: color }}
 					onClick={() => setGroupIconBanner(initOpenModal)}
 				>
@@ -205,7 +205,7 @@ const UserProfileModalInner = ({
 								{isOPenEditOption && (
 									<div
 										ref={panelRef}
-										className={`absolute left-[calc(100%_+_10px)] top-[38px] bg-theme-setting-primary rounded-sm p-2 z-[1] mr-2 w-fit shadow-lg outline-none`}
+										className="absolute left-[calc(100%_+_10px)] top-[38px] bg-theme-setting-primary border-theme-primary rounded-lg p-2 z-[1] mr-2 w-fit [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] outline-none"
 									>
 										{modeResponsive === ModeResponsive.MODE_CLAN && (
 											<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />
@@ -221,7 +221,7 @@ const UserProfileModalInner = ({
 					<div className="flex flex-col gap-3 h-full">
 						<div className="mt-4">
 							<div className="flex items-center gap-1.5 min-w-0">
-								<h3 className="text-2xl font-semibold text-theme-primary truncate">
+								<h3 className="text-2xl font-semibold text-theme-primary-active truncate">
 									{name ||
 										userById?.clan_nick ||
 										userById?.user?.display_name ||
@@ -234,7 +234,7 @@ const UserProfileModalInner = ({
 								{usernameAva || userById?.user?.username || notify?.content?.username}
 							</p>
 						</div>
-						<div className="flex-1 bg-theme-setting-primary rounded-lg shadow-shadowInbox">
+						<div className="flex-1 bg-theme-setting-primary rounded-lg border-theme-primary">
 							<ProfileTabs activeTab={activeTab} onActiveTabChange={handleActiveTabChange} />
 							<div className="p-4 text-theme-primary	">
 								{activeTab === typeTab.ABOUT_ME && (

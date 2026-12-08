@@ -149,8 +149,8 @@ function buildSurfaceContextFromDerived(themeId: string, derived: DerivedThemeRe
 	const isHighContrast = derived.mode === 'hc' || derived.spec.chrome?.contrastPolicy === 'aaa';
 	return {
 		themeId,
-		chatHex: derived.tokens.chat,
-		sideHex: derived.tokens.side,
+		chatHex: derived.worstChatHex,
+		sideHex: derived.worstSideHex,
 		mentionBgHex: derived.mentionBgHex,
 		targetContrast: isHighContrast ? 7.0 : 4.5,
 		isLight: derived.isLight,

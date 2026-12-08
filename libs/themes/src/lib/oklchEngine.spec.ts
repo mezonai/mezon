@@ -147,4 +147,48 @@ describe('oklchEngine', () => {
 			expect(wcagContrast(derived.tokens.t2, derived.cssVars['--bg-primary'])).toBeGreaterThanOrEqual(4.5);
 		}
 	});
+
+	it('computes worst-case backdrop surfaces so adapted role colors pass AA across gradient stops', () => {
+		const purpleHaze = deriveCustomTheme(QUY_DAO_PRESETS.find((p) => p.key === 'purple_haze')!.spec);
+		const adaptedPurple = adaptRoleColor('#a855f7', purpleHaze.worstChatHex, 4.5);
+		expect(wcagContrast(adaptedPurple, '#1a152c')).toBeGreaterThanOrEqual(4.5);
+		expect(wcagContrast(adaptedPurple, '#071a28')).toBeGreaterThanOrEqual(4.5);
+
+		const brightBackdrop = deriveCustomTheme({
+			v: 1,
+			id: 'bright_grad',
+			name: 'Bright Grad',
+			baseMode: 'dark',
+			seed: { surfaceHue: 220, surfaceChroma: 0.02, accentHex: '#882bda', railTone: 'match' },
+			backdrop: { enabled: true, angle: 145, stops: ['#00ffff', '#ffffff'], intensity: 100 },
+			surfaceOverrides: {},
+			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
+		});
+		const adaptedCustom = adaptRoleColor('#a855f7', brightBackdrop.worstChatHex, 4.5);
+		expect(wcagContrast(adaptedCustom, brightBackdrop.worstChatHex)).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('uses the WCAG luminance crossover in adaptRoleColor and passes dark AAA with bright accents', () => {
+		for (const midSurface of ['#787878', '#808080']) {
+			const adapted = adaptRoleColor('#99aab5', midSurface, 4.5);
+			expect(wcagContrast(adapted, midSurface)).toBeGreaterThanOrEqual(4.5);
+		}
+
+		const yellowDarkAaa = deriveCustomTheme({
+			v: 1,
+			id: 'yellow_aaa',
+			name: 'Yellow AAA',
+			baseMode: 'dark',
+			seed: { surfaceHue: 260, surfaceChroma: 0.016, accentHex: '#ffff00', railTone: 'match' },
+			backdrop: { enabled: false, angle: 145, stops: ['#111111', '#222222'], intensity: 0 },
+			surfaceOverrides: {},
+			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aaa', autoFixContrast: true }
+		});
+		expect(yellowDarkAaa.report.failCount).toBe(0);
+		expect(yellowDarkAaa.report.status).toBe('AAA');
+		expect(yellowDarkAaa.cssVars['--bg-button-primary']).toBe(yellowDarkAaa.tokens.accent);
+		expect(yellowDarkAaa.cssVars['--bg-button-secondary']).toBe(yellowDarkAaa.tokens.hover);
+		expect(yellowDarkAaa.cssVars['--bg-count-page-active']).toBe(yellowDarkAaa.tokens.accent);
+		expect(yellowDarkAaa.cssVars['--text-count-page-active']).toBe(yellowDarkAaa.tokens.on_accent);
+	});
 });

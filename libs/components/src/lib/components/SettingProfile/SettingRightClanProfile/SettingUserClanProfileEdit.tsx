@@ -217,7 +217,7 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 							value={displayName}
 							maxLength={32}
 						/>
-						{checkValidate && <p className="text-[#e44141] text-xs italic font-thin">{t('nickNameExistsError')}</p>}
+						{checkValidate && <p className="text-[var(--mz-danger,#fa6863)] text-xs mt-1">{t('nickNameExistsError')}</p>}
 					</div>
 					<div className="mt-[20px]">
 						<p className="font-bold tracking-wide text-sm">{t('avatar')}</p>
@@ -229,7 +229,8 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 								<input type="file" onChange={handleFile} className="hidden" />
 							</label>
 							<button
-								className="border-theme-primary rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px] font-medium "
+								type="button"
+								className="bg-theme-input text-theme-primary-hover bg-secondary-button-hover border-theme-primary rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px] font-medium"
 								onClick={handleRemoveButtonClick}
 								data-e2e={generateE2eId(`user_setting.profile.clan_profile.button_remove_avatar`)}
 							>

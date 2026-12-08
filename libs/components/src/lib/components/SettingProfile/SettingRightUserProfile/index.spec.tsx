@@ -79,6 +79,8 @@ jest.mock(
 	{ virtual: true }
 );
 
+jest.mock('@mezon/themes', () => jest.requireActual('../../../../../../themes/src/index'), { virtual: true });
+
 jest.mock(
 	'@mezon/transport',
 	() => ({ handleUploadPublicFile: jest.fn(), useMezon: () => ({ sessionRef: { current: null }, clientRef: { current: null } }) }),

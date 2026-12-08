@@ -27,11 +27,12 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 	}, [initSetting]);
 
 	return (
-		<div className=" overflow-y-auto w-1/6 xl:w-1/4 min-w-56 bg-theme-setting-nav flex justify-center md:justify-end pt-96 pr-2 scrollbar-thin scrollbar-thumb-black scrollbar-track-gray-200 2xl:flex-grow hide-scrollbar flex-grow">
-			<div className="w-170px ">
+		<div className="overflow-y-auto w-1/6 xl:w-1/4 min-w-56 bg-theme-setting-nav flex justify-center md:justify-end pt-96 pr-2 2xl:flex-grow hide-scrollbar flex-grow">
+			<div className="w-[170px]">
 				<p className="font-bold text-sm tracking-wider text-theme-primary-active">{t('setting:accountSettings.title')}</p>
 				<button
-					className={` w-[170px] text-[16px] text-theme-primary-hover bg-item-hover font-medium rounded-[5px] text-left ml-[-8px] p-2 mt-4  ${selectedButton === EUserSettings.ACCOUNT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'}`}
+					type="button"
+					className={`w-[170px] text-[16px] text-theme-primary-hover bg-item-hover font-medium rounded-[5px] text-left ml-[-8px] p-2 mt-4 ${selectedButton === EUserSettings.ACCOUNT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'}`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.ACCOUNT);
 						onItemClick && onItemClick(EUserSettings.ACCOUNT);
@@ -43,7 +44,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 
 				<br />
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.DEVICES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.DEVICES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.DEVICES);
 						onItemClick && onItemClick(EUserSettings.DEVICES);
@@ -54,7 +56,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				</button>
 				<br />
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.PROFILES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.PROFILES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.PROFILES);
 						onItemClick && onItemClick(EUserSettings.PROFILES);
@@ -79,10 +82,10 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 					</button>
 				</div>
 				<hr className="border-t-theme-primary mt-4" />
-				<button className="pt-2  mt-4 font-bold text-sm tracking-wider text-theme-primary-active">{t('setting:appSettings.title')}</button>
-				<br />
+				<p className="pt-2 mt-4 font-bold text-sm tracking-wider text-theme-primary-active">{t('setting:appSettings.title')}</p>
 				<button
-					className={`p-2  pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.APPEARANCE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.APPEARANCE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.APPEARANCE);
 						onItemClick && onItemClick(EUserSettings.APPEARANCE);
@@ -92,7 +95,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				</button>
 				<br />
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.ACTIVITY ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.ACTIVITY ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.ACTIVITY);
 						onItemClick && onItemClick(EUserSettings.ACTIVITY);
@@ -104,7 +108,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				<br />
 
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.CHAT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.CHAT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.CHAT);
 						onItemClick && onItemClick(EUserSettings.CHAT);
@@ -115,7 +120,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				</button>
 				<br />
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.NOTIFICATIONS ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.NOTIFICATIONS ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.NOTIFICATIONS);
 						onItemClick && onItemClick(EUserSettings.NOTIFICATIONS);
@@ -126,7 +132,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				</button>
 				<br />
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.LANGUAGE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.LANGUAGE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.LANGUAGE);
 						onItemClick && onItemClick(EUserSettings.LANGUAGE);
@@ -139,7 +146,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				{isRealtimeServerOffered() && (
 					<>
 						<button
-							className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.SERVER ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+							type="button"
+							className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.SERVER ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 							onClick={() => {
 								handleButtonClick(EUserSettings.SERVER);
 								onItemClick && onItemClick(EUserSettings.SERVER);
@@ -152,7 +160,8 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 					</>
 				)}
 				<button
-					className={`p-2 pl-2 ml-[-8px] font-medium ${selectedButton === EUserSettings.VOICE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+					type="button"
+					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.VOICE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.VOICE);
 						onItemClick && onItemClick(EUserSettings.VOICE);
@@ -181,9 +190,10 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				<hr className="border-t-theme-primary mt-4" />
 				<br />
 				<button
-					className={`p-2 text-[16px] font-medium text-red-500 ${
+					type="button"
+					className={`p-2 text-[16px] font-medium text-[var(--mz-danger,#fa6863)] bg-item-hover ${
 						selectedButton === EUserSettings.LOG_OUT ? 'bg-button-secondary bg-item-theme' : ''
-					} mt-1 w-[170px] text-left rounded-[5px] ml-[-8px] `}
+					} mt-1 w-[170px] text-left rounded-[5px] ml-[-8px]`}
 					onClick={() => {
 						handleButtonClick(EUserSettings.LOG_OUT);
 						handleOpenModal();

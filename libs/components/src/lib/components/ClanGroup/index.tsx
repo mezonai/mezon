@@ -97,24 +97,26 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 	if (group.isExpanded) {
 		return (
 			<div
-				className={`is-group-expanded p-2 flex flex-col gap-2 rounded-lg dark:bg-[#ffffff0d] bg-bgLightModeButton/20  dark:border-bgSecondary600 border-bgLightModeButton ${className}`}
+				className={`is-group-expanded p-2 flex flex-col gap-2 rounded-lg bg-[var(--mz-rail-btn,var(--bg-active-member-channel))] border border-[var(--mz-rail-btn,var(--border-primary))] ${className}`}
 			>
 				<div
-					className={`relative h-[40px] ${isGroupIntent ? 'ring-2 ring-blue-400' : ''}`}
+					className={`relative h-[40px] ${isGroupIntent ? 'ring-2 ring-[var(--mz-orbit-on-rail,var(--mz-accent))]' : ''}`}
 					onMouseDown={onMouseDown}
 					onMouseEnter={onMouseEnter}
 				>
 					<button
 						onClick={handleToggle}
-						className="w-full h-full flex items-center justify-center rounded-lg dark:bg-bgSecondary bg-bgLightMode hover:dark:bg-bgSecondary600 hover:bg-bgLightModeButton transition-all duration-200"
+						className="w-full h-full flex items-center justify-center rounded-lg bg-[var(--mz-rail-btn,var(--theme-base-color))] hover:brightness-110 transition-all duration-200"
 						draggable="false"
 					>
-						<MezonIcon icon={MzIcons24.mzFolder} className="text-[var(--mz-icon)]" />
-						{group.name && <span className="ml-2 text-sm dark:text-contentSecondary text-textLightTheme truncate">{group.name}</span>}
+						<MezonIcon icon={MzIcons24.mzFolder} className="text-[var(--mz-rail-ink,var(--text-theme-primary))]" />
+						{group.name && (
+							<span className="ml-2 text-sm text-[var(--mz-rail-ink,var(--text-theme-primary))] truncate">{group.name}</span>
+						)}
 					</button>
 				</div>
 
-				<div className="flex flex-col gap-2 dark:border-bgSecondary600 border-bgLightModeButton">
+				<div className="flex flex-col gap-2">
 					{clans.map(
 						(clan) =>
 							clan && (
@@ -128,8 +130,8 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 									} ${
 										expandedGroupDragAndDrop.draggingState.overItem === clan.id
 											? expandedGroupDragAndDrop.draggingState.dropZone === 'top'
-												? 'border-t-2 border-blue-400'
-												: 'border-b-2 border-blue-400'
+												? 'border-t-2 border-[var(--mz-orbit-on-rail,var(--mz-accent))]'
+												: 'border-b-2 border-[var(--mz-orbit-on-rail,var(--mz-accent))]'
 											: ''
 									}`}
 									onMouseEnter={(e) => handleClanMouseEnter(e, clan.id)}
@@ -146,7 +148,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 									{!expandedGroupDragAndDrop.draggingState.isDragging && (
 										<button
 											onClick={(e) => handleRemoveClanFromGroup(e, clan.id)}
-											className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 transform hover:scale-110 z-10 bg-gray-100 hover:bg-gray-200  dark:hover:bg-gray-600 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shadow-sm"
+											className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 transform hover:scale-110 z-10 bg-theme-surface text-theme-primary hover:text-[var(--mz-icon-selected)] border border-theme-primary shadow-sm"
 											title={`Remove ${clan.clan_name} from group`}
 										>
 											<MezonIcon icon={MzIcons16.mzClose} />
@@ -156,10 +158,10 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 									{expandedGroupDragAndDrop.draggingState.overItem === clan.id && (
 										<>
 											{expandedGroupDragAndDrop.draggingState.dropZone === 'top' && (
-												<div className="absolute -top-1 left-0 right-0 h-0.5 bg-blue-400 rounded-full" />
+												<div className="absolute -top-1 left-0 right-0 h-0.5 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full" />
 											)}
 											{expandedGroupDragAndDrop.draggingState.dropZone === 'bottom' && (
-												<div className="absolute -bottom-1 left-0 right-0 h-0.5 bg-blue-400 rounded-full" />
+												<div className="absolute -bottom-1 left-0 right-0 h-0.5 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full" />
 											)}
 										</>
 									)}
@@ -193,12 +195,12 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 
 	return (
 		<div
-			className={`relative h-[40px] flex items-center justify-center cursor-pointer ${isGroupIntent ? 'ring-2 ring-blue-400' : ''} ${className}`}
+			className={`relative h-[40px] flex items-center justify-center cursor-pointer ${isGroupIntent ? 'ring-2 ring-[var(--mz-orbit-on-rail,var(--mz-accent))]' : ''} ${className}`}
 			onMouseDown={onMouseDown}
 			onMouseEnter={onMouseEnter}
 			onClick={handleToggle}
 		>
-			<div className="w-[40px] h-[40px] rounded-lg relative overflow-hidden dark:bg-bgSecondary bg-bgLightMode hover:dark:bg-bgSecondary600 hover:bg-bgLightModeButton transition-all duration-200">
+			<div className="w-[40px] h-[40px] rounded-lg relative overflow-hidden bg-[var(--mz-rail-btn,var(--theme-base-color))] hover:brightness-110 transition-all duration-200">
 				{displayClans.length === 1 && displayClans[0] ? (
 					<div className="w-full h-full" title={displayClans[0]?.clan_name}>
 						{displayClans[0].logo ? (
@@ -209,7 +211,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 								draggable="false"
 							/>
 						) : (
-							<div className="w-full h-full rounded-lg flex justify-center items-center text-theme-primary text-[20px] bg-item-theme hover:[background:var(--bg-item-hover)]">
+							<div className="w-full h-full rounded-lg flex justify-center items-center text-[var(--mz-rail-ink,var(--text-theme-primary))] text-[20px] bg-[var(--mz-rail-btn,var(--bg-active-member-channel))]">
 								{(displayClans[0].clan_name || '').trim().charAt(0).toUpperCase()}
 							</div>
 						)}
@@ -228,7 +230,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 												draggable="false"
 											/>
 										) : (
-											<div className="w-full h-full flex justify-center items-center text-theme-primary text-[10px] bg-item-theme hover:[background:var(--bg-item-hover)]">
+											<div className="w-full h-full flex justify-center items-center text-[var(--mz-rail-ink,var(--text-theme-primary))] text-[10px] bg-[var(--mz-rail-btn,var(--bg-active-member-channel))]">
 												{(clan.clan_name || '').trim().charAt(0).toUpperCase()}
 											</div>
 										)}
@@ -250,7 +252,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 												draggable="false"
 											/>
 										) : (
-											<div className="w-full h-full flex justify-center items-center text-theme-primary text-[8px] bg-item-theme hover:[background:var(--bg-item-hover)]">
+											<div className="w-full h-full flex justify-center items-center text-[var(--mz-rail-ink,var(--text-theme-primary))] text-[8px] bg-[var(--mz-rail-btn,var(--bg-active-member-channel))]">
 												{(clan.clan_name || '').trim().charAt(0).toUpperCase()}
 											</div>
 										)}
@@ -259,24 +261,28 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 						)}
 					</div>
 				) : (
-					<div className="w-full h-full dark:bg-bgSecondary bg-bgLightMode rounded-lg flex justify-center items-center">
-						<MezonIcon icon={MzIcons20.mzFolder} className="text-[var(--mz-icon)]" />
+					<div className="w-full h-full bg-[var(--mz-rail-btn,var(--theme-base-color))] hover:brightness-110 rounded-lg flex justify-center items-center">
+						<MezonIcon icon={MzIcons20.mzFolder} className="text-[var(--mz-rail-ink,var(--text-theme-primary))]" />
 					</div>
 				)}
 			</div>
 
 			{totalBadgeCount > 0 && (
 				<div
-					className={`flex items-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] outline outline-[1px] outline-white ${
+					className={`flex items-center justify-center text-[12px] font-bold rounded-full border-2 border-[var(--mz-rail,var(--bg-primary))] absolute bottom-[-1px] right-[-2px] ${
 						totalBadgeCount >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 					}`}
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
 				>
 					{totalBadgeCount >= 100 ? '99+' : totalBadgeCount}
 				</div>
 			)}
 
 			{hasUnreadInGroup && totalBadgeCount === 0 && (
-				<div className="before:content-[''] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute before:top-3 before:left-[-14px] before:bg-white"></div>
+				<div className="before:content-[''] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute before:top-3 before:left-[-14px] before:bg-[var(--mz-orbit-on-rail,var(--mz-orbit,#f355ff))]"></div>
 			)}
 		</div>
 	);

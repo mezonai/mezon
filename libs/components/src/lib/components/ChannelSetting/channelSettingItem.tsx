@@ -155,12 +155,12 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 						getTabTranslation={getTabTranslation}
 					/>
 				)}
-				<hr className="border-t border-solid dark:border-borderDefault my-4" />
+				<hr className="border-t-theme-primary my-4" />
 				<button
 					className={`p-2 text-[16px] font-medium pl-2 ml-[-8px] w-[170px] text-left rounded-[5px] ${
 						channel.id === welcomeChannelId
-							? 'dark:text-gray-500 text-gray-400 cursor-not-allowed opacity-50'
-							: `dark:text-red-600 text-red-600 hover:bg-bgModifierHoverLight dark:hover:bg-bgModalLight ${selectedButton === 'Delete' ? 'dark:bg-[#232E3B] bg-bgLightModeButton  ' : ''}`
+							? 'text-theme-disabled cursor-not-allowed opacity-60'
+							: `text-[var(--mz-danger)] bg-item-hover ${selectedButton === 'Delete' ? 'bg-item-theme' : ''}`
 					}`}
 					onClick={() => {
 						if (channel.id !== welcomeChannelId) {

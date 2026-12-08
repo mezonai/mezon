@@ -182,7 +182,7 @@ const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
 								? 'userProfile:statusProfile.userProPlan.couponProcessing'
 								: 'userProfile:statusProfile.userProPlan.processing'
 						),
-						buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
+						buttonColor: 'btn-primary btn-primary-hover'
 					};
 				}}
 			/>
@@ -354,8 +354,8 @@ const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
 
 	return (
 		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink pt-[64px] pb-10 px-4 sbm:px-10 overflow-x-hidden ${
-				menuIsOpen ? 'min-w-[680px]' : ''
+			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 pt-[94px] pb-10 px-4 sbm:px-10 overflow-x-hidden ${
+				menuIsOpen ? 'lg:min-w-[640px]' : ''
 			} max-w-[920px] hide-scrollbar text-sm gap-4`}
 			data-testid="setting-appearance-root"
 		>

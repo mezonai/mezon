@@ -1553,7 +1553,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 									onClick={() => handlePasteFromContextMenu(asPlainText)}
 								>
 									<span>{label}</span>
-									<span className="text-xs text-theme-primary opacity-70">{shortcut}</span>
+									<span className="text-xs text-theme-muted">{shortcut}</span>
 								</button>
 							))}
 						</div>,

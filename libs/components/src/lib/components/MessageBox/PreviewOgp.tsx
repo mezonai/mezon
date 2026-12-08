@@ -190,18 +190,18 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 		if (isInviteLink) {
 			return (
 				<div className="px-3 pb-2 pt-2 bg-theme-input text-theme-primary relative animate-pulse">
-					<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
-						<div className="h-[72px] bg-bgLightTertiary dark:bg-bgTertiary"></div>
+					<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border-theme-primary bg-theme-surface">
+						<div className="h-[72px] bg-item-theme"></div>
 						<div className="px-4 pb-4 pt-10">
 							<div className="flex items-center gap-2">
-								<div className="h-7 bg-bgLightTertiary dark:bg-bgTertiary rounded w-32"></div>
+								<div className="h-7 bg-item-theme rounded w-32"></div>
 							</div>
 							<div className="mt-2 flex items-center gap-2">
-								<div className="h-4 bg-bgLightTertiary dark:bg-bgTertiary rounded w-24"></div>
+								<div className="h-4 bg-item-theme rounded w-24"></div>
 							</div>
-							<div className="mt-4 h-10 bg-bgLightTertiary dark:bg-bgTertiary rounded"></div>
+							<div className="mt-4 h-10 bg-item-theme rounded"></div>
 						</div>
-						<div className="absolute top-[40px] left-4 w-[72px] h-[72px] rounded-[22px] bg-bgLightTertiary dark:bg-bgTertiary border-4 dark:border-bgPrimary border-bgLightTertiary"></div>
+						<div className="absolute top-[40px] left-4 w-[72px] h-[72px] rounded-[22px] bg-item-theme border-4 border-[var(--mz-raised,var(--bg-surface))]"></div>
 					</div>
 				</div>
 			);
@@ -211,10 +211,10 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			<div className="space-y-4 animate-pulse pb-2 pt-2 flex bg-theme-input text-theme-primary h-20 items-center gap-2">
 				<div className="bg-item-theme rounded-lg border-theme-primary p-4 h-[84px] w-full">
 					<div className="flex items-center gap-4 h-full">
-						<div className="w-8 h-8 rounded-full bg-bgLightTertiary dark:bg-bgTertiary"></div>
+						<div className="w-8 h-8 rounded-full bg-theme-surface"></div>
 						<div className="flex-1 space-y-2">
-							<div className="h-4 bg-bgLightTertiary dark:bg-bgTertiary rounded w-3/4"></div>
-							<div className="h-3 bg-bgLightTertiary dark:bg-bgTertiary rounded w-1/2"></div>
+							<div className="h-4 bg-theme-surface rounded w-3/4"></div>
+							<div className="h-3 bg-theme-surface rounded w-1/2"></div>
 						</div>
 					</div>
 				</div>
@@ -232,7 +232,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	if (isInviteLink) {
 		return (
 			<div className="px-3 pb-2 pt-2 bg-theme-input text-theme-primary relative">
-				<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
+				<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border-theme-primary bg-theme-surface">
 					<div className="h-[72px] relative overflow-hidden" style={{ background: 'var(--bg-primary)' }}>
 						{data.banner ? (
 							<img
@@ -245,7 +245,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 							/>
 						) : null}
 					</div>
-					<div className="absolute top-[40px] left-4 w-[72px] h-[72px] rounded-[22px] overflow-hidden border-4 dark:border-bgPrimary border-bgLightTertiary bg-bgLightMode dark:bg-bgSecondary shadow-lg">
+					<div className="absolute top-[40px] left-4 w-[72px] h-[72px] rounded-[22px] overflow-hidden border-4 border-[var(--mz-raised,var(--bg-surface))] bg-theme-surface shadow-lg">
 						<div className="w-full h-full">
 							{data.image ? (
 								<img
@@ -258,33 +258,36 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 					</div>
 					<div className="px-4 pb-4 pt-10">
 						<div className="flex items-center gap-2 min-w-0">
-							<p className="text-textPrimaryLight dark:text-contentPrimary text-[29px] font-extrabold leading-none uppercase tracking-tight truncate">
+							<p className="text-theme-primary-active text-[29px] font-extrabold leading-none uppercase tracking-tight truncate">
 								{data.title}
 							</p>
 							{isCommunityEnabled ? (
-								<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-green-500 text-white">
+								<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-[var(--mz-on-danger)]">
 									<MezonIcon icon={MzIcons16.mzCheck} />
 								</span>
 							) : null}
 						</div>
-						<div className="mt-2 flex items-center gap-2 dark:text-textSecondary text-textSecondary800 text-sm">
+						<div className="mt-2 flex items-center gap-2 text-theme-primary text-sm">
 							<span className="inline-flex items-center gap-1">
-								<span className="w-2 h-2 rounded-full dark:bg-bgIconDark bg-bgIconLight" />
+								<span className="w-2 h-2 rounded-full bg-[var(--mz-muted)]" />
 								{memberLabel}
 							</span>
 						</div>
-						{joinPending ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
+						{joinPending ? <p className="mt-2 text-xs text-[var(--mz-accent-ink)]">{t('requestSentDesc')}</p> : null}
 						<button
 							onClick={handleJoinInvite}
 							disabled={joiningInvite || joinPending}
-							className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base transition-colors ${
-								joiningInvite || joinPending ? 'bg-gray-500 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500'
+							className={`mt-4 w-full h-10 rounded-lg font-semibold text-base transition-colors ${
+								joiningInvite || joinPending ? 'bg-item-theme text-theme-muted cursor-not-allowed' : 'btn-primary btn-primary-hover'
 							}`}
 						>
 							{joiningInvite ? t('joining') : joinPending ? t('requestSent') : t('join')}
 						</button>
 					</div>
-					<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={clearOgpData}>
+					<div
+						className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)]"
+						onClick={clearOgpData}
+					>
 						<MezonIcon icon={MzIcons20.mzClose} />
 					</div>
 				</div>
@@ -293,8 +296,11 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	}
 	return (
 		<div className="px-3 pb-2 pt-2 flex bg-theme-input text-theme-primary h-20 items-center gap-2 relative">
-			<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={clearOgpData}>
-				<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
+			<div
+				className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)]"
+				onClick={clearOgpData}
+			>
+				<MezonIcon icon={MzIcons20.mzClose} />
 			</div>
 			<div className="aspect-square rounded-md h-full flex items-center">
 				<img

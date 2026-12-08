@@ -17,6 +17,7 @@ import {
 	userChannelsActions,
 	usersClanActions
 } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
 import { DeleteAccountModal, InputField, MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { AvatarFrameId, ImageSourceObject, UserFrameEntry, UserFrameGroupKey } from '@mezon/utils';
@@ -107,7 +108,9 @@ const UserFrameTile = memo(({ frameId, frameValue, label, selected, disabled, av
 		onSelect(frameValue);
 	}, [onSelect, frameValue]);
 
-	const stateClasses = selected ? 'ring-2 ring-[var(--bg-button-primary,#5865f2)] bg-item-theme' : 'border-theme-primary';
+	const stateClasses = selected
+		? 'ring-2 ring-[var(--mz-accent-ink,var(--mz-accent,var(--button-theme-primary)))] bg-item-theme'
+		: 'border-theme-primary';
 	const interactionClasses = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer bg-item-theme-hover';
 	const layoutClasses = label ? 'flex-col gap-1.5' : '';
 
@@ -552,7 +555,7 @@ const SettingRightUser = ({
 							</div>
 							<div className="mt-[30px] w-full">
 								<textarea
-									className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${appearanceTheme === 'light' ? 'customScrollLightMode' : ''}`}
+									className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${ThemeManager.isLightTheme(appearanceTheme) ? 'customScrollLightMode' : ''}`}
 									onChange={(e) => {
 										onchangeAboutUser(e);
 									}}
@@ -563,7 +566,11 @@ const SettingRightUser = ({
 								></textarea>
 								<div className="w-full flex justify-end">
 									<span
-										className={`text-${editAboutUser.length > 128 ? '[#EF1515]' : '[#797878]'}`}
+										className={
+											editAboutUser.length > 128
+												? 'text-[var(--mz-danger,#fa6863)]'
+												: 'text-[var(--mz-muted,var(--text-muted))]'
+										}
 										data-e2e={generateE2eId('user_setting.profile.user_profile.text.about_me_length')}
 									>
 										{editAboutUser.length}/{128}
@@ -687,7 +694,8 @@ const SettingRightUser = ({
 				<div className="mt-8">
 					<div className="flex mt-[10px] gap-x-5">
 						<button
-							className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							type="button"
+							className="bg-[var(--mz-danger,#fa6863)] text-[var(--mz-on-danger,#131118)] hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
 						>
 							{tAccount('deleteAccount')}

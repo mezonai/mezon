@@ -100,7 +100,7 @@ function GuideBody() {
 								<div className="absolute top-0 -left-4 w-1 h-full">
 									<div className="flex  relative rounded-2xl w-1 h-full overflow-hidden">
 										<div
-											className="absolute w-1 h-full transition-transform duration-1000 bg-green-600 dark:bg-[#16A34A] rounded-2xl"
+											className="absolute w-1 h-full transition-transform duration-1000 bg-[var(--mz-online)] rounded-2xl"
 											style={{
 												height: `${answerPercent}%`,
 												transition: 'height 1s ease-out'
@@ -188,7 +188,7 @@ function GuideBody() {
 						</p>
 					)}
 				</div>
-				<div className="mt-8 flex flex-col gap-2 h-20 p-4 w-[300px] bg-item-theme text-base justify-between  rounded-lg shadow-sm ">
+				<div className="mt-8 flex flex-col gap-2 min-h-20 p-4 w-[300px] bg-item-theme border-theme-primary text-base justify-between rounded-lg shadow-sm">
 					<div className="font-bold ">{t('guide.about')}</div>
 					<div className=" text-xs">{t('guide.membersOnline')}</div>
 				</div>
@@ -224,7 +224,7 @@ const GuideItemMission = ({ mission, onClick, tick }: TypeItemMission) => {
 				<>
 					{tick && (
 						<div className={`w-6 aspect-square rounded-full flex items-center justify-center`}>
-							<MezonIcon icon={MzIcons24.mzCheck} className="text-[#40C174]" />
+							<MezonIcon icon={MzIcons24.mzCheck} className="text-[var(--mz-online)]" />
 						</div>
 					)}
 				</>
@@ -257,7 +257,7 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 		);
 	};
 	return (
-		<div className="w-full p-4 flex flex-col gap-2 bg-white dark:bg-transparent">
+		<div className="w-full p-4 flex flex-col gap-2 bg-theme-setting-nav border-theme-primary rounded-lg">
 			<p className="text-theme-primary-active font-semibold" data-e2e={generateE2eId('onboarding.clan_guide_page.question')}>
 				{question.title}
 			</p>
@@ -278,8 +278,8 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 								noNeedHover
 								className={`w-fit h-fit rounded-xl justify-center items-center px-4 py-2 border-2 cursor-pointer font-medium flex gap-2 transition-colors ${
 									isActive
-										? 'bg-item-theme text-theme-primary-active border-theme-primary'
-										: 'bg-white dark:bg-transparent text-theme-primary border-gray-200 dark:border-gray-700'
+										? 'bg-item-theme text-theme-primary-active border-color-primary'
+										: 'bg-theme-setting-primary text-theme-primary border-color-primary'
 								}`}
 							/>
 						);

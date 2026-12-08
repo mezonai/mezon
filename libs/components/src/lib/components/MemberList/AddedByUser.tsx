@@ -20,7 +20,7 @@ function AddedByUser({ groupId, userId }: MemberItemProps) {
 
 	if (!nameUserAdded) return;
 	return (
-		<p className={`text-theme-primary opacity-70 w-full text-[14px] line-clamp-1 break-all max-w-[176px] mt-1`} title={nameUserAdded}>
+		<p className="text-theme-muted w-full text-[14px] line-clamp-1 break-all max-w-[176px] mt-1" title={nameUserAdded}>
 			{t('addedBy', { name: nameUserAdded })}
 		</p>
 	);

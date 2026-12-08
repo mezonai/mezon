@@ -3,7 +3,7 @@
 	--bg-primary: linear-gradient(rgb(255 253 251 / 0.95), rgb(255 253 251 / 0.95)) fixed 0 0 / cover, linear-gradient(180deg, #f3b336, #ee8558) fixed 0 0 / cover;
 	--bg-secondary: linear-gradient(rgb(255 253 251 / 0.85), rgb(255 253 251 / 0.85)) fixed 0 0 / cover, linear-gradient(180deg, #f3b336, #ee8558) fixed 0 0 / cover;
 	--bg-outside-footer: linear-gradient(rgb(255 253 251 / 0.97), rgb(255 253 251 / 0.97)) fixed 0 0 / cover, linear-gradient(180deg, #f3b336, #ee8558) fixed 0 0 / cover;
-	--bg-footer: linear-gradient(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.9)) fixed 0 0 / cover, linear-gradient(154.19deg, hsl(326.809 30% 60%) 8.62%, hsl(27.5 32% 72%) 48.07%, hsl(50.286 34% 68%) 76.04%) fixed 0 0 / cover;
+	--bg-footer: linear-gradient(rgb(255 253 251 / 0.95), rgb(255 253 251 / 0.95)) fixed 0 0 / cover, linear-gradient(180deg, #f3b336, #ee8558) fixed 0 0 / cover;
 	--bg-ping-member: #ffffff;
 	--bg-tertiary: rgba(35, 24, 15, 0.07);
 	--bg-surface: #ffffff;
@@ -71,6 +71,7 @@
 	--border-highlight-react-theme: #5c0f97;
 	--bg-highlight-react-theme: rgba(92, 15, 151, 0.18);
 	--bg-modal-theme: #ffffff;
+	--bg-button-primary: #5c0f97;
 	--bg-button-primary-hover: #49007c;
 	--button-theme-primary: #5c0f97;
 	--border-color-avatar: #ffffff;
@@ -94,6 +95,7 @@
 	--border-color: rgba(35, 24, 15, 0.13);
 	--input-secondary: #ffffff;
 	--mz-rail: #ffe0c7;
+	--mz-rail-bg: linear-gradient(rgb(255 253 251 / 0.95), rgb(255 253 251 / 0.95)) fixed 0 0 / cover, linear-gradient(180deg, #f3b336, #ee8558) fixed 0 0 / cover;
 	--mz-side: #ffefe3;
 	--mz-chat: #fffbf8;
 	--mz-raised: #ffffff;
@@ -123,5 +125,9 @@
 	--mz-orbit-pill-bg: #c135b2;
 	--mz-on-orbit: #ffffff;
 	--mz-orbit-on-rail: #d222c1;
+	--mz-rail-ink: #23180f;
+	--mz-rail-muted: #635245;
+	--mz-rail-btn: rgba(20, 18, 30, 0.08);
 	--mz-focus-w: 2px;
+	--mz-shadow-card: 0 1px 2px rgba(28, 24, 37, 0.08), 0 8px 24px rgba(28, 24, 37, 0.12);
 }

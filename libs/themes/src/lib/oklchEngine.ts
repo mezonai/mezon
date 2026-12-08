@@ -216,18 +216,18 @@ export function adaptRoleColor(rawHex: string, surfaceHex: string, targetRatio =
 	if (wcagContrast(fg, bg) >= targetRatio) return rawHex;
 
 	const [L0, C0, h] = rgbToOklch(fg);
-	const bgDark = relativeLuminance(bg) < 0.22;
+	const bgDark = wcagContrast([1, 1, 1], bg) >= wcagContrast([0, 0, 0], bg);
 	const step = bgDark ? 0.025 : -0.025;
 	let L = L0;
 	let C = Math.min(C0, bgDark ? 0.16 : 0.15);
 
 	for (let i = 0; i < 42; i++) {
-		L = clamp(L + step, 0.12, 0.98);
+		L = clamp(L + step, 0.04, 1.0);
 		const cand = quantize(oklchToRgb(L, C, h));
 		if (wcagContrast(cand, bg) >= targetRatio) return rgbToHex(cand);
 		if (i > 22) C *= 0.92;
 	}
-	return bgDark ? '#f4f2fa' : '#1c1825';
+	return bgDark ? '#ffffff' : '#000000';
 }
 
 const SAFE_HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -585,8 +585,16 @@ export const ALLOWED_CUSTOM_CSS_VARS: ReadonlySet<string> = new Set([
 	'--bg-theme-pop',
 	'--border-highlight-react-theme',
 	'--bg-highlight-react-theme',
+	'--bg-button-primary',
+	'--bg-button-secondary',
 	'--bg-button-primary-hover',
 	'--button-theme-primary',
+	'--bg-count-page',
+	'--text-count-page',
+	'--bg-count-page-hover',
+	'--text-count-page-hover',
+	'--bg-count-page-active',
+	'--text-count-page-active',
 	'--border-color-avatar',
 	'--border-left-highlight',
 	'--text-separator-theme-primary',
@@ -790,9 +798,31 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 	const isLightCanvas = !chatIsDark;
 	const hoverAlpha = 0.07;
 	const hoverStrongAlpha = 0.12;
-	const activeAlpha = isLightCanvas ? 0.16 : 0.32;
+	let activeAlpha = isLightCanvas ? 0.16 : 0.32;
 	const mentionAlpha = isLightCanvas ? 0.12 : 0.16;
 	const everyoneAlpha = 0.16;
+
+	const pickWorstSurface = (samples: Rgb[], isDark: boolean): Rgb =>
+		samples.reduce((worst, cand) =>
+			isDark
+				? relativeLuminance(cand) > relativeLuminance(worst)
+					? cand
+					: worst
+				: relativeLuminance(cand) < relativeLuminance(worst)
+					? cand
+					: worst
+		);
+
+	const buildActiveBgSamples = (alpha: number): Rgb[] =>
+		mode === 'hc' ? [hexToRgb('#3a2a4a') as Rgb] : surfSamples.side.map((bg) => quantize(alphaOver(accentRgb, alpha, bg)));
+
+	let activeBgSamples = buildActiveBgSamples(activeAlpha);
+	if (autoFix && mode !== 'hc') {
+		while (activeAlpha > 0.14 && Math.min(...activeBgSamples.map((bg) => wcagContrast(text['t1'], bg))) < textMin) {
+			activeAlpha = Number(Math.max(0.14, activeAlpha - 0.02).toFixed(2));
+			activeBgSamples = buildActiveBgSamples(activeAlpha);
+		}
+	}
 
 	const lineCss = mode === 'hc' ? '#9a9aa6' : rgbaStr(text['t1'], 0.13);
 	const hoverCss = mode === 'hc' ? '#26262c' : rgbaStr(text['t1'], hoverAlpha);
@@ -803,13 +833,16 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 	const everyoneBgCss = rgbaStr(text['online'], everyoneAlpha);
 	const everyoneBgHoverCss = rgbaStr(text['online'], isLightCanvas ? 0.22 : 0.26);
 
-	const activeBgOnSide = mode === 'hc' ? (hexToRgb('#3a2a4a') as Rgb) : quantize(alphaOver(accentRgb, activeAlpha, base.side));
-	const mentionBgOnChat = quantize(alphaOver(orbitRgb, mentionAlpha, base.chat));
-	if (autoFix && wcagContrast(text['link'], mentionBgOnChat) < textMin) {
-		text['link'] = fitForegroundOnSurfaces(text['link'], [...surfSamples.chat, mentionBgOnChat], textMin, chatIsDark, 0.16);
+	const worstChatBg = pickWorstSurface(surfSamples.chat, chatIsDark);
+	const worstSideBg = pickWorstSurface(surfSamples.side, chatIsDark);
+	const worstActiveBg = pickWorstSurface(activeBgSamples, chatIsDark);
+	const mentionBgSamples = surfSamples.chat.map((bg) => quantize(alphaOver(orbitRgb, mentionAlpha, bg)));
+	const worstMentionBg = pickWorstSurface(mentionBgSamples, chatIsDark);
+	if (autoFix && Math.min(...mentionBgSamples.map((bg) => wcagContrast(text['link'], bg))) < textMin) {
+		text['link'] = fitForegroundOnSurfaces(text['link'], [...surfSamples.chat, ...mentionBgSamples], textMin, chatIsDark, 0.16);
 	}
 
-	const accentInkSurfaces = [...surfSamples.side, ...surfSamples.chat, ...surfSamples.raised, activeBgOnSide];
+	const accentInkSurfaces = [...surfSamples.side, ...surfSamples.chat, ...surfSamples.raised, ...activeBgSamples];
 	const accentInkRgb = fitForegroundOnSurfaces(accentRgb, accentInkSurfaces, textMin, chatIsDark, 0.16);
 
 	let onDangerRgb = wcagContrast(white, text['danger']) >= wcagContrast(darkInk, text['danger']) ? white : darkInk;
@@ -832,12 +865,12 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 	const iconRgb = solveBalancedIconColor(base.side, iconSelectedRgb, h, c);
 
 	const rawChecks = [
-		{ id: 't1/chat', labelKey: 'primaryText', fg: text['t1'], bg: base.chat, ratio: worstOver(text['t1'], ['chat']), min: t1Min },
-		{ id: 't2/chat', labelKey: 'secondaryText', fg: text['t2'], bg: base.chat, ratio: worstOver(text['t2'], ['chat']), min: textMin },
-		{ id: 'muted/chat', labelKey: 'mutedText', fg: text['muted'], bg: base.chat, ratio: worstOver(text['muted'], ['chat']), min: textMin },
-		{ id: 'author/chat', labelKey: 'authorName', fg: text['author'], bg: base.chat, ratio: worstOver(text['author'], ['chat']), min: textMin },
-		{ id: 'link/chat', labelKey: 'linkText', fg: text['link'], bg: base.chat, ratio: worstOver(text['link'], ['chat']), min: textMin },
-		{ id: 't1/side', labelKey: 'sidebarText', fg: text['t1'], bg: base.side, ratio: worstOver(text['t1'], ['side']), min: t1Min },
+		{ id: 't1/chat', labelKey: 'primaryText', fg: text['t1'], bg: worstChatBg, ratio: worstOver(text['t1'], ['chat']), min: t1Min },
+		{ id: 't2/chat', labelKey: 'secondaryText', fg: text['t2'], bg: worstChatBg, ratio: worstOver(text['t2'], ['chat']), min: textMin },
+		{ id: 'muted/chat', labelKey: 'mutedText', fg: text['muted'], bg: worstChatBg, ratio: worstOver(text['muted'], ['chat']), min: textMin },
+		{ id: 'author/chat', labelKey: 'authorName', fg: text['author'], bg: worstChatBg, ratio: worstOver(text['author'], ['chat']), min: textMin },
+		{ id: 'link/chat', labelKey: 'linkText', fg: text['link'], bg: worstChatBg, ratio: worstOver(text['link'], ['chat']), min: textMin },
+		{ id: 't1/side', labelKey: 'sidebarText', fg: text['t1'], bg: worstSideBg, ratio: worstOver(text['t1'], ['side']), min: t1Min },
 		{ id: 't1/rail', labelKey: 'clanRail', fg: railInkRgb, bg: base.rail, ratio: wcagContrast(railInkRgb, base.rail), min: textMin },
 		{ id: 't1/raised', labelKey: 'raisedCard', fg: text['t1'], bg: base.raised, ratio: worstOver(text['t1'], ['raised']), min: t1Min },
 		{
@@ -872,13 +905,20 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 			ratio: wcagContrast(onOrbitRgb, orbitPillBgRgb),
 			min: buttonMin
 		},
-		{ id: 't1/active', labelKey: 'activeRow', fg: text['t1'], bg: activeBgOnSide, ratio: wcagContrast(text['t1'], activeBgOnSide), min: textMin },
+		{
+			id: 't1/active',
+			labelKey: 'activeRow',
+			fg: text['t1'],
+			bg: worstActiveBg,
+			ratio: Math.min(...activeBgSamples.map((bg) => wcagContrast(text['t1'], bg))),
+			min: textMin
+		},
 		{
 			id: 'link/mention',
 			labelKey: 'mentionChip',
 			fg: text['link'],
-			bg: mentionBgOnChat,
-			ratio: wcagContrast(text['link'], mentionBgOnChat),
+			bg: worstMentionBg,
+			ratio: Math.min(...mentionBgSamples.map((bg) => wcagContrast(text['link'], bg))),
 			min: textMin
 		},
 		{
@@ -1099,8 +1139,16 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 		'--bg-theme-pop': tokens.raised,
 		'--border-highlight-react-theme': tokens.accent,
 		'--bg-highlight-react-theme': tokens.active,
+		'--bg-button-primary': tokens.accent,
+		'--bg-button-secondary': tokens.hover,
 		'--bg-button-primary-hover': tokens.accent_hover,
 		'--button-theme-primary': tokens.accent,
+		'--bg-count-page': tokens.raised,
+		'--text-count-page': tokens.t1,
+		'--bg-count-page-hover': tokens.active,
+		'--text-count-page-hover': tokens.t1,
+		'--bg-count-page-active': tokens.accent,
+		'--text-count-page-active': tokens.on_accent,
 		'--border-color-avatar': tokens.raised,
 		'--border-left-highlight': tokens.orbit,
 		'--text-separator-theme-primary': tokens.line,
@@ -1116,7 +1164,9 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 		mode,
 		isLight: isLightCanvas,
 		railIsDark,
-		mentionBgHex: rgbToHex(mentionBgOnChat),
+		worstChatHex: rgbToHex(worstChatBg),
+		worstSideHex: rgbToHex(worstSideBg),
+		mentionBgHex: rgbToHex(worstMentionBg),
 		tokens,
 		cssVars,
 		chatAlpha,
@@ -1146,8 +1196,8 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			name: 'Purple Haze',
 			baseMode: 'dark',
 			seed: { surfaceHue: 292, surfaceChroma: 0.045, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
-			backdrop: { enabled: true, angle: 154, stops: ['#0eb4be', '#4b0cdf', '#a208a6'], intensity: 32 },
-			surfaceOverrides: {},
+			backdrop: { enabled: true, angle: 154, stops: ['#0eb4be', '#4b0cdf', '#a208a6', '#9952ff', '#208adf'], intensity: 32 },
+			surfaceOverrides: { rail: '#0c061e', side: '#130e25', chat: '#1a152c', raised: '#26203b' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1163,7 +1213,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'dark',
 			seed: { surfaceHue: 300, surfaceChroma: 0.016, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
 			backdrop: { enabled: false, angle: 154, stops: ['#4b0cdf', '#a208a6'], intensity: 25 },
-			surfaceOverrides: {},
+			surfaceOverrides: { rail: '#0c0912', side: '#141119', chat: '#1a1820', raised: '#26232d' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1179,7 +1229,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'light',
 			seed: { surfaceHue: 300, surfaceChroma: 0.016, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
 			backdrop: { enabled: false, angle: 154, stops: ['#e0c3fc', '#fbc2eb'], intensity: 25 },
-			surfaceOverrides: {},
+			surfaceOverrides: { rail: '#e8e4f1', side: '#f3f1fa', chat: '#fcfbff', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1195,7 +1245,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'light',
 			seed: { surfaceHue: 350, surfaceChroma: 0.03, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
 			backdrop: { enabled: true, angle: 154, stops: ['#9f4175', '#c49064', '#a6953d'], intensity: 40 },
-			surfaceOverrides: {},
+			surfaceOverrides: { rail: '#ffdbea', side: '#ffedf4', chat: '#fffafc', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1211,7 +1261,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'light',
 			seed: { surfaceHue: 60, surfaceChroma: 0.03, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
 			backdrop: { enabled: true, angle: 180, stops: ['#f3b336', '#ee8558'], intensity: 40 },
-			surfaceOverrides: {},
+			surfaceOverrides: { rail: '#ffe0c7', side: '#ffefe3', chat: '#fffbf8', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1227,7 +1277,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'dark',
 			seed: { surfaceHue: 282, surfaceChroma: 0.05, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
 			backdrop: { enabled: true, angle: 48, stops: ['#5348ca', '#140730'], intensity: 32 },
-			surfaceOverrides: {},
+			surfaceOverrides: { rail: '#090621', side: '#100f28', chat: '#161630', raised: '#21213f' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1242,8 +1292,8 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			name: 'Red Dark',
 			baseMode: 'dark',
 			seed: { surfaceHue: 20, surfaceChroma: 0.036, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
-			backdrop: { enabled: true, angle: 154, stops: ['#4c1218', '#1f080a'], intensity: 28 },
-			surfaceOverrides: {},
+			backdrop: { enabled: true, angle: 65, stops: ['#950909', '#000000'], intensity: 32 },
+			surfaceOverrides: { rail: '#1a0304', side: '#220a0b', chat: '#291112', raised: '#381c1c' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1258,8 +1308,8 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			name: 'Berrynade',
 			baseMode: 'dark',
 			seed: { surfaceHue: 350, surfaceChroma: 0.044, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
-			backdrop: { enabled: true, angle: 161, stops: ['#af1a6c', '#c26b20', '#e7a525'], intensity: 34 },
-			surfaceOverrides: {},
+			backdrop: { enabled: true, angle: 161, stops: ['#af1a6c', '#c26b20', '#e7a525'], intensity: 32 },
+			surfaceOverrides: { rail: '#18030c', side: '#200a14', chat: '#28111a', raised: '#361c26' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1274,8 +1324,8 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			name: 'Sunset',
 			baseMode: 'dark',
 			seed: { surfaceHue: 332, surfaceChroma: 0.044, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
-			backdrop: { enabled: true, angle: 142, stops: ['#48288c', '#db7f4b'], intensity: 34 },
-			surfaceOverrides: {},
+			backdrop: { enabled: true, angle: 142, stops: ['#48288c', '#db7f4b'], intensity: 32 },
+			surfaceOverrides: { rail: '#150414', side: '#1c0c1b', chat: '#241222', raised: '#311d2f' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1355,7 +1405,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			baseMode: 'light',
 			seed: { surfaceHue: 295, surfaceChroma: 0.02, accentHex: '#7d24cc', orbitHex: '#db2ec9', railTone: 'accent' },
 			backdrop: { enabled: false, angle: 145, stops: ['#f3eafb', '#ffe6fb'], intensity: 20 },
-			surfaceOverrides: { rail: '#5c0f97' },
+			surfaceOverrides: { rail: '#5c0f97', side: '#f2effe', chat: '#fcfbff', raised: '#ffffff' },
 			chrome: { radius: 'soft', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	}

@@ -44,11 +44,16 @@ const SettingRightClan: React.FC<SettingUserClanProfileEditProps> = ({ clanId })
 				options={clans.map((clan) => ({ value: clan.id, label: clan.clan_name }))}
 				onChange={(option: any) => setSelectedClanId(option.value)}
 				styles={{
-					control: (provided: any) => ({
+					control: (provided: any, state: any) => ({
 						...provided,
 						backgroundColor: 'var(--bg-input-secondary)',
+						borderColor: state.isFocused ? 'var(--focus-input, var(--mz-orbit))' : 'var(--border-primary)',
+						boxShadow: 'none',
 						borderRadius: '8px',
-						color: 'red'
+						color: 'var(--text-secondary)',
+						'&:hover': {
+							borderColor: state.isFocused ? 'var(--focus-input, var(--mz-orbit))' : 'var(--border-primary)'
+						}
 					}),
 					menu: (provided: any) => ({
 						...provided,
@@ -69,11 +74,19 @@ const SettingRightClan: React.FC<SettingUserClanProfileEditProps> = ({ clanId })
 					}),
 					multiValueRemove: (provided: any) => ({
 						...provided,
-						color: 'red',
+						color: 'var(--mz-danger, #fa6863)',
 						':hover': {
 							backgroundColor: 'var(--bg-tertiary)',
 							color: 'var(--text-secondary)'
 						}
+					}),
+					indicatorSeparator: (provided: any) => ({
+						...provided,
+						backgroundColor: 'var(--border-primary)'
+					}),
+					dropdownIndicator: (provided: any) => ({
+						...provided,
+						color: 'var(--mz-icon, var(--text-theme-primary))'
 					}),
 					input: (provided: any) => ({
 						...provided,

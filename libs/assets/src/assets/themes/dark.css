@@ -72,6 +72,8 @@
 	--bg-theme-pop: #26232d;
 	--border-highlight-react-theme: #882bda;
 	--bg-highlight-react-theme: rgba(136, 43, 218, 0.34);
+	--bg-button-primary: #882bda;
+	--bg-button-secondary: rgba(241, 239, 245, 0.07);
 	--bg-button-primary-hover: #7704c5;
 	--button-theme-primary: #882bda;
 	--border-color-avatar: #26232d;
@@ -95,6 +97,7 @@
 	--border-color: rgba(241, 239, 245, 0.13);
 	--input-secondary: #26232d;
 	--mz-rail: #0c0912;
+	--mz-rail-bg: #0c0912;
 	--mz-side: #141119;
 	--mz-chat: #1a1820;
 	--mz-raised: #26232d;
@@ -119,10 +122,14 @@
 	--mz-mention-bg-hover: rgba(243, 85, 255, 0.26);
 	--mz-everyone-bg: rgba(88, 205, 120, 0.16);
 	--mz-everyone-bg-hover: rgba(88, 205, 120, 0.26);
-	--mz-accent-ink: #a678e3;
+	--mz-accent-ink: #b488ed;
 	--mz-on-danger: #131118;
 	--mz-orbit-pill-bg: #f355ff;
 	--mz-on-orbit: #131118;
 	--mz-orbit-on-rail: #f355ff;
+	--mz-rail-ink: #f4f2fa;
+	--mz-rail-muted: #b6b0c7;
+	--mz-rail-btn: rgba(255, 255, 255, 0.11);
 	--mz-focus-w: 2px;
+	--mz-shadow-card: none;
 }

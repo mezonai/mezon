@@ -15,13 +15,14 @@ import {
 	useAppSelector,
 	usersClanActions
 } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { HighlightMatchBold, MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity } from '@mezon/utils';
 import { DEFAULT_ROLE_COLOR, EPermission, EVERYONE_ROLE_TITLE, createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
 import { format } from 'date-fns';
 import Tooltip from 'rc-tooltip';
 import type { MouseEvent } from 'react';
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -158,6 +159,9 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 		openUserProfile();
 	};
 
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const displayNameColor = adaptRoleColor(userRolesClan.sortedRoles[0]?.color || DEFAULT_ROLE_COLOR, surface.chatHex, surface.targetContrast);
+
 	const memberSinceLabel = useMemo(() => {
 		if (!clanJoinTime) return '';
 		const d = new Date(clanJoinTime);
@@ -195,7 +199,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 						<div className="flex items-center min-w-0">
 							<p
 								className="text-base font-normal truncate"
-								style={{ color: userRolesClan.sortedRoles[0]?.color || DEFAULT_ROLE_COLOR }}
+								style={{ color: displayNameColor }}
 								data-e2e={generateE2eId('clan_page.member_list.user_info.display_name')}
 							>
 								{HighlightMatchBold(displayName, searchQuery)}
@@ -231,10 +235,10 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								roleIcon={userRolesClan.sortedRoles[0].role_icon || ''}
 							/>
 							{userRolesClan.length > 1 && (
-								<span className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-opacity-50 hoverIconBlackImportant ml-1 shrink-0">
+								<span className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-item-theme border-theme-primary text-theme-primary-active ml-1 shrink-0">
 									<Tooltip
 										overlay={
-											<div className="rounded p-1 flex flex-col items-start">
+											<div className="rounded p-1 flex flex-col items-start bg-theme-pop border-theme-primary text-theme-primary shadow-md">
 												{userRolesClan.sortedRoles.slice(1).map((userRole) => (
 													<div className="my-0.5" key={userRole.id}>
 														<RoleNameCard
@@ -274,9 +278,10 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 							placement="left-start"
 							overlayClassName="z-50"
 						>
-							<span
+							<button
+								type="button"
 								title={t('addRole')}
-								className="inline-flex justify-center gap-x-1 w-6 aspect-square items-center rounded bg-item-theme hoverIconBlackImportant ml-1 text-base shrink-0"
+								className="inline-flex justify-center gap-x-1 w-6 aspect-square items-center rounded border-theme-primary bg-item-theme bg-item-hover text-theme-primary-active ml-1 text-base shrink-0 cursor-pointer"
 								data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.button')}
 								onClick={(e) => {
 									e.stopPropagation();
@@ -284,7 +289,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								}}
 							>
 								+
-							</span>
+							</button>
 						</Tooltip>
 					)}
 				</span>
@@ -310,6 +315,8 @@ const ListOptionRole = ({
 	const maxPermissionLevel = useSelector(selectUserMaxPermissionLevel);
 	const [isClanOwner] = usePermissionChecker([EPermission.clanOwner]);
 	const currentClanId = useSelector(selectCurrentClanId);
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const roleDotTargetContrast = surface.isHighContrast ? 4.5 : 3.0;
 
 	const updateRoleUsersList = (role: RolesClanEntity, action: 'add' | 'remove') => {
 		const updatedRoleUsers =
@@ -378,7 +385,9 @@ const ListOptionRole = ({
 				>
 					<div
 						className="text-transparent size-3 rounded-full"
-						style={{ backgroundColor: rolesClanEntity[key].color || DEFAULT_ROLE_COLOR }}
+						style={{
+							backgroundColor: adaptRoleColor(rolesClanEntity[key].color || DEFAULT_ROLE_COLOR, surface.sideHex, roleDotTargetContrast)
+						}}
 					/>
 					<span
 						className="text-xs font-medium px-1 truncate flex-1 text-theme-primary leading-[15px]"
@@ -412,6 +421,6 @@ const ListOptionRole = ({
 		}
 	}
 
-	return roleElements.length ? roleElements : <span className="text-gray-500">{t('noRolesAvailable')}</span>;
+	return roleElements.length ? roleElements : <span className="text-theme-primary px-2 py-1 text-xs">{t('noRolesAvailable')}</span>;
 };
 export default memo(TableMemberItem);

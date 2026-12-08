@@ -220,7 +220,7 @@ MessageBox.Skeleton = () => {
 				<div className="grow self-stretch justify-start items-center gap-2 flex">
 					<div
 						contentEditable
-						className="grow text-sm placeholder-[#AEAEAE] h-fit border-none focus:border-none outline-none bg-transparent overflow-y-auto resize-none text-theme-primary"
+						className="grow text-sm placeholder:text-[var(--text-muted)] h-fit border-none focus:border-none outline-none bg-transparent overflow-y-auto resize-none text-theme-primary"
 					/>
 				</div>
 				<div className="flex flex-row h-full items-center gap-1 mr-2 w-12 rounded-r-lg">

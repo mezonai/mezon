@@ -94,7 +94,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			) : (
 				option?.clan_name && (
 					<div
-						className={`w-[40px] h-[40px] ${frameId ? 'rounded-full' : 'rounded-xl'} flex justify-center items-center text-theme-primary text-[20px] clan bg-item-theme hover:[background:var(--bg-item-hover)]`}
+						className={`w-[40px] h-[40px] ${frameId ? 'rounded-full' : 'rounded-xl'} flex justify-center items-center text-[var(--mz-rail-ink,var(--text-theme-primary))] text-[20px] clan bg-[var(--mz-rail-btn,var(--bg-active-member-channel))] hover:bg-[var(--mz-accent,var(--bg-item-hover))] hover:text-[var(--mz-on-accent,var(--text-secondary))]`}
 						data-e2e={generateE2eId('clan_page.side_bar.clan_item.name')}
 					>
 						{(option.clan_name || '').trim().charAt(0).toUpperCase()}

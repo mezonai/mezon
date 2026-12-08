@@ -19,7 +19,7 @@ const BOTTOM_FLOAT_RESERVE = 32;
 const TOP_FLOAT_RESERVE = 4;
 
 const PILL_CLASS =
-	'pointer-events-auto !my-0 uppercase !text-[8px] !leading-tight !px-3 !py-1 !opacity-100 ' +
+	'pointer-events-auto !my-0 uppercase !text-[8px] !leading-tight !px-3 !py-1 !opacity-100 !bg-[var(--mz-danger,#DA373C)] !text-[var(--mz-on-danger,#ffffff)] ' +
 	'shadow-[0_1px_0_rgba(255,255,255,0.22)_inset,0_2px_4px_rgba(0,0,0,0.28),0_10px_22px_rgba(0,0,0,0.42)] ' +
 	'ring-1 ring-black/25 transition-[transform,box-shadow,filter] duration-200 ease-out ' +
 	'hover:-translate-y-0.5 hover:brightness-105 ' +

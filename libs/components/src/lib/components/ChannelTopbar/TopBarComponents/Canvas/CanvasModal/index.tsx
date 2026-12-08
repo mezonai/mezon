@@ -7,7 +7,6 @@ import {
 	selectCurrentChannelCreatorId,
 	selectCurrentChannelParentId,
 	selectCurrentClanId,
-	selectTheme,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -39,7 +38,6 @@ const CanvasModal = ({ onClose, rootRef }: CanvasProps) => {
 	const parentId = useAppSelector(selectCurrentChannelParentId);
 	const creatorChannelId = useAppSelector(selectCurrentChannelCreatorId);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const appearanceTheme = useSelector(selectTheme);
 	const [keywordSearch, setKeywordSearch] = useState('');
 	const [selectedCanvasId, setSelectedCanvasId] = useState<string | null>(currentCanvasId || null);
 	const [confirmModalProps, setConfirmModalProps] = useState<{
@@ -156,9 +154,7 @@ const CanvasModal = ({ onClose, rootRef }: CanvasProps) => {
 						</button>
 					</div>
 				</div>
-				<div
-					className={`flex flex-col gap-2 py-2 px-[16px] flex-1 overflow-y-auto ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'}`}
-				>
+				<div className="flex flex-col gap-2 py-2 px-[16px] flex-1 overflow-y-auto thread-scroll">
 					{filteredCanvases?.map((canvas) => {
 						return (
 							<GroupCanvas

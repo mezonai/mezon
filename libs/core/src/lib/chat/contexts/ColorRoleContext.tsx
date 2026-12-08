@@ -19,23 +19,36 @@ export const useColorRole = () => {
 	return context;
 };
 
+export function adaptRoleColorForSurfaces(rawHex: string, surfaces: string[], targetContrast: number): string {
+	let color = rawHex;
+	for (let pass = 0; pass < 2; pass++) {
+		for (const bg of surfaces) {
+			if (bg) {
+				color = adaptRoleColor(color, bg, targetContrast);
+			}
+		}
+	}
+	return color;
+}
+
 export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 	const rolesClan = useSelector(selectAllRolesClan);
 	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
 
 	const adaptedDefaultColor = useMemo(
-		() => adaptRoleColor(DEFAULT_ROLE_COLOR, surface.chatHex, surface.targetContrast),
-		[surface.chatHex, surface.targetContrast]
+		() => adaptRoleColorForSurfaces(DEFAULT_ROLE_COLOR, [surface.chatHex, surface.sideHex, surface.mentionBgHex], surface.targetContrast),
+		[surface.chatHex, surface.sideHex, surface.mentionBgHex, surface.targetContrast]
 	);
 
 	const userColorMap = useMemo(() => {
 		const map = new Map<string, { color: string; icon: string; max_level_permission: number }>();
+		const surfaces = [surface.chatHex, surface.sideHex, surface.mentionBgHex];
 
 		rolesClan.forEach((role) => {
 			if (!role?.id) return;
 			const roleLevel = role.max_level_permission ?? 0;
 			const rawColor = role.color || DEFAULT_ROLE_COLOR;
-			const roleColor = adaptRoleColor(rawColor, surface.chatHex, surface.targetContrast);
+			const roleColor = adaptRoleColorForSurfaces(rawColor, surfaces, surface.targetContrast);
 			const roleIcon = role?.role_icon || '';
 
 			role?.role_user_list?.role_users?.forEach((user) => {
@@ -58,7 +71,7 @@ export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 		});
 
 		return map;
-	}, [rolesClan, surface.chatHex, surface.targetContrast]);
+	}, [rolesClan, surface.chatHex, surface.sideHex, surface.mentionBgHex, surface.targetContrast]);
 
 	const contextValue = useMemo(
 		() => ({

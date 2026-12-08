@@ -70,14 +70,14 @@ export const BaseMemberProfile = ({
 	const resolvedFrameId = userFrameId(isPro, frame, frameUserId);
 
 	return (
-		<div className={`relative group w-full ${isOffline ? 'opacity-50' : ''}`}>
+		<div className="relative group w-full">
 			<div
 				onContextMenu={handleContextMenu}
 				onClick={onClick}
 				className="cursor-pointer flex items-center gap-[9px] relative"
 				data-e2e={generateE2eId('clan_page.secondary_side_bar.member')}
 			>
-				<div className="relative">
+				<div className={`relative ${isOffline ? 'opacity-60' : ''}`}>
 					<ProAvatarFrame isPro={Boolean(resolvedFrameId)} userId="" frameId={resolvedFrameId}>
 						<AvatarImage
 							alt={username}
@@ -101,9 +101,9 @@ export const BaseMemberProfile = ({
 				</div>
 
 				<div className="flex flex-col font-medium min-w-0 flex-1">
-					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} isOffline={isOffline} />
 					<p
-						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[150px] ${typeof userStatus === 'string' ? 'opacity-60' : ''}`}
+						className={`text-xs text-left line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[150px] ${typeof userStatus === 'string' ? 'text-theme-muted' : 'text-theme-primary'}`}
 						data-e2e={generateE2eId('clan_page.secondary_side_bar.member.user_status')}
 					>
 						{userStatus}
@@ -114,14 +114,26 @@ export const BaseMemberProfile = ({
 	);
 };
 
-export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; userId: string; isOwner: boolean; isPro: boolean }) {
+export function ClanUserName({
+	name,
+	userId,
+	isOwner,
+	isPro,
+	isOffline = false
+}: {
+	name: string;
+	userId: string;
+	isOwner: boolean;
+	isPro: boolean;
+	isOffline?: boolean;
+}) {
 	const userRolesClan = useColorsRoleById(userId || '');
 
 	return (
 		<div className="flex items-center text-start gap-1 min-w-0">
 			<span
-				style={{ color: userRolesClan.highestPermissionRoleColor }}
-				className="one-line text-start "
+				style={isOffline ? undefined : { color: userRolesClan.highestPermissionRoleColor }}
+				className={`one-line text-start ${isOffline ? 'text-theme-muted' : ''}`}
 				data-e2e={generateE2eId('chat.direct_message.chat_item.username')}
 			>
 				{name}
@@ -130,7 +142,7 @@ export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; u
 
 			{isOwner && (
 				<button className="w-[14px] text-center h-[14px] pt-[4px]" data-e2e={generateE2eId('icon.owner')}>
-					<MezonIcon icon={MzIcons16.mzOwner} className="text-[#F0B132]" />
+					<MezonIcon icon={MzIcons16.mzOwner} className="text-[var(--mz-idle,#F0B132)]" />
 				</button>
 			)}
 		</div>

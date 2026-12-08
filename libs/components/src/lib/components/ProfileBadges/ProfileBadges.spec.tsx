@@ -96,6 +96,13 @@ describe('ProNameBadge', () => {
 		const pill = spans.find((span) => span.props['aria-label'] === 'badges.mezonPro');
 		expect(pill).toBeDefined();
 		expect(String(pill?.props.className)).toContain('h-[14px]');
+		expect(pill?.props.style).toEqual(
+			expect.objectContaining({
+				backgroundColor: '#6d28d9',
+				backgroundImage: 'linear-gradient(135deg, #6d28d9, #be185d)',
+				color: '#ffffff'
+			})
+		);
 		expect(pill?.children).toEqual(['PRO']);
 		renderer.unmount();
 	});

@@ -47,8 +47,9 @@ button.bg-button-add-friend {
 	background: var(--bg-button-add-friend);
 }
 
-.bg-button-primary {
-	background: var(--bg-button-primary);
+.bg-button-primary,
+button.bg-button-primary {
+	background: var(--bg-button-primary, var(--button-theme-primary));
 }
 
 .bg-button-hover:hover:not(:disabled) {
@@ -87,16 +88,13 @@ button.bg-theme-input {
 	border-bottom-color: var(--border-primary);
 }
 
-.bg-button-secondary {
-	background: var(--bg-button-secondary);
+.bg-button-secondary,
+button.bg-button-secondary {
+	background: var(--bg-button-secondary, var(--bg-tertiary));
 }
 
 .bg-theme-input-primary {
 	background: var(--bg-primary);
-}
-
-.theme-base-color {
-	background: var(--theme-base-color);
 }
 
 .bg-item-hover:hover {
@@ -138,7 +136,7 @@ button.bg-theme-input {
 .bg-add-clan-hover:hover,
 .bg-add-clan-hover:active p {
 	background: var(--bg-button-add-friend);
-	color: #ffffff;
+	color: var(--mz-on-accent, #ffffff);
 }
 
 .bg-theme-hover {
@@ -214,7 +212,7 @@ button.bg-theme-input {
 }
 
 .border-b-theme-primary {
-	box-shadow: inset 0 -0.5px 0 var(--border-color-primary);
+	box-shadow: inset 0 -1px 0 var(--border-color-primary);
 }
 
 .no-divider-last:last-child {
@@ -315,12 +313,30 @@ button.bg-theme-input {
 
 /* placeholder */
 .bg-input-theme input::placeholder,
+.bg-input-theme textarea::placeholder,
 .bg-theme-input-primary input::placeholder,
+.bg-theme-input-primary textarea::placeholder,
 .bg-theme-input input::placeholder,
+.bg-theme-input textarea::placeholder,
+.bg-input-secondary input::placeholder,
+.bg-input-secondary textarea::placeholder,
+.bg-theme-surface input::placeholder,
+.bg-theme-surface textarea::placeholder,
+.bg-item-theme input::placeholder,
+.bg-item-theme textarea::placeholder,
 input.bg-input-theme::placeholder,
+textarea.bg-input-theme::placeholder,
 input.bg-theme-input::placeholder,
-input.bg-theme-input-primary::placeholder {
-	color: var(--text-theme-primary);
+textarea.bg-theme-input::placeholder,
+input.bg-theme-input-primary::placeholder,
+textarea.bg-theme-input-primary::placeholder,
+input.bg-input-secondary::placeholder,
+textarea.bg-input-secondary::placeholder,
+input.bg-theme-surface::placeholder,
+textarea.bg-theme-surface::placeholder,
+input.bg-item-theme::placeholder,
+textarea.bg-item-theme::placeholder {
+	color: var(--text-muted);
 }
 
 /* outline */
@@ -333,7 +349,7 @@ input.bg-theme-input-primary::placeholder {
 .custom-contexify-menu {
 	--contexify-menu-bgColor: var(--bg-theme-contexify);
 	--contexify-item-color: var(--text-theme-primary);
-	--contexify-activeItem-color: red;
+	--contexify-activeItem-color: var(--text-secondary);
 	--contexify-activeItem-bgColor: var(--bg-item-hover);
 	--contexify-rightSlot-color: var(--text-secondary);
 	--contexify-activeRightSlot-color: var(--text-secondary);
@@ -342,13 +358,13 @@ input.bg-theme-input-primary::placeholder {
 }
 
 .border-r-t-l-theme-primary {
-	border-top-left-radius: var(--border-r-t-l-theme-primary);
-	border-top-right-radius: var(--border-r-t-l-theme-primary);
+	border-top-left-radius: var(--mz-radius-card, 8px);
+	border-top-right-radius: var(--mz-radius-card, 8px);
 }
 
 .border-r-b-l-theme-primary {
-	border-bottom-left-radius: var(--border-r-b-l-theme-primary);
-	border-bottom-right-radius: var(--border-r-b-l-theme-primary);
+	border-bottom-left-radius: var(--mz-radius-card, 8px);
+	border-bottom-right-radius: var(--mz-radius-card, 8px);
 }
 
 .border-r-theme-primary {
@@ -456,6 +472,10 @@ button.btn-primary {
 	outline-offset: 2px;
 }
 
+#menu :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+	outline-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
+}
+
 .mz-orbit-active-ring {
 	position: relative;
 }
@@ -476,6 +496,7 @@ button.btn-primary {
 #menu > div > div > .bg-theme-primary {
 	background: var(--mz-rail-bg, var(--bg-primary));
 	color: var(--mz-rail-ink, var(--text-theme-primary));
+	--mz-icon: var(--mz-rail-ink, var(--text-theme-primary));
 }
 
 #menu .theme-base-color {
@@ -485,4 +506,15 @@ button.btn-primary {
 
 #menu .theme-base-color svg {
 	color: var(--mz-rail-ink, var(--mz-icon));
+}
+
+#menu .theme-base-color.bg-add-clan-hover:hover,
+#menu .theme-base-color.bg-add-clan-hover:active {
+	background: var(--bg-button-add-friend);
+	color: var(--mz-on-accent, #ffffff);
+}
+
+#menu .theme-base-color.bg-add-clan-hover:hover svg,
+#menu .theme-base-color.bg-add-clan-hover:active svg {
+	color: var(--mz-on-accent, #ffffff);
 }

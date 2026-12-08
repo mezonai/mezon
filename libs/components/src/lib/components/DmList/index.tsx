@@ -36,10 +36,10 @@ function DirectMessageList() {
 	return (
 		<>
 			<div className="mt-5 px-2 py-1">
-				<div className="w-full flex flex-row items-center">
+				<div className="relative w-full flex flex-row items-center">
 					<FriendsButton navigateToFriend={dmSort.length === 0} />
 					{quantityPendingRequest > 0 ? (
-						<div className="absolute w-[16px] h-[16px] rounded-full bg-colorDanger text-[#fff] font-bold flex items-center justify-center right-[25px]">
+						<div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--mz-danger)] text-[var(--mz-on-danger)] font-bold flex items-center justify-center">
 							<div className="text-[9px] leading-[9px]">{quantityPendingRequest}</div>
 						</div>
 					) : null}
@@ -47,7 +47,7 @@ function DirectMessageList() {
 
 				{pinnedDMs.length > 0 && (
 					<>
-						<div className="text-xs font-semibold tracking-wide left-sp text-theme-primary mt-6 flex flex-row items-center w-content justify-between px-2 pb-0 h-5 cursor-default text-theme-primary-hover">
+						<div className="text-xs font-semibold tracking-wide text-theme-primary mt-6 flex flex-row items-center w-full justify-between px-2 pb-0 h-5 cursor-default text-theme-primary-hover">
 							<p>{t('pinned', 'PINNED')}</p>
 						</div>
 						<div
@@ -59,7 +59,7 @@ function DirectMessageList() {
 					</>
 				)}
 
-				<div className="text-xs font-semibold tracking-wide left-sp text-theme-primary mt-2 flex flex-row items-center w-full justify-between px-2 pb-0 h-5 cursor-default text-theme-primary-hover group/mzi">
+				<div className="text-xs font-semibold tracking-wide text-theme-primary mt-2 flex flex-row items-center w-full justify-between px-2 pb-0 h-5 cursor-default text-theme-primary-hover group/mzi">
 					<p>{t('directMessages')}</p>
 					<CreateMessageGroupModal />
 				</div>
@@ -75,34 +75,30 @@ function DirectMessageList() {
 const CreateMessageGroupModal = memo(
 	() => {
 		const { t } = useTranslation('directMessage');
-		const buttonPlusRef = useRef<HTMLDivElement | null>(null);
+		const buttonPlusRef = useRef<HTMLButtonElement>(null);
 
 		const [openCreateMessageGroup, closeCreateMessageGroup] = useModal(
 			() => (
 				<div className="fixed inset-0 flex items-center justify-center z-50">
-					<div className="absolute inset-0 bg-black bg-opacity-80" />
-					<CreateMessageGroup
-						onClose={closeCreateMessageGroup}
-						isOpen={true}
-						rootRef={buttonPlusRef}
-						classNames="relative" // Remove absolute positioning
-					/>
+					<div className="absolute inset-0 bg-modal-overlay" />
+					<CreateMessageGroup onClose={closeCreateMessageGroup} isOpen={true} rootRef={buttonPlusRef} classNames="relative" />
 				</div>
 			),
 			[]
 		);
 
 		return (
-			<div
+			<button
+				type="button"
 				ref={buttonPlusRef}
 				onClick={openCreateMessageGroup}
-				className="mz-hover relative cursor-pointer flex flex-row justify-end ml-0 bg-item-theme-hover rounded-full whitespace-nowrap"
+				title={t('createDM')}
+				aria-label={t('createDM')}
+				className="mz-hover relative cursor-pointer flex items-center justify-center p-1 ml-0 bg-item-hover rounded-full whitespace-nowrap"
 				data-e2e={generateE2eId('chat.direct_message.button.button_plus')}
 			>
-				<span title={t('createDM')}>
-					<MezonIcon icon={MzIcons16.mzPlus} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-				</span>
-			</div>
+				<MezonIcon icon={MzIcons16.mzPlus} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			</button>
 		);
 	},
 	() => true
@@ -124,12 +120,20 @@ const FriendsButton = memo(({ navigateToFriend }: { navigateToFriend: boolean })
 		navigate('/chat/direct/friends');
 	};
 
+	const isFriendsActive = pathname.includes('friends');
+
 	return (
 		<button
-			className={`py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center ${pathname.includes('friends') ? 'text-theme-secondary bg-button-secondary' : 'text-theme-primary'}`}
+			type="button"
+			className={`group/mzi py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center transition-colors ${isFriendsActive ? 'text-theme-secondary bg-button-secondary [background:var(--bg-button-secondary)]' : 'text-theme-primary bg-item-hover'}`}
 			onClick={handleOpenFriendList}
 		>
-			<MezonIcon icon={MzIcons20.mzFriends} className="text-[var(--mz-icon)]" />
+			<MezonIcon
+				icon={MzIcons20.mzFriends}
+				className={
+					isFriendsActive ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]'
+				}
+			/>
 			{t('friends')}
 		</button>
 	);

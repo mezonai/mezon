@@ -81,9 +81,9 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 	useEscapeKeyClose(modalRef, onClose);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 dark:text-white text-black">
+		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 text-theme-primary">
 			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<div className="bg-theme-setting-primary relative z-10  p-6 rounded-[5px] text-center">
+			<div className="bg-theme-setting-primary border-theme-primary relative z-10  p-6 rounded-[5px] text-center">
 				<h2 className="text-theme-primary-active text-[30px] font-semibold mb-4">
 					{isThread ? t('confirm.deleteThread.title') : t('confirm.deleteChannel.title')}
 				</h2>
@@ -96,14 +96,14 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 					<button
 						color="gray"
 						onClick={onClose}
-						className="px-4 py-2 mr-5 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 focus:outline-none focus:ring focus:border-blue-300"
+						className="px-4 py-2 mr-5 border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover rounded"
 					>
 						{t('confirm.cancel')}
 					</button>
 					<button
 						color="blue"
 						onClick={() => handleDeleteChannel(channelId)}
-						className="px-4 py-2 bg-colorDanger dark:bg-colorDanger text-white rounded hover:bg-blue-500 focus:outline-none focus:ring focus:border-blue-300"
+						className="px-4 py-2 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded hover:opacity-90"
 					>
 						{isThread ? t('confirm.deleteThread.confirmText') : t('confirm.deleteChannel.confirmText')}
 					</button>

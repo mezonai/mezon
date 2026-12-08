@@ -26,7 +26,7 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 	const urlImg = userProfile?.user?.avatar_url;
 	const checkUrl = urlImg === undefined || urlImg === '';
 	const isLoadingUpdatePassword = useSelector(selectRegisteringStatus);
-	const [color, setColor] = useState<string>('#323232');
+	const [color, setColor] = useState<string>('');
 
 	const qrCodeProfile = useMemo(() => {
 		const qrData = {
@@ -95,11 +95,11 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 	}, []);
 	return (
 		<div
-			className={`overflow-y-auto flex flex-col  flex-1 shrink  pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen === true ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-sm`}
+			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen === true ? 'lg:min-w-[640px]' : ''} max-w-[740px] 2xl:max-w-[900px] hide-scrollbar text-sm`}
 		>
 			<h1 className="text-xl font-semibold tracking-wider text-theme-primary-active  mb-8">{t('myAccount')}</h1>
-			<div className="w-full rounded-lg bg-theme-setting-nav">
-				<div style={{ backgroundColor: color }} className="h-[100px]  "></div>
+			<div className="w-full rounded-lg overflow-hidden border-theme-primary bg-theme-setting-nav">
+				<div style={{ background: color || 'var(--mz-accent, var(--button-theme-primary))' }} className="h-[100px]"></div>
 				<div className="flex justify-between relative -top-5 px-4 flex-col sbm:flex-row sbm:items-center">
 					<div className="flex items-center gap-x-4" data-e2e={generateE2eId(`user_setting.account.info`)}>
 						<UserAvatarFrame userId={userProfile?.user?.id}>
@@ -118,31 +118,38 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 						</div>
 					</div>
 					<div className="flex gap-2">
-						<div onClick={openQR} className=" flex items-center justify-center p-2 bg-white mt-8 h-fit rounded-md cursor-pointer">
-							<MezonIcon icon={MzIcons24.mzQr} className="text-black" />
-						</div>
-						<div
-							className="mt-8 btn-primary btn-primary-hover  h-fit px-4 py-2 rounded-lg cursor-pointer  w-fit text-center"
+						<button
+							type="button"
+							onClick={openQR}
+							aria-label={t('qrProfile.title', { defaultValue: 'QR Code' })}
+							className="flex items-center justify-center p-2 mt-8 h-fit rounded-lg cursor-pointer border-theme-primary bg-theme-input bg-secondary-button-hover text-theme-primary-active transition-colors"
+						>
+							<MezonIcon icon={MzIcons24.mzQr} className="text-[var(--mz-icon-selected,var(--text-secondary))]" />
+						</button>
+						<button
+							type="button"
+							className="mt-8 btn-primary btn-primary-hover h-fit px-4 py-2 rounded-lg cursor-pointer w-fit text-center"
 							onClick={handleClick}
 							data-e2e={generateE2eId(`user_setting.account.edit_profile`)}
 						>
 							{t('editUserProfile')}
-						</div>
+						</button>
 					</div>
 				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
+				<div className="rounded-md bg-theme-setting-primary border-theme-primary shadow m-4 p-4">
 					<div className="flex justify-between items-center mb-4">
 						<div>
 							<h4 className="uppercase font-bold text-xs  mb-1">{t('displayName')}</h4>
 							<p>{userProfile?.user?.display_name || t('noDisplayName')}</p>
 						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
+						<button
+							type="button"
+							className="h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
 							onClick={handleClick}
 							data-e2e={generateE2eId(`user_setting.account.edit_display_name`)}
 						>
 							{t('edit')}
-						</div>
+						</button>
 					</div>
 					<div className="flex justify-between items-center">
 						<div>
@@ -151,51 +158,54 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 						</div>
 					</div>
 				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
+				<div className="rounded-md bg-theme-setting-primary border-theme-primary shadow m-4 p-4">
 					<div className="flex justify-between items-center">
 						<div>
 							<h4 className="uppercase font-bold text-xs mb-1">{t('email')}</h4>
 							<p>{userProfile?.email ? `***************@${userProfile.email.split('@')[1] || ''}` : t('email')}</p>
 						</div>
 						{!userProfile?.email ? (
-							<div
-								className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
+							<button
+								type="button"
+								className="h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
 								onClick={handleOpenSetEmail}
 								data-e2e={generateE2eId(`user_setting.account.set_email`)}
 							>
 								{t('setEmail')}
-							</div>
+							</button>
 						) : null}
 					</div>
 				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
+				<div className="rounded-md bg-theme-setting-primary border-theme-primary shadow m-4 p-4">
 					<div className="flex justify-between items-center">
 						<div>
 							<h4 className="uppercase font-bold text-xs mb-1">{t('password')}</h4>
 							<p>{userProfile?.password_setted ? '*********' : t('password')}</p>
 						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
+						<button
+							type="button"
+							className="h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
 							onClick={handleOpenSetPassword}
 							data-e2e={generateE2eId(`user_setting.account.set_password`)}
 						>
 							{t('setPassword')}
-						</div>
+						</button>
 					</div>
 				</div>
 
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
+				<div className="rounded-md bg-theme-setting-primary border-theme-primary shadow m-4 p-4">
 					<div className="flex justify-between items-center">
 						<div>
 							<h4 className="uppercase font-bold text-xs mb-1">{t('phoneNumber')}</h4>
 							<p>{userProfile?.user?.phone_number ? `********${userProfile?.user?.phone_number.slice(-4)}` : t('phoneNumber')}</p>
 						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
+						<button
+							type="button"
+							className="h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
 							onClick={openSetPhoneModal}
 						>
 							{t('setPhoneNumber')}
-						</div>
+						</button>
 					</div>
 				</div>
 			</div>

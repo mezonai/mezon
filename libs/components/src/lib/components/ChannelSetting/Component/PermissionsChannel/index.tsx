@@ -200,7 +200,7 @@ const PermissionsChannelContent = (props: PermissionsChannelProps) => {
 	return (
 		<>
 			<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-1/2 lg:pt-[94px] sbm:pb-7 px-[10px] sbm:px-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar relative">
-				<div className="dark:text-white text-[15px] text-black">
+				<div className="text-theme-primary text-[15px]">
 					<HeaderModal name={categoryName} />
 					<div className="rounded-md overflow-hidden mt-4">
 						<div
@@ -238,7 +238,7 @@ const PermissionsChannelContent = (props: PermissionsChannelProps) => {
 										{t('channelPermission.addMemberAndRoles')}
 									</button>
 								</div>
-								<hr className="border-t border-solid dark:border-borderDefault border-bgModifierHoverLight" />
+								<hr className="border-t-theme-primary" />
 								<div className="py-4">
 									<p className="uppercase font-bold text-xs pb-4 text-theme-primary">{t('channelPermission.roles')}</p>
 									<div data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.role_list')}>
@@ -249,7 +249,7 @@ const PermissionsChannelContent = (props: PermissionsChannelProps) => {
 										/>
 									</div>
 								</div>
-								<hr className="border-t border-solid dark:border-borderDefault border-bgModifierHoverLight" />
+								<hr className="border-t-theme-primary" />
 								<ListMemberPermission
 									channel={channel}
 									selectedUserIds={selectedUserIds}
@@ -278,7 +278,7 @@ const PermissionsChannelContent = (props: PermissionsChannelProps) => {
 						)}
 					{channel.channel_private === 1 && channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE && (
 						<>
-							<hr className="border-t border-solid dark:border-gray-700 border-bgModifierHoverLight mt-10 mb-[30px]" />
+							<hr className="border-t-theme-primary mt-10 mb-[30px]" />
 							<PermissionManage
 								channelId={channel.id}
 								channelPrivate={channel.channel_private === 1}
@@ -327,7 +327,7 @@ const HeaderModal = memo((props: HeaderModalProps) => {
 			<h3 className="mb-4 font-semibold text-xl text-theme-primary-active ">{t('channelPermission.header.title')}</h3>
 			<p className="mb-3 text-theme-primary">{t('channelPermission.header.description')}</p>
 			<div className="flex mt-4 p-4">
-				<MezonIcon icon={MzIcons20.mzSync} className="mr-2 shrink-0 text-[#F0B033]" />
+				<MezonIcon icon={MzIcons20.mzSync} className="mr-2 shrink-0 text-[var(--mz-idle)]" />
 				<p className="text-theme-primary">{t('channelPermission.header.syncedWithCategory')} </p>
 				<p className="font-bold pl-1 text-theme-primary"> {name}</p>
 			</div>

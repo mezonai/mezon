@@ -23,7 +23,7 @@ function GuideMain() {
 	const clanOwner = useAppSelector((state) => selectMemberClanByUserId(state, currentClanCreatorId as string));
 	return (
 		<div className="w-full h-full overflow-x-hidden p-8 overflow-y-scroll text-theme-primary scrollbar-hide flex flex-col items-center">
-			<div className="flex flex-col w-[104%]">
+			<div className="flex flex-col w-full">
 				<div
 					className={`h-36 w-full object-cover ${currentClanBanner ? '' : 'bg-private-theme'} rounded-xl flex items-center justify-center`}
 				>
@@ -38,7 +38,7 @@ function GuideMain() {
 			</div>
 			<div className="flex flex-col w-full relative justify-end pt-2">
 				<div
-					className={`absolute -top-12 h-28 w-28 rounded-3xl object-cover shadow-sm ${currentClanLogo ? '' : 'bg-zinc-950'} flex items-center justify-center`}
+					className={`absolute -top-12 h-28 w-28 rounded-3xl object-cover shadow-sm ${currentClanLogo ? '' : 'bg-theme-setting-nav border-theme-primary text-theme-primary-active'} flex items-center justify-center`}
 				>
 					{currentClanLogo ? (
 						<img
@@ -61,7 +61,7 @@ function GuideMain() {
 						<button
 							type="button"
 							onClick={() => dispatch(clansActions.toggleInvitePeople({ status: true }))}
-							className="w-24 h-9 py-[2px] flex items-center justify-center rounded-lg border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
+							className="w-24 h-9 py-[2px] flex items-center justify-center rounded-lg border-theme-primary bg-theme-input text-theme-primary-active text-theme-primary-hover bg-secondary-button-hover"
 						>
 							{t('guide.invite')}
 						</button>

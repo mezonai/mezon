@@ -50,8 +50,7 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 	const menuStyle = {
 		position: 'fixed' as const,
 		top: coords.distanceToBottom < 200 ? coords.mouseY - 200 : coords.mouseY,
-		left: coords.mouseX,
-		boxShadow: 'rgba(0, 0, 0, 0.25) 0px 14px 28px, rgba(0, 0, 0, 0.22) 0px 10px 10px'
+		left: coords.mouseX
 	};
 
 	const { toDmGroupPageFromFriendPage, navigate } = useAppNavigation();
@@ -74,16 +73,29 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 	);
 
 	return (
-		<div ref={menuRef} className="bg-theme-contexify p-2 w-[150px] text-[14px] font-medium absolute z-50" style={menuStyle}>
+		<div
+			ref={menuRef}
+			className="bg-theme-contexify border-theme-primary rounded-lg [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-2 w-[150px] text-[14px] font-medium z-50"
+			style={menuStyle}
+		>
 			<div className="flex flex-col gap-1">
-				<button className="text-theme-primary bg-item-hover p-2 rounded-[5px] w-full flex" onClick={() => handleCallFriend(true)}>
+				<button
+					type="button"
+					className="text-theme-primary text-theme-primary-hover bg-item-hover p-2 rounded-[5px] w-full flex text-left transition-colors"
+					onClick={() => handleCallFriend(true)}
+				>
 					{t('friendMenu.startVideoCall')}
 				</button>
-				<button className="text-theme-primary bg-item-hover p-2 rounded-[5px] w-full flex" onClick={() => handleCallFriend(false)}>
+				<button
+					type="button"
+					className="text-theme-primary text-theme-primary-hover bg-item-hover p-2 rounded-[5px] w-full flex text-left transition-colors"
+					onClick={() => handleCallFriend(false)}
+				>
 					{t('friendMenu.startVoiceCall')}
 				</button>
 				<button
-					className="hover:bg-[#f67e882a] p-2 rounded-[5px] w-full text-colorDanger flex"
+					type="button"
+					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] flex text-left transition-colors"
 					onClick={() => {
 						onDeleteFriend(friend);
 						onClose();
@@ -92,7 +104,8 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 					{t('friendMenu.removeFriend')}
 				</button>
 				<button
-					className="hover:bg-[#f67e882a] p-2 rounded-[5px] w-full text-colorDanger flex"
+					type="button"
+					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] flex text-left transition-colors"
 					onClick={() => {
 						onBlockFriend(friend?.user?.username as string, friend?.user?.id as string);
 						onClose();
@@ -250,7 +263,7 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 						displayName={
 							<>
 								{friend?.user?.display_name || friend?.user?.username}{' '}
-								<span className="group-hover:inline-block hidden text-theme-primary-hover">{friend?.user?.username}</span>
+								<span className="group-hover:inline-block hidden text-theme-muted">{friend?.user?.username}</span>
 							</>
 						}
 						status={userStatus?.status}
@@ -261,13 +274,18 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 				<div className="flex-shrink-0 w-auto min-w-fit" onClick={(e) => e.stopPropagation()}>
 					{friend?.state === EStateFriend.FRIEND && (
 						<div className="flex gap-3 items-center">
-							<button onClick={handleNavigateDM} className=" bg-button-secondary rounded-full p-2 group/mzi text-theme-primary-hover">
+							<button
+								type="button"
+								onClick={handleNavigateDM}
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover border-theme-primary rounded-full p-2 group/mzi text-theme-primary-hover transition-colors"
+							>
 								<MezonIcon icon={MzIcons20.mzChat} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 							</button>
 							<button
+								type="button"
 								title={t('friendMenu.more')}
 								onClick={handleMenuClick}
-								className="bg-button-secondary rounded-full p-2 group/mzi text-theme-primary-hover"
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover border-theme-primary rounded-full p-2 group/mzi text-theme-primary-hover transition-colors"
 							>
 								<MezonIcon
 									icon={MzIcons20.mzMoreVertical}
@@ -279,8 +297,9 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 					{friend?.state === EStateFriend.OTHER_PENDING && (
 						<div className="flex gap-3 items-center">
 							<button
+								type="button"
 								title={t('friendMenu.cancel')}
-								className="  bg-button-secondary  rounded-full w-8 h-8 flex items-center justify-center"
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover border-theme-primary text-theme-primary text-theme-primary-hover rounded-full w-8 h-8 flex items-center justify-center transition-colors"
 								onClick={() => handleDeleteFriend(friend)}
 								data-e2e={generateE2eId('friend_page.button.cancel_friend_request')}
 							>
@@ -291,8 +310,9 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 					{friend?.state === EStateFriend.MY_PENDING && (
 						<div className="flex gap-3 items-center">
 							<button
+								type="button"
 								title={t('friendMenu.accept')}
-								className=" bg-button-secondary  text-theme-primary rounded-full w-8 h-8 flex items-center justify-center"
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover border-theme-primary text-theme-primary text-theme-primary-hover rounded-full w-8 h-8 flex items-center justify-center transition-colors"
 								onClick={() =>
 									handleAcceptFriend(
 										friend?.user?.username as string,
@@ -306,8 +326,9 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 								✓
 							</button>
 							<button
+								type="button"
 								title={t('friendMenu.reject')}
-								className=" bg-button-secondary  text-theme-primary rounded-full w-8 h-8 flex items-center justify-center"
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover border-theme-primary text-theme-primary text-theme-primary-hover rounded-full w-8 h-8 flex items-center justify-center transition-colors"
 								onClick={() => handleDeleteFriend(friend)}
 								data-e2e={generateE2eId('friend_page.button.reject_friend_request')}
 							>
@@ -318,7 +339,8 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 					{friend?.state === EStateFriend.BLOCK && (
 						<div className="flex gap-3 items-center">
 							<button
-								className="bg-bgTertiary text-contentSecondary rounded-[6px] text-[14px] p-2 flex items-center justify-center hover:bg-bgPrimary"
+								type="button"
+								className="bg-button-secondary [background:var(--bg-button-secondary)] bg-secondary-button-hover text-theme-primary-active border-theme-primary rounded-[6px] text-[14px] px-3 py-1.5 font-medium flex items-center justify-center transition-colors"
 								onClick={() => handleUnblockFriend(friend?.user?.username as string, friend?.user?.id as string)}
 							>
 								{t('friendMenu.unblock')}

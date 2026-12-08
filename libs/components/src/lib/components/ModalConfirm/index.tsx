@@ -50,7 +50,7 @@ const ModalConfirm = ({
 	buttonName,
 	modalName,
 	handleConfirm,
-	buttonColor = 'bg-red-600 hover:bg-red-700',
+	buttonColor,
 	message,
 	customModalName,
 	customTitle = '',
@@ -63,6 +63,9 @@ const ModalConfirm = ({
 	const defaultTitle = title || t('modalConfirm.defaultTitle');
 	const defaultButtonName = buttonName || t('modalConfirm.defaultButtonName');
 	const defaultMessage = message || t('modalConfirm.defaultMessage');
+	const confirmButtonClass = buttonColor
+		? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-white'}`
+		: 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90';
 	useEffect(() => {
 		if (disableEnterKey) return;
 
@@ -83,7 +86,7 @@ const ModalConfirm = ({
 
 	return (
 		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50" onClick={handleCancel}>
-			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-black opacity-80'}`} />
+			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-modal-overlay'}`} />
 			<div
 				className={`relative z-10 w-[440px] max-w-full px-4 md:px-0 ${variant === 'premium' ? 'sm:w-[480px]' : ''}`}
 				onClick={(e) => e.stopPropagation()}
@@ -126,8 +129,12 @@ const ModalConfirm = ({
 						</div>
 					</div>
 				) : (
-					<>
-						<div className="bg-theme-setting-primary rounded-t-md px-[16px] pt-[16px]">
+					<div
+						role="dialog"
+						aria-modal="true"
+						className="overflow-hidden rounded-md border border-theme-primary [box-shadow:var(--mz-shadow-card)]"
+					>
+						<div className="bg-theme-setting-primary px-[16px] pt-[16px]">
 							<div className="break-words pb-[16px] text-[20px] font-semibold text-theme-primary-active">
 								<span className="mr-1 capitalize">{defaultTitle}</span>
 								{customModalName ? customModalName : modalName}
@@ -136,23 +143,25 @@ const ModalConfirm = ({
 								{customTitle !== '' ? <span>{customTitle}</span> : <span>{defaultMessage && ` ${defaultMessage}`}</span>}
 							</div>
 						</div>
-						<div className="flex items-center justify-end gap-4 rounded-b-md bg-theme-setting-nav p-[16px] text-[14px] font-medium">
-							<div
+						<div className="flex items-center justify-end gap-4 bg-theme-setting-nav p-[16px] text-[14px] font-medium">
+							<button
+								type="button"
 								onClick={handleCancel}
-								className="cursor-pointer rounded-lg px-4 text-theme-primary text-theme-primary-hover hover:underline"
+								className="cursor-pointer rounded-lg px-4 py-[8px] text-theme-primary text-theme-primary-hover hover:underline"
 								data-e2e={generateE2eId('modal.confirm_modal.button.cancel')}
 							>
 								{t('cancel')}
-							</div>
-							<div
-								className={`${buttonColor} cursor-pointer rounded-lg px-[25px] py-[8px] text-white`}
+							</button>
+							<button
+								type="button"
+								className={`${confirmButtonClass} cursor-pointer rounded-lg px-[25px] py-[8px]`}
 								onClick={handleConfirm}
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>
 								{defaultButtonName}
-							</div>
+							</button>
 						</div>
-					</>
+					</div>
 				)}
 			</div>
 		</div>

@@ -21,7 +21,7 @@ function NavLinkComponent({ active, hasFrame = false, children }: NavLinkProps) 
 						className={`${
 							active
 								? 'scale-y-100 h-7 bg-[var(--mz-orbit-on-rail,var(--mz-orbit,#f355ff))]'
-								: 'h-5 scale-y-0 opacity-0 group-hover:scale-y-100 group-hover:opacity-100 bg-control-nav'
+								: 'h-5 scale-y-0 opacity-0 group-hover:scale-y-100 group-hover:opacity-100 bg-[var(--mz-rail-ink,var(--text-theme-primary))]'
 						} rounded-xl w-1 transition-all duration-200 ease-out transform origin-center`}
 					></div>
 				</div>

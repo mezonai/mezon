@@ -98,13 +98,13 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 		>
 			<div className="flex items-center">{thumbnailAttachment}</div>
 			{attachmentData.filename === EFailAttachment.FAIL_ATTACHMENT ? (
-				<div className="text-red-500">{t('fileItem.attachmentFailed')}</div>
+				<div className="text-[var(--mz-danger)]">{t('fileItem.attachmentFailed')}</div>
 			) : (
 				hideTheInformationFile && (
 					<>
 						<div className="cursor-pointer">
 							<p
-								className="text-blue-500 hover:underline w-fit one-line"
+								className="text-[var(--mz-link)] hover:underline w-fit one-line"
 								data-e2e={generateE2eId('chat.channel_message.header.button.file.item.file_name')}
 							>
 								{attachmentData?.filename ?? 'File'}

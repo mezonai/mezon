@@ -13,8 +13,17 @@ const TestThemeBlock = () => {
 	const avatarUrl = userProfile?.user?.avatar_url;
 	const imgproxyUrl = createImgproxyUrl(userProfile?.user?.avatar_url || '', { width: 100, height: 100, resizeType: 'fill-down' });
 	const displayName = userProfile?.user?.display_name || userProfile?.user?.username || 'Mezon User';
-	const adaptedAuthorColor = adaptRoleColor('#a855f7', surface.chatHex, surface.targetContrast);
-	const adaptedMentionAuthor = adaptRoleColor('#f59e0b', surface.mentionBgHex, surface.targetContrast);
+	const targetContrast = Math.max(surface.targetContrast, 4.7);
+	const adaptPreviewColor = (rawHex: string): string => {
+		let color = rawHex;
+		for (let i = 0; i < 2; i++) {
+			color = adaptRoleColor(color, surface.chatHex, targetContrast);
+			color = adaptRoleColor(color, surface.mentionBgHex, targetContrast);
+		}
+		return color;
+	};
+	const adaptedAuthorColor = adaptPreviewColor('#a855f7');
+	const adaptedMentionAuthor = adaptPreviewColor('#f59e0b');
 
 	const realTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 

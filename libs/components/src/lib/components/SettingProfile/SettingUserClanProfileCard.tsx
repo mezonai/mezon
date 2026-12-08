@@ -23,7 +23,7 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 	const checkUrl = profiles.urlImage === undefined || profiles.urlImage === '';
 	const userStatusProfile = useSelector(selectAccountCustomStatus);
 	const isPro = useSelector(selectAccountProPlan);
-	const [color, setColor] = useState<string>('#323232');
+	const [color, setColor] = useState<string>('');
 	const userStatus = useMemberStatus(userProfile?.user?.id || '');
 
 	useEffect(() => {
@@ -46,7 +46,10 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 				</div>
 			)}
 
-			<div style={{ backgroundColor: color }} className="h-[105px] rounded-tr-[10px] rounded-tl-[10px] "></div>
+			<div
+				style={{ background: color || 'var(--mz-accent, var(--button-theme-primary))' }}
+				className="h-[105px] rounded-tr-[10px] rounded-tl-[10px]"
+			></div>
 			<AvatarProfile
 				avatar={profiles.urlImage || userProfile?.user?.avatar_url || ''}
 				username={userProfile?.user?.username}

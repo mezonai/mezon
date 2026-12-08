@@ -201,7 +201,7 @@ const RowVirtualizerDynamic = memo(
 			const calculateHeight = () => {
 				const clanFooterEle = document.getElementById('clan-footer');
 				const clanFooterHeight = clanFooterEle?.clientHeight || 0;
-				const mdBottomMargin = window.innerWidth >= 768 ? 16 : 0;
+				const mdBottomMargin = window.innerWidth >= 480 ? 16 : 0;
 				const totalHeight = clanTopbarEle + clanFooterHeight + mdBottomMargin - 3;
 				const outsideHeight = totalHeight;
 
@@ -326,7 +326,7 @@ const RowVirtualizerDynamic = memo(
 					return;
 				const currentEl = document.getElementById(id);
 				const previousEl = document.getElementById(dragItemIndex.current!.idElement);
-				if (currentEl) currentEl.style.borderBottom = '3px solid #22c55e';
+				if (currentEl) currentEl.style.borderBottom = '3px solid var(--mz-accent, #22c55e)';
 				if (previousEl) previousEl.style.borderBottom = 'none';
 				dragItemIndex.current = {
 					idElement: id,
@@ -515,8 +515,8 @@ const RowVirtualizerDynamic = memo(
 													onClick={() => setIsDragModeEnabled(!isDragModeEnabled)}
 													className={`flex items-center justify-center w-5 h-5 rounded-md transition-all ${
 														isDragModeEnabled
-															? 'text-green-500 bg-green-500/10 hover:bg-green-500/20'
-															: 'text-[var(--text-theme-primary)] hover:bg-black/5 dark:hover:bg-white/5'
+															? 'text-[var(--mz-accent-ink,var(--mz-accent))] bg-[var(--mz-active,var(--bg-active-button))]'
+															: 'text-theme-primary bg-item-hover'
 													}`}
 													title={isDragModeEnabled ? t('dragMode.disable') : t('dragMode.enable')}
 													data-e2e={generateE2eId('clan_page.channel_list.button.drag_channel')}
@@ -613,26 +613,29 @@ export default ChannelListMem;
 const ChannelListSkeleton = memo(() => {
 	return (
 		<div className="px-2 py-1 space-y-3">
-			<div className="h-[136px] dark:bg-skeleton-dark bg-skeleton-white rounded-md" />
+			<div className="h-[136px] bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded-md" />
 
 			<div className="space-y-2 p-2">
-				<div className="h-4 dark:bg-skeleton-dark bg-skeleton-white rounded w-20" />
+				<div className="h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded w-20" />
 			</div>
 
 			{Array.from({ length: 3 }).map((_, categoryIndex) => (
 				<div key={`category-${categoryIndex}`} className="space-y-2">
 					<div className="flex items-center justify-between px-2">
 						<div className="flex items-center space-x-2">
-							<div className="w-3 h-3 dark:bg-skeleton-dark bg-skeleton-white rounded" />
-							<div className="h-3 dark:bg-skeleton-dark bg-skeleton-white rounded w-24" />
+							<div className="w-3 h-3 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded" />
+							<div className="h-3 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded w-24" />
 						</div>
 					</div>
 
 					{Array.from({ length: 4 }).map((_, channelIndex) => (
 						<div key={`channel-${categoryIndex}-${channelIndex}`} className="flex items-center space-x-3 px-6 py-1">
-							<div className="w-4 h-4 dark:bg-skeleton-dark bg-skeleton-white rounded" />
-							<div className="h-4 dark:bg-skeleton-dark bg-skeleton-white rounded" style={{ width: `${60 + Math.random() * 40}%` }} />
-							<div className="w-5 h-4 dark:bg-skeleton-dark bg-skeleton-white rounded" />
+							<div className="w-4 h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded" />
+							<div
+								className="h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded"
+								style={{ width: `${60 + Math.random() * 40}%` }}
+							/>
+							<div className="w-5 h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded" />
 						</div>
 					))}
 				</div>
@@ -640,8 +643,11 @@ const ChannelListSkeleton = memo(() => {
 
 			{Array.from({ length: 2 }).map((_, index) => (
 				<div key={`single-channel-${index}`} className="flex items-center space-x-3 px-2 py-1">
-					<div className="w-4 h-4 dark:bg-skeleton-dark bg-skeleton-white rounded" />
-					<div className="h-4 dark:bg-skeleton-dark bg-skeleton-white rounded" style={{ width: `${50 + Math.random() * 30}%` }} />
+					<div className="w-4 h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded" />
+					<div
+						className="h-4 bg-[var(--mz-hover-strong,var(--bg-item-hover))] animate-pulse rounded"
+						style={{ width: `${50 + Math.random() * 30}%` }}
+					/>
 				</div>
 			))}
 		</div>

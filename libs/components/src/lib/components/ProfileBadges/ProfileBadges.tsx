@@ -32,7 +32,8 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 
 	const tileStyle = useMemo<CSSProperties>(() => {
 		const base: CSSProperties = {
-			background: `linear-gradient(135deg, ${palette.start}, ${palette.end})`,
+			backgroundColor: palette.start,
+			backgroundImage: `linear-gradient(135deg, ${palette.start}, ${palette.end})`,
 			color: '#ffffff'
 		};
 		if (isHovered) {
@@ -45,7 +46,11 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 	}, [isHovered, palette.accent, palette.end, palette.start]);
 
 	const overlay = useMemo(
-		() => <div className="px-2 py-1 text-xs font-medium rounded bg-[#1e1f22] text-white shadow-md whitespace-nowrap">{label}</div>,
+		() => (
+			<div className="px-2 py-1 text-xs font-medium rounded bg-tooltip-channelapp text-tooltip-app border border-theme-primary shadow-md whitespace-nowrap">
+				{label}
+			</div>
+		),
 		[label]
 	);
 

@@ -65,7 +65,7 @@ function ItemEmoji({ emoji, message, isTopic }: EmojiItemProps) {
 				ref={chipRef}
 				className={`relative h-6 rounded-md w-fit min-w-12 px-1.5 gap-1.5 flex flex-row noselect
           cursor-pointer justify-center items-center text-sm leading-none font-medium text-theme-primary
-          ${Number(userSenderCount) > 0 ? 'highlight-react-theme' : 'bg-theme-primary'}`}
+          ${Number(userSenderCount) > 0 ? 'highlight-react-theme' : 'bg-item-theme border-theme-primary'}`}
 				onClick={() => reactOnExistEmoji(emoji.emojiId ?? '', emoji.message_id ?? '', emoji.emojiId ?? '', emoji.emoji ?? '', 1, false)}
 			>
 				<img src={getUrlItem} className="w-4 h-4 shrink-0 object-scale-down" alt="" />

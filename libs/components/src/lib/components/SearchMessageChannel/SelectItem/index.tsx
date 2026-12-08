@@ -14,17 +14,18 @@ const SelectItem = ({ title, content, onClick, className }: SelectItemProps) => 
 
 	return (
 		<button
+			type="button"
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			onClick={onClick}
-			className={`mz-hover flex flex-row justify-between items-center group w-full cursor-pointer rounded py-1 px-2 ${className} bg-item-hover`} // Apply className
+			className={`mz-hover flex flex-row justify-between items-center group w-full cursor-pointer rounded py-1 px-2 ${className ?? ''} bg-item-hover`}
 			data-e2e={generateE2eId('chat.search_message.button.select')}
 		>
 			<div>
 				<span className={`${title === '~' ? 'font-extrabold' : 'font-semibold'} text-theme-primary-active`}>{`${title} `}</span>
 				<span className="">{content}</span>
 			</div>
-			{className === 'bg-item-theme' || className === 'bg-item-theme' || isHovered ? (
+			{className === 'bg-item-theme' || isHovered ? (
 				<div className={` transition-colors duration-300`}>
 					<MezonIcon icon={MzIcons20.mzPlus} />
 				</div>

@@ -8,7 +8,6 @@ import {
 	selectChannelById,
 	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
-	selectTheme,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -104,77 +103,69 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 		}
 	}, [currentPage]);
 
-	const appearanceTheme = useSelector(selectTheme);
-
 	if (isLoading) {
 		return (
-			<>
-				<div className="w-1 h-full bg-theme-primary"></div>
-				<div className="flex flex-col w-[420px] h-full">
-					<div className="flex flex-row justify-between items-center h-14 p-4 text-textLightTheme dark:text-textPrimary bg-bgLightTertiary dark:bg-bgTertiary">
-						<h3 className="select-none">{t('searching')}</h3>
-					</div>
-					<div className="flex items-center justify-center flex-1 bg-bgLightSecondary dark:bg-bgSecondary">
-						<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-textPrimary"></div>
-					</div>
+			<div className="flex flex-col w-[420px] h-full border-l border-color-primary bg-theme-chat text-theme-primary">
+				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat border-b-theme-primary">
+					<h3 className="select-none">{t('searching')}</h3>
 				</div>
-			</>
+				<div className="flex items-center justify-center flex-1 bg-outside-footer">
+					<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--mz-accent-ink,var(--text-theme-primary))]"></div>
+				</div>
+			</div>
 		);
 	}
 
 	return (
-		<>
-			<div className="w-1 h-full bg-theme-primary"></div>
-			<div className="flex flex-col w-[420px] h-full">
-				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat">
-					<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
-				</div>
-				<MessageContextMenuProvider channelId={channelId}>
-					{groupedMessages.length > 0 ? (
-						<div
-							ref={messageContainerRef}
-							className={`flex flex-col flex-1 h-full p-4 bg-outside-footer max-h-[calc(100vh_-_120px)] overflow-y-auto overflow-x-hidden ${appearanceTheme === 'light' ? 'customScrollLightMode' : 'app-scroll'}`}
-						>
-							<div className="flex flex-col flex-1 gap-[20px]">
-								{groupedMessages.map((group, groupIndex) => {
-									return (
-										<div key={groupIndex} className="flex flex-col">
-											{!isDm && (
-												<h3 className="mb-[8px] text-theme-primary font-medium text-ellipsis whitespace-nowrap overflow-hidden">
-													# {group.label}
-												</h3>
-											)}
-											<div key={groupIndex} className="flex flex-col gap-[8px]">
-												{group.messages.map((searchMessage) => (
-													<SearchedItem
-														key={searchMessage.message_id}
-														searchChannel={searchChannel}
-														searchMessage={searchMessage}
-														user={currentClanUser}
-														isDm={isDm}
-													/>
-												))}
-											</div>
-										</div>
-									);
-								})}
-							</div>
-							{totalResult > 25 && (
-								<div className="mt-4 h-10">
-									<Pagination
-										totalPages={Math.ceil(totalResult / SIZE_PAGE_SEARCH)}
-										currentPage={currentPage}
-										onPageChange={onPageChange}
-									/>
-								</div>
-							)}
-						</div>
-					) : (
-						<EmptySearch />
-					)}
-				</MessageContextMenuProvider>
+		<div className="flex flex-col w-[420px] h-full border-l border-color-primary">
+			<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat border-b-theme-primary">
+				<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 			</div>
-		</>
+			<MessageContextMenuProvider channelId={channelId}>
+				{groupedMessages.length > 0 ? (
+					<div
+						ref={messageContainerRef}
+						className="flex flex-col flex-1 min-h-0 p-4 bg-outside-footer overflow-y-auto overflow-x-hidden app-scroll"
+					>
+						<div className="flex flex-col flex-1 gap-[20px]">
+							{groupedMessages.map((group, groupIndex) => {
+								return (
+									<div key={groupIndex} className="flex flex-col">
+										{!isDm && (
+											<h3 className="mb-[8px] text-theme-primary font-medium text-ellipsis whitespace-nowrap overflow-hidden">
+												# {group.label}
+											</h3>
+										)}
+										<div key={groupIndex} className="flex flex-col gap-[8px]">
+											{group.messages.map((searchMessage) => (
+												<SearchedItem
+													key={searchMessage.message_id}
+													searchChannel={searchChannel}
+													searchMessage={searchMessage}
+													user={currentClanUser}
+													isDm={isDm}
+												/>
+											))}
+										</div>
+									</div>
+								);
+							})}
+						</div>
+						{totalResult > 25 && (
+							<div className="mt-4 h-10">
+								<Pagination
+									totalPages={Math.ceil(totalResult / SIZE_PAGE_SEARCH)}
+									currentPage={currentPage}
+									onPageChange={onPageChange}
+								/>
+							</div>
+						)}
+					</div>
+				) : (
+					<EmptySearch />
+				)}
+			</MessageContextMenuProvider>
+		</div>
 	);
 };
 
@@ -242,8 +233,9 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 	return (
 		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group">
 			<button
+				type="button"
 				onClick={handleClickJump}
-				className="absolute py-1 px-2 text-textLightTheme dark:text-textDarkTheme dark:bg-bgSecondary bg-bgLightTertiary top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
+				className="absolute py-1 px-2 bg-theme-surface border border-theme-primary text-theme-message top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
 			>
 				{t('jump')}
 			</button>

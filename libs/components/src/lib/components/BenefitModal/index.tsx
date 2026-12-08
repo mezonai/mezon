@@ -184,7 +184,7 @@ function PlanCard({
 	return (
 		<article className={`relative flex h-full min-h-[570px] flex-col rounded-[22px] border p-5 sm:p-6 ${cardStyles[plan.variant]}`}>
 			{isUser && (
-				<div className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 px-4 py-1 text-[10px] font-bold tracking-[0.13em] text-white shadow-[0_5px_24px_rgba(192,38,211,.45)]">
+				<div className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-gradient-to-r from-fuchsia-700 via-purple-700 to-indigo-700 px-4 py-1 text-[10px] font-bold tracking-[0.13em] text-white shadow-[0_5px_24px_rgba(192,38,211,.45)]">
 					<MezonIcon icon={MzIcons20.mzSparkles} className="!h-[13px] !w-[13px]" />
 					{t('popular')}
 				</div>
@@ -274,7 +274,7 @@ function PlanCard({
 							value={couponCode || ''}
 							onChange={(event) => onCouponCodeChange?.(event.target.value)}
 							placeholder={t('coupon.placeholder')}
-							className={`min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white outline-none placeholder:text-slate-500 ${isUser ? 'focus:border-fuchsia-400/50' : 'focus:border-cyan-400/50'}`}
+							className={`min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white outline-none placeholder:text-slate-400 ${isUser ? 'focus:border-fuchsia-400/50' : 'focus:border-cyan-400/50'}`}
 							autoComplete="off"
 						/>
 						<button
@@ -490,7 +490,7 @@ export default function BenefitModal({
 								handleConfirm={handleConfirmPlan}
 								title={confirmation?.title}
 								buttonName={isConfirming ? confirmation?.processingButtonName : confirmation?.buttonName}
-								buttonColor={confirmation?.buttonColor || 'bg-indigo-600 hover:bg-indigo-700'}
+								buttonColor={confirmation?.buttonColor || 'btn-primary btn-primary-hover'}
 								customTitle={confirmation?.message}
 								customTitleHighlights={confirmation?.highlightTerms}
 								disableEnterKey

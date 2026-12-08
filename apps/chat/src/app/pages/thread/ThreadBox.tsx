@@ -427,7 +427,7 @@ const ThreadBox = () => {
 	return (
 		<div
 			ref={threadBoxRef}
-			className="flex min-h-0 min-w-0 flex-col flex-1 justify-end border-l border-color-primary bg-theme-chat"
+			className="flex min-h-0 min-w-0 flex-col flex-1 justify-end bg-theme-chat"
 			data-e2e={generateE2eId('discussion.box.thread')}
 		>
 			{threadCurrentChannel && (
@@ -479,11 +479,11 @@ const ThreadBox = () => {
 
 			{messageThreadError && !threadCurrentChannel && (
 				<div className="mx-4 mb-2">
-					<div className="flex items-center gap-2 text-white px-3 py-2 rounded-md">
+					<div className="flex items-center gap-2 px-3 py-2 rounded-md">
 						<div className="flex-shrink-0 w-5 h-5 flex items-center justify-center">
-							<MezonIcon icon={MzIcons20.mzError} className="text-[#e44141]" />
+							<MezonIcon icon={MzIcons20.mzError} className="text-[var(--mz-danger)]" />
 						</div>
-						<span className="text-sm font-medium text-[#e44141]">{messageThreadError}</span>
+						<span className="text-sm font-medium text-[var(--mz-danger)]">{messageThreadError}</span>
 					</div>
 				</div>
 			)}
@@ -513,7 +513,7 @@ const ThreadBox = () => {
 			<PreviewOgp contextId={currentInputChannelId} />
 			<div className="relative shrink-0 px-3 pb-4">
 				<div
-					className={`flex w-full min-w-0 items-start gap-2 rounded-lg border-theme-primary bg-theme-surface ${checkAttachment ? 'rounded-t-none' : ''} ${messageThreadError && !threadCurrentChannel ? 'border-[#B91C1C]' : ''}`}
+					className={`flex w-full min-w-0 items-start gap-2 rounded-lg bg-theme-surface ${checkAttachment ? 'rounded-t-none' : ''} ${messageThreadError && !threadCurrentChannel ? 'border border-[var(--mz-danger)]' : 'border-theme-primary'}`}
 					onContextMenu={handleChildContextMenu}
 				>
 					<FileSelectionButton currentChannelId={currentInputChannelId} />

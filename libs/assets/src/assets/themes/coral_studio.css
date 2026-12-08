@@ -19,7 +19,7 @@
 	--private-theme: rgb(144, 224, 176);
 	--bg-button-primary: #c8421b;
 	--text-theme-primary: #3c4958;
-	--text-theme-primary-hover: #af3816;
+	--text-theme-primary-hover: #ad3614;
 	--text-theme-message: #121c26;
 	--bg-active-friend-list: #f3f4f7;
 	--bg-active-button: rgba(200, 66, 27, 0.16);
@@ -56,7 +56,7 @@
 	--bg-theme-contexify: #ffffff;
 	--bg-count-page: #edf2ff;
 	--text-count-page: #3051d8;
-	--bg-count-page-hover: #08090a;
+	--bg-count-page-hover: #dbe5ff;
 	--text-count-page-hover: #2344c0;
 	--bg-count-page-active: #c8421b;
 	--text-count-page-active: #ffffff;
@@ -110,7 +110,7 @@
 	--mz-link: #0a4ba0;
 	--mz-accent: #c8421b;
 	--mz-accent-hover: #b22f00;
-	--mz-accent-ink: #af3816;
+	--mz-accent-ink: #ad3614;
 	--mz-on-accent: #ffffff;
 	--mz-orbit: #9333ea;
 	--mz-orbit-pill-bg: #9333ea;

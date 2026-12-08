@@ -607,12 +607,12 @@ const ScrollDownButton = memo(
 		return (
 			<button
 				onClick={handleScrollDownClick}
-				className={`bg-theme-primary ${
-					isVisible ? 'opacity-100' : 'opacity-0'
-				} cursor-pointer absolute z-10 rounded-full bg-clip-padding border border-token-border-light w-8 h-8 flex items-center justify-center bottom-5 right-[12px] transition-all duration-200 hover:scale-105 active:scale-95 active:shadow-inner`}
+				className={`bg-theme-surface border-theme-primary ${
+					isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+				} cursor-pointer absolute z-10 rounded-full bg-clip-padding w-8 h-8 flex items-center justify-center bottom-5 right-[12px] transition-all duration-200 hover:scale-105 active:scale-95 active:shadow-inner`}
 			>
 				{unreadCount > 0 && (
-					<div className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 font-semibold">
+					<div className="absolute -top-1 -right-1 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] text-xs rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 font-semibold">
 						{unreadCount > 99 ? '99+' : unreadCount}
 					</div>
 				)}

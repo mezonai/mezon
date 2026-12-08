@@ -1,6 +1,6 @@
-import { getShowName, useColorsRoleById } from '@mezon/core';
+import { adaptRoleColorForSurfaces, getShowName, useColorsRoleById } from '@mezon/core';
 import { selectMemberClanByUserId, useAppSelector } from '@mezon/store';
-import { ThemeManager, adaptRoleColor } from '@mezon/themes';
+import { ThemeManager } from '@mezon/themes';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import {
@@ -11,7 +11,7 @@ import {
 	generateE2eId
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
@@ -61,7 +61,15 @@ const BaseMessageHead = ({
 	const priorityName = message.display_name ? message.display_name : message.username;
 	const isAnonymous = message.sender_id === process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
-	const fallbackAuthorColor = adaptRoleColor(DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR, surface.chatHex, surface.targetContrast);
+	const fallbackAuthorColor = useMemo(
+		() =>
+			adaptRoleColorForSurfaces(
+				DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR,
+				[surface.chatHex, surface.sideHex, surface.mentionBgHex],
+				surface.targetContrast
+			),
+		[surface.chatHex, surface.sideHex, surface.mentionBgHex, surface.targetContrast]
+	);
 
 	return (
 		<>
@@ -94,7 +102,7 @@ const BaseMessageHead = ({
 									src={createImgproxyUrl(userRolesClan.highestPermissionRoleIcon)}
 									alt=""
 									data-ignore-on-paste="true"
-									className="'w-5 h-5 ml-1"
+									className="w-5 h-5 ml-1"
 								/>
 							)}
 					</>
