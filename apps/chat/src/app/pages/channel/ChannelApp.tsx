@@ -58,13 +58,14 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 
 	const appUrl = buildAppUrl(appChannel);
 	const sandbox = (() => {
-		if (!appUrl) return 'allow-scripts allow-forms allow-popups';
+		const permissions = 'allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox';
+		if (!appUrl) return permissions;
 		try {
 			return typeof window !== 'undefined' && new URL(appUrl).origin === window.location.origin
-				? 'allow-scripts allow-forms allow-popups'
-				: 'allow-scripts allow-same-origin allow-forms allow-popups';
+				? permissions
+				: `${permissions} allow-same-origin`;
 		} catch {
-			return 'allow-scripts allow-forms allow-popups';
+			return permissions;
 		}
 	})();
 

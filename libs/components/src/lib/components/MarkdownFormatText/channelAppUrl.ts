@@ -1,3 +1,5 @@
+import { isHttpOrHttpsUrl } from '@mezon/utils';
+
 export type ChannelAppUrlCandidate = {
 	app_id?: string;
 	app_url?: string;
@@ -5,11 +7,9 @@ export type ChannelAppUrlCandidate = {
 
 const parseSafeHttpUrl = (value?: string): URL | undefined => {
 	if (!value) return undefined;
-
 	try {
 		const url = new URL(value.trim());
-		if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname || url.username || url.password) return undefined;
-		return url;
+		return isHttpOrHttpsUrl(url) ? url : undefined;
 	} catch {
 		return undefined;
 	}

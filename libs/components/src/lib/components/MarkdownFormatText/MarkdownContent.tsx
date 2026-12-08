@@ -323,7 +323,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 								!parsedContent.password) ||
 							parsedContent.protocol === 'mailto:'
 						) {
-							window.open(parsedContent.toString(), '_blank', 'noopener,noreferrer');
+							window.open(content, '_blank', 'noopener,noreferrer');
 						}
 					} catch (error) {
 						console.error(error);
