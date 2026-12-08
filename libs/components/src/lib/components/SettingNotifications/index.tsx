@@ -6,7 +6,7 @@ type SettingNotificationsProps = {
 	menuIsOpen: boolean;
 };
 
-const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
+const SettingNotifications = (_props: SettingNotificationsProps) => {
 	const { t } = useTranslation('common');
 	const [hideNotifications, setHideNotifications] = useState(() => localStorage.getItem('hideNotificationContent') === 'true');
 
@@ -16,10 +16,8 @@ const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
 	};
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'lg:min-w-[640px]' : ''} max-w-[740px] 2xl:max-w-[900px] hide-scrollbar text-theme-primary text-sm`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('notifications')}</h1>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm">
+			<h1 className="text-xl font-semibold tracking-tight mb-6 text-theme-primary-active">{t('notifications')}</h1>
 
 			<div className="rounded-lg bg-theme-setting-nav border-theme-primary p-4">
 				<div className="flex items-center justify-between mb-2">

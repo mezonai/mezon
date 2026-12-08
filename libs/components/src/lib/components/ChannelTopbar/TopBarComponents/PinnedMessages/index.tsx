@@ -1,7 +1,7 @@
 import { ColorRoleProvider, useAppParams, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import type { PinMessageEntity } from '@mezon/store';
 import { pinMessageActions, selectCurrentChannelClanId, selectCurrentChannelId, useAppDispatch } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { ApiMessageAttachment } from 'mezon-js';
 import type { RefObject } from 'react';
 import { useRef, useState } from 'react';
@@ -90,16 +90,26 @@ const PinnedMessages = ({ onClose, rootRef, mode }: PinnedMessagesProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 top-8 right-0 shadow z-50 origin-top-right text-theme-primary"
+			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 		>
-			<div className="flex flex-col rounded-md w-[420px] max-sbm:w-auto max-h-[80vh] overflow-hidden shadow-shadowBorder bg-theme-setting-primary">
-				<div className=" flex flex-row items-center justify-between p-[16px] h-12 border-b-theme-primary bg-theme-setting-nav">
-					<div className="flex flex-row items-center pr-[16px] gap-4 bg-theme-primary-nav">
-						<MezonIcon icon={MzIcons20.mzPin} className="text-[var(--mz-icon)]" />
-						<span className="text-base font-medium cursor-default ">{t('modals.pinnedMessages.title')}</span>
+			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+				<div className="flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 bg-theme-setting-nav border-b border-color-primary">
+					<div className="flex flex-row items-center gap-2.5 shrink-0">
+						<MezonIcon icon={MzIcons20.mzPin} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
+						<span className="text-[15px] font-semibold text-theme-primary-active whitespace-nowrap cursor-default">
+							{t('modals.pinnedMessages.title')}
+						</span>
 					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						aria-label="Close"
+						className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] transition-colors cursor-pointer"
+					>
+						<MezonIcon icon={MzIcons16.mzClose} />
+					</button>
 				</div>
-				<div className={`flex flex-col flex-1 overflow-y-auto thread-scroll`}>
+				<div className="flex flex-col flex-1 overflow-y-auto thread-scroll px-4 py-3">
 					<ListPinMessage mode={mode} onClose={onClose} handleUnPinConfirm={handleUnPinConfirm} />
 				</div>
 			</div>

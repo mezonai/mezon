@@ -8,7 +8,7 @@ import {
 	topicsActions,
 	useAppSelector
 } from '@mezon/store';
-import { MzIcons20, SpinningIcon } from '@mezon/ui';
+import { MezonIcon, MzIcons20, SpinningIcon } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import { TypeMessage, generateE2eId } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
@@ -137,58 +137,75 @@ const ModalDeleteMess = (props: ModalDeleteMessProps) => {
 
 	return (
 		<div
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			className="outline-none fixed inset-0 z-50 bg-modal-overlay backdrop-blur-[2px] flex justify-center items-center px-4"
 			ref={modalRef}
 			onKeyUp={handleEnter}
+			onClick={closeModal}
 			tabIndex={0}
 		>
-			<div className="w-fit h-fit bg-theme-primary rounded-lg flex flex-col justify-start items-start overflow-hidden">
-				<div className="w-fit max-w-[720px] ">
-					<div className="w-full p-4 pb-0 bg-theme-primary text-center">
-						<h3 className="font-bold pb-2 text-xl text-theme-primary">
-							{isRemoveAttachmentNoContent ? t('deleteMessageModal.removeAttachmentTitle') : t('deleteMessageModal.title')}
-						</h3>
-						<p className="text-theme-primary">
-							{isRemoveAttachmentNoContent
-								? t('deleteMessageModal.removeAttachmentDescription')
-								: t('deleteMessageModal.deleteMessageDescription')}
-						</p>
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="w-full max-w-[520px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] flex flex-col overflow-hidden"
+			>
+				<div className="w-full">
+					<div className="px-6 pt-6 pb-4">
+						<div className="flex items-start gap-4">
+							<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+								<MezonIcon icon={MzIcons20.mzTrash} />
+							</div>
+							<div className="min-w-0 flex-1">
+								<h3 className="text-lg font-semibold leading-snug text-theme-primary-active">
+									{isRemoveAttachmentNoContent ? t('deleteMessageModal.removeAttachmentTitle') : t('deleteMessageModal.title')}
+								</h3>
+								<p className="mt-1 text-sm leading-relaxed text-theme-muted">
+									{isRemoveAttachmentNoContent
+										? t('deleteMessageModal.removeAttachmentDescription')
+										: t('deleteMessageModal.deleteMessageDescription')}
+								</p>
+							</div>
+						</div>
 					</div>
-					<div className="w-full flex flex-wrap items-start p-4 max-w-[720px] max-h-[50vh] overflow-y-auto overflow-x-hidden bg-theme-secondary pointer-events-none break-words break-all thread-scroll whitespace-pre-wrap [&>.message-list-item]:w-full [&_p]:!whitespace-normal [&_span]:!whitespace-normal [&_a]:!whitespace-normal [&_div]:!whitespace-normal [&_p]:break-words [&_span]:break-words [&_a]:break-words [&_code]:break-all [&_.attachment-actions]:!hidden [&_button]:!hidden [&_img]:!object-contain [&_img]:max-w-full">
-						<ColorRoleProvider>
-							{isMessageSystem ? (
-								<MessageWithSystem message={mess as IMessageWithUser} isTopic={!!isTopic} />
-							) : (
-								<MessageWithUser
-									allowDisplayShortProfile={false}
-									message={
-										isRemoveAttachmentAction && messagePreviewWithAttachmentRemove
-											? (messagePreviewWithAttachmentRemove as IMessageWithUser)
-											: (mess as IMessageWithUser)
-									}
-									mode={mode}
-									isMention={true}
-									isShowFull={true}
-									user={currentClanUser}
-									isSearchMessage={false}
-									isPreview={isRemoveAttachmentAction}
-								/>
-							)}
-						</ColorRoleProvider>
+					<div className="px-6 pb-5">
+						<div className="w-full flex flex-wrap items-start p-3 rounded-xl border border-theme-primary bg-theme-setting-nav max-h-[45vh] overflow-y-auto overflow-x-hidden pointer-events-none break-words break-all thread-scroll whitespace-pre-wrap [&>.message-list-item]:w-full [&_p]:!whitespace-normal [&_span]:!whitespace-normal [&_a]:!whitespace-normal [&_div]:!whitespace-normal [&_p]:break-words [&_span]:break-words [&_a]:break-words [&_code]:break-all [&_.attachment-actions]:!hidden [&_button]:!hidden [&_img]:!object-contain [&_img]:max-w-full">
+							<ColorRoleProvider>
+								{isMessageSystem ? (
+									<MessageWithSystem message={mess as IMessageWithUser} isTopic={!!isTopic} />
+								) : (
+									<MessageWithUser
+										allowDisplayShortProfile={false}
+										message={
+											isRemoveAttachmentAction && messagePreviewWithAttachmentRemove
+												? (messagePreviewWithAttachmentRemove as IMessageWithUser)
+												: (mess as IMessageWithUser)
+										}
+										mode={mode}
+										isMention={true}
+										isShowFull={true}
+										user={currentClanUser}
+										isSearchMessage={false}
+										isPreview={isRemoveAttachmentAction}
+									/>
+								)}
+							</ColorRoleProvider>
+						</div>
 					</div>
-					<div className="w-full p-4 flex justify-end gap-x-4 border-t border-theme-border bg-theme-primary">
+					<div className="w-full px-6 py-3.5 flex justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav">
 						<button
+							type="button"
 							onClick={closeModal}
-							className="px-4 py-2 hover:underline rounded disabled:cursor-not-allowed disabled:hover:no-underline disabled:opacity-85 text-theme-primary"
+							className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
 							disabled={isLoading}
 							data-e2e={generateE2eId('chat.message_action_modal.confirm_modal.button.cancel')}
 						>
 							{t('deleteMessageModal.cancel')}
 						</button>
 						<button
+							type="button"
 							onClick={handleAction}
 							data-e2e={generateE2eId('chat.message_action_modal.confirm_modal.button.confirm')}
-							className="px-4 py-2 bg-[#DA363C] rounded hover:bg-opacity-85 text-white disabled:cursor-not-allowed disabled:opacity-85 disabled:hover:opacity-85 flex items-center gap-1"
+							className="h-9 px-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
 							disabled={isLoading}
 						>
 							{isRemoveAttachmentNoContent ? t('deleteMessageModal.remove') : t('deleteMessageModal.delete')}

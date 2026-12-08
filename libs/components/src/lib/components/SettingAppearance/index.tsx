@@ -45,7 +45,7 @@ function getSpecForThemeId(themeId: string, savedThemes: CustomThemeSpecV1[]): C
 	return cloneSpec(preset.spec);
 }
 
-const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
+const SettingAppearance = (_props: SettingAppearanceProps) => {
 	const { t, i18n } = useTranslation(['common', 'userProfile']);
 	const dispatch = useAppDispatch();
 	const { userProfile } = useAuth();
@@ -353,12 +353,7 @@ const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
 	}, [storeSnapshot.lastStandardTheme, t]);
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 pt-[94px] ${isDirtyDraft ? 'pb-24' : 'pb-10'} px-4 sbm:px-10 overflow-x-hidden ${
-				menuIsOpen ? 'lg:min-w-[640px]' : ''
-			} max-w-[920px] hide-scrollbar text-sm gap-4`}
-			data-testid="setting-appearance-root"
-		>
+		<div className={`w-full min-w-0 flex flex-col text-sm gap-4 ${isDirtyDraft ? 'pb-16' : ''}`} data-testid="setting-appearance-root">
 			<div className="flex items-start justify-between gap-3 flex-wrap">
 				<div>
 					<h1 className="font-bold text-xl text-[var(--mz-t1,var(--text-theme-message))] flex items-center gap-2">

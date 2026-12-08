@@ -18,7 +18,7 @@ type SettingChatProps = {
 	menuIsOpen: boolean;
 };
 
-const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
+const SettingChat = (_props: SettingChatProps) => {
 	const { t } = useTranslation('setting');
 	const isQuickReply = useSelector(selectIsQuickReply);
 	const onlyFriendsDM = useSelector(selectOnlyFriendsDM);
@@ -68,18 +68,18 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 				className="peer sr-only"
 			/>
 			<span
-				className={`flex h-5 w-8 items-center rounded-full border px-0.5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 ${checked ? 'justify-end border-[#5865f2] bg-[#5865f2] hover:bg-[#4752c4]' : 'justify-start border-color-primary bg-theme-input bg-item-hover'}`}
+				className={`flex h-5 w-8 items-center rounded-full border px-0.5 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--mz-orbit,#f355ff)] ${checked ? 'justify-end border-transparent bg-[var(--mz-accent,var(--button-theme-primary))]' : 'justify-start border-color-primary bg-theme-input bg-item-hover'}`}
 			>
-				<span className={`h-3 w-3 rounded-full bg-[var(--text-secondary)] ${checked ? '' : 'opacity-50'}`} />
+				<span
+					className={`h-3 w-3 rounded-full ${checked ? 'bg-[var(--mz-on-accent,#ffffff)]' : 'bg-[var(--mz-t1,var(--text-secondary))] opacity-60'}`}
+				/>
 			</span>
 		</label>
 	);
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-theme-primary text-sm`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('appSettings.chat')}</h1>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm">
+			<h1 className="text-xl font-semibold tracking-tight mb-6 text-theme-primary-active">{t('appSettings.chat')}</h1>
 			<div className="flex flex-col gap-3">
 				{rows.map(({ id, title, description, checked, onChange }) => (
 					<div key={id} className="flex items-center justify-between gap-4 rounded-lg border border-color-primary bg-theme-setting-nav p-4">

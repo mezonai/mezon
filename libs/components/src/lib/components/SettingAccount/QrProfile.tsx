@@ -548,7 +548,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
+				className="relative flex flex-col items-center rounded-2xl overflow-hidden select-none bg-theme-setting-primary text-theme-primary border border-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))]"
 				style={{
 					width: 380
 				}}
@@ -557,7 +557,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 					<button
 						type="button"
 						onClick={onClose}
-						className="w-9 h-9 flex items-center justify-center rounded-full bg-theme-setting-nav bg-item-theme-hover text-theme-primary transition-colors cursor-pointer border-theme-primary"
+						className="w-9 h-9 flex items-center justify-center rounded-full bg-button-secondary bg-secondary-button-hover text-theme-primary-active transition-colors cursor-pointer border border-theme-primary"
 						aria-label={t('qrProfile.close')}
 					>
 						<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
@@ -567,8 +567,10 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 						<button
 							type="button"
 							onClick={() => setIsMenuOpen((prev) => !prev)}
-							className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer border-theme-primary ${
-								isMenuOpen ? 'btn-primary shadow-md' : 'bg-theme-setting-nav bg-item-theme-hover text-theme-primary'
+							className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer border ${
+								isMenuOpen
+									? 'btn-primary border-transparent shadow-md'
+									: 'bg-button-secondary bg-secondary-button-hover text-theme-primary-active border-theme-primary'
 							}`}
 							title={t('qrProfile.customizeLogo')}
 							aria-label={t('qrProfile.customizeLogo')}
@@ -577,21 +579,18 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 						</button>
 
 						{isMenuOpen && (
-							<div
-								className="absolute right-0 mt-2 w-56 rounded-xl bg-theme-setting-nav border-theme-primary shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-theme-primary"
-								style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
-							>
-								<div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-theme-secondary">
+							<div className="absolute right-0 mt-2 w-56 rounded-xl bg-theme-contexify border border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.36))] p-1.5 z-50 flex flex-col gap-1 text-theme-primary">
+								<div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-theme-muted">
 									{t('qrProfile.centerLogo')}
 								</div>
 
 								<button
 									type="button"
 									onClick={handleSelectLogo}
-									className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer"
+									className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary-active bg-item-hover transition-colors text-left w-full cursor-pointer"
 								>
 									<div className="w-5 h-5 flex items-center justify-center shrink-0">
-										<MezonIcon icon={MzIcons16.mzCamera} className="text-[var(--mz-accent-ink,var(--mz-icon))]" />
+										<MezonIcon icon={MzIcons16.mzCamera} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 									</div>
 									<span className="truncate">{t('qrProfile.chooseFromDevice')}</span>
 								</button>
@@ -600,7 +599,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 									<button
 										type="button"
 										onClick={handleUseDefaultMezonLogo}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer"
+										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary-active bg-item-hover transition-colors text-left w-full cursor-pointer"
 									>
 										<div className="w-5 h-5 flex items-center justify-center shrink-0">
 											<img src={DEFAULT_LOGO} className="w-4 h-4 object-contain rounded" alt="Mezon Logo" />
@@ -613,10 +612,10 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 									<button
 										type="button"
 										onClick={handleResetToUserAvatar}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer"
+										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary-active bg-item-hover transition-colors text-left w-full cursor-pointer"
 									>
 										<div className="w-5 h-5 flex items-center justify-center shrink-0">
-											<MezonIcon icon={MzIcons16.mzUserCircle} className="text-[var(--mz-icon)]" />
+											<MezonIcon icon={MzIcons16.mzUserCircle} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 										</div>
 										<span className="truncate">{t('qrProfile.useMyAvatar')}</span>
 									</button>
@@ -632,29 +631,29 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 							<AvatarImage
 								alt={username}
 								username={username}
-								className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
+								className="w-8 h-8 rounded-full border-2 border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_40%,transparent)] object-cover"
 								srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
 								src={avatarUrl}
 							/>
 						</UserAvatarFrame>
 						<div className="flex items-center min-w-0">
-							<h2 className="text-lg font-bold text-theme-primary tracking-tight uppercase line-clamp-1">{displayName}</h2>
+							<h2 className="text-lg font-bold text-theme-primary-active tracking-tight uppercase line-clamp-1">{displayName}</h2>
 							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
 						</div>
 					</div>
 
 					{username && (
-						<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme-setting-nav border-theme-primary">
-							<span className="text-[var(--mz-link,var(--mention-color))] text-xs font-semibold">@{username}</span>
+						<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme-setting-nav border border-theme-primary">
+							<span className="text-[var(--mz-accent-ink,var(--mz-accent))] text-xs font-semibold">@{username}</span>
 						</div>
 					)}
 				</div>
 
 				<div className="px-6 w-full flex flex-col items-center">
 					<div
-						className="relative rounded-2xl bg-white px-[35px] py-[10px] flex flex-col items-center shadow-2xl"
+						className="relative rounded-2xl bg-white px-[35px] py-[10px] flex flex-col items-center"
 						style={{
-							boxShadow: '0 20px 40px -15px rgba(0,0,0,0.5), 0 0 25px rgba(99,102,241,0.2)'
+							boxShadow: '0 16px 36px -12px rgba(0,0,0,0.35)'
 						}}
 					>
 						<div className="flex items-center justify-between w-full pb-2 border-b border-slate-100 mb-2 px-0.5">
@@ -662,7 +661,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 								<img src={DEFAULT_LOGO} className="w-4 h-4 object-contain rounded-md" alt="Mezon Logo" />
 								<span className="font-extrabold text-xs tracking-wider text-slate-800">MEZON</span>
 							</div>
-							<span className="text-[9px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+							<span className="text-[9px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full uppercase tracking-wider">
 								Profile QR
 							</span>
 						</div>
@@ -716,28 +715,28 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 
 						<div className="flex items-center justify-center w-full pt-1.5 mt-2 border-t border-slate-100 px-0.5">
 							<div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100">
-								<MezonIcon icon={MzIcons16.mzVerified} className="text-[#2563eb] shrink-0" />
-								<span className="text-[9px] font-bold tracking-wider text-indigo-600 uppercase">VERIFIED BY MEZON</span>
+								<MezonIcon icon={MzIcons16.mzVerified} className="text-[var(--mz-accent,#5865f2)] shrink-0" />
+								<span className="text-[9px] font-bold tracking-wider text-slate-700 uppercase">VERIFIED BY MEZON</span>
 							</div>
 						</div>
 					</div>
 				</div>
 
-				<div className="grid grid-cols-3 gap-3 w-full px-6 pb-5 pt-3.5">
+				<div className="grid grid-cols-3 gap-2.5 w-full px-6 pb-5 pt-4">
 					<button
 						type="button"
 						onClick={handleCopyQR}
-						className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl transition-colors cursor-pointer ${
+						className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl transition-colors cursor-pointer border ${
 							isCopiedImg
-								? 'bg-[color-mix(in_srgb,var(--mz-online,#58cd78)_16%,var(--mz-side,var(--theme-setting-nav)))] text-[var(--mz-t1,var(--text-theme-message))] border border-[var(--mz-online,#58cd78)]'
-								: 'bg-theme-setting-nav bg-item-theme-hover text-theme-primary border-theme-primary'
+								? 'bg-[color-mix(in_srgb,var(--mz-online,#58cd78)_16%,var(--mz-side,var(--theme-setting-nav)))] text-[var(--mz-t1,var(--text-theme-message))] border-[var(--mz-online,#58cd78)]'
+								: 'bg-button-secondary bg-secondary-button-hover text-theme-primary-active border-theme-primary'
 						}`}
 						title={t('qrProfile.copyImage')}
 					>
 						{isCopiedImg ? (
 							<MezonIcon icon={MzIcons20.mzCheck} className="text-[var(--mz-online,#58cd78)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzCopy} className="text-[var(--mz-icon)]" />
+							<MezonIcon icon={MzIcons20.mzCopy} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">
 							{isCopiedImg ? t('qrProfile.copied') : t('qrProfile.copyImage')}
@@ -747,13 +746,13 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 					<button
 						type="button"
 						onClick={handleDownloadQR}
-						className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-theme-setting-nav bg-item-theme-hover text-theme-primary border-theme-primary transition-colors cursor-pointer"
+						className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-button-secondary bg-secondary-button-hover text-theme-primary-active border border-theme-primary transition-colors cursor-pointer"
 						title={t('qrProfile.download')}
 					>
 						{isDownloading ? (
-							<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
+							<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzDownload} className="text-[var(--mz-accent-ink,var(--mz-icon))]" />
+							<MezonIcon icon={MzIcons20.mzDownload} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">{t('qrProfile.download')}</span>
 					</button>
@@ -761,17 +760,17 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 					<button
 						type="button"
 						onClick={handleCopyLink}
-						className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl transition-colors cursor-pointer ${
+						className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl transition-colors cursor-pointer border ${
 							isCopiedLink
-								? 'bg-[color-mix(in_srgb,var(--mz-online,#58cd78)_16%,var(--mz-side,var(--theme-setting-nav)))] text-[var(--mz-t1,var(--text-theme-message))] border border-[var(--mz-online,#58cd78)]'
-								: 'bg-theme-setting-nav bg-item-theme-hover text-theme-primary border-theme-primary'
+								? 'bg-[color-mix(in_srgb,var(--mz-online,#58cd78)_16%,var(--mz-side,var(--theme-setting-nav)))] text-[var(--mz-t1,var(--text-theme-message))] border-[var(--mz-online,#58cd78)]'
+								: 'bg-button-secondary bg-secondary-button-hover text-theme-primary-active border-theme-primary'
 						}`}
 						title={t('qrProfile.copyLink')}
 					>
 						{isCopiedLink ? (
 							<MezonIcon icon={MzIcons20.mzCheck} className="text-[var(--mz-online,#58cd78)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzLink} className="text-[var(--mz-accent-ink,var(--mz-icon))]" />
+							<MezonIcon icon={MzIcons20.mzLink} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">
 							{isCopiedLink ? t('qrProfile.copiedLink') : t('qrProfile.copyLink')}

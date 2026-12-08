@@ -220,17 +220,17 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 						{checkValidate && <p className="text-[var(--mz-danger,#fa6863)] text-xs mt-1">{t('nickNameExistsError')}</p>}
 					</div>
 					<div className="mt-[20px]">
-						<p className="font-bold tracking-wide text-sm">{t('avatar')}</p>
-						<div className="flex mt-[10px] gap-x-5">
-							<label data-e2e={generateE2eId(`user_setting.profile.clan_profile.button_change_avatar`)}>
-								<div className="text-[14px] font-medium btn-primary btn-primary-hover rounded-lg p-[8px] pr-[10px] pl-[10px] cursor-pointer ">
+						<p className="font-bold tracking-wide text-sm text-theme-primary-active">{t('avatar')}</p>
+						<div className="flex flex-wrap items-center mt-2.5 gap-3">
+							<label className="shrink-0" data-e2e={generateE2eId(`user_setting.profile.clan_profile.button_change_avatar`)}>
+								<div className="h-9 px-4 inline-flex items-center justify-center text-sm font-medium btn-primary btn-primary-hover rounded-lg whitespace-nowrap cursor-pointer transition-colors">
 									{t('changeAvatar')}
 								</div>
 								<input type="file" onChange={handleFile} className="hidden" />
 							</label>
 							<button
 								type="button"
-								className="bg-theme-input text-theme-primary-hover bg-secondary-button-hover border-theme-primary rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px] font-medium"
+								className="h-9 px-4 inline-flex items-center justify-center bg-button-secondary bg-secondary-button-hover text-theme-primary-active border border-theme-primary rounded-lg whitespace-nowrap text-sm font-medium transition-colors cursor-pointer"
 								onClick={handleRemoveButtonClick}
 								data-e2e={generateE2eId(`user_setting.profile.clan_profile.button_remove_avatar`)}
 							>
@@ -239,7 +239,7 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 						</div>
 					</div>
 				</div>
-				<div className="flex-1">
+				<div className="sbm:w-[320px] shrink-0">
 					<p className="mt-[20px] font-bold tracking-wide text-sm">{t('preview')}</p>
 					<PreviewSetting
 						profiles={editProfile}

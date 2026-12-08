@@ -63,9 +63,20 @@ const ModalConfirm = ({
 	const defaultTitle = title || t('modalConfirm.defaultTitle');
 	const defaultButtonName = buttonName || t('modalConfirm.defaultButtonName');
 	const defaultMessage = message || t('modalConfirm.defaultMessage');
-	const confirmButtonClass = buttonColor
-		? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-white'}`
-		: 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90';
+	const isPrimaryAction = Boolean(buttonColor && /\bbtn-primary\b/.test(buttonColor));
+	const confirmButtonClass = isPrimaryAction
+		? `${buttonColor}`
+		: buttonColor
+			? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-[var(--mz-on-danger)]'}`
+			: 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110';
+	const actionHint = `${defaultTitle} ${defaultButtonName}`.toLowerCase();
+	const confirmIcon = isPrimaryAction
+		? MzIcons20.mzSparkles
+		: /leave|rời|out|thoát/.test(actionHint)
+			? MzIcons20.mzLeave
+			: /delete|remove|xóa|xoá|kick|ban/.test(actionHint)
+				? MzIcons20.mzTrash
+				: MzIcons20.mzWarning;
 	useEffect(() => {
 		if (disableEnterKey) return;
 
@@ -132,29 +143,42 @@ const ModalConfirm = ({
 					<div
 						role="dialog"
 						aria-modal="true"
-						className="overflow-hidden rounded-md border border-theme-primary [box-shadow:var(--mz-shadow-card)]"
+						className="overflow-hidden rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))]"
 					>
-						<div className="bg-theme-setting-primary px-[16px] pt-[16px]">
-							<div className="break-words pb-[16px] text-[20px] font-semibold text-theme-primary-active">
-								<span className="mr-1 capitalize">{defaultTitle}</span>
-								{customModalName ? customModalName : modalName}
-							</div>
-							<div className="break-words pb-[20px] text-theme-primary">
-								{customTitle !== '' ? <span>{customTitle}</span> : <span>{defaultMessage && ` ${defaultMessage}`}</span>}
+						<div className="px-6 pt-6 pb-5">
+							<div className="flex items-start gap-4">
+								<div
+									className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+										isPrimaryAction
+											? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_14%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,transparent)]'
+											: 'bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]'
+									}`}
+								>
+									<MezonIcon icon={confirmIcon} />
+								</div>
+								<div className="min-w-0 flex-1">
+									<h2 className="break-words text-lg font-semibold leading-snug text-theme-primary-active">
+										<span className="mr-1 capitalize">{defaultTitle}</span>
+										{customModalName ? customModalName : modalName}
+									</h2>
+									<div className="mt-1.5 break-words text-sm leading-relaxed text-theme-muted">
+										{customTitle !== '' ? <span>{customTitle}</span> : <span>{defaultMessage && ` ${defaultMessage}`}</span>}
+									</div>
+								</div>
 							</div>
 						</div>
-						<div className="flex items-center justify-end gap-4 bg-theme-setting-nav p-[16px] text-[14px] font-medium">
+						<div className="flex items-center justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav px-6 py-3.5">
 							<button
 								type="button"
 								onClick={handleCancel}
-								className="cursor-pointer rounded-lg px-4 py-[8px] text-theme-primary text-theme-primary-hover hover:underline"
+								className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 								data-e2e={generateE2eId('modal.confirm_modal.button.cancel')}
 							>
 								{t('cancel')}
 							</button>
 							<button
 								type="button"
-								className={`${confirmButtonClass} cursor-pointer rounded-lg px-[25px] py-[8px]`}
+								className={`${confirmButtonClass} h-9 px-4 inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all cursor-pointer`}
 								onClick={handleConfirm}
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>

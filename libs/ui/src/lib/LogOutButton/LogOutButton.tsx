@@ -1,7 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import Button from '../Button';
 import ButtonLoading from '../Button/ButtonLoading';
+import { MezonIcon } from '../mezon-icons';
+import { mzLogout, mzTrash } from '../mezon-icons/20';
+
 interface ModalProps {
 	onClose: () => void;
 	handleLogOut: () => void;
@@ -11,26 +13,36 @@ interface ModalProps {
 export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => {
 	const { t } = useTranslation('common');
 	return (
-		<div className="fixed  inset-0 flex items-center justify-center z-50">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<div className="relative z-10 bg-theme-setting-primary p-6 rounded-[5px] text-center">
-				<h2 className="text-[30px] font-semibold mb-4  text-theme-primary">{t('logOut')}</h2>
-				<p
-					className="text-theme-primary
-				 mb-6 text-[16px]"
-				>
-					{t('confirmLogOut')}
-				</p>
-				<div className="flex justify-center mt-10 text-[14px]">
-					<Button
+		<div className="fixed inset-0 flex items-center justify-center z-50 px-4" onClick={onClose}>
+			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+			>
+				<div className="px-6 pt-6 pb-5">
+					<div className="flex items-start gap-4">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+							<MezonIcon icon={mzLogout} />
+						</div>
+						<div className="min-w-0 flex-1">
+							<h2 className="text-lg font-semibold leading-snug text-theme-primary-active break-words">{t('logOut')}</h2>
+							<p className="mt-1.5 text-sm leading-relaxed text-theme-muted break-words">{t('confirmLogOut')}</p>
+						</div>
+					</div>
+				</div>
+				<div className="flex items-center justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav px-6 py-3.5">
+					<button
+						type="button"
 						onClick={onClose}
-						className="px-4 py-2 mr-5 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 focus:ring focus:border-blue-300"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('cancel')}
-					</Button>
+					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
-						className="px-4 py-2 rounded focus:ring bg-[#da373c] text-white hover:opacity-80"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
 						label={t('logOut')}
 					/>
 				</div>
@@ -42,27 +54,37 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose, isDeleting }) => {
 	const { t } = useTranslation('common');
 	return (
-		<div className="fixed  inset-0 flex items-center justify-center z-50">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<div className="relative z-10 bg-theme-setting-primary p-6 rounded-lg text-center w-[90%] sm:w-auto">
-				<h2 className="text-[30px] font-semibold mb-4 text-theme-primary ">{t('deleteAccount')}</h2>
-				<p
-					className="text-theme-primary
-				 mb-6 text-[16px]"
-				>
-					{t('confirmDeleteAccount')}
-				</p>
-				<div className="flex justify-center mt-10 text-[14px]">
-					<Button
+		<div className="fixed inset-0 flex items-center justify-center z-50 px-4" onClick={onClose}>
+			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+			>
+				<div className="px-6 pt-6 pb-5">
+					<div className="flex items-start gap-4">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+							<MezonIcon icon={mzTrash} />
+						</div>
+						<div className="min-w-0 flex-1">
+							<h2 className="text-lg font-semibold leading-snug text-theme-primary-active break-words">{t('deleteAccount')}</h2>
+							<p className="mt-1.5 text-sm leading-relaxed text-theme-muted break-words">{t('confirmDeleteAccount')}</p>
+						</div>
+					</div>
+				</div>
+				<div className="flex items-center justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav px-6 py-3.5">
+					<button
+						type="button"
 						onClick={onClose}
-						className="px-4 py-2 mr-5 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 focus:ring focus:border-blue-300"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('cancel')}
-					</Button>
+					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
 						disabled={isDeleting}
-						className={`px-4 py-2 rounded text-white bg-red-500 hover:opacity-80 `}
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 						label={t('delete')}
 					/>
 				</div>

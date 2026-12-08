@@ -62,11 +62,7 @@ const DeviceItem = ({ device, isCurrent, t, onRemove }: DeviceItemProps) => {
 				<div>
 					<div className="flex items-center gap-2">
 						<span className="text-theme-primary-active font-semibold text-sm">{platformLabel}</span>
-						{device_name && (
-							<span className="btn-primary text-theme-primary-active  text-xs px-2 py-0.5 rounded font-medium">
-								{device_name.toUpperCase()}
-							</span>
-						)}
+						{device_name && <span className="btn-primary text-xs px-2 py-0.5 rounded font-medium">{device_name.toUpperCase()}</span>}
 					</div>
 					<div className="text-theme-primary text-sm mt-1">
 						{location && <span>{location}</span>}
@@ -89,7 +85,7 @@ const DeviceItem = ({ device, isCurrent, t, onRemove }: DeviceItemProps) => {
 	);
 };
 
-const SettingDevices = ({ menuIsOpen }: SettingDevicesProps) => {
+const SettingDevices = (_props: SettingDevicesProps) => {
 	const { t } = useTranslation('setting');
 	const dispatch = useAppDispatch();
 
@@ -112,10 +108,8 @@ const SettingDevices = ({ menuIsOpen }: SettingDevicesProps) => {
 	};
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink w-full sbm:w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen === true ? 'sbm:min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar z-20`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider text-theme-primary-active mb-6">{t('accountSettings.device')}</h1>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm z-20">
+			<h1 className="text-xl font-semibold tracking-tight text-theme-primary-active mb-6">{t('accountSettings.device')}</h1>
 
 			<div className="mb-8">
 				<p className="text-theme-primary text-sm leading-relaxed">{t('deviceSettings.description1')}</p>
@@ -124,7 +118,7 @@ const SettingDevices = ({ menuIsOpen }: SettingDevicesProps) => {
 
 			{isLoading && (
 				<div className="flex items-center justify-center py-8">
-					<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-theme-primary-active"></div>
+					<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--mz-accent,var(--button-theme-primary))]"></div>
 				</div>
 			)}
 

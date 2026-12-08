@@ -1,3 +1,4 @@
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { useTranslation } from 'react-i18next';
 
 interface ILeaveClanPopupProps {
@@ -10,25 +11,44 @@ interface ILeaveClanPopupProps {
 const LeaveClanPopup = ({ handleCancel, handleLeave, leaveTitle, leaveName }: ILeaveClanPopupProps) => {
 	const { t } = useTranslation('clan');
 	return (
-		<div className="fixed inset-0 flex items-center justify-center z-50" onClick={(e) => e.stopPropagation()}>
-			<div className="fixed inset-0 bg-modal-overlay" />
-			<div className="relative z-10 w-[440px] border-theme-primary rounded-md overflow-hidden">
-				<div className="bg-theme-setting-primary text-theme-primary pt-[16px] px-[16px]">
-					<div className="text-[20px] font-semibold pb-[16px] text-theme-primary-active">
-						{t('leaveClanModal.title', { clanName: leaveName })}
+		<div className="fixed inset-0 flex items-center justify-center z-50 px-4" onClick={handleCancel}>
+			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+			>
+				<div className="px-6 pt-6 pb-5">
+					<div className="flex items-start gap-4">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+							<MezonIcon icon={MzIcons20.mzLeave} />
+						</div>
+						<div className="min-w-0 flex-1">
+							<h2 className="text-lg font-semibold leading-snug text-theme-primary-active break-words">
+								{t('leaveClanModal.title', { clanName: leaveName })}
+							</h2>
+							<p className="mt-1.5 text-sm leading-relaxed text-theme-muted break-words">
+								{t('leaveClanModal.description', { clanName: leaveName })}
+							</p>
+						</div>
 					</div>
-					<div className="pb-[20px]">{t('leaveClanModal.description', { clanName: leaveName })}</div>
 				</div>
-				<div className="bg-theme-setting-nav text-theme-primary flex justify-end items-center gap-4 p-[16px] text-[14px] font-medium">
-					<div onClick={handleCancel} className="hover:underline cursor-pointer">
+				<div className="flex items-center justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav px-6 py-3.5">
+					<button
+						type="button"
+						onClick={handleCancel}
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
+					>
 						{t('leaveClanModal.cancel')}
-					</div>
-					<div
-						className="bg-[var(--mz-danger,#dc2626)] hover:brightness-95 text-[var(--mz-on-danger,#ffffff)] rounded-sm px-[25px] py-[8px] cursor-pointer"
+					</button>
+					<button
+						type="button"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
 						onClick={handleLeave}
 					>
 						{leaveTitle}
-					</div>
+					</button>
 				</div>
 			</div>
 		</div>

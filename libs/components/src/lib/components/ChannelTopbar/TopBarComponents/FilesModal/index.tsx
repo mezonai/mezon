@@ -101,22 +101,27 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-4 max-md:right-4 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 		>
-			<div className="flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-full md:w-[480px] max-h-[80vh] lg:w-[540px]  shadow-sm overflow-hidden">
-				<div className=" bg-theme-setting-nav flex flex-row items-center justify-between p-[16px] h-12">
-					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
-						<MezonIcon icon={MzIcons20.mzFile} className="text-[var(--mz-icon)]" />
-						<span className="text-base font-semibold cursor-default ">{t('modals.files.title')}</span>
+			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+				<div className="bg-theme-setting-nav flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 border-b border-color-primary">
+					<div className="flex flex-row items-center gap-2.5 shrink-0">
+						<MezonIcon icon={MzIcons20.mzFile} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
+						<span className="text-[15px] font-semibold text-theme-primary-active whitespace-nowrap cursor-default">
+							{t('modals.files.title')}
+						</span>
 					</div>
 					<SearchFile setKeywordSearch={setKeywordSearch} />
-					<div className="flex flex-row items-center gap-4 text-theme-primary-hover group/mzi">
-						<button onClick={onClose}>
-							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-						</button>
-					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						aria-label="Close"
+						className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-lg text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] transition-colors cursor-pointer"
+					>
+						<MezonIcon icon={MzIcons16.mzClose} />
+					</button>
 				</div>
-				<div className={`flex flex-col gap-2 py-2  px-[16px] min-h-full flex-1 overflow-y-auto thread-scroll`} onScroll={handleListScroll}>
+				<div className="flex flex-col gap-2 py-3 px-4 flex-1 overflow-y-auto thread-scroll" onScroll={handleListScroll}>
 					{filteredAttachments.map((attachment) => (
 						<FileItem
 							key={attachment.id}
@@ -127,7 +132,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 						/>
 					))}
 
-					{pagination.isLoading && <div className="py-2 text-center text-sm">{t('loading')}</div>}
+					{pagination.isLoading && <div className="py-2 text-center text-sm text-theme-muted">{t('loading')}</div>}
 					{!filteredAttachments.length && !pagination.isLoading && <EmptyFile />}
 				</div>
 			</div>

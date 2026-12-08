@@ -9,7 +9,7 @@ interface ISettingServerProps {
 	menuIsOpen: boolean;
 }
 
-export const SettingServer = ({ menuIsOpen }: ISettingServerProps) => {
+export const SettingServer = (_props: ISettingServerProps) => {
 	const { t } = useTranslation(['setting']);
 	const { choice, region, isConnected, selectServer } = useRealtimeServer();
 
@@ -38,40 +38,40 @@ export const SettingServer = ({ menuIsOpen }: ISettingServerProps) => {
 	}, [t, region, isConnected]);
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-theme-primary text-sm`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('setting:appSettings.server')}</h1>
-			<div className="rounded-lg bg-theme-setting-nav p-4">
-				<div className="flex flex-col gap-3">
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm">
+			<h1 className="text-xl font-semibold tracking-tight mb-6 text-theme-primary-active">{t('setting:appSettings.server')}</h1>
+			<div className="rounded-xl bg-theme-setting-nav border border-theme-primary p-4">
+				<div className="flex flex-col gap-2.5">
 					{serverList.map((server) => (
 						<div
 							key={server.value}
 							className={`flex items-center justify-between gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
 								choice === server.value
-									? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-									: 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+									? 'border-[var(--mz-accent,var(--button-theme-primary))] bg-item-theme'
+									: 'border-color-primary bg-theme-setting-primary bg-item-hover'
 							}`}
 							onClick={() => selectServer(server.value)}
 							data-e2e={generateE2eId(`user_setting.server.server_item`)}
 						>
 							<div className="flex flex-col gap-1 min-w-0">
-								<span className="text-theme-primary font-medium">{server.title}</span>
-								<span className="text-xs text-theme-primary-secondary">{server.description}</span>
+								<span className="text-theme-primary-active font-medium">{server.title}</span>
+								<span className="text-xs text-theme-muted">{server.description}</span>
 							</div>
 							<span
 								className={`w-4 h-4 shrink-0 rounded-full border flex items-center justify-center ${
-									choice === server.value ? 'border-blue-500' : 'border-gray-400'
+									choice === server.value ? 'border-[var(--mz-accent,var(--button-theme-primary))]' : 'border-color-primary'
 								}`}
 							>
-								{choice === server.value ? <span className="w-2 h-2 rounded-full bg-blue-500" /> : null}
+								{choice === server.value ? (
+									<span className="w-2 h-2 rounded-full bg-[var(--mz-accent,var(--button-theme-primary))]" />
+								) : null}
 							</span>
 						</div>
 					))}
 				</div>
-				{connectionLine ? <p className="mt-4 text-xs text-theme-primary-secondary">{connectionLine}</p> : null}
+				{connectionLine ? <p className="mt-4 text-xs text-theme-muted">{connectionLine}</p> : null}
 			</div>
-			<p className="mt-4 text-xs text-theme-primary-secondary">{t('setting:server.footer')}</p>
+			<p className="mt-4 text-xs text-theme-muted">{t('setting:server.footer')}</p>
 		</div>
 	);
 };
