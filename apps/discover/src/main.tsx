@@ -1,5 +1,5 @@
 import { showSelfXssWarning } from '@mezon/logger';
-import i18n from '@mezon/translations';
+import i18n, { i18nReady } from '@mezon/translations';
 import { applyIconMotion } from '@mezon/ui';
 import { Buffer } from 'buffer';
 import * as ReactDOM from 'react-dom/client';
@@ -19,10 +19,12 @@ if (!(globalThis as { process?: unknown }).process) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
-root.render(
-	<I18nextProvider i18n={i18n}>
-		<BrowserRouter>
-			<App />
-		</BrowserRouter>
-	</I18nextProvider>
+void i18nReady.then(() =>
+	root.render(
+		<I18nextProvider i18n={i18n}>
+			<BrowserRouter>
+				<App />
+			</BrowserRouter>
+		</I18nextProvider>
+	)
 );
