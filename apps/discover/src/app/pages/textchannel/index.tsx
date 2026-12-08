@@ -1,5 +1,4 @@
 import { WINDOW_EVENTS } from '@mezon/transport';
-('use client');
 
 import { Button, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { useEffect, useRef, useState } from 'react';

@@ -28,8 +28,10 @@ interface settingProps {
 
 const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSettingFooter: showSettingFooterProps }) => {
 	const [currentSetting, setCurrentSetting] = useState<string>(isShowSettingFooter?.initTab || EUserSettings.ACCOUNT);
+	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile } = useSettingFooter();
 	const handleSettingItemClick = (settingName: string) => {
 		setCurrentSetting(settingName);
+		setIsShowSettingFooterInitTab(settingName);
 		if (window.innerWidth < 768) {
 			setMenuIsOpen(false);
 		}
@@ -38,12 +40,10 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 	const handleMenuBtn = () => {
 		setMenuIsOpen(!menuIsOpen);
 	};
-	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile } = useSettingFooter();
 	const closeSetting = useCallback(() => {
 		setIsShowSettingFooterStatus(false);
-		setIsShowSettingFooterInitTab('Account');
 		setIsUserProfile(true);
-	}, [setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile]);
+	}, [setIsShowSettingFooterStatus, setIsUserProfile]);
 
 	useEffect(() => {
 		setCurrentSetting(isShowSettingFooter?.initTab || 'Account');
