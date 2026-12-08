@@ -9,24 +9,45 @@ import {
 	selectMessageTranslationById,
 	translateMessage
 } from './messageTranslation.slice';
+import type { TranslateAuthSession } from './translateApi';
 import {
 	DEFAULT_TRANSLATE_API_URL,
 	MAX_TRANSLATE_TEXT_LENGTH,
+	TranslateApiError,
 	getTranslateApiUrl,
 	hasE2EEContent,
 	hasSpoilerMarkup,
 	maskRichTextForTranslation,
 	normalizeTranslateApiUrl,
+	resolveTranslateAuthCredentials,
 	restoreRichTextFromTranslation,
 	translateText
 } from './translateApi';
 
-const createTestStore = (directEntities: Record<string, { e2ee?: number }> = {}) =>
+const createTestStore = (
+	directEntities: Record<string, { e2ee?: number }> = {},
+	authSession: TranslateAuthSession | null = null,
+	mezonSessionRefCurrent?: TranslateAuthSession | null
+) =>
 	configureStore({
 		reducer: {
 			[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer,
-			direct: () => ({ entities: directEntities })
-		}
+			direct: () => ({ entities: directEntities }),
+			auth: () => ({ session: authSession })
+		},
+		middleware: (getDefaultMiddleware) =>
+			getDefaultMiddleware({
+				thunk:
+					mezonSessionRefCurrent !== undefined
+						? {
+								extraArgument: {
+									mezon: {
+										sessionRef: { current: mezonSessionRefCurrent }
+									}
+								}
+							}
+						: true
+			})
 	});
 
 const createMockResponse = (status: number, body: unknown): Response =>
@@ -137,7 +158,75 @@ describe('translateApi', () => {
 		it('surfaces FastAPI JSON detail on HTTP error responses', async () => {
 			fetchMock.mockResolvedValueOnce(createMockResponse(502, { detail: 'Translation backend unreachable' }));
 
-			await expect(translateText({ text: 'Hello', targetLang: 'vi' })).rejects.toThrow('Translation backend unreachable');
+			try {
+				await translateText({ text: 'Hello', targetLang: 'vi' });
+				fail('Expected translateText to reject');
+			} catch (error) {
+				expect(error).toBeInstanceOf(TranslateApiError);
+				expect((error as TranslateApiError).status).toBe(502);
+				expect((error as Error).message).toBe('Translation backend unreachable');
+			}
+		});
+
+		it('attaches Authorization Bearer header when authToken is provided and trims whitespace', async () => {
+			fetchMock.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Xin chào',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 42,
+					usage: {}
+				})
+			);
+
+			await translateText({ text: 'Hello', targetLang: 'vi', authToken: '  sid-token-123  ' });
+
+			const [, init] = fetchMock.mock.calls[0];
+			expect(init.headers).toEqual({
+				'Content-Type': 'application/json',
+				Accept: 'application/json',
+				Authorization: 'Bearer sid-token-123'
+			});
+		});
+
+		it('omits Authorization header when authToken is blank', async () => {
+			fetchMock.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Xin chào',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 42,
+					usage: {}
+				})
+			);
+
+			await translateText({ text: 'Hello', targetLang: 'vi', authToken: '   ' });
+
+			const [, init] = fetchMock.mock.calls[0];
+			expect(init.headers).toEqual({
+				'Content-Type': 'application/json',
+				Accept: 'application/json'
+			});
+		});
+
+		it('resolves auth credentials preferring session_id with JWT fallback', () => {
+			expect(resolveTranslateAuthCredentials({ session_id: ' sid-1 ', token: ' jwt-1 ' })).toEqual({
+				primary: 'sid-1',
+				fallback: 'jwt-1'
+			});
+			expect(resolveTranslateAuthCredentials({ session_id: '', token: 'jwt-only' })).toEqual({
+				primary: 'jwt-only'
+			});
+			expect(resolveTranslateAuthCredentials({ session_id: 'same', token: 'same' })).toEqual({
+				primary: 'same',
+				fallback: undefined
+			});
+			expect(resolveTranslateAuthCredentials({ session_id: '   ', token: '   ' })).toEqual({
+				primary: undefined
+			});
+			expect(resolveTranslateAuthCredentials(null)).toEqual({ primary: undefined });
 		});
 
 		it('handles request timeout via AbortController', async () => {
@@ -762,6 +851,44 @@ describe('messageTranslationSlice', () => {
 			type: 'lk',
 			s: 16,
 			e: 32
+		});
+	});
+
+	it('sends session_id as Bearer credential from live mezon sessionRef and falls back to JWT on 401', async () => {
+		const store = createTestStore({}, { session_id: 'stale-redux-sid', token: 'stale-redux-jwt' }, { session_id: 'live-sid', token: 'live-jwt' });
+		fetchMock.mockResolvedValueOnce(createMockResponse(401, { detail: 'Session expired' })).mockResolvedValueOnce(
+			createMockResponse(200, {
+				translated_text: 'Xin chào',
+				source_lang: 'auto',
+				target_lang: 'Vietnamese',
+				model: 'qwen4',
+				latency_ms: 50,
+				usage: {}
+			})
+		);
+
+		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-auth-fallback', text: 'Hello', targetLang: 'vi' }));
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer live-sid');
+		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer live-jwt');
+		expect(selectMessageTranslationById(store.getState(), 'm-auth-fallback', 'ch-1')).toMatchObject({
+			status: 'succeeded',
+			translatedText: 'Xin chào'
+		});
+	});
+
+	it('falls back to Redux auth session JWT when session_id is missing and does not retry on 401', async () => {
+		const store = createTestStore({}, { token: 'redux-jwt-only' });
+		fetchMock.mockResolvedValueOnce(createMockResponse(401, { detail: 'Invalid token' }));
+
+		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-jwt-only', text: 'Hello', targetLang: 'vi' }));
+
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer redux-jwt-only');
+		expect(selectMessageTranslationById(store.getState(), 'm-jwt-only', 'ch-1')).toMatchObject({
+			status: 'failed',
+			error: 'Invalid token'
 		});
 	});
 });

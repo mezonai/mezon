@@ -2,6 +2,38 @@ export const DEFAULT_TRANSLATE_API_URL = 'https://talk.mezon.vn/api/translate';
 export const MAX_TRANSLATE_TEXT_LENGTH = 12000;
 export const DEFAULT_TRANSLATE_TIMEOUT_MS = 30000;
 
+export interface TranslateAuthSession {
+	session_id?: string | null;
+	token?: string | null;
+}
+
+export interface TranslateAuthCredentials {
+	primary?: string;
+	fallback?: string;
+}
+
+export class TranslateApiError extends Error {
+	readonly status?: number;
+
+	constructor(message: string, status?: number) {
+		super(message);
+		this.name = 'TranslateApiError';
+		this.status = status;
+	}
+}
+
+export const resolveTranslateAuthCredentials = (session?: TranslateAuthSession | null): TranslateAuthCredentials => {
+	const sessionId = session?.session_id?.trim() || undefined;
+	const token = session?.token?.trim() || undefined;
+	if (sessionId) {
+		return {
+			primary: sessionId,
+			fallback: token && token !== sessionId ? token : undefined
+		};
+	}
+	return { primary: token };
+};
+
 export interface TranslateTextParams {
 	text: string;
 	targetLang: string;
@@ -9,6 +41,7 @@ export interface TranslateTextParams {
 	tone?: string;
 	preserveFormatting?: boolean;
 	apiUrl?: string;
+	authToken?: string;
 	timeoutMs?: number;
 	signal?: AbortSignal;
 }
@@ -327,7 +360,8 @@ const postTranslateJson = async <TResponse>(
 	url: string,
 	payload: unknown,
 	timeoutMs = DEFAULT_TRANSLATE_TIMEOUT_MS,
-	externalSignal?: AbortSignal
+	externalSignal?: AbortSignal,
+	authToken?: string
 ): Promise<TResponse> => {
 	if (externalSignal?.aborted) {
 		throw createAbortError();
@@ -349,19 +383,25 @@ const postTranslateJson = async <TResponse>(
 				}, timeoutMs)
 			: undefined;
 
+	const headers: Record<string, string> = {
+		'Content-Type': 'application/json',
+		Accept: 'application/json'
+	};
+	const bearer = authToken?.trim();
+	if (bearer) {
+		headers.Authorization = `Bearer ${bearer}`;
+	}
+
 	try {
 		const response = await fetch(url, {
 			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Accept: 'application/json'
-			},
+			headers,
 			body: JSON.stringify(payload),
 			signal: controller.signal
 		});
 
 		if (!response.ok) {
-			throw new Error(await extractApiErrorMessage(response));
+			throw new TranslateApiError(await extractApiErrorMessage(response), response.status);
 		}
 
 		try {
@@ -392,6 +432,7 @@ export const translateText = async ({
 	tone = 'natural',
 	preserveFormatting = true,
 	apiUrl,
+	authToken,
 	timeoutMs = DEFAULT_TRANSLATE_TIMEOUT_MS,
 	signal
 }: TranslateTextParams): Promise<TranslateTextResponse> => {
@@ -417,7 +458,8 @@ export const translateText = async ({
 			preserve_formatting: preserveFormatting
 		},
 		timeoutMs,
-		signal
+		signal,
+		authToken
 	);
 
 	if (!data || typeof data.translated_text !== 'string') {
