@@ -138,6 +138,46 @@ export const fetchUsersClan = createAsyncThunk('UsersClan/fetchUsersClan', async
 	}
 });
 
+export const selectClanMemberInLoadedClans = (state: RootState, userId?: string): UsersClanEntity | undefined => {
+	if (!userId) return undefined;
+	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
+	if (!byClans) return undefined;
+	const currentClanId = state.clans?.currentClanId;
+	const currentMember = currentClanId ? byClans[currentClanId]?.entities?.entities?.[userId] : undefined;
+	if (currentMember) return currentMember;
+	for (const clanId of Object.keys(byClans)) {
+		const member = byClans[clanId]?.entities?.entities?.[userId];
+		if (member) return member;
+	}
+	return undefined;
+};
+
+export const fetchClanMemberAcrossClans = createAsyncThunk(
+	'UsersClan/fetchClanMemberAcrossClans',
+	async ({ userId }: { userId: string }, thunkAPI) => {
+		const getState = thunkAPI.getState as () => RootState;
+		if (!userId || selectClanMemberInLoadedClans(getState(), userId)) return;
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const clanIds = (getState().clans?.ids ?? []) as string[];
+			for (const clanId of clanIds) {
+				if (!clanId || clanId === '0' || getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.entities?.ids?.length) continue;
+				try {
+					const response = await fetchUsersClanCached(getState, mezon, clanId);
+					if (!response.fromCache && response.users.length) {
+						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId }));
+					}
+				} catch (error) {
+					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+				}
+				if (selectClanMemberInLoadedClans(getState(), userId)) return;
+			}
+		} catch (error) {
+			captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+		}
+	}
+);
+
 // Finds members of a clan (or of a private channel, a thread under one included) by name on the server, for clans the
 // store only holds part of. Needs mezon-api with SearchMentionUsers: an older socket server answers 404.
 export const searchMentionUsers = createAsyncThunk(
@@ -714,7 +754,7 @@ export const UsersClanSlice = createSlice({
  * Export reducer for store configuration.
  */
 export const usersClanReducer = UsersClanSlice.reducer;
-export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers };
+export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers, fetchClanMemberAcrossClans };
 
 const { selectAll, selectById, selectEntities } = UsersClanAdapter.getSelectors();
 
