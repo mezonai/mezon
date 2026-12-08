@@ -118,93 +118,96 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 
 			{ongoingEvent && <EventNotification event={ongoingEvent} handleOpenDetail={handleOpenDetail} />}
 
-			{currentClanIsOnboarding && (
-				<Link
-					to={serverGuidePath}
-					onClick={handleClose}
-					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded h-[34px] ${
-						isGuidePath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
-					} bg-item-hover text-theme-primary text-theme-primary-hover ${
-						isGuidePath ? '[--guide-fill-1:var(--mz-icon-selected)]' : '[--guide-fill-1:var(--mz-icon)]'
-					} hover:[--guide-fill-1:var(--mz-icon-selected)]`}
-				>
-					<div className="grow w-5 flex-row items-center gap-2 flex" data-e2e={generateE2eId('clan_page.side_bar.button.clan_guide')}>
-						<div className="w-5 h-5 relative flex flex-row items-center">
-							<div className="w-5 h-5">
-								<MezonIcon icon={MzIcons20.mzGuide} className="text-[var(--guide-fill-1)]" />
+			<div className="flex flex-col self-stretch gap-1 sbm:hidden" data-testid="mobile-clan-nav-rows">
+				{currentClanIsOnboarding && (
+					<Link
+						to={serverGuidePath}
+						onClick={handleClose}
+						className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded h-[34px] ${
+							isGuidePath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
+						} bg-item-hover text-theme-primary text-theme-primary-hover ${
+							isGuidePath ? '[--guide-fill-1:var(--mz-icon-selected)]' : '[--guide-fill-1:var(--mz-icon)]'
+						} hover:[--guide-fill-1:var(--mz-icon-selected)]`}
+					>
+						<div className="grow w-5 flex-row items-center gap-2 flex" data-e2e={generateE2eId('clan_page.side_bar.button.clan_guide')}>
+							<div className="w-5 h-5 relative flex flex-row items-center">
+								<div className="w-5 h-5">
+									<MezonIcon icon={MzIcons20.mzGuide} className="text-[var(--guide-fill-1)]" />
+								</div>
 							</div>
+							<div className="w-[99px] text-base font-medium">{t('navigation.clanGuide')}</div>
 						</div>
-						<div className="w-[99px] text-base font-medium">{t('navigation.clanGuide')}</div>
-					</div>
-				</Link>
-			)}
-
-			<div
-				className="mz-hover self-stretch items-center inline-flex cursor-pointer px-2 rounded-lg h-[34px] bg-item-hover text-theme-primary text-theme-primary-hover [--events-fill-1:var(--mz-icon)] hover:[--events-fill-1:var(--mz-icon-selected)]"
-				onClick={openModal}
-				data-e2e={generateE2eId('clan_page.side_bar.button.events')}
-			>
-				<div className="grow w-5 flex-row items-center gap-2 flex">
-					<div className="h-5 relative flex justify-center gap-2  items-center">
-						<div className="w-5 h-5">
-							<MezonIcon icon={MzIcons20.mzEvent} className="text-[var(--events-fill-1)]" />
-						</div>
-						<div className="w-[99px] text-base font-medium">
-							{numberEventManagement === 0
-								? t('navigation.events')
-								: numberEventManagement === 1
-									? t('navigation.events_one', { count: numberEventManagement })
-									: t('navigation.events_other', { count: numberEventManagement })}
-						</div>
-					</div>
-				</div>
-				{eventLoading === 'loaded' && numberEventUpcoming > 0 && (
-					<div className="w-5 h-5 p-2 bg-red-600 rounded-[50px] flex-col justify-center items-center flex">
-						<div className="text-white text-xs font-medium">{numberEventUpcoming}</div>
-					</div>
+					</Link>
 				)}
-			</div>
 
-			<Link
-				to={memberPath}
-				onClick={handleClose}
-				className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
-					isMemberPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
-				} bg-item-hover text-theme-primary text-theme-primary-hover ${
-					isMemberPath ? '[--member-list-fill:var(--mz-icon-selected)]' : '[--member-list-fill:var(--mz-icon)]'
-				} hover:[--member-list-fill:var(--mz-icon-selected)]`}
-			>
-				<div className="grow w-5 flex-row items-center gap-2 flex" data-e2e={generateE2eId('clan_page.side_bar.button.members')}>
-					<div className="w-5 h-5 relative flex flex-row items-center">
-						<div className="w-5 h-5 ">
-							<MezonIcon icon={MzIcons20.mzMembers} className="text-[var(--member-list-fill)]" />
-						</div>
-					</div>
-					<div className="text-base font-medium">{t('navigation.members')}</div>
-				</div>
-			</Link>
-			{checkAdminPermission ? (
-				<Link
-					to={channelSettingPath}
-					onClick={handleClose}
-					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
-						isSettingPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
-					} bg-item-hover text-theme-primary text-theme-primary-hover ${
-						isSettingPath ? '[--channel-browser-fill-1:var(--mz-icon-selected)]' : '[--channel-browser-fill-1:var(--mz-icon)]'
-					} hover:[--channel-browser-fill-1:var(--mz-icon-selected)]`}
+				<div
+					className="mz-hover self-stretch items-center inline-flex cursor-pointer px-2 rounded-lg h-[34px] bg-item-hover text-theme-primary text-theme-primary-hover [--events-fill-1:var(--mz-icon)] hover:[--events-fill-1:var(--mz-icon-selected)]"
+					onClick={openModal}
+					data-e2e={generateE2eId('clan_page.side_bar.button.events')}
 				>
 					<div className="grow w-5 flex-row items-center gap-2 flex">
-						<div className="w-5 h-5 relative flex flex-row items-center">
+						<div className="h-5 relative flex justify-center gap-2  items-center">
 							<div className="w-5 h-5">
-								<MezonIcon icon={MzIcons20.mzChannelBrowse} className="text-[var(--channel-browser-fill-1)]" />
+								<MezonIcon icon={MzIcons20.mzEvent} className="text-[var(--events-fill-1)]" />
+							</div>
+							<div className="w-[99px] text-base font-medium">
+								{numberEventManagement === 0
+									? t('navigation.events')
+									: numberEventManagement === 1
+										? t('navigation.events_one', { count: numberEventManagement })
+										: t('navigation.events_other', { count: numberEventManagement })}
 							</div>
 						</div>
-						<div className="w-full text-base font-medium" data-e2e={generateE2eId('clan_page.side_bar.button.channels')}>
-							{t('navigation.channels')}
+					</div>
+					{eventLoading === 'loaded' && numberEventUpcoming > 0 && (
+						<div className="w-5 h-5 p-2 bg-[var(--mz-danger,#fa6863)] rounded-[50px] flex-col justify-center items-center flex">
+							<div className="text-[var(--mz-on-danger,#ffffff)] text-xs font-medium">{numberEventUpcoming}</div>
 						</div>
+					)}
+				</div>
+
+				<Link
+					to={memberPath}
+					onClick={handleClose}
+					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
+						isMemberPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
+					} bg-item-hover text-theme-primary text-theme-primary-hover ${
+						isMemberPath ? '[--member-list-fill:var(--mz-icon-selected)]' : '[--member-list-fill:var(--mz-icon)]'
+					} hover:[--member-list-fill:var(--mz-icon-selected)]`}
+				>
+					<div className="grow w-5 flex-row items-center gap-2 flex" data-e2e={generateE2eId('clan_page.side_bar.button.members')}>
+						<div className="w-5 h-5 relative flex flex-row items-center">
+							<div className="w-5 h-5 ">
+								<MezonIcon icon={MzIcons20.mzMembers} className="text-[var(--member-list-fill)]" />
+							</div>
+						</div>
+						<div className="text-base font-medium">{t('navigation.members')}</div>
 					</div>
 				</Link>
-			) : null}
+				{checkAdminPermission ? (
+					<Link
+						to={channelSettingPath}
+						onClick={handleClose}
+						className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
+							isSettingPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
+						} bg-item-hover text-theme-primary text-theme-primary-hover ${
+							isSettingPath ? '[--channel-browser-fill-1:var(--mz-icon-selected)]' : '[--channel-browser-fill-1:var(--mz-icon)]'
+						} hover:[--channel-browser-fill-1:var(--mz-icon-selected)]`}
+					>
+						<div className="grow w-5 flex-row items-center gap-2 flex">
+							<div className="w-5 h-5 relative flex flex-row items-center">
+								<div className="w-5 h-5">
+									<MezonIcon icon={MzIcons20.mzChannelBrowse} className="text-[var(--channel-browser-fill-1)]" />
+								</div>
+							</div>
+							<div className="w-full text-base font-medium" data-e2e={generateE2eId('clan_page.side_bar.button.channels')}>
+								{t('navigation.channels')}
+							</div>
+						</div>
+					</Link>
+				) : null}
+				<hr className="w-full ml-[3px] border-t-theme-primary" />
+			</div>
 			<ChannelAppList />
 			{!checkHasChannel && checkFetchChannel && (
 				<div className="bottom-5 flex-col flex rounded-lg p-3 my-1 gap-2 bg-theme-surface w-[253px] ml-[1px]">

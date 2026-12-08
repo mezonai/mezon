@@ -23,6 +23,7 @@ import {
 	pinMessageActions,
 	searchMessagesActions,
 	selectAllAccount,
+	selectAllTopics,
 	selectChannelById,
 	selectCloseMenu,
 	selectCurrentChannel,
@@ -56,6 +57,7 @@ import {
 	selectMemberByGroupId,
 	selectNotifiSettingsEntitiesById,
 	selectOpenVoiceCall,
+	selectPinMessageByChannelId,
 	selectSession,
 	selectStatusInVoice,
 	selectStatusMenu,
@@ -91,6 +93,7 @@ import NotificationSetting from './TopBarComponents/NotificationSetting';
 import PinnedMessages from './TopBarComponents/PinnedMessages';
 
 import ThreadModal from './TopBarComponents/Threads/ThreadModal';
+import { useActivityStripCollapsed } from './activityStripState';
 
 export type ChannelTopbarProps = {
 	isChannelVoice?: boolean;
@@ -113,7 +116,7 @@ const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
 	return (
 		<div
 			onMouseDown={onMouseDownTopbar}
-			className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
+			className={`h-full max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
 		>
 			<TopBarChannelText />
 			{children}
@@ -255,6 +258,9 @@ const TopBarChannelText = memo(() => {
 								type={channelType || ChannelType.CHANNEL_TYPE_CHANNEL}
 								onClick={handleCloseCanvas}
 							/>
+							{isRealClanId(currentClanId) &&
+								channelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
+								channelType !== ChannelType.CHANNEL_TYPE_STREAMING && <ActivityStripToggleButton />}
 						</>
 					)
 				)}
@@ -357,6 +363,58 @@ const TopBarChannelText = memo(() => {
 				/>
 			)}
 		</>
+	);
+});
+
+const ActivityStripToggleButton = memo(() => {
+	const { t } = useTranslation('channelTopbar');
+	const currentChannelId = useSelector(selectCurrentChannelId);
+	const isShowCanvas = useSelector(selectIsShowCanvas);
+	const pinMessages = useAppSelector((state) => selectPinMessageByChannelId(state, currentChannelId || ''));
+	const allTopics = useSelector(selectAllTopics);
+	const [collapsed, toggleCollapsed] = useActivityStripCollapsed();
+
+	const topicCount = useMemo(() => {
+		if (!allTopics?.length || !currentChannelId) return 0;
+		return allTopics.filter((tp) => tp.channel_id === currentChannelId).length;
+	}, [allTopics, currentChannelId]);
+
+	const pinCount = pinMessages?.length || 0;
+
+	if (isShowCanvas || (pinCount === 0 && topicCount === 0)) {
+		return null;
+	}
+
+	const summaryParts: string[] = [];
+	if (topicCount > 0) {
+		summaryParts.push(
+			topicCount === 1 ? t('activityStrip.topics_one', { count: topicCount }) : t('activityStrip.topics_other', { count: topicCount })
+		);
+	}
+	if (pinCount > 0) {
+		summaryParts.push(pinCount === 1 ? t('activityStrip.pins_one', { count: pinCount }) : t('activityStrip.pins_other', { count: pinCount }));
+	}
+
+	const tooltip = collapsed ? t('activityStrip.expand') : t('activityStrip.collapse');
+
+	return (
+		<button
+			type="button"
+			data-testid="mz-activity-strip-toggle"
+			aria-expanded={!collapsed}
+			aria-label={tooltip}
+			title={tooltip}
+			onClick={toggleCollapsed}
+			className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer"
+			style={{
+				background: collapsed ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
+				borderColor: collapsed ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',
+				color: collapsed ? 'var(--mz-t1, var(--text-theme-message))' : 'var(--mz-t2, var(--text-theme-primary))'
+			}}
+		>
+			<MezonIcon icon={collapsed ? MzIcons16.mzChevronDown : MzIcons16.mzChevronUp} className="text-[var(--mz-icon)] shrink-0" />
+			<span className="truncate max-w-[180px]">{summaryParts.join(' · ')}</span>
+		</button>
 	);
 });
 

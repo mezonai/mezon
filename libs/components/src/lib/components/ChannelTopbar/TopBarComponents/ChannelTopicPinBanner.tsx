@@ -38,6 +38,7 @@ import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { parsePollData } from '../../MessageWithUser/parsePollData';
 import ModalConfirm from '../../ModalConfirm';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { useActivityStripCollapsed } from '../activityStripState';
 
 const extractPollQuestion = (content: any): string => {
 	if (!content) return '';
@@ -1071,6 +1072,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		[openDismissModal]
 	);
 
+	const [isStripCollapsed] = useActivityStripCollapsed();
+
 	if (
 		!isRealClanId(currentClanId) ||
 		isExcludedRoute ||
@@ -1078,7 +1081,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		(!latestTopic && !latestPin) ||
 		!isChannelGatePassed ||
 		isShowCanvas ||
-		isDismissed
+		isDismissed ||
+		isStripCollapsed
 	) {
 		return null;
 	}
@@ -1106,7 +1110,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 								{showTopicBadge &&
 									(topicBadgeCount > 0 ? (
 										<div
-											className="absolute -top-1 -right-1 w-4 h-4 min-w-[16px] px-0.5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center leading-none ring-0 border-0 outline-none"
+											className="absolute -top-1 -right-1 w-4 h-4 min-w-[16px] px-0.5 rounded-full bg-[var(--mz-danger,#fa6863)] text-[var(--mz-on-danger,#ffffff)] text-xs flex items-center justify-center leading-none ring-0 border-0 outline-none"
 											style={{ boxShadow: 'none' }}
 											data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.topic_item', 'badge')}
 										>
@@ -1114,7 +1118,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 										</div>
 									) : (
 										<div
-											className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-600 ring-0 border-0 outline-none"
+											className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--mz-danger,#fa6863)] ring-0 border-0 outline-none"
 											style={{ boxShadow: 'none' }}
 											data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.topic_item', 'badge')}
 										/>

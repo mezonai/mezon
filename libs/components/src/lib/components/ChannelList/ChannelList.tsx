@@ -116,9 +116,8 @@ const ChannelBannerAndEvents = memo(
 						/>
 					</div>
 				)}
-				<div id="channel-list-top" className="self-stretch h-fit flex-col justify-start items-start gap-1 p-2 flex">
+				<div id="channel-list-top" className="self-stretch h-fit flex-col justify-start items-start gap-1 px-2 py-2 sbm:py-0 flex">
 					<Events checkHasChannel={checkHasChannel} checkFetchChannel={checkFetchChannel} />
-					<hr className="w-full ml-[3px] border-t-theme-primary"></hr>
 				</div>
 			</>
 		);
