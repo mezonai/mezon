@@ -219,6 +219,7 @@ export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
+	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
 	sanitizeHref,
