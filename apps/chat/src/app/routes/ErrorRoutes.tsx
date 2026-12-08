@@ -19,21 +19,25 @@ const ErrorRoutes = () => {
 	}, []);
 
 	const navigateReload = useCallback(() => {
-		restoreLocalStorage([
-			'persist:auth',
-			'mezon_session',
-			'mezon_refresh_session',
-			'persist:apps',
-			'persist:categories',
-			'persist:clans',
-			'hideNotificationContent',
-			'current-theme',
-			'remember_channel',
-			'i18nextLng',
-			'persist:wallet',
-			'persist:settingsUser',
-			'mezon-icon-motion'
-		]);
+		restoreLocalStorage(
+			[
+				'persist:auth',
+				'mezon_session',
+				'mezon_refresh_session',
+				'persist:apps',
+				'persist:categories',
+				'persist:clans',
+				'hideNotificationContent',
+				'current-theme',
+				'mezon:custom-theme-boot:v1',
+				'remember_channel',
+				'i18nextLng',
+				'persist:wallet',
+				'persist:settingsUser',
+				'mezon-icon-motion'
+			],
+			['mezon:custom-themes:v1:']
+		);
 
 		window.location.href = '/chat/direct/friends';
 	}, []);

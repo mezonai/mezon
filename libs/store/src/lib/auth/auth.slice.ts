@@ -262,11 +262,19 @@ export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platfo
 	thunkAPI.dispatch(fcmActions.clearGotifyToken());
 	clearApiCallTracker();
 	void clearPendingUploads().catch(() => undefined);
-	const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
+	const restoreKey = [
+		'persist:apps',
+		'persist:settingsUser',
+		'current-theme',
+		'mezon:custom-theme-boot:v1',
+		'hideNotificationContent',
+		'i18nextLng',
+		'mezon-icon-motion'
+	];
 	if (sessionState) {
 		restoreKey.push('mezon_session');
 	}
-	restoreLocalStorage(restoreKey);
+	restoreLocalStorage(restoreKey, ['mezon:custom-themes:v1:']);
 });
 
 export const createQRLogin = createAsyncThunk('auth/getQRCode', async (_, thunkAPI) => {

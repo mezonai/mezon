@@ -57,7 +57,12 @@ const SettingRightClan: React.FC<SettingUserClanProfileEditProps> = ({ clanId })
 					}),
 					menu: (provided: any) => ({
 						...provided,
-						backgroundColor: 'var(--bg-option-theme)'
+						backgroundColor: 'var(--bg-option-theme)',
+						border: '1px solid var(--border-primary)',
+						borderRadius: '10px',
+						boxShadow: 'var(--mz-shadow-card, 0 12px 32px rgba(0, 0, 0, 0.28))',
+						overflow: 'hidden',
+						zIndex: 40
 					}),
 					option: (provided: any, state: any) => ({
 						...provided,

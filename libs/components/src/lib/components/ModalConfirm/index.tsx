@@ -81,9 +81,10 @@ const ModalConfirm = ({
 		if (disableEnterKey) return;
 
 		const handleEnterKey = (event: KeyboardEvent) => {
-			if (event.key === 'Enter') {
-				handleConfirm();
-			}
+			if (event.key !== 'Enter') return;
+			const target = event.target as HTMLElement | null;
+			if (target?.closest('button, a, [role="button"]')) return;
+			handleConfirm();
 		};
 
 		document.addEventListener('keydown', handleEnterKey);

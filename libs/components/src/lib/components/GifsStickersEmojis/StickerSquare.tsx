@@ -10,7 +10,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons48, SpinningIcon } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20, MzIcons48, SpinningIcon } from '@mezon/ui';
 import {
 	EMimeTypes,
 	FOR_SALE_CATE,
@@ -191,49 +191,44 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 	}, [stickerBuy, userProfile?.user?.id]);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="outline-none flex h-full w-full md:w-[500px] max-sm:ml-1 pt-3">
-			<div className="overflow-y-auto overflow-x-hidden hide-scrollbar h-[25rem] rounded md:ml-2 ">
-				<div
-					className="w-11 max-sm:gap-x-1
-                flex flex-col max-sm:flex-row max-sm:justify-end max-sbm:justify-start gap-y-1
-                max-sm:w-full max-sbm:w-11 bg-item-theme pt-1
-                px-1 md:items-start pb-1  max-sbm:flex-col
-                items-center min-h-[25rem] rounded-tl-lg rounded-tr-lg"
-				>
-					{categoryLogo.map((avt) => (
+		<div ref={modalRef} tabIndex={-1} className="outline-none flex h-full w-full overflow-hidden">
+			<div className="w-12 shrink-0 h-full overflow-y-auto overflow-x-hidden hide-scrollbar border-r border-color-primary bg-theme-setting-nav py-2 px-1.5 flex flex-col items-center gap-1.5">
+				{categoryLogo.map((avt) => {
+					const isActive = avt.type === selectedType;
+					return (
 						<button
+							type="button"
 							key={avt.id}
+							title={avt.type}
 							onClick={(e) => scrollToCategory(e, avt.type || '')}
-							className="flex justify-center items-center max-sm:px-1 w-9 h-9 rounded-lg bg-item-hover"
+							className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+								isActive
+									? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_16%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] border border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_40%,transparent)]'
+									: 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] bg-item-hover border border-transparent'
+							}`}
 						>
 							{avt.type === FOR_SALE_CATE ? (
-								<div
-									onClick={(e) => scrollToCategory(e, FOR_SALE_CATE)}
-									className="w-9 h-9 py-2  max-sm:hidden flex flex-row justify-center items-center hover:rounded-md"
-								>
-									<MezonIcon icon={MzIcons24.mzShop} />
-								</div>
+								<MezonIcon icon={MzIcons20.mzShop} />
+							) : avt.url !== '' ? (
+								<img
+									src={createImgproxyUrl(avt.url || '', { width: 100, height: 100, resizeType: 'fill-down' })}
+									alt={`avt ${avt.id}`}
+									className="w-7 h-7 object-cover aspect-square rounded-full border border-theme-primary"
+								/>
 							) : (
-								<>
-									{avt.url !== '' ? (
-										<img
-											src={createImgproxyUrl(avt.url || '', { width: 100, height: 100, resizeType: 'fill-down' })}
-											alt={`avt ${avt.id}`}
-											className={`w-7 h-7 object-cover aspect-square cursor-pointer  bg-item-hover ${avt.type === selectedType ? 'bg-item-theme' : ''} hover:rounded-full justify-center items-center border-theme-primary rounded-full aspect-square`}
-											role="button"
-										/>
-									) : (
-										<div className="">{avt?.type?.charAt(0).toUpperCase()}</div>
-									)}
-								</>
+								<div className="w-7 h-7 rounded-full bg-theme-setting-primary border border-theme-primary flex items-center justify-center text-xs font-semibold text-theme-primary-active">
+									{avt?.type?.charAt(0).toUpperCase()}
+								</div>
 							)}
 						</button>
-					))}
-				</div>
+					);
+				})}
 			</div>
-			<div className="flex flex-col h-[400px] overflow-y-auto flex-1 hide-scrollbar" ref={containerRef}>
+			<div className="flex flex-col h-full min-w-0 flex-1 overflow-y-auto hide-scrollbar px-2.5 pb-2.5" ref={containerRef}>
 				{valueInputToCheckHandleSearch ? (
-					<StickerPanel stickerList={stickers} onClickSticker={handleClickImage} onOpenBuySticker={handleOpenBuySticker} />
+					<div className="pt-2.5">
+						<StickerPanel stickerList={stickers} onClickSticker={handleClickImage} onOpenBuySticker={handleOpenBuySticker} />
+					</div>
 				) : (
 					<>
 						{categoryLogo.map((avt) => (
@@ -272,30 +267,31 @@ const CategorizedStickers: React.FC<ICategorizedStickerProps> = ({ stickerList, 
 	const displayCategoryName = shouldTranslate ? t(`emojiCategories.${categoryName}`) || categoryName : categoryName;
 
 	return (
-		<div>
+		<div className="mb-2">
 			<button
+				type="button"
 				onClick={handleToggleButton}
-				className="mz-hover w-full flex flex-row justify-start items-center pl-1 mb-1 mt-0 py-1 sticky top-[-0.5rem]  z-10  max-h-full bg-theme-setting-primary"
+				className="mz-hover w-full h-8 flex flex-row justify-start items-center gap-2 px-1 sticky top-0 z-10 bg-theme-setting-primary text-theme-muted hover:text-theme-primary-active cursor-pointer transition-colors"
 			>
 				{logo === FOR_SALE_CATE ? (
-					<MezonIcon icon={MzIcons16.mzShop} className="h4" />
+					<MezonIcon icon={MzIcons16.mzShop} className="shrink-0 text-[var(--mz-icon)]" />
 				) : logo !== '' ? (
 					<img
 						src={createImgproxyUrl(logo || '', { width: 100, height: 100, resizeType: 'fill-down' })}
 						alt={categoryName || 'category'}
-						className="w-4 !h-4 flex items-center justify-center rounded-full object-cover"
+						className="w-4 h-4 rounded-full object-cover shrink-0"
 					/>
 				) : (
-					<div className="dark:text-textDarkTheme text-xs text-textLightTheme w-4 h-4 rounded-full bg-theme-primary">
+					<div className="w-4 h-4 rounded-full bg-theme-setting-nav border border-theme-primary flex items-center justify-center text-[10px] font-bold text-theme-primary-active shrink-0">
 						{categoryName?.charAt(0).toUpperCase()}
 					</div>
 				)}
 
-				<p className={'ml-2 uppercase text-left truncate text-xs font-semibold'}>
+				<p className="uppercase text-left truncate text-[11px] font-semibold tracking-wider">
 					{categoryName !== 'custom' ? displayCategoryName : currentClanName}
 				</p>
-				<span className={`${isShowStickerList ? ' rotate-90' : ''}`}>
-					<MezonIcon icon={MzIcons20.mzChevronRight} />
+				<span className={`transition-transform duration-150 ${isShowStickerList ? 'rotate-90' : ''}`}>
+					<MezonIcon icon={MzIcons16.mzChevronRight} className="text-[var(--mz-icon)]" />
 				</span>
 			</button>
 			{isShowStickerList && (
@@ -313,20 +309,20 @@ const StickerPanel: React.FC<IStickerPanelProps> = ({ stickerList, onClickSticke
 		// eslint-disable-next-line react/jsx-no-useless-fragment
 		<>
 			{stickerList.length > 0 && (
-				<div key={stickerList[0].id} className="w-auto pb-2 px-2">
-					<div className="grid grid-cols-3 gap-4">
+				<div key={stickerList[0].id} className="w-full pt-1 pb-2">
+					<div className="grid grid-cols-3 gap-2.5">
 						{stickerList.map((sticker: StickerPanel) => {
 							const isItemPendingUnlock = !!(sticker.id && pendingUnlockItemMap[sticker.id]);
 							return (
 								<div
-									className="group relative w-full h-full border border-bgHoverMember aspect-square overflow-hidden flex items-center justify-center rounded-lg cursor-pointer bg-bgIconLight"
+									className="group relative w-full h-full border border-theme-primary hover:border-[var(--mz-accent,var(--button-theme-primary))] aspect-square overflow-hidden flex items-center justify-center rounded-xl cursor-pointer bg-theme-setting-nav bg-item-hover p-1.5 transition-colors"
 									key={sticker.id}
 									onMouseEnter={() => setPlaceHolderInput(sticker.shortname || '')}
 								>
 									<img
 										src={sticker.url ? createImgproxyUrl(sticker.url) : getSrcSticker(sticker.id || '', createImgproxyUrl)}
 										alt="sticker"
-										className={`w-full h-full aspect-square object-contain  hover:bg-bgLightModeButton ${sticker.id === '0' ? 'blur-sm' : ''}`}
+										className={`w-full h-full aspect-square object-contain ${sticker.id === '0' ? 'blur-sm' : ''}`}
 										onClick={() => {
 											if (!sticker.forSale || sticker.url) {
 												onClickSticker(sticker);

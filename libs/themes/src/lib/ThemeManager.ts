@@ -1,6 +1,7 @@
 import {
-	clearCustomThemeBootCache,
+	CUSTOM_THEME_BOOT_CACHE_KEY,
 	DEFAULT_STANDARD_THEME,
+	clearCustomThemeBootCache,
 	findStoredCustomTheme,
 	isCustomThemeId,
 	isStandardThemeName,
@@ -9,7 +10,7 @@ import {
 	writeCustomThemeBootCache
 } from './customThemeStorage';
 import type { ActiveSurfaceContext, CustomThemeSpecV1, DerivedThemeResult, StandardThemeName, ThemeGroup } from './customThemeTypes';
-import { ALLOWED_CUSTOM_CSS_VARS, deriveCustomTheme, QUY_DAO_PRESETS } from './oklchEngine';
+import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme } from './oklchEngine';
 
 export interface ThemeConfig {
 	name: StandardThemeName;
@@ -126,6 +127,8 @@ let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
 let loadingOverlayOwnerId: number | null = null;
 let activeUserId: string | null = null;
+let appliedThemeKey: string | null = null;
+let inFlightThemeKey: string | null = null;
 let appliedCustomProps: string[] = [];
 let previewSpecActive: CustomThemeSpecV1 | null = null;
 let activeSurfaceContext: ActiveSurfaceContext = buildSurfaceContextForStandard(DEFAULT_STANDARD_THEME);
@@ -134,6 +137,50 @@ const listeners = new Set<() => void>();
 const DEFAULT_THEME: StandardThemeName = DEFAULT_STANDARD_THEME;
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
 const CHAT_APP_BASE_PATH = '/chat/';
+
+function safeParseJson(raw: string | null): Record<string, unknown> | null {
+	if (!raw) return null;
+	try {
+		const parsed = JSON.parse(raw);
+		return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
+}
+
+function readPersistedUserId(): string | null {
+	if (typeof localStorage === 'undefined') return null;
+	const account = safeParseJson(localStorage.getItem('persist:account'));
+	if (account && typeof account['userProfile'] === 'string') {
+		const profile = safeParseJson(account['userProfile']);
+		const user = profile?.['user'] as Record<string, unknown> | undefined;
+		if (typeof user?.['id'] === 'string' && user['id'].length > 0) return user['id'];
+	}
+	const auth = safeParseJson(localStorage.getItem('persist:auth'));
+	if (auth && typeof auth['session'] === 'string') {
+		const session = safeParseJson(auth['session']);
+		if (typeof session?.['user_id'] === 'string' && session['user_id'].length > 0) return session['user_id'];
+	}
+	const boot = safeParseJson(localStorage.getItem(CUSTOM_THEME_BOOT_CACHE_KEY));
+	if (typeof boot?.['userId'] === 'string' && boot['userId'].length > 0) return boot['userId'];
+	return null;
+}
+
+function resolveEffectiveUserId(): string | null {
+	if (activeUserId) return activeUserId;
+	return readPersistedUserId();
+}
+
+function computeAppliedThemeKey(themeName: string, userId: string | null): string | null {
+	if (isCustomThemeId(themeName)) {
+		const spec = findStoredCustomTheme(themeName, userId);
+		return spec ? `${themeName}:${spec.updatedAt ?? ''}` : null;
+	}
+	if (isStandardThemeName(themeName)) {
+		return themeName;
+	}
+	return null;
+}
 
 function notifyListeners(): void {
 	listeners.forEach((fn) => {
@@ -224,6 +271,13 @@ export class ThemeManager {
 		return activeUserId;
 	}
 
+	static isThemeApplied(themeName: string): boolean {
+		if (previewSpecActive !== null) return false;
+		const key = computeAppliedThemeKey(themeName, resolveEffectiveUserId());
+		if (!key) return false;
+		return appliedThemeKey === key || inFlightThemeKey === key;
+	}
+
 	static subscribe(listener: () => void): () => void {
 		listeners.add(listener);
 		return () => {
@@ -237,7 +291,7 @@ export class ThemeManager {
 
 	static isLightTheme(themeName: string): boolean {
 		if (isCustomThemeId(themeName)) {
-			const spec = findStoredCustomTheme(themeName, activeUserId);
+			const spec = findStoredCustomTheme(themeName, resolveEffectiveUserId());
 			if (spec) return spec.baseMode === 'light';
 			return false;
 		}
@@ -251,6 +305,7 @@ export class ThemeManager {
 	static applyPreviewSpec(spec: CustomThemeSpecV1): DerivedThemeResult {
 		const derived = deriveCustomTheme(spec);
 		previewSpecActive = derived.spec;
+		appliedThemeKey = null;
 		applyInlineCssVars(derived.cssVars);
 		applyRootModeClass(derived.isLight);
 		activeSurfaceContext = buildSurfaceContextFromDerived(`preview:${derived.spec.id}`, derived);
@@ -260,13 +315,15 @@ export class ThemeManager {
 
 	static clearPreviewSpec(fallbackThemeId?: string): void {
 		previewSpecActive = null;
+		const uid = resolveEffectiveUserId();
 		const target = fallbackThemeId || this.getCurrentTheme();
 		if (isCustomThemeId(target)) {
-			const stored = findStoredCustomTheme(target, activeUserId);
+			const stored = findStoredCustomTheme(target, uid);
 			if (stored) {
 				const derived = deriveCustomTheme(stored);
 				applyInlineCssVars(derived.cssVars);
 				applyRootModeClass(derived.isLight);
+				appliedThemeKey = computeAppliedThemeKey(target, uid);
 				activeSurfaceContext = buildSurfaceContextFromDerived(target, derived);
 				notifyListeners();
 				return;
@@ -275,6 +332,7 @@ export class ThemeManager {
 		const stdName: StandardThemeName = isStandardThemeName(target) ? target : DEFAULT_THEME;
 		clearInlineCustomVars();
 		applyRootModeClass(this.isLightTheme(stdName));
+		appliedThemeKey = stdName;
 		activeSurfaceContext = buildSurfaceContextForStandard(stdName);
 		notifyListeners();
 	}
@@ -402,37 +460,52 @@ export class ThemeManager {
 	}
 
 	static async loadTheme(themeName: string, showLoading = true): Promise<'light' | 'dark'> {
+		const uid = resolveEffectiveUserId();
 		if (isCustomThemeId(themeName)) {
-			const customSpec = findStoredCustomTheme(themeName, activeUserId);
+			const customSpec = findStoredCustomTheme(themeName, uid);
 			if (!customSpec) {
-				const fallback = loadCustomThemeStore(activeUserId).lastStandardTheme || DEFAULT_THEME;
+				const fallback = loadCustomThemeStore(uid).lastStandardTheme || DEFAULT_THEME;
+				appliedThemeKey = null;
 				clearInlineCustomVars();
 				clearCustomThemeBootCache();
 				return this.loadTheme(fallback, showLoading);
 			}
 
+			const targetKey = `${themeName}:${customSpec.updatedAt ?? ''}`;
 			const requestId = ++latestThemeLoadId;
+			inFlightThemeKey = targetKey;
 			const basePresetName: StandardThemeName = customSpec.baseMode === 'light' ? 'light' : customSpec.baseMode === 'hc' ? 'contrast' : 'dark';
 			const baseTheme = AVAILABLE_THEMES.find((t) => t.name === basePresetName) ?? AVAILABLE_THEMES[0];
 
 			try {
-				const applied = await this.attachBaseStylesheet(baseTheme, requestId);
-				if (!applied) {
+				try {
+					const applied = await this.attachBaseStylesheet(baseTheme, requestId);
+					if (!applied) {
+						return this.getAppearanceType(this.getCurrentTheme());
+					}
+				} catch (error) {
+					console.error(`Failed to load base stylesheet for custom theme "${themeName}":`, error);
+				}
+
+				if (requestId !== latestThemeLoadId) {
 					return this.getAppearanceType(this.getCurrentTheme());
 				}
-			} catch (error) {
-				console.error(`Failed to load base stylesheet for custom theme "${themeName}":`, error);
-			}
 
-			const derived = deriveCustomTheme(customSpec);
-			previewSpecActive = null;
-			applyInlineCssVars(derived.cssVars);
-			applyRootModeClass(derived.isLight);
-			localStorage.setItem('current-theme', themeName);
-			writeCustomThemeBootCache(derived.spec);
-			activeSurfaceContext = buildSurfaceContextFromDerived(themeName, derived);
-			notifyListeners();
-			return derived.isLight ? 'light' : 'dark';
+				const derived = deriveCustomTheme(customSpec);
+				previewSpecActive = null;
+				applyInlineCssVars(derived.cssVars);
+				applyRootModeClass(derived.isLight);
+				localStorage.setItem('current-theme', themeName);
+				writeCustomThemeBootCache(derived.spec, uid);
+				appliedThemeKey = targetKey;
+				activeSurfaceContext = buildSurfaceContextFromDerived(themeName, derived);
+				notifyListeners();
+				return derived.isLight ? 'light' : 'dark';
+			} finally {
+				if (inFlightThemeKey === targetKey) {
+					inFlightThemeKey = null;
+				}
+			}
 		}
 
 		const theme = AVAILABLE_THEMES.find((t) => t.name === themeName);
@@ -446,6 +519,7 @@ export class ThemeManager {
 		}
 
 		const requestId = ++latestThemeLoadId;
+		inFlightThemeKey = theme.name;
 		if (showLoading) {
 			this.showLoadingOverlay(requestId);
 		}
@@ -460,7 +534,8 @@ export class ThemeManager {
 			clearInlineCustomVars();
 			applyRootModeClass(this.isLightTheme(theme.name));
 			localStorage.setItem('current-theme', theme.name);
-			recordLastStandardTheme(theme.name, activeUserId);
+			recordLastStandardTheme(theme.name, uid);
+			appliedThemeKey = theme.name;
 			activeSurfaceContext = buildSurfaceContextForStandard(theme.name);
 			notifyListeners();
 
@@ -476,6 +551,9 @@ export class ThemeManager {
 
 			throw error;
 		} finally {
+			if (inFlightThemeKey === theme.name) {
+				inFlightThemeKey = null;
+			}
 			if (showLoading) {
 				setTimeout(() => {
 					this.hideLoadingOverlay(requestId);
@@ -490,13 +568,19 @@ export class ThemeManager {
 		if (stored && isStandardThemeName(stored)) {
 			return stored;
 		}
-		if (stored && isCustomThemeId(stored) && findStoredCustomTheme(stored, activeUserId)) {
+		if (stored && isCustomThemeId(stored) && findStoredCustomTheme(stored, resolveEffectiveUserId())) {
 			return stored;
 		}
 		return DEFAULT_THEME;
 	}
 
 	static async initializeTheme(): Promise<'light' | 'dark'> {
+		if (!activeUserId) {
+			const persistedUid = readPersistedUserId();
+			if (persistedUid) {
+				activeUserId = persistedUid;
+			}
+		}
 		const currentTheme = this.getCurrentTheme();
 		try {
 			return await this.loadTheme(currentTheme, false);

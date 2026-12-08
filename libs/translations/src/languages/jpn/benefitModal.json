@@ -24,7 +24,8 @@
 				"soundEffects": { "title": "高度なサウンドエフェクト：", "description": "より長いエフェクトを作成し、細かくカスタマイズ可能" },
 				"storage": { "title": "ストレージ：", "description": "添付ファイルや履歴の容量が大幅に増加" },
 				"badge": { "title": "限定PROバッジ：", "description": "アバターとプロフィールに輝くバッジを表示" },
-				"bandwidth": { "title": "優先帯域幅：", "description": "遅延を抑えたスタジオ品質の音声と映像" }
+				"bandwidth": { "title": "優先帯域幅：", "description": "遅延を抑えたスタジオ品質の音声と映像" },
+				"themeStudio": { "title": "Pro Mod テーマスタジオ:", "description": "OKLCHパレットやアンビエントグラデーションを自由に編集し、最大10個の個人テーマを保存してMZTH1コードで共有できます" }
 			}
 		},
 		"clan": {

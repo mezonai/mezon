@@ -158,4 +158,18 @@ describe('ThemeManager', () => {
 		expect(loadCustomThemeStore('u-test').expiredFallbackNotice).toBe(true);
 		expect(loadCustomThemeStore('u-test').customThemes).toHaveLength(1);
 	});
+
+	it('resolves persisted user id during initializeTheme before setActiveUserId is called', async () => {
+		upsertCustomTheme(SAMPLE_PRO_MODS[0], 'u-reload');
+		const customKey = `custom:${SAMPLE_PRO_MODS[0].id}`;
+		store.set('current-theme', customKey);
+		store.set('persist:auth', JSON.stringify({ session: JSON.stringify({ user_id: 'u-reload', token: 'tok' }) }));
+		ThemeManager.setActiveUserId(null);
+
+		const mode = await ThemeManager.initializeTheme();
+		expect(mode).toBe('dark');
+		expect(store.get('current-theme')).toBe(customKey);
+		expect(store.get('mezon:custom-theme-boot:v1')).toBeDefined();
+		expect(ThemeManager.isThemeApplied(customKey)).toBe(true);
+	});
 });

@@ -347,9 +347,9 @@ const SidebarMenu = memo(
 							{isAtTop && <div className="w-10 border-b border-[var(--mz-rail-btn,var(--theme-border-input))] mx-auto mt-3" />}
 						</div>
 
-						<div className="pb-12">
+						<div className="flex flex-col items-center pb-12">
 							<ClansList />
-							<div>
+							<div className="px-2">
 								<NavLinkComponent>
 									<div
 										className="mz-hover flex items-center justify-between text-theme-primary group"
@@ -362,7 +362,7 @@ const SidebarMenu = memo(
 									</div>
 								</NavLinkComponent>
 							</div>
-							<div className="mt-3">
+							<div className="mt-3 px-2">
 								<NavLinkComponent>
 									<div
 										className="flex items-center justify-between text-theme-primary group"

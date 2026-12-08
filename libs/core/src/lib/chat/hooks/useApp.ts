@@ -51,7 +51,7 @@ export function useApp() {
 		}
 
 		const currentThemeInStorage = ThemeManager.getCurrentTheme();
-		if (currentThemeInStorage === appearanceTheme && !isCustomThemeId(appearanceTheme)) {
+		if (currentThemeInStorage === appearanceTheme && ThemeManager.isThemeApplied(appearanceTheme)) {
 			const appearanceType = ThemeManager.getAppearanceType(appearanceTheme);
 			document.documentElement.classList.toggle('dark', appearanceType !== 'light');
 			document.documentElement.style.colorScheme = appearanceType;

@@ -184,5 +184,13 @@
 	"poll": "Голосування",
 	"pollDiscussion": "Голосування",
 	"pollWithQuestion": "Опитування: {{question}}",
-	"messageFrom": "Повідомлення від {{username}}: {{message}}"
+	"messageFrom": "Повідомлення від {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} закріплене",
+		"pins_other": "{{count}} закріплених",
+		"topics_one": "{{count}} тема",
+		"topics_other": "{{count}} тем",
+		"collapse": "Згорнути панель закріплень і тем",
+		"expand": "Розгорнути панель закріплень і тем"
+	}
 }

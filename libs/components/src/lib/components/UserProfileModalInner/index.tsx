@@ -10,7 +10,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
 import { EUserSettings, ModeResponsive } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -159,27 +159,44 @@ const UserProfileModalInner = ({
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay flex flex-row justify-center items-center text-theme-primary"
+			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay backdrop-blur-[2px] flex flex-row justify-center items-center px-4 text-theme-primary"
 		>
 			<div
 				ref={userProfileRef}
-				className="w-[600px] h-[90vh] bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.32))] rounded-lg flex-col justify-start items-start inline-flex"
+				className="w-[520px] max-w-full max-h-[85vh] bg-theme-setting-primary border border-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] rounded-2xl flex flex-col overflow-hidden"
 				style={cardStyle}
 			>
 				<div
-					className={`relative flex justify-end w-full h-[210px] rounded-t-md ${!color ? 'bg-theme-setting-nav' : ''}`}
-					style={{ backgroundColor: color }}
+					className={`relative shrink-0 flex justify-end w-full h-[136px] ${
+						!color
+							? 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--theme-setting-nav)),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--theme-setting-primary)))]'
+							: ''
+					}`}
+					style={color ? { backgroundColor: color } : undefined}
 					onClick={() => setGroupIconBanner(initOpenModal)}
 				>
-					<div className={`rounded-tl-lg rounded-tr-lg h-[60px]  flex justify-end gap-x-2 p-2 `}>
+					<div className="h-12 flex items-center justify-end gap-2 px-3 pt-2">
 						<GroupIconBanner
 							checkAddFriend={checkAddFriend}
 							openModal={openGroupIconBanner}
 							setOpenModal={setGroupIconBanner}
 							user={userById as ChannelMembersEntity}
 						/>
+						{onClose && (
+							<button
+								type="button"
+								onClick={(e) => {
+									e.stopPropagation();
+									onClose();
+								}}
+								aria-label="Close"
+								className="h-8 w-8 rounded-full flex items-center justify-center bg-theme-setting-primary/80 border border-theme-primary text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] backdrop-blur-sm cursor-pointer transition-colors"
+							>
+								<MezonIcon icon={MzIcons16.mzClose} />
+							</button>
+						)}
 					</div>
-					<div className="flex absolute bottom-[-60px] w-full">
+					<div className="flex items-end justify-between absolute -bottom-[46px] left-0 right-0 px-1">
 						<AvatarProfile
 							avatar={avatar || displayAvatar}
 							username={displayUsername || notify?.content?.username}
@@ -187,25 +204,26 @@ const UserProfileModalInner = ({
 							customStatus={customStatus || (userStatus.user_status as string)}
 							userID={userId}
 							statusOnline={userStatus?.status}
-							styleAvatar="w-[120px] h-[120px] rounded-full"
+							styleAvatar="w-[96px] h-[96px] min-w-[96px] min-h-[96px] xl:w-[96px] xl:h-[96px] rounded-full"
 							isPro={isPro}
 						/>
 						{isSelf ? (
-							<div className="flex items-end pr-4">
+							<div className="relative flex items-end pr-4 pb-1 shrink-0">
 								<button
+									type="button"
 									onClick={handleOpenEditOption}
-									className="relative flex items-center h-8 px-4 rounded-[3px] text-theme-primary text-theme-primary-hover group/mzi"
+									className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors group/mzi"
 								>
 									<MezonIcon
-										icon={MzIcons20.mzEdit}
+										icon={MzIcons16.mzEdit}
 										className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
 									/>
-									<span className="text-sm font-semibold one-line text-theme-primary-active">{t('userProfile.editProfile')}</span>
+									<span>{t('userProfile.editProfile')}</span>
 								</button>
 								{isOPenEditOption && (
 									<div
 										ref={panelRef}
-										className="absolute left-[calc(100%_+_10px)] top-[38px] bg-theme-setting-primary border-theme-primary rounded-lg p-2 z-[1] mr-2 w-fit [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] outline-none"
+										className="absolute right-4 top-10 bg-theme-setting-primary border border-theme-primary rounded-xl p-1.5 z-20 min-w-[180px] [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))] outline-none"
 									>
 										{modeResponsive === ModeResponsive.MODE_CLAN && (
 											<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />
@@ -217,41 +235,36 @@ const UserProfileModalInner = ({
 						) : null}
 					</div>
 				</div>
-				<div className="bg-theme-contexify pt-[60px] pb-4 px-4 rounded-b-md w-full flex-1">
-					<div className="flex flex-col gap-3 h-full">
-						<div className="mt-4">
-							<div className="flex items-center gap-1.5 min-w-0">
-								<h3 className="text-2xl font-semibold text-theme-primary-active truncate">
-									{name ||
-										userById?.clan_nick ||
-										userById?.user?.display_name ||
-										userById?.user?.username ||
-										notify?.content?.username}
-								</h3>
-								{isPro && <ProfileBadges isPro={isPro} palette={proPalette} />}
-							</div>
-							<p className="text-sm font-normal text-theme-primary">
-								{usernameAva || userById?.user?.username || notify?.content?.username}
-							</p>
+				<div className="bg-theme-contexify pt-[54px] pb-5 px-5 w-full flex flex-col gap-4 overflow-y-auto hide-scrollbar">
+					<div className="flex flex-col gap-0.5 min-w-0">
+						<div className="flex items-center gap-1.5 min-w-0">
+							<h3 className="text-xl font-bold text-theme-primary-active truncate">
+								{name || userById?.clan_nick || userById?.user?.display_name || userById?.user?.username || notify?.content?.username}
+							</h3>
+							{isPro && <ProfileBadges isPro={isPro} palette={proPalette} />}
 						</div>
-						<div className="flex-1 bg-theme-setting-primary rounded-lg border-theme-primary">
-							<ProfileTabs activeTab={activeTab} onActiveTabChange={handleActiveTabChange} />
-							<div className="p-4 text-theme-primary	">
-								{activeTab === typeTab.ABOUT_ME && (
-									<AboutMe
-										userId={userId}
-										createTime={
-											(userById?.user as any)?.create_time ||
-											user?.create_time_seconds ||
-											(userById?.user as any)?.create_time_seconds ||
-											(user?.user as any)?.create_time_seconds
-										}
-									/>
-								)}
-								{activeTab === typeTab.ACTIVITY && <Activity />}
-								{activeTab === typeTab.MUTUAL_FRIENDS && <MutualFriends />}
-								{activeTab === typeTab.MUTUAL_SERVERS && <MutualServers />}
-							</div>
+						<p className="text-xs font-medium text-theme-muted truncate">
+							@{usernameAva || userById?.user?.username || notify?.content?.username}
+						</p>
+					</div>
+					<div className="bg-theme-setting-primary rounded-xl border border-theme-primary overflow-hidden">
+						<ProfileTabs activeTab={activeTab} onActiveTabChange={handleActiveTabChange} />
+						<div className="p-4 text-theme-primary">
+							{activeTab === typeTab.ABOUT_ME && (
+								<AboutMe
+									userId={userId}
+									isDM={isDM}
+									createTime={
+										(userById?.user as any)?.create_time ||
+										user?.create_time_seconds ||
+										(userById?.user as any)?.create_time_seconds ||
+										(user?.user as any)?.create_time_seconds
+									}
+								/>
+							)}
+							{activeTab === typeTab.ACTIVITY && <Activity />}
+							{activeTab === typeTab.MUTUAL_FRIENDS && <MutualFriends />}
+							{activeTab === typeTab.MUTUAL_SERVERS && <MutualServers />}
 						</div>
 					</div>
 				</div>

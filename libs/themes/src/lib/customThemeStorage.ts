@@ -4,6 +4,7 @@ import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme, validateCu
 export const MAX_CUSTOM_THEMES = 10;
 export const DEFAULT_STANDARD_THEME: StandardThemeName = 'purple_haze';
 export const CUSTOM_THEME_BOOT_CACHE_KEY = 'mezon:custom-theme-boot:v1';
+export const CUSTOM_THEME_STORAGE_PREFIX = 'mezon:custom-themes:v1:';
 
 const STANDARD_THEME_SET = new Set<string>(QUY_DAO_PRESETS.map((p) => p.key));
 
@@ -17,11 +18,12 @@ export function isCustomThemeId(value: string): value is `custom:${string}` {
 
 export function getCustomThemeStorageKey(userId?: string | null): string {
 	const safeUid = userId && /^[a-z0-9_-]{1,64}$/i.test(userId) ? userId : 'default';
-	return `mezon:custom-themes:v1:${safeUid}`;
+	return `${CUSTOM_THEME_STORAGE_PREFIX}${safeUid}`;
 }
 
 export interface CustomThemeBootCache {
 	themeId: string;
+	userId?: string | null;
 	isLight: boolean;
 	cssVars: Record<string, string>;
 }
@@ -86,7 +88,7 @@ export function saveCustomThemeStore(store: CustomThemeStoreV1, userId?: string 
 	}
 }
 
-export function writeCustomThemeBootCache(spec: CustomThemeSpecV1): void {
+export function writeCustomThemeBootCache(spec: CustomThemeSpecV1, userId?: string | null): void {
 	try {
 		if (typeof localStorage === 'undefined') return;
 		const derived = deriveCustomTheme(spec);
@@ -98,6 +100,7 @@ export function writeCustomThemeBootCache(spec: CustomThemeSpecV1): void {
 		}
 		const payload: CustomThemeBootCache = {
 			themeId: `custom:${spec.id}`,
+			userId: userId || null,
 			isLight: derived.isLight,
 			cssVars: safeVars
 		};
@@ -145,7 +148,7 @@ export function upsertCustomTheme(
 	store.activeCustomThemeId = normalized.id;
 	store.expiredFallbackNotice = false;
 	saveCustomThemeStore(store, userId);
-	writeCustomThemeBootCache(normalized);
+	writeCustomThemeBootCache(normalized, userId);
 	return { ok: true, store, saved: normalized };
 }
 

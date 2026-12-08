@@ -4,7 +4,6 @@ import {
 	clansActions,
 	eventManagementActions,
 	selectCurrentChannelChannelId,
-	selectCurrentChannelClanId,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
 	selectCurrentClanId,
@@ -16,8 +15,6 @@ import {
 	selectMissionDone,
 	selectMissionSum,
 	selectVoiceFullScreen,
-	selectVoiceInfo,
-	selectVoiceJoined,
 	threadsActions,
 	topicsActions,
 	useAppDispatch,
@@ -26,7 +23,7 @@ import {
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { EPermission, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -40,13 +37,10 @@ const ClanTopStrip = memo(() => {
 
 	const currentClanId = useSelector(selectCurrentClanId);
 	const currentChannelId = useSelector(selectCurrentChannelId);
-	const currentChannelClanId = useSelector(selectCurrentChannelClanId);
 	const currentChannelChannelId = useSelector(selectCurrentChannelChannelId);
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const currentClanIsOnboarding = useSelector(selectCurrentClanIsOnboarding);
 	const isVoiceFullScreen = useSelector(selectVoiceFullScreen);
-	const isVoiceJoined = useSelector(selectVoiceJoined);
-	const voiceInfo = useSelector(selectVoiceInfo);
 	const isShowChatStream = useSelector(selectIsShowChatStream);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const eventLoading = useSelector(selectEventLoading);
@@ -86,10 +80,6 @@ const ClanTopStrip = memo(() => {
 		currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE;
 	const isSidePanelOpen = isThreadPanelOpen || isTopicPanelOpen;
 	const isStreamChatOpen = isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && !isMemberPath;
-
-	const isInCurrentVoiceChannel = useMemo(() => {
-		return isVoiceJoined && voiceInfo?.clanId === currentChannelClanId && voiceInfo?.channelId === currentChannelChannelId;
-	}, [isVoiceJoined, voiceInfo, currentChannelClanId, currentChannelChannelId]);
 
 	const setClanShowNumEvent = useCallback(
 		async (status: boolean) => {
@@ -136,7 +126,7 @@ const ClanTopStrip = memo(() => {
 		}
 	}, [currentClanId, isChatTabActive, navigate]);
 
-	if (!isRealClanId(currentClanId) || isVoiceFullScreen || isInCurrentVoiceChannel) {
+	if (!isRealClanId(currentClanId) || isVoiceFullScreen) {
 		return null;
 	}
 
