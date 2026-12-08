@@ -269,5 +269,17 @@
 		"pollLabel": "[Bình chọn]",
 		"failedToCreatePoll": "Không thể tạo bình chọn"
 	},
-	"failAttachment": "Tải tệp lên thất bại"
+	"failAttachment": "Tải tệp lên thất bại",
+	"translation": {
+		"translating": "Đang dịch...",
+		"translatedTo": "Đã dịch sang",
+		"hide": "Ẩn bản dịch",
+		"retry": "Thử lại",
+		"copy": "Sao chép bản dịch",
+		"copied": "Đã sao chép bản dịch",
+		"failed": "Dịch thất bại",
+		"targetLanguage": "Ngôn ngữ đích",
+		"showOriginal": "Xem bản gốc",
+		"showTranslation": "Xem bản dịch"
+	}
 }

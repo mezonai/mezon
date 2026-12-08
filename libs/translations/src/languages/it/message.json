@@ -269,5 +269,17 @@
 		"failedToCreatePoll": "Impossibile creare il sondaggio"
 	},
 	"turnOffAnonymousToCreateTopic": "Disattiva la modalità anonima prima di creare un argomento",
-	"failAttachment": "Caricamento del file non riuscito"
+	"failAttachment": "Caricamento del file non riuscito",
+	"translation": {
+		"translating": "Traduzione in corso...",
+		"translatedTo": "Tradotto in",
+		"hide": "Nascondi traduzione",
+		"retry": "Riprova",
+		"copy": "Copia traduzione",
+		"copied": "Traduzione copiata",
+		"failed": "Traduzione non riuscita",
+		"targetLanguage": "Lingua di destinazione",
+		"showOriginal": "Mostra originale",
+		"showTranslation": "Mostra traduzione"
+	}
 }

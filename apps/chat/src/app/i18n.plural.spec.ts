@@ -9,8 +9,8 @@ beforeAll(async () => {
 			i18n.on('initialized', () => resolve());
 		});
 	}
-	await i18n.changeLanguage('en');
 	await i18n.loadLanguages([...supportedLanguages]);
+	await i18n.changeLanguage('en');
 });
 
 afterAll(async () => {

@@ -1,9 +1,9 @@
 import { useIdleRender, useQuickReactionEmoji } from '@mezon/core';
-import { selectBanMeInChannel, selectEmojiSrcById, selectMessageByMessageId, useAppSelector } from '@mezon/store';
+import { selectBanMeInChannel, selectEmojiSrcById, selectIsQuickReactionEnabled, selectMessageByMessageId, useAppSelector } from '@mezon/store';
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
 import { getSrcEmoji } from '@mezon/utils';
 import type { CSSProperties, MutableRefObject } from 'react';
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
 import ItemEmojiSkeleton from './ItemEmojiSkeleton';
@@ -29,10 +29,11 @@ export const QuickReaction = ({
 	const quickReaction = useQuickReactionEmoji();
 	const emojiSrc = useAppSelector((state) => selectEmojiSrcById(state, quickReaction?.id || ''));
 	const isBanned = useAppSelector((state) => selectBanMeInChannel(state, message.channel_id));
+	const isEnabled = useAppSelector(selectIsQuickReactionEnabled);
 	const popRef = useRef<HTMLSpanElement>(null);
 	const [burstKey, setBurstKey] = useState(0);
 
-	if (!quickReaction?.id || isBanned) {
+	if (!quickReaction?.id || isBanned || !isEnabled) {
 		return null;
 	}
 
@@ -59,6 +60,7 @@ export const QuickReaction = ({
 					isOption={false}
 					message={message}
 					isTopic={isTopic}
+					openSettingOnLongPress
 					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>img]:w-4 [&>img]:h-4"
 				/>
 			</span>
@@ -108,10 +110,22 @@ const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic }) =
 const MessageReaction: React.FC<MessageReactionProps> = ({ message, isTopic }) => {
 	const messageReaction = useAppSelector((state) => selectMessageByMessageId(state, message.channel_id, message.id));
 
-	if (messageReaction?.reactions && messageReaction?.reactions?.length > 0) {
-		return (
-			<ReactionContent message={{ ...message, reactions: combineMessageReactions(messageReaction.reactions, message.id) }} isTopic={isTopic} />
-		);
+	const combinedReactions = useMemo(() => {
+		if (!messageReaction?.reactions || messageReaction.reactions.length === 0) {
+			return null;
+		}
+		return combineMessageReactions(messageReaction.reactions, message.id);
+	}, [messageReaction?.reactions, message.id]);
+
+	const messageWithReactions = useMemo(() => {
+		if (!combinedReactions) {
+			return null;
+		}
+		return { ...message, reactions: combinedReactions };
+	}, [message, combinedReactions]);
+
+	if (messageWithReactions) {
+		return <ReactionContent message={messageWithReactions} isTopic={isTopic} />;
 	}
 	return null;
 };

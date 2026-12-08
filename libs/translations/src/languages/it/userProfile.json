@@ -97,6 +97,7 @@
 		"copyUserId": "Copia ID utente",
 		"userProPlan": {
 			"enable": "Attiva il piano User Pro",
+			"active": "Il tuo abbonamento Pro è attivo.",
 			"confirmTitle": "Conferma l’acquisto del piano User Pro",
 			"confirmMessage": "Attivare il piano User Pro al costo di {{price}} token all’anno?",
 			"confirmButton": "Conferma acquisto",

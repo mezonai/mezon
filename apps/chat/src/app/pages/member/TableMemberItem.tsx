@@ -8,9 +8,11 @@ import {
 	rolesClanActions,
 	selectCurrentChannelId,
 	selectCurrentClanId,
+	selectRolesClanByUserId,
 	selectRolesClanEntities,
 	selectUserMaxPermissionLevel,
 	useAppDispatch,
+	useAppSelector,
 	usersClanActions
 } from '@mezon/store';
 import { HighlightMatchBold, MezonIcon, MzIcons16 } from '@mezon/ui';
@@ -19,7 +21,7 @@ import { DEFAULT_ROLE_COLOR, EPermission, EVERYONE_ROLE_TITLE, createImgproxyUrl
 import { format } from 'date-fns';
 import Tooltip from 'rc-tooltip';
 import type { MouseEvent } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -38,46 +40,20 @@ type TableMemberItemProps = {
 
 const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime, displayName }: TableMemberItemProps) => {
 	const { t, i18n } = useTranslation(['common', 'memberTable']);
-	const rolesClanEntity = useSelector(selectRolesClanEntities);
+	const userRoles = useAppSelector((state) => selectRolesClanByUserId(state, userId));
 
 	const userRolesClan = useMemo(() => {
 		const activeRole: Record<string, string> = {};
-		let userRoleLength = 0;
-		const userRoles = [];
-
-		for (const key in rolesClanEntity) {
-			const role = rolesClanEntity[key];
-			const checkHasRole = rolesClanEntity[key].role_user_list?.role_users?.some((listUser) => listUser.id === userId);
-			if (checkHasRole) {
-				activeRole[key] = key;
-				userRoleLength++;
-				userRoles.push(role);
-			}
+		for (const role of userRoles) {
+			activeRole[role.id] = role.id;
 		}
-
-		userRoles
-			.map((role, index) => ({ ...role, originalIndex: index }))
-			.sort((a, b) => {
-				// If both roles have 'order_role', sort by its value
-				if (a.order_role !== undefined && b.order_role !== undefined) {
-					return a.order_role - b.order_role;
-				}
-
-				// If neither role has 'order_role', maintain their original order
-				if (a.order_role === undefined && b.order_role === undefined) {
-					return a.originalIndex - b.originalIndex;
-				}
-
-				// If only one role has 'order_role', prioritize it
-				return a.order_role !== undefined ? -1 : 1;
-			});
 
 		return {
 			usersRole: activeRole,
-			length: userRoleLength,
+			length: userRoles.length,
 			sortedRoles: userRoles
 		};
-	}, [userId, rolesClanEntity]);
+	}, [userRoles]);
 
 	const { searchQuery } = useMemberContext();
 
@@ -290,7 +266,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 									}}
 								>
 									<div className="flex flex-col gap-1 max-w-72">
-										<ListOptionRole userId={userId} rolesClanEntity={rolesClanEntity} userRolesClan={userRolesClan} />
+										<ListOptionRole userId={userId} userRolesClan={userRolesClan} />
 									</div>
 								</div>
 							}
@@ -318,11 +294,9 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 };
 
 const ListOptionRole = ({
-	rolesClanEntity,
 	userRolesClan,
 	userId
 }: {
-	rolesClanEntity: Record<string, RolesClanEntity>;
 	userRolesClan: {
 		usersRole: Record<string, string>;
 		length: number;
@@ -332,6 +306,7 @@ const ListOptionRole = ({
 	const { t } = useTranslation('common');
 	const dispatch = useAppDispatch();
 	const { updateRole } = useRoles();
+	const rolesClanEntity = useSelector(selectRolesClanEntities);
 	const maxPermissionLevel = useSelector(selectUserMaxPermissionLevel);
 	const [isClanOwner] = usePermissionChecker([EPermission.clanOwner]);
 	const currentClanId = useSelector(selectCurrentClanId);
@@ -439,4 +414,4 @@ const ListOptionRole = ({
 
 	return roleElements.length ? roleElements : <span className="text-gray-500">{t('noRolesAvailable')}</span>;
 };
-export default TableMemberItem;
+export default memo(TableMemberItem);

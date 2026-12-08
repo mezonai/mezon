@@ -90,6 +90,15 @@ type NamespaceBundle = Record<string, unknown>;
 type LanguageBundle = Record<string, NamespaceBundle>;
 const bundleCache = new Map<string, Promise<LanguageBundle>>();
 
+const registerLanguageBundle = (language: string, bundle: LanguageBundle): LanguageBundle => {
+	for (const [namespace, resources] of Object.entries(bundle)) {
+		if (!i18n.hasResourceBundle(language, namespace)) {
+			i18n.addResourceBundle(language, namespace, resources, false, false, { skipCopy: true });
+		}
+	}
+	return bundle;
+};
+
 const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 	let cached = bundleCache.get(language);
 	if (cached) return cached;
@@ -131,14 +140,7 @@ const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 				return {} as LanguageBundle;
 		}
 	})()
-		.then((bundle) => {
-			// A language chunk contains every namespace. Register them together so
-			// non-React callers (for example store toasts) can use i18n.t immediately.
-			for (const [namespace, resources] of Object.entries(bundle)) {
-				i18n.addResourceBundle(language, namespace, resources);
-			}
-			return bundle;
-		})
+		.then((bundle) => registerLanguageBundle(language, bundle))
 		.catch((error) => {
 			bundleCache.delete(language);
 			throw error;
@@ -175,7 +177,7 @@ export const i18nReady = i18n
 		react: {
 			useSuspense: false
 		},
-		partialBundledLanguages: true
+		initAsync: false
 	});
 
 export default i18n;

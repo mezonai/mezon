@@ -170,7 +170,7 @@
 		"quickReplies": "Szybkie odpowiedzi",
 		"quickRepliesDescription": "Wyświetlaj propozycje szybkich odpowiedzi na podstawie ostatniej wiadomości na kanale.",
 		"quickReaction": "Szybka reakcja",
-		"quickReactionDescription": "Pojawia się w rogu wiadomości po najechaniu kursorem.",
+		"quickReactionDescription": "Pojawia się obok wiadomości po najechaniu kursorem. Naciśnij i przytrzymaj emoji obok wiadomości lub na jej pasku narzędzi, aby otworzyć to ustawienie.",
 		"quickReactionChange": "Zmień",
 		"onlyFriendsDm": {
 			"title": "Nie odbieraj wiadomości od nieznajomych",

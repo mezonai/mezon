@@ -1,0 +1,252 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { UsersClanEntity } from '@mezon/utils';
+import { ACCOUNT_FEATURE_KEY } from '../account/account.slice';
+import { USERS_CLANS_FEATURE_KEY, usersClanActions, usersClanReducer } from '../clanMembers/clan.members';
+import { USER_STATUS_FEATURE_KEY } from '../direct/status.slice';
+import { CHANNEL_MEMBERS_FEATURE_KEY, channelMembersReducer, selectChannelMembersSortedByStatus } from './channel.members';
+
+jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/utils', () => ({
+	EUserStatus: { ONLINE: 'Online', INVISIBLE: 'Invisible' },
+	notificationService: { setUserStatus: jest.fn() }
+}));
+jest.mock('mezon-js', () => ({ ChannelType: { CHANNEL_TYPE_CHANNEL: 1 } }));
+jest.mock('react-redux', () => ({ batch: (fn: () => void) => fn() }));
+jest.mock('i18next', () => ({ t: (key: string) => key }));
+jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('../auth/auth.slice', () => ({ authActions: {} }));
+jest.mock('../app/setting.slice', () => ({ settingActions: {} }));
+jest.mock('../decorations/decorations.slice', () => ({
+	fetchClanUserDecorations: jest.fn((clanId: string) => ({ type: 'decorations/fetchClanUserDecorations', payload: clanId })),
+	selectUserDecorationPro: jest.fn(() => false)
+}));
+jest.mock('../wallet/wallet.slice', () => ({ walletActions: {} }));
+jest.mock('../cdnSignature/cdnSignature.slice', () => ({ cdnSignatureActions: {} }));
+jest.mock('../direct/direct.slice', () => ({ selectDirectMessageEntities: jest.fn(() => ({})) }));
+jest.mock('../notificationSetting/notificationSettingChannel.slice', () => ({ notificationSettingActions: {} }));
+jest.mock('../policies/overriddenPolicies.slice', () => ({ selectMaxPermissionForChannel: jest.fn() }));
+jest.mock('./AllUsersChannelByAddChannel.slice', () => ({ selectMemberByGroupId: jest.fn(() => []) }));
+jest.mock('../helpers', () => ({
+	getMezonCtx: () => ({}),
+	ensureSession: jest.fn(),
+	ensureSocket: jest.fn(),
+	fetchDataWithSocketFallback: jest.fn(),
+	withRetry: jest.fn()
+}));
+
+const CLAN_ID = 'clan-1';
+const PUBLIC_CHANNEL_ID = 'channel-public';
+const PRIVATE_CHANNEL_ID = 'channel-private';
+
+function makeMember(id: string, opts: { clan_nick?: string; display_name?: string; username?: string }): UsersClanEntity {
+	return {
+		id,
+		clan_nick: opts.clan_nick,
+		user: {
+			id,
+			display_name: opts.display_name,
+			username: opts.username
+		}
+	} as UsersClanEntity;
+}
+
+function buildState({
+	members,
+	onlineIds,
+	channelMembers = {},
+	channels = {
+		[PUBLIC_CHANNEL_ID]: { id: PUBLIC_CHANNEL_ID, channel_private: 0, parent_id: '0' },
+		[PRIVATE_CHANNEL_ID]: { id: PRIVATE_CHANNEL_ID, channel_private: 1, parent_id: '0' }
+	},
+	accountUserId = 'self-id',
+	accountInvisible = false
+}: {
+	members: UsersClanEntity[];
+	onlineIds: string[];
+	channelMembers?: Record<string, string[]>;
+	channels?: Record<string, { id: string; channel_private?: number; parent_id?: string }>;
+	accountUserId?: string;
+	accountInvisible?: boolean;
+}) {
+	const usersClanState = usersClanReducer(undefined, usersClanActions.upsertMany({ clanId: CLAN_ID, users: members }));
+	const baseChannelMembersState = channelMembersReducer(undefined, { type: 'init' });
+	const memberChannels: Record<string, { id: string; ids: string[]; entities: Record<string, never> }> = {};
+	for (const [channelId, ids] of Object.entries(channelMembers)) {
+		memberChannels[channelId] = { id: channelId, ids, entities: {} };
+	}
+
+	const statusEntities: Record<string, { id: string; online: boolean; status: string }> = {};
+	for (const id of onlineIds) {
+		statusEntities[id] = { id, online: true, status: 'Online' };
+	}
+
+	return {
+		[USERS_CLANS_FEATURE_KEY]: usersClanState,
+		[CHANNEL_MEMBERS_FEATURE_KEY]: {
+			...baseChannelMembersState,
+			memberChannels
+		},
+		[USER_STATUS_FEATURE_KEY]: {
+			ids: onlineIds,
+			entities: statusEntities,
+			loadingStatus: 'loaded',
+			error: null
+		},
+		[ACCOUNT_FEATURE_KEY]: {
+			userProfile: {
+				user: {
+					id: accountUserId,
+					status: accountInvisible ? 'Invisible' : 'Online'
+				}
+			}
+		},
+		clans: { currentClanId: CLAN_ID },
+		channels: {
+			byClans: {
+				[CLAN_ID]: {
+					entities: {
+						entities: channels
+					}
+				}
+			}
+		}
+	};
+}
+
+describe('selectChannelMembersSortedByStatus', () => {
+	const mixedMembers: UsersClanEntity[] = [
+		makeMember('u-charlie', { clan_nick: 'Charlie', display_name: 'Zed', username: 'zuser' }),
+		makeMember('u-alice', { display_name: 'Alice', username: 'xuser' }),
+		makeMember('u-bob', { username: 'Bob' }),
+		makeMember('u-alpha-dup-1', { display_name: 'alpha' }),
+		makeMember('u-alpha-dup-2', { clan_nick: 'ALPHA' })
+	];
+
+	beforeEach(() => {
+		jest.restoreAllMocks();
+	});
+
+	it('sorts a mixed pool by resolved member name and partitions into online and offline', () => {
+		const state = buildState({
+			members: mixedMembers,
+			onlineIds: ['u-charlie', 'u-alpha-dup-2']
+		});
+
+		const result = selectChannelMembersSortedByStatus(state as never, PUBLIC_CHANNEL_ID);
+
+		expect(result).toEqual({
+			online: ['u-alpha-dup-2', 'u-charlie'],
+			offline: ['u-alice', 'u-alpha-dup-1', 'u-bob']
+		});
+	});
+
+	it('does not re-run localeCompare sort when only the online user set changes', () => {
+		const localeCompareSpy = jest.spyOn(String.prototype, 'localeCompare');
+
+		const state1 = buildState({
+			members: mixedMembers,
+			onlineIds: ['u-charlie', 'u-alpha-dup-2']
+		});
+
+		const first = selectChannelMembersSortedByStatus(state1 as never, PUBLIC_CHANNEL_ID);
+		expect(first).toEqual({
+			online: ['u-alpha-dup-2', 'u-charlie'],
+			offline: ['u-alice', 'u-alpha-dup-1', 'u-bob']
+		});
+		expect(localeCompareSpy.mock.calls.length).toBeGreaterThan(0);
+
+		localeCompareSpy.mockClear();
+
+		const state2 = {
+			...state1,
+			[USER_STATUS_FEATURE_KEY]: {
+				ids: ['u-alice', 'u-bob'],
+				entities: {
+					'u-alice': { id: 'u-alice', online: true, status: 'Online' },
+					'u-bob': { id: 'u-bob', online: true, status: 'Online' }
+				},
+				loadingStatus: 'loaded',
+				error: null
+			}
+		};
+
+		const second = selectChannelMembersSortedByStatus(state2 as never, PUBLIC_CHANNEL_ID);
+		expect(second).toEqual({
+			online: ['u-alice', 'u-bob'],
+			offline: ['u-alpha-dup-1', 'u-alpha-dup-2', 'u-charlie']
+		});
+		expect(localeCompareSpy).toHaveBeenCalledTimes(0);
+	});
+
+	it('filters private channel members and skips re-sorting on online-only updates', () => {
+		const localeCompareSpy = jest.spyOn(String.prototype, 'localeCompare');
+
+		const state1 = buildState({
+			members: mixedMembers,
+			onlineIds: ['u-charlie'],
+			channelMembers: {
+				[PRIVATE_CHANNEL_ID]: ['u-charlie', 'u-bob', 'u-alice']
+			}
+		});
+
+		const first = selectChannelMembersSortedByStatus(state1 as never, PRIVATE_CHANNEL_ID);
+		expect(first).toEqual({
+			online: ['u-charlie'],
+			offline: ['u-alice', 'u-bob']
+		});
+		expect(localeCompareSpy.mock.calls.length).toBeGreaterThan(0);
+
+		localeCompareSpy.mockClear();
+
+		const state2 = {
+			...state1,
+			[USER_STATUS_FEATURE_KEY]: {
+				ids: ['u-bob'],
+				entities: {
+					'u-bob': { id: 'u-bob', online: true, status: 'Online' }
+				},
+				loadingStatus: 'loaded',
+				error: null
+			}
+		};
+
+		const second = selectChannelMembersSortedByStatus(state2 as never, PRIVATE_CHANNEL_ID);
+		expect(second).toEqual({
+			online: ['u-bob'],
+			offline: ['u-alice', 'u-charlie']
+		});
+		expect(localeCompareSpy).toHaveBeenCalledTimes(0);
+	});
+
+	it('re-sorts when the member pool changes', () => {
+		const localeCompareSpy = jest.spyOn(String.prototype, 'localeCompare');
+
+		const state1 = buildState({
+			members: mixedMembers,
+			onlineIds: ['u-charlie']
+		});
+		selectChannelMembersSortedByStatus(state1 as never, PUBLIC_CHANNEL_ID);
+
+		localeCompareSpy.mockClear();
+
+		const updatedUsersClanState = usersClanReducer(
+			state1[USERS_CLANS_FEATURE_KEY],
+			usersClanActions.upsertMany({
+				clanId: CLAN_ID,
+				users: [makeMember('u-aardvark', { display_name: 'Aardvark' })]
+			})
+		);
+
+		const state2 = {
+			...state1,
+			[USERS_CLANS_FEATURE_KEY]: updatedUsersClanState
+		};
+
+		const result = selectChannelMembersSortedByStatus(state2 as never, PUBLIC_CHANNEL_ID);
+		expect(localeCompareSpy.mock.calls.length).toBeGreaterThan(0);
+		expect(result).toEqual({
+			online: ['u-charlie'],
+			offline: ['u-aardvark', 'u-alice', 'u-alpha-dup-1', 'u-alpha-dup-2', 'u-bob']
+		});
+	});
+});
