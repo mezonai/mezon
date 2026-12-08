@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { uploadFileToPath } from '../minio';
 import {
 	FILE_INGEST_CHUNK_SIZE,
+	FILE_INGEST_TIMEOUT_MS,
 	getFileIngestUrl,
 	isFileIngestCandidate,
 	isFileIngestStored,
@@ -341,7 +342,7 @@ describe('uploadToFileIngest', () => {
 		await run(uploadToFileIngest(file, PRESIGNED, INGEST));
 
 		expect(log).toHaveLength(1);
-		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined);
+		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined, expect.any(AbortSignal));
 	});
 
 	it('fails when the direct PUT after a full ingest fails too', async () => {
@@ -355,7 +356,7 @@ describe('uploadToFileIngest', () => {
 		jest.mocked(uploadFileToPath).mockResolvedValue(new Response(null, { status: 200 }));
 		serve(answer(403));
 		await run(uploadToFileIngest(file, PRESIGNED, INGEST));
-		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined);
+		expect(uploadFileToPath).toHaveBeenCalledWith(PRESIGNED, file, file.size, undefined, expect.any(AbortSignal));
 	});
 
 	it("reports the direct PUT's progress after a 403", async () => {
@@ -474,14 +475,69 @@ describe('uploadToFileIngest', () => {
 		expect(uploadFileToPath).toHaveBeenCalledTimes(1);
 	});
 
-	it('reports the failure when the ingest lost the upload after its URL expired', async () => {
+	it('does not start a request after its URL expires during file inspection', async () => {
+		jest.setSystemTime(SIGNED_AT + 895_000);
 		const size = 20 * MiB;
 		const log = serve(status(size, [[0, 8 * MiB - 1]]), 'drop', answer(404));
 		const upload = uploadToFileIngest(flat(size), PRESIGNED, INGEST);
 		jest.setSystemTime(SIGNED_AT + 900_000);
 		await expect(run(upload)).rejects.toThrow('expired');
-		expect(log).toHaveLength(3);
+		expect(log).toHaveLength(0);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
+	});
+
+	it('bounds continuous 200 stored:false responses by the total deadline', async () => {
+		const size = 16;
+		const started = Date.now();
+		fetchMock.mockImplementation(async () => status(size, [[0, size - 1]]));
+		await expect(run(uploadToFileIngest(flat(size), PRESIGNED, INGEST))).rejects.toThrow('timed out');
+		expect(Date.now() - started).toBe(FILE_INGEST_TIMEOUT_MS);
+		expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(1 + FILE_INGEST_TIMEOUT_MS / 2000);
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('enforces the total deadline even without expiry parameters', async () => {
+		fetchMock.mockImplementation(async () => status(16, [[0, 15]]));
+		await expect(run(uploadToFileIngest(flat(16), 'https://storage/file', INGEST))).rejects.toThrow('timed out');
+	});
+
+	it('stops polling at presign expiry even when the server keeps answering 200', async () => {
+		jest.setSystemTime(SIGNED_AT + 895_000);
+		fetchMock.mockImplementation(async () => status(16, [[0, 15]]));
+		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
+		expect(Date.now()).toBe(SIGNED_AT + 900_000);
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	});
+
+	it('does not start a chunk or direct fallback with an already expired URL', async () => {
+		jest.setSystemTime(SIGNED_AT + 900_000);
+		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(uploadFileToPath).not.toHaveBeenCalled();
+	});
+
+	it('does not let retry backoff cross presign expiry', async () => {
+		jest.setSystemTime(SIGNED_AT + 899_500);
+		serve('drop');
+		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(Date.now()).toBe(SIGNED_AT + 900_000);
+	});
+
+	it.each(['request', 'body', 'fallback'])('bounds a stalled %s and aborts its request', async (kind) => {
+		jest.setSystemTime(SIGNED_AT + 895_000);
+		if (kind === 'fallback') {
+			serve(answer(503));
+			jest.mocked(uploadFileToPath).mockImplementation(() => new Promise(() => undefined));
+		} else if (kind === 'body') {
+			fetchMock.mockResolvedValue({ status: 200, json: () => new Promise(() => undefined) } as unknown as Response);
+		} else {
+			fetchMock.mockImplementation(() => new Promise(() => undefined));
+		}
+		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
+		const signal = kind === 'fallback' ? jest.mocked(uploadFileToPath).mock.calls[0][4] : fetchMock.mock.calls[0][1]?.signal;
+		expect(signal?.aborted).toBe(true);
+		expect(jest.getTimerCount()).toBe(0);
 	});
 
 	it('uploads again when the ingest loses the file while storing it', async () => {

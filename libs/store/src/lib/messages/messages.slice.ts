@@ -2117,6 +2117,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			throw error;
 		} finally {
 			finishMessageAck?.();
+			if (isViewingOlderMessages) {
+				// No optimistic row owns these URLs, so its attachment reducer cannot release them.
+				sendingAttachmentsMessage.forEach((attachment) => revokePreSendAttachmentUrls(attachment));
+			}
 		}
 	}
 
