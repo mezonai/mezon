@@ -7,6 +7,8 @@ import {
 	buildOwnProfileAccountPatch,
 	confirmLinkMezonOTP,
 	getUserProfile,
+	selectAnonymousMode,
+	selectTopicAnonymousMode,
 	updateAccountUsername
 } from './account.slice';
 
@@ -202,5 +204,99 @@ describe('buildOwnProfileAccountPatch and getUserProfile decoration fetch', () =
 		jest.mocked(withRetry).mockResolvedValueOnce({ pro_plan: false, user: { id: 'u-free', pro_plan: false } } as never);
 		await getUserProfile()(dispatch as never, getState, undefined);
 		expect(dispatched.some((a) => (a as { type?: string }).type === 'decorations/fetchUserDecorations')).toBe(false);
+	});
+});
+
+describe('selectAnonymousMode and selectTopicAnonymousMode', () => {
+	const createAccountState = (overrides: { anonymousMode?: Record<string, true>; topicAnonymousMode?: boolean } = {}) => ({
+		...accountReducer(undefined, { type: 'init' }),
+		...overrides
+	});
+
+	it('respects current clan prevent_anonymous for channel anonymous mode while preserving stored state', () => {
+		const account = createAccountState({ anonymousMode: { c1: true } });
+
+		const allowedState = {
+			[ACCOUNT_FEATURE_KEY]: account,
+			clans: {
+				currentClanId: 'clan-allowed',
+				entities: { 'clan-allowed': { id: 'clan-allowed', prevent_anonymous: false } }
+			}
+		};
+		expect(selectAnonymousMode(allowedState as never, 'c1')).toBe(true);
+
+		const preventedState = {
+			[ACCOUNT_FEATURE_KEY]: account,
+			clans: {
+				currentClanId: 'clan-prevented',
+				entities: {
+					'clan-allowed': { id: 'clan-allowed', prevent_anonymous: false },
+					'clan-prevented': { id: 'clan-prevented', prevent_anonymous: true }
+				}
+			}
+		};
+		expect(selectAnonymousMode(preventedState as never, 'c1')).toBe(false);
+
+		const switchedBackState = {
+			[ACCOUNT_FEATURE_KEY]: account,
+			clans: {
+				currentClanId: 'clan-allowed',
+				entities: preventedState.clans.entities
+			}
+		};
+		expect(selectAnonymousMode(switchedBackState as never, 'c1')).toBe(true);
+	});
+
+	it('respects current clan prevent_anonymous for topic anonymous mode', () => {
+		const account = createAccountState({ topicAnonymousMode: true });
+
+		const allowedState = {
+			[ACCOUNT_FEATURE_KEY]: account,
+			clans: {
+				currentClanId: 'clan-allowed',
+				entities: { 'clan-allowed': { id: 'clan-allowed', prevent_anonymous: false } }
+			}
+		};
+		expect(selectTopicAnonymousMode(allowedState as never)).toBe(true);
+
+		const preventedState = {
+			[ACCOUNT_FEATURE_KEY]: account,
+			clans: {
+				currentClanId: 'clan-prevented',
+				entities: { 'clan-prevented': { id: 'clan-prevented', prevent_anonymous: true } }
+			}
+		};
+		expect(selectTopicAnonymousMode(preventedState as never)).toBe(false);
+	});
+
+	it('returns unchanged raw values when there is no current clan', () => {
+		const enabledAccount = createAccountState({ anonymousMode: { c1: true }, topicAnonymousMode: true });
+		const disabledAccount = createAccountState({ anonymousMode: {}, topicAnonymousMode: false });
+
+		const nullClanEnabled = {
+			[ACCOUNT_FEATURE_KEY]: enabledAccount,
+			clans: { currentClanId: null, entities: { c: { id: 'c', prevent_anonymous: true } } }
+		};
+		const dmClanEnabled = {
+			[ACCOUNT_FEATURE_KEY]: enabledAccount,
+			clans: { currentClanId: '0', entities: { c: { id: 'c', prevent_anonymous: true } } }
+		};
+		const missingClansEnabled = {
+			[ACCOUNT_FEATURE_KEY]: enabledAccount
+		};
+
+		expect(selectAnonymousMode(nullClanEnabled as never, 'c1')).toBe(true);
+		expect(selectTopicAnonymousMode(nullClanEnabled as never)).toBe(true);
+		expect(selectAnonymousMode(dmClanEnabled as never, 'c1')).toBe(true);
+		expect(selectTopicAnonymousMode(dmClanEnabled as never)).toBe(true);
+		expect(selectAnonymousMode(missingClansEnabled as never, 'c1')).toBe(true);
+		expect(selectTopicAnonymousMode(missingClansEnabled as never)).toBe(true);
+
+		const nullClanDisabled = {
+			[ACCOUNT_FEATURE_KEY]: disabledAccount,
+			clans: { currentClanId: null, entities: {} }
+		};
+		expect(selectAnonymousMode(nullClanDisabled as never, 'c1')).toBe(false);
+		expect(selectTopicAnonymousMode(nullClanDisabled as never)).toBe(false);
 	});
 });

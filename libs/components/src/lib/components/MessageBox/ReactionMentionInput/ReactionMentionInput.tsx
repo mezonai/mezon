@@ -45,6 +45,7 @@ import type {
 	RequestInput
 } from '@mezon/utils';
 import {
+	ApiMessageEntityTypes,
 	CHANNEL_INPUT_ID,
 	CREATING_TOPIC,
 	GENERAL_INPUT_ID,
@@ -65,6 +66,7 @@ import {
 	filterEmptyArrays,
 	getMessageCharLimit,
 	isRealClanId,
+	parseHtmlAsFormattedText,
 	processEntitiesDirectly,
 	searchMentionsHashtag
 } from '@mezon/utils';
@@ -92,7 +94,6 @@ import {
 	useKeyboardHandler,
 	useRemoteMentionSearch
 } from './hooks';
-import parseHtmlAsFormattedToText, { ApiMessageEntityTypes } from './parseHtmlAsFormattedText';
 import { sendMessageInParts } from './sendLongMessage';
 import { getCanvasTitles } from './utils/canvas';
 
@@ -946,7 +947,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	);
 
 	const onChangeMentionInput = (html: string) => {
-		const { text: newPlainTextValue, entities, linkPreview } = parseHtmlAsFormattedToText(html);
+		const { text: newPlainTextValue, entities, linkPreview } = parseHtmlAsFormattedText(html);
 
 		if (cachedLinkOgp.current !== linkPreview.url) {
 			dispatch(referencesActions.setOgpPreview(linkPreview.url ? { ...linkPreview, channel_id: props.currentChannelId || '' } : null));

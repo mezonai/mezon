@@ -13,7 +13,7 @@ import { Icons, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID, createImgproxyUrl, generateE2eId, getAvatarForPrioritize } from '@mezon/utils';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 
 import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
@@ -43,7 +43,8 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 		if (!dmChannelId) return undefined;
 		return selectMemberGroupByUserId(state, dmChannelId, senderIdMessageRef);
 	});
-	const content = safeJSONParse(message?.references?.[0]?.content ?? '{}');
+	const rawRefContent = message?.references?.[0]?.content;
+	const content = useMemo(() => safeJSONParse(rawRefContent ?? '{}'), [rawRefContent]);
 	const hasAttachmentInMessageRef = message?.references?.[0]?.has_attachment;
 	const isEmbedMessage = !content?.t && content?.embed;
 	const isPollMessageRef = !!(content?.poll_id || (content?.question && content?.answers));

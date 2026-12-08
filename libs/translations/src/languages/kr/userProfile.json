@@ -97,6 +97,7 @@
 		"copyUserId": "사용자 ID 복사",
 		"userProPlan": {
 			"enable": "User Pro 플랜 활성화",
+			"active": "Pro 플랜을 이용 중입니다.",
 			"confirmTitle": "User Pro 플랜 구매 확인",
 			"confirmMessage": "연간 {{price}} 토큰으로 User Pro 플랜을 활성화하시겠습니까?",
 			"confirmButton": "구매 확정",

@@ -26,6 +26,7 @@ type ListDMChannelProps = {
 
 const heightAroundComponentWeb = 232;
 const SCROLL_THRESHOLD = 100;
+const NOOP = () => undefined;
 
 const PaginationLoadingIndicator = memo(({ isFetchingRef }: { isFetchingRef: MutableRefObject<boolean> }) => {
 	const paginationLoading = useSelector(selectDirectPaginationLoading);
@@ -90,6 +91,10 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 		[closeMenu]
 	);
 
+	const navigateToFriends = useCallback(() => {
+		navigate('/chat/direct/friends');
+	}, [navigate]);
+
 	const scrollRAF = useRef(0);
 	const isFetchingRef = useRef(false);
 
@@ -136,8 +141,8 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 								currentDmGroupId={currentDmGroupId as string}
 								id={id}
 								isActive={isActive}
-								navigateToFriends={() => navigate(`/chat/direct/friends`)}
-								joinToChatAndNavigate={isActive ? () => {} : joinToChatAndNavigate}
+								navigateToFriends={navigateToFriends}
+								joinToChatAndNavigate={isActive ? NOOP : joinToChatAndNavigate}
 							/>
 						</div>
 					);
@@ -187,8 +192,8 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 								key={virtualRow.index}
 								id={listDM[virtualRow.index]}
 								isActive={isActive}
-								navigateToFriends={() => navigate(`/chat/direct/friends`)}
-								joinToChatAndNavigate={isActive ? () => {} : joinToChatAndNavigate}
+								navigateToFriends={navigateToFriends}
+								joinToChatAndNavigate={isActive ? NOOP : joinToChatAndNavigate}
 							/>
 						</div>
 					);

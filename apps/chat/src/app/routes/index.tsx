@@ -141,6 +141,14 @@ export const Routes = memo(() => {
 				),
 				children: [
 					{
+						index: true,
+						element: (
+							<Suspense fallback={<SuspenseFallback />}>
+								<InitialRoutes />
+							</Suspense>
+						)
+					},
+					{
 						path: '/mezon',
 						element: (
 							<Suspense fallback={<SuspenseFallback />}>
