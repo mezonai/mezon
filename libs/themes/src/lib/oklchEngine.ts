@@ -985,6 +985,8 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 	const sideBg = surfaceBg('side');
 	const chatBg = surfaceBg('chat');
 	const raisedBg = surfaceBg('raised');
+	const primarySurfaceBg = isLightCanvas && railIsDark ? sideBg : railBg;
+	const primarySurfaceSolid = isLightCanvas && railIsDark ? tokens.side : tokens.rail;
 
 	const cssVars: Record<string, string> = {
 		'--mz-rail': tokens.rail,
@@ -1037,10 +1039,10 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 		'--mz-row-h': densityMap.rowH,
 		'--mz-font-size': densityMap.fontSize,
 		'--mz-shadow-card': isLightCanvas ? '0 1px 2px rgba(28, 24, 37, 0.08), 0 8px 24px rgba(28, 24, 37, 0.12)' : 'none',
-		'--bg-primary': railBg,
+		'--bg-primary': primarySurfaceBg,
 		'--bg-secondary': chatBg,
 		'--bg-outside-footer': raisedBg,
-		'--bg-footer': tokens.rail,
+		'--bg-footer': primarySurfaceSolid,
 		'--bg-ping-member': tokens.raised,
 		'--bg-tertiary': tokens.hover,
 		'--bg-surface': raisedBg,

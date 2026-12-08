@@ -135,4 +135,16 @@ describe('oklchEngine', () => {
 		const adaptedHc = adaptRoleColor('#a855f7', hc.mentionBgHex, 7.0);
 		expect(wcagContrast(adaptedHc, hc.mentionBgHex)).toBeGreaterThanOrEqual(7.0);
 	});
+
+	it('keeps --bg-primary readable for light themes that use a dark or brand clan rail', () => {
+		for (const key of ['mezon_violet', 'coral_studio'] as const) {
+			const preset = QUY_DAO_PRESETS.find((p) => p.key === key);
+			expect(preset).toBeDefined();
+			const derived = deriveCustomTheme(preset!.spec);
+			expect(derived.isLight).toBe(true);
+			expect(derived.railIsDark).toBe(true);
+			expect(derived.cssVars['--mz-rail']).not.toBe(derived.cssVars['--bg-primary']);
+			expect(wcagContrast(derived.tokens.t2, derived.cssVars['--bg-primary'])).toBeGreaterThanOrEqual(4.5);
+		}
+	});
 });

@@ -1,9 +1,9 @@
 /* coral_studio — studio preset generated from OKLCH tokens */
 :root {
-	--bg-primary: #141720;
+	--bg-primary: #f3f4f7;
 	--bg-secondary: #ffffff;
 	--bg-outside-footer: #ffffff;
-	--bg-footer: #141720;
+	--bg-footer: #f3f4f7;
 	--bg-ping-member: #ffffff;
 	--bg-tertiary: rgba(18, 28, 38, 0.07);
 	--bg-surface: #ffffff;
@@ -95,6 +95,7 @@
 	--border-color: rgba(18, 28, 38, 0.13);
 	--input-secondary: #ffffff;
 	--mz-rail: #141720;
+	--mz-rail-bg: #141720;
 	--mz-side: #f3f4f7;
 	--mz-chat: #ffffff;
 	--mz-raised: #ffffff;

@@ -471,3 +471,18 @@ button.btn-primary {
 	transform: rotate(-35deg);
 	pointer-events: none;
 }
+
+#menu,
+#menu > div > div > .bg-theme-primary {
+	background: var(--mz-rail-bg, var(--bg-primary));
+	color: var(--mz-rail-ink, var(--text-theme-primary));
+}
+
+#menu .theme-base-color {
+	background: var(--mz-rail-btn, var(--theme-base-color));
+	color: var(--mz-rail-ink, var(--text-theme-primary));
+}
+
+#menu .theme-base-color svg {
+	color: var(--mz-rail-ink, var(--mz-icon));
+}

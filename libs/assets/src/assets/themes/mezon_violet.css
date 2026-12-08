@@ -1,9 +1,9 @@
 /* mezon_violet — studio preset generated from OKLCH tokens */
 :root {
-	--bg-primary: #5c0f97;
+	--bg-primary: #f2effe;
 	--bg-secondary: #fcfbff;
 	--bg-outside-footer: #ffffff;
-	--bg-footer: #5c0f97;
+	--bg-footer: #f2effe;
 	--bg-ping-member: #ffffff;
 	--bg-tertiary: rgba(27, 24, 37, 0.07);
 	--bg-surface: #ffffff;
@@ -95,6 +95,7 @@
 	--border-color: rgba(27, 24, 37, 0.13);
 	--input-secondary: #ffffff;
 	--mz-rail: #5c0f97;
+	--mz-rail-bg: #5c0f97;
 	--mz-side: #f2effe;
 	--mz-chat: #fcfbff;
 	--mz-raised: #ffffff;
