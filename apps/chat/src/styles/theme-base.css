@@ -476,22 +476,6 @@ button.btn-primary {
 	outline-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
 }
 
-.mz-orbit-active-ring {
-	position: relative;
-}
-
-.mz-orbit-active-ring::before {
-	content: '';
-	position: absolute;
-	inset: -3.5px;
-	border-radius: 50%;
-	border: 2.5px solid transparent;
-	border-left-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
-	border-top-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
-	transform: rotate(-35deg);
-	pointer-events: none;
-}
-
 #menu,
 #menu > div > div > .bg-theme-primary {
 	background: var(--mz-rail-bg, var(--bg-primary));

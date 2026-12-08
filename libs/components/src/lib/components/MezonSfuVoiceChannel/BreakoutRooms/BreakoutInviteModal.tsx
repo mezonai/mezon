@@ -71,19 +71,21 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 	const assignedRoomName = invite.kind === 'Assigned' ? resolveVoiceChannelName(invite.roomId) : null;
 
 	return (
-		<div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4">
+		<div className="fixed inset-0 z-[130] flex items-center justify-center bg-modal-overlay p-4">
 			<div
-				className="flex w-full max-w-[440px] flex-col gap-3 rounded-xl border border-white/10 bg-[#1e1f22] p-6 text-white shadow-2xl"
+				role="dialog"
+				aria-modal="true"
+				className="flex w-full max-w-[440px] flex-col gap-3 rounded-xl border-theme-primary bg-theme-setting-primary p-6 text-theme-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))]"
 				onClick={(e) => e.stopPropagation()}
 			>
 				<div className="flex items-center gap-2">
-					<span className="text-white">
+					<span className="text-[var(--mz-accent-ink,var(--mz-accent))]">
 						<MezonIcon icon={MzIcons20.mzBreakout} />
 					</span>
-					<h3 className="text-xl font-semibold text-white">{t('breakout.title')}</h3>
+					<h3 className="text-xl font-semibold text-theme-primary-active">{t('breakout.title')}</h3>
 				</div>
 
-				<p className="text-sm text-[#b5bac1]">
+				<p className="text-sm text-theme-muted">
 					{invite.kind === 'Assigned'
 						? t('breakout.inviteAssigned')
 						: invite.kind === 'Choose'
@@ -92,11 +94,11 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 				</p>
 
 				{assignedRoomName && (
-					<div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#2b2d31] px-3 py-2">
-						<span className="text-[#5865f2]">
+					<div className="flex items-center gap-2 rounded-lg border-theme-primary bg-theme-surface px-3 py-2">
+						<span className="text-[var(--mz-accent-ink,var(--mz-accent))]">
 							<MezonIcon icon={MzIcons16.mzBreakout} />
 						</span>
-						<span className="truncate text-sm font-semibold text-white">{assignedRoomName}</span>
+						<span className="truncate text-sm font-semibold text-theme-primary-active">{assignedRoomName}</span>
 					</div>
 				)}
 
@@ -110,7 +112,7 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 									type="button"
 									disabled={breakoutPending}
 									onClick={() => handleAccept(roomId)}
-									className="rounded-lg border border-white/15 bg-[#2b2d31] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#5865f2] disabled:cursor-not-allowed disabled:opacity-50"
+									className="rounded-lg border-theme-primary bg-button-secondary px-3.5 py-2 text-sm font-medium text-theme-primary-active transition-colors hover:bg-[var(--mz-accent)] hover:text-[var(--mz-on-accent)] hover:border-transparent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 								>
 									{label}
 								</button>
@@ -123,7 +125,7 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 					<button
 						type="button"
 						onClick={handleDismiss}
-						className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#dbdee1] transition-colors hover:bg-white/10"
+						className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3.5 py-2 text-sm font-medium text-theme-primary-active transition-colors cursor-pointer"
 					>
 						{t('breakout.later')}
 					</button>
@@ -132,7 +134,7 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 							type="button"
 							disabled={breakoutPending}
 							onClick={() => handleAccept()}
-							className="rounded-lg bg-[#5865f2] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+							className="btn-primary btn-primary-hover rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 						>
 							{invite.kind === 'Return' ? t('breakout.returnToMain') : t('breakout.join')}
 						</button>

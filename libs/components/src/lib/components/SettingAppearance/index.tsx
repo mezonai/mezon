@@ -354,7 +354,7 @@ const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
 
 	return (
 		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 pt-[94px] pb-10 px-4 sbm:px-10 overflow-x-hidden ${
+			className={`overflow-y-auto flex flex-col flex-1 shrink min-w-0 pt-[94px] ${isDirtyDraft ? 'pb-24' : 'pb-10'} px-4 sbm:px-10 overflow-x-hidden ${
 				menuIsOpen ? 'lg:min-w-[640px]' : ''
 			} max-w-[920px] hide-scrollbar text-sm gap-4`}
 			data-testid="setting-appearance-root"

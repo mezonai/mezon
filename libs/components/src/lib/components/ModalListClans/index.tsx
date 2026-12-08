@@ -113,7 +113,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			title={option?.clan_name}
 			data-e2e={generateE2eId('clan_page.side_bar.clan_item')}
 		>
-			<button onClick={handleClick} draggable="false">
+			<button type="button" onClick={handleClick} draggable="false" className="block h-[40px] w-[40px] p-0 leading-none">
 				{frameId ? (
 					<ProAvatarFrame isPro userId="" frameId={frameId}>
 						{iconContent}

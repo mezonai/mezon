@@ -9,30 +9,31 @@ export const NetworkWarningHint = ({ onDismiss }: NetworkWarningHintProps) => {
 	const { t } = useTranslation('channelVoice');
 
 	return (
-		<div className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-1 w-[352px] max-md:hidden">
+		<div className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-2 w-[352px] max-md:hidden">
 			<div
 				role="status"
-				className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-[#fde8d7] py-3 pl-4 pr-3 text-left text-[#202124] shadow-xl"
+				className="pointer-events-auto relative flex items-center gap-3 rounded-2xl border border-theme-primary bg-theme-setting-primary py-3 pl-4 pr-3 text-left text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
 			>
-				<span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#b45309]/15 text-[#b45309]">
+				<span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mz-idle)]/15 text-[var(--mz-idle)]">
 					<MezonIcon icon={MzIcons20.mzWarning} />
 				</span>
 				<div className="min-w-0 flex-1">
-					<p className="text-sm font-semibold leading-5">{t('networkWarning.title')}</p>
-					<p className="text-xs leading-4 text-[#202124]/75">{t('networkWarning.body')}</p>
+					<p className="text-sm font-semibold leading-5 text-theme-primary-active">{t('networkWarning.title')}</p>
+					<p className="text-xs leading-4 text-theme-muted">{t('networkWarning.body')}</p>
 				</div>
 				<button
 					type="button"
 					aria-label={t('mediaPermission.close')}
-					className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#202124]/70 hover:bg-black/5 hover:text-[#202124]"
+					className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)]"
 					onClick={onDismiss}
 				>
 					<MezonIcon icon={MzIcons16.mzClose} />
 				</button>
+				<span
+					aria-hidden="true"
+					className="absolute -bottom-[5px] left-[34px] h-2.5 w-2.5 rotate-45 border-b border-r border-color-primary bg-theme-setting-primary"
+				/>
 			</div>
-			<svg className="ml-[32px] block h-[6px] w-3 text-[#fde8d7]" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
-				<path d="M6 6 0 0h12Z" />
-			</svg>
 		</div>
 	);
 };

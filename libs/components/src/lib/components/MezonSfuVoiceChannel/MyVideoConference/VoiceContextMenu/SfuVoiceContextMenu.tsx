@@ -187,13 +187,13 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 	return (
 		<div
 			ref={menuRef}
-			className="contexify fixed z-30 flex w-52 flex-col rounded-md border border-border bg-theme-setting-nav p-2 text-sm font-medium text-theme-primary !bg-theme-contexify !opacity-100"
+			className="contexify fixed z-30 flex w-52 flex-col rounded-md border border-theme-primary bg-theme-setting-nav p-2 text-sm font-medium text-theme-primary !bg-theme-contexify !opacity-100 [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
 			style={{ top: contextMenu.position.y, left: contextMenu.position.x }}
 		>
 			<div className="flex flex-col gap-1.5 p-2">
 				<div className="flex items-center justify-between">
 					<span>{t('userVolume')}</span>
-					<span className="text-xs text-theme-primary-hover">{volume}%</span>
+					<span className="text-xs text-theme-muted">{volume}%</span>
 				</div>
 				<input
 					type="range"
@@ -202,23 +202,24 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 					step={1}
 					value={volume}
 					onChange={(e) => dispatch(appActions.setVoiceUserVolume({ userId: participantId, percent: Number(e.target.value) }))}
-					className="h-1 w-full cursor-pointer accent-buttonPrimary"
+					className="h-1 w-full cursor-pointer"
+					style={{ accentColor: 'var(--mz-accent, var(--button-theme-primary))' }}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.input.user_volume')}
 				/>
 			</div>
 			<div className="contexify_separator" />
 			<button
-				className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-[#f67e882a] hover:text-white group/mzi"
+				className="flex w-full cursor-pointer items-center justify-between rounded p-2 bg-item-hover text-theme-primary-hover group/mzi"
 				onClick={handleGiveFlowers}
 				data-e2e={generateE2eId('clan_page.screen.voice_room.button.send_flower')}
 			>
 				<span>{t('giveFlowers')}</span>
-				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)] group-hover/mzi:text-white" />
+				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			</button>
 			{canManageVoice && (
 				<button
 					disabled={isMuting}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded p-2 bg-item-hover text-theme-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleMute()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.mute_mic')}
 				>
@@ -226,20 +227,20 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 					{isMuting ? (
 						<div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
 					) : (
-						<MezonIcon icon={MzIcons16.mzMicOff} className="text-white" />
+						<MezonIcon icon={MzIcons16.mzMicOff} className="text-[var(--mz-icon)]" />
 					)}
 				</button>
 			)}
 			{canManageVoice && (
 				<button
 					disabled={isKicking}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleKick()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.kick')}
 				>
 					<span>{t('member.kick')}</span>
 					{isKicking ? (
-						<div className="h-4 w-4 animate-spin rounded-full border-2 border-[#E13542] border-t-transparent" />
+						<div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
 					) : (
 						<MezonIcon icon={MzIcons16.mzCloseCircle} />
 					)}

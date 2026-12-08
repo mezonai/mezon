@@ -45,15 +45,15 @@ export function LiveInfo() {
 	}, [dispatch]);
 
 	return (
-		<div className="border-b dark:border-borderDefault border-gray-300 px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-item-theme w-full group">
+		<div className="border-b border-color-primary px-4 py-2 bg-item-hover shadow-sm transition bg-theme-chat text-theme-primary w-full group">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex min-w-0 flex-1 flex-col">
 					<div className="flex items-center gap-1.5">
-						<MezonIcon icon={MzIcons16.mzLive} className="shrink-0 text-[green]" />
-						<span className="truncate text-base font-bold text-green-700">{statusLabel}</span>
+						<MezonIcon icon={MzIcons16.mzLive} className="shrink-0 text-[var(--mz-online)]" />
+						<span className="truncate text-base font-bold text-theme-primary-active">{statusLabel}</span>
 					</div>
 					<button type="button" className="w-fit" onClick={handleNavigate}>
-						<div className="text-xs font-medium text-theme-primary hover:underline">{displayAddress}</div>
+						<div className="text-xs font-medium text-theme-muted hover:underline">{displayAddress}</div>
 					</button>
 				</div>
 				<button
@@ -61,7 +61,7 @@ export function LiveInfo() {
 					title={endLabel}
 					aria-label={endLabel}
 					onClick={handleEndLive}
-					className="rounded-md p-1 text-black opacity-80 hover:bg-bgLightModeButton dark:text-[#AEAEAE] dark:hover:bg-[#5e5e5e]"
+					className="rounded-md p-1 text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-danger)] transition-colors"
 				>
 					<MezonIcon icon={MzIcons20.mzCallEnd} />
 				</button>

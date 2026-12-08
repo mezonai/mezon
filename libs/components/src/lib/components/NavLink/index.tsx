@@ -14,7 +14,7 @@ function NavLinkComponent({ active, hasFrame = false, children }: NavLinkProps) 
 	};
 	const showOrbitRing = Boolean(active && !hasFrame);
 	return (
-		<div className={`group block relative rounded-3xl ${showOrbitRing ? 'mz-orbit-active-ring' : ''}`}>
+		<div className="group relative flex h-[40px] w-[40px] items-center justify-center rounded-3xl">
 			{(!active || hasFrame) && (
 				<div className="flex absolute -left-2 items-center h-full">
 					<div
@@ -27,9 +27,29 @@ function NavLinkComponent({ active, hasFrame = false, children }: NavLinkProps) 
 				</div>
 			)}
 
+			{showOrbitRing && (
+				<svg
+					aria-hidden="true"
+					viewBox="0 0 48 48"
+					className="pointer-events-none absolute left-1/2 top-1/2 h-[48px] w-[48px] -translate-x-1/2 -translate-y-1/2 overflow-visible"
+				>
+					<circle
+						cx="24"
+						cy="24"
+						r="22.5"
+						fill="none"
+						stroke="var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff))"
+						strokeWidth="2.5"
+						strokeLinecap="round"
+						strokeDasharray="62 80"
+						transform="rotate(142 24 24)"
+					/>
+				</svg>
+			)}
+
 			<div
 				onClick={setTurnOffThreadMessage}
-				className={`flex items-center justify-center overflow-hidden transition-all duration-200 ${showOrbitRing ? 'rounded-full' : ''}`}
+				className={`flex h-[40px] w-[40px] items-center justify-center overflow-hidden transition-all duration-200 ${showOrbitRing ? 'rounded-full' : ''}`}
 			>
 				{children}
 			</div>

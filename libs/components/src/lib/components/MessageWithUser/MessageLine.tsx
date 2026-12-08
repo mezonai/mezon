@@ -1072,7 +1072,7 @@ const MessageLineComponent = ({
 							textAlign: 'left'
 						}
 			}
-			className={`w-full ${isDeletedMessage ? 'text-theme-primary italic' : isJumMessageEnabled ? 'whitespace-pre-line gap-1 text-theme-message text-theme-message-hover cursor-pointer' : 'text-theme-message'} ${isEphemeral ? 'italic text-[var(--mz-accent-ink)] ' : ''} ${isSending ? 'opacity-50' : ''}
+			className={`w-full text-[15px] leading-[1.375] font-normal ${isDeletedMessage ? 'text-theme-primary italic' : isJumMessageEnabled ? 'whitespace-pre-line gap-1 text-theme-message text-theme-message-hover cursor-pointer' : 'text-theme-message'} ${isEphemeral ? 'italic text-[var(--mz-accent-ink)] ' : ''} ${isSending ? 'opacity-50' : ''}
       `}
 		>
 			{code === TypeMessage.MessageBuzz ? <span className="text-[var(--mz-danger)]">{content2}</span> : content2}

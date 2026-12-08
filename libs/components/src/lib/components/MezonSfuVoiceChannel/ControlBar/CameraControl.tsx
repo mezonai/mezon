@@ -43,19 +43,19 @@ export const CameraControl = ({
 			<button id="btn-meet-camera" type="button" title={label} aria-label={label} className={SFU_CONTROL_BUTTON_CLASS} onClick={handleClick}>
 				{enabled ? (
 					<>
-						<MezonIcon icon={MzIcons24.mzVideo} className="text-white max-md:hidden" />
-						<MezonIcon icon={MzIcons20.mzVideo} className="hidden text-white max-md:block" />
+						<MezonIcon icon={MzIcons24.mzVideo} className="max-md:hidden" />
+						<MezonIcon icon={MzIcons20.mzVideo} className="hidden max-md:block" />
 					</>
 				) : (
 					<>
-						<MezonIcon icon={MzIcons24.mzVideoOff} className="text-white max-md:hidden" />
-						<MezonIcon icon={MzIcons20.mzVideoOff} className="hidden text-white max-md:block" />
+						<MezonIcon icon={MzIcons24.mzVideoOff} className="max-md:hidden" />
+						<MezonIcon icon={MzIcons20.mzVideoOff} className="hidden max-md:block" />
 					</>
 				)}
 			</button>
 			{showWarning && (
-				<div className="absolute -top-1 -right-1 w-5 h-5 bg-yellow-500 rounded-full flex items-center justify-center z-10 pointer-events-none">
-					<span className="text-black text-xs font-bold">!</span>
+				<div className="absolute -top-1 -right-1 w-5 h-5 bg-[var(--mz-idle)] rounded-full flex items-center justify-center z-10 pointer-events-none">
+					<span className="text-[var(--mz-chat)] text-xs font-bold">!</span>
 				</div>
 			)}
 			<SfuDeviceMenu

@@ -365,7 +365,7 @@ function MessageWithUser({
 					messageId={message.id}
 					channelId={channelId || message.channel_id}
 					className={classNames(
-						'fullBoxText relative group dark:font-normal font-medium',
+						'fullBoxText relative group font-normal',
 						{
 							'mt-[10px]': !isCombine
 						},

@@ -116,12 +116,20 @@ const ProModStudio = ({
 	onRequestProUpgrade,
 	onNotify
 }: ProModStudioProps) => {
-	const { t } = useTranslation('common');
+	const { t } = useTranslation(['common', 'clanSettings']);
 	const [subTab, setSubTab] = useState<EditorSubTab>('quick');
 	const [ioModalOpen, setIoModalOpen] = useState(false);
 
 	const derived: DerivedThemeResult = useMemo(() => deriveCustomTheme(editingSpec), [editingSpec]);
 	const isSavedCustom = useMemo(() => savedThemes.some((s) => s.id === editingSpec.id), [savedThemes, editingSpec.id]);
+
+	const handleSaveClick = () => {
+		if (!isPro) {
+			onRequestProUpgrade();
+			return;
+		}
+		onSaveApply();
+	};
 
 	const inputStyle = {
 		background: 'var(--mz-chat, var(--theme-setting-primary))',
@@ -138,26 +146,11 @@ const ProModStudio = ({
 			}}
 			data-testid="pro-mod-studio-panel"
 		>
-			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-2 flex-wrap">
-					<span className="text-xs font-bold uppercase tracking-wider text-[var(--mz-t2,var(--text-theme-primary))]">
-						{t('themeStudio.savedSlots')} ({savedThemes.length}/{MAX_CUSTOM_THEMES})
-					</span>
-					{isDirtyDraft && (
-						<span
-							data-testid="mz-unsaved-draft-pill"
-							className="text-[11px] font-bold px-2 py-0.5 rounded-full border"
-							style={{
-								background: 'color-mix(in srgb, var(--mz-idle, #f1bf4e) 20%, var(--mz-raised, var(--bg-modal-theme)))',
-								borderColor: 'var(--mz-idle, #f1bf4e)',
-								color: 'var(--mz-t1, var(--text-theme-message))'
-							}}
-						>
-							{t('themeStudio.unsaved')}
-						</span>
-					)}
-				</div>
-				<div className="flex items-center gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<span className="min-w-0 truncate text-xs font-bold uppercase tracking-wider text-[var(--mz-t2,var(--text-theme-primary))]">
+					{t('themeStudio.savedSlots')} ({savedThemes.length}/{MAX_CUSTOM_THEMES})
+				</span>
+				<div className="flex shrink-0 items-center gap-2">
 					<button
 						type="button"
 						data-testid="mz-open-io-btn"
@@ -819,21 +812,6 @@ const ProModStudio = ({
 				style={{ borderColor: 'var(--mz-line, var(--border-primary))' }}
 			>
 				<div className="flex items-center gap-2 flex-wrap">
-					{isDirtyDraft && (
-						<button
-							type="button"
-							data-testid="mz-discard-draft-btn"
-							onClick={onDiscardDraft}
-							className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
-							style={{
-								background: 'var(--mz-hover, var(--bg-hover))',
-								borderColor: 'var(--mz-line, var(--border-primary))',
-								color: 'var(--mz-t1, var(--text-theme-message))'
-							}}
-						>
-							{t('themeStudio.discardDraft')}
-						</button>
-					)}
 					<button
 						type="button"
 						onClick={onDuplicateDraft}
@@ -867,13 +845,7 @@ const ProModStudio = ({
 				<button
 					type="button"
 					data-testid="mz-save-apply-btn"
-					onClick={() => {
-						if (!isPro) {
-							onRequestProUpgrade();
-							return;
-						}
-						onSaveApply();
-					}}
+					onClick={handleSaveClick}
 					className="px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
 					style={{
 						background: 'var(--mz-accent, var(--button-theme-primary))',
@@ -884,6 +856,38 @@ const ProModStudio = ({
 					<span>{isPro ? t('themeStudio.saveApply') : t('themeStudio.unlockProToSave')}</span>
 				</button>
 			</div>
+
+			{isDirtyDraft && (
+				<div
+					data-testid="mz-unsaved-changes-bar"
+					className="fixed bottom-[20px] left-1/2 -translate-x-1/2 z-50 w-fit min-w-[min(700px,calc(100vw-32px))] max-w-[calc(100vw-32px)] rounded-lg border-theme-primary bg-theme-setting-primary text-theme-primary-active py-2.5 pl-4 pr-2.5 text-sm font-medium [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
+				>
+					<div className="flex flex-row items-center justify-between gap-4">
+						<span className="truncate">
+							{t('clanSettings:modalSaveChanges.title', { defaultValue: 'Careful — you have unsaved changes!' })}
+						</span>
+						<div className="flex shrink-0 flex-row items-center justify-end gap-3">
+							<button
+								type="button"
+								data-testid="mz-discard-draft-btn"
+								onClick={onDiscardDraft}
+								className="rounded px-3 py-1.5 text-theme-primary hover:underline cursor-pointer"
+							>
+								{t('clanSettings:modalSaveChanges.reset', { defaultValue: 'Reset' })}
+							</button>
+							<button
+								type="button"
+								data-testid="mz-floating-save-btn"
+								onClick={handleSaveClick}
+								className="btn-primary btn-primary-hover rounded-lg px-4 py-1.5 text-nowrap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+							>
+								<MezonIcon icon={isPro ? MzIcons16.mzCheck : MzIcons16.mzSparkles} />
+								<span>{isPro ? t('themeStudio.saveApply') : t('themeStudio.unlockProToSave')}</span>
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
 
 			<ImportExportModal
 				open={ioModalOpen}

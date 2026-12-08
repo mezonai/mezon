@@ -72,4 +72,17 @@ describe('ProModStudio', () => {
 		expect(onImportSpec).toHaveBeenCalledTimes(1);
 		expect(onImportSpec.mock.calls[0][0]).toMatchObject({ name: 'Kyoto Paper' });
 	});
+
+	it('shows floating unsaved changes bar without inline unsaved pill when dirty', () => {
+		const onDiscardDraft = jest.fn();
+		const onSaveApply = jest.fn();
+		render(<ProModStudio {...baseProps} isPro={true} isDirtyDraft={true} onDiscardDraft={onDiscardDraft} onSaveApply={onSaveApply} />);
+
+		expect(screen.queryByTestId('mz-unsaved-draft-pill')).toBeNull();
+		expect(screen.getByTestId('mz-unsaved-changes-bar')).toBeTruthy();
+		fireEvent.click(screen.getByTestId('mz-discard-draft-btn'));
+		expect(onDiscardDraft).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByTestId('mz-floating-save-btn'));
+		expect(onSaveApply).toHaveBeenCalledTimes(1);
+	});
 });

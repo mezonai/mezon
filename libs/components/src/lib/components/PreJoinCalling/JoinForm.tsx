@@ -29,7 +29,7 @@ const JoinForm = memo(({ username, setUsername, onJoin, loadingStatus }: JoinFor
 				placeholder="Enter name (a-z, 0-9, max 12 chars)"
 				value={username}
 				onChange={handleChange}
-				className="w-full px-4 py-2 bg-zinc-900 border border-zinc-700 rounded text-white"
+				className="w-full px-4 py-2 bg-theme-input border border-theme-primary rounded text-theme-primary-active placeholder:text-[var(--text-muted)]"
 				aria-label="Enter your username"
 			/>
 			<div className="relative flex w-full">
@@ -37,8 +37,8 @@ const JoinForm = memo(({ username, setUsername, onJoin, loadingStatus }: JoinFor
 					type="button"
 					onClick={() => onJoin(joinRole)}
 					disabled={isDisabled}
-					className={`flex-1 rounded-l px-6 py-2 text-white font-medium transition whitespace-nowrap ${
-						isDisabled ? 'bg-gray-600 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'
+					className={`flex-1 rounded-l px-6 py-2 font-medium transition whitespace-nowrap ${
+						isDisabled ? 'bg-theme-input text-theme-muted cursor-not-allowed' : 'btn-primary btn-primary-hover'
 					}`}
 				>
 					{isLoading ? 'Joining...' : joinLabel}
@@ -46,8 +46,8 @@ const JoinForm = memo(({ username, setUsername, onJoin, loadingStatus }: JoinFor
 				<button
 					type="button"
 					disabled={isDisabled}
-					className={`px-3 rounded-r border-l border-indigo-500 text-white transition flex items-center justify-center ${
-						isDisabled ? 'bg-gray-600 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'
+					className={`px-3 rounded-r border-l border-current/25 transition flex items-center justify-center ${
+						isDisabled ? 'bg-theme-input text-theme-muted cursor-not-allowed' : 'btn-primary btn-primary-hover'
 					}`}
 					onClick={() => setShowJoinOptions((visible) => !visible)}
 					aria-label="Choose join role"
@@ -55,13 +55,15 @@ const JoinForm = memo(({ username, setUsername, onJoin, loadingStatus }: JoinFor
 					<MezonIcon icon={MzIcons16.mzChevronDown} />
 				</button>
 				{showJoinOptions && (
-					<div className="absolute left-0 bottom-full z-30 mb-1 w-full overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-left shadow-2xl">
+					<div className="absolute left-0 bottom-full z-30 mb-1 w-full overflow-hidden rounded-lg border border-theme-primary bg-theme-contexify py-1 text-left [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]">
 						{(['speaker', 'audience'] as const).map((role) => (
 							<button
 								key={role}
 								type="button"
-								className={`block w-full px-4 py-2.5 text-left text-sm text-white hover:bg-zinc-800 ${
-									joinRole === role ? 'font-semibold text-indigo-400 bg-zinc-800/50' : ''
+								className={`block w-full px-4 py-2.5 text-left text-sm bg-item-hover ${
+									joinRole === role
+										? 'font-semibold text-[var(--mz-accent-ink,var(--mz-accent))] bg-item-theme'
+										: 'text-theme-primary'
 								}`}
 								onClick={() => {
 									setJoinRole(role);

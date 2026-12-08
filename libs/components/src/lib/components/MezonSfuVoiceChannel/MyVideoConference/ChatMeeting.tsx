@@ -81,14 +81,17 @@ const ChatStreamExternal = forwardRef<ExternalChatRef, ChatStreamExternalProps>(
 	return (
 		<>
 			{openChatBox && (
-				<div className="max-w-[480px] bg-[#111] min-w-[300px] w-1/4 h-full flex-col flex p-2 py-4 gap-2 select-text">
-					<div className="flex justify-between p-3 items-center text-textPrimary border-b-[1px]">
+				<div className="max-w-[480px] bg-theme-setting-nav border-l border-color-primary min-w-[300px] w-1/4 h-full flex-col flex p-2 py-4 gap-2 select-text text-theme-primary">
+					<div className="flex justify-between p-3 items-center text-theme-primary-active font-semibold border-b border-color-primary">
 						<div>External Message Chat</div>
-						<div onClick={handleClose} className="cursor-pointer hover:bg-bgHover p-2 rounded-full text-sm">
+						<div
+							onClick={handleClose}
+							className="cursor-pointer bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] p-2 rounded-full text-sm"
+						>
 							<MezonIcon icon={MzIcons16.mzClose} />
 						</div>
 					</div>
-					<div ref={messagesContainerRef} className="flex-1 bg-bgPrimary rounded-md flex flex-col gap-2 overflow-y-auto thread-scroll">
+					<div ref={messagesContainerRef} className="flex-1 bg-theme-chat rounded-md flex flex-col gap-2 overflow-y-auto thread-scroll">
 						{messages.map((message) => (
 							<MessageItem key={message} message={message} />
 						))}
@@ -97,7 +100,7 @@ const ChatStreamExternal = forwardRef<ExternalChatRef, ChatStreamExternalProps>(
 					<div id="external_chat" className="w-full h-10">
 						<input
 							placeholder="Write your thought..."
-							className="text-white bg-channelTextarea w-full h-full rounded-full outline-none px-4"
+							className="text-theme-primary-active placeholder:text-[var(--text-muted)] bg-theme-input border border-theme-primary w-full h-full rounded-full outline-none px-4"
 							onKeyDown={handleSendMessage}
 						/>
 					</div>
@@ -127,7 +130,7 @@ const MessageItem = ({ message }: { message: string }) => {
 	}, []);
 
 	return (
-		<div className={`flex gap-2 p-2 text-contentPrimary ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
+		<div className={`flex gap-2 p-2 text-theme-primary ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
 			<div className="flex-shrink-0 pt-1">
 				<UserAvatarFrame userId={senderUserId}>
 					{avatarUrl ? (
@@ -137,7 +140,7 @@ const MessageItem = ({ message }: { message: string }) => {
 							className="w-8 h-8 rounded-full object-cover"
 						/>
 					) : (
-						<div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold">
+						<div className="w-8 h-8 rounded-full btn-primary flex items-center justify-center text-sm font-semibold">
 							{nameSender.charAt(0).toUpperCase()}
 						</div>
 					)}
@@ -145,12 +148,14 @@ const MessageItem = ({ message }: { message: string }) => {
 			</div>
 
 			<div className={`flex flex-col min-w-0  ${iseMe && 'items-end'}`}>
-				<p className={`text-base font-semibold leading-5 gap-2 flex items-center ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
+				<p
+					className={`text-base font-semibold leading-5 gap-2 flex items-center text-theme-primary-active ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}
+				>
 					<span className="inline-flex items-center">
 						{nameSender}
 						<ProNameBadge userId={senderUserId} className="ml-1" />
 					</span>
-					<span className="font-normal text-xs text-gray-400">{time}</span>
+					<span className="font-normal text-xs text-theme-muted">{time}</span>
 				</p>
 
 				<p className="text-sm break-words max-w-64">{parsed.content}</p>
@@ -168,7 +173,7 @@ export const ExternalChatUnreadBadge = React.memo(() => {
 	}
 
 	return (
-		<span className="pointer-events-none absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+		<span className="pointer-events-none absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--mz-danger)] px-1 text-[10px] font-semibold leading-none text-[var(--mz-on-danger)]">
 			{badgeLabel}
 		</span>
 	);

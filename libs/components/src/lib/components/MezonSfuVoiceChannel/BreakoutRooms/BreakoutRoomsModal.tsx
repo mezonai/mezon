@@ -439,7 +439,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 		const openRoomCount = hostedRoomStatuses.length > 0 ? hostedRoomStatuses.length : hostedBreakout.roomIds.length;
 		return (
 			<div
-				className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4"
+				className="fixed inset-0 z-[120] flex items-center justify-center bg-modal-overlay p-4"
 				onClick={(e) => {
 					if (e.target === e.currentTarget) {
 						onClose();
@@ -447,39 +447,41 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 				}}
 			>
 				<div
-					className="flex w-full max-w-[440px] flex-col gap-3 rounded-xl border border-white/10 bg-[#1e1f22] p-6 text-white shadow-2xl"
+					role="dialog"
+					aria-modal="true"
+					className="flex w-full max-w-[440px] flex-col gap-3 rounded-xl border-theme-primary bg-theme-setting-primary p-6 text-theme-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))]"
 					onClick={(e) => e.stopPropagation()}
 				>
 					<div className="flex items-center gap-2">
-						<span className="text-white">
+						<span className="text-[var(--mz-accent-ink,var(--mz-accent))]">
 							<MezonIcon icon={MzIcons20.mzBreakout} />
 						</span>
-						<h3 className="text-xl font-semibold text-white">{t('channelVoice:breakout.title')}</h3>
+						<h3 className="text-xl font-semibold text-theme-primary-active">{t('channelVoice:breakout.title')}</h3>
 					</div>
 
 					<div className="flex flex-col gap-4 pt-2">
-						<p className="text-sm text-[#b5bac1]">{t('channelVoice:breakout.openRooms', { count: openRoomCount })}</p>
+						<p className="text-sm text-theme-muted">{t('channelVoice:breakout.openRooms', { count: openRoomCount })}</p>
 
 						{hostedRoomStatuses.length > 0 && (
-							<div className="max-h-[220px] overflow-y-auto rounded-md border border-white/10">
+							<div className="max-h-[220px] overflow-y-auto rounded-md border-theme-primary">
 								{hostedRoomStatuses.map((roomStatus) => (
 									<div key={roomStatus.roomId} className="flex flex-col">
-										<div className="flex h-[30px] items-center justify-between bg-[#2b2d31] px-3">
+										<div className="flex h-[30px] items-center justify-between bg-theme-setting-nav px-3">
 											<div className="flex min-w-0 items-center gap-2">
-												<span className="text-[#b5bac1]">
+												<span className="text-[var(--mz-icon)]">
 													<MezonIcon icon={MzIcons16.mzBreakout} />
 												</span>
-												<span className="truncate text-sm font-medium text-white">{roomStatus.label}</span>
+												<span className="truncate text-sm font-medium text-theme-primary-active">{roomStatus.label}</span>
 											</div>
-											<span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-[#b5bac1]">
+											<span className="rounded-full bg-item-theme border-theme-primary px-2 py-0.5 text-xs text-theme-primary-active">
 												{roomStatus.members.length}
 											</span>
 										</div>
 										{roomStatus.members.map((member) => (
 											<div key={member.userId} className="flex h-[30px] items-center gap-2 px-3">
-												<span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+												<span className="h-2 w-2 shrink-0 rounded-full bg-[var(--mz-online)]" />
 												<div className="flex min-w-0 flex-1 items-center">
-													<span className="truncate text-xs text-white">{member.displayName}</span>
+													<span className="truncate text-xs text-theme-primary-active">{member.displayName}</span>
 													<ProNameBadge userId={member.userId} className="ml-1" />
 												</div>
 											</div>
@@ -493,7 +495,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 							<button
 								type="button"
 								onClick={onClose}
-								className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#dbdee1] transition-colors hover:bg-white/10"
+								className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3.5 py-2 text-sm font-medium text-theme-primary-active transition-colors cursor-pointer"
 							>
 								{t('common:cancel', { defaultValue: 'Cancel' })}
 							</button>
@@ -501,7 +503,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 								type="button"
 								disabled={breakoutPending}
 								onClick={handleCloseBreakoutRooms}
-								className="rounded-lg bg-[#da373c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#a1282c] disabled:cursor-not-allowed disabled:opacity-50"
+								className="rounded-lg bg-[var(--mz-danger)] px-4 py-2 text-sm font-medium text-[var(--mz-on-danger)] transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 							>
 								{t('channelVoice:breakout.close')}
 							</button>
@@ -516,7 +518,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 
 	return (
 		<div
-			className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4"
+			className="fixed inset-0 z-[120] flex items-center justify-center bg-modal-overlay p-4"
 			onClick={(e) => {
 				if (e.target === e.currentTarget) {
 					onClose();
@@ -524,30 +526,30 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 			}}
 		>
 			<div
-				className="relative flex h-[460px] w-full max-w-[520px] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#1e1f22] text-white shadow-2xl"
+				role="dialog"
+				aria-modal="true"
+				className="relative flex h-[460px] w-full max-w-[520px] flex-col overflow-hidden rounded-xl border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))]"
 				onClick={(e) => e.stopPropagation()}
 			>
-				{/* Header */}
-				<div className="flex h-[44px] shrink-0 items-center justify-between border-b border-white/10 px-4">
+				<div className="flex h-[44px] shrink-0 items-center justify-between border-b border-color-primary px-4">
 					<div className="flex items-center gap-2">
-						<span className="text-[#5865f2]">
+						<span className="text-[var(--mz-accent-ink,var(--mz-accent))]">
 							<MezonIcon icon={MzIcons20.mzBreakout} />
 						</span>
-						<h3 className="text-sm font-semibold text-white">{t('channelVoice:breakout.notStarted')}</h3>
+						<h3 className="text-sm font-semibold text-theme-primary-active">{t('channelVoice:breakout.notStarted')}</h3>
 					</div>
 					<button
 						type="button"
 						onClick={onClose}
-						className="flex h-7 w-7 items-center justify-center rounded-md text-[#b5bac1] transition-colors hover:bg-white/10 hover:text-white"
+						aria-label={t('common:close', { defaultValue: 'Close' })}
+						className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--mz-icon)] transition-colors bg-item-hover hover:text-[var(--mz-icon-selected)] cursor-pointer"
 					>
 						<MezonIcon icon={MzIcons20.mzClose} />
 					</button>
 				</div>
 
-				{/* Body + Overlays */}
 				<div className="relative flex min-h-0 flex-1 flex-col justify-between">
-					{/* Room Rows List */}
-					<div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+					<div ref={listRef} className="min-h-0 flex-1 overflow-y-auto thread-scroll">
 						{rooms.map((room, roomIdx) => {
 							const roomMembers = visibleMembersByRoom[roomIdx] ?? [];
 							const count = roomMembers.length;
@@ -569,8 +571,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 
 							return (
 								<div key={`${room.channelId}-${roomIdx}`} className="flex flex-col">
-									{/* Room Header Row */}
-									<div className="group/room relative flex h-[36px] items-center justify-between border-b border-white/10 bg-[#2b2d31] px-3.5">
+									<div className="group/room relative flex h-[36px] items-center justify-between border-b border-color-primary bg-theme-setting-nav px-3.5">
 										<div className="flex items-center gap-3">
 											<button
 												type="button"
@@ -579,16 +580,16 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 														prev.map((r, idx) => (idx === roomIdx ? { ...r, collapsed: !r.collapsed } : r))
 													)
 												}
-												className="flex items-center gap-1.5 text-left"
+												className="flex items-center gap-1.5 text-left cursor-pointer"
 											>
 												<span
-													className={`text-xs text-[#b5bac1] transition-transform ${
+													className={`text-xs text-theme-muted transition-transform ${
 														!room.collapsed && count > 0 ? 'rotate-0' : '-rotate-90'
 													}`}
 												>
 													▾
 												</span>
-												<span className="text-sm font-semibold text-white">{room.label}</span>
+												<span className="text-sm font-semibold text-theme-primary-active">{room.label}</span>
 											</button>
 
 											{canDelete && (
@@ -598,9 +599,9 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 														clearPopovers();
 														setConfirmDeleteRoomIdx(roomIdx);
 													}}
-													className="hidden items-center gap-1 rounded px-1.5 py-0.5 text-xs text-[#b5bac1] hover:bg-white/10 group-hover/room:flex"
+													className="hidden items-center gap-1 rounded px-1.5 py-0.5 text-xs text-theme-primary bg-item-hover group-hover/room:flex cursor-pointer"
 												>
-													<span className="text-[#f23f43]">×</span>
+													<span className="text-[var(--mz-danger)]">×</span>
 													<span>{t('channelVoice:breakout.delete')}</span>
 												</button>
 											)}
@@ -619,7 +620,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 															setAssignMenuRoomIdx(roomIdx);
 														}
 													}}
-													className="rounded px-2 py-0.5 text-sm font-semibold text-[#5865f2] transition-colors hover:bg-white/10"
+													className="rounded px-2 py-0.5 text-sm font-semibold text-[var(--mz-accent-ink,var(--mz-accent))] transition-colors bg-item-hover cursor-pointer"
 												>
 													{count === 0 ? t('channelVoice:breakout.assign') : String(count)}
 												</button>
@@ -628,18 +629,18 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 													<>
 														<div className="fixed inset-0 z-20" onClick={dismissMenus} />
 														<div
-															className={`absolute right-0 z-30 w-[220px] rounded-lg border border-white/10 bg-[#1e1f22] p-2 shadow-xl ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+															className={`absolute right-0 z-30 w-[220px] rounded-lg border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
 															onClick={(e) => e.stopPropagation()}
 														>
 															{assignableParticipants.length === 0 ? (
-																<div className="px-2 py-2 text-xs text-[#b5bac1]">
+																<div className="px-2 py-2 text-xs text-theme-muted">
 																	{participants.length === 0
 																		? t('channelVoice:breakout.noParticipants')
 																		: t('channelVoice:breakout.allAssigned')}
 																</div>
 															) : (
 																<div
-																	className="flex flex-col overflow-y-auto"
+																	className="flex flex-col overflow-y-auto thread-scroll"
 																	style={{ maxHeight: menuPlacement.maxHeight - BREAKOUT_MENU_PADDING }}
 																>
 																	{assignableParticipants.map((p) => {
@@ -647,13 +648,16 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																		return (
 																			<label
 																				key={p.userId}
-																				className="flex h-[28px] shrink-0 cursor-pointer items-center gap-2 rounded px-2 text-sm text-white hover:bg-white/10"
+																				className="flex h-[28px] shrink-0 cursor-pointer items-center gap-2 rounded px-2 text-sm text-theme-primary-active bg-item-hover"
 																			>
 																				<input
 																					type="checkbox"
 																					checked={checked}
 																					onChange={() => handleToggleParticipantInRoom(roomIdx, p.userId)}
-																					className="h-4 w-4 rounded border-white/20 accent-[#5865f2]"
+																					className="h-4 w-4 rounded border-theme-primary"
+																					style={{
+																						accentColor: 'var(--mz-accent, var(--button-theme-primary))'
+																					}}
 																				/>
 																				<span className="flex min-w-0 flex-1 items-center">
 																					<span className="truncate">{p.displayName}</span>
@@ -671,7 +675,6 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 										)}
 									</div>
 
-									{/* Assigned Member Rows */}
 									{!room.collapsed &&
 										roomMembers.map((uid) => {
 											const info = resolveUserDisplay(uid);
@@ -698,12 +701,12 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 											return (
 												<div
 													key={uid}
-													className={`group/member relative flex h-[36px] items-center justify-between border-b border-white/5 pl-[30px] pr-3.5 ${
-														isMoveOpen || isExchangeOpen ? 'bg-white/10' : 'hover:bg-white/10'
+													className={`group/member relative flex h-[36px] items-center justify-between border-b border-color-primary pl-[30px] pr-3.5 ${
+														isMoveOpen || isExchangeOpen ? 'bg-item-theme' : 'bg-item-hover'
 													}`}
 												>
 													<div className="flex min-w-0 flex-1 items-center">
-														<span className="truncate text-sm text-white">{info.displayName}</span>
+														<span className="truncate text-sm text-theme-primary-active">{info.displayName}</span>
 														<ProNameBadge userId={uid} className="ml-1" />
 													</div>
 
@@ -725,7 +728,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																			setMemberActionMenu({ roomIdx, userId: uid, kind: 'move' });
 																		}
 																	}}
-																	className="flex items-center gap-1 rounded bg-[#2b2d31] px-2 py-0.5 text-xs text-white hover:bg-white/20"
+																	className="flex items-center gap-1 rounded border-theme-primary bg-button-secondary bg-secondary-button-hover px-2 py-0.5 text-xs text-theme-primary-active cursor-pointer"
 																>
 																	<span>→</span>
 																	<span>{t('channelVoice:breakout.moveTo')}</span>
@@ -735,7 +738,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																	<>
 																		<div className="fixed inset-0 z-20" onClick={dismissMenus} />
 																		<div
-																			className={`absolute right-0 z-30 w-[160px] overflow-y-auto rounded-lg border border-white/10 bg-[#1e1f22] p-2 shadow-xl ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+																			className={`absolute right-0 z-30 w-[160px] overflow-y-auto rounded-lg border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
 																			style={{ maxHeight: menuPlacement.maxHeight }}
 																			onClick={(e) => e.stopPropagation()}
 																		>
@@ -744,7 +747,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																					key={`${item.room.channelId}-${item.idx}`}
 																					type="button"
 																					onClick={() => handleMoveParticipant(roomIdx, item.idx, uid)}
-																					className="flex h-[28px] w-full items-center truncate rounded px-2 text-left text-sm text-white hover:bg-white/10"
+																					className="flex h-[28px] w-full items-center truncate rounded px-2 text-left text-sm text-theme-primary-active bg-item-hover cursor-pointer"
 																				>
 																					<span className="truncate">{item.room.label}</span>
 																				</button>
@@ -768,7 +771,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																			setMemberActionMenu({ roomIdx, userId: uid, kind: 'exchange' });
 																		}
 																	}}
-																	className="flex items-center gap-1 rounded bg-[#2b2d31] px-2 py-0.5 text-xs text-white hover:bg-white/20"
+																	className="flex items-center gap-1 rounded border-theme-primary bg-button-secondary bg-secondary-button-hover px-2 py-0.5 text-xs text-theme-primary-active cursor-pointer"
 																>
 																	<span>⇄</span>
 																	<span>{t('channelVoice:breakout.exchange')}</span>
@@ -778,7 +781,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																	<>
 																		<div className="fixed inset-0 z-20" onClick={dismissMenus} />
 																		<div
-																			className={`absolute right-0 z-30 w-[200px] overflow-y-auto rounded-lg border border-white/10 bg-[#1e1f22] p-2 shadow-xl ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+																			className={`absolute right-0 z-30 w-[200px] overflow-y-auto rounded-lg border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] ${menuPlacement.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
 																			style={{ maxHeight: menuPlacement.maxHeight }}
 																			onClick={(e) => e.stopPropagation()}
 																		>
@@ -789,13 +792,13 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																					onClick={() =>
 																						handleExchangeParticipant(roomIdx, uid, ex.roomIdx, ex.userId)
 																					}
-																					className="flex h-[28px] w-full items-center justify-between gap-2 rounded px-2 text-left text-sm text-white hover:bg-white/10"
+																					className="flex h-[28px] w-full items-center justify-between gap-2 rounded px-2 text-left text-sm text-theme-primary-active bg-item-hover cursor-pointer"
 																				>
 																					<span className="flex min-w-0 flex-1 items-center">
 																						<span className="truncate">{ex.displayName}</span>
 																						<ProNameBadge userId={ex.userId} className="ml-1" />
 																					</span>
-																					<span className="shrink-0 text-xs text-[#b5bac1]">
+																					<span className="shrink-0 text-xs text-theme-muted">
 																						{ex.roomLabel}
 																					</span>
 																				</button>
@@ -814,15 +817,13 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 						})}
 					</div>
 
-					{/* Footer Warning */}
-					{footerWarning && <div className="w-full px-4 py-1.5 text-xs text-[#f23f43]">{footerWarning}</div>}
+					{footerWarning && <div className="w-full px-4 py-1.5 text-xs text-[var(--mz-danger)]">{footerWarning}</div>}
 
-					{/* Footer Actions */}
-					<div className="flex w-full shrink-0 items-center justify-end gap-2 border-t border-white/10 px-4 py-3">
+					<div className="flex w-full shrink-0 items-center justify-end gap-2 border-t border-color-primary px-4 py-3">
 						<button
 							type="button"
 							onClick={handleBeginRecreate}
-							className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-white/10"
+							className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3 py-1.5 text-xs font-medium text-theme-primary-active transition-colors cursor-pointer"
 						>
 							{t('channelVoice:breakout.recreate')}
 						</button>
@@ -830,7 +831,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 							type="button"
 							disabled={!nextUnusedChannel}
 							onClick={handleAddRoom}
-							className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#dbdee1] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+							className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3 py-1.5 text-xs font-medium text-theme-primary-active transition-colors disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
 						>
 							{t('channelVoice:breakout.addRoom')}
 						</button>
@@ -838,41 +839,40 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 							type="button"
 							disabled={!canOpen}
 							onClick={() => void handleOpenAllRooms()}
-							className="rounded-lg bg-[#5865f2] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+							className="btn-primary btn-primary-hover rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 						>
 							{t('channelVoice:breakout.openAllRooms')}
 						</button>
 					</div>
 
-					{/* Create / Recreate Overlay */}
 					{recreating && (
 						<div
-							className="absolute inset-0 z-40 flex items-center justify-center bg-[#1e1f22]/75 p-4"
+							className="absolute inset-0 z-40 flex items-center justify-center bg-modal-overlay p-4"
 							onClick={(e) => e.stopPropagation()}
 						>
-							<div className="flex w-[360px] flex-col gap-4 rounded-lg border border-white/10 bg-[#2b2d31] p-6 shadow-2xl">
+							<div className="flex w-[360px] flex-col gap-4 rounded-lg border-theme-primary bg-theme-setting-primary p-6 text-theme-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))]">
 								<div className="flex flex-wrap items-center gap-2">
-									<span className="text-base font-semibold text-white">{createPrefix}</span>
-									<div className="flex items-center gap-1 rounded-md border border-white/15 px-1">
+									<span className="text-base font-semibold text-theme-primary-active">{createPrefix}</span>
+									<div className="flex items-center gap-1 rounded-md border-theme-primary bg-theme-input px-1">
 										<button
 											type="button"
 											disabled={recreateCount <= 1}
 											onClick={() => setRecreateCount((c) => Math.max(1, c - 1))}
-											className="flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+											className="flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-theme-primary-active bg-item-hover disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
 										>
 											-
 										</button>
-										<span className="w-7 text-center text-sm font-semibold text-white">{recreateCount}</span>
+										<span className="w-7 text-center text-sm font-semibold text-theme-primary-active">{recreateCount}</span>
 										<button
 											type="button"
 											disabled={recreateCount >= MAX_BREAKOUT_ROOMS}
 											onClick={() => setRecreateCount((c) => Math.min(MAX_BREAKOUT_ROOMS, c + 1))}
-											className="flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+											className="flex h-7 w-7 items-center justify-center rounded text-sm font-semibold text-theme-primary-active bg-item-hover disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
 										>
 											+
 										</button>
 									</div>
-									{createSuffix && <span className="text-base font-semibold text-white">{createSuffix}</span>}
+									{createSuffix && <span className="text-base font-semibold text-theme-primary-active">{createSuffix}</span>}
 								</div>
 
 								<div className="flex flex-col gap-2">
@@ -889,14 +889,14 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 												key={opt.value}
 												type="button"
 												onClick={() => setDraftRule(opt.value)}
-												className="flex items-center gap-2.5 py-1 text-left text-sm text-white"
+												className="flex items-center gap-2.5 py-1 text-left text-sm text-theme-primary-active cursor-pointer"
 											>
 												<span
 													className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-														selected ? 'border-[#5865f2]' : 'border-[#949ba4]'
+														selected ? 'border-[var(--mz-accent)]' : 'border-color-primary'
 													}`}
 												>
-													{selected && <span className="h-2 w-2 rounded-full bg-[#5865f2]" />}
+													{selected && <span className="h-2 w-2 rounded-full bg-[var(--mz-accent)]" />}
 												</span>
 												<span>{opt.label}</span>
 											</button>
@@ -905,7 +905,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 								</div>
 
 								{!createAllowed && (
-									<div className="text-xs text-[#f23f43]">
+									<div className="text-xs text-[var(--mz-danger)]">
 										{idleChannels.length === 0
 											? t('channelVoice:breakout.noIdleChannels')
 											: t('channelVoice:breakout.notEnoughIdleChannels', { count: idleChannels.length })}
@@ -917,7 +917,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 										<button
 											type="button"
 											onClick={handleCancelRecreate}
-											className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[#dbdee1] hover:bg-white/10"
+											className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3.5 py-1.5 text-sm font-medium text-theme-primary-active cursor-pointer"
 										>
 											{t('common:cancel', { defaultValue: 'Cancel' })}
 										</button>
@@ -926,7 +926,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 										type="button"
 										disabled={!createAllowed}
 										onClick={handleApplyRecreate}
-										className="rounded-lg bg-[#5865f2] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+										className="btn-primary btn-primary-hover rounded-lg px-4 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 									>
 										{initialCreate ? t('channelVoice:breakout.create') : t('channelVoice:breakout.recreate')}
 									</button>
@@ -935,28 +935,27 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 						</div>
 					)}
 
-					{/* Delete Confirm Overlay */}
 					{deletingRoom && confirmDeleteRoomIdx !== null && (
 						<div
-							className="absolute inset-0 z-40 flex items-center justify-center bg-[#1e1f22]/55 p-4"
+							className="absolute inset-0 z-40 flex items-center justify-center bg-modal-overlay p-4"
 							onClick={(e) => e.stopPropagation()}
 						>
-							<div className="flex w-[240px] flex-col gap-3 rounded-lg border border-white/10 bg-[#2b2d31] p-4 shadow-2xl">
-								<div className="text-center text-sm font-semibold text-white">
+							<div className="flex w-[240px] flex-col gap-3 rounded-lg border-theme-primary bg-theme-setting-primary p-4 text-theme-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))]">
+								<div className="text-center text-sm font-semibold text-theme-primary-active">
 									{t('channelVoice:breakout.deleteConfirm', { name: deletingRoom.label })}
 								</div>
 								<div className="flex items-center justify-center gap-2">
 									<button
 										type="button"
 										onClick={() => handleConfirmDeleteRoom(confirmDeleteRoomIdx)}
-										className="rounded-lg bg-[#5865f2] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#4752c4]"
+										className="rounded-lg bg-[var(--mz-danger)] px-3.5 py-1.5 text-xs font-medium text-[var(--mz-on-danger)] hover:opacity-90 cursor-pointer"
 									>
 										{t('channelVoice:breakout.yes')}
 									</button>
 									<button
 										type="button"
 										onClick={() => setConfirmDeleteRoomIdx(null)}
-										className="rounded-lg border border-white/15 px-3.5 py-1.5 text-xs font-medium text-[#dbdee1] hover:bg-white/10"
+										className="rounded-lg border-theme-primary bg-button-secondary bg-secondary-button-hover px-3.5 py-1.5 text-xs font-medium text-theme-primary-active cursor-pointer"
 									>
 										{t('channelVoice:breakout.no')}
 									</button>

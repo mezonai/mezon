@@ -44,8 +44,8 @@ export const SfuRaisingHandControl = memo(() => {
 			className={SFU_CONTROL_BUTTON_CLASS}
 			onClick={() => setHand(!active)}
 		>
-			<MezonIcon icon={MzIcons24.mzHandRaise} className={`max-md:hidden ${active ? 'text-[#efbc39]' : 'text-white'}`} />
-			<MezonIcon icon={MzIcons20.mzHandRaise} className={`hidden max-md:block ${active ? 'text-[#efbc39]' : 'text-white'}`} />
+			<MezonIcon icon={MzIcons24.mzHandRaise} className={`max-md:hidden ${active ? 'text-[var(--mz-idle)]' : ''}`} />
+			<MezonIcon icon={MzIcons20.mzHandRaise} className={`hidden max-md:block ${active ? 'text-[var(--mz-idle)]' : ''}`} />
 		</button>
 	);
 });

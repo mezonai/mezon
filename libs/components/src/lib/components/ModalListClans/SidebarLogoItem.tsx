@@ -61,6 +61,8 @@ const SidebarLogoItem = () => {
 	return (
 		<div className="relative h-[40px]">
 			<button
+				type="button"
+				className="block h-[40px] w-[40px] p-0 leading-none"
 				onClick={() => {
 					setModeResponsive(ModeResponsive.MODE_DM);
 					navigate(!currentDmId ? '/chat/direct/friends' : `/chat/direct/message/${currentDmId}/${currentDmIType}`);

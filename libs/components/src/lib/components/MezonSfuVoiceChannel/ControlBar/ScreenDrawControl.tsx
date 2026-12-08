@@ -15,8 +15,8 @@ export const ScreenDrawControl = ({ mode, active, onToggle }: { mode: ScreenDraw
 			title={label}
 			aria-label={label}
 			aria-pressed={active}
-			className={`cursor-pointer p-2 text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
-				active ? 'text-[var(--mz-icon-selected)]' : ''
+			className={`cursor-pointer p-2 transition-colors ${
+				active ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'
 			}`}
 			onClick={onToggle}
 		>
