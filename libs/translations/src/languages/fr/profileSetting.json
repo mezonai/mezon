@@ -88,7 +88,11 @@
 			"tet": "Nouvel An lunaire",
 			"xmas": "Noël",
 			"legend": "Légendaire",
-			"it": "Équipe tech"
+			"it": "Équipe tech",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Anniversaire",
+			"zodiac": "Zodiaque vietnamien"
 		}
 	}
 }
