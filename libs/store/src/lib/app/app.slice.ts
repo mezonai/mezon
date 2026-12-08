@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { DEFAULT_THEME, THEME_NAMES, type ThemeName } from '@mezon/themes';
 import type { LoadingStatus } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
@@ -17,10 +18,6 @@ import { usersStreamActions } from '../stream/usersStream.slice';
 import { voiceActions } from '../voice/voice.slice';
 
 export const APP_FEATURE_KEY = 'app';
-
-type ThemeName = 'dark' | 'light' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset';
-const DEFAULT_THEME: ThemeName = 'purple_haze';
-const THEME_NAMES: ThemeName[] = ['dark', 'light', 'sunrise', 'purple_haze', 'redDark', 'abyss_dark', 'berrynade', 'cisher', 'sunset'];
 
 const getInitialTheme = (): ThemeName => {
 	if (typeof localStorage === 'undefined') return DEFAULT_THEME;

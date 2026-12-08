@@ -5,9 +5,7 @@ export interface ThemeConfig {
 	color: string;
 }
 
-export type ThemeName = 'dark' | 'light' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' | 'berrynade' | 'cisher' | 'sunset';
-
-export const AVAILABLE_THEMES: ThemeConfig[] = [
+export const AVAILABLE_THEMES = [
 	{
 		name: 'dark',
 		displayName: 'Dark Theme',
@@ -62,7 +60,11 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 		color: 'linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), linear-gradient(141.68deg, rgb(72, 40, 140) 27.57%, rgb(219, 127, 75) 71.25%)',
 		cssFile: '/assets/themes/sunset.css'
 	}
-];
+] as const satisfies readonly ThemeConfig[];
+
+export type ThemeName = (typeof AVAILABLE_THEMES)[number]['name'];
+export const THEME_NAMES: ThemeName[] = AVAILABLE_THEMES.map((theme) => theme.name);
+export const DEFAULT_THEME: ThemeName = 'purple_haze';
 
 const LIGHT_THEMES: string[] = ['light', 'sunrise', 'cisher'];
 
@@ -70,7 +72,6 @@ let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
 let loadingOverlayOwnerId: number | null = null;
 
-const DEFAULT_THEME = 'purple_haze';
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
 const CHAT_APP_BASE_PATH = '/chat/';
 
@@ -256,7 +257,7 @@ export class ThemeManager {
 		}
 	}
 
-	static getAvailableThemes(): ThemeConfig[] {
+	static getAvailableThemes(): readonly ThemeConfig[] {
 		return AVAILABLE_THEMES;
 	}
 
