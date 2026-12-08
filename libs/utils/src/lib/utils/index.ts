@@ -220,10 +220,12 @@ export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
+	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
+	toCssUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 

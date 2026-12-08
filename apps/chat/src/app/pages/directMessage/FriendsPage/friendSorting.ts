@@ -59,7 +59,8 @@ export const buildFriendRows = ({ friends, sortOrder, dmFriendIds, recentFriendI
 	}
 
 	if (!withRecentLayer || sortOrder === 'least') {
-		return orderedFriends.map((friend): FriendListRow => ({ type: 'friend', friend }));
+		const flatFriends = sortOrder === 'recent' ? [...interactionOrderedFriends, ...friendsWithoutDm] : orderedFriends;
+		return flatFriends.map((friend): FriendListRow => ({ type: 'friend', friend }));
 	}
 
 	const recentFriends = interactionOrderedFriends.slice(0, RECENT_FRIENDS_LIMIT);

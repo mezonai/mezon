@@ -272,5 +272,17 @@
 	"failAttachment": "Tải tệp lên thất bại",
 	"retryUpload": "Thử lại",
 	"retryingUpload": "Đang tải lên…",
-	"retryUploadFailed": "Không thể tải tệp lên. Vui lòng thử lại."
+	"retryUploadFailed": "Không thể tải tệp lên. Vui lòng thử lại.",
+	"translation": {
+		"translating": "Đang dịch...",
+		"translatedTo": "Đã dịch sang",
+		"hide": "Ẩn bản dịch",
+		"retry": "Thử lại",
+		"copy": "Sao chép bản dịch",
+		"copied": "Đã sao chép bản dịch",
+		"failed": "Dịch thất bại",
+		"targetLanguage": "Ngôn ngữ đích",
+		"showOriginal": "Xem bản gốc",
+		"showTranslation": "Xem bản dịch"
+	}
 }

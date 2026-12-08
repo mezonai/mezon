@@ -272,5 +272,17 @@
 	"failAttachment": "Datei-Upload fehlgeschlagen",
 	"retryUpload": "Erneut versuchen",
 	"retryingUpload": "Wird hochgeladen…",
-	"retryUploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut."
+	"retryUploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut.",
+	"translation": {
+		"translating": "Übersetze...",
+		"translatedTo": "Übersetzt ins",
+		"hide": "Übersetzung ausblenden",
+		"retry": "Erneut versuchen",
+		"copy": "Übersetzung kopieren",
+		"copied": "Übersetzung kopiert",
+		"failed": "Übersetzung fehlgeschlagen",
+		"targetLanguage": "Zielsprache",
+		"showOriginal": "Original anzeigen",
+		"showTranslation": "Übersetzung anzeigen"
+	}
 }

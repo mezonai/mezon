@@ -144,5 +144,41 @@
 	"a11y": {
 		"verified": "zweryfikowana",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Porozmawiaj z nami",
+		"supportTitle": "Wsparcie Mezon",
+		"panelAriaLabel": "Czat wsparcia Mezon",
+		"openInMezon": "Otwórz w Mezon",
+		"closeAriaLabel": "Zamknij czat wsparcia",
+		"status": {
+			"hereToHelp": "Jesteśmy tu, aby pomóc",
+			"online": "Online",
+			"connecting": "Łączenie...",
+			"unableToConnect": "Nie można połączyć"
+		},
+		"guest": {
+			"greeting": "Cześć!",
+			"description": "W czym możemy Ci dzisiaj pomóc? Zaloguj się na konto Mezon, aby porozmawiać bezpośrednio z naszym zespołem.",
+			"sessionExpired": "Twoja sesja wygasła. Zaloguj się ponownie, aby kontynuować.",
+			"signingIn": "Logowanie przez Mezon...",
+			"continue": "Kontynuuj",
+			"cancel": "Anuluj",
+			"loginWithMezon": "Zaloguj się przez Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Cześć! Wyślij nam wiadomość, a nasz zespół odpowie tutaj.",
+			"tryAgain": "Spróbuj ponownie",
+			"sending": "Wysyłanie...",
+			"attachment": "[Załącznik]",
+			"inputPlaceholder": "Wpisz wiadomość...",
+			"inputAriaLabel": "Wiadomość do wsparcia Mezon",
+			"sendAriaLabel": "Wyślij wiadomość"
+		},
+		"errors": {
+			"connectFailed": "Nie udało się połączyć z czatem Mezon. Spróbuj ponownie.",
+			"disconnected": "Połączenie zostało przerwane. Spróbuj ponownie.",
+			"sendFailed": "Nie udało się wysłać wiadomości. Spróbuj ponownie."
+		}
 	}
 }

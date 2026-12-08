@@ -272,5 +272,17 @@
 	"failAttachment": "Caricamento del file non riuscito",
 	"retryUpload": "Riprova",
 	"retryingUpload": "Caricamento…",
-	"retryUploadFailed": "Impossibile caricare il file. Riprova."
+	"retryUploadFailed": "Impossibile caricare il file. Riprova.",
+	"translation": {
+		"translating": "Traduzione in corso...",
+		"translatedTo": "Tradotto in",
+		"hide": "Nascondi traduzione",
+		"retry": "Riprova",
+		"copy": "Copia traduzione",
+		"copied": "Traduzione copiata",
+		"failed": "Traduzione non riuscita",
+		"targetLanguage": "Lingua di destinazione",
+		"showOriginal": "Mostra originale",
+		"showTranslation": "Mostra traduzione"
+	}
 }

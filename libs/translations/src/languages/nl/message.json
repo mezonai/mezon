@@ -272,5 +272,17 @@
 	"failAttachment": "Bestand uploaden mislukt",
 	"retryUpload": "Opnieuw proberen",
 	"retryingUpload": "Uploaden…",
-	"retryUploadFailed": "Het bestand kon niet worden geüpload. Probeer het opnieuw."
+	"retryUploadFailed": "Het bestand kon niet worden geüpload. Probeer het opnieuw.",
+	"translation": {
+		"translating": "Vertalen...",
+		"translatedTo": "Vertaald naar",
+		"hide": "Vertaling verbergen",
+		"retry": "Opnieuw proberen",
+		"copy": "Vertaling kopiëren",
+		"copied": "Vertaling gekopieerd",
+		"failed": "Vertaling mislukt",
+		"targetLanguage": "Doeltaal",
+		"showOriginal": "Origineel tonen",
+		"showTranslation": "Vertaling tonen"
+	}
 }

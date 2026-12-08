@@ -272,5 +272,17 @@
 	"failAttachment": "Не ўдалося загрузіць файл",
 	"retryUpload": "Паўтарыць",
 	"retryingUpload": "Загрузка…",
-	"retryUploadFailed": "Не ўдалося загрузіць файл. Паспрабуйце яшчэ раз."
+	"retryUploadFailed": "Не ўдалося загрузіць файл. Паспрабуйце яшчэ раз.",
+	"translation": {
+		"translating": "Перакладаецца...",
+		"translatedTo": "Перакладзена на",
+		"hide": "Схаваць пераклад",
+		"retry": "Паўтарыць",
+		"copy": "Скапіяваць пераклад",
+		"copied": "Пераклад скапіяваны",
+		"failed": "Памылка перакладу",
+		"targetLanguage": "Мова перакладу",
+		"showOriginal": "Паказаць арыгінал",
+		"showTranslation": "Паказаць пераклад"
+	}
 }

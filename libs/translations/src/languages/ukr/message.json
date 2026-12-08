@@ -272,5 +272,17 @@
 	"failAttachment": "Не вдалося завантажити файл",
 	"retryUpload": "Повторити",
 	"retryingUpload": "Завантаження…",
-	"retryUploadFailed": "Не вдалося завантажити файл. Спробуйте ще раз."
+	"retryUploadFailed": "Не вдалося завантажити файл. Спробуйте ще раз.",
+	"translation": {
+		"translating": "Перекладається...",
+		"translatedTo": "Перекладено на",
+		"hide": "Сховати переклад",
+		"retry": "Повторити",
+		"copy": "Копіювати переклад",
+		"copied": "Переклад скопійовано",
+		"failed": "Помилка перекладу",
+		"targetLanguage": "Мова перекладу",
+		"showOriginal": "Показати оригінал",
+		"showTranslation": "Показати переклад"
+	}
 }

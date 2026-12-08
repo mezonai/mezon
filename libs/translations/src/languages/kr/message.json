@@ -272,5 +272,17 @@
 	"failAttachment": "파일 업로드에 실패했습니다",
 	"retryUpload": "다시 시도",
 	"retryingUpload": "업로드 중…",
-	"retryUploadFailed": "파일을 업로드할 수 없습니다. 다시 시도해 주세요."
+	"retryUploadFailed": "파일을 업로드할 수 없습니다. 다시 시도해 주세요.",
+	"translation": {
+		"translating": "번역 중...",
+		"translatedTo": "번역된 언어",
+		"hide": "번역 숨기기",
+		"retry": "다시 시도",
+		"copy": "번역 복사",
+		"copied": "번역이 복사되었습니다",
+		"failed": "번역에 실패했습니다",
+		"targetLanguage": "대상 언어",
+		"showOriginal": "원본 보기",
+		"showTranslation": "번역 보기"
+	}
 }

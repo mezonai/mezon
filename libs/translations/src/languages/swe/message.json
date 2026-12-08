@@ -272,5 +272,17 @@
 	"failAttachment": "Det gick inte att ladda upp filen",
 	"retryUpload": "Försök igen",
 	"retryingUpload": "Laddar upp…",
-	"retryUploadFailed": "Det gick inte att ladda upp filen. Försök igen."
+	"retryUploadFailed": "Det gick inte att ladda upp filen. Försök igen.",
+	"translation": {
+		"translating": "Översätter...",
+		"translatedTo": "Översatt till",
+		"hide": "Dölj översättning",
+		"retry": "Försök igen",
+		"copy": "Kopiera översättning",
+		"copied": "Översättning kopierad",
+		"failed": "Översättningen misslyckades",
+		"targetLanguage": "Målspråk",
+		"showOriginal": "Visa original",
+		"showTranslation": "Visa översättning"
+	}
 }

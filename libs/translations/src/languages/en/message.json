@@ -272,5 +272,17 @@
 	"failAttachment": "File upload failed",
 	"retryUpload": "Retry",
 	"retryingUpload": "Uploading…",
-	"retryUploadFailed": "Couldn't upload the file. Please try again."
+	"retryUploadFailed": "Couldn't upload the file. Please try again.",
+	"translation": {
+		"translating": "Translating...",
+		"translatedTo": "Translated to",
+		"hide": "Hide translation",
+		"retry": "Retry",
+		"copy": "Copy translation",
+		"copied": "Copied translation",
+		"failed": "Translation failed",
+		"targetLanguage": "Target language",
+		"showOriginal": "Show original",
+		"showTranslation": "Show translation"
+	}
 }

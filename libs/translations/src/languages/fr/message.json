@@ -272,5 +272,17 @@
 	"failAttachment": "Échec du téléversement du fichier",
 	"retryUpload": "Réessayer",
 	"retryingUpload": "Téléversement…",
-	"retryUploadFailed": "Impossible de téléverser le fichier. Veuillez réessayer."
+	"retryUploadFailed": "Impossible de téléverser le fichier. Veuillez réessayer.",
+	"translation": {
+		"translating": "Traduction en cours...",
+		"translatedTo": "Traduit en",
+		"hide": "Masquer la traduction",
+		"retry": "Réessayer",
+		"copy": "Copier la traduction",
+		"copied": "Traduction copiée",
+		"failed": "Échec de la traduction",
+		"targetLanguage": "Langue cible",
+		"showOriginal": "Afficher l'original",
+		"showTranslation": "Afficher la traduction"
+	}
 }

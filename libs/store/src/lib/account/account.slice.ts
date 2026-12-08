@@ -471,11 +471,24 @@ export const selectAllAccount = createSelector(getAccountState, (state: AccountS
 
 export const selectCurrentUserId = createSelector(getAccountState, (state: AccountState) => state?.userProfile?.user?.id || '');
 
-export const selectAnonymousMode = createSelector([getAccountState, (_, channelId: string) => channelId], (state: AccountState, channelId) => {
-	return !!state.anonymousMode?.[channelId];
-});
+const getCurrentClanPreventAnonymous = (rootState: { [ACCOUNT_FEATURE_KEY]: AccountState }): boolean => {
+	const clans = (rootState as Partial<RootState>).clans;
+	const currentClanId = clans?.currentClanId;
+	return Boolean(currentClanId && clans?.entities?.[currentClanId]?.prevent_anonymous);
+};
 
-export const selectTopicAnonymousMode = createSelector(getAccountState, (state: AccountState) => state.topicAnonymousMode);
+export const selectAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous, (_, channelId: string) => channelId],
+	(state: AccountState, preventAnonymous, channelId) => {
+		if (preventAnonymous) return false;
+		return !!state.anonymousMode?.[channelId];
+	}
+);
+
+export const selectTopicAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous],
+	(state: AccountState, preventAnonymous) => !preventAnonymous && state.topicAnonymousMode
+);
 
 export const selectAccountCustomStatus = createSelector(getAccountState, (state: AccountState) => state.userProfile?.user?.user_status || '');
 

@@ -272,5 +272,17 @@
 	"failAttachment": "Не удалось загрузить файл",
 	"retryUpload": "Повторить",
 	"retryingUpload": "Загрузка…",
-	"retryUploadFailed": "Не удалось загрузить файл. Попробуйте ещё раз."
+	"retryUploadFailed": "Не удалось загрузить файл. Попробуйте ещё раз.",
+	"translation": {
+		"translating": "Перевод...",
+		"translatedTo": "Переведено на",
+		"hide": "Скрыть перевод",
+		"retry": "Повторить",
+		"copy": "Копировать перевод",
+		"copied": "Перевод скопирован",
+		"failed": "Не удалось перевести",
+		"targetLanguage": "Язык перевода",
+		"showOriginal": "Показать оригинал",
+		"showTranslation": "Показать перевод"
+	}
 }

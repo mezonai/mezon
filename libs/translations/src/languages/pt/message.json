@@ -272,5 +272,17 @@
 	"failAttachment": "Falha ao carregar o ficheiro",
 	"retryUpload": "Tentar novamente",
 	"retryingUpload": "A carregar…",
-	"retryUploadFailed": "Não foi possível carregar o ficheiro. Tenta novamente."
+	"retryUploadFailed": "Não foi possível carregar o ficheiro. Tenta novamente.",
+	"translation": {
+		"translating": "Traduzindo...",
+		"translatedTo": "Traduzido para",
+		"hide": "Ocultar tradução",
+		"retry": "Tentar novamente",
+		"copy": "Copiar tradução",
+		"copied": "Tradução copiada",
+		"failed": "Falha na tradução",
+		"targetLanguage": "Idioma de destino",
+		"showOriginal": "Mostrar original",
+		"showTranslation": "Mostrar tradução"
+	}
 }
