@@ -115,7 +115,7 @@ const SettingAccount = ({ onSettingProfile }: SettingAccountProps) => {
 						<div className="flex flex-col min-w-0 pb-1">
 							<div className="flex items-center font-semibold text-lg text-theme-primary-active min-w-0">
 								<span className="truncate">{userProfile?.user?.display_name || userProfile?.user?.username}</span>
-								<ProNameBadge userId={userProfile?.user?.id} className="ml-1.5 shrink-0" />
+								<ProNameBadge userId={userProfile?.user?.id} compact={false} className="ml-1.5 shrink-0" />
 							</div>
 							{userProfile?.user?.username && <span className="text-xs text-theme-muted truncate">@{userProfile.user.username}</span>}
 						</div>

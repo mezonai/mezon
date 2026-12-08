@@ -420,7 +420,7 @@ const DisplayByCategories = React.memo(function DisplayByCategories({
 				onClick={() => setEmojisPanelStatus(!emojisPanel)}
 				className="mz-hover w-full h-8 flex flex-row justify-start items-center gap-2 px-1 sticky top-0 z-10 bg-theme-setting-primary text-theme-muted hover:text-theme-primary-active cursor-pointer transition-colors"
 			>
-				<div className="w-4 h-4 flex items-center justify-center shrink-0 [&>img]:w-4 [&>img]:h-4 [&>div]:w-4 [&>div]:h-4 [&>div]:text-[10px]">
+				<div className="w-5 h-5 flex items-center justify-center shrink-0 [&>img]:w-4 [&>img]:h-4 [&>div]:w-4 [&>div]:h-4 [&>div]:text-[10px]">
 					{categoryIcons}
 				</div>
 				<p className="uppercase text-left truncate text-[11px] font-semibold tracking-wider">

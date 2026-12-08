@@ -178,7 +178,7 @@ export function BootstrapGate({ children, persistor, fallback }: Props) {
 		return <NetworkErrorScreen />;
 	}
 
-	return <>{ready ? children : (fallback ?? <ConnectingScreen retryCount={retryCount} />)}</>;
+	return <>{ready ? children : fallback !== undefined ? fallback : <ConnectingScreen retryCount={retryCount} />}</>;
 }
 
 const ConnectingScreen = ({ retryCount }: { retryCount: number }) => {

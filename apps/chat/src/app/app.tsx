@@ -37,12 +37,19 @@ const DeveloperPortalRedirect = ({ target }: { target: string }) => {
 	return null;
 };
 
+const getSplashLogoSrc = (selector: string, fallback: string) =>
+	typeof document !== 'undefined' ? (document.querySelector(`#splash-screen ${selector}`)?.getAttribute('src') ?? fallback) : fallback;
+
+const SPLASH_LOGO_LIGHT_SRC = getSplashLogoSrc('.splash-logo-on-light', '/assets/splash-logo-on-light.svg?v=20261112');
+const SPLASH_LOGO_DARK_SRC = getSplashLogoSrc('.splash-logo-on-dark', '/assets/splash-logo-on-dark.svg?v=20261112');
+
 export const LoadingFallbackWrapper = () => <LoadingFallback />;
 
 const LoadingFallback = () => {
 	return (
-		<div className="splash-screen">
-			<div>Loading ...</div>
+		<div className="splash-screen" role="status" aria-label="Loading Mezon">
+			<img className="splash-logo splash-logo-on-light" src={SPLASH_LOGO_LIGHT_SRC} width={280} height={52} alt="Mezon" />
+			<img className="splash-logo splash-logo-on-dark" src={SPLASH_LOGO_DARK_SRC} width={280} height={52} alt="Mezon" />
 		</div>
 	);
 };
@@ -111,7 +118,12 @@ export function App() {
 	return (
 		<LoadingContext.Provider value={loadingContextValue}>
 			{showLoading && <LoadingFallbackWrapper />}
-			<MezonStoreProvider store={store} loading={null} persistor={persistor}>
+			<MezonStoreProvider
+				store={store}
+				loading={null}
+				persistor={persistor}
+				bootstrapFallback={showLoading ? null : <LoadingFallbackWrapper />}
+			>
 				<LanguageSyncProvider />
 				<PopupManagerProvider>
 					<PermissionProvider>

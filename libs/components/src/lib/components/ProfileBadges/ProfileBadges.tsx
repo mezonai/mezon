@@ -1,4 +1,4 @@
-import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
+import { MezonIcon, MzIcons24, MzIcons32 } from '@mezon/ui';
 import Tooltip from 'rc-tooltip';
 import type { CSSProperties } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -30,20 +30,21 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 		setIsHovered(false);
 	}, []);
 
-	const themeColor = `var(--mz-accent-ink, var(--mz-accent, ${palette.accent}))`;
+	const accentColor = `var(--mz-accent, ${palette.start})`;
+	const onAccentColor = 'var(--mz-on-accent, #ffffff)';
 
 	const tileStyle = useMemo<CSSProperties>(() => {
 		const base: CSSProperties = {
-			color: themeColor
+			color: accentColor
 		};
 		if (isHovered) {
 			return {
 				...base,
-				filter: `drop-shadow(0 0 6px color-mix(in srgb, ${themeColor} 55%, transparent))`
+				filter: `drop-shadow(0 0 6px color-mix(in srgb, ${accentColor} 55%, transparent))`
 			};
 		}
 		return base;
-	}, [isHovered, themeColor]);
+	}, [isHovered, accentColor]);
 
 	const overlay = useMemo(
 		() => (
@@ -56,7 +57,11 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 
 	const tooltipTrigger = focusable ? TOOLTIP_TRIGGER : HOVER_ONLY_TOOLTIP_TRIGGER;
 	const tabIndex = focusable ? 0 : undefined;
-	const tileClassName = `inline-flex items-center justify-center leading-none select-none shrink-0 transition-all duration-150 ${cursorClassName}`;
+	const sizeClassName = compact ? 'w-[24px] h-[16px]' : 'w-[32px] h-[20px]';
+	const backplateClassName = compact
+		? 'pointer-events-none absolute inset-[3px_3px] rounded-[3px]'
+		: 'pointer-events-none absolute inset-[3px_4px] rounded-[4px]';
+	const tileClassName = `relative inline-flex items-center justify-center leading-none select-none shrink-0 transition-all duration-150 ${sizeClassName} ${cursorClassName}`;
 
 	return (
 		<Tooltip placement="top" trigger={tooltipTrigger} overlay={overlay} overlayInnerStyle={OVERLAY_INNER_STYLE} destroyTooltipOnHide>
@@ -68,7 +73,8 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 				aria-label={label}
 				tabIndex={tabIndex}
 			>
-				<MezonIcon icon={compact ? MzIcons20.mzProFill : MzIcons24.mzProFill} className="block" />
+				<span aria-hidden="true" className={backplateClassName} style={{ backgroundColor: onAccentColor }} />
+				<MezonIcon icon={compact ? MzIcons24.mzProFill : MzIcons32.mzProFill} className="relative z-10 block shrink-0" />
 			</span>
 		</Tooltip>
 	);
@@ -124,40 +130,41 @@ export type ProNameBadgeProps = {
 	userId?: string;
 	anonymous?: boolean;
 	isPro?: boolean;
+	compact?: boolean;
 	className?: string;
 };
 
-const ProNameBadgeInner = memo(({ className }: Pick<ProNameBadgeProps, 'className'>) => {
+const ProNameBadgeInner = memo(({ compact = true, className }: Pick<ProNameBadgeProps, 'compact' | 'className'>) => {
 	const { t } = useTranslation('userProfile');
 	const palette = useProPalette();
 	const proLabel = t('badges.mezonPro');
 
 	return (
 		<span className={className ? `inline-flex items-center shrink-0 ${className}` : 'inline-flex items-center shrink-0'}>
-			<ProBadgeTile label={proLabel} palette={palette} compact focusable={false} />
+			<ProBadgeTile label={proLabel} palette={palette} compact={compact} focusable={false} />
 		</span>
 	);
 });
 
-const ProNameBadgeFromStore = memo(({ userId, anonymous, className }: Omit<ProNameBadgeProps, 'isPro'>) => {
+const ProNameBadgeFromStore = memo(({ userId, anonymous, compact, className }: Omit<ProNameBadgeProps, 'isPro'>) => {
 	const isPro = useIsProUser(userId, { anonymous });
 
 	if (!isPro) {
 		return null;
 	}
 
-	return <ProNameBadgeInner className={className} />;
+	return <ProNameBadgeInner compact={compact} className={className} />;
 });
 
-const ProNameBadgeBase = ({ userId, anonymous, isPro, className }: ProNameBadgeProps) => {
+const ProNameBadgeBase = ({ userId, anonymous, isPro, compact = true, className }: ProNameBadgeProps) => {
 	if (isPro !== undefined) {
 		if (!isPro || anonymous) {
 			return null;
 		}
-		return <ProNameBadgeInner className={className} />;
+		return <ProNameBadgeInner compact={compact} className={className} />;
 	}
 
-	return <ProNameBadgeFromStore userId={userId} anonymous={anonymous} className={className} />;
+	return <ProNameBadgeFromStore userId={userId} anonymous={anonymous} compact={compact} className={className} />;
 };
 
 export const ProNameBadge = memo(ProNameBadgeBase);

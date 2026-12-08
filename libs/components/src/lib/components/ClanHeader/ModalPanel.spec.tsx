@@ -52,7 +52,7 @@ jest.mock(
 			mzBell: 'bell',
 			mzLeave: 'leave'
 		},
-		MzIcons20: {
+		MzIcons24: {
 			mzProFill: 'proFill'
 		}
 	}),

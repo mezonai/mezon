@@ -47,8 +47,8 @@ jest.mock(
 		MezonIcon: ({ icon, className }: { icon: { id: string; size: number }; className?: string }) => (
 			<svg data-icon-id={icon.id} data-icon-size={icon.size} className={className} />
 		),
-		MzIcons20: { mzProFill: { id: 'pro-fill', size: 20 } },
-		MzIcons24: { mzProFill: { id: 'pro-fill', size: 24 } }
+		MzIcons24: { mzProFill: { id: 'pro-fill', size: 24 } },
+		MzIcons32: { mzProFill: { id: 'pro-fill', size: 32 } }
 	}),
 	{ virtual: true }
 );
@@ -109,13 +109,13 @@ describe('ProNameBadge', () => {
 		expect(pill).toBeDefined();
 		expect(pill?.props.style).toEqual(
 			expect.objectContaining({
-				color: 'var(--mz-accent-ink, var(--mz-accent, #be185d))'
+				color: 'var(--mz-accent, #6d28d9)'
 			})
 		);
 		const icon = renderer.root.findAllByType('svg')[0];
 		expect(icon).toBeDefined();
 		expect(icon?.props['data-icon-id']).toBe('pro-fill');
-		expect(icon?.props['data-icon-size']).toBe(20);
+		expect(icon?.props['data-icon-size']).toBe(24);
 		renderer.unmount();
 	});
 

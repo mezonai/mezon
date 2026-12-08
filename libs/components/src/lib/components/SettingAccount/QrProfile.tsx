@@ -638,7 +638,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 						</UserAvatarFrame>
 						<div className="flex items-center min-w-0">
 							<h2 className="text-lg font-bold text-theme-primary-active tracking-tight uppercase line-clamp-1">{displayName}</h2>
-							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+							<ProNameBadge userId={userProfile?.user?.id} compact={false} className="ml-1.5" />
 						</div>
 					</div>
 

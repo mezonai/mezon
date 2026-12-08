@@ -25,7 +25,7 @@ const ItemModal = ({ children, endIcon, onClick, disabled, hoverTextColor = true
 			>
 				{children}
 			</li>
-			{endIcon && <div className="flex shrink-0 items-center justify-center h-[18px] w-[18px]">{endIcon}</div>}
+			{endIcon && <div className="flex shrink-0 items-center justify-center min-w-[18px] h-[18px]">{endIcon}</div>}
 		</button>
 	);
 };

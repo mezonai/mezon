@@ -10,7 +10,7 @@ import {
 	userClanProfileActions,
 	walletActions
 } from '@mezon/store';
-import { Menu, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
+import { Menu, MezonIcon, MzIcons16, MzIcons24 } from '@mezon/ui';
 
 import {
 	CURRENCY,
@@ -192,6 +192,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 
 		const menuItems: ReactElement[] = [
 			<ItemStatus
+				key="online"
 				children={t('statusProfile.statusOptions.online')}
 				startIcon={<MezonIcon icon={MzIcons16.mzStatusOnline} className="text-[var(--mz-online,#16A34A)]" />}
 				onClick={() => {
@@ -201,6 +202,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>,
 			<ItemStatusUpdate
+				key="idle"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.idle')}
 				statusValue={EUserStatus.IDLE}
@@ -209,6 +211,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				onClick={() => setStatusMenuVisible(false)}
 			/>,
 			<ItemStatusUpdate
+				key="dnd"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.doNotDisturb')}
 				description={t('statusProfile.statusOptionsDescriptions.doNotDisturb')}
@@ -218,6 +221,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				onClick={() => setStatusMenuVisible(false)}
 			/>,
 			<ItemStatusUpdate
+				key="invisible"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.invisible')}
 				description={t('statusProfile.statusOptionsDescriptions.invisible')}
@@ -320,10 +324,17 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				disabled={isUserPro}
 				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
 				endIcon={
-					<MezonIcon
-						icon={MzIcons20.mzProFill}
-						className={`shrink-0 ${isUserPro ? 'text-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-white'}`}
-					/>
+					isUserPro ? (
+						<span className="relative inline-flex items-center justify-center w-[24px] h-[16px] shrink-0 text-[var(--mz-accent)]">
+							<span
+								aria-hidden="true"
+								className="pointer-events-none absolute inset-[3px_3px] rounded-[3px] bg-[var(--mz-on-accent,#ffffff)]"
+							/>
+							<MezonIcon icon={MzIcons24.mzProFill} className="relative z-10 block shrink-0" />
+						</span>
+					) : (
+						<MezonIcon icon={MzIcons24.mzProFill} className="shrink-0 text-white" />
+					)
 				}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}

@@ -1,6 +1,6 @@
 import { useEscapeKeyClose, useMarkAsRead, useOnClickOutside, usePermissionChecker } from '@mezon/core';
 import { selectCurrentClanId } from '@mezon/store';
-import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons24 } from '@mezon/ui';
 import { EPermission, generateE2eId } from '@mezon/utils';
 import type { RefObject } from 'react';
 import React, { useEffect } from 'react';
@@ -143,10 +143,17 @@ const ModalPanel: React.FC<ModalPanelProps> = ({
 						disabled={isClanPro}
 						children={isClanPro ? t('modalPanel.clanIsPro') : t('modalPanel.clanBenefits')}
 						endIcon={
-							<MezonIcon
-								icon={MzIcons20.mzProFill}
-								className={`shrink-0 ${isClanPro ? 'text-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-white'}`}
-							/>
+							isClanPro ? (
+								<span className="relative inline-flex items-center justify-center w-[24px] h-[16px] shrink-0 text-[var(--mz-accent)]">
+									<span
+										aria-hidden="true"
+										className="pointer-events-none absolute inset-[3px_3px] rounded-[3px] bg-[var(--mz-on-accent,#ffffff)]"
+									/>
+									<MezonIcon icon={MzIcons24.mzProFill} className="relative z-10 block shrink-0" />
+								</span>
+							) : (
+								<MezonIcon icon={MzIcons24.mzProFill} className="shrink-0 text-white" />
+							)
 						}
 					/>
 				)}
