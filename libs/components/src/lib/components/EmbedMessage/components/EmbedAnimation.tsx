@@ -1,4 +1,4 @@
-import { isMezonMediaUrl, useIsIntersecting, type ObserveFn } from '@mezon/utils';
+import { isHttpOrHttpsUrl, toCssUrl, useIsIntersecting, type ObserveFn } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 
 type EmbedAnimationProps = {
@@ -44,15 +44,13 @@ export const EmbedAnimation = ({
 		let isCancelled = false;
 
 		const fetchAnimationData = async () => {
-			const response = await fetch(positionUrl, {
-				signal: controller.signal,
-				credentials: 'omit',
-				referrerPolicy: 'no-referrer',
-				redirect: 'error'
-			});
-			if (!response.ok) return;
-			const jsonPosition = (await response.json()) as TDataAnimation;
-			if (!isValidAnimationData(jsonPosition)) return;
+			if (!isHttpOrHttpsUrl(url_position)) {
+				return;
+			}
+			const jsonPosition = (await (await fetch(url_position)).json()) as TDataAnimation;
+			const backgroundImage = toCssUrl(url_image);
+			const durationSeconds = Number.isFinite(Number(duration)) ? Number(duration) : 2;
+			const iterationCount = repeat && Number.isFinite(Number(repeat)) ? Number(repeat) : 'infinite';
 
 			pool.forEach((poolItem, index) => {
 				if (isCancelled || !poolItem.length) return;
@@ -67,66 +65,70 @@ export const EmbedAnimation = ({
 				const defaultSizeBig = widthItem < heightItem ? DEFAULT_WIDTH : DEFAULT_HEIGH;
 				const defaultSizeSmall = widthItem < heightItem ? WIDTH_BOX_ANIMATION_SMALL : HEIGH_BOX_ANIMATION_SMALL;
 				const boxSize = (ref.current?.offsetWidth || 0) > defaultSizeBig * pool.length ? defaultSizeBig : defaultSizeSmall;
-				const ratioWidthBig = boxSize / Math.min(widthItem, heightItem);
-				const ratioWidthSmall = WIDTH_BOX_ANIMATION_SMALL / Math.min(widthItem, heightItem);
-				const target = document.getElementById(`${messageId}_animation_${index}`);
-				if (!target) return;
+				const ratioWidthBig = boxSize / (widthItem < heightItem ? widthItem : heightItem);
 
-				const animationId = `${index}_${safeMessageId}`;
-				const animationName = `animation_embed_${animationId}`;
-				const smallAnimationName = `${animationName}_small`;
-				const animationClass = `box_animation_${index}_${safeMessageId}`;
-				const resizeClass = `box_resize_${index}_${safeMessageId}`;
-				const styleElement = document.createElement('style');
-				styleElement.dataset.embedAnimation = 'true';
-				target.appendChild(styleElement);
-				styleElements.push(styleElement);
-				const sheet = styleElement.sheet;
-				if (!sheet) return;
+				const ratioWidthSmall = widthItem < heightItem ? WIDTH_BOX_ANIMATION_SMALL / widthItem : HEIGH_BOX_ANIMATION_SMALL / heightItem;
 
-				const baseRuleIndex = sheet.insertRule(`.${animationClass} {}`, sheet.cssRules.length);
-				const baseStyle = (sheet.cssRules[baseRuleIndex] as CSSStyleRule).style;
-				baseStyle.setProperty('background-image', `url("${imageUrl}")`);
-				baseStyle.setProperty('background-repeat', 'no-repeat');
-				baseStyle.setProperty(
-					'background-size',
-					`${jsonPosition.meta.size.w * ratioWidthBig}px ${jsonPosition.meta.size.h * ratioWidthBig}px`
-				);
-				const sizePriority = isResult ? '' : 'important';
-				baseStyle.setProperty('width', `${heightItem * ratioWidthBig}px`, sizePriority);
-				baseStyle.setProperty('height', `${widthItem * ratioWidthBig}px`, sizePriority);
-				const safeDuration = Number.isFinite(duration) ? Math.max(0.1, Math.min(duration, 60)) : 2;
-				const safeRepeat = Number.isFinite(repeat) && (repeat ?? 0) > 0 ? String(Math.min(Math.floor(repeat as number), 1000)) : 'infinite';
+				if (!isResult) {
+					const innerAnimationBig = makeAnimation(jsonPosition, poolItem, ratioWidthBig).animate;
+					const innerAnimationSmall = makeAnimation(jsonPosition, poolItem, ratioWidthSmall).animate;
+					style.innerHTML = `
 
-				if (isResult) {
-					baseStyle.setProperty('background-position', `-${lastFrame.x * ratioWidthBig}px -${lastFrame.y * ratioWidthBig}px`);
+          .box_animation_${index}_${messageId} {
+            background-image: ${backgroundImage};
+            animation: animation_embed_${index}_${messageId} ${durationSeconds}s steps(1) forwards;
+            animation-iteration-count: ${iterationCount};
+            background-repeat : no-repeat;
+            width : ${heightItem * ratioWidthBig}px !important;
+            height : ${widthItem * ratioWidthBig}px !important;
+            background-size: ${jsonPosition.meta.size.w * ratioWidthBig}px ${jsonPosition.meta.size.h * ratioWidthBig}px;
+            }
+
+            @keyframes animation_embed_${index}_${messageId} {
+              ${innerAnimationBig}
+            }
+
+            @keyframes animation_embed_${index}_${messageId}_small {
+              ${innerAnimationSmall}
+            }
+
+            @media (max-width: ${BREAK_POINT_RESPONSIVE}px) {
+              .box_resize_${index}_${messageId}{
+                width : ${widthItem * ratioWidthSmall}px !important;
+                height : ${heightItem * ratioWidthSmall}px !important;
+                background-size: ${jsonPosition.meta.size.w * ratioWidthSmall}px ${jsonPosition.meta.size.h * ratioWidthSmall}px;
+                }
+                .box_animation_${index}_${messageId}{
+                animation: animation_embed_${index}_${messageId}_small ${durationSeconds}s steps(1) forwards;
+                animation-iteration-count: ${iterationCount};
+
+                }
+            }
+              `;
 				} else {
-					insertKeyframes(sheet, animationName, validFrames, ratioWidthBig);
-					insertKeyframes(sheet, smallAnimationName, validFrames, ratioWidthSmall);
-					baseStyle.setProperty('animation', `${animationName} ${safeDuration}s steps(1) forwards`);
-					baseStyle.setProperty('animation-iteration-count', safeRepeat);
-				}
+					style.innerHTML = `
 
-				const mediaRuleIndex = sheet.insertRule(`@media (max-width: ${BREAK_POINT_RESPONSIVE}px) {}`, sheet.cssRules.length);
-				const mediaRule = sheet.cssRules[mediaRuleIndex] as CSSMediaRule;
-				const smallRuleIndex = mediaRule.insertRule(`.${resizeClass} {}`, mediaRule.cssRules.length);
-				const smallStyle = (mediaRule.cssRules[smallRuleIndex] as CSSStyleRule).style;
-				smallStyle.setProperty(
-					'background-size',
-					`${jsonPosition.meta.size.w * ratioWidthSmall}px ${jsonPosition.meta.size.h * ratioWidthSmall}px`
-				);
-				if (isResult) {
-					smallStyle.setProperty('width', `${WIDTH_BOX_ANIMATION_SMALL}px`);
-					smallStyle.setProperty('height', `${(WIDTH_BOX_ANIMATION_SMALL * heightItem) / widthItem}px`);
-					smallStyle.setProperty('background-position', `-${lastFrame.x * ratioWidthSmall}px -${lastFrame.y * ratioWidthSmall}px`);
-				} else {
-					smallStyle.setProperty('width', `${widthItem * ratioWidthSmall}px`, sizePriority);
-					smallStyle.setProperty('height', `${heightItem * ratioWidthSmall}px`, sizePriority);
-					const smallAnimationRuleIndex = mediaRule.insertRule(`.${animationClass} {}`, mediaRule.cssRules.length);
-					const smallAnimationStyle = (mediaRule.cssRules[smallAnimationRuleIndex] as CSSStyleRule).style;
-					smallAnimationStyle.setProperty('animation', `${smallAnimationName} ${safeDuration}s steps(1) forwards`);
-					smallAnimationStyle.setProperty('animation-iteration-count', safeRepeat);
+          .box_animation_${index}_${messageId} {
+            background-image: ${backgroundImage};
+            background-repeat : no-repeat;
+            background-position: -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.x * ratioWidthBig}px -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.y * ratioWidthBig}px;
+            background-size: ${jsonPosition.meta.size.w * ratioWidthBig}px ${jsonPosition.meta.size.h * ratioWidthBig}px;
+            width : ${heightItem * ratioWidthBig}px !important;
+            height : ${widthItem * ratioWidthBig}px !important;
+            }
+              @media (max-width: ${BREAK_POINT_RESPONSIVE}px) {
+              .box_resize_${index}_${messageId}{
+                width : ${WIDTH_BOX_ANIMATION_SMALL}px !important;
+                height : ${(WIDTH_BOX_ANIMATION_SMALL * heightItem) / widthItem}px !important;
+                 background-size: ${(jsonPosition.meta.size.w / widthItem) * WIDTH_BOX_ANIMATION_SMALL}px ${(jsonPosition.meta.size.h * WIDTH_BOX_ANIMATION_SMALL) / widthItem}px;
+                   background-position: -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.x * ratioWidthSmall}px -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.y * ratioWidthSmall}px;
+                 }
+            }
+              `;
 				}
+				const div = document.getElementById(`${messageId}_animation_${index}`);
+
+				div?.appendChild(style);
 			});
 		};
 

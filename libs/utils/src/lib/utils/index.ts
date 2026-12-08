@@ -224,6 +224,7 @@ export {
 	isTenorUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
+	toCssUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 

@@ -1,6 +1,6 @@
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ModalLayout from '../Modal';
 import ModalConfirm from '../ModalConfirm';
@@ -50,6 +50,7 @@ export type BenefitModalProps = {
 	getConfirmation?: (plan: BenefitPlanId, action: BenefitConfirmationAction) => BenefitConfirmation;
 	onApplyCoupon?: (plan: BenefitPlanId, couponCode: string) => Promise<CouponValidationResult> | CouponValidationResult;
 	availablePlans?: BenefitPlanId[];
+	activePlans?: Partial<Record<BenefitPlanId, boolean>>;
 	couponPlans?: BenefitPlanId[];
 };
 
@@ -152,6 +153,7 @@ function FeatureList({ features, variant }: { features: Feature[]; variant: Plan
 function PlanCard({
 	plan,
 	onSelectPlan,
+	isActive,
 	availablePlans,
 	showCoupon,
 	couponCode,
@@ -162,6 +164,7 @@ function PlanCard({
 }: {
 	plan: Plan;
 	onSelectPlan?: (plan: BenefitPlanId) => void;
+	isActive?: boolean;
 	availablePlans?: BenefitModalProps['availablePlans'];
 	showCoupon?: boolean;
 	couponCode?: string;
@@ -174,7 +177,8 @@ function PlanCard({
 	const isUser = plan.variant === 'user';
 	const isClan = plan.variant === 'clan';
 	const couponPlan: BenefitPlanId | null = isUser ? 'user' : isClan ? 'clan' : null;
-	const isSelectable = plan.variant !== 'standard' && Boolean(onSelectPlan) && (!availablePlans || availablePlans.includes(plan.variant));
+	const isSelectable =
+		!isActive && plan.variant !== 'standard' && Boolean(onSelectPlan) && (!availablePlans || availablePlans.includes(plan.variant));
 
 	return (
 		<article className={`relative flex h-full min-h-[570px] flex-col rounded-[22px] border p-5 sm:p-6 ${cardStyles[plan.variant]}`}>
@@ -246,9 +250,12 @@ function PlanCard({
 							: 'cursor-default border-slate-500/30 bg-slate-500/10 text-slate-400'
 				}`}
 			>
-				{t(plan.buttonText)}
+				{isActive ? t(isUser ? 'userProfile:statusProfile.userProPlan.active' : 'clanMenu:modalPanel.clanIsPro') : t(plan.buttonText)}
 			</button>
-			{couponPlan && showCoupon && (
+			{isActive && couponFeedback?.success && (
+				<p className="mt-2 text-[10px] text-emerald-400">{couponFeedback.message || t('coupon.applied')}</p>
+			)}
+			{couponPlan && showCoupon && !isActive && (
 				<form
 					onSubmit={(event) => onCouponSubmit?.(couponPlan, event)}
 					className={`mt-3 rounded-xl border p-3 ${isUser ? 'border-fuchsia-500/20 bg-fuchsia-500/[0.04]' : 'border-cyan-500/20 bg-cyan-500/[0.04]'}`}
@@ -312,10 +319,15 @@ export default function BenefitModal({
 	getConfirmation,
 	onApplyCoupon,
 	availablePlans,
+	activePlans,
 	couponPlans
 }: BenefitModalProps) {
 	const { t } = useTranslation('benefitModal');
 	const [confirmPlan, setConfirmPlan] = useState<BenefitPlanId | null>(null);
+	const isConfirmPlanActive = Boolean(confirmPlan && activePlans?.[confirmPlan]);
+	useEffect(() => {
+		if (isConfirmPlanActive) setConfirmPlan(null);
+	}, [isConfirmPlanActive]);
 	const [isConfirming, setIsConfirming] = useState(false);
 	const [couponCodes, setCouponCodes] = useState<Record<BenefitPlanId, string>>({ user: '', clan: '' });
 	const [applyingCouponPlan, setApplyingCouponPlan] = useState<BenefitPlanId | null>(null);
@@ -341,7 +353,7 @@ export default function BenefitModal({
 	const handleCancelConfirmation = () => closeConfirmation();
 
 	const handleConfirmPlan = async () => {
-		if (!confirmPlan || isConfirming || applyingCouponPlan) return;
+		if (!confirmPlan || isConfirmPlanActive || isConfirming || applyingCouponPlan) return;
 		const planToConfirm = confirmPlan;
 		const actionToConfirm = confirmAction;
 
@@ -437,6 +449,7 @@ export default function BenefitModal({
 							<div key={plan.variant} className={plan.variant === centeredPlan ? 'relative z-[1] xl:-my-2' : ''}>
 								<PlanCard
 									plan={plan}
+									isActive={plan.variant !== 'standard' && activePlans?.[plan.variant]}
 									onSelectPlan={onConfirmPlan ? handleSelectPlan : undefined}
 									availablePlans={availablePlans}
 									showCoupon={
@@ -460,7 +473,7 @@ export default function BenefitModal({
 					</div>
 				</div>
 
-				{confirmPlan && (
+				{confirmPlan && !isConfirmPlanActive && (
 					<div
 						className="absolute inset-0 z-20 flex items-center justify-center rounded-[26px] bg-black/75 p-3 sm:p-5"
 						onKeyDown={(event) => {

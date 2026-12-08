@@ -93,11 +93,18 @@ const extractLanguageFromCodeBlock = (content: string, language: boolean): { cod
 	return { code: content };
 };
 
-const lowlight = createLowlight(common);
+let lowlightInstance: ReturnType<typeof createLowlight> | null = null;
+
+function getLowlight() {
+	if (!lowlightInstance) {
+		lowlightInstance = createLowlight(common);
+	}
+	return lowlightInstance;
+}
 
 function isLanguageRegistered(language: string): boolean {
 	const lowLang = language.toLowerCase();
-	return lowlight.registered(lowLang);
+	return getLowlight().registered(lowLang);
 }
 
 function highlightCode(text: string, language: string | null): Root | null {
@@ -107,7 +114,7 @@ function highlightCode(text: string, language: string | null): Root | null {
 
 	if (!language) {
 		try {
-			return lowlight.highlightAuto(text);
+			return getLowlight().highlightAuto(text);
 		} catch {
 			return null;
 		}
@@ -117,10 +124,10 @@ function highlightCode(text: string, language: string | null): Root | null {
 
 	if (isLanguageRegistered(lowLang)) {
 		try {
-			return lowlight.highlight(lowLang, text);
+			return getLowlight().highlight(lowLang, text);
 		} catch (error) {
 			try {
-				return lowlight.highlightAuto(text);
+				return getLowlight().highlightAuto(text);
 			} catch {
 				return null;
 			}
@@ -128,7 +135,7 @@ function highlightCode(text: string, language: string | null): Root | null {
 	}
 
 	try {
-		return lowlight.highlightAuto(text);
+		return getLowlight().highlightAuto(text);
 	} catch {
 		return null;
 	}

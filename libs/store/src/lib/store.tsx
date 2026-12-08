@@ -70,6 +70,7 @@ import { galleryReducer } from './gallery/gallery.slice';
 import { gifsStickerEmojiReducer } from './giftStickerEmojiPanel/gifsStickerEmoji.slice';
 import { giveCoffeeReducer } from './giveCoffee/giveCoffee.slice';
 import { EMBED_MESSAGE, embedReducer } from './messages/embedMessage.slice';
+import { MESSAGE_TRANSLATION_FEATURE_KEY, messageTranslationReducer } from './messages/messageTranslation.slice';
 import { channelCategorySettingReducer, defaultNotificationCategoryReducer } from './notificationSetting/notificationSettingCategory.slice';
 import { notificationSettingReducer } from './notificationSetting/notificationSettingChannel.slice';
 import { defaultNotificationClanReducer } from './notificationSetting/notificationSettingClan.slice';
@@ -427,6 +428,7 @@ const reducer = {
 	dmcall: DMCallReducer,
 	[E2EE_FEATURE_KEY]: e2eeReducer,
 	[EMBED_MESSAGE]: embedReducer,
+	[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer,
 	[COMPOSE_FEATURE_KEY]: persistedCompose,
 	groupCall: groupCallReducer,
 	[QUICK_MENU_FEATURE_KEY]: quickMenuReducer,

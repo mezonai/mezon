@@ -11,6 +11,8 @@
 	"createThread": "Topic aanmaken",
 	"copyText": "Tekst kopiëren",
 	"copyTextSelected": "Geselecteerde tekst kopiëren",
+	"translateMessage": "Bericht vertalen",
+	"hideTranslation": "Vertaling verbergen",
 	"quickMenus": "Snelle opties",
 	"addToInbox": "Toevoegen aan inbox",
 	"markUnread": "Ongelezen markeren",

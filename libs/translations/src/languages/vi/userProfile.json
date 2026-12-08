@@ -97,6 +97,7 @@
 		"copyUserId": "Sao chép ID người dùng",
 		"userProPlan": {
 			"enable": "Bật User Pro Plan",
+			"active": "Bạn hiện là thành viên Pro.",
 			"confirmTitle": "Xác nhận mua User Pro Plan",
 			"confirmMessage": "Bật User Pro Plan với giá {{price}} token mỗi năm?",
 			"confirmButton": "Xác nhận mua",

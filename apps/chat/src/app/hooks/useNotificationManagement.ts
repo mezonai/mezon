@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 export const useNotificationDisconnect = (isLogin: boolean) => {
 	useEffect(() => {
-		if (!isLogin && notificationService.isActive) {
+		if (!isLogin) {
 			notificationService.disconnectAll();
 		}
 	}, [isLogin]);
