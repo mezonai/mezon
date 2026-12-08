@@ -1,4 +1,4 @@
-import { mezonLogoOnDark } from '@mezon/assets';
+import { mezonLogoOnDark, mezonMarkOnDark } from '@mezon/assets';
 import { Image, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import throttle from 'lodash/throttle';
@@ -60,6 +60,19 @@ const HeaderMezon = memo((props: HeaderProps) => {
 		[location.pathname, scrollToSection]
 	);
 
+	const handleLogoClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (sideBarIsOpen) {
+				toggleSideBar();
+			}
+			if (location.pathname === '/' || location.pathname === '') {
+				event.preventDefault();
+				window.scrollTo({ top: 0, behavior: 'smooth' });
+			}
+		},
+		[location.pathname, sideBarIsOpen, toggleSideBar]
+	);
+
 	const [isScrolled, setIsScrolled] = useState(false);
 
 	const trackHeaderLoginClick = (action: string) => {
@@ -96,9 +109,15 @@ const HeaderMezon = memo((props: HeaderProps) => {
 				data-e2e={generateE2eId('homepage.header.container.navigation')}
 			>
 				<div className="flex items-center justify-between md:px-[10px] xl:px-4 2xl:px-[32px] h-full gap-2 xl:gap-4">
-					<div className="hidden lg:flex items-center flex-shrink-0 min-w-fit 2xl:min-w-[260px]">
-						<Link to="/" className="flex items-center hover:scale-110 transition-transform duration-300 active:scale-95">
-							<Image src={mezonLogoOnDark} alt="Mezon" className="h-7 w-auto object-contain" />
+					<div className="flex items-center flex-shrink-0 min-w-fit 2xl:min-w-[260px]">
+						<Link
+							to="/"
+							onClick={handleLogoClick}
+							aria-label={t('header.home')}
+							className="flex items-center hover:scale-110 transition-transform duration-300 active:scale-95"
+						>
+							<Image src={mezonMarkOnDark} alt="Mezon" className="lg:hidden h-8 w-8 object-contain" />
+							<Image src={mezonLogoOnDark} alt="Mezon" className="hidden lg:block h-7 w-auto object-contain" />
 						</Link>
 					</div>
 					<nav className="hidden lg:flex items-center justify-center flex-1 min-w-0 gap-x-1 xl:gap-x-1.5 2xl:gap-x-2">

@@ -86,8 +86,10 @@
 	},
 	"sort": {
 		"label": "Sorteren",
-		"recent": "Recente interactie",
-		"name": "Naam (A–Z)"
+		"recent": "Vrienden met recente interactie",
+		"least": "Vrienden met de minste interactie",
+		"name": "Naam (A–Z)",
+		"nameDescending": "Naam (Z–A)"
 	},
 	"sections": {
 		"recent": "Recent",

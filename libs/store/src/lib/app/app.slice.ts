@@ -153,6 +153,7 @@ export interface AppState {
 	autoHidden: boolean;
 	isQuickReply: boolean;
 	quickReactionEmoji: { id: string; shortname: string } | null;
+	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 }
 
@@ -206,6 +207,7 @@ export const initialAppState: AppState = {
 	autoHidden: false,
 	isQuickReply: false,
 	quickReactionEmoji: null,
+	isQuickReactionEnabled: true,
 	voiceUserVolumes: {}
 };
 
@@ -502,6 +504,9 @@ export const appSlice = createSlice({
 		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
 			state.quickReactionEmoji = action.payload;
 		},
+		toggleIsQuickReactionEnabled: (state) => {
+			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
+		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
 			if (!userId) return;
@@ -578,6 +583,7 @@ export const selectMediaChannelViewMode = createSelector(getAppState, (state: Ap
 export const selectAutoHidden = createSelector(getAppState, (state: AppState) => state.autoHidden);
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
 export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
+export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

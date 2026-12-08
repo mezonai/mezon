@@ -1,4 +1,5 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@mezon/utils';
 import { EBacktickType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
@@ -14,7 +15,13 @@ type TestInstance = {
 type TestRenderer = {
 	root: TestInstance;
 	toJSON: () => JsonNode | JsonNode[];
+	update: (element: ReactElement) => void;
 	unmount: () => void;
+};
+type MarkdownBlocksModule = {
+	findMarkdownBlockLines: typeof findMarkdownBlockLines;
+	findBlockEscapes: typeof findBlockEscapes;
+	findNamedLinks: typeof findNamedLinks;
 };
 
 const { create, act } = jest.requireActual<{
@@ -42,38 +49,47 @@ jest.mock(
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: { mzCheck: {}, mzCopy: {}, mzPaste: {} } }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
-	() => ({
-		...jest.requireActual<object>('../../../../../utils/src/lib/types/messageLine'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/inlineMarkdownStyles'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/markdownBlocks'),
-		ETokenMessage: {
-			MENTIONS: 'mentions',
-			EMOJIS: 'ej',
-			HASHTAGS: 'hg',
-			LINKS: 'lk',
-			VOICE_LINKS: 'vk',
-			MARKDOWNS: 'mk',
-			LINKYOUTUBE: 'lk_yt',
-			OGP_PREVIEW: 'lk_ogp'
-		},
-		ID_MENTION_HERE: '1775731111020111321',
-		NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
-		TITLE_MENTION_HERE: '@here',
-		TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
-		checkInviteLinkValid: () => false,
-		convertMarkdown: (markdown: string) => markdown,
-		createImgproxyUrl: (url: string) => url,
-		generateE2eId: (id: string) => id,
-		getFacebookEmbedSize: () => ({ width: 320, height: 180 }),
-		getFacebookEmbedUrl: (url: string) => url,
-		getTikTokEmbedSize: () => ({ width: 320, height: 180 }),
-		getTikTokEmbedUrl: (url: string) => url,
-		getYouTubeEmbedSize: () => ({ width: 320, height: 180 })
-	}),
+	() => {
+		const actualMarkdownBlocks = jest.requireActual<MarkdownBlocksModule>('../../../../../utils/src/lib/utils/markdownBlocks');
+		return {
+			...jest.requireActual<object>('../../../../../utils/src/lib/types/messageLine'),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/inlineMarkdownStyles'),
+			...actualMarkdownBlocks,
+			findMarkdownBlockLines: jest.fn(actualMarkdownBlocks.findMarkdownBlockLines),
+			findBlockEscapes: jest.fn(actualMarkdownBlocks.findBlockEscapes),
+			findNamedLinks: jest.fn(actualMarkdownBlocks.findNamedLinks),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
+			ETokenMessage: {
+				MENTIONS: 'mentions',
+				EMOJIS: 'ej',
+				HASHTAGS: 'hg',
+				LINKS: 'lk',
+				VOICE_LINKS: 'vk',
+				MARKDOWNS: 'mk',
+				LINKYOUTUBE: 'lk_yt',
+				OGP_PREVIEW: 'lk_ogp'
+			},
+			ID_MENTION_HERE: '1775731111020111321',
+			NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
+			TITLE_MENTION_HERE: '@here',
+			TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
+			checkInviteLinkValid: () => false,
+			convertMarkdown: (markdown: string) => markdown,
+			createImgproxyUrl: (url: string) => url,
+			generateE2eId: (id: string) => id,
+			getFacebookEmbedSize: () => ({ width: 320, height: 180 }),
+			getFacebookEmbedUrl: (url: string) => url,
+			getTikTokEmbedSize: () => ({ width: 320, height: 180 }),
+			getTikTokEmbedUrl: (url: string) => url,
+			getYouTubeEmbedSize: () => ({ width: 320, height: 180 })
+		};
+	},
 	{ virtual: true }
 );
 jest.mock('mezon-js', () => ({ ChannelStreamMode: { STREAM_MODE_CHANNEL: 2 } }), { virtual: true });
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => (key === 'message.edited' ? 'edited' : key) }) }));
+jest.mock('react-i18next', () => ({
+	useTranslation: jest.fn(() => ({ t: (key: string) => (key === 'message.edited' ? 'edited' : key) }))
+}));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn(), jest.fn()] }), { virtual: true });
@@ -332,5 +348,77 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(chanRenderer.root.findAllByType('a')).toHaveLength(0);
 		expect(collectText(chanRenderer.toJSON())).toBe(chanText);
 		chanRenderer.unmount();
+	});
+});
+
+describe('MessageLine memoization', () => {
+	const {
+		findMarkdownBlockLines: findMarkdownBlockLinesSpy,
+		findBlockEscapes: findBlockEscapesSpy,
+		findNamedLinks: findNamedLinksSpy
+	} = jest.requireMock<{
+		findMarkdownBlockLines: jest.Mock;
+		findBlockEscapes: jest.Mock;
+		findNamedLinks: jest.Mock;
+	}>('@mezon/utils');
+	const { useTranslation: useTranslationSpy } = jest.requireMock<{
+		useTranslation: jest.Mock;
+	}>('react-i18next');
+
+	beforeEach(() => {
+		findMarkdownBlockLinesSpy.mockClear();
+		findBlockEscapesSpy.mockClear();
+		findNamedLinksSpy.mockClear();
+		useTranslationSpy.mockClear();
+	});
+
+	it('skips re-parsing when re-rendered with identical props or after internal spoiler state updates', () => {
+		const t = '> quoted\nsee secret';
+		const secretStart = t.indexOf('secret');
+		const content = {
+			t,
+			mk: [{ type: EBacktickType.SPOILER, s: secretStart, e: secretStart + 6 }]
+		};
+
+		const renderer = create(
+			<MessageLine content={content} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />
+		);
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(1);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			renderer.update(<MessageLine content={content} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />);
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(1);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		const spoiler = renderer.root.findAll((node) => typeof node.props.onClickCapture === 'function')[0];
+		act(() => {
+			(spoiler.props.onClickCapture as (event: object) => void)({ preventDefault: () => undefined, stopPropagation: () => undefined });
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(2);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			renderer.update(
+				<MessageLine content={{ ...content }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />
+			);
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(3);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		renderer.unmount();
 	});
 });

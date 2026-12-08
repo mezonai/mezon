@@ -13,11 +13,12 @@ import { Icons, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID, createImgproxyUrl, generateE2eId, getAvatarForPrioritize } from '@mezon/utils';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 
 import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { MessageLine } from '../MessageLine';
 type MessageReplyProps = {
 	message: IMessageWithUser;
@@ -42,7 +43,8 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 		if (!dmChannelId) return undefined;
 		return selectMemberGroupByUserId(state, dmChannelId, senderIdMessageRef);
 	});
-	const content = safeJSONParse(message?.references?.[0]?.content ?? '{}');
+	const rawRefContent = message?.references?.[0]?.content;
+	const content = useMemo(() => safeJSONParse(rawRefContent ?? '{}'), [rawRefContent]);
 	const hasAttachmentInMessageRef = message?.references?.[0]?.has_attachment;
 	const isEmbedMessage = !content?.t && content?.embed;
 	const isPollMessageRef = !!(content?.poll_id || (content?.question && content?.answers));
@@ -101,21 +103,27 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 	const avatarProps = getAvatarProps();
 
 	return (
-		<div className="overflow-hidden max-w-[97%] h-[24px]" ref={markUpOnReplyParent} data-e2e={generateE2eId('replied_message.item')}>
+		<div
+			className="overflow-x-clip overflow-y-visible max-w-[97%] h-[24px]"
+			ref={markUpOnReplyParent}
+			data-e2e={generateE2eId('replied_message.item')}
+		>
 			{message.references?.[0].message_ref_id && message.references?.[0].message_ref_id !== '0' ? (
 				<div className="rounded flex flex-row gap-1 items-center justify-start w-fit text-[14px] ml-9 mb-[-5px] replyMessage">
 					<Icons.ReplyCorner />
 					<div className="flex flex-row gap-1 pr-12 items-center w-full h-[33px] pb-[4px]">
 						<div onClick={onClick} className="w-5 h-5">
-							<AvatarImage
-								className="w-5 h-5"
-								alt="user avatar"
-								username={messageUsernameSenderRef}
-								srcImgProxy={avatarProps.srcImgProxy}
-								src={avatarProps.src}
-								isAnonymous={isAnonymousReplied}
-								useUserPlaceholder={isChannelMode}
-							/>
+							<UserAvatarFrame userId={senderIdMessageRef} anonymous={isAnonymousReplied}>
+								<AvatarImage
+									className="w-5 h-5"
+									alt="user avatar"
+									username={messageUsernameSenderRef}
+									srcImgProxy={avatarProps.srcImgProxy}
+									src={avatarProps.src}
+									isAnonymous={isAnonymousReplied}
+									useUserPlaceholder={isChannelMode}
+								/>
+							</UserAvatarFrame>
 						</div>
 
 						<div className="gap-1 flex flex-row items-center w-full">
@@ -126,6 +134,7 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 							>
 								{isChannelMode ? nameShowed : priorityDisplayName}
 							</span>
+							<ProNameBadge userId={senderIdMessageRef} anonymous={isAnonymousReplied} />
 							{hasAttachmentInMessageRef || isEmbedMessage ? (
 								<div className=" flex flex-row items-center text-theme-primary">
 									<div

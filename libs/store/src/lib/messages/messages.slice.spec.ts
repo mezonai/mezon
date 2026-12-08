@@ -20,6 +20,7 @@ import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
 import { selectLastSentMessageId } from '../channels/channelmeta.slice';
+import { fetchUserDecorations } from '../decorations/decorations.slice';
 import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
 import {
@@ -104,6 +105,9 @@ jest.mock('../channels/channels.slice', () => ({
 jest.mock('../clanProfile/clanProfile.slice', () => ({ selectUserClanProfileByClanID: () => () => undefined }));
 jest.mock('../clans/clans.slice', () => ({ selectClanExists: () => () => true }));
 jest.mock('../direct/direct.slice', () => ({}));
+jest.mock('../decorations/decorations.slice', () => ({
+	fetchUserDecorations: jest.fn((ids: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: ids }))
+}));
 jest.mock('../e2ee/e2ee.slice', () => ({ checkE2EE: () => false }));
 jest.mock('../threads/threads.slice', () => ({}));
 jest.mock('../helpers', () => ({
@@ -1678,6 +1682,24 @@ describe('image QR flag', () => {
 		await new Promise(setImmediate);
 		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
 		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('fetchMessages decoration dispatch', () => {
+	it('never asks for the decorations of the people who sent the loaded messages', async () => {
+		jest.mocked(fetchUserDecorations).mockClear();
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValueOnce({
+			messages: [
+				{ id: '1', channel_id: 'channel', sender_id: 'sender-1', create_time_seconds: 10 },
+				{ id: '2', channel_id: 'channel', sender_id: 'sender-2', create_time_seconds: 11 }
+			],
+			last_sent_message: { id: '2', sender_id: 'sender-2', timestamp_seconds: 11 }
+		});
+
+		await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', noCache: true, toPresent: true })).unwrap();
+
+		expect(fetchUserDecorations).not.toHaveBeenCalled();
 	});
 });
 

@@ -17,6 +17,7 @@ import {
 	convertMessageToHtml,
 	filterEmptyArrays,
 	isRealClanId,
+	parseHtmlAsFormattedText,
 	processEntitiesDirectly,
 	searchMentionsHashtag
 } from '@mezon/utils';
@@ -34,7 +35,6 @@ import {
 	mentionScopeChannelId,
 	useRemoteMentionSearch
 } from '../../components/MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
-import { default as parseHtmlAsFormattedToText } from '../../components/MessageBox/ReactionMentionInput/parseHtmlAsFormattedText';
 import { UserMentionList } from '../../components/UserMentionList';
 
 type MessageInputProps = {
@@ -147,7 +147,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 			return;
 		}
 
-		const initialFormattedText = parseHtmlAsFormattedToText(initialFormattedValue, true, false);
+		const initialFormattedText = parseHtmlAsFormattedText(initialFormattedValue, true, false);
 
 		if (JSON.stringify(formattedText) === JSON.stringify(initialFormattedText)) {
 			handleCancelEdit();
@@ -237,7 +237,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 		if (editorRef.current) {
 			const element = editorRef.current.getElement();
 			if (element) {
-				const formattedText = parseHtmlAsFormattedToText(element.innerHTML, true, false);
+				const formattedText = parseHtmlAsFormattedText(element.innerHTML, true, false);
 				handleSendWithFormattedText(formattedText as FormattedText);
 			}
 		}
@@ -303,6 +303,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 										showAvatar={suggestion.display !== TITLE_MENTION_HERE}
 										display={suggestion.display}
 										color={suggestion.color as string}
+										userId={!suggestion.isRole && suggestion.display !== TITLE_MENTION_HERE ? suggestion.id : undefined}
 									/>
 								</div>
 							);

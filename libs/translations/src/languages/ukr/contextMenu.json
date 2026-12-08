@@ -11,6 +11,8 @@
 	"createThread": "Створити тред",
 	"copyText": "Копіювати текст",
 	"copyTextSelected": "Копіювати виділений текст",
+	"translateMessage": "Перекласти повідомлення",
+	"hideTranslation": "Сховати переклад",
 	"quickMenus": "Швидкі меню",
 	"addToInbox": "Додати до вхідних",
 	"markUnread": "Позначити як непрочитане",

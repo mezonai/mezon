@@ -96,12 +96,13 @@
 		"switchAccounts": "Переключить аккаунты",
 		"copyUserId": "Скопировать ID пользователя",
 		"userProPlan": {
-			"enable": "Включить User Pro Plan",
-			"confirmTitle": "Подтвердить покупку User Pro Plan",
-			"confirmMessage": "Включить User Pro Plan за {{price}} токенов в год?",
+			"enable": "Включить план User Pro",
+			"active": "Ваша подписка Pro активна.",
+			"confirmTitle": "Подтвердить покупку плана User Pro",
+			"confirmMessage": "Включить план User Pro за {{price}} токенов в год?",
 			"confirmButton": "Подтвердить покупку",
 			"processing": "Обработка покупки…",
-			"purchaseUnavailable": "Покупки недоступны, пока не настроены ID получателя и цена.",
+			"purchaseUnavailable": "Покупки недоступны, пока не указаны ID получателя и цена.",
 			"purchaseSubmitted": "Платёж за User Pro отправлен.",
 			"couponTitle": "Подтвердить купон User Pro",
 			"couponMessage": "Вы уверены, что хотите включить User Pro для {{userName}} с помощью этого купона?",
@@ -110,10 +111,10 @@
 			"couponApplied": "Купон успешно применён.",
 			"couponFailed": "Не удалось применить этот купон.",
 			"couponNotFound": "Этот купон не найден.",
-			"couponExpiredOrWrongPlan": "Срок действия купона истёк или он не подходит для этого тарифа.",
+			"couponExpiredOrWrongPlan": "Срок действия этого купона истёк или он не подходит для этого плана.",
 			"couponAlreadyUsed": "Этот купон уже использован.",
-			"couponNotClanOwner": "Только владелец клана может активировать этот купон.",
-			"yourAccount": "вашего аккаунта"
+			"couponNotClanOwner": "Только владелец клана может воспользоваться этим купоном.",
+			"yourAccount": "вашей учётной записи"
 		},
 		"statusOptions": {
 			"online": "В сети",

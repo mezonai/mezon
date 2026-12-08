@@ -577,6 +577,14 @@
 		"dontHaveApp": "Nie masz aplikacji?",
 		"download": "Pobierz Mezon"
 	},
+	"mobileDownload": {
+		"title": "Pobierz Mezon na urządzenia mobilne",
+		"description": "Zeskanuj kod QR telefonem lub wybierz sklep z aplikacjami poniżej.",
+		"iosDevices": "iPhone i iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Pobierz Mezon z {{store}}",
+		"openStore": "Otwórz {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +596,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Zalogowano w Mezon",
+		"description": "Możesz zamknąć to okno i kontynuować rozmowę.",
+		"continue": "Kontynuuj"
 	}
 }

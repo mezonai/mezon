@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 const COOKIE_NAME = 'mezon_cookie_consent';
 
@@ -45,7 +46,7 @@ export default function CustomCookieConsent() {
 			{openSettings ? (
 				<>
 					<div className="flex items-center gap-2 mb-2">
-						<button onClick={handleBack} className="text-[#4338CA] hover:text-[#3730A3] font-bold text-lg px-2" aria-label="Back">
+						<button onClick={handleBack} className="text-indigo-500 hover:text-indigo-600 font-bold text-lg px-2" aria-label="Back">
 							&#8592;
 						</button>
 						<span className="font-semibold text-lg">Cookies settings</span>
@@ -57,22 +58,22 @@ export default function CustomCookieConsent() {
 						<div className="font-semibold text-[15px]">Essential</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of essential cookies in our{' '}
-							<a href="/privacy" className="text-[#4338CA] underline hover:text-[#3730A3] font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<span className="text-[13px] text-gray-500 mr-2">Always active</span>
-							<input type="checkbox" checked disabled className="accent-[#4338CA]" />
+							<input type="checkbox" checked disabled className="accent-indigo-500" />
 						</div>
 					</div>
 					<div className="border-b border-gray-200 py-3">
 						<div className="font-semibold text-[15px]">Marketing/Tracking</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of marketing/tracking cookies in our{' '}
-							<a href="/privacy" className="text-[#4338CA] underline hover:text-[#3730A3] font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<input
@@ -93,9 +94,9 @@ export default function CustomCookieConsent() {
 						<div className="font-semibold text-[15px]">Statistics</div>
 						<div className="text-[14px] text-gray-600">
 							Please see the list of statistics cookies in our{' '}
-							<a href="/privacy" className="text-[#4338CA] underline hover:text-[#3730A3] font-medium">
+							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 								Cookie Policy
-							</a>
+							</Link>
 						</div>
 						<div className="flex items-center mt-2">
 							<input
@@ -115,13 +116,13 @@ export default function CustomCookieConsent() {
 					<div className="flex items-center justify-center gap-4 mt-4">
 						<button
 							onClick={handleReject}
-							className="w-full max-w-[200px] bg-white text-[#4338CA] border border-[#4338CA] rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
+							className="w-full max-w-[200px] bg-white text-indigo-500 border border-indigo-500 rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
 						>
 							Reject all
 						</button>
 						<button
 							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-[#4338CA] text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-[#3730A3] transition"
+							className="w-full max-w-[200px] bg-indigo-500 text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-indigo-600 transition"
 						>
 							Save settings
 						</button>
@@ -132,26 +133,26 @@ export default function CustomCookieConsent() {
 					<div className="font-semibold mb-1 text-[20px]">Cookies</div>
 					<div className="leading-relaxed">
 						We use cookies to provide a better experience. Click <b>Accept all</b> to agree to the storing of all cookies, or{' '}
-						<button type="button" className="text-[#4338CA] underline hover:text-[#3730A3] font-medium" onClick={handleSettings}>
+						<button type="button" className="text-indigo-500 underline hover:text-indigo-600 font-medium" onClick={handleSettings}>
 							Settings
 						</button>{' '}
 						to manage your preferences. If you choose <b>Reject all</b>, we will only use necessary cookies. To learn more, please read
 						our{' '}
-						<a href="/privacy" className="text-[#4338CA] underline hover:text-[#3730A3] font-medium">
+						<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
 							Cookie Policy
-						</a>
+						</Link>
 						.
 					</div>
 					<div className="flex items-center justify-center gap-4 mt-4">
 						<button
 							onClick={handleReject}
-							className="w-full max-w-[200px] bg-white text-[#4338CA] border border-[#4338CA] rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
+							className="w-full max-w-[200px] bg-white text-indigo-500 border border-indigo-500 rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
 						>
 							Reject all
 						</button>
 						<button
 							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-[#4338CA] text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-[#3730A3] transition"
+							className="w-full max-w-[200px] bg-indigo-500 text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-indigo-600 transition"
 						>
 							Accept all
 						</button>

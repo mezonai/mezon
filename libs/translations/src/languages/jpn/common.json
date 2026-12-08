@@ -577,6 +577,14 @@
 		"dontHaveApp": "アプリをお持ちではありませんか？",
 		"download": "Mezon をダウンロード"
 	},
+	"mobileDownload": {
+		"title": "モバイル版 Mezon をダウンロード",
+		"description": "スマートフォンで QR コードをスキャンするか、以下からアプリストアを選択してください。",
+		"iosDevices": "iPhone と iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} から Mezon をダウンロード",
+		"openStore": "{{store}} を開く"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +596,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Mezon にログインしました",
+		"description": "このウィンドウを閉じてチャットを続けられます。",
+		"continue": "続ける"
 	}
 }

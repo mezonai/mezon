@@ -20,11 +20,11 @@ import { selectAllAccount } from '../account/account.slice';
 import { settingActions } from '../app/setting.slice';
 import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import { userChannelsActions } from '../channelmembers/AllUsersChannelByAddChannel.slice';
-import type { StatusUserArgs } from '../channelmembers/channel.members';
 import type { ChannelMetaEntity } from '../channels/channelmeta.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
 import { channelsActions } from '../channels/channels.slice';
 import { joinClan, listChannelBadgeCount } from '../clans/clans.slice';
+import { fetchUnknownUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { MessagesEntity } from '../messages/messages.slice';
@@ -63,6 +63,7 @@ const dmSettingSaveQueues = new WeakMap<() => unknown, Promise<unknown>>();
 type SavedDMSetting = { onlyFriendsDM: boolean; resetGeneration: number };
 
 export interface DirectState extends EntityState<DirectEntity, string> {
+	apiOrderedIds?: string[];
 	loadingStatus: LoadingStatus;
 	socketStatus: LoadingStatus;
 	error?: string | null;
@@ -147,6 +148,15 @@ export const updateDMSetting = createAsyncThunk<SavedDMSetting | undefined, ApiU
 	}
 );
 
+const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state: RootState, direct?: DirectEntity) => {
+	if (!direct || direct.type !== ChannelType.CHANNEL_TYPE_DM || direct.id !== selectDmGroupCurrentId(state)) return;
+	const ownId = selectAllAccount(state)?.user?.id;
+	const peerIds = (direct.user_ids ?? []).filter((id) => id && id !== ownId);
+	if (peerIds.length) {
+		dispatch(fetchUnknownUserDecorations(peerIds));
+	}
+};
+
 export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', async ({ directId }: { directId: string }, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -157,7 +167,9 @@ export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', as
 			mezon
 		});
 
-		return mapDmGroupToEntity(response);
+		const direct = mapDmGroupToEntity(response);
+		fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
+		return direct;
 	} catch (error) {
 		captureSentryError(error, 'direct/fetchDirectDetail');
 		return thunkAPI.rejectWithValue(error);
@@ -340,19 +352,27 @@ export const fetchDirectMessage = createAsyncThunk(
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.listChannelDescs(mezon.session, DM_PAGE_SIZE, 1, 1, '0', channelType, false);
 			if (!response.channeldesc || response.channeldesc.length === 0) {
+				thunkAPI.dispatch(directActions.setApiOrderedIds([]));
 				return { channels: [], hasMore: false, page: 1 };
 			}
+			const apiOrderedIds = response.channeldesc.map((channel) => channel.channel_id || '0');
 
 			const state = thunkAPI.getState() as RootState;
 			const checkJoinDM = state.clans?.checkJoinList?.['0'];
 
 			const existingEntities = selectAllDirectMessages(state);
 			const userProfile = selectAllAccount(state)?.user;
+			const openDmId = selectDmGroupCurrentId(state);
+			const openDmPeerKnown = Boolean(openDmId && selectDirectById(state, openDmId)?.user_ids?.some((id) => id && id !== userProfile?.id));
 
 			const channels = processDmChannels(response.channeldesc, existingEntities, userProfile, thunkAPI);
 
 			thunkAPI.dispatch(directActions.setDirectMetaEntities(channels));
-			thunkAPI.dispatch(directActions.setAll(channels));
+			thunkAPI.dispatch(directActions.setAll({ channels, apiOrderedIds }));
+			if (openDmId && !openDmPeerKnown) {
+				const loadedState = thunkAPI.getState() as RootState;
+				fetchOpenDmPeerDecoration(thunkAPI.dispatch, loadedState, selectDirectById(loadedState, selectDmGroupCurrentId(loadedState)));
+			}
 
 			if (!checkJoinDM) {
 				try {
@@ -437,7 +457,7 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			const { hasMore, currentPage } = currentState[DIRECT_FEATURE_KEY];
 
 			if (!hasMore) {
-				return { channels: [], hasMore: false, page: currentPage };
+				return { channels: [], apiOrderedIds: [], hasMore: false, page: currentPage };
 			}
 
 			const nextPage = currentPage + 1;
@@ -445,8 +465,9 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			const response = await mezon.client.listChannelDescs(mezon.session, DM_PAGE_SIZE, 1, nextPage, '0', channelType);
 
 			if (!response.channeldesc || response.channeldesc.length === 0) {
-				return { channels: [], hasMore: false, page: nextPage };
+				return { channels: [], apiOrderedIds: [], hasMore: false, page: nextPage };
 			}
+			const apiOrderedIds = response.channeldesc.map((channel) => channel.channel_id || '0');
 
 			const state = thunkAPI.getState() as RootState;
 			const existingEntities = selectAllDirectMessages(state);
@@ -456,7 +477,7 @@ export const fetchMoreDirectMessages = createAsyncThunk(
 			thunkAPI.dispatch(directActions.setDirectMetaEntities(channels));
 
 			const hasMoreResult = response.channeldesc.length >= DM_PAGE_SIZE;
-			return { channels, hasMore: hasMoreResult, page: nextPage };
+			return { channels, apiOrderedIds, hasMore: hasMoreResult, page: nextPage };
 		} catch (error) {
 			captureSentryError(error, 'direct/fetchMoreDirectMessages');
 			return thunkAPI.rejectWithValue(error);
@@ -552,6 +573,8 @@ export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload
 			if (directMessageId !== '') {
 				thunkAPI.dispatch(directActions.setDmGroupCurrentId(directMessageId));
 				thunkAPI.dispatch(directActions.setDmGroupCurrentType(type ?? ChannelType.CHANNEL_TYPE_DM));
+				const openedState = thunkAPI.getState() as RootState;
+				fetchOpenDmPeerDecoration(thunkAPI.dispatch, openedState, selectDirectById(openedState, directMessageId));
 				thunkAPI.dispatch(cdnSignatureActions.fetchCdnSignature({ channelId: directMessageId }));
 				thunkAPI.dispatch(
 					messagesActions.fetchMessages({
@@ -728,6 +751,7 @@ export const addGroupUserWS = createAsyncThunk('direct/addGroupUserWS', async (p
 });
 
 export const initialDirectState: DirectState = directAdapter.getInitialState({
+	apiOrderedIds: [],
 	loadingStatus: 'not loaded',
 	socketStatus: 'not loaded',
 	error: null,
@@ -790,8 +814,15 @@ export const directSlice = createSlice({
 			directAdapter.upsertOne(state, dataUpdate);
 		},
 		update: directAdapter.updateOne,
-		setAll: (state, action) => {
-			const entitiesWithPreservedBadges = action.payload.map((newEntity: DirectEntity) => {
+		setApiOrderedIds: (state, action: PayloadAction<string[]>) => {
+			state.apiOrderedIds = [...new Set(action.payload)];
+		},
+		setAll: (state, action: PayloadAction<DirectEntity[] | { channels: DirectEntity[]; apiOrderedIds: string[] }>) => {
+			const channels = Array.isArray(action.payload) ? action.payload : action.payload.channels;
+			if (!Array.isArray(action.payload)) {
+				state.apiOrderedIds = [...new Set(action.payload.apiOrderedIds)];
+			}
+			const entitiesWithPreservedBadges = channels.map((newEntity: DirectEntity) => {
 				const existingEntity = state.entities[newEntity.id];
 				return {
 					...newEntity,
@@ -868,31 +899,6 @@ export const directSlice = createSlice({
 			}
 		},
 
-		updateStatusByUserId: (state, action: PayloadAction<StatusUserArgs[]>) => {
-			const { ids, entities } = state;
-			const statusUpdates = action.payload;
-
-			for (const { userId, online } of statusUpdates) {
-				for (let index = 0; index < ids?.length; index++) {
-					const item = entities?.[ids[index]];
-					if (!item) continue;
-
-					const userIndex = item.user_ids?.indexOf(userId);
-					if (userIndex === -1 || userIndex === undefined) continue;
-
-					const currentStatusOnlines = item.onlines || [];
-					const updatedStatusOnlines = [...currentStatusOnlines];
-					updatedStatusOnlines[userIndex] = online;
-
-					directAdapter.updateOne(state, {
-						id: item.id,
-						changes: {
-							onlines: updatedStatusOnlines
-						}
-					});
-				}
-			}
-		},
 		setBuzzStateDirect: (state, action: PayloadAction<{ channelId: string; buzzState: BuzzArgs | null }>) => {
 			state.buzzStateDirect[action.payload.channelId] = action.payload.buzzState;
 		},
@@ -1169,6 +1175,7 @@ export const directSlice = createSlice({
 				state.currentPage = action.payload.page;
 				state.hasMore = action.payload.hasMore;
 				if (action.payload.channels.length > 0) {
+					state.apiOrderedIds = [...new Set([...(state.apiOrderedIds ?? state.ids), ...action.payload.apiOrderedIds])];
 					directAdapter.upsertMany(state, action.payload.channels);
 				}
 			})

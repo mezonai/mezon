@@ -24,8 +24,8 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 
-import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons40 } from '@mezon/ui';
-import { DONE_ONBOARDING_STATUS, EPermission, buildChannelAppLaunchUrl, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
+import { DONE_ONBOARDING_STATUS, EPermission, buildChannelAppLaunchUrl, generateE2eId, isHttpOrHttpsUrl } from '@mezon/utils';
 import type { ApiChannelAppResponse } from 'mezon-js';
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +33,7 @@ import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { CustomTooltip } from '../../ToolTip';
+import { AppChannelLogo } from '../AppChannelLogo';
 import EventModal from '../EventChannelModal';
 export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasChannel: boolean; checkFetchChannel: boolean }) => {
 	const { t } = useTranslation('channelList');
@@ -303,7 +304,7 @@ const ChannelAppList = memo(() => {
 	};
 
 	const handleOpenApp = async (appChannel: ApiChannelAppResponse) => {
-		if (appChannel.app_id && appChannel.app_url && appChannel.channel_id) {
+		if (appChannel.app_id && isHttpOrHttpsUrl(appChannel.app_url) && appChannel.channel_id) {
 			const hashData = await dispatch(
 				channelAppActions.generateAppUserHash({
 					appId: appChannel.app_id
@@ -317,7 +318,9 @@ const ChannelAppList = memo(() => {
 					clanId: currentClanId ?? '',
 					clanName: currentClanName
 				});
-				window.open(urlWithHash, channel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+				if (urlWithHash) {
+					window.open(urlWithHash, channel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+				}
 			}
 		}
 	};
@@ -368,18 +371,7 @@ const ChannelAppList = memo(() => {
 							className="text-theme-primary text-theme-primary-hover rounded-md aspect-square h-10 p-2 flex items-center justify-center cursor-pointer bg-item-hover group/mzi"
 							onClick={() => handleOpenApp(item)}
 						>
-							{item.app_logo ? (
-								<img
-									src={createImgproxyUrl(item.app_logo, { width: 100, height: 100, resizeType: 'fill-down' })}
-									className="w-full h-full"
-									alt={item.app_name}
-								/>
-							) : (
-								<MezonIcon
-									icon={MzIcons24.mzChannelApp}
-									className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-								/>
-							)}
+							<AppChannelLogo key={`${item.app_id}:${item.app_logo ?? ''}`} src={item.app_logo} name={item.app_name} size={24} />
 						</div>
 					</CustomTooltip>
 				))}
@@ -426,18 +418,7 @@ const ListChannelApp = ({
 							onClick={() => handleOpenApp(item)}
 						>
 							<div className="w-10 h-10 flex items-center justify-center">
-								{item.app_logo ? (
-									<img
-										src={createImgproxyUrl(item.app_logo, { width: 100, height: 100, resizeType: 'fill-down' })}
-										className="w-full h-full"
-										alt={item.app_name}
-									/>
-								) : (
-									<MezonIcon
-										icon={MzIcons40.mzChannelApp}
-										className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-									/>
-								)}
+								<AppChannelLogo key={`${item.app_id}:${item.app_logo ?? ''}`} src={item.app_logo} name={item.app_name} size={40} />
 							</div>
 							<span className="text-xs text-center truncate w-full" title={item.app_name}>
 								{item.app_name}

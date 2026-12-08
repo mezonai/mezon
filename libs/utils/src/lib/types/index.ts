@@ -1038,6 +1038,7 @@ export type SearchItemProps = {
 	clanId?: string;
 	searchName?: string;
 	isSearchedOnServer?: boolean;
+	isFriend?: boolean;
 };
 
 export enum EEmojiCategory {

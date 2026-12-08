@@ -11,6 +11,8 @@
 	"createThread": "Skapa tråd",
 	"copyText": "Kopiera text",
 	"copyTextSelected": "Kopiera markerad text",
+	"translateMessage": "Översätt meddelande",
+	"hideTranslation": "Dölj översättning",
 	"quickMenus": "Snabba alternativ",
 	"addToInbox": "Lägg till i inkorg",
 	"markUnread": "Markera som oläst",

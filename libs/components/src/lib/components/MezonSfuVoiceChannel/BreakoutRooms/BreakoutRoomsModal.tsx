@@ -36,6 +36,7 @@ import { ChannelType } from 'mezon-js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { ProNameBadge } from '../../ProfileBadges';
 
 export interface BreakoutRoomsModalProps {
 	clanId: string;
@@ -477,7 +478,10 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 										{roomStatus.members.map((member) => (
 											<div key={member.userId} className="flex h-[30px] items-center gap-2 px-3">
 												<span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-												<span className="truncate text-xs text-white">{member.displayName}</span>
+												<div className="flex min-w-0 flex-1 items-center">
+													<span className="truncate text-xs text-white">{member.displayName}</span>
+													<ProNameBadge userId={member.userId} className="ml-1" />
+												</div>
 											</div>
 										))}
 									</div>
@@ -651,7 +655,10 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																					onChange={() => handleToggleParticipantInRoom(roomIdx, p.userId)}
 																					className="h-4 w-4 rounded border-white/20 accent-[#5865f2]"
 																				/>
-																				<span className="truncate">{p.displayName}</span>
+																				<span className="flex min-w-0 flex-1 items-center">
+																					<span className="truncate">{p.displayName}</span>
+																					<ProNameBadge userId={p.userId} className="ml-1" />
+																				</span>
 																			</label>
 																		);
 																	})}
@@ -695,7 +702,10 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 														isMoveOpen || isExchangeOpen ? 'bg-white/10' : 'hover:bg-white/10'
 													}`}
 												>
-													<span className="flex-1 truncate text-sm text-white">{info.displayName}</span>
+													<div className="flex min-w-0 flex-1 items-center">
+														<span className="truncate text-sm text-white">{info.displayName}</span>
+														<ProNameBadge userId={uid} className="ml-1" />
+													</div>
 
 													<div
 														className={`items-center gap-2 ${
@@ -781,7 +791,10 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																					}
 																					className="flex h-[28px] w-full items-center justify-between gap-2 rounded px-2 text-left text-sm text-white hover:bg-white/10"
 																				>
-																					<span className="flex-1 truncate">{ex.displayName}</span>
+																					<span className="flex min-w-0 flex-1 items-center">
+																						<span className="truncate">{ex.displayName}</span>
+																						<ProNameBadge userId={ex.userId} className="ml-1" />
+																					</span>
 																					<span className="shrink-0 text-xs text-[#b5bac1]">
 																						{ex.roomLabel}
 																					</span>

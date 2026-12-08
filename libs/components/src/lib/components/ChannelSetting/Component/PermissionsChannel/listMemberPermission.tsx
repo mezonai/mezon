@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import type { PermissionMemberRow } from './permissionMemberList';
 import {
 	PERMISSION_LIST_PAGE_SIZE,
@@ -203,16 +204,21 @@ const ItemMemberPermission = memo((props: ItemMemberPermissionProps) => {
 			data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.member_list.member_item')}
 		>
 			<div className="flex flex-1 min-w-0 gap-x-2 items-center">
-				<AvatarImage
-					alt={row.name}
-					username={row.username || row.name}
-					className="min-w-8 min-h-8 max-w-8 max-h-8"
-					srcImgProxy={createImgproxyUrl(row.avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
-					src={row.avatar}
-					classNameText="text-[11px] pt-[3px]"
-				/>
+				<UserAvatarFrame userId={row.id}>
+					<AvatarImage
+						alt={row.name}
+						username={row.username || row.name}
+						className="min-w-8 min-h-8 max-w-8 max-h-8"
+						srcImgProxy={createImgproxyUrl(row.avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
+						src={row.avatar}
+						classNameText="text-[11px] pt-[3px]"
+					/>
+				</UserAvatarFrame>
 				<div className="flex flex-col flex-1 min-w-0">
-					<p className="truncate text-sm font-semibold text-theme-primary-active">{row.name}</p>
+					<div className="flex items-center min-w-0">
+						<p className="truncate text-sm font-semibold text-theme-primary-active">{row.name}</p>
+						<ProNameBadge userId={row.id} className="ml-1" />
+					</div>
 					{showUsername && <p className="truncate text-xs">{row.username}</p>}
 				</div>
 			</div>

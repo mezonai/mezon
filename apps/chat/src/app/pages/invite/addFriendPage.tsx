@@ -1,10 +1,10 @@
 import { mezonAppIcon } from '@mezon/assets';
+import { ProNameBadge, UserAvatarFrame } from '@mezon/components';
 import { useAuth } from '@mezon/core';
 import { checkMutableRelationship, selectAddFriendRequestLoading, sendRequestAddFriend, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, decodeChatInviteData, normalizeChatInviteBase64 } from '@mezon/utils';
 import type { ApiIsFollowerResponse } from 'mezon-js';
-import { safeJSONParse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
@@ -30,26 +30,16 @@ export default function AddFriendPage() {
 	const { userProfile } = useAuth();
 	const [error, setError] = useState<ErrorTypeMutable | null>(null);
 	const [loading, setLoading] = useState(true);
-	const dataEncode: { id: string; name: string; avatar: string } | null | undefined = useMemo(() => {
-		if (data) {
-			try {
-				const jsonStr = atob(data);
-				const parsed = safeJSONParse(decodeURIComponent(jsonStr));
-				return parsed as { id: string; name: string; avatar: string };
-			} catch (err) {
-				console.error('Decode data error:', err);
-				return null;
-			}
-		}
-	}, [data]);
+	const dataEncode = useMemo(() => decodeChatInviteData(data), [data]);
+	const normalizedData = useMemo(() => (data ? normalizeChatInviteBase64(data) : data), [data]);
 
 	const qrValue = useMemo(() => {
 		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
-		if (data) {
-			return `${origin}/chat/${username}?data=${data}`;
+		if (normalizedData) {
+			return `${origin}/chat/${username}?data=${normalizedData}`;
 		}
 		return `${origin}/chat/${username}`;
-	}, [username, data]);
+	}, [username, normalizedData]);
 
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -82,7 +72,7 @@ export default function AddFriendPage() {
 
 	const navigateDeeplinkMobile = () => {
 		if (isMobileBrowser()) {
-			openAppDeeplink(`invite/chat/${username}?data=${data}`);
+			openAppDeeplink(`invite/chat/${username}?data=${normalizedData}`);
 		}
 	};
 
@@ -120,18 +110,23 @@ export default function AddFriendPage() {
 							{/* Personal Information Header */}
 							<div className="w-full flex flex-col items-center px-6 pt-6 pb-3 text-center">
 								<div className="flex items-center gap-2.5">
-									{avatarUrl ? (
-										<img
-											src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-											alt={displayName}
-											className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
-										/>
-									) : (
-										<div className="w-8 h-8 rounded-full border-2 border-indigo-500/40 bg-indigo-600 flex items-center justify-center font-bold text-xs text-white">
-											{initials}
-										</div>
-									)}
-									<h2 className="text-lg font-bold text-white tracking-tight uppercase line-clamp-1">{displayName}</h2>
+									<UserAvatarFrame userId={dataEncode?.id}>
+										{avatarUrl ? (
+											<img
+												src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+												alt={displayName}
+												className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
+											/>
+										) : (
+											<div className="w-8 h-8 rounded-full border-2 border-indigo-500/40 bg-indigo-600 flex items-center justify-center font-bold text-xs text-white">
+												{initials}
+											</div>
+										)}
+									</UserAvatarFrame>
+									<div className="flex items-center min-w-0">
+										<h2 className="text-lg font-bold text-white tracking-tight uppercase line-clamp-1">{displayName}</h2>
+										<ProNameBadge userId={dataEncode?.id} className="ml-1" />
+									</div>
 								</div>
 
 								{dataEncode?.name && username && (

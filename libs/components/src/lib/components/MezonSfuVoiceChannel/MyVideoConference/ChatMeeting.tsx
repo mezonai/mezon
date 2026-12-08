@@ -4,6 +4,7 @@ import { createImgproxyUrl } from '@mezon/utils';
 import { safeJSONParse } from 'mezon-js';
 import React, { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 interface MessageExternal {
 	id: string;
@@ -111,6 +112,7 @@ ChatStreamExternal.displayName = 'ChatStreamExternal';
 const MessageItem = ({ message }: { message: string }) => {
 	const parsed = safeJSONParse(message) as MessageExternal;
 
+	const senderUserId = parsed?.id?.trim() || undefined;
 	const nameSender = parsed.name || 'Guest';
 	const avatarUrl = parsed.avatar || '';
 	const iseMe = parsed?.isMe;
@@ -127,22 +129,27 @@ const MessageItem = ({ message }: { message: string }) => {
 	return (
 		<div className={`flex gap-2 p-2 text-contentPrimary ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
 			<div className="flex-shrink-0 pt-1">
-				{avatarUrl ? (
-					<img
-						src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-						alt={nameSender}
-						className="w-8 h-8 rounded-full object-cover"
-					/>
-				) : (
-					<div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold">
-						{nameSender.charAt(0).toUpperCase()}
-					</div>
-				)}
+				<UserAvatarFrame userId={senderUserId}>
+					{avatarUrl ? (
+						<img
+							src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+							alt={nameSender}
+							className="w-8 h-8 rounded-full object-cover"
+						/>
+					) : (
+						<div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold">
+							{nameSender.charAt(0).toUpperCase()}
+						</div>
+					)}
+				</UserAvatarFrame>
 			</div>
 
 			<div className={`flex flex-col min-w-0  ${iseMe && 'items-end'}`}>
 				<p className={`text-base font-semibold leading-5 gap-2 flex items-center ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
-					{nameSender}
+					<span className="inline-flex items-center">
+						{nameSender}
+						<ProNameBadge userId={senderUserId} className="ml-1" />
+					</span>
 					<span className="font-normal text-xs text-gray-400">{time}</span>
 				</p>
 

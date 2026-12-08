@@ -577,6 +577,14 @@
 		"dontHaveApp": "Har du inte appen?",
 		"download": "Ladda ner Mezon"
 	},
+	"mobileDownload": {
+		"title": "Ladda ner Mezon för mobilen",
+		"description": "Skanna en QR-kod med telefonen eller välj din appbutik nedan.",
+		"iosDevices": "iPhone och iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Ladda ner Mezon från {{store}}",
+		"openStore": "Öppna {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +596,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Inloggad i Mezon",
+		"description": "Du kan stänga det här fönstret och fortsätta chatta.",
+		"continue": "Fortsätt"
 	}
 }

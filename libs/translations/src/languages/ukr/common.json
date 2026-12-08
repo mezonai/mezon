@@ -577,6 +577,14 @@
 		"dontHaveApp": "Немає застосунку?",
 		"download": "Завантажити Mezon"
 	},
+	"mobileDownload": {
+		"title": "Завантажити Mezon для мобільних пристроїв",
+		"description": "Відскануйте QR-код телефоном або виберіть магазин застосунків нижче.",
+		"iosDevices": "iPhone та iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Завантажити Mezon з {{store}}",
+		"openStore": "Відкрити {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +596,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Вхід до Mezon виконано",
+		"description": "Ви можете закрити це вікно та продовжити спілкування.",
+		"continue": "Продовжити"
 	}
 }

@@ -19,18 +19,19 @@ import {
 } from '@mezon/store';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
 import { DeleteAccountModal, InputField, MezonIcon, MzIcons32 } from '@mezon/ui';
-import type { AvatarFrameId, ImageSourceObject } from '@mezon/utils';
+import type { AvatarFrameId, ImageSourceObject, UserFrameEntry, UserFrameGroupKey } from '@mezon/utils';
 import {
-	AVATAR_FRAMES,
 	MAX_FILE_SIZE_10MB,
 	MAX_FILE_SIZE_1MB,
 	MEZON_AVATAR_URL,
 	USER_FRAME_AUTO,
+	USER_FRAME_GROUPS,
 	USER_FRAME_HIDDEN,
 	createImgproxyUrl,
 	defaultAvatarFrameForUser,
 	fileTypeImage,
 	generateE2eId,
+	isSupportedUserFrameValue,
 	userFrameId
 } from '@mezon/utils';
 import type { ChangeEvent } from 'react';
@@ -73,6 +74,23 @@ const UserFrameAvatar = ({ size, avatar, username }: UserFrameAvatarProps) => {
 	);
 };
 
+const USER_FRAME_GROUP_TITLE_KEYS: Record<
+	UserFrameGroupKey,
+	| 'proAvatarFrame.groups.basic'
+	| 'proAvatarFrame.groups.tet'
+	| 'proAvatarFrame.groups.xmas'
+	| 'proAvatarFrame.groups.legend'
+	| 'proAvatarFrame.groups.it'
+> = {
+	basic: 'proAvatarFrame.groups.basic',
+	tet: 'proAvatarFrame.groups.tet',
+	xmas: 'proAvatarFrame.groups.xmas',
+	legend: 'proAvatarFrame.groups.legend',
+	it: 'proAvatarFrame.groups.it'
+};
+
+const showsAutomaticFrame = (frame: number): boolean => frame === USER_FRAME_AUTO || (frame > 0 && !isSupportedUserFrameValue(frame));
+
 type UserFrameTileProps = {
 	frameId?: AvatarFrameId;
 	frameValue: number;
@@ -91,7 +109,7 @@ const UserFrameTile = memo(({ frameId, frameValue, label, selected, disabled, av
 
 	const stateClasses = selected ? 'ring-2 ring-[var(--bg-button-primary,#5865f2)] bg-item-theme' : 'border-theme-primary';
 	const interactionClasses = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer bg-item-theme-hover';
-	const layoutClasses = label ? 'flex-col gap-2' : '';
+	const layoutClasses = label ? 'flex-col gap-1.5' : '';
 
 	return (
 		<button
@@ -99,15 +117,47 @@ const UserFrameTile = memo(({ frameId, frameValue, label, selected, disabled, av
 			disabled={disabled}
 			aria-pressed={selected}
 			onClick={disabled ? undefined : handleClick}
-			className={`flex items-center justify-center rounded-lg p-3 bg-theme-setting-nav transition-colors ${layoutClasses} ${stateClasses} ${interactionClasses}`}
+			className={`flex items-center justify-center min-w-0 rounded-lg p-2.5 bg-theme-setting-nav transition-colors ${layoutClasses} ${stateClasses} ${interactionClasses}`}
 		>
-			<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId}>
-				<UserFrameAvatar size="md" avatar={avatar} username={username} />
-			</ProAvatarFrame>
+			<div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+				<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId}>
+					<UserFrameAvatar size="md" avatar={avatar} username={username} />
+				</ProAvatarFrame>
+			</div>
 			{label && <span className="text-xs text-theme-primary truncate max-w-full">{label}</span>}
 		</button>
 	);
 });
+
+type UserFrameGroupSectionProps = {
+	title: string;
+	frames: readonly UserFrameEntry[];
+	selectedFrame: number;
+	disabled: boolean;
+	avatar: string;
+	username: string;
+	onSelect: (frame: number) => void;
+};
+
+const UserFrameGroupSection = memo(({ title, frames, selectedFrame, disabled, avatar, username, onSelect }: UserFrameGroupSectionProps) => (
+	<div className="mt-4">
+		<h4 className="text-xs font-semibold uppercase tracking-wide text-theme-primary mb-2">{title}</h4>
+		<div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-3">
+			{frames.map((frame) => (
+				<UserFrameTile
+					key={frame.id}
+					frameId={frame.id}
+					frameValue={frame.value}
+					selected={selectedFrame === frame.value}
+					disabled={disabled}
+					avatar={avatar}
+					username={username}
+					onSelect={onSelect}
+				/>
+			))}
+		</div>
+	</div>
+));
 
 const SettingRightUser = ({
 	onClanProfileClick,
@@ -299,8 +349,18 @@ const SettingRightUser = ({
 
 	const hasFrameChanges = draftFrame !== savedFrame;
 	const canSelectFallback = isPro || savedFrame > 0;
+	const isAutomaticSelected = showsAutomaticFrame(draftFrame);
 	const autoFrameId = useMemo(() => (currentUserId ? defaultAvatarFrameForUser(currentUserId) : undefined), [currentUserId]);
 	const sectionPreviewFrameId = useMemo(() => userFrameId(isPro, draftFrame, currentUserId), [isPro, draftFrame, currentUserId]);
+	const frameGroups = useMemo(
+		() =>
+			USER_FRAME_GROUPS.map((group) => ({
+				key: group.key,
+				title: t(USER_FRAME_GROUP_TITLE_KEYS[group.key]),
+				frames: group.frames
+			})),
+		[t]
+	);
 	const previewUsername = userProfile?.user?.username || valueDisplayName || name;
 	const previewAvatar = editProfile.urlImage || avatar || '';
 
@@ -568,7 +628,7 @@ const SettingRightUser = ({
 						</ProAvatarFrame>
 					</div>
 
-					<div className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-3">
+					<div className="grid grid-cols-2 max-w-[332px] gap-3">
 						<UserFrameTile
 							frameValue={USER_FRAME_HIDDEN}
 							label={t('proAvatarFrame.noFrame')}
@@ -582,25 +642,26 @@ const SettingRightUser = ({
 							frameId={autoFrameId}
 							frameValue={USER_FRAME_AUTO}
 							label={t('proAvatarFrame.automatic')}
-							selected={draftFrame === USER_FRAME_AUTO}
+							selected={isAutomaticSelected}
 							disabled={!canSelectFallback}
 							avatar={previewAvatar}
 							username={previewUsername}
 							onSelect={handleSelectFrame}
 						/>
-						{AVATAR_FRAMES.map((frameId, idx) => (
-							<UserFrameTile
-								key={frameId}
-								frameId={frameId}
-								frameValue={idx + 1}
-								selected={draftFrame === idx + 1}
-								disabled={!isPro}
-								avatar={previewAvatar}
-								username={previewUsername}
-								onSelect={handleSelectFrame}
-							/>
-						))}
 					</div>
+
+					{frameGroups.map((group) => (
+						<UserFrameGroupSection
+							key={group.key}
+							title={group.title}
+							frames={group.frames}
+							selectedFrame={draftFrame}
+							disabled={!isPro}
+							avatar={previewAvatar}
+							username={previewUsername}
+							onSelect={handleSelectFrame}
+						/>
+					))}
 
 					{hasFrameChanges && (
 						<div className="mt-4 flex items-center justify-end gap-3">

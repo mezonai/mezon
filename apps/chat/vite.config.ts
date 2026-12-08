@@ -123,6 +123,10 @@ export default defineConfig(({ mode }) => {
 			viteStaticCopy({
 				targets: [
 					{
+						src: path.join(appRoot, 'src/notification-sw.js').replace(/\\/g, '/'),
+						dest: mode === 'production' ? '.' : 'chat'
+					},
+					{
 						src: path.join(workspaceRoot, 'libs/assets/src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
 					},
@@ -178,6 +182,7 @@ export default defineConfig(({ mode }) => {
 			'process.env.NX_PRO_PLAN_RECIPIENT_ID': JSON.stringify(env.NX_PRO_PLAN_RECIPIENT_ID ?? ''),
 			'process.env.NX_PRO_PLAN_USER_PRICE': JSON.stringify(env.NX_PRO_PLAN_USER_PRICE ?? ''),
 			'process.env.NX_PRO_PLAN_CLAN_PRICE': JSON.stringify(env.NX_PRO_PLAN_CLAN_PRICE ?? ''),
+			'process.env.NX_CHAT_APP_TRANSLATE_API_URL': JSON.stringify(env.NX_CHAT_APP_TRANSLATE_API_URL ?? ''),
 			...Object.keys(env).reduce(
 				(acc, key) => {
 					acc[`process.env.${key}`] = JSON.stringify(env[key]);

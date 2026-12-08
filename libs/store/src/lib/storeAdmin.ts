@@ -4,10 +4,9 @@ import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
 import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { setupAuthStorageSync } from './auth/authStorageSync';
 
 import type { MezonAdminContextValue } from '@mezon/transport';
-import { publishSessionUpdate } from '@mezon/transport';
-import { safeJSONParse } from 'mezon-js';
 import { adminApplicationReducer } from './application/applications.slice';
 import { categoriesReducer } from './categories/categories.slice';
 import { channelsReducer } from './channels/channels.slice';
@@ -148,45 +147,9 @@ export const initAdminStore = (mezon: MezonAdminContextValue) => {
 	_resolveStoreReady?.(store);
 	const persistor = persistStore(store);
 
-	if (typeof window !== 'undefined') {
-		let lastStorageValue: string | null = null;
-		const handleStorageChange = async (e: StorageEvent) => {
-			if (e.key !== 'persist:auth') return;
-			if (e.newValue === lastStorageValue) return;
-			lastStorageValue = e.newValue;
-
-			try {
-				const currentState = store.getState();
-				const currentSession = currentState.auth?.session;
-
-				if (!e.newValue) {
-					if (currentSession) {
-						publishSessionUpdate(null, 'cross-tab');
-					}
-					return;
-				}
-
-				const newAuthState = safeJSONParse(e.newValue);
-				const sessionData = newAuthState?.session ? safeJSONParse(newAuthState.session) : null;
-				const newSession = sessionData ?? null;
-
-				const hasSessionChanged =
-					newSession?.token !== currentSession?.token ||
-					newSession?.refresh_token !== currentSession?.refresh_token ||
-					newSession?.session_id !== currentSession?.session_id;
-
-				if (!hasSessionChanged) return;
-
-				publishSessionUpdate(newSession, 'cross-tab');
-			} catch (err) {
-				console.error('[Storage Sync] Failed to sync auth state:', err);
-			}
-		};
-
-		if (!_storageListenerActive) {
-			window.addEventListener('storage', handleStorageChange);
-			_storageListenerActive = true;
-		}
+	if (typeof window !== 'undefined' && !_storageListenerActive) {
+		setupAuthStorageSync(() => storeInstance.getState().auth?.session);
+		_storageListenerActive = true;
 	}
 
 	setupSessionSyncListener(store);
