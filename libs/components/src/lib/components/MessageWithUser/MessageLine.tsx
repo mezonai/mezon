@@ -20,7 +20,7 @@ import {
 	styleSegments
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -304,7 +304,22 @@ const getSelectionRange = (containerRef: HTMLDivElement | null) => {
 	return { startIndex: 0, endIndex: 0 };
 };
 
-export const MessageLine = ({
+const isNonStyleMarkdownToken = (type?: EBacktickType) =>
+	type === EBacktickType.TRIPLE ||
+	type === EBacktickType.SINGLE ||
+	type === EBacktickType.PRE ||
+	type === EBacktickType.CODE ||
+	type === EBacktickType.LINK ||
+	type === EBacktickType.VOICE_LINK ||
+	type === EBacktickType.LINKYOUTUBE ||
+	type === EBacktickType.LINKFACEBOOK ||
+	type === EBacktickType.LINKTIKTOK ||
+	type === EBacktickType.OGP_PREVIEW;
+
+const isLinkMarkdownType = (type?: EBacktickType) =>
+	type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
+
+const MessageLineComponent = ({
 	content,
 	mode,
 	isSearchMessage,
@@ -331,58 +346,56 @@ export const MessageLine = ({
 }: RenderContentProps) => {
 	const { t: translate } = useTranslation('common');
 	mode = mode ?? ChannelStreamMode.STREAM_MODE_CHANNEL;
-	const { t, mentions = [], hg = [], ej = [], mk = [], lk = [], vk = [], lky = [] } = content || {};
+	const { t, mentions, hg, ej, mk, lk, vk, lky } = content || {};
 	const [revealedSpoilers, setRevealedSpoilers] = useState<number[]>([]);
 
-	const isNonStyleMarkdownToken = (type?: EBacktickType) =>
-		type === EBacktickType.TRIPLE ||
-		type === EBacktickType.SINGLE ||
-		type === EBacktickType.PRE ||
-		type === EBacktickType.CODE ||
-		type === EBacktickType.LINK ||
-		type === EBacktickType.VOICE_LINK ||
-		type === EBacktickType.LINKYOUTUBE ||
-		type === EBacktickType.LINKFACEBOOK ||
-		type === EBacktickType.LINKTIKTOK ||
-		type === EBacktickType.OGP_PREVIEW;
-	const styleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
-	const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
-	const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
-	const mkm = Array.isArray(mk)
-		? mk.filter((item) => isNonStyleMarkdownToken(item.type)).map((item) => ({ ...item, kindOf: ETokenMessage.MARKDOWNS }))
-		: [];
-	const lkm = Array.isArray(lk) ? lk.map((item) => ({ ...item, kindOf: ETokenMessage.LINKS })) : [];
-	const lkym = Array.isArray(lky) ? lky.map((item) => ({ ...item, kindOf: ETokenMessage.LINKYOUTUBE })) : [];
-	const vkm = Array.isArray(vk) ? vk.map((item) => ({ ...item, kindOf: ETokenMessage.VOICE_LINKS })) : [];
-	const mtm = Array.isArray(mentions)
-		? mentions
-				.filter((item) => {
-					if (!isAnonymous) return true;
-					const isHereMention =
-						item.user_id === ID_MENTION_HERE ||
-						item.user_id === 'here' ||
-						(!item.role_id && (!item.user_id || item.user_id === '0') && t?.substring(item.s ?? 0, item.e ?? 0) === TITLE_MENTION_HERE);
-					return !isHereMention;
-				})
-				.map((item) => ({ ...item, kindOf: ETokenMessage.MENTIONS }))
-		: [];
-	const elements: ElementToken[] = [...mtm, ...hgm, ...ejm, ...mkm, ...lkm, ...lkym, ...vkm]
-		.sort((a, b) => (a.s ?? 0) - (b.s ?? 0))
-		.filter((element, index, sortedArray) => {
-			if (index === 0) return true;
-			const prevElement = sortedArray[index - 1];
-			const currentStart = element.s ?? 0;
-			const prevEnd = prevElement.e ?? 0;
-			return currentStart >= prevEnd;
-		});
+	const { styleTokens, mkm, elements } = useMemo(() => {
+		const nextStyleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
+		const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
+		const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
+		const nextMkm = Array.isArray(mk)
+			? mk.filter((item) => isNonStyleMarkdownToken(item.type)).map((item) => ({ ...item, kindOf: ETokenMessage.MARKDOWNS }))
+			: [];
+		const lkm = Array.isArray(lk) ? lk.map((item) => ({ ...item, kindOf: ETokenMessage.LINKS })) : [];
+		const lkym = Array.isArray(lky) ? lky.map((item) => ({ ...item, kindOf: ETokenMessage.LINKYOUTUBE })) : [];
+		const vkm = Array.isArray(vk) ? vk.map((item) => ({ ...item, kindOf: ETokenMessage.VOICE_LINKS })) : [];
+		const mtm = Array.isArray(mentions)
+			? mentions
+					.filter((item) => {
+						if (!isAnonymous) return true;
+						const isHereMention =
+							item.user_id === ID_MENTION_HERE ||
+							item.user_id === 'here' ||
+							(!item.role_id &&
+								(!item.user_id || item.user_id === '0') &&
+								t?.substring(item.s ?? 0, item.e ?? 0) === TITLE_MENTION_HERE);
+						return !isHereMention;
+					})
+					.map((item) => ({ ...item, kindOf: ETokenMessage.MENTIONS }))
+			: [];
+		const nextElements: ElementToken[] = [...mtm, ...hgm, ...ejm, ...nextMkm, ...lkm, ...lkym, ...vkm]
+			.sort((a, b) => (a.s ?? 0) - (b.s ?? 0))
+			.filter((element, index, sortedArray) => {
+				if (index === 0) return true;
+				const prevElement = sortedArray[index - 1];
+				const currentStart = element.s ?? 0;
+				const prevEnd = prevElement.e ?? 0;
+				return currentStart >= prevEnd;
+			});
+		return { styleTokens: nextStyleTokens, mkm: nextMkm, elements: nextElements };
+	}, [mk, hg, ej, lk, lky, vk, mentions, isAnonymous, t]);
 
 	const isDeletedMessage = code === TypeMessage.ChatRemove || t === 'Original message was deleted';
-	const isLinkMarkdownType = (type?: EBacktickType) =>
-		type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
-	const blockLines: MarkdownBlockLine[] = !isJumMessageEnabled && !isDeletedMessage && t ? findMarkdownBlockLines(t, elements) : [];
-	const blockEscapes = !isDeletedMessage && t ? findBlockEscapes(t, blockLines) : [];
-	const linkElements = elements.filter((el) => el.kindOf === ETokenMessage.MARKDOWNS && isLinkMarkdownType(el.type));
-	const namedLinks: Map<number, NamedLink> = t ? findNamedLinks(t, linkElements, elements) : new Map();
+	const blockLines: MarkdownBlockLine[] = useMemo(
+		() => (!isJumMessageEnabled && !isDeletedMessage && t ? findMarkdownBlockLines(t, elements) : []),
+		[isJumMessageEnabled, isDeletedMessage, t, elements]
+	);
+	const blockEscapes = useMemo(() => (!isDeletedMessage && t ? findBlockEscapes(t, blockLines) : []), [isDeletedMessage, t, blockLines]);
+	const namedLinks: Map<number, NamedLink> = useMemo(() => {
+		if (!t) return new Map();
+		const linkElements = elements.filter((el) => el.kindOf === ETokenMessage.MARKDOWNS && isLinkMarkdownType(el.type));
+		return findNamedLinks(t, linkElements, elements);
+	}, [t, elements]);
 	const isQuickReactionAtEnd = !!quickReaction && !isEditted;
 	const trailingOgpStart =
 		isQuickReactionAtEnd && !isSending
@@ -832,7 +845,7 @@ export const MessageLine = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5 top-1'}`}
 			>
 				{quickReaction}
 			</span>
@@ -1025,7 +1038,7 @@ export const MessageLine = ({
 	const handleCopy = (event: React.ClipboardEvent<HTMLDivElement>) => {
 		const { startIndex, endIndex } = getSelectionRange(divRef.current);
 
-		const isSelectionHasMention = mentions.find((mention) => {
+		const isSelectionHasMention = mentions?.find((mention) => {
 			return (mention.s || 0) >= startIndex && (mention.e as number) <= endIndex;
 		});
 
@@ -1066,6 +1079,8 @@ export const MessageLine = ({
 		</div>
 	);
 };
+
+export const MessageLine = memo(MessageLineComponent);
 interface VoiceLinkContentProps {
 	isTokenClickAble: boolean;
 	isJumMessageEnabled: boolean;

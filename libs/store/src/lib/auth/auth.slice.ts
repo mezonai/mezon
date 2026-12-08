@@ -34,7 +34,7 @@ export interface AuthState {
 export interface ISession {
 	readonly created: boolean;
 	token: string;
-	readonly created_at: number;
+	readonly created_at?: number;
 	expires_at?: number;
 	refresh_expires_at?: number;
 	refresh_token: string;
@@ -247,6 +247,11 @@ export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platfo
 		thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
 	}
 	thunkAPI.dispatch(liveStreamActions.requestStop('user'));
+	try {
+		await mezon?.logOutMezon?.(device_id, platform, !sessionState);
+	} catch (error) {
+		console.error('error: ', error);
+	}
 	thunkAPI.dispatch(authActions.setLogout());
 	publishSessionUpdate(null, 'logout');
 	thunkAPI.dispatch(walletActions.setLogout());
@@ -262,11 +267,6 @@ export const logOut = createAsyncThunk('auth/logOut', async ({ device_id, platfo
 		restoreKey.push('mezon_session');
 	}
 	restoreLocalStorage(restoreKey);
-	try {
-		await mezon?.logOutMezon?.(device_id, platform, !sessionState);
-	} catch (error) {
-		console.error('error: ', error);
-	}
 });
 
 export const createQRLogin = createAsyncThunk('auth/getQRCode', async (_, thunkAPI) => {

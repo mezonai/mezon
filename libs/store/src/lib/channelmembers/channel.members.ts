@@ -9,7 +9,7 @@ import {
 } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
-import type { ChannelPresenceEvent, ChannelUserListChannelUser, StatusPresenceEvent } from 'mezon-js';
+import type { ChannelUserListChannelUser, StatusPresenceEvent } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
 import { accountActions, selectAllAccount } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
@@ -198,29 +198,6 @@ export const fetchChannelMembers = createAsyncThunk(
 			return { channel_users: response.channel_users, fromCache: false, channelId };
 		} catch (error) {
 			captureSentryError(error, 'channelMembers/fetchChannelMembers');
-			return thunkAPI.rejectWithValue(error);
-		}
-	}
-);
-
-export const fetchChannelMembersPresence = createAsyncThunk(
-	'channelMembers/fetchChannelMembersPresence',
-	async (channelPresence: ChannelPresenceEvent, thunkAPI) => {
-		try {
-			if (channelPresence.joins.length > 0) {
-				const joinUser = channelPresence.joins[0];
-				const userId = joinUser.user_id;
-				const isMobile = joinUser.is_mobile;
-				const channelId = channelPresence.channel_id;
-				const state = thunkAPI.getState() as ChannelMemberRootState;
-				const existingMember = state[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels[channelId]?.ids?.findIndex((item) => item === userId);
-				if (!existingMember) {
-					thunkAPI.dispatch(channelMembersActions.addNewMember({ channel_id: channelPresence.channel_id, user_ids: [userId] }));
-					thunkAPI.dispatch(channelMembersActions.setStatusUser({ userId, online: true, isMobile }));
-				}
-			}
-		} catch (error) {
-			captureSentryError(error, 'channelMembers/fetchChannelMembersPresence');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
@@ -618,7 +595,6 @@ export const channelMembersReducer = channelMembers.reducer;
 export const channelMembersActions = {
 	...channelMembers.actions,
 	fetchChannelMembers,
-	fetchChannelMembersPresence,
 	updateStatusUser,
 	removeMemberChannel,
 	updateCustomStatus,
@@ -931,13 +907,12 @@ const getChannelPrivacyMeta = (state: RootState, channelId: string) => {
 	return `${channel?.channel_private},${channel?.parent_id}`;
 };
 
-export const selectChannelMembersSortedByStatus = createCachedSelector(
+const selectChannelMembersSortedByName = createCachedSelector(
 	selectMemberIdsByChannelId,
 	selectAllUserClans,
 	selectEntitesUserClans,
-	selectOnlineUserIdsSet,
 	getChannelPrivacyMeta,
-	(channelMemberIds, allClanMembers, entities, onlineIds, privacyMeta) => {
+	(channelMemberIds, allClanMembers, entities, privacyMeta) => {
 		const [isPrivate, parentId] = privacyMeta.split(',');
 		const useChannelFilter = isPrivate === '1' || (parentId && parentId !== '0' && parentId !== '');
 
@@ -945,21 +920,22 @@ export const selectChannelMembersSortedByStatus = createCachedSelector(
 			? ((channelMemberIds || []).map((id) => entities[id]).filter(Boolean) as UsersClanEntity[])
 			: allClanMembers;
 
+		return [...memberPool].sort((a, b) => getMemberName(a).localeCompare(getMemberName(b))).map((member) => member.id);
+	}
+);
+
+export const selectChannelMembersSortedByStatus = createCachedSelector(
+	selectChannelMembersSortedByName,
+	selectOnlineUserIdsSet,
+	(sortedMemberIds, onlineIds) => {
 		const online: string[] = [];
 		const offline: string[] = [];
 
-		const sorted = [...memberPool].sort((a, b) => {
-			const aOnline = onlineIds.has(a.id);
-			const bOnline = onlineIds.has(b.id);
-			if (aOnline !== bOnline) return aOnline ? -1 : 1;
-			return getMemberName(a).localeCompare(getMemberName(b));
-		});
-
-		for (const member of sorted) {
-			if (onlineIds.has(member.id)) {
-				online.push(member.id);
+		for (const memberId of sortedMemberIds) {
+			if (onlineIds.has(memberId)) {
+				online.push(memberId);
 			} else {
-				offline.push(member.id);
+				offline.push(memberId);
 			}
 		}
 

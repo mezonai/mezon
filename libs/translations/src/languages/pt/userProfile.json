@@ -97,6 +97,7 @@
 		"copyUserId": "Copiar ID do usuário",
 		"userProPlan": {
 			"enable": "Ativar plano User Pro",
+			"active": "Sua assinatura Pro está ativa.",
 			"confirmTitle": "Confirmar compra do plano User Pro",
 			"confirmMessage": "Ativar o plano User Pro por {{price}} tokens por ano?",
 			"confirmButton": "Confirmar compra",

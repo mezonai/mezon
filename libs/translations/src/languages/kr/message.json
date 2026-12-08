@@ -269,5 +269,17 @@
 		"failedToCreatePoll": "투표를 만들지 못했습니다"
 	},
 	"turnOffAnonymousToCreateTopic": "주제를 만들기 전에 익명 모드를 끄세요",
-	"failAttachment": "파일 업로드에 실패했습니다"
+	"failAttachment": "파일 업로드에 실패했습니다",
+	"translation": {
+		"translating": "번역 중...",
+		"translatedTo": "번역된 언어",
+		"hide": "번역 숨기기",
+		"retry": "다시 시도",
+		"copy": "번역 복사",
+		"copied": "번역이 복사되었습니다",
+		"failed": "번역에 실패했습니다",
+		"targetLanguage": "대상 언어",
+		"showOriginal": "원본 보기",
+		"showTranslation": "번역 보기"
+	}
 }

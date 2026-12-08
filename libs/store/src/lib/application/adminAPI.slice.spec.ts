@@ -7,6 +7,7 @@ import { callApiAdmin } from './adminAPI.slice';
 jest.mock(
 	'@mezon/transport',
 	() => ({
+		...jest.requireActual('../../../../transport/src/lib/sessionRecovery'),
 		fetchSessionRefresh: jest.fn(),
 		isJwtExpired: jest.fn(),
 		isRefreshRefused: (status: number) => [400, 401, 403].includes(status),
@@ -14,7 +15,6 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }), { virtual: true });
 jest.mock('../auth/auth.slice', () => ({
 	authActions: {
 		updateSession: (session: ISession) => ({ type: 'auth/updateSession', payload: session }),
@@ -22,9 +22,12 @@ jest.mock('../auth/auth.slice', () => ({
 	}
 }));
 
+const token = (version: string, uid = '1767478432163199777') =>
+	`header.${Buffer.from(`{"uid":${uid},"jti":"${version}"}`).toString('base64url')}.signature`;
+
 const baseSession: ISession = {
-	token: 'unexpired-access',
-	refresh_token: 'valid-refresh',
+	token: token('unexpired-access'),
+	refresh_token: token('valid-refresh'),
 	created: true,
 	created_at: 1000,
 	user_id: 'user-1',
@@ -55,28 +58,35 @@ const deferred = <T>() => {
 };
 const fetchMock = jest.fn();
 const originalFetch = globalThis.fetch;
+const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 const originalEnv = { ...process.env };
 const data = Uint8Array.from([1, 2, 3]);
 const path = '/mezon.api.Mezon/ListApps';
 const decodeBody = jest.fn((bytes: Uint8Array) => ({ value: bytes[0] }));
 const request = (context: AdminSessionContext) => callApiAdmin({ path, data, thunkAPI: context, decodeBody });
-const storeSession = (session: ISession) => {
-	Object.defineProperty(globalThis, 'localStorage', {
-		value: { getItem: () => JSON.stringify({ session: JSON.stringify(session) }) },
-		configurable: true
-	});
-};
+const storage = new Map<string, string>();
+const storeSession = (session: ISession) => storage.set('persist:auth', JSON.stringify({ session: JSON.stringify(session) }));
 
 beforeEach(() => {
 	jest.useFakeTimers();
 	jest.clearAllMocks();
+	storage.clear();
+	Object.defineProperty(globalThis, 'localStorage', {
+		value: {
+			getItem: (key: string) => storage.get(key) ?? null,
+			setItem: (key: string, value: string) => storage.set(key, value)
+		},
+		configurable: true
+	});
 	jest.spyOn(console, 'error').mockImplementation(() => undefined);
 	globalThis.fetch = fetchMock;
 	fetchMock.mockReset().mockResolvedValue(response());
-	jest.mocked(isJwtExpired).mockImplementation((token) => !!token?.startsWith('expired'));
+	jest.mocked(isJwtExpired).mockImplementation((value) =>
+		[token('expired-original'), token('expired-by-local-clock'), token('expired-access')].includes(value ?? '')
+	);
 	jest.mocked(fetchSessionRefresh)
 		.mockReset()
-		.mockResolvedValue({ status: 200, tokens: { token: 'new-access', refresh_token: 'new-refresh' } });
+		.mockResolvedValue({ status: 200, tokens: { token: token('new-access'), refresh_token: token('new-refresh') } });
 	process.env.NX_CHAT_APP_API_HOST = 'api.mezon.ai';
 	process.env.NX_CHAT_APP_API_PORT = '8088';
 	process.env.NX_CHAT_APP_API_SECURE = 'true';
@@ -85,6 +95,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
+	if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+	else delete (globalThis as { navigator?: unknown }).navigator;
 	process.env = { ...originalEnv };
 	delete (globalThis as { localStorage?: unknown }).localStorage;
 	jest.restoreAllMocks();
@@ -97,7 +109,7 @@ describe('callApiAdmin authentication recovery', () => {
 		await expect(request(context)).resolves.toEqual({ value: 42 });
 		expect(fetchMock).toHaveBeenCalledWith(`https://api.mezon.ai:8088${path}`, {
 			method: 'POST',
-			headers: { Authorization: 'Bearer unexpired-access', Accept: 'application/proto', 'Content-Type': 'application/proto' },
+			headers: { Authorization: `Bearer ${token('unexpired-access')}`, Accept: 'application/proto', 'Content-Type': 'application/proto' },
 			body: data
 		});
 		expect(decodeBody).toHaveBeenCalledWith(Uint8Array.from([42]));
@@ -110,32 +122,32 @@ describe('callApiAdmin authentication recovery', () => {
 		await expect(request(context)).resolves.toEqual({ value: 42 });
 
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
-		expect(fetchSessionRefresh).toHaveBeenCalledWith('https://api.mezon.ai:8088', 'key', 'valid-refresh', true);
+		expect(fetchSessionRefresh).toHaveBeenCalledWith('https://api.mezon.ai:8088', 'key', token('valid-refresh'), true);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 		expect(fetchMock.mock.calls[1][1]).toEqual({
 			method: 'POST',
-			headers: { Authorization: 'Bearer new-access', Accept: 'application/proto', 'Content-Type': 'application/proto' },
+			headers: { Authorization: `Bearer ${token('new-access')}`, Accept: 'application/proto', 'Content-Type': 'application/proto' },
 			body: data
 		});
-		expect(state.auth.session?.token).toBe('new-access');
+		expect(state.auth.session?.token).toBe(token('new-access'));
 		expect(publishSessionUpdate).toHaveBeenCalledWith(state.auth.session, 'refresh');
 	});
 
 	it('invalidates the trust window for a freshly issued token when the server returns 401', async () => {
-		const { context } = makeContext({ ...baseSession, token: 'expired-original' });
+		const { context } = makeContext({ ...baseSession, token: token('expired-original') });
 		jest.mocked(fetchSessionRefresh)
-			.mockResolvedValueOnce({ status: 200, tokens: { token: 'expired-by-local-clock', refresh_token: 'rotated-refresh' } })
-			.mockResolvedValueOnce({ status: 200, tokens: { token: 'accepted-access', refresh_token: 'new-refresh' } });
+			.mockResolvedValueOnce({ status: 200, tokens: { token: token('expired-by-local-clock'), refresh_token: token('rotated-refresh') } })
+			.mockResolvedValueOnce({ status: 200, tokens: { token: token('accepted-access'), refresh_token: token('new-refresh') } });
 		await getAdminSession(context);
 		await getAdminSession(context);
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 		fetchMock.mockResolvedValueOnce(response(401));
 		await request(context);
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(2);
-		expect(fetchSessionRefresh).toHaveBeenLastCalledWith('https://api.mezon.ai:8088', 'key', 'rotated-refresh', true);
+		expect(fetchSessionRefresh).toHaveBeenLastCalledWith('https://api.mezon.ai:8088', 'key', token('rotated-refresh'), true);
 		expect(fetchMock.mock.calls.map(([, options]) => options.headers.Authorization)).toEqual([
-			'Bearer expired-by-local-clock',
-			'Bearer accepted-access'
+			`Bearer ${token('expired-by-local-clock')}`,
+			`Bearer ${token('accepted-access')}`
 		]);
 	});
 
@@ -163,7 +175,7 @@ describe('callApiAdmin authentication recovery', () => {
 		const { context, state } = makeContext({ ...baseSession, user_id: undefined });
 		fetchMock.mockResolvedValueOnce(response(401));
 		await expect(request(context)).resolves.toEqual({ value: 42 });
-		expect(state.auth.session?.token).toBe('new-access');
+		expect(state.auth.session?.token).toBe(token('new-access'));
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 	});
 
@@ -196,7 +208,7 @@ describe('callApiAdmin authentication recovery', () => {
 
 			await expect(request(context)).resolves.toEqual({ value: 42 });
 			expect(fetchSessionRefresh).toHaveBeenCalledTimes(2);
-			expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer new-access');
+			expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${token('new-access')}`);
 		}
 	);
 
@@ -223,9 +235,9 @@ describe('callApiAdmin authentication recovery', () => {
 	])('uses NX_CHAT_APP_API_SECURE=%s for both refresh and API requests', async (secure, scheme) => {
 		if (secure === undefined) delete process.env.NX_CHAT_APP_API_SECURE;
 		else process.env.NX_CHAT_APP_API_SECURE = secure;
-		const { context } = makeContext({ ...baseSession, token: 'expired-access' });
+		const { context } = makeContext({ ...baseSession, token: token('expired-access') });
 		await request(context);
-		expect(fetchSessionRefresh).toHaveBeenCalledWith(`${scheme}://api.mezon.ai:8088`, 'key', 'valid-refresh', true);
+		expect(fetchSessionRefresh).toHaveBeenCalledWith(`${scheme}://api.mezon.ai:8088`, 'key', token('valid-refresh'), true);
 		expect(fetchMock).toHaveBeenCalledWith(`${scheme}://api.mezon.ai:8088${path}`, expect.anything());
 	});
 
@@ -233,11 +245,13 @@ describe('callApiAdmin authentication recovery', () => {
 		const { context } = makeContext();
 		const refresh = deferred<Awaited<ReturnType<typeof fetchSessionRefresh>>>();
 		jest.mocked(fetchSessionRefresh).mockReturnValueOnce(refresh.promise);
-		fetchMock.mockImplementation(async (_url, options) => response(options.headers.Authorization === 'Bearer unexpired-access' ? 401 : 200));
+		fetchMock.mockImplementation(async (_url, options) =>
+			response(options.headers.Authorization === `Bearer ${token('unexpired-access')}` ? 401 : 200)
+		);
 		const requests = Promise.all([request(context), request(context)]);
 		await jest.advanceTimersByTimeAsync(0);
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
-		refresh.resolve({ status: 200, tokens: { token: 'new-access', refresh_token: 'new-refresh' } });
+		refresh.resolve({ status: 200, tokens: { token: token('new-access'), refresh_token: token('new-refresh') } });
 		await expect(requests).resolves.toEqual([{ value: 42 }, { value: 42 }]);
 		expect(fetchMock).toHaveBeenCalledTimes(4);
 		expect(publishSessionUpdate).toHaveBeenCalledTimes(1);
@@ -253,7 +267,34 @@ describe('callApiAdmin authentication recovery', () => {
 		await expect(lateRequest).resolves.toEqual({ value: 42 });
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 		expect(fetchMock).toHaveBeenCalledTimes(4);
-		expect(fetchMock.mock.calls[3][1].headers.Authorization).toBe('Bearer new-access');
+		expect(fetchMock.mock.calls[3][1].headers.Authorization).toBe(`Bearer ${token('new-access')}`);
+	});
+
+	it('shares recovery across separate stores through the browser lock and persisted tokens', async () => {
+		let queue = Promise.resolve();
+		const lockRequest = jest.fn((_name: string, work: () => Promise<unknown>) => {
+			const pending = queue.then(work);
+			queue = pending.then(
+				() => undefined,
+				() => undefined
+			);
+			return pending;
+		});
+		Object.defineProperty(globalThis, 'navigator', { value: { locks: { request: lockRequest } }, configurable: true });
+		storeSession(baseSession);
+		const first = makeContext();
+		const second = makeContext();
+		fetchMock.mockImplementation(async (_url, options) =>
+			response(options.headers.Authorization === `Bearer ${token('unexpired-access')}` ? 401 : 200)
+		);
+
+		await expect(Promise.all([request(first.context), request(second.context)])).resolves.toEqual([{ value: 42 }, { value: 42 }]);
+
+		expect(lockRequest).toHaveBeenCalledTimes(2);
+		expect(lockRequest).toHaveBeenCalledWith('mezon-session-recovery', expect.any(Function));
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
+		expect(first.state.auth.session?.token).toBe(token('new-access'));
+		expect(second.state.auth.session?.token).toBe(token('new-access'));
 	});
 
 	it('does not replay an old request under a different logged-in account', async () => {
@@ -262,7 +303,7 @@ describe('callApiAdmin authentication recovery', () => {
 		fetchMock.mockReturnValueOnce(late.promise);
 		const result = request(context).catch((error) => error);
 		await jest.advanceTimersByTimeAsync(0);
-		state.auth.session = { ...baseSession, user_id: 'other-user', token: 'other-token' };
+		state.auth.session = { ...baseSession, user_id: 'other-user', token: token('other-token', '1767478432163199778') };
 		late.resolve(response(401));
 		expect(await result).toMatchObject({ message: 'Your session has changed. Please try again.' });
 		expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -276,34 +317,57 @@ describe('callApiAdmin authentication recovery', () => {
 		fetchMock.mockResolvedValueOnce(response(401)).mockReturnValueOnce(late.promise);
 		const result = request(context).catch((error) => error);
 		await jest.advanceTimersByTimeAsync(0);
-		state.auth.session = { ...baseSession, token: 'even-newer-access', refresh_token: 'even-newer-refresh' };
+		state.auth.session = { ...baseSession, token: token('even-newer-access'), refresh_token: token('even-newer-refresh') };
 		late.resolve(response(401));
 		expect(await result).toMatchObject({ name: 'AdminSessionExpiredError' });
-		expect(state.auth.session.token).toBe('even-newer-access');
+		expect(state.auth.session.token).toBe(token('even-newer-access'));
 		expect(dispatch).not.toHaveBeenCalledWith({ type: 'auth/resetSession' });
 	});
 
+	it.each(['refresh', 'account switch'])(
+		'preserves a sibling %s when a late retry returns 401 before Redux receives the storage event',
+		async (change) => {
+			const { context, state, dispatch } = makeContext();
+			const late = deferred<Response>();
+			fetchMock.mockResolvedValueOnce(response(401)).mockReturnValueOnce(late.promise);
+			const result = request(context).catch((error) => error);
+			await jest.advanceTimersByTimeAsync(0);
+			const uid = change === 'refresh' ? '1767478432163199777' : '1767478432163199778';
+			const sibling = { ...baseSession, token: token('sibling-access', uid), refresh_token: token('sibling-refresh', uid) };
+			storeSession(sibling);
+			late.resolve(response(401));
+
+			expect(await result).toMatchObject({ message: 'Your session has changed. Please try again.' });
+			expect(state.auth.session).not.toBeNull();
+			expect(JSON.parse(JSON.parse(storage.get('persist:auth') ?? '{}').session)).toEqual(sibling);
+			expect(dispatch).not.toHaveBeenCalledWith({ type: 'auth/resetSession' });
+		}
+	);
+
 	it('uses fresh tokens from a sibling tab when the refresh token was rotated there', async () => {
 		const { context, state } = makeContext();
-		const rotated = { ...baseSession, token: 'tab-access', refresh_token: 'tab-refresh' };
-		storeSession(rotated);
+		const rotated = { ...baseSession, token: token('tab-access'), refresh_token: token('tab-refresh') };
 		fetchMock.mockResolvedValueOnce(response(401));
-		jest.mocked(fetchSessionRefresh).mockResolvedValueOnce({ status: 401, tokens: null });
+		jest.mocked(fetchSessionRefresh).mockImplementationOnce(async () => {
+			storeSession(rotated);
+			return { status: 401, tokens: null };
+		});
 		const result = request(context);
 		await jest.advanceTimersByTimeAsync(1000);
 		await expect(result).resolves.toEqual({ value: 42 });
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 		expect(state.auth.session).toEqual(rotated);
-		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer tab-access');
+		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${token('tab-access')}`);
 	});
 
 	it('does not restore persisted credentials if the user logs out while waiting to confirm refresh refusal', async () => {
 		const { context, state, dispatch } = makeContext();
-		storeSession({ ...baseSession, token: 'tab-access' });
+		storeSession(baseSession);
 		fetchMock.mockResolvedValueOnce(response(401));
 		jest.mocked(fetchSessionRefresh).mockResolvedValueOnce({ status: 401, tokens: null });
 		const result = request(context).catch((error) => error);
 		await jest.advanceTimersByTimeAsync(0);
+		storeSession({ ...baseSession, token: token('tab-access') });
 		state.auth.session = null;
 		await jest.advanceTimersByTimeAsync(1000);
 		expect(await result).toMatchObject({ message: 'Your session has changed. Please try again.' });

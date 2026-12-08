@@ -6,6 +6,7 @@ import { safeJSONParse } from 'mezon-js';
 import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
 import { selectAllAccount } from '../account/account.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
 import { EErrorType, toastActions } from '../toasts';
@@ -33,6 +34,8 @@ export interface WalletState {
 	isEnabled?: boolean;
 	ownerUserId?: string;
 }
+
+let sendTransactionLock: Promise<void> = Promise.resolve();
 
 function isValidMmnAddress(mmnClient: MmnClient, value: string): boolean {
 	try {
@@ -95,11 +98,15 @@ const hydrateWalletCredentials = createAsyncThunk('wallet/hydrateWalletCredentia
 	};
 });
 
-const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt: string; userId?: string }, thunkAPI) => {
+const fetchZkProofs = createAsyncThunk<
+	{ response: IZkProof; ephemeralKeyPair: IEphemeralKeyPair; userId: string },
+	{ jwt: string; userId?: string },
+	ThunkConfigWithError
+>('wallet/fetchZkProofs', async (req, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.zkClient || !mezon.mmnClient) {
-			return;
+			return thunkAPI.rejectWithValue('ZkClient or MmnClient not initialized', { error: { toast: false } });
 		}
 		const ephemeralKeyPair = await mezon.mmnClient.generateEphemeralKeyPair();
 		const store = thunkAPI.getState() as RootState;
@@ -133,6 +140,9 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 				})
 			);
 		}
+		return thunkAPI.rejectWithValue(error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred'), {
+			error: { toast: false }
+		});
 	}
 });
 
@@ -230,6 +240,13 @@ const sendTransaction = createAsyncThunk(
 			return thunkAPI.rejectWithValue(errMsg);
 		}
 
+		const previousSend = sendTransactionLock;
+		let releaseSendLock: () => void = () => undefined;
+		sendTransactionLock = new Promise<void>((resolve) => {
+			releaseSendLock = resolve;
+		});
+		await previousSend;
+
 		try {
 			const currentNonce = senderAddress
 				? await mezon.mmnClient.getCurrentNonceByAddress(senderAddress, 'pending')
@@ -278,6 +295,8 @@ const sendTransaction = createAsyncThunk(
 			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
 			notifyError(errMsg);
 			return thunkAPI.rejectWithValue(errMsg);
+		} finally {
+			releaseSendLock();
 		}
 	}
 );

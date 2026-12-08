@@ -97,6 +97,7 @@
 		"copyUserId": "ユーザーIDをコピー",
 		"userProPlan": {
 			"enable": "User Proプランを有効にする",
+			"active": "Proプランが有効です。",
 			"confirmTitle": "User Proプランの購入を確認",
 			"confirmMessage": "年間{{price}}トークンでUser Proプランを有効にしますか？",
 			"confirmButton": "購入を確定",

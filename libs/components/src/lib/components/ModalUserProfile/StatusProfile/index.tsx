@@ -10,7 +10,7 @@ import {
 	userClanProfileActions,
 	walletActions
 } from '@mezon/store';
-import { Menu, MezonIcon, MzIcons16, MzIcons20, MzIcons32 } from '@mezon/ui';
+import { Menu, MezonIcon, MzIcons16 } from '@mezon/ui';
 
 import {
 	CURRENCY,
@@ -111,6 +111,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				open
 				onClose={closeUserBenefitModal}
 				availablePlans={['user']}
+				activePlans={{ user: isUserPro }}
 				couponPlans={['user']}
 				onConfirmPlan={handleBuyUserProPlan}
 				onApplyCoupon={handleApplyUserProCoupon}
@@ -134,7 +135,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>
 		),
-		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, t, userProfile?.user?.username]
+		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
 	);
 
 	const handleSendToken = () => {
@@ -314,108 +315,14 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 								backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
 							}
 				}
-				onClick={openUserBenefitModal}
+				onClick={isUserPro ? undefined : openUserBenefitModal}
 				hoverTextColor={false}
 				disabled={isUserPro}
-				children={t('statusProfile.userProPlan.enable')}
+				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
 				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>
-	);
-};
-
-const WalletIcon = () => <MezonIcon icon={MzIcons32.mzWallet} />;
-
-const AddAccountModal = ({
-	handleSetAccount,
-	handleCloseModalAddAccount
-}: {
-	handleCloseModalAddAccount: () => void;
-	handleSetAccount: (email: string, password: string) => void;
-}) => {
-	const { t } = useTranslation('userProfile');
-	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
-
-	const isFormValid = email.trim() !== '' && password.trim() !== '';
-
-	const handleAddAccount = (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!isFormValid) return;
-		handleSetAccount(email, password);
-	};
-
-	return (
-		<div
-			onClick={(e) => {
-				e.stopPropagation();
-			}}
-			className="w-[100dvw] h-[100dvh] bg-theme-setting-primary z-30 flex items-center justify-center bg-opacity-60 fixed top-0"
-		>
-			<form className="space-y-2 bg-theme-surface p-12 rounded-lg w-[400px]">
-				<label htmlFor="email" className="block text-sm font-medium text-theme-primary">
-					{t('statusProfile.addAccountModal.email')}
-					<span className="text-red-500">*</span>
-				</label>
-				<div className="space-y-2">
-					<input
-						value={email}
-						onChange={(e) => setEmail(e.target.value)}
-						id="email"
-						className="w-full px-3 py-2 rounded-md border-theme-primary focus:outline-none focus:ring-2 focus:ring-blue-500 bg-input-secondary text-theme-message"
-						type="email"
-						placeholder={t('statusProfile.addAccountModal.emailPlaceholder')}
-					/>
-				</div>
-				<div className="min-h-[20px]"></div>
-				<div className="space-y-2">
-					<label htmlFor="password" className="block text-sm font-medium text-theme-primary">
-						{t('statusProfile.addAccountModal.password')}
-						<span className="text-red-500">*</span>
-					</label>
-					<div className="relative">
-						<input
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							id="password"
-							type="password"
-							className="w-full px-3 py-2 rounded-md pr-10 text-theme-message bg-input-secondary border-theme-primary
-
-
-
-						focus:outline-none focus:ring-2 focus:ring-blue-500  "
-							autoComplete="off"
-							placeholder={t('statusProfile.addAccountModal.passwordPlaceholder')}
-						/>
-						<button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-primary">
-							<MezonIcon icon={MzIcons20.mzEye} className="text-[var(--mz-icon)]" />
-						</button>
-					</div>
-				</div>
-				<div className="min-h-[20px]"></div>
-				<div className="flex gap-2">
-					<button
-						className="w-full px-4 py-2 font-medium focus:outline-none  cursor-pointer  rounded-lg  text-[16px] leading-[24px] hover:underline text-theme-primary   whitespace-nowrap"
-						onClick={handleCloseModalAddAccount}
-					>
-						{t('statusProfile.addAccountModal.cancel')}
-					</button>
-					<button
-						onClick={handleAddAccount}
-						type="submit"
-						disabled={!isFormValid}
-						className={`
-              w-full rounded-lg px-4 py-2 font-medium leading-[24px] focus:outline-none
-              ${isFormValid ? 'bg-[#5265ec] text-white hover:bg-[#4654c0]' : 'bg-gray-500 text-white'}
-              disabled:opacity-50 disabled:cursor-not-allowed
-            `}
-					>
-						{t('statusProfile.addAccountModal.logIn')}
-					</button>
-				</div>
-			</form>
-		</div>
 	);
 };
 

@@ -8,6 +8,7 @@ import AdminGate from './AdminGate';
 jest.mock(
 	'@mezon/transport',
 	() => ({
+		...jest.requireActual('../../../../../libs/transport/src/lib/sessionRecovery'),
 		fetchSessionRefresh: jest.fn(),
 		isJwtExpired: () => false,
 		isRefreshRefused: (status: number) => [400, 401, 403].includes(status),
@@ -15,7 +16,6 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }), { virtual: true });
 jest.mock('../../../../../libs/store/src/lib/auth/auth.slice', () => ({
 	authActions: {
 		updateSession: (session: ISession) => ({ type: 'auth/updateSession', payload: session }),
@@ -45,9 +45,12 @@ const { act, create } = jest.requireActual<{
 	act: (callback: () => Promise<void>) => Promise<void>;
 	create: (element: ReactElement) => TestRenderer;
 }>('react-test-renderer');
+const token = (version: string, uid = '1767478432163199777') =>
+	`header.${Buffer.from(`{"uid":${uid},"jti":"${version}"}`).toString('base64url')}.signature`;
+
 const session: ISession = {
-	token: 'unexpired-access',
-	refresh_token: 'valid-refresh',
+	token: token('unexpired-access'),
+	refresh_token: token('valid-refresh'),
 	created: true,
 	created_at: 1000,
 	user_id: 'user-1',
@@ -94,7 +97,7 @@ beforeEach(() => {
 	fetchMock.mockReset().mockResolvedValue(response(200));
 	jest.mocked(fetchSessionRefresh)
 		.mockReset()
-		.mockResolvedValue({ status: 200, tokens: { token: 'new-access', refresh_token: 'new-refresh' } });
+		.mockResolvedValue({ status: 200, tokens: { token: token('new-access'), refresh_token: token('new-refresh') } });
 	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
 	process.env.NX_CHAT_APP_API_HOST = 'api.mezon.ai';
 	process.env.NX_CHAT_APP_API_PORT = '443';
@@ -140,7 +143,7 @@ describe('Admin API to AdminGate recovery', () => {
 			await expect(request(store)).resolves.toEqual(['app-1']);
 		});
 		expect(renderer?.root.findAllByType('main')).toHaveLength(1);
-		expect(store.getState().auth.session?.token).toBe('new-access');
+		expect(store.getState().auth.session?.token).toBe(token('new-access'));
 		expect(replaceMock).not.toHaveBeenCalled();
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 	});
