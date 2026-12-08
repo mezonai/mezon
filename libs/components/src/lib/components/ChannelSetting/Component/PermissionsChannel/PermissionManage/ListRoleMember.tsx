@@ -132,7 +132,7 @@ const ListRoleMember = memo((props: ListRoleMemberProps) => {
 			{totalPages > 1 && (
 				<div className="flex items-center justify-center gap-1 pt-2 text-theme-primary">
 					<button className={PAGER_BUTTON_CLASS} disabled={currentPage === 0} onClick={handlePreviousPage}>
-						<MezonIcon icon={MzIcons20.mzChevronRight} className="rotate-180" />
+						<MezonIcon icon={MzIcons20.mzChevronLeft} />
 					</button>
 					<span className="w-[88px] shrink-0 text-center text-sm">{pageLabel}</span>
 					<button className={PAGER_BUTTON_CLASS} disabled={currentPage + 1 >= totalPages} onClick={handleNextPage}>

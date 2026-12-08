@@ -16,7 +16,7 @@ const mockOpenBenefits = jest.fn();
 
 jest.mock('@mezon/core', () => ({ useAuth: () => ({ userProfile: mockUserProfile }), useMemberStatus: () => ({}) }), { virtual: true });
 jest.mock('@mezon/store', () => ({ useAppDispatch: () => jest.fn(), useWallet: () => ({}) }), { virtual: true });
-jest.mock('@mezon/ui', () => ({ Menu: () => null, MezonIcon: () => null, MzIcons16: {} }), { virtual: true });
+jest.mock('@mezon/ui', () => ({ Menu: () => null, MezonIcon: () => null, MzIcons16: {}, MzIcons20: {} }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
 	() => ({ CURRENCY: {}, EUserStatus: { ONLINE: 'online' }, formatBalanceToString: String, generateE2eId: String, useAppLayout: () => ({}) }),

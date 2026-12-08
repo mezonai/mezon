@@ -42,6 +42,18 @@ jest.mock(
 );
 
 jest.mock(
+	'@mezon/ui',
+	() => ({
+		MezonIcon: ({ icon, className }: { icon: { id: string; size: number }; className?: string }) => (
+			<svg data-icon-id={icon.id} data-icon-size={icon.size} className={className} />
+		),
+		MzIcons20: { mzProFill: { id: 'pro-fill', size: 20 } },
+		MzIcons24: { mzProFill: { id: 'pro-fill', size: 24 } }
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
 	'@mezon/utils',
 	() => {
 		const frames = jest.requireActual<Record<string, unknown>>('../../../../../utils/src/lib/utils/avatarFrames');
@@ -90,20 +102,20 @@ describe('ProNameBadge', () => {
 		renderer.unmount();
 	});
 
-	it('renders compact PRO pill for Pro users by default', () => {
+	it('renders compact themed mzProFill badge for Pro users by default', () => {
 		const renderer = create(<ProNameBadge userId="pro-user" />);
 		const spans = renderer.root.findAllByType('span');
 		const pill = spans.find((span) => span.props['aria-label'] === 'badges.mezonPro');
 		expect(pill).toBeDefined();
-		expect(String(pill?.props.className)).toContain('h-[14px]');
 		expect(pill?.props.style).toEqual(
 			expect.objectContaining({
-				backgroundColor: '#6d28d9',
-				backgroundImage: 'linear-gradient(135deg, #6d28d9, #be185d)',
-				color: '#ffffff'
+				color: 'var(--mz-accent-ink, var(--mz-accent, #be185d))'
 			})
 		);
-		expect(pill?.children).toEqual(['PRO']);
+		const icon = renderer.root.findAllByType('svg')[0];
+		expect(icon).toBeDefined();
+		expect(icon?.props['data-icon-id']).toBe('pro-fill');
+		expect(icon?.props['data-icon-size']).toBe(20);
 		renderer.unmount();
 	});
 

@@ -39,14 +39,14 @@ const Integrations = ({ isClanSetting }: IIntegrationsProps) => {
 				</div>
 				{isOpenClanWebhooks ? (
 					<div className="flex items-center gap-1 max-sm:gap-0.5">
-						<MezonIcon icon={MzIcons20.mzChevronDown} className="-rotate-90 max-sm:hidden text-[var(--mz-icon)]" />
-						<MezonIcon icon={MzIcons16.mzChevronDown} className="-rotate-90 hidden max-sm:inline text-[var(--mz-icon)]" />
+						<MezonIcon icon={MzIcons20.mzChevronRight} className="max-sm:hidden text-[var(--mz-icon)]" />
+						<MezonIcon icon={MzIcons16.mzChevronRight} className="hidden max-sm:inline text-[var(--mz-icon)]" />
 						<span className="max-sm:text-base">{t('clanWebhooks')}</span>
 					</div>
 				) : isOpenWebhooks ? (
 					<div className="flex items-center gap-1 max-sm:gap-0.5">
-						<MezonIcon icon={MzIcons20.mzChevronDown} className="-rotate-90 max-sm:hidden text-[var(--mz-icon)]" />
-						<MezonIcon icon={MzIcons16.mzChevronDown} className="-rotate-90 hidden max-sm:inline text-[var(--mz-icon)]" />
+						<MezonIcon icon={MzIcons20.mzChevronRight} className="max-sm:hidden text-[var(--mz-icon)]" />
+						<MezonIcon icon={MzIcons16.mzChevronRight} className="hidden max-sm:inline text-[var(--mz-icon)]" />
 						<span className="max-sm:text-base">{t('webhooks')}</span>
 					</div>
 				) : (

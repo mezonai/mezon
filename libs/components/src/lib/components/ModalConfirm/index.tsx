@@ -1,5 +1,5 @@
 import { useEscapeKeyClose } from '@mezon/core';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
@@ -108,7 +108,7 @@ const ModalConfirm = ({
 						<div className="pointer-events-none absolute -top-28 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/20 blur-3xl" />
 						<div className="relative px-6 pb-6 pt-7 sm:px-7 sm:pb-7">
 							<div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-fuchsia-300/30 bg-gradient-to-br from-fuchsia-500/25 to-indigo-500/20 text-fuchsia-200 shadow-[0_8px_28px_rgba(192,38,211,.2)]">
-								<MezonIcon icon={MzIcons20.mzSparkles} className="!h-6 !w-6" />
+								<MezonIcon icon={MzIcons24.mzSparkles} />
 							</div>
 							<h2 className="break-words text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl">
 								{defaultTitle} {customModalName ? customModalName : modalName}

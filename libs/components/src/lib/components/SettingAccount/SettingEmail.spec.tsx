@@ -56,6 +56,7 @@ jest.mock(
 		return {
 			Input,
 			MezonIcon: () => null,
+			MzIcons20: {},
 			MzIcons24: {},
 			PasswordInput: Input,
 			Button: (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} />,

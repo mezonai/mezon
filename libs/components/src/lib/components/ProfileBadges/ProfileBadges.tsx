@@ -1,9 +1,9 @@
+import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
 import Tooltip from 'rc-tooltip';
 import type { CSSProperties } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProPalette, ProfileBadgeItem } from './proPalette';
-import { hexToRgba } from './proPalette';
 import { useProPalette } from './useProPalette';
 import { useIsProUser } from './useUserDecor';
 
@@ -30,20 +30,20 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 		setIsHovered(false);
 	}, []);
 
+	const themeColor = `var(--mz-accent-ink, var(--mz-accent, ${palette.accent}))`;
+
 	const tileStyle = useMemo<CSSProperties>(() => {
 		const base: CSSProperties = {
-			backgroundColor: palette.start,
-			backgroundImage: `linear-gradient(135deg, ${palette.start}, ${palette.end})`,
-			color: '#ffffff'
+			color: themeColor
 		};
 		if (isHovered) {
 			return {
 				...base,
-				boxShadow: `0 0 10px ${hexToRgba(palette.accent, 0.5)}`
+				filter: `drop-shadow(0 0 6px color-mix(in srgb, ${themeColor} 55%, transparent))`
 			};
 		}
 		return base;
-	}, [isHovered, palette.accent, palette.end, palette.start]);
+	}, [isHovered, themeColor]);
 
 	const overlay = useMemo(
 		() => (
@@ -56,10 +56,7 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 
 	const tooltipTrigger = focusable ? TOOLTIP_TRIGGER : HOVER_ONLY_TOOLTIP_TRIGGER;
 	const tabIndex = focusable ? 0 : undefined;
-	const sizeClassName = compact
-		? 'h-[14px] px-[4px] rounded-[4px] text-[9px] tracking-[0.4px]'
-		: 'h-[18px] px-[6px] rounded-[5px] text-[10px] tracking-[0.5px]';
-	const tileClassName = `inline-flex items-center justify-center font-bold leading-none select-none shrink-0 transition-all duration-150 ${sizeClassName} ${cursorClassName}`;
+	const tileClassName = `inline-flex items-center justify-center leading-none select-none shrink-0 transition-all duration-150 ${cursorClassName}`;
 
 	return (
 		<Tooltip placement="top" trigger={tooltipTrigger} overlay={overlay} overlayInnerStyle={OVERLAY_INNER_STYLE} destroyTooltipOnHide>
@@ -71,7 +68,7 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 				aria-label={label}
 				tabIndex={tabIndex}
 			>
-				PRO
+				<MezonIcon icon={compact ? MzIcons20.mzProFill : MzIcons24.mzProFill} className="block" />
 			</span>
 		</Tooltip>
 	);

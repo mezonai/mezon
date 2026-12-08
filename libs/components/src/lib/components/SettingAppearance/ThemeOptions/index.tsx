@@ -106,7 +106,7 @@ const ThemeOptions = ({ onSelectStandardTheme, activeThemeOverride }: ThemeOptio
 						color: 'var(--mz-danger, #fa6863)'
 					}}
 				>
-					<MezonIcon icon={MzIcons16.mzChannelWarning} />
+					<MezonIcon icon={MzIcons16.mzWarning} />
 					<span>{error}</span>
 				</div>
 			)}
