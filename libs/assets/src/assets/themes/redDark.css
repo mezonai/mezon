@@ -118,4 +118,10 @@
 	--mz-mention-bg-hover: rgba(243, 85, 255, 0.26);
 	--mz-everyone-bg: rgba(88, 205, 120, 0.16);
 	--mz-everyone-bg-hover: rgba(88, 205, 120, 0.26);
+	--mz-accent-ink: #a678e3;
+	--mz-on-danger: #131118;
+	--mz-orbit-pill-bg: #f355ff;
+	--mz-on-orbit: #131118;
+	--mz-orbit-on-rail: #f355ff;
+	--mz-focus-w: 2px;
 }

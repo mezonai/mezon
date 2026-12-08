@@ -409,7 +409,7 @@ input.bg-theme-input-primary::placeholder {
 .btn-primary,
 button.btn-primary {
 	background: var(--button-theme-primary);
-	color: white;
+	color: var(--mz-on-accent, white);
 }
 .btn-primary-hover:hover {
 	background: var(--bg-button-primary-hover);
@@ -429,4 +429,45 @@ button.btn-primary {
 }
 .bg-theme-sound-unselect {
 	background: var(--bg-theme-sound-unselect);
+}
+
+.mz-booting *,
+.mz-booting *::before,
+.mz-booting *::after {
+	transition: none !important;
+	animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+	}
+}
+
+:root {
+	--mz-focus-w: 2px;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+	outline: var(--mz-focus-w, 2px) solid var(--mz-orbit, #f355ff);
+	outline-offset: 2px;
+}
+
+.mz-orbit-active-ring {
+	position: relative;
+}
+
+.mz-orbit-active-ring::before {
+	content: '';
+	position: absolute;
+	inset: -3.5px;
+	border-radius: 50%;
+	border: 2.5px solid transparent;
+	border-left-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
+	border-top-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
+	transform: rotate(-35deg);
+	pointer-events: none;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AVAILABLE_THEMES, ThemeConfig, ThemeManager } from '../lib/ThemeManager';
+import type { ThemeConfig } from '../lib/ThemeManager';
+import { AVAILABLE_THEMES, ThemeManager } from '../lib/ThemeManager';
 
 export interface UseThemeReturn {
 	currentTheme: string;
@@ -10,8 +11,14 @@ export interface UseThemeReturn {
 
 export const useTheme = (): UseThemeReturn => {
 	const [currentTheme, setCurrentTheme] = useState<string>(() => ThemeManager.getCurrentTheme());
-	const [isLoading, setIsLoading] = useState<boolean>(false);
+	const [isLoading] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		return ThemeManager.subscribe(() => {
+			setCurrentTheme(ThemeManager.getCurrentTheme());
+		});
+	}, []);
 
 	useEffect(() => {
 		if (error) {
@@ -21,6 +28,7 @@ export const useTheme = (): UseThemeReturn => {
 
 			return () => clearTimeout(timer);
 		}
+		return undefined;
 	}, [error]);
 
 	return {

@@ -41,9 +41,9 @@
 /* You can add global styles to this file, and also import other style files */
 :root {
 	--white-500: #ffffff;
-	--divider-color: #ff0000;
-	--status-danger: #ff0000;
-	--background-modifier-accent: #ff0000;
+	--divider-color: var(--mz-orbit, #f355ff);
+	--status-danger: var(--mz-danger, #fa6863);
+	--background-modifier-accent: var(--mz-orbit, #f355ff);
 	--bg-overlay-chat: #141415;
 	--background-primary: var(--white-500);
 }
@@ -166,7 +166,7 @@ body {
 .divider_b9338f {
 	z-index: 1;
 	height: 0;
-	border-top: thin solid var(--background-modifier-accent);
+	border-top: thin solid var(--mz-orbit, var(--background-modifier-accent));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -174,7 +174,7 @@ body {
 	flex: 0 0 auto;
 	pointer-events: none;
 	box-sizing: border-box;
-	--divider-color: var(--status-danger);
+	--divider-color: var(--mz-orbit-pill-bg, var(--mz-orbit, #f355ff));
 }
 
 .hasContent_fea365 {
@@ -232,7 +232,7 @@ body {
 	padding: 0 4px 0 1px;
 	border-radius: 0 4px 4px 0;
 	text-transform: uppercase;
-	color: var(--white-500);
+	color: var(--mz-on-orbit, var(--white-500));
 	box-sizing: border-box;
 	border-left: none;
 }

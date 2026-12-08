@@ -210,7 +210,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 			onContextMenu={handleMouseClick}
 			id={channel.id}
 			role="button"
-			className={`relative group z-10   ${showWhiteDot ? 'before:bg-[var(--text-secondary)] :content-[""] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute  before:top-3' : ''}`}
+			className={`relative group z-10   ${showWhiteDot ? 'before:bg-[var(--mz-orbit,#f355ff)] before:content-[""] before:w-1.5 before:h-1.5 before:rounded-full before:absolute before:left-[1px] before:top-1/2 before:-translate-y-1/2' : ''}`}
 		>
 			{
 				<Link
@@ -356,7 +356,15 @@ const ChannelBadge = memo(({ channelId, buzzState, inline = false }: { channelId
 		>
 			{buzzState ? <BuzzBadge mode={ChannelStreamMode.STREAM_MODE_CHANNEL} /> : null}
 			{badgeChannel ? (
-				<div className=" ml-auto w-4 h-4  bg-red-600 flex justify-center items-center rounded-full text-xs">{countNumberNotification}</div>
+				<div
+					className="ml-auto min-w-[16px] h-4 px-1 font-bold flex justify-center items-center rounded-full text-[11px]"
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
+				>
+					{countNumberNotification}
+				</div>
 			) : null}
 		</div>
 	);

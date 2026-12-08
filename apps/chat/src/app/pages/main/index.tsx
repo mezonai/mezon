@@ -59,6 +59,7 @@ import {
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { PLATFORM_ENV, Platform, TIME_OF_SHOWING_FIRST_POPUP, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
@@ -150,16 +151,9 @@ function MyApp() {
 
 	const appearanceTheme = useSelector(selectTheme);
 	useEffect(() => {
-		switch (appearanceTheme) {
-			case 'dark':
-				document.documentElement.classList.add('dark');
-				break;
-			case 'light':
-				document.documentElement.classList.remove('dark');
-				break;
-			default:
-				break;
-		}
+		if (!appearanceTheme || ThemeManager.isPreviewActive()) return;
+		const isLight = ThemeManager.getAppearanceType(appearanceTheme) === 'light';
+		document.documentElement.classList.toggle('dark', !isLight);
 	}, [appearanceTheme]);
 
 	const { setOpenOptionMessageState } = useReference();

@@ -1,6 +1,7 @@
 import { selectAllRolesClan } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { DEFAULT_ROLE_COLOR } from '@mezon/utils';
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 
 type ColorRoleContextType = {
@@ -20,6 +21,12 @@ export const useColorRole = () => {
 
 export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 	const rolesClan = useSelector(selectAllRolesClan);
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+
+	const adaptedDefaultColor = useMemo(
+		() => adaptRoleColor(DEFAULT_ROLE_COLOR, surface.chatHex, surface.targetContrast),
+		[surface.chatHex, surface.targetContrast]
+	);
 
 	const userColorMap = useMemo(() => {
 		const map = new Map<string, { color: string; icon: string; max_level_permission: number }>();
@@ -27,7 +34,8 @@ export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 		rolesClan.forEach((role) => {
 			if (!role?.id) return;
 			const roleLevel = role.max_level_permission ?? 0;
-			const roleColor = role.color || DEFAULT_ROLE_COLOR;
+			const rawColor = role.color || DEFAULT_ROLE_COLOR;
+			const roleColor = adaptRoleColor(rawColor, surface.chatHex, surface.targetContrast);
 			const roleIcon = role?.role_icon || '';
 
 			role?.role_user_list?.role_users?.forEach((user) => {
@@ -50,14 +58,14 @@ export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 		});
 
 		return map;
-	}, [rolesClan]);
+	}, [rolesClan, surface.chatHex, surface.targetContrast]);
 
 	const contextValue = useMemo(
 		() => ({
-			getUserHighestRoleColor: (userId: string) => userColorMap.get(userId)?.color || DEFAULT_ROLE_COLOR,
+			getUserHighestRoleColor: (userId: string) => userColorMap.get(userId)?.color || adaptedDefaultColor,
 			getUserHighestRoleIcon: (userId: string) => userColorMap.get(userId)?.icon || ''
 		}),
-		[userColorMap]
+		[userColorMap, adaptedDefaultColor]
 	);
 
 	return <ColorRoleContext.Provider value={contextValue}>{children}</ColorRoleContext.Provider>;

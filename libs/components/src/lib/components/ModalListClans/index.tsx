@@ -83,7 +83,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 	const frameId = clanFrameId(option?.pro_plan, option?.frame);
 
 	const iconContent = (
-		<NavLinkComponent active={active}>
+		<NavLinkComponent active={active} hasFrame={Boolean(frameId)}>
 			{option?.logo ? (
 				<Image
 					draggable="false"
@@ -124,16 +124,20 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			</button>
 			{badgeCountClan > 0 ? (
 				<div
-					className={`flex items-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] outline outline-[1px] outline-white  ${
+					className={`flex items-center justify-center text-[11px] font-bold rounded-full absolute bottom-[-1px] right-[-2px] border-2 border-[var(--mz-rail,var(--bg-primary))] ${
 						badgeCountClan >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 					}`}
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
 					data-e2e={generateE2eId('clan_page.badge')}
 				>
 					{badgeCountClan >= 100 ? '99+' : badgeCountClan}
 				</div>
 			) : null}
 			{hasUnreadMessage && badgeCountClan === 0 && !active ? (
-				<div className="before:content-[''] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute before:top-3 before:left-[-14px] before:bg-[var(--bg-unread-message)] "></div>
+				<div className="before:content-[''] before:w-2 before:h-2 before:rounded-full before:absolute before:top-4 before:left-[-12px] before:bg-[var(--mz-orbit-on-rail,var(--mz-orbit,#f355ff))]"></div>
 			) : null}
 		</div>
 	);

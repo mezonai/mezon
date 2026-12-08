@@ -88,6 +88,7 @@ const plans: Plan[] = [
 			{ title: 'plans.user.features.soundEffects.title', description: 'plans.user.features.soundEffects.description' },
 			{ title: 'plans.user.features.storage.title', description: 'plans.user.features.storage.description' },
 			{ title: 'plans.user.features.badge.title', description: 'plans.user.features.badge.description' },
+			{ title: 'plans.user.features.themeStudio.title', description: 'plans.user.features.themeStudio.description' },
 			{ title: 'plans.user.features.bandwidth.title', description: 'plans.user.features.bandwidth.description' }
 		]
 	},

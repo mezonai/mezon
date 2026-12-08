@@ -1,5 +1,6 @@
 import { getShowName, useColorsRoleById } from '@mezon/core';
 import { selectMemberClanByUserId, useAppSelector } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import {
@@ -10,6 +11,7 @@ import {
 	generateE2eId
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
@@ -58,6 +60,8 @@ const BaseMessageHead = ({
 
 	const priorityName = message.display_name ? message.display_name : message.username;
 	const isAnonymous = message.sender_id === process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const fallbackAuthorColor = adaptRoleColor(DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR, surface.chatHex, surface.targetContrast);
 
 	return (
 		<>
@@ -69,8 +73,8 @@ const BaseMessageHead = ({
 					letterSpacing: '-0.01rem',
 					color:
 						mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
-							? (userRolesClan?.highestPermissionRoleColor ?? DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR)
-							: DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR
+							? (userRolesClan?.highestPermissionRoleColor ?? fallbackAuthorColor)
+							: fallbackAuthorColor
 				}}
 				data-e2e={generateE2eId('base_profile.display_name')}
 			>
