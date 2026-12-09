@@ -11,6 +11,8 @@
 	"createThread": "スレッドを作成",
 	"copyText": "テキストをコピー",
 	"copyTextSelected": "選択したテキストをコピー",
+	"translateMessage": "メッセージを翻訳",
+	"hideTranslation": "翻訳を非表示",
 	"quickMenus": "クイックメニュー",
 	"addToInbox": "受信トレイに追加",
 	"markUnread": "未読にする",

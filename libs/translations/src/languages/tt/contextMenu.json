@@ -11,6 +11,8 @@
 	"createThread": "Ботаклама булдыру",
 	"copyText": "Текстны күчерү",
 	"copyTextSelected": "Сайланган текстны күчерү",
+	"translateMessage": "Хәбәрне тәрҗемә итү",
+	"hideTranslation": "Тәрҗемәне яшерү",
 	"quickMenus": "Тиз меню",
 	"addToInbox": "Керү почтасына өстәү",
 	"markUnread": "Укылмаган дип билгеләү",
