@@ -3247,6 +3247,11 @@ export function orderMessageByIDAscending(a: MessagesEntity, b: MessagesEntity) 
 		return 1;
 	}
 
+	if ((a.code === TypeMessage.Ephemeral || b.code === TypeMessage.Ephemeral) && a.create_time_seconds && b.create_time_seconds) {
+		const timeDiff = +a.create_time_seconds - +b.create_time_seconds;
+		if (timeDiff) return timeDiff;
+	}
+
 	const aid = BigInt(a.id);
 	const bid = BigInt(b.id);
 

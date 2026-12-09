@@ -182,6 +182,21 @@ it('recognizes complete topic history on a fresh store without a local creation 
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
 });
 
+it('orders an ephemeral row by its time among channel messages, whatever its id', () => {
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), ephemeral, serverReply(3), serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.newMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(3), serverMessageId(4)]);
+});
+
 it.each([[150, 149, 101], [150]])('keeps older topic history available for sequence windows %s', async (...sequences) => {
 	const { store, client } = setup();
 	client.listChannelMessages.mockResolvedValue({ messages: sequences.map(serverReply), last_sent_message: { id: serverMessageId(150) } });
