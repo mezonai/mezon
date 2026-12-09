@@ -111,6 +111,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				open
 				onClose={closeUserBenefitModal}
 				availablePlans={['user']}
+				activePlans={{ user: isUserPro }}
 				couponPlans={['user']}
 				onConfirmPlan={handleBuyUserProPlan}
 				onApplyCoupon={handleApplyUserProCoupon}
@@ -134,7 +135,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>
 		),
-		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, t, userProfile?.user?.username]
+		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
 	);
 
 	const handleSendToken = () => {
@@ -314,10 +315,10 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 								backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
 							}
 				}
-				onClick={openUserBenefitModal}
+				onClick={isUserPro ? undefined : openUserBenefitModal}
 				hoverTextColor={false}
 				disabled={isUserPro}
-				children={t('statusProfile.userProPlan.enable')}
+				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
 				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}

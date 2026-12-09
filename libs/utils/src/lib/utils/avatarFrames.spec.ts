@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import {
 	CLAN_FRAMES,
 	USER_FRAME_AUTO,
@@ -13,19 +11,29 @@ import {
 } from './avatarFrames';
 
 const ALL_GROUP_FRAMES = USER_FRAME_GROUPS.flatMap((group) => group.frames);
-const BASIC_IDS = USER_FRAME_GROUPS[0].frames.map((frame) => frame.id);
+const BASIC_IDS = USER_FRAME_GROUPS[7].frames.map((frame) => frame.id);
 
 describe('avatarFrames', () => {
-	it('organizes 54 unique kept user frames across basic, tet, xmas, legend, and it groups', () => {
-		expect(USER_FRAME_GROUPS.map((group) => group.key)).toEqual(['basic', 'tet', 'xmas', 'legend', 'it']);
-		expect(USER_FRAME_GROUPS.map((group) => group.frames.length)).toEqual([18, 16, 4, 12, 4]);
-		expect(ALL_GROUP_FRAMES).toHaveLength(54);
-		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.id)).size).toBe(54);
-		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.value)).size).toBe(54);
+	it('organizes 119 unique user frames across 9 groups in manifest order', () => {
+		expect(USER_FRAME_GROUPS.map((group) => group.key)).toEqual([
+			'cosmos',
+			'tet',
+			'xmas',
+			'avengers_doomsday',
+			'birthday',
+			'zodiac',
+			'legend',
+			'basic',
+			'it'
+		]);
+		expect(USER_FRAME_GROUPS.map((group) => group.frames.length)).toEqual([22, 23, 12, 8, 8, 12, 12, 18, 4]);
+		expect(ALL_GROUP_FRAMES).toHaveLength(119);
+		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.id)).size).toBe(119);
+		expect(new Set(ALL_GROUP_FRAMES.map((frame) => frame.value)).size).toBe(119);
 	});
 
 	it('locks the exact 18 basic frames and values 1..18', () => {
-		expect(USER_FRAME_GROUPS[0].frames).toEqual([
+		expect(USER_FRAME_GROUPS[7].frames).toEqual([
 			{ value: 1, id: 'edu_1' },
 			{ value: 2, id: 'edu_2' },
 			{ value: 3, id: 'fest_1' },
@@ -47,8 +55,76 @@ describe('avatarFrames', () => {
 		]);
 	});
 
+	it('locks the exact cosmos, avengers_doomsday, birthday, and zodiac frame groups and server values', () => {
+		expect(USER_FRAME_GROUPS[0].frames).toEqual([
+			{ value: 83, id: 'cosmos_twilight_amethyst' },
+			{ value: 84, id: 'cosmos_twilight' },
+			{ value: 85, id: 'cosmos_twilight_blue' },
+			{ value: 86, id: 'cosmos_twilight_dusk' },
+			{ value: 87, id: 'cosmos_twilight_fuchsia' },
+			{ value: 88, id: 'cosmos_constellations' },
+			{ value: 89, id: 'cosmos_constellations_amethyst' },
+			{ value: 90, id: 'cosmos_constellations_beryl' },
+			{ value: 91, id: 'cosmos_constellations_fuchsia' },
+			{ value: 92, id: 'cosmos_nova_surge' },
+			{ value: 93, id: 'cosmos_moon_blood' },
+			{ value: 94, id: 'cosmos_moon_dusk' },
+			{ value: 95, id: 'cosmos_moon_amethyst' },
+			{ value: 96, id: 'cosmos_moon_blue' },
+			{ value: 97, id: 'cosmos_planetary_amethyst' },
+			{ value: 98, id: 'cosmos_planetary_strawberry' },
+			{ value: 99, id: 'cosmos_planetary_blueberry' },
+			{ value: 100, id: 'cosmos_comets_blue' },
+			{ value: 101, id: 'cosmos_comets_amethyst' },
+			{ value: 102, id: 'cosmos_comets_rose' },
+			{ value: 103, id: 'cosmos_comets_dusk' },
+			{ value: 104, id: 'cosmos_solar_flare' }
+		]);
+		expect(USER_FRAME_GROUPS[3].frames).toEqual([
+			{ value: 120, id: 'doom_ironman' },
+			{ value: 121, id: 'doom_thor' },
+			{ value: 122, id: 'doom_portal' },
+			{ value: 123, id: 'doom_shield' },
+			{ value: 124, id: 'doom_spiderweb' },
+			{ value: 125, id: 'doom_symbiote' },
+			{ value: 126, id: 'doom_torch_nova' },
+			{ value: 127, id: 'doom_mask' }
+		]);
+		expect(USER_FRAME_GROUPS[4].frames).toEqual([
+			{ value: 128, id: 'bday_gift_ribbon' },
+			{ value: 129, id: 'bday_showtime' },
+			{ value: 130, id: 'bday_magic_wand' },
+			{ value: 131, id: 'bday_sparklers' },
+			{ value: 132, id: 'bday_cake' },
+			{ value: 133, id: 'bday_confetti' },
+			{ value: 134, id: 'bday_balloons' },
+			{ value: 135, id: 'bday_crown' }
+		]);
+		expect(USER_FRAME_GROUPS[5].frames).toEqual([
+			{ value: 136, id: 'zodiac_ty' },
+			{ value: 137, id: 'zodiac_suu' },
+			{ value: 138, id: 'zodiac_dan' },
+			{ value: 139, id: 'zodiac_mao' },
+			{ value: 140, id: 'zodiac_thin' },
+			{ value: 141, id: 'zodiac_ti' },
+			{ value: 142, id: 'zodiac_ngo' },
+			{ value: 143, id: 'zodiac_mui' },
+			{ value: 144, id: 'zodiac_than' },
+			{ value: 145, id: 'zodiac_dau' },
+			{ value: 146, id: 'zodiac_tuat' },
+			{ value: 147, id: 'zodiac_hoi' }
+		]);
+	});
+
 	it('locks the exact tet and xmas frame groups and server values', () => {
 		expect(USER_FRAME_GROUPS[1].frames).toEqual([
+			{ value: 105, id: 'tet27_quat_do' },
+			{ value: 106, id: 'tet27_ca_chep' },
+			{ value: 107, id: 'tet27_kim_duong' },
+			{ value: 108, id: 'tet27_hoa_mai' },
+			{ value: 109, id: 'tet27_hoa_dao' },
+			{ value: 110, id: 'tet27_li_xi' },
+			{ value: 111, id: 'tet27_phao_hoa' },
 			{ value: 47, id: 'tet_1' },
 			{ value: 48, id: 'tet_2' },
 			{ value: 49, id: 'tet_3' },
@@ -67,6 +143,14 @@ describe('avatarFrames', () => {
 			{ value: 74, id: 'lx_4' }
 		]);
 		expect(USER_FRAME_GROUPS[2].frames).toEqual([
+			{ value: 112, id: 'xmas_polar_bear' },
+			{ value: 113, id: 'xmas_string_lights' },
+			{ value: 114, id: 'xmas_pine_ribbon' },
+			{ value: 115, id: 'xmas_santa_sleigh' },
+			{ value: 116, id: 'xmas_wreath' },
+			{ value: 117, id: 'xmas_snowglobe' },
+			{ value: 118, id: 'xmas_aurora' },
+			{ value: 119, id: 'xmas_antlers' },
 			{ value: 43, id: 'xmas_1' },
 			{ value: 44, id: 'xmas_2' },
 			{ value: 45, id: 'xmas_3' },
@@ -75,7 +159,7 @@ describe('avatarFrames', () => {
 	});
 
 	it('locks the exact legend and it frame groups to their original server values', () => {
-		expect(USER_FRAME_GROUPS[3].frames).toEqual([
+		expect(USER_FRAME_GROUPS[6].frames).toEqual([
 			{ value: 23, id: 'element_1' },
 			{ value: 24, id: 'element_2' },
 			{ value: 25, id: 'element_3' },
@@ -89,20 +173,12 @@ describe('avatarFrames', () => {
 			{ value: 77, id: 'bv_3' },
 			{ value: 78, id: 'bv_4' }
 		]);
-		expect(USER_FRAME_GROUPS[4].frames).toEqual([
+		expect(USER_FRAME_GROUPS[8].frames).toEqual([
 			{ value: 79, id: 'it_hk' },
 			{ value: 80, id: 'it_dev' },
 			{ value: 81, id: 'it_qa' },
 			{ value: 82, id: 'it_ds' }
 		]);
-	});
-
-	it('has png and webp assets on disk for every kept user frame id', () => {
-		const assetsDir = path.resolve(__dirname, '../../../../assets/src/assets/images/avatar-frames');
-		for (const frame of ALL_GROUP_FRAMES) {
-			expect(fs.existsSync(path.join(assetsDir, `${frame.id}.png`))).toBe(true);
-			expect(fs.existsSync(path.join(assetsDir, `${frame.id}.webp`))).toBe(true);
-		}
 	});
 
 	it.each([
@@ -119,17 +195,21 @@ describe('avatarFrames', () => {
 		expect(frameId).toBe(expectedId);
 	});
 
-	it('builds static and animated frame urls', () => {
-		expect(avatarFrameUrl('edu_2', false)).toBe('/assets/images/avatar-frames/edu_2.png');
-		expect(avatarFrameUrl('edu_2', true)).toBe('/assets/images/avatar-frames/edu_2.webp');
+	it('builds static and animated frame cdn urls across groups and clan_vip', () => {
+		expect(avatarFrameUrl('edu_2', false)).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_2.png');
+		expect(avatarFrameUrl('edu_2', true)).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_2.webp');
+		expect(avatarFrameUrl('cosmos_twilight_amethyst', false)).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_twilight_amethyst.png');
+		expect(avatarFrameUrl('cosmos_twilight_amethyst', true)).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_twilight_amethyst.webp');
+		expect(avatarFrameUrl('clan_doomsday_crest', false)).toBe('https://cdn.komu.vn/avatar-decorator/clan_vip/clan_doomsday_crest.png');
+		expect(avatarFrameUrl('clan_1', true)).toBe('https://cdn.komu.vn/avatar-decorator/clan_vip/clan_1.webp');
 	});
 
-	it('serves frame urls under the /chat base in a production build', () => {
+	it('serves the same cdn frame urls in a production build', () => {
 		const previous = process.env.NODE_ENV;
 		process.env.NODE_ENV = 'production';
 		try {
-			expect(avatarFrameUrl('edu_2', false)).toBe('/chat/assets/images/avatar-frames/edu_2.png');
-			expect(avatarFrameUrl('edu_2', true)).toBe('/chat/assets/images/avatar-frames/edu_2.webp');
+			expect(avatarFrameUrl('edu_2', false)).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_2.png');
+			expect(avatarFrameUrl('edu_2', true)).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_2.webp');
 		} finally {
 			process.env.NODE_ENV = previous;
 		}
@@ -140,7 +220,9 @@ describe('avatarFrames', () => {
 		[true, 0, undefined],
 		[true, 1, 'edu_1'],
 		[true, 18, 'food_2'],
-		[true, 25, undefined],
+		[true, 25, 'clan_doomsday_crest'],
+		[true, 30, 'clan_bday_crest'],
+		[true, 31, undefined],
 		[true, -1, undefined],
 		[true, undefined, undefined]
 	])('clanFrameId(%s, %s) returns %s', (proPlan, frame, expected) => {
@@ -166,8 +248,16 @@ describe('avatarFrames', () => {
 		[true, 0, '1775731111020111872', 'mascot_2'],
 		[true, undefined, '1775731111020111872', 'mascot_2'],
 		[true, Number.NaN, '1775731111020111872', 'mascot_2'],
-		[true, 99, '1775731111020111872', 'mascot_2'],
-		[true, 83, '1775731111020111872', 'mascot_2'],
+		[true, 99, '1775731111020111872', 'cosmos_planetary_blueberry'],
+		[true, 83, '1775731111020111872', 'cosmos_twilight_amethyst'],
+		[true, 105, '1775731111020111872', 'tet27_quat_do'],
+		[true, 112, '1775731111020111872', 'xmas_polar_bear'],
+		[true, 120, '1775731111020111872', 'doom_ironman'],
+		[true, 128, '1775731111020111872', 'bday_gift_ribbon'],
+		[true, 136, '1775731111020111872', 'zodiac_ty'],
+		[true, 147, '1775731111020111872', 'zodiac_hoi'],
+		[true, 148, '1775731111020111872', 'mascot_2'],
+		[true, 999, '1775731111020111872', 'mascot_2'],
 		[true, 1.5, '1775731111020111872', 'mascot_2'],
 		[true, -1.5, '1775731111020111872', 'mascot_2'],
 		[true, 1, '1775731111020111872', 'edu_1'],
@@ -222,8 +312,11 @@ describe('avatarFrames', () => {
 		[59, false],
 		[69, false],
 		[76, false],
-		[83, false],
-		[99, false],
+		[83, true],
+		[99, true],
+		[147, true],
+		[148, false],
+		[999, false],
 		[1.5, false],
 		[Number.NaN, false],
 		[undefined, false]
@@ -231,10 +324,24 @@ describe('avatarFrames', () => {
 		expect(isSupportedUserFrameValue(frame)).toBe(expected);
 	});
 
-	it('has 24 unique clan frame ids starting with the 18 original frames followed by clan_1..clan_6', () => {
-		expect(CLAN_FRAMES).toHaveLength(24);
-		expect(new Set(CLAN_FRAMES).size).toBe(24);
-		expect(CLAN_FRAMES).toEqual([...BASIC_IDS, 'clan_1', 'clan_2', 'clan_3', 'clan_4', 'clan_5', 'clan_6']);
+	it('has 30 unique clan frame ids starting with the 18 original frames followed by clan_1..clan_6 and 6 clan_vip frames', () => {
+		expect(CLAN_FRAMES).toHaveLength(30);
+		expect(new Set(CLAN_FRAMES).size).toBe(30);
+		expect(CLAN_FRAMES).toEqual([
+			...BASIC_IDS,
+			'clan_1',
+			'clan_2',
+			'clan_3',
+			'clan_4',
+			'clan_5',
+			'clan_6',
+			'clan_doomsday_crest',
+			'clan_multiverse_core',
+			'clan_tet27_crest',
+			'clan_tet27_lanterns',
+			'clan_xmas_crest',
+			'clan_bday_crest'
+		]);
 	});
 
 	it.each([

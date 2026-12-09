@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, sanitizeHref } from './urlSanitization';
+import { isHttpOrHttpsUrl, sanitizeHref, toCssUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
 	describe('isHttpOrHttpsUrl', () => {
@@ -33,6 +33,37 @@ describe('urlSanitization', () => {
 			expect(sanitizeHref('file:///etc/passwd')).toBeUndefined();
 			expect(sanitizeHref('https://mezon.ai/docs')).toBe('https://mezon.ai/docs');
 			expect(sanitizeHref('mailto:user@example.com')).toBe('mailto:user@example.com');
+		});
+	});
+
+	describe('toCssUrl', () => {
+		it('formats valid https URLs as CSS url()', () => {
+			expect(toCssUrl('https://cdn.mezon.ai/a.png')).toBe('url("https://cdn.mezon.ai/a.png")');
+		});
+
+		it('escapes quotes, backslashes, and control characters to prevent CSS breakout', () => {
+			const out = toCssUrl('https://cdn.mezon.ai/a"b)c;d}e\\f g\nh\ti?q=")\\};\n\t');
+			expect(out.startsWith('url("')).toBe(true);
+			expect(out.endsWith('")')).toBe(true);
+			const inner = out.slice(5, -2);
+			expect(inner).not.toContain('"');
+			for (let i = 0; i < inner.length; i++) {
+				const code = inner.charCodeAt(i);
+				expect(code >= 0x20 && code !== 0x7f).toBe(true);
+			}
+			expect(inner.replace(/\\[0-9a-f]+ /g, '')).not.toContain('\\');
+			const css = `.a{background-image:${out}}`;
+			expect(css).toMatch(/^\.a\{background-image:url\("[^"]*"\)\}$/);
+			expect(css.match(/"/g)).toEqual(['"', '"']);
+			expect(toCssUrl('https://cdn.mezon.ai/a?q=\\')).toBe('url("https://cdn.mezon.ai/a?q=\\5c ")');
+		});
+
+		it('returns none for non-http(s), relative, empty, or undefined URLs', () => {
+			expect(toCssUrl('javascript:alert(1)')).toBe('none');
+			expect(toCssUrl('data:image/png;base64,AA')).toBe('none');
+			expect(toCssUrl('/relative.png')).toBe('none');
+			expect(toCssUrl('')).toBe('none');
+			expect(toCssUrl(undefined)).toBe('none');
 		});
 	});
 });

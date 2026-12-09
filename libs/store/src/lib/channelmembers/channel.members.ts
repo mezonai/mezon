@@ -907,13 +907,12 @@ const getChannelPrivacyMeta = (state: RootState, channelId: string) => {
 	return `${channel?.channel_private},${channel?.parent_id}`;
 };
 
-export const selectChannelMembersSortedByStatus = createCachedSelector(
+const selectChannelMembersSortedByName = createCachedSelector(
 	selectMemberIdsByChannelId,
 	selectAllUserClans,
 	selectEntitesUserClans,
-	selectOnlineUserIdsSet,
 	getChannelPrivacyMeta,
-	(channelMemberIds, allClanMembers, entities, onlineIds, privacyMeta) => {
+	(channelMemberIds, allClanMembers, entities, privacyMeta) => {
 		const [isPrivate, parentId] = privacyMeta.split(',');
 		const useChannelFilter = isPrivate === '1' || (parentId && parentId !== '0' && parentId !== '');
 
@@ -921,21 +920,22 @@ export const selectChannelMembersSortedByStatus = createCachedSelector(
 			? ((channelMemberIds || []).map((id) => entities[id]).filter(Boolean) as UsersClanEntity[])
 			: allClanMembers;
 
+		return [...memberPool].sort((a, b) => getMemberName(a).localeCompare(getMemberName(b))).map((member) => member.id);
+	}
+);
+
+export const selectChannelMembersSortedByStatus = createCachedSelector(
+	selectChannelMembersSortedByName,
+	selectOnlineUserIdsSet,
+	(sortedMemberIds, onlineIds) => {
 		const online: string[] = [];
 		const offline: string[] = [];
 
-		const sorted = [...memberPool].sort((a, b) => {
-			const aOnline = onlineIds.has(a.id);
-			const bOnline = onlineIds.has(b.id);
-			if (aOnline !== bOnline) return aOnline ? -1 : 1;
-			return getMemberName(a).localeCompare(getMemberName(b));
-		});
-
-		for (const member of sorted) {
-			if (onlineIds.has(member.id)) {
-				online.push(member.id);
+		for (const memberId of sortedMemberIds) {
+			if (onlineIds.has(memberId)) {
+				online.push(memberId);
 			} else {
-				offline.push(member.id);
+				offline.push(memberId);
 			}
 		}
 

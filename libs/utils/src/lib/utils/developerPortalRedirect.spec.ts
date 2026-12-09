@@ -1,10 +1,18 @@
 import {
 	POST_LOGIN_REDIRECT_STORAGE_KEY,
+	QUICK_CHAT_POPUP_STORAGE_KEY,
+	QUICK_CHAT_RETURN_STORAGE_KEY,
 	consumePostLoginRedirect,
+	consumeQuickChatAuthFlow,
 	getDeveloperPortalRedirect,
 	isDeveloperPortalPath,
+	isDiscoverQuickChatPath,
+	isDiscoverQuickChatPopupPath,
+	isExternalPostLoginPath,
 	sanitizePostLoginRedirect,
-	savePostLoginRedirect
+	savePostLoginRedirect,
+	saveQuickChatAuthFlow,
+	stripQuickChatPopupParam
 } from './developerPortalRedirect';
 
 describe('developerPortalRedirect', () => {
@@ -49,6 +57,33 @@ describe('developerPortalRedirect', () => {
 		expect(sanitizePostLoginRedirect('')).toBeNull();
 	});
 
+	it('identifies safe discover quick-chat redirects and rejects non-discover or unsafe paths', () => {
+		expect(isDiscoverQuickChatPath('/?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/clans?sort=largest&openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/clans/12345?openChat=1#top')).toBe(true);
+		expect(isDiscoverQuickChatPath('/about?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/contact-us/?openChat=1')).toBe(true);
+		expect(isDiscoverQuickChatPath('/')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about?openChat=0')).toBe(false);
+		expect(isDiscoverQuickChatPath('/chat/direct/friends?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('/developers?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('//evil.example/?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('https://mezon.ai/?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath('/about\\evil?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPath(null)).toBe(false);
+
+		expect(isExternalPostLoginPath('/developers/dashboard')).toBe(true);
+		expect(isExternalPostLoginPath('/clans?openChat=1')).toBe(true);
+		expect(isExternalPostLoginPath('/chat/direct/friends')).toBe(false);
+		expect(isExternalPostLoginPath('/clans')).toBe(false);
+
+		expect(isDiscoverQuickChatPopupPath('/?openChat=1&chatAuthPopup=1')).toBe(true);
+		expect(isDiscoverQuickChatPopupPath('/about?openChat=1')).toBe(false);
+		expect(isDiscoverQuickChatPopupPath('/chat/direct/friends?openChat=1&chatAuthPopup=1')).toBe(false);
+		expect(stripQuickChatPopupParam('/about?openChat=1&chatAuthPopup=1#top')).toBe('/about?openChat=1#top');
+	});
+
 	it('saves and consumes post-login redirects via sessionStorage once', () => {
 		const store = new Map<string, string>();
 		const mockStorage = {
@@ -66,6 +101,16 @@ describe('developerPortalRedirect', () => {
 
 			savePostLoginRedirect('https://evil.example');
 			expect(store.has(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe(false);
+
+			saveQuickChatAuthFlow('/clans?openChat=1', true);
+			expect(store.get(QUICK_CHAT_RETURN_STORAGE_KEY)).toBe('/clans?openChat=1');
+			expect(store.get(QUICK_CHAT_POPUP_STORAGE_KEY)).toBe('1');
+			expect(store.has(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe(false);
+			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: '/clans?openChat=1', popup: true });
+			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: null, popup: false });
+
+			saveQuickChatAuthFlow('https://evil.example/?openChat=1', false);
+			expect(store.has(QUICK_CHAT_RETURN_STORAGE_KEY)).toBe(false);
 		} finally {
 			Object.defineProperty(globalThis, 'sessionStorage', { value: prev, configurable: true, writable: true });
 		}

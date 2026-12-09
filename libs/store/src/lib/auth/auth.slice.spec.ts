@@ -2,7 +2,7 @@ import { captureSentryError } from '@mezon/logger';
 import { publishSessionUpdate, subscribeSessionUpdate } from '@mezon/transport';
 import { configureStore } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
-import { ensureSession, getMezonCtx } from '../helpers';
+import { ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import {
 	AUTH_FEATURE_KEY,
 	LOGOUT_REVOKE_TIMEOUT_MS,
@@ -372,10 +372,12 @@ describe('logOut', () => {
 		jest.mocked(publishSessionUpdate).mockReset();
 	});
 
-	it('calls revokeSession with the captured session and awaits it before auth/setLogout is dispatched', async () => {
+	it('revokes the captured session first, then closes the socket, then dispatches auth/setLogout', async () => {
 		const events: string[] = [];
 		const sessionRef: { current: typeof sessionWithoutIdToken | null } = { current: sessionWithoutIdToken };
-		const mockLogOutMezon = jest.fn().mockResolvedValue(undefined);
+		const mockLogOutMezon = jest.fn(async () => {
+			events.push('logOutMezon');
+		});
 		const mockRevokeSession = jest.fn(async () => {
 			events.push('revokeSession:start');
 			await Promise.resolve();
@@ -400,7 +402,7 @@ describe('logOut', () => {
 
 		await store.dispatch(logOut({ device_id: 'device-1', platform: 'web' }));
 
-		expect(events).toEqual(['revokeSession:start', 'revokeSession:end', 'auth/setLogout']);
+		expect(events).toEqual(['revokeSession:start', 'revokeSession:end', 'logOutMezon', 'auth/setLogout']);
 		expect(mockRevokeSession).toHaveBeenCalledTimes(1);
 		expect(mockRevokeSession).toHaveBeenCalledWith(sessionWithoutIdToken, 'device-1', 'web');
 		expect(sessionRef.current).toBeNull();
@@ -409,7 +411,7 @@ describe('logOut', () => {
 		expect(mockLogOutMezon).toHaveBeenCalledWith('device-1', 'web', false);
 	});
 
-	it('dispatches auth/setLogout synchronously without calling revokeSession when skipServerRevoke is true', async () => {
+	it('logs out without calling revokeSession when skipServerRevoke is true', async () => {
 		const sessionRef: { current: typeof sessionWithoutIdToken | null } = { current: sessionWithoutIdToken };
 		const mockLogOutMezon = jest.fn().mockResolvedValue(undefined);
 		const mockRevokeSession = jest.fn().mockResolvedValue(undefined);
@@ -418,14 +420,10 @@ describe('logOut', () => {
 		const store = createStore();
 		store.dispatch(authActions.setSession(sessionWithoutIdToken));
 
-		const promise = store.dispatch(logOut({ skipServerRevoke: true }));
+		await store.dispatch(logOut({ skipServerRevoke: true }));
 
 		expect(store.getState().auth.isLogin).toBe(false);
 		expect(store.getState().auth.session).toBeNull();
-		expect(mockRevokeSession).not.toHaveBeenCalled();
-
-		await promise;
-
 		expect(mockRevokeSession).not.toHaveBeenCalled();
 		expect(mockLogOutMezon).toHaveBeenCalledTimes(1);
 		expect(mockLogOutMezon).toHaveBeenCalledWith(undefined, undefined, false);
@@ -585,5 +583,66 @@ describe('logOut', () => {
 		expect(mockLogOutMezon).toHaveBeenCalledTimes(1);
 		expect(mockLogOutMezon.mock.calls[0]).toHaveLength(3);
 		expect(mockLogOutMezon.mock.calls[0]).toEqual(['device-1', 'web', false]);
+	});
+});
+
+describe('logOut clean-up order', () => {
+	let calls: string[];
+	let finishServerLogout: () => void;
+	let mockLogOutMezon: jest.Mock;
+
+	beforeEach(() => {
+		calls = [];
+		mockLogOutMezon = jest.fn(async () => {
+			calls.push('logOutMezon:start');
+			await new Promise<void>((resolve) => {
+				finishServerLogout = resolve;
+			});
+			calls.push('logOutMezon:end');
+		});
+		jest.mocked(publishSessionUpdate).mockReset();
+		jest.mocked(publishSessionUpdate).mockImplementation((session, source) => {
+			calls.push(`publish:${String(session)}:${source}`);
+			return { session, source, sequence: 1 };
+		});
+		jest.mocked(restoreLocalStorage).mockReset();
+		jest.mocked(restoreLocalStorage).mockImplementation(() => {
+			calls.push('clearStorage');
+		});
+		jest.mocked(getMezonCtx).mockImplementation(() => ({ logOutMezon: mockLogOutMezon }) as never);
+	});
+
+	it('closes the socket (logOutMezon) before it publishes the logout and clears local state', async () => {
+		const store = createStore();
+		store.dispatch(authActions.setSession(sessionWithoutIdToken));
+
+		const pending = store.dispatch(logOut({ device_id: 'user', platform: 'desktop' }));
+		await Promise.resolve();
+
+		expect(mockLogOutMezon).toHaveBeenCalledWith('user', 'desktop', false);
+		expect(publishSessionUpdate).not.toHaveBeenCalled();
+		expect(restoreLocalStorage).not.toHaveBeenCalled();
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(true);
+
+		finishServerLogout();
+		await pending;
+
+		expect(calls).toEqual(['logOutMezon:start', 'logOutMezon:end', 'publish:null:logout', 'clearStorage']);
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
+		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
+	});
+
+	it('still logs out locally when logOutMezon fails', async () => {
+		mockLogOutMezon.mockRejectedValueOnce(new Error('disconnect failed'));
+		const store = createStore();
+		store.dispatch(authActions.setSession(sessionWithoutIdToken));
+		const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+		await store.dispatch(logOut({}));
+
+		expect(publishSessionUpdate).toHaveBeenCalledWith(null, 'logout');
+		expect(restoreLocalStorage).toHaveBeenCalledTimes(1);
+		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
+		consoleError.mockRestore();
 	});
 });

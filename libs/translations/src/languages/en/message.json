@@ -269,5 +269,17 @@
 		"pollLabel": "[Poll]",
 		"failedToCreatePoll": "Failed to create poll"
 	},
-	"failAttachment": "File upload failed"
+	"failAttachment": "File upload failed",
+	"translation": {
+		"translating": "Translating...",
+		"translatedTo": "Translated to",
+		"hide": "Hide translation",
+		"retry": "Retry",
+		"copy": "Copy translation",
+		"copied": "Copied translation",
+		"failed": "Translation failed",
+		"targetLanguage": "Target language",
+		"showOriginal": "Show original",
+		"showTranslation": "Show translation"
+	}
 }

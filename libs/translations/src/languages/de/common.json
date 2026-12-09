@@ -596,5 +596,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Bei Mezon angemeldet",
+		"description": "Du kannst dieses Fenster schließen und weiterchatten.",
+		"continue": "Weiter"
 	}
 }

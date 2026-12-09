@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { SessionLogoutRequest } from 'mezon-js-protobuf';
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { socketState } from '../socketState';
 import {
 	DEFAULT_WS_URL,
 	MezonContext,
@@ -286,5 +287,70 @@ describe('MezonContext revokeSession', () => {
 			device_id: 'dev-1',
 			platform: 'web'
 		});
+	});
+});
+
+describe('logOutMezon', () => {
+	let renderer: ReactTestRenderer | null = null;
+	let calls: string[];
+	let sessionLogout: jest.Mock<(...args: unknown[]) => Promise<boolean>>;
+	let disconnect: jest.Mock<(fireDisconnectEvent?: boolean) => void>;
+
+	const mountContext = () => {
+		let ctx: MezonContextValue | null = null;
+		const Capture = () => {
+			ctx = React.useContext(MezonContext);
+			return null;
+		};
+		act(() => {
+			renderer = create(React.createElement(MezonContextProvider, { mezon: {} as never }, React.createElement(Capture)));
+		});
+		const context = ctx as unknown as MezonContextValue;
+		context.clientRef.current = { sessionLogout, disconnect } as never;
+		context.sessionRef.current = { token: 'jwt', refresh_token: 'rt-1', session_id: 'sid-123' } as never;
+		return context;
+	};
+
+	beforeEach(() => {
+		calls = [];
+		sessionLogout = jest.fn(async () => {
+			calls.push('sessionLogout');
+			return true;
+		});
+		disconnect = jest.fn((fireDisconnectEvent?: boolean) => {
+			calls.push(`disconnect:${String(fireDisconnectEvent)}`);
+		});
+		Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true });
+		socketState.status = 'connected';
+	});
+
+	afterEach(() => {
+		if (renderer) {
+			act(() => {
+				renderer?.unmount();
+			});
+			renderer = null;
+		}
+	});
+
+	it('closes the socket and clears the session without a second server logout (logOut revokes first)', async () => {
+		const context = mountContext();
+
+		await context.logOutMezon('user', 'desktop');
+
+		expect(sessionLogout).not.toHaveBeenCalled();
+		expect(calls).toEqual(['disconnect:false']);
+		expect(context.sessionRef.current).toBeNull();
+		expect(socketState.status).toBe('disconnected');
+	});
+
+	it('still closes the socket when there is no session', async () => {
+		const context = mountContext();
+		context.sessionRef.current = null;
+
+		await context.logOutMezon();
+
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(socketState.status).toBe('disconnected');
 	});
 });

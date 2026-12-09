@@ -269,5 +269,17 @@
 		"failedToCreatePoll": "Не вдалося створити опитування"
 	},
 	"turnOffAnonymousToCreateTopic": "Вимкніть анонімний режим, перш ніж створювати тему",
-	"failAttachment": "Не вдалося завантажити файл"
+	"failAttachment": "Не вдалося завантажити файл",
+	"translation": {
+		"translating": "Перекладається...",
+		"translatedTo": "Перекладено на",
+		"hide": "Сховати переклад",
+		"retry": "Повторити",
+		"copy": "Копіювати переклад",
+		"copied": "Переклад скопійовано",
+		"failed": "Помилка перекладу",
+		"targetLanguage": "Мова перекладу",
+		"showOriginal": "Показати оригінал",
+		"showTranslation": "Показати переклад"
+	}
 }

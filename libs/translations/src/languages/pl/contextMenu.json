@@ -11,6 +11,8 @@
 	"createThread": "Utwórz wątek",
 	"copyText": "Kopiuj tekst",
 	"copyTextSelected": "Kopiuj zaznaczony tekst",
+	"translateMessage": "Przetłumacz wiadomość",
+	"hideTranslation": "Ukryj tłumaczenie",
 	"quickMenus": "Szybkie menu",
 	"addToInbox": "Dodaj do skrzynki",
 	"markUnread": "Oznacz jako nieprzeczytane",

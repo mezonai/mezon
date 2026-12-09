@@ -1013,7 +1013,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		});
 	}, []);
 
-	const logOutMezon = useCallback(async (device_id?: string, platform?: string, clearSession?: boolean) => {
+	const logOutMezon = useCallback(async () => {
 		resetSessionRefreshBlock();
 		resetHealthyEndpointThrottle();
 		reconnectInFlight = false;
@@ -1025,16 +1025,9 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		clearSessionRefreshFromStorage();
 
 		clearSessionFromStorage();
-		if (clientRef.current && sessionRef.current && sessionRef.current?.token) {
-			await clientRef.current.sessionLogout(
-				sessionRef.current,
-				sessionRef.current?.token,
-				sessionRef.current?.refresh_token || '',
-				device_id || '',
-				platform || ''
-			);
-			sessionRef.current = null;
-		}
+		clientRef.current?.disconnect(false);
+		socketState.status = 'disconnected';
+		sessionRef.current = null;
 	}, []);
 
 	const connectWithSession = useCallback(

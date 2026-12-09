@@ -217,7 +217,8 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 				open
 				onClose={closeClanBenefitModal}
 				availablePlans={['clan']}
-				couponPlans={isUserPro ? ['clan'] : ['clan', 'user']}
+				activePlans={{ clan: isClanPro, user: isUserPro }}
+				couponPlans={['clan', 'user']}
 				onConfirmPlan={handleBuyClanProPlan}
 				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(plan, action) => {
@@ -259,7 +260,17 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 				}}
 			/>
 		),
-		[clanProPlanPrice, currentClanName, handleApplyBenefitCoupon, handleBuyClanProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
+		[
+			clanProPlanPrice,
+			currentClanName,
+			handleApplyBenefitCoupon,
+			handleBuyClanProPlan,
+			i18n.language,
+			isClanPro,
+			isUserPro,
+			t,
+			userProfile?.user?.username
+		]
 	);
 
 	const closeModalClan = useCallback(() => {

@@ -9,6 +9,7 @@
 		"copyUserId": "Кулланучы ID-сын күчерү",
 		"userProPlan": {
 			"enable": "User Pro планын кабызу",
+			"active": "Pro планыгыз актив.",
 			"confirmTitle": "User Pro планын сатып алуны раслау",
 			"confirmMessage": "User Pro планын елына {{price}} токенга кабызыргамы?",
 			"confirmButton": "Сатып алуны раслау",

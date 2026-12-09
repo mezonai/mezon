@@ -97,6 +97,7 @@
 		"copyUserId": "Copier l'ID utilisateur",
 		"userProPlan": {
 			"enable": "Activer le forfait User Pro",
+			"active": "Votre abonnement Pro est actif.",
 			"confirmTitle": "Confirmer l’achat du forfait User Pro",
 			"confirmMessage": "Activer le forfait User Pro pour {{price}} jetons par an ?",
 			"confirmButton": "Confirmer l’achat",

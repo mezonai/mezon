@@ -283,6 +283,11 @@ export const logOut = createAsyncThunk(
 			thunkAPI.dispatch(watchStream({ channelId: streamState.streamInfo.streamId, watching: false }));
 		}
 		thunkAPI.dispatch(liveStreamActions.requestStop('user'));
+		try {
+			await mezon?.logOutMezon?.(device_id, platform, !sessionState);
+		} catch (error) {
+			console.error('error: ', error);
+		}
 		thunkAPI.dispatch(authActions.setLogout());
 		publishSessionUpdate(null, 'logout');
 		thunkAPI.dispatch(walletActions.setLogout());
@@ -298,11 +303,6 @@ export const logOut = createAsyncThunk(
 			restoreKey.push('mezon_session');
 		}
 		restoreLocalStorage(restoreKey);
-		try {
-			await mezon?.logOutMezon?.(device_id, platform, !sessionState);
-		} catch (error) {
-			console.error('error: ', error);
-		}
 	}
 );
 

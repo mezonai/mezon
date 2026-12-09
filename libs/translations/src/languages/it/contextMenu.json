@@ -11,6 +11,8 @@
 	"createThread": "Crea thread",
 	"copyText": "Copia testo",
 	"copyTextSelected": "Copia testo selezionato",
+	"translateMessage": "Traduci messaggio",
+	"hideTranslation": "Nascondi traduzione",
 	"quickMenus": "Menu rapidi",
 	"addToInbox": "Aggiungi alla posta in arrivo",
 	"markUnread": "Segna come non letto",
