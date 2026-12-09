@@ -40,21 +40,21 @@ export const ProMarkSvg = memo(({ compact = false, inverted = false, accentColor
 				fillRule="evenodd"
 				clipRule="evenodd"
 				fill={inkFill}
-				d="M5.8 4.7 H10.25 A2.7 2.7 0 0 1 10.25 10.1 H7.65 V13.5 H5.8 Z M7.65 6.25 V8.55 H10.15 A1.15 1.15 0 0 0 10.15 6.25 Z"
+				d="M6.75 4.7 H11.2 A2.7 2.7 0 0 1 11.2 10.1 H8.6 V13.5 H6.75 Z M8.6 6.25 V8.55 H11.1 A1.15 1.15 0 0 0 11.1 6.25 Z"
 			/>
 			<path
 				fillRule="evenodd"
 				clipRule="evenodd"
 				fill={inkFill}
-				d="M14.95 4.7 H19.4 A2.7 2.7 0 0 1 21.06 9.53 L23.15 13.5 H21.0 L19.15 10.1 H16.8 V13.5 H14.95 Z M16.8 6.25 V8.55 H19.3 A1.15 1.15 0 0 0 19.3 6.25 Z"
+				d="M15.9 4.7 H20.35 A2.7 2.7 0 0 1 22.01 9.53 L24.1 13.5 H21.95 L20.1 10.1 H17.75 V13.5 H15.9 Z M17.75 6.25 V8.55 H20.25 A1.15 1.15 0 0 0 20.25 6.25 Z"
 			/>
 			<path
 				fillRule="evenodd"
 				clipRule="evenodd"
 				fill={inkFill}
-				d="M31.1 5.05 A4.15 4.15 0 1 0 31.1 13.35 A4.15 4.15 0 1 0 31.1 5.05 Z M31.1 6.75 A2.45 2.45 0 1 1 31.1 11.65 A2.45 2.45 0 1 1 31.1 6.75 Z"
+				d="M29.95 5.05 A4.15 4.15 0 1 0 29.95 13.35 A4.15 4.15 0 1 0 29.95 5.05 Z M29.95 6.75 A2.45 2.45 0 1 1 29.95 11.65 A2.45 2.45 0 1 1 29.95 6.75 Z"
 			/>
-			<path fill={inkFill} fillOpacity="0.92" d="M27 10.84 A4.01 4.01 0 0 1 32.14 4.91 A4.26 4.26 0 0 0 27 10.84 Z" />
+			<path fill={inkFill} fillOpacity="0.92" d="M25.85 10.84 A4.01 4.01 0 0 1 30.99 4.91 A4.26 4.26 0 0 0 25.85 10.84 Z" />
 		</svg>
 	);
 });

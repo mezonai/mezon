@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { describe, expect, it, jest } from '@jest/globals';
-import { SAMPLE_PRO_MODS, encodeShareCode } from '@mezon/themes';
+import { QUY_DAO_PRESETS, SAMPLE_PRO_MODS, encodeShareCode } from '@mezon/themes';
 import { fireEvent, render, screen } from '@testing-library/react';
 import ProModStudio from './index';
 
@@ -79,10 +79,51 @@ describe('ProModStudio', () => {
 		render(<ProModStudio {...baseProps} isPro={true} isDirtyDraft={true} onDiscardDraft={onDiscardDraft} onSaveApply={onSaveApply} />);
 
 		expect(screen.queryByTestId('mz-unsaved-draft-pill')).toBeNull();
-		expect(screen.getByTestId('mz-unsaved-changes-bar')).toBeTruthy();
+		const bar = screen.getByTestId('mz-unsaved-changes-bar');
+		expect(bar).toBeTruthy();
+		expect(bar.getAttribute('data-alerting')).toBe('false');
 		fireEvent.click(screen.getByTestId('mz-discard-draft-btn'));
 		expect(onDiscardDraft).toHaveBeenCalledTimes(1);
 		fireEvent.click(screen.getByTestId('mz-floating-save-btn'));
 		expect(onSaveApply).toHaveBeenCalledTimes(1);
+	});
+
+	it('shakes and highlights the unsaved changes bar when alerting', () => {
+		render(<ProModStudio {...baseProps} isPro={true} isDirtyDraft={true} unsavedAlertTick={2} isUnsavedAlerting={true} />);
+
+		const bar = screen.getByTestId('mz-unsaved-changes-bar');
+		expect(bar.getAttribute('data-alerting')).toBe('true');
+		expect(bar.className).toContain('mz-unsaved-shake');
+		expect(bar.className).toContain('mz-unsaved-alert');
+	});
+
+	it('clears preset surfaceOverrides when adjusting surface hue or chroma sliders', () => {
+		const presetSpec = JSON.parse(JSON.stringify(QUY_DAO_PRESETS[3].spec));
+		expect(presetSpec.surfaceOverrides.chat).toBeDefined();
+
+		const draft = JSON.parse(JSON.stringify(presetSpec));
+		const onEditSpec = jest.fn((mutator: (d: typeof draft) => void) => mutator(draft));
+
+		render(<ProModStudio {...baseProps} isPro={true} editingSpec={presetSpec} onEditSpec={onEditSpec} />);
+
+		fireEvent.change(screen.getByLabelText(/themeStudio\.surfaceHue/), { target: { value: '180' } });
+		expect(draft.seed.surfaceHue).toBe(180);
+		expect(draft.surfaceOverrides.rail).toBeUndefined();
+		expect(draft.surfaceOverrides.side).toBeUndefined();
+		expect(draft.surfaceOverrides.chat).toBeUndefined();
+		expect(draft.surfaceOverrides.raised).toBeUndefined();
+	});
+
+	it('disables ambient gradient in High Contrast mode and restores AA policy when leaving HC', () => {
+		const hcSpec = JSON.parse(JSON.stringify(QUY_DAO_PRESETS.find((p) => p.key === 'contrast')!.spec));
+		const draft = JSON.parse(JSON.stringify(hcSpec));
+		const onEditSpec = jest.fn((mutator: (d: typeof draft) => void) => mutator(draft));
+
+		render(<ProModStudio {...baseProps} isPro={true} editingSpec={hcSpec} onEditSpec={onEditSpec} />);
+
+		expect((screen.getByLabelText('themeStudio.ambientGradient') as HTMLInputElement).disabled).toBe(true);
+		fireEvent.change(screen.getByLabelText('themeStudio.baseMode'), { target: { value: 'dark' } });
+		expect(draft.baseMode).toBe('dark');
+		expect(draft.chrome.contrastPolicy).toBe('aa');
 	});
 });

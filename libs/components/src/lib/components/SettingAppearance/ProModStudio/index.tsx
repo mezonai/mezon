@@ -97,7 +97,62 @@ export interface ProModStudioProps {
 	onImportSpec: (spec: CustomThemeSpecV1) => void;
 	onRequestProUpgrade: () => void;
 	onNotify: (message: string) => void;
+	showUnsavedBar?: boolean;
+	unsavedAlertTick?: number;
+	isUnsavedAlerting?: boolean;
 }
+
+export interface UnsavedChangesBarProps {
+	isPro: boolean;
+	alertTick?: number;
+	isAlerting?: boolean;
+	onDiscard: () => void;
+	onSave: () => void;
+}
+
+export const UnsavedChangesBar = ({ isPro, alertTick = 0, isAlerting = false, onDiscard, onSave }: UnsavedChangesBarProps) => {
+	const { t } = useTranslation(['common', 'clanSettings']);
+
+	return (
+		<div className="fixed bottom-[20px] left-1/2 -translate-x-1/2 z-50 w-fit min-w-[min(700px,calc(100vw-32px))] max-w-[calc(100vw-32px)]">
+			<div
+				key={alertTick}
+				data-testid="mz-unsaved-changes-bar"
+				data-alerting={isAlerting ? 'true' : 'false'}
+				className={`rounded-xl border bg-theme-setting-primary text-theme-primary-active py-2.5 pl-4 pr-2.5 text-sm font-medium transition-colors duration-200 ${
+					isAlerting
+						? 'mz-unsaved-shake mz-unsaved-alert'
+						: 'border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]'
+				}`}
+			>
+				<div className="flex flex-row items-center justify-between gap-4">
+					<span className="truncate">
+						{t('clanSettings:modalSaveChanges.title', { defaultValue: 'Careful — you have unsaved changes!' })}
+					</span>
+					<div className="flex shrink-0 flex-row items-center justify-end gap-3">
+						<button
+							type="button"
+							data-testid="mz-discard-draft-btn"
+							onClick={onDiscard}
+							className="rounded px-3 py-1.5 text-theme-primary hover:underline cursor-pointer"
+						>
+							{t('clanSettings:modalSaveChanges.reset', { defaultValue: 'Reset' })}
+						</button>
+						<button
+							type="button"
+							data-testid="mz-floating-save-btn"
+							onClick={onSave}
+							className="btn-primary btn-primary-hover rounded-lg px-4 py-1.5 text-nowrap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+						>
+							<MezonIcon icon={isPro ? MzIcons16.mzCheck : MzIcons16.mzSparkles} />
+							<span>{isPro ? t('themeStudio.saveApply') : t('themeStudio.unlockProToSave')}</span>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+};
 
 const ProModStudio = ({
 	isPro,
@@ -114,7 +169,10 @@ const ProModStudio = ({
 	onDeleteSaved,
 	onImportSpec,
 	onRequestProUpgrade,
-	onNotify
+	onNotify,
+	showUnsavedBar = true,
+	unsavedAlertTick = 0,
+	isUnsavedAlerting = false
 }: ProModStudioProps) => {
 	const { t } = useTranslation(['common', 'clanSettings']);
 	const [subTab, setSubTab] = useState<EditorSubTab>('quick');
@@ -184,18 +242,19 @@ const ProModStudio = ({
 			<div className="flex flex-wrap items-center gap-2">
 				{savedThemes.map((mod) => {
 					const modDerived = deriveCustomTheme(mod);
-					const isActive = editingSpec.id === mod.id || activeThemeId === `custom:${mod.id}`;
+					const isEditing = editingSpec.id === mod.id;
+					const isApplied = activeThemeId === `custom:${mod.id}`;
 					return (
 						<button
 							key={mod.id}
 							type="button"
-							aria-pressed={isActive}
+							aria-pressed={isEditing}
 							data-testid={`mz-slot-${mod.id}`}
 							onClick={() => onSelectSavedSlot(mod)}
 							className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
 							style={{
-								background: isActive ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
-								borderColor: isActive ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',
+								background: isEditing ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
+								borderColor: isEditing ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',
 								color: 'var(--mz-t1, var(--text-theme-message))'
 							}}
 						>
@@ -204,6 +263,13 @@ const ProModStudio = ({
 								style={{ background: modDerived.tokens.accent }}
 							/>
 							<span>{mod.name}</span>
+							{isApplied && (
+								<span
+									className="w-1.5 h-1.5 rounded-full shrink-0"
+									style={{ background: 'var(--mz-online, #58cd78)' }}
+									title={t('themeStudio.appliedBadge', { defaultValue: 'Active' })}
+								/>
+							)}
 							{!isPro && <MezonIcon icon={MzIcons16.mzLock} className="text-[var(--mz-muted,var(--text-muted))]" />}
 						</button>
 					);
@@ -314,13 +380,22 @@ const ProModStudio = ({
 							onChange={(e) => {
 								const nextMode = e.target.value as ThemeBaseMode;
 								onEditSpec((draft) => {
+									const prevMode = draft.baseMode;
 									draft.baseMode = nextMode;
 									draft.surfaceOverrides = {};
 									if (nextMode === 'hc') {
+										if (draft.backdrop) draft.backdrop.enabled = false;
 										draft.chrome = {
 											radius: draft.chrome?.radius ?? 'default',
 											density: draft.chrome?.density ?? 'comfortable',
 											contrastPolicy: 'aaa',
+											autoFixContrast: draft.chrome?.autoFixContrast !== false
+										};
+									} else if (prevMode === 'hc') {
+										draft.chrome = {
+											radius: draft.chrome?.radius ?? 'default',
+											density: draft.chrome?.density ?? 'comfortable',
+											contrastPolicy: 'aa',
 											autoFixContrast: draft.chrome?.autoFixContrast !== false
 										};
 									}
@@ -398,11 +473,12 @@ const ProModStudio = ({
 							</label>
 							<button
 								type="button"
-								onClick={() =>
+								onClick={() => {
+									if (!editingSpec.seed.orbitHex) return;
 									onEditSpec((draft) => {
 										draft.seed.orbitHex = '';
-									})
-								}
+									});
+								}}
 								className="text-[11px] font-bold cursor-pointer"
 								style={{ color: 'var(--mz-link, var(--mention-color))' }}
 							>
@@ -456,6 +532,12 @@ const ProModStudio = ({
 							onChange={(e) =>
 								onEditSpec((draft) => {
 									draft.seed.surfaceHue = Number(e.target.value);
+									if (draft.surfaceOverrides) {
+										delete draft.surfaceOverrides.rail;
+										delete draft.surfaceOverrides.side;
+										delete draft.surfaceOverrides.chat;
+										delete draft.surfaceOverrides.raised;
+									}
 								})
 							}
 							className="w-full"
@@ -481,6 +563,12 @@ const ProModStudio = ({
 							onChange={(e) =>
 								onEditSpec((draft) => {
 									draft.seed.surfaceChroma = Number(e.target.value);
+									if (draft.surfaceOverrides) {
+										delete draft.surfaceOverrides.rail;
+										delete draft.surfaceOverrides.side;
+										delete draft.surfaceOverrides.chat;
+										delete draft.surfaceOverrides.raised;
+									}
 								})
 							}
 							className="w-full"
@@ -558,19 +646,26 @@ const ProModStudio = ({
 
 					<div className="sm:col-span-2">
 						<div
-							className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg"
+							className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg ${editingSpec.baseMode === 'hc' ? 'opacity-60' : ''}`}
 							style={{ background: 'var(--mz-hover, var(--bg-hover))' }}
 						>
 							<div>
 								<div className="text-xs font-bold text-[var(--mz-t1,var(--text-theme-message))]">
 									{t('themeStudio.ambientGradient')}
 								</div>
-								<div className="text-[11px] text-[var(--mz-muted,var(--text-muted))]">{t('themeStudio.ambientGradientDesc')}</div>
+								<div className="text-[11px] text-[var(--mz-muted,var(--text-muted))]">
+									{editingSpec.baseMode === 'hc'
+										? t('themeStudio.ambientGradientDisabledHc', {
+												defaultValue: 'Disabled in High Contrast (AAA 7:1) mode'
+											})
+										: t('themeStudio.ambientGradientDesc')}
+								</div>
 							</div>
 							<input
 								type="checkbox"
 								aria-label={t('themeStudio.ambientGradient')}
-								checked={Boolean(editingSpec.backdrop?.enabled)}
+								disabled={editingSpec.baseMode === 'hc'}
+								checked={editingSpec.baseMode !== 'hc' && Boolean(editingSpec.backdrop?.enabled)}
 								onChange={(e) =>
 									onEditSpec((draft) => {
 										draft.backdrop = draft.backdrop ?? {
@@ -582,13 +677,13 @@ const ProModStudio = ({
 										draft.backdrop.enabled = e.target.checked;
 									})
 								}
-								className="w-4 h-4 cursor-pointer"
+								className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
 								style={{ accentColor: 'var(--mz-accent, var(--button-theme-primary))' }}
 							/>
 						</div>
 					</div>
 
-					{editingSpec.backdrop?.enabled && (
+					{editingSpec.baseMode !== 'hc' && editingSpec.backdrop?.enabled && (
 						<div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
 							<div className="flex flex-col gap-1">
 								<span className="text-xs font-bold text-[var(--mz-t2,var(--text-theme-primary))]">
@@ -741,11 +836,12 @@ const ProModStudio = ({
 									</label>
 									<button
 										type="button"
-										onClick={() =>
+										onClick={() => {
+											if (!ovHex) return;
 											onEditSpec((draft) => {
 												if (draft.surfaceOverrides) delete draft.surfaceOverrides[key];
-											})
-										}
+											});
+										}}
 										className="text-[11px] font-bold cursor-pointer"
 										style={{ color: 'var(--mz-link, var(--mention-color))' }}
 									>
@@ -857,36 +953,14 @@ const ProModStudio = ({
 				</button>
 			</div>
 
-			{isDirtyDraft && (
-				<div
-					data-testid="mz-unsaved-changes-bar"
-					className="fixed bottom-[20px] left-1/2 -translate-x-1/2 z-50 w-fit min-w-[min(700px,calc(100vw-32px))] max-w-[calc(100vw-32px)] rounded-lg border-theme-primary bg-theme-setting-primary text-theme-primary-active py-2.5 pl-4 pr-2.5 text-sm font-medium [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
-				>
-					<div className="flex flex-row items-center justify-between gap-4">
-						<span className="truncate">
-							{t('clanSettings:modalSaveChanges.title', { defaultValue: 'Careful — you have unsaved changes!' })}
-						</span>
-						<div className="flex shrink-0 flex-row items-center justify-end gap-3">
-							<button
-								type="button"
-								data-testid="mz-discard-draft-btn"
-								onClick={onDiscardDraft}
-								className="rounded px-3 py-1.5 text-theme-primary hover:underline cursor-pointer"
-							>
-								{t('clanSettings:modalSaveChanges.reset', { defaultValue: 'Reset' })}
-							</button>
-							<button
-								type="button"
-								data-testid="mz-floating-save-btn"
-								onClick={handleSaveClick}
-								className="btn-primary btn-primary-hover rounded-lg px-4 py-1.5 text-nowrap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-							>
-								<MezonIcon icon={isPro ? MzIcons16.mzCheck : MzIcons16.mzSparkles} />
-								<span>{isPro ? t('themeStudio.saveApply') : t('themeStudio.unlockProToSave')}</span>
-							</button>
-						</div>
-					</div>
-				</div>
+			{showUnsavedBar && isDirtyDraft && (
+				<UnsavedChangesBar
+					isPro={isPro}
+					alertTick={unsavedAlertTick}
+					isAlerting={isUnsavedAlerting}
+					onDiscard={onDiscardDraft}
+					onSave={handleSaveClick}
+				/>
 			)}
 
 			<ImportExportModal

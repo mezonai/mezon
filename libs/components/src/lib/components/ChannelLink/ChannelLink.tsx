@@ -64,9 +64,9 @@ enum StatusVoiceChannel {
 }
 
 export const classes = {
-	active: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative text-theme-primary-active',
-	inactiveUnread: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover',
-	inactiveRead: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover'
+	active: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative text-theme-primary-active',
+	inactiveUnread: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover',
+	inactiveRead: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover'
 };
 
 export type ChannelLinkRef = {
@@ -300,7 +300,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 			{isShowSettingChannel && (
 				<MezonIcon
 					icon={MzIcons20.mzSettings}
-					className={`absolute ml-auto right-3 cursor-pointer hidden group-hover:block hover:text-[var(--mz-icon-selected)] top-2 ${isActive ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+					className={`absolute ml-auto right-3 cursor-pointer hidden group-hover:block hover:text-[var(--mz-icon-selected)] top-1.5 ${isActive ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
 					onClick={handleOpenCreate}
 				/>
 			)}
@@ -355,7 +355,7 @@ const ChannelBadge = memo(({ channelId, buzzState, inline = false }: { channelId
 	if (inline && !buzzState && !badgeChannel) return null;
 
 	return (
-		<div className={`flex gap-1 group-hover:hidden items-center justify-center ${inline ? 'ml-2 shrink-0' : 'absolute top-[9px] right-3'}`}>
+		<div className={`flex gap-1 group-hover:hidden items-center justify-center ${inline ? 'ml-2 shrink-0' : 'absolute top-2 right-3'}`}>
 			{buzzState ? <BuzzBadge mode={ChannelStreamMode.STREAM_MODE_CHANNEL} /> : null}
 			{badgeChannel ? (
 				<div

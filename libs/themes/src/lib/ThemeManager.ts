@@ -9,7 +9,15 @@ import {
 	recordLastStandardTheme,
 	writeCustomThemeBootCache
 } from './customThemeStorage';
-import type { ActiveSurfaceContext, CustomThemeSpecV1, DerivedThemeResult, StandardThemeName, ThemeGroup } from './customThemeTypes';
+import type {
+	ActiveSurfaceContext,
+	CustomThemeSpecV1,
+	DerivedThemeResult,
+	StandardThemeName,
+	ThemeDensityPreset,
+	ThemeGroup,
+	ThemeRadiusPreset
+} from './customThemeTypes';
 import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme } from './oklchEngine';
 
 export interface ThemeConfig {
@@ -237,7 +245,24 @@ function applyInlineCssVars(cssVars: Record<string, string>): void {
 	appliedCustomProps = nextProps;
 }
 
+function applyRootChromeAttrs(radius?: ThemeRadiusPreset, density?: ThemeDensityPreset): void {
+	if (typeof document === 'undefined' || !document.documentElement) return;
+	const root = document.documentElement;
+	if (typeof root.setAttribute !== 'function' || typeof root.removeAttribute !== 'function') return;
+	if (radius && radius !== 'default') {
+		root.setAttribute('data-mz-radius', radius);
+	} else {
+		root.removeAttribute('data-mz-radius');
+	}
+	if (density && density !== 'comfortable') {
+		root.setAttribute('data-mz-density', density);
+	} else {
+		root.removeAttribute('data-mz-density');
+	}
+}
+
 function clearInlineCustomVars(): void {
+	applyRootChromeAttrs();
 	if (typeof document === 'undefined' || !document.documentElement?.style) {
 		appliedCustomProps = [];
 		return;
@@ -308,6 +333,7 @@ export class ThemeManager {
 		appliedThemeKey = null;
 		applyInlineCssVars(derived.cssVars);
 		applyRootModeClass(derived.isLight);
+		applyRootChromeAttrs(derived.spec.chrome?.radius, derived.spec.chrome?.density);
 		activeSurfaceContext = buildSurfaceContextFromDerived(`preview:${derived.spec.id}`, derived);
 		notifyListeners();
 		return derived;
@@ -323,6 +349,7 @@ export class ThemeManager {
 				const derived = deriveCustomTheme(stored);
 				applyInlineCssVars(derived.cssVars);
 				applyRootModeClass(derived.isLight);
+				applyRootChromeAttrs(derived.spec.chrome?.radius, derived.spec.chrome?.density);
 				appliedThemeKey = computeAppliedThemeKey(target, uid);
 				activeSurfaceContext = buildSurfaceContextFromDerived(target, derived);
 				notifyListeners();
@@ -495,6 +522,7 @@ export class ThemeManager {
 				previewSpecActive = null;
 				applyInlineCssVars(derived.cssVars);
 				applyRootModeClass(derived.isLight);
+				applyRootChromeAttrs(derived.spec.chrome?.radius, derived.spec.chrome?.density);
 				localStorage.setItem('current-theme', themeName);
 				writeCustomThemeBootCache(derived.spec, uid);
 				appliedThemeKey = targetKey;

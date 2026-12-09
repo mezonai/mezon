@@ -5,12 +5,14 @@ import { SAMPLE_PRO_MODS } from './oklchEngine';
 describe('ThemeManager', () => {
 	const store = new Map<string, string>();
 	const inlineProps = new Map<string, string>();
+	const attrs = new Map<string, string>();
 	const classSet = new Set<string>();
 	const headLinks: Array<{ id: string; rel: string; href: string; onload?: () => void; remove: jest.Mock }> = [];
 
 	beforeEach(() => {
 		store.clear();
 		inlineProps.clear();
+		attrs.clear();
 		classSet.clear();
 		headLinks.length = 0;
 		ThemeManager.setActiveUserId('u-test');
@@ -27,6 +29,13 @@ describe('ThemeManager', () => {
 
 		(globalThis as unknown as Record<string, unknown>)['document'] = {
 			documentElement: {
+				setAttribute: (k: string, v: string) => {
+					attrs.set(k, String(v));
+				},
+				removeAttribute: (k: string) => {
+					attrs.delete(k);
+				},
+				getAttribute: (k: string) => attrs.get(k) ?? null,
 				classList: {
 					toggle: (cls: string, force?: boolean) => {
 						if (force === undefined) {
@@ -171,5 +180,23 @@ describe('ThemeManager', () => {
 		expect(store.get('current-theme')).toBe(customKey);
 		expect(store.get('mezon:custom-theme-boot:v1')).toBeDefined();
 		expect(ThemeManager.isThemeApplied(customKey)).toBe(true);
+	});
+
+	it('applies and clears data-mz-radius and data-mz-density for custom themes and previews', async () => {
+		await ThemeManager.loadTheme('purple_haze', false);
+		expect(attrs.has('data-mz-radius')).toBe(false);
+		expect(attrs.has('data-mz-density')).toBe(false);
+
+		ThemeManager.applyPreviewSpec(SAMPLE_PRO_MODS[0]);
+		expect(attrs.get('data-mz-radius')).toBe('soft');
+		expect(attrs.has('data-mz-density')).toBe(false);
+
+		ThemeManager.applyPreviewSpec(SAMPLE_PRO_MODS[1]);
+		expect(attrs.has('data-mz-radius')).toBe(false);
+		expect(attrs.get('data-mz-density')).toBe('airy');
+
+		ThemeManager.clearPreviewSpec('purple_haze');
+		expect(attrs.has('data-mz-radius')).toBe(false);
+		expect(attrs.has('data-mz-density')).toBe(false);
 	});
 });

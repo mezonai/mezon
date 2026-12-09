@@ -27,12 +27,24 @@ try {
 				const isLight = Boolean(cached.isLight);
 				document.documentElement.classList.toggle('dark', !isLight);
 				style.colorScheme = isLight ? 'light' : 'dark';
+				if (cached.radius === 'sharp' || cached.radius === 'soft') {
+					document.documentElement.setAttribute('data-mz-radius', cached.radius);
+				} else {
+					document.documentElement.removeAttribute('data-mz-radius');
+				}
+				if (cached.density === 'compact' || cached.density === 'airy') {
+					document.documentElement.setAttribute('data-mz-density', cached.density);
+				} else {
+					document.documentElement.removeAttribute('data-mz-density');
+				}
 			}
 		}
 	} else if (typeof theme === 'string') {
 		const isLight = lightThemes.includes(theme);
 		document.documentElement.classList.toggle('dark', !isLight);
 		document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+		document.documentElement.removeAttribute('data-mz-radius');
+		document.documentElement.removeAttribute('data-mz-density');
 	}
 } catch {
 	document.documentElement.classList.remove('mz-booting');

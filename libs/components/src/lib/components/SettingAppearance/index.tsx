@@ -4,8 +4,8 @@ import type { CustomThemeSpecV1, StandardThemeName } from '@mezon/themes';
 import {
 	DEFAULT_STANDARD_THEME,
 	QUY_DAO_PRESETS,
-	SAMPLE_PRO_MODS,
 	ThemeManager,
+	deriveCustomTheme,
 	dismissExpiredFallbackNotice,
 	isCustomThemeId,
 	loadCustomThemeStore,
@@ -20,8 +20,9 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import BenefitModal, { type BenefitPlanId, type CouponValidationResult } from '../BenefitModal';
 import { getCouponFailureKey } from '../BenefitModal/couponError';
+import { ProMarkSvg } from '../ProfileBadges';
 import IconMotionSwitch from './IconMotionSwitch';
-import ProModStudio from './ProModStudio';
+import ProModStudio, { UnsavedChangesBar } from './ProModStudio';
 import TestThemeBlock from './TestThemeBlock';
 import ThemeOptions from './ThemeOptions';
 
@@ -60,6 +61,9 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 	const [isDirtyDraft, setIsDirtyDraft] = useState(false);
 	const [isTryOnPreview, setIsTryOnPreview] = useState(false);
 	const [isBuyingUserPro, setIsBuyingUserPro] = useState(false);
+	const [unsavedAlertTick, setUnsavedAlertTick] = useState(0);
+	const [isUnsavedAlerting, setIsUnsavedAlerting] = useState(false);
+	const unsavedAlertTimerRef = useRef<number | null>(null);
 
 	const committedThemeRef = useRef(appearanceTheme);
 	committedThemeRef.current = appearanceTheme;
@@ -89,6 +93,9 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 
 	useEffect(() => {
 		return () => {
+			if (unsavedAlertTimerRef.current !== null) {
+				window.clearTimeout(unsavedAlertTimerRef.current);
+			}
 			if (previewActiveRef.current || ThemeManager.isPreviewActive()) {
 				ThemeManager.clearPreviewSpec(committedThemeRef.current);
 			}
@@ -190,31 +197,51 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, isPro, t, userProfile?.user?.username]
 	);
 
-	const confirmDiscardIfDirty = useCallback((): boolean => {
-		if (!isDirtyDraft) return true;
-		return window.confirm(t('themeStudio.confirmDiscard'));
-	}, [isDirtyDraft, t]);
+	const clearUnsavedAlert = useCallback(() => {
+		if (unsavedAlertTimerRef.current !== null) {
+			window.clearTimeout(unsavedAlertTimerRef.current);
+			unsavedAlertTimerRef.current = null;
+		}
+		setIsUnsavedAlerting(false);
+	}, []);
+
+	const triggerUnsavedAlert = useCallback(() => {
+		setUnsavedAlertTick((prev) => prev + 1);
+		setIsUnsavedAlerting(true);
+		if (unsavedAlertTimerRef.current !== null) {
+			window.clearTimeout(unsavedAlertTimerRef.current);
+		}
+		unsavedAlertTimerRef.current = window.setTimeout(() => {
+			setIsUnsavedAlerting(false);
+			unsavedAlertTimerRef.current = null;
+		}, 950);
+	}, []);
 
 	const handleSelectStandardTheme = useCallback(
 		(themeName: StandardThemeName) => {
-			if (!confirmDiscardIfDirty()) return;
+			if (isDirtyDraft) {
+				triggerUnsavedAlert();
+				return;
+			}
 			ThemeManager.clearPreviewSpec(themeName);
+			clearUnsavedAlert();
 			setIsDirtyDraft(false);
 			setIsTryOnPreview(false);
 			setAppearanceTheme(themeName);
 			setStoreSnapshot(loadCustomThemeStore(userId));
 		},
-		[confirmDiscardIfDirty, setAppearanceTheme, userId]
+		[clearUnsavedAlert, isDirtyDraft, setAppearanceTheme, triggerUnsavedAlert, userId]
 	);
 
 	const handleResetDefault = useCallback(() => {
 		ThemeManager.clearPreviewSpec(DEFAULT_STANDARD_THEME);
+		clearUnsavedAlert();
 		setIsDirtyDraft(false);
 		setIsTryOnPreview(false);
 		setAppearanceTheme(DEFAULT_STANDARD_THEME);
 		setStoreSnapshot(loadCustomThemeStore(userId));
 		notify(t('themeStudio.resetSuccess'), 'success');
-	}, [notify, setAppearanceTheme, t, userId]);
+	}, [clearUnsavedAlert, notify, setAppearanceTheme, t, userId]);
 
 	const handleEditSpec = useCallback(
 		(mutator: (draft: CustomThemeSpecV1) => void) => {
@@ -264,17 +291,22 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 	}, [editingSpec, isPro]);
 
 	const handleDiscardDraft = useCallback(() => {
+		clearUnsavedAlert();
 		setIsDirtyDraft(false);
 		setIsTryOnPreview(false);
 		ThemeManager.clearPreviewSpec(appearanceTheme);
 		setEditingSpec(getSpecForThemeId(appearanceTheme, storeSnapshot.customThemes));
-	}, [appearanceTheme, storeSnapshot.customThemes]);
+	}, [appearanceTheme, clearUnsavedAlert, storeSnapshot.customThemes]);
 
 	const handleSelectSavedSlot = useCallback(
 		(mod: CustomThemeSpecV1) => {
-			if (editingSpec.id !== mod.id && !confirmDiscardIfDirty()) return;
+			if (editingSpec.id !== mod.id && isDirtyDraft) {
+				triggerUnsavedAlert();
+				return;
+			}
 			const copy = cloneSpec(mod);
 			setEditingSpec(copy);
+			clearUnsavedAlert();
 			setIsDirtyDraft(false);
 			if (isPro) {
 				setIsTryOnPreview(false);
@@ -284,7 +316,7 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 				ThemeManager.applyPreviewSpec(copy);
 			}
 		},
-		[confirmDiscardIfDirty, editingSpec.id, isPro, setAppearanceTheme]
+		[clearUnsavedAlert, editingSpec.id, isDirtyDraft, isPro, setAppearanceTheme, triggerUnsavedAlert]
 	);
 
 	const handleSaveApply = useCallback(() => {
@@ -301,13 +333,16 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 			notify(result.error || 'Failed to save theme.', 'error');
 			return;
 		}
+		const nextThemeId = `custom:${result.saved.id}`;
+		clearUnsavedAlert();
 		setStoreSnapshot(result.store);
 		setEditingSpec(cloneSpec(result.saved));
 		setIsDirtyDraft(false);
 		setIsTryOnPreview(false);
-		setAppearanceTheme(`custom:${result.saved.id}`);
+		setAppearanceTheme(nextThemeId);
+		void ThemeManager.loadTheme(nextThemeId, false);
 		notify(t('themeStudio.savedSuccess', { name: result.saved.name }), 'success');
-	}, [editingSpec, isPro, notify, openUserBenefitModal, setAppearanceTheme, t, userId]);
+	}, [clearUnsavedAlert, editingSpec, isPro, notify, openUserBenefitModal, setAppearanceTheme, t, userId]);
 
 	const handleDeleteSaved = useCallback(
 		(modId: string) => {
@@ -320,12 +355,13 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 			setIsDirtyDraft(false);
 			setIsTryOnPreview(false);
 			const fallback = updated.lastStandardTheme || DEFAULT_STANDARD_THEME;
+			const nextThemeId = appearanceTheme === `custom:${modId}` ? fallback : appearanceTheme;
 			if (appearanceTheme === `custom:${modId}`) {
 				setAppearanceTheme(fallback);
 			} else {
 				ThemeManager.clearPreviewSpec(appearanceTheme);
 			}
-			setEditingSpec(getSpecForThemeId(fallback, updated.customThemes));
+			setEditingSpec(getSpecForThemeId(nextThemeId, updated.customThemes));
 			notify(t('themeStudio.deletedSuccess'), 'info');
 		},
 		[appearanceTheme, isPro, notify, openUserBenefitModal, setAppearanceTheme, t, userId]
@@ -344,6 +380,8 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 		},
 		[isPro, notify, t]
 	);
+
+	const derivedPreview = useMemo(() => deriveCustomTheme(editingSpec), [editingSpec]);
 
 	const showTryOnBanner = isTryOnPreview && !isPro;
 	const showExpiryNotice = storeSnapshot.expiredFallbackNotice && !isPro && !showTryOnBanner;
@@ -455,7 +493,7 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 				</div>
 			)}
 
-			<TestThemeBlock />
+			<TestThemeBlock spec={editingSpec} derived={derivedPreview} />
 
 			<div className="grid grid-cols-2 gap-2" role="tablist" aria-label={t('appearance')}>
 				<button
@@ -481,9 +519,6 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 					data-testid="mz-studio-tab-mod"
 					onClick={() => {
 						setStudioTab('mod');
-						if (storeSnapshot.customThemes.length === 0 && !isDirtyDraft && !editingSpec.id.startsWith('mod_')) {
-							setEditingSpec(cloneSpec(SAMPLE_PRO_MODS[0]));
-						}
 					}}
 					className="px-3 py-2 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
 					style={{
@@ -494,15 +529,7 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 				>
 					<MezonIcon icon={MzIcons16.mzSliders} />
 					<span>{t('themeStudio.tabMod')}</span>
-					<span
-						className="text-[11px] font-bold tracking-wider px-1.5 py-0.5 rounded-full"
-						style={{
-							background: 'var(--mz-accent, var(--button-theme-primary))',
-							color: 'var(--mz-on-accent, #ffffff)'
-						}}
-					>
-						PRO
-					</span>
+					<ProMarkSvg compact />
 				</button>
 			</div>
 
@@ -528,6 +555,17 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 					onImportSpec={handleImportSpec}
 					onRequestProUpgrade={openUserBenefitModal}
 					onNotify={(msg) => notify(msg, 'info')}
+					showUnsavedBar={false}
+				/>
+			)}
+
+			{isDirtyDraft && (
+				<UnsavedChangesBar
+					isPro={Boolean(isPro)}
+					alertTick={unsavedAlertTick}
+					isAlerting={isUnsavedAlerting}
+					onDiscard={handleDiscardDraft}
+					onSave={handleSaveApply}
 				/>
 			)}
 

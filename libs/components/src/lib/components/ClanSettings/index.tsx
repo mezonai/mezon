@@ -182,7 +182,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 		navigate('/mezon');
 	};
 
-	const isWideTab = currentSetting?.id === ItemSetting.INTEGRATIONS || currentSetting?.id === ItemSetting.AUDIT_LOG;
+	const hasCustomHeader = currentSetting?.id === ItemSetting.INTEGRATIONS || currentSetting?.id === ItemSetting.AUDIT_LOG;
 
 	return (
 		<div data-e2e={generateE2eId('clan_page.settings')}>
@@ -196,7 +196,6 @@ const ClanSetting = (props: ModalSettingProps) => {
 				menuIsOpen={isSidebarOpen}
 				onToggleMenu={handleMenuBtn}
 				onCloseMenu={() => setIsSidebarOpen(false)}
-				wideContent={isWideTab}
 				zIndexClassName="z-30"
 				sidebar={
 					<SettingSidebar
@@ -208,7 +207,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 				}
 			>
 				<div className="relative text-theme-primary">
-					{!isWideTab && currentSetting?.name && (
+					{!hasCustomHeader && currentSetting?.name && (
 						<h2 className="text-xl font-semibold tracking-tight mb-5 text-theme-primary-active">{currentSetting.name}</h2>
 					)}
 					{currentSettingPage()}

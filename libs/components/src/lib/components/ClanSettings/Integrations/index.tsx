@@ -25,9 +25,7 @@ const Integrations = ({ isClanSetting }: IIntegrationsProps) => {
 
 	return (
 		<div className={isClanSetting ? 'clan-integrations' : 'channel-integrations'}>
-			<h2
-				className={`text-xl max-sm:text-lg font-semibold mb-5 text-theme-primary-active flex flex-wrap items-center gap-2 max-sm:gap-1 ${isClanSetting ? 'sbm:mt-[60px] mt-[10px]' : ''}`}
-			>
+			<h2 className="text-xl max-sm:text-lg font-semibold tracking-tight mb-5 text-theme-primary-active flex flex-wrap items-center gap-2 max-sm:gap-1">
 				<div
 					onClick={() => {
 						setIsOpenWebhooks(false);

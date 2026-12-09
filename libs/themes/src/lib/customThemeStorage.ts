@@ -1,4 +1,4 @@
-import type { CustomThemeSpecV1, CustomThemeStoreV1, StandardThemeName } from './customThemeTypes';
+import type { CustomThemeSpecV1, CustomThemeStoreV1, StandardThemeName, ThemeDensityPreset, ThemeRadiusPreset } from './customThemeTypes';
 import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme, validateCustomThemeSpec } from './oklchEngine';
 
 export const MAX_CUSTOM_THEMES = 10;
@@ -25,6 +25,8 @@ export interface CustomThemeBootCache {
 	themeId: string;
 	userId?: string | null;
 	isLight: boolean;
+	radius?: ThemeRadiusPreset;
+	density?: ThemeDensityPreset;
 	cssVars: Record<string, string>;
 }
 
@@ -102,6 +104,8 @@ export function writeCustomThemeBootCache(spec: CustomThemeSpecV1, userId?: stri
 			themeId: `custom:${spec.id}`,
 			userId: userId || null,
 			isLight: derived.isLight,
+			radius: derived.spec.chrome?.radius ?? 'default',
+			density: derived.spec.chrome?.density ?? 'comfortable',
 			cssVars: safeVars
 		};
 		localStorage.setItem(CUSTOM_THEME_BOOT_CACHE_KEY, JSON.stringify(payload));
