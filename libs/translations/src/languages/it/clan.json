@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Fissati",
+		"pinnedHint": "Trascina per riordinare. Fai clic con il tasto destro per rimuovere dai fissati."
+	},
 	"title": "Personalizza il tuo clan",
 	"subTitle": "Dai un tocco unico al tuo nuovo clan con un nome e un'icona. Potrai sempre cambiarli in seguito.",
 	"clanName": "Nome del clan",

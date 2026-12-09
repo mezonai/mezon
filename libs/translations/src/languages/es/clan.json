@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Fijados",
+		"pinnedHint": "Arrastra para cambiar el orden. Haz clic derecho para desfijar."
+	},
 	"title": "Personaliza tu Clan",
 	"subTitle": "Dale personalidad a tu nuevo clan con un nombre y un icono. Siempre puedes cambiarlo después.",
 	"clanName": "Nombre del Clan",

@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Vastgezet",
+		"pinnedHint": "Sleep om de volgorde te wijzigen. Klik met de rechtermuisknop om los te maken."
+	},
 	"title": "Pas je clan aan",
 	"subTitle": "Geef je nieuwe clan een eigen stijl met een naam en embleem. Je kunt dit later altijd aanpassen.",
 	"clanName": "Clan naam",
