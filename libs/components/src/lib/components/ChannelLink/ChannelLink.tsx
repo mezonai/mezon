@@ -64,9 +64,9 @@ enum StatusVoiceChannel {
 }
 
 export const classes = {
-	active: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 text-theme-primary-active',
-	inactiveUnread: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 bg-item-hover text-theme-primary-hover',
-	inactiveRead: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 bg-item-hover text-theme-primary-hover'
+	active: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative text-theme-primary-active',
+	inactiveUnread: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover',
+	inactiveRead: 'flex flex-row items-center px-2.5 py-1.5 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover'
 };
 
 export type ChannelLinkRef = {
@@ -217,7 +217,11 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 					to={channelPath}
 					id={`${channel.category_id}-${channel.id}`}
 					onClick={handleClick}
-					className={`channel-link mz-hover block  rounded-lg mt-[0.2rem] text-theme-primary-hover  ${classes[state]} ${isActive ? 'bg-item-theme text-theme-primary-active' : 'text-theme-primary'} ${(numberNotification || isUnReadChannel) && notVoiceOrAppOrStreamChannel ? 'text-theme-primary-active' : ''} ${isStreamChannel && isShowSettingChannel ? 'group-hover:pr-8' : ''}`}
+					className={`channel-link mz-hover block rounded-lg mt-[0.2rem] text-theme-primary-hover transition-colors ${classes[state]} ${
+						isActive
+							? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))]'
+							: 'text-theme-primary'
+					} ${(numberNotification || isUnReadChannel) && notVoiceOrAppOrStreamChannel ? 'text-theme-primary-active' : ''} ${isStreamChannel && isShowSettingChannel ? 'group-hover:pr-8' : ''}`}
 					draggable="false"
 				>
 					<span

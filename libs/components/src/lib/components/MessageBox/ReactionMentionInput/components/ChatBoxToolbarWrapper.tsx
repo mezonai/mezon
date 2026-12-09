@@ -21,6 +21,8 @@ interface ChatBoxToolbarWrapperProps {
 	isTopic: boolean;
 	isThreadbox?: boolean;
 	onEmojiSelect?: (emojiId: string, emojiShortname: string) => void;
+	canSend?: boolean;
+	onSendClick?: () => void;
 }
 
 const ChatBoxToolbarWrapper: React.FC<ChatBoxToolbarWrapperProps> = ({
@@ -32,6 +34,8 @@ const ChatBoxToolbarWrapper: React.FC<ChatBoxToolbarWrapperProps> = ({
 	isTopic = false,
 	isThreadbox = false,
 	onEmojiSelect,
+	canSend = false,
+	onSendClick
 }) => {
 	const [isEmojiPopupVisible, setIsEmojiPopupVisible] = useState<boolean>(false);
 	const popupRef = useRef<HTMLDivElement | null>(null);
@@ -58,6 +62,8 @@ const ChatBoxToolbarWrapper: React.FC<ChatBoxToolbarWrapperProps> = ({
 				isEmojiPopupVisible={isEmojiPopupVisible}
 				isTopic={isTopic}
 				isThreadbox={isThreadbox}
+				canSend={canSend}
+				onSendClick={onSendClick}
 			/>
 		)
 	);

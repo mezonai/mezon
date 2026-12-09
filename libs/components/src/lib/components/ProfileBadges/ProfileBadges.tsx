@@ -52,9 +52,9 @@ export const ProMarkSvg = memo(({ compact = false, inverted = false, accentColor
 				fillRule="evenodd"
 				clipRule="evenodd"
 				fill={inkFill}
-				d="M30.7 5.3 A4.05 4.05 0 1 0 30.7 13.4 A4.05 4.05 0 1 0 30.7 5.3 Z M30.7 7.05 A2.3 2.3 0 1 1 30.7 11.65 A2.3 2.3 0 1 1 30.7 7.05 Z"
+				d="M31.1 5.05 A4.15 4.15 0 1 0 31.1 13.35 A4.15 4.15 0 1 0 31.1 5.05 Z M31.1 6.75 A2.45 2.45 0 1 1 31.1 11.65 A2.45 2.45 0 1 1 31.1 6.75 Z"
 			/>
-			<path fill={inkFill} fillOpacity="0.82" d="M27.52 12.84 A4.92 4.92 0 1 1 34.19 6.17 A4.72 4.72 0 1 0 27.52 12.84 Z" />
+			<path fill={inkFill} fillOpacity="0.92" d="M27 10.84 A4.01 4.01 0 0 1 32.14 4.91 A4.26 4.26 0 0 0 27 10.84 Z" />
 		</svg>
 	);
 });

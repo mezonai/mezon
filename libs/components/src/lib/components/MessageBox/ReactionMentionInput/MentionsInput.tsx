@@ -128,6 +128,7 @@ export interface MentionsInputHandle {
 	redo: () => void;
 	canUndo: () => boolean;
 	canRedo: () => boolean;
+	submit: () => void;
 }
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn']);
@@ -963,6 +964,8 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 			[activeMentionContext, insertMentionDirectly]
 		);
 
+		const sendCurrentTextRef = useRef<() => void>(() => undefined);
+
 		useImperativeHandle(
 			ref,
 			() => ({
@@ -981,7 +984,10 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				undo,
 				redo,
 				canUndo,
-				canRedo
+				canRedo,
+				submit: () => {
+					sendCurrentTextRef.current?.();
+				}
 			}),
 			[insertEmoji, insertMentionCommand, saveCaretPosition, undo, redo, canUndo, canRedo]
 		);
@@ -1194,7 +1200,6 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				}
 			}
 		}, [onSend, html, hasFilesToSend, allowEmptySend, keepTextOnSend]);
-		const sendCurrentTextRef = useRef(sendCurrentText);
 		sendCurrentTextRef.current = sendCurrentText;
 
 		const handleSelectionUnresolved = useCallback(() => {

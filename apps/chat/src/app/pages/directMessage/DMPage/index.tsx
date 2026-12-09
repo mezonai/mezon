@@ -379,7 +379,7 @@ const DirectMessage = () => {
 						<div className="flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
 							{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && (isDmWithoutParticipants || isBlocked) ? (
 								<div
-									className="h-11 bg-theme-input border-theme-primary ml-4 mb-4 px-3 w-widthInputViewChannelPermission text-theme-muted rounded-lg flex items-center one-line"
+									className="min-h-[56px] bg-theme-input border-theme-primary ml-4 mb-3 px-3 w-widthInputViewChannelPermission text-theme-muted rounded-xl flex items-center one-line"
 									data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 								>
 									{t('noSendMessagePermission')}

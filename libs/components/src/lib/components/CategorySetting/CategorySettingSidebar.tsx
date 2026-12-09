@@ -10,6 +10,7 @@ import type { ItemObjProps } from '../ClanSettings/ItemObj';
 import { categorySettingList } from '../ClanSettings/ItemObj';
 import SettingItem from '../ClanSettings/SettingItem';
 import ModalConfirm from '../ModalConfirm';
+import { SettingsNavGroupLabel, SettingsNavItem } from '../SettingsShell';
 
 interface ICategorySettingSidebarProps {
 	onClickItem: (settingItem: ItemObjProps) => void;
@@ -62,39 +63,36 @@ const CategorySettingSidebar: React.FC<ICategorySettingSidebarProps> = ({
 	}, [category?.channels, welcomeChannel]);
 
 	return (
-		<div className="flex flex-row flex-1 justify-end">
-			<div className="w-[220px] py-[60px] pl-5 pr-[6px]">
-				<p className="text-[var(--mz-link)] pl-[10px] pb-[6px] font-bold text-sm tracking-wider uppercase truncate">
-					{displayCategoryName ?? category.category_name}
-				</p>
-				{categorySettingList.map((settingItem) => (
-					<SettingItem
-						key={settingItem.id}
-						name={settingItem.name}
-						active={currentSetting.id === settingItem.id}
-						onClick={() => handleClickButtonSidebar(settingItem)}
-						handleMenu={handleMenu}
-					/>
-				))}
-				<div className={'border-t-[0.08px] dark:border-borderDividerLight border-bgModifierHoverLight'}></div>
-				<button
-					className={`mt-[5px] text-red-500 w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a] ${hasWelcomeChannel ? 'text-red-500' : ''}`}
+		<nav className="flex flex-col flex-1 gap-0.5 w-full">
+			<SettingsNavGroupLabel>{displayCategoryName ?? category.category_name}</SettingsNavGroupLabel>
+			{categorySettingList.map((settingItem) => (
+				<SettingItem
+					key={settingItem.id}
+					name={settingItem.name}
+					active={currentSetting.id === settingItem.id}
+					onClick={() => handleClickButtonSidebar(settingItem)}
+					handleMenu={handleMenu}
+				/>
+			))}
+			<div className="mt-auto pt-4">
+				<hr className="border-t-theme-primary mb-3" />
+				<SettingsNavItem
+					label={t('categoryOverview.deleteCategory')}
+					danger
 					onClick={openModalDeleteCategory}
-					data-e2e={generateE2eId('clan_page.modal.delete_category.button.delete')}
-				>
-					{t('categoryOverview.deleteCategory')}
-				</button>
-				{showModal && (
-					<ModalConfirm
-						handleCancel={() => setShowModal(false)}
-						handleConfirm={confirmDeleteCategory}
-						title={tCommon('modalConfirm.deleteCategoryTitle', { name: category?.category_name || '' })}
-						buttonName={t('categoryOverview.deleteCategoryButton')}
-						message={t('categoryOverview.cannotBeUndone')}
-					/>
-				)}
+					e2eId={generateE2eId('clan_page.modal.delete_category.button.delete')}
+				/>
 			</div>
-		</div>
+			{showModal && (
+				<ModalConfirm
+					handleCancel={() => setShowModal(false)}
+					handleConfirm={confirmDeleteCategory}
+					title={tCommon('modalConfirm.deleteCategoryTitle', { name: category?.category_name || '' })}
+					buttonName={t('categoryOverview.deleteCategoryButton')}
+					message={t('categoryOverview.cannotBeUndone')}
+				/>
+			)}
+		</nav>
 	);
 };
 

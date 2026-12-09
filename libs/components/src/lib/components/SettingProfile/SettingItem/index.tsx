@@ -3,23 +3,25 @@ import { LogoutModal } from '@mezon/ui';
 import { EUserSettings, generateE2eId } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SettingsNavGroupLabel, SettingsNavItem } from '../../SettingsShell';
+
 const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName: string) => void; initSetting: string }) => {
 	const [selectedButton, setSelectedButton] = useState<string | null>(initSetting);
 	const { t } = useTranslation(['setting']);
-	const handleButtonClick = (buttonName: string) => {
-		setSelectedButton(buttonName);
-	};
 	const [openModal, setOpenModal] = useState<boolean>(false);
-	const handleOpenModal = () => {
-		setOpenModal(true);
+
+	const selectTab = (tab: string) => {
+		setSelectedButton(tab);
+		onItemClick?.(tab);
 	};
 
 	const handleLogOut = async () => {
 		window.location.href = `${process.env.NX_CHAT_APP_OAUTH2_LOG_OUT}`;
 	};
+
 	const handleCloseModal = () => {
 		setOpenModal(false);
-		setSelectedButton('');
+		setSelectedButton(initSetting);
 	};
 
 	useEffect(() => {
@@ -27,184 +29,88 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 	}, [initSetting]);
 
 	return (
-		<div className="overflow-y-auto w-full bg-theme-setting-nav flex justify-center md:justify-end pt-[84px] pb-8 pr-4 hide-scrollbar flex-grow">
-			<div className="w-[170px]">
-				<p className="font-bold text-sm tracking-wider text-theme-primary-active">{t('setting:accountSettings.title')}</p>
-				<button
-					type="button"
-					className={`w-[170px] text-[16px] text-theme-primary-hover bg-item-hover font-medium rounded-[5px] text-left ml-[-8px] p-2 mt-4 ${selectedButton === EUserSettings.ACCOUNT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'}`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.ACCOUNT);
-						onItemClick && onItemClick(EUserSettings.ACCOUNT);
-					}}
-					data-e2e={generateE2eId(`user_setting.account.tab_account`)}
-				>
-					{t('setting:accountSettings.account')}
-				</button>
+		<nav className="flex flex-col flex-1 gap-0.5 w-full">
+			<SettingsNavGroupLabel>{t('setting:accountSettings.title')}</SettingsNavGroupLabel>
+			<SettingsNavItem
+				label={t('setting:accountSettings.account')}
+				active={selectedButton === EUserSettings.ACCOUNT}
+				onClick={() => selectTab(EUserSettings.ACCOUNT)}
+				e2eId={generateE2eId('user_setting.account.tab_account')}
+			/>
+			<SettingsNavItem
+				label={t('setting:accountSettings.device')}
+				active={selectedButton === EUserSettings.DEVICES}
+				onClick={() => selectTab(EUserSettings.DEVICES)}
+				e2eId={generateE2eId('user_setting.devices.tab_devices')}
+			/>
+			<SettingsNavItem
+				label={t('setting:accountSettings.profiles')}
+				active={selectedButton === EUserSettings.PROFILES}
+				onClick={() => selectTab(EUserSettings.PROFILES)}
+				e2eId={generateE2eId('user_setting.profile.tab_profile')}
+			/>
 
-				<br />
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.DEVICES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.DEVICES);
-						onItemClick && onItemClick(EUserSettings.DEVICES);
-					}}
-					data-e2e={generateE2eId(`user_setting.devices.tab_devices`)}
-				>
-					{t('setting:accountSettings.device')}
-				</button>
-				<br />
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.PROFILES ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.PROFILES);
-						onItemClick && onItemClick(EUserSettings.PROFILES);
-					}}
-					data-e2e={generateE2eId(`user_setting.profile.tab_profile`)}
-				>
-					{t('setting:accountSettings.profiles')}
-				</button>
+			<hr className="border-t-theme-primary my-3" />
 
-				<div className="hidden">
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Privacy & Safety</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Authorized Apps</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Devices</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Connections</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium mb-[10px] w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">
-						Friend Requests
-					</button>
-				</div>
-				<hr className="border-t-theme-primary mt-4" />
-				<p className="pt-2 mt-4 font-bold text-sm tracking-wider text-theme-primary-active">{t('setting:appSettings.title')}</p>
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.APPEARANCE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.APPEARANCE);
-						onItemClick && onItemClick(EUserSettings.APPEARANCE);
-					}}
-				>
-					{t('setting:appSettings.appearance')}
-				</button>
-				<br />
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.ACTIVITY ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.ACTIVITY);
-						onItemClick && onItemClick(EUserSettings.ACTIVITY);
-					}}
-					data-e2e={generateE2eId(`user_setting.activity`)}
-				>
-					{t('setting:appSettings.activity')}
-				</button>
-				<br />
+			<SettingsNavGroupLabel>{t('setting:appSettings.title')}</SettingsNavGroupLabel>
+			<SettingsNavItem
+				label={t('setting:appSettings.appearance')}
+				active={selectedButton === EUserSettings.APPEARANCE}
+				onClick={() => selectTab(EUserSettings.APPEARANCE)}
+			/>
+			<SettingsNavItem
+				label={t('setting:appSettings.activity')}
+				active={selectedButton === EUserSettings.ACTIVITY}
+				onClick={() => selectTab(EUserSettings.ACTIVITY)}
+				e2eId={generateE2eId('user_setting.activity')}
+			/>
+			<SettingsNavItem
+				label={t('setting:accountSettings.chat')}
+				active={selectedButton === EUserSettings.CHAT}
+				onClick={() => selectTab(EUserSettings.CHAT)}
+				e2eId={generateE2eId('user_setting.chat.tab')}
+			/>
+			<SettingsNavItem
+				label={t('setting:appSettings.notifications')}
+				active={selectedButton === EUserSettings.NOTIFICATIONS}
+				onClick={() => selectTab(EUserSettings.NOTIFICATIONS)}
+				e2eId={generateE2eId('user_setting.notification')}
+			/>
+			<SettingsNavItem
+				label={t('setting:language.title')}
+				active={selectedButton === EUserSettings.LANGUAGE}
+				onClick={() => selectTab(EUserSettings.LANGUAGE)}
+				e2eId={generateE2eId('user_setting.language.tab_language')}
+			/>
+			{isRealtimeServerOffered() && (
+				<SettingsNavItem
+					label={t('setting:appSettings.server')}
+					active={selectedButton === EUserSettings.SERVER}
+					onClick={() => selectTab(EUserSettings.SERVER)}
+					e2eId={generateE2eId('user_setting.server.tab_server')}
+				/>
+			)}
+			<SettingsNavItem
+				label={t('setting:appSettings.voice')}
+				active={selectedButton === EUserSettings.VOICE}
+				onClick={() => selectTab(EUserSettings.VOICE)}
+			/>
 
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.CHAT ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
+			<div className="mt-auto pt-4">
+				<hr className="border-t-theme-primary mb-3" />
+				<SettingsNavItem
+					label={t('setting:logOut')}
+					danger
+					active={selectedButton === EUserSettings.LOG_OUT}
 					onClick={() => {
-						handleButtonClick(EUserSettings.CHAT);
-						onItemClick && onItemClick(EUserSettings.CHAT);
+						setSelectedButton(EUserSettings.LOG_OUT);
+						setOpenModal(true);
 					}}
-					data-e2e={generateE2eId('user_setting.chat.tab')}
-				>
-					{t('setting:accountSettings.chat')}
-				</button>
-				<br />
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.NOTIFICATIONS ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.NOTIFICATIONS);
-						onItemClick && onItemClick(EUserSettings.NOTIFICATIONS);
-					}}
-					data-e2e={generateE2eId(`user_setting.notification`)}
-				>
-					{t('setting:appSettings.notifications')}
-				</button>
-				<br />
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.LANGUAGE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.LANGUAGE);
-						onItemClick && onItemClick(EUserSettings.LANGUAGE);
-					}}
-					data-e2e={generateE2eId(`user_setting.language.tab_language`)}
-				>
-					{t('setting:language.title')}
-				</button>
-				<br />
-				{isRealtimeServerOffered() && (
-					<>
-						<button
-							type="button"
-							className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.SERVER ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-							onClick={() => {
-								handleButtonClick(EUserSettings.SERVER);
-								onItemClick && onItemClick(EUserSettings.SERVER);
-							}}
-							data-e2e={generateE2eId(`user_setting.server.tab_server`)}
-						>
-							{t('setting:appSettings.server')}
-						</button>
-						<br />
-					</>
-				)}
-				<button
-					type="button"
-					className={`p-2 pl-2 ml-[-8px] font-medium bg-item-hover text-theme-primary-hover ${selectedButton === EUserSettings.VOICE ? 'bg-button-secondary text-theme-primary-active bg-item-theme' : 'text-theme-primary'} mt-1 w-[170px] text-left rounded-[5px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.VOICE);
-						onItemClick && onItemClick(EUserSettings.VOICE);
-					}}
-				>
-					{t('setting:appSettings.voice')}
-				</button>
-				<div className="hidden">
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Accessibility</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Voice & Video</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Text & Image</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Notifications</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Keybinds</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Language</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Streamer Mode</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Advanced</button>
-				</div>
-				<hr className="border-t-theme-primary mt-4" />
-				<br />
-				<button
-					type="button"
-					className={`p-2 text-[16px] font-medium text-[var(--mz-danger,#fa6863)] bg-item-hover ${
-						selectedButton === EUserSettings.LOG_OUT ? 'bg-button-secondary bg-item-theme' : ''
-					} mt-1 w-[170px] text-left rounded-[5px] ml-[-8px]`}
-					onClick={() => {
-						handleButtonClick(EUserSettings.LOG_OUT);
-						handleOpenModal();
-					}}
-					data-e2e={generateE2eId(`user_setting.logout`)}
-				>
-					{t('setting:logOut')}
-				</button>
-				{openModal && <LogoutModal handleLogOut={handleLogOut} onClose={handleCloseModal} />}
+					e2eId={generateE2eId('user_setting.logout')}
+				/>
 			</div>
-		</div>
+			{openModal && <LogoutModal handleLogOut={handleLogOut} onClose={handleCloseModal} />}
+		</nav>
 	);
 };
 

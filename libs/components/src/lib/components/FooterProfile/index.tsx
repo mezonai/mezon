@@ -343,7 +343,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 
 	return (
 		<div
-			className={`fixed md:bottom-3 bottom-3 md:left-[12px] left-2 right-2 border border-theme-primary rounded-xl shadow-lg bg-theme-surface min-h-14 w-auto sbm:w-widthProfile z-10 overflow-hidden  ${
+			className={`fixed md:bottom-3 bottom-3 md:left-[12px] left-2 right-2 border border-theme-primary rounded-xl shadow-sm bg-theme-surface min-h-[56px] w-auto sbm:w-widthProfile z-10 overflow-hidden  ${
 				statusMenu ? 'sbm:!w-widthProfile' : 'hidden'
 			} sbm:block `}
 			id="clan-footer"
@@ -353,7 +353,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			{isLiveActive && <LiveInfo />}
 			{isVoiceJoined && <SfuVoiceInfo />}
 			<div
-				className={`flex items-center gap-2 pr-4 pl-2 py-2 font-title text-[15px]
+				className={`flex items-center gap-2 pr-4 pl-2 py-[7px] font-title text-[15px]
 			 font-[500]
 			  transition
 			 w-full group focus-visible:outline-none footer-profile  `}

@@ -6,6 +6,7 @@ import { EPermission, generateE2eId } from '@mezon/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { SettingsNavGroupLabel, SettingsNavItem } from '../../SettingsShell';
 import type { ItemObjProps } from '../ItemObj';
 import { ItemSetting, sideBarListItem } from '../ItemObj';
 import SettingItem from '../SettingItem';
@@ -110,46 +111,41 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 	};
 
 	return (
-		<div className="flex flex-row flex-1 justify-end max-sbm:justify-start">
-			<div className="w-[220px] pt-[80px] pb-[60px] sbm:py-[60px] pl-5 pr-5">
-				<p className=" pl-[10px] pb-[6px] font-bold text-sm tracking-wider uppercase truncate text-theme-primary-active">{currentClanName}</p>
-				{sideBarListItemWithPermissions.map((sidebarItem, index) => (
-					<div
-						key={`${sidebarItem.title}_${index}`}
-						className={`${sidebarItem.listItem.length > 0 ? 'mt-[5px] border-b-theme-primary' : ''}`}
-					>
-						{sidebarItem.title && sidebarItem.listItem.length > 0 && (
-							<p
-								className="select-none font-semibold px-[10px] py-[4px] text-xs uppercase "
-								data-e2e={generateE2eId(`clan_page.settings.sidebar.title`)}
-							>
-								{getTranslatedSectionTitle(sidebarItem.title)}
-							</p>
-						)}
-						{sidebarItem.listItem.map((setting) => (
-							<SettingItem
-								key={setting.id}
-								name={getTranslatedItemName(setting)}
-								active={selectedButton === setting.id}
-								onClick={() => handleClickButtonSidebar(setting)}
-								handleMenu={handleMenu}
-								setting={setting}
-							/>
-						))}
-					</div>
-				))}
-				{isClanOwner && (
-					<button
-						className={`mt-[5px] text-red-500 w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a]`}
+		<nav className="flex flex-col flex-1 gap-0.5 w-full">
+			<SettingsNavGroupLabel>{currentClanName}</SettingsNavGroupLabel>
+			{sideBarListItemWithPermissions.map((sidebarItem, index) => (
+				<div key={`${sidebarItem.title}_${index}`} className={sidebarItem.listItem.length > 0 ? 'flex flex-col gap-0.5' : ''}>
+					{index > 0 && sidebarItem.listItem.length > 0 && <hr className="border-t-theme-primary my-2.5" />}
+					{sidebarItem.title && sidebarItem.listItem.length > 0 && (
+						<SettingsNavGroupLabel e2eId={generateE2eId('clan_page.settings.sidebar.title')}>
+							{getTranslatedSectionTitle(sidebarItem.title)}
+						</SettingsNavGroupLabel>
+					)}
+					{sidebarItem.listItem.map((setting) => (
+						<SettingItem
+							key={setting.id}
+							name={getTranslatedItemName(setting)}
+							active={selectedButton === setting.id}
+							onClick={() => handleClickButtonSidebar(setting)}
+							handleMenu={handleMenu}
+							setting={setting}
+						/>
+					))}
+				</div>
+			))}
+			{isClanOwner && (
+				<div className="mt-auto pt-4">
+					<hr className="border-t-theme-primary mb-3" />
+					<SettingsNavItem
+						label={t('sidebar.deleteClan')}
+						danger
 						onClick={setIsShowDeletePopup}
-						data-e2e={generateE2eId('clan_page.settings.sidebar.delete')}
-					>
-						{t('sidebar.deleteClan')}
-					</button>
-				)}
-				{openModal && <LogoutModal handleLogOut={handleLogOut} onClose={handleCloseModal} />}
-			</div>
-		</div>
+						e2eId={generateE2eId('clan_page.settings.sidebar.delete')}
+					/>
+				</div>
+			)}
+			{openModal && <LogoutModal handleLogOut={handleLogOut} onClose={handleCloseModal} />}
+		</nav>
 	);
 };
 

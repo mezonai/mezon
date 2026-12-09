@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { EChannelSettingTab } from '.';
 import ModalConfirm from '../ModalConfirm';
+import { SettingsNavItem } from '../SettingsShell';
 
 export type ChannelSettingItemProps = {
 	onItemClick: (settingName: string) => void;
@@ -88,90 +89,86 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 	const welcomeChannelId = useSelector((state) => selectWelcomeChannelByClanId(state, channel?.clan_id as string));
 
 	return (
-		<div className=" overflow-y-auto w-1/6 xl:w-1/4 min-w-56 bg-theme-setting-nav flex justify-center md:justify-end pt-96 pr-2 scrollbar-thin scrollbar-thumb-black scrollbar-track-gray-200 2xl:flex-grow hide-scrollbar flex-grow">
-			<div className="w-170px flex flex-col">
-				<div className="flex justify-start max-w-[170px]">
-					{renderIcon()} &nbsp;
-					<p
-						className="text-[var(--mz-link)] font-bold text-sm tracking-wider max-w-[160px] overflow-x-hidden text-ellipsis uppercase one-line"
-						data-e2e={generateE2eId('channel_setting_page.side_bar.channel_label')}
-					>
-						{displayChannelLabel ?? currentChannel?.channel_label ?? 'Unknown Channel'}
-					</p>
-				</div>
+		<nav className="flex flex-col flex-1 gap-0.5 w-full">
+			<div className="flex items-center gap-2 px-3 pb-2.5 min-w-0">
+				<span className="shrink-0 flex items-center">{renderIcon()}</span>
+				<p
+					className="text-theme-primary-active font-semibold text-xs tracking-wider uppercase truncate"
+					data-e2e={generateE2eId('channel_setting_page.side_bar.channel_label')}
+				>
+					{displayChannelLabel ?? currentChannel?.channel_label ?? 'Unknown Channel'}
+				</p>
+			</div>
 
-				<ChannelSettingItemButton
-					tabName={EChannelSettingTab.OVERVIEW}
-					handleOnClick={handleButtonClick}
-					selectedButton={selectedButton}
-					getTabTranslation={getTabTranslation}
-				/>
-				{!isThread && (
-					<>
-						<ChannelSettingItemButton
-							tabName={EChannelSettingTab.CATEGORY}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
-							getTabTranslation={getTabTranslation}
-						/>
-						{channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
-							channel.type !== ChannelType.CHANNEL_TYPE_APP &&
-							hasManageChannelPermission && (
-								<ChannelSettingItemButton
-									tabName={EChannelSettingTab.PREMISSIONS}
-									handleOnClick={handleButtonClick}
-									selectedButton={selectedButton}
-									getTabTranslation={getTabTranslation}
-								/>
-							)}
-					</>
-				)}
-				{hasManageChannelPermission &&
-					channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
-					channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE && (
-						<ChannelSettingItemButton
-							tabName={EChannelSettingTab.INTEGRATIONS}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
-							getTabTranslation={getTabTranslation}
-						/>
-					)}
-				{hasManageChannelPermission &&
-					channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
-					channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
-					channel.type !== ChannelType.CHANNEL_TYPE_APP && (
-						<ChannelSettingItemButton
-							tabName={EChannelSettingTab.QUICK_MENU}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
-							getTabTranslation={getTabTranslation}
-						/>
-					)}
-				{hasManageChannelPermission && channel.type === ChannelType.CHANNEL_TYPE_STREAMING && (
+			<ChannelSettingItemButton
+				tabName={EChannelSettingTab.OVERVIEW}
+				handleOnClick={handleButtonClick}
+				selectedButton={selectedButton}
+				getTabTranslation={getTabTranslation}
+			/>
+			{!isThread && (
+				<>
 					<ChannelSettingItemButton
-						tabName={EChannelSettingTab.STREAMING}
+						tabName={EChannelSettingTab.CATEGORY}
+						handleOnClick={handleButtonClick}
+						selectedButton={selectedButton}
+						getTabTranslation={getTabTranslation}
+					/>
+					{channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
+						channel.type !== ChannelType.CHANNEL_TYPE_APP &&
+						hasManageChannelPermission && (
+							<ChannelSettingItemButton
+								tabName={EChannelSettingTab.PREMISSIONS}
+								handleOnClick={handleButtonClick}
+								selectedButton={selectedButton}
+								getTabTranslation={getTabTranslation}
+							/>
+						)}
+				</>
+			)}
+			{hasManageChannelPermission &&
+				channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
+				channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE && (
+					<ChannelSettingItemButton
+						tabName={EChannelSettingTab.INTEGRATIONS}
 						handleOnClick={handleButtonClick}
 						selectedButton={selectedButton}
 						getTabTranslation={getTabTranslation}
 					/>
 				)}
-				<hr className="border-t-theme-primary my-4" />
-				<button
-					className={`p-2 text-[16px] font-medium pl-2 ml-[-8px] w-[170px] text-left rounded-[5px] ${
-						channel.id === welcomeChannelId
-							? 'text-theme-disabled cursor-not-allowed opacity-60'
-							: `text-[var(--mz-danger)] bg-item-hover ${selectedButton === 'Delete' ? 'bg-item-theme' : ''}`
-					}`}
+			{hasManageChannelPermission &&
+				channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
+				channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
+				channel.type !== ChannelType.CHANNEL_TYPE_APP && (
+					<ChannelSettingItemButton
+						tabName={EChannelSettingTab.QUICK_MENU}
+						handleOnClick={handleButtonClick}
+						selectedButton={selectedButton}
+						getTabTranslation={getTabTranslation}
+					/>
+				)}
+			{hasManageChannelPermission && channel.type === ChannelType.CHANNEL_TYPE_STREAMING && (
+				<ChannelSettingItemButton
+					tabName={EChannelSettingTab.STREAMING}
+					handleOnClick={handleButtonClick}
+					selectedButton={selectedButton}
+					getTabTranslation={getTabTranslation}
+				/>
+			)}
+
+			<div className="mt-auto pt-4">
+				<hr className="border-t-theme-primary mb-3" />
+				<SettingsNavItem
+					label={isThread ? t('fields.threadDelete.delete') : t('fields.channelDelete.delete')}
+					danger
+					disabled={channel.id === welcomeChannelId}
 					onClick={() => {
 						if (channel.id !== welcomeChannelId) {
 							setShowModal(true);
 						}
 					}}
-					disabled={channel.id === welcomeChannelId}
-					data-e2e={generateE2eId('button.base')}
-				>
-					{isThread ? t('fields.threadDelete.delete') : t('fields.channelDelete.delete')}
-				</button>
+					e2eId={generateE2eId('button.base')}
+				/>
 			</div>
 			{showModal && (
 				<ModalConfirm
@@ -188,7 +185,7 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 					buttonName={isThread ? t('confirm.deleteThread.confirmText') : t('confirm.deleteChannel.confirmText')}
 				/>
 			)}
-		</div>
+		</nav>
 	);
 };
 
@@ -208,12 +205,11 @@ const ChannelSettingItemButton = ({
 		handleOnClick(tabName);
 	};
 	return (
-		<button
-			className={`text-theme-primary text-[16px] font-medium rounded-[5px] text-left ml-[-8px] p-2 mt-2 bg-item-theme-hover ${selectedButton === tabName ? 'bg-item-theme text-theme-primary-active' : ''}`}
+		<SettingsNavItem
+			label={getTabTranslation ? getTabTranslation(tabName) : tabName}
+			active={selectedButton === tabName}
 			onClick={handleOnClickTabChannelSetting}
-			data-e2e={generateE2eId('channel_setting_page.side_bar.item')}
-		>
-			{getTabTranslation ? getTabTranslation(tabName) : tabName}
-		</button>
+			e2eId={generateE2eId('channel_setting_page.side_bar.item')}
+		/>
 	);
 };

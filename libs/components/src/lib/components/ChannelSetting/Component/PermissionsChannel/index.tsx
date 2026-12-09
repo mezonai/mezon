@@ -199,7 +199,7 @@ const PermissionsChannelContent = (props: PermissionsChannelProps) => {
 
 	return (
 		<>
-			<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-1/2 lg:pt-[94px] sbm:pb-7 px-[10px] sbm:px-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar relative">
+			<div className="w-full min-w-0 flex flex-col flex-1 text-theme-primary relative">
 				<div className="text-theme-primary text-[15px]">
 					<HeaderModal name={categoryName} />
 					<div className="rounded-md overflow-hidden mt-4">

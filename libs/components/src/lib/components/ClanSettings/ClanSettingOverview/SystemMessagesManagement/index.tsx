@@ -213,13 +213,12 @@ export const ToggleItem: React.FC<ToggleItemProps> = ({ label, value, handleTogg
 			</div>
 			<div className="relative flex flex-wrap items-center">
 				<input
-					className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
-						bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
-						after:bg-slate-500 after:transition-all
-						checked:bg-[#5265EC] checked:after:left-4 checked:after:bg-white
-						hover:bg-slate-400 after:hover:bg-slate-600
-						checked:hover:bg-[#4654C0] checked:after:hover:bg-white
-						focus:outline-none focus-visible:outline-none"
+					className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-full
+						bg-[var(--mz-hover-strong)] ring-1 ring-inset ring-[var(--mz-line)] transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
+						after:bg-[var(--mz-t2)] after:transition-all
+						checked:bg-[var(--mz-accent,var(--button-theme-primary))] checked:ring-transparent checked:after:left-4 checked:after:bg-[var(--mz-on-accent,#ffffff)]
+						checked:hover:brightness-110
+						focus:outline-none focus-visible:outline focus-visible:outline-[length:var(--mz-focus-w,2px)] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mz-orbit)]"
 					type="checkbox"
 					checked={value}
 					onChange={(e) => handleToggle(e.target.checked)}

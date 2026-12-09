@@ -206,7 +206,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	if (!canSendMessage) {
 		return (
 			<div
-				className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+				className="min-h-[56px] flex items-center opacity-80 bg-theme-input text-theme-primary ml-4 mb-3 py-2 pl-3 w-widthInputViewChannelPermission rounded-xl one-line"
 				data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 			>
 				{canSendMessage === false && t('noPermissionToSendMessage')}
@@ -270,7 +270,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 			{!isSpecialViewMode && currentChannel && currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE ? (
 				<ChannelTyping channelId={currentChannel?.id} mode={mode} isPublic={currentChannel ? !currentChannel?.channel_private : false} />
 			) : (
-				<div className="h-4"></div>
+				<div className="h-3"></div>
 			)}
 		</div>
 	);
@@ -576,7 +576,7 @@ export const BanCountDown = ({ banTime, clanId, channelId, userId }: { banTime: 
 
 	return (
 		<div
-			className="flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
+			className="flex min-h-[56px] gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-3 px-3 py-2 w-widthInputViewChannelPermission rounded-xl"
 			data-e2e={generateE2eId('mention.banned')}
 		>
 			<MezonIcon icon={MzIcons32.mzClock} className="text-[#e03c47]" />
