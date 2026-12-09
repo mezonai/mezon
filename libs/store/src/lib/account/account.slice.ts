@@ -3,7 +3,14 @@ import { notificationService, type IUserAccount, type LoadingStatus } from '@mez
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
-import type { ApiAccountEmail, ApiLinkAccountConfirmRequest, ApiLinkAccountMezon, ApiUpdateUsernameRequest, ApiUserStatusUpdate } from 'mezon-js';
+import type {
+	ApiAccountEmail,
+	ApiLinkAccountConfirmRequest,
+	ApiLinkAccountMezon,
+	ApiSession,
+	ApiUpdateUsernameRequest,
+	ApiUserStatusUpdate
+} from 'mezon-js';
 import { toast } from 'react-toastify';
 import type { ISession } from '../auth/auth.slice';
 import { authActions } from '../auth/auth.slice';
@@ -194,6 +201,24 @@ export const linkEmail = createAsyncThunk(
 			} else {
 				return thunkAPI.rejectWithValue(error);
 			}
+		}
+	}
+);
+
+export const confirmLinkMezonOTP = createAsyncThunk<ApiSession, ApiLinkAccountConfirmRequest, ThunkConfigWithError>(
+	'account/confirmLinkMezonOTP',
+	async (data, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.confirmLinkMezonOTP(mezon.session, data);
+			if (!response) {
+				throw new Error('Invalid link email confirmation');
+			}
+			return response;
+		} catch (error) {
+			captureSentryError(error, 'account/confirmLinkMezonOTP');
+			const reason = error instanceof Error ? error.message : error;
+			return thunkAPI.rejectWithValue(reason ?? 'Unable to confirm link OTP', { error: { toast: false } });
 		}
 	}
 );
@@ -455,6 +480,7 @@ export const accountActions = {
 	updateAccountStatus,
 	linkEmail,
 	profileBannerUpdated,
+	confirmLinkMezonOTP,
 	updateAccountUsername
 };
 
@@ -464,11 +490,24 @@ export const selectAllAccount = createSelector(getAccountState, (state: AccountS
 
 export const selectCurrentUserId = createSelector(getAccountState, (state: AccountState) => state?.userProfile?.user?.id || '');
 
-export const selectAnonymousMode = createSelector([getAccountState, (_, channelId: string) => channelId], (state: AccountState, channelId) => {
-	return !!state.anonymousMode?.[channelId];
-});
+const getCurrentClanPreventAnonymous = (rootState: { [ACCOUNT_FEATURE_KEY]: AccountState }): boolean => {
+	const clans = (rootState as Partial<RootState>).clans;
+	const currentClanId = clans?.currentClanId;
+	return Boolean(currentClanId && clans?.entities?.[currentClanId]?.prevent_anonymous);
+};
 
-export const selectTopicAnonymousMode = createSelector(getAccountState, (state: AccountState) => state.topicAnonymousMode);
+export const selectAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous, (_, channelId: string) => channelId],
+	(state: AccountState, preventAnonymous, channelId) => {
+		if (preventAnonymous) return false;
+		return !!state.anonymousMode?.[channelId];
+	}
+);
+
+export const selectTopicAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous],
+	(state: AccountState, preventAnonymous) => !preventAnonymous && state.topicAnonymousMode
+);
 
 export const selectAccountCustomStatus = createSelector(getAccountState, (state: AccountState) => state.userProfile?.user?.user_status || '');
 

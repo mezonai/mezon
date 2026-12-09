@@ -97,6 +97,7 @@
 		"copyUserId": "Kopiera användar ID",
 		"userProPlan": {
 			"enable": "Aktivera User Pro-planen",
+			"active": "Ditt Pro-medlemskap är aktivt.",
 			"confirmTitle": "Bekräfta köp av User Pro-planen",
 			"confirmMessage": "Aktivera User Pro-planen för {{price}} token per år?",
 			"confirmButton": "Bekräfta köp",

@@ -86,8 +86,10 @@
 	},
 	"sort": {
 		"label": "Ordenar",
-		"recent": "Interacción reciente",
-		"name": "Nombre (A–Z)"
+		"recent": "Amigos con interacción reciente",
+		"least": "Amigos con menos interacción",
+		"name": "Nombre (A–Z)",
+		"nameDescending": "Nombre (Z–A)"
 	},
 	"sections": {
 		"recent": "Recientes",

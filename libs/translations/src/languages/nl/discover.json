@@ -144,5 +144,41 @@
 	"a11y": {
 		"verified": "geverifieerd",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Praat met ons",
+		"supportTitle": "Mezon Support",
+		"panelAriaLabel": "Mezon Support-chat",
+		"openInMezon": "Openen in Mezon",
+		"closeAriaLabel": "Supportchat sluiten",
+		"status": {
+			"hereToHelp": "We helpen je graag",
+			"online": "Online",
+			"connecting": "Verbinden...",
+			"unableToConnect": "Kan geen verbinding maken"
+		},
+		"guest": {
+			"greeting": "Hallo!",
+			"description": "Waarmee kunnen we je vandaag helpen? Log in met je Mezon-account om direct met ons team te chatten.",
+			"sessionExpired": "Je sessie is verlopen. Log opnieuw in om door te gaan.",
+			"signingIn": "Inloggen met Mezon...",
+			"continue": "Doorgaan",
+			"cancel": "Annuleren",
+			"loginWithMezon": "Inloggen met Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Hallo! Stuur ons een bericht en ons team antwoordt hier direct.",
+			"tryAgain": "Opnieuw proberen",
+			"sending": "Verzenden...",
+			"attachment": "[Bijlage]",
+			"inputPlaceholder": "Typ een bericht...",
+			"inputAriaLabel": "Bericht aan Mezon support",
+			"sendAriaLabel": "Bericht verzenden"
+		},
+		"errors": {
+			"connectFailed": "Kan geen verbinding maken met Mezon-chat. Probeer het opnieuw.",
+			"disconnected": "Verbinding verbroken. Probeer het opnieuw.",
+			"sendFailed": "Bericht verzenden mislukt. Probeer het opnieuw."
+		}
 	}
 }

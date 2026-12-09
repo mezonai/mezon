@@ -77,16 +77,24 @@ const UserFrameAvatar = ({ size, avatar, username }: UserFrameAvatarProps) => {
 
 const USER_FRAME_GROUP_TITLE_KEYS: Record<
 	UserFrameGroupKey,
-	| 'proAvatarFrame.groups.basic'
+	| 'proAvatarFrame.groups.cosmos'
 	| 'proAvatarFrame.groups.tet'
 	| 'proAvatarFrame.groups.xmas'
+	| 'proAvatarFrame.groups.avengers_doomsday'
+	| 'proAvatarFrame.groups.birthday'
+	| 'proAvatarFrame.groups.zodiac'
 	| 'proAvatarFrame.groups.legend'
+	| 'proAvatarFrame.groups.basic'
 	| 'proAvatarFrame.groups.it'
 > = {
-	basic: 'proAvatarFrame.groups.basic',
+	cosmos: 'proAvatarFrame.groups.cosmos',
 	tet: 'proAvatarFrame.groups.tet',
 	xmas: 'proAvatarFrame.groups.xmas',
+	avengers_doomsday: 'proAvatarFrame.groups.avengers_doomsday',
+	birthday: 'proAvatarFrame.groups.birthday',
+	zodiac: 'proAvatarFrame.groups.zodiac',
 	legend: 'proAvatarFrame.groups.legend',
+	basic: 'proAvatarFrame.groups.basic',
 	it: 'proAvatarFrame.groups.it'
 };
 

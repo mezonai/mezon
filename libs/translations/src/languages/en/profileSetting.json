@@ -98,7 +98,11 @@
 			"tet": "Lunar New Year",
 			"xmas": "Christmas",
 			"legend": "Legendary",
-			"it": "Tech crew"
+			"it": "Tech crew",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Birthday",
+			"zodiac": "Vietnamese zodiac"
 		}
 	}
 }

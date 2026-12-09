@@ -214,13 +214,17 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
+export { decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
 export {
 	isFromAllowedDomain,
+	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
+	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
+	toCssUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 

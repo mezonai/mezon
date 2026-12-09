@@ -141,4 +141,14 @@ describe('SfuVoiceContextMenu give flowers', () => {
 		expect(dispatchedTypes()).not.toContain('token/sendToken');
 		expect(mockDispatch).toHaveBeenCalledWith({ type: 'toast/add', payload: { message: 'token:toast.error.exceedWallet', type: 'error' } });
 	});
+
+	it('catches and logs when sending the funds DM fails after the transfer', async () => {
+		mockSendTokenUnwrap.mockResolvedValue({ ok: true });
+		mockSendInviteMessage.mockRejectedValue(new Error('invite failed'));
+
+		await clickGiveFlowers();
+
+		expect(mockSendInviteMessage).toHaveBeenCalledWith('Funds Transferred: 50000₫ | giveFlowers', 'dm-1', 4, 9);
+		expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to send flower:', expect.any(Error));
+	});
 });

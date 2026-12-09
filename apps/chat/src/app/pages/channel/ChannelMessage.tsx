@@ -168,6 +168,7 @@ export const ChannelMessage: ChannelMessageComponent = ({
 					user={user}
 					isSelected={isSelected}
 					previousMessage={previousMessage}
+					allowTranslation={true}
 				/>
 			)}
 		</>

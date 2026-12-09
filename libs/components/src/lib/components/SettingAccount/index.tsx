@@ -74,7 +74,7 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 				hasPassword={!!userProfile?.password_setted}
 			/>
 		);
-	}, [isLoadingUpdatePassword, userProfile?.password_setted]);
+	}, [email, isLoadingUpdatePassword, userProfile?.password_setted]);
 
 	const [openQR, closeQR] = useModal(() => {
 		return <QrProfile onClose={closeQR} qrData={qrCodeProfile} />;

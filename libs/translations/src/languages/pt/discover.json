@@ -144,5 +144,41 @@
 	"a11y": {
 		"verified": "verificada",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Fale conosco",
+		"supportTitle": "Suporte Mezon",
+		"panelAriaLabel": "Chat de suporte Mezon",
+		"openInMezon": "Abrir no Mezon",
+		"closeAriaLabel": "Fechar chat de suporte",
+		"status": {
+			"hereToHelp": "Estamos aqui para ajudar",
+			"online": "Online",
+			"connecting": "Conectando...",
+			"unableToConnect": "Não foi possível conectar"
+		},
+		"guest": {
+			"greeting": "Olá!",
+			"description": "Como podemos ajudar você hoje? Entre com sua conta Mezon para conversar diretamente com nossa equipe.",
+			"sessionExpired": "Sua sessão expirou. Entre novamente para continuar.",
+			"signingIn": "Entrando com Mezon...",
+			"continue": "Continuar",
+			"cancel": "Cancelar",
+			"loginWithMezon": "Entrar com Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Olá! Envie uma mensagem e nossa equipe responderá por aqui.",
+			"tryAgain": "Tentar novamente",
+			"sending": "Enviando...",
+			"attachment": "[Anexo]",
+			"inputPlaceholder": "Digite uma mensagem...",
+			"inputAriaLabel": "Mensagem para suporte Mezon",
+			"sendAriaLabel": "Enviar mensagem"
+		},
+		"errors": {
+			"connectFailed": "Não foi possível conectar ao chat do Mezon. Tente novamente.",
+			"disconnected": "Conexão perdida. Tente novamente.",
+			"sendFailed": "Falha ao enviar mensagem. Tente novamente."
+		}
 	}
 }
