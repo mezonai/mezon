@@ -45,6 +45,7 @@
 	"pasteImage": "이미지 붙여넣기",
 	"pasteOption": "붙여넣기",
 	"pasteAsPlainTextOption": "일반 텍스트로 붙여넣기",
+	"pasteUseShortcut": "브라우저가 이 메뉴에서 붙여넣기를 차단했습니다. ⌘V(Ctrl+V)를 눌러 붙여넣으세요.",
 	"toast": {
 		"copyText": "메시지 텍스트 복사됨",
 		"attachmentIsLoading": "첨부 파일 로딩 중, 잠시 기다려주세요",

@@ -45,6 +45,7 @@
 	"pasteImage": "Plak Afbeelding",
 	"pasteOption": "Plakken",
 	"pasteAsPlainTextOption": "Plakken als platte tekst",
+	"pasteUseShortcut": "Je browser heeft plakken vanuit dit menu geblokkeerd. Druk op ⌘V (Ctrl+V) om te plakken.",
 	"toast": {
 		"copyText": "Berichttekst gekopieerd",
 		"attachmentIsLoading": "Bijlage is aan het laden, even wachten",

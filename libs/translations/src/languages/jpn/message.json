@@ -45,6 +45,7 @@
 	"pasteImage": "画像を貼り付け",
 	"pasteOption": "貼り付け",
 	"pasteAsPlainTextOption": "プレーンテキストとして貼り付け",
+	"pasteUseShortcut": "ブラウザーがこのメニューからの貼り付けをブロックしました。⌘V（Ctrl+V）で貼り付けてください。",
 	"toast": {
 		"copyText": "メッセージテキストをコピーしました",
 		"attachmentIsLoading": "添付ファイルはロード中、少々お待ちください",
