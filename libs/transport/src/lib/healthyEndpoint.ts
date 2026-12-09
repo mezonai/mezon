@@ -1,4 +1,4 @@
-import { Session, SessionRefreshRequest } from 'mezon-js-protobuf';
+import { Session, SessionLogoutRequest, SessionRefreshRequest } from 'mezon-js-protobuf';
 import { socketState } from './socketState';
 
 export type HealthyEndpointPayload = {
@@ -321,5 +321,42 @@ export async function fetchSessionRefresh(
 	} catch (error) {
 		console.error('[sessionRefresh] request failed', error);
 		return { status: 0, tokens: null };
+	}
+}
+
+export type SessionLogoutPayload = {
+	token?: string;
+	refresh_token?: string;
+	device_id?: string;
+	platform?: string;
+};
+
+export async function fetchSessionLogout(apiUrl: string, credential: string, request: SessionLogoutPayload): Promise<number> {
+	try {
+		const body = SessionLogoutRequest.encode(
+			SessionLogoutRequest.fromPartial({
+				token: request.token || '',
+				refresh_token: request.refresh_token || '',
+				device_id: request.device_id || '',
+				platform: request.platform || ''
+			})
+		).finish();
+		return await requestWithTimeout(
+			`${apiUrl.replace(/\/+$/, '')}/mezon.api.Mezon/SessionLogout`,
+			{
+				method: 'POST',
+				headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/proto', Accept: 'application/proto' },
+				body
+			},
+			async (response) => {
+				if (!response.ok) {
+					console.error('[sessionLogout] api answered', response.status);
+				}
+				return response.status;
+			}
+		);
+	} catch (error) {
+		console.error('[sessionLogout] request failed', error);
+		return 0;
 	}
 }
