@@ -1,7 +1,15 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import type { TranslateRichContent } from './translateApi';
-import { hasE2EEContent, hasSpoilerMarkup, maskRichTextForTranslation, restoreRichTextFromTranslation, translateText } from './translateApi';
+import type { TranslateAuthSession, TranslateRichContent } from './translateApi';
+import {
+	TranslateApiError,
+	hasE2EEContent,
+	hasSpoilerMarkup,
+	maskRichTextForTranslation,
+	resolveTranslateAuthCredentials,
+	restoreRichTextFromTranslation,
+	translateText
+} from './translateApi';
 
 // Mirrors TypeMessage.ChatRemove (2) and TypeMessage.DeleteEphemeralMsg (15) in @mezon/utils
 // without importing the @mezon/utils barrel into this standalone slice.
@@ -155,6 +163,17 @@ type RootStateWithTranslation = {
 	direct?: {
 		entities?: Record<string, { e2ee?: number } | undefined>;
 	};
+	auth?: {
+		session?: TranslateAuthSession | null;
+	};
+};
+
+type ThunkExtraWithSession = {
+	mezon?: {
+		sessionRef?: {
+			current?: TranslateAuthSession | null;
+		};
+	};
 };
 
 const touchTrackedMessage = (state: MessageTranslationState, key: string) => {
@@ -215,12 +234,31 @@ export const translateMessage = createAsyncThunk<
 		return thunkAPI.rejectWithValue('Message has no translatable text.');
 	}
 
+	const extraSession = (thunkAPI.extra as ThunkExtraWithSession | undefined)?.mezon?.sessionRef?.current;
+	const activeSession = extraSession ?? state.auth?.session;
+	const { primary: primaryAuthToken, fallback: fallbackAuthToken } = resolveTranslateAuthCredentials(activeSession);
+
 	try {
-		const response = await translateText({
-			text: masked.maskedText,
-			targetLang,
-			signal: thunkAPI.signal
-		});
+		let response;
+		try {
+			response = await translateText({
+				text: masked.maskedText,
+				targetLang,
+				authToken: primaryAuthToken,
+				signal: thunkAPI.signal
+			});
+		} catch (error) {
+			if (error instanceof TranslateApiError && error.status === 401 && fallbackAuthToken && !thunkAPI.signal.aborted) {
+				response = await translateText({
+					text: masked.maskedText,
+					targetLang,
+					authToken: fallbackAuthToken,
+					signal: thunkAPI.signal
+				});
+			} else {
+				throw error;
+			}
+		}
 		const restored = restoreRichTextFromTranslation(response.translated_text, masked);
 		return {
 			key,

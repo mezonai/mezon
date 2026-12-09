@@ -88,7 +88,11 @@
 			"tet": "Capodanno lunare",
 			"xmas": "Natale",
 			"legend": "Leggendario",
-			"it": "Team tech"
+			"it": "Team tech",
+			"cosmos": "Cosmo",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Compleanno",
+			"zodiac": "Zodiaco vietnamita"
 		}
 	}
 }
