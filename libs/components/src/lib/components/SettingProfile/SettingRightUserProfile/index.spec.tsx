@@ -9,7 +9,7 @@ type ElementNode = {
 
 type RenderResult = {
 	root: {
-		findAllByType: (type: 'button' | 'h4' | 'img') => ElementNode[];
+		findAllByType: (type: 'button' | 'h4' | 'img' | 'textarea') => ElementNode[];
 	};
 	unmount: () => void;
 };
@@ -20,6 +20,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 const mockDispatch = jest.fn(() => ({ unwrap: () => Promise.resolve() }));
+const mockUpdateUser = jest.fn(() => Promise.resolve(true));
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
 const mockUpdateUserDecoration = jest.fn((frame: number) => ({ type: 'decorations/updateUserDecoration', payload: frame }));
 
@@ -38,7 +39,7 @@ jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useAccount: () => ({ updateUser: jest.fn() }),
+		useAccount: () => ({ updateUser: mockUpdateUser }),
 		useAuth: () => ({
 			userProfile: {
 				user: {
@@ -177,6 +178,9 @@ const getTextContent = (node: unknown): string => {
 const getTileButtons = (rendered: RenderResult) =>
 	rendered.root.findAllByType('button').filter((button) => typeof button.props['aria-pressed'] === 'boolean');
 
+const getBarButtons = (rendered: RenderResult, action: 'reset' | 'save_changes') =>
+	rendered.root.findAllByType('button').filter((button) => button.props['data-e2e'] === `user_setting.profile.user_profile.button.${action}`);
+
 const getFrameImages = (rendered: RenderResult) =>
 	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
 
@@ -189,6 +193,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		mockDispatch.mockClear();
 		mockFetchUserDecorations.mockClear();
 		mockUpdateUserDecoration.mockClear();
+		mockUpdateUser.mockClear();
 	});
 
 	it('renders No frame + Automatic tiles first, followed by 9 groups in manifest order with 119 frame tiles', () => {
@@ -286,6 +291,114 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 
 		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
 		expect(mockDispatch).toHaveBeenCalled();
+
+		r.unmount();
+	});
+
+	it('shows the floating unsaved bar as soon as a frame is picked and Reset there restores the saved frame', () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'reset')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		r.unmount();
+	});
+
+	it('saves only the frame from the floating bar when only the frame changed', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUser).not.toHaveBeenCalled();
+
+		r.unmount();
+	});
+
+	it('saves and resets the profile and the frame together from one floating bar', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		const aboutMe = () => r.root.findAllByType('textarea')[0];
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+		expect(aboutMe().props.value).toBe('');
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+
+		r.unmount();
+	});
+
+	it('disables the floating bar while the frame is being saved', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		mockDispatch.mockImplementationOnce(() => ({ unwrap: () => new Promise<void>(() => undefined) }));
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'save_changes')[0].props.disabled).toBe(true);
+		expect(getBarButtons(r, 'reset')[0].props.disabled).toBe(true);
 
 		r.unmount();
 	});
