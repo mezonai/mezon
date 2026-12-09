@@ -93,7 +93,8 @@
 		"filters": {
 			"all": "Tous",
 			"images": "Images",
-			"videos": "Vidéos"
+			"videos": "Vidéos",
+			"audio": "Audio"
 		},
 		"dateRange": {
 			"from": "Du {{date}}",
@@ -113,7 +114,8 @@
 			"noMediaFiles": "Aucun fichier média trouvé",
 			"noMediaFilesDateRange": "Aucun fichier média trouvé pour la plage de dates sélectionnée",
 			"noImages": "Aucune image trouvée",
-			"noVideos": "Aucune vidéo trouvée"
+			"noVideos": "Aucune vidéo trouvée",
+			"noAudio": "Aucun fichier audio trouvé"
 		},
 		"loading": {
 			"olderImages": "Chargement des images plus anciennes...",
@@ -121,7 +123,12 @@
 			"filterChange": "Chargement des médias..."
 		},
 		"filesCount": "{{count}} fichiers",
-		"imageError": "Erreur"
+		"imageError": "Erreur",
+		"audioFile": "Fichier audio",
+		"audioControls": {
+			"play": "Lire l’audio",
+			"pause": "Mettre l’audio en pause"
+		}
 	},
 	"modals": {
 		"threads": {

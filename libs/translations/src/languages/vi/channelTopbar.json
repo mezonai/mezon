@@ -102,7 +102,8 @@
 		"filters": {
 			"all": "Tất cả",
 			"images": "Hình ảnh",
-			"videos": "Video"
+			"videos": "Video",
+			"audio": "Âm thanh"
 		},
 		"dateRange": {
 			"from": "Từ {{date}}",
@@ -122,7 +123,8 @@
 			"noMediaFiles": "Không tìm thấy tệp phương tiện",
 			"noMediaFilesDateRange": "Không tìm thấy tệp phương tiện cho khoảng ngày đã chọn",
 			"noImages": "Không tìm thấy hình ảnh",
-			"noVideos": "Không tìm thấy video"
+			"noVideos": "Không tìm thấy video",
+			"noAudio": "Không tìm thấy tệp âm thanh"
 		},
 		"loading": {
 			"olderImages": "Đang tải ảnh cũ hơn...",
@@ -130,7 +132,12 @@
 			"filterChange": "Đang tải phương tiện..."
 		},
 		"filesCount": "{{count}} tệp",
-		"imageError": "Lỗi"
+		"imageError": "Lỗi",
+		"audioFile": "Tệp âm thanh",
+		"audioControls": {
+			"play": "Phát âm thanh",
+			"pause": "Tạm dừng âm thanh"
+		}
 	},
 	"modals": {
 		"threads": {
