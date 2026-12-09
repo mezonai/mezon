@@ -5,6 +5,7 @@ import { createAsyncThunk, createListenerMiddleware, createSelector, createSlice
 import { safeJSONParse } from 'mezon-js';
 import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
+import { toast } from 'react-toastify';
 import { selectAllAccount } from '../account/account.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
@@ -307,34 +308,50 @@ const buyUserProPlan = createAsyncThunk(
 		{ senderUserId, senderUsername, recipientUserId }: { senderUserId: string; senderUsername: string; recipientUserId: string },
 		thunkAPI
 	) => {
-		const normalizedRecipientUserId = (recipientUserId || '').trim();
-		if (!senderUserId || !normalizedRecipientUserId) {
-			return thunkAPI.rejectWithValue('User Pro purchase details are incomplete');
-		}
+		try {
+			const normalizedRecipientUserId = (recipientUserId || '').trim();
+			if (!senderUserId || !normalizedRecipientUserId) {
+				const message = 'User Pro purchase details are incomplete';
+				toast.error(message);
+				return null;
+			}
 
-		if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
-			return thunkAPI.rejectWithValue('User Pro price is invalid');
-		}
+			if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
+				const message = 'User Pro price is invalid';
+				toast.error(message);
+				return null;
+			}
 
-		return thunkAPI
-			.dispatch(
-				sendTransaction({
-					sender: senderUserId,
-					recipient: normalizedRecipientUserId,
-					isSendByAddress: true,
-					amount: USER_PRO_PLAN_PRICE,
-					textData: 'unlock item',
-					extraInfo: {
-						type: ETransferType.UnlockItem,
-						ItemId: String(senderUserId),
-						ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
-						UserReceiverId: normalizedRecipientUserId,
-						UserSenderId: String(senderUserId),
-						UserSenderUsername: senderUsername
-					}
-				})
-			)
-			.unwrap();
+			return await thunkAPI
+				.dispatch(
+					sendTransaction({
+						sender: senderUserId,
+						recipient: normalizedRecipientUserId,
+						isSendByAddress: true,
+						isMobile: true,
+						amount: USER_PRO_PLAN_PRICE,
+						textData: 'unlock item',
+						extraInfo: {
+							type: ETransferType.UnlockItem,
+							ItemId: String(senderUserId),
+							ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
+							UserReceiverId: normalizedRecipientUserId,
+							UserSenderId: String(senderUserId),
+							UserSenderUsername: senderUsername
+						}
+					})
+				)
+				.unwrap();
+		} catch (error) {
+			const message =
+				error instanceof Error
+					? error.message
+					: typeof error === 'string'
+						? error
+						: (error as { message?: string })?.message || 'User Pro purchase failed';
+			toast.error(message);
+			return null;
+		}
 	}
 );
 
