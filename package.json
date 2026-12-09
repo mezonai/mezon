@@ -10,6 +10,7 @@
     "dev:discover": "nx run discover:serve",
     "lint": "nx run-many --target=lint --all",
     "lint:fix": "nx run-many --target=lint --all --fix",
+    "test": "nx run-many --target=test --all",
     "format": "nx format:check",
     "format:fix": "nx format:write",
     "build:chat": "cross-env GENERATE_SOURCEMAP=false nx build chat --prod --baseHref=/",
