@@ -45,6 +45,7 @@
 	"pasteImage": "Incolla immagine",
 	"pasteOption": "Incolla",
 	"pasteAsPlainTextOption": "Incolla come testo semplice",
+	"pasteUseShortcut": "Il browser ha bloccato l'incolla da questo menu. Premi ⌘V (Ctrl+V) per incollare.",
 	"toast": {
 		"copyText": "Testo messaggio copiato",
 		"attachmentIsLoading": "Allegato in caricamento, attendere prego",

@@ -45,6 +45,7 @@
 	"pasteImage": "Klistra in Bild",
 	"pasteOption": "Klistra in",
 	"pasteAsPlainTextOption": "Klistra in som oformaterad text",
+	"pasteUseShortcut": "Webbläsaren blockerade inklistring från den här menyn. Tryck på ⌘V (Ctrl+V) för att klistra in.",
 	"toast": {
 		"copyText": "Meddelande text kopierad",
 		"attachmentIsLoading": "Bilaga laddar, vänligen vänta en stund",
