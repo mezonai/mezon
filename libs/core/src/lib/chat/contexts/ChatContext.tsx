@@ -99,6 +99,7 @@ import {
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
+	selectVoiceJoined,
 	socketState,
 	statusActions,
 	stickerSettingActions,
@@ -251,6 +252,7 @@ import {
 import { createClanEventsRefresher } from './clanEventsRefresh';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
+import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
 
 const MobileEventEmitter = new EventEmitter();
 
@@ -3026,6 +3028,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		(event: VoiceJoinWaitingEvent) => {
 			if (event) {
 				dispatch(voiceActions.receiveVoiceJoinWaitingEvent(event));
+				const state = getStore().getState() as unknown as RootState;
+				if (shouldRingForVoiceJoinRequest(event, selectVoiceJoined(state), selectVoiceInfo(state)?.channelId)) {
+					playVoiceJoinRequestSound();
+				}
 			}
 		},
 		[dispatch]
