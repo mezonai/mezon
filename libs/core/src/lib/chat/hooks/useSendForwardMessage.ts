@@ -52,8 +52,8 @@ export async function linkForwardAttachment(
 	const dst = generateNewURL(attach.url, channelId);
 	const thumbnailDst = attach.thumbnail ? generateNewURL(attach.thumbnail, channelId) : undefined;
 	const [urlResult, thumbnailResult] = await Promise.all([
-		link(attach.url, dst),
-		attach.thumbnail && thumbnailDst ? link(attach.thumbnail, thumbnailDst) : undefined
+		getCdnSignatureChannelId(attach.url) ? link(attach.url, dst) : ({ linked: true } as const),
+		attach.thumbnail && thumbnailDst && getCdnSignatureChannelId(attach.thumbnail) ? link(attach.thumbnail, thumbnailDst) : undefined
 	]);
 	const thumbnail = thumbnailDst && thumbnailResult?.linked ? thumbnailDst : attach.thumbnail;
 	const withThumbnail = thumbnail ? { thumbnail } : {};
