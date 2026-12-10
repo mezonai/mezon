@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { channelMembersActions } from '@mezon/store';
 import type * as ReactNamespace from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemberContextMenuProvider, useMemberContextMenu } from './MemberContextMenuProvider';
 
 type TestRenderer = {
+	root: {
+		findAllByProps: (props: Record<string, unknown>) => unknown[];
+		findByProps: (props: Record<string, unknown>) => { props: { onClick: () => void } };
+	};
 	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
@@ -33,7 +38,7 @@ const stableFriends = {
 	deleteFriend: mockDeleteFriend,
 	unBlockFriend: mockUnBlockFriend
 };
-const stablePermissions: [boolean, boolean, boolean] = [false, false, false];
+let mockHasAdminPermission = false;
 
 jest.mock(
 	'@mezon/core',
@@ -41,7 +46,7 @@ jest.mock(
 		useAppNavigation: () => stableAppNavigation,
 		useDirect: () => stableDirect,
 		useFriends: () => stableFriends,
-		usePermissionChecker: () => stablePermissions
+		usePermissionChecker: () => [false, mockHasAdminPermission, false]
 	}),
 	{ virtual: true }
 );
@@ -70,7 +75,18 @@ jest.mock(
 	{ virtual: true }
 );
 
-jest.mock('@mezon/ui', () => ({ Menu: () => null }), { virtual: true });
+jest.mock(
+	'@mezon/ui',
+	() => ({
+		Menu: ({ children, menu }: { children: ReactNode; menu: ReactNode }) => (
+			<>
+				{children}
+				{menu}
+			</>
+		)
+	}),
+	{ virtual: true }
+);
 jest.mock(
 	'@mezon/utils',
 	() => ({
@@ -108,7 +124,7 @@ jest.mock('../../components/ShareContact', () => ({ __esModule: true, default: (
 jest.mock('../../components/RemoveFriendModal', () => ({ __esModule: true, default: () => null }));
 jest.mock('./MemberMenuItem', () => ({ MemberMenuItem: () => null }));
 
-describe('MemberContextMenuProvider contextValue memoization', () => {
+describe('MemberContextMenuProvider', () => {
 	let originalResizeObserver: unknown;
 	let hadResizeObserver = false;
 
@@ -127,6 +143,7 @@ describe('MemberContextMenuProvider contextValue memoization', () => {
 			}
 		};
 		mockShowFns.length = 0;
+		mockHasAdminPermission = false;
 		jest.clearAllMocks();
 	});
 
@@ -171,6 +188,42 @@ describe('MemberContextMenuProvider contextValue memoization', () => {
 		const fakeEvent = { preventDefault: jest.fn() } as unknown as React.MouseEvent;
 		capturedValues[0].showMenu(fakeEvent);
 		expect(mockShowFns[mockShowFns.length - 1]).toHaveBeenCalledWith({ event: fakeEvent });
+
+		act(() => renderer.unmount());
+	});
+
+	it('hides Ban for the clan owner and lets an admin ban another member', async () => {
+		mockHasAdminPermission = true;
+		let menu!: ReturnType<typeof useMemberContextMenu>;
+		function Consumer() {
+			menu = useMemberContextMenu();
+			return null;
+		}
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberContextMenuProvider>
+					<Consumer />
+				</MemberContextMenuProvider>
+			);
+		});
+
+		const event = { preventDefault: jest.fn() } as unknown as React.MouseEvent;
+		const openMenuFor = (id: string) => act(() => menu.showContextMenu(event, 'channel-1', { id, user: { id } }));
+
+		await openMenuFor('clan-creator-1');
+		expect(renderer.root.findAllByProps({ label: 'member.banChat' })).toHaveLength(0);
+
+		await openMenuFor('member-1');
+		expect(renderer.root.findAllByProps({ label: 'member.banChat' })).toHaveLength(1);
+		act(() => renderer.root.findByProps({ children: 'muteFor15Minutes' }).props.onClick());
+		expect(channelMembersActions.banUserChannel).toHaveBeenCalledWith({
+			clanId: 'clan-1',
+			channelId: 'channel-1',
+			userIds: ['member-1'],
+			banTime: 900
+		});
 
 		act(() => renderer.unmount());
 	});
