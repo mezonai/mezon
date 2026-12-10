@@ -520,7 +520,8 @@
 	"forward": "Алга",
 	"share": "Уртаклашу",
 	"download": "Йөкләү",
-	"jumpToMessage": "Хәбәргә күчү",
+  "jumpTo": "Күчү",
+  "jumpToMessage": "Хәбәргә күчү",
 	"groupMembers": "{{members}}of{{total}}әгъзалары",
 	"quickReaction": {
 		"title": "Тиз реакция куегыз",

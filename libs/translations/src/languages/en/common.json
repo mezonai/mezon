@@ -520,6 +520,7 @@
 	"forward": "Forward",
 	"share": "Share",
 	"download": "Download",
+	"jumpTo": "Jump to",
 	"jumpToMessage": "Jump to Message",
 	"groupMembers": "{{members}} of {{total}} members",
 	"quickReaction": {

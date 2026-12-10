@@ -520,6 +520,7 @@
 	"forward": "Doorgesturen",
 	"share": "Delen",
 	"download": "Downloaden",
+	"jumpTo": "Spring naar",
 	"jumpToMessage": "Naar bericht springen",
 	"groupMembers": "{{members}} van {{total}} leden",
 	"quickReaction": {

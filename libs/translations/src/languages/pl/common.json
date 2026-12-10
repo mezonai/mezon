@@ -520,6 +520,7 @@
 	"forward": "Przekieruj",
 	"share": "Udostępnij",
 	"download": "Pobierz",
+	"jumpTo": "Przejdź do",
 	"jumpToMessage": "Przejdź do wiadomości",
 	"groupMembers": "{{members}} z {{total}} członków",
 	"quickReaction": {

@@ -520,6 +520,7 @@
   "forward": "Пераслаць",
   "share": "Падзяліцца",
   "download": "Загрузіць",
+  "jumpTo": "Перайсці да",
   "jumpToMessage": "Перайсці да паведамлення",
   "groupMembers": "{{members}} з {{total}} удзельнікаў",
   "quickReaction": {

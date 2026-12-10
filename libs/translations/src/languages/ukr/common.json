@@ -520,6 +520,7 @@
 	"forward": "Переслати",
 	"share": "Поділитися",
 	"download": "Завантажити",
+	"jumpTo": "Перейти до",
 	"jumpToMessage": "Перейти до повідомлення",
 	"groupMembers": "{{members}} з {{total}} учасників",
 	"quickReaction": {
