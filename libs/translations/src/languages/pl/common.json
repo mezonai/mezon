@@ -577,6 +577,21 @@
 		"dontHaveApp": "Nie masz aplikacji?",
 		"download": "Pobierz Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon działa lepiej w aplikacji",
+		"modalDescription": "Otrzymuj natychmiastowe powiadomienia, płynniejsze rozmowy głosowe i wideo oraz szybki dostęp do klanów i wiadomości.",
+		"openMezon": "Otwórz Mezon",
+		"close": "Zamknij",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Otwórz w aplikacji Mezon",
+		"bannerOpen": "Otwórz",
+		"gateTitle": "Zobacz więcej w aplikacji Mezon",
+		"gateMessage": "Kontynuuj w aplikacji, aby rozmawiać z klanami i znajomymi.",
+		"gateCta": "Otwórz aplikację Mezon",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie udało się otworzyć aplikacji Mezon. Pobierz ją ze sklepu, aby kontynuować.",
+		"getApp": "Pobierz aplikację"
+	},
 	"mobileDownload": {
 		"title": "Pobierz Mezon na urządzenia mobilne",
 		"description": "Zeskanuj kod QR telefonem lub wybierz sklep z aplikacjami poniżej.",

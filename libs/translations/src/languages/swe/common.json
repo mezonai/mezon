@@ -577,6 +577,21 @@
 		"dontHaveApp": "Har du inte appen?",
 		"download": "Ladda ner Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon är bättre i appen",
+		"modalDescription": "Få direktaviseringar, smidigare röst- och videosamtal och snabb åtkomst till dina klaner och meddelanden.",
+		"openMezon": "Öppna Mezon",
+		"close": "Stäng",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Öppna i Mezon-appen",
+		"bannerOpen": "Öppna",
+		"gateTitle": "Se mer i Mezon-appen",
+		"gateMessage": "Fortsätt i appen för att chatta med dina klaner och vänner.",
+		"gateCta": "Öppna Mezon-appen",
+		"opening": "Öppnar appen...",
+		"notInstalled": "Det gick inte att öppna Mezon-appen. Hämta den från butiken för att fortsätta.",
+		"getApp": "Hämta appen"
+	},
 	"mobileDownload": {
 		"title": "Ladda ner Mezon för mobilen",
 		"description": "Skanna en QR-kod med telefonen eller välj din appbutik nedan.",

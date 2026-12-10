@@ -577,6 +577,21 @@
 		"dontHaveApp": "Don't have the app?",
 		"download": "Download Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon is better in the app",
+		"modalDescription": "Get instant notifications, smoother voice and video, and quick access to your clans and messages.",
+		"openMezon": "Open Mezon",
+		"close": "Close",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Open in the Mezon app",
+		"bannerOpen": "Open",
+		"gateTitle": "See more in the Mezon app",
+		"gateMessage": "Continue in the app to keep chatting with your clans and friends.",
+		"gateCta": "Open Mezon App",
+		"opening": "Opening app...",
+		"notInstalled": "Couldn't open the Mezon app. Get it from the store to continue.",
+		"getApp": "Get the app"
+	},
 	"mobileDownload": {
 		"title": "Download Mezon for mobile",
 		"description": "Scan a QR code with your phone or choose your app store below.",

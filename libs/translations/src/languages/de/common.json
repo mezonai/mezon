@@ -577,6 +577,21 @@
 		"dontHaveApp": "Du hast die App noch nicht?",
 		"download": "Mezon herunterladen"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon ist in der App besser",
+		"modalDescription": "Erhalte sofortige Benachrichtigungen, flüssigere Sprach- und Videoanrufe und schnellen Zugriff auf deine Clans und Nachrichten.",
+		"openMezon": "Mezon öffnen",
+		"close": "Schließen",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "In der Mezon-App öffnen",
+		"bannerOpen": "Öffnen",
+		"gateTitle": "Mehr in der Mezon-App",
+		"gateMessage": "Mach in der App weiter, um mit deinen Clans und Freunden zu chatten.",
+		"gateCta": "Mezon-App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Lade sie aus dem Store, um fortzufahren.",
+		"getApp": "App herunterladen"
+	},
 	"mobileDownload": {
 		"title": "Mezon für Mobilgeräte herunterladen",
 		"description": "Scanne mit deinem Smartphone einen QR-Code oder wähle unten deinen App-Store aus.",

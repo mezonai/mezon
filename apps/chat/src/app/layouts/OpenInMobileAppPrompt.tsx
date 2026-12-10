@@ -8,29 +8,43 @@ const ANDROID_APP_PACKAGE = 'com.mezon.mobile';
 
 export const MOBILE_LAUNCH_TIMEOUT_MS = 2500;
 
-const MOBILE_DOWNLOAD_URLS = {
+export const MOBILE_DOWNLOAD_URLS = {
 	ios: 'https://apps.apple.com/vn/app/mezon/id6502750046',
 	android: `https://play.google.com/store/apps/details?id=${ANDROID_APP_PACKAGE}`
 } as const;
 
-const getMobileDownloadUrl = (): string => (IS_IOS ? MOBILE_DOWNLOAD_URLS.ios : MOBILE_DOWNLOAD_URLS.android);
+export type MobileAppPlatform = 'ios' | 'android';
 
-export const meetingMobileAppLinkFor = (code: string | undefined): string | null => {
-	if (!code || !(IS_IOS || IS_ANDROID)) {
-		return null;
-	}
-	const path = `meeting/${encodeURIComponent(code)}`;
-	if (IS_ANDROID) {
-		return `intent://${path}#Intent;scheme=${MOBILE_APP_SCHEME};package=${ANDROID_APP_PACKAGE};end`;
-	}
-	return `${MOBILE_APP_SCHEME}://${path}`;
+export type MobileAppLaunchState = 'idle' | 'opening' | 'notInstalled';
+
+const currentMobilePlatform = (): MobileAppPlatform | null => {
+	if (IS_IOS) return 'ios';
+	if (IS_ANDROID) return 'android';
+	return null;
 };
 
-export const OpenInMobileAppModal = ({ link }: { link: string }) => {
-	const { t } = useTranslation('common');
-	const [launchState, setLaunchState] = useState<'idle' | 'opening' | 'notInstalled'>('idle');
+export const getMobileDownloadUrl = (platform: MobileAppPlatform | null = currentMobilePlatform()): string =>
+	platform === 'ios' ? MOBILE_DOWNLOAD_URLS.ios : MOBILE_DOWNLOAD_URLS.android;
+
+export const buildMobileAppLink = (path: string, platform: MobileAppPlatform): string => {
+	const normalizedPath = path.replace(/^\/+/, '');
+	if (platform === 'android') {
+		return `intent://${normalizedPath}#Intent;scheme=${MOBILE_APP_SCHEME};package=${ANDROID_APP_PACKAGE};end`;
+	}
+	return `${MOBILE_APP_SCHEME}://${normalizedPath}`;
+};
+
+export const meetingMobileAppLinkFor = (code: string | undefined): string | null => {
+	const platform = currentMobilePlatform();
+	if (!code || !platform) {
+		return null;
+	}
+	return buildMobileAppLink(`meeting/${encodeURIComponent(code)}`, platform);
+};
+
+export const useMobileAppLaunch = (link: string | null) => {
+	const [launchState, setLaunchState] = useState<MobileAppLaunchState>('idle');
 	const cleanupLaunchProbeRef = useRef<(() => void) | null>(null);
-	const downloadUrl = getMobileDownloadUrl();
 
 	const cancelLaunchProbe = useCallback(() => {
 		cleanupLaunchProbeRef.current?.();
@@ -39,7 +53,8 @@ export const OpenInMobileAppModal = ({ link }: { link: string }) => {
 
 	useEffect(() => cancelLaunchProbe, [cancelLaunchProbe]);
 
-	const handleOpenInApp = useCallback(() => {
+	const launch = useCallback(() => {
+		if (!link) return;
 		cancelLaunchProbe();
 		setLaunchState('opening');
 
@@ -71,6 +86,14 @@ export const OpenInMobileAppModal = ({ link }: { link: string }) => {
 
 		window.location.href = link;
 	}, [cancelLaunchProbe, link]);
+
+	return { launchState, launch };
+};
+
+export const OpenInMobileAppModal = ({ link }: { link: string }) => {
+	const { t } = useTranslation('common');
+	const { launchState, launch: handleOpenInApp } = useMobileAppLaunch(link);
+	const downloadUrl = getMobileDownloadUrl();
 
 	return (
 		<div

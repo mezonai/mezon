@@ -577,6 +577,21 @@
 		"dontHaveApp": "Chưa có ứng dụng?",
 		"download": "Tải Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon tốt hơn trên ứng dụng",
+		"modalDescription": "Nhận thông báo tức thì, gọi thoại và video mượt hơn, truy cập nhanh clan và tin nhắn của bạn.",
+		"openMezon": "Mở Mezon",
+		"close": "Đóng",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mở trong ứng dụng Mezon",
+		"bannerOpen": "Mở",
+		"gateTitle": "Xem thêm trên ứng dụng Mezon",
+		"gateMessage": "Tiếp tục trên ứng dụng để trò chuyện cùng clan và bạn bè.",
+		"gateCta": "Mở ứng dụng Mezon",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không mở được ứng dụng Mezon. Hãy tải ứng dụng từ cửa hàng để tiếp tục.",
+		"getApp": "Tải ứng dụng"
+	},
 	"mobileDownload": {
 		"title": "Tải Mezon cho thiết bị di động",
 		"description": "Quét mã QR bằng điện thoại hoặc chọn cửa hàng ứng dụng bên dưới.",
