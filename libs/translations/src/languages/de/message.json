@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Deaktiviere den Anonymmodus, bevor du ein Thema erstellst",
 	"failAttachment": "Datei-Upload fehlgeschlagen",
+	"retryUpload": "Erneut versuchen",
+	"retryingUpload": "Wird hochgeladen…",
+	"retryUploadFailed": "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut.",
 	"translation": {
 		"translating": "Übersetze...",
 		"translatedTo": "Übersetzt ins",

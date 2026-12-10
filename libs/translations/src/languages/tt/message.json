@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Тема ясаганчы аноним режимны сүндерегез",
 	"failAttachment": "Файлны йөкләп булмады",
+	"retryUpload": "Кабатлау",
+	"retryingUpload": "Йөкләнә…",
+	"retryUploadFailed": "Файлны йөкләп булмады. Кабатлап карагыз.",
 	"translation": {
 		"translating": "Тәрҗемә ителә...",
 		"translatedTo": "Тәрҗемә теле",

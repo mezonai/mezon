@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Stäng av anonymt läge innan du skapar ett ämne",
 	"failAttachment": "Det gick inte att ladda upp filen",
+	"retryUpload": "Försök igen",
+	"retryingUpload": "Laddar upp…",
+	"retryUploadFailed": "Det gick inte att ladda upp filen. Försök igen.",
 	"translation": {
 		"translating": "Översätter...",
 		"translatedTo": "Översatt till",

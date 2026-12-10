@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Выключыце ананімны рэжым перад стварэннем тэмы",
 	"failAttachment": "Не ўдалося загрузіць файл",
+	"retryUpload": "Паўтарыць",
+	"retryingUpload": "Загрузка…",
+	"retryUploadFailed": "Не ўдалося загрузіць файл. Паспрабуйце яшчэ раз.",
 	"translation": {
 		"translating": "Перакладаецца...",
 		"translatedTo": "Перакладзена на",

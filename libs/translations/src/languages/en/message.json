@@ -271,6 +271,9 @@
 		"failedToCreatePoll": "Failed to create poll"
 	},
 	"failAttachment": "File upload failed",
+	"retryUpload": "Retry",
+	"retryingUpload": "Uploading…",
+	"retryUploadFailed": "Couldn't upload the file. Please try again.",
 	"translation": {
 		"translating": "Translating...",
 		"translatedTo": "Translated to",

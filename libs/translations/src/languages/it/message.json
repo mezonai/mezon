@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Disattiva la modalità anonima prima di creare un argomento",
 	"failAttachment": "Caricamento del file non riuscito",
+	"retryUpload": "Riprova",
+	"retryingUpload": "Caricamento…",
+	"retryUploadFailed": "Impossibile caricare il file. Riprova.",
 	"translation": {
 		"translating": "Traduzione in corso...",
 		"translatedTo": "Tradotto in",

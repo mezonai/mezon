@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Schakel de anonieme modus uit voordat je een onderwerp maakt",
 	"failAttachment": "Bestand uploaden mislukt",
+	"retryUpload": "Opnieuw proberen",
+	"retryingUpload": "Uploaden…",
+	"retryUploadFailed": "Het bestand kon niet worden geüpload. Probeer het opnieuw.",
 	"translation": {
 		"translating": "Vertalen...",
 		"translatedTo": "Vertaald naar",

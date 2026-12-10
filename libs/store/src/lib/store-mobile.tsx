@@ -152,7 +152,7 @@ const persistedMessageReducer = persistReducer(
 	{
 		key: 'messages',
 		storage,
-		blacklist: ['typingUsers', 'isSending', 'isViewingOlderMessagesByChannelId']
+		blacklist: ['typingUsers', 'isSending', 'isViewingOlderMessagesByChannelId', 'presignUploadStatus']
 	},
 	messagesReducer
 );

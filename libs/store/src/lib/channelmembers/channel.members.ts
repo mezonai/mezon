@@ -69,7 +69,7 @@ export interface ChannelMembersState extends EntityState<ChannelMembersEntity, s
 		}
 	>;
 	dmGroupUsers?: ChannelUserListChannelUser[];
-	bannedUserIds: Record<string, Set<string>>;
+	bannedUserIds: Record<string, string[]>;
 }
 
 export const mapUserIdToEntity = (userId: string, username: string, online: boolean) => {
@@ -451,7 +451,7 @@ export const channelMembers = createSlice({
 			const memberIds = members.map((member) => member.user_id as string);
 
 			const memberAddedByUserId: Record<string, IMemberAddedByUserId> = {};
-			const memberBanneds = new Set<string>();
+			const membersBanned = new Set<string>();
 
 			members.forEach((member) => {
 				if (member?.user_id) {
@@ -461,7 +461,7 @@ export const channelMembers = createSlice({
 					};
 				}
 				if (member.is_banned && member.user_id) {
-					memberBanneds.add(member.user_id);
+					membersBanned.add(member.user_id);
 				}
 			});
 			state.memberChannels[channelId] = {
@@ -469,7 +469,7 @@ export const channelMembers = createSlice({
 				ids: [...new Set(memberIds)],
 				memberAddedByUserId
 			};
-			state.bannedUserIds[channelId] = memberBanneds;
+			state.bannedUserIds[channelId] = [...membersBanned];
 		},
 		addNewMember: (state, action: PayloadAction<{ channel_id: string; user_ids: string[]; addedByUserId?: string }>) => {
 			const payload = action.payload;

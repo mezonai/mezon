@@ -271,6 +271,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "トピックを作成する前に匿名モードをオフにしてください",
 	"failAttachment": "ファイルのアップロードに失敗しました",
+	"retryUpload": "再試行",
+	"retryingUpload": "アップロード中…",
+	"retryUploadFailed": "ファイルをアップロードできませんでした。もう一度お試しください。",
 	"translation": {
 		"translating": "翻訳中...",
 		"translatedTo": "翻訳先",

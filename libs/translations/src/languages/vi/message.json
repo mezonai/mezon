@@ -271,6 +271,9 @@
 		"failedToCreatePoll": "Không thể tạo bình chọn"
 	},
 	"failAttachment": "Tải tệp lên thất bại",
+	"retryUpload": "Thử lại",
+	"retryingUpload": "Đang tải lên…",
+	"retryUploadFailed": "Không thể tải tệp lên. Vui lòng thử lại.",
 	"translation": {
 		"translating": "Đang dịch...",
 		"translatedTo": "Đã dịch sang",
