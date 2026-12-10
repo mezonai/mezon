@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { uploadToFileIngest } from './index';
+import { FILE_INGEST_TIMEOUT_MS, uploadToFileIngest } from './index';
 
 let server: Server;
 let origin: string;
@@ -41,16 +41,28 @@ it('uploads the actual bytes and finishes without leaving an abort timer', async
 	};
 	await uploadToFileIngest(file, presigned(), `${origin}/ingest`);
 	expect(Buffer.concat(bytes).toString()).toBe('video bytes');
-	// Node's fetch has its own timers; every ingest deadline timer must be cleared.
+	// Node's fetch has its own timers; every ingest stall timer must be cleared.
 	timer.mock.calls.forEach(([, delay], index) => {
-		if (typeof delay === 'number' && delay > 1000 && delay <= 3000) expect(clear).toHaveBeenCalledWith(timer.mock.results[index].value);
+		if (typeof delay === 'number' && delay > FILE_INGEST_TIMEOUT_MS - 1000 && delay <= FILE_INGEST_TIMEOUT_MS) {
+			expect(clear).toHaveBeenCalledWith(timer.mock.results[index].value);
+		}
 	});
 });
 
 it.each(['request', 'response-body', 'direct-fallback'])(
-	'aborts a real stalled %s when the URL expires',
+	'aborts a real stalled %s after the inactivity timeout',
 	async (phase) => {
 		jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		const realSetTimeout = globalThis.setTimeout;
+		jest.spyOn(globalThis, 'setTimeout').mockImplementation(((callback: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) => {
+			if (typeof delay === 'number' && delay > FILE_INGEST_TIMEOUT_MS - 1000 && delay <= FILE_INGEST_TIMEOUT_MS) {
+				return realSetTimeout(() => {
+					jest.spyOn(Date, 'now').mockReturnValue(Date.now() + FILE_INGEST_TIMEOUT_MS);
+					callback(...args);
+				}, 1000);
+			}
+			return realSetTimeout(callback, delay, ...args);
+		}) as typeof setTimeout);
 		let closed!: Promise<unknown>;
 		respond = (request, response) => {
 			request.resume();
@@ -65,9 +77,9 @@ it.each(['request', 'response-body', 'direct-fallback'])(
 				response.write('{"size":11,');
 			}
 		};
-		const started = Date.now();
-		await expect(uploadToFileIngest(new Blob(['video bytes']), presigned(), `${origin}/ingest`)).rejects.toThrow('expired');
-		expect(Date.now() - started).toBeLessThan(4000);
+		const started = performance.now();
+		await expect(uploadToFileIngest(new Blob(['video bytes']), presigned(), `${origin}/ingest`)).rejects.toThrow('timed out');
+		expect(performance.now() - started).toBeLessThan(4000);
 		expect(closed).toBeDefined();
 		await closed;
 	},

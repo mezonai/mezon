@@ -125,17 +125,19 @@ export async function uploadToFileIngest(
 	onProgress?: (fraction: number) => void,
 	onSent?: () => void
 ): Promise<void> {
-	const timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
+	let timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
 	const expiresAt = presignedUrlExpiry(presignedUrl) ?? Infinity;
-	const deadline = Math.min(timeoutAt, expiresAt);
-	const deadlineError = () => new Error(expiresAt <= timeoutAt ? 'The file ingest URL expired' : 'The file ingest timed out');
+	const requireValidUrl = () => {
+		if (Date.now() >= expiresAt) throw new Error('The file ingest URL expired');
+	};
+	const timeoutError = () => new Error('The file ingest timed out');
 	const controller = new AbortController();
 	const remaining = () => {
-		const ms = deadline - Date.now();
-		if (ms <= 0) throw deadlineError();
+		const ms = timeoutAt - Date.now();
+		if (ms <= 0) throw timeoutError();
 		return ms;
 	};
-	// Bound requests, response bodies and the direct-upload fallback as well as polling.
+	// Bound stalls in requests, response bodies, direct uploads and polling, not the total upload time.
 	const bounded = async <T>(operation: () => Promise<T>): Promise<T> => {
 		const ms = remaining();
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -143,23 +145,32 @@ export async function uploadToFileIngest(
 			return await Promise.race([
 				operation(),
 				new Promise<never>((_, reject) => {
-					timer = setTimeout(() => {
-						reject(deadlineError());
+					const check = () => {
+						const ms = timeoutAt - Date.now();
+						if (ms > 0) {
+							timer = setTimeout(check, ms);
+							return;
+						}
+						reject(timeoutError());
 						controller.abort();
-					}, ms);
+					};
+					timer = setTimeout(check, ms);
 				})
 			]);
 		} finally {
 			clearTimeout(timer);
 		}
 	};
+	requireValidUrl();
 	const size = file.size;
 	const moov = await bounded(() => moovAfterMdat(file));
 	let status: FileIngestStatus | undefined;
+	let receivedBytes = 0;
 	let retries = 0;
 
-	const put = ([first, last]: ByteRange) =>
-		bounded(() =>
+	const put = ([first, last]: ByteRange) => {
+		if (!status) requireValidUrl();
+		return bounded(() =>
 			fetch(ingestUrl, {
 				method: 'PUT',
 				headers: { 'Content-Range': `bytes ${first}-${last}/${size}` },
@@ -168,20 +179,44 @@ export async function uploadToFileIngest(
 				signal: controller.signal
 			}).catch(() => undefined)
 		);
+	};
 	const getStatus = async (delayMs: number) => {
 		await wait(Math.min(delayMs, remaining()));
 		return bounded(() => fetch(ingestUrl, { credentials: 'omit', cache: 'no-store', signal: controller.signal }).catch(() => undefined));
 	};
 	const accept = async (response: Response) => {
 		status = (await bounded(() => response.json())) as FileIngestStatus;
-		onProgress?.((status.received ?? []).reduce((held, [from, to]) => held + to - from + 1, 0) / size);
+		const held = (status.received ?? []).reduce((total, [from, to]) => total + to - from + 1, 0);
+		if (held > receivedBytes) {
+			receivedBytes = held;
+			timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
+		}
+		onProgress?.(held / size);
 	};
 	const restart = () => {
 		remaining();
+		requireValidUrl();
 		status = undefined;
+		receivedBytes = 0;
 		onProgress?.(0);
 	};
 	const fail = (response: Response) => new Error(`The file ingest answered ${response.status}`);
+	const uploadDirect = async () => {
+		requireValidUrl();
+		timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
+		let sent = 0;
+		const directProgress = (fraction: number) => {
+			if (fraction > sent) {
+				sent = fraction;
+				timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
+			}
+			onProgress?.(fraction);
+		};
+		const progress = onProgress || typeof XMLHttpRequest !== 'undefined' ? directProgress : undefined;
+		if (!(await bounded(() => uploadFileToPath(presignedUrl, file, size, progress, controller.signal)))) {
+			throw new Error('The direct upload failed');
+		}
+	};
 
 	for (;;) {
 		remaining();
@@ -195,9 +230,7 @@ export async function uploadToFileIngest(
 			continue;
 		}
 		if (chunk && (response?.status === 403 || (!status && (response?.status === 503 || response?.status === 413)))) {
-			if (!(await bounded(() => uploadFileToPath(presignedUrl, file, size, onProgress, controller.signal)))) {
-				throw new Error('The direct upload failed');
-			}
+			await uploadDirect();
 			return;
 		}
 		if (!chunk && response?.status === 404) {
