@@ -181,7 +181,7 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				<hr className="border-t-theme-primary mt-4" />
 				<br />
 				<button
-					className={`p-2 text-[16px] font-medium text-red-500 ${
+					className={`p-2 text-[16px] font-medium text-danger-readable ${
 						selectedButton === EUserSettings.LOG_OUT ? 'bg-button-secondary bg-item-theme' : ''
 					} mt-1 w-[170px] text-left rounded-[5px] ml-[-8px] `}
 					onClick={() => {
