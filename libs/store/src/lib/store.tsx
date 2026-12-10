@@ -149,8 +149,7 @@ const persistedAppReducer = persistReducer(
 			'isShowWelcomeMobile',
 			'history',
 			'isOpenRecommand'
-		],
-		stateReconciler: (inboundState, _originalState, reducedState) => (inboundState ? { ...reducedState, ...inboundState } : reducedState)
+		]
 	},
 	appReducer
 );

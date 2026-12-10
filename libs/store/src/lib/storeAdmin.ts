@@ -39,8 +39,7 @@ const persistedAppReducer = persistReducer(
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
 			'history'
-		],
-		stateReconciler: (inboundState, _originalState, reducedState) => (inboundState ? { ...reducedState, ...inboundState } : reducedState)
+		]
 	},
 	appReducer
 );
