@@ -45,6 +45,7 @@
 	"pasteImage": "Рәсем өстәү",
 	"pasteOption": "Өстәү",
 	"pasteAsPlainTextOption": "Гади текст итеп өстәү",
+	"pasteUseShortcut": "Браузер бу менюдан өстәүне тыйды. Өстәү өчен ⌘V (Ctrl+V) басыгыз.",
 	"toast": {
 		"copyText": "Хәбәр тексты күчерелде",
 		"attachmentIsLoading": "Кушымта йөкләнә, зинһар бераз көтегез",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "Сораштыру төзеп булмады"
 	},
 	"turnOffAnonymousToCreateTopic": "Тема ясаганчы аноним режимны сүндерегез",
-	"failAttachment": "Файлны йөкләп булмады"
+	"failAttachment": "Файлны йөкләп булмады",
+	"translation": {
+		"translating": "Тәрҗемә ителә...",
+		"translatedTo": "Тәрҗемә теле",
+		"hide": "Тәрҗемәне яшерү",
+		"retry": "Кабатлау",
+		"copy": "Тәрҗемәне күчерү",
+		"copied": "Тәрҗемә күчерелде",
+		"failed": "Тәрҗемә хатасы",
+		"targetLanguage": "Максат тел",
+		"showOriginal": "Төп нөсхәне күрсәтү",
+		"showTranslation": "Тәрҗемәне күрсәтү"
+	}
 }

@@ -1,6 +1,16 @@
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import type { MentionDataProps } from '@mezon/utils';
-import { ID_MENTION_HERE, IS_MAC_OS, IS_SAFARI, escapeMatchedInlineStyles, generateE2eId, getPastedFiles, sanitizeMessageHtml } from '@mezon/utils';
+import {
+	ID_MENTION_HERE,
+	IS_MAC_OS,
+	IS_SAFARI,
+	escapeHtmlText,
+	escapeMatchedInlineStyles,
+	generateE2eId,
+	getPastedFiles,
+	parseHtmlAsFormattedText,
+	sanitizeMessageHtml
+} from '@mezon/utils';
 import React, {
 	Children,
 	cloneElement,
@@ -16,8 +26,8 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import type { MentionData, MentionProps, MentionState } from './Mention';
-import parseHtmlAsFormattedText from './parseHtmlAsFormattedText';
 import {
 	clearMentionReplacer,
 	convertPastedHtmlToMarkdown,
@@ -29,11 +39,7 @@ import {
 	shouldKeepPastedText
 } from './utils/cleanHtml';
 
-const escapeMentionText = (value: string): string => {
-	if (value == null) return '';
-	const str = String(value);
-	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-};
+const escapeMentionText = (value: string): string => (value == null ? '' : escapeHtmlText(String(value)));
 
 const PASTED_ENTITY_MARKERS = [
 	'data-entity-type="MessageEntityMentionName"',
@@ -133,7 +139,13 @@ interface ActiveMentionContext {
 	mentionState: MentionState;
 }
 
-const prepareForRegExp = (html: string): string => {
+let lastPreparedHtml: string | undefined;
+let lastPreparedText = '';
+
+export const prepareForRegExp = (html: string): string => {
+	if (html === lastPreparedHtml) {
+		return lastPreparedText;
+	}
 	const tempDiv = document.createElement('div');
 	tempDiv.innerHTML = sanitizeMessageHtml(html);
 
@@ -145,6 +157,8 @@ const prepareForRegExp = (html: string): string => {
 	textContent = textContent.replace(/(&nbsp;|\u00A0)/g, ' ');
 	textContent = textContent.replace(/\n/g, ' ');
 	textContent = textContent.replace(/\n$/i, '');
+	lastPreparedHtml = html;
+	lastPreparedText = textContent;
 	return textContent;
 };
 
@@ -1049,11 +1063,32 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				if (!inputRef.current || disabled) return;
 				setContextMenuPosition(null);
 
+				let clipboardItems: ClipboardItems = [];
+				let plainTextOnly = '';
 				try {
-					const [clipboardItem] = asPlainText ? [] : await navigator.clipboard.read();
+					if (asPlainText) {
+						plainTextOnly = await navigator.clipboard.readText();
+					} else {
+						clipboardItems = await navigator.clipboard.read();
+					}
+				} catch (error) {
+					if (error instanceof DOMException && error.name === 'NotAllowedError') {
+						toast.info(t('pasteUseShortcut'));
+						return;
+					}
+					console.error('Failed to paste from clipboard:', error);
+					return;
+				}
+
+				try {
+					const [clipboardItem] = clipboardItems;
 					const readClipboard = async (type: string) =>
 						clipboardItem?.types.includes(type) ? (await clipboardItem.getType(type)).text() : '';
-					const plainText = clipboardItem ? await readClipboard('text/plain') : await navigator.clipboard.readText();
+					const plainText = asPlainText
+						? plainTextOnly
+						: clipboardItem
+							? await readClipboard('text/plain')
+							: await navigator.clipboard.readText();
 					const htmlContent = clipboardItem ? await readClipboard('text/html') : '';
 					if (!inputRef.current) return;
 
@@ -1082,7 +1117,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					console.error('Failed to paste from clipboard:', error);
 				}
 			},
-			[disabled, onChange, debouncedDetectMention, mentionUsers]
+			[disabled, onChange, debouncedDetectMention, mentionUsers, t]
 		);
 
 		const handleContextMenu = useCallback(

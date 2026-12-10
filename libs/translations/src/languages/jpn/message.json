@@ -45,6 +45,7 @@
 	"pasteImage": "画像を貼り付け",
 	"pasteOption": "貼り付け",
 	"pasteAsPlainTextOption": "プレーンテキストとして貼り付け",
+	"pasteUseShortcut": "ブラウザーがこのメニューからの貼り付けをブロックしました。⌘V（Ctrl+V）で貼り付けてください。",
 	"toast": {
 		"copyText": "メッセージテキストをコピーしました",
 		"attachmentIsLoading": "添付ファイルはロード中、少々お待ちください",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "投票の作成に失敗しました"
 	},
 	"turnOffAnonymousToCreateTopic": "トピックを作成する前に匿名モードをオフにしてください",
-	"failAttachment": "ファイルのアップロードに失敗しました"
+	"failAttachment": "ファイルのアップロードに失敗しました",
+	"translation": {
+		"translating": "翻訳中...",
+		"translatedTo": "翻訳先",
+		"hide": "翻訳を非表示",
+		"retry": "再試行",
+		"copy": "翻訳をコピー",
+		"copied": "翻訳をコピーしました",
+		"failed": "翻訳に失敗しました",
+		"targetLanguage": "翻訳先の言語",
+		"showOriginal": "原文を表示",
+		"showTranslation": "翻訳を表示"
+	}
 }

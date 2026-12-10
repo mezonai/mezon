@@ -45,6 +45,7 @@
 	"pasteImage": "Dán Ảnh",
 	"pasteOption": "Dán",
 	"pasteAsPlainTextOption": "Dán văn bản thuần túy",
+	"pasteUseShortcut": "Trình duyệt đã chặn dán từ menu này. Nhấn ⌘V (Ctrl+V) để dán.",
 	"toast": {
 		"copyText": "Đã sao chép văn bản tin nhắn",
 		"attachmentIsLoading": "Tệp đính kèm đang tải, vui lòng đợi một chút",
@@ -269,5 +270,17 @@
 		"pollLabel": "[Bình chọn]",
 		"failedToCreatePoll": "Không thể tạo bình chọn"
 	},
-	"failAttachment": "Tải tệp lên thất bại"
+	"failAttachment": "Tải tệp lên thất bại",
+	"translation": {
+		"translating": "Đang dịch...",
+		"translatedTo": "Đã dịch sang",
+		"hide": "Ẩn bản dịch",
+		"retry": "Thử lại",
+		"copy": "Sao chép bản dịch",
+		"copied": "Đã sao chép bản dịch",
+		"failed": "Dịch thất bại",
+		"targetLanguage": "Ngôn ngữ đích",
+		"showOriginal": "Xem bản gốc",
+		"showTranslation": "Xem bản dịch"
+	}
 }

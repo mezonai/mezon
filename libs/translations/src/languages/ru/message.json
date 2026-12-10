@@ -45,6 +45,7 @@
 	"pasteImage": "Вставить изображение",
 	"pasteOption": "Вставить",
 	"pasteAsPlainTextOption": "Вставить как обычный текст",
+	"pasteUseShortcut": "Браузер заблокировал вставку из этого меню. Нажмите ⌘V (Ctrl+V), чтобы вставить.",
 	"toast": {
 		"copyText": "Скопирован текст сообщения",
 		"attachmentIsLoading": "Вложение загружается, пожалуйста, подождите немного",
@@ -269,5 +270,17 @@
 	},
 	"unknown": "неизвестно",
 	"turnOffAnonymousToCreateTopic": "Отключите анонимный режим перед созданием темы",
-	"failAttachment": "Не удалось загрузить файл"
+	"failAttachment": "Не удалось загрузить файл",
+	"translation": {
+		"translating": "Перевод...",
+		"translatedTo": "Переведено на",
+		"hide": "Скрыть перевод",
+		"retry": "Повторить",
+		"copy": "Копировать перевод",
+		"copied": "Перевод скопирован",
+		"failed": "Не удалось перевести",
+		"targetLanguage": "Язык перевода",
+		"showOriginal": "Показать оригинал",
+		"showTranslation": "Показать перевод"
+	}
 }

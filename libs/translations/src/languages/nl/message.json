@@ -45,6 +45,7 @@
 	"pasteImage": "Plak Afbeelding",
 	"pasteOption": "Plakken",
 	"pasteAsPlainTextOption": "Plakken als platte tekst",
+	"pasteUseShortcut": "Je browser heeft plakken vanuit dit menu geblokkeerd. Druk op ⌘V (Ctrl+V) om te plakken.",
 	"toast": {
 		"copyText": "Berichttekst gekopieerd",
 		"attachmentIsLoading": "Bijlage is aan het laden, even wachten",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "Peiling maken mislukt"
 	},
 	"turnOffAnonymousToCreateTopic": "Schakel de anonieme modus uit voordat je een onderwerp maakt",
-	"failAttachment": "Bestand uploaden mislukt"
+	"failAttachment": "Bestand uploaden mislukt",
+	"translation": {
+		"translating": "Vertalen...",
+		"translatedTo": "Vertaald naar",
+		"hide": "Vertaling verbergen",
+		"retry": "Opnieuw proberen",
+		"copy": "Vertaling kopiëren",
+		"copied": "Vertaling gekopieerd",
+		"failed": "Vertaling mislukt",
+		"targetLanguage": "Doeltaal",
+		"showOriginal": "Origineel tonen",
+		"showTranslation": "Vertaling tonen"
+	}
 }

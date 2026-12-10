@@ -45,6 +45,7 @@
 	"pasteImage": "Coller l'image",
 	"pasteOption": "Coller",
 	"pasteAsPlainTextOption": "Coller en texte brut",
+	"pasteUseShortcut": "Votre navigateur a bloqué le collage depuis ce menu. Appuyez sur ⌘V (Ctrl+V) pour coller.",
 	"toast": {
 		"copyText": "Texte du message copié",
 		"attachmentIsLoading": "Pièce jointe en cours de chargement, veuillez patienter",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "Échec de la création du sondage"
 	},
 	"turnOffAnonymousToCreateTopic": "Désactivez le mode anonyme avant de créer un sujet",
-	"failAttachment": "Échec du téléversement du fichier"
+	"failAttachment": "Échec du téléversement du fichier",
+	"translation": {
+		"translating": "Traduction en cours...",
+		"translatedTo": "Traduit en",
+		"hide": "Masquer la traduction",
+		"retry": "Réessayer",
+		"copy": "Copier la traduction",
+		"copied": "Traduction copiée",
+		"failed": "Échec de la traduction",
+		"targetLanguage": "Langue cible",
+		"showOriginal": "Afficher l'original",
+		"showTranslation": "Afficher la traduction"
+	}
 }

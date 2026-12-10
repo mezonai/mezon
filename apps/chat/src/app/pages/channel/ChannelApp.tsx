@@ -13,13 +13,23 @@ import { isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 
-const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
+const SAFE_SUBPATH = /^[\w\-./~]*$/;
+
+const isSafeSubpath = (subpath: string) => SAFE_SUBPATH.test(subpath) && !subpath.split('/').some((segment) => segment === '.' || segment === '..');
+
+export const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
 	if (!appChannel || !isHttpOrHttpsUrl(appChannel.app_url)) return '';
 
 	const url = new URL(appChannel.app_url.trim());
 
-	if (appChannel.subpath) {
-		url.pathname = `${url.pathname}${appChannel.subpath}`.replace(/\/\/+/g, '/');
+	if (appChannel.subpath && isSafeSubpath(appChannel.subpath)) {
+		const basePath = url.pathname;
+		const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
+		url.pathname = `${basePath}${appChannel.subpath}`.replace(/\/\/+/g, '/');
+		const candidate = url.pathname;
+		if (candidate !== basePath && !candidate.startsWith(basePrefix)) {
+			url.pathname = basePath;
+		}
 	}
 
 	if (appChannel.code) {

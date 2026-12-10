@@ -1,7 +1,7 @@
 import { getStore, getStoreAsync, selectMemberClanByUserId, selectVoiceInfo } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { createImgproxyUrl, getSrcEmoji, sinkIdForHtmlMediaElement } from '@mezon/utils';
+import { createImgproxyUrl, getSrcEmoji, isMezonMediaUrl, sinkIdForHtmlMediaElement } from '@mezon/utils';
 import type { VoiceReactionSend } from 'mezon-js';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -152,6 +152,7 @@ export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = 
 					if (firstEmojiId) {
 						if (firstEmojiId.startsWith('sound:')) {
 							const soundUrl = firstEmojiId.replace('sound:', '');
+							if (!isMezonMediaUrl(soundUrl)) return;
 
 							playSound(soundUrl, soundUrl, senderId);
 							if (senderId) {

@@ -97,6 +97,7 @@
 		"copyUserId": "Gebruikers-ID kopiëren",
 		"userProPlan": {
 			"enable": "User Pro-abonnement activeren",
+			"active": "Je Pro-abonnement is actief.",
 			"confirmTitle": "Aankoop van het User Pro-abonnement bevestigen",
 			"confirmMessage": "Het User Pro-abonnement activeren voor {{price}} tokens per jaar?",
 			"confirmButton": "Aankoop bevestigen",

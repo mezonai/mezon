@@ -8,6 +8,7 @@ import {
 	beginHealthyEndpointAsk,
 	canAskHealthyEndpoint,
 	fetchHealthyEndpoint,
+	fetchSessionLogout,
 	fetchSessionRefresh,
 	gatewayAnsweredThisOutage,
 	isJwtExpired,
@@ -328,6 +329,7 @@ export type MezonContextValue = {
 	authenticateSMSOTPRequest: (phone: string) => Promise<ApiLinkAccountConfirmRequest>;
 
 	logOutMezon: (device_id?: string, platform?: string, clearSession?: boolean) => Promise<void>;
+	revokeSession: (session: ApiSession, deviceId?: string, platform?: string) => Promise<void>;
 	connectWithSession: (session: ApiSession) => Promise<ApiSession>;
 	createSocket: () => Promise<any>;
 	connectSocket: (options?: ConnectSocketOptions) => Promise<ApiSession | null>;
@@ -983,7 +985,35 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		}
 	}, [connectSocket]);
 
-	const logOutMezon = useCallback(async (device_id?: string, platform?: string, clearSession?: boolean) => {
+	const revokeSession = useCallback(async (session: ApiSession, deviceId?: string, platform?: string): Promise<void> => {
+		const token = session.token?.trim() || '';
+		const accessToken = token && !isJwtExpired(token) ? token : '';
+		const refreshToken = session.refresh_token?.trim() || '';
+		if (!accessToken && !refreshToken) {
+			return;
+		}
+		if (clientRef.current?.isOpen?.()) {
+			try {
+				await clientRef.current.sessionLogout(session, accessToken, refreshToken, deviceId || '', platform || '');
+				return;
+			} catch (error) {
+				console.error('[sessionLogout] socket logout failed', error);
+			}
+		}
+		const apiUrl = allowedApiUrl(session);
+		const credential = resolveSessionApiCredential(session);
+		if (!apiUrl || !credential) {
+			return;
+		}
+		await fetchSessionLogout(apiUrl, credential, {
+			token: accessToken,
+			refresh_token: refreshToken,
+			device_id: deviceId,
+			platform
+		});
+	}, []);
+
+	const logOutMezon = useCallback(async () => {
 		resetSessionRefreshBlock();
 		resetHealthyEndpointThrottle();
 		reconnectInFlight = false;
@@ -995,16 +1025,9 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		clearSessionRefreshFromStorage();
 
 		clearSessionFromStorage();
-		if (clientRef.current && sessionRef.current && sessionRef.current?.token) {
-			await clientRef.current.sessionLogout(
-				sessionRef.current,
-				sessionRef.current?.token,
-				sessionRef.current?.refresh_token || '',
-				device_id || '',
-				platform || ''
-			);
-			sessionRef.current = null;
-		}
+		clientRef.current?.disconnect(false);
+		socketState.status = 'disconnected';
+		sessionRef.current = null;
 	}, []);
 
 	const connectWithSession = useCallback(
@@ -1046,6 +1069,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			checkLoginRequest,
 			confirmLoginRequest,
 			createSocket,
+			revokeSession,
 			logOutMezon,
 			authenticateMezon,
 			authenticateEmail,
@@ -1073,6 +1097,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			checkLoginRequest,
 			confirmLoginRequest,
 			createSocket,
+			revokeSession,
 			logOutMezon,
 			authenticateMezon,
 			authenticateEmail,

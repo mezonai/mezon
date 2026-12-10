@@ -45,6 +45,7 @@
 	"pasteImage": "Bild einfügen",
 	"pasteOption": "Einfügen",
 	"pasteAsPlainTextOption": "Als reinen Text einfügen",
+	"pasteUseShortcut": "Dein Browser hat das Einfügen über dieses Menü blockiert. Drücke ⌘V (Strg+V), um einzufügen.",
 	"toast": {
 		"copyText": "Nachrichtentext kopiert",
 		"attachmentIsLoading": "Anhang wird geladen, bitte einen Moment Geduld",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "Umfrage konnte nicht erstellt werden"
 	},
 	"turnOffAnonymousToCreateTopic": "Deaktiviere den Anonymmodus, bevor du ein Thema erstellst",
-	"failAttachment": "Datei-Upload fehlgeschlagen"
+	"failAttachment": "Datei-Upload fehlgeschlagen",
+	"translation": {
+		"translating": "Übersetze...",
+		"translatedTo": "Übersetzt ins",
+		"hide": "Übersetzung ausblenden",
+		"retry": "Erneut versuchen",
+		"copy": "Übersetzung kopieren",
+		"copied": "Übersetzung kopiert",
+		"failed": "Übersetzung fehlgeschlagen",
+		"targetLanguage": "Zielsprache",
+		"showOriginal": "Original anzeigen",
+		"showTranslation": "Übersetzung anzeigen"
+	}
 }

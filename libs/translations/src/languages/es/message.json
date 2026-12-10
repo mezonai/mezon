@@ -45,6 +45,7 @@
 	"pasteImage": "Pegar imagen",
 	"pasteOption": "Pegar",
 	"pasteAsPlainTextOption": "Pegar como texto sin formato",
+	"pasteUseShortcut": "Tu navegador bloqueó el pegado desde este menú. Pulsa ⌘V (Ctrl+V) para pegar.",
 	"toast": {
 		"copyText": "Texto del mensaje copiado",
 		"attachmentIsLoading": "Adjunto cargando, espera un momento",
@@ -269,5 +270,17 @@
 	},
 	"unknown": "desconocido",
 	"turnOffAnonymousToCreateTopic": "Desactiva el modo anónimo antes de crear un tema",
-	"failAttachment": "Error al subir el archivo"
+	"failAttachment": "Error al subir el archivo",
+	"translation": {
+		"translating": "Traduciendo...",
+		"translatedTo": "Traducido a",
+		"hide": "Ocultar traducción",
+		"retry": "Reintentar",
+		"copy": "Copiar traducción",
+		"copied": "Traducción copiada",
+		"failed": "Error al traducir",
+		"targetLanguage": "Idioma de destino",
+		"showOriginal": "Mostrar original",
+		"showTranslation": "Mostrar traducción"
+	}
 }

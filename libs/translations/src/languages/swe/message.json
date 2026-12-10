@@ -45,6 +45,7 @@
 	"pasteImage": "Klistra in Bild",
 	"pasteOption": "Klistra in",
 	"pasteAsPlainTextOption": "Klistra in som oformaterad text",
+	"pasteUseShortcut": "Webbläsaren blockerade inklistring från den här menyn. Tryck på ⌘V (Ctrl+V) för att klistra in.",
 	"toast": {
 		"copyText": "Meddelande text kopierad",
 		"attachmentIsLoading": "Bilaga laddar, vänligen vänta en stund",
@@ -269,5 +270,17 @@
 		"failedToCreatePoll": "Kunde inte skapa omröstningen"
 	},
 	"turnOffAnonymousToCreateTopic": "Stäng av anonymt läge innan du skapar ett ämne",
-	"failAttachment": "Det gick inte att ladda upp filen"
+	"failAttachment": "Det gick inte att ladda upp filen",
+	"translation": {
+		"translating": "Översätter...",
+		"translatedTo": "Översatt till",
+		"hide": "Dölj översättning",
+		"retry": "Försök igen",
+		"copy": "Kopiera översättning",
+		"copied": "Översättning kopierad",
+		"failed": "Översättningen misslyckades",
+		"targetLanguage": "Målspråk",
+		"showOriginal": "Visa original",
+		"showTranslation": "Visa översättning"
+	}
 }
