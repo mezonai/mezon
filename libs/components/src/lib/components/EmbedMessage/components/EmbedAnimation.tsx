@@ -27,13 +27,22 @@ export const EmbedAnimation = ({
 	duration = 2,
 	vertical = false,
 	isResult,
-	channelId,
+	channelId: _channelId,
 	observeIntersectionForLoading
 }: EmbedAnimationProps) => {
 	const ref = useRef<HTMLDivElement>(null);
+	const safeMessageId = messageId.replace(/[^a-zA-Z0-9_-]/g, '_');
 	const isIntersecting = useIsIntersecting(ref, observeIntersectionForLoading);
 
 	useEffect(() => {
+		const positionUrl = getSafeHttpUrl(url_position);
+		const imageUrl = getSafeHttpUrl(url_image);
+		if (!isIntersecting || !positionUrl || !imageUrl || !pool?.length) return;
+
+		const controller = new AbortController();
+		const styleElements: HTMLStyleElement[] = [];
+		let isCancelled = false;
+
 		const fetchAnimationData = async () => {
 			if (!isHttpOrHttpsUrl(url_position)) {
 				return;
@@ -43,10 +52,16 @@ export const EmbedAnimation = ({
 			const durationSeconds = Number.isFinite(Number(duration)) ? Number(duration) : 2;
 			const iterationCount = repeat && Number.isFinite(Number(repeat)) ? Number(repeat) : 'infinite';
 
-			pool?.map((poolItem, index) => {
-				const style = document.createElement('style');
-				const widthItem = jsonPosition.frames[poolItem[0]].frame.w;
-				const heightItem = jsonPosition.frames[poolItem[0]].frame.h;
+			pool.forEach((poolItem, index) => {
+				if (isCancelled || !poolItem.length) return;
+
+				const frames = poolItem.map((key) => jsonPosition.frames[key]?.frame);
+				if (frames.some((frame) => !isValidFrame(frame))) return;
+				const validFrames = frames as AnimationFrame[];
+				const firstFrame = validFrames[0];
+				const lastFrame = validFrames[validFrames.length - 1];
+				const widthItem = firstFrame.w;
+				const heightItem = firstFrame.h;
 				const defaultSizeBig = widthItem < heightItem ? DEFAULT_WIDTH : DEFAULT_HEIGH;
 				const defaultSizeSmall = widthItem < heightItem ? WIDTH_BOX_ANIMATION_SMALL : HEIGH_BOX_ANIMATION_SMALL;
 				const boxSize = (ref.current?.offsetWidth || 0) > defaultSizeBig * pool.length ? defaultSizeBig : defaultSizeSmall;
@@ -116,10 +131,17 @@ export const EmbedAnimation = ({
 				div?.appendChild(style);
 			});
 		};
-		if (isIntersecting && !ref.current?.firstChild?.hasChildNodes()) {
-			fetchAnimationData();
-		}
-	}, [isIntersecting]);
+
+		void fetchAnimationData().catch((error) => {
+			if (!controller.signal.aborted) console.error('Failed to load embed animation:', error);
+		});
+
+		return () => {
+			isCancelled = true;
+			controller.abort();
+			styleElements.forEach((styleElement) => styleElement.remove());
+		};
+	}, [duration, isIntersecting, isResult, messageId, pool, repeat, safeMessageId, url_image, url_position]);
 
 	return (
 		<div ref={ref} id={`${messageId}_wrap_animation`} className={`rounded-md flex gap-2 ${vertical ? 'flex-col' : ''}`}>
@@ -129,7 +151,7 @@ export const EmbedAnimation = ({
 						<div
 							key={`${messageId}_animation_${index}`}
 							id={`${messageId}_animation_${index}`}
-							className={`h-[133px] w-[133px] box_animation_${index}_${messageId} box_resize_${index}_${messageId}`}
+							className={`h-[133px] w-[133px] box_animation_${index}_${safeMessageId} box_resize_${index}_${safeMessageId}`}
 						></div>
 					))}
 		</div>
@@ -137,30 +159,58 @@ export const EmbedAnimation = ({
 };
 export default EmbedAnimation;
 
-const makeAnimation = (data: TDataAnimation, poolImages: string[], ratio?: number) => {
-	const imageNumber = poolImages.length;
-	const ratioPotion = ratio ? ratio : 1;
-	let animate = '';
-	poolImages.map((key, index) => {
-		const frame = data.frames[key].frame;
-		if (!index) {
-			animate = `${animate}
-      ${index * (100 / imageNumber)}%{
-        background-position : -${frame.x * ratioPotion}px -${frame.y * ratioPotion}px;
-        }
+type AnimationFrame = {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+};
 
-        `;
-		} else {
-			animate = `${animate}${100 - (imageNumber - 1 - index) * (100 / imageNumber)}%{
-        background-position : -${frame.x * ratioPotion}px -${frame.y * ratioPotion}px;
-    }
-        `;
-		}
+const getSafeHttpUrl = (value?: string): string | undefined => {
+	if (!value) return undefined;
+	try {
+		const url = new URL(value.trim());
+		if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname || url.username || url.password) return undefined;
+		const isSameOrigin = typeof window !== 'undefined' && url.origin === window.location.origin;
+		const isTrustedMediaOrigin = !url.port && isMezonMediaUrl(url.href);
+		if (!isSameOrigin && !isTrustedMediaOrigin) return undefined;
+		return url.href;
+	} catch {
+		return undefined;
+	}
+};
+
+const isValidFrame = (frame?: AnimationFrame): frame is AnimationFrame => {
+	return Boolean(
+		frame &&
+			Number.isFinite(frame.x) &&
+			Number.isFinite(frame.y) &&
+			Number.isFinite(frame.w) &&
+			Number.isFinite(frame.h) &&
+			frame.w > 0 &&
+			frame.h > 0
+	);
+};
+
+const isValidAnimationData = (data: TDataAnimation): boolean => {
+	return Boolean(
+		data &&
+			data.frames &&
+			data.meta?.size &&
+			Number.isFinite(data.meta.size.w) &&
+			Number.isFinite(data.meta.size.h) &&
+			data.meta.size.w > 0 &&
+			data.meta.size.h > 0
+	);
+};
+
+const insertKeyframes = (sheet: CSSStyleSheet, name: string, frames: AnimationFrame[], ratio: number) => {
+	const ruleIndex = sheet.insertRule(`@keyframes ${name} {}`, sheet.cssRules.length);
+	const keyframesRule = sheet.cssRules[ruleIndex] as CSSKeyframesRule;
+	frames.forEach((frame, index) => {
+		const offset = index === 0 ? 0 : 100 - (frames.length - 1 - index) * (100 / frames.length);
+		keyframesRule.appendRule(`${offset}% { background-position: -${frame.x * ratio}px -${frame.y * ratio}px; }`);
 	});
-
-	return {
-		animate
-	};
 };
 type TDataAnimation = {
 	frames: {
