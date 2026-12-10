@@ -1,5 +1,3 @@
-// import * as Sentry from '@sentry/react';
-
 const SKIP_LOG = 'skip_log';
 
 export interface LogContext {
@@ -129,7 +127,7 @@ async function handleResponseError(response: Response): Promise<string> {
 
 		let body: unknown = errorData;
 		if (typeof body === 'string' && body.length > MAX_BODY_SNIPPET) {
-			body = body.slice(0, MAX_BODY_SNIPPET) + '…[truncated]';
+			body = `${body.slice(0, MAX_BODY_SNIPPET)}…[truncated]`;
 		} else if (body && typeof body === 'object') {
 			body = safeJSONStringify(body).slice(0, MAX_BODY_SNIPPET);
 		}

@@ -2,8 +2,7 @@
   "name": "@mezon/logger",
   "version": "0.0.1",
   "dependencies": {
-    "tslib": "^2.6.2",
-    "@sentry/react": "^8.30.0"
+    "tslib": "^2.6.2"
   },
   "type": "commonjs",
   "main": "./src/index.js",

@@ -2,7 +2,6 @@ const path = require('path');
 const { composePlugins, withNx } = require('@nx/webpack');
 const { withReact } = require('@nx/react');
 const { merge } = require('webpack-merge');
-const CopyWebpackPlugin = require('copy-webpack-plugin');
 const webpack = require('webpack');
 
 const NodePolyfillPlugin = require('node-polyfill-webpack-plugin');
@@ -40,11 +39,7 @@ module.exports = composePlugins(
 		generateIndexHtml: true,
 		scripts: EXTERNALS_SCRIPTS
 	}),
-	withReact({
-		// Uncomment this line if you don't want to use SVGR
-		// See: https://react-svgr.com/
-		svgr: false
-	}),
+	withReact(),
 	(config) => {
 		// Workaround for Nx React plugin findIndex bug
 		config.module = config.module || {};
