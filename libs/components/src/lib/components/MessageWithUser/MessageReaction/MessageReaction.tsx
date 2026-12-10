@@ -5,6 +5,7 @@ import { getSrcEmoji } from '@mezon/utils';
 import type { CSSProperties, MutableRefObject } from 'react';
 import React, { useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
+import { EmojiImage } from '../../ContextMenu/ReactionItem/EmojiImage';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
 import ItemEmojiSkeleton from './ItemEmojiSkeleton';
 import ReactionBottom from './ReactionBottom';
@@ -61,14 +62,15 @@ export const QuickReaction = ({
 					message={message}
 					isTopic={isTopic}
 					openSettingOnLongPress
-					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>img]:w-4 [&>img]:h-4"
+					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>*]:w-4 [&>*]:h-4"
 				/>
 			</span>
 			{burstKey > 0 && (
 				<span key={burstKey} className="pointer-events-none absolute left-1/2 top-1/2 visible">
 					{QUICK_REACTION_BURST.map(({ x, y }, index) => (
-						<img
+						<EmojiImage
 							key={index}
+							emojiShortCode={quickReaction.shortname || ''}
 							src={getSrcEmoji(quickReaction.id || '', emojiSrc)}
 							alt=""
 							className="absolute z-[100] left-0 top-0 w-3.5 h-3.5 max-w-none object-scale-down animate-reaction_burst"

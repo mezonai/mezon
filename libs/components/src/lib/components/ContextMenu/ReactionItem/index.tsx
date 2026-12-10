@@ -5,6 +5,7 @@ import { EUserSettings, getSrcEmoji, isPublicChannel } from '@mezon/utils';
 import type { MouseEvent, PointerEvent } from 'react';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
+import { EmojiImage } from './EmojiImage';
 
 interface IReactionItem {
 	emojiShortCode: string;
@@ -117,7 +118,7 @@ const ReactionItem: React.FC<IReactionItem> = ({
 					: `${isAddReactionPanel ? 'w-5' : 'w-10 h-10 rounded-full flex justify-center items-center  '} cursor-pointer`)
 			}
 		>
-			<img src={getUrl} draggable="false" className="w-5 h-5 flex-shrink-0" alt="emoji" />
+			<EmojiImage src={getUrl} emojiShortCode={emojiShortCode} draggable="false" className="w-5 h-5 flex-shrink-0" />
 		</div>
 	);
 };
