@@ -222,7 +222,7 @@ export class ThemeManager {
 			if (requestId !== latestThemeLoadId) return this.getAppearanceType(this.getCurrentTheme());
 
 			if (themeName !== DEFAULT_THEME) {
-				console.log(`Falling back to default theme: ${DEFAULT_THEME}`);
+				console.warn(`Falling back to default theme: ${DEFAULT_THEME}`);
 				return await this.loadTheme(DEFAULT_THEME, false);
 			}
 
