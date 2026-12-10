@@ -438,6 +438,7 @@ export const DATA_E2E_IDENTIFIER = {
 					name_input: '',
 					created_by: '',
 					actions: {
+						edit: '',
 						delete: ''
 					}
 				}
