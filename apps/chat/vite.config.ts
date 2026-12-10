@@ -101,6 +101,14 @@ export default defineConfig(({ mode }) => {
 
 		plugins: [
 			chatAssetPathsPlugin(mode === 'production' ? '/chat' : './chat'),
+			{
+				name: 'mezon-js-plain-text',
+				enforce: 'pre',
+				transform(code, id) {
+					if (!id.split('?')[0].endsWith('/mezon-js/dist/mezon-js.esm.mjs')) return;
+					return code.replace(/console\.error\("JSON Parse failed completely:",\{original:([\w$]+),error:[\w$]+\}\),\{t:\1\}/, '{t:$1}');
+				}
+			},
 			react({
 				babel: {
 					plugins: [
@@ -193,6 +201,7 @@ export default defineConfig(({ mode }) => {
 		},
 
 		optimizeDeps: {
+			exclude: ['mezon-js'],
 			include: [
 				'protobufjs/minimal',
 				'long',
@@ -202,7 +211,6 @@ export default defineConfig(({ mode }) => {
 				'react-router-dom',
 				'@reduxjs/toolkit',
 				'react-redux',
-				'mezon-js',
 				'onnxruntime-web'
 			],
 			esbuildOptions: {

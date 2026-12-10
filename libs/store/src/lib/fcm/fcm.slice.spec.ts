@@ -1,11 +1,15 @@
-import { notificationService } from '@mezon/utils';
+import { notificationService, trackError } from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
+import { errorListenerMiddleware } from '../errors/errors.listener';
 import { ensureSession } from '../helpers';
-import { connectNotificationService, fcmActions, fcmReducer } from './fcm.slice';
+import { toastsReducer } from '../toasts/toasts.slice';
+import { connectNotificationService, fcmActions, fcmReducer, registFcmDeviceToken } from './fcm.slice';
 
 const mockRegisterDevice = jest.fn();
 
-jest.mock('@mezon/utils', () => ({ notificationService: { connect: jest.fn() } }));
+jest.mock('@mezon/utils', () => ({ notificationService: { connect: jest.fn() }, trackError: jest.fn() }));
+jest.mock('@mezon/transport', () => ({ grpcCodeFromEnvelopeStatus: () => 13 }), { virtual: true });
+jest.mock('@sentry/browser', () => ({ captureException: jest.fn() }));
 jest.mock('../account/account.slice', () => ({ selectCurrentUserId: (state: { auth: AuthState }) => state.auth.session?.user_id || '' }));
 jest.mock('../helpers', () => ({
 	getMezonCtx: () => ({}),
@@ -20,11 +24,13 @@ const createStore = () =>
 	configureStore({
 		reducer: {
 			fcm: fcmReducer,
+			toasts: toastsReducer,
 			auth: (state: AuthState = { isLogin: true, session: initialSession }, action: { type: string; payload?: Session | null }) => {
 				if (action.type === 'auth/setLogout' || action.type === 'auth/resetSession') return { isLogin: false, session: null };
 				return action.type === 'test/setSession' ? { isLogin: !!action.payload, session: action.payload || null } : state;
 			}
-		}
+		},
+		middleware: (getDefaultMiddleware) => getDefaultMiddleware().prepend(errorListenerMiddleware.middleware)
 	});
 
 const logOut = (store: ReturnType<typeof createStore>) => {
@@ -42,7 +48,46 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	jest.restoreAllMocks();
 	jest.useRealTimers();
+});
+
+it.each([{ code: 13 }, { code: 13, message: 'Internal error' }, { code: 14, message: 'Service unavailable' }])(
+	'keeps failed push registration out of the global modal: %j',
+	async (error) => {
+		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		mockRegisterDevice.mockRejectedValueOnce(error);
+		const store = createStore();
+		const result = await store.dispatch(connectNotificationService());
+		await jest.advanceTimersByTimeAsync(0);
+
+		expect(connectNotificationService.rejected.match(result)).toBe(true);
+		expect(trackError).toHaveBeenCalled();
+		expect(store.getState().toasts.toastErrors).toEqual([]);
+		expect(store.getState().fcm).toEqual({ token: null, deviceId: null });
+		expect(notificationService.connect).not.toHaveBeenCalled();
+
+		mockRegisterDevice.mockResolvedValueOnce({ token: 'notify-a' });
+		await store.dispatch(connectNotificationService());
+		expect(notificationService.connect).toHaveBeenCalledWith('notify-a', 'user-a');
+	}
+);
+
+it('still routes a channel permission failure to the modal', async () => {
+	const store = createStore();
+	store.dispatch({ type: 'channels/fetch/rejected', error: { message: 'Rejected' }, payload: { code: 7, message: 'Permission denied' } });
+	await jest.advanceTimersByTimeAsync(0);
+	expect(store.getState().toasts.toastErrors).toEqual([expect.objectContaining({ code: 7, message: 'Permission denied' })]);
+});
+
+it.each(['empty response', 'server error'])('handles direct device registration without a modal on %s', async (failure) => {
+	jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+	if (failure === 'server error') mockRegisterDevice.mockRejectedValueOnce({ code: 13 });
+	else mockRegisterDevice.mockResolvedValueOnce(null);
+	const store = createStore();
+	await store.dispatch(registFcmDeviceToken({ session: initialSession, tokenId: 'push-token', deviceId: 'device' }));
+	await jest.advanceTimersByTimeAsync(0);
+	expect(store.getState().toasts.toastErrors).toEqual([]);
 });
 
 it('connects and stores the registration result while the session remains current', async () => {

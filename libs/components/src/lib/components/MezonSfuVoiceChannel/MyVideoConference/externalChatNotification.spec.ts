@@ -10,6 +10,7 @@ import {
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../../utils/src/lib/noti/notificationPermission'),
 		createImgproxyUrl: (url: string) => (url.startsWith('https://cdn/') ? `imgproxy:${url}` : url)
 	}),
 	{ virtual: true }
@@ -36,6 +37,7 @@ const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'wi
 const originalDocumentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
 const originalLocalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 const originalNotificationDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Notification');
+const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
 function restoreGlobalProperty(key: string, descriptor: PropertyDescriptor | undefined) {
 	if (descriptor) {
@@ -59,6 +61,7 @@ describe('externalChatNotification', () => {
 		MockNotification.permission = 'granted';
 		MockNotification.requestPermission = jest.fn(async (): Promise<NotificationPermission> => 'granted');
 		MockNotification.instances = [];
+		Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userActivation: { isActive: true } } });
 
 		Object.defineProperty(globalThis, 'Notification', {
 			configurable: true,
@@ -93,6 +96,7 @@ describe('externalChatNotification', () => {
 		restoreGlobalProperty('document', originalDocumentDescriptor);
 		restoreGlobalProperty('localStorage', originalLocalStorageDescriptor);
 		restoreGlobalProperty('Notification', originalNotificationDescriptor);
+		restoreGlobalProperty('navigator', originalNavigatorDescriptor);
 	});
 
 	it('detects foreground vs background state via isPageInBackground', () => {
@@ -265,7 +269,14 @@ describe('externalChatNotification', () => {
 		expect(windowFocusMock).not.toHaveBeenCalled();
 	});
 
-	it('requests notification permission only when permission is default', async () => {
+	it('skips the notification prompt outside an active user gesture', () => {
+		MockNotification.permission = 'default';
+		Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userActivation: { isActive: false } } });
+		requestExternalChatNotificationPermission();
+		expect(MockNotification.requestPermission).not.toHaveBeenCalled();
+	});
+
+	it('requests notification permission only when permission is default and a user gesture is active', async () => {
 		MockNotification.permission = 'granted';
 		requestExternalChatNotificationPermission();
 		expect(MockNotification.requestPermission).not.toHaveBeenCalled();

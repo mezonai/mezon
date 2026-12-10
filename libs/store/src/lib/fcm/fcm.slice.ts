@@ -2,6 +2,7 @@ import { PublicKeyMaterial, notificationService } from '@mezon/utils';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { ApiPubKey, ApiSession } from 'mezon-js';
 import { selectCurrentUserId } from '../account/account.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { RootState } from '../store';
 
@@ -27,7 +28,9 @@ type FcmDeviceTokenPayload = {
 	voipToken?: string;
 };
 
-export const registFcmDeviceToken = createAsyncThunk(
+const createFcmThunk = createAsyncThunk.withTypes<ThunkConfigWithError>();
+
+export const registFcmDeviceToken = createFcmThunk(
 	'fcm/registFcmDeviceToken',
 	async ({ session, tokenId, deviceId, platform, voipToken }: FcmDeviceTokenPayload, thunkAPI) => {
 		try {
@@ -42,17 +45,17 @@ export const registFcmDeviceToken = createAsyncThunk(
 				}
 			);
 			if (!response) {
-				return thunkAPI.rejectWithValue(null);
+				return thunkAPI.rejectWithValue(null, { error: { toast: false } });
 			}
 			return response;
 		} catch (e) {
-			console.error('Error', e);
+			console.warn('registFcmDeviceToken: push registration failed', e);
 			return null;
 		}
 	}
 );
 
-export const connectNotificationService = createAsyncThunk('fcm/connectNotificationService', async (_, thunkAPI) => {
+export const connectNotificationService = createFcmThunk('fcm/connectNotificationService', async (_, thunkAPI) => {
 	try {
 		const state = thunkAPI.getState() as RootState;
 		const session = state.auth?.session;
@@ -118,8 +121,9 @@ export const connectNotificationService = createAsyncThunk('fcm/connectNotificat
 			deviceId: response.device_id
 		};
 	} catch (e) {
-		console.error('connectNotificationService error:', e);
-		return thunkAPI.rejectWithValue(e);
+		console.warn('connectNotificationService: push registration failed', e);
+		// Push registration is optional; a failure must not open the channel error modal.
+		return thunkAPI.rejectWithValue(e ?? null, { error: { toast: false } });
 	}
 });
 

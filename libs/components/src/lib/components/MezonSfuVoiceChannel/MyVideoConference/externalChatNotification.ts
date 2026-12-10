@@ -1,4 +1,4 @@
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, requestNotificationPermission } from '@mezon/utils';
 
 type ExternalChatMessagePayload = {
 	name?: unknown;
@@ -44,19 +44,7 @@ export const isPageInBackground = (doc: Pick<Document, 'visibilityState' | 'hasF
 };
 
 export const requestExternalChatNotificationPermission = (): void => {
-	if (
-		typeof window === 'undefined' ||
-		!('Notification' in window) ||
-		typeof Notification === 'undefined' ||
-		Notification.permission !== 'default'
-	) {
-		return;
-	}
-	try {
-		void Promise.resolve(Notification.requestPermission()).catch(() => undefined);
-	} catch {
-		return;
-	}
+	void requestNotificationPermission();
 };
 
 export const notifyExternalChatMessage = (raw: string, tag: string, onOpen?: () => void): Notification | null => {

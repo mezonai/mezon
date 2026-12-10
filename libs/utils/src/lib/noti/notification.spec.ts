@@ -201,34 +201,35 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(jest.getTimerCount()).toBe(0);
 	});
 
-	it('does not resurrect a connection after permission resolves following logout', async () => {
-		let grant!: (permission: string) => void;
-		notificationMock.permission = 'default';
-		notificationMock.requestPermission?.mockReturnValue(new Promise((resolve) => (grant = resolve)));
+	it('does not resurrect a connection after the permission check following logout', async () => {
 		const connecting = service.connect('token', 'user');
 		service.disconnectAll();
-		grant('granted');
 		await connecting;
 		expect(sockets).toHaveLength(0);
 		expect(jest.getTimerCount()).toBe(0);
 	});
 
-	it('allows another connection attempt if the permission request fails', async () => {
-		notificationMock.permission = 'default';
-		notificationMock.requestPermission?.mockRejectedValueOnce(new Error('Permission unavailable'));
+	it.each(['default', 'denied'])('does not request permission in the background when permission is %s', async (permission) => {
+		notificationMock.permission = permission;
 		await service.connect('token', 'user');
 		expect(sockets).toHaveLength(0);
-		await service.connect('token', 'user');
-		expect(sockets).toHaveLength(1);
+		expect(notificationMock.requestPermission).not.toHaveBeenCalled();
+		expect(jest.getTimerCount()).toBe(0);
 	});
 
-	it('ignores a replaced connection when its old permission request resolves', async () => {
-		let grant!: (permission: string) => void;
+	it('allows another connection attempt after permission is granted in Settings', async () => {
 		notificationMock.permission = 'default';
-		notificationMock.requestPermission?.mockReturnValueOnce(new Promise((resolve) => (grant = resolve)));
+		await service.connect('token', 'user');
+		expect(sockets).toHaveLength(0);
+		notificationMock.permission = 'granted';
+		await service.connect('token', 'user');
+		expect(sockets).toHaveLength(1);
+		expect(notificationMock.requestPermission).not.toHaveBeenCalled();
+	});
+
+	it('ignores a replaced connection when its old permission check resolves', async () => {
 		const oldConnection = service.connect('old-token', 'user');
 		await service.connect('new-token', 'user');
-		grant('granted');
 		await oldConnection;
 		expect(sockets).toHaveLength(1);
 		expect(sockets[0].url).toContain('token=new-token');

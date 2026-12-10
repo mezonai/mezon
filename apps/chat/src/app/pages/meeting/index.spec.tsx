@@ -216,13 +216,15 @@ describe('PreJoinCalling (external meeting page)', () => {
 		});
 
 		const joinSpeakerButton = renderer.root.findByProps({ 'data-join-speaker': 'true' });
+		expect(mockRequestNotification).not.toHaveBeenCalled();
 		await act(async () => {
 			await (joinSpeakerButton.props.onClick as () => Promise<void>)();
 		});
 
 		expect(mockEnsureMediaPermission).toHaveBeenCalledWith('microphone', expect.any(Function));
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
-		expect(mockRequestNotification).not.toHaveBeenCalled();
+		expect(mockRequestNotification).toHaveBeenCalledTimes(1);
+		expect(mockRequestNotification.mock.invocationCallOrder[0]).toBeLessThan(mockEnsureMediaPermission.mock.invocationCallOrder[0]);
 		expect(pendingOnGranted).toBeDefined();
 
 		await act(async () => {
@@ -307,6 +309,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 		});
 
 		expect(mockEnsureMediaPermission).not.toHaveBeenCalled();
+		expect(mockRequestNotification).not.toHaveBeenCalled();
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
 
 		renderer.unmount();

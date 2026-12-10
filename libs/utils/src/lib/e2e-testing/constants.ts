@@ -1102,6 +1102,7 @@ export const DATA_E2E_IDENTIFIER = {
 			switch: ''
 		},
 		notification: {
+			enable: '',
 			switch: ''
 		},
 		appearance: {
