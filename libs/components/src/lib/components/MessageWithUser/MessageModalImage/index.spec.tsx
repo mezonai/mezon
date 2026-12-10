@@ -17,6 +17,7 @@ const { act, create } = jest.requireActual<{
 let mockCurrentAttachment: Partial<AttachmentEntity> | undefined;
 let mockAttachmentUrl = '';
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { keyDown: 'keydown' } }), { virtual: true });
 jest.mock(
 	'@mezon/core',
 	() => ({

@@ -1,4 +1,3 @@
-import { WINDOW_EVENTS } from '@mezon/transport';
 type IdleCallback = (deadline: IdleDeadline) => void;
 
 const win = window as Window & {
@@ -24,7 +23,7 @@ win.cancelIdleCallback =
 		clearTimeout(id);
 	};
 
-window.addEventListener(WINDOW_EVENTS.error, (e) => {
+window.addEventListener('error', (e) => {
 	if (/Loading chunk [\d]+ failed/.test(e.message)) {
 		window.location.reload();
 	}

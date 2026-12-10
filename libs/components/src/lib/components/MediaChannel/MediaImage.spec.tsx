@@ -15,6 +15,7 @@ const { act, create } = jest.requireActual<{
 	create: (element: ReactElement) => TestRenderer;
 }>('react-test-renderer');
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { keyDown: 'keydown' } }), { virtual: true });
 jest.mock(
 	'@mezon/core',
 	() => ({
