@@ -292,34 +292,44 @@ const Attachments: React.FC<{
 
 Attachments.displayName = 'Attachments';
 
-const PresignUploadRetry = memo(({ messageId, showFailedText, className }: { messageId: string; showFailedText?: boolean; className?: string }) => {
-	const { t } = useTranslation('message');
-	const dispatch = useAppDispatch();
-	const status = useAppSelector((state) => selectPresignUploadStatus(state, messageId));
-	const handleRetry = useCallback(() => {
-		dispatch(messagesActions.retryPresignUpload({ messageId }))
-			.unwrap()
-			.catch(() => toast.error(t('retryUploadFailed')));
-	}, [dispatch, messageId, t]);
+const PresignUploadRetry = memo(
+	({ channelId, messageId, showFailedText, className }: { channelId: string; messageId: string; showFailedText?: boolean; className?: string }) => {
+		const { t } = useTranslation('message');
+		const dispatch = useAppDispatch();
+		const upload = useAppSelector((state) => selectPresignUploadStatus(state, channelId, messageId));
+		const status = upload?.status;
+		const expiresAt = upload?.expiresAt;
+		const [now, setNow] = useState(Date.now);
+		useEffect(() => {
+			if (expiresAt === undefined) return;
+			const timeout = setTimeout(() => setNow(Date.now()), expiresAt - Date.now());
+			return () => clearTimeout(timeout);
+		}, [expiresAt]);
+		const handleRetry = useCallback(() => {
+			dispatch(messagesActions.retryPresignUpload({ channelId, messageId }))
+				.unwrap()
+				.catch(() => toast.error(t('retryUploadFailed')));
+		}, [dispatch, channelId, messageId, t]);
 
-	if (!status) {
-		return null;
+		if (!status || (expiresAt !== undefined && now >= expiresAt)) {
+			return null;
+		}
+
+		return (
+			<div className={`flex items-center gap-2 shrink-0 ${className ?? ''}`}>
+				{showFailedText && status === 'failed' && <span className="text-sm text-red-500">{t('failAttachment')}</span>}
+				<button
+					type="button"
+					onClick={handleRetry}
+					disabled={status === 'retrying'}
+					className="px-3 py-1 text-sm font-medium rounded transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
+				>
+					{status === 'retrying' ? t('retryingUpload') : t('retryUpload')}
+				</button>
+			</div>
+		);
 	}
-
-	return (
-		<div className={`flex items-center gap-2 shrink-0 ${className ?? ''}`}>
-			{showFailedText && status === 'failed' && <span className="text-sm text-red-500">{t('failAttachment')}</span>}
-			<button
-				type="button"
-				onClick={handleRetry}
-				disabled={status === 'retrying'}
-				className="px-3 py-1 text-sm font-medium rounded transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
-			>
-				{status === 'retrying' ? t('retryingUpload') : t('retryUpload')}
-			</button>
-		</div>
-	);
-});
+);
 
 PresignUploadRetry.displayName = 'PresignUploadRetry';
 
@@ -365,6 +375,7 @@ const MessageAttachment = memo(
 			return visibleAttachments.length ? visibleAttachments : null;
 		}, [message.attachments, message.content, messageCreateTimeSeconds, nowSeconds]);
 		const canRetryUpload = !isPreview && !isInSearchMessage;
+		const uploadChannelId = message.topic_id && message.topic_id !== '0' ? message.topic_id : message.channel_id;
 		if (!message?.attachments?.length) {
 			return null;
 		}
@@ -386,7 +397,7 @@ const MessageAttachment = memo(
 						<p className="text-red-500">{attachment?.filename ?? t('attachments.attachment')}</p>
 						<p className="text-theme-primary">{t('failAttachment')}</p>
 					</div>
-					{canRetryUpload && <PresignUploadRetry messageId={message.id} />}
+					{canRetryUpload && <PresignUploadRetry channelId={uploadChannelId} messageId={message.id} />}
 					{quickReaction}
 				</div>
 			);
@@ -404,7 +415,7 @@ const MessageAttachment = memo(
 					defaultMaxWidth={defaultMaxWidth}
 					quickReaction={quickReaction}
 				/>
-				{canRetryUpload && <PresignUploadRetry messageId={message.id} showFailedText className="mt-1" />}
+				{canRetryUpload && <PresignUploadRetry channelId={uploadChannelId} messageId={message.id} showFailedText className="mt-1" />}
 			</>
 		);
 	},

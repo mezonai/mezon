@@ -829,10 +829,22 @@ describe('a send the socket does not acknowledge', () => {
 		expect(client.sendChannelMessageApi).not.toHaveBeenCalled();
 		expect(store.getState().messages.channelMessages.channel.ids).toEqual(['900']);
 	});
+
+	it('goes over HTTP when the socket refused a channel it has not joined yet', async () => {
+		const { store, client } = setup();
+		client.writeChatMessage.mockRejectedValue({ code: 3, error: { code: 403, message: 'Must join channel before sending messages' } });
+
+		await store.dispatch(sendMessage(text)).unwrap();
+
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.sendChannelMessageApi).toHaveBeenCalledTimes(1);
+		expect(store.getState().messages.channelMessages.channel.ids).toEqual(['901']);
+	});
 });
 
 describe('an attachment upload that fails after its message was posted', () => {
-	const status = (store: ReturnType<typeof setup>['store'], messageId = '900') => selectPresignUploadStatus(store.getState() as any, messageId);
+	const status = (store: ReturnType<typeof setup>['store'], messageId = '900', channelId = 'channel') =>
+		selectPresignUploadStatus(store.getState() as any, channelId, messageId)?.status;
 
 	beforeEach(() => {
 		jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -847,7 +859,7 @@ describe('an attachment upload that fails after its message was posted', () => {
 		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({ presign_finish: [], presign_failed: ['photo'] });
 		expect(status(store)).toBe('failed');
 
-		const retry = store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' }));
+		const retry = store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' }));
 		expect(status(store)).toBe('retrying');
 		await retry.unwrap();
 
@@ -866,14 +878,14 @@ describe('an attachment upload that fails after its message was posted', () => {
 		await store.dispatch(sendMessage(payload)).unwrap();
 		await new Promise(setImmediate);
 
-		await expect(store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' })).unwrap()).rejects.toMatchObject({
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()).rejects.toMatchObject({
 			message: 'upload failed'
 		});
 		expect(status(store)).toBe('failed');
 		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({ presign_finish: [], presign_failed: ['photo'] });
 
 		jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
-		await store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' })).unwrap();
+		await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
 		expect(status(store)).toBeUndefined();
 		expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({ presign_finish: ['photo'] });
 	});
@@ -889,9 +901,10 @@ describe('an attachment upload that fails after its message was posted', () => {
 
 			expect(client.updateChannelMessage).toHaveBeenCalledTimes(3);
 			expect(status(store)).toBe('failed');
+			expect(selectPresignUploadStatus(store.getState() as any, 'channel', '900')?.expiresAt).toBeUndefined();
 
 			client.updateChannelMessage.mockResolvedValue({});
-			const retry = store.dispatch(messagesActions.retryPresignUpload({ messageId: '900' }));
+			const retry = store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' }));
 			await jest.advanceTimersByTimeAsync(0);
 			await retry.unwrap();
 
@@ -910,8 +923,49 @@ describe('an attachment upload that fails after its message was posted', () => {
 		await new Promise(setImmediate);
 		expect(status(store)).toBeUndefined();
 
-		await expect(store.dispatch(messagesActions.retryPresignUpload({ messageId: 'unknown' })).unwrap()).rejects.toBeDefined();
+		await expect(
+			store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: 'unknown' })).unwrap()
+		).rejects.toBeDefined();
 		expect(status(store, 'unknown')).toBeUndefined();
+	});
+
+	it('keeps the failure to its own channel when another channel has a message with the same id', async () => {
+		jest.mocked(getWebUploadedAttachments).mockRejectedValueOnce(new Error('upload failed'));
+		const { store } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+
+		expect(status(store)).toBe('failed');
+		expect(status(store, '900', 'other')).toBeUndefined();
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'other', messageId: '900' })).unwrap()).rejects.toBeDefined();
+		expect(getWebUploadedAttachments).toHaveBeenCalledTimes(1);
+		expect(status(store)).toBe('failed');
+	});
+
+	it('stops offering a retry once the presigned upload URL has expired', async () => {
+		jest.mocked(getWebUploadedAttachments).mockRejectedValue(new Error('upload failed'));
+		const { store } = setup();
+		const sentAt = Date.now();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+
+		const failed = selectPresignUploadStatus(store.getState() as any, 'channel', '900');
+		expect(failed?.status).toBe('failed');
+		expect(failed?.expiresAt).toBeGreaterThanOrEqual(sentAt + 15 * 60 * 1000);
+		expect(failed?.expiresAt).toBeLessThanOrEqual(Date.now() + 15 * 60 * 1000);
+
+		const now = jest.spyOn(Date, 'now').mockReturnValue(failed?.expiresAt ?? 0);
+		try {
+			await expect(
+				store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()
+			).rejects.toBeDefined();
+		} finally {
+			now.mockRestore();
+		}
+		expect(status(store)).toBeUndefined();
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()).rejects.toMatchObject({
+			message: 'Upload retry is not available for this message'
+		});
 	});
 });
 

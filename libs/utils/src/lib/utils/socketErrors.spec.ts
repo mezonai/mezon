@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession } from 'mezon-js';
 import { Client } from 'mezon-js';
 import { REQUEST_TIMEOUT_ERROR, SOCKET_ACK_TIMEOUT_ERROR, SOCKET_NOT_OPEN_ERROR, isSocketNotOpenError, isSocketTimeoutError } from './socketErrors';
@@ -34,6 +34,10 @@ describe('the errors mezon-js rejects a chat send with', () => {
 		return client;
 	};
 
+	beforeEach(() => {
+		jest.useFakeTimers();
+	});
+
 	afterEach(() => {
 		jest.useRealTimers();
 	});
@@ -43,7 +47,6 @@ describe('the errors mezon-js rejects a chat send with', () => {
 	});
 
 	it('is the socket timeout when an open socket never acknowledges', async () => {
-		jest.useFakeTimers();
 		const rejected = expect(send(withSilentOpenSocket(new Client('defaultkey', '127.0.0.1', '7350', false, 60_000)))).rejects.toBe(
 			SOCKET_ACK_TIMEOUT_ERROR
 		);
@@ -52,7 +55,6 @@ describe('the errors mezon-js rejects a chat send with', () => {
 	});
 
 	it('is the request timeout when the client gives up before the socket does', async () => {
-		jest.useFakeTimers();
 		const rejected = expect(send(withSilentOpenSocket(new Client('defaultkey', '127.0.0.1', '7350', false, 50)))).rejects.toThrow(
 			REQUEST_TIMEOUT_ERROR
 		);

@@ -25,7 +25,9 @@ jest.mock(
 	{ virtual: true }
 );
 const mockDispatch = jest.fn((action: unknown) => ({ action, unwrap: () => Promise.resolve() }));
-const mockPresignUploadStatus = jest.fn((_state: unknown, _messageId?: string): string | undefined => undefined);
+const mockPresignUploadStatus = jest.fn(
+	(_state: unknown, _channelId?: string, _messageId?: string): { status: string; expiresAt?: number } | undefined => undefined
+);
 
 jest.mock(
 	'@mezon/store',
@@ -33,7 +35,7 @@ jest.mock(
 		attachmentActions: {},
 		buildTopicAttachmentList: () => [],
 		getStore: () => ({ getState: () => ({}) }),
-		messagesActions: { retryPresignUpload: (arg: { messageId: string }) => ({ type: 'messages/retryPresignUpload', arg }) },
+		messagesActions: { retryPresignUpload: (arg: { channelId: string; messageId: string }) => ({ type: 'messages/retryPresignUpload', arg }) },
 		selectCurrentChannel: () => undefined,
 		selectCurrentClanId: () => 'clan',
 		selectCurrentDM: () => undefined,
@@ -42,7 +44,7 @@ jest.mock(
 		selectMessageByMessageId: () => undefined,
 		selectMessageEntitiesByChannelId: () => ({}),
 		selectMessageIdsByChannelId: () => [],
-		selectPresignUploadStatus: (state: unknown, messageId?: string) => mockPresignUploadStatus(state, messageId),
+		selectPresignUploadStatus: (state: unknown, channelId?: string, messageId?: string) => mockPresignUploadStatus(state, channelId, messageId),
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
@@ -113,23 +115,23 @@ describe('MessageAttachment upload retry for the sender', () => {
 	};
 
 	it('offers a retry on the failed card and dispatches it for this message', () => {
-		mockPresignUploadStatus.mockReturnValue('failed');
+		mockPresignUploadStatus.mockReturnValue({ status: 'failed' });
 		const renderer = renderAttachment(failedMessage);
 
 		expect(renderer.root.findAllByProps({ 'aria-label': 'failAttachment' })).toHaveLength(1);
 		const [button] = findButtons(renderer);
 		expect(button.props.children).toBe('retryUpload');
-		expect(mockPresignUploadStatus).toHaveBeenCalledWith({}, 'm1');
+		expect(mockPresignUploadStatus).toHaveBeenCalledWith({}, 'c1', 'm1');
 
 		act(() => {
 			(button.props.onClick as () => void)();
 		});
-		expect(mockDispatch).toHaveBeenCalledWith({ type: 'messages/retryPresignUpload', arg: { messageId: 'm1' } });
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'messages/retryPresignUpload', arg: { channelId: 'c1', messageId: 'm1' } });
 		renderer.unmount();
 	});
 
 	it('shows the failure and a retry under attachments still waiting on their upload', () => {
-		mockPresignUploadStatus.mockReturnValue('failed');
+		mockPresignUploadStatus.mockReturnValue({ status: 'failed' });
 		const renderer = renderAttachment(makeMessage([pdf]));
 
 		expect(renderer.root.findAllByProps({ 'data-kind': 'document' })).toHaveLength(1);
@@ -139,7 +141,7 @@ describe('MessageAttachment upload retry for the sender', () => {
 	});
 
 	it('disables the button while the retry runs', () => {
-		mockPresignUploadStatus.mockReturnValue('retrying');
+		mockPresignUploadStatus.mockReturnValue({ status: 'retrying' });
 		const renderer = renderAttachment(failedMessage);
 
 		const [button] = findButtons(renderer);
@@ -148,10 +150,39 @@ describe('MessageAttachment upload retry for the sender', () => {
 		renderer.unmount();
 	});
 
+	it('looks the retry up by the topic a topic message was sent to', () => {
+		mockPresignUploadStatus.mockReturnValue({ status: 'failed' });
+		const renderer = renderAttachment({ ...failedMessage, topic_id: 't1' } as IMessageWithUser);
+
+		expect(mockPresignUploadStatus).toHaveBeenCalledWith({}, 't1', 'm1');
+		act(() => {
+			(findButtons(renderer)[0].props.onClick as () => void)();
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'messages/retryPresignUpload', arg: { channelId: 't1', messageId: 'm1' } });
+		renderer.unmount();
+	});
+
+	it('hides the retry once the upload URL expires', () => {
+		jest.useFakeTimers();
+		try {
+			mockPresignUploadStatus.mockReturnValue({ status: 'failed', expiresAt: Date.now() + 1000 });
+			const renderer = renderAttachment(failedMessage);
+			expect(findButtons(renderer)).toHaveLength(1);
+
+			act(() => {
+				jest.advanceTimersByTime(1000);
+			});
+			expect(findButtons(renderer)).toHaveLength(0);
+			renderer.unmount();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
 	it.each([
 		['no failed upload on this client', undefined, {}],
-		['a search result', 'failed', { isInSearchMessage: true }],
-		['a preview', 'failed', { isPreview: true }]
+		['a search result', { status: 'failed' }, { isInSearchMessage: true }],
+		['a preview', { status: 'failed' }, { isPreview: true }]
 	])('offers no retry for %s', (_label, status, props) => {
 		mockPresignUploadStatus.mockReturnValue(status);
 		const renderer = renderAttachment(failedMessage, props);

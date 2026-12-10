@@ -110,6 +110,7 @@ export const MESSAGES_FEATURE_KEY = 'messages';
 
 /** Retry schedule for the presign_finish patch; the last entry means "no more waiting". */
 const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
+const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
 export const mapMessageChannelToEntity = (channelMess: ChannelMessage, lastSeenId?: string): IMessageWithUser => {
@@ -182,7 +183,7 @@ export interface MessagesState {
 	presignRefreshAt: Record<string, number>;
 	/** presign key -> share of the file the file ingest holds, while this client uploads it. */
 	attachmentUploadProgress: Record<string, number>;
-	presignUploadStatus?: Record<string, PresignUploadStatus>;
+	presignUploadStatus?: Record<string, PresignUploadState>;
 	isJumpingToPresent: Record<string, boolean>;
 	channelMessages: Record<
 		string,
@@ -1543,6 +1544,8 @@ const patchPendingUpload = createAsyncThunk(
 
 export type PresignUploadStatus = 'failed' | 'retrying';
 
+export type PresignUploadState = { status: PresignUploadStatus; expiresAt?: number };
+
 type PresignUploadRetry = {
 	upload: PendingUpload;
 	attachments: (ApiMessageAttachment & { uploadPath?: string })[];
@@ -1555,20 +1558,30 @@ type PresignUploadRetry = {
 
 const presignUploadRetries = new Map<string, PresignUploadRetry>();
 
+const getPresignUploadRetryKey = (channelId: string, messageId: string) => `${channelId}:${messageId}`;
+
 const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, retry: PresignUploadRetry) => {
-	presignUploadRetries.set(retry.upload.messageId, retry);
-	thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId: retry.upload.messageId, status: 'failed' }));
+	const channelId = retry.storeChannelId;
+	const { messageId } = retry.upload;
+	const expiresAt = retry.presignFinish ? undefined : retry.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
+	if (expiresAt !== undefined && Date.now() >= expiresAt) {
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
+		return;
+	}
+	presignUploadRetries.set(getPresignUploadRetryKey(channelId, messageId), retry);
+	thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'failed', expiresAt }));
 };
 
 export const retryPresignUpload = createAsyncThunk(
 	'messages/retryPresignUpload',
-	async ({ messageId }: { messageId: string }, thunkAPI): Promise<IMessageSendPayload> => {
-		const retry = presignUploadRetries.get(messageId);
+	async ({ channelId, messageId }: { channelId: string; messageId: string }, thunkAPI): Promise<IMessageSendPayload> => {
+		const retryKey = getPresignUploadRetryKey(channelId, messageId);
+		const retry = presignUploadRetries.get(retryKey);
 		if (!retry) {
 			throw new Error('Upload retry is not available for this message');
 		}
-		presignUploadRetries.delete(messageId);
-		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId, status: 'retrying' }));
+		presignUploadRetries.delete(retryKey);
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'retrying' }));
 		const release = await holdPendingUploadLock(messageId);
 		let presignFinish = retry.presignFinish;
 		try {
@@ -1595,7 +1608,7 @@ export const retryPresignUpload = createAsyncThunk(
 			if (!patched) {
 				throw new Error('Presign patch failed');
 			}
-			thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ messageId }));
+			thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
 			return patched;
 		} catch (error) {
 			markPresignUploadFailed(thunkAPI, { ...retry, presignFinish });
@@ -1665,12 +1678,18 @@ export const addRealMessage = createAsyncThunk('chat/addRealMessage', async (pay
 	return true;
 });
 
-const isMessagePermissionDenied = (error: unknown): boolean => {
+const getSendErrorMessages = (error: unknown): string[] => {
 	const outer = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
 	const inner = typeof outer.error === 'object' && outer.error !== null ? (outer.error as Record<string, unknown>) : {};
-	const messages = [error, outer.message, outer.error, inner.message].filter((value): value is string => typeof value === 'string');
-	if (messages.some((message) => /must join channel before sending/i.test(message))) return false;
-	return messages.some((message) =>
+	return [error, outer.message, outer.error, inner.message].filter((value): value is string => typeof value === 'string');
+};
+
+const isChannelNotJoinedError = (error: unknown): boolean =>
+	getSendErrorMessages(error).some((message) => /must join channel before sending/i.test(message));
+
+const isMessagePermissionDenied = (error: unknown): boolean => {
+	if (isChannelNotJoinedError(error)) return false;
+	return getSendErrorMessages(error).some((message) =>
 		/permission denied|no permission|permission.*(?:send|message)|(?:not allowed|not permitted|cannot).*send|no[-_ ]send/i.test(message)
 	);
 };
@@ -1834,7 +1853,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					topicId
 				);
 			} catch (err) {
-				if (!isSocketNotOpenError(err)) throw err;
+				if (!isSocketNotOpenError(err) && !isChannelNotJoinedError(err)) throw err;
 				res = await sendOverHttp();
 			}
 		}
@@ -2822,15 +2841,19 @@ export const messagesSlice = createSlice({
 				state.attachmentUploadProgress[key] = progress;
 			}
 		},
-		setPresignUploadStatus: (state, action: PayloadAction<{ messageId: string; status?: PresignUploadStatus }>) => {
-			const { messageId, status } = action.payload;
+		setPresignUploadStatus: (
+			state,
+			action: PayloadAction<{ channelId: string; messageId: string; status?: PresignUploadStatus; expiresAt?: number }>
+		) => {
+			const { channelId, messageId, status, expiresAt } = action.payload;
+			const key = getPresignUploadRetryKey(channelId, messageId);
 			if (!state.presignUploadStatus) {
 				state.presignUploadStatus = {};
 			}
 			if (status) {
-				state.presignUploadStatus[messageId] = status;
+				state.presignUploadStatus[key] = { status, expiresAt };
 			} else {
-				delete state.presignUploadStatus[messageId];
+				delete state.presignUploadStatus[key];
 			}
 		},
 		markAsError: (
@@ -3340,8 +3363,10 @@ export const selectOpenOptionMessageState = createSelector(getMessagesState, (st
 export const selectAttachmentUploadProgress = (state: RootState, key?: string): number | undefined =>
 	key === undefined ? undefined : getMessagesState(state).attachmentUploadProgress?.[key];
 
-export const selectPresignUploadStatus = (state: RootState, messageId?: string): PresignUploadStatus | undefined =>
-	messageId === undefined ? undefined : getMessagesState(state).presignUploadStatus?.[messageId];
+export const selectPresignUploadStatus = (state: RootState, channelId?: string, messageId?: string): PresignUploadState | undefined =>
+	channelId === undefined || messageId === undefined
+		? undefined
+		: getMessagesState(state).presignUploadStatus?.[getPresignUploadRetryKey(channelId, messageId)];
 
 export const selectUnreadMessageEntries = createSelector(getMessagesState, (state) => state.unreadMessagesEntries);
 
@@ -3401,7 +3426,7 @@ export const selectHasMoreBottomByChannelId = createSelector([getMessagesState, 
 const emptyObject = {};
 const emptyArray: string[] = [];
 
-export const createCachedSelector = createSelectorCreator({
+export const createCachedSelector: ReturnType<typeof createSelectorCreator<typeof weakMapMemoize, typeof weakMapMemoize>> = createSelectorCreator({
 	memoize: weakMapMemoize,
 	argsMemoize: weakMapMemoize
 });
