@@ -1281,6 +1281,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(listChannelsByUserActions.remove(id));
 					dispatch(topicsActions.removeClanTopics(user?.clan_id));
 					dispatch(channelsActions.removeByClanId(user.clan_id));
+					dispatch(messagesActions.clearChannelMessages({ clanId: user.clan_id, channelIds: channels.map((channel) => channel.id) }));
+					dispatch(galleryActions.clearGalleryChannel({ channelIds: channels.map((channel) => channel.id) }));
 					const isVoiceJoined = selectVoiceInfo(store.getState());
 					if (isVoiceJoined?.channelId === user.clan_id) {
 						//Leave Room If It's been deleted
@@ -1991,7 +1993,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(stickerSettingActions.removeStickersByClanId(clanDelete.clan_id));
 			dispatch(emojiSuggestionActions.invalidateCache());
 			dispatch(stickerSettingActions.invalidateCache());
+			const channelIds = selectChannelsByClanId(store.getState() as unknown as RootState, clanDelete.clan_id).map((channel) => channel.id);
 			dispatch(channelsActions.removeByClanId(clanDelete.clan_id));
+			dispatch(messagesActions.clearChannelMessages({ clanId: clanDelete.clan_id, channelIds }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds }));
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
@@ -2042,6 +2047,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (channelDeleted.channel_id !== '0') {
 				dispatch(channelSettingActions.removeChannelFromSocket(channelDeleted.channel_id));
 			}
+			dispatch(messagesActions.clearChannelMessages({ channelIds: [channelDeleted.channel_id] }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds: [channelDeleted.channel_id] }));
 
 			if (channelDeleted?.deletor === userId) {
 				dispatch(channelsActions.deleteChannelSocket(channelDeleted));
