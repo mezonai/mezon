@@ -127,8 +127,6 @@ const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode
 const FormattedPlainText: React.FC<{ text: string; isSearchMessage?: boolean; messageId?: string; keyPrefix: string; isReply: boolean }> = ({
 	text,
 	isSearchMessage,
-	messageId,
-	keyPrefix,
 	isReply
 }) => {
 	const formattedContent = formatMarkdownHeadings(text, isReply);
@@ -324,10 +322,8 @@ const MessageLineComponent = ({
 	mode,
 	isSearchMessage,
 	isJumMessageEnabled,
-	parentWidth,
 	isOnlyContainEmoji,
 	isTokenClickAble,
-	isHideLinkOneImage,
 	isEditted,
 	isInPinMsg,
 	code,
@@ -1121,8 +1117,6 @@ export const MentionContent = ({
 	isTokenClickAble,
 	isJumMessageEnabled,
 	mode,
-	index,
-	s,
 	onCloseTooltip
 }: MentionContentProps) => {
 	return (
@@ -1148,7 +1142,7 @@ interface RoleMentionContentProps {
 	s: number;
 }
 
-export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode, index, s }: RoleMentionContentProps) => {
+export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode }: RoleMentionContentProps) => {
 	return (
 		<MentionUser
 			isTokenClickAble={isTokenClickAble}
