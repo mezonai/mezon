@@ -45,7 +45,9 @@ export const buildPeerClanProfileUpdate = (event: {
 
 export const CLAN_USERS_LIST_LIMIT = 1000;
 
-export const initClanMembersAction = createAction<{ users: UsersClanEntity[]; clanId: string }>('UsersClan/initClanMembers');
+export const initClanMembersAction = createAction<{ users: UsersClanEntity[]; clanId: string; skipCacheStamp?: boolean }>(
+	'UsersClan/initClanMembers'
+);
 
 /*
  * Update these interfaces according to your requirements.
@@ -165,7 +167,7 @@ export const fetchClanMemberAcrossClans = createAsyncThunk(
 				try {
 					const response = await fetchUsersClanCached(getState, mezon, clanId);
 					if (!response.fromCache && response.users.length) {
-						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId }));
+						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId, skipCacheStamp: true }));
 					}
 				} catch (error) {
 					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
@@ -654,7 +656,7 @@ export const UsersClanSlice = createSlice({
 	extraReducers: (builder) => {
 		builder
 			.addCase(initClanMembersAction, (state, action) => {
-				const { users, clanId } = action.payload;
+				const { users, clanId, skipCacheStamp } = action.payload;
 				if (!state.byClans[clanId]) {
 					state.byClans[clanId] = getInitialClanState();
 				}
@@ -669,7 +671,11 @@ export const UsersClanSlice = createSlice({
 					ids: users.map((u) => u.id),
 					entities: newEntities
 				};
-				state.byClans[clanId].cache = createCacheMetadata();
+				if (skipCacheStamp) {
+					delete state.byClans[clanId].cache;
+				} else {
+					state.byClans[clanId].cache = createCacheMetadata();
+				}
 				state.byClans[clanId].rosterCapped = users.length >= CLAN_USERS_LIST_LIMIT;
 			})
 			.addCase(fetchUsersClan.pending, (state: UsersClanState) => {
