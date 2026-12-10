@@ -755,7 +755,7 @@ const MessageLineComponent = ({
 						)
 					);
 				} else if (element.type === EBacktickType.OGP_PREVIEW) {
-					if (!isSending) {
+					if (!isSending && !isReply) {
 						const url = element.url || '';
 						const isInviteLink = checkInviteLinkValid(url);
 						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
