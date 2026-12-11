@@ -7,6 +7,7 @@ import {
 	FooterProfile,
 	ForwardMessageModal,
 	InternetStatusPopover,
+	KeyboardShortcutsModal,
 	MessageContextMenuProvider,
 	MessageModalImage,
 	ModalCreateClan,
@@ -84,6 +85,9 @@ function MyApp() {
 		closeSearchModalBase();
 	}, [closeSearchModalBase]);
 	closeSearchModalRef.current = closeSearchModal;
+	const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+	const openShortcutsModal = useCallback(() => setIsShortcutsModalOpen(true), []);
+	const closeShortcutsModal = useCallback(() => setIsShortcutsModalOpen(false), []);
 	const openModalAttachment = useSelector(selectOpenModalAttachment);
 	const closeMenu = useSelector(selectCloseMenu);
 	const statusMenu = useSelector(selectStatusMenu);
@@ -114,6 +118,10 @@ function MyApp() {
 				event.preventDefault();
 				handleOpenSearchModal();
 			}
+			if (event.key === 'F1' || (event[prefixKey] && event.key === '/')) {
+				event.preventDefault();
+				if (!event.repeat) setIsShortcutsModalOpen((open) => !open);
+			}
 			if (event[prefixKey] && event.shiftKey && event.key === 'Enter' && !directId) {
 				const store = getStore();
 				const currentClan = selectCurrentClan(store.getState());
@@ -140,11 +148,13 @@ function MyApp() {
 	useEffect(() => {
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+		window.addEventListener('open-shortcuts-modal', openShortcutsModal);
 		return () => {
 			window.removeEventListener('keydown', handleKeyDown);
 			window.removeEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+			window.removeEventListener('open-shortcuts-modal', openShortcutsModal);
 		};
-	}, [handleKeyDown, handleOpenSearchModal]);
+	}, [handleKeyDown, handleOpenSearchModal, openShortcutsModal]);
 
 	const openPopupForward = useSelector(getIsShowPopupForward);
 
@@ -232,6 +242,7 @@ function MyApp() {
 			</div>
 
 			<InternetStatusPopover />
+			{isShortcutsModalOpen && <KeyboardShortcutsModal onClose={closeShortcutsModal} />}
 		</div>
 	);
 }
