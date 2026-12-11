@@ -1,9 +1,11 @@
-import { accountActions, useAppDispatch } from '@mezon/store';
+import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
+import { accountActions, isLinkConflictError, selectAllAccount, useAppDispatch } from '@mezon/store';
 import { Button, FormError, Input, Menu, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { ECountryCode, parsePhoneVN, validatePhoneNumber, type LoadingStatus } from '@mezon/utils';
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { OtpConfirm } from '../OtpConfirm';
 
@@ -28,6 +30,8 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 
 	const dispatch = useAppDispatch();
 	const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
+	const { acquireCaptchaToken, captchaOverlay } = useMezonCaptcha();
+	const hasPhone = Boolean(useSelector(selectAllAccount)?.user?.phone_number?.trim());
 
 	const handleSubmit = useCallback((event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -113,11 +117,31 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 
 		if (!count) {
 			setOtp(Array(6).fill(''));
-			const response = await dispatch(
-				accountActions.addPhoneNumber({
-					data: { phone_number: parsePhoneVN(phone) }
-				})
-			).unwrap();
+			let captchaToken: string | null = null;
+			try {
+				captchaToken = await acquireCaptchaToken('link_sms');
+			} catch (error) {
+				if (error instanceof CaptchaFailedError) {
+					toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
+				}
+				return;
+			}
+			let response;
+			try {
+				response = await dispatch(
+					accountActions.addPhoneNumber({
+						data: {
+							phone_number: parsePhoneVN(phone),
+							...(captchaToken ? { vars: { captcha_token: captchaToken } } : {})
+						}
+					})
+				).unwrap();
+			} catch (error) {
+				if (isLinkConflictError(error)) {
+					toast.error(t(hasPhone ? 'setPhoneModal.updatePhoneFail' : 'setPhoneModal.alreadyLinkedToAnother'));
+				}
+				return;
+			}
 			if (response?.req_id) {
 				setErrors({});
 				setCount(60);
@@ -231,6 +255,7 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 					</div>
 				</form>
 			</div>
+			{captchaOverlay}
 		</div>
 	);
 };

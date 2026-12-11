@@ -40,6 +40,7 @@ export interface AccountState {
 	topicAnonymousMode: boolean;
 	cache?: CacheMetadata;
 	avatarVersion: number;
+	isProfileLoadedFromServer: boolean;
 }
 
 export const initialAccountState: AccountState = {
@@ -48,7 +49,8 @@ export const initialAccountState: AccountState = {
 	userProfile: null,
 	anonymousMode: {},
 	topicAnonymousMode: false,
-	avatarVersion: 0
+	avatarVersion: 0,
+	isProfileLoadedFromServer: false
 };
 
 export const fetchUserProfileCached = async (getState: () => RootState, mezon: MezonValueContext, noCache = false) => {
@@ -144,9 +146,21 @@ export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_,
 	}
 });
 
-export const addPhoneNumber = createAsyncThunk(
+const GRPC_ALREADY_EXISTS = 6;
+const HTTP_CONFLICT = 409;
+
+export const isLinkConflictError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_ALREADY_EXISTS || code === HTTP_CONFLICT || status === HTTP_CONFLICT;
+};
+
+export const addPhoneNumber = createAsyncThunk<
+	ApiLinkAccountConfirmRequest,
+	{ data: ApiLinkAccountMezon; isMobile?: boolean },
+	ThunkConfigWithError
+>(
 	'account/addPhoneNumber',
-	async ({ data, isMobile = false }: { data: ApiLinkAccountMezon; isMobile?: boolean }, thunkAPI) => {
+	async ({ data, isMobile = false }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.linkSMS(mezon.session, data);
@@ -161,17 +175,19 @@ export const addPhoneNumber = createAsyncThunk(
 					const data = await err.json().catch(() => null);
 					messageData = data?.message || '';
 				}
-				return thunkAPI.rejectWithValue({ ...err, message: messageData });
+				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
+			} else if (isLinkConflictError(error)) {
+				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS }, { error: { toast: false } });
 			} else {
-				return thunkAPI.rejectWithValue(error);
+				return thunkAPI.rejectWithValue(error, {});
 			}
 		}
 	}
 );
 
-export const linkEmail = createAsyncThunk(
+export const linkEmail = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiAccountEmail; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/linkEmail',
-	async ({ data, isMobile = false }: { data: ApiAccountEmail; isMobile?: boolean }, thunkAPI) => {
+	async ({ data, isMobile = false }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.linkEmail(mezon.session, data);
@@ -186,9 +202,11 @@ export const linkEmail = createAsyncThunk(
 					const data = await err.json().catch(() => null);
 					messageData = data?.message || '';
 				}
-				return thunkAPI.rejectWithValue({ ...err, message: messageData });
+				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
+			} else if (isLinkConflictError(error)) {
+				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS }, { error: { toast: false } });
 			} else {
-				return thunkAPI.rejectWithValue(error);
+				return thunkAPI.rejectWithValue(error, {});
 			}
 		}
 	}
@@ -432,6 +450,7 @@ export const accountSlice = createSlice({
 				if (!fromCache) {
 					state.userProfile = profileData;
 					state.cache = createCacheMetadata();
+					state.isProfileLoadedFromServer = true;
 				}
 
 				state.loadingStatus = 'loaded';
@@ -470,6 +489,8 @@ export const getAccountState = (rootState: { [ACCOUNT_FEATURE_KEY]: AccountState
 export const selectAllAccount = createSelector(getAccountState, (state: AccountState) => state.userProfile);
 
 export const selectCurrentUserId = createSelector(getAccountState, (state: AccountState) => state?.userProfile?.user?.id || '');
+
+export const selectIsProfileLoadedFromServer = createSelector(getAccountState, (state: AccountState) => Boolean(state.isProfileLoadedFromServer));
 
 const getCurrentClanPreventAnonymous = (rootState: { [ACCOUNT_FEATURE_KEY]: AccountState }): boolean => {
 	const clans = (rootState as Partial<RootState>).clans;
