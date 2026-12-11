@@ -22,7 +22,7 @@ const AppLayout = () => {
 			<RedirectHandler />
 			<ToastController />
 			<OpenInDesktopAppPrompt />
-			<MobileOpenAppGate />
+			{isLogin && <MobileOpenAppGate />}
 			<Outlet />
 		</MezonUiProvider>
 	);

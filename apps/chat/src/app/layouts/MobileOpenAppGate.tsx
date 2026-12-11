@@ -9,26 +9,14 @@ import { buildMobileAppLink, getMobileDownloadUrl, useMobileAppLaunch } from './
 
 export const MOBILE_OPEN_APP_DISMISSED_KEY = 'mezon_mobile_open_app_modal_dismissed';
 export const MOBILE_OPEN_APP_BANNER_HEIGHT_PX = 56;
+export const MOBILE_OPEN_APP_BANNER_ROOT_CLASS = 'mobile-open-app-banner-active';
 const MOBILE_OPEN_APP_BANNER_OFFSET = `calc(${MOBILE_OPEN_APP_BANNER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`;
 
-const EXCLUDED_PATHS = [
-	/^\/mezon(\/|$)/,
-	/^\/login(\/|$)/,
-	/^\/logout(\/|$)/,
-	/^\/desktop(\/|$)/,
-	/^\/developers?(\/|$)/,
-	/^\/mobile-download(\/|$)/,
-	/^\/embed(\/|$)/,
-	/^\/meeting(\/|$)/,
-	/^\/meet(\/|$)/,
-	/^\/invite(\/|$)/,
-	/^\/chat\/canvas-mobile(\/|$)/,
-	/^\/chat\/apps-mobile(\/|$)/
-];
+const ELIGIBLE_CHAT_PATH = /^\/chat\/(direct|clans)(\/|$)/;
 
 const IN_APP_BROWSER_UA = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Zalo|TikTok|musical_ly|Snapchat|Twitter for/i;
 const IOS_THIRD_PARTY_BROWSER_UA = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//;
-const APP_CHANNEL_PATH = /^chat\/clans\/\d+\/channels\/\d+$/;
+const APP_CHANNEL_PATH = /^chat\/clans\/[1-9]\d*\/channels\/[1-9]\d*$/;
 
 export const IOS_APP_STORE_ID = '6502750046';
 
@@ -49,20 +37,20 @@ export const getMobileBrowserPlatform = ({ userAgent, platform, maxTouchPoints }
 	return null;
 };
 
-export const isEmbeddedWebView = (userAgent: string): boolean => {
-	if (IN_APP_BROWSER_UA.test(userAgent)) return true;
-	if (/Android/i.test(userAgent) && /;\s*wv\)/.test(userAgent)) return true;
-	if (/iPhone|iPad|iPod/.test(userAgent) && !/Safari\//.test(userAgent)) return true;
+export const isEmbeddedWebView = (env: MobileBrowserEnv): boolean => {
+	if (IN_APP_BROWSER_UA.test(env.userAgent)) return true;
+	if (/Android/i.test(env.userAgent) && /;\s*wv\)/.test(env.userAgent)) return true;
+	if (getMobileBrowserPlatform(env) === 'ios' && !/Safari\//.test(env.userAgent)) return true;
 	return false;
 };
 
 export const isIOSSafari = (env: MobileBrowserEnv): boolean =>
 	getMobileBrowserPlatform(env) === 'ios' && /Safari\//.test(env.userAgent) && !IOS_THIRD_PARTY_BROWSER_UA.test(env.userAgent);
 
-export const isMobileOpenAppExcludedPath = (pathname: string): boolean => EXCLUDED_PATHS.some((pattern) => pattern.test(pathname));
+export const isMobileOpenAppEligiblePath = (pathname: string): boolean => ELIGIBLE_CHAT_PATH.test(pathname);
 
 export const shouldShowMobileOpenAppPrompt = (pathname: string, env: MobileBrowserEnv): boolean =>
-	env.isTopLevel && getMobileBrowserPlatform(env) !== null && !isEmbeddedWebView(env.userAgent) && !isMobileOpenAppExcludedPath(pathname);
+	env.isTopLevel && getMobileBrowserPlatform(env) !== null && !isEmbeddedWebView(env) && isMobileOpenAppEligiblePath(pathname);
 
 export const mobileAppPathFor = (pathname: string): string => {
 	const path = pathname.replace(/^\/+/, '').replace(/\/+$/, '');
@@ -75,7 +63,7 @@ export const smartBannerContentFor = (pathname: string): string => {
 	return path ? `${appId}, app-argument=${buildMobileAppLink(path, 'ios')}` : appId;
 };
 
-const readBrowserEnv = (): MobileBrowserEnv => {
+export const readBrowserEnv = (): MobileBrowserEnv => {
 	if (typeof window === 'undefined' || typeof navigator === 'undefined') {
 		return { userAgent: '', isTopLevel: false };
 	}
@@ -118,7 +106,7 @@ type CtaProps = {
 	testId: string;
 };
 
-const OpenAppCta = ({ launchState, onOpen, downloadUrl, label, className, testId }: CtaProps) => {
+export const OpenAppCta = ({ launchState, onOpen, downloadUrl, label, className, testId }: CtaProps) => {
 	const { t } = useTranslation('common');
 	if (launchState === 'notInstalled') {
 		return (
@@ -172,22 +160,9 @@ const MobileOpenAppGate = () => {
 		if (!showBanner || typeof document === 'undefined') return;
 		const root = document.getElementById('root');
 		if (!root) return;
-		const previous = root.getAttribute('style');
-		Object.assign(root.style, {
-			position: 'fixed',
-			top: MOBILE_OPEN_APP_BANNER_OFFSET,
-			right: '0',
-			bottom: '0',
-			left: '0',
-			overflow: 'clip',
-			transform: 'translateZ(0)'
-		});
+		root.classList.add(MOBILE_OPEN_APP_BANNER_ROOT_CLASS);
 		return () => {
-			if (previous === null) {
-				root.removeAttribute('style');
-			} else {
-				root.setAttribute('style', previous);
-			}
+			root.classList.remove(MOBILE_OPEN_APP_BANNER_ROOT_CLASS);
 		};
 	}, [showBanner]);
 

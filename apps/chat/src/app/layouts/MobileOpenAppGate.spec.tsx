@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
+import { OpenChannelInAppButton } from '../pages/channel/OpenChannelInAppButton';
 import MobileOpenAppGate, {
+	MOBILE_OPEN_APP_BANNER_ROOT_CLASS,
 	MOBILE_OPEN_APP_DISMISSED_KEY,
 	getMobileBrowserPlatform,
 	isEmbeddedWebView,
 	isIOSSafari,
-	isMobileOpenAppExcludedPath,
+	isMobileOpenAppEligiblePath,
 	mobileAppPathFor,
 	shouldShowMobileOpenAppPrompt,
 	smartBannerContentFor
@@ -56,6 +58,8 @@ const ANDROID_WEBVIEW =
 	'Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36';
 const ANDROID_FACEBOOK =
 	'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/450.0.0.0;]';
+const IPAD_DESKTOP_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15';
+const IPAD_DESKTOP_WKWEBVIEW = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 const DESKTOP_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const env = (userAgent: string, overrides: Partial<{ platform: string; maxTouchPoints: number; isTopLevel: boolean }> = {}) => ({
@@ -78,22 +82,26 @@ describe('MobileOpenAppGate helpers', () => {
 	});
 
 	it('flags embedded WebViews and in-app browsers', () => {
-		expect(isEmbeddedWebView(ANDROID_WEBVIEW)).toBe(true);
-		expect(isEmbeddedWebView(IPHONE_WKWEBVIEW)).toBe(true);
-		expect(isEmbeddedWebView(ANDROID_FACEBOOK)).toBe(true);
-		expect(isEmbeddedWebView(IPHONE_SAFARI)).toBe(false);
-		expect(isEmbeddedWebView(IPHONE_CHROME)).toBe(false);
-		expect(isEmbeddedWebView(ANDROID_CHROME)).toBe(false);
+		expect(isEmbeddedWebView(env(ANDROID_WEBVIEW))).toBe(true);
+		expect(isEmbeddedWebView(env(IPHONE_WKWEBVIEW))).toBe(true);
+		expect(isEmbeddedWebView(env(IPAD_DESKTOP_WKWEBVIEW, { platform: 'MacIntel', maxTouchPoints: 5 }))).toBe(true);
+		expect(isEmbeddedWebView(env(ANDROID_FACEBOOK))).toBe(true);
+		expect(isEmbeddedWebView(env(IPHONE_SAFARI))).toBe(false);
+		expect(isEmbeddedWebView(env(IPAD_DESKTOP_SAFARI, { platform: 'MacIntel', maxTouchPoints: 5 }))).toBe(false);
+		expect(isEmbeddedWebView(env(IPHONE_CHROME))).toBe(false);
+		expect(isEmbeddedWebView(env(ANDROID_CHROME))).toBe(false);
 	});
 
 	it('only treats Safari on iOS as the native Smart App Banner browser', () => {
 		expect(isIOSSafari(env(IPHONE_SAFARI))).toBe(true);
+		expect(isIOSSafari(env(IPAD_DESKTOP_SAFARI, { platform: 'MacIntel', maxTouchPoints: 5 }))).toBe(true);
 		expect(isIOSSafari(env(IPHONE_CHROME))).toBe(false);
 		expect(isIOSSafari(env(ANDROID_CHROME))).toBe(false);
 	});
 
-	it('excludes OAuth, login callback, meeting, invite and native mini-app routes', () => {
+	it('only allows authenticated chat direct and clan routes', () => {
 		for (const path of [
+			'/',
 			'/mezon',
 			'/login',
 			'/login/callback',
@@ -106,13 +114,15 @@ describe('MobileOpenAppGate helpers', () => {
 			'/meeting/abc',
 			'/meet',
 			'/invite/123',
+			'/chat/alice',
 			'/chat/canvas-mobile/1/2/3',
-			'/chat/apps-mobile/1/2'
+			'/chat/apps-mobile/1/2',
+			'/unknown-route'
 		]) {
-			expect(isMobileOpenAppExcludedPath(path)).toBe(true);
+			expect(isMobileOpenAppEligiblePath(path)).toBe(false);
 		}
-		for (const path of ['/chat/direct/friends', '/chat/clans/1/channels/2', '/chat/direct/message/3/3', '/chat/meetup']) {
-			expect(isMobileOpenAppExcludedPath(path)).toBe(false);
+		for (const path of ['/chat/direct/friends', '/chat/clans/1/channels/2', '/chat/direct/message/3/3', '/chat/clans/1/member-safety']) {
+			expect(isMobileOpenAppEligiblePath(path)).toBe(true);
 		}
 	});
 
@@ -121,12 +131,19 @@ describe('MobileOpenAppGate helpers', () => {
 		expect(shouldShowMobileOpenAppPrompt('/chat/direct/friends', env(IPHONE_SAFARI))).toBe(true);
 		expect(shouldShowMobileOpenAppPrompt('/chat/direct/friends', env(DESKTOP_CHROME))).toBe(false);
 		expect(shouldShowMobileOpenAppPrompt('/chat/direct/friends', env(ANDROID_WEBVIEW))).toBe(false);
+		expect(shouldShowMobileOpenAppPrompt('/chat/direct/friends', env(IPAD_DESKTOP_WKWEBVIEW, { platform: 'MacIntel', maxTouchPoints: 5 }))).toBe(
+			false
+		);
 		expect(shouldShowMobileOpenAppPrompt('/chat/direct/friends', env(ANDROID_CHROME, { isTopLevel: false }))).toBe(false);
+		expect(shouldShowMobileOpenAppPrompt('/', env(ANDROID_CHROME))).toBe(false);
+		expect(shouldShowMobileOpenAppPrompt('/chat/alice', env(ANDROID_CHROME))).toBe(false);
 		expect(shouldShowMobileOpenAppPrompt('/login/callback', env(ANDROID_CHROME))).toBe(false);
 	});
 
 	it('maps the current route to iOS scheme and Android intent deep links', () => {
 		expect(mobileAppPathFor('/chat/clans/1/channels/2/')).toBe('chat/clans/1/channels/2');
+		expect(mobileAppPathFor('/chat/clans/0/channels/2')).toBe('');
+		expect(mobileAppPathFor('/chat/clans/1/channels/0')).toBe('');
 		expect(mobileAppPathFor('/chat/direct/friends')).toBe('');
 		expect(mobileAppPathFor('/chat/direct/message/3/3')).toBe('');
 		expect(mobileAppPathFor('/chat/clans/1/member-safety')).toBe('');
@@ -140,8 +157,9 @@ describe('MobileOpenAppGate helpers', () => {
 		expect(buildMobileAppLink('meeting/xyz', 'ios')).toBe('mezon.ai://meeting/xyz');
 	});
 
-	it('builds Smart App Banner content with app-argument only for channel routes', () => {
+	it('builds Smart App Banner content with app-argument only for valid channel routes', () => {
 		expect(smartBannerContentFor('/chat/clans/1/channels/2')).toBe('app-id=6502750046, app-argument=mezon.ai://chat/clans/1/channels/2');
+		expect(smartBannerContentFor('/chat/clans/0/channels/2')).toBe('app-id=6502750046');
 		expect(smartBannerContentFor('/mezon')).toBe('app-id=6502750046');
 		expect(smartBannerContentFor('/login/callback')).toBe('app-id=6502750046');
 		expect(smartBannerContentFor('/chat/apps-mobile/1/2')).toBe('app-id=6502750046');
@@ -156,11 +174,12 @@ describe('MobileOpenAppGate component', () => {
 	let visibilityState: 'visible' | 'hidden';
 	let locationState: { href: string };
 	let rootElement: {
-		style: Record<string, string>;
-		attrs: Map<string, string>;
-		getAttribute: (name: string) => string | null;
-		setAttribute: (name: string, value: string) => void;
-		removeAttribute: (name: string) => void;
+		classes: Set<string>;
+		classList: {
+			add: (name: string) => void;
+			remove: (name: string) => void;
+			contains: (name: string) => boolean;
+		};
 	};
 	let smartBannerMeta: { content: string; setAttribute: (name: string, value: string) => void };
 	let renderer: TestRenderer | null;
@@ -210,18 +229,13 @@ describe('MobileOpenAppGate component', () => {
 		docListeners = {};
 		visibilityState = 'visible';
 		locationState = { href: 'https://mezon.ai/chat/direct/friends' };
+		const classes = new Set<string>();
 		rootElement = {
-			style: {},
-			attrs: new Map(),
-			getAttribute(name: string) {
-				return this.attrs.get(name) ?? null;
-			},
-			setAttribute(name: string, value: string) {
-				this.attrs.set(name, value);
-			},
-			removeAttribute(name: string) {
-				this.attrs.delete(name);
-				if (name === 'style') this.style = {};
+			classes,
+			classList: {
+				add: (name: string) => classes.add(name),
+				remove: (name: string) => classes.delete(name),
+				contains: (name: string) => classes.has(name)
 			}
 		};
 		smartBannerMeta = {
@@ -299,7 +313,7 @@ describe('MobileOpenAppGate component', () => {
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-modal' })).toHaveLength(0);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-gate' })).toHaveLength(1);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-banner' })).toHaveLength(0);
-		expect(rootElement.style.position).toBeUndefined();
+		expect(rootElement.classList.contains(MOBILE_OPEN_APP_BANNER_ROOT_CLASS)).toBe(false);
 	});
 
 	it('closes the modal with Escape', () => {
@@ -321,8 +335,7 @@ describe('MobileOpenAppGate component', () => {
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-modal' })).toHaveLength(0);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-banner' })).toHaveLength(1);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-gate' })).toHaveLength(1);
-		expect(rootElement.style).toMatchObject({ position: 'fixed', overflow: 'clip', transform: 'translateZ(0)' });
-		expect(rootElement.style.top).toContain('56px');
+		expect(rootElement.classList.contains(MOBILE_OPEN_APP_BANNER_ROOT_CLASS)).toBe(true);
 
 		press(r, 'mobile-open-app-gate-cta');
 		expect(locationState.href).toBe('intent://#Intent;scheme=mezon.ai;package=com.mezon.mobile;end');
@@ -335,10 +348,18 @@ describe('MobileOpenAppGate component', () => {
 		expect(gateCta.props.href).toBe(MOBILE_DOWNLOAD_URLS.android);
 		const bannerCta = r.root.findByProps({ 'data-testid': 'mobile-open-app-banner-cta' });
 		expect(bannerCta.props.href).toBe(MOBILE_DOWNLOAD_URLS.android);
+		expect(windowListeners['pagehide']).toHaveLength(0);
+		expect(docListeners['visibilitychange']).toHaveLength(0);
+
+		visibilityState = 'hidden';
+		act(() => {
+			for (const handler of docListeners['visibilitychange'] ?? []) handler();
+		});
+		expect(r.root.findByProps({ 'data-testid': 'mobile-open-app-gate-cta' }).props.href).toBe(MOBILE_DOWNLOAD_URLS.android);
 
 		act(() => renderer?.unmount());
 		renderer = null;
-		expect(rootElement.style).toEqual({});
+		expect(rootElement.classList.contains(MOBILE_OPEN_APP_BANNER_ROOT_CLASS)).toBe(false);
 	});
 
 	it('keeps the open CTA when the page is hidden because the app launched', () => {
@@ -372,5 +393,34 @@ describe('MobileOpenAppGate component', () => {
 			jest.advanceTimersByTime(MOBILE_LAUNCH_TIMEOUT_MS);
 		});
 		expect(r.root.findByProps({ 'data-testid': 'mobile-open-app-banner-cta' }).props.href).toBe(MOBILE_DOWNLOAD_URLS.ios);
+	});
+
+	it('renders OpenChannelInAppButton only on iOS Safari channel routes with App Store fallback', () => {
+		mockLocation = { pathname: '/chat/clans/1/channels/2', search: '' };
+		setupBrowser(ANDROID_CHROME);
+		act(() => {
+			renderer = create(<OpenChannelInAppButton />);
+		});
+		expect((renderer as TestRenderer).toJSON()).toBeNull();
+		act(() => renderer?.unmount());
+
+		setupBrowser(IPHONE_CHROME);
+		act(() => {
+			renderer = create(<OpenChannelInAppButton />);
+		});
+		expect((renderer as TestRenderer).toJSON()).toBeNull();
+		act(() => renderer?.unmount());
+
+		setupBrowser(IPHONE_SAFARI);
+		act(() => {
+			renderer = create(<OpenChannelInAppButton />);
+		});
+		const r = renderer as TestRenderer;
+		press(r, 'open-channel-in-app-cta');
+		expect(locationState.href).toBe('mezon.ai://chat/clans/1/channels/2');
+		act(() => {
+			jest.advanceTimersByTime(MOBILE_LAUNCH_TIMEOUT_MS);
+		});
+		expect(r.root.findByProps({ 'data-testid': 'open-channel-in-app-cta' }).props.href).toBe(MOBILE_DOWNLOAD_URLS.ios);
 	});
 });

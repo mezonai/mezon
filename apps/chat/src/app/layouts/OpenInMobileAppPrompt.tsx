@@ -77,6 +77,7 @@ export const useMobileAppLaunch = (link: string | null) => {
 		};
 
 		const timer = setTimeout(() => {
+			cleanup();
 			setLaunchState(document.visibilityState === 'hidden' ? 'idle' : 'notInstalled');
 		}, MOBILE_LAUNCH_TIMEOUT_MS);
 

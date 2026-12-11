@@ -15,7 +15,7 @@
 			(function () {
 				var meta = document.querySelector('meta[name="apple-itunes-app"]');
 				var path = location.pathname.replace(/^\/+|\/+$/g, '');
-				if (meta && /^chat\/clans\/\d+\/channels\/\d+$/.test(path)) {
+				if (meta && /^chat\/clans\/[1-9]\d*\/channels\/[1-9]\d*$/.test(path)) {
 					meta.setAttribute('content', 'app-id=6502750046, app-argument=mezon.ai://' + path);
 				}
 			})();
