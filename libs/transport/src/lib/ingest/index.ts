@@ -161,16 +161,14 @@ export async function uploadToFileIngest(
 			clearTimeout(timer);
 		}
 	};
-	requireValidUrl();
 	const size = file.size;
 	const moov = await bounded(() => moovAfterMdat(file));
 	let status: FileIngestStatus | undefined;
 	let receivedBytes = 0;
 	let retries = 0;
 
-	const put = ([first, last]: ByteRange) => {
-		if (!status) requireValidUrl();
-		return bounded(() =>
+	const put = ([first, last]: ByteRange) =>
+		bounded(() =>
 			fetch(ingestUrl, {
 				method: 'PUT',
 				headers: { 'Content-Range': `bytes ${first}-${last}/${size}` },
@@ -179,14 +177,14 @@ export async function uploadToFileIngest(
 				signal: controller.signal
 			}).catch(() => undefined)
 		);
-	};
 	const getStatus = async (delayMs: number) => {
-		await wait(Math.min(delayMs, remaining()));
+		if (delayMs > 0) await wait(Math.min(delayMs, remaining()));
 		return bounded(() => fetch(ingestUrl, { credentials: 'omit', cache: 'no-store', signal: controller.signal }).catch(() => undefined));
 	};
 	const accept = async (response: Response) => {
 		status = (await bounded(() => response.json())) as FileIngestStatus;
-		const held = (status.received ?? []).reduce((total, [from, to]) => total + to - from + 1, 0);
+		if (status.size !== size) throw new Error('The file ingest reported a different file size');
+		const held = status.stored ? size : (status.received ?? []).reduce((total, [from, to]) => total + to - from + 1, 0);
 		if (held > receivedBytes) {
 			receivedBytes = held;
 			timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
@@ -220,10 +218,14 @@ export async function uploadToFileIngest(
 
 	for (;;) {
 		remaining();
-		const chunk = nextFileIngestChunk(size, status?.received ?? [], moov);
-		if (!chunk) onSent?.();
-		if (!chunk && status?.stored) return;
-		const response = chunk ? await put(chunk) : await getStatus(STATUS_POLL_MS);
+		// After a reload, an expired URL may still identify an upload the ingest already started.
+		const probeExistingUpload = !status && Date.now() >= expiresAt;
+		const chunk = probeExistingUpload || status?.stored ? undefined : nextFileIngestChunk(size, status?.received ?? [], moov);
+		if (!chunk && status) {
+			onSent?.();
+			if (status.stored) return;
+		}
+		const response = chunk ? await put(chunk) : await getStatus(status ? STATUS_POLL_MS : 0);
 		if (response?.status === 200) {
 			await accept(response);
 			retries = 0;
