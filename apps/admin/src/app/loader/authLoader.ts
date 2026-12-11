@@ -23,7 +23,7 @@ function getRedirectTo(initialPath?: string): string {
 
 export const authLoader: CustomLoaderFunction = async ({ dispatch, initialPath }) => {
 	try {
-		await dispatch(fetchApplications({})).unwrap();
+		await dispatch(fetchApplications({}));
 		return {
 			isLogin: true
 		} as IAuthLoaderData;

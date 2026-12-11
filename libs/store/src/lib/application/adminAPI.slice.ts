@@ -26,7 +26,7 @@ export async function callApiAdmin<T>({
 			});
 		let response = await request(session.token);
 
-		if (response.status === 401) {
+		if (response.status === 401 || response.status === 403) {
 			session = await getAdminSession(thunkAPI, { rejectedSession: session });
 			response = await request(session.token);
 		}

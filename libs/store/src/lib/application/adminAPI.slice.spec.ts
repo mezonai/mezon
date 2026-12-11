@@ -116,9 +116,9 @@ describe('callApiAdmin authentication recovery', () => {
 		expect(fetchSessionRefresh).not.toHaveBeenCalled();
 	});
 
-	it('refreshes a server-revoked JWT despite its future expiry and replays the request once', async () => {
+	it.each([401, 403])('refreshes a rejected JWT after HTTP %i and replays the request once', async (status) => {
 		const { context, state } = makeContext();
-		fetchMock.mockResolvedValueOnce(response(401));
+		fetchMock.mockResolvedValueOnce(response(status));
 		await expect(request(context)).resolves.toEqual({ value: 42 });
 
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
@@ -212,7 +212,17 @@ describe('callApiAdmin authentication recovery', () => {
 		}
 	);
 
-	it.each([403, 500])('propagates HTTP %s without refreshing or clearing the session', async (status) => {
+	it('propagates a persistent 403 after one replay and keeps the refreshed session', async () => {
+		const { context, state, dispatch } = makeContext();
+		fetchMock.mockResolvedValue(response(403, 'Permission denied'));
+		await expect(request(context)).rejects.toMatchObject({ status: 403, message: 'Permission denied' });
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(state.auth.session?.token).toBe(token('new-access'));
+		expect(dispatch).not.toHaveBeenCalledWith({ type: 'auth/resetSession' });
+	});
+
+	it.each([400, 500])('propagates HTTP %s without refreshing or clearing the session', async (status) => {
 		const { context, state } = makeContext();
 		fetchMock.mockResolvedValue(response(status, 'server detail'));
 		await expect(request(context)).rejects.toMatchObject({ status, message: 'server detail' });

@@ -85,7 +85,7 @@ export async function getAdminSession(context: AdminSessionContext, { rejectedSe
 			throw createSessionChangedError();
 		}
 		if (session.token === rejectedSession.token) {
-			// A server 401 overrides both the JWT expiry and the clock-skew trust window.
+			// A server rejection overrides both the JWT expiry and the clock-skew trust window.
 			serverTokens.delete(context.getState);
 			rejectedTokens.set(context.getState, session.token);
 		}
