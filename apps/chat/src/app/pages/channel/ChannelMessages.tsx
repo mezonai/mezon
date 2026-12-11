@@ -85,10 +85,11 @@ const useSafeTimeout = () => {
 	}, []);
 
 	useEffect(() => {
-		timeoutsRef.current.forEach((timeoutId) => {
-			clearTimeout(timeoutId);
-		});
-		timeoutsRef.current.clear();
+		const timeouts = timeoutsRef.current;
+		return () => {
+			timeouts.forEach((timeoutId) => clearTimeout(timeoutId));
+			timeouts.clear();
+		};
 	}, []);
 
 	return { setSafeTimeout, clearSafeTimeout };
@@ -190,23 +191,21 @@ function ChannelMessages({
 	const anchorIdRef = useRef<string | null>(null);
 	const anchorTopRef = useRef<number | null>(null);
 	const setAnchor = useRef<number | null>(null);
-	const previousChannelId = useRef<string | null>(null);
 	const isFirstJoinLoadRef = useRef<boolean>(true);
 	const lastSeenAtBottomRef = useRef<string | null>(null);
 	const isJumpingToPresentRef = useRef<boolean>(false);
 
 	useSyncEffect(() => {
 		skipCalculateScroll.current = false;
+		isScrollTopJustUpdatedRef.current = false;
 		anchorIdRef.current = null;
 		anchorTopRef.current = null;
 		isFirstJoinLoadRef.current = true;
 		lastSeenAtBottomRef.current = null;
 		isJumpingToPresentRef.current = false;
 
-		previousChannelId.current = channelId;
-
 		return () => {
-			if (!channelId) return;
+			if (!effectiveChannelId) return;
 
 			const state = getStore()?.getState();
 			const currentMessageIds = selectMessageViewportIdsByChannelId(state, effectiveChannelId);
@@ -229,7 +228,7 @@ function ChannelMessages({
 					queueMicrotask(() => {
 						dispatch(
 							messagesActions.UpdateChannelLastMessage({
-								channelId,
+								channelId: effectiveChannelId,
 								messageId: lastMessageViewport
 							})
 						);
@@ -242,14 +241,14 @@ function ChannelMessages({
 				queueMicrotask(() => {
 					dispatch(
 						channelsActions.setScrollPosition({
-							channelId,
+							channelId: effectiveChannelId,
 							messageId: lastMessageViewport
 						})
 					);
 				});
 			}
 		};
-	}, [channelId]);
+	}, [dispatch, effectiveChannelId]);
 
 	const loadMoreMessage = useCallback(
 		async (direction: ELoadMoreDirection, cb?: IBeforeRenderCb) => {
@@ -404,7 +403,7 @@ function ChannelMessages({
 			{isDM ? (
 				<DMMessageWrapper channelId={channelId}>
 					<ChatMessageList
-						key={channelId}
+						key={effectiveChannelId}
 						messageIds={messageIds}
 						chatRef={chatRef}
 						isLoadingMoreBottomRef={isLoadingMoreBottomRef}
@@ -436,7 +435,7 @@ function ChannelMessages({
 			) : (
 				<ClanMessageWrapper channelId={currentChannelId || channelId}>
 					<ChatMessageList
-						key={channelId}
+						key={effectiveChannelId}
 						messageIds={messageIds}
 						chatRef={chatRef}
 						isLoadingMoreBottomRef={isLoadingMoreBottomRef}
@@ -467,6 +466,7 @@ function ChannelMessages({
 				</ClanMessageWrapper>
 			)}
 			<ScrollDownButton
+				key={effectiveChannelId}
 				channelId={channelId}
 				parentChannelId={currentChannelId || channelId}
 				effectiveChannelId={effectiveChannelId}
@@ -570,6 +570,7 @@ const ScrollDownButton = memo(
 			}
 
 			requestAnimationFrame(() => {
+				if (chatRef.current !== messagesContainer) return;
 				const messageElements = messagesContainer.querySelectorAll<HTMLDivElement>('.message-list-item');
 				const lastMessageElement = messageElements[messageElements.length - 1];
 				if (!lastMessageElement) {
@@ -1248,7 +1249,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 
 const MemoizedChannelMessages = memo(
 	ChannelMessages,
-	(prev, cur) => prev.channelId === cur.channelId && prev.avatarDM === cur.avatarDM && prev.channelLabel === cur.channelLabel
+	(prev, cur) =>
+		prev.channelId === cur.channelId && prev.topicId === cur.topicId && prev.avatarDM === cur.avatarDM && prev.channelLabel === cur.channelLabel
 ) as unknown as typeof ChannelMessages & {
 	Skeleton: typeof ChannelMessages.Skeleton;
 };

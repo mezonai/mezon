@@ -118,7 +118,7 @@ import {
 	walletActions,
 	webhookActions
 } from '@mezon/store';
-import type { PatchedMezonClient, SfuBreakoutRoomEventPayload } from '@mezon/transport';
+import type { SfuBreakoutRoomEventPayload } from '@mezon/transport';
 import {
 	CHECK_HEALTHY_EVENT,
 	REALTIME_SERVER_CHANGED_EVENT,
@@ -159,7 +159,8 @@ import {
 	isRealClanId,
 	isUiActive,
 	normalizeClanId,
-	subBigInt
+	subBigInt,
+	useLastCallback
 } from '@mezon/utils';
 import type { Update } from '@reduxjs/toolkit';
 import EventEmitter from 'events';
@@ -300,6 +301,25 @@ function reconnectJitterTicker$(): Observable<number> {
 }
 
 type ReconnectWaveTickResult = boolean | 'ATTEMPTS_EXHAUSTED' | 'RECONNECTING' | 'NETWORK_DOWN' | 'WAVE_COOLDOWN' | 'SKIP';
+
+type SocketEventName = Extract<keyof Client, `on${string}`>;
+
+function bindSocketHandlers<EventName extends SocketEventName>(socket: Client, handlers: Pick<Client, EventName>) {
+	// The transport installs its own disconnect handler before the chat layout mounts.
+	const previousHandlers = { ...handlers };
+	for (const event in handlers) {
+		previousHandlers[event] = socket[event];
+		socket[event] = handlers[event];
+	}
+
+	return () => {
+		for (const event in handlers) {
+			if (socket[event] === handlers[event]) {
+				socket[event] = previousHandlers[event];
+			}
+		}
+	};
+}
 
 async function isRepeatedCallOffer(event: WebrtcSignalingFwd, state: RootState) {
 	const isInCall = selectIsInCall(state);
@@ -1155,18 +1175,12 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 
 					if (channelId === user.channel_id) {
-						if (user.channel_type === ChannelType.CHANNEL_TYPE_THREAD) {
-							const parentChannelId = currentChannel?.parent_id;
-							if (parentChannelId) {
-								navigate(`/chat/clans/${clanId}/channels/${parentChannelId}`, true);
-								return;
-							}
-						}
-
-						const clanChannels = selectChannelsByClanId(store.getState() as unknown as RootState, clanId as string);
-						const fallbackChannelId = clanChannels.find(
-							(ch) => !checkIsThread(ch) && ch.id !== user.channel_id && ch.type === ChannelType.CHANNEL_TYPE_CHANNEL
-						)?.id;
+						const parentChannelId = user.channel_type === ChannelType.CHANNEL_TYPE_THREAD ? currentChannel?.parent_id : undefined;
+						const fallbackChannelId =
+							parentChannelId ||
+							selectChannelsByClanId(currentState, clanId as string).find(
+								(ch) => !checkIsThread(ch) && ch.id !== user.channel_id && ch.type === ChannelType.CHANNEL_TYPE_CHANNEL
+							)?.id;
 
 						if (fallbackChannelId) {
 							navigate(`/chat/clans/${clanId}/channels/${fallbackChannelId}`, true);
@@ -1204,7 +1218,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 							removeActions.forEach((action) => dispatch(action));
 						}
 					}
-					dispatch(listChannelsByUserActions.remove(userID));
 					dispatch(directMetaActions.remove(user.channel_id));
 					dispatch(
 						channelsActions.removePreviousChannel({
@@ -1240,7 +1253,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			}
 			dispatch(userChannelsActions.markAccessChanged(user.channel_id));
 		},
-		[userId, isMobile]
+		[dispatch, navigate, userId]
 	);
 	const onuserclanremoved = useCallback(
 		async (user: UserClanRemovedEvent) => {
@@ -1278,7 +1291,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 					dispatch(clansSlice.actions.removeByClanID(user.clan_id));
 					channels.forEach((channel) => dispatch(cdnSignatureActions.removeByChannelId(channel.id)));
-					dispatch(listChannelsByUserActions.remove(id));
+					dispatch(listChannelsByUserActions.removeByClanId({ clanId: user.clan_id }));
 					dispatch(topicsActions.removeClanTopics(user?.clan_id));
 					dispatch(channelsActions.removeByClanId(user.clan_id));
 					const isVoiceJoined = selectVoiceInfo(store.getState());
@@ -1298,7 +1311,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				dispatch(rolesClanActions.updateRemoveUserRole({ userId: id, clanId: user.clan_id }));
 			});
 		},
-		[userId, isMobile]
+		[dispatch, navigate, userId]
 	);
 
 	const onuserchanneladded = useCallback(
@@ -1785,7 +1798,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[userId]
 	);
 
-	const onchannelcreated = useCallback(async (channelCreated: ChannelCreatedEvent) => {
+	const onchannelcreated = useLastCallback(async (channelCreated: ChannelCreatedEvent) => {
 		if (channelCreated.parent_id && channelCreated.parent_id !== '0' && channelCreated.channel_private !== ChannelStatusEnum.isPrivate) {
 			const newThread: ThreadsEntity = {
 				...channelCreated,
@@ -1908,7 +1921,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				dispatch(directActions.followReopenedDirectMessage({ channelId: channelCreated.channel_id }));
 			}
 		}
-	}, []);
+	});
 	const oncategoryevent = useCallback(async (categoryEvent: CategoryEvent) => {
 		if (categoryEvent.status === EEventAction.CREATED) {
 			dispatch(
@@ -1995,10 +2008,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
-				dispatch(clansSlice.actions.removeByClanID(clanDelete.clan_id));
 			}
+			dispatch(clansSlice.actions.removeByClanID(clanDelete.clan_id));
 		},
-		[userId, isMobile]
+		[dispatch, navigate, userId]
 	);
 
 	const onchanneldeleted = useCallback(
@@ -2111,15 +2124,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					);
 				}
 				dispatch(usersClanActions.updateUserProfileAcrossClans(buildPeerClanProfileUpdate(userUpdated)));
-				dispatch(
-					directActions.updateMemberDMGroup({
-						dmId: userUpdated.channel_id,
-						user_id: userUpdated.user_id,
-						avatar: userUpdated.avatar,
-						display_name: userUpdated.display_name,
-						about_me: userUpdated.about_me
-					})
-				);
 			}
 		},
 		[dispatch, userId]
@@ -2416,30 +2420,27 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		},
 		[userId]
 	);
-	const onunmuteevent = useCallback(async (unmuteEvent: UnmuteEvent) => {
-		dispatch(
-			notificationSettingActions.updateNotiState({
-				active: EMuteState.UN_MUTE,
-				channelId: unmuteEvent.channel_id
-			})
-		);
-		if (unmuteEvent.category_id && unmuteEvent.category_id !== '0') {
-			dispatch(
-				defaultNotificationCategoryActions.unmuteCate({
-					clanId: unmuteEvent.clan_id,
-					categoryId: unmuteEvent.category_id
-				})
-			);
-		}
-		if (unmuteEvent.channel_id && unmuteEvent.channel_id !== '0') {
-			dispatch(
-				defaultNotificationCategoryActions.unmuteCate({
-					clanId: unmuteEvent.clan_id,
-					categoryId: unmuteEvent.category_id
-				})
-			);
-		}
-	}, []);
+	const onunmuteevent = useCallback(
+		async (unmuteEvent: UnmuteEvent) => {
+			if (unmuteEvent.channel_id && unmuteEvent.channel_id !== '0') {
+				dispatch(
+					notificationSettingActions.updateNotiState({
+						active: EMuteState.UN_MUTE,
+						channelId: unmuteEvent.channel_id
+					})
+				);
+			}
+			if (unmuteEvent.category_id && unmuteEvent.category_id !== '0') {
+				dispatch(
+					defaultNotificationCategoryActions.unmuteCate({
+						clanId: unmuteEvent.clan_id,
+						categoryId: unmuteEvent.category_id
+					})
+				);
+			}
+		},
+		[dispatch]
+	);
 	const oneventcreated = useCallback(
 		async (eventCreatedEvent: ApiCreateEventRequest) => {
 			const isActionCreating = eventCreatedEvent.action === EEventAction.CREATED;
@@ -2645,7 +2646,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[userId]
 	);
 
-	const onwebrtcsignalingfwd = useCallback(async (event: WebrtcSignalingFwd) => {
+	const onwebrtcsignalingfwd = useLastCallback(async (event: WebrtcSignalingFwd) => {
 		const WEBRTC_CLEAR_CALL = 50;
 		if (event.data_type >= 9 && event.data_type !== WEBRTC_CLEAR_CALL) {
 			return;
@@ -2753,7 +2754,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				})
 			);
 		}
-	}, []);
+	});
 
 	const onuserstatusevent = useCallback(
 		async (userStatusEvent: UserStatusEvent) => {
@@ -2936,9 +2937,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		);
 	}, []);
 
-	const onaddfriend = useCallback((user: AddFriend) => {
+	const onaddfriend = useLastCallback((user: AddFriend) => {
 		dispatch(friendsActions.upsertFriendRequest({ user, myId: userId || '' }));
-	}, []);
+	});
 
 	const onfriendstateupdated = useCallback(
 		(user: FriendStateUpdated) => {
@@ -3046,154 +3047,119 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch, userId]
 	);
 
-	const setCallbackEventFn = React.useCallback(
-		(socket: Client) => {
-			socket.onconnect = (_evt: Event) => {
-				socketState.status = 'connected';
-			};
+	const reconnect$ = useMemo(() => new Subject<string>(), []);
 
-			socket.onreconnect = (_evt: Event) => {
-				setCallbackEventFn(socket as Client);
-				socketState.status = 'connected';
-			};
-
-			socket.onvoicejoined = onvoicejoined;
-
-			socket.onvoiceended = onvoiceended;
-
-			socket.onvoiceleaved = onvoiceleaved;
-
-			socket.onstreamingchanneljoined = onstreamingchanneljoined;
-
-			socket.onactivityupdated = onactivityupdated;
-
-			socket.onstreamingchannelleaved = onstreamingchannelleaved;
-
-			socket.onchannelmessage = onchannelmessage;
-
-			socket.ondisconnect = ondisconnect;
-			socket.onerror = onerror;
-
-			socket.onmessagetyping = onmessagetyping;
-
-			socket.onmessagereaction = onmessagereaction;
-
-			socket.onnotification = onnotification;
-
-			socket.onpinmessage = onpinmessage;
-
-			socket.oneventnotiuserchannel = oneventnotiuserchannel;
-
-			socket.onlastseenupdated = onlastseenupdated;
-
-			socket.onuserchannelremoved = onuserchannelremoved;
-
-			socket.onuserclanremoved = onuserclanremoved;
-
-			socket.onclandeleted = onclandeleted;
-
-			socket.onuserchanneladded = onuserchanneladded;
-
-			socket.onstickercreated = onstickercreated;
-
-			socket.oneventemoji = oneventemoji;
-
-			socket.onstickerdeleted = onstickerdeleted;
-
-			socket.onstickerupdated = onstickerupdated;
-
-			socket.onuserclanadded = onuserclanadded;
-
-			socket.onremovefriend = onremovefriend;
-
-			socket.onclanprofileupdated = onclanprofileupdated;
-
-			socket.oncustomstatus = oncustomstatus;
-
-			socket.onstatuspresence = onstatuspresence;
-
-			socket.oncanvasevent = oncanvasevent;
-
-			socket.onchannelcreated = onchannelcreated;
-
-			socket.oncategoryevent = oncategoryevent;
-
-			socket.onchanneldeleted = onchanneldeleted;
-
-			socket.onchannelupdated = onchannelupdated;
-			socket.onchannelarchive = onchannelarchive;
-
-			socket.onuserprofileupdate = onuserprofileupdate;
-
-			socket.onuserdecorationupdated = onuserdecorationupdated;
-
-			socket.ondeleteaccount = ondeleteaccount;
-
-			socket.onpermissionset = onpermissionset;
-
-			socket.onpermissionchanged = onpermissionchanged;
-
-			socket.onunmuteevent = onunmuteevent;
-
-			socket.oneventcreated = oneventcreated;
-
-			socket.onheartbeattimeout = onHeartbeatTimeout;
-
-			socket.onserverdisconnectstreaklogout = onServerDisconnectStreakLogout;
-
-			socket.oncoffeegiven = oncoffeegiven;
-
-			socket.onroleevent = onroleevent;
-
-			socket.onuserstatusevent = onuserstatusevent;
-
-			socket.oneventwebhook = oneventwebhook;
-
-			socket.ontokensent = ontokensent;
-
-			socket.onmessagebuttonclicked = onmessagebuttonclicked;
-
-			socket.onwebrtcsignalingfwd = onwebrtcsignalingfwd;
-
-			socket.onclanupdated = onclanupdated;
-
-			socket.ontransferownership = ontransferownership;
-
-			socket.onsdtopicevent = onsdtopicevent;
-
-			socket.onunpinmessageevent = onUnpinMessageEvent;
-
-			socket.onblockfriend = onblockfriend;
-
-			socket.onunblockfriend = onunblockfriend;
-
-			socket.onmarkasread = onMarkAsRead;
-
-			socket.onaddfriend = onaddfriend;
-
-			socket.onfriendstateupdated = onfriendstateupdated;
-
-			socket.onbanneduser = onbanneduser;
-
-			socket.onscreenshare = onscreenshare;
-
-			(socket as PatchedMezonClient).onsfubreakoutroomevent = onsfubreakoutroomevent;
-			socket.onvoicejoinwaiting = onvoicejoinwaiting;
-			socket.onvoicejoinreviewed = onvoicejoinreviewed;
+	const handleReconnect = useCallback(
+		(socketType: string) => {
+			reconnectRecoveryPendingRef.current = true;
+			reconnect$.next(socketType);
 		},
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[reconnect$]
+	);
+
+	const ondisconnect = useCallback(() => {
+		console.error('SOCKET DISCONNECTED');
+		socketState.status = 'disconnected';
+		handleReconnect('Socket disconnected, attempting to reconnect...');
+	}, [handleReconnect]);
+
+	const onHeartbeatTimeout = useCallback(() => {
+		console.error('HEARTBEATTIMEOUT');
+		socketState.status = 'disconnected';
+	}, [handleReconnect]);
+
+	/* eslint-enable react-hooks/exhaustive-deps */
+	const setCallbackEventFn = useCallback(
+		(socket: Client) => {
+			const handlers = {
+				onconnect() {
+					socketState.status = 'connected';
+				},
+				onreconnect() {
+					Object.assign(socket, handlers);
+					socketState.status = 'connected';
+				},
+				onvoicejoined,
+				onvoiceended,
+				onvoiceleaved,
+				onstreamingchanneljoined,
+				onactivityupdated,
+				onstreamingchannelleaved,
+				onchannelmessage,
+				ondisconnect,
+				onerror,
+				onmessagetyping,
+				onmessagereaction,
+				onnotification,
+				onpinmessage,
+				oneventnotiuserchannel,
+				onlastseenupdated,
+				onuserchannelremoved,
+				onuserclanremoved,
+				onclandeleted,
+				onuserchanneladded,
+				onstickercreated,
+				oneventemoji,
+				onstickerdeleted,
+				onstickerupdated,
+				onuserclanadded,
+				onremovefriend,
+				onclanprofileupdated,
+				oncustomstatus,
+				onstatuspresence,
+				oncanvasevent,
+				onchannelcreated,
+				oncategoryevent,
+				onchanneldeleted,
+				onchannelupdated,
+				onchannelarchive,
+				onuserprofileupdate,
+				onuserdecorationupdated,
+				ondeleteaccount,
+				onpermissionset,
+				onpermissionchanged,
+				onunmuteevent,
+				oneventcreated,
+				onheartbeattimeout: onHeartbeatTimeout,
+				onserverdisconnectstreaklogout: onServerDisconnectStreakLogout,
+				oncoffeegiven,
+				onroleevent,
+				onuserstatusevent,
+				oneventwebhook,
+				ontokensent,
+				onmessagebuttonclicked,
+				onwebrtcsignalingfwd,
+				onclanupdated,
+				ontransferownership,
+				onsdtopicevent,
+				onunpinmessageevent: onUnpinMessageEvent,
+				onblockfriend,
+				onunblockfriend,
+				onmarkasread: onMarkAsRead,
+				onaddfriend,
+				onfriendstateupdated,
+				onbanneduser,
+				onscreenshare,
+				onsfubreakoutroomevent,
+				onvoicejoinwaiting,
+				onvoicejoinreviewed
+			} satisfies Partial<Pick<Client, SocketEventName>>;
+			return bindSocketHandlers(socket, handlers);
+		},
 		[
 			onchannelcreated,
 			oncategoryevent,
 			onchanneldeleted,
 			onchannelmessage,
 			onchannelupdated,
+			onchannelarchive,
 			onuserprofileupdate,
 			onuserdecorationupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,
 			onunmuteevent,
+			ondisconnect,
 			onerror,
 			onmessagereaction,
 			onmessagetyping,
@@ -3217,6 +3183,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			oncanvasevent,
 			onvoiceended,
 			onvoicejoined,
+			onactivityupdated,
 			onvoiceleaved,
 			onstreamingchanneljoined,
 			onstreamingchannelleaved,
@@ -3238,7 +3205,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onaddfriend,
 			onfriendstateupdated,
 			onbanneduser,
-			runPostReconnectActions,
+			onHeartbeatTimeout,
 			onServerDisconnectStreakLogout,
 			onscreenshare,
 			onsfubreakoutroomevent,
@@ -3247,8 +3214,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		]
 	);
 
-	const reconnect$ = useMemo(() => new Subject<string>(), []);
-
+	/* eslint-disable react-hooks/exhaustive-deps */
 	const executeReconnect = useCallback(
 		async (_socketType: string, client: Client): Promise<ReconnectWaveTickResult> => {
 			const sr = sessionRef.current;
@@ -3397,25 +3363,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		};
 	}, [dispatch]);
 
-	const handleReconnect = useCallback(
-		(socketType: string) => {
-			reconnectRecoveryPendingRef.current = true;
-			reconnect$.next(socketType);
-		},
-		[reconnect$]
-	);
-
-	const ondisconnect = useCallback(() => {
-		console.error('SOCKET DISCONNECTED');
-		socketState.status = 'disconnected';
-		handleReconnect('Socket disconnected, attempting to reconnect...');
-	}, [handleReconnect]);
-
-	const onHeartbeatTimeout = useCallback(() => {
-		console.error('HEARTBEATTIMEOUT');
-		socketState.status = 'disconnected';
-	}, [handleReconnect]);
-
 	// Bootstrap can hand us a dead socket (a pinned node that is down, or a gateway that only knows
 	// the node that just refused us). Nothing else starts a wave in that case, so the app would sit
 	// silently offline until the window regained focus.
@@ -3480,157 +3427,11 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		};
 	}, [clientRef, connectSocket, handleReconnect, runPostReconnectActions]);
 
+	/* eslint-enable react-hooks/exhaustive-deps */
 	useEffect(() => {
 		const socket = clientRef.current;
-		if (!socket) return;
-		setCallbackEventFn(socket);
-
-		return () => {
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onchannelmessage = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onnotification = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onreconnect = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onpinmessage = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oneventnotiuserchannel = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onlastseenupdated = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oncustomstatus = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onstatuspresence = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oncanvasevent = () => {};
-			socket.ondisconnect = () => {
-				socketState.status = 'disconnected';
-			};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onheartbeattimeout = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onserverdisconnectstreaklogout = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onuserchannelremoved = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onuserclanremoved = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onclandeleted = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.ontransferownership = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onuserchanneladded = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onuserclanadded = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onremovefriend = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onstickercreated = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oneventemoji = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onstickerdeleted = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onstickerupdated = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onclanprofileupdated = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oncoffeegiven = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onroleevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onuserstatusevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.oneventwebhook = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.ontokensent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onjoinchannelappevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onsdtopicevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onunpinmessageevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onblockfriend = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onunblockfriend = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onbanneduser = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onreconnect = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onchannelarchive = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onscreenshare = () => {};
-			socket.onuserdecorationupdated = () => undefined;
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			(socket as PatchedMezonClient).onsfubreakoutroomevent = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onvoicejoinwaiting = () => {};
-			// eslint-disable-next-line @typescript-eslint/no-empty-function
-			socket.onvoicejoinreviewed = () => {};
-		};
-	}, [
-		onchannelmessage,
-		ondisconnect,
-		onHeartbeatTimeout,
-		onServerDisconnectStreakLogout,
-		onmessagetyping,
-		onmessagereaction,
-		onnotification,
-		onpinmessage,
-		oneventnotiuserchannel,
-		onlastseenupdated,
-		onuserchannelremoved,
-		onuserclanremoved,
-		onclandeleted,
-		ontransferownership,
-		onuserchanneladded,
-		onuserclanadded,
-		onremovefriend,
-		onstickerupdated,
-		onstickerdeleted,
-		onstickercreated,
-		oneventemoji,
-		onclanprofileupdated,
-		oncustomstatus,
-		onstatuspresence,
-		oncanvasevent,
-		clientRef,
-		onvoiceended,
-		onvoicejoined,
-		onvoiceleaved,
-		onstreamingchanneljoined,
-		onstreamingchannelleaved,
-		onerror,
-		onchannelcreated,
-		oncategoryevent,
-		onchanneldeleted,
-		onchannelupdated,
-		onchannelarchive,
-		onuserprofileupdate,
-		onuserdecorationupdated,
-		ondeleteaccount,
-		onpermissionset,
-		onpermissionchanged,
-		onunmuteevent,
-		oneventcreated,
-		setCallbackEventFn,
-		oncoffeegiven,
-		onroleevent,
-		onuserstatusevent,
-		oneventwebhook,
-		ontokensent,
-		onsdtopicevent,
-		onUnpinMessageEvent,
-		onblockfriend,
-		onunblockfriend,
-		onscreenshare,
-		onsfubreakoutroomevent,
-		onvoicejoinwaiting,
-		onvoicejoinreviewed
-	]);
+		if (socket) return setCallbackEventFn(socket);
+	}, [clientRef, setCallbackEventFn]);
 
 	const value = React.useMemo<ChatContextValue>(
 		() => ({
@@ -3638,7 +3439,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			handleReconnect,
 			onchannelmessage
 		}),
-		[setCallbackEventFn]
+		[handleReconnect, onchannelmessage, setCallbackEventFn]
 	);
 
 	return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
