@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { BaseMemberProfile } from '../../MemberProfile/MemberProfile';
 import MemberListGroupChat from './index';
 
-type ImgElement = { type: string; props: { src?: string } };
+type ImgElement = { type: string; props: { src?: string; 'aria-label'?: string } };
 type RenderResult = {
 	root: { findAllByType: (type: string) => ImgElement[] };
 	unmount: () => void;
@@ -99,6 +99,8 @@ jest.mock(
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (state: MockStoreState, userId?: string) => (userId ? state.decorations?.frames?.[userId] : undefined),
 		selectUserDecorationPro: (state: MockStoreState, userId?: string) => Boolean(userId && state.decorations?.pro?.[userId]),
+		selectUserDecorationShowProBadge: (state: MockStoreState, userId?: string) =>
+			userId ? (state.decorations as { showProBadge?: Record<string, boolean> } | undefined)?.showProBadge?.[userId] : undefined,
 		useAppSelector: (selector: (state: MockStoreState) => unknown) => selector(mockStoreState)
 	}),
 	{ virtual: true }
@@ -339,5 +341,58 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		expect(imgs).toHaveLength(1);
 		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.png');
 		rendered.unmount();
+	});
+
+	it('hides the PRO badge pill in ClanUserName by default and shows it when showProBadge is true while keeping ProAvatarFrame', () => {
+		mockStoreState.decorations = {
+			frames: { [PEER_ID]: 5 },
+			pro: { [PEER_ID]: true }
+		};
+
+		const hiddenRender = create(
+			<BaseMemberProfile
+				id={PEER_ID}
+				user={
+					{
+						id: PEER_ID,
+						user: { id: PEER_ID, username: 'alice', pro_plan: true }
+					} as never
+				}
+				avatar="https://cdn/avt.png"
+				username="Alice"
+				userMeta={{ online: true }}
+				onContextMenu={jest.fn()}
+				onClick={jest.fn()}
+			/>
+		);
+		expect(getFrameImages(hiddenRender)).toHaveLength(1);
+		expect(hiddenRender.root.findAllByType('span').find((span) => span.props['aria-label'] === 'badges.mezonPro')).toBeUndefined();
+		hiddenRender.unmount();
+
+		mockStoreState.decorations = {
+			frames: { [PEER_ID]: 5 },
+			pro: { [PEER_ID]: true },
+			showProBadge: { [PEER_ID]: true }
+		} as MockStoreState['decorations'];
+
+		const shownRender = create(
+			<BaseMemberProfile
+				id={PEER_ID}
+				user={
+					{
+						id: PEER_ID,
+						user: { id: PEER_ID, username: 'alice', pro_plan: true }
+					} as never
+				}
+				avatar="https://cdn/avt.png"
+				username="Alice"
+				userMeta={{ online: true }}
+				onContextMenu={jest.fn()}
+				onClick={jest.fn()}
+			/>
+		);
+		expect(getFrameImages(shownRender)).toHaveLength(1);
+		expect(shownRender.root.findAllByType('span').find((span) => span.props['aria-label'] === 'badges.mezonPro')).toBeDefined();
+		shownRender.unmount();
 	});
 });

@@ -16,6 +16,7 @@ export const DECORATIONS_PERSIST_MAX_ENTRIES = 4096;
 export interface DecorationsState {
 	frames: Record<string, number>;
 	pro: Record<string, boolean>;
+	showProBadge: Record<string, boolean>;
 	fetchedAt: Record<string, number>;
 	stale: Record<string, true>;
 	generation: number;
@@ -24,16 +25,18 @@ export interface DecorationsState {
 export const initialDecorationsState: DecorationsState = {
 	frames: {},
 	pro: {},
+	showProBadge: {},
 	fetchedAt: {},
 	stale: {},
 	generation: 0
 };
 
-type PersistedDecorations = Pick<DecorationsState, 'frames' | 'pro' | 'fetchedAt'>;
+type PersistedDecorations = Pick<DecorationsState, 'frames' | 'pro' | 'showProBadge' | 'fetchedAt'>;
 
 export const pickPersistableDecorations = (state: Partial<PersistedDecorations>, now: number): PersistedDecorations => {
 	const frames = state.frames ?? {};
 	const pro = state.pro ?? {};
+	const showProBadge = state.showProBadge ?? {};
 	const fetchedAt = state.fetchedAt ?? {};
 	const ids = Object.keys(fetchedAt).filter((id) => {
 		const at = fetchedAt[id];
@@ -42,34 +45,46 @@ export const pickPersistableDecorations = (state: Partial<PersistedDecorations>,
 			at <= now &&
 			now - at < DECORATIONS_PERSIST_TTL_MS &&
 			typeof frames[id] === 'number' &&
-			typeof pro[id] === 'boolean'
+			typeof pro[id] === 'boolean' &&
+			typeof showProBadge[id] === 'boolean'
 		);
 	});
 	if (ids.length > DECORATIONS_PERSIST_MAX_ENTRIES) {
 		ids.sort((a, b) => fetchedAt[b] - fetchedAt[a]);
 		ids.length = DECORATIONS_PERSIST_MAX_ENTRIES;
 	}
-	const picked: PersistedDecorations = { frames: {}, pro: {}, fetchedAt: {} };
+	const picked: PersistedDecorations = { frames: {}, pro: {}, showProBadge: {}, fetchedAt: {} };
 	for (const id of ids) {
 		picked.frames[id] = frames[id];
 		picked.pro[id] = pro[id];
+		picked.showProBadge[id] = showProBadge[id];
 		picked.fetchedAt[id] = fetchedAt[id];
 	}
 	return picked;
 };
 
 let persistSource: PersistedDecorations | undefined;
-let persistPicked: PersistedDecorations = { frames: {}, pro: {}, fetchedAt: {} };
+let persistPicked: PersistedDecorations = { frames: {}, pro: {}, showProBadge: {}, fetchedAt: {} };
 
 const persistableDecorationsOf = (state: DecorationsState): PersistedDecorations => {
-	if (persistSource?.frames !== state.frames || persistSource.pro !== state.pro || persistSource.fetchedAt !== state.fetchedAt) {
-		persistSource = { frames: state.frames, pro: state.pro, fetchedAt: state.fetchedAt };
+	if (
+		persistSource?.frames !== state.frames ||
+		persistSource.pro !== state.pro ||
+		persistSource.showProBadge !== state.showProBadge ||
+		persistSource.fetchedAt !== state.fetchedAt
+	) {
+		persistSource = {
+			frames: state.frames,
+			pro: state.pro,
+			showProBadge: state.showProBadge,
+			fetchedAt: state.fetchedAt
+		};
 		persistPicked = pickPersistableDecorations(state, Date.now());
 	}
 	return persistPicked;
 };
 
-export const DECORATIONS_PERSISTED_KEYS: Array<keyof PersistedDecorations> = ['frames', 'pro', 'fetchedAt'];
+export const DECORATIONS_PERSISTED_KEYS: Array<keyof PersistedDecorations> = ['frames', 'pro', 'showProBadge', 'fetchedAt'];
 
 export const decorationsPersistTransform = createTransform<unknown, unknown, DecorationsState>(
 	(_subState, key, state) => persistableDecorationsOf(state)[key as keyof PersistedDecorations],
@@ -87,6 +102,7 @@ export const reconcileRehydratedDecorations = (
 		...reduced,
 		frames: { ...restored.frames, ...reduced.frames },
 		pro: { ...restored.pro, ...reduced.pro },
+		showProBadge: { ...restored.showProBadge, ...reduced.showProBadge },
 		fetchedAt: { ...restored.fetchedAt, ...reduced.fetchedAt }
 	};
 };
@@ -191,6 +207,7 @@ export const fetchUserDecorations = createAsyncThunk<
 	{
 		frames: Record<string, number>;
 		pro: Record<string, boolean>;
+		showProBadge: Record<string, boolean>;
 		fetchedAt: number;
 		generation: number;
 		startEpoch: number;
@@ -225,7 +242,7 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	if (idsToFetch.length === 0) {
-		return { frames: {}, pro: {}, fetchedAt: now, generation: startGeneration, startEpoch, startMutationSeq };
+		return { frames: {}, pro: {}, showProBadge: {}, fetchedAt: now, generation: startGeneration, startEpoch, startMutationSeq };
 	}
 
 	for (const id of idsToFetch) {
@@ -234,6 +251,7 @@ export const fetchUserDecorations = createAsyncThunk<
 
 	const fetchedFrames: Record<string, number> = {};
 	const fetchedPro: Record<string, boolean> = {};
+	const fetchedShowProBadge: Record<string, boolean> = {};
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -248,12 +266,14 @@ export const fetchUserDecorations = createAsyncThunk<
 				for (const id of chunk) {
 					fetchedFrames[id] = 0;
 					fetchedPro[id] = false;
+					fetchedShowProBadge[id] = false;
 					failedUntilById.delete(id);
 				}
 				for (const item of response?.decorations ?? []) {
 					if (item?.user_id) {
 						fetchedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
 						fetchedPro[item.user_id] = Boolean(item.pro_plan);
+						fetchedShowProBadge[item.user_id] = item.show_pro_badge ?? false;
 					}
 				}
 			} catch {
@@ -281,9 +301,17 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	if (staleEpoch !== startEpoch) {
-		return { frames: {}, pro: {}, fetchedAt: Date.now(), generation: startGeneration, startEpoch, startMutationSeq };
+		return { frames: {}, pro: {}, showProBadge: {}, fetchedAt: Date.now(), generation: startGeneration, startEpoch, startMutationSeq };
 	}
-	return { frames: fetchedFrames, pro: fetchedPro, fetchedAt: Date.now(), generation: startGeneration, startEpoch, startMutationSeq };
+	return {
+		frames: fetchedFrames,
+		pro: fetchedPro,
+		showProBadge: fetchedShowProBadge,
+		fetchedAt: Date.now(),
+		generation: startGeneration,
+		startEpoch,
+		startMutationSeq
+	};
 });
 
 export const fetchUnknownUserDecorations = (rawIds: string[]) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
@@ -307,6 +335,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		clanId: string;
 		frames: Record<string, number>;
 		pro: Record<string, boolean>;
+		showProBadge: Record<string, boolean>;
 		absentZeroIds: string[];
 		fetchedAt: number;
 		generation: number;
@@ -325,6 +354,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		clanId,
 		frames: {},
 		pro: {},
+		showProBadge: {},
 		absentZeroIds: [],
 		fetchedAt: Date.now(),
 		generation: startGeneration,
@@ -372,10 +402,12 @@ export const fetchClanUserDecorations = createAsyncThunk<
 
 		const returnedFrames: Record<string, number> = {};
 		const returnedPro: Record<string, boolean> = {};
+		const returnedShowProBadge: Record<string, boolean> = {};
 		for (const item of response?.decorations ?? []) {
 			if (item?.user_id && item.user_id !== '0') {
 				returnedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
 				returnedPro[item.user_id] = Boolean(item.pro_plan);
+				returnedShowProBadge[item.user_id] = item.show_pro_badge ?? false;
 			}
 		}
 
@@ -409,6 +441,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 			clanId,
 			frames: returnedFrames,
 			pro: returnedPro,
+			showProBadge: returnedShowProBadge,
 			absentZeroIds,
 			fetchedAt: Date.now(),
 			generation: startGeneration,
@@ -427,22 +460,44 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	}
 });
 
+export type UpdateUserDecorationArg = number | { frame: number; showProBadge?: boolean };
+
 export const updateUserDecoration = createAsyncThunk<
-	{ userId: string; frame: number; fetchedAt: number; generation: number },
-	number,
+	{ userId: string; frame: number; showProBadge?: boolean; fetchedAt: number; generation: number },
+	UpdateUserDecorationArg,
 	ThunkConfigWithError
->('decorations/updateUserDecoration', async (frame, thunkAPI) => {
+>('decorations/updateUserDecoration', async (arg, thunkAPI) => {
+	const frame = typeof arg === 'number' ? arg : arg.frame;
+	const requestedShowProBadge = typeof arg === 'number' ? undefined : arg.showProBadge;
 	const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await mezon.client.updateUserDecoration(mezon.session, frame);
+		const response = await mezon.client.updateUserDecoration(mezon.session, frame, requestedShowProBadge);
 		if (!response?.user_id || response.user_id === '0') {
 			return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
 		}
 		const ownUserId = (thunkAPI.getState() as RootState).account?.userProfile?.user?.id || '';
 		const userId = response.user_id || ownUserId;
 		const savedFrame = typeof response.frame === 'number' ? response.frame : frame;
-		return { userId, frame: savedFrame, fetchedAt: Date.now(), generation: startGeneration };
+		if (requestedShowProBadge !== undefined && typeof response.show_pro_badge !== 'boolean') {
+			return thunkAPI.rejectWithValue(
+				{
+					code: 404,
+					appliedUserId: userId,
+					appliedFrame: savedFrame,
+					fetchedAt: Date.now(),
+					generation: startGeneration
+				},
+				{ error: { toast: false } }
+			);
+		}
+		return {
+			userId,
+			frame: savedFrame,
+			...(typeof response.show_pro_badge === 'boolean' ? { showProBadge: response.show_pro_badge } : {}),
+			fetchedAt: Date.now(),
+			generation: startGeneration
+		};
 	} catch (error) {
 		if (classifyDecorationSaveError(error) === 'failed') {
 			captureSentryError(error, 'decorations/updateUserDecoration');
@@ -463,22 +518,32 @@ export const decorationsSlice = createSlice({
 	initialState: initialDecorationsState,
 	reducers: {
 		receiveDecorationUpdated: {
-			reducer(state, action: PayloadAction<{ userId: string; frame: number; pro_plan: boolean; fetchedAt: number }>) {
-				const { userId, frame, pro_plan, fetchedAt } = action.payload;
+			reducer(state, action: PayloadAction<{ userId: string; frame: number; pro_plan: boolean; show_pro_badge?: boolean; fetchedAt: number }>) {
+				const { userId, frame, pro_plan, show_pro_badge, fetchedAt } = action.payload;
 				if (!userId || typeof frame !== 'number') {
 					return;
 				}
 				recordUserMutation(userId);
-				if (state.frames[userId] === frame && state.pro[userId] === pro_plan && !state.stale[userId]) {
+				if (!state.showProBadge) {
+					state.showProBadge = {};
+				}
+				const nextShowProBadge = show_pro_badge ?? state.showProBadge[userId] ?? false;
+				if (
+					state.frames[userId] === frame &&
+					state.pro[userId] === pro_plan &&
+					state.showProBadge[userId] === nextShowProBadge &&
+					!state.stale[userId]
+				) {
 					return;
 				}
 				state.frames[userId] = frame;
 				state.pro[userId] = pro_plan;
+				state.showProBadge[userId] = nextShowProBadge;
 				state.fetchedAt[userId] = fetchedAt;
 				delete state.stale[userId];
 				failedUntilById.delete(userId);
 			},
-			prepare(payload: { userId: string; frame: number; pro_plan: boolean }) {
+			prepare(payload: { userId: string; frame: number; pro_plan: boolean; show_pro_badge?: boolean }) {
 				return { payload: { ...payload, fetchedAt: Date.now() } };
 			}
 		},
@@ -499,6 +564,7 @@ export const decorationsSlice = createSlice({
 			resetTracking();
 			state.frames = {};
 			state.pro = {};
+			state.showProBadge = {};
 			state.fetchedAt = {};
 			state.stale = {};
 			state.generation += 1;
@@ -510,7 +576,10 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation || action.payload.startEpoch !== staleEpoch) {
 					return;
 				}
-				const { frames, pro, fetchedAt, startMutationSeq } = action.payload;
+				if (!state.showProBadge) {
+					state.showProBadge = {};
+				}
+				const { frames, pro, showProBadge, fetchedAt, startMutationSeq } = action.payload;
 				for (const [userId, frame] of Object.entries(frames)) {
 					if ((userMutationSeq.get(userId) ?? 0) > startMutationSeq) {
 						continue;
@@ -521,6 +590,10 @@ export const decorationsSlice = createSlice({
 					const nextPro = Boolean(pro[userId]);
 					if (state.pro[userId] !== nextPro) {
 						state.pro[userId] = nextPro;
+					}
+					const nextShowProBadge = showProBadge[userId] ?? false;
+					if (state.showProBadge[userId] !== nextShowProBadge) {
+						state.showProBadge[userId] = nextShowProBadge;
 					}
 					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
@@ -530,7 +603,10 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation || action.payload.startEpoch !== staleEpoch) {
 					return;
 				}
-				const { frames, pro, absentZeroIds, fetchedAt, startMutationSeq } = action.payload;
+				if (!state.showProBadge) {
+					state.showProBadge = {};
+				}
+				const { frames, pro, showProBadge, absentZeroIds, fetchedAt, startMutationSeq } = action.payload;
 				for (const [userId, frame] of Object.entries(frames)) {
 					if ((userMutationSeq.get(userId) ?? 0) > startMutationSeq) {
 						continue;
@@ -541,6 +617,10 @@ export const decorationsSlice = createSlice({
 					const nextPro = Boolean(pro[userId]);
 					if (state.pro[userId] !== nextPro) {
 						state.pro[userId] = nextPro;
+					}
+					const nextShowProBadge = showProBadge[userId] ?? false;
+					if (state.showProBadge[userId] !== nextShowProBadge) {
+						state.showProBadge[userId] = nextShowProBadge;
 					}
 					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
@@ -556,6 +636,9 @@ export const decorationsSlice = createSlice({
 					if (state.pro[userId] !== false) {
 						state.pro[userId] = false;
 					}
+					if (state.showProBadge[userId] !== false) {
+						state.showProBadge[userId] = false;
+					}
 					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
 					failedUntilById.delete(userId);
@@ -565,22 +648,51 @@ export const decorationsSlice = createSlice({
 				if (action.payload.generation !== state.generation) {
 					return;
 				}
-				const { userId, frame, fetchedAt } = action.payload;
+				const { userId, frame, showProBadge, fetchedAt } = action.payload;
 				if (!userId) {
 					return;
 				}
 				recordUserMutation(userId);
+				if (!state.showProBadge) {
+					state.showProBadge = {};
+				}
 				if (state.frames[userId] !== frame) {
 					state.frames[userId] = frame;
+				}
+				if (showProBadge !== undefined && state.showProBadge[userId] !== showProBadge) {
+					state.showProBadge[userId] = showProBadge;
 				}
 				state.fetchedAt[userId] = fetchedAt;
 				delete state.stale[userId];
 				failedUntilById.delete(userId);
 			})
+			.addCase(updateUserDecoration.rejected, (state, action) => {
+				const payload = action.payload as
+					| { appliedUserId?: string; appliedFrame?: number; fetchedAt?: number; generation?: number }
+					| null
+					| undefined;
+				if (!payload?.appliedUserId || typeof payload.appliedFrame !== 'number' || payload.generation !== state.generation) {
+					return;
+				}
+				recordUserMutation(payload.appliedUserId);
+				if (!state.showProBadge) {
+					state.showProBadge = {};
+				}
+				if (state.frames[payload.appliedUserId] !== payload.appliedFrame) {
+					state.frames[payload.appliedUserId] = payload.appliedFrame;
+				}
+				if (state.showProBadge[payload.appliedUserId] === undefined) {
+					state.showProBadge[payload.appliedUserId] = false;
+				}
+				state.fetchedAt[payload.appliedUserId] = payload.fetchedAt ?? Date.now();
+				delete state.stale[payload.appliedUserId];
+				failedUntilById.delete(payload.appliedUserId);
+			})
 			.addCase('auth/setLogout', (state) => {
 				resetTracking();
 				state.frames = {};
 				state.pro = {};
+				state.showProBadge = {};
 				state.fetchedAt = {};
 				state.stale = {};
 				state.generation += 1;
@@ -589,6 +701,7 @@ export const decorationsSlice = createSlice({
 				resetTracking();
 				state.frames = {};
 				state.pro = {};
+				state.showProBadge = {};
 				state.fetchedAt = {};
 				state.stale = {};
 				state.generation += 1;
@@ -611,6 +724,9 @@ export const selectUserDecorationFrame = (rootState: DecorationsRootState, userI
 
 export const selectUserDecorationPro = (rootState: DecorationsRootState, userId?: string): boolean | undefined =>
 	userId ? rootState[DECORATIONS_FEATURE_KEY]?.pro?.[userId] : undefined;
+
+export const selectUserDecorationShowProBadge = (rootState: DecorationsRootState, userId?: string): boolean | undefined =>
+	userId ? rootState[DECORATIONS_FEATURE_KEY]?.showProBadge?.[userId] : undefined;
 
 export const collectShownDecorationUserIds = (state: RootState): string[] => {
 	const ids = new Set<string>();

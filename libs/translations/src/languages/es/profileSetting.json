@@ -94,5 +94,14 @@
 			"birthday": "Cumpleaños",
 			"zodiac": "Zodiaco vietnamita"
 		}
+	},
+	"proBadge": {
+		"title": "Mostrar insignia Pro",
+		"description": "Muestra la insignia PRO junto a tu nombre y en tu perfil.",
+		"notPro": "La insignia PRO está disponible para usuarios de Mezon Pro.",
+		"saved": "Configuración de insignia Pro guardada.",
+		"saveFailed": "Error al guardar la configuración de la insignia Pro. Inténtalo de nuevo.",
+		"rateLimited": "Espera unos segundos antes de volver a cambiar la configuración de la insignia Pro.",
+		"unsupported": "La configuración de la insignia Pro no está disponible temporalmente. Inténtalo más tarde."
 	}
 }

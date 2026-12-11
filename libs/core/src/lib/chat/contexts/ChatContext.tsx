@@ -2134,7 +2134,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
 					frame: event.frame,
-					pro_plan: event.pro_plan
+					pro_plan: event.pro_plan,
+					show_pro_badge: event.show_pro_badge
 				})
 			);
 		},

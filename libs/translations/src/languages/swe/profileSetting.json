@@ -94,5 +94,14 @@
 			"birthday": "Födelsedag",
 			"zodiac": "Vietnamesisk zodiak"
 		}
+	},
+	"proBadge": {
+		"title": "Visa Pro-märke",
+		"description": "Visa PRO-märket bredvid ditt namn och på din profil.",
+		"notPro": "PRO-märket är tillgängligt för Mezon Pro-användare.",
+		"saved": "Inställning för Pro-märke sparad.",
+		"saveFailed": "Kunde inte spara inställningen för Pro-märke. Försök igen.",
+		"rateLimited": "Vänta några sekunder innan du ändrar inställningen för Pro-märke igen.",
+		"unsupported": "Inställningar för Pro-märke är tillfälligt otillgängliga. Försök igen senare."
 	}
 }

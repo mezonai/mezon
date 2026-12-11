@@ -11,6 +11,7 @@ import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCa
 import {
 	fetchClanUserDecorations,
 	selectUserDecorationPro,
+	selectUserDecorationShowProBadge,
 	type DECORATIONS_FEATURE_KEY,
 	type DecorationsState
 } from '../decorations/decorations.slice';
@@ -960,4 +961,10 @@ export const selectIsProUser = (state: ProUserRootState, userId?: string): boole
 		}
 	}
 	return selectProUserIdSet(state).has(userId);
+};
+
+export const selectShowsProBadge = (state: ProUserRootState, userId?: string): boolean => {
+	if (!userId) return false;
+	if (!selectIsProUser(state, userId)) return false;
+	return selectUserDecorationShowProBadge(state, userId) === true;
 };
