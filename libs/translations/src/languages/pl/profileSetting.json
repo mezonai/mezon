@@ -94,5 +94,14 @@
 			"birthday": "Urodziny",
 			"zodiac": "Wietnamski zodiak"
 		}
+	},
+	"proBadge": {
+		"title": "Pokaż odznakę Pro",
+		"description": "Wyświetlaj odznakę PRO obok swojego imienia i w profilu.",
+		"notPro": "Odznaka PRO jest dostępna dla użytkowników Mezon Pro.",
+		"saved": "Zapisano ustawienie odznaki Pro.",
+		"saveFailed": "Nie udało się zapisać ustawienia odznaki Pro. Spróbuj ponownie.",
+		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ustawienia odznaki Pro.",
+		"unsupported": "Ustawienia odznaki Pro są tymczasowo niedostępne. Spróbuj ponownie później."
 	}
 }

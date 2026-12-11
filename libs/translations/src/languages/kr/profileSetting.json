@@ -94,5 +94,14 @@
 			"birthday": "생일",
 			"zodiac": "베트남 12간지"
 		}
+	},
+	"proBadge": {
+		"title": "Pro 배지 표시",
+		"description": "이름 옆과 프로필에 PRO 배지를 표시합니다.",
+		"notPro": "PRO 배지는 Mezon Pro 사용자에게 제공됩니다.",
+		"saved": "Pro 배지 설정이 저장되었습니다.",
+		"saveFailed": "Pro 배지 설정을 저장하지 못했습니다. 다시 시도해 주세요.",
+		"rateLimited": "Pro 배지 설정을 다시 변경하기 전에 몇 초만 기다려 주세요.",
+		"unsupported": "Pro 배지 설정을 일시적으로 사용할 수 없습니다. 나중에 다시 시도해 주세요."
 	}
 }

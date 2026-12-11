@@ -94,5 +94,14 @@
 			"birthday": "Verjaardag",
 			"zodiac": "Vietnamese dierenriem"
 		}
+	},
+	"proBadge": {
+		"title": "Pro-badge weergeven",
+		"description": "Toon de PRO-badge naast je naam en op je profiel.",
+		"notPro": "De PRO-badge is beschikbaar voor Mezon Pro-gebruikers.",
+		"saved": "Instelling voor Pro-badge opgeslagen.",
+		"saveFailed": "Kan instelling voor Pro-badge niet opslaan. Probeer het opnieuw.",
+		"rateLimited": "Wacht een paar seconden voordat je de instelling voor de Pro-badge opnieuw wijzigt.",
+		"unsupported": "Instellingen voor Pro-badge zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
 	}
 }

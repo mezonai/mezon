@@ -1078,6 +1078,9 @@ export const DATA_E2E_IDENTIFIER = {
 					reset: '',
 					save_changes: ''
 				},
+				switch: {
+					show_pro_badge: ''
+				},
 				text: {
 					about_me_length: ''
 				},
