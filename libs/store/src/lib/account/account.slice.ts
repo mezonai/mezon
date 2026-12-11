@@ -154,6 +154,9 @@ export const isLinkConflictError = (error: unknown): boolean => {
 	return code === GRPC_ALREADY_EXISTS || code === HTTP_CONFLICT || status === HTTP_CONFLICT;
 };
 
+export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
+	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
+
 export const addPhoneNumber = createAsyncThunk<
 	ApiLinkAccountConfirmRequest,
 	{ data: ApiLinkAccountMezon; isMobile?: boolean },
@@ -177,7 +180,12 @@ export const addPhoneNumber = createAsyncThunk<
 				}
 				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
 			} else if (isLinkConflictError(error)) {
-				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS }, { error: { toast: false } });
+				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
+				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number;
+				return thunkAPI.rejectWithValue(
+					{ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !phoneNumber?.trim() },
+					{ error: { toast: false } }
+				);
 			} else {
 				return thunkAPI.rejectWithValue(error, {});
 			}
@@ -204,7 +212,9 @@ export const linkEmail = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: 
 				}
 				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
 			} else if (isLinkConflictError(error)) {
-				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS }, { error: { toast: false } });
+				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
+				const email = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.email;
+				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !email?.trim() }, { error: { toast: false } });
 			} else {
 				return thunkAPI.rejectWithValue(error, {});
 			}

@@ -1,12 +1,11 @@
 'use client';
 import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
-import { accountActions, authActions, isLinkConflictError, selectAllAccount, useAppDispatch } from '@mezon/store';
+import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail } from '@mezon/utils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { OtpConfirm } from '../OtpConfirm';
 
@@ -26,7 +25,6 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 	const submittingRef = useRef(false);
 	const formFieldsRef = useRef<HTMLFieldSetElement>(null);
 	const { acquireCaptchaToken, captchaOverlay } = useMezonCaptcha();
-	const hasEmail = Boolean(useSelector(selectAllAccount)?.email?.trim());
 
 	const translateEmailError = useCallback(
 		(errorCode: string) => {
@@ -107,14 +105,16 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 				if (error instanceof CaptchaFailedError) {
 					toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
 				} else if (isLinkConflictError(error)) {
-					toast.error(t(hasEmail ? 'emailSetting.updateEmail.failed' : 'emailSetting.updateEmail.alreadyLinkedToAnother'));
+					toast.error(
+						t(isLinkedToAnotherAccountError(error) ? 'emailSetting.updateEmail.alreadyLinkedToAnother' : 'emailSetting.updateEmail.failed')
+					);
 				}
 			} finally {
 				submittingRef.current = false;
 				setIsSubmitting(false);
 			}
 		},
-		[acquireCaptchaToken, count, dispatch, email, errors.email, hasEmail, isLoading, t]
+		[acquireCaptchaToken, count, dispatch, email, errors.email, isLoading, t]
 	);
 	const handleSetOTP = (e: string[]) => {
 		setOtp(e);
