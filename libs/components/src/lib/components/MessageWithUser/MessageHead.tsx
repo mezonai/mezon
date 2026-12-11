@@ -62,7 +62,7 @@ const BaseMessageHead = ({
 	return (
 		<>
 			<div
-				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer hover:underline' : ''}`}
+				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
 				onClick={onClick}
 				role={onClick ? 'button' : undefined}
 				style={{
