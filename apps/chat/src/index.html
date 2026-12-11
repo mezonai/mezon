@@ -14,13 +14,10 @@
 		<script>
 			(function () {
 				var meta = document.querySelector('meta[name="apple-itunes-app"]');
-				var path = location.pathname;
-				if (!meta) return;
-				if (/^\/(mezon|login|logout|desktop|developers?|embed|chat\/canvas-mobile|chat\/apps-mobile)(\/|$)/.test(path)) {
-					meta.parentNode.removeChild(meta);
-					return;
+				var path = location.pathname.replace(/^\/+|\/+$/g, '');
+				if (meta && /^chat\/clans\/\d+\/channels\/\d+$/.test(path)) {
+					meta.setAttribute('content', 'app-id=6502750046, app-argument=mezon.ai://' + path);
 				}
-				meta.setAttribute('content', 'app-id=6502750046, app-argument=mezon.ai://' + path.replace(/^\/+|\/+$/g, '') + location.search);
 			})();
 		</script>
 		<meta name="msapplication-config" content="%BASE_URL%assets/browserconfig.xml?v=20261112" />

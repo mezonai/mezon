@@ -26,7 +26,7 @@ const EXCLUDED_PATHS = [
 
 const IN_APP_BROWSER_UA = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Zalo|TikTok|musical_ly|Snapchat|Twitter for/i;
 const IOS_THIRD_PARTY_BROWSER_UA = /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//;
-const SMART_BANNER_EXCLUDED_PATH = /^\/(mezon|login|logout|desktop|developers?|embed|chat\/canvas-mobile|chat\/apps-mobile)(\/|$)/;
+const APP_CHANNEL_PATH = /^chat\/clans\/\d+\/channels\/\d+$/;
 
 export const IOS_APP_STORE_ID = '6502750046';
 
@@ -62,14 +62,15 @@ export const isMobileOpenAppExcludedPath = (pathname: string): boolean => EXCLUD
 export const shouldShowMobileOpenAppPrompt = (pathname: string, env: MobileBrowserEnv): boolean =>
 	env.isTopLevel && getMobileBrowserPlatform(env) !== null && !isEmbeddedWebView(env.userAgent) && !isMobileOpenAppExcludedPath(pathname);
 
-export const mobileAppPathFor = (pathname: string, search = ''): string => `${pathname.replace(/^\/+/, '').replace(/\/+$/, '')}${search}`;
+export const mobileAppPathFor = (pathname: string): string => {
+	const path = pathname.replace(/^\/+/, '').replace(/\/+$/, '');
+	return APP_CHANNEL_PATH.test(path) ? path : '';
+};
 
-export const smartBannerContentFor = (pathname: string, search = ''): string => {
+export const smartBannerContentFor = (pathname: string): string => {
 	const appId = `app-id=${IOS_APP_STORE_ID}`;
-	if (SMART_BANNER_EXCLUDED_PATH.test(pathname)) {
-		return appId;
-	}
-	return `${appId}, app-argument=${buildMobileAppLink(mobileAppPathFor(pathname, search), 'ios')}`;
+	const path = mobileAppPathFor(pathname);
+	return path ? `${appId}, app-argument=${buildMobileAppLink(path, 'ios')}` : appId;
 };
 
 const readBrowserEnv = (): MobileBrowserEnv => {
@@ -139,12 +140,12 @@ const OpenAppCta = ({ launchState, onOpen, downloadUrl, label, className, testId
 
 const MobileOpenAppGate = () => {
 	const { t } = useTranslation('common');
-	const { pathname, search } = useLocation();
+	const { pathname } = useLocation();
 	const env = useMemo(readBrowserEnv, []);
 	const platform = getMobileBrowserPlatform(env);
 	const eligible = shouldShowMobileOpenAppPrompt(pathname, env);
 	const [dismissed, setDismissed] = useState(readDismissed);
-	const link = eligible && platform ? buildMobileAppLink(mobileAppPathFor(pathname, search), platform) : null;
+	const link = eligible && platform ? buildMobileAppLink(mobileAppPathFor(pathname), platform) : null;
 	const { launchState, launch } = useMobileAppLaunch(link);
 	const downloadUrl = getMobileDownloadUrl(platform);
 	const showModal = eligible && !dismissed;
@@ -176,8 +177,8 @@ const MobileOpenAppGate = () => {
 
 	useEffect(() => {
 		if (platform !== 'ios' || typeof document === 'undefined') return;
-		document.querySelector('meta[name="apple-itunes-app"]')?.setAttribute('content', smartBannerContentFor(pathname, search));
-	}, [platform, pathname, search]);
+		document.querySelector('meta[name="apple-itunes-app"]')?.setAttribute('content', smartBannerContentFor(pathname));
+	}, [platform, pathname]);
 
 	if (!eligible) {
 		return null;

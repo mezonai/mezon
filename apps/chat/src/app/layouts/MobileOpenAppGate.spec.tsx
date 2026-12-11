@@ -122,7 +122,12 @@ describe('MobileOpenAppGate helpers', () => {
 	});
 
 	it('maps the current route to iOS scheme and Android intent deep links', () => {
-		expect(mobileAppPathFor('/chat/clans/1/channels/2/', '?x=1')).toBe('chat/clans/1/channels/2?x=1');
+		expect(mobileAppPathFor('/chat/clans/1/channels/2/')).toBe('chat/clans/1/channels/2');
+		expect(mobileAppPathFor('/chat/direct/friends')).toBe('');
+		expect(mobileAppPathFor('/chat/direct/message/3/3')).toBe('');
+		expect(mobileAppPathFor('/chat/clans/1/member-safety')).toBe('');
+		expect(buildMobileAppLink('', 'ios')).toBe('mezon.ai://');
+		expect(buildMobileAppLink('', 'android')).toBe('intent://#Intent;scheme=mezon.ai;package=com.mezon.mobile;end');
 		expect(buildMobileAppLink('/chat/direct/message/3/3', 'ios')).toBe('mezon.ai://chat/direct/message/3/3');
 		expect(buildMobileAppLink('/chat/direct/message/3/3', 'android')).toBe(
 			'intent://chat/direct/message/3/3#Intent;scheme=mezon.ai;package=com.mezon.mobile;end'
@@ -131,11 +136,12 @@ describe('MobileOpenAppGate helpers', () => {
 		expect(buildMobileAppLink('meeting/xyz', 'ios')).toBe('mezon.ai://meeting/xyz');
 	});
 
-	it('builds Smart App Banner content with the route as app-argument except on auth routes', () => {
+	it('builds Smart App Banner content with app-argument only for channel routes', () => {
 		expect(smartBannerContentFor('/chat/clans/1/channels/2')).toBe('app-id=6502750046, app-argument=mezon.ai://chat/clans/1/channels/2');
 		expect(smartBannerContentFor('/mezon')).toBe('app-id=6502750046');
 		expect(smartBannerContentFor('/login/callback')).toBe('app-id=6502750046');
 		expect(smartBannerContentFor('/chat/apps-mobile/1/2')).toBe('app-id=6502750046');
+		expect(smartBannerContentFor('/chat/direct/friends')).toBe('app-id=6502750046');
 	});
 });
 
@@ -294,7 +300,7 @@ describe('MobileOpenAppGate component', () => {
 		expect(bodyStyle.paddingTop).toContain('56px');
 
 		press(r, 'mobile-open-app-gate-cta');
-		expect(locationState.href).toBe('intent://chat/direct/message/3/3#Intent;scheme=mezon.ai;package=com.mezon.mobile;end');
+		expect(locationState.href).toBe('intent://#Intent;scheme=mezon.ai;package=com.mezon.mobile;end');
 
 		act(() => {
 			jest.advanceTimersByTime(MOBILE_LAUNCH_TIMEOUT_MS);
@@ -315,7 +321,7 @@ describe('MobileOpenAppGate component', () => {
 		const r = render();
 
 		press(r, 'mobile-open-app-modal-cta');
-		expect(locationState.href).toBe('mezon.ai://chat/direct/friends');
+		expect(locationState.href).toBe('mezon.ai://');
 
 		visibilityState = 'hidden';
 		act(() => {
