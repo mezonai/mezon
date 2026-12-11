@@ -61,7 +61,7 @@ const renderAvatarProfile = (frameProp?: number, isPro = true) =>
 	create(<AvatarProfile avatar="https://cdn/avt.png" username="alice" userToDisplay={null} userID={USER_ID} isPro={isPro} frame={frameProp} />);
 
 const getFrameImages = (rendered: RenderResult) =>
-	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('/assets/images/avatar-frames/'));
+	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
 
 describe('AvatarProfile frame rendering', () => {
 	beforeEach(() => {
@@ -90,14 +90,14 @@ describe('AvatarProfile frame rendering', () => {
 		const r = renderAvatarProfile();
 		const imgs = getFrameImages(r);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/mascot_2.webp');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.webp');
 		r.unmount();
 
 		mockStoreState = { decorations: { frames: {} } };
 		const unfetched = renderAvatarProfile();
 		const unfetchedImgs = getFrameImages(unfetched);
 		expect(unfetchedImgs).toHaveLength(1);
-		expect(unfetchedImgs[0].props.src).toBe('/assets/images/avatar-frames/mascot_2.webp');
+		expect(unfetchedImgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.webp');
 		unfetched.unmount();
 	});
 
@@ -106,7 +106,7 @@ describe('AvatarProfile frame rendering', () => {
 		const r = renderAvatarProfile();
 		const imgs = getFrameImages(r);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.webp');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.webp');
 		r.unmount();
 	});
 

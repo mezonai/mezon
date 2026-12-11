@@ -95,7 +95,7 @@ export function BootstrapGate({ children, persistor, fallback }: Props) {
 				const hasSessionId = !!persistedSession?.session_id?.trim();
 
 				if (!hasSessionId) {
-					dispatch(authActions.logOut({}));
+					dispatch(authActions.logOut({ skipServerRevoke: true }));
 					completed = true;
 					setReady(true);
 					return;
@@ -178,7 +178,7 @@ export function BootstrapGate({ children, persistor, fallback }: Props) {
 				if (signal.aborted) return;
 
 				if (!hasSessionId || shouldLogout) {
-					dispatch(authActions.logOut({}));
+					dispatch(authActions.logOut({ skipServerRevoke: true }));
 				}
 
 				if (networkFailed) {

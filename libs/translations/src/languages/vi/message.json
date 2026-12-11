@@ -45,6 +45,7 @@
 	"pasteImage": "Dán Ảnh",
 	"pasteOption": "Dán",
 	"pasteAsPlainTextOption": "Dán văn bản thuần túy",
+	"pasteUseShortcut": "Trình duyệt đã chặn dán từ menu này. Nhấn ⌘V (Ctrl+V) để dán.",
 	"toast": {
 		"copyText": "Đã sao chép văn bản tin nhắn",
 		"attachmentIsLoading": "Tệp đính kèm đang tải, vui lòng đợi một chút",

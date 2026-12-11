@@ -231,6 +231,7 @@
 		"editClanProfile": "클랜 프로필 수정",
 		"editMainProfile": "메인 프로필 수정",
 		"memberSince": "참여",
+		"conversationSince": "대화 시작일",
 		"note": "메모",
 		"addNotePlaceholder": "클릭하여 메모 추가"
 	},

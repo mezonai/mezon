@@ -9,7 +9,7 @@ type ElementNode = {
 
 type RenderResult = {
 	root: {
-		findAllByType: (type: 'button' | 'h4' | 'img') => ElementNode[];
+		findAllByType: (type: 'button' | 'h4' | 'img' | 'textarea') => ElementNode[];
 	};
 	unmount: () => void;
 };
@@ -20,6 +20,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 const mockDispatch = jest.fn(() => ({ unwrap: () => Promise.resolve() }));
+const mockUpdateUser = jest.fn(() => Promise.resolve(true));
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
 const mockUpdateUserDecoration = jest.fn((frame: number) => ({ type: 'decorations/updateUserDecoration', payload: frame }));
 
@@ -38,7 +39,7 @@ jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useAccount: () => ({ updateUser: jest.fn() }),
+		useAccount: () => ({ updateUser: mockUpdateUser }),
 		useAuth: () => ({
 			userProfile: {
 				user: {
@@ -177,8 +178,11 @@ const getTextContent = (node: unknown): string => {
 const getTileButtons = (rendered: RenderResult) =>
 	rendered.root.findAllByType('button').filter((button) => typeof button.props['aria-pressed'] === 'boolean');
 
+const getBarButtons = (rendered: RenderResult, action: 'reset' | 'save_changes') =>
+	rendered.root.findAllByType('button').filter((button) => button.props['data-e2e'] === `user_setting.profile.user_profile.button.${action}`);
+
 const getFrameImages = (rendered: RenderResult) =>
-	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('/assets/images/avatar-frames/'));
+	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
 
 describe('SettingRightUser Pro avatar frame picker', () => {
 	beforeEach(() => {
@@ -189,39 +193,52 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		mockDispatch.mockClear();
 		mockFetchUserDecorations.mockClear();
 		mockUpdateUserDecoration.mockClear();
+		mockUpdateUser.mockClear();
 	});
 
-	it('renders No frame + Automatic tiles first, followed by Basic, Tet, Christmas, Legendary, and Tech crew groups with 54 frame tiles', () => {
+	it('renders No frame + Automatic tiles first, followed by 9 groups in manifest order with 119 frame tiles', () => {
 		const r = renderPicker();
 
 		const headings = r.root.findAllByType('h4').map((heading) => getTextContent(heading));
 		expect(headings).toEqual([
-			'proAvatarFrame.groups.basic',
+			'proAvatarFrame.groups.cosmos',
 			'proAvatarFrame.groups.tet',
 			'proAvatarFrame.groups.xmas',
+			'proAvatarFrame.groups.avengers_doomsday',
+			'proAvatarFrame.groups.birthday',
+			'proAvatarFrame.groups.zodiac',
 			'proAvatarFrame.groups.legend',
+			'proAvatarFrame.groups.basic',
 			'proAvatarFrame.groups.it'
 		]);
 
 		const tileButtons = getTileButtons(r);
-		expect(tileButtons).toHaveLength(56);
+		expect(tileButtons).toHaveLength(121);
 		expect(getTextContent(tileButtons[0])).toContain('proAvatarFrame.noFrame');
 		expect(getTextContent(tileButtons[1])).toContain('proAvatarFrame.automatic');
 
 		const frameImgs = getFrameImages(r);
-		expect(frameImgs[0].props.src).toBe('/assets/images/avatar-frames/mascot_2.webp');
-		expect(frameImgs[1].props.src).toBe('/assets/images/avatar-frames/mascot_2.png');
-		expect(frameImgs[2].props.src).toBe('/assets/images/avatar-frames/edu_1.png');
-		expect(frameImgs[19].props.src).toBe('/assets/images/avatar-frames/food_2.png');
-		expect(frameImgs[20].props.src).toBe('/assets/images/avatar-frames/tet_1.png');
-		expect(frameImgs[35].props.src).toBe('/assets/images/avatar-frames/lx_4.png');
-		expect(frameImgs[36].props.src).toBe('/assets/images/avatar-frames/xmas_1.png');
-		expect(frameImgs[39].props.src).toBe('/assets/images/avatar-frames/xmas_4.png');
-		expect(frameImgs[40].props.src).toBe('/assets/images/avatar-frames/element_1.png');
-		expect(frameImgs[46].props.src).toBe('/assets/images/avatar-frames/fan_7.png');
-		expect(frameImgs[51].props.src).toBe('/assets/images/avatar-frames/bv_4.png');
-		expect(frameImgs[52].props.src).toBe('/assets/images/avatar-frames/it_hk.png');
-		expect(frameImgs[55].props.src).toBe('/assets/images/avatar-frames/it_ds.png');
+		expect(frameImgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.webp');
+		expect(frameImgs[1].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.png');
+		expect(frameImgs[2].props.src).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_twilight_amethyst.png');
+		expect(frameImgs[23].props.src).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_solar_flare.png');
+		expect(frameImgs[24].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet27_quat_do.png');
+		expect(frameImgs[31].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet_1.png');
+		expect(frameImgs[46].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/lx_4.png');
+		expect(frameImgs[47].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_polar_bear.png');
+		expect(frameImgs[58].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_4.png');
+		expect(frameImgs[59].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_ironman.png');
+		expect(frameImgs[66].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_mask.png');
+		expect(frameImgs[67].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_gift_ribbon.png');
+		expect(frameImgs[74].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_crown.png');
+		expect(frameImgs[75].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_ty.png');
+		expect(frameImgs[86].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_hoi.png');
+		expect(frameImgs[87].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/element_1.png');
+		expect(frameImgs[98].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/bv_4.png');
+		expect(frameImgs[99].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_1.png');
+		expect(frameImgs[116].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/food_2.png');
+		expect(frameImgs[117].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_hk.png');
+		expect(frameImgs[120].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_ds.png');
 
 		r.unmount();
 	});
@@ -240,7 +257,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		expect(tileButtons.slice(2).some((button) => button.props['aria-pressed'] === true)).toBe(false);
 
 		const previewImgs = getFrameImages(r);
-		expect(previewImgs[0].props.src).toBe('/assets/images/avatar-frames/mascot_2.webp');
+		expect(previewImgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.webp');
 
 		const saveButtons = r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges');
 		expect(saveButtons).toHaveLength(0);
@@ -257,13 +274,13 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		const r = renderPicker();
 
 		const tileButtons = getTileButtons(r);
-		const tet1Tile = tileButtons[20];
+		const tet1Tile = tileButtons[31];
 		act(() => {
 			tet1Tile.props.onClick?.();
 		});
 
-		expect(getTileButtons(r)[20].props['aria-pressed']).toBe(true);
-		expect(getFrameImages(r)[0].props.src).toBe('/assets/images/avatar-frames/tet_1.webp');
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(true);
+		expect(getFrameImages(r)[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet_1.webp');
 
 		const saveButtons = r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges');
 		expect(saveButtons).toHaveLength(1);
@@ -274,6 +291,114 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 
 		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
 		expect(mockDispatch).toHaveBeenCalled();
+
+		r.unmount();
+	});
+
+	it('shows the floating unsaved bar as soon as a frame is picked and Reset there restores the saved frame', () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'reset')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		r.unmount();
+	});
+
+	it('saves only the frame from the floating bar when only the frame changed', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUser).not.toHaveBeenCalled();
+
+		r.unmount();
+	});
+
+	it('saves and resets the profile and the frame together from one floating bar', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		const aboutMe = () => r.root.findAllByType('textarea')[0];
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+		expect(aboutMe().props.value).toBe('');
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+
+		r.unmount();
+	});
+
+	it('disables the floating bar while the frame is being saved', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		mockDispatch.mockImplementationOnce(() => ({ unwrap: () => new Promise<void>(() => undefined) }));
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'save_changes')[0].props.disabled).toBe(true);
+		expect(getBarButtons(r, 'reset')[0].props.disabled).toBe(true);
 
 		r.unmount();
 	});

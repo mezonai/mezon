@@ -76,16 +76,24 @@ const UserFrameAvatar = ({ size, avatar, username }: UserFrameAvatarProps) => {
 
 const USER_FRAME_GROUP_TITLE_KEYS: Record<
 	UserFrameGroupKey,
-	| 'proAvatarFrame.groups.basic'
+	| 'proAvatarFrame.groups.cosmos'
 	| 'proAvatarFrame.groups.tet'
 	| 'proAvatarFrame.groups.xmas'
+	| 'proAvatarFrame.groups.avengers_doomsday'
+	| 'proAvatarFrame.groups.birthday'
+	| 'proAvatarFrame.groups.zodiac'
 	| 'proAvatarFrame.groups.legend'
+	| 'proAvatarFrame.groups.basic'
 	| 'proAvatarFrame.groups.it'
 > = {
-	basic: 'proAvatarFrame.groups.basic',
+	cosmos: 'proAvatarFrame.groups.cosmos',
 	tet: 'proAvatarFrame.groups.tet',
 	xmas: 'proAvatarFrame.groups.xmas',
+	avengers_doomsday: 'proAvatarFrame.groups.avengers_doomsday',
+	birthday: 'proAvatarFrame.groups.birthday',
+	zodiac: 'proAvatarFrame.groups.zodiac',
 	legend: 'proAvatarFrame.groups.legend',
+	basic: 'proAvatarFrame.groups.basic',
 	it: 'proAvatarFrame.groups.it'
 };
 
@@ -348,6 +356,8 @@ const SettingRightUser = ({
 	}, [savedFrame]);
 
 	const hasFrameChanges = draftFrame !== savedFrame;
+	const hasProfileChanges =
+		flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar !== false || editAboutUser !== aboutMe);
 	const canSelectFallback = isPro || savedFrame > 0;
 	const isAutomaticSelected = showsAutomaticFrame(draftFrame);
 	const autoFrameId = useMemo(() => (currentUserId ? defaultAvatarFrameForUser(currentUserId) : undefined), [currentUserId]);
@@ -662,32 +672,11 @@ const SettingRightUser = ({
 							onSelect={handleSelectFrame}
 						/>
 					))}
-
-					{hasFrameChanges && (
-						<div className="mt-4 flex items-center justify-end gap-3">
-							<button
-								type="button"
-								disabled={isSavingFrame}
-								onClick={handleResetFrame}
-								className="rounded-[4px] px-3 py-1.5 hover:underline text-sm disabled:opacity-50"
-							>
-								{t('reset')}
-							</button>
-							<button
-								type="button"
-								disabled={isSavingFrame}
-								onClick={handleSaveFrame}
-								className="btn-primary btn-primary-hover rounded-lg px-3 py-1.5 text-nowrap text-sm disabled:opacity-50"
-							>
-								{t('saveChanges')}
-							</button>
-						</div>
-					)}
 				</div>
 				<div className="mt-8">
 					<div className="flex mt-[10px] gap-x-5">
 						<button
-							className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							className="bg-danger-readable bg-danger-readable-hover text-white font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
 						>
 							{tAccount('deleteAccount')}
@@ -695,19 +684,18 @@ const SettingRightUser = ({
 					</div>
 				</div>
 			</div>
-			{(urlImage !== avatar && flags) ||
-			(valueDisplayName !== currentDisplayName && flags) ||
-			(flagsRemoveAvartar !== false && flags) ||
-			(editAboutUser !== aboutMe && flags) ? (
+			{hasProfileChanges || hasFrameChanges ? (
 				<div className="flex flex-col sm:flex-row gap-2 border-theme-primary shadow-sm bg-modal-theme absolute max-w-[815px] w-[calc(100%-1rem)] sm:w-full left-2 sm:left-1/2 sm:translate-x-[-50%] bottom-4 min-w-0 sm:min-w-96 h-fit p-3 rounded-lg transform z-10">
 					<div className="flex-1 flex items-center min-w-0">
 						<p className="text-theme-message text-sm sm:text-base">{t('unsavedChangesWarning')}</p>
 					</div>
 					<div className="flex flex-row justify-end gap-3 shrink-0">
 						<button
-							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base"
+							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50"
+							disabled={isSavingFrame}
 							onClick={() => {
-								handleClose();
+								if (hasProfileChanges) handleClose();
+								if (hasFrameChanges) handleResetFrame();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.reset`)}
 						>
@@ -715,9 +703,11 @@ const SettingRightUser = ({
 						</button>
 
 						<button
-							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base"
+							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50"
+							disabled={isSavingFrame}
 							onClick={() => {
-								handleUpdateUser();
+								if (hasProfileChanges) handleUpdateUser();
+								if (hasFrameChanges) handleSaveFrame();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.save_changes`)}
 						>

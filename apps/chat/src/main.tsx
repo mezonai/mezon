@@ -11,10 +11,6 @@ import './styles.scss';
 
 showSelfXssWarning();
 
-if (process.env.NX_ENABLE_SENTRY === 'true') {
-	// import('./instrument/instrument');
-}
-
 ThemeManager.initializeTheme();
 applyIconMotion();
 

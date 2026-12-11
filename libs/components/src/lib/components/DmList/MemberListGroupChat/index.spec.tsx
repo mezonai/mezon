@@ -157,7 +157,7 @@ jest.mock('../../MemberProfile/IconStatus', () => ({
 const PEER_ID = '1775731111020111872';
 
 const getFrameImages = (rendered: RenderResult) =>
-	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('/assets/images/avatar-frames/'));
+	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
 
 describe('MemberListGroupChat user decoration resolution', () => {
 	beforeEach(() => {
@@ -236,7 +236,7 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		const r = create(<MemberListGroupChat directMessageId="dm-group-1" />);
 		const imgs = getFrameImages(r);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.png');
 		r.unmount();
 	});
 
@@ -262,7 +262,7 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		);
 		const imgs = getFrameImages(storeReadRender);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.png');
 		storeReadRender.unmount();
 
 		const hiddenPropRender = create(
@@ -309,7 +309,7 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		const r = create(<MemberListGroupChat directMessageId="dm-group-1" />);
 		const imgs = getFrameImages(r);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.png');
 		r.unmount();
 	});
 
@@ -337,7 +337,7 @@ describe('MemberListGroupChat user decoration resolution', () => {
 		);
 		const imgs = getFrameImages(rendered);
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/tech_1.png');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/tech_1.png');
 		rendered.unmount();
 	});
 });
