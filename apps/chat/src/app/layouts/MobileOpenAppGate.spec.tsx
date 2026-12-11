@@ -41,6 +41,10 @@ jest.mock('react-i18next', () => ({
 jest.mock('react-router-dom', () => ({
 	useLocation: () => mockLocation
 }));
+jest.mock('react-dom', () => ({
+	...jest.requireActual<Record<string, unknown>>('react-dom'),
+	createPortal: (node: unknown) => node
+}));
 
 const IPHONE_SAFARI =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1';
@@ -151,7 +155,13 @@ describe('MobileOpenAppGate component', () => {
 	let docListeners: Record<string, Array<() => void>>;
 	let visibilityState: 'visible' | 'hidden';
 	let locationState: { href: string };
-	let bodyStyle: { paddingTop: string };
+	let rootElement: {
+		style: Record<string, string>;
+		attrs: Map<string, string>;
+		getAttribute: (name: string) => string | null;
+		setAttribute: (name: string, value: string) => void;
+		removeAttribute: (name: string) => void;
+	};
 	let smartBannerMeta: { content: string; setAttribute: (name: string, value: string) => void };
 	let renderer: TestRenderer | null;
 
@@ -200,7 +210,20 @@ describe('MobileOpenAppGate component', () => {
 		docListeners = {};
 		visibilityState = 'visible';
 		locationState = { href: 'https://mezon.ai/chat/direct/friends' };
-		bodyStyle = { paddingTop: '' };
+		rootElement = {
+			style: {},
+			attrs: new Map(),
+			getAttribute(name: string) {
+				return this.attrs.get(name) ?? null;
+			},
+			setAttribute(name: string, value: string) {
+				this.attrs.set(name, value);
+			},
+			removeAttribute(name: string) {
+				this.attrs.delete(name);
+				if (name === 'style') this.style = {};
+			}
+		};
 		smartBannerMeta = {
 			content: 'app-id=6502750046',
 			setAttribute(name: string, value: string) {
@@ -218,7 +241,8 @@ describe('MobileOpenAppGate component', () => {
 		});
 		Object.defineProperty(globalThis, 'document', {
 			value: {
-				body: { style: bodyStyle },
+				body: {},
+				getElementById: (id: string) => (id === 'root' ? rootElement : null),
 				get visibilityState() {
 					return visibilityState;
 				},
@@ -275,7 +299,7 @@ describe('MobileOpenAppGate component', () => {
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-modal' })).toHaveLength(0);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-gate' })).toHaveLength(1);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-banner' })).toHaveLength(0);
-		expect(bodyStyle.paddingTop).toBe('');
+		expect(rootElement.style.position).toBeUndefined();
 	});
 
 	it('closes the modal with Escape', () => {
@@ -297,7 +321,8 @@ describe('MobileOpenAppGate component', () => {
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-modal' })).toHaveLength(0);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-banner' })).toHaveLength(1);
 		expect(r.root.findAllByProps({ 'data-testid': 'mobile-open-app-gate' })).toHaveLength(1);
-		expect(bodyStyle.paddingTop).toContain('56px');
+		expect(rootElement.style).toMatchObject({ position: 'fixed', overflow: 'clip', transform: 'translateZ(0)' });
+		expect(rootElement.style.top).toContain('56px');
 
 		press(r, 'mobile-open-app-gate-cta');
 		expect(locationState.href).toBe('intent://#Intent;scheme=mezon.ai;package=com.mezon.mobile;end');
@@ -313,7 +338,7 @@ describe('MobileOpenAppGate component', () => {
 
 		act(() => renderer?.unmount());
 		renderer = null;
-		expect(bodyStyle.paddingTop).toBe('');
+		expect(rootElement.style).toEqual({});
 	});
 
 	it('keeps the open CTA when the page is hidden because the app launched', () => {

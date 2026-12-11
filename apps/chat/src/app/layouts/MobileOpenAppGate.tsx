@@ -1,6 +1,7 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import type { MobileAppLaunchState, MobileAppPlatform } from './OpenInMobileAppPrompt';
@@ -8,6 +9,7 @@ import { buildMobileAppLink, getMobileDownloadUrl, useMobileAppLaunch } from './
 
 export const MOBILE_OPEN_APP_DISMISSED_KEY = 'mezon_mobile_open_app_modal_dismissed';
 export const MOBILE_OPEN_APP_BANNER_HEIGHT_PX = 56;
+const MOBILE_OPEN_APP_BANNER_OFFSET = `calc(${MOBILE_OPEN_APP_BANNER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`;
 
 const EXCLUDED_PATHS = [
 	/^\/mezon(\/|$)/,
@@ -168,10 +170,24 @@ const MobileOpenAppGate = () => {
 
 	useEffect(() => {
 		if (!showBanner || typeof document === 'undefined') return;
-		const previous = document.body.style.paddingTop;
-		document.body.style.paddingTop = `calc(${MOBILE_OPEN_APP_BANNER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`;
+		const root = document.getElementById('root');
+		if (!root) return;
+		const previous = root.getAttribute('style');
+		Object.assign(root.style, {
+			position: 'fixed',
+			top: MOBILE_OPEN_APP_BANNER_OFFSET,
+			right: '0',
+			bottom: '0',
+			left: '0',
+			overflow: 'clip',
+			transform: 'translateZ(0)'
+		});
 		return () => {
-			document.body.style.paddingTop = previous;
+			if (previous === null) {
+				root.removeAttribute('style');
+			} else {
+				root.setAttribute('style', previous);
+			}
 		};
 	}, [showBanner]);
 
@@ -226,14 +242,14 @@ const MobileOpenAppGate = () => {
 		);
 	}
 
-	return (
+	const overlays = (
 		<>
 			{showBanner && (
 				<div
 					data-testid="mobile-open-app-banner"
 					className="fixed inset-x-0 top-0 z-[100000000] flex items-center gap-3 border-b border-theme-primary bg-theme-setting-primary text-theme-primary px-3 shadow-md"
 					style={{
-						height: `calc(${MOBILE_OPEN_APP_BANNER_HEIGHT_PX}px + env(safe-area-inset-top, 0px))`,
+						height: MOBILE_OPEN_APP_BANNER_OFFSET,
 						paddingTop: 'env(safe-area-inset-top, 0px)'
 					}}
 				>
@@ -278,6 +294,8 @@ const MobileOpenAppGate = () => {
 			)}
 		</>
 	);
+
+	return typeof document === 'undefined' ? overlays : createPortal(overlays, document.body);
 };
 
 export default MobileOpenAppGate;
