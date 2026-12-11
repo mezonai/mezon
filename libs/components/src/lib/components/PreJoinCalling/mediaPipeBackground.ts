@@ -107,75 +107,46 @@ interface SelfieSegmentationModel {
 }
 
 type WindowWithMediaPipe = Window & {
-	Camera?: unknown;
 	SelfieSegmentation?: new (config: { locateFile: (file: string) => string }) => SelfieSegmentationModel;
 };
 
-export const MEDIAPIPE_CAMERA_UTILS_URL = 'https://cdn.komu.vn/npm/mediapipe/camera_utils/camera_utils.js?v=0.3.1675466862';
 export const MEDIAPIPE_SELFIE_SEGMENTATION_URL = 'https://cdn.komu.vn/npm/mediapipe/selfie_segmentation/selfie_segmentation.js?v=0.1.1675465747';
-export const MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js';
 export const MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL =
 	'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/selfie_segmentation.js';
-export const MEDIAPIPE_CAMERA_UTILS_INTEGRITY = 'sha384-q1KhAZhJcJXr3zfC3Tz07pBqQSabwFIZhXlmlUAB8s0zk4ETWERkIKGBCFQ5Jc3e';
 export const MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY = 'sha384-J/3LshwuX+2viPOY3En4QiZvdvlffDhZYH5MsMuLGdwcoGcYSA7EV1jXFsys0gIb';
 export const MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747';
 
-const MEDIAPIPE_SCRIPTS = [
-	{
-		src: MEDIAPIPE_CAMERA_UTILS_URL,
-		fallback: MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL,
-		integrity: MEDIAPIPE_CAMERA_UTILS_INTEGRITY,
-		isReady: () => Boolean((window as WindowWithMediaPipe).Camera)
-	},
-	{
-		src: MEDIAPIPE_SELFIE_SEGMENTATION_URL,
-		fallback: MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL,
-		integrity: MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY,
-		isReady: () => Boolean((window as WindowWithMediaPipe).SelfieSegmentation)
-	}
-];
-
 let scriptLoadingPromise: Promise<void> | null = null;
 
-function loadMediaPipeScript(src: string, integrity: string, isReady: () => boolean): Promise<void> {
+function loadSelfieSegmentationScript(src: string): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
-		if (existing && (existing.dataset.loaded === 'true' || isReady())) {
-			resolve();
-			return;
-		}
-		const script = existing ?? document.createElement('script');
+		const script = document.createElement('script');
 		const cleanup = () => {
 			clearTimeout(timeout);
 			script.removeEventListener('load', onLoad);
 			script.removeEventListener('error', onError);
-			window.removeEventListener('load', onWindowLoad);
-		};
-		const onLoad = () => {
-			cleanup();
-			script.dataset.loaded = 'true';
-			resolve();
 		};
 		const onError = () => {
 			cleanup();
 			script.remove();
 			reject(new Error(`Failed to load MediaPipe script: ${src}`));
 		};
-		const onWindowLoad = () => (isReady() ? onLoad() : onError());
+		const onLoad = () => {
+			if (!(window as WindowWithMediaPipe).SelfieSegmentation) {
+				onError();
+				return;
+			}
+			cleanup();
+			resolve();
+		};
 		const timeout = setTimeout(onError, 15000);
 		script.addEventListener('load', onLoad, { once: true });
 		script.addEventListener('error', onError, { once: true });
-		if (existing) {
-			// Static tags may already have fired their load/error event.
-			if (document.readyState === 'complete') onError();
-			else window.addEventListener('load', onWindowLoad, { once: true });
-		} else {
-			script.async = true;
-			script.integrity = integrity;
-			script.crossOrigin = 'anonymous';
-			script.src = src;
-			document.head.appendChild(script);
-		}
+		script.async = true;
+		script.integrity = MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY;
+		script.crossOrigin = 'anonymous';
+		script.src = src;
+		document.head.appendChild(script);
 	});
 }
 
@@ -184,18 +155,12 @@ export function loadMediaPipeScripts(): Promise<void> {
 	if ((window as WindowWithMediaPipe).SelfieSegmentation) return Promise.resolve();
 	if (scriptLoadingPromise) return scriptLoadingPromise;
 
-	scriptLoadingPromise = (async () => {
-		for (const { src, fallback, integrity, isReady } of MEDIAPIPE_SCRIPTS) {
-			await loadMediaPipeScript(src, integrity, isReady).catch(() => loadMediaPipeScript(fallback, integrity, isReady));
-		}
-		if (!(window as WindowWithMediaPipe).SelfieSegmentation) {
-			throw new Error('MediaPipe SelfieSegmentation is not available on window');
-		}
-	})().catch((error) => {
-		// A failed CDN request must not prevent the user from trying again.
-		scriptLoadingPromise = null;
-		throw error;
-	});
+	scriptLoadingPromise = loadSelfieSegmentationScript(MEDIAPIPE_SELFIE_SEGMENTATION_URL)
+		.catch(() => loadSelfieSegmentationScript(MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL))
+		.catch((error) => {
+			scriptLoadingPromise = null;
+			throw error;
+		});
 
 	return scriptLoadingPromise;
 }

@@ -4,8 +4,6 @@ import { resolve } from 'path';
 import {
 	BACKGROUND_FRAME_INTERVAL_MS,
 	FOREGROUND_FRAME_INTERVAL_MS,
-	MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL,
-	MEDIAPIPE_CAMERA_UTILS_URL,
 	MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL,
 	MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL,
 	MEDIAPIPE_SELFIE_SEGMENTATION_URL,
@@ -407,13 +405,10 @@ describe('MediaPipe scripts in apps/chat/src/index.html', () => {
 		expect(html).not.toMatch(/<script\s[^>]*mediapipe/);
 	});
 
-	it('pins each jsdelivr fallback URL and the assets URL to the same version as its primary ?v= parameter', () => {
-		const cameraVersion = new URL(MEDIAPIPE_CAMERA_UTILS_URL).searchParams.get('v');
+	it('pins the segmentation fallback and assets to the version of the primary script', () => {
 		const segmentationVersion = new URL(MEDIAPIPE_SELFIE_SEGMENTATION_URL).searchParams.get('v');
 
-		expect(cameraVersion).toBeTruthy();
 		expect(segmentationVersion).toBeTruthy();
-		expect(MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL).toContain(`/@mediapipe/camera_utils@${cameraVersion}/`);
 		expect(MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL).toContain(`/@mediapipe/selfie_segmentation@${segmentationVersion}/`);
 		expect(MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL).toMatch(new RegExp(`/@mediapipe/selfie_segmentation@${segmentationVersion}$`));
 	});
