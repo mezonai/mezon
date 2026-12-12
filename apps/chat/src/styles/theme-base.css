@@ -552,7 +552,8 @@ html[data-mz-radius] button.btn-primary,
 html[data-mz-radius] .bg-button-primary,
 html[data-mz-radius] .bg-button-secondary,
 html[data-mz-radius] .channel-link,
-html[data-mz-radius] [data-e2e='chat.direct_message.chat_list'],
+html[data-mz-radius] .dm-list-item,
+html[data-mz-radius] .dm-nav-item,
 html[data-mz-radius] .bg-input-theme,
 html[data-mz-radius] .bg-theme-input {
 	border-radius: var(--mz-radius-row, 8px);
@@ -578,11 +579,11 @@ html[data-mz-density='airy'] .channel-link {
 	min-height: var(--mz-row-h, 36px);
 }
 
-html[data-mz-density='compact'] [data-e2e='chat.direct_message.chat_list'] {
+html[data-mz-density='compact'] .dm-list-item {
 	height: 36px;
 }
 
-html[data-mz-density='airy'] [data-e2e='chat.direct_message.chat_list'] {
+html[data-mz-density='airy'] .dm-list-item {
 	height: 48px;
 }
 

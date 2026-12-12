@@ -178,10 +178,26 @@ export function BootstrapGate({ children, persistor, fallback }: Props) {
 		return <NetworkErrorScreen />;
 	}
 
-	return <>{ready ? children : fallback !== undefined ? fallback : <ConnectingScreen retryCount={retryCount} />}</>;
+	if (ready) {
+		return <>{children}</>;
+	}
+
+	if (fallback !== undefined) {
+		return (
+			<>
+				{fallback}
+				{retryCount > 0 && retryCount <= MAX_RETRIES_NETWORK && (
+					<div className="fixed inset-x-0 bottom-[max(24px,calc(50%-96px))] z-[10000] flex justify-center px-4 pointer-events-none">
+						<RetryStatusBanner retryCount={retryCount} />
+					</div>
+				)}
+			</>
+		);
+	}
+	return <ConnectingScreen retryCount={retryCount} />;
 }
 
-const ConnectingScreen = ({ retryCount }: { retryCount: number }) => {
+const useRetryCountdown = (retryCount: number): number => {
 	const retryDelay = Math.round(2 ** retryCount);
 	const [remainingTime, setRemainingTime] = useState(0);
 
@@ -204,8 +220,33 @@ const ConnectingScreen = ({ retryCount }: { retryCount: number }) => {
 		}, 1000);
 
 		return () => clearInterval(interval);
-	}, [retryCount]);
+	}, [retryCount, retryDelay]);
 
+	return remainingTime;
+};
+
+const RetryStatusBanner = ({ retryCount }: { retryCount: number }) => {
+	const remainingTime = useRetryCountdown(retryCount);
+	if (retryCount <= 0 || retryCount > MAX_RETRIES_NETWORK) {
+		return null;
+	}
+
+	return (
+		<p
+			role="status"
+			aria-live="polite"
+			className="flex items-center gap-2 rounded-xl border border-black/10 bg-black/[0.04] px-4 py-3 text-sm text-neutral-700 backdrop-blur-md dark:border-white/10 dark:bg-white/5 dark:text-gray-300"
+		>
+			<span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+			<span>
+				Connection lost — retrying attempt <span className="font-semibold text-neutral-950 dark:text-white">{retryCount}</span> in{' '}
+				<span className="font-mono text-indigo-600 dark:text-blue-400">{remainingTime}s</span>
+			</span>
+		</p>
+	);
+};
+
+const ConnectingScreen = ({ retryCount }: { retryCount: number }) => {
 	return (
 		<div className="fixed z-[10000] bg-black w-screen text-theme-primary h-screen flex items-center justify-center">
 			<div className="flex min-h-[160px] flex-col items-center justify-center">
@@ -213,14 +254,10 @@ const ConnectingScreen = ({ retryCount }: { retryCount: number }) => {
 
 				<h3 className="text-lg font-semibold text-center">Establishing a connection...</h3>
 
-				{retryCount > 0 && retryCount < MAX_RETRIES_NETWORK && (
-					<p className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-300 backdrop-blur-md">
-						<span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-						<span>
-							Connection lost — retrying attempt <span className="font-semibold text-white">{retryCount}</span> in{' '}
-							<span className="font-mono text-blue-400">{remainingTime}s</span>
-						</span>
-					</p>
+				{retryCount > 0 && retryCount <= MAX_RETRIES_NETWORK && (
+					<div className="mt-4">
+						<RetryStatusBanner retryCount={retryCount} />
+					</div>
 				)}
 			</div>
 		</div>

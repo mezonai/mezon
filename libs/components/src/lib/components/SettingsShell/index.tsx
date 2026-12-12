@@ -89,12 +89,16 @@ export const SettingsShell = ({
 							menuIsOpen
 								? 'flex fixed left-0 top-14 bottom-0 z-50 bg-theme-setting-nav shadow-xl sbm:static sbm:shadow-none sbm:bg-theme-setting-primary'
 								: 'hidden sbm:flex'
-						} ${railWidthClass} shrink-0 flex-col h-full border-r-theme-primary overflow-y-auto thread-scroll py-5 px-3`}
+						} ${railWidthClass} shrink-0 flex-col sbm:h-full border-r-theme-primary overflow-y-auto thread-scroll py-5 px-3`}
 					>
 						{sidebar}
 					</aside>
 					<main className="flex-1 min-w-0 h-full overflow-y-auto hide-scrollbar">
-						<div className={`w-full ${wideContent ? 'max-w-none' : 'max-w-[860px]'} px-4 sbm:px-8 py-6 sbm:py-7 pb-24`}>{children}</div>
+						<div
+							className={`w-full ${wideContent ? 'max-w-none' : 'max-w-[860px]'} min-h-full flex flex-col px-4 sbm:px-8 py-6 sbm:py-7 pb-24`}
+						>
+							{children}
+						</div>
 					</main>
 				</div>
 			</div>

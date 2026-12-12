@@ -206,7 +206,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 					/>
 				}
 			>
-				<div className="relative text-theme-primary">
+				<div className="relative flex-1 min-h-[max(420px,calc(100vh-180px))] text-theme-primary">
 					{!hasCustomHeader && currentSetting?.name && (
 						<h2 className="text-xl font-semibold tracking-tight mb-5 text-theme-primary-active">{currentSetting.name}</h2>
 					)}

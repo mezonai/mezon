@@ -26,7 +26,7 @@ const AboutMe = ({ aboutMe, createTime, isConversation, userId }: AboutMeProps) 
 	const showClanRoles = !isConversation && isRealClanId(currentClanId) && Boolean(userId);
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto thread-scroll rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
+		<div className="grow shrink-0 rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
 			<p className="pb-2 border-b border-[var(--border-primary)] text-sm">{t('userProfile.aboutMe')}</p>
 			{aboutMe && (
 				<p className="mt-4 text-sm break-words whitespace-pre-wrap" data-e2e={generateE2eId('full_profile.about_me')}>

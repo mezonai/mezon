@@ -118,12 +118,7 @@ export function App() {
 	return (
 		<LoadingContext.Provider value={loadingContextValue}>
 			{showLoading && <LoadingFallbackWrapper />}
-			<MezonStoreProvider
-				store={store}
-				loading={null}
-				persistor={persistor}
-				bootstrapFallback={showLoading ? null : <LoadingFallbackWrapper />}
-			>
+			<MezonStoreProvider store={store} loading={null} persistor={persistor} bootstrapFallback={<LoadingFallbackWrapper />}>
 				<LanguageSyncProvider />
 				<PopupManagerProvider>
 					<PermissionProvider>

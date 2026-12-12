@@ -1,10 +1,11 @@
 import { useGifsStickersEmoji } from '@mezon/core';
-import type { E2eKeyType } from '@mezon/utils';
-import { ILongPressType } from '@mezon/utils';
+import type { E2eKeyType, ILongPressType } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
-import React, { useRef, useState } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import GifStickerEmojiButtons from '../../GifsStickerEmojiButtons';
 import { useEmojiPopupModal } from '../EmojiPopupModal';
+
+const DEFAULT_LONG_PRESS: ILongPressType = {} as ILongPressType;
 
 export interface EmojiActionToolbarE2E {
 	gif: E2eKeyType;
@@ -28,7 +29,7 @@ interface ChatBoxToolbarWrapperProps {
 const ChatBoxToolbarWrapper: React.FC<ChatBoxToolbarWrapperProps> = ({
 	isShowEmojiPicker = false,
 	hasPermissionEdit = true,
-	voiceLongPress = {} as ILongPressType,
+	voiceLongPress = DEFAULT_LONG_PRESS,
 	isRecording = false,
 	mode = ChannelStreamMode.STREAM_MODE_CHANNEL,
 	isTopic = false,
@@ -69,4 +70,4 @@ const ChatBoxToolbarWrapper: React.FC<ChatBoxToolbarWrapperProps> = ({
 	);
 };
 
-export default ChatBoxToolbarWrapper;
+export default memo(ChatBoxToolbarWrapper);

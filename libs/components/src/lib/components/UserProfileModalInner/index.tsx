@@ -231,8 +231,8 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					</div>
 				</div>
 
-				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
-					<div className="w-full min-w-0">
+				<div className="flex-1 min-h-0 overflow-y-auto thread-scroll pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
+					<div className="w-full min-w-0 shrink-0">
 						<div className="flex items-center gap-1.5 min-w-0">
 							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
 							{showProBadge && <ProfileBadges isPro palette={proPalette} />}

@@ -121,7 +121,7 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 		<div
 			onContextMenu={handleContextMenu}
 			ref={ref}
-			className={`flex items-center group/itemListDm relative cursor-pointer bg-item-hover h-[42px] px-2.5 rounded-lg w-full transition-colors ${
+			className={`dm-list-item flex items-center group/itemListDm relative cursor-pointer bg-item-hover h-[42px] px-2.5 rounded-lg w-full transition-colors ${
 				isActive
 					? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))]'
 					: 'text-theme-primary'

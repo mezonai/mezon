@@ -125,7 +125,7 @@ const FriendsButton = memo(({ navigateToFriend }: { navigateToFriend: boolean })
 	return (
 		<button
 			type="button"
-			className={`group/mzi py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center transition-colors ${isFriendsActive ? 'text-theme-secondary bg-button-secondary [background:var(--bg-button-secondary)]' : 'text-theme-primary bg-item-hover'}`}
+			className={`dm-nav-item group/mzi py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center transition-colors ${isFriendsActive ? 'text-theme-secondary bg-button-secondary [background:var(--bg-button-secondary)]' : 'text-theme-primary bg-item-hover'}`}
 			onClick={handleOpenFriendList}
 		>
 			<MezonIcon

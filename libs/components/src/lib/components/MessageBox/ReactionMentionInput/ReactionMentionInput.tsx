@@ -102,6 +102,8 @@ interface SlashCommand extends MentionData {
 	action_msg?: string;
 }
 
+const EMPTY_LONG_PRESS: ILongPressType = {} as ILongPressType;
+
 // This needs to be a function that accepts t function to be dynamic
 const createSlashCommands = (t: (key: string) => string): SlashCommand[] => [
 	{
@@ -1167,6 +1169,9 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	const isOverFileLimit = draftContent.length > fileCharLimit && countMessageChars(draftContent) > fileCharLimit;
 	const isTopicOverLimit = isCreatingTopic && draftContent.length > messageCharLimit && countMessageChars(draftContent) > messageCharLimit;
 	const keepTextOnSend = Boolean(isCreatingThread || isOverFileLimit || isTopicOverLimit);
+	const handleSendClick = useCallback(() => {
+		editorRef.current?.submit();
+	}, []);
 
 	return (
 		<div
@@ -1350,14 +1355,14 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			<ChatBoxToolbarWrapper
 				isShowEmojiPicker={isShowEmojiPicker}
 				hasPermissionEdit={props.hasPermissionEdit || true}
-				voiceLongPress={props.voiceLongPress || ({} as ILongPressType)}
+				voiceLongPress={props.voiceLongPress || EMPTY_LONG_PRESS}
 				isRecording={!!props.isRecording}
 				mode={props.mode || ChannelStreamMode.STREAM_MODE_CHANNEL}
 				isTopic={props.isTopic || false}
 				isThreadbox={props.isThreadbox || false}
 				onEmojiSelect={insertEmojiDirectly}
 				canSend={Boolean(draftContent.trim() || attachmentData.length > 0)}
-				onSendClick={() => editorRef.current?.submit()}
+				onSendClick={handleSendClick}
 			/>
 		</div>
 	);
