@@ -117,12 +117,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 			try {
 				const sent = await sendMessage(content, mentions, safeAttachments, references, false, false, false, 0);
 
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: currentInputChannelId,
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(currentInputChannelId));
 
 				setIsFetchMessageDone(true);
 				return sent;

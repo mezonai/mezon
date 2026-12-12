@@ -1,4 +1,4 @@
-import { appActions, initStore, MezonStoreProvider, selectCurrentLanguage } from '@mezon/store';
+import { initStore, MezonStoreProvider } from '@mezon/store';
 import i18n from '@mezon/translations';
 import { getMezonConfig, MezonContextProvider, useMezon } from '@mezon/transport';
 
@@ -7,10 +7,10 @@ import { PermissionProvider } from '@mezon/core';
 import { getDeveloperPortalRedirect } from '@mezon/utils';
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
 import 'react-contexify/ReactContexify.css';
-import { I18nextProvider, useTranslation } from 'react-i18next';
-import { useDispatch, useSelector } from 'react-redux';
+import { I18nextProvider } from 'react-i18next';
 import 'react-toastify/dist/ReactToastify.css';
 
+import { LanguageSyncProvider } from './LanguageSyncProvider';
 import { preloadedState } from './mock/state';
 import { Routes } from './routes';
 
@@ -67,27 +67,6 @@ export const LoadingContext = createContext<{
 });
 
 export const useLoading = () => useContext(LoadingContext);
-
-const LanguageSyncProvider = () => {
-	const currentLanguage = useSelector(selectCurrentLanguage);
-	const { i18n } = useTranslation();
-	const dispatch = useDispatch();
-
-	useEffect(() => {
-		const detectedLang = i18n.language;
-		if (detectedLang && (detectedLang === 'vi' || detectedLang === 'en') && detectedLang !== currentLanguage) {
-			dispatch(appActions.setLanguage(detectedLang));
-		}
-	}, []);
-
-	useEffect(() => {
-		if (currentLanguage && i18n.language !== currentLanguage) {
-			i18n.changeLanguage(currentLanguage);
-		}
-	}, [currentLanguage]);
-
-	return null;
-};
 
 const AppInitializer = () => {
 	return null;

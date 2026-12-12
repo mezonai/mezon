@@ -57,11 +57,16 @@ export function useVideoSource(
 		let hls: Hls | undefined;
 		let blobUrl: string | undefined;
 		let endProbe: ReturnType<typeof setTimeout> | undefined;
+		let restorePosition: (() => void) | undefined;
 		const probe = new AbortController();
 		const probePlaylist = ingest ? probeHlsIndexPlaylist : probeHlsMasterPlaylist;
 		const getPlaylistUrl = ingest ? getHlsIndexPlaylistUrl : getHlsMasterPlaylistUrl;
 
 		const detach = () => {
+			if (restorePosition) {
+				video.removeEventListener('loadedmetadata', restorePosition);
+				restorePosition = undefined;
+			}
 			hls?.destroy();
 			hls = undefined;
 			if (blobUrl) {
@@ -118,9 +123,15 @@ export function useVideoSource(
 			}
 			const position = video.currentTime;
 			const resume = !video.paused;
+			restorePosition = () => {
+				if (restorePosition) video.removeEventListener('loadedmetadata', restorePosition);
+				restorePosition = undefined;
+				if (disposed) return;
+				video.currentTime = Number.isFinite(video.duration) ? Math.min(position, video.duration) : position;
+				if (resume) void video.play().catch(() => undefined);
+			};
+			video.addEventListener('loadedmetadata', restorePosition);
 			video.src = ended;
-			video.currentTime = position;
-			if (resume) void video.play().catch(() => undefined);
 		};
 
 		const fail = () => {

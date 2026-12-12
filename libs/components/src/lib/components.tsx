@@ -9,6 +9,7 @@ export { default as ChatWelcome } from './components/ChatWelcome';
 export * from './components/ChatWelcome/OnBoardWelcome';
 export { default as ClanHeader } from './components/ClanHeader';
 export { default as ClanTopStrip } from './components/ClanTopStrip';
+export { default as ContactLinkReminderBar } from './components/ContactLinkReminder';
 export { default as ModalCreateClan } from './components/CreateClanModal';
 export { default as DeleteClanModal } from './components/DeleteClanModal';
 export { default as DirectMessageList } from './components/DmList';
@@ -37,6 +38,7 @@ export { default as TooManyUpload } from './components/DragAndDrop/TooManyUpload
 export { default as FileUploadByDnD } from './components/DragAndDrop/UploadFileByDnd';
 export { default as FirstJoinPopup } from './components/FirstJoinPopup';
 export { default as ForwardMessageModal } from './components/ForwardMessage';
+export { default as KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 export { default as CanvasHashtag } from './components/MarkdownFormatText/CanvasHashtag';
 export { default as ChannelHashtag } from './components/MarkdownFormatText/HashTag';
 export { default as MentionUser } from './components/MarkdownFormatText/MentionUser';

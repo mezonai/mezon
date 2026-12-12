@@ -841,7 +841,7 @@ const MessageLineComponent = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5 top-1'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5'}`}
 			>
 				{quickReaction}
 			</span>

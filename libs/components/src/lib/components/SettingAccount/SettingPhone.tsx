@@ -1,8 +1,9 @@
-import { accountActions, useAppDispatch } from '@mezon/store';
+import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
+import { accountActions, isLinkConflictError, isLinkedToAnotherAccountError, useAppDispatch } from '@mezon/store';
 import { Button, FormError, Input, Menu, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { ECountryCode, parsePhoneVN, validatePhoneNumber, type LoadingStatus } from '@mezon/utils';
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { OtpConfirm } from '../OtpConfirm';
@@ -28,6 +29,9 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 
 	const dispatch = useAppDispatch();
 	const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
+	const { acquireCaptchaToken, captchaOverlay } = useMezonCaptcha();
+	const [isSendingOtp, setIsSendingOtp] = useState(false);
+	const sendingOtpRef = useRef(false);
 
 	const handleSubmit = useCallback((event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -112,22 +116,50 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 		}
 
 		if (!count) {
-			setOtp(Array(6).fill(''));
-			const response = await dispatch(
-				accountActions.addPhoneNumber({
-					data: { phone_number: parsePhoneVN(phone) }
-				})
-			).unwrap();
-			if (response?.req_id) {
-				setErrors({});
-				setCount(60);
-				setOpenConfirm(true);
-				setValidateOTP(response.req_id);
+			if (sendingOtpRef.current) return;
+			sendingOtpRef.current = true;
+			setIsSendingOtp(true);
+			try {
+				setOtp(Array(6).fill(''));
+				let captchaToken: string | null = null;
+				try {
+					captchaToken = await acquireCaptchaToken('link_sms');
+				} catch (error) {
+					if (error instanceof CaptchaFailedError) {
+						toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
+					}
+					return;
+				}
+				let response;
+				try {
+					response = await dispatch(
+						accountActions.addPhoneNumber({
+							data: {
+								phone_number: parsePhoneVN(phone),
+								...(captchaToken ? { vars: { captcha_token: captchaToken } } : {})
+							}
+						})
+					).unwrap();
+				} catch (error) {
+					if (isLinkConflictError(error)) {
+						toast.error(t(isLinkedToAnotherAccountError(error) ? 'setPhoneModal.alreadyLinkedToAnother' : 'setPhoneModal.updatePhoneFail'));
+					}
+					return;
+				}
+				if (response?.req_id) {
+					setErrors({});
+					setCount(60);
+					setOpenConfirm(true);
+					setValidateOTP(response.req_id);
+				}
+			} finally {
+				sendingOtpRef.current = false;
+				setIsSendingOtp(false);
 			}
 			return;
 		}
 	};
-	const disabled = count > 0 || !!errors.phone || isLoading === 'loading' || !phone;
+	const disabled = count > 0 || !!errors.phone || isLoading === 'loading' || !phone || isSendingOtp;
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
 			<div className="w-[90%] md:w-full max-w-md bg-theme-setting-primary border-theme-primary rounded-lg shadow-lg relative text-theme-primary-active">
@@ -231,6 +263,7 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 					</div>
 				</form>
 			</div>
+			{captchaOverlay}
 		</div>
 	);
 };

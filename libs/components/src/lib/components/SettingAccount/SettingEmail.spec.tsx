@@ -19,7 +19,15 @@ const mockDispatch = jest.fn((action: Action) => {
 const mockToastError = jest.fn();
 const mockToastSuccess = jest.fn();
 
-jest.mock('@mezon/core', () => ({ useAuth: () => ({ userProfile: { email: mockProfileEmail } }) }), { virtual: true });
+jest.mock(
+	'@mezon/core',
+	() => ({
+		useAuth: () => ({ userProfile: { email: mockProfileEmail } }),
+		useMezonCaptcha: () => ({ acquireCaptchaToken: () => Promise.resolve(null), captchaOverlay: null }),
+		CaptchaFailedError: class CaptchaFailedError extends Error {}
+	}),
+	{ virtual: true }
+);
 jest.mock('react-redux', () => ({ useSelector: () => 'idle' }));
 jest.mock('../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
 jest.mock('../ProfileBadges', () => ({ ProNameBadge: () => null, UserAvatarFrame: () => null }));
@@ -30,6 +38,8 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		useAppDispatch: () => mockDispatch,
+		isLinkConflictError: () => false,
+		isLinkedToAnotherAccountError: () => false,
 		accountActions: {
 			linkEmail: (payload: unknown) => ({ type: 'account/linkEmail', payload }),
 			confirmLinkMezonOTP: (payload: unknown) => ({ type: 'account/confirmLinkMezonOTP', payload }),
@@ -293,6 +303,7 @@ describe('SetEmail OTP linking', () => {
 		expect(sendButton.disabled).toBe(true);
 		fireEvent.click(sendButton);
 		fireEvent.submit(form);
+		await act(async () => {});
 		expect(mockRequestOtp).toHaveBeenCalledTimes(1);
 		await act(async () => {
 			request.resolve({ req_id: 'request-1' });

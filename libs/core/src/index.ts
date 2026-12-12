@@ -4,6 +4,7 @@ export * from './lib/app/hooks/useMessages';
 export * from './lib/app/hooks/useMezonNavigateEvent';
 export * from './lib/auth/hooks/useAuth';
 export * from './lib/auth/hooks/useMemberStatus';
+export * from './lib/captcha/useMezonCaptcha';
 export * from './lib/chat/contexts/ChatContext';
 export * from './lib/chat/contexts/ColorRoleContext';
 export * from './lib/chat/contexts/EmojiSuggestionContext';

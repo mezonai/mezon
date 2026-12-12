@@ -7,7 +7,7 @@ import { SettingsNavGroupLabel, SettingsNavItem } from '../../SettingsShell';
 
 const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName: string) => void; initSetting: string }) => {
 	const [selectedButton, setSelectedButton] = useState<string | null>(initSetting);
-	const { t } = useTranslation(['setting']);
+	const { t } = useTranslation(['setting', 'common']);
 	const [openModal, setOpenModal] = useState<boolean>(false);
 
 	const selectTab = (tab: string) => {
@@ -94,6 +94,11 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				label={t('setting:appSettings.voice')}
 				active={selectedButton === EUserSettings.VOICE}
 				onClick={() => selectTab(EUserSettings.VOICE)}
+			/>
+			<SettingsNavItem
+				label={t('common:shortcuts.title')}
+				active={false}
+				onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts-modal'))}
 			/>
 
 			<div className="mt-auto pt-4">

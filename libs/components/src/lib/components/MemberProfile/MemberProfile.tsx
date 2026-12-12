@@ -149,7 +149,7 @@ export function ClanUserName({
 			<ProNameBadge isPro={showProBadge} />
 
 			{isOwner && (
-				<button className="w-[14px] text-center h-[14px] pt-[4px]" data-e2e={generateE2eId('icon.owner')}>
+				<button className="flex items-center justify-center w-4 h-4" data-e2e={generateE2eId('icon.owner')}>
 					<MezonIcon icon={MzIcons16.mzOwner} className="text-[var(--mz-idle,#F0B132)]" />
 				</button>
 			)}

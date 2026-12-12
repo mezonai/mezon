@@ -218,12 +218,7 @@ const ThreadBox = () => {
 					} catch (error) {
 						console.error('Failed to send message to new thread', error);
 					}
-					dispatch(
-						referencesActions.setAtachmentAfterUpload({
-							channelId: currentInputChannelId,
-							files: []
-						})
-					);
+					dispatch(referencesActions.clearAttachmentDraftAfterSend(currentInputChannelId));
 					dispatch(composeActions.clearComposeInput({ channelId: `${currentChannelId}true` }));
 					setNameValueThread('');
 				} else {

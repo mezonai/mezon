@@ -35,6 +35,7 @@ describe('i18next v4 pluralization and compatibility', () => {
 		};
 
 		for (const lng of supportedLanguages) {
+			expect(i18n.hasResourceBundle(lng, 'common')).toBe(true);
 			scan(i18n.getResourceBundle(lng, 'common'), `${lng}.common`);
 			scan(i18n.getResourceBundle(lng, 'invitation'), `${lng}.invitation`);
 			scan(i18n.getResourceBundle(lng, 'linkMessageInvite'), `${lng}.linkMessageInvite`);
