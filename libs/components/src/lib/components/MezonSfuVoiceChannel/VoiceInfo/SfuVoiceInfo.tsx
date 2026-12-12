@@ -90,17 +90,17 @@ const SfuVoiceInfo = React.memo(() => {
 	}, [currentVoiceInfo]);
 	return (
 		<div
-			className={`flex flex-col gap-2 rounded-t-lg border-b-2 border-theme-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group`}
+			className="flex flex-col gap-2 rounded-t-lg border-b-2 border-color-primary px-4 py-2 bg-item-hover shadow-sm transition bg-theme-chat text-theme-primary w-full group"
 			data-e2e={generateE2eId('modal.voice_management')}
 		>
 			<div className="flex justify-between items-center">
 				<div className="flex flex-col max-w-[200px]">
 					<div className="flex items-center gap-1">
-						<MezonIcon icon={MzIcons16.mzWifi} className="text-[green]" />
-						<span className="text-green-600 font-medium text-base">{t(showCamera ? 'videoConnected' : 'voiceConnected')}</span>
+						<MezonIcon icon={MzIcons16.mzWifi} className="text-[var(--mz-online)]" />
+						<span className="text-theme-primary-active font-medium text-base">{t(showCamera ? 'videoConnected' : 'voiceConnected')}</span>
 					</div>
 					<button className="w-fit" onClick={redirectToVoice}>
-						<div className="hover:underline font-medium text-xs text-theme-primary">
+						<div className="hover:underline font-medium text-xs text-theme-muted">
 							{voiceAddress.length > 30 ? `${voiceAddress.substring(0, 30)}...` : voiceAddress}
 						</div>
 					</button>
@@ -114,7 +114,11 @@ const SfuVoiceInfo = React.memo(() => {
 				{isAudience && (
 					<ButtonControlVoice
 						active={pushToTalkActive}
-						overlay={<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">Push to talk</span>}
+						overlay={
+							<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
+								Push to talk
+							</span>
+						}
 						onPointerDown={(event) => {
 							const btnControl = document.getElementById('btn-meet-push-to-talk');
 							if (btnControl) {
@@ -134,20 +138,14 @@ const SfuVoiceInfo = React.memo(() => {
 				{!isAudience && (
 					<ButtonControlVoice
 						overlay={
-							<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">
+							<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
 								{microphoneWarning
 									? t('mediaPermission.needed.microphone')
 									: t(showMicrophone ? 'turnOffMicrophone' : 'turnOnMicrophone')}
 							</span>
 						}
 						onClick={handleToggleOpenMicro}
-						icon={
-							showMicrophone ? (
-								<MezonIcon icon={MzIcons20.mzMic} className="text-white" />
-							) : (
-								<MezonIcon icon={MzIcons20.mzMicOff} className="text-white" />
-							)
-						}
+						icon={showMicrophone ? <MezonIcon icon={MzIcons20.mzMic} /> : <MezonIcon icon={MzIcons20.mzMicOff} />}
 						showWarning={microphoneWarning}
 					/>
 				)}
@@ -155,18 +153,12 @@ const SfuVoiceInfo = React.memo(() => {
 				{!isAudience && (
 					<ButtonControlVoice
 						overlay={
-							<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">
+							<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
 								{t(cameraWarning ? 'mediaPermission.needed.camera' : showCamera ? 'turnOffCamera' : 'turnOnCamera')}
 							</span>
 						}
 						onClick={handleToggleShareCamera}
-						icon={
-							showCamera ? (
-								<MezonIcon icon={MzIcons20.mzVideo} className="text-white" />
-							) : (
-								<MezonIcon icon={MzIcons20.mzVideoOff} className="text-white" />
-							)
-						}
+						icon={showCamera ? <MezonIcon icon={MzIcons20.mzVideo} /> : <MezonIcon icon={MzIcons20.mzVideoOff} />}
 						showWarning={cameraWarning}
 					/>
 				)}
@@ -176,21 +168,21 @@ const SfuVoiceInfo = React.memo(() => {
 						active={showScreen}
 						activeVariant="blue"
 						overlay={
-							<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">{t(showScreen ? 'stopScreenShare' : 'shareYourScreen')}</span>
+							<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
+								{t(showScreen ? 'stopScreenShare' : 'shareYourScreen')}
+							</span>
 						}
 						onClick={handleToggleShareScreen}
-						icon={
-							showScreen ? (
-								<MezonIcon icon={MzIcons20.mzScreenShareOff} className="text-white" />
-							) : (
-								<MezonIcon icon={MzIcons20.mzScreenShare} className="text-white" />
-							)
-						}
+						icon={showScreen ? <MezonIcon icon={MzIcons20.mzScreenShareOff} /> : <MezonIcon icon={MzIcons20.mzScreenShare} />}
 					/>
 				)}
 				<ButtonControlVoice
 					danger={true}
-					overlay={<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">{t('disconnect')}</span>}
+					overlay={
+						<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
+							{t('disconnect')}
+						</span>
+					}
 					onClick={leaveVoice}
 					icon={<MezonIcon icon={MzIcons20.mzCallEnd} data-e2e={generateE2eId('icon.end_call')} />}
 				/>
@@ -241,14 +233,14 @@ const ButtonControlVoice = memo(
 					destroyTooltipOnHide
 				>
 					<button
-						className={`flex h-9 w-full justify-center items-center ${
+						className={`flex h-9 w-full justify-center items-center transition-colors ${
 							danger
-								? 'bg-[#da373c]'
+								? 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110'
 								: active
 									? activeVariant === 'blue'
-										? 'bg-[#3B82F6] hover:bg-[#2563EB]'
-										: 'bg-green-600'
-									: 'bg-buttonSecondary hover:bg-buttonSecondaryHover'
+										? 'btn-primary btn-primary-hover'
+										: 'bg-[var(--mz-online)] text-[var(--mz-chat)] hover:brightness-110'
+									: 'bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active'
 						} p-[6px] rounded-md`}
 						disabled={disabled}
 						onClick={onClick}
@@ -262,8 +254,8 @@ const ButtonControlVoice = memo(
 					</button>
 				</Tooltip>
 				{showWarning && (
-					<div className="absolute -top-1 -right-1 w-4 h-4 bg-yellow-500 rounded-full flex items-center justify-center z-10 pointer-events-none">
-						<span className="text-black text-[10px] font-bold">!</span>
+					<div className="absolute -top-1 -right-1 w-4 h-4 bg-[var(--mz-idle)] rounded-full flex items-center justify-center z-10 pointer-events-none">
+						<span className="text-[var(--mz-chat)] text-[10px] font-bold">!</span>
 					</div>
 				)}
 			</div>
@@ -284,7 +276,9 @@ const ButtonNoiseControl = memo(() => {
 		<Tooltip
 			placement="top"
 			overlay={
-				<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">{preparing ? 'Applying noise suppression…' : 'Noise Suppression'}</span>
+				<span className="bg-tooltip-channelapp text-tooltip-app border border-theme-primary px-2 py-1 text-xs rounded-md">
+					{preparing ? 'Applying noise suppression…' : 'Noise Suppression'}
+				</span>
 			}
 			overlayInnerStyle={TOOLTIP_OVERLAY_STYLE}
 			overlayClassName="whitespace-nowrap z-50 !p-0 !pt-5"
@@ -297,11 +291,11 @@ const ButtonNoiseControl = memo(() => {
 				}
 				aria-busy={preparing}
 				aria-pressed={noiseSuppressionEnabled && noiseSuppressionReady}
-				className="flex items-center rounded-sm bg-bgSecondary bg-item-theme-hover text-theme-primary gap-2 p-[2px] text-sm bg-transparent bg-item-theme-hover"
+				className="flex items-center rounded-sm bg-item-hover text-theme-primary gap-2 p-[2px] text-sm transition-colors"
 			>
 				<MezonIcon
 					icon={noiseSuppressionEnabled ? MzIcons16.mzNoiseSuppression : MzIcons16.mzNoiseSuppressionOff}
-					className={`${noiseSuppressionEnabled && noiseSuppressionReady ? 'text-[var(--mz-icon-selected)]' : 'text-red-500'}`}
+					className={`${noiseSuppressionEnabled && noiseSuppressionReady ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-danger)]'}`}
 				/>
 			</button>
 		</Tooltip>

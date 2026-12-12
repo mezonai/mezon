@@ -1,6 +1,7 @@
 import { selectCloseMenu, selectCurrentClanIsOnboarding } from '@mezon/store';
 import { generateE2eId } from '@mezon/utils';
 import { useSelector } from 'react-redux';
+import { SettingsNavItem } from '../../SettingsShell';
 import type { ItemObjProps } from '../ItemObj';
 
 type SettingItemProps = {
@@ -22,44 +23,27 @@ const SettingItem = ({ name, active = false, onClick, handleMenu, setting }: Set
 		}
 	};
 
-	const baseClasses =
-		'relative w-full py-2 px-[10px] mb-1 text-[16px] font-medium rounded text-left transition-colors flex items-center justify-between gap-2 bg-item-hover';
-	const activeClasses = active ? 'bg-item-theme text-theme-primary-active' : '';
+	const onboardingTrailing =
+		setting?.id === 'on-boarding' ? (
+			<span
+				className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider shrink-0 ${
+					currentClanIsOnboarding ? 'text-[var(--mz-online,#16a34a)]' : 'text-theme-muted'
+				}`}
+				data-e2e={generateE2eId('clan_page.settings.sidebar.onboarding_status')}
+			>
+				<span className={`w-1.5 h-1.5 rounded-full ${currentClanIsOnboarding ? 'bg-[var(--mz-online,#16a34a)]' : 'bg-[var(--mz-icon)]'}`} />
+				{currentClanIsOnboarding ? 'ON' : 'OFF'}
+			</span>
+		) : undefined;
 
 	return (
-		<button className={`${baseClasses} ${activeClasses}`} onClick={handleItemClick} data-e2e={generateE2eId('clan_page.settings.sidebar.item')}>
-			<span className="truncate flex-1">{name}</span>
-
-			{setting?.id === 'on-boarding' && (
-				<div
-					className={`
-                        flex items-center gap-1.5 px-1 py-1 
-                        transition-all duration-500 ease-out
-                        select-none shrink-0
-                        ${currentClanIsOnboarding ? 'text-emerald-400 ' : 'text-theme-primary'} 
-                    `}
-				>
-					<div className="relative flex items-center justify-center">
-						<div
-							className={`
-                            w-1.5 h-1.5 rounded-full transition-colors duration-500
-                            ${currentClanIsOnboarding ? 'bg-emerald-400' : 'bg-red-500'}
-                        `}
-						/>
-						{currentClanIsOnboarding && (
-							<div className="absolute inset-0 w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping opacity-75" />
-						)}
-					</div>
-
-					<span
-						className="text-[12px] font-black tracking-[0.1em] uppercase leading-none mt-[0.5px]"
-						data-e2e={generateE2eId('clan_page.settings.sidebar.onboarding_status')}
-					>
-						{currentClanIsOnboarding ? 'ON' : 'OFF'}
-					</span>
-				</div>
-			)}
-		</button>
+		<SettingsNavItem
+			label={name}
+			active={active}
+			onClick={handleItemClick}
+			trailing={onboardingTrailing}
+			e2eId={generateE2eId('clan_page.settings.sidebar.item')}
+		/>
 	);
 };
 

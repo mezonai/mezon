@@ -61,6 +61,8 @@ const SidebarLogoItem = () => {
 	return (
 		<div className="relative h-[40px]">
 			<button
+				type="button"
+				className="block h-[40px] w-[40px] p-0 leading-none"
 				onClick={() => {
 					setModeResponsive(ModeResponsive.MODE_DM);
 					navigate(!currentDmId ? '/chat/direct/friends' : `/chat/direct/message/${currentDmId}/${currentDmIType}`);
@@ -80,9 +82,13 @@ const SidebarLogoItem = () => {
 			</button>
 			{combinedBadge > 0 ? (
 				<div
-					className={`flex items-center text-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-2px] right-[-2px]  ${
+					className={`flex items-center text-center justify-center text-[12px] font-bold rounded-full border-2 border-[var(--mz-rail,var(--bg-primary))] absolute bottom-[-2px] right-[-2px] ${
 						combinedBadge >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 					}`}
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
 				>
 					{combinedBadge >= 100 ? '99+' : combinedBadge}
 				</div>

@@ -64,7 +64,7 @@ const DirectUnreadComponent = ({ directMessage, shouldAnimateOut = false, onMemb
 
 	const badgeClassName = useMemo(
 		() =>
-			`z-10 flex items-center text-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] ${
+			`z-10 flex items-center text-center justify-center text-[12px] font-bold rounded-full border-2 border-[var(--mz-rail,var(--bg-primary))] absolute bottom-[-1px] right-[-2px] ${
 				(directMessage?.count_mess_unread || 0) >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 			}`,
 		[directMessage?.count_mess_unread]
@@ -83,7 +83,11 @@ const DirectUnreadComponent = ({ directMessage, shouldAnimateOut = false, onMemb
 				<UserAvatarFrame userId={dmPeerUserId}>
 					<AvatarImage draggable="false" {...avatarProps} />
 				</UserAvatarFrame>
-				{badgeContent && <div className={badgeClassName}>{badgeContent}</div>}
+				{badgeContent && (
+					<div className={badgeClassName} style={{ background: 'var(--mz-danger, #fa6863)', color: 'var(--mz-on-danger, #ffffff)' }}>
+						{badgeContent}
+					</div>
+				)}
 			</div>
 		</NavLink>
 	);

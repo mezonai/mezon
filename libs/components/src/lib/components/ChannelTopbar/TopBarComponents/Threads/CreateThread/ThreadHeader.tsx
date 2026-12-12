@@ -61,7 +61,7 @@ const ThreadHeader = ({ threadCurrentChannel }: ThreadHeaderProps) => {
 	}, [handleCloseModal]);
 
 	return (
-		<div className="flex flex-row items-center justify-between px-4 h-[48px] min-h-[50px] border-b-theme-primary  z-10 bg-theme-chat">
+		<div className="flex flex-row items-center justify-between px-4 h-[50px] shrink-0 border-b-theme-primary z-10 bg-theme-chat">
 			<div className="flex flex-row items-center gap-2 pointer-events-none">
 				{isPrivateThread ? (
 					<MezonIcon icon={MzIcons20.mzThreadPrivate} className="text-[var(--mz-icon)]" />
@@ -73,6 +73,8 @@ const ThreadHeader = ({ threadCurrentChannel }: ThreadHeaderProps) => {
 				</span>
 			</div>
 			<button
+				type="button"
+				aria-label={t('close', { defaultValue: 'Close' })}
 				onClick={handleCloseModal}
 				className="relative right-0 text-theme-primary-hover group/mzi"
 				data-e2e={generateE2eId('discussion.header.button.close')}

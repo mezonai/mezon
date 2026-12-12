@@ -13,7 +13,9 @@ function FailLoginModal() {
 				<div className="">
 					<div className="p-4 relative w-[400px]">
 						<div className="flex flex-col items-center gap-y-3 ">
-							<MezonIcon icon={MzIcons48.mzLock} className="w-[120px] h-[90px] text-[#5865f2]" />
+							<div className="flex items-center justify-center w-16 h-16 rounded-full bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_16%,transparent)]">
+								<MezonIcon icon={MzIcons48.mzLock} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
+							</div>
 							<h3 className="font-bold text-2xl text-theme-primary-active">Oops! Login Failed</h3>
 						</div>
 					</div>

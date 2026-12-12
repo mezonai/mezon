@@ -29,6 +29,7 @@ import { ButtonCopy } from '../../../components';
 import BenefitModal, { type BenefitPlanId, type CouponValidationResult } from '../../BenefitModal';
 import { getCouponFailureKey } from '../../BenefitModal/couponError';
 import ItemModal from '../../ClanHeader/ItemModal';
+import { ProMarkSvg } from '../../ProfileBadges';
 import TransactionHistory from '../../TransactionHistory';
 import ItemStatus from './ItemStatus';
 import ItemStatusUpdate from './ItemStatusUpdate';
@@ -152,11 +153,11 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 	const statusIcon = (status: string): ReactNode => {
 		switch (status) {
 			case EUserStatus.ONLINE:
-				return <MezonIcon icon={MzIcons16.mzStatusOnline} className="text-[#16A34A]" />;
+				return <MezonIcon icon={MzIcons16.mzStatusOnline} className="text-[var(--mz-online,#16A34A)]" />;
 			case EUserStatus.IDLE:
-				return <MezonIcon icon={MzIcons16.mzMoon} className="text-[#F0B232] -rotate-90" />;
+				return <MezonIcon icon={MzIcons16.mzStatusIdle} className="text-[var(--mz-idle,#F0B232)]" />;
 			case EUserStatus.DO_NOT_DISTURB:
-				return <MezonIcon icon={MzIcons16.mzMinusCircle} className="text-[#F23F43]" />;
+				return <MezonIcon icon={MzIcons16.mzStatusDnd} className="text-[var(--mz-dnd,#F23F43)]" />;
 			case EUserStatus.INVISIBLE:
 				return <MezonIcon icon={MzIcons16.mzStatusOffline} className="text-[var(--mz-icon)]" />;
 			default:
@@ -192,8 +193,9 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 
 		const menuItems: ReactElement[] = [
 			<ItemStatus
+				key="online"
 				children={t('statusProfile.statusOptions.online')}
-				startIcon={<MezonIcon icon={MzIcons16.mzStatusOnline} className="text-[#16A34A]" />}
+				startIcon={<MezonIcon icon={MzIcons16.mzStatusOnline} className="text-[var(--mz-online,#16A34A)]" />}
 				onClick={() => {
 					updateUserStatus(EUserStatus.ONLINE, 0, true);
 					modalRef.current = false;
@@ -201,23 +203,26 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>,
 			<ItemStatusUpdate
+				key="idle"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.idle')}
 				statusValue={EUserStatus.IDLE}
-				startIcon={<MezonIcon icon={MzIcons16.mzMoon} className="-rotate-90 text-[#F0B232]" />}
+				startIcon={<MezonIcon icon={MzIcons16.mzStatusIdle} className="text-[var(--mz-idle,#F0B232)]" />}
 				dropdown
 				onClick={() => setStatusMenuVisible(false)}
 			/>,
 			<ItemStatusUpdate
+				key="dnd"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.doNotDisturb')}
 				description={t('statusProfile.statusOptionsDescriptions.doNotDisturb')}
 				statusValue={EUserStatus.DO_NOT_DISTURB}
-				startIcon={<MezonIcon icon={MzIcons16.mzMinusCircle} className="text-[#F23F43]" />}
+				startIcon={<MezonIcon icon={MzIcons16.mzStatusDnd} className="text-[var(--mz-dnd,#F23F43)]" />}
 				dropdown
 				onClick={() => setStatusMenuVisible(false)}
 			/>,
 			<ItemStatusUpdate
+				key="invisible"
 				modalRef={modalRef}
 				children={t('statusProfile.statusOptions.invisible')}
 				description={t('statusProfile.statusOptionsDescriptions.invisible')}
@@ -319,7 +324,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				hoverTextColor={false}
 				disabled={isUserPro}
 				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
-				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
+				endIcon={<ProMarkSvg compact inverted={!isUserPro} />}
 			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>

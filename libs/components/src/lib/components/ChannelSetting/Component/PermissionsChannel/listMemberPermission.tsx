@@ -149,7 +149,7 @@ const ListMemberPermission = (props: ListMemberPermissionProps) => {
 					<p className="uppercase truncate">{t('channelPermission.members')}</p>
 					{hasMembers && <span className="shrink-0 px-2 rounded-full bg-item-theme">{count}</span>}
 				</div>
-				<div className="flex items-center gap-2 w-[220px] h-[30px] shrink-0 px-2 rounded-lg bg-input-secondary">
+				<div className="flex items-center gap-2 w-[220px] h-[30px] shrink-0 px-2 rounded-lg border-theme-primary bg-input-secondary focus-within:border-[var(--focus-input)]">
 					<MezonIcon icon={MzIcons16.mzSearch} className="shrink-0 text-[var(--mz-icon)]" />
 					<input
 						type="text"
@@ -229,10 +229,10 @@ const ItemMemberPermission = memo((props: ItemMemberPermissionProps) => {
 						onClick={handleDelete}
 						title={removeLabel}
 						aria-label={removeLabel}
-						className="flex items-center justify-center size-8 rounded-md hover:text-red-500 group/mzi"
+						className="flex items-center justify-center size-8 rounded-md hover:text-[var(--mz-danger)] group/mzi"
 						data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.member_list.button_remove')}
 					>
-						<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-red-500" />
+						<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-danger)]" />
 					</button>
 				)}
 			</div>

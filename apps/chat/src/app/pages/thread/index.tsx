@@ -20,7 +20,7 @@ const ThreadsMain = () => {
 	useEscapeKey(() => setIsShowCreateThread(false));
 
 	return (
-		<div className="flex flex-col h-full sbm:relative fixed sbm:w-auto w-full bg-active-friend-list text-theme-primary z-50 sbm:z-10">
+		<div className="flex flex-col h-full overflow-hidden sbm:relative fixed sbm:w-auto w-full bg-theme-chat border-l border-color-primary text-theme-primary z-50 sbm:z-10">
 			<ThreadHeader threadCurrentChannel={threadCurrentChannel} />
 			<ThreadBox />
 		</div>

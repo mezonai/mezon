@@ -64,7 +64,7 @@ export const SfuAgentControl = memo(({ isExternalCalling, roomId, active = false
 				onClick={() => void handleToggle()}
 				aria-label={t(active ? 'removeAgent' : 'addAgent')}
 				title={t(active ? 'removeAgent' : 'addAgent')}
-				className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}
+				className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? 'btn-primary btn-primary-hover !border-transparent' : ''} ${loading ? 'cursor-default' : ''}`}
 			>
 				{loading ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <AgentIcon />}
 			</button>
@@ -78,25 +78,25 @@ const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 
 	return (
 		<div className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-[7px] w-80 max-md:hidden">
-			<div className="pointer-events-auto relative rounded-lg border border-white/10 bg-zinc-800 p-4 text-left shadow-xl">
+			<div className="pointer-events-auto relative rounded-lg border-theme-primary bg-theme-setting-primary p-4 text-left text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]">
 				<div className="flex items-center gap-2">
 					<span className="flex h-5 w-5 shrink-0 items-center justify-center">
-						<MezonIcon icon={MzIcons20.mzBot} className="text-white" />
+						<MezonIcon icon={MzIcons20.mzBot} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 					</span>
-					<span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{t('agentHint.title')}</span>
+					<span className="min-w-0 flex-1 truncate text-sm font-semibold text-theme-primary-active">{t('agentHint.title')}</span>
 					<button
 						type="button"
 						aria-label={t('mediaPermission.close')}
-						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] cursor-pointer"
 						onClick={onDismiss}
 					>
 						<MezonIcon icon={MzIcons16.mzClose} />
 					</button>
 				</div>
-				<p className="mt-2 text-xs text-white/70">{t('agentHint.body')}</p>
+				<p className="mt-2 text-xs text-theme-muted">{t('agentHint.body')}</p>
 				<span
 					aria-hidden="true"
-					className="absolute -bottom-[5px] left-[34px] h-2 w-2 rotate-45 border-b border-r border-white/10 bg-zinc-800"
+					className="absolute -bottom-[5px] left-[34px] h-2 w-2 rotate-45 border-b border-r border-color-primary bg-theme-setting-primary"
 				/>
 			</div>
 		</div>
@@ -105,7 +105,7 @@ const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 
 const AgentIcon = () => (
 	<>
-		<MezonIcon icon={MzIcons24.mzBot} className="text-white max-md:hidden" />
-		<MezonIcon icon={MzIcons20.mzBot} className="hidden text-white max-md:block" />
+		<MezonIcon icon={MzIcons24.mzBot} className="max-md:hidden" />
+		<MezonIcon icon={MzIcons20.mzBot} className="hidden max-md:block" />
 	</>
 );

@@ -1,5 +1,6 @@
 import { usePinnedSenderDisplay } from '@mezon/core';
 import type { PinMessageEntity } from '@mezon/store';
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID, TOPBARS_MAX_WIDTH, generateE2eId, getShareContactInfo } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
@@ -45,15 +46,28 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 	return (
 		<div
 			ref={modalref}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			onClick={closeModal}
+			className="outline-none fixed inset-0 z-50 bg-modal-overlay backdrop-blur-[2px] flex justify-center items-center px-4"
 		>
-			<div className="w-fit h-fit bg-theme-setting-primary text-theme-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden max-w-[440px]">
-				<div className="px-4 py-4">
-					<h3 className="font-semibold pb-1 text-xl">{t('pinnedMessages.unpinMessage')}</h3>
-					<p>{t('pinnedMessages.unpinConfirmation')}</p>
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] flex flex-col overflow-hidden"
+			>
+				<div className="px-6 pt-6 pb-4">
+					<div className="flex items-start gap-4">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+							<MezonIcon icon={MzIcons20.mzPinOff} />
+						</div>
+						<div className="min-w-0 flex-1">
+							<h3 className="text-lg font-semibold leading-snug text-theme-primary-active">{t('pinnedMessages.unpinMessage')}</h3>
+							<p className="mt-1 text-sm leading-relaxed text-theme-muted">{t('pinnedMessages.unpinConfirmation')}</p>
+						</div>
+					</div>
 				</div>
-				<div className="px-4 pb-2 max-h-[60vh] overflow-y-auto hide-scrollbar w-full">
-					<div className="flex items-start gap-2 p-2 shadow-md rounded bg-theme-setting-secondary">
+				<div className="px-6 pb-5 max-h-[50vh] overflow-y-auto hide-scrollbar w-full">
+					<div className="flex items-start gap-2.5 p-3 rounded-xl border border-theme-primary bg-theme-setting-nav">
 						<div className="flex-shrink-0">
 							<BaseProfile
 								avatar={avatarToShow}
@@ -98,21 +112,23 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 						</div>
 					</div>
 				</div>
-				<div className="w-full bg-theme-setting-primary p-4 flex justify-end gap-x-4">
+				<div className="w-full border-t border-color-primary bg-theme-setting-nav px-6 py-3.5 flex justify-end gap-2.5">
 					<button
+						type="button"
 						onClick={closeModal}
 						data-e2e={generateE2eId('modal.unpin_message.button.cancel')}
-						className="px-4 py-2 hover:underline rounded"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('pinnedMessages.cancel')}
 					</button>
 					<button
+						type="button"
 						onClick={() => {
 							handlePinMessage();
 							closeModal();
 						}}
 						data-e2e={generateE2eId('modal.unpin_message.button.unpin')}
-						className="px-4 py-2 hover:bg-opacity-85 rounded bg-[#DA363C] text-white font-medium"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
 					>
 						{t('pinnedMessages.unpinIt')}
 					</button>

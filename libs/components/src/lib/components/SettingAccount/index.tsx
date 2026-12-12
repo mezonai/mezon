@@ -1,14 +1,13 @@
 import { useAuth } from '@mezon/core';
 import { accountActions, authActions, selectRegisteringStatus, useAppDispatch } from '@mezon/store';
-import { MezonIcon, MzIcons24 } from '@mezon/ui';
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
-import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import QrProfile from './QrProfile';
 import SetEmail from './SettingEmail';
 import SetPassword from './SettingPassword';
@@ -19,14 +18,12 @@ type SettingAccountProps = {
 	menuIsOpen: boolean;
 };
 
-const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) => {
+const SettingAccount = ({ onSettingProfile }: SettingAccountProps) => {
 	const dispatch = useAppDispatch();
 	const { userProfile } = useAuth();
 	const { t } = useTranslation('accountSetting');
 	const urlImg = userProfile?.user?.avatar_url;
-	const checkUrl = urlImg === undefined || urlImg === '';
 	const isLoadingUpdatePassword = useSelector(selectRegisteringStatus);
-	const [color, setColor] = useState<string>('#323232');
 
 	const qrCodeProfile = useMemo(() => {
 		const qrData = {
@@ -43,17 +40,6 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 	const handleClick = () => {
 		onSettingProfile('Profiles');
 	};
-
-	useEffect(() => {
-		const getColor = async () => {
-			if (!checkUrl) {
-				const colorImg = await getColorAverageFromURL(urlImg);
-				if (colorImg) setColor(colorImg);
-			}
-		};
-
-		getColor();
-	}, [checkUrl, urlImg]);
 
 	const email = userProfile?.email;
 
@@ -94,109 +80,120 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 		return <SetEmail onClose={closeSetEmail} />;
 	}, []);
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col  flex-1 shrink  pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen === true ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-sm`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider text-theme-primary-active  mb-8">{t('myAccount')}</h1>
-			<div className="w-full rounded-lg bg-theme-setting-nav">
-				<div style={{ backgroundColor: color }} className="h-[100px]  "></div>
-				<div className="flex justify-between relative -top-5 px-4 flex-col sbm:flex-row sbm:items-center">
-					<div className="flex items-center gap-x-4" data-e2e={generateE2eId(`user_setting.account.info`)}>
+		<div className="w-full min-w-0 flex flex-col gap-6 text-theme-primary text-sm">
+			<div>
+				<h1 className="text-xl font-semibold tracking-tight text-theme-primary-active">{t('myAccount')}</h1>
+			</div>
+
+			<div className="w-full rounded-xl border border-theme-primary bg-theme-setting-nav/50 px-5 py-4 flex flex-col sbm:flex-row sbm:items-center justify-between gap-4">
+				<div className="flex items-center gap-4 min-w-0" data-e2e={generateE2eId(`user_setting.account.info`)}>
+					<div className="shrink-0">
 						<UserAvatarFrame userId={userProfile?.user?.id}>
 							<AvatarImage
 								alt={userProfile?.user?.username || ''}
 								username={userProfile?.user?.username}
-								className="w-[90px] h-[90px] xl:w-[100px] xl:h-[100px] rounded-[50px] border-[6px] border-solid border-user object-cover"
+								className="w-16 h-16 rounded-full object-cover"
 								srcImgProxy={createImgproxyUrl(urlImg ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
 								src={urlImg}
-								classNameText="!text-5xl"
+								classNameText="!text-2xl"
 							/>
 						</UserAvatarFrame>
-						<div className="flex items-center font-semibold text-lg">
-							{userProfile?.user?.display_name}
-							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
-						</div>
 					</div>
-					<div className="flex gap-2">
-						<div onClick={openQR} className=" flex items-center justify-center p-2 bg-white mt-8 h-fit rounded-md cursor-pointer">
-							<MezonIcon icon={MzIcons24.mzQr} className="text-black" />
+					<div className="flex flex-col min-w-0 gap-0.5">
+						<div className="flex items-center font-semibold text-base text-theme-primary-active min-w-0">
+							<span className="truncate">{userProfile?.user?.display_name || userProfile?.user?.username}</span>
+							<ProNameBadge userId={userProfile?.user?.id} compact={false} className="ml-2 shrink-0" />
 						</div>
-						<div
-							className="mt-8 btn-primary btn-primary-hover  h-fit px-4 py-2 rounded-lg cursor-pointer  w-fit text-center"
-							onClick={handleClick}
-							data-e2e={generateE2eId(`user_setting.account.edit_profile`)}
-						>
-							{t('editUserProfile')}
-						</div>
+						{userProfile?.user?.username && <span className="text-xs text-theme-muted truncate">@{userProfile.user.username}</span>}
 					</div>
 				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
-					<div className="flex justify-between items-center mb-4">
-						<div>
-							<h4 className="uppercase font-bold text-xs  mb-1">{t('displayName')}</h4>
-							<p>{userProfile?.user?.display_name || t('noDisplayName')}</p>
-						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover"
-							onClick={handleClick}
-							data-e2e={generateE2eId(`user_setting.account.edit_display_name`)}
-						>
-							{t('edit')}
-						</div>
-					</div>
-					<div className="flex justify-between items-center">
-						<div>
-							<h4 className="uppercase font-bold text-xs  mb-1">{t('username')}</h4>
-							<p>{userProfile?.user?.username}</p>
-						</div>
-					</div>
+				<div className="flex items-center gap-2 shrink-0">
+					<button
+						type="button"
+						onClick={openQR}
+						aria-label={t('qrProfile.title', { defaultValue: 'QR Code' })}
+						className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg cursor-pointer border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active transition-colors"
+					>
+						<MezonIcon icon={MzIcons20.mzQr} className="text-[var(--mz-icon-selected,var(--text-secondary))]" />
+					</button>
+					<button
+						type="button"
+						className="h-9 px-4 inline-flex items-center justify-center btn-primary btn-primary-hover rounded-lg cursor-pointer text-sm font-medium whitespace-nowrap transition-colors"
+						onClick={handleClick}
+						data-e2e={generateE2eId(`user_setting.account.edit_profile`)}
+					>
+						{t('editUserProfile')}
+					</button>
 				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
-					<div className="flex justify-between items-center">
-						<div>
-							<h4 className="uppercase font-bold text-xs mb-1">{t('email')}</h4>
-							<p>{userProfile?.email ? `***************@${userProfile.email.split('@')[1] || ''}` : t('email')}</p>
-						</div>
-						{!userProfile?.email ? (
-							<div
-								className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
-								onClick={handleOpenSetEmail}
-								data-e2e={generateE2eId(`user_setting.account.set_email`)}
-							>
-								{t('setEmail')}
-							</div>
-						) : null}
-					</div>
-				</div>
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
-					<div className="flex justify-between items-center">
-						<div>
-							<h4 className="uppercase font-bold text-xs mb-1">{t('password')}</h4>
-							<p>{userProfile?.password_setted ? '*********' : t('password')}</p>
-						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
-							onClick={handleOpenSetPassword}
-							data-e2e={generateE2eId(`user_setting.account.set_password`)}
-						>
-							{t('setPassword')}
-						</div>
-					</div>
-				</div>
+			</div>
 
-				<div className="rounded-md bg-theme-setting-primary shadow  m-4 p-4">
-					<div className="flex justify-between items-center">
-						<div>
-							<h4 className="uppercase font-bold text-xs mb-1">{t('phoneNumber')}</h4>
-							<p>{userProfile?.user?.phone_number ? `********${userProfile?.user?.phone_number.slice(-4)}` : t('phoneNumber')}</p>
-						</div>
-						<div
-							className=" h-fit rounded-lg px-6 py-1 cursor-pointer border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
-							onClick={openSetPhoneModal}
-						>
-							{t('setPhoneNumber')}
-						</div>
+			<div className="w-full rounded-xl bg-theme-setting-primary border border-theme-primary divide-y divide-[var(--border-theme-primary)] overflow-hidden">
+				<div className="flex justify-between items-center gap-4 p-4">
+					<div className="min-w-0">
+						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('displayName')}</h4>
+						<p className="text-theme-primary-active font-medium truncate">{userProfile?.user?.display_name || t('noDisplayName')}</p>
 					</div>
+					<button
+						type="button"
+						className="h-8 shrink-0 px-4 rounded-lg cursor-pointer border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-xs font-medium whitespace-nowrap transition-colors"
+						onClick={handleClick}
+						data-e2e={generateE2eId(`user_setting.account.edit_display_name`)}
+					>
+						{t('edit')}
+					</button>
+				</div>
+				<div className="flex justify-between items-center gap-4 p-4">
+					<div className="min-w-0">
+						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('username')}</h4>
+						<p className="text-theme-primary-active font-medium truncate">{userProfile?.user?.username}</p>
+					</div>
+				</div>
+				<div className="flex justify-between items-center gap-4 p-4">
+					<div className="min-w-0">
+						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('email')}</h4>
+						<p className="text-theme-primary-active font-medium truncate">
+							{userProfile?.email ? `***************@${userProfile.email.split('@')[1] || ''}` : t('email')}
+						</p>
+					</div>
+					{!userProfile?.email ? (
+						<button
+							type="button"
+							className="h-8 shrink-0 px-4 rounded-lg cursor-pointer border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-xs font-medium whitespace-nowrap transition-colors"
+							onClick={handleOpenSetEmail}
+							data-e2e={generateE2eId(`user_setting.account.set_email`)}
+						>
+							{t('setEmail')}
+						</button>
+					) : null}
+				</div>
+				<div className="flex justify-between items-center gap-4 p-4">
+					<div className="min-w-0">
+						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('password')}</h4>
+						<p className="text-theme-primary-active font-medium">{userProfile?.password_setted ? '*********' : t('password')}</p>
+					</div>
+					<button
+						type="button"
+						className="h-8 shrink-0 px-4 rounded-lg cursor-pointer border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-xs font-medium whitespace-nowrap transition-colors"
+						onClick={handleOpenSetPassword}
+						data-e2e={generateE2eId(`user_setting.account.set_password`)}
+					>
+						{t('setPassword')}
+					</button>
+				</div>
+				<div className="flex justify-between items-center gap-4 p-4">
+					<div className="min-w-0">
+						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('phoneNumber')}</h4>
+						<p className="text-theme-primary-active font-medium">
+							{userProfile?.user?.phone_number ? `********${userProfile?.user?.phone_number.slice(-4)}` : t('phoneNumber')}
+						</p>
+					</div>
+					<button
+						type="button"
+						className="h-8 shrink-0 px-4 rounded-lg cursor-pointer border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-xs font-medium whitespace-nowrap transition-colors"
+						onClick={openSetPhoneModal}
+					>
+						{t('setPhoneNumber')}
+					</button>
 				</div>
 			</div>
 		</div>

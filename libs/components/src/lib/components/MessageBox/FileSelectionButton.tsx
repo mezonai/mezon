@@ -119,7 +119,7 @@ function FileSelectionButton({ currentChannelId }: FileSelectionButtonProps) {
 	const handleCreatePoll = isPollDisabled ? undefined : handleOpenPollModal;
 
 	return (
-		<div className="pl-3 flex items-center h-11 relative" data-e2e={generateE2eId('mention.selected_file')}>
+		<div className="pl-3 flex items-center h-[54px] relative" data-e2e={generateE2eId('mention.selected_file')}>
 			<input
 				ref={fileInputRef}
 				id="preview_img"

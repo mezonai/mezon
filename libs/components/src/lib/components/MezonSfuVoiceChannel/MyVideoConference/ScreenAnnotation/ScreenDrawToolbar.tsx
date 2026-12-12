@@ -43,7 +43,7 @@ interface ToolbarDrag {
 
 const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), Math.max(max, 0));
 
-const Divider = () => <div className="mx-1 h-6 w-px bg-white/15" />;
+const Divider = () => <div className="mx-1 h-6 w-px bg-[var(--border-theme-primary)]" />;
 
 const ToolbarButton = ({
 	label,
@@ -64,8 +64,8 @@ const ToolbarButton = ({
 		aria-label={label}
 		aria-pressed={selected}
 		disabled={disabled}
-		className={`flex h-8 w-8 items-center justify-center rounded-md text-white transition-colors disabled:cursor-default disabled:opacity-35 ${
-			selected ? 'bg-[#5865F2]' : 'hover:bg-white/15'
+		className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:cursor-default disabled:opacity-35 ${
+			selected ? 'btn-primary btn-primary-hover' : 'text-theme-primary-active bg-item-hover'
 		}`}
 		onClick={onClick}
 	>
@@ -122,7 +122,7 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 	return (
 		<div
 			ref={toolbarRef}
-			className={`absolute z-20 flex max-w-[calc(100%-16px)] items-center gap-1 overflow-x-auto rounded-xl border border-white/15 bg-zinc-900/95 px-2 py-1.5 shadow-xl ${
+			className={`absolute z-20 flex max-w-[calc(100%-16px)] items-center gap-1 overflow-x-auto rounded-xl border border-theme-primary bg-theme-setting-primary px-2 py-1.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] ${
 				position ? '' : 'left-1/2 top-4 -translate-x-1/2'
 			} ${dragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
 			style={
@@ -140,7 +140,7 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 			onMouseDown={(event) => event.stopPropagation()}
 			onClick={(event) => event.stopPropagation()}
 		>
-			<div className="flex h-8 w-5 shrink-0 items-center justify-center text-zinc-400">
+			<div className="flex h-8 w-5 shrink-0 items-center justify-center text-[var(--mz-icon)]">
 				<ScreenDrawGripIcon />
 			</div>
 			{TOOLS.map(({ tool, labelKey, Icon }) => (
@@ -162,7 +162,9 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 						aria-label={color}
 						aria-pressed={state.strokeColor === color}
 						className={`h-[18px] w-[18px] shrink-0 rounded-full hover:opacity-85 ${
-							state.strokeColor === color ? 'border-2 border-white shadow-sm' : 'border border-white/25'
+							state.strokeColor === color
+								? 'border-2 border-[var(--mz-accent,var(--button-theme-primary))] shadow-sm'
+								: 'border border-color-primary'
 						}`}
 						style={{ backgroundColor: color }}
 						onClick={() => session.edit((draw) => draw.setColor(color))}
@@ -179,7 +181,7 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 						aria-pressed={Math.abs(state.strokeWidth - width) < 0.5}
 						disabled={!widthEnabled}
 						className={`flex h-6 w-6 items-center justify-center rounded-md ${
-							Math.abs(state.strokeWidth - width) < 0.5 ? 'bg-white/20' : widthEnabled ? 'hover:bg-white/15' : ''
+							Math.abs(state.strokeWidth - width) < 0.5 ? 'bg-item-theme' : widthEnabled ? 'bg-item-hover' : ''
 						}`}
 						onClick={() => session.edit((draw) => draw.setWidth(width))}
 					>
@@ -205,7 +207,7 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 				type="button"
 				title={t('screenDraw.stopAnnotating')}
 				aria-label={t('screenDraw.stopAnnotating')}
-				className="flex h-8 w-8 items-center justify-center rounded-md bg-[#EF4444] text-white hover:opacity-85"
+				className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110"
 				onClick={onClose}
 			>
 				<ScreenDrawCloseIcon />

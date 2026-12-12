@@ -11,6 +11,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { checkIsThread } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,29 +82,43 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 	useEscapeKeyClose(modalRef, onClose);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 dark:text-white text-black">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<div className="bg-theme-setting-primary relative z-10  p-6 rounded-[5px] text-center">
-				<h2 className="text-theme-primary-active text-[30px] font-semibold mb-4">
-					{isThread ? t('confirm.deleteThread.title') : t('confirm.deleteChannel.title')}
-				</h2>
-				<p className="text-theme-primary-active mb-6 text-[16px]">
-					{isThread
-						? t('confirm.deleteThread.content', { channelName: channelLabel })
-						: t('confirm.deleteChannel.content', { channelName: channelLabel })}
-				</p>
-				<div className="flex justify-center mt-10 text-[14px]">
+		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50 px-4 text-theme-primary" onClick={onClose}>
+			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
+			<div
+				role="dialog"
+				aria-modal="true"
+				onClick={(e) => e.stopPropagation()}
+				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+			>
+				<div className="px-6 pt-6 pb-5">
+					<div className="flex items-start gap-4">
+						<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-[var(--mz-danger)] border border-[color-mix(in_srgb,var(--mz-danger)_28%,transparent)]">
+							<MezonIcon icon={MzIcons20.mzTrash} />
+						</div>
+						<div className="min-w-0 flex-1">
+							<h2 className="text-lg font-semibold leading-snug text-theme-primary-active break-words">
+								{isThread ? t('confirm.deleteThread.title') : t('confirm.deleteChannel.title')}
+							</h2>
+							<p className="mt-1.5 text-sm leading-relaxed text-theme-muted break-words">
+								{isThread
+									? t('confirm.deleteThread.content', { channelName: channelLabel })
+									: t('confirm.deleteChannel.content', { channelName: channelLabel })}
+							</p>
+						</div>
+					</div>
+				</div>
+				<div className="flex items-center justify-end gap-2.5 border-t border-color-primary bg-theme-setting-nav px-6 py-3.5">
 					<button
-						color="gray"
+						type="button"
 						onClick={onClose}
-						className="px-4 py-2 mr-5 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 focus:outline-none focus:ring focus:border-blue-300"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('confirm.cancel')}
 					</button>
 					<button
-						color="blue"
+						type="button"
 						onClick={() => handleDeleteChannel(channelId)}
-						className="px-4 py-2 bg-colorDanger dark:bg-colorDanger text-white rounded hover:bg-blue-500 focus:outline-none focus:ring focus:border-blue-300"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
 					>
 						{isThread ? t('confirm.deleteThread.confirmText') : t('confirm.deleteChannel.confirmText')}
 					</button>

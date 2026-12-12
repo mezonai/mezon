@@ -7,7 +7,6 @@ import {
 	selectCurrentChannelCreatorId,
 	selectCurrentChannelParentId,
 	selectCurrentClanId,
-	selectTheme,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -39,7 +38,6 @@ const CanvasModal = ({ onClose, rootRef }: CanvasProps) => {
 	const parentId = useAppSelector(selectCurrentChannelParentId);
 	const creatorChannelId = useAppSelector(selectCurrentChannelCreatorId);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const appearanceTheme = useSelector(selectTheme);
 	const [keywordSearch, setKeywordSearch] = useState('');
 	const [selectedCanvasId, setSelectedCanvasId] = useState<string | null>(currentCanvasId || null);
 	const [confirmModalProps, setConfirmModalProps] = useState<{
@@ -134,31 +132,37 @@ const CanvasModal = ({ onClose, rootRef }: CanvasProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 		>
-			<div className="flex flex-col bg-theme-setting-primary rounded-md h-[400px] md:w-[480px] max-h-[80vh] lg:w-[540px] justify-between shadow-sm overflow-hidden">
-				<div className="flex flex-row items-center bg-theme-setting-nav border-b-theme-primary justify-between p-[16px] h-12 ">
-					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
-						<MezonIcon icon={MzIcons20.mzCanvas} className="shrink-0 text-[var(--mz-icon)]" />
-						<span className="text-base font-semibold cursor-default ">{t('modals.canvas.title')}</span>
+			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+				<div className="flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 bg-theme-setting-nav border-b border-color-primary">
+					<div className="flex flex-row items-center gap-2.5 shrink-0">
+						<MezonIcon icon={MzIcons20.mzCanvas} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
+						<span className="text-[15px] font-semibold text-theme-primary-active whitespace-nowrap cursor-default">
+							{t('modals.canvas.title')}
+						</span>
 					</div>
 					<SearchCanvas setKeywordSearch={setKeywordSearch} />
-					<div className="flex flex-row items-center gap-4">
+					<div className="flex flex-row items-center gap-2 shrink-0">
 						<button
+							type="button"
 							onClick={handleCreateCanvas}
-							className="px-3 h-6 rounded-lg btn-primary btn-primary-hover text-sm"
+							className="h-8 px-3 inline-flex items-center justify-center rounded-lg btn-primary btn-primary-hover text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
 							data-e2e={generateE2eId('chat.channel_message.header.button.canvas.modal.canvas_management.button.create_canvas')}
 						>
 							{t('modals.canvas.create')}
 						</button>
-						<button onClick={onClose} className="text-theme-primary text-theme-primary-hover group/mzi">
-							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+						<button
+							type="button"
+							onClick={onClose}
+							aria-label="Close"
+							className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] transition-colors cursor-pointer"
+						>
+							<MezonIcon icon={MzIcons16.mzClose} />
 						</button>
 					</div>
 				</div>
-				<div
-					className={`flex flex-col gap-2 py-2 px-[16px] flex-1 overflow-y-auto ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'}`}
-				>
+				<div className="flex flex-col gap-2 py-3 px-4 flex-1 overflow-y-auto thread-scroll">
 					{filteredCanvases?.map((canvas) => {
 						return (
 							<GroupCanvas

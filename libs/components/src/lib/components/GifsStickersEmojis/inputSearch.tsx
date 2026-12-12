@@ -1,5 +1,5 @@
 import { useGifs, useGifsStickersEmoji } from '@mezon/core';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { SubPanelName } from '@mezon/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -83,32 +83,36 @@ export const InputSearch: React.FC = () => {
 	}, [valueSearchGif, subPanelActive]);
 
 	return (
-		<div className="flex flex-row items-center pt-4">
+		<div className="flex flex-row items-center gap-2 w-full">
 			{buttonArrowBackStatus && (
-				<div className="px-2 cursor-pointer" onClick={(e) => onclickBackArrow(e)} role="button">
-					<MezonIcon icon={MzIcons20.mzArrowLeft} />
-				</div>
+				<button
+					type="button"
+					className="h-9 w-9 shrink-0 rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover flex items-center justify-center text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
+					onClick={(e) => onclickBackArrow(e as any)}
+				>
+					<MezonIcon icon={MzIcons16.mzArrowLeft} />
+				</button>
 			)}
 
 			{trendingClickingStatus && !categoriesStatus && (
-				<div className="py-3">
-					<span>TRENDING GIFs</span>
+				<div className="h-9 flex items-center">
+					<span className="text-xs font-semibold uppercase tracking-wider text-theme-primary-active">TRENDING GIFs</span>
 				</div>
 			)}
 
 			{!trendingClickingStatus && (
-				<div className={`transition-all duration-300 h-8 px-2 py-3 relative rounded items-center inline-flex w-[97%] text-center`}>
+				<div className="relative flex items-center flex-1 min-w-0">
 					<input
 						onChange={handleInputChange}
 						type="text"
 						placeholder={placeHolder}
-						className="bg-theme-input outline-none bg-theme-input flex-1 p-2 rounded-md pr-10"
+						className="w-full h-9 rounded-lg border border-theme-primary bg-theme-input px-3 pr-9 text-sm text-theme-primary-active placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--mz-accent,var(--focus-input))] transition-colors"
 						value={valueInput}
 						ref={searchInputRef}
 					/>
 
-					<div className="w-5 h-6 flex flex-row items-center pl-1 absolute right-1  top-1/4 transform -translate-y-1/2 m-2 cursor-pointer">
-						<MezonIcon icon={MzIcons20.mzSearch} />
+					<div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--mz-icon)] flex items-center">
+						<MezonIcon icon={MzIcons16.mzSearch} />
 					</div>
 				</div>
 			)}

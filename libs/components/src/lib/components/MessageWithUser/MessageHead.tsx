@@ -1,5 +1,6 @@
-import { getShowName, useColorsRoleById } from '@mezon/core';
+import { adaptRoleColorForSurfaces, getShowName, useColorsRoleById } from '@mezon/core';
 import { selectMemberClanByUserId, useAppSelector } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import {
@@ -10,6 +11,7 @@ import {
 	generateE2eId
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
@@ -58,19 +60,29 @@ const BaseMessageHead = ({
 
 	const priorityName = message.display_name ? message.display_name : message.username;
 	const isAnonymous = message.sender_id === process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const fallbackAuthorColor = useMemo(
+		() =>
+			adaptRoleColorForSurfaces(
+				DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR,
+				[surface.chatHex, surface.sideHex, surface.mentionBgHex],
+				surface.targetContrast
+			),
+		[surface.chatHex, surface.sideHex, surface.mentionBgHex, surface.targetContrast]
+	);
 
 	return (
 		<>
 			<div
-				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
+				className={`text-[15px] leading-[1.375] font-semibold tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
 				onClick={onClick}
 				role={onClick ? 'button' : undefined}
 				style={{
 					letterSpacing: '-0.01rem',
 					color:
 						mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
-							? (userRolesClan?.highestPermissionRoleColor ?? DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR)
-							: DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR
+							? (userRolesClan?.highestPermissionRoleColor ?? fallbackAuthorColor)
+							: fallbackAuthorColor
 				}}
 				data-e2e={generateE2eId('base_profile.display_name')}
 			>
@@ -90,7 +102,7 @@ const BaseMessageHead = ({
 									src={createImgproxyUrl(userRolesClan.highestPermissionRoleIcon)}
 									alt=""
 									data-ignore-on-paste="true"
-									className="'w-5 h-5 ml-1"
+									className="w-5 h-5 ml-1"
 								/>
 							)}
 					</>

@@ -100,6 +100,32 @@ jest.mock(
 );
 
 jest.mock(
+	'@mezon/themes',
+	() => {
+		const { adaptRoleColor } = jest.requireActual<{
+			adaptRoleColor: (rawHex: string, surfaceHex: string, targetRatio?: number) => string;
+		}>('../../../../../../libs/themes/src/lib/oklchEngine');
+		const surfaceContext = {
+			themeId: 'mezon_violet',
+			chatHex: '#fcfbff',
+			sideHex: '#f2effe',
+			mentionBgHex: '#f7e5f8',
+			targetContrast: 4.5,
+			isLight: true,
+			isHighContrast: false
+		};
+		return {
+			ThemeManager: {
+				subscribe: () => () => undefined,
+				getActiveSurfaceContext: () => surfaceContext,
+				isLightTheme: () => true
+			},
+			adaptRoleColor
+		};
+	},
+	{ virtual: true }
+);
+jest.mock(
 	'@mezon/ui',
 	() => ({
 		HighlightMatchBold: (text: string) => text,

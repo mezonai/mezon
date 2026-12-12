@@ -27,6 +27,16 @@ const heightAroundComponentWeb = 232;
 const SCROLL_THRESHOLD = 100;
 const NOOP = () => undefined;
 
+function readDmRowPitch(): number {
+	if (typeof document === 'undefined' || !document.documentElement?.getAttribute) {
+		return 43;
+	}
+	const density = document.documentElement.getAttribute('data-mz-density');
+	if (density === 'compact') return 37;
+	if (density === 'airy') return 49;
+	return 43;
+}
+
 const PaginationLoadingIndicator = memo(({ isFetchingRef }: { isFetchingRef: MutableRefObject<boolean> }) => {
 	const paginationLoading = useSelector(selectDirectPaginationLoading);
 
@@ -37,7 +47,7 @@ const PaginationLoadingIndicator = memo(({ isFetchingRef }: { isFetchingRef: Mut
 
 	return (
 		<div className="flex justify-center py-2">
-			<div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+			<div className="w-5 h-5 border-2 border-[var(--text-muted)] border-t-transparent rounded-full animate-spin" />
 		</div>
 	);
 });
@@ -51,17 +61,29 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 	const streamPlay = useSelector(selectStatusStream);
 	const isInCall = useSelector(selectIsInCall);
 	const isVoiceJoined = useSelector(selectVoiceJoined);
+	const [dmRowPitch, setDmRowPitch] = useState<number>(readDmRowPitch);
+	useEffect(() => {
+		if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !document.documentElement) {
+			return;
+		}
+		setDmRowPitch(readDmRowPitch());
+		const observer = new MutationObserver(() => {
+			setDmRowPitch(readDmRowPitch());
+		});
+		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mz-density'] });
+		return () => observer.disconnect();
+	}, []);
 	const calculateHeight = useCallback(() => {
 		const heightAroundComponent = heightAroundComponentWeb;
 		const streamAdjustment = streamPlay ? 56 : 0;
 		const callAdjustment = isInCall ? 56 : 0;
 		const voiceAdjustment = isVoiceJoined ? 96 : 0;
-		const pinnedSectionHeight = pinnedCount > 0 ? Math.min(48 + pinnedCount * 43, 48 + 215) : 0;
+		const pinnedSectionHeight = pinnedCount > 0 ? Math.min(48 + pinnedCount * dmRowPitch, 48 + dmRowPitch * 5) : 0;
 
 		const totalAdjustment = heightAroundComponent + streamAdjustment + callAdjustment + voiceAdjustment + pinnedSectionHeight;
 
 		return `calc(100dvh - ${totalAdjustment}px)`;
-	}, [streamPlay, isInCall, isVoiceJoined, pinnedCount]);
+	}, [streamPlay, isInCall, isVoiceJoined, pinnedCount, dmRowPitch]);
 
 	const [height, setHeight] = useState<string | number>(calculateHeight());
 
@@ -77,8 +99,17 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 	const rowVirtualizer = useVirtualizer({
 		count: listDM.length,
 		getScrollElement: () => parentRef.current,
-		estimateSize: () => 43
+		estimateSize: () => dmRowPitch
 	});
+
+	const prevPitchRef = useRef<number>(dmRowPitch);
+	useEffect(() => {
+		if (prevPitchRef.current === dmRowPitch) {
+			return;
+		}
+		prevPitchRef.current = dmRowPitch;
+		(rowVirtualizer as { measure?: () => void }).measure?.();
+	}, [dmRowPitch, rowVirtualizer]);
 
 	const joinToChatAndNavigate = useCallback(
 		async (DMid: string, type: number) => {
@@ -135,7 +166,7 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 				{listDM.map((id) => {
 					const isActive = currentDmGroupId === id;
 					return (
-						<div key={id} className="dm-wrap" style={{ height: '43px' }}>
+						<div key={id} className="dm-wrap" style={{ height: `${dmRowPitch}px` }}>
 							<DMListItem
 								currentDmGroupId={currentDmGroupId as string}
 								id={id}

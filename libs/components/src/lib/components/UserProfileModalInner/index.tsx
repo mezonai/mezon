@@ -15,7 +15,7 @@ import {
 	useAppSelector,
 	usersClanActions
 } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
 import { EUserSettings, EUserStatus, ModeResponsive, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -196,11 +196,11 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center text-theme-primary"
+			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay backdrop-blur-[2px] flex flex-row justify-center items-center px-4 text-theme-primary"
 		>
 			<div
 				ref={userProfileRef}
-				className="relative w-[600px] h-[640px] max-h-full flex flex-col rounded-lg border-theme-primary bg-modal-theme shadow-lg"
+				className="relative w-[600px] max-w-full h-[640px] max-h-full flex flex-col rounded-lg border-theme-primary bg-modal-theme shadow-lg"
 				style={cardStyle}
 			>
 				<div
@@ -215,18 +215,31 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 							setOpenModal={setGroupIconBanner}
 							user={bannerUser}
 						/>
+						{onClose && (
+							<button
+								type="button"
+								onClick={(e) => {
+									e.stopPropagation();
+									onClose();
+								}}
+								aria-label="Close"
+								className="h-8 w-8 rounded-full flex items-center justify-center bg-theme-setting-primary/80 border border-theme-primary text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] backdrop-blur-sm cursor-pointer transition-colors"
+							>
+								<MezonIcon icon={MzIcons16.mzClose} />
+							</button>
+						)}
 					</div>
 				</div>
 
-				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
-					<div className="w-full min-w-0">
+				<div className="flex-1 min-h-0 overflow-y-auto thread-scroll pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
+					<div className="w-full min-w-0 shrink-0">
 						<div className="flex items-center gap-1.5 min-w-0">
 							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
 							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
 						</div>
 						<p className="text-sm text-theme-primary truncate">{resolvedUsername}</p>
 					</div>
-					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
+					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} userId={userId} />
 				</div>
 
 				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-modal-theme">
@@ -267,6 +280,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 				{isSelf && (
 					<div className="absolute right-[18px] top-[200px]">
 						<button
+							type="button"
 							onClick={handleOpenEditOption}
 							className="relative flex items-center gap-1 h-[34px] px-3 rounded text-theme-primary text-theme-primary-hover bg-item-hover group/mzi"
 						>
@@ -276,7 +290,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 						{isOPenEditOption && (
 							<div
 								ref={panelRef}
-								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+								className="absolute right-0 top-[38px] z-20 min-w-[180px] p-1.5 rounded-xl border border-theme-primary bg-theme-setting-primary [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.32))] outline-none"
 							>
 								{modeResponsive === ModeResponsive.MODE_CLAN && (
 									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />

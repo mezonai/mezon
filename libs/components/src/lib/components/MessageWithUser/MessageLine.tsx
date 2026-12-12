@@ -195,8 +195,8 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
 			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-				<div className="rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
-					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
+				<div className="rounded-lg p-2.5 border border-[color-mix(in_srgb,var(--mz-danger)_35%,transparent)] bg-theme-setting-nav">
+					<p className="text-sm text-[var(--mz-danger)]">{invalidInviteMessage}</p>
 				</div>
 				{quickReaction}
 			</div>
@@ -236,22 +236,22 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 							{clanTitle}
 						</p>
 						{isCommunityEnabled ? (
-							<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#22c55e] text-theme-primary">
+							<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-[var(--mz-on-danger)]">
 								<MezonIcon icon={MzIcons16.mzCheck} />
 							</span>
 						) : null}
 					</div>
 					<div className="mt-2 flex items-center gap-2 text-theme-primary text-sm">
 						<span className="inline-flex items-center gap-1">
-							<span className="w-2 h-2 rounded-full text-theme-primary-active bg-[#22c55e]" />
+							<span className="w-2 h-2 rounded-full bg-[var(--mz-online)]" />
 							{t('memberCount', { count: element.member_count || 0 })}
 						</span>
 					</div>
-					{error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
-					{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
+					{error ? <p className="mt-2 text-xs text-[var(--mz-danger)]">{error}</p> : null}
+					{joinPending && !isJoined ? <p className="mt-2 text-xs text-[var(--mz-link)]">{t('requestSentDesc')}</p> : null}
 					<button
-						className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
-							joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a9f59] hover:bg-[#0b8a4f]'
+						className={`mt-4 w-full h-10 rounded-lg font-semibold text-base disabled:opacity-60 ${
+							joinPending && !isJoined ? 'bg-item-theme text-theme-muted cursor-not-allowed' : 'btn-primary btn-primary-hover'
 						}`}
 						onClick={handleJoinOrGoTo}
 						disabled={joining || (joinPending && !isJoined)}
@@ -1013,7 +1013,7 @@ const MessageLineComponent = ({
 			formattedContent.push(
 				<p
 					key={`edited-status-${textLen}-end`}
-					className="ml-[5px] inline opacity-50 text-[9px] self-center font-semibold text-theme-message w-[50px] select-none"
+					className="ml-[5px] inline text-[10px] self-center font-semibold text-theme-muted w-[50px] select-none"
 				>
 					({translate('message.edited')})
 				</p>
@@ -1068,10 +1068,10 @@ const MessageLineComponent = ({
 							textAlign: 'left'
 						}
 			}
-			className={`w-full ${isDeletedMessage ? 'text-theme-primary italic' : isJumMessageEnabled ? 'whitespace-pre-line gap-1 text-theme-message text-theme-message-hover cursor-pointer' : 'text-theme-message'} ${isEphemeral ? 'opacity-80 italic text-[#5865F2] ' : ''} ${isSending ? 'opacity-50' : ''}
+			className={`w-full text-[15px] leading-[1.375] font-normal ${isDeletedMessage ? 'text-theme-primary italic' : isJumMessageEnabled ? 'whitespace-pre-line gap-1 text-theme-message text-theme-message-hover cursor-pointer' : 'text-theme-message'} ${isEphemeral ? 'italic text-[var(--mz-accent-ink)] ' : ''} ${isSending ? 'opacity-50' : ''}
       `}
 		>
-			{code === TypeMessage.MessageBuzz ? <span className="text-red-500">{content2}</span> : content2}
+			{code === TypeMessage.MessageBuzz ? <span className="text-[var(--mz-danger)]">{content2}</span> : content2}
 		</div>
 	);
 };

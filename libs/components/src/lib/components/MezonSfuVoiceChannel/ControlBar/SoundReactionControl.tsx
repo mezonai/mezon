@@ -33,7 +33,11 @@ export const SoundReactionControl = memo(({ showSoundPanel, onVisibleChange, onS
 			overlayClassName="w-auto text-theme-primary"
 			visible={showSoundPanel}
 			onVisibleChange={onVisibleChange}
-			overlay={<SoundSquare mode={ChannelStreamMode.STREAM_MODE_CHANNEL} onClose={handleClose} onSoundSelect={handleSoundSelect} />}
+			overlay={
+				<div className="w-[min(430px,calc(100vw-24px))] h-[min(500px,calc(100vh-140px))] rounded-xl border border-theme-primary overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))]">
+					<SoundSquare mode={ChannelStreamMode.STREAM_MODE_CHANNEL} onClose={handleClose} onSoundSelect={handleSoundSelect} />
+				</div>
+			}
 			destroyTooltipOnHide
 		>
 			<div>

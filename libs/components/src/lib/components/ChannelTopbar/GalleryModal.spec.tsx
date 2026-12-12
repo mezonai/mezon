@@ -78,6 +78,7 @@ jest.mock(
 		MezonIcon: () => null,
 		MzIcons16: { mzClose: {}, mzChevronDown: {} },
 		MzIcons20: { mzFileImage: {} },
+		MzIcons24: { mzFileImage: {} },
 		MzIcons32: { mzImage: {}, mzWarning: {}, mzPlay: {} },
 		MzIcons48: { mzFileImage: {} }
 	}),

@@ -121,7 +121,11 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 		<div
 			onContextMenu={handleContextMenu}
 			ref={ref}
-			className={`flex items-center group/itemListDm relative cursor-pointer bg-item-hover h-[42px] px-2 rounded-[6px] w-full ${isActive ? 'bg-item-theme text-theme-primary-active' : 'text-theme-primary'}`}
+			className={`dm-list-item flex items-center group/itemListDm relative cursor-pointer bg-item-hover h-[42px] px-2.5 rounded-lg w-full transition-colors ${
+				isActive
+					? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))]'
+					: 'text-theme-primary'
+			}`}
 			onClick={handleClickDM}
 			data-e2e={generateE2eId(`chat.direct_message.chat_list`)}
 		>
@@ -131,16 +135,24 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 				number={directMessage?.member_count || 0}
 				isTypeDMGroup={isTypeDMGroup}
 				highlight={isUnReadChannel || currentDmGroupId === id}
+				isUnread={isUnReadChannel}
 				direct={directMessage}
 				channel_label={directMessage?.channel_label || ''}
 			/>
+			{isUnReadChannel && !isActive ? (
+				<span
+					aria-hidden="true"
+					className="w-2 h-2 rounded-full bg-[var(--mz-orbit)] shrink-0 ml-1 group-hover/itemListDm:opacity-0 group-focus-within/itemListDm:opacity-0"
+				/>
+			) : null}
 			{buzzStateDM?.isReset ? (
 				<BuzzBadge
 					mode={directMessage.type === ChannelType.CHANNEL_TYPE_DM ? ChannelStreamMode.STREAM_MODE_DM : ChannelStreamMode.STREAM_MODE_GROUP}
 				/>
 			) : null}
 			<button
-				className="group-hover/itemListDm:opacity-100 opacity-0 absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-4 items-center justify-center text-gray-500 hover:text-red-500"
+				type="button"
+				className="group-hover/itemListDm:opacity-100 focus-visible:opacity-100 opacity-0 absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded text-theme-primary hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] transition-colors"
 				aria-label={t('close')}
 				onClick={(e) => handleCloseClick(e)}
 				data-e2e={generateE2eId(`chat.direct_message.chat_item.close_dm_button`)}
@@ -159,10 +171,12 @@ const DmItemProfile = ({
 	number,
 	isTypeDMGroup,
 	highlight,
+	isUnread,
 	direct,
 	channel_label
 }: {
 	highlight: boolean;
+	isUnread: boolean;
 	avatar: string;
 	name: string;
 	number: number;
@@ -174,7 +188,7 @@ const DmItemProfile = ({
 	const dmPeerUserId = !isTypeDMGroup ? direct?.user_ids?.[0] : undefined;
 	return (
 		<div
-			className={`relative flex gap-2 items-center min-w-0 flex-1 text-theme-primary-hover  ${highlight ? 'text-theme-primary-active' : 'text-theme-primary'}`}
+			className={`relative flex gap-2 items-center min-w-0 flex-1 text-theme-primary-hover ${isUnread ? 'font-semibold text-theme-primary-active' : highlight ? 'text-theme-primary-active' : 'text-theme-primary'}`}
 		>
 			<UserAvatarFrame userId={dmPeerUserId}>
 				<AvatarImage
@@ -188,7 +202,7 @@ const DmItemProfile = ({
 			</UserAvatarFrame>
 
 			{isTypeDMGroup ? (
-				<div className="flex flex-col justify-center ">
+				<div className="flex flex-col justify-center min-w-0">
 					<span className="one-line text-start" data-e2e={generateE2eId(`chat.direct_message.chat_item.group_name`)}>
 						{channel_label}
 					</span>
@@ -221,17 +235,17 @@ const DmInvoiceProfile = memo(({ userId, directId, status, name }: { userId: str
 				</div>
 				{!!checkUserInvoice && (
 					<p
-						className="opacity-60 text-theme-primary text-xs text-start flex gap-[2px] items-center"
+						className="text-theme-muted text-xs text-start flex gap-[2px] items-center"
 						data-e2e={generateE2eId(`chat.direct_message.chat_item.in_voice_status`)}
 					>
 						{checkUserInvoice.status === EInvoice.INVOICE ? (
 							<>
-								<MezonIcon icon={MzIcons16.mzSpeaker} className="text-green-500" />
+								<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[var(--mz-online)]" />
 								{t('inVoice')}
 							</>
 						) : (
 							<>
-								<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[#22c55e]" />
+								<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[var(--mz-online)]" />
 								{t('shareScreen')}
 							</>
 						)}

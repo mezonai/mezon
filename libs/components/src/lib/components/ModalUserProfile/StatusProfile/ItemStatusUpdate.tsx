@@ -53,27 +53,27 @@ const ItemStatusUpdate = ({ children, statusValue, dropdown, startIcon, onClick,
 				children={t('statusProfile.statusDuration.for30Minutes')}
 				onClick={() => updateUserStatus(statusValue, 30, false)}
 			/>,
-			<div key="div1" className="w-full border-b-[1px] border-[#40444b] opacity-70 text-center my-2"></div>,
+			<div key="div1" className="w-full border-b-[1px] border-theme-primary opacity-70 text-center my-2"></div>,
 			<ItemStatus key="1hour" children={t('statusProfile.statusDuration.for1Hour')} onClick={() => updateUserStatus(statusValue, 60, false)} />,
-			<div key="div2" className="w-full border-b-[1px] border-[#40444b] opacity-70 text-center my-2"></div>,
+			<div key="div2" className="w-full border-b-[1px] border-theme-primary opacity-70 text-center my-2"></div>,
 			<ItemStatus
 				key="3hours"
 				children={t('statusProfile.statusDuration.for3Hours')}
 				onClick={() => updateUserStatus(statusValue, 180, false)}
 			/>,
-			<div key="div3" className="w-full border-b-[1px] border-[#40444b] opacity-70 text-center my-2"></div>,
+			<div key="div3" className="w-full border-b-[1px] border-theme-primary opacity-70 text-center my-2"></div>,
 			<ItemStatus
 				key="8hours"
 				children={t('statusProfile.statusDuration.for8Hours')}
 				onClick={() => updateUserStatus(statusValue, 480, false)}
 			/>,
-			<div key="div4" className="w-full border-b-[1px] border-[#40444b] opacity-70 text-center my-2"></div>,
+			<div key="div4" className="w-full border-b-[1px] border-theme-primary opacity-70 text-center my-2"></div>,
 			<ItemStatus
 				key="24hours"
 				children={t('statusProfile.statusDuration.for24Hours')}
 				onClick={() => updateUserStatus(statusValue, 1440, false)}
 			/>,
-			<div key="div5" className="w-full border-b-[1px] border-[#40444b] opacity-70 text-center my-2"></div>,
+			<div key="div5" className="w-full border-b-[1px] border-theme-primary opacity-70 text-center my-2"></div>,
 			<ItemStatus key="forever" children={t('statusProfile.statusDuration.forever')} onClick={() => updateUserStatus(statusValue, 0, true)} />
 		];
 		return <div>{itemMenu}</div>;

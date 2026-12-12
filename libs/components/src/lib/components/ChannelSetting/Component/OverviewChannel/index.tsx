@@ -1,4 +1,3 @@
-import { mezonLogoOnDark, mezonLogoOnLight } from '@mezon/assets';
 import type { ChannelsEntity, IUpdateChannelRequest, IUpdateSystemMessage } from '@mezon/store';
 import {
 	channelsActions,
@@ -13,8 +12,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { ThemeManager } from '@mezon/themes';
-import { Menu as Dropdown, Image, InputField, MezonIcon, MzIcons20, TextArea } from '@mezon/ui';
+import { Menu as Dropdown, InputField, MezonIcon, MzIcons20, TextArea } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { ValidateSpecialCharacters, ValidateURL, checkIsThread, generateE2eId } from '@mezon/utils';
 import { unwrapResult } from '@reduxjs/toolkit';
@@ -314,52 +312,60 @@ const OverviewChannel = (props: OverviewChannelProps) => {
 	]);
 
 	return (
-		<div className="overflow-y-auto flex flex-col flex-1 shrink  w-1/2 lg:pt-[94px] sbm:pb-7 text-theme-primary bg-theme-setting-primary pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
-			<div className=" text-[15px]" data-e2e={generateE2eId(`clan_page.channel_list.settings.overview`)}>
-				<h3 className="mb-4 font-semibold text-xl text-theme-primary-active">{t('overview.title')}</h3>
-				<p className="text-xs font-bold mb-2">{isThread ? t('fields.threadName.title') : t('fields.channelName.title')}</p>
-				<InputField
-					type="text"
-					placeholder={channelLabel}
-					value={channelLabel}
-					onChange={handleDisplayChannelLabel}
-					className="pl-3 border-theme-primary bg-input-secondary  py-2 w-full  outline-none rounded-lg"
-					maxLength={Number(process.env.NX_MAX_LENGTH_NAME_ALLOWED)}
-					data-e2e={generateE2eId('channel_setting_page.overview.input.channel_name')}
-				/>
-				{(checkValidateEmpty || checkValidate) && (
-					<p className="text-[#e44141] text-xs italic font-thin">{checkValidateEmpty || checkValidate}</p>
-				)}
-
-				{channel.type === ChannelType.CHANNEL_TYPE_APP && (
-					<>
-						<hr className="border-t-theme-primary my-10" />
-						<p className="text-xs font-bold mb-2">{t('fields.appUrl.title')}</p>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary">
+			<div className="flex flex-col gap-5 text-sm" data-e2e={generateE2eId(`clan_page.channel_list.settings.overview`)}>
+				<h3 className="font-semibold text-xl tracking-tight text-theme-primary-active">{t('overview.title')}</h3>
+				<div className="rounded-xl border border-theme-primary bg-theme-setting-nav/40 p-5 flex flex-col gap-5">
+					<div className="flex flex-col gap-1.5">
+						<p className="text-xs font-semibold uppercase tracking-wider text-theme-muted">
+							{isThread ? t('fields.threadName.title') : t('fields.channelName.title')}
+						</p>
 						<InputField
-							disabled={true}
 							type="text"
-							placeholder={appUrl}
-							value={appUrl}
-							onChange={handleDisplayAppUrl}
-							className="pl-3 py-2 w-full border-theme-primary outline-none rounded-lg bg-input-secondary"
+							placeholder={channelLabel}
+							value={channelLabel}
+							onChange={handleDisplayChannelLabel}
+							className="pl-3 border-theme-primary bg-theme-setting-primary py-2 w-full outline-none rounded-lg text-theme-primary-active"
+							maxLength={Number(process.env.NX_MAX_LENGTH_NAME_ALLOWED)}
+							data-e2e={generateE2eId('channel_setting_page.overview.input.channel_name')}
 						/>
-						{checkValidateUrl && <p className="text-[#e44141] text-xs italic font-thin">{messages.INVALID_URL}</p>}
-					</>
-				)}
+						{(checkValidateEmpty || checkValidate) && (
+							<p className="text-[var(--mz-danger)] text-xs italic font-normal">{checkValidateEmpty || checkValidate}</p>
+						)}
+					</div>
 
-				<hr className="border-t-theme-primary my-10" />
-				<p className="text-xs font-bold mb-2">{isThread ? t('fields.threadDescription.title') : t('fields.channelDescription.title')}</p>
-				<div className="relative" data-e2e={generateE2eId('channel_setting_page.overview.input.channel_topic')}>
-					<TextArea
-						placeholder={isThread ? t('fields.threadDescription.placeholder') : t('fields.channelDescription.placeholder')}
-						className="resize-none bg-theme-input h-auto min-h-[87px] w-full overflow-y-hidden outline-none py-2 pl-3 pr-5 border-theme-primary"
-						value={topic}
-						onChange={handleChangeTextArea}
-						rows={1}
-						refTextArea={textAreaRef}
-						maxLength={maxTopicLength}
-					></TextArea>
-					<p className="absolute bottom-2 right-2 ">{countCharacterTopic}</p>
+					{channel.type === ChannelType.CHANNEL_TYPE_APP && (
+						<div className="flex flex-col gap-1.5 pt-4 border-t-theme-primary">
+							<p className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t('fields.appUrl.title')}</p>
+							<InputField
+								disabled={true}
+								type="text"
+								placeholder={appUrl}
+								value={appUrl}
+								onChange={handleDisplayAppUrl}
+								className="pl-3 py-2 w-full border-theme-primary outline-none rounded-lg bg-theme-setting-primary"
+							/>
+							{checkValidateUrl && <p className="text-[var(--mz-danger)] text-xs italic font-normal">{messages.INVALID_URL}</p>}
+						</div>
+					)}
+
+					<div className="flex flex-col gap-1.5 pt-4 border-t-theme-primary">
+						<p className="text-xs font-semibold uppercase tracking-wider text-theme-muted">
+							{isThread ? t('fields.threadDescription.title') : t('fields.channelDescription.title')}
+						</p>
+						<div className="relative" data-e2e={generateE2eId('channel_setting_page.overview.input.channel_topic')}>
+							<TextArea
+								placeholder={isThread ? t('fields.threadDescription.placeholder') : t('fields.channelDescription.placeholder')}
+								className="resize-none bg-theme-setting-primary h-auto min-h-[88px] w-full overflow-y-hidden outline-none py-2.5 pl-3 pr-10 rounded-lg border-theme-primary text-theme-primary-active"
+								value={topic}
+								onChange={handleChangeTextArea}
+								rows={1}
+								refTextArea={textAreaRef}
+								maxLength={maxTopicLength}
+							></TextArea>
+							<p className="absolute bottom-2 right-2.5 text-xs text-theme-muted">{countCharacterTopic}</p>
+						</div>
+					</div>
 				</div>
 				<BottomBlock
 					slowModeDropdown={slowModeDropdown}
@@ -420,12 +426,6 @@ const BottomBlock = ({
 	channelType
 }: IBottomBlockProps) => {
 	const { t } = useTranslation('channelSetting');
-	const logoImgSrc = useMemo(() => {
-		if (ThemeManager.isLightTheme(appearanceTheme)) {
-			return mezonLogoOnLight;
-		}
-		return mezonLogoOnDark;
-	}, [appearanceTheme]);
 
 	const menu = useMemo(() => {
 		const menuItems: ReactElement[] = [];
@@ -437,7 +437,7 @@ const BottomBlock = ({
 					onClick={() => {
 						setHideTimeDropdown(item);
 					}}
-					className="truncate !bg-var(--theme-setting-nav) bg-item-hover"
+					className="truncate !bg-[var(--theme-setting-nav)] bg-item-hover"
 				>
 					{item}
 				</Dropdown.Item>
@@ -448,49 +448,38 @@ const BottomBlock = ({
 	return (
 		channelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
 		channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-			<div className="flex flex-col gap-10 mt-10 text-sm text-colorTextLightMode dark:text-textPrimary">
-				<hr className="border-t border-solid dark:border-borderDivider" />
+			<div className="rounded-xl border border-theme-primary bg-theme-setting-nav/40 divide-y divide-[var(--border-theme-primary)] text-sm text-theme-primary">
 				{channelType !== ChannelType.CHANNEL_TYPE_THREAD && (
-					<div>
-						<div className="flex flex-col gap-3">
-							<div className="flex justify-between">
-								<div className="font-semibold text-base text-theme-primary">{t('overview.ageRestricted.title')}</div>
-								<input
-									className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
-						bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
-						after:bg-slate-500 after:transition-all
-						checked:bg-[#5265EC] checked:after:left-4 checked:after:bg-white
-						hover:bg-slate-400 after:hover:bg-slate-600
-						checked:hover:bg-[#4654C0] checked:after:hover:bg-white
-						focus:outline-none checked:focus:bg-[#4654C0] checked:after:focus:bg-white
-						focus-visible:outline-none disabled:cursor-not-allowed
-						disabled:bg-slate-200 disabled:after:bg-slate-300"
-									type="checkbox"
-									checked={isAgeRestricted === 1}
-									onChange={handleCheckboxAgeRestricted}
-								/>
-							</div>
-							<div className="text-theme-primary">{t('overview.ageRestricted.description')}</div>
+					<div className="p-5 flex flex-col gap-2">
+						<div className="flex items-center justify-between gap-4">
+							<div className="font-semibold text-sm text-theme-primary-active">{t('overview.ageRestricted.title')}</div>
+							<input
+								className="peer relative h-4 w-8 shrink-0 cursor-pointer appearance-none rounded-full
+						bg-[var(--mz-hover-strong)] ring-1 ring-inset ring-[var(--mz-line)] transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
+						after:bg-[var(--mz-t2)] after:transition-all
+						checked:bg-[var(--mz-accent)] checked:ring-transparent checked:after:left-4 checked:after:bg-[var(--mz-on-accent)]
+						checked:hover:bg-[var(--mz-accent-hover)]
+						focus:outline-none focus-visible:outline focus-visible:outline-[length:var(--mz-focus-w,2px)] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--mz-orbit)]
+						disabled:cursor-not-allowed disabled:opacity-50"
+								type="checkbox"
+								checked={isAgeRestricted === 1}
+								onChange={handleCheckboxAgeRestricted}
+							/>
 						</div>
-						<hr className="border-t border-solid dark:border-borderDivider mt-10" />
+						<div className="text-xs text-theme-muted leading-relaxed">{t('overview.ageRestricted.description')}</div>
 					</div>
 				)}
-				<div className="flex flex-col gap-2">
-					<div className="text-xs font-bold text-theme-primary">{t('fields.channelHideInactivity.title')}</div>
+				<div className="p-5 flex flex-col gap-2">
+					<div className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t('fields.channelHideInactivity.title')}</div>
 					<div className="w-full relative">
-						<Dropdown menu={menu} className="text-theme-message bg-input-secondary rounded-md">
-							<div className="w-full h-[50px] rounded-md border-theme-primary text-theme-message bg-input-secondary flex flex-row px-3 justify-between items-center">
-								<p className="truncate max-w-[90%]">{hideTimeDropdown}</p>
-								<div>
-									<MezonIcon icon={MzIcons20.mzCaretDown} className="text-[var(--mz-icon)]" />
-								</div>
+						<Dropdown menu={menu} className="text-theme-message bg-theme-setting-primary rounded-lg">
+							<div className="w-full h-10 rounded-lg border border-theme-primary text-theme-primary-active bg-theme-setting-primary flex flex-row px-3 justify-between items-center cursor-pointer">
+								<p className="truncate max-w-[90%] text-sm">{hideTimeDropdown}</p>
+								<MezonIcon icon={MzIcons20.mzCaretDown} className="text-[var(--mz-icon)] shrink-0" />
 							</div>
 						</Dropdown>
 					</div>
-					<div className="text-theme-primary">{t('fields.channelHideInactivity.description')}</div>
-				</div>
-				<div className="flex justify-center pb-10">
-					<Image src={logoImgSrc} alt="Mezon" className="object-contain w-[280px] max-w-full h-auto" />
+					<div className="text-xs text-theme-muted leading-relaxed">{t('fields.channelHideInactivity.description')}</div>
 				</div>
 			</div>
 		)

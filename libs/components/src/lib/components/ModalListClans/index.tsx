@@ -83,7 +83,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 	const frameId = clanFrameId(option?.pro_plan, option?.frame);
 
 	const iconContent = (
-		<NavLinkComponent active={active}>
+		<NavLinkComponent active={active} hasFrame={Boolean(frameId)}>
 			{option?.logo ? (
 				<Image
 					draggable="false"
@@ -94,7 +94,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			) : (
 				option?.clan_name && (
 					<div
-						className={`w-[40px] h-[40px] ${frameId ? 'rounded-full' : 'rounded-xl'} flex justify-center items-center text-theme-primary text-[20px] clan bg-item-theme hover:[background:var(--bg-item-hover)]`}
+						className={`w-[40px] h-[40px] ${frameId ? 'rounded-full' : 'rounded-xl'} flex justify-center items-center text-[var(--mz-rail-ink,var(--text-theme-primary))] text-[20px] clan bg-[var(--mz-rail-btn,var(--bg-active-member-channel))] hover:bg-[var(--mz-accent,var(--bg-item-hover))] hover:text-[var(--mz-on-accent,var(--text-secondary))]`}
 						data-e2e={generateE2eId('clan_page.side_bar.clan_item.name')}
 					>
 						{(option.clan_name || '').trim().charAt(0).toUpperCase()}
@@ -113,7 +113,7 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			title={option?.clan_name}
 			data-e2e={generateE2eId('clan_page.side_bar.clan_item')}
 		>
-			<button onClick={handleClick} draggable="false">
+			<button type="button" onClick={handleClick} draggable="false" className="block h-[40px] w-[40px] p-0 leading-none">
 				{frameId ? (
 					<ProAvatarFrame isPro userId="" frameId={frameId}>
 						{iconContent}
@@ -124,16 +124,20 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 			</button>
 			{badgeCountClan > 0 ? (
 				<div
-					className={`flex items-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] outline outline-[1px] outline-white  ${
+					className={`flex items-center justify-center text-[11px] font-bold rounded-full absolute bottom-[-1px] right-[-2px] border-2 border-[var(--mz-rail,var(--bg-primary))] ${
 						badgeCountClan >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 					}`}
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
 					data-e2e={generateE2eId('clan_page.badge')}
 				>
 					{badgeCountClan >= 100 ? '99+' : badgeCountClan}
 				</div>
 			) : null}
 			{hasUnreadMessage && badgeCountClan === 0 && !active ? (
-				<div className="before:content-[''] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute before:top-3 before:left-[-14px] before:bg-[var(--bg-unread-message)] "></div>
+				<div className="before:content-[''] before:w-2 before:h-2 before:rounded-full before:absolute before:top-4 before:left-[-12px] before:bg-[var(--mz-orbit-on-rail,var(--mz-orbit,#f355ff))]"></div>
 			) : null}
 		</div>
 	);

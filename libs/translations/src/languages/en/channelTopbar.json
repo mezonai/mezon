@@ -183,6 +183,14 @@
 			"confirm": "Hide"
 		}
 	},
+	"activityStrip": {
+		"pins_one": "{{count}} pin",
+		"pins_other": "{{count}} pins",
+		"topics_one": "{{count}} topic",
+		"topics_other": "{{count}} topics",
+		"collapse": "Collapse pinned & topic bar",
+		"expand": "Expand pinned & topic bar"
+	},
 	"moreFile": "more file",
 	"moreFiles": "more files"
 }

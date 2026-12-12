@@ -24,7 +24,7 @@ export function SfuReconnectModal({ loading, networkLost, onRejoin, onExit }: Sf
 	}, []);
 
 	return (
-		<div className="absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/35 p-5 backdrop-blur-[2px]">
+		<div className="absolute inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-modal-overlay p-5 backdrop-blur-[2px]">
 			<div
 				ref={dialogRef}
 				role="dialog"
@@ -51,12 +51,12 @@ export function SfuReconnectModal({ loading, networkLost, onRejoin, onExit }: Sf
 						}
 					}
 				}}
-				className="my-auto w-[338px] max-w-full shrink-0 rounded-2xl border border-white/[0.06] bg-[#1b1c20]/95 p-5 text-[#d3d4d8] shadow-xl"
+				className="my-auto w-[338px] max-w-full shrink-0 rounded-2xl border-theme-primary bg-theme-surface p-5 text-theme-primary-active shadow-xl"
 			>
-				<h2 id={titleId} className="border-b border-white/5 pb-3 text-center text-lg font-semibold">
+				<h2 id={titleId} className="border-b border-color-primary pb-3 text-center text-lg font-semibold text-theme-primary-active">
 					{t(networkLost ? 'reconnectModal.weakNetworkTitle' : 'reconnectModal.title')}
 				</h2>
-				<p id={descriptionId} className="py-5 text-sm leading-[18px] text-[#b5b5b8]">
+				<p id={descriptionId} className="py-5 text-sm leading-[18px] text-theme-primary">
 					{t(networkLost ? 'reconnectModal.weakNetworkDescription' : 'reconnectModal.description')}
 				</p>
 				<div className="flex flex-col gap-3">
@@ -64,14 +64,14 @@ export function SfuReconnectModal({ loading, networkLost, onRejoin, onExit }: Sf
 						type="button"
 						disabled={loading}
 						onClick={onRejoin}
-						className="h-11 rounded-full bg-[#5950f2] text-sm font-semibold text-white hover:bg-[#6860ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-wait disabled:opacity-60"
+						className="h-11 rounded-full btn-primary btn-primary-hover text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
 					>
 						{t(loading ? 'reconnectModal.joining' : 'reconnectModal.rejoin')}
 					</button>
 					<button
 						type="button"
 						onClick={onExit}
-						className="h-11 rounded-full bg-[#131416] text-sm font-semibold hover:bg-[#27282d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+						className="h-11 rounded-full bg-item-theme border-theme-primary text-theme-primary-active text-sm font-semibold bg-item-hover"
 					>
 						{t('reconnectModal.exit')}
 					</button>

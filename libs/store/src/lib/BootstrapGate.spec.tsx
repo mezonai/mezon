@@ -286,4 +286,36 @@ describe('BootstrapGate recovery', () => {
 		});
 		expect(screen.getByText('Chat')).toBeTruthy();
 	});
+
+	it('renders splash fallback without retry notice on initial attempt', async () => {
+		mockConnectSocket.mockImplementationOnce(() => new Promise(() => undefined));
+		await act(async () => {
+			render(
+				<BootstrapGate persistor={makePersistor()} fallback={<div data-testid="boot-splash">Splash</div>}>
+					<main>Chat</main>
+				</BootstrapGate>
+			);
+		});
+
+		expect(screen.getByTestId('boot-splash')).toBeTruthy();
+		expect(screen.queryByText('Establishing a connection...')).toBeNull();
+		expect(screen.queryByRole('status')).toBeNull();
+	});
+
+	it('renders retrying status banner over splash fallback during retry backoff', async () => {
+		disconnect();
+		await act(async () => {
+			render(
+				<BootstrapGate persistor={makePersistor()} fallback={<div data-testid="boot-splash">Splash</div>}>
+					<main>Chat</main>
+				</BootstrapGate>
+			);
+		});
+
+		expect(screen.getByTestId('boot-splash')).toBeTruthy();
+		const banner = screen.getByRole('status');
+		expect(banner.textContent).toContain('Connection lost');
+		expect(banner.textContent).toContain('retrying attempt');
+		expect(screen.queryByText('Establishing a connection...')).toBeNull();
+	});
 });

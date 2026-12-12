@@ -50,11 +50,11 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 		>
 			<div
 				ref={panelRef}
-				className="w-fit h-fit bg-theme-setting-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="w-fit h-fit bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card)] text-theme-primary rounded-lg flex-col justify-start items-start gap-3 inline-flex overflow-hidden"
 			>
 				<div className=" w-[440px]">
 					<div className="p-4 pb-0">
-						<h3 className="font-bold pb-4 text-xl">{t('actions.cancelEventQuestion')}</h3>
+						<h3 className="font-bold pb-4 text-xl text-theme-primary-active">{t('actions.cancelEventQuestion')}</h3>
 						<p className="pb-4">{t('actions.confirmCancelEvent')}</p>
 					</div>
 					<div className="w-full  p-4 flex justify-end gap-x-4 font-medium">
@@ -63,7 +63,7 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 						</button>
 						<button
 							onClick={handleDeleteEvent}
-							className="px-4 py-2 bg-[#DA363C] rounded hover:bg-opacity-85 text-white"
+							className="px-4 py-2 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded hover:opacity-90"
 							data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.confirm_cancel_event')}
 						>
 							{t('actions.cancelEvent')}

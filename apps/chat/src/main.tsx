@@ -12,7 +12,13 @@ import './styles.scss';
 
 showSelfXssWarning();
 
-ThemeManager.initializeTheme();
+ThemeManager.initializeTheme().finally(() => {
+	requestAnimationFrame(() => {
+		requestAnimationFrame(() => {
+			document.documentElement.classList.remove('mz-booting');
+		});
+	});
+});
 applyIconMotion();
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);

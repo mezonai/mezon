@@ -287,7 +287,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem
@@ -320,7 +320,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 							<div
 								key={suggestion.id}
 								className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-									focused ? 'bg-item-theme text-white' : ''
+									focused ? 'bg-item-theme text-theme-primary-active' : ''
 								}`}
 							>
 								<SuggestItem
@@ -349,7 +349,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem
@@ -366,7 +366,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 				<div className="text-xs flex text-theme-primary">
 					<p className="pr-[3px]">escape to</p>
 					<p
-						className="pr-[3px] text-[#3297ff] cursor-pointer"
+						className="pr-[3px] text-[var(--mz-link)] cursor-pointer"
 						onClick={() => {
 							handleCancelEdit();
 						}}
@@ -374,7 +374,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 						cancel
 					</p>
 					<p className="pr-[3px]">• enter to</p>
-					<p className="text-[#3297ff] cursor-pointer" onClick={handleSave}>
+					<p className="text-[var(--mz-link)] cursor-pointer" onClick={handleSave}>
 						save
 					</p>
 				</div>

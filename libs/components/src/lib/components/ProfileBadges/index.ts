@@ -1,7 +1,7 @@
 export { ProAvatarFrame } from './ProAvatarFrame';
 export type { ProAvatarFrameProps } from './ProAvatarFrame';
-export { ClanProBadge, ProNameBadge, ProfileBadges } from './ProfileBadges';
-export type { ClanProBadgeProps, ProNameBadgeProps, ProfileBadgesProps } from './ProfileBadges';
+export { ClanProBadge, ProMarkSvg, ProNameBadge, ProfileBadges } from './ProfileBadges';
+export type { ClanProBadgeProps, ProMarkSvgProps, ProNameBadgeProps, ProfileBadgesProps } from './ProfileBadges';
 export { UserAvatarFrame } from './UserAvatarFrame';
 export type { UserAvatarFrameProps } from './UserAvatarFrame';
 export { DEFAULT_PRO_PALETTE, PRO_PALETTES, getProPalette, hexToRgba, proCardStyle } from './proPalette';

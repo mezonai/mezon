@@ -187,7 +187,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 	};
 
 	return (
-		<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-1/2 lg:pt-[94px] sbm:pb-7 pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
+		<div className="w-full min-w-0 flex flex-col flex-1 text-theme-primary">
 			<h2 className="font-semibold text-xl text-theme-primary-active">{t('channelSetting:tabs.streaming')}</h2>
 			<div className="w-full mx-auto px-6 py-12">
 				<div className="max-w-[650px] flex flex-col gap-6">
@@ -196,7 +196,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 						<div className="lg:col-span-2 space-y-6">
 							{thumbnail ? (
 								<div className="space-y-3">
-									<div className="relative group rounded-2xl overflow-hidden border border-slate-700/50 shadow-2xl bg-slate-800/50">
+									<div className="relative group rounded-2xl overflow-hidden border-theme-primary shadow-2xl bg-theme-setting-primary">
 										<div className="relative w-full pb-[56.25%]">
 											<img
 												src={createImgproxyUrl(thumbnail || '/placeholder.svg', { width: 0, height: 0, resizeType: 'force' })}
@@ -205,7 +205,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 											/>
 											<div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center gap-3 p-6">
 												<Button
-													className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
+													className="px-6 py-2.5 btn-primary btn-primary-hover rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
 													onClick={() => fileInputRef.current?.click()}
 													disabled={isUploading}
 												>
@@ -213,7 +213,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 													{t('buttons.change')}
 												</Button>
 												<Button
-													className="px-6 py-2.5 bg-red-600/80 hover:bg-red-700 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
+													className="px-6 py-2.5 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
 													onClick={handleRemoveThumbnail}
 													disabled={isUploading}
 												>
@@ -227,19 +227,19 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 							) : (
 								<div className="space-y-3">
 									<div
-										className="relative overflow-hidden rounded-2xl border-2 border-dashed border-slate-600 hover:border-blue-500 bg-gradient-to-br from-slate-800/50 to-slate-900/50 hover:from-slate-800/80 hover:to-slate-900/80 transition-all duration-300 cursor-pointer group mz-hover"
+										className="relative overflow-hidden rounded-2xl border-2 border-dashed border-color-primary hover:border-[var(--mz-accent)] bg-theme-setting-primary hover:bg-[var(--bg-item-hover)] transition-all duration-300 cursor-pointer group mz-hover"
 										onClick={() => fileInputRef.current?.click()}
 									>
 										<div className="h-80 flex flex-col items-center justify-center gap-4 p-8">
-											<div className="p-4 bg-blue-500/10 rounded-full group-hover:bg-blue-500/20 transition-colors">
-												<MezonIcon icon={MzIcons48.mzCamera} className="text-blue-400" />
+											<div className="p-4 bg-[var(--mz-active)] rounded-full transition-colors">
+												<MezonIcon icon={MzIcons48.mzCamera} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 											</div>
 											<div className="text-center space-y-2">
 												<h3 className="text-lg font-semibold text-theme-primary-active">{t('upload.title')}</h3>
 												<p className="text-sm text-theme-primary-active">{t('upload.description')}</p>
 											</div>
 											<Button
-												className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm flex items-center gap-2 mt-2 transition-all hover:scale-105"
+												className="px-6 py-2.5 btn-primary btn-primary-hover rounded-lg font-medium text-sm flex items-center gap-2 mt-2 transition-all hover:scale-105"
 												disabled={isUploading}
 											>
 												<MezonIcon icon={MzIcons16.mzCamera} />
@@ -316,8 +316,8 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 					<div className=" rounded-2xl bg-theme-setting-primary border-theme-primary shadow-2xl max-w-2xl w-full mx-4 overflow-hidden">
 						<div className="bg-theme-setting-nav">
 							<div className="flex items-center gap-3 p-2 ">
-								<div className="w-10 h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
-									<MezonIcon icon={MzIcons24.mzCamera} className="text-blue-400" />
+								<div className="w-10 h-10 rounded-lg bg-[var(--mz-active)] flex items-center justify-center">
+									<MezonIcon icon={MzIcons24.mzCamera} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 								</div>
 								<div>
 									<h2 className="text-xl font-bold text-theme-primary-active">{t('confirmModal.uploadTitle')}</h2>
@@ -327,7 +327,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 						</div>
 						<div className="p-6">
 							{previewImage && (
-								<div className="rounded-xl overflow-hidden border border-slate-700/50 mb-4 bg-slate-900/50">
+								<div className="rounded-xl overflow-hidden border-theme-primary mb-4 bg-theme-setting-nav">
 									<div className="relative w-full pb-[56.25%]">
 										<img src={previewImage} alt="Preview" className="absolute top-0 left-0 w-full h-full object-cover" />
 									</div>
@@ -335,16 +335,16 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 							)}
 							<p className="text-sm text-theme-primary-active mb-4">{t('confirmModal.uploadMessage')}</p>
 						</div>
-						<div className="p-6 bg-theme-setting-nav border-theme-primary flex justify-end gap-3">
+						<div className="p-6 bg-theme-setting-nav border-t-theme-primary flex justify-end gap-3">
 							<Button
-								className="px-6 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium text-sm transition-all"
+								className="px-6 py-2.5 border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover rounded-lg font-medium text-sm transition-all"
 								onClick={handleCancelUpload}
 								disabled={isUploading}
 							>
 								{t('buttons.cancel')}
 							</Button>
 							<Button
-								className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
+								className="px-6 py-2.5 btn-primary btn-primary-hover rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
 								onClick={handleConfirmUpload}
 								disabled={isUploading}
 							>
@@ -357,7 +357,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 
 			{showRemoveModal && (
 				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-					<div className="bg-theme-setting-primary rounded-2xl border border-theme-primary shadow-2xl max-w-md w-full mx-4 overflow-hidden">
+					<div className="bg-theme-setting-primary rounded-2xl border-theme-primary shadow-2xl max-w-md w-full mx-4 overflow-hidden">
 						<div className="bg-theme-setting-nav">
 							<div className="flex items-center gap-3 p-2">
 								<div>
@@ -372,16 +372,16 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 								<p className="text-xs text-theme-primary-active">{t('confirmModal.removeWarning')}</p>
 							</div>
 						</div>
-						<div className="p-6 bg-theme-setting-nav border-theme-primary flex justify-end gap-3">
+						<div className="p-6 bg-theme-setting-nav border-t-theme-primary flex justify-end gap-3">
 							<Button
-								className="px-6 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium text-sm transition-all"
+								className="px-6 py-2.5 border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover rounded-lg font-medium text-sm transition-all"
 								onClick={handleCancelRemove}
 								disabled={isUploading}
 							>
 								{t('buttons.cancel')}
 							</Button>
 							<Button
-								className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
+								className="px-6 py-2.5 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
 								onClick={handleConfirmRemove}
 								disabled={isUploading}
 							>

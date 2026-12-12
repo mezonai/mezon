@@ -1,8 +1,9 @@
 import { channelUsersActions, selectAllRolesClan, selectCurrentClanId, selectRolesByChannelId, useAppDispatch } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { DEFAULT_ROLE_COLOR, createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import React, { useMemo } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 type ListRolePermissionProps = {
@@ -18,6 +19,8 @@ const ListRolePermission = (props: ListRolePermissionProps) => {
 	const RolesChannel = useSelector(selectRolesByChannelId(channel.id));
 	const currentClanId = useSelector(selectCurrentClanId);
 	const RolesClan = useSelector(selectAllRolesClan);
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const iconTargetContrast = surface.isHighContrast ? 4.5 : 3.0;
 	const activeChannelRoles = useMemo(
 		() => RolesChannel.filter((role) => typeof role.role_channel_active === 'number' && role.role_channel_active === 1),
 		[RolesChannel]
@@ -61,7 +64,11 @@ const ListRolePermission = (props: ListRolePermissionProps) => {
 					{role.role_icon ? (
 						<img src={createImgproxyUrl(role.role_icon)} alt="role icon" className="w-5 h-5 min-w-5 rounded" />
 					) : (
-						<MezonIcon icon={MzIcons20.mzRole} className="min-w-5" style={{ color: role.color || DEFAULT_ROLE_COLOR }} />
+						<MezonIcon
+							icon={MzIcons20.mzRole}
+							className="min-w-5"
+							style={{ color: adaptRoleColor(role.color || DEFAULT_ROLE_COLOR, surface.sideHex, iconTargetContrast) }}
+						/>
 					)}
 					<p className="text-sm">{role.title}</p>
 				</div>

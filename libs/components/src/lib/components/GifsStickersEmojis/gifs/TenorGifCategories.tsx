@@ -83,7 +83,7 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 			return <Loading />;
 		}
 		return (
-			<div className="mx-2 grid grid-cols-2 justify-center h-[400px] overflow-y-scroll hide-scrollbar gap-2">
+			<div className="p-2.5 grid grid-cols-2 content-start h-full overflow-y-auto hide-scrollbar gap-2">
 				<FeaturedGifs
 					onClickToTrending={() => ontrendingClickingStatus()}
 					channelId={channelOrDirect?.channel_id ?? ''}
@@ -108,15 +108,15 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 			return <Loading />;
 		}
 		return (
-			<div className="mx-2 flex justify-center h-[400px] overflow-y-scroll hide-scrollbar flex-wrap">
-				<div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-1 w-full">
+			<div className="p-2.5 h-full overflow-y-auto hide-scrollbar">
+				<div className="grid grid-cols-3 gap-2 w-full">
 					{dataToRenderGifs &&
-						dataToRenderGifs.map((gif: GifEntity, index: number) => {
+						dataToRenderGifs.map((gif: GifEntity) => {
 							const gifUrl = gif.url || '';
 							return (
 								<div
 									key={gif.id}
-									className={`overflow-hidden aspect-square cursor-pointer flex items-center justify-center bg-bgIconLight rounded-lg`}
+									className="overflow-hidden aspect-square cursor-pointer flex items-center justify-center bg-theme-setting-nav border border-theme-primary hover:border-[var(--mz-accent,var(--button-theme-primary))] rounded-lg transition-colors"
 									onClick={() => handleClickGif(gifUrl)}
 									role="button"
 									data-e2e={generateE2eId('mention.popover.gifs.item')}
@@ -132,7 +132,7 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, onClose);
 	return (
-		<div ref={modalRef} tabIndex={-1} className="outline-none w-full">
+		<div ref={modalRef} tabIndex={-1} className="outline-none w-full h-full">
 			{categoriesStatus || (valueInputToCheckHandleSearch === '' && trendingClickingStatus === false) ? renderGifCategories() : renderGifs()}
 		</div>
 	);

@@ -64,9 +64,9 @@ enum StatusVoiceChannel {
 }
 
 export const classes = {
-	active: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 text-theme-primary-active',
-	inactiveUnread: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 bg-item-hover text-theme-primary-hover',
-	inactiveRead: 'flex flex-row items-center px-2 mx-2 rounded relative p-1 bg-item-hover text-theme-primary-hover'
+	active: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative text-theme-primary-active',
+	inactiveUnread: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover',
+	inactiveRead: 'flex flex-row items-center px-2 py-1 mx-2 rounded-lg relative bg-item-hover text-theme-primary-hover'
 };
 
 export type ChannelLinkRef = {
@@ -210,19 +210,23 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 			onContextMenu={handleMouseClick}
 			id={channel.id}
 			role="button"
-			className={`relative group z-10   ${showWhiteDot ? 'before:bg-[var(--text-secondary)] :content-[""] before:w-1 before:h-2 before:rounded-[0px_4px_4px_0px] before:absolute  before:top-3' : ''}`}
+			className={`relative group z-10   ${showWhiteDot ? 'before:bg-[var(--mz-orbit,#f355ff)] before:content-[""] before:w-1.5 before:h-1.5 before:rounded-full before:absolute before:left-[1px] before:top-1/2 before:-translate-y-1/2' : ''}`}
 		>
 			{
 				<Link
 					to={channelPath}
 					id={`${channel.category_id}-${channel.id}`}
 					onClick={handleClick}
-					className={`channel-link mz-hover block  rounded-lg mt-[0.2rem] text-theme-primary-hover  ${classes[state]} ${isActive ? 'bg-item-theme text-theme-primary-active' : 'text-theme-primary'} ${(numberNotification || isUnReadChannel) && notVoiceOrAppOrStreamChannel ? 'text-theme-primary-active' : ''} ${isStreamChannel && isShowSettingChannel ? 'group-hover:pr-8' : ''}`}
+					className={`channel-link mz-hover block rounded-lg mt-[0.2rem] text-theme-primary-hover transition-colors ${classes[state]} ${
+						isActive
+							? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))]'
+							: 'text-theme-primary'
+					} ${(numberNotification || isUnReadChannel) && notVoiceOrAppOrStreamChannel ? 'text-theme-primary-active' : ''} ${isStreamChannel && isShowSettingChannel ? 'group-hover:pr-8' : ''}`}
 					draggable="false"
 				>
 					<span
 						ref={channelLinkRef}
-						className={`flex flex-row items-center rounded relative flex-1 pointer-events-none ${isStreamChannel ? 'min-w-0' : ''} ${hightLightTextChannel ? ' font-semibold text-theme-primary-active' : 'font-medium '} ${isChannelMuted ? 'opacity-70' : ''}`}
+						className={`flex flex-row items-center rounded relative flex-1 pointer-events-none ${isStreamChannel ? 'min-w-0' : ''} ${hightLightTextChannel ? ' font-semibold text-theme-primary-active' : 'font-medium '} ${isChannelMuted ? 'text-theme-muted' : ''}`}
 					>
 						<div className={`relative ${isStreamChannel ? 'shrink-0' : ''}`} data-e2e={generateE2eId('clan_page.channel_list.item.icon')}>
 							{channel.type === ChannelType.CHANNEL_TYPE_CHANNEL && isAgeRestrictedChannel && (
@@ -262,7 +266,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 							{isStreamChannel && (
 								<MezonIcon
 									icon={MzIcons20.mzLive}
-									className={isStreamLive ? 'text-green-500' : iconColorClass}
+									className={isStreamLive ? 'text-[var(--mz-online,#22c55e)]' : iconColorClass}
 									data-e2e={generateE2eId('clan_page.channel_list.item.icon.stream')}
 								/>
 							)}
@@ -275,7 +279,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 						</div>
 						{events[0] && <EventSchedule event={events[0]} className="ml-1.5 mt-0.5 shrink-0" />}
 						<p
-							className={`ml-2 w-full pointer-events-none text-base focus:bg-bgModifierHover ${isStreamChannel ? 'truncate' : ''} ${isChannelMuted ? 'opacity-70' : ''}`}
+							className={`ml-2 w-full pointer-events-none text-base ${isStreamChannel ? 'truncate' : ''}`}
 							title={channel.channel_label && channel?.channel_label.length > 20 ? channel?.channel_label : undefined}
 							data-e2e={generateE2eId('clan_page.channel_list.item.name')}
 						>
@@ -296,7 +300,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 			{isShowSettingChannel && (
 				<MezonIcon
 					icon={MzIcons20.mzSettings}
-					className={`absolute ml-auto right-3 cursor-pointer hidden group-hover:block hover:text-[var(--mz-icon-selected)] top-2 ${isActive ? 'text-[var(--mz-icon-selected)]' : 'text-transparent'}`}
+					className={`absolute ml-auto right-3 cursor-pointer hidden group-hover:block hover:text-[var(--mz-icon-selected)] top-1.5 ${isActive ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
 					onClick={handleOpenCreate}
 				/>
 			)}
@@ -351,12 +355,18 @@ const ChannelBadge = memo(({ channelId, buzzState, inline = false }: { channelId
 	if (inline && !buzzState && !badgeChannel) return null;
 
 	return (
-		<div
-			className={`flex gap-1 text-white group-hover:hidden items-center justify-center ${inline ? 'ml-2 shrink-0' : 'absolute top-[9px] right-3'}`}
-		>
+		<div className={`flex gap-1 group-hover:hidden items-center justify-center ${inline ? 'ml-2 shrink-0' : 'absolute top-2 right-3'}`}>
 			{buzzState ? <BuzzBadge mode={ChannelStreamMode.STREAM_MODE_CHANNEL} /> : null}
 			{badgeChannel ? (
-				<div className=" ml-auto w-4 h-4  bg-red-600 flex justify-center items-center rounded-full text-xs">{countNumberNotification}</div>
+				<div
+					className="ml-auto min-w-[16px] h-4 px-1 font-bold flex justify-center items-center rounded-full text-[11px]"
+					style={{
+						background: 'var(--mz-danger, #fa6863)',
+						color: 'var(--mz-on-danger, #ffffff)'
+					}}
+				>
+					{countNumberNotification}
+				</div>
 			) : null}
 		</div>
 	);

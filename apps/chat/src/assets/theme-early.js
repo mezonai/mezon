@@ -1,4 +1,6 @@
 try {
+	document.documentElement.classList.add('mz-booting');
+	const lightThemes = ['light', 'sunrise', 'cisher', 'calm_daylight', 'coral_studio', 'mezon_violet'];
 	let theme = localStorage.getItem('current-theme');
 	if (!theme) {
 		const appData = JSON.parse(localStorage.getItem('persist:apps') || '{}');
@@ -11,10 +13,39 @@ try {
 			}
 		}
 	}
-	if (typeof theme === 'string' && theme) {
-		// Leave validation to ThemeManager so this bootstrap cannot reject a newly added theme.
-		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
+	if (typeof theme === 'string' && theme.startsWith('custom:')) {
+		const cachedRaw = localStorage.getItem('mezon:custom-theme-boot:v1');
+		if (cachedRaw) {
+			const cached = JSON.parse(cachedRaw);
+			if (cached && cached.themeId === theme && cached.cssVars && typeof cached.cssVars === 'object') {
+				const style = document.documentElement.style;
+				for (const [k, v] of Object.entries(cached.cssVars)) {
+					if (typeof k === 'string' && k.startsWith('--') && typeof v === 'string' && !/[;{}]|url\s*\(/i.test(v)) {
+						style.setProperty(k, v);
+					}
+				}
+				const isLight = Boolean(cached.isLight);
+				document.documentElement.classList.toggle('dark', !isLight);
+				style.colorScheme = isLight ? 'light' : 'dark';
+				if (cached.radius === 'sharp' || cached.radius === 'soft') {
+					document.documentElement.setAttribute('data-mz-radius', cached.radius);
+				} else {
+					document.documentElement.removeAttribute('data-mz-radius');
+				}
+				if (cached.density === 'compact' || cached.density === 'airy') {
+					document.documentElement.setAttribute('data-mz-density', cached.density);
+				} else {
+					document.documentElement.removeAttribute('data-mz-density');
+				}
+			}
+		}
+	} else if (typeof theme === 'string' && theme) {
+		const isLight = lightThemes.includes(theme);
+		document.documentElement.classList.toggle('dark', !isLight);
+		document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+		document.documentElement.removeAttribute('data-mz-radius');
+		document.documentElement.removeAttribute('data-mz-density');
 	}
 } catch {
-	// Ignore corrupted persist:apps — fall back to default theme so the app still boots.
+	document.documentElement.classList.remove('mz-booting');
 }

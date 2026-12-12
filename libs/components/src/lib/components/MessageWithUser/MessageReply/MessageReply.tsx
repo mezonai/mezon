@@ -129,7 +129,7 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 						<div className="gap-1 flex flex-row items-center w-full">
 							<span
 								onClick={onClick}
-								className="h-6 text-theme-link font-bold hover:underline cursor-pointer tracking-wide whitespace-nowrap"
+								className="h-6 text-[var(--mz-link,var(--color-theme-link))] font-bold hover:underline cursor-pointer tracking-wide whitespace-nowrap"
 								data-e2e={generateE2eId('replied_message.username')}
 							>
 								{isChannelMode ? nameShowed : priorityDisplayName}
@@ -148,7 +148,7 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 							) : isPollMessageRef ? (
 								<div
 									onClick={getIdMessageToJump}
-									className="flex flex-row items-center gap-1 text-theme-primary opacity-60 cursor-pointer italic text-[14px]"
+									className="flex flex-row items-center gap-1 text-theme-muted cursor-pointer italic text-[14px]"
 								>
 									<span>📊</span>
 									<span>{t('poll.pollLabel', { defaultValue: '[Poll]' })}</span>

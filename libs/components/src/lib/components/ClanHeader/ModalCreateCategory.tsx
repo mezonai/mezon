@@ -88,9 +88,14 @@ const ModalCreateCategory = ({ onClose, onCreateCategory }: ModalCreateCategoryP
 
 	return (
 		<ModalLayout onClose={onClose}>
-			<div ref={modalRef} className="w-[90%] max-w-[480px] bg-theme-setting-primary rounded-xl overflow-hidden" tabIndex={-1} autoFocus>
-				<div className=" flex items-center justify-between px-6 pt-4 rounded-tl-[5px] rounded-tr-[5px]">
-					<div className="text-[19px] font-bold uppercase">{t('createCategoryModal.title')}</div>
+			<div
+				ref={modalRef}
+				className="w-[90%] max-w-[480px] bg-theme-setting-primary text-theme-primary border-theme-primary rounded-xl overflow-hidden"
+				tabIndex={-1}
+				autoFocus
+			>
+				<div className="flex items-center justify-between px-6 pt-4 rounded-tl-[5px] rounded-tr-[5px]">
+					<div className="text-[19px] font-bold uppercase text-theme-primary-active">{t('createCategoryModal.title')}</div>
 					<button className="flex items-center justify-center opacity-50 text-theme-primary-hover" onClick={onClose}>
 						<span className="text-4xl">×</span>
 					</button>
@@ -103,14 +108,14 @@ const ModalCreateCategory = ({ onClose, onCreateCategory }: ModalCreateCategoryP
 							onChange={handleInputChange}
 							onKeyDown={handleKeyDown}
 							placeholder={t('createCategoryModal.namePlaceholder')}
-							className="py-[8px] border-theme-primary bg-theme-input-primary text-[14px] mt-2 mb-0 border-blue-600 border"
+							className="py-[8px] border-theme-primary bg-theme-input-primary text-theme-primary-active focus-input text-[14px] mt-2 mb-0"
 							value={nameCate}
 							data-e2e={generateE2eId(`clan_page.modal.create_category.input.category_name`)}
 						/>
 					</div>
 					{checkValidate && (
 						<p
-							className="text-[#e44141] text-xs italic font-thin"
+							className="text-[var(--mz-danger,#e44141)] text-xs italic font-thin"
 							data-e2e={generateE2eId(`clan_page.modal.create_category.error_message`)}
 						>
 							{checkValidate}

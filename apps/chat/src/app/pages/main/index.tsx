@@ -20,7 +20,7 @@ import {
 	SidebarLogoItem,
 	Topbar
 } from '@mezon/components';
-import { useAppParams, useAuth, useClanGroupDragAndDrop, useMenu, useReference } from '@mezon/core';
+import { useApp, useAppParams, useAuth, useClanGroupDragAndDrop, useMenu, useReference } from '@mezon/core';
 import type { ClanGroupItem } from '@mezon/store';
 import {
 	EErrorType,
@@ -55,7 +55,6 @@ import {
 	selectOpenModalE2ee,
 	selectOrderedClansWithGroups,
 	selectStatusMenu,
-	selectTheme,
 	selectToastErrors,
 	settingActions,
 	useAppDispatch
@@ -158,19 +157,7 @@ function MyApp() {
 
 	const openPopupForward = useSelector(getIsShowPopupForward);
 
-	const appearanceTheme = useSelector(selectTheme);
-	useEffect(() => {
-		switch (appearanceTheme) {
-			case 'dark':
-				document.documentElement.classList.add('dark');
-				break;
-			case 'light':
-				document.documentElement.classList.remove('dark');
-				break;
-			default:
-				break;
-		}
-	}, [appearanceTheme]);
+	useApp();
 
 	const { setOpenOptionMessageState } = useReference();
 
@@ -207,7 +194,7 @@ function MyApp() {
 			<MemoizedErrorModals />
 
 			<div
-				className={`flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-gray-100 relative  `}
+				className={`flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-theme-primary relative`}
 				onClick={handleClick}
 			>
 				{previewMode?.open && previewMode.clanId === currentClanId && <PreviewOnboardingMode />}
@@ -226,7 +213,7 @@ function MyApp() {
 					isDM={!isRealClanId(currentClanId)}
 				/>
 				<div
-					className={`fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
+					className={`fixed h-heightWithoutTopBar sbm:h-[calc(100dvh-94px)] bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
 					style={streamStyle}
 				>
 					{currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? (
@@ -368,25 +355,25 @@ const SidebarMenu = memo(
 						<div className={`flex flex-col items-center sticky top-0 z-50 bg-theme-primary w-full ${isAtTop ? 'pt-3' : 'py-3'}`}>
 							<SidebarLogoItem />
 							<DirectUnreadList />
-							{isAtTop && <div className="w-10 border-b border-color-theme mx-auto mt-3" />}
+							{isAtTop && <div className="w-10 border-b border-[var(--mz-rail-btn,var(--theme-border-input))] mx-auto mt-3" />}
 						</div>
 
-						<div className="pb-12">
+						<div className="flex flex-col items-center pb-12">
 							<ClansList />
-							<div>
+							<div className="px-2">
 								<NavLinkComponent>
 									<div
 										className="mz-hover flex items-center justify-between text-theme-primary group"
 										onClick={openDiscoverPage}
 										title={t('discover')}
 									>
-										<div className="w-[40px] h-[40px] rounded-xl theme-base-color flex justify-center items-center  cursor-pointer transition-all bg-add-clan-hover duration-200 size-12">
-											<MezonIcon icon={MzIcons20.mzDiscover} className="text-[var(--mz-icon)] group-hover:text-white" />
+										<div className="w-[40px] h-[40px] rounded-xl bg-[var(--mz-rail-btn,var(--theme-base-color))] text-[var(--mz-rail-ink,var(--text-theme-primary))] hover:bg-[var(--mz-accent,var(--bg-button-add-friend))] hover:text-[var(--mz-on-accent,#ffffff)] flex justify-center items-center cursor-pointer transition-all duration-200">
+											<MezonIcon icon={MzIcons20.mzDiscover} className="text-current" />
 										</div>
 									</div>
 								</NavLinkComponent>
 							</div>
-							<div className="mt-3">
+							<div className="mt-3 px-2">
 								<NavLinkComponent>
 									<div
 										className="flex items-center justify-between text-theme-primary group"
@@ -394,8 +381,8 @@ const SidebarMenu = memo(
 										title={t('createClan')}
 										data-e2e={generateE2eId('clan_page.side_bar.button.add_clan')}
 									>
-										<div className="w-[40px] h-[40px] rounded-xl theme-base-color flex justify-center items-center  cursor-pointer transition-all bg-add-clan-hover duration-200 size-12">
-											<p className="text-2xl font-semibold ">+</p>
+										<div className="w-[40px] h-[40px] rounded-xl bg-[var(--mz-rail-btn,var(--theme-base-color))] text-[var(--mz-rail-ink,var(--text-theme-primary))] hover:bg-[var(--mz-accent,var(--bg-button-add-friend))] hover:text-[var(--mz-on-accent,#ffffff)] flex justify-center items-center cursor-pointer transition-all duration-200">
+											<p className="text-2xl font-semibold leading-none">+</p>
 										</div>
 									</div>
 								</NavLinkComponent>
@@ -464,29 +451,19 @@ const ClansList = memo(() => {
 					const isOverThis = isDragging && overItem === item.id;
 					const isGroupIntentTarget = groupIntent?.targetId === item.id;
 
-					let hoverEffect = '';
 					let dropIndicator = null;
 
 					if (isOverThis && dropZone) {
 						switch (dropZone) {
 							case 'top':
-								hoverEffect = 'border-t-4 border-blue-500';
 								dropIndicator = (
-									<div className="absolute -top-2 left-0 right-0 h-1 bg-blue-500 rounded-full animate-pulse shadow-md" />
+									<div className="absolute -top-2 left-0 right-0 h-1 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full animate-pulse shadow-md" />
 								);
 								break;
 							case 'bottom':
-								hoverEffect = 'border-b-4 border-blue-500';
 								dropIndicator = (
-									<div className="absolute -bottom-2 left-0 right-0 h-1 bg-blue-500 rounded-full animate-pulse shadow-md" />
+									<div className="absolute -bottom-2 left-0 right-0 h-1 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full animate-pulse shadow-md" />
 								);
-								break;
-							case 'center':
-								if (isGroupIntentTarget) {
-									hoverEffect = 'ring-4 ring-green-400 ring-opacity-90 bg-green-200 dark:bg-green-700/50 transform scale-105';
-								} else {
-									hoverEffect = 'ring-2 ring-green-300 ring-opacity-70 bg-green-100 dark:bg-green-800/30';
-								}
 								break;
 						}
 					}
@@ -500,7 +477,7 @@ const ClansList = memo(() => {
 						<div key={item.id}>
 							{index === 0 && (
 								<div
-									className={`h-3 w-full relative transition-all duration-200 ${isOverGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
+									className={`h-3 w-full relative transition-all duration-200 ${isOverGap ? 'bg-[var(--mz-rail-btn,var(--bg-active-button))]' : ''}`}
 									onMouseEnter={(e) => {
 										if (isDragging) {
 											const rect = e.currentTarget.getBoundingClientRect();
@@ -517,7 +494,7 @@ const ClansList = memo(() => {
 									}}
 								>
 									{isOverGap && (
-										<div className="absolute top-1/2 left-0 right-0 h-1 bg-blue-500 rounded-full animate-pulse shadow-md transform -translate-y-1/2" />
+										<div className="absolute top-1/2 left-0 right-0 h-1 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full animate-pulse shadow-md transform -translate-y-1/2" />
 									)}
 								</div>
 							)}
@@ -558,7 +535,7 @@ const ClansList = memo(() => {
 
 								{isOverThis && dropZone === 'center' && isGroupIntentTarget && (
 									<div className="absolute inset-0 pointer-events-none">
-										<div className="absolute top-[15%] bottom-[15%] left-0 right-0 border-2 border-dashed border-green-400 rounded bg-green-200/20 dark:bg-green-400/10" />
+										<div className="absolute top-[15%] bottom-[15%] left-0 right-0 border-2 border-dashed border-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded bg-[var(--mz-rail-btn,var(--bg-active-button))]" />
 									</div>
 								)}
 							</div>
@@ -569,7 +546,7 @@ const ClansList = memo(() => {
 
 								return (
 									<div
-										className={`h-3 w-full relative transition-all duration-200 ${isOverNextGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
+										className={`h-3 w-full relative transition-all duration-200 ${isOverNextGap ? 'bg-[var(--mz-rail-btn,var(--bg-active-button))]' : ''}`}
 										onMouseEnter={(e) => {
 											if (isDragging) {
 												const rect = e.currentTarget.getBoundingClientRect();
@@ -586,7 +563,7 @@ const ClansList = memo(() => {
 										}}
 									>
 										{isOverNextGap && (
-											<div className="absolute top-1/2 left-0 right-0 h-1 bg-blue-500 rounded-full animate-pulse shadow-md transform -translate-y-1/2" />
+											<div className="absolute top-1/2 left-0 right-0 h-1 bg-[var(--mz-orbit-on-rail,var(--mz-accent))] rounded-full animate-pulse shadow-md transform -translate-y-1/2" />
 										)}
 									</div>
 								);
@@ -641,7 +618,7 @@ const PreviewOnboardingMode = () => {
 	};
 	return (
 		<div className="fixed z-50 top-0 left-0 w-screen  bg-theme-setting-primary flex px-4 py-2 h-12 items-center justify-center ">
-			<div className="absolute cursor-pointer bg-item-theme-hover left-6 px-2 flex gap-1 border-2 py-1 items-center justify-center  border-theme-primary rounded bg-transparent">
+			<div className="absolute cursor-pointer bg-item-theme-hover left-6 px-2 flex gap-1 border-2 py-1 items-center justify-center border-color-primary rounded bg-transparent">
 				<MezonIcon icon={MzIcons20.mzArrowLeft} className="text-[var(--mz-icon)]" />
 				<p
 					className="text-theme-primary-active text-xs font-medium"

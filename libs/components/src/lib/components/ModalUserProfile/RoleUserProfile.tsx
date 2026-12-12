@@ -21,9 +21,10 @@ import { useSelector } from 'react-redux';
 
 type RoleUserProfileProps = {
 	userID?: string;
+	dropdownPlacement?: 'top' | 'inline';
 };
 
-const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
+const RoleUserProfile = ({ userID, dropdownPlacement = 'top' }: RoleUserProfileProps) => {
 	const { t } = useTranslation('userProfile');
 	const currentClanId = useSelector(selectCurrentClanId);
 	const userById = useAppSelector((state) => selectMemberClanByUserId(state, userID || ''));
@@ -118,7 +119,7 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 
 	const handleOpenAddRoleModal = (e: React.MouseEvent<HTMLButtonElement>) => {
 		e.stopPropagation();
-		setIsVisible(true);
+		setIsVisible((prev) => !prev);
 	};
 	const handleCloseAddRoleModal = () => {
 		setIsVisible(false);
@@ -162,22 +163,51 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 				</div>
 			)}
 			<UserRestrictionZone policy={hasPermissionEditRole}>
-				<div className="relative flex items-center justify-center border-theme-primary mt-1">
-					{isVisible ? (
-						<div className="absolute bottom-8 dark:bg-transparent bg-transparent p-0 max-h-60 w-full">
-							<AddRolesComp addRole={addRole} filteredListRoleBySearch={filteredListRoleBySearch} setSearchTerm={setSearchTerm} />
-						</div>
-					) : null}
-					<button
-						title={t('labels.addRoles')}
-						onClick={handleOpenAddRoleModal}
-						className="flex gap-x-1 rounded p-1 items-center"
-						data-e2e={generateE2eId('short_profile.role.button.add')}
-					>
-						<MezonIcon icon={MzIcons20.mzPlus} className="select-none" />
-						<p className="text-xs m-0 font-medium select-none">{t('labels.addRole')}</p>
-					</button>
-				</div>
+				{dropdownPlacement === 'inline' ? (
+					<div className="flex flex-col mt-2">
+						<button
+							type="button"
+							title={t('labels.addRoles')}
+							onClick={handleOpenAddRoleModal}
+							className="inline-flex w-fit gap-x-1.5 rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover px-2.5 py-1 items-center text-theme-primary-active cursor-pointer transition-colors"
+							data-e2e={generateE2eId('short_profile.role.button.add')}
+						>
+							<MezonIcon icon={MzIcons16.mzPlus} className="select-none text-[var(--mz-icon)]" />
+							<span className="text-xs m-0 font-medium select-none">{t('labels.addRole')}</span>
+						</button>
+						{isVisible ? (
+							<div className="mt-2 w-full" onClick={(e) => e.stopPropagation()}>
+								<AddRolesComp
+									addRole={addRole}
+									filteredListRoleBySearch={filteredListRoleBySearch}
+									setSearchTerm={setSearchTerm}
+									fullWidth
+								/>
+							</div>
+						) : null}
+					</div>
+				) : (
+					<div className="relative flex items-center justify-center border-theme-primary mt-1">
+						{isVisible ? (
+							<div
+								className="absolute bottom-8 dark:bg-transparent bg-transparent p-0 max-h-60 w-full z-20"
+								onClick={(e) => e.stopPropagation()}
+							>
+								<AddRolesComp addRole={addRole} filteredListRoleBySearch={filteredListRoleBySearch} setSearchTerm={setSearchTerm} />
+							</div>
+						) : null}
+						<button
+							type="button"
+							title={t('labels.addRoles')}
+							onClick={handleOpenAddRoleModal}
+							className="flex gap-x-1 rounded p-1 items-center"
+							data-e2e={generateE2eId('short_profile.role.button.add')}
+						>
+							<MezonIcon icon={MzIcons20.mzPlus} className="select-none" />
+							<p className="text-xs m-0 font-medium select-none">{t('labels.addRole')}</p>
+						</button>
+					</div>
+				)}
 			</UserRestrictionZone>
 		</div>
 	);
@@ -203,11 +233,13 @@ const RoleListItem = ({ role, onAddRole }: { role: RolesClanEntity; onAddRole: (
 const AddRolesComp = ({
 	addRole,
 	filteredListRoleBySearch,
-	setSearchTerm
+	setSearchTerm,
+	fullWidth = false
 }: {
 	addRole: (roleId: string) => void;
 	filteredListRoleBySearch: RolesClanEntity[];
 	setSearchTerm: Dispatch<SetStateAction<string>>;
+	fullWidth?: boolean;
 }) => {
 	const { t } = useTranslation('userProfile');
 	const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -215,18 +247,20 @@ const AddRolesComp = ({
 	};
 
 	return (
-		<div className="w-[300px] max-h-60 bg-theme-setting-primary rounded-lg text-theme-primary flex flex-col gap-3">
-			<div className="relative w-full h-9">
+		<div
+			className={`${fullWidth ? 'w-full' : 'w-[300px]'} max-h-60 bg-theme-setting-primary border border-theme-primary rounded-lg text-theme-primary flex flex-col overflow-hidden [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.22))]`}
+		>
+			<div className="relative w-full shrink-0 border-b border-theme-primary">
 				<input
 					type="text"
-					className="w-full bg-theme-setting-nav rounded-tl-lg rounded-tr-lg p-2 mb-2"
+					className="w-full h-9 bg-theme-setting-nav text-theme-primary-active text-sm pl-3 pr-9 outline-none"
 					placeholder={t('labels.role')}
 					onChange={handleInputChange}
 					onClick={(e) => e.stopPropagation()}
 				/>
-				<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)] absolute right-2 top-2" />
+				<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)] absolute right-2.5 top-2 pointer-events-none" />
 			</div>
-			<div className="w-full flex-1 overflow-y-scroll overflow-x-hidden hide-scrollbar space-y-1">
+			<div className="w-full flex-1 overflow-y-auto overflow-x-hidden hide-scrollbar p-1 space-y-0.5">
 				{filteredListRoleBySearch.length > 0 ? (
 					filteredListRoleBySearch.map((role, index) => <RoleListItem key={index} role={role} onAddRole={addRole} />)
 				) : (

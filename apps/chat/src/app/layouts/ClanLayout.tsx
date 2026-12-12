@@ -1,4 +1,4 @@
-import { ChannelList, ClanHeader } from '@mezon/components';
+import { ChannelList, ClanHeader, ClanTopStrip } from '@mezon/components';
 import { useApp, useGifsStickersEmoji } from '@mezon/core';
 import {
 	appActions,
@@ -102,6 +102,12 @@ const ClanLayout = () => {
 	const location = useLocation();
 	const currentURL = location.pathname;
 	const memberPath = `/chat/clans/${currentClanId}/member-safety`;
+	const channelPath = `/chat/clans/${currentClanId}/channel-setting`;
+	const guidePath = `/chat/clans/${currentClanId}/guide`;
+	const isMemberPath = memberPath === currentURL;
+	const isChannelPath = channelPath === currentURL;
+	const isGuidePath = guidePath === currentURL;
+	const isClanSubPage = isMemberPath || isChannelPath || isGuidePath;
 	const currentChannelId = useSelector(selectCurrentChannelId);
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const isShowCreateThread = useSelector((state) => selectIsShowCreateThread(state, currentChannelId as string));
@@ -133,25 +139,28 @@ const ClanLayout = () => {
 
 	return (
 		<>
+			<ClanTopStrip />
 			<div
-				className={`select-none h-dvh flex-col flex max-w-[272px] bg-theme-direct-message  relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px]  ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
+				className={`select-none h-dvh flex-col flex sbm:max-w-[272px] bg-theme-direct-message sbm:border-r sbm:border-[var(--border-primary)] relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px] ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
 			>
 				<ClanHeader name={currentClanName} type="CHANNEL" bannerImage={currentClanBanner} />
 				<ChannelList />
 			</div>
 			<div
-				className={`flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${isVoiceFullScreen ? 'z-20' : ''} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'bg-theme-secondary' : ''}`}
+				className={`flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${
+					isClanSubPage ? 'sbm:h-[calc(100dvh-50px)] sbm:mt-[50px]' : 'sbm:h-[calc(100dvh-94px)] sbm:mt-[94px]'
+				} ${isVoiceFullScreen ? 'z-20' : ''}`}
 			>
 				<div
-					className={`flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible }`}
+					className={`flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && !isClanSubPage ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar sbm:h-full overflow-visible`}
 				>
-					{(currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING || memberPath === currentURL) && <Outlet />}
+					{(currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING || isClanSubPage) && <Outlet />}
 				</div>
 
-				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL && (
+				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && !isClanSubPage && (
 					<div
 						ref={chatStreamRef}
-						className="z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0"
+						className="z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-left-theme-primary bg-theme-chat sbm:-mt-[94px] sbm:h-dvh max-xl:w-full max-xl:!border-l-0"
 					>
 						<ChatStream />
 					</div>
@@ -159,13 +168,13 @@ const ClanLayout = () => {
 			</div>
 
 			{isThreadPanelOpen && (
-				<div onMouseDown={onMouseDownThreadBox} className="w-[510px] rounded-l-lg">
+				<div onMouseDown={onMouseDownThreadBox} className="w-[510px] shrink-0 h-dvh overflow-hidden rounded-l-lg">
 					<ThreadsMain />
 				</div>
 			)}
 
 			{isTopicPanelOpen && (
-				<div onMouseDown={onMouseDownTopicBox} className="w-[500px] rounded-l-lg">
+				<div onMouseDown={onMouseDownTopicBox} className="w-[500px] shrink-0 h-dvh overflow-hidden rounded-l-lg">
 					<TopicDiscussionMain />
 				</div>
 			)}

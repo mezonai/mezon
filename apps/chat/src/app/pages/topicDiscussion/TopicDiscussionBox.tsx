@@ -294,18 +294,18 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 			onDragOver={handleDragOver}
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
-			className="relative flex flex-col h-full"
+			className="relative flex flex-col flex-1 min-h-0 overflow-hidden bg-theme-chat"
 			data-e2e={generateE2eId('discussion.box.topic')}
 		>
 			{topicDraggingState && (
-				<div className="absolute inset-0 bg-blue-500 bg-opacity-20 border-2 border-dashed border-blue-500 rounded-lg z-50 flex items-center justify-center">
-					<div className="bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg">
+				<div className="absolute inset-0 bg-[var(--mz-active)] border-2 border-dashed border-[var(--mz-accent)] rounded-lg z-50 flex items-center justify-center">
+					<div className="bg-[var(--mz-accent)] text-[var(--mz-on-accent)] px-6 py-3 rounded-lg shadow-lg">
 						<p className="text-lg font-semibold">{t('dropFilesToUploadToTopic')}</p>
 					</div>
 				</div>
 			)}
 			{(isFetchMessageDone || initTopicMessageId) && (
-				<div className={`relative flex-1 h-full`}>
+				<div className="relative flex-1 min-h-0 overflow-hidden">
 					<MemoizedChannelMessages
 						isPrivate={currentChannelPrivate}
 						channelId={currentTopicId as string}
@@ -320,7 +320,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 			)}
 			{!canSendMessage ? (
 				<div
-					className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+					className="h-11 opacity-80 bg-theme-input text-theme-primary mx-3 mb-4 py-2 px-3 flex items-center rounded one-line"
 					data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 				>
 					{canSendMessage === false && t('noPermissionToSendMessage')}
@@ -362,13 +362,11 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 									<ReplyMessageBox channelId={currentTopicId ?? ''} dataReferences={dataReferences} />
 								)}
 								<div
-									className={`flex flex-inline items-start gap-2 box-content max-sm:mb-0
-						bg-theme-surface rounded-lg relative shadow-md border-theme-primary ${checkAttachment || (dataReferences && dataReferences.message_ref_id) ? 'rounded-t-none' : 'rounded-t-lg'}
-						${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
+									className={`flex w-full min-w-0 items-start gap-2 max-sm:mb-0 bg-theme-surface rounded-lg relative shadow-md border-theme-primary ${checkAttachment || (dataReferences && dataReferences.message_ref_id) ? 'rounded-t-none' : 'rounded-t-lg'} ${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
 								>
 									<FileSelectionButton currentChannelId={currentInputChannelId} />
 
-									<div className={`w-[calc(100%_-_58px)] bg-theme-surface gap-3 flex items-center rounded-e-md`}>
+									<div className="min-w-0 flex-1 bg-theme-surface gap-3 flex items-center rounded-e-md">
 										<div
 											className={`w-full border-none rounded-r-lg gap-3 relative whitespace-pre-wrap`}
 											onContextMenu={handleChildContextMenu}

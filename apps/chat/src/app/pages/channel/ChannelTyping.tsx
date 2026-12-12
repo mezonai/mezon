@@ -33,7 +33,7 @@ export function ChannelTyping({ channelId }: ChannelTypingProps) {
 
 	return (
 		<div
-			className={`mx-3 box-border flex h-4 max-h-4 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap pr-1 text-xs leading-4 text-theme-primary ${boxWidthClass}`}
+			className={`mx-3 box-border flex h-3 max-h-3 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap pr-1 text-[11px] leading-3 text-theme-primary ${boxWidthClass}`}
 		>
 			{typingLabel}
 		</div>

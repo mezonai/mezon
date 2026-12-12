@@ -183,6 +183,14 @@
 			"confirm": "Ẩn"
 		}
 	},
+	"activityStrip": {
+		"pins_one": "{{count}} ghim",
+		"pins_other": "{{count}} ghim",
+		"topics_one": "{{count}} chủ đề",
+		"topics_other": "{{count}} chủ đề",
+		"collapse": "Thu gọn thanh ghim & chủ đề",
+		"expand": "Mở rộng thanh ghim & chủ đề"
+	},
 	"moreFile": "tệp nữa",
 	"moreFiles": "tệp nữa"
 }

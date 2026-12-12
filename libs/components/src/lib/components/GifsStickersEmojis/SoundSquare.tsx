@@ -166,53 +166,57 @@ function SoundSquare({ mode, onClose, isTopic = false, onSoundSelect }: ChannelM
 	);
 
 	return (
-		<div
-			ref={modalRef}
-			tabIndex={-1}
-			className="outline-none flex h-[430px] w-full md:w-[500px] max-h-[430px] bg-theme-setting-primary text-theme-primary overflow-hidden rounded-lg shadow-xl"
-		>
-			<div className="flex flex-col gap-y-4 bg-theme-setting-nav py-4 items-center w-11 flex-shrink-0 overflow-y-auto hide-scrollbar rounded-tl-lg rounded-tr-lg bg-item-theme ">
-				{categoryLogo.map((cat) => (
-					<button
-						title={cat.type}
-						key={cat.id}
-						onClick={(e) => scrollToClanSidebar(e, cat.type)}
-						className={`group relative flex justify-center items-center w-7 h-7 transition-all duration-300 ${
-							selectedType === cat.type
-								? 'bg-[#5865f2] rounded-[16px] shadow-md text-white scale-125'
-								: 'bg-item-theme rounded-[24px] hover:rounded-[16px] hover:bg-[#5865f2] hover:text-white'
-						}`}
-					>
-						{cat.url !== '' ? (
-							<img
-								src={createImgproxyUrl(cat.url, { width: 100, height: 100, resizeType: 'fill-down' })}
-								alt={cat.type}
-								className="w-full h-full object-cover rounded-[inherit] transition-all duration-300"
-							/>
-						) : (
-							<div
-								className={`font-bold text-sm transition-colors duration-200 ${selectedType === cat.type ? 'text-white' : 'text-theme-primary opacity-70 group-hover:text-white group-hover:opacity-100'}`}
-							>
-								{cat?.type?.charAt(0).toUpperCase()}
-							</div>
-						)}
-					</button>
-				))}
+		<div ref={modalRef} tabIndex={-1} className="outline-none flex h-full w-full bg-theme-setting-primary text-theme-primary overflow-hidden">
+			<div className="w-12 shrink-0 h-full overflow-y-auto overflow-x-hidden hide-scrollbar border-r border-color-primary bg-theme-setting-nav py-2 px-1.5 flex flex-col items-center gap-1.5">
+				{categoryLogo.map((cat) => {
+					const isActive = selectedType === cat.type;
+					return (
+						<button
+							type="button"
+							title={cat.type}
+							key={cat.id}
+							onClick={(e) => scrollToClanSidebar(e, cat.type)}
+							className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+								isActive
+									? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_16%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] border border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_40%,transparent)]'
+									: 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] bg-item-hover border border-transparent'
+							}`}
+						>
+							{cat.url !== '' ? (
+								<img
+									src={createImgproxyUrl(cat.url, { width: 100, height: 100, resizeType: 'fill-down' })}
+									alt={cat.type}
+									className="w-7 h-7 object-cover rounded-full border border-theme-primary"
+								/>
+							) : (
+								<div className="w-7 h-7 rounded-full bg-theme-setting-primary border border-theme-primary flex items-center justify-center text-xs font-semibold text-theme-primary-active">
+									{cat?.type?.charAt(0).toUpperCase()}
+								</div>
+							)}
+						</button>
+					);
+				})}
 			</div>
 
-			<div className="flex flex-col flex-1 min-w-0 bg-theme-setting-primary overflow-hidden relative" ref={containerRef}>
-				<div className="flex-1 overflow-y-auto hide-scrollbar pb-4 px-4 ">
+			<div className="flex flex-col flex-1 min-w-0 h-full bg-theme-setting-primary overflow-hidden relative" ref={containerRef}>
+				<div className="flex-1 overflow-y-auto hide-scrollbar pb-2.5 px-2.5">
 					{valueInputToCheckHandleSearch ? (
-						<SoundPanel soundList={searchedSounds} onClickSendSound={onClickSendSound} />
+						<div className="pt-2.5">
+							<SoundPanel soundList={searchedSounds} onClickSendSound={onClickSendSound} />
+						</div>
+					) : categoryLogo.length === 0 ? (
+						<div className="h-full flex items-center justify-center">
+							<SoundPanel soundList={[]} onClickSendSound={onClickSendSound} />
+						</div>
 					) : (
-						<div className="flex flex-col gap-4">
+						<div className="flex flex-col gap-2">
 							{categoryLogo.map((avt) => (
 								<div
 									ref={(el) => {
 										categoryRefs.current[avt.type || ''] = el;
 									}}
 									key={avt.id}
-									className="scroll-mt-4"
+									className="scroll-mt-2"
 								>
 									<CategorizedSounds
 										valueInputToCheckHandleSearch={valueInputToCheckHandleSearch}
@@ -256,10 +260,11 @@ const CategorizedSounds: React.FC<ICategorizedSoundProps> = React.memo(
 		}, []);
 
 		return (
-			<div className="flex flex-col gap-2">
+			<div className="flex flex-col gap-1.5">
 				<button
+					type="button"
 					onClick={handleToggleButton}
-					className="mz-hover flex flex-row items-center gap-2 w-full text-left group group/mzi sticky top-0  z-10 py-1  "
+					className="mz-hover flex flex-row items-center gap-2 w-full h-8 px-1 text-left group/mzi sticky top-0 z-10 bg-theme-setting-primary text-theme-muted hover:text-theme-primary-active cursor-pointer transition-colors"
 				>
 					{categoryLogo ? (
 						<img
@@ -268,19 +273,16 @@ const CategorizedSounds: React.FC<ICategorizedSoundProps> = React.memo(
 							className="w-4 h-4 rounded-full object-cover flex-shrink-0"
 						/>
 					) : (
-						<div className="w-4 h-4 rounded-full bg-theme-primary/20 flex items-center justify-center flex-shrink-0">
-							<span className="text-[8px] font-bold text-theme-secondary">{categoryName.charAt(0).toUpperCase()}</span>
+						<div className="w-4 h-4 rounded-full bg-theme-setting-nav border border-theme-primary flex items-center justify-center flex-shrink-0">
+							<span className="text-[10px] font-bold text-theme-primary-active">{categoryName.charAt(0).toUpperCase()}</span>
 						</div>
 					)}
-					<p className="uppercase font-bold text-xs tracking-wide text-theme-secondary group-hover:text-[var(--text-theme-primary)] transition-colors truncate overflow-hidden max-w-[300px]">
+					<p className="uppercase font-semibold text-[11px] tracking-wider truncate overflow-hidden max-w-[300px]">
 						{categoryName !== 'custom' ? categoryName : currentClanName}
 					</p>
-					<span
-						className={`transition-transform duration-200 text-theme-secondary group-hover:text-[var(--text-theme-primary)] ${isShowSoundList ? 'rotate-90' : ''}`}
-					>
+					<span className={`transition-transform duration-150 ${isShowSoundList ? 'rotate-90' : ''}`}>
 						<MezonIcon icon={MzIcons16.mzChevronRight} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 					</span>
-					<div className="h-[1px] flex-1 bg-theme-primary/10 group-hover:bg-theme-primary/20 transition-colors ml-2"></div>
 				</button>
 
 				{isShowSoundList && (
@@ -337,22 +339,29 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 	}, []);
 
 	return (
-		<div className="grid grid-cols-2 gap-3">
+		<div className="grid grid-cols-2 gap-2.5 w-full">
 			{soundList.length === 0 && (
-				<div className="col-span-full flex flex-col items-center justify-center py-10 opacity-50 border-2 border-dashed border-theme-primary/10 rounded-lg">
-					<MezonIcon icon={MzIcons32.mzSpeaker} className="mb-2 text-[var(--mz-icon)]" />
-					<p className="text-xs text-theme-primary font-medium">No sounds available</p>
+				<div className="col-span-full flex flex-col items-center justify-center py-10 px-4 border border-dashed border-theme-primary bg-theme-setting-nav/40 rounded-xl gap-2">
+					<div className="h-12 w-12 rounded-2xl bg-theme-setting-nav border border-theme-primary flex items-center justify-center text-[var(--mz-icon)]">
+						<MezonIcon icon={MzIcons32.mzSpeaker} />
+					</div>
+					<p className="text-xs text-theme-muted font-medium">No sounds available</p>
 				</div>
 			)}
 			{soundList.map((sound) => (
 				<div
 					key={sound.id}
-					className="group relative flex items-center gap-3 p-2 h-10 rounded-lg bg-item-theme hover:bg-[#5865f2]/10 transition-all duration-200 hover:shadow-md border border-transparent hover:border-[#5865f2]/30"
+					className="group relative flex items-center gap-2.5 px-2.5 h-11 rounded-xl bg-theme-setting-nav border border-theme-primary hover:border-[var(--mz-accent,var(--button-theme-primary))] hover:bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--theme-setting-nav))] transition-colors"
 					title={sound.filename}
 				>
 					<button
+						type="button"
 						onClick={(e) => handlePreview(e, sound)}
-						className={`group/mzi flex-shrink-0 flex text-theme-primary items-center justify-center w-8 h-8 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 ${playingPreview === sound.id ? 'text-green-500 bg-green-500/10' : 'text-theme-secondary hover:text-[var(--text-theme-primary)] hover:bg-theme-primary/10'}`}
+						className={`group/mzi flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-lg transition-colors cursor-pointer ${
+							playingPreview === sound.id
+								? 'text-[var(--mz-online)] bg-[color-mix(in_srgb,var(--mz-online)_16%,transparent)]'
+								: 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] bg-item-hover'
+						}`}
 						title="Preview sound"
 					>
 						{playingPreview === sound.id ? (
@@ -361,13 +370,14 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 							<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 						)}
 					</button>
-					<span className="flex-1 text-xs font-bold text-theme-primary truncate select-none">{sound.filename}</span>
+					<span className="flex-1 text-xs font-semibold text-theme-primary-active truncate select-none text-left">{sound.filename}</span>
 					<button
+						type="button"
 						onClick={() => onClickSendSound(sound)}
-						className="flex-shrink-0 flex items-center justify-center text-theme-primary duration-200  hover:scale-110 active:scale-95"
+						className="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-lg text-[var(--mz-icon)] hover:text-[var(--mz-accent-ink,var(--mz-accent))] bg-item-hover transition-colors cursor-pointer"
 						title="Send sound"
 					>
-						<MezonIcon icon={MzIcons16.mzSend} className="text-[var(--mz-icon)]" />
+						<MezonIcon icon={MzIcons16.mzSend} />
 					</button>
 				</div>
 			))}

@@ -106,7 +106,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 				aria-labelledby={`${id}-title`}
 				onKeyDown={trapFocus}
 				tabIndex={-1}
-				className="relative flex flex-col w-[440px] max-w-full max-h-[calc(100vh-32px)] p-6 rounded-[5px] bg-theme-setting-primary text-theme-primary"
+				className="relative flex flex-col w-[440px] max-w-full max-h-[calc(100vh-32px)] p-6 rounded-[5px] bg-theme-setting-primary border-theme-primary text-theme-primary"
 				data-e2e={generateE2eId('channel_setting_page.permissions.exclusions.modal')}
 			>
 				<h2 id={`${id}-title`} className="text-2xl font-semibold text-center text-theme-primary-active">
@@ -127,7 +127,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 							setQuery(event.target.value);
 							if (event.target.value.trim().startsWith('@')) changeKind('users');
 						}}
-						className="w-full rounded-lg px-3 py-2 outline-none bg-input-secondary text-theme-message"
+						className="w-full rounded-lg px-3 py-2 border-theme-primary focus-input outline-none bg-input-secondary text-theme-message"
 					/>
 					<p className="pt-2 text-xs">{t('addMembersRoles.instruction')}</p>
 				</div>
@@ -142,7 +142,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 							aria-controls={`${id}-panel`}
 							onClick={() => changeKind(tab)}
 							className={`px-3 py-2 text-sm border-b-2 ${
-								kind === tab ? 'border-indigo-500 text-theme-primary-active' : 'border-transparent'
+								kind === tab ? 'border-[var(--mz-accent-ink,var(--mz-accent))] text-theme-primary-active' : 'border-transparent'
 							}`}
 						>
 							{t(tab === 'roles' ? 'addMembersRoles.roles' : 'addMembersRoles.members')}
@@ -179,7 +179,11 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 					)}
 				</div>
 				<div className="flex justify-center gap-5 mt-10 text-sm">
-					<button type="button" onClick={onCancel} className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400">
+					<button
+						type="button"
+						onClick={onCancel}
+						className="px-4 py-2 border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover rounded-lg"
+					>
 						{t('addMembersRoles.cancel')}
 					</button>
 					<button type="button" onClick={submit} className="px-4 py-2 rounded-lg btn-primary btn-primary-hover">

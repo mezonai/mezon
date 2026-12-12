@@ -18,6 +18,7 @@ import {
 	userChannelsActions,
 	usersClanActions
 } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
 import { DeleteAccountModal, InputField, MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { AvatarFrameId, ImageSourceObject, UserFrameEntry, UserFrameGroupKey } from '@mezon/utils';
@@ -116,7 +117,9 @@ const UserFrameTile = memo(({ frameId, frameValue, label, selected, disabled, av
 		onSelect(frameValue);
 	}, [onSelect, frameValue]);
 
-	const stateClasses = selected ? 'ring-2 ring-[var(--bg-button-primary,#5865f2)] bg-item-theme' : 'border-theme-primary';
+	const stateClasses = selected
+		? 'ring-2 ring-[var(--mz-accent-ink,var(--mz-accent,var(--button-theme-primary)))] bg-item-theme'
+		: 'border-theme-primary';
 	const interactionClasses = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer bg-item-theme-hover';
 	const layoutClasses = label ? 'flex-col gap-1.5' : '';
 
@@ -554,9 +557,9 @@ const SettingRightUser = ({
 		<>
 			<div className="flex-1 flex flex-col min-w-0 z-0">
 				<div className="flex gap-8 sbm:flex-row flex-col">
-					<div className="flex-1 ">
+					<div className="flex-1 min-w-0">
 						<div data-e2e={generateE2eId(`user_setting.profile.user_profile.input.display_name`)}>
-							<label htmlFor="inputField" className="font-semibold tracking-wide text-sm">
+							<label htmlFor="inputField" className="font-semibold tracking-wide text-sm text-theme-primary-active">
 								{t('displayName')}
 							</label>
 							<br />
@@ -571,25 +574,26 @@ const SettingRightUser = ({
 							/>
 						</div>
 
-						<div className="mt-8">
-							<p className="font-semibold tracking-wide text-sm">{t('avatar')}</p>
-							<div className="flex mt-[10px] gap-x-5">
-								<label>
-									<div className="font-medium btn-primary btn-primary-hover rounded-lg p-[8px] pr-[10px] pl-[10px] cursor-pointer text-[14px]">
+						<div className="mt-6">
+							<p className="font-semibold tracking-wide text-sm text-theme-primary-active">{t('avatar')}</p>
+							<div className="flex flex-wrap items-center mt-2.5 gap-3">
+								<label className="shrink-0">
+									<div className="h-9 px-4 inline-flex items-center justify-center font-medium btn-primary btn-primary-hover rounded-lg cursor-pointer text-sm whitespace-nowrap transition-colors">
 										{t('changeAvatar')}
 									</div>
-									<input type="file" onChange={(e) => handleFile(e)} className="w-full text-sm  hidden" />
+									<input type="file" onChange={(e) => handleFile(e)} className="w-full text-sm hidden" />
 								</label>
 								<button
-									className="bg-theme-input text-theme-primary-hover bg-secondary-button-hover border-theme-primary  font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+									type="button"
+									className="h-9 px-4 inline-flex items-center justify-center bg-button-secondary bg-secondary-button-hover text-theme-primary-active border border-theme-primary font-medium rounded-lg whitespace-nowrap text-sm transition-colors cursor-pointer"
 									onClick={handleRemoveButtonClick}
 								>
 									{t('removeAvatar')}
 								</button>
 							</div>
-							<div className="mt-[30px] w-full">
+							<div className="mt-6 w-full">
 								<textarea
-									className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${appearanceTheme === 'light' ? 'customScrollLightMode' : ''}`}
+									className={`rounded-lg bg-input-secondary p-[10px] border-theme-primary w-full outline-none min-h-[50px] max-h-[250px] thread-scroll ${ThemeManager.isLightTheme(appearanceTheme) ? 'customScrollLightMode' : ''}`}
 									onChange={(e) => {
 										onchangeAboutUser(e);
 									}}
@@ -600,7 +604,11 @@ const SettingRightUser = ({
 								></textarea>
 								<div className="w-full flex justify-end">
 									<span
-										className={`text-${editAboutUser.length > 128 ? '[#EF1515]' : '[#797878]'}`}
+										className={
+											editAboutUser.length > 128
+												? 'text-[var(--mz-danger,#fa6863)]'
+												: 'text-[var(--mz-muted,var(--text-muted))]'
+										}
 										data-e2e={generateE2eId('user_setting.profile.user_profile.text.about_me_length')}
 									>
 										{editAboutUser.length}/{128}
@@ -610,19 +618,19 @@ const SettingRightUser = ({
 						</div>
 
 						<div
-							className="mt-8 flex items-center  bg-theme-input border-theme-primary p-4 rounded-lg justify-between"
+							className="mt-6 flex items-center gap-4 bg-theme-setting-nav border border-theme-primary px-4 py-3 rounded-xl justify-between"
 							onContextMenu={handleMouseClick}
 						>
-							<p className="font-semibold tracking-wide text-sm">{t('directMessageIcon')}</p>
-							<div className="flex gap-x-5  text-theme-primary text-theme-primary-hover bg-secondary-button-hover bg-button-secondary rounded-lg border-theme-primary group/mzi">
+							<p className="font-semibold tracking-wide text-sm text-theme-primary-active">{t('directMessageIcon')}</p>
+							<div className="flex shrink-0 text-theme-primary text-theme-primary-hover bg-secondary-button-hover bg-button-secondary rounded-lg border border-theme-primary group/mzi">
 								<label
 									htmlFor="logo"
-									className=" relative  font-medium flex items-center w-11 aspect-square justify-center  rounded-lg cursor-pointer text-[14px]"
+									className="relative font-medium flex items-center w-10 h-10 justify-center rounded-lg cursor-pointer text-sm"
 								>
 									{logoCustom ? (
 										<img
 											src={createImgproxyUrl(logoCustom, { width: 100, height: 100, resizeType: 'fill-down' })}
-											className="w-11 aspect-square object-cover rounded"
+											className="w-10 h-10 object-cover rounded-lg"
 										/>
 									) : (
 										<MezonIcon
@@ -644,8 +652,8 @@ const SettingRightUser = ({
 							</div>
 						</div>
 					</div>
-					<div className="flex-1 flex flex-col gap-2 relative">
-						<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
+					<div className="sbm:w-[320px] shrink-0 flex flex-col gap-2 relative">
+						<p className="font-semibold tracking-wide text-sm text-theme-primary-active">{t('preview')}</p>
 						<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} draftShowProBadge={draftShowProBadge} />
 					</div>
 				</div>
@@ -674,7 +682,7 @@ const SettingRightUser = ({
 								className="peer sr-only"
 							/>
 							<span
-								className={`flex h-5 w-8 items-center rounded-full border px-0.5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 ${isProBadgeChecked ? 'justify-end border-[#5865f2] bg-[#5865f2] hover:bg-[#4752c4]' : 'justify-start border-color-primary bg-theme-input bg-item-hover'}`}
+								className={`flex h-5 w-8 items-center rounded-full border px-0.5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 ${isProBadgeChecked ? 'justify-end border-[var(--mz-accent,#5865f2)] bg-[var(--mz-accent,#5865f2)] hover:opacity-90' : 'justify-start border-color-primary bg-theme-input bg-item-hover'}`}
 							>
 								<span className={`h-3 w-3 rounded-full bg-[var(--text-secondary)] ${isProBadgeChecked ? '' : 'opacity-50'}`} />
 							</span>
@@ -740,7 +748,8 @@ const SettingRightUser = ({
 				<div className="mt-8">
 					<div className="flex mt-[10px] gap-x-5">
 						<button
-							className="bg-danger-readable bg-danger-readable-hover text-white font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							type="button"
+							className="bg-[var(--mz-danger,var(--color-danger-surface-readable,#b42318))] text-[var(--mz-on-danger,#ffffff)] hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
 						>
 							{tAccount('deleteAccount')}

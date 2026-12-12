@@ -8,6 +8,7 @@ export { default as TopicHeader } from './components/ChannelTopbar/TopBarCompone
 export { default as ChatWelcome } from './components/ChatWelcome';
 export * from './components/ChatWelcome/OnBoardWelcome';
 export { default as ClanHeader } from './components/ClanHeader';
+export { default as ClanTopStrip } from './components/ClanTopStrip';
 export { default as ContactLinkReminderBar } from './components/ContactLinkReminder';
 export { default as ModalCreateClan } from './components/CreateClanModal';
 export { default as DeleteClanModal } from './components/DeleteClanModal';
@@ -85,6 +86,8 @@ export * from './components/SettingProfile';
 export { SettingServer } from './components/SettingServer';
 export { SettingVoice } from './components/SettingVoice';
 export { useMicTest } from './components/SettingVoice/MicTest';
+export { SettingsNavGroupLabel, SettingsNavItem, SettingsShell } from './components/SettingsShell';
+export type { SettingsNavItemProps, SettingsShellProps } from './components/SettingsShell';
 export { default as MzToast } from './components/ToastController/MzToast';
 export { default as ToastController } from './components/ToastController/ToastController';
 

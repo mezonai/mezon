@@ -1,24 +1,24 @@
 import { useEscapeKeyClose, usePermissionChecker } from '@mezon/core';
 import {
+	auditLogFilterActions,
 	channelSettingActions,
 	deleteClan,
 	fetchClanWebhooks,
 	fetchWebhooks,
 	onboardingActions,
-	selectCloseMenu,
 	selectCurrentClanId,
 	selectCurrentClanName,
 	useAppDispatch
 } from '@mezon/store';
-import { MezonIcon, MzIcons32 } from '@mezon/ui';
-import { EPermission, generateE2eId } from '@mezon/utils';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
+import { EPermission, UserAuditLog, generateE2eId } from '@mezon/utils';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import DeleteClanModal from '../DeleteClanModal';
 import SettingComunity from '../SettingComunity';
-import { ExitSetting } from '../SettingProfile';
+import { SettingsShell } from '../SettingsShell';
 import AuditLog from './AuditLog';
 import ClanProSetting from './ClanProSetting';
 import ClanSettingOverview from './ClanSettingOverview';
@@ -99,8 +99,6 @@ const ClanSetting = (props: ModalSettingProps) => {
 		}
 	};
 
-	const [menu, setMenu] = useState(true);
-	const closeMenu = useSelector(selectCloseMenu);
 	const [isShowDeletePopup, setIsShowDeletePopup] = useState<boolean>(false);
 	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 	const currentClanId = useSelector(selectCurrentClanId) as string;
@@ -115,12 +113,9 @@ const ClanSetting = (props: ModalSettingProps) => {
 	useEffect(() => {
 		const handleResize = () => {
 			if (window.innerWidth >= 768) {
-				setIsSidebarOpen(true);
-			} else {
 				setIsSidebarOpen(false);
 			}
 		};
-		handleResize();
 		window.addEventListener('resize', handleResize);
 		return () => window.removeEventListener('resize', handleResize);
 	}, []);
@@ -169,88 +164,63 @@ const ClanSetting = (props: ModalSettingProps) => {
 		}
 	}, [currentSettingId, dispatch]);
 
+	const handleClose = useCallback(() => {
+		dispatch(auditLogFilterActions.setAction(''));
+		dispatch(
+			auditLogFilterActions.setUser({
+				userId: '',
+				username: UserAuditLog.ALL_USER_AUDIT
+			})
+		);
+		onClose();
+	}, [dispatch, onClose]);
+
 	const modalRef = useRef<HTMLDivElement>(null);
-	useEscapeKeyClose(modalRef, onClose);
+	useEscapeKeyClose(modalRef, handleClose);
 	const handleDeleteCurrentClan = async () => {
 		await dispatch(deleteClan({ clanId: currentClanId || '' }));
 		navigate('/mezon');
 	};
+
+	const hasCustomHeader = currentSetting?.id === ItemSetting.INTEGRATIONS || currentSetting?.id === ItemSetting.AUDIT_LOG;
+
 	return (
-		<div ref={modalRef} tabIndex={-1} className="  flex fixed inset-0  w-screen z-30" data-e2e={generateE2eId('clan_page.settings')}>
-			<div className="flex flex-col w-screen h-full">
-				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
-					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />
-					<div className="relative z-10">
-						{!isSidebarOpen ? (
-							<button
-								className="text-theme-primary w-[30px] h-[30px] text-theme-primary-hover cursor-pointer group/mzi"
-								onClick={handleMenuBtn}
-							>
-								<MezonIcon icon={MzIcons32.mzMenu} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-							</button>
-						) : (
-							<button
-								className="text-theme-primary w-[30px] h-[30px] text-theme-primary-hover cursor-pointer group/mzi"
-								onClick={handleMenuBtn}
-							>
-								<MezonIcon
-									icon={MzIcons32.mzArrowLeftCircle}
-									className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-								/>
-							</button>
-						)}
-					</div>
-					<div onClick={onClose} className="relative z-10 cursor-pointer">
-						<MezonIcon icon={MzIcons32.mzCloseCircle} className="text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]" />
-					</div>
-				</div>
-
-				<div className="flex flex-row flex-1 w-screen overflow-hidden">
-					{isSidebarOpen && (
-						<div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setIsSidebarOpen(false)} />
+		<div data-e2e={generateE2eId('clan_page.settings')}>
+			<SettingsShell
+				containerRef={modalRef}
+				contextTitle={currentClanName || t('sidebar.items.overview')}
+				contextIcon={<MezonIcon icon={MzIcons16.mzClans} />}
+				sectionTitle={currentSetting?.name}
+				onClose={handleClose}
+				closeButtonE2eId={generateE2eId('user_setting.account.exit_setting')}
+				menuIsOpen={isSidebarOpen}
+				onToggleMenu={handleMenuBtn}
+				onCloseMenu={() => setIsSidebarOpen(false)}
+				zIndexClassName="z-30"
+				sidebar={
+					<SettingSidebar
+						onClickItem={handleSettingItemClick}
+						handleMenu={(value: boolean) => setIsSidebarOpen(value)}
+						currentSetting={currentSettingId}
+						setIsShowDeletePopup={() => setIsShowDeletePopup(true)}
+					/>
+				}
+			>
+				<div className="relative flex-1 min-h-[max(420px,calc(100vh-180px))] text-theme-primary">
+					{!hasCustomHeader && currentSetting?.name && (
+						<h2 className="text-xl font-semibold tracking-tight mb-5 text-theme-primary-active">{currentSetting.name}</h2>
 					)}
-					<div
-						className={`${
-							!isSidebarOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-						} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 768 ? 'hidden' : ''}`}
-					>
-						<div className="overflow-y-auto sbm:h-auto sbm:flex-1 h-full thread-scroll">
-							<SettingSidebar
-								onClickItem={handleSettingItemClick}
-								handleMenu={(value: boolean) => setMenu(value)}
-								currentSetting={currentSettingId}
-								setIsShowDeletePopup={() => setIsShowDeletePopup(true)}
-							/>
-						</div>
-					</div>
-
-					<div className="flex-3 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
-						<div className="flex flex-row flex-1 justify-start h-full">
-							<div className="w-full max-w-[740px] pl-4 pr-4 sbm:pl-10 sbm:pr-7">
-								<div className="relative max-h-full sbm:min-h-heightRolesEdit min-h-heightRolesEditMobile text-theme-primary pt-[70px] sbm:pt-0">
-									{!(currentSetting?.id === ItemSetting.INTEGRATIONS || currentSetting?.id === ItemSetting.AUDIT_LOG) ? (
-										<h2 className="text-xl font-semibold mb-5 sbm:mt-[60px] mt-[10px] text-theme-primary-active ">
-											{currentSetting?.name}
-										</h2>
-									) : (
-										''
-									)}
-									{currentSettingPage()}
-								</div>
-							</div>
-							{isShowDeletePopup && (
-								<DeleteClanModal
-									onClose={() => setIsShowDeletePopup(false)}
-									buttonLabel={t('sidebar.deleteClan')}
-									title={t('deleteClanTitle', { clanName: currentClanName })}
-									onClick={handleDeleteCurrentClan}
-								/>
-							)}
-							<ExitSetting onClose={onClose} />
-						</div>
-					</div>
+					{currentSettingPage()}
 				</div>
-			</div>
+				{isShowDeletePopup && (
+					<DeleteClanModal
+						onClose={() => setIsShowDeletePopup(false)}
+						buttonLabel={t('sidebar.deleteClan')}
+						title={t('deleteClanTitle', { clanName: currentClanName })}
+						onClick={handleDeleteCurrentClan}
+					/>
+				)}
+			</SettingsShell>
 		</div>
 	);
 };

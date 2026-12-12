@@ -71,7 +71,7 @@ const SettingCategoryChannel = (props: CategoryChannelProps) => {
 	}, [listCateUpdate, handleMoveChannelToNewCategory]);
 
 	return (
-		<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-1/2 lg:pt-[94px] sbm:pb-7 pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
+		<div className="w-full min-w-0 flex flex-col flex-1 text-theme-primary">
 			<div className="text-theme-primary text-[15px] flex flex-col gap-4">
 				<h3 className="font-semibold text-xl text-theme-primary-active">{t('categoryManagement.title')}</h3>
 
@@ -84,7 +84,7 @@ const SettingCategoryChannel = (props: CategoryChannelProps) => {
 				</div>
 				<p className="text-xs font-bold text-theme-primary mt-4">{t('categoryManagement.category')}</p>
 
-				<Menu menu={menu} className="h-fit max-h-[260px] overflow-y-auto customSmallScrollLightMode">
+				<Menu menu={menu} className="h-fit max-h-[260px] overflow-y-auto thread-scroll border-theme-primary">
 					<div
 						className="w-full h-12 rounded-md border-theme-primary text-theme-message bg-input-secondary  flex flex-row px-3 justify-between items-center uppercase"
 						data-e2e={generateE2eId('channel_setting_page.category.dropdown')}

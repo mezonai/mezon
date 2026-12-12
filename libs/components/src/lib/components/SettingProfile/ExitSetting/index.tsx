@@ -20,18 +20,18 @@ const ExitSetting = (props: ModalExitProps) => {
 	};
 
 	return (
-		<div className="relative w-1/12 xl:w-1/5 flex-grow hidden sbm:block">
-			<div className="fixed w-1/4 xl:ml-5 pt-[94px]">
-				<div className="w-fit flex flex-col items-center gap-2 text-theme-primary text-theme-primary-hover group/mzi">
-					<div
-						onClick={handleClose}
-						className="rounded-full p-[10px] border-theme-primary bg-button-secondary bg-secondary-button-hover cursor-pointer"
-						data-e2e={generateE2eId('user_setting.account.exit_setting')}
-					>
-						<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-					</div>
-					<div className="font-semibold text-[13px] text-theme-primary">ESC</div>
-				</div>
+		<div className="sticky top-0 self-start shrink-0 hidden sbm:flex flex-col items-center pr-6 pt-[84px] z-20">
+			<div className="w-fit flex flex-col items-center gap-1.5 text-theme-primary text-theme-primary-hover group/mzi">
+				<button
+					type="button"
+					onClick={handleClose}
+					aria-label="Close settings"
+					className="rounded-full p-[10px] border border-theme-primary bg-button-secondary bg-secondary-button-hover cursor-pointer transition-colors"
+					data-e2e={generateE2eId('user_setting.account.exit_setting')}
+				>
+					<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				</button>
+				<div className="font-semibold text-[12px] text-theme-muted">ESC</div>
 			</div>
 		</div>
 	);

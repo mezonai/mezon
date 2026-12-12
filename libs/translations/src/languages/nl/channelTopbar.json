@@ -184,5 +184,13 @@
 	"poll": "Stemming",
 	"pollDiscussion": "Stemming",
 	"pollWithQuestion": "Peiling: {{question}}",
-	"messageFrom": "Bericht van {{username}}: {{message}}"
+	"messageFrom": "Bericht van {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} vastgezet",
+		"pins_other": "{{count}} vastgezet",
+		"topics_one": "{{count}} onderwerp",
+		"topics_other": "{{count}} onderwerpen",
+		"collapse": "Balk voor vastgezette berichten & onderwerpen inklappen",
+		"expand": "Balk voor vastgezette berichten & onderwerpen uitklappen"
+	}
 }

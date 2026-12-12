@@ -1,10 +1,14 @@
-import { formatDateI18n, generateE2eId } from '@mezon/utils';
+import { selectCurrentClanId } from '@mezon/store';
+import { formatDateI18n, generateE2eId, isRealClanId } from '@mezon/utils';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
+import RoleUserProfile from '../../ModalUserProfile/RoleUserProfile';
 
 type AboutMeProps = {
 	aboutMe?: string;
 	createTime?: string | number;
 	isConversation?: boolean;
+	userId?: string;
 };
 
 const formatCreateTime = (createTime?: string | number) => {
@@ -15,12 +19,14 @@ const formatCreateTime = (createTime?: string | number) => {
 	return formatDateI18n(date, 'en', 'MMM dd, yyyy');
 };
 
-const AboutMe = ({ aboutMe, createTime, isConversation }: AboutMeProps) => {
+const AboutMe = ({ aboutMe, createTime, isConversation, userId }: AboutMeProps) => {
 	const { t } = useTranslation('common');
+	const currentClanId = useSelector(selectCurrentClanId);
 	const sinceText = formatCreateTime(createTime);
+	const showClanRoles = !isConversation && isRealClanId(currentClanId) && Boolean(userId);
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto thread-scroll rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
+		<div className="grow shrink-0 rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
 			<p className="pb-2 border-b border-[var(--border-primary)] text-sm">{t('userProfile.aboutMe')}</p>
 			{aboutMe && (
 				<p className="mt-4 text-sm break-words whitespace-pre-wrap" data-e2e={generateE2eId('full_profile.about_me')}>
@@ -34,6 +40,11 @@ const AboutMe = ({ aboutMe, createTime, isConversation }: AboutMeProps) => {
 						{sinceText}
 					</p>
 				</>
+			)}
+			{showClanRoles && (
+				<div className="mt-4 pt-3 border-t border-[var(--border-primary)]">
+					<RoleUserProfile userID={userId} dropdownPlacement="inline" />
+				</div>
 			)}
 		</div>
 	);

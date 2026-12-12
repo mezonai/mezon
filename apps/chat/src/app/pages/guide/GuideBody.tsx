@@ -5,23 +5,26 @@ import {
 	ETypeMission,
 	fetchOnboarding,
 	onboardingActions,
+	selectAllUserClans,
 	selectAnswerByClanId,
 	selectAnswerByQuestionId,
 	selectChannelById,
 	selectCurrentClanId,
 	selectFormOnboarding,
+	selectMembersClanCount,
 	selectMissionDone,
 	selectMissionSum,
 	selectOnboardingByClan,
 	selectOnboardingMode,
+	selectOnlineUserIdsSet,
 	selectProcessingByClan,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { DONE_ONBOARDING_STATUS, createImgproxyUrl, generateE2eId, titleMission } from '@mezon/utils';
 import type { ApiOnboardingItem } from 'mezon-js';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
@@ -36,6 +39,18 @@ function GuideBody() {
 	const missionDone = useSelector((state) => selectMissionDone(state, currentClanId as string));
 	const selectUserProcessing = useSelector((state) => selectProcessingByClan(state, currentClanId as string));
 	const answerByClanId = useAppSelector((state) => selectAnswerByClanId(state, currentClanId as string));
+	const totalMembers = useAppSelector(selectMembersClanCount);
+	const onlineCount = useAppSelector((state) => {
+		const members = selectAllUserClans(state);
+		const onlineIds = selectOnlineUserIdsSet(state);
+		let count = 0;
+		for (let i = 0; i < members.length; i++) {
+			if (onlineIds.has(members[i].id)) {
+				count++;
+			}
+		}
+		return count;
+	});
 
 	const doneAllMission = (indexMision: number) => {
 		if (indexMision + 1 === missionSum) {
@@ -71,127 +86,210 @@ function GuideBody() {
 
 	const onboardingItem = useAppSelector((state) => selectOnboardingByClan(state, currentClanId as string));
 
+	const visibleQuestions = useMemo(() => {
+		return (onboardingItem?.question || []).filter((q) => Boolean(q?.title?.trim()) || Boolean(q?.answers && q.answers.length > 0));
+	}, [onboardingItem?.question]);
+
 	const totalAnswersLength = useMemo(() => {
-		return onboardingItem.question.reduce((sum, question) => {
+		return visibleQuestions.reduce((sum, question) => {
 			return sum + (question.answers?.length || 0);
 		}, 0);
-	}, [onboardingItem.question]);
+	}, [visibleQuestions]);
 
 	const totalNumberAnswer = answerByClanId?.length || 0;
-
-	const answerPercent = totalAnswersLength > 0 ? (totalNumberAnswer * 100) / totalAnswersLength : 0;
+	const answerPercent = totalAnswersLength > 0 ? Math.min(100, (totalNumberAnswer * 100) / totalAnswersLength) : 0;
+	const missionPercent = missionSum > 0 ? Math.min(100, Math.round((missionDone / missionSum) * 100)) : 0;
 
 	useEffect(() => {
 		if (!currentClanId) return;
 		dispatch(fetchOnboarding({ clan_id: currentClanId }));
 	}, [currentClanId, dispatch]);
 
+	const hasRules = onboardingItem?.rule?.length > 0 || (onboadingMode?.open && formOnboarding?.rules?.length > 0);
+	const hasMissions = onboardingItem?.mission?.length > 0 || (onboadingMode?.open && formOnboarding?.task?.length > 0);
+	const isEmpty = visibleQuestions.length === 0 && !hasRules && !hasMissions;
+
 	return (
-		<div className="w-full h-full pt-4 ">
-			<div className="flex gap-6">
-				<div className="flex-1 flex flex-col gap-2">
-					{onboardingItem?.question.length > 0 && (
-						<div className="flex flex-col gap-2">
-							<p className="p-2 text-xl font-bold " data-e2e={generateE2eId('onboarding.clan_guide_page.label')}>
-								{t('guide.questions')}
-							</p>
-							<div className=" flex flex-col gap-2 rounded-lg relative shadow-sm dark:shadow-none">
-								{onboardingItem?.question.map((question) => <QuestionItems question={question} key={question.id} />)}
-								<div className="absolute top-0 -left-4 w-1 h-full">
-									<div className="flex  relative rounded-2xl w-1 h-full overflow-hidden">
-										<div
-											className="absolute w-1 h-full transition-transform duration-1000 bg-green-600 dark:bg-[#16A34A] rounded-2xl"
-											style={{
-												height: `${answerPercent}%`,
-												transition: 'height 1s ease-out'
-											}}
-										></div>
+		<div className="w-full pb-8">
+			<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6 items-start">
+				<div className="min-w-0 flex flex-col gap-6">
+					{visibleQuestions.length > 0 && (
+						<section className="flex flex-col gap-3">
+							<div className="flex items-center justify-between gap-2">
+								<h2
+									className="text-base font-bold text-theme-primary-active"
+									data-e2e={generateE2eId('onboarding.clan_guide_page.label')}
+								>
+									{t('guide.questions')}
+								</h2>
+								{totalAnswersLength > 0 && (
+									<div className="flex items-center gap-2">
+										<div className="w-20 h-1.5 rounded-full bg-theme-setting-nav overflow-hidden border border-theme-primary">
+											<div
+												className="h-full rounded-full bg-[var(--mz-online)] transition-all duration-500"
+												style={{ width: `${answerPercent}%` }}
+											/>
+										</div>
 									</div>
-								</div>
+								)}
+							</div>
+							<div className="flex flex-col gap-3">
+								{visibleQuestions.map((question) => (
+									<QuestionItems question={question} key={question.id} />
+								))}
+							</div>
+						</section>
+					)}
+
+					{hasRules && (
+						<section className="flex flex-col gap-3">
+							<h2
+								className="text-base font-bold text-theme-primary-active"
+								data-e2e={generateE2eId('onboarding.clan_guide_page.label')}
+							>
+								{t('guide.resources')}
+							</h2>
+							<div className="flex flex-col gap-2.5">
+								{onboardingItem?.rule?.length > 0
+									? onboardingItem.rule.map((rule) => (
+											<GuideItemLayout
+												key={rule.id}
+												title={rule.title}
+												description={rule.content}
+												icon={
+													<div className="h-10 w-10 rounded-xl bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_14%,transparent)] border border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_26%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] flex items-center justify-center shrink-0">
+														<MezonIcon icon={MzIcons20.mzRules} />
+													</div>
+												}
+												noNeedHover
+												height="h-auto"
+												gap={14}
+												className="rounded-xl border border-theme-primary bg-theme-setting-nav items-center"
+												action={
+													rule.image_url ? (
+														<div className="w-14 h-14 rounded-lg overflow-hidden border border-theme-primary shrink-0">
+															<img
+																src={createImgproxyUrl(rule.image_url, {
+																	width: 300,
+																	height: 300,
+																	resizeType: 'fit'
+																})}
+																alt={rule.title || ''}
+																className="w-full h-full object-cover"
+															/>
+														</div>
+													) : undefined
+												}
+											/>
+										))
+									: null}
+								{onboadingMode?.open &&
+									formOnboarding?.rules?.length > 0 &&
+									formOnboarding.rules.map((rule, index) => (
+										<GuideItemLayout
+											key={index}
+											title={rule.title}
+											description={rule.content}
+											icon={
+												<div className="h-10 w-10 rounded-xl bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_14%,transparent)] border border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_26%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] flex items-center justify-center shrink-0">
+													<MezonIcon icon={MzIcons20.mzRules} />
+												</div>
+											}
+											noNeedHover
+											height="h-auto"
+											gap={14}
+											className="rounded-xl border border-theme-primary bg-theme-setting-nav items-center"
+										/>
+									))}
+							</div>
+						</section>
+					)}
+
+					{hasMissions && (
+						<section className="flex flex-col gap-3">
+							<h2
+								className="text-base font-bold text-theme-primary-active"
+								data-e2e={generateE2eId('onboarding.clan_guide_page.label')}
+							>
+								{t('guide.missions')}
+							</h2>
+							<div className="flex flex-col gap-2.5">
+								{onboardingItem?.mission?.length > 0
+									? onboardingItem.mission.map((mission, index) => (
+											<GuideItemMission
+												key={mission.id}
+												mission={mission}
+												onClick={() => handleDoMission(mission, index)}
+												tick={missionDone > index || selectUserProcessing?.onboarding_step === DONE_ONBOARDING_STATUS}
+											/>
+										))
+									: null}
+								{onboadingMode?.open &&
+									formOnboarding?.task?.length > 0 &&
+									formOnboarding.task.map((mission, index) => (
+										<GuideItemMission
+											key={mission.title}
+											mission={mission}
+											onClick={() => handleDoMission(mission, index)}
+											tick={true}
+										/>
+									))}
+							</div>
+						</section>
+					)}
+
+					{isEmpty && (
+						<div className="rounded-xl border border-theme-primary bg-theme-setting-nav px-6 py-10 flex flex-col items-center justify-center text-center gap-3">
+							<div className="h-12 w-12 rounded-2xl bg-theme-setting-primary border border-theme-primary flex items-center justify-center text-[var(--mz-icon)]">
+								<MezonIcon icon={MzIcons20.mzGuide} />
+							</div>
+							<p className="text-sm font-medium text-theme-muted" data-e2e={generateE2eId('onboarding.clan_guide_page.label')}>
+								{t('guide.emptyGuideLine')}
+							</p>
+						</div>
+					)}
+				</div>
+
+				<aside className="rounded-xl border border-theme-primary bg-theme-setting-nav p-4 flex flex-col gap-4 self-start">
+					<div className="flex items-center justify-between border-b border-color-primary pb-2.5">
+						<h3 className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t('guide.about')}</h3>
+						<MezonIcon icon={MzIcons16.mzMembers} className="text-[var(--mz-icon)]" />
+					</div>
+					<div className="flex flex-col gap-2.5">
+						<div className="flex items-center justify-between gap-2 text-sm">
+							<span className="inline-flex items-center gap-2 text-theme-muted">
+								<span className="h-2.5 w-2.5 rounded-full bg-[var(--mz-online)] shrink-0" />
+								<span>{t('guide.membersOnline')}</span>
+							</span>
+							<span className="font-semibold text-theme-primary-active tabular-nums">{onlineCount}</span>
+						</div>
+						{totalMembers > 0 && (
+							<div className="flex items-center justify-between gap-2 text-sm">
+								<span className="inline-flex items-center gap-2 text-theme-muted">
+									<span className="h-2.5 w-2.5 rounded-full bg-[var(--mz-icon)] opacity-50 shrink-0" />
+									<span>{t('members')}</span>
+								</span>
+								<span className="font-semibold text-theme-primary-active tabular-nums">{totalMembers}</span>
+							</div>
+						)}
+					</div>
+					{missionSum > 0 && (
+						<div className="pt-3 border-t border-color-primary flex flex-col gap-2">
+							<div className="flex items-center justify-between text-xs">
+								<span className="font-medium text-theme-muted">{t('guide.missions')}</span>
+								<span className="font-semibold text-theme-primary-active tabular-nums">
+									{missionDone}/{missionSum}
+								</span>
+							</div>
+							<div className="w-full h-1.5 rounded-full bg-theme-setting-primary overflow-hidden">
+								<div
+									className="h-full rounded-full bg-[var(--mz-online)] transition-all duration-500"
+									style={{ width: `${missionPercent}%` }}
+								/>
 							</div>
 						</div>
 					)}
-					{(onboardingItem?.rule?.length > 0 || (onboadingMode?.open && formOnboarding?.rules?.length > 0)) && (
-						<div className="flex flex-col gap-2">
-							<p className="p-2 text-xl font-bold " data-e2e={generateE2eId('onboarding.clan_guide_page.label')}>
-								{t('guide.resources')}
-							</p>
-							{onboardingItem?.rule?.length > 0
-								? onboardingItem.rule.map((rule) => (
-										<GuideItemLayout
-											key={rule.id}
-											title={rule.title}
-											hightLightIcon={true}
-											description={rule.content}
-											icon={<MezonIcon icon={MzIcons20.mzRules} className="text-[var(--mz-icon)]" />}
-											background=""
-											className="shadow-sm bg-item-theme"
-											action={
-												<div className="w-[72px] aspect-square  rounded-lg flex overflow-hidden">
-													{rule.image_url && (
-														<img
-															src={createImgproxyUrl(rule.image_url, { width: 300, height: 300, resizeType: 'fit' })}
-															className="w-full h-full object-cover"
-														/>
-													)}
-												</div>
-											}
-										/>
-									))
-								: null}
-							{onboadingMode?.open &&
-								formOnboarding?.rules?.length > 0 &&
-								formOnboarding.rules.map((rule, index) => (
-									<GuideItemLayout
-										key={index}
-										title={rule.title}
-										hightLightIcon={true}
-										description={rule.content}
-										icon={<MezonIcon icon={MzIcons20.mzRules} className="text-[var(--mz-icon)]" />}
-										background=""
-										className="shadow-sm dark:shadow-none text-theme-primary bg-theme-setting-nav"
-										action={<div className="w-[72px] aspect-square  rounded-lg"></div>}
-									/>
-								))}
-						</div>
-					)}
-					{(onboardingItem?.mission?.length > 0 || (onboadingMode?.open && formOnboarding?.task?.length > 0)) && (
-						<div className="flex flex-col gap-2">
-							<p className="p-2 text-xl font-bold " data-e2e={generateE2eId('onboarding.clan_guide_page.label')}>
-								{t('guide.missions')}{' '}
-							</p>
-							{onboardingItem?.mission?.length > 0
-								? onboardingItem.mission.map((mission, index) => (
-										<GuideItemMission
-											key={mission.id}
-											mission={mission}
-											onClick={() => handleDoMission(mission, index)}
-											tick={missionDone > index || selectUserProcessing?.onboarding_step === DONE_ONBOARDING_STATUS}
-										/>
-									))
-								: null}
-							{onboadingMode?.open &&
-								formOnboarding?.task?.length > 0 &&
-								formOnboarding.task.map((mission, index) => (
-									<GuideItemMission
-										key={mission.title}
-										mission={mission}
-										onClick={() => handleDoMission(mission, index)}
-										tick={true}
-									/>
-								))}
-						</div>
-					)}
-					{onboardingItem?.question.length === 0 && onboardingItem?.rule.length === 0 && onboardingItem?.mission.length === 0 && (
-						<p className="p-2 text-xl font-bold " data-e2e={generateE2eId('onboarding.clan_guide_page.label')}>
-							{t('guide.emptyGuideLine')}
-						</p>
-					)}
-				</div>
-				<div className="mt-8 flex flex-col gap-2 h-20 p-4 w-[300px] bg-item-theme text-base justify-between  rounded-lg shadow-sm ">
-					<div className="font-bold ">{t('guide.about')}</div>
-					<div className=" text-xs">{t('guide.membersOnline')}</div>
-				</div>
+				</aside>
 			</div>
 		</div>
 	);
@@ -209,25 +307,42 @@ const GuideItemMission = ({ mission, onClick, tick }: TypeItemMission) => {
 		<GuideItemLayout
 			key={mission.id}
 			title={mission.title}
-			className="mz-hover cursor-pointer shadow-sm dark:shadow-none text-theme-primary bg-item-theme"
-			hightLightIcon={true}
-			icon={<MezonIcon icon={MzIcons24.mzTarget} className="text-[var(--mz-icon)]" />}
+			noNeedHover
+			height="h-auto"
+			gap={14}
+			className="mz-hover cursor-pointer rounded-xl border border-theme-primary bg-theme-setting-nav bg-item-hover items-center transition-colors"
+			icon={
+				<div
+					className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+						tick
+							? 'bg-[color-mix(in_srgb,var(--mz-online)_14%,transparent)] border-[color-mix(in_srgb,var(--mz-online)_30%,transparent)] text-[var(--mz-online)]'
+							: 'bg-theme-setting-primary border-theme-primary text-[var(--mz-icon)]'
+					}`}
+				>
+					<MezonIcon icon={MzIcons20.mzTarget} />
+				</div>
+			}
 			onClick={onClick}
-			background=""
 			description={
-				<span className="">
+				<span className="text-theme-muted">
 					{titleMission[mission.task_type ? mission.task_type - 1 : 0] || ''}{' '}
-					<span className="font-semibold text-theme-primary-active"> #{channelById?.channel_label} </span>{' '}
+					{channelById?.channel_label ? (
+						<span className="inline-flex items-center rounded-md bg-theme-setting-primary border border-theme-primary px-1.5 py-0.5 text-[11px] font-semibold text-theme-primary-active">
+							#{channelById.channel_label}
+						</span>
+					) : null}
 				</span>
 			}
 			action={
-				<>
-					{tick && (
-						<div className={`w-6 aspect-square rounded-full flex items-center justify-center`}>
-							<MezonIcon icon={MzIcons24.mzCheck} className="text-[#40C174]" />
-						</div>
-					)}
-				</>
+				tick ? (
+					<div className="h-7 w-7 rounded-full bg-[color-mix(in_srgb,var(--mz-online)_14%,transparent)] text-[var(--mz-online)] flex items-center justify-center shrink-0">
+						<MezonIcon icon={MzIcons16.mzCheck} />
+					</div>
+				) : (
+					<div className="h-7 w-7 rounded-full bg-theme-setting-primary border border-theme-primary text-[var(--mz-icon)] flex items-center justify-center shrink-0">
+						<MezonIcon icon={MzIcons16.mzChevronRight} />
+					</div>
+				)
 			}
 		/>
 	);
@@ -236,7 +351,6 @@ const GuideItemMission = ({ mission, onClick, tick }: TypeItemMission) => {
 const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 	const dispatch = useAppDispatch();
 	const selectAnswer = useSelector((state) => selectAnswerByQuestionId(state, question.id as string));
-	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
 	const currentClanId = useSelector(selectCurrentClanId);
 	const handleOnClickQuestion = (index: number) => {
@@ -257,31 +371,51 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 		);
 	};
 	return (
-		<div className="w-full p-4 flex flex-col gap-2 bg-white dark:bg-transparent">
-			<p className="text-theme-primary-active font-semibold" data-e2e={generateE2eId('onboarding.clan_guide_page.question')}>
-				{question.title}
-			</p>
-			<div className="flex flex-wrap gap-2 flex-1">
+		<div className="w-full p-4 flex flex-col gap-3 bg-theme-setting-nav border border-theme-primary rounded-xl">
+			{question.title && (
+				<p className="text-sm font-semibold text-theme-primary-active" data-e2e={generateE2eId('onboarding.clan_guide_page.question')}>
+					{question.title}
+				</p>
+			)}
+			<div className="flex flex-wrap gap-2.5">
 				{question.answers &&
 					question.answers.map((answer, index) => {
-						const isActive = selectAnswer.includes(index) || hoveredIndex === index;
+						const isActive = selectAnswer.includes(index);
 						return (
-							<GuideItemLayout
+							<button
+								type="button"
 								key={`${question.id}-${index}`}
-								icon={answer.emoji}
-								description={<span className="">{answer.description}</span>}
-								title={answer.title}
-								height={'h-auto'}
 								onClick={() => handleOnClickQuestion(index)}
-								onMouseEnter={() => setHoveredIndex(index)}
-								onMouseLeave={() => setHoveredIndex(null)}
-								noNeedHover
-								className={`w-fit h-fit rounded-xl justify-center items-center px-4 py-2 border-2 cursor-pointer font-medium flex gap-2 transition-colors ${
+								className={`min-w-[132px] max-w-full rounded-xl px-3.5 py-2.5 border text-left cursor-pointer flex items-center gap-2.5 transition-all ${
 									isActive
-										? 'bg-item-theme text-theme-primary-active border-theme-primary'
-										: 'bg-white dark:bg-transparent text-theme-primary border-gray-200 dark:border-gray-700'
+										? 'border-[var(--mz-accent,var(--button-theme-primary))] bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_14%,var(--theme-setting-primary))] text-theme-primary-active'
+										: 'border-theme-primary bg-theme-setting-primary bg-item-hover text-theme-primary'
 								}`}
-							/>
+								data-e2e={generateE2eId('button.base')}
+							>
+								{answer.emoji && <span className="text-base leading-none shrink-0">{answer.emoji}</span>}
+								<div className="min-w-0 flex-1">
+									{answer.title && (
+										<div
+											className="text-sm font-semibold text-theme-primary-active truncate"
+											data-e2e={generateE2eId('onboarding.clan_guide_page.title')}
+										>
+											{answer.title}
+										</div>
+									)}
+									{answer.description && (
+										<div
+											className="text-xs text-theme-muted truncate mt-0.5"
+											data-e2e={generateE2eId('onboarding.clan_guide_page.description')}
+										>
+											{answer.description}
+										</div>
+									)}
+								</div>
+								{isActive && (
+									<MezonIcon icon={MzIcons16.mzCheckCircle} className="shrink-0 text-[var(--mz-accent-ink,var(--mz-accent))]" />
+								)}
+							</button>
 						);
 					})}
 			</div>

@@ -15,7 +15,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32, SpinningIcon } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, SpinningIcon } from '@mezon/ui';
 import type { IEmoji, RequestInput } from '@mezon/utils';
 import {
 	EEmojiCategory,
@@ -98,30 +98,30 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 
 	const categoryIcons = useMemo(
 		() => [
-			<MezonIcon icon={MzIcons24.mzShop} />,
-			<MezonIcon icon={MzIcons24.mzStar} />,
-			<MezonIcon icon={MzIcons24.mzClock} />,
+			<MezonIcon icon={MzIcons20.mzShop} />,
+			<MezonIcon icon={MzIcons20.mzStar} />,
+			<MezonIcon icon={MzIcons20.mzClock} />,
 			...categoryEmoji.map((emoji) =>
 				emoji.clan_logo !== '' ? (
 					<img
 						src={createImgproxyUrl(emoji.clan_logo ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						className="max-w-7 max-h-7 w-full rounded-full aspect-square object-cover"
+						className="w-7 h-7 rounded-full aspect-square object-cover border border-theme-primary"
 						alt={emoji.clan_name}
 					/>
 				) : (
-					<div className="max-w-7 max-h-7 w-full rounded-full aspect-square flex items-center justify-center text-theme-primary bg-item-theme hover:[background:var(--bg-item-hover)]">
+					<div className="w-7 h-7 rounded-full aspect-square flex items-center justify-center text-xs font-semibold text-theme-primary-active bg-theme-setting-primary border border-theme-primary">
 						{emoji.clan_name?.charAt(0).toUpperCase()}
 					</div>
 				)
 			),
-			<MezonIcon icon={MzIcons24.mzEmoji} />,
-			<MezonIcon icon={MzIcons24.mzLeaf} />,
-			<MezonIcon icon={MzIcons24.mzFood} />,
-			<MezonIcon icon={MzIcons24.mzGamepad} />,
-			<MezonIcon icon={MzIcons24.mzBicycle} />,
-			<MezonIcon icon={MzIcons24.mzLamp} />,
-			<MezonIcon icon={MzIcons24.mzHeart} />,
-			<MezonIcon icon={MzIcons24.mzFlag} />
+			<MezonIcon icon={MzIcons20.mzEmoji} />,
+			<MezonIcon icon={MzIcons20.mzLeaf} />,
+			<MezonIcon icon={MzIcons20.mzFood} />,
+			<MezonIcon icon={MzIcons20.mzGamepad} />,
+			<MezonIcon icon={MzIcons20.mzBicycle} />,
+			<MezonIcon icon={MzIcons20.mzLamp} />,
+			<MezonIcon icon={MzIcons20.mzHeart} />,
+			<MezonIcon icon={MzIcons20.mzFlag} />
 		],
 		[categoryEmoji]
 	);
@@ -322,19 +322,20 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 	useEscapeKeyClose(modalRef, props.onClose);
 
 	return (
-		<div
-			ref={modalRef}
-			tabIndex={-1}
-			className={`outline-none flex max-h-full max-w-full max-sm:h-32 max-sbm:h-full flex-row w-full md:w-[500px] max-sm:ml-1 pt-3`}
-		>
-			<div
-				className={`w-11 max-sm:gap-x-1 flex flex-col max-sm:flex-row max-sm:justify-end gap-y-1 max-sm:w-full max-sbm:w-11 bg-item-theme pt-1 px-1 md:items-start h-[25rem] pb-1 max-sbm:flex-col overflow-y-scroll hide-scrollbar rounded-tl-lg rounded-tr-lg`}
-			>
+		<div ref={modalRef} tabIndex={-1} className="outline-none flex h-full w-full overflow-hidden">
+			<div className="w-12 shrink-0 h-full overflow-y-auto overflow-x-hidden hide-scrollbar border-r border-color-primary bg-theme-setting-nav py-2 px-1.5 flex flex-col items-center gap-1.5">
 				{categoriesWithIcons.map((item, index) => {
+					const isActive = selectedCategory === item.name;
 					return (
 						<button
+							type="button"
 							key={index}
-							className={`w-9 h-9 py-2 max-sm:px-1 flex flex-row justify-center text-theme-primary  items-center ${selectedCategory === item.name ? 'bg-item-theme' : 'bg-item-hover'} rounded-md`}
+							title={item.name}
+							className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+								isActive
+									? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_16%,transparent)] text-[var(--mz-accent-ink,var(--mz-accent))] border border-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_40%,transparent)]'
+									: 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] bg-item-hover border border-transparent'
+							}`}
 							onClick={(e) => scrollToCategory(e, item.name)}
 						>
 							{item.icon}
@@ -343,19 +344,15 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 				})}
 			</div>
 			{valueInputToCheckHandleSearch !== '' && emojisSearch ? (
-				<div className=" h-[400px]  w-[90%] pr-2">
-					<div className="h-[352px]">
-						{' '}
+				<div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+					<div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden hide-scrollbar px-2.5 py-2">
 						<EmojisPanel emojisData={emojisSearch} onEmojiSelect={handleEmojiSelect} onEmojiHover={handleOnHover} />
 					</div>
 					<EmojiHover emojiHoverShortCode={emojiHoverShortCode} isReaction={props.isReaction} emojiId={emojiId} />
 				</div>
 			) : (
-				<div className="flex flex-col w-[90%]">
-					<div
-						ref={containerRef}
-						className="w-full  max-h-[352px] overflow-y-scroll pt-0 overflow-x-hidden hide-scrollbar dark: bg-transparent bg-bgLightMode"
-					>
+				<div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+					<div ref={containerRef} className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden hide-scrollbar px-2.5 pb-2">
 						{categoriesWithIcons.map((item, index) => {
 							return (
 								<div className="w-full" key={index} ref={(el) => (categoryRefs.current[item.name] = el)}>
@@ -417,17 +414,20 @@ const DisplayByCategories = React.memo(function DisplayByCategories({
 
 	const [emojisPanel, setEmojisPanelStatus] = useState<boolean>(categoryName === FOR_SALE_CATE ? false : true);
 	return (
-		<div>
+		<div className="mb-1.5">
 			<button
+				type="button"
 				onClick={() => setEmojisPanelStatus(!emojisPanel)}
-				className="mz-hover w-full flex flex-row justify-start items-center pl-1 mb-1 mt-0 py-1 sticky z-10  bg-theme-setting-primary"
+				className="mz-hover w-full h-8 flex flex-row justify-start items-center gap-2 px-1 sticky top-0 z-10 bg-theme-setting-primary text-theme-muted hover:text-theme-primary-active cursor-pointer transition-colors"
 			>
-				<div className="w-4 !h-4 flex items-center justify-center !text-xs">{categoryIcons}</div>
-				<p className={'ml-2 uppercase text-left truncate text-xs font-semibold'}>
+				<div className="w-5 h-5 flex items-center justify-center shrink-0 [&>img]:w-4 [&>img]:h-4 [&>div]:w-4 [&>div]:h-4 [&>div]:text-[10px]">
+					{categoryIcons}
+				</div>
+				<p className="uppercase text-left truncate text-[11px] font-semibold tracking-wider">
 					{shouldTranslate ? t(`emojiCategories.${categoryName}`) || categoryName : categoryName}
 				</p>
-				<span className={`${emojisPanel ? ' rotate-90' : ''}`}>
-					<MezonIcon icon={MzIcons20.mzChevronRight} />
+				<span className={`transition-transform duration-150 ${emojisPanel ? 'rotate-90' : ''}`}>
+					<MezonIcon icon={MzIcons16.mzChevronRight} className="text-[var(--mz-icon)]" />
 				</span>
 			</button>
 			{emojisPanel && (
@@ -453,7 +453,6 @@ const EmojisPanel = React.memo(function EmojisPanel({
 	showAddButton
 }: DisplayByCategoriesProps) {
 	const { userProfile } = useAuth();
-	const { valueInputToCheckHandleSearch } = useGifsStickersEmoji();
 	const { shiftPressedState } = useEmojiSuggestionContext();
 	const [hasClanPermission] = usePermissionChecker([EPermission.manageClan]);
 	const isShowAddButton = useMemo(() => {
@@ -504,9 +503,7 @@ const EmojisPanel = React.memo(function EmojisPanel({
 	const pendingUnlockItemMap = useAppSelector(selectPendingUnlockMap);
 
 	return (
-		<div
-			className={`  grid grid-cols-9 ml-1 gap-1   ${valueInputToCheckHandleSearch !== '' ? 'overflow-y-scroll overflow-x-hidden hide-scrollbar max-h-[352px]' : ''}`}
-		>
+		<div className="grid grid-cols-9 gap-1 pt-0.5">
 			{emojisData.map((item, index) => {
 				const isItemPendingUnlock = !!(item.id && pendingUnlockItemMap[item.id]);
 				return (
@@ -564,11 +561,13 @@ type EmojiHoverProps = {
 	emojiId: string;
 };
 
-const EmojiHover = React.memo(function EmojiHover({ emojiHoverShortCode, isReaction, emojiId }: EmojiHoverProps) {
+const EmojiHover = React.memo(function EmojiHover({ emojiHoverShortCode, emojiId }: EmojiHoverProps) {
 	return (
-		<div className={`w-full max-h-12 flex-1 bg-item-theme flex flex-row items-center pl-1 gap-x-1 justify-start py-1`}>
-			{emojiId ? <img draggable="false" className="max-w-10 max-h-full" src={getSrcEmoji(emojiId)} /> : null}
-			<span className="truncate max-w-[200px] overflow-hidden">{emojiHoverShortCode}</span>
+		<div className="w-full h-11 shrink-0 border-t border-color-primary bg-theme-setting-nav flex flex-row items-center px-3 gap-2.5 justify-start">
+			{emojiId ? (
+				<img draggable="false" className="w-7 h-7 object-contain shrink-0" src={getSrcEmoji(emojiId)} alt={emojiHoverShortCode} />
+			) : null}
+			<span className="truncate text-xs font-semibold text-theme-primary-active">{emojiHoverShortCode}</span>
 		</div>
 	);
 });

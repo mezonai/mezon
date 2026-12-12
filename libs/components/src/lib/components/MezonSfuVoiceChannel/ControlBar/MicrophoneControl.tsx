@@ -50,23 +50,23 @@ export const MicrophoneControl = ({
 			<button id="btn-meet-micro" type="button" title={label} aria-label={label} className={SFU_CONTROL_BUTTON_CLASS} onClick={handleClick}>
 				{enabled ? (
 					<>
-						<MezonIcon icon={MzIcons24.mzMic} className="text-white max-md:hidden" />
-						<MezonIcon icon={MzIcons20.mzMic} className="hidden text-white max-md:block" />
+						<MezonIcon icon={MzIcons24.mzMic} className="max-md:hidden" />
+						<MezonIcon icon={MzIcons20.mzMic} className="hidden max-md:block" />
 					</>
 				) : (
 					<>
-						<MezonIcon icon={MzIcons24.mzMicOff} className="text-white max-md:hidden" />
-						<MezonIcon icon={MzIcons20.mzMicOff} className="hidden text-white max-md:block" />
+						<MezonIcon icon={MzIcons24.mzMicOff} className="max-md:hidden" />
+						<MezonIcon icon={MzIcons20.mzMicOff} className="hidden max-md:block" />
 					</>
 				)}
 			</button>
 			{showWarning && (
-				<div className="absolute -top-1 -right-1 w-5 h-5 bg-yellow-500 rounded-full flex items-center justify-center z-10 pointer-events-none">
-					<span className="text-black text-xs font-bold">!</span>
+				<div className="absolute -top-1 -right-1 w-5 h-5 bg-[var(--mz-idle)] rounded-full flex items-center justify-center z-10 pointer-events-none">
+					<span className="text-[var(--mz-chat)] text-xs font-bold">!</span>
 				</div>
 			)}
 			{!showWarning && weakNetwork && (
-				<div className="pointer-events-none absolute -right-0.5 -top-0.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[#11111b] bg-orange-500" />
+				<div className="pointer-events-none absolute -right-0.5 -top-0.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[var(--mz-side)] bg-[var(--mz-idle)]" />
 			)}
 			<SfuAudioDeviceMenu
 				inputDevices={devices}

@@ -13,21 +13,26 @@ export type ProfileBadgeItem = {
 };
 
 export const DEFAULT_PRO_PALETTE: ProPalette = {
-	start: '#8b5cf6',
-	end: '#ec4899',
-	accent: '#ec4899'
+	start: '#6d28d9',
+	end: '#be185d',
+	accent: '#be185d'
 };
 
 export const PRO_PALETTES: Record<string, ProPalette> = {
-	dark: { start: '#8b5cf6', end: '#ec4899', accent: '#ec4899' },
-	light: { start: '#8b5cf6', end: '#ec4899', accent: '#ec4899' },
-	purple_haze: { start: '#a78bfa', end: '#f472b6', accent: '#f472b6' },
+	dark: { start: '#6d28d9', end: '#be185d', accent: '#be185d' },
+	light: { start: '#6d28d9', end: '#be185d', accent: '#be185d' },
+	purple_haze: { start: '#6d28d9', end: '#b51f75', accent: '#b51f75' },
 	sunrise: { start: '#9f4175', end: '#db2777', accent: '#db2777' },
-	redDark: { start: '#e11d48', end: '#fb7185', accent: '#fb7185' },
-	abyss_dark: { start: '#3b82f6', end: '#8b5cf6', accent: '#a78bfa' },
-	berrynade: { start: '#db2777', end: '#e7a525', accent: '#e7a525' },
-	cisher: { start: '#f3b336', end: '#ee8558', accent: '#d9622b' },
-	sunset: { start: '#8b5cf6', end: '#db7f4b', accent: '#db7f4b' }
+	redDark: { start: '#be123c', end: '#9f1239', accent: '#be123c' },
+	abyss_dark: { start: '#1d4ed8', end: '#6d28d9', accent: '#6d28d9' },
+	berrynade: { start: '#9d174d', end: '#8f5700', accent: '#9d174d' },
+	cisher: { start: '#9a5800', end: '#a63d14', accent: '#a63d14' },
+	sunset: { start: '#6d28d9', end: '#9a4718', accent: '#9a4718' },
+	contrast: { start: '#4c1d95', end: '#831843', accent: '#ff8cff' },
+	calm_daylight: { start: '#166559', end: '#9d174d', accent: '#166559' },
+	night_amber: { start: '#9a4718', end: '#6d28d9', accent: '#9a4718' },
+	coral_studio: { start: '#a63314', end: '#6d28d9', accent: '#a63314' },
+	mezon_violet: { start: '#6d28d9', end: '#be185d', accent: '#be185d' }
 };
 
 export const getProPalette = (theme?: string | null): ProPalette => (theme && PRO_PALETTES[theme]) || DEFAULT_PRO_PALETTE;

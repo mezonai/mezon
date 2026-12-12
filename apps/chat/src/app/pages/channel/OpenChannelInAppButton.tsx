@@ -10,7 +10,7 @@ export const OpenChannelInAppButton = () => {
 	if (!channelPath) return null;
 
 	return (
-		<a href={buildAppDeeplink(channelPath)} className="mx-2 shrink-0 rounded bg-[#5865f2] px-3 py-2 text-xs font-semibold text-white">
+		<a href={buildAppDeeplink(channelPath)} className="mx-2 shrink-0 rounded btn-primary btn-primary-hover px-3 py-2 text-xs font-semibold">
 			{t('invite.openInApp')}
 		</a>
 	);

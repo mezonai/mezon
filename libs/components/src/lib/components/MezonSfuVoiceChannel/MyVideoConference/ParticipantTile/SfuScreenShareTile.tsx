@@ -95,7 +95,7 @@ export const SfuScreenShareTile = ({
 	return (
 		<div
 			ref={tileRef}
-			className="relative aspect-video overflow-hidden rounded-xl border-2 border-transparent bg-[#5d5f66] hover:border-zinc-400"
+			className="relative aspect-video overflow-hidden rounded-xl border-2 border-color-primary bg-theme-setting-nav hover:brightness-105"
 		>
 			<div className={`absolute inset-0 ${showVideo ? 'opacity-100' : 'opacity-0'}`}>
 				<SfuVideo
@@ -107,8 +107,10 @@ export const SfuScreenShareTile = ({
 					onPictureInPictureChange={handlePictureInPicture}
 				/>
 			</div>
-			{!showVideo && <div className="flex h-full items-center justify-center bg-[#5d5f66] text-sm text-zinc-300">Loading screen share…</div>}
-			<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
+			{!showVideo && (
+				<div className="flex h-full items-center justify-center bg-theme-setting-nav text-sm text-theme-muted">Loading screen share…</div>
+			)}
+			<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm text-white">
 				<MezonIcon icon={MzIcons16.mzScreenShare} className="shrink-0" />
 				<span className="truncate whitespace-nowrap py-0.5">{displayName} — Screen</span>
 			</div>

@@ -14,7 +14,7 @@ export const SFU_SPEAKING_BORDER_COLOR = '#23a559';
 
 export const getParticipantTileFrameClass = (speaking: boolean) =>
 	`${participantTileFrameBaseClass} ${
-		speaking ? 'border-[#23a559] shadow-[0_0_0_2px_rgba(35,165,89,0.28)]' : 'border-transparent hover:border-zinc-500/40'
+		speaking ? 'border-[var(--mz-online)] shadow-[0_0_0_2px_rgba(35,165,89,0.28)]' : 'border-color-primary hover:brightness-105'
 	}`;
 
 export interface SfuParticipantTileProps {
@@ -35,8 +35,8 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 	return (
 		<div className={getParticipantTileFrameClass(speaking)}>
 			{activeSoundReaction && (
-				<div className="pointer-events-none absolute right-2 top-2 z-40 rounded-full border border-white/20 bg-[#5865f2] p-1.5 shadow-lg">
-					<MezonIcon icon={MzIcons16.mzSoundboard} className="text-white" />
+				<div className="pointer-events-none absolute right-2 top-2 z-40 rounded-full border border-current/20 btn-primary p-1.5 shadow-lg">
+					<MezonIcon icon={MzIcons16.mzSoundboard} />
 				</div>
 			)}
 			{remoteVideoStream && (
@@ -46,7 +46,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 			)}
 			{!showVideo && (
 				<div
-					className="flex h-full items-center justify-center bg-[#5d5f66]"
+					className="flex h-full items-center justify-center bg-theme-setting-nav"
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.open_context')}
 				>
 					<UserAvatarFrame userId={participant.userId}>
@@ -60,7 +60,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 					</UserAvatarFrame>
 				</div>
 			)}
-			<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
+			<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm text-white">
 				{isMuted ? <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" /> : null}
 				<span className="truncate whitespace-nowrap py-0.5" data-e2e={generateE2eId('clan_page.screen.voice_room.username')}>
 					{displayName}

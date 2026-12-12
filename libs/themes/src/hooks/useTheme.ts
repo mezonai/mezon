@@ -10,8 +10,14 @@ export interface UseThemeReturn {
 
 export const useTheme = (): UseThemeReturn => {
 	const [currentTheme, setCurrentTheme] = useState<string>(() => ThemeManager.getCurrentTheme());
-	const [isLoading, setIsLoading] = useState<boolean>(false);
+	const [isLoading] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		return ThemeManager.subscribe(() => {
+			setCurrentTheme(ThemeManager.getCurrentTheme());
+		});
+	}, []);
 
 	useEffect(() => {
 		if (error) {
@@ -21,6 +27,7 @@ export const useTheme = (): UseThemeReturn => {
 
 			return () => clearTimeout(timer);
 		}
+		return undefined;
 	}, [error]);
 
 	return {

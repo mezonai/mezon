@@ -1,5 +1,4 @@
 import {
-	ExitSetting,
 	SettingAccount,
 	SettingActivity,
 	SettingAppearance,
@@ -10,14 +9,16 @@ import {
 	SettingNotifications,
 	SettingRightProfile,
 	SettingServer,
+	SettingsShell,
 	SettingVoice
 } from '@mezon/components';
 import { useEscapeKeyClose, useSettingFooter } from '@mezon/core';
 import type { showSettingFooterProps } from '@mezon/store';
 import { selectIsShowSettingFooter } from '@mezon/store';
-import { MezonIcon, MzIcons32 } from '@mezon/ui';
-import { EUserSettings } from '@mezon/utils';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
+import { EUserSettings, generateE2eId } from '@mezon/utils';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 
@@ -26,6 +27,7 @@ interface settingProps {
 }
 
 const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSettingFooter: showSettingFooterProps }) => {
+	const { t } = useTranslation(['setting']);
 	const [currentSetting, setCurrentSetting] = useState<string>(isShowSettingFooter?.initTab || EUserSettings.ACCOUNT);
 	const handleSettingItemClick = (settingName: string) => {
 		setCurrentSetting(settingName);
@@ -35,7 +37,7 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 	};
 	const [menuIsOpen, setMenuIsOpen] = useState<boolean>(false);
 	const handleMenuBtn = () => {
-		setMenuIsOpen(!menuIsOpen);
+		setMenuIsOpen((prev) => !prev);
 	};
 	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile } = useSettingFooter();
 	const closeSetting = useCallback(() => {
@@ -45,67 +47,71 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 	}, [setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile]);
 
 	useEffect(() => {
-		setCurrentSetting(isShowSettingFooter?.initTab || 'Account');
+		setCurrentSetting(isShowSettingFooter?.initTab || EUserSettings.ACCOUNT);
 		const handleResize = () => {
 			if (window.innerWidth >= 768) {
-				setMenuIsOpen(true);
-			} else {
 				setMenuIsOpen(false);
 			}
 		};
-		handleResize();
 		window.addEventListener('resize', handleResize);
 		return () => window.removeEventListener('resize', handleResize);
 	}, [isShowSettingFooter?.initTab]);
+
+	const sectionTitle = useMemo(() => {
+		switch (currentSetting) {
+			case EUserSettings.ACCOUNT:
+				return t('setting:accountSettings.account');
+			case EUserSettings.DEVICES:
+				return t('setting:accountSettings.device');
+			case EUserSettings.PROFILES:
+				return t('setting:accountSettings.profiles');
+			case EUserSettings.APPEARANCE:
+				return t('setting:appSettings.appearance');
+			case EUserSettings.ACTIVITY:
+				return t('setting:appSettings.activity');
+			case EUserSettings.CHAT:
+				return t('setting:accountSettings.chat');
+			case EUserSettings.NOTIFICATIONS:
+				return t('setting:appSettings.notifications');
+			case EUserSettings.LANGUAGE:
+				return t('setting:language.title');
+			case EUserSettings.SERVER:
+				return t('setting:appSettings.server');
+			case EUserSettings.VOICE:
+				return t('setting:appSettings.voice');
+			default:
+				return currentSetting;
+		}
+	}, [currentSetting, t]);
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, closeSetting);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary">
-			<div className="flex w-screen relative">
-				{menuIsOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setMenuIsOpen(false)} />}
-				<div
-					className={`${
-						!menuIsOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-					} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav`}
-				>
-					<SettingItem onItemClick={handleSettingItemClick} initSetting={currentSetting} />
-				</div>
-				{currentSetting === EUserSettings.ACCOUNT && <SettingAccount menuIsOpen={menuIsOpen} onSettingProfile={handleSettingItemClick} />}
-				{currentSetting === EUserSettings.CHAT && <SettingChat menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.DEVICES && <SettingDevices menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.PROFILES && <SettingRightProfile menuIsOpen={menuIsOpen} isDM={isDM} />}
-				{currentSetting === EUserSettings.APPEARANCE && <SettingAppearance menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.LANGUAGE && <SettingLanguage menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.SERVER && <SettingServer menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.VOICE && <SettingVoice menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.NOTIFICATIONS && <SettingNotifications menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.ACTIVITY && <SettingActivity menuIsOpen={menuIsOpen} />}
-				<ExitSetting onClose={closeSetting} />
-
-				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
-					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />
-					<div className="relative z-10">
-						{!menuIsOpen ? (
-							<button className="group/mzi text-theme-primary w-8 h-8 text-theme-primary-hover cursor-pointer" onClick={handleMenuBtn}>
-								<MezonIcon icon={MzIcons32.mzMenu} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-							</button>
-						) : (
-							<button className="group/mzi text-theme-primary w-8 h-8 text-theme-primary-hover cursor-pointer" onClick={handleMenuBtn}>
-								<MezonIcon
-									icon={MzIcons32.mzArrowLeftCircle}
-									className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-								/>
-							</button>
-						)}
-					</div>
-					<div onClick={closeSetting} className="group/mzi relative z-10 cursor-pointer">
-						<MezonIcon icon={MzIcons32.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-					</div>
-				</div>
-			</div>
-		</div>
+		<SettingsShell
+			containerRef={modalRef}
+			contextTitle={t('setting:accountSettings.title')}
+			contextIcon={<MezonIcon icon={MzIcons16.mzSettings} />}
+			sectionTitle={sectionTitle}
+			onClose={closeSetting}
+			closeButtonE2eId={generateE2eId('user_setting.account.exit_setting')}
+			menuIsOpen={menuIsOpen}
+			onToggleMenu={handleMenuBtn}
+			onCloseMenu={() => setMenuIsOpen(false)}
+			wideContent={currentSetting === EUserSettings.APPEARANCE}
+			sidebar={<SettingItem onItemClick={handleSettingItemClick} initSetting={currentSetting} />}
+		>
+			{currentSetting === EUserSettings.ACCOUNT && <SettingAccount menuIsOpen={menuIsOpen} onSettingProfile={handleSettingItemClick} />}
+			{currentSetting === EUserSettings.CHAT && <SettingChat menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.DEVICES && <SettingDevices menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.PROFILES && <SettingRightProfile menuIsOpen={menuIsOpen} isDM={isDM} />}
+			{currentSetting === EUserSettings.APPEARANCE && <SettingAppearance menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.LANGUAGE && <SettingLanguage menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.SERVER && <SettingServer menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.VOICE && <SettingVoice menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.NOTIFICATIONS && <SettingNotifications menuIsOpen={menuIsOpen} />}
+			{currentSetting === EUserSettings.ACTIVITY && <SettingActivity menuIsOpen={menuIsOpen} />}
+		</SettingsShell>
 	);
 };
 

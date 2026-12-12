@@ -82,7 +82,7 @@ const VoiceAccess = ({ currentClanId }: VoiceAccessProps) => {
 					disabled={saving}
 					onClick={handleToggle}
 					className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:opacity-60 ${
-						directVoiceAccess ? 'bg-indigo-500' : 'bg-gray-500/60'
+						directVoiceAccess ? 'bg-[var(--mz-accent,var(--button-theme-primary))]' : 'bg-[var(--mz-hover-strong,rgba(128,128,128,0.45))]'
 					}`}
 				>
 					<span

@@ -46,16 +46,16 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, mes
 							<a
 								href={sanitizeHref(url) || '#'}
 								onClick={(e) => e.preventDefault()}
-								className="text-[14px] font-bold text-blue-500 hover:text-blue-400 hover:underline transition-colors line-clamp-2 leading-snug"
+								className="text-[14px] font-bold text-[var(--mz-link)] hover:underline transition-colors line-clamp-2 leading-snug"
 							>
 								{title}
 							</a>
 						)}
-						{!!description && <p className="text-[12px] leading-normal text-theme-primary line-clamp-2 opacity-90">{description}</p>}
+						{!!description && <p className="text-[12px] leading-normal text-theme-primary line-clamp-2">{description}</p>}
 					</div>
 				)}
 
-				<div className="relative mt-1 overflow-hidden rounded border border-white/5 bg-theme-setting-primary">
+				<div className="relative mt-1 overflow-hidden rounded border-theme-primary bg-theme-setting-primary">
 					<img
 						className={`w-full h-auto object-cover max-h-[200px] transition-transform duration-500 group-hover:scale-[1.02] ${
 							!image ? 'opacity-30' : ''
@@ -147,10 +147,10 @@ const DeleteOgpButton = ({ messageId, topicId, url }: { messageId?: string; topi
 		<>
 			{!loading ? (
 				<div
-					className="hover:text-red-500 absolute top-1 right-1 rounded-full aspect-square p-1 cursor-pointer bg-item-theme-hover"
+					className="group/close text-[var(--mz-icon)] hover:text-[var(--mz-danger)] absolute top-1 right-1 rounded-full aspect-square p-1 cursor-pointer bg-item-theme-hover"
 					onClick={handleCloseOgp}
 				>
-					<MezonIcon icon={MzIcons20.mzClose} />
+					<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/close:text-[var(--mz-danger)]" />
 				</div>
 			) : (
 				<SpinningIcon icon={MzIcons20.mzSpinner} />

@@ -14,10 +14,18 @@ const ControlButton = memo(({ onClick, isActive, label, icon, audioLevel = 0 }: 
 	return (
 		<button onClick={onClick} className="flex flex-col items-center gap-2" aria-pressed={isActive} title={label}>
 			<Icons.AudioLevelCircle audioLevel={audioLevel} isActive={isActive && audioLevel !== undefined}>
-				<div className={`w-12 h-12 rounded-full flex items-center justify-center ${isActive ? 'bg-indigo-600' : 'bg-zinc-700'}`}>{icon}</div>
+				<div
+					className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors ${
+						isActive
+							? 'btn-primary btn-primary-hover'
+							: 'bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active'
+					}`}
+				>
+					{icon}
+				</div>
 			</Icons.AudioLevelCircle>
 
-			<span className="text-sm text-gray-300">{label}</span>
+			<span className="text-sm text-theme-primary">{label}</span>
 		</button>
 	);
 });

@@ -102,6 +102,8 @@ interface SlashCommand extends MentionData {
 	action_msg?: string;
 }
 
+const EMPTY_LONG_PRESS: ILongPressType = {} as ILongPressType;
+
 // This needs to be a function that accepts t function to be dynamic
 const createSlashCommands = (t: (key: string) => string): SlashCommand[] => [
 	{
@@ -1152,17 +1154,20 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	const isOverFileLimit = draftContent.length > fileCharLimit && countMessageChars(draftContent) > fileCharLimit;
 	const isTopicOverLimit = isCreatingTopic && draftContent.length > messageCharLimit && countMessageChars(draftContent) > messageCharLimit;
 	const keepTextOnSend = Boolean(isCreatingThread || isOverFileLimit || isTopicOverLimit);
+	const handleSendClick = useCallback(() => {
+		editorRef.current?.submit();
+	}, []);
 
 	return (
 		<div
-			className={`contain-layout relative bg-theme-surface rounded-lg ${props.isThread && !props.isThreadbox ? 'border-theme-primary' : ''}`}
+			className={`contain-layout relative bg-theme-surface rounded-xl ${props.isThread && !props.isThreadbox ? 'border-theme-primary' : ''}`}
 			ref={containerRef}
 		>
 			<div className="relative">
 				<span
 					className={`absolute left-2 top-1/2 transform -translate-y-1/2 text-theme-primary pointer-events-none z-10 truncate transition-opacity duration-300 ${
 						draftRequest?.valueTextInput ? 'hidden' : 'opacity-100'
-					} sm:opacity-100 max-sm:opacity-100 whitespace-nowrap overflow-hidden text-ellipsis max-w-[calc(100%-120px)] pr-2`}
+					} sm:opacity-100 max-sm:opacity-100 whitespace-nowrap overflow-hidden text-ellipsis max-w-[calc(100%-168px)] pr-2`}
 				>
 					{ephemeralTargetUserId ? t('ephemeralMessage', { username: ephemeralTargetUserDisplay }) : t('placeholder')}
 				</span>
@@ -1173,9 +1178,9 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					onChange={onChangeMentionInput}
 					onKeyDown={onKeyDown}
 					placeholder={ephemeralTargetUserId ? t('ephemeralMessage', { username: ephemeralTargetUserDisplay }) : t('placeholder')}
-					className={`mentions min-h-11 text-theme-message rounded-lg border-none max-h-[350px] overflow-auto ${
+					className={`mentions min-h-[54px] text-theme-message rounded-xl border-none max-h-[350px] overflow-auto ${
 						IS_SAFARI ? '' : 'thread-scroll '
-					}${props.isThread && !threadCurrentChannel ? 'p-2.5' : 'py-[9px] pr-[120px] pl-[9px]'}`}
+					}${props.isThread && !threadCurrentChannel ? 'py-[15px] px-2.5' : 'py-[15px] pr-[168px] pl-[9px]'}`}
 					onSend={(formattedText: FormattedText) => {
 						handleSendWithFormattedText(formattedText, anonymousMode);
 						cachedLinkOgp.current = '';
@@ -1210,7 +1215,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem
@@ -1243,7 +1248,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							<div
 								key={suggestion.id}
 								className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-									focused ? 'bg-item-theme text-white' : ''
+									focused ? 'bg-item-theme text-theme-primary-active' : ''
 								}`}
 							>
 								<SuggestItem
@@ -1278,7 +1283,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 							return (
 								<div
 									className={`bg-item-theme-hover flex items-center px-3 py-2 cursor-pointer rounded-lg ${
-										focused ? 'bg-item-theme text-white' : ''
+										focused ? 'bg-item-theme text-theme-primary-active' : ''
 									}`}
 								>
 									<SuggestItem
@@ -1335,12 +1340,14 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			<ChatBoxToolbarWrapper
 				isShowEmojiPicker={isShowEmojiPicker}
 				hasPermissionEdit={props.hasPermissionEdit || true}
-				voiceLongPress={props.voiceLongPress || ({} as ILongPressType)}
+				voiceLongPress={props.voiceLongPress || EMPTY_LONG_PRESS}
 				isRecording={!!props.isRecording}
 				mode={props.mode || ChannelStreamMode.STREAM_MODE_CHANNEL}
 				isTopic={props.isTopic || false}
 				isThreadbox={props.isThreadbox || false}
 				onEmojiSelect={insertEmojiDirectly}
+				canSend={Boolean(draftContent.trim() || attachmentData.length > 0)}
+				onSendClick={handleSendClick}
 			/>
 		</div>
 	);

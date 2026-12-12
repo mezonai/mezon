@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@mezon/components';
 import type { FriendsEntity } from '@mezon/store';
-import { selectAllActivities, selectAllUserDM, selectTheme } from '@mezon/store';
+import { selectAllActivities, selectAllUserDM } from '@mezon/store';
 import type { IUserProfileActivity } from '@mezon/utils';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,10 +19,9 @@ type ActivityUserItemProps = {
 
 const MemoizedMemberItem = memo((props: ActivityUserItemProps) => {
 	const { user } = props;
-	const appearanceTheme = useSelector(selectTheme);
 
 	return (
-		<div className={`flex h-full flex-col overflow-y-auto w-full ${appearanceTheme === 'light' && `customScrollLightMode`}`}>
+		<div className="flex h-full flex-col overflow-y-auto w-full thread-scroll">
 			<ActivityListItem user={user} />
 		</div>
 	);
@@ -88,8 +87,6 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 
 	const [height, setHeight] = useState(window.innerHeight - heightTopBar);
 
-	const appearanceTheme = useSelector(selectTheme);
-
 	useEffect(() => {
 		const handleResize = () => setHeight(window.innerHeight - heightTopBar);
 		window.addEventListener('resize', handleResize);
@@ -106,7 +103,7 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 	return (
 		<div
 			ref={parentRef}
-			className={`flex h-full flex-col overflow-y-auto w-full custom-member-list ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'}`}
+			className="flex h-full flex-col overflow-y-auto w-full thread-scroll"
 			style={{
 				height
 			}}

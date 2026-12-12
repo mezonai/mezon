@@ -8,7 +8,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons24 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
 import { useTranslation } from 'react-i18next';
 import GuideBody from './GuideBody';
@@ -21,54 +21,66 @@ function GuideMain() {
 	const currentClanLogo = useAppSelector(selectCurrentClanLogo);
 	const currentClanCreatorId = useAppSelector(selectCurrentClanCreatorId);
 	const clanOwner = useAppSelector((state) => selectMemberClanByUserId(state, currentClanCreatorId as string));
+	const resolvedClanName = currentClanName ?? `${clanOwner?.user?.display_name ?? clanOwner?.user?.username}'s ${t('guide.clan')}`;
+
 	return (
-		<div className="w-full h-full overflow-x-hidden p-8 overflow-y-scroll text-theme-primary scrollbar-hide flex flex-col items-center">
-			<div className="flex flex-col w-[104%]">
-				<div
-					className={`h-36 w-full object-cover ${currentClanBanner ? '' : 'bg-private-theme'} rounded-xl flex items-center justify-center`}
-				>
-					{currentClanBanner ? (
-						<img
-							src={createImgproxyUrl(currentClanBanner, { width: 0, height: 0, resizeType: 'force' })}
-							alt=""
-							className="w-full h-full object-cover  rounded-xl"
-						/>
-					) : null}
-				</div>
-			</div>
-			<div className="flex flex-col w-full relative justify-end pt-2">
-				<div
-					className={`absolute -top-12 h-28 w-28 rounded-3xl object-cover shadow-sm ${currentClanLogo ? '' : 'bg-zinc-950'} flex items-center justify-center`}
-				>
-					{currentClanLogo ? (
-						<img
-							src={createImgproxyUrl(currentClanLogo, { width: 256, height: 256, resizeType: 'fill-down' })}
-							alt=""
-							className="w-full h-full object-cover  rounded-3xl"
-						/>
-					) : (
-						<p className="text-4xl font-bold">{currentClanName?.charAt(0)}</p>
-					)}
-				</div>
-				<div className=" flex gap-3 items-end h-28">
-					<div className="text-[32px] font-bold leading-8 truncate overflow-hidden max-w-[70%]" title="">
-						{currentClanName ?? `${clanOwner?.user?.display_name ?? clanOwner?.user?.username}'s ${t('guide.clan')}`}
+		<div className="w-full h-full overflow-x-hidden overflow-y-auto text-theme-primary scrollbar-hide">
+			<div className="w-full max-w-[1040px] mx-auto px-4 sbm:px-8 py-6 flex flex-col gap-6">
+				<div className="w-full rounded-2xl border border-theme-primary bg-theme-setting-nav overflow-hidden [box-shadow:var(--mz-shadow-card,0_4px_20px_rgba(0,0,0,0.08))]">
+					<div
+						className={`h-32 sbm:h-40 w-full relative overflow-hidden ${
+							currentClanBanner
+								? ''
+								: 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_24%,var(--theme-setting-nav)),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_8%,var(--theme-setting-primary)))]'
+						}`}
+					>
+						{currentClanBanner ? (
+							<img
+								src={createImgproxyUrl(currentClanBanner, { width: 0, height: 0, resizeType: 'force' })}
+								alt=""
+								className="w-full h-full object-cover"
+							/>
+						) : null}
 					</div>
-					<div className="relative h-6 w-6 text-theme-primary">
-						<MezonIcon icon={MzIcons24.mzClanBadge} className="text-[var(--mz-icon)]" />
-					</div>
-					<div className="flex-1 flex justify-end">
+					<div className="px-5 sbm:px-6 pb-5 flex flex-wrap items-end justify-between gap-4 -mt-10 relative z-10">
+						<div className="flex items-end gap-4 min-w-0 flex-1">
+							<div
+								className={`h-20 w-20 shrink-0 rounded-2xl border-4 border-[var(--theme-setting-nav)] shadow-md overflow-hidden flex items-center justify-center ${
+									currentClanLogo ? 'bg-theme-setting-primary' : 'bg-theme-setting-primary text-theme-primary-active'
+								}`}
+							>
+								{currentClanLogo ? (
+									<img
+										src={createImgproxyUrl(currentClanLogo, { width: 256, height: 256, resizeType: 'fill-down' })}
+										alt=""
+										className="w-full h-full object-cover"
+									/>
+								) : (
+									<p className="text-3xl font-bold">{resolvedClanName?.charAt(0)?.toUpperCase()}</p>
+								)}
+							</div>
+							<div className="min-w-0 pb-1 flex items-center gap-2">
+								<h1
+									className="text-2xl sbm:text-[28px] font-bold leading-tight text-theme-primary-active truncate"
+									title={resolvedClanName}
+								>
+									{resolvedClanName}
+								</h1>
+								<span className="shrink-0 flex items-center text-[var(--mz-accent-ink,var(--mz-icon))]">
+									<MezonIcon icon={MzIcons24.mzClanBadge} />
+								</span>
+							</div>
+						</div>
 						<button
 							type="button"
 							onClick={() => dispatch(clansActions.toggleInvitePeople({ status: true }))}
-							className="w-24 h-9 py-[2px] flex items-center justify-center rounded-lg border-theme-primary bg-theme-input text-theme-primary-hover bg-secondary-button-hover "
+							className="h-9 px-4 shrink-0 inline-flex items-center justify-center gap-2 rounded-lg btn-primary btn-primary-hover text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors"
 						>
-							{t('guide.invite')}
+							<MezonIcon icon={MzIcons16.mzUserPlus} />
+							<span>{t('guide.invite')}</span>
 						</button>
 					</div>
 				</div>
-			</div>
-			<div className="pt-8 w-full">
 				<GuideBody />
 			</div>
 		</div>

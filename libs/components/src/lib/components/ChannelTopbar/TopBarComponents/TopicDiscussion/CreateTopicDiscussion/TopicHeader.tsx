@@ -41,7 +41,7 @@ const TopicHeader = () => {
 
 	return (
 		<div
-			className="flex flex-row items-center justify-between px-4 h-[48px] min-h-[50px] border-b-theme-primary z-10 bg-theme-chat"
+			className="flex flex-row items-center justify-between px-4 h-[50px] shrink-0 border-b-theme-primary z-10 bg-theme-chat"
 			data-e2e={generateE2eId('chat.topic.header')}
 		>
 			<div className="flex flex-row items-center text-theme-primary gap-2 pointer-events-none">
@@ -49,11 +49,13 @@ const TopicHeader = () => {
 				<span className="text-base font-semibold text-theme-primary-active">{t('topic')}</span>
 			</div>
 			<button
+				type="button"
+				aria-label={t('close', { defaultValue: 'Close' })}
 				onClick={(e) => handleCloseModal(e)}
-				className="relative right-0 text-theme-primary hover:text-red-500 group/mzi"
+				className="relative right-0 text-theme-primary-hover group/mzi"
 				data-e2e={generateE2eId('chat.topic.header.button.close')}
 			>
-				<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-red-500" />
+				<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			</button>
 		</div>
 	);

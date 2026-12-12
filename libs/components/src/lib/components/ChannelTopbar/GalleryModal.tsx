@@ -29,7 +29,7 @@ import {
 	useAppSelector,
 	type MediaFilterType
 } from '@mezon/store';
-import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, MzIcons48 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
 import {
 	EMimeTypes,
 	ETypeLinkMedia,
@@ -515,147 +515,159 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sm:fixed top-8 max-sm:top-14 max-sm:w-full right-0 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
+			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
-				<div className="bg-theme-setting-nav flex flex-col p-[16px] shrink-0">
-					<div className="flex flex-row items-center justify-between mb-3">
-						<div className="flex flex-row items-center gap-4">
-							<MezonIcon icon={MzIcons20.mzFileImage} className="text-[var(--mz-icon)]" />
-							<span className="text-base font-semibold cursor-default">{t('gallery.title')}</span>
-						</div>
-						<button onClick={onClose} className="text-theme-primary-hover group/mzi">
-							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+				<div className="flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 bg-theme-setting-nav border-b border-color-primary">
+					<div className="flex flex-row items-center gap-2.5 shrink-0">
+						<MezonIcon icon={MzIcons20.mzFileImage} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
+						<span className="text-[15px] font-semibold text-theme-primary-active whitespace-nowrap cursor-default">
+							{t('gallery.title')}
+						</span>
+					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						aria-label="Close"
+						className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] transition-colors cursor-pointer"
+					>
+						<MezonIcon icon={MzIcons16.mzClose} />
+					</button>
+				</div>
+				<div className="bg-theme-setting-nav/60 border-b border-color-primary flex flex-row items-center justify-between gap-3 px-4 py-2.5 shrink-0">
+					<div className="flex items-center gap-2">
+						<button
+							type="button"
+							onClick={() => handleMediaFilterChange('image')}
+							className={`h-8 px-3 rounded-lg text-xs transition-colors cursor-pointer ${
+								mediaFilter === 'image'
+									? 'btn-primary btn-primary-hover font-semibold'
+									: 'border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active font-medium'
+							}`}
+							data-e2e={generateE2eId('clan_page.modal.gallery.tab.image')}
+						>
+							{t('gallery.filters.images')}
+						</button>
+						<button
+							type="button"
+							onClick={() => handleMediaFilterChange('video')}
+							className={`h-8 px-3 rounded-lg text-xs transition-colors cursor-pointer ${
+								mediaFilter === 'video'
+									? 'btn-primary btn-primary-hover font-semibold'
+									: 'border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active font-medium'
+							}`}
+							data-e2e={generateE2eId('clan_page.modal.gallery.tab.video')}
+						>
+							{t('gallery.filters.videos')}
 						</button>
 					</div>
-					<div className="flex flex-row items-center justify-between gap-4">
-						<div className="flex gap-2">
-							<button
-								onClick={() => handleMediaFilterChange('image')}
-								className={`px-3 py-1.5 text-sm rounded transition-colors ${
-									mediaFilter === 'image'
-										? 'bg-buttonPrimary text-white'
-										: 'bg-theme-surface text-theme-primary hover:bg-theme-surface-hover'
-								}`}
-								data-e2e={generateE2eId('clan_page.modal.gallery.tab.image')}
-							>
-								{t('gallery.filters.images')}
-							</button>
-							<button
-								onClick={() => handleMediaFilterChange('video')}
-								className={`px-3 py-1.5 text-sm rounded transition-colors ${
-									mediaFilter === 'video'
-										? 'bg-buttonPrimary text-white'
-										: 'bg-theme-surface text-theme-primary hover:bg-theme-surface-hover'
-								}`}
-								data-e2e={generateE2eId('clan_page.modal.gallery.tab.video')}
-							>
-								{t('gallery.filters.videos')}
-							</button>
-						</div>
-						<div>
-							<button
-								ref={refs.setReference}
-								{...getReferenceProps()}
-								className="flex items-center gap-2 px-3 py-1.5 bg-theme-surface text-sm text-theme-primary hover:bg-theme-surface-hover transition-colors focus:outline-none"
-							>
-								<span>{getDateRangeText()}</span>
-								<MezonIcon
-									icon={MzIcons16.mzChevronDown}
-									className={`transition-transform ${isDateDropdownOpen ? 'rotate-180' : ''} text-[var(--mz-icon)]`}
-								/>
-							</button>
+					<div>
+						<button
+							type="button"
+							ref={refs.setReference}
+							{...getReferenceProps()}
+							className="h-8 px-3 inline-flex items-center gap-2 rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-xs font-medium text-theme-primary-active transition-colors focus:outline-none cursor-pointer"
+						>
+							<span>{getDateRangeText()}</span>
+							<MezonIcon
+								icon={MzIcons16.mzChevronDown}
+								className={`transition-transform ${isDateDropdownOpen ? 'rotate-180' : ''} text-[var(--mz-icon)]`}
+							/>
+						</button>
 
-							{isDateDropdownOpen && (
-								<FloatingPortal>
-									<FloatingFocusManager context={context} modal={false}>
-										<div
-											ref={refs.setFloating}
-											style={floatingStyles}
-											{...getFloatingProps()}
-											className="bg-theme-surface rounded-lg shadow-lg z-[10000] p-4 border border-theme-border min-w-[300px]"
-											data-floating-dropdown="true"
-										>
-											<div className="space-y-4">
-												<div>
-													<label className="block text-xs font-medium text-theme-secondary mb-2">
-														{t('gallery.fromDate')}
-													</label>
-													<Suspense fallback={<DatePickerPlaceholder />}>
-														<DatePickerWrapper
-															className={`w-full bg-theme-surface border rounded px-3 py-2 text-sm text-theme-primary outline-none dark:[color-scheme:dark] ${
-																dateValidationError ? 'border-red-500' : 'border-theme-primary'
-															}`}
-															wrapperClassName="w-full"
-															selected={startDate}
-															onChange={handleStartDateChange}
-															onClear={() => handleStartDateChange(null)}
-															dateFormat="dd/MM/yyyy"
-															minDate={GALLERY_MIN_DATE}
-															maxDate={endDate && endDate < today ? endDate : today}
-														/>
-													</Suspense>
-												</div>
-												<div>
-													<label className="block text-xs font-medium text-theme-secondary mb-2">
-														{t('gallery.toDate')}
-													</label>
-													<Suspense fallback={<DatePickerPlaceholder />}>
-														<DatePickerWrapper
-															className={`w-full bg-theme-surface border rounded px-3 py-2 text-sm text-theme-primary outline-none dark:[color-scheme:dark] ${
-																dateValidationError ? 'border-red-500' : 'border-theme-primary'
-															}`}
-															wrapperClassName="w-full"
-															selected={endDate}
-															onChange={handleEndDateChange}
-															onClear={() => handleEndDateChange(null)}
-															dateFormat="dd/MM/yyyy"
-															minDate={startDate ?? GALLERY_MIN_DATE}
-															maxDate={today}
-														/>
-													</Suspense>
-												</div>
-
-												{dateValidationError && (
-													<div className="text-red-500 text-xs bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded px-2 py-1">
-														{dateValidationError}
-													</div>
-												)}
-
-												<div className="flex justify-between items-center">
-													<button
-														onClick={clearDateFilter}
-														className="text-theme-secondary text-xs focus:outline-none hover:underline"
-													>
-														{t('gallery.buttons.clearAll')}
-													</button>
-													<button
-														onClick={handleApplyDateFilter}
-														disabled={!!dateValidationError}
-														className={`px-3 py-1 text-xs rounded transition-colors ${
-															dateValidationError
-																? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-																: 'btn-primary btn-primary-hover text-white'
+						{isDateDropdownOpen && (
+							<FloatingPortal>
+								<FloatingFocusManager context={context} modal={false}>
+									<div
+										ref={refs.setFloating}
+										style={floatingStyles}
+										{...getFloatingProps()}
+										className="bg-theme-contexify rounded-xl [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.36))] z-[10000] p-4 border border-theme-primary min-w-[300px] text-theme-primary"
+										data-floating-dropdown="true"
+									>
+										<div className="space-y-4">
+											<div>
+												<label className="block text-xs font-medium text-theme-muted mb-1.5">{t('gallery.fromDate')}</label>
+												<Suspense fallback={<DatePickerPlaceholder />}>
+													<DatePickerWrapper
+														className={`w-full bg-theme-input border rounded-lg px-3 py-2 text-sm text-theme-primary-active outline-none dark:[color-scheme:dark] ${
+															dateValidationError ? 'border-[var(--mz-danger)]' : 'border-color-primary'
 														}`}
-													>
-														{t('gallery.buttons.apply')}
-													</button>
+														wrapperClassName="w-full"
+														selected={startDate}
+														onChange={handleStartDateChange}
+														onClear={() => handleStartDateChange(null)}
+														dateFormat="dd/MM/yyyy"
+														minDate={GALLERY_MIN_DATE}
+														maxDate={endDate && endDate < today ? endDate : today}
+													/>
+												</Suspense>
+											</div>
+											<div>
+												<label className="block text-xs font-medium text-theme-muted mb-1.5">{t('gallery.toDate')}</label>
+												<Suspense fallback={<DatePickerPlaceholder />}>
+													<DatePickerWrapper
+														className={`w-full bg-theme-input border rounded-lg px-3 py-2 text-sm text-theme-primary-active outline-none dark:[color-scheme:dark] ${
+															dateValidationError ? 'border-[var(--mz-danger)]' : 'border-color-primary'
+														}`}
+														wrapperClassName="w-full"
+														selected={endDate}
+														onChange={handleEndDateChange}
+														onClear={() => handleEndDateChange(null)}
+														dateFormat="dd/MM/yyyy"
+														minDate={startDate ?? GALLERY_MIN_DATE}
+														maxDate={today}
+													/>
+												</Suspense>
+											</div>
+
+											{dateValidationError && (
+												<div className="text-[var(--mz-danger)] text-xs bg-[color-mix(in_srgb,var(--mz-danger)_12%,transparent)] border border-[color-mix(in_srgb,var(--mz-danger)_32%,transparent)] rounded-lg px-2.5 py-1.5">
+													{dateValidationError}
 												</div>
+											)}
+
+											<div className="flex justify-between items-center pt-1">
+												<button
+													type="button"
+													onClick={clearDateFilter}
+													className="text-theme-muted text-xs focus:outline-none hover:underline cursor-pointer"
+												>
+													{t('gallery.buttons.clearAll')}
+												</button>
+												<button
+													type="button"
+													onClick={handleApplyDateFilter}
+													disabled={!!dateValidationError}
+													className={`h-8 px-3.5 text-xs font-semibold rounded-lg transition-colors ${
+														dateValidationError
+															? 'bg-theme-input text-theme-muted cursor-not-allowed'
+															: 'btn-primary btn-primary-hover cursor-pointer'
+													}`}
+												>
+													{t('gallery.buttons.apply')}
+												</button>
 											</div>
 										</div>
-									</FloatingFocusManager>
-								</FloatingPortal>
-							)}
-						</div>
+									</div>
+								</FloatingFocusManager>
+							</FloatingPortal>
+						)}
 					</div>
 				</div>
 
-				<div className="flex flex-col gap-4 py-4 px-[16px] min-h-0 flex-1 overflow-hidden">
+				<div className="flex flex-col gap-4 py-3 px-4 min-h-0 flex-1 overflow-hidden">
 					{virtualData.length === 0 ? (
-						<div className="flex flex-col items-center justify-center h-64 text-center">
-							<MezonIcon icon={MzIcons48.mzFileImage} className="text-[var(--mz-icon)] opacity-50 mb-4" />
-							<p className="text-theme-secondary text-sm">
+						<div className="flex flex-1 flex-col items-center justify-center min-h-[280px] px-8 py-10 text-center">
+							<div
+								className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-theme-primary bg-theme-setting-nav text-[var(--mz-accent-ink,var(--mz-accent))]"
+								aria-hidden
+							>
+								<MezonIcon icon={MzIcons24.mzFileImage} />
+							</div>
+							<h2 className="text-lg font-semibold text-theme-primary-active mb-1.5">{t('gallery.title')}</h2>
+							<p className="text-sm leading-relaxed text-theme-muted max-w-[320px]">
 								{mediaFilter === 'image'
 									? t('gallery.emptyState.noImages')
 									: mediaFilter === 'video'
@@ -665,7 +677,11 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 											: t('gallery.emptyState.noMediaFiles')}
 							</p>
 							{(startDate || endDate) && (
-								<button onClick={clearDateFilter} className="text-theme-primary text-theme-primary-hover text-sm underline mt-2">
+								<button
+									type="button"
+									onClick={clearDateFilter}
+									className="mt-5 h-9 px-4 inline-flex items-center justify-center rounded-lg btn-primary btn-primary-hover text-sm font-semibold transition-colors cursor-pointer"
+								>
 									{t('gallery.buttons.clearDateFilter')}
 								</button>
 							)}
@@ -709,7 +725,7 @@ const GalleryAttachmentTile = React.memo(({ attachment, channelId, dateKey, atta
 	const isVideo = isVideoAttachment(attachment.filetype, attachment.url);
 
 	if (isPresignPending) {
-		return <div key={cacheKey} className="aspect-square rounded-lg bg-bgLightSecondary dark:bg-bgSecondary" />;
+		return <div key={cacheKey} className="aspect-square rounded-lg bg-theme-setting-nav" />;
 	}
 
 	return (
@@ -804,18 +820,18 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer" onClick={onClick}>
+			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer rounded-lg overflow-hidden" onClick={onClick}>
 				{isLoading && !isVideoFailed && (
-					<div className="absolute inset-0 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-						<MezonIcon icon={MzIcons32.mzImage} className="text-gray-400 dark:text-gray-500" />
+					<div className="absolute inset-0 bg-theme-setting-nav flex items-center justify-center">
+						<MezonIcon icon={MzIcons32.mzImage} className="text-[var(--mz-icon)] opacity-60" />
 					</div>
 				)}
 
 				{(hasError || isVideoFailed) && (
-					<div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+					<div className="absolute inset-0 bg-theme-setting-nav flex items-center justify-center">
 						<div className="text-center">
-							<MezonIcon icon={MzIcons32.mzWarning} className="text-gray-400 dark:text-gray-500 mx-auto mb-1" />
-							<span className="text-xs text-gray-500">{t?.('gallery.imageError') || 'Error'}</span>
+							<MezonIcon icon={MzIcons32.mzWarning} className="text-[var(--mz-icon)] mx-auto mb-1" />
+							<span className="text-xs text-theme-muted">{t?.('gallery.imageError') || 'Error'}</span>
 						</div>
 					</div>
 				)}
@@ -915,27 +931,27 @@ const GalleryContent = ({
 			}}
 		>
 			{hasMoreBefore && (isLoadingMore || isLoading) && (
-				<div className="flex items-center justify-center py-4 text-theme-secondary text-sm">
-					<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-theme-primary mr-2"></div>
+				<div className="flex items-center justify-center py-4 text-theme-muted text-sm">
+					<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[var(--mz-accent,var(--button-theme-primary))] mr-2" />
 					{t('gallery.loading.olderImages')}
 				</div>
 			)}
 
-			<div className="px-4 py-4 space-y-6">
+			<div className="py-2 space-y-5">
 				{virtualData.map((item, _index) => {
 					if (item.type === 'dateHeader') {
 						return (
 							<div key={`${item.dateKey}-header`} className="flex items-center gap-3">
-								<h3 className="text-base font-semibold text-theme-primary">{formatDate(item.date)}</h3>
-								<div className="flex-1 h-px bg-theme-border"></div>
-								<span className="text-xs text-theme-secondary">{t('gallery.filesCount', { count: item.count })}</span>
+								<h3 className="text-sm font-semibold text-theme-primary-active">{formatDate(item.date)}</h3>
+								<div className="flex-1 h-px bg-[var(--border-theme-primary)]" />
+								<span className="text-xs text-theme-muted">{t('gallery.filesCount', { count: item.count })}</span>
 							</div>
 						);
 					}
 
 					if (item.type === 'imagesGrid') {
 						return (
-							<div key={`${item.dateKey}-grid`} className="gallery-item grid grid-cols-3 gap-3">
+							<div key={`${item.dateKey}-grid`} className="gallery-item grid grid-cols-3 gap-2.5">
 								{item.attachments.map((attachment: AttachmentEntity, attachmentIndex: number) => (
 									<GalleryAttachmentTile
 										key={attachment.id || attachment.message_id || `${item.dateKey}-${attachment.url}-${attachmentIndex}`}
@@ -956,8 +972,8 @@ const GalleryContent = ({
 			</div>
 
 			{hasMoreAfter && (isLoadingMore || isLoading) && (
-				<div className="flex items-center justify-center py-4 text-theme-secondary text-sm">
-					<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-theme-primary mr-2"></div>
+				<div className="flex items-center justify-center py-4 text-theme-muted text-sm">
+					<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[var(--mz-accent,var(--button-theme-primary))] mr-2" />
 					{t('gallery.loading.newerImages')}
 				</div>
 			)}

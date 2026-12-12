@@ -174,9 +174,15 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 		return null;
 	}, [event?.start_time_seconds, actualEventStatus.isUpcoming, t]);
 
-	const cssEventStatus = useMemo(() => {
-		if (actualEventStatus.isOngoing) return 'text-green-500';
-		if (actualEventStatus.isUpcoming && timeUntilEvent) return 'text-purple-500';
+	const cssEventIconStatus = useMemo(() => {
+		if (actualEventStatus.isOngoing) return 'text-[var(--mz-online)]';
+		if (actualEventStatus.isUpcoming && timeUntilEvent) return 'text-[var(--mz-accent-ink,var(--mz-accent))]';
+		return '';
+	}, [actualEventStatus.isOngoing, actualEventStatus.isUpcoming, timeUntilEvent]);
+
+	const cssEventLabelStatus = useMemo(() => {
+		if (actualEventStatus.isOngoing) return 'text-theme-primary-active';
+		if (actualEventStatus.isUpcoming && timeUntilEvent) return 'text-[var(--mz-accent-ink,var(--mz-accent))]';
 		return '';
 	}, [actualEventStatus.isOngoing, actualEventStatus.isUpcoming, timeUntilEvent]);
 
@@ -262,13 +268,16 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 			>
 				<div className="flex justify-between">
 					<div className="flex items-center gap-x-2 mb-4">
-						<MezonIcon icon={MzIcons24.mzEvent} className={`font-semibold ${cssEventStatus}`} />
-						<p className={`font-semibold ${cssEventStatus}`} data-e2e={generateE2eId('clan_page.modal.create_event.review.start_time')}>
+						<MezonIcon icon={MzIcons24.mzEvent} className={`font-semibold ${cssEventIconStatus}`} />
+						<p
+							className={`font-semibold ${cssEventLabelStatus}`}
+							data-e2e={generateE2eId('clan_page.modal.create_event.review.start_time')}
+						>
 							{displayLabel}
 						</p>
 						{isClanEvent && (
 							<p
-								className="bg-blue-500 text-white rounded-sm px-1 text-center"
+								className="bg-[var(--mz-accent)] text-[var(--mz-on-accent)] rounded-sm px-1.5 text-center"
 								data-e2e={generateE2eId('clan_page.modal.create_event.review.type')}
 							>
 								{t('eventCreator:eventDetail.clanEvent')}
@@ -276,7 +285,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						)}
 						{isChannelEvent && (
 							<p
-								className="bg-orange-500 text-white rounded-sm px-1 text-center"
+								className="bg-[var(--mz-active)] border-theme-primary text-theme-primary-active rounded-sm px-1.5 text-center"
 								data-e2e={generateE2eId('clan_page.modal.create_event.review.type')}
 							>
 								{t('eventCreator:eventDetail.channelEvent')}
@@ -284,7 +293,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						)}
 						{isPrivateEvent && (
 							<p
-								className="bg-red-500 text-white rounded-sm px-1 text-center"
+								className="bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded-sm px-1.5 text-center"
 								data-e2e={generateE2eId('clan_page.modal.create_event.review.type')}
 							>
 								{t('eventCreator:eventDetail.privateEvent')}
@@ -320,7 +329,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 									/>
 								</UserAvatarFrame>
 								<div
-									className="flex items-center gap-x-1 w-full justify-end px-2 py-1 rounded-full bg-theme-primary text-theme-primary-active"
+									className="flex items-center gap-x-1 w-full justify-end px-2 py-1 rounded-full bg-theme-input border-theme-primary text-theme-primary-active"
 									title={t(
 										(event?.user_ids?.filter((id) => id !== '0')?.length || 0) === 1
 											? 'eventCreator:eventDetail.personInterested'
@@ -455,7 +464,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						{!checkOptionLocation && (
 							<button
 								onClick={() => setOpenModalShare(true)}
-								className="flex gap-x-1 rounded-lg px-4 py-2  bg-theme-primary text-theme-primary-hover  hover:bg-opacity-80 font-medium group/mzi"
+								className="flex gap-x-1 rounded-lg px-4 py-2 bg-theme-input border-theme-primary text-theme-primary-active bg-secondary-button-hover font-medium group/mzi"
 								data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.share_event')}
 							>
 								{checkOptionVoice && (
@@ -476,7 +485,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 
 						{actualEventStatus.isOngoing && isClanOwner ? (
 							<button
-								className="flex gap-x-1 rounded-lg text-theme-primary-hover px-4 py-2 bg-theme-primary "
+								className="flex gap-x-1 rounded-lg px-4 py-2 bg-theme-input border-theme-primary text-theme-primary-active bg-secondary-button-hover"
 								onClick={() => setOpenModalDelEvent(true)}
 							>
 								{t('dashboard.endEvent')}
@@ -484,7 +493,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						) : !actualEventStatus.isOngoing ? (
 							<button
 								onClick={handleToggleUserEvent}
-								className="flex items-center gap-x-1 rounded-lg text-theme-primary-hover px-4 py-2 bg-theme-primary text-theme-primary-active group/mzi"
+								className="flex items-center gap-x-1 rounded-lg px-4 py-2 bg-theme-input border-theme-primary text-theme-primary-active bg-secondary-button-hover group/mzi"
 								data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.interested')}
 							>
 								{isInterested ? (
@@ -512,17 +521,17 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						<p className="">{t('eventCreator:eventDetail.onlyInvitedMembers')}</p>
 						{hasLink && (
 							<span className="flex items-center gap-x-3">
-								<button onClick={handleOpenLink} className="text-blue-500 hover:underline whitespace-nowrap">
+								<button onClick={handleOpenLink} className="text-[var(--mz-link)] hover:underline whitespace-nowrap">
 									{t('eventCreator:eventDetail.openLink')}
 								</button>
 
-								<button onClick={handleInvite} className="text-blue-500 hover:underline whitespace-nowrap">
+								<button onClick={handleInvite} className="text-[var(--mz-link)] hover:underline whitespace-nowrap">
 									{t('eventCreator:eventDetail.invite')}
 								</button>
 								<ButtonCopy
 									copyText={link}
 									title={t('eventCreator:eventDetail.copyLink')}
-									className="bg-transparent flex-row-reverse !p-0 whitespace-nowrap hover:!bg-transparent !text-blue-500 hover:!underline"
+									className="bg-transparent flex-row-reverse !p-0 whitespace-nowrap hover:!bg-transparent !text-[var(--mz-link)] hover:!underline"
 								/>
 							</span>
 						)}

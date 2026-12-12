@@ -137,13 +137,13 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 		<button
 			onClick={() => setActiveTab(tabKey)}
 			className={`px-4 py-2 text-sm font-medium rounded-md transition-colors duration-200 flex items-center gap-2 ${
-				activeTab === tabKey ? 'bg-[#5865f2] text-white' : 'text-theme-primary text-theme-primary-hover hover:bg-theme-setting-nav'
+				activeTab === tabKey ? 'btn-primary btn-primary-hover' : 'text-theme-primary text-theme-primary-hover bg-item-hover'
 			}`}
 			data-e2e={generateE2eId('channel_setting_page.quick_menu.tab')}
 		>
 			{label}
 			<span
-				className={`px-2 py-0.5 rounded-full text-xs ${activeTab === tabKey ? 'bg-white/20' : 'bg-theme-setting-nav text-theme-primary'}`}
+				className={`px-2 py-0.5 rounded-full text-xs ${activeTab === tabKey ? 'bg-black/15' : 'bg-theme-setting-nav text-theme-primary'}`}
 				data-e2e={generateE2eId('channel_setting_page.quick_menu.tab.count')}
 			>
 				{count}
@@ -154,20 +154,20 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 	const renderCommandItem = (item: ApiQuickMenuAccessRequest) => (
 		<div
 			key={item.id}
-			className="bg-theme-setting-nav rounded-lg p-4 border-theme-primary hover:border-[#4e5156] transition-colors duration-200"
+			className="bg-theme-setting-nav rounded-lg p-4 border-theme-primary hover:border-[var(--border-hover)] transition-colors duration-200"
 			data-e2e={generateE2eId('channel_setting_page.quick_menu.item')}
 		>
 			<div className="flex items-start justify-between">
 				<div className="flex-1 min-w-0">
 					<div className="flex items-center gap-2 mb-2">
 						<span
-							className="font-mono text-[#00d4aa] bg-[#00d4aa]/10 px-2 py-1 rounded text-sm"
+							className="font-mono text-[var(--mz-accent-ink,var(--mz-accent))] bg-[var(--mz-active)] px-2 py-1 rounded text-sm"
 							data-e2e={generateE2eId('channel_setting_page.quick_menu.item.command')}
 						>
 							{activeTab === 'flash' ? `/${item.menu_name}` : item.menu_name}
 						</span>
 						<span
-							className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded-full"
+							className="text-xs bg-[var(--mz-active)] text-[var(--mz-link)] px-2 py-1 rounded-full"
 							data-e2e={generateE2eId('channel_setting_page.quick_menu.item.type')}
 						>
 							{getQuickMenuTypeLabelTranslated(item.menu_type)}
@@ -175,19 +175,19 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 					</div>
 					{activeTab === 'flash' && item.action_msg && (
 						<p
-							className="text-gray-400 text-sm leading-relaxed"
+							className="text-theme-primary text-sm leading-relaxed"
 							data-e2e={generateE2eId('channel_setting_page.quick_menu.item.message_content')}
 						>
 							{item.action_msg}
 						</p>
 					)}
-					{activeTab === 'menu' && <p className="text-gray-400 text-sm leading-relaxed italic">{t('quickAction.triggersBot')}</p>}
+					{activeTab === 'menu' && <p className="text-theme-primary text-sm leading-relaxed italic">{t('quickAction.triggersBot')}</p>}
 				</div>
 				<div className="flex items-center gap-2 ml-4">
 					<button
 						onClick={() => handleEdit(item)}
 						disabled={loading}
-						className="p-1.5 text-gray-400 hover:text-white hover:bg-[#3e4146] rounded-md transition-colors duration-200"
+						className="p-1.5 text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] bg-item-hover rounded-md transition-colors duration-200"
 						title={t('quickAction.editCommand')}
 						data-e2e={generateE2eId('channel_setting_page.quick_menu.item.button.edit')}
 					>
@@ -196,7 +196,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 					<button
 						onClick={() => handleDeleteClick(item)}
 						disabled={loading}
-						className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-md transition-colors duration-200"
+						className="p-1.5 text-[var(--mz-icon)] hover:text-[var(--mz-danger)] bg-item-hover rounded-md transition-colors duration-200"
 						title={t('quickAction.deleteCommand')}
 						data-e2e={generateE2eId('channel_setting_page.quick_menu.item.button.delete')}
 					>
@@ -231,7 +231,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 				</div>
 				<button
 					onClick={openCreateModal}
-					className="bg-[#5865f2] hover:bg-[#4752c4] text-white px-3 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
+					className="btn-primary btn-primary-hover px-3 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
 					data-e2e={generateE2eId('channel_setting_page.quick_menu.button.add')}
 				>
 					<MezonIcon icon={MzIcons16.mzPlusCircle} />
@@ -251,7 +251,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 					className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
 					data-e2e={generateE2eId('channel_setting_page.quick_menu.modal')}
 				>
-					<div className="bg-theme-setting-primary text-theme-primary rounded-lg w-full max-w-md">
+					<div className="bg-theme-setting-primary border-theme-primary text-theme-primary rounded-lg w-full max-w-md">
 						<div className="p-6 border-b-theme-primary">
 							<h2 className="text-xl font-semibold text-theme-primary-active">
 								{editingItem ? 'Edit' : t('quickAction.create')}{' '}
@@ -263,7 +263,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 							<div>
 								<label className="block text-sm font-medium mb-2 text-theme-primary-active">
 									{activeTab === 'flash' ? t('quickAction.commandName') : t('quickAction.menuName')}{' '}
-									<span className="text-red-400">*</span>
+									<span className="text-[var(--mz-danger)]">*</span>
 								</label>
 								<div className="relative">
 									{activeTab === 'flash' && <span className="absolute left-3 top-1/2 transform -translate-y-1/2 font-mono">/</span>}
@@ -275,7 +275,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 										required
 										className={`w-full bg-input-secondary border-theme-primary rounded-md px-3 py-2 ${
 											activeTab === 'flash' ? 'pl-8' : ''
-										} text-theme-message focus:border-[#5865f2] focus:outline-none transition-colors duration-200`}
+										} text-theme-message focus-input transition-colors duration-200`}
 										data-e2e={generateE2eId('channel_setting_page.quick_menu.modal.input.command_name')}
 									/>
 								</div>
@@ -290,7 +290,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 										{currentMenuType === QUICK_MENU_TYPE.QUICK_MENU
 											? t('quickAction.menuAction')
 											: t('quickAction.messageContent')}{' '}
-										<span className="text-red-400">*</span>
+										<span className="text-[var(--mz-danger)]">*</span>
 									</label>
 									<textarea
 										value={formData.action_msg || ''}
@@ -302,7 +302,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 										}
 										rows={3}
 										required
-										className="w-full bg-input-secondary border-theme-primary rounded-md px-3 py-2 text-theme-message focus:border-[#5865f2] focus:outline-none transition-colors duration-200 resize-none"
+										className="w-full bg-input-secondary border-theme-primary rounded-md px-3 py-2 text-theme-message focus-input transition-colors duration-200 resize-none"
 										data-e2e={generateE2eId('channel_setting_page.quick_menu.modal.input.message_content')}
 									/>
 									<p className="text-xs mt-1">
@@ -314,12 +314,12 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 							)}
 
 							{activeTab === 'menu' && (
-								<div className="bg-blue-500/10 border border-blue-500/20 rounded-md p-3">
+								<div className="bg-[var(--mz-active)] border-theme-primary rounded-md p-3">
 									<div className="flex items-start gap-2">
-										<MezonIcon icon={MzIcons16.mzInfo} className="text-blue-400 mt-0.5 flex-shrink-0" />
+										<MezonIcon icon={MzIcons16.mzInfo} className="text-[var(--mz-link)] mt-0.5 flex-shrink-0" />
 										<div>
-											<p className="text-sm text-blue-400 font-medium">{t('quickAction.botEventTrigger')}</p>
-											<p className="text-xs text-blue-300/80 mt-1">{t('quickAction.botEventDescription')}</p>
+											<p className="text-sm text-[var(--mz-link)] font-medium">{t('quickAction.botEventTrigger')}</p>
+											<p className="text-xs text-theme-primary mt-1">{t('quickAction.botEventDescription')}</p>
 										</div>
 									</div>
 								</div>
@@ -338,7 +338,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 								<button
 									type="submit"
 									disabled={loading || !formData.menu_name?.trim() || (activeTab === 'flash' && !formData.action_msg?.trim())}
-									className="bg-[#5865f2] hover:bg-[#4752c4] disabled:bg-gray-600 disabled:cursor-not-allowed text-white px-4 py-1.5 text-sm rounded-lg font-medium transition-colors duration-200 flex items-center gap-2"
+									className="btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed px-4 py-1.5 text-sm rounded-lg font-medium transition-colors duration-200 flex items-center gap-2"
 									data-e2e={generateE2eId('channel_setting_page.quick_menu.modal.button.submit')}
 								>
 									{loading && <SpinningIcon icon={MzIcons16.mzSpinner} />}
@@ -352,12 +352,12 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 
 			{isDeleteModalOpen && (
 				<div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-					<div className="bg-theme-setting-primary rounded-lg w-full max-w-md">
+					<div className="bg-theme-setting-primary border-theme-primary text-theme-primary rounded-lg w-full max-w-md">
 						<div className="p-6">
 							<h2 className="text-xl font-semibold text-theme-primary-active mb-2">
 								{t('quickAction.delete')} {activeTab === 'flash' ? t('quickAction.flashMessage') : t('quickAction.quickMenu')}
 							</h2>
-							<p className="text-gray-400 mb-6">
+							<p className="text-theme-primary mb-6">
 								{t('quickAction.deleteTitle', {
 									command: activeTab === 'flash' ? `/${itemToDelete?.menu_name}` : itemToDelete?.menu_name
 								})}
@@ -373,7 +373,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 								<button
 									onClick={handleDeleteConfirm}
 									disabled={loading}
-									className="bg-red-500 hover:bg-red-600 disabled:bg-gray-600 disabled:cursor-not-allowed text-theme-primary-active px-4 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
+									className="bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
 									data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 								>
 									{loading && <SpinningIcon icon={MzIcons16.mzSpinner} />}

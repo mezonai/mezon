@@ -1,6 +1,6 @@
 import { usePermissionChecker } from '@mezon/core';
 import { selectCurrentChannelId } from '@mezon/store';
-import { Icons, MezonIcon, MzIcons40 } from '@mezon/ui';
+import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { EOverriddenPermission } from '@mezon/utils';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -18,17 +18,20 @@ const EmptyThread = ({ onClick }: EmptyThreadProps) => {
 	};
 
 	return (
-		<div className="flex flex-col items-center justify-center min-h-[400px] p-12">
-			<button className="relative mx-auto mb-4 p-[22px] rounded-full bg-theme-item cursor-default">
-				<MezonIcon icon={MzIcons40.mzThread} className="text-[var(--mz-icon)]" />
-				<Icons.EmptyUnreadStyle className="w-[104px] h-[80px] absolute top-0 left-[-10px]" />
-			</button>
-			<h2 className="text-2xl font-semibold mb-2">{t('threads.emptyTitle')}</h2>
-			<p className="text-base  text-center">{t('threads.emptyDescription')}</p>
+		<div className="flex flex-1 flex-col items-center justify-center min-h-[340px] px-8 py-10 text-center">
+			<div
+				className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-theme-primary bg-theme-setting-nav text-[var(--mz-accent-ink,var(--mz-accent))]"
+				aria-hidden
+			>
+				<MezonIcon icon={MzIcons24.mzThread} />
+			</div>
+			<h2 className="text-lg font-semibold text-theme-primary-active mb-1.5">{t('threads.emptyTitle')}</h2>
+			<p className="text-sm leading-relaxed text-theme-muted max-w-[320px]">{t('threads.emptyDescription')}</p>
 			{canManageThread && (
 				<button
+					type="button"
 					onClick={handleCreateThread}
-					className=" py-2 px-3 mt-6 h-10 font-medium text-sm rounded-lg focus:ring-transparent btn-primary btn-primary-hover"
+					className="mt-5 h-9 px-4 inline-flex items-center justify-center font-semibold text-sm rounded-lg focus:ring-transparent btn-primary btn-primary-hover transition-colors cursor-pointer"
 				>
 					{t('threads.createThread')}
 				</button>

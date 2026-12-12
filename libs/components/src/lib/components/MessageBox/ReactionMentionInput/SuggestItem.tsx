@@ -1,9 +1,11 @@
+import { adaptRoleColorForSurfaces } from '@mezon/core';
 import { selectChannelById, selectNumberMemberVoiceChannel, useAppSelector } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { HighlightMatchBold, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { SearchItemProps } from '@mezon/utils';
 import { createImgproxyUrl, generateE2eId, getSrcEmoji } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useSyncExternalStore } from 'react';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { AppChannelListIcon } from '../../ChannelList/AppChannelListIcon';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
@@ -60,6 +62,11 @@ const SuggestItem = ({
 	const channel_type = channelType ?? channel?.type;
 	const channel_private = channelPrivate ?? channel?.channel_private;
 	const isAgeRestrictedChannel = isAgeRestricted ?? (channel as { age_restricted?: number })?.age_restricted === 1;
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const adaptedColor = useMemo(
+		() => (color ? adaptRoleColorForSurfaces(color, [surface.chatHex, surface.sideHex], surface.targetContrast) : undefined),
+		[color, surface.chatHex, surface.sideHex, surface.targetContrast]
+	);
 
 	const numberMembersVoice = useAppSelector((state) => selectNumberMemberVoiceChannel(state, channelId as string, channel?.clanId as string));
 	const checkVoiceStatus = useMemo(() => {
@@ -158,14 +165,14 @@ const SuggestItem = ({
 					<span className="text-[15px] font-thin text-theme-primary flex items-center min-w-0">
 						<span
 							className={`truncate ${isUnread || (count && count > 0) ? 'text-theme-primary-active font-semibold' : 'font-medium text-theme-primary '}`}
-							style={{ color }}
+							style={{ color: adaptedColor }}
 						>
 							{isHightLight ? HighlightMatchBold(display ?? '', valueHightLight ?? '') : display}
 						</span>
 						<ProNameBadge userId={userId} className="ml-1" />
 						{Number(count) > 0 && (
 							<span
-								className="h-8 px-2 bg-red-500 rounded-sm font-semibold text-white ml-2"
+								className="h-5 px-1.5 text-xs bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded-full font-semibold flex items-center ml-2"
 								data-e2e={generateE2eId('suggest_item.count_badge')}
 							>
 								{Number(count) > 99 ? '99+' : Number(count)}

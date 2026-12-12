@@ -115,31 +115,34 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 
 	return (
 		<div
-			className={`relative border-theme-primary min-w-250 text-theme-primary bg-item-theme text-theme-primary-hover rounded-lg gap-1 my-1 p-1  flex justify-between items-center cursor-pointer group/view-topic-btn  ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
+			className={`relative border border-theme-primary min-w-250 text-theme-primary bg-theme-setting-nav/70 hover:bg-item-hover text-theme-primary-hover rounded-lg gap-2 my-1.5 px-2.5 py-1.5 flex justify-between items-center cursor-pointer transition-colors group/view-topic-btn ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
 			onClick={handleOpenTopic}
 			data-e2e={generateE2eId('chat.topic.button.view_topic')}
 		>
-			<div className="flex items-center gap-2 text-sm h-fit flex-1 min-w-0">
+			<div className="flex items-center gap-2 text-xs h-fit flex-1 min-w-0">
 				<div className="shrink-0">
 					<UserAvatarFrame userId={topicCreatorId}>
 						<AvatarImage
 							alt={`${topicCreator?.user?.username}'s avatar`}
 							username={topicCreator?.user?.username}
-							className="!size-7 rounded-md object-cover"
+							className="!size-6 rounded-md object-cover"
 							srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
 							src={avatarToDisplay}
 						/>
 					</UserAvatarFrame>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-2 flex-1 min-w-0">
-					<p className="break-words color-mention min-w-0 font-medium" data-e2e={generateE2eId('chat.topic.number_replies')}>
+					<p
+						className="break-words text-[var(--mz-accent-ink,var(--mz-link))] min-w-0 font-semibold"
+						data-e2e={generateE2eId('chat.topic.number_replies')}
+					>
 						{rplCount > 0
 							? rplCount === 1
 								? t('reply', { number: 1 })
 								: t('numberReplies', { number: rplCount > 99 ? '99+' : rplCount })
 							: t('viewTopic')}
 					</p>
-					{topicMeata?.lsnt && convertTimeMessage(Number(topicMeata.lsnt) ?? 0, i18n.language)}
+					<span className="text-theme-muted">{topicMeata?.lsnt && convertTimeMessage(Number(topicMeata.lsnt) ?? 0, i18n.language)}</span>
 					<NumberTopicBadge channel_id={message.content.tp as string} />
 				</div>
 			</div>
@@ -170,7 +173,12 @@ const NumberTopicBadge = memo(({ channel_id }: { channel_id: string }) => {
 		};
 	}, []);
 	if (!value) return null;
-	return <div className="w-4 h-4 text-xs text-white flex items-center justify-center rounded-full bg-red-600"> {value} </div>;
+	return (
+		<div className="w-4 h-4 text-xs text-[var(--mz-on-danger)] flex items-center justify-center rounded-full bg-[var(--mz-danger)]">
+			{' '}
+			{value}{' '}
+		</div>
+	);
 });
 
 export default memo(
