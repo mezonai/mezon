@@ -43,7 +43,7 @@ const ContactUsPage = () => {
 						<p className="text-base sm:text-lg text-gray-700 mb-6 select-text">For all questions related to Mezon, contact us</p>
 						<Button
 							onClick={() => setIsContactFormOpen(true)}
-							className="px-6 py-3 text-white  rounded-lg bg-gradient-to-r from-[#8661df] to-[#7979ed] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
+							className="px-6 py-3 text-white rounded-lg bg-gradient-to-r from-[#563B9C] to-[#4B439D] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
 						>
 							Contact Us
 						</Button>
@@ -57,7 +57,7 @@ const ContactUsPage = () => {
 						<p className="text-base sm:text-lg text-gray-700 mb-4 select-text">
 							For all inquiries from users with disabilities including support with screen readers and assistive technology or with
 							accessibility feedback about Mezon products contact us:{' '}
-							<a href="mailto:accessibility@mezon.vn" className="text-[#8661df] hover:underline font-medium">
+							<a href="mailto:accessibility@mezon.vn" className="text-[#4338CA] hover:underline font-medium">
 								hello@mezon.vn
 							</a>
 						</p>
@@ -74,7 +74,7 @@ const ContactUsPage = () => {
 						</p>
 						<Button
 							onClick={() => setIsContactFormOpen(true)}
-							className="px-6 py-3 text-white  rounded-lg bg-gradient-to-r from-[#8661df] to-[#7979ed] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
+							className="px-6 py-3 text-white rounded-lg bg-gradient-to-r from-[#563B9C] to-[#4B439D] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
 						>
 							Fill Out Survey
 						</Button>
@@ -84,7 +84,7 @@ const ContactUsPage = () => {
 						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Privacy Policy Questions</h2>
 						<p className="text-base sm:text-lg text-gray-700 mb-6 select-text">
 							For all questions related to our Privacy Policy,{' '}
-							<Link className="text-purple-600 underline" to="/privacy-policy">
+							<Link className="text-[#4338CA] underline" to="/privacy-policy">
 								Click here
 							</Link>
 						</p>
@@ -99,13 +99,13 @@ const ContactUsPage = () => {
 							<p>Ha Noi, Vietnam</p>
 							<p className="mt-4">
 								Email:{' '}
-								<a href="mailto:hello@mezon.vn" className="text-[#8661df] hover:underline font-medium">
+								<a href="mailto:hello@mezon.vn" className="text-[#4338CA] hover:underline font-medium">
 									hello@mezon.vn
 								</a>
 							</p>
 							<p>
 								Phone:{' '}
-								<a href="tel:+842466874606" className="text-[#8661df] hover:underline font-medium">
+								<a href="tel:+842466874606" className="text-[#4338CA] hover:underline font-medium">
 									(+84) 2466874606
 								</a>
 							</p>

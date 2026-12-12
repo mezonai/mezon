@@ -1,56 +1,48 @@
-import { useUserById } from '@mezon/core';
-import { selectAllAccount, selectCurrentClanId } from '@mezon/store';
-import { MezonIcon, MzIcons16 } from '@mezon/ui';
+import { selectCurrentClanId } from '@mezon/store';
 import { formatDateI18n, generateE2eId, isRealClanId } from '@mezon/utils';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import RoleUserProfile from '../../ModalUserProfile/RoleUserProfile';
 
 type AboutMeProps = {
+	aboutMe?: string;
 	createTime?: string | number;
+	isConversation?: boolean;
 	userId?: string;
-	isDM?: boolean;
 };
 
-const AboutMe = ({ createTime, userId, isDM }: AboutMeProps) => {
+const formatCreateTime = (createTime?: string | number) => {
+	if (!createTime) return '';
+	const timestamp = typeof createTime === 'number' ? (createTime.toString().length <= 10 ? createTime * 1000 : createTime) : createTime;
+	const date = new Date(timestamp);
+	if (Number.isNaN(date.getTime())) return '';
+	return formatDateI18n(date, 'en', 'MMM dd, yyyy');
+};
+
+const AboutMe = ({ aboutMe, createTime, isConversation, userId }: AboutMeProps) => {
 	const { t } = useTranslation('common');
-	const userProfile = useSelector(selectAllAccount);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const userById = useUserById(userId);
-	const checkUser = useMemo(() => userProfile?.user?.id === userId, [userId, userProfile?.user?.id]);
-	const aboutText = (checkUser ? userProfile?.user?.about_me : userById?.user?.about_me)?.trim() || '';
-	const showClanRoles = !isDM && isRealClanId(currentClanId) && Boolean(userId);
-
-	const formatCreateTime = () => {
-		if (!createTime) return '';
-		const timestamp = typeof createTime === 'number' ? (createTime.toString().length <= 10 ? createTime * 1000 : createTime) : createTime;
-		return formatDateI18n(new Date(timestamp), 'en', 'MMMM d, yyyy');
-	};
-
-	const formattedDate = formatCreateTime();
+	const sinceText = formatCreateTime(createTime);
+	const showClanRoles = !isConversation && isRealClanId(currentClanId) && Boolean(userId);
 
 	return (
-		<div className="flex flex-col gap-4">
-			{aboutText && (
-				<div className="flex flex-col gap-1">
-					<p className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted">{t('userProfile.aboutMe')}</p>
-					<p className="text-sm leading-relaxed text-theme-primary-active break-words" data-e2e={generateE2eId('full_profile.about_me')}>
-						{aboutText}
-					</p>
-				</div>
+		<div className="flex-1 min-h-0 overflow-y-auto thread-scroll rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
+			<p className="pb-2 border-b border-[var(--border-primary)] text-sm">{t('userProfile.aboutMe')}</p>
+			{aboutMe && (
+				<p className="mt-4 text-sm break-words whitespace-pre-wrap" data-e2e={generateE2eId('full_profile.about_me')}>
+					{aboutMe}
+				</p>
 			)}
-
-			<div className="flex flex-col gap-1">
-				<p className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted">{t('userProfile.memberSince')}</p>
-				<div className="inline-flex items-center gap-2 text-sm font-medium text-theme-primary-active">
-					<MezonIcon icon={MzIcons16.mzCalendar} className="text-[var(--mz-icon)] shrink-0" />
-					<span data-e2e={generateE2eId('full_profile.member_since')}>{formattedDate || '—'}</span>
-				</div>
-			</div>
-
+			{sinceText && (
+				<>
+					<p className="mt-4 text-xs font-semibold">{isConversation ? t('userProfile.conversationSince') : t('userProfile.memberSince')}</p>
+					<p className="mt-2 text-sm" data-e2e={generateE2eId('full_profile.member_since')}>
+						{sinceText}
+					</p>
+				</>
+			)}
 			{showClanRoles && (
-				<div className="pt-3 border-t border-color-primary">
+				<div className="mt-4 pt-3 border-t border-[var(--border-primary)]">
 					<RoleUserProfile userID={userId} dropdownPlacement="inline" />
 				</div>
 			)}

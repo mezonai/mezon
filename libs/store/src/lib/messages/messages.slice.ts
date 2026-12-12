@@ -47,7 +47,15 @@ import {
 	withImageQrFlag
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
-import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
+import {
+	createAsyncThunk,
+	createEntityAdapter,
+	createSelector,
+	createSelectorCreator,
+	createSlice,
+	original,
+	weakMapMemoize
+} from '@reduxjs/toolkit';
 import { Snowflake } from '@theinternetfolks/snowflake';
 import { t } from 'i18next';
 import type { ApiChannelMessageHeader, ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ChannelMessage, MessageButtonClicked } from 'mezon-js';
@@ -1007,6 +1015,7 @@ function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string
 	void merged.finally(() => {
 		if (lastSeenSocketWriteChainByKey.get(key) === merged) {
 			lastSeenSocketWriteChainByKey.delete(key);
+			lastSeenSocketWriteGenByKey.delete(key);
 		}
 	});
 	return merged;
@@ -1034,6 +1043,9 @@ async function performDedupedSerializedLastSeenSocketRpc(params: {
 		const client = mezon.clientRef.current;
 		if (!client) return;
 		await client.writeLastSeenMessage(mezon.session, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount);
+		if (lastSeenSocketRpcFingerprintByPairKey.size >= 500) {
+			lastSeenSocketRpcFingerprintByPairKey.clear();
+		}
 		lastSeenSocketRpcFingerprintByPairKey.set(pairKey, fingerprint);
 	});
 }
@@ -2775,8 +2787,22 @@ export const messagesSlice = createSlice({
 				}
 			});
 		},
-		clearChannelMessages: (state, action: PayloadAction<string>) => {
-			handleRemoveManyMessages(state, action.payload);
+		clearChannelMessages: (state, action: PayloadAction<{ channelIds?: string[]; clanId?: string }>) => {
+			const { channelIds = [], clanId } = action.payload;
+			const targets = new Set(channelIds);
+			if (clanId) {
+				const channelMessages = original(state.channelMessages) ?? state.channelMessages;
+				for (const channelId in channelMessages) {
+					const channel = channelMessages[channelId];
+					if (channel?.entities[channel.ids[0]]?.clan_id === clanId) targets.add(channelId);
+				}
+			}
+			for (const channelId of targets) {
+				delete state.channelMessages[channelId];
+				delete state.channelViewPortMessageIds[channelId];
+				delete state.firstMessageId[channelId];
+				delete state.isViewingOlderMessagesByChannelId[channelId];
+			}
 		},
 		remove: (
 			state,
@@ -2885,24 +2911,16 @@ export const messagesSlice = createSlice({
 			}>
 		) => {
 			const { userId, clanId, clanNick, clanAvt } = action.payload;
-			for (const channelId in state.channelMessages) {
-				const channel = state.channelMessages[channelId];
-				if (channel) {
-					const updatedEntities = { ...channel.entities };
-					for (const messageId in updatedEntities) {
-						const message = updatedEntities[messageId];
-						if (message && message.sender_id === userId && message.clan_id === clanId) {
-							updatedEntities[messageId] = {
-								...message,
-								clan_avatar: clanAvt,
-								clan_nick: clanNick
-							};
-						}
-					}
-					state.channelMessages[channelId] = {
-						...channel,
-						entities: updatedEntities
-					};
+			const channelMessages = original(state.channelMessages) ?? state.channelMessages;
+			for (const channelId in channelMessages) {
+				const entities = channelMessages[channelId]?.entities;
+				if (!entities) continue;
+				for (const messageId in entities) {
+					const message = entities[messageId];
+					if (message?.sender_id !== userId || message.clan_id !== clanId) continue;
+					const draft = state.channelMessages[channelId].entities[messageId];
+					draft.clan_avatar = clanAvt;
+					draft.clan_nick = clanNick;
 				}
 			}
 		},
@@ -3162,6 +3180,9 @@ export const refreshPresignMessage = createAsyncThunk(
 		const last = getMessagesState(thunkAPI.getState() as RootState).presignRefreshAt?.[messageId];
 		if (last && now - last < PRESIGN_REFRESH_MIN_GAP_MS) {
 			return;
+		}
+		if (presignRefreshLocal.size >= 500) {
+			presignRefreshLocal.clear();
 		}
 		presignRefreshLocal.set(messageId, now);
 		thunkAPI.dispatch(messagesActions.markPresignRefresh({ messageId, at: now }));

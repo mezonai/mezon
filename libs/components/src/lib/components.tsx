@@ -37,7 +37,6 @@ export { default as TooManyUpload } from './components/DragAndDrop/TooManyUpload
 export { default as FileUploadByDnD } from './components/DragAndDrop/UploadFileByDnd';
 export { default as FirstJoinPopup } from './components/FirstJoinPopup';
 export { default as ForwardMessageModal } from './components/ForwardMessage';
-export * from './components/LoginForm';
 export { default as CanvasHashtag } from './components/MarkdownFormatText/CanvasHashtag';
 export { default as ChannelHashtag } from './components/MarkdownFormatText/HashTag';
 export { default as MentionUser } from './components/MarkdownFormatText/MentionUser';

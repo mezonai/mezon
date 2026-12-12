@@ -196,7 +196,7 @@ function MessageLinkFile({ attachmentData, mode, message, isPresignPending = fal
 							onClick={isUploading ? undefined : handleDownload}
 							onKeyDown={isUploading ? undefined : handleDownload}
 						>
-							<p className="text-[var(--mz-link)] hover:underline">{attachmentData.filename}</p>
+							<p className="text-[var(--mz-link,var(--color-theme-link))] hover:underline">{attachmentData.filename}</p>
 							<p className="text-theme-primary">
 								{isUploading ? t('attachment.uploading') : `size: ${formatFileSize(attachmentData.size || 0)}`}
 							</p>

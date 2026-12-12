@@ -44,7 +44,6 @@ jest.mock(
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('use-debounce', () => ({ useDebouncedCallback: (callback: unknown) => callback }));
-jest.mock('mp4box', () => ({}));
 
 const attachment = {
 	filename: 'movie.mp4',

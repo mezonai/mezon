@@ -3581,11 +3581,11 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
-					<div className="flex items-center gap-2 text-[var(--mz-icon)]">
+				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
+					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
-						<strong className="text-base text-theme-primary-active">{channelLabel || roomId}</strong>
-						<span className="inline-flex items-center gap-1.5 text-theme-muted">
+						<strong className="truncate text-base text-theme-primary-active">{channelLabel || roomId}</strong>
+						<span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-theme-muted">
 							<span
 								aria-hidden="true"
 								className={`h-2 w-2 rounded-full ${
@@ -3627,9 +3627,9 @@ export function MezonSfuVoiceRoom({
 					</div>
 				</header>
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
+				<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
 
-				<div className="relative flex min-h-0 flex-1 flex-col">
-					<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
+				<div className="relative isolate flex min-h-0 flex-1 flex-col">
 					{isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}

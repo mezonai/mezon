@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProPalette, ProfileBadgeItem } from './proPalette';
 import { useProPalette } from './useProPalette';
-import { useIsProUser } from './useUserDecor';
+import { useShowsProBadge } from './useUserDecor';
 
 const TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover', 'focus'];
 const HOVER_ONLY_TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover'];
@@ -189,9 +189,9 @@ const ProNameBadgeInner = memo(({ compact = true, className }: Pick<ProNameBadge
 });
 
 const ProNameBadgeFromStore = memo(({ userId, anonymous, compact, className }: Omit<ProNameBadgeProps, 'isPro'>) => {
-	const isPro = useIsProUser(userId, { anonymous });
+	const showsProBadge = useShowsProBadge(userId, { anonymous });
 
-	if (!isPro) {
+	if (!showsProBadge) {
 		return null;
 	}
 

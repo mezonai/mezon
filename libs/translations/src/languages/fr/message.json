@@ -45,6 +45,7 @@
 	"pasteImage": "Coller l'image",
 	"pasteOption": "Coller",
 	"pasteAsPlainTextOption": "Coller en texte brut",
+	"pasteUseShortcut": "Votre navigateur a bloqué le collage depuis ce menu. Appuyez sur ⌘V (Ctrl+V) pour coller.",
 	"toast": {
 		"copyText": "Texte du message copié",
 		"attachmentIsLoading": "Pièce jointe en cours de chargement, veuillez patienter",

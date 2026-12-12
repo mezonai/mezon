@@ -94,5 +94,14 @@
 			"birthday": "Aniversário",
 			"zodiac": "Zodíaco vietnamita"
 		}
+	},
+	"proBadge": {
+		"title": "Mostrar selo Pro",
+		"description": "Exiba o selo PRO ao lado do seu nome e no seu perfil.",
+		"notPro": "O selo PRO está disponível para usuários do Mezon Pro.",
+		"saved": "Configuração do selo Pro salva.",
+		"saveFailed": "Falha ao salvar a configuração do selo Pro. Tente novamente.",
+		"rateLimited": "Aguarde alguns segundos antes de alterar a configuração do selo Pro novamente.",
+		"unsupported": "As configurações do selo Pro estão temporariamente indisponíveis. Tente novamente mais tarde."
 	}
 }

@@ -79,7 +79,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerPro
 	};
 
 	return (
-		<div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
+		<div className="pointer-events-auto absolute left-1/2 top-[62px] z-30 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
 			{waitingUsers.map((user) => {
 				const label = user.display_name?.trim() || user.username?.trim() || user.user_id;
 				const isBusy = busyUserId === user.user_id;

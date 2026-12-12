@@ -15,13 +15,13 @@ const Pagination: React.FC<PaginationProps> = ({ totalPages, currentPage, onPage
 	const pages = paginationItems(currentPage, totalPages);
 
 	// Fixed-width slots: with a constant slot count, paging only relabels them.
-	const baseBtn = 'py-1 rounded-md border text-sm transition-colors duration-200 w-10 shrink-0';
+	const baseBtn = 'py-1 rounded-md border text-sm transition-colors duration-200 w-10';
 	const activeBtn = 'bg-active-button text-theme-primary-active';
 	const normalBtn = ' text-theme-primary border-theme-primary btn-primary btn-primary-hover';
 	const disabledBtn = 'opacity-50 cursor-not-allowed';
 
 	return (
-		<div className="flex gap-2 items-center flex-wrap justify-center py-1">
+		<div className="flex gap-2 items-center justify-center py-1 min-w-0">
 			<button
 				className={`${baseBtn} ${normalBtn} ${currentPage === 1 ? disabledBtn : ''} items-center flex justify-center`}
 				disabled={currentPage === 1}
@@ -36,7 +36,7 @@ const Pagination: React.FC<PaginationProps> = ({ totalPages, currentPage, onPage
 						{p}
 					</button>
 				) : (
-					<span key={idx} className="w-10 shrink-0 text-gray-500 flex items-center justify-center">
+					<span key={idx} className="w-10 text-gray-500 flex items-center justify-center">
 						...
 					</span>
 				)

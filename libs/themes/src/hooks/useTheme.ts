@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { ThemeConfig } from '../lib/ThemeManager';
-import { AVAILABLE_THEMES, ThemeManager } from '../lib/ThemeManager';
+import { AVAILABLE_THEMES, ThemeManager, type ThemeConfig } from '../lib/ThemeManager';
 
 export interface UseThemeReturn {
 	currentTheme: string;
-	themes: ThemeConfig[];
+	themes: readonly ThemeConfig[];
 	isLoading: boolean;
 	error: string | null;
 }

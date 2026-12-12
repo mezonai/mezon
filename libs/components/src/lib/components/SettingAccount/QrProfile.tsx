@@ -2,7 +2,7 @@ import { mezonAppIcon } from '@mezon/assets';
 import { useAuth } from '@mezon/core';
 import { ThemeManager, useTheme } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, writePngToClipboard } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
@@ -492,20 +492,15 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 	}, [avatarUrl, customCenterLogo, currentTheme, displayName, username]);
 
 	const handleCopyQR = useCallback(async () => {
-		if (isCopiedImg) return;
-		const canvas = await buildCanvas();
-		if (!canvas) return;
-		canvas.toBlob(async (blob) => {
-			if (!blob) return;
-			try {
-				await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-				toast.success(t('qrProfile.qrCopiedSuccess'));
-				setIsCopiedImg(true);
-				setTimeout(() => setIsCopiedImg(false), 2000);
-			} catch (err) {
-				console.error(err);
-			}
+		if (isCopiedImg || !containerRef.current?.querySelector('svg')) return;
+		const copied = await writePngToClipboard(async () => {
+			const canvas = await buildCanvas();
+			return canvas ? new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png')) : null;
 		});
+		if (!copied) return;
+		toast.success(t('qrProfile.qrCopiedSuccess'));
+		setIsCopiedImg(true);
+		setTimeout(() => setIsCopiedImg(false), 2000);
 	}, [buildCanvas, isCopiedImg, t]);
 
 	const handleCopyLink = useCallback(async () => {

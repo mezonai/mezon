@@ -16,6 +16,7 @@ import type {
 	StandardThemeName,
 	ThemeDensityPreset,
 	ThemeGroup,
+	ThemeId,
 	ThemeRadiusPreset
 } from './customThemeTypes';
 import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme } from './oklchEngine';
@@ -28,7 +29,7 @@ export interface ThemeConfig {
 	group: ThemeGroup;
 }
 
-export const AVAILABLE_THEMES: ThemeConfig[] = [
+export const AVAILABLE_THEMES = [
 	{
 		name: 'dark',
 		displayName: 'Dark Theme',
@@ -127,8 +128,11 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 		cssFile: '/assets/themes/mezon_violet.css',
 		group: 'studio'
 	}
-];
+] as const satisfies readonly ThemeConfig[];
 
+export type ThemeName = ThemeId;
+export const THEME_NAMES: StandardThemeName[] = AVAILABLE_THEMES.map((theme) => theme.name);
+export const DEFAULT_THEME: StandardThemeName = DEFAULT_STANDARD_THEME;
 export const LIGHT_THEMES: StandardThemeName[] = ['light', 'sunrise', 'cisher', 'calm_daylight', 'coral_studio', 'mezon_violet'];
 
 let loadingOverlay: HTMLDivElement | null = null;
@@ -142,7 +146,6 @@ let previewSpecActive: CustomThemeSpecV1 | null = null;
 let activeSurfaceContext: ActiveSurfaceContext = buildSurfaceContextForStandard(DEFAULT_STANDARD_THEME);
 const listeners = new Set<() => void>();
 
-const DEFAULT_THEME: StandardThemeName = DEFAULT_STANDARD_THEME;
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
 const CHAT_APP_BASE_PATH = '/chat/';
 
@@ -574,6 +577,7 @@ export class ThemeManager {
 			if (requestId !== latestThemeLoadId) return this.getAppearanceType(this.getCurrentTheme());
 
 			if (themeName !== DEFAULT_THEME) {
+				console.warn(`Falling back to default theme: ${DEFAULT_THEME}`);
 				return await this.loadTheme(DEFAULT_THEME, false);
 			}
 
@@ -590,7 +594,7 @@ export class ThemeManager {
 		}
 	}
 
-	static getCurrentTheme(): string {
+	static getCurrentTheme(): ThemeName {
 		if (typeof localStorage === 'undefined') return DEFAULT_THEME;
 		const stored = localStorage.getItem('current-theme');
 		if (stored && isStandardThemeName(stored)) {
@@ -618,7 +622,7 @@ export class ThemeManager {
 		}
 	}
 
-	static getAvailableThemes(): ThemeConfig[] {
+	static getAvailableThemes(): readonly ThemeConfig[] {
 		return AVAILABLE_THEMES;
 	}
 

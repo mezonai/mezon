@@ -45,6 +45,7 @@
 	"pasteImage": "Wklej obraz",
 	"pasteOption": "Wklej",
 	"pasteAsPlainTextOption": "Wklej jako zwykły tekst",
+	"pasteUseShortcut": "Przeglądarka zablokowała wklejanie z tego menu. Naciśnij ⌘V (Ctrl+V), aby wkleić.",
 	"toast": {
 		"copyText": "Skopiowano tekst wiadomości",
 		"attachmentIsLoading": "Załącznik jest ładowany, proszę czekać chwilę",

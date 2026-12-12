@@ -236,6 +236,7 @@
 		"editClanProfile": "Modifier le profil du Clan",
 		"editMainProfile": "Modifier le profil principal",
 		"memberSince": "Membre depuis",
+		"conversationSince": "Conversation depuis",
 		"note": "Note",
 		"addNotePlaceholder": "Cliquez pour ajouter une note"
 	},

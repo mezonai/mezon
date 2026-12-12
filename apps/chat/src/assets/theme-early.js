@@ -39,7 +39,7 @@ try {
 				}
 			}
 		}
-	} else if (typeof theme === 'string') {
+	} else if (typeof theme === 'string' && theme) {
 		const isLight = lightThemes.includes(theme);
 		document.documentElement.classList.toggle('dark', !isLight);
 		document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';

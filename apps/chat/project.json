@@ -18,22 +18,10 @@
 					"mode": "development"
 				},
 				"production": {
-					"mode": "production",
-					"fileReplacements": [
-						{
-							"replace": "apps/chat/src/environments/environment.ts",
-							"with": "apps/chat/src/environments/environment.prod.ts"
-						}
-					]
+					"mode": "production"
 				},
 				"production-fresh": {
 					"mode": "production",
-					"fileReplacements": [
-						{
-							"replace": "apps/chat/src/environments/environment.ts",
-							"with": "apps/chat/src/environments/environment.prod.ts"
-						}
-					],
 					"skipNxCache": true
 				}
 			}

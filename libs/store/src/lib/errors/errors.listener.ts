@@ -1,7 +1,6 @@
 import { grpcCodeFromEnvelopeStatus } from '@mezon/transport';
 import { LIMIT_CLAN_ITEM, trackError } from '@mezon/utils';
 import { createListenerMiddleware } from '@reduxjs/toolkit';
-import * as Sentry from '@sentry/browser';
 import type { EErrorType, Toast, ToastPayload } from '../toasts';
 import { toastActions } from '../toasts';
 import { triggerClanLimitModal } from './errors.slice';
@@ -142,13 +141,8 @@ errorListenerMiddleware.startListening({
 			};
 
 			const messageFromServer = await getMessageFromPayload(action.payload);
-			if (messageFromServer) {
-				if (toast) {
-					toast.message = messageFromServer;
-				}
-				Sentry.captureException(messageFromServer);
-			} else {
-				Sentry.captureException(action.payload);
+			if (messageFromServer && toast) {
+				toast.message = messageFromServer;
 			}
 		}
 

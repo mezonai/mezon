@@ -45,6 +45,7 @@
 	"pasteImage": "Рәсем өстәү",
 	"pasteOption": "Өстәү",
 	"pasteAsPlainTextOption": "Гади текст итеп өстәү",
+	"pasteUseShortcut": "Браузер бу менюдан өстәүне тыйды. Өстәү өчен ⌘V (Ctrl+V) басыгыз.",
 	"toast": {
 		"copyText": "Хәбәр тексты күчерелде",
 		"attachmentIsLoading": "Кушымта йөкләнә, зинһар бераз көтегез",
