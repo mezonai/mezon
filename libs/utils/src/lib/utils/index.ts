@@ -67,6 +67,7 @@ export * from './heavyAnimation';
 export * from './hlsDownload';
 export * from './imageQr';
 export * from './inlineMarkdownStyles';
+export * from './location';
 export * from './markdownBlocks';
 export * from './mediaDimensions';
 export * from './mergeRefs';
