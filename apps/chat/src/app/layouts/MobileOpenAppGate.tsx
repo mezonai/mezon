@@ -158,7 +158,7 @@ const MobileOpenAppGate = () => {
 
 	useEffect(() => {
 		if (!showBanner || typeof document === 'undefined') return;
-		const root = document.getElementById('root');
+		const root = document.documentElement;
 		if (!root) return;
 		root.classList.add(MOBILE_OPEN_APP_BANNER_ROOT_CLASS);
 		return () => {
