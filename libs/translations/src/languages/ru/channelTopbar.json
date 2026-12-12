@@ -95,7 +95,8 @@
 		"filters": {
 			"all": "Все",
 			"images": "Изображения",
-			"videos": "Видео"
+			"videos": "Видео",
+			"audio": "Аудио"
 		},
 		"dateRange": {
 			"from": "От {{date}}",
@@ -115,7 +116,8 @@
 			"noMediaFiles": "Нет найденных медиафайлов",
 			"noMediaFilesDateRange": "Для выбранного диапазона данных не найдены файлы медиа",
 			"noImages": "Отсутствуют изображения",
-			"noVideos": "Не найдено видео"
+			"noVideos": "Не найдено видео",
+			"noAudio": "Аудиофайлы не найдены"
 		},
 		"loading": {
 			"olderImages": "Загрузка старых изображений...",
@@ -123,7 +125,12 @@
 			"filterChange": "Загрузка медиа..."
 		},
 		"filesCount": "{{count}} файлов",
-		"imageError": "Ошибка"
+		"imageError": "Ошибка",
+		"audioFile": "Аудиофайл",
+		"audioControls": {
+			"play": "Воспроизвести аудио",
+			"pause": "Приостановить аудио"
+		}
 	},
 	"modals": {
 		"threads": {

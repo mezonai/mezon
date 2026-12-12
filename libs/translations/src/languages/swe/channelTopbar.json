@@ -95,7 +95,8 @@
 		"filters": {
 			"all": "Alla",
 			"images": "Bilder",
-			"videos": "Video"
+			"videos": "Video",
+			"audio": "Ljud"
 		},
 		"dateRange": {
 			"from": "Från {{date}}",
@@ -115,7 +116,8 @@
 			"noMediaFiles": "Inga medie-filer hittade",
 			"noMediaFilesDateRange": "Inga medie-filer hittade för valt datumintervall",
 			"noImages": "Inga bilder hittade",
-			"noVideos": "Inga videor hittade"
+			"noVideos": "Inga videor hittade",
+			"noAudio": "Inga ljudfiler hittades"
 		},
 		"loading": {
 			"olderImages": "Laddar äldre bilder...",
@@ -123,7 +125,12 @@
 			"filterChange": "Laddar media..."
 		},
 		"filesCount": "{{count}} filer",
-		"imageError": "Fel"
+		"imageError": "Fel",
+		"audioFile": "Ljudfil",
+		"audioControls": {
+			"play": "Spela upp ljud",
+			"pause": "Pausa ljud"
+		}
 	},
 	"modals": {
 		"threads": {

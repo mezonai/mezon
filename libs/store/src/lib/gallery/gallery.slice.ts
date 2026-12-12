@@ -29,7 +29,7 @@ export interface GalleryState {
 	>;
 }
 
-export type MediaFilterType = 'image' | 'video' | 'doc';
+export type MediaFilterType = 'image' | 'video' | 'audio' | 'doc';
 
 type fetchGalleryAttachmentsPayload = {
 	clanId: string;
@@ -136,10 +136,13 @@ export const fetchGalleryAttachments = createAsyncThunk(
 				.filter((att) => {
 					const isImage = att?.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX);
 					const isVideo = att?.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX);
+					const isAudio = att?.filetype?.startsWith('audio');
 					if (mediaFilter === 'image') {
 						return isImage;
 					} else if (mediaFilter === 'video') {
 						return isVideo;
+					} else if (mediaFilter === 'audio') {
+						return isAudio;
 					}
 					return false;
 				})
