@@ -578,6 +578,21 @@
 		"dontHaveApp": "Кушымта юкмы?",
 		"download": "Mezon йөкләү"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon кушымтада уңайлырак",
+		"modalDescription": "Шунда ук белдерүләр, тавыш һәм видеоның шомарак эшләве, кланнарга һәм хәбәрләргә тиз керү.",
+		"openMezon": "Mezon ачу",
+		"close": "Ябу",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mezon кушымтасында ачу",
+		"bannerOpen": "Ачу",
+		"gateTitle": "Mezon кушымтасында күбрәк",
+		"gateMessage": "Кланнар һәм дуслар белән аралашуны кушымтада дәвам итегез.",
+		"gateCta": "Mezon кушымтасын ачу",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon кушымтасын ачып булмады. Дәвам итү өчен аны кибеттән йөкләгез.",
+		"getApp": "Кушымтаны алу"
+	},
 	"mobileDownload": {
 		"title": "Мобиль җайланмалар өчен Mezon йөкләү",
 		"description": "Телефоныгыз белән QR-кодны сканерлагыз яки түбәннән кушымталар кибетен сайлагыз.",

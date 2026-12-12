@@ -578,6 +578,21 @@
 		"dontHaveApp": "¿No tienes la app?",
 		"download": "Descargar Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon es mejor en la app",
+		"modalDescription": "Recibe notificaciones al instante, voz y vídeo más fluidos y acceso rápido a tus clanes y mensajes.",
+		"openMezon": "Abrir Mezon",
+		"close": "Cerrar",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Abrir en la app de Mezon",
+		"bannerOpen": "Abrir",
+		"gateTitle": "Ver más en la app de Mezon",
+		"gateMessage": "Continúa en la app para seguir chateando con tus clanes y amigos.",
+		"gateCta": "Abrir la app de Mezon",
+		"opening": "Abriendo la app...",
+		"notInstalled": "No se pudo abrir la app de Mezon. Descárgala de la tienda para continuar.",
+		"getApp": "Obtener la app"
+	},
 	"mobileDownload": {
 		"title": "Descarga Mezon para móviles",
 		"description": "Escanea un código QR con tu teléfono o elige tu tienda de aplicaciones a continuación.",

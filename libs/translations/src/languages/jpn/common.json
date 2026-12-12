@@ -578,6 +578,21 @@
 		"dontHaveApp": "アプリをお持ちではありませんか？",
 		"download": "Mezon をダウンロード"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon はアプリでさらに快適に",
+		"modalDescription": "即時通知、よりスムーズな音声・ビデオ通話、クランやメッセージへの素早いアクセスを利用できます。",
+		"openMezon": "Mezon を開く",
+		"close": "閉じる",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mezon アプリで開く",
+		"bannerOpen": "開く",
+		"gateTitle": "Mezon アプリでもっと見る",
+		"gateMessage": "アプリで続けて、クランや友だちとチャットしましょう。",
+		"gateCta": "Mezon アプリを開く",
+		"opening": "アプリを開いています...",
+		"notInstalled": "Mezon アプリを開けませんでした。ストアからダウンロードして続けてください。",
+		"getApp": "アプリを入手"
+	},
 	"mobileDownload": {
 		"title": "モバイル版 Mezon をダウンロード",
 		"description": "スマートフォンで QR コードをスキャンするか、以下からアプリストアを選択してください。",

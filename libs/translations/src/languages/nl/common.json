@@ -578,6 +578,21 @@
 		"dontHaveApp": "Heb je de app niet?",
 		"download": "Mezon downloaden"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon is beter in de app",
+		"modalDescription": "Ontvang direct meldingen, soepelere spraak- en videogesprekken en snelle toegang tot je clans en berichten.",
+		"openMezon": "Mezon openen",
+		"close": "Sluiten",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Openen in de Mezon-app",
+		"bannerOpen": "Openen",
+		"gateTitle": "Meer zien in de Mezon-app",
+		"gateMessage": "Ga verder in de app om met je clans en vrienden te chatten.",
+		"gateCta": "Mezon-app openen",
+		"opening": "App wordt geopend...",
+		"notInstalled": "Kon de Mezon-app niet openen. Download hem uit de store om verder te gaan.",
+		"getApp": "App downloaden"
+	},
 	"mobileDownload": {
 		"title": "Download Mezon voor mobiel",
 		"description": "Scan een QR-code met je telefoon of kies hieronder je appwinkel.",
