@@ -591,12 +591,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					})
 				);
 
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 
 				setMentionUpdated([]);
 				setDisplayPlaintext('');
@@ -737,12 +732,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					return;
 				}
 				setMentionEveryone(false);
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 				updateDraft?.({
 					valueTextInput: '',
 					content: '',
@@ -826,12 +816,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					isReset: true
 				})
 			);
-			dispatch(
-				referencesActions.setAtachmentAfterUpload({
-					channelId: props.currentChannelId ?? '',
-					files: []
-				})
-			);
+			dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 			setMentionUpdated([]);
 			setDisplayPlaintext('');
 			setIsPasteMulti(false);

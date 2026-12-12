@@ -1,4 +1,4 @@
-import { getAudioFileExtension } from '@mezon/utils';
+import { downloadBlob, getAudioFileExtension } from '@mezon/utils';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageAudioControl } from './MessageAudioControl';
@@ -49,16 +49,7 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(({ audioUrl,
 			if (!res.ok) throw new Error('Cannot fetch file');
 
 			const blob = await res.blob();
-			const blobUrl = URL.createObjectURL(blob);
-
-			const link = document.createElement('a');
-			link.href = blobUrl;
-			link.download = `audio-file.${getAudioFileExtension(blob.type, audioUrl)}`;
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-
-			URL.revokeObjectURL(blobUrl);
+			downloadBlob(blob, `audio-file.${getAudioFileExtension(blob.type, audioUrl)}`);
 		} catch (err) {
 			console.error('Download failed:', err);
 		}
