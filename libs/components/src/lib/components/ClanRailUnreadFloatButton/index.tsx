@@ -1,4 +1,5 @@
 import { selectAllClans, selectClanUnreadStates, selectOrderedClansWithGroups, useAppSelector } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { FloatButton } from '@mezon/ui';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -186,7 +187,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 
 		const onLayoutChange = () => scheduleUpdate();
 		container.addEventListener('scroll', onLayoutChange, { passive: true });
-		window.addEventListener('resize', onLayoutChange);
+		window.addEventListener(WINDOW_EVENTS.resize, onLayoutChange);
 
 		const observer = new ResizeObserver(onLayoutChange);
 		observer.observe(container);
@@ -196,7 +197,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 
 		return () => {
 			container.removeEventListener('scroll', onLayoutChange);
-			window.removeEventListener('resize', onLayoutChange);
+			window.removeEventListener(WINDOW_EVENTS.resize, onLayoutChange);
 			observer.disconnect();
 			if (rafIdRef.current !== null) {
 				cancelAnimationFrame(rafIdRef.current);

@@ -1,4 +1,5 @@
 import { selectAllUserClans } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { UsersClanEntity } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,9 +62,9 @@ const SearchMessageChannelModal = ({
 	};
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown as EventListener);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown as EventListener);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		};
 	}, [index, totalOptions, onClickSearchOptions]);
 

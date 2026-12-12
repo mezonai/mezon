@@ -20,12 +20,13 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend, ChannelThreads, IChannel } from '@mezon/utils';
 import { ChannelStatusEnum, generateE2eId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { DragEvent } from 'react';
-import React, { memo, useMemo, useRef } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -197,9 +198,32 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 		);
 	}, [channel.channel_id, channel?.channel_label]);
 
-	const [openSettingModal, closeSettingModal] = useModal(() => {
-		return <SettingChannel onClose={closeSettingModal} channel={channel} />;
+	const [isSettingModalOpen, setIsSettingModalOpen] = useState(false);
+	const [openSettingModalInner, closeSettingModal] = useModal(() => {
+		return (
+			<SettingChannel
+				onClose={() => {
+					closeSettingModal();
+					setIsSettingModalOpen(false);
+				}}
+				channel={channel}
+			/>
+		);
 	}, [channel]);
+	const openSettingModal = () => {
+		setIsSettingModalOpen(true);
+		openSettingModalInner();
+	};
+
+	useEffect(() => {
+		if (!isSettingModalOpen) return;
+		const closeChannelSettings = () => {
+			closeSettingModal();
+			setIsSettingModalOpen(false);
+		};
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeChannelSettings);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeChannelSettings);
+	}, [closeSettingModal, isSettingModalOpen]);
 
 	const isAgeRestrictedChannel = useMemo(() => {
 		return channel?.age_restricted === 1;

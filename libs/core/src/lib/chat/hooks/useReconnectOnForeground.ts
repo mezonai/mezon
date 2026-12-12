@@ -1,4 +1,4 @@
-import { isOnline$, socketState } from '@mezon/transport';
+import { isOnline$, socketState, WINDOW_EVENTS } from '@mezon/transport';
 import { isUiActive } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 
@@ -8,7 +8,6 @@ export type UseReconnectOnForegroundOptions = {
 	scheduleReconnect: (reason: string) => void;
 	debouncedScheduleMs?: number;
 };
-
 
 export function useReconnectOnForeground({ scheduleReconnect, debouncedScheduleMs = 3000 }: UseReconnectOnForegroundOptions) {
 	const lastOnlineRef = useRef<boolean | null>(null);
@@ -77,8 +76,8 @@ export function useReconnectOnForeground({ scheduleReconnect, debouncedScheduleM
 			lastOnlineRef.current = online;
 		});
 
-		window.addEventListener('blur', onBlur);
-		window.addEventListener('focus', onFocus);
+		window.addEventListener(WINDOW_EVENTS.blur, onBlur);
+		window.addEventListener(WINDOW_EVENTS.focus, onFocus);
 		document.addEventListener('visibilitychange', onVisibilityChange);
 
 		return () => {
@@ -86,8 +85,8 @@ export function useReconnectOnForeground({ scheduleReconnect, debouncedScheduleM
 				clearTimeout(timeoutId);
 			}
 			sub.unsubscribe();
-			window.removeEventListener('blur', onBlur);
-			window.removeEventListener('focus', onFocus);
+			window.removeEventListener(WINDOW_EVENTS.blur, onBlur);
+			window.removeEventListener(WINDOW_EVENTS.focus, onFocus);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 		};
 	}, [scheduleReconnect, debouncedScheduleMs]);

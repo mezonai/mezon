@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { safeJSONParse } from 'mezon-js';
 import type { PublicKeyMaterial } from '../e2ee';
 import { MessageCrypt } from '../e2ee';
@@ -372,7 +373,7 @@ export class MezonNotificationService {
 
 				setTimeout(() => {
 					window.dispatchEvent(
-						new CustomEvent('mezon:navigate', {
+						new CustomEvent(WINDOW_EVENTS.mezonNavigate, {
 							detail: { url: path, msg: fromTopic ? enrichedMsg : null, userId: connection?.userId }
 						})
 					);

@@ -1,4 +1,5 @@
-import { getStore, handleTopicNotification, selectDirectMessageEntities, selectMessageIsLoading, useAppDispatch } from '@mezon/store';
+import { appActions, getStore, handleTopicNotification, selectDirectMessageEntities, selectMessageIsLoading, useAppDispatch } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { useCallback, useEffect } from 'react';
 import { useCustomNavigate } from '../../chat/hooks/useCustomNavigate';
 
@@ -60,6 +61,9 @@ export const useMezonNavigateEvent = () => {
 
 	const handleNavigation = useCallback(
 		async (url: string, msg?: TopicNotificationMessage) => {
+			dispatch(appActions.setIsShowSettingFooterStatus(false));
+			window.dispatchEvent(new Event(CLOSE_CLAN_SETTINGS_EVENT));
+
 			const dmUrlPattern = /^\/chat\/direct\/message\/([^/]+)\/(\d+)$/;
 			const dmMatch = url.match(dmUrlPattern);
 
@@ -106,10 +110,10 @@ export const useMezonNavigateEvent = () => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('mezon:navigate', handleMezonNavigateEvent);
+		window.addEventListener(WINDOW_EVENTS.mezonNavigate, handleMezonNavigateEvent);
 
 		return () => {
-			window.removeEventListener('mezon:navigate', handleMezonNavigateEvent);
+			window.removeEventListener(WINDOW_EVENTS.mezonNavigate, handleMezonNavigateEvent);
 		};
 	}, [handleMezonNavigateEvent]);
 

@@ -1,7 +1,8 @@
 import { useChannels } from '@mezon/core';
 import { channelsActions, selectCurrentChannelId, selectCurrentClanId, stickerSettingActions, toastActions, useAppDispatch } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT } from '@mezon/transport';
 import type { IChannel } from '@mezon/utils';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -24,6 +25,7 @@ export const useChannelPanelModals = (channel: IChannel, onClosePanel: () => voi
 
 	const currentChannelId = useSelector(selectCurrentChannelId);
 	const currentClanId = useSelector(selectCurrentClanId);
+	const [isSettingModalOpen, setIsSettingModalOpen] = useState(false);
 
 	const isThread = !!channel.parent_id && channel.parent_id !== '0';
 
@@ -114,8 +116,21 @@ export const useChannelPanelModals = (channel: IChannel, onClosePanel: () => voi
 	function handleCloseSettingModal() {
 		markModalClosed();
 		hideSettingModal();
+		setIsSettingModalOpen(false);
 		onClosePanel();
 	}
+
+	useEffect(() => {
+		if (!isSettingModalOpen) return;
+		const closeChannelSettings = () => {
+			markModalClosed();
+			hideSettingModal();
+			setIsSettingModalOpen(false);
+			onClosePanel();
+		};
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeChannelSettings);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeChannelSettings);
+	}, [hideSettingModal, isSettingModalOpen, markModalClosed, onClosePanel]);
 
 	const openSettingModal = () => {
 		if (onOpenSetting) {
@@ -124,6 +139,7 @@ export const useChannelPanelModals = (channel: IChannel, onClosePanel: () => voi
 			return;
 		}
 		markModalOpen();
+		setIsSettingModalOpen(true);
 		showSettingModal();
 	};
 

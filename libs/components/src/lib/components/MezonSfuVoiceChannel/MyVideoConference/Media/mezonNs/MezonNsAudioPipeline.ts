@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 const assetBase = () => `${process.env.NODE_ENV === 'production' ? '/chat' : ''}/assets/mezon-ns/`;
 const cdnBase = () => (['localhost', '127.0.0.1'].includes(window.location.hostname) ? '/mezon-ns-cdn/' : 'https://cdn.komu.vn/ns/');
 const ASSET_VERSION = '09704aa-asym-v2';
@@ -304,7 +305,7 @@ export class MezonNsAudioPipeline {
 			if (!(await ready) || context.state !== 'running') throw new Error('Mezon-NS audio could not become ready');
 			created.lifecycleActive = true;
 			document.addEventListener('visibilitychange', created.resumeAfterInterruption);
-			window.addEventListener('pageshow', created.resumeAfterInterruption);
+			window.addEventListener(WINDOW_EVENTS.pageShow, created.resumeAfterInterruption);
 			return created;
 		} catch (error) {
 			pendingPort?.close();
@@ -322,7 +323,7 @@ export class MezonNsAudioPipeline {
 		if (this.disposed) return;
 		this.disposed = true;
 		document.removeEventListener('visibilitychange', this.resumeAfterInterruption);
-		window.removeEventListener('pageshow', this.resumeAfterInterruption);
+		window.removeEventListener(WINDOW_EVENTS.pageShow, this.resumeAfterInterruption);
 		this.modeReady = false;
 		this.cancelPendingMode();
 		this.worklet.port.onmessage = null;

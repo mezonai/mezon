@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from './windowEvents';
 export type RealtimeServerChoice = 'auto' | 'vn1' | 'vn2' | 'us';
 export type PinnedRealtimeServer = Exclude<RealtimeServerChoice, 'auto'>;
 
@@ -59,7 +60,7 @@ export function setRealtimeServerChoice(choice: RealtimeServerChoice): void {
 
 // Another tab of the same browser shares the choice, so follow it there too.
 if (typeof window !== 'undefined') {
-	window.addEventListener('storage', (event) => {
+	window.addEventListener(WINDOW_EVENTS.storage, (event) => {
 		if (event.key !== REALTIME_SERVER_STORAGE_KEY || !isRealtimeServerOffered()) {
 			return;
 		}

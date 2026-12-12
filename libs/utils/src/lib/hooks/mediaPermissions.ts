@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useSyncExternalStore } from 'react';
 
 export type MediaDevice = 'microphone' | 'camera';
@@ -83,7 +84,7 @@ export const refreshMediaPermissions = async () => {
 const watch = () => {
 	if (watching || typeof window === 'undefined') return;
 	watching = true;
-	window.addEventListener('focus', () => void refreshMediaPermissions());
+	window.addEventListener(WINDOW_EVENTS.focus, () => void refreshMediaPermissions());
 	if (!navigator.permissions?.query) return;
 	DEVICES.forEach((device) => {
 		navigator.permissions

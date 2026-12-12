@@ -1,5 +1,5 @@
 import { MediaType, selectCurrentClanId, soundEffectActions, useAppDispatch } from '@mezon/store';
-import { handleUploadEmoticon, useMezon } from '@mezon/transport';
+import { WINDOW_EVENTS, handleUploadEmoticon, useMezon } from '@mezon/transport';
 import { InputField, MezonIcon, Modal, MzIcons16, MzIcons20, MzIcons48 } from '@mezon/ui';
 import { generateE2eId, getIdSaleItemFromSource } from '@mezon/utils';
 import { Snowflake } from '@theinternetfolks/snowflake';
@@ -254,11 +254,11 @@ function WaveformPlayer({
 			}
 		};
 		const onUp = () => {
-			window.removeEventListener('mousemove', onMove);
-			window.removeEventListener('mouseup', onUp);
+			window.removeEventListener(WINDOW_EVENTS.mouseMove, onMove);
+			window.removeEventListener(WINDOW_EVENTS.mouseUp, onUp);
 		};
-		window.addEventListener('mousemove', onMove);
-		window.addEventListener('mouseup', onUp);
+		window.addEventListener(WINDOW_EVENTS.mouseMove, onMove);
+		window.addEventListener(WINDOW_EVENTS.mouseUp, onUp);
 	};
 	const barColor = 'var(--bg-theme-sound-bar)';
 	const barUnselectColor = 'var(--bg-theme-sound-unselect)';
