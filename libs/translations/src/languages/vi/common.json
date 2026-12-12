@@ -521,6 +521,7 @@
 	"forward": "Chuyển tiếp",
 	"share": "Chia sẻ",
 	"download": "Tải xuống",
+	"jumpTo": "Nhảy tới",
 	"jumpToMessage": "Đi đến tin nhắn",
 	"groupMembers": "{{members}} trên {{total}} thành viên",
 	"quickReaction": {

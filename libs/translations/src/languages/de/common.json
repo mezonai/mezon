@@ -521,6 +521,7 @@
 	"forward": "Weiterleiten",
 	"share": "Teilen",
 	"download": "Herunterladen",
+	"jumpTo": "Springe zu",
 	"jumpToMessage": "Gehe zu Nachricht",
 	"groupMembers": "{{members}} von {{total}} Mitgliedern",
 	"quickReaction": {

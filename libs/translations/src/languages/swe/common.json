@@ -521,6 +521,7 @@
 	"forward": "Vidarebefordra",
 	"share": "Dela",
 	"download": "Ladda ner",
+	"jumpTo": "Gå till",
 	"jumpToMessage": "Gå till meddelande",
 	"groupMembers": "{{members}} av {{total}} medlemmar",
 	"quickReaction": {

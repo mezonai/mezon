@@ -521,6 +521,7 @@
 	"forward": "전달",
 	"share": "공유",
 	"download": "다운로드",
+	"jumpTo": "이동",
 	"jumpToMessage": "메시지로 점프",
 	"groupMembers": "{{total}} 중 {{members}} 명",
 	"quickReaction": {

@@ -521,6 +521,7 @@
 	"forward": "Перенаправить",
 	"share": "Поделиться",
 	"download": "Скачать",
+	"jumpTo": "Перейти к",
 	"jumpToMessage": "Перейти к сообщению",
 	"groupMembers": "{{members}} из {{total}} участников",
 	"quickReaction": {

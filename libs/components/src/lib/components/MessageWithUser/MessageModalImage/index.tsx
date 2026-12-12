@@ -3,6 +3,7 @@ import type { AttachmentEntity } from '@mezon/store';
 import {
 	attachmentActions,
 	getStore,
+	messagesActions,
 	selectAllListAttachmentByChannel,
 	selectAttachment,
 	selectAttachmentListChannelId,
@@ -95,6 +96,9 @@ const MessageModalImage = () => {
 			? selectMessageByMessageId(state, fallbackChannelId, currentAttachment.message_id)
 			: undefined;
 	});
+	const messageIdToJump = currentAttachment?.message_id || messageId;
+	const channelIdToJump = channelIdForAttachments || fallbackChannelId || sourceMessage?.channel_id;
+	const { t: tCommon } = useTranslation('common');
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);
 	const { signCdnUrl } = useCdnUrlSigner([urlImg]);
 	const signedUrlImg = signCdnUrl(urlImg ?? '');
@@ -297,6 +301,20 @@ const MessageModalImage = () => {
 		setPositionShow(SHOW_POSITION.NONE);
 		setImageURL('');
 		dispatch(attachmentActions.removeCurrentAttachment());
+	};
+
+	const handleJumpToMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
+		event.stopPropagation();
+		if (!messageIdToJump || !channelIdToJump) return;
+
+		dispatch(
+			messagesActions.jumpToMessage({
+				clanId: sourceMessage?.clan_id || currentClanId || '0',
+				messageId: messageIdToJump,
+				channelId: channelIdToJump
+			})
+		);
+		closeModal();
 	};
 
 	const handleContextMenu = useCallback(
@@ -535,6 +553,15 @@ const MessageModalImage = () => {
 							<MezonIcon icon={MzIcons20.mzChevronDown} />
 						</div>
 					</div>
+					{messageIdToJump && channelIdToJump && (
+						<button
+							type="button"
+							onClick={handleJumpToMessage}
+							className="absolute top-5 right-5 z-10 inline-flex items-center rounded-lg bg-bgTertiary px-2 py-1 text-xs text-white shadow-lg hover:bg-bgSecondary"
+						>
+							<span>{tCommon('jumpTo')}</span>
+						</button>
+					)}
 				</div>
 				{showList && (
 					<ListAttachment
