@@ -1,7 +1,8 @@
+import { mezonMarkOnDark } from '@mezon/assets';
 import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { authActions, inviteActions, selectInviteById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,7 @@ export default function InvitePage() {
 	const { t } = useTranslation('common');
 	const { inviteId: inviteIdParam } = useParams();
 	const selectInvite = useSelector(selectInviteById(inviteIdParam || ''));
+	const inviteLoadingStatus = useSelector(selectInviteLoadingById(inviteIdParam || ''));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const dispatch = useAppDispatch();
@@ -101,6 +103,29 @@ export default function InvitePage() {
 			};
 		}
 	}, [userJoined, navigate, clanId, t]);
+
+	const isInviteInvalid =
+		inviteLoadingStatus === 'error' || Boolean(selectInvite?.expiry_time_seconds && selectInvite.expiry_time_seconds * 1000 < Date.now());
+
+	if (isInviteInvalid) {
+		return (
+			<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
+				<div className="bg-theme-setting-primary border-theme-primary text-theme-primary rounded-md p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
+					<div className="flex items-center justify-center mb-4 w-12 h-12 rounded-md bg-gray-700">
+						<img src={mezonMarkOnDark} alt="Mezon" className="w-7 h-7" />
+					</div>
+					<p className="text-center text-base font-medium mb-5 text-theme-primary-active">{t('firstJoinPopup.invitationInvalid')}</p>
+					<button
+						type="button"
+						onClick={() => navigate('/mezon')}
+						className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover"
+					>
+						{t('invite.backToMezon')}
+					</button>
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
