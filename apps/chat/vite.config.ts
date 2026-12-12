@@ -6,6 +6,8 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type PluginOption } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Shared build config is outside application projects.
+import { manualChunks } from '../vite.manual-chunks';
 
 const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf-8'));
 const APP_VERSION = packageJson.version;
@@ -234,67 +236,7 @@ export default defineConfig(({ mode }) => {
 						}
 						return 'assets/[name].[hash][ext]';
 					},
-					manualChunks: (id) => {
-						const normalizedId = id.replace(/\\/g, '/');
-
-						if (normalizedId.includes('node_modules')) {
-							if (normalizedId.includes('@tiptap')) {
-								return 'vendor-tiptap';
-							}
-							if (normalizedId.includes('react-datepicker')) {
-								return 'vendor-datepicker';
-							}
-							if (normalizedId.includes('react-pdf') || normalizedId.includes('pdfjs-dist')) {
-								return 'vendor-pdf';
-							}
-							if (normalizedId.includes('react') || normalizedId.includes('react-dom') || normalizedId.includes('scheduler')) {
-								return 'vendor-react';
-							}
-							if (normalizedId.includes('react-router')) {
-								return 'vendor-router';
-							}
-							if (normalizedId.includes('@reduxjs') || normalizedId.includes('redux') || normalizedId.includes('react-redux')) {
-								return 'vendor-redux';
-							}
-							if (normalizedId.includes('mezon-js')) {
-								return 'vendor-mezon';
-							}
-							if (normalizedId.includes('mezon-protobuf')) {
-								return 'vendor-protobuf';
-							}
-						}
-
-						if (normalizedId.includes('libs/translations/src/languages/en')) {
-							return 'i18n-en';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/vi')) {
-							return 'i18n-vi';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/es')) {
-							return 'i18n-es';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/ru')) {
-							return 'i18n-ru';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/tt')) {
-							return 'i18n-tt';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/de')) {
-							return 'i18n-de';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/pt')) {
-							return 'i18n-pt';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/it')) {
-							return 'i18n-it';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/jpn')) {
-							return 'i18n-jpn';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/pl')) {
-							return 'i18n-pl';
-						}
-					}
+					manualChunks
 				}
 			},
 			sourcemap: mode === 'development',

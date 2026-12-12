@@ -4,6 +4,8 @@ import * as path from 'path';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Shared build config is outside application projects.
+import { manualChunks } from '../vite.manual-chunks';
 import { DESKTOP_RELEASE_BASE_URL } from './src/app/services/desktopRelease';
 
 function nodePolyfillsPlugin(workspaceRoot: string): Plugin {
@@ -43,7 +45,6 @@ export default defineConfig(({ mode }) => {
 			port: 4200,
 			host: '127.0.0.1',
 			open: false,
-			historyApiFallback: true,
 			proxy: {
 				'/desktop-release': {
 					target: DESKTOP_RELEASE_BASE_URL,
@@ -183,7 +184,7 @@ export default defineConfig(({ mode }) => {
 			outDir: path.resolve(__dirname, '../../dist/apps/discover'),
 			emptyOutDir: true,
 			reportCompressedSize: true,
-			rolldownOptions: {
+			rollupOptions: {
 				output: {
 					entryFileNames: '[name].[hash].js',
 					chunkFileNames: '[name].[hash].chunk.js',
@@ -193,32 +194,7 @@ export default defineConfig(({ mode }) => {
 						}
 						return 'assets/[name].[hash][ext]';
 					},
-					manualChunks: (id) => {
-						if (id.includes('node_modules')) {
-							if (id.includes('react') || id.includes('react-dom') || id.includes('scheduler')) {
-								return 'vendor-react';
-							}
-							if (id.includes('react-router')) {
-								return 'vendor-router';
-							}
-							if (id.includes('@reduxjs') || id.includes('redux') || id.includes('react-redux')) {
-								return 'vendor-redux';
-							}
-							if (id.includes('mezon-js')) {
-								return 'vendor-mezon';
-							}
-							if (id.includes('mezon-protobuf')) {
-								return 'vendor-protobuf';
-							}
-						}
-
-						if (id.includes('libs/translations/src/languages/en')) {
-							return 'i18n-en';
-						}
-						if (id.includes('libs/translations/src/languages/vi')) {
-							return 'i18n-vi';
-						}
-					}
+					manualChunks
 				}
 			},
 			sourcemap: mode === 'development',
