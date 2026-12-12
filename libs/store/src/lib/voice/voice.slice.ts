@@ -11,8 +11,7 @@ import type { ScreenShareEvent } from 'node_modules/mezon-js-protobuf/dist/rtapi
 import { selectCurrentUserId } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import { channelsActions, selectCurrentChannelId } from '../channels/channels.slice';
-import { selectCurrentClanId } from '../clans/clans.slice';
+import { channelsActions } from '../channels/channels.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClientAsync, ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import { generateMeetToken } from '../meet/meet.slice';
@@ -1347,7 +1346,7 @@ export const voiceActions = {
 
 export const getVoiceState = (rootState: { [VOICE_FEATURE_KEY]: VoiceState }): VoiceState => rootState[VOICE_FEATURE_KEY];
 
-const { selectAll, selectIds, selectById } = UsersInVoiceAdapter.getSelectors();
+const { selectAll, selectIds } = UsersInVoiceAdapter.getSelectors();
 
 export const selectStatusInVoice = createSelector(
 	[getVoiceState, (state, userId: string) => userId],
@@ -1391,19 +1390,6 @@ export const selectVoiceChannelMembersByChannelId = createSelector(
 			return selectAll(listByClan[channelId]);
 		}
 		return [];
-	}
-);
-
-export const selectUserInvoiceData = createSelector(
-	[getVoiceState, (_, userId: string) => userId, selectCurrentChannelId, selectCurrentClanId],
-	(state, userId, channelId, clanId) => {
-		if (!isRealClanId(clanId) || !channelId) return null;
-		const listByClan = state.listVoiceMemberByClan[clanId];
-
-		if (listByClan && listByClan[channelId]) {
-			return selectById(listByClan[channelId], userId);
-		}
-		return null;
 	}
 );
 
