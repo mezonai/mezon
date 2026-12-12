@@ -35,11 +35,11 @@ import ItemStatusUpdate from './ItemStatusUpdate';
 
 type StatusProfileProps = {
 	userById: ChannelMembersEntity | null;
-	isDM?: boolean;
+	currentClanId?: string | null;
 	modalRef: React.MutableRefObject<boolean>;
 	onClose: () => void;
 };
-const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfileProps) => {
+const StatusProfile = ({ userById, currentClanId, modalRef, onClose }: StatusProfileProps) => {
 	const { t, i18n } = useTranslation(['userProfile', 'message']);
 	const dispatch = useAppDispatch();
 	const { isMobile } = useAppLayout();
@@ -83,7 +83,8 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 					recipientUserId: proPlanRecipientUserId
 				})
 			);
-			if (walletActions.buyUserProPlan.fulfilled.match(result)) {
+			if (walletActions.buyUserProPlan.fulfilled.match(result) && result.payload?.ok) {
+				dispatch(accountActions.setUserProPlan(true));
 				dispatch(toastActions.addToast({ message: t('statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
 				return true;
 			}
@@ -92,16 +93,23 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 			setIsBuyingUserPro(false);
 		}
 	}, [dispatch, isBuyingUserPro, isUserPro, proPlanRecipientUserId, t, userProfile?.user?.id, userProfile?.user?.username]);
-	const handleApplyUserProCoupon = useCallback(
+	const handleApplyBenefitCoupon = useCallback(
 		async (_plan: BenefitPlanId, couponCode: string): Promise<CouponValidationResult> => {
-			const result = await dispatch(clansActions.applyCouponPro({ clanId: undefined, code: couponCode }));
-			const success = clansActions.applyCouponPro.fulfilled.match(result);
-			if (success) dispatch(accountActions.setUserProPlan(true));
-			const messageKey = success ? 'couponApplied' : getCouponFailureKey(result.payload ?? result.error);
-			return {
-				success,
-				message: t(`statusProfile.userProPlan.${messageKey}`)
-			};
+			try {
+				await dispatch(clansActions.applyCouponPro({ clanId: undefined, code: couponCode })).unwrap();
+				dispatch(accountActions.setUserProPlan(true));
+
+				return {
+					success: true,
+					message: t('statusProfile.userProPlan.couponApplied')
+				};
+			} catch (error) {
+				const failureKey = getCouponFailureKey(error);
+				return {
+					success: false,
+					message: t(`statusProfile.userProPlan.${failureKey}`)
+				};
+			}
 		},
 		[dispatch, t]
 	);
@@ -110,11 +118,12 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 			<BenefitModal
 				open
 				onClose={closeUserBenefitModal}
+				centerPlan="user"
 				availablePlans={['user']}
 				activePlans={{ user: isUserPro }}
 				couponPlans={['user']}
 				onConfirmPlan={handleBuyUserProPlan}
-				onApplyCoupon={handleApplyUserProCoupon}
+				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(_plan, action) => {
 					const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
 					return {
@@ -135,7 +144,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>
 		),
-		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
+		[handleApplyBenefitCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
 	);
 
 	const handleSendToken = () => {
@@ -148,6 +157,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 	const handleCloseHistoryModal = () => {
 		setIsShowModalHistory(false);
 	};
+	const showBenefitButton = currentClanId !== '0' && !isUserPro;
 
 	const statusIcon = (status: string): ReactNode => {
 		switch (status) {
@@ -300,27 +310,20 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				title={t('statusProfile.copyUserId')}
 				className=" px-2 py-[6px] text-theme-primary-hover bg-item-theme-hover"
 			/>
-			<ItemModal
-				className={
-					isUserPro
-						? 'text-theme-secondary'
-						: 'rounded-md text-white shadow-sm transition-[filter] duration-150 ease-out hover:brightness-[1.03]'
-				}
-				style={
-					isUserPro
-						? undefined
-						: {
-								background:
-									'linear-gradient(90deg, #7C3AED 0%, #853EE2 10%, #8F41D6 20%, #9843CB 30%, #A143C0 40%, #AB42B4 50%, #B540A8 60%, #BE3D9D 70%, #C83890 80%, #D13184 90%, #DB2777 100%)',
-								backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
-							}
-				}
-				onClick={isUserPro ? undefined : openUserBenefitModal}
-				hoverTextColor={false}
-				disabled={isUserPro}
-				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
-				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
-			/>
+			{showBenefitButton && (
+				<ItemModal
+					className="rounded-md text-white shadow-sm transition-[filter] duration-150 ease-out hover:brightness-[1.03]"
+					style={{
+						background:
+							'linear-gradient(90deg, #7C3AED 0%, #853EE2 10%, #8F41D6 20%, #9843CB 30%, #A143C0 40%, #AB42B4 50%, #B540A8 60%, #BE3D9D 70%, #C83890 80%, #D13184 90%, #DB2777 100%)',
+						backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
+					}}
+					onClick={openUserBenefitModal}
+					hoverTextColor={false}
+					children={t('statusProfile.userProPlan.enable')}
+					endIcon={<MezonIcon icon={MzIcons16.mzLock} className="text-white" />}
+				/>
+			)}
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>
 	);

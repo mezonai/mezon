@@ -112,6 +112,7 @@ const ModalUserProfile = ({
 	}, []);
 
 	const userProfile = useSelector(selectAllAccount);
+	const currentClanId = useAppSelector(selectCurrentClanId);
 
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
@@ -428,7 +429,12 @@ const ModalUserProfile = ({
 					)}
 
 					{isFooterProfile ? (
-						<StatusProfile userById={userProfile?.user as ChannelMembersEntity} isDM={isDM} modalRef={modalRef} onClose={onClose} />
+						<StatusProfile
+							userById={userProfile?.user as ChannelMembersEntity}
+							currentClanId={currentClanId}
+							modalRef={modalRef}
+							onClose={onClose}
+						/>
 					) : (
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}
