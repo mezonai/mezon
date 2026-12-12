@@ -442,10 +442,13 @@ function isOlderMessageId(a?: string, b?: string) {
 }
 
 // Sending, failed and ephemeral rows carry a client id that the server cannot page from.
+function isServerMessage(message?: MessagesEntity) {
+	return !message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral;
+}
+
 function lastServerMessageId(ids: string[], entities?: Record<string, MessagesEntity | undefined>) {
 	for (let i = ids.length - 1; i >= 0; i--) {
-		const message = entities?.[ids[i]];
-		if (!message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral) return ids[i];
+		if (isServerMessage(entities?.[ids[i]])) return ids[i];
 	}
 	return undefined;
 }
@@ -794,7 +797,9 @@ export const loadMoreMessage = createAsyncThunk(
 			}
 
 			if (direction === Direction_Mode.BEFORE_TIMESTAMP) {
-				const lastScrollMessageId = state.channelViewPortMessageIds[chlId]?.[0];
+				const lastScrollMessageId = state.channelViewPortMessageIds[chlId]?.find((id) =>
+					isServerMessage(state.channelMessages[chlId]?.entities[id])
+				);
 
 				if (topicId) {
 					return await thunkAPI.dispatch(
@@ -3266,6 +3271,16 @@ export function orderMessageByIDAscending(a: MessagesEntity, b: MessagesEntity) 
 	}
 	if (!a.isFirst && b.isFirst) {
 		return 1;
+	}
+
+	const aPending = !!(a.isSending || a.isError);
+	if (aPending !== !!(b.isSending || b.isError)) {
+		return aPending ? 1 : -1;
+	}
+
+	if (!aPending && (a.code === TypeMessage.Ephemeral || b.code === TypeMessage.Ephemeral) && a.create_time_seconds && b.create_time_seconds) {
+		const timeDiff = +a.create_time_seconds - +b.create_time_seconds;
+		if (timeDiff) return timeDiff;
 	}
 
 	const aid = BigInt(a.id);
