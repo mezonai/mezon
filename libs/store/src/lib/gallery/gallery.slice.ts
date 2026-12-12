@@ -225,10 +225,13 @@ export const gallerySlice = createSlice({
 			}
 		},
 
-		clearGalleryChannel: (state, action: PayloadAction<{ channelId: string }>) => {
-			const { channelId } = action.payload;
-			delete state.galleryByChannel[channelId];
+		clearGalleryChannel: (state, action: PayloadAction<{ channelIds: string[] }>) => {
+			for (const channelId of action.payload.channelIds) {
+				delete state.galleryByChannel[channelId];
+			}
 		},
+
+		removeAll: () => initialGalleryState,
 
 		clearGalleryAttachments: (state, action: PayloadAction<{ channelId: string }>) => {
 			const { channelId } = action.payload;

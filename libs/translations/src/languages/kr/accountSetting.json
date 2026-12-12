@@ -136,7 +136,8 @@
 			"nextButton": "다음",
 			"failed": "이메일 업데이트 실패",
 			"invalidEmail": "유효하지 않은 이메일",
-			"emailAlreadyLinked": "이 이메일을 이미 사용 중입니다"
+			"emailAlreadyLinked": "이 이메일을 이미 사용 중입니다",
+			"alreadyLinkedToAnother": "이 이메일이 다른 계정에 연결되었습니다"
 		},
 		"verifyEmail": {
 			"description": "보낸 6 자리 코드를 입력하세요",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QR 코드 이미지가 복사되었습니다",
 		"profileLinkCopied": "프로필 링크가 복사되었습니다",
 		"qrDownloaded": "QR 코드 이미지가 다운로드되었습니다"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "이메일을 추가하세요",
+			"message": "클릭하여 계정에 이메일을 추가하세요"
+		},
+		"phone": {
+			"title": "전화번호를 추가하세요",
+			"message": "클릭하여 계정에 전화번호를 추가하세요"
+		}
+	},
+	"captcha": {
+		"rateLimited": "인증 시도 횟수가 너무 많습니다. 나중에 다시 시도하세요.",
+		"failed": "인증에 실패했습니다. 다시 시도하세요."
 	}
 }

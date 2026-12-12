@@ -16,6 +16,7 @@ export type propProfilesform = {
 	currentDisplayName?: string;
 	isLoading?: boolean;
 	draftFrame?: number;
+	draftShowProBadge?: boolean;
 };
 const SettingUserClanProfileCard = (props: propProfilesform) => {
 	const { userProfile } = useAuth();
@@ -69,7 +70,11 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 							>
 								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
 							</p>
-							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+							{props.draftShowProBadge !== undefined ? (
+								<ProNameBadge isPro={isPro && props.draftShowProBadge} className="ml-1" />
+							) : (
+								<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+							)}
 						</div>
 						<p className="font-medium tracking-wide text-sm">{userProfile?.user?.username}</p>
 					</div>

@@ -3,6 +3,7 @@ import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@
 import { EBacktickType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
+import OgpEmbed from './OgpEmbed';
 import './lite-embeds';
 
 type JsonNode = string | { type: string; props: Record<string, unknown>; children: JsonNode[] | null } | null;
@@ -331,6 +332,27 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(anchors[0].props.children).toBe('docs');
 		expect(replyRenderer.root.findAllByType('div').length).toBeLessThanOrEqual(2);
 		replyRenderer.unmount();
+
+		const ogpUrl = 'https://github.com/mezonai/mezon/pull/1';
+		const ogpText = `check ${ogpUrl}`;
+		const ogpContent = {
+			t: ogpText,
+			mk: [
+				{ type: EBacktickType.LINK, s: 6, e: ogpText.length },
+				{ type: EBacktickType.OGP_PREVIEW, s: ogpText.length, e: ogpText.length + 1, url: ogpUrl, title: 'PR' }
+			]
+		};
+		const ogpReplyRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={false} isJumMessageEnabled={true} isEditted={false} messageId="m5o" isReply={true} />
+		);
+		expect(collectText(ogpReplyRenderer.toJSON())).toBe(ogpText);
+		expect(ogpReplyRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(0);
+		ogpReplyRenderer.unmount();
+		const ogpMessageRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m5o" />
+		);
+		expect(ogpMessageRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(1);
+		ogpMessageRenderer.unmount();
 
 		const chanUrl = 'https://mezon.ai/chat/clans/1111111111111111111/channels/2222222222222222222';
 		const chanText = `go [general](${chanUrl})`;

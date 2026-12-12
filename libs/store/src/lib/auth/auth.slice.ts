@@ -8,11 +8,14 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { t } from 'i18next';
 import type { ApiLinkAccountConfirmRequest, ApiSession } from 'mezon-js';
 import { toast } from 'react-toastify';
+import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
 import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { fcmActions } from '../fcm/fcm.slice';
+import { galleryActions } from '../gallery/gallery.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
+import { messagesActions } from '../messages/messages.slice';
 import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
@@ -292,6 +295,9 @@ export const logOut = createAsyncThunk(
 		publishSessionUpdate(null, 'logout');
 		thunkAPI.dispatch(walletActions.setLogout());
 		thunkAPI.dispatch(listChannelsByUserActions.removeAll());
+		thunkAPI.dispatch(messagesActions.removeAll());
+		thunkAPI.dispatch(galleryActions.removeAll());
+		badgeService.onReconnect();
 		thunkAPI.dispatch(cdnSignatureActions.removeAll());
 		thunkAPI.dispatch(voiceActions.resetVoiceControl());
 		thunkAPI.dispatch(videoStreamActions.resetPlayback());

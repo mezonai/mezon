@@ -2,6 +2,7 @@ export default {
 	displayName: 'utils',
 	rootDir: '../..',
 	roots: ['<rootDir>/libs/utils/src'],
+	coverageDirectory: '<rootDir>/coverage/libs/utils',
 	testEnvironment: 'node',
 	transform: {
 		'^.+\\.[tj]sx?$': [

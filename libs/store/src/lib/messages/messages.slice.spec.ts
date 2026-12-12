@@ -1,6 +1,8 @@
+import type * as FileUtils from '@mezon/utils';
 import {
 	Direction_Mode,
 	TypeMessage,
+	createLocalPreviewUrl,
 	deletePendingUpload,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
@@ -10,6 +12,7 @@ import {
 	getStoredIngestKeys,
 	getWebUploadedAttachments,
 	holdPendingUploadLock,
+	revokePreSendAttachmentUrls,
 	savePendingUpload,
 	scanImageQr,
 	updatePendingUpload,
@@ -39,6 +42,7 @@ import {
 	selectMessageIsLoadingByChannelId,
 	sendMessage
 } from './messages.slice';
+import type * as AttachmentDraft from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -48,6 +52,8 @@ jest.mock('@mezon/utils', () => ({
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
+	MAX_FILE_ATTACHMENTS: 50,
+	AttachmentTypeUpload: {},
 	EBacktickType: {},
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
@@ -77,6 +83,7 @@ jest.mock('@mezon/utils', () => ({
 	isTikTokLink: jest.fn()
 }));
 jest.mock('mezon-js', () => ({
+	NotificationType: {},
 	safeJSONParse: JSON.parse,
 	ChannelType: { CHANNEL_TYPE_CHANNEL: 1, CHANNEL_TYPE_GROUP: 2, CHANNEL_TYPE_DM: 3, CHANNEL_TYPE_THREAD: 7 },
 	ChannelStreamMode: { STREAM_MODE_CHANNEL: 2, STREAM_MODE_GROUP: 3, STREAM_MODE_DM: 4, STREAM_MODE_THREAD: 6 }
@@ -155,8 +162,14 @@ function setup() {
 	return { store, client, mezon };
 }
 
+const releasedAttachmentUrls: { attachment: { local_source?: string }; keep?: ReadonlySet<string> }[] = [];
+
 beforeEach(() => {
 	jest.clearAllMocks();
+	releasedAttachmentUrls.length = 0;
+	jest.mocked(revokePreSendAttachmentUrls).mockImplementation((attachment, keep) => {
+		releasedAttachmentUrls.push({ attachment: { ...attachment }, keep: keep && new Set(keep) });
+	});
 	jest.mocked(shouldForceApiCall).mockReturnValue(true);
 	jest.mocked(selectLastSentMessageId).mockReturnValue(undefined);
 	jest.mocked(generatePathAttachments).mockResolvedValue([prepared]);
@@ -1865,5 +1878,148 @@ describe('paging back down to messages that arrived while reading history', () =
 	it('marks the newest server row as seen instead of a failed send', () => {
 		const { store } = windowWithFailedSend(msg(950).id);
 		expect(selectLastMessageViewportByChannelId(store.getState() as any, 'channel')?.id).toBe(msg(950).id);
+	});
+});
+
+describe('attachment cleanup while viewing older messages', () => {
+	it.each([false, true])('releases unused URLs after sending finishes (failure: %s)', async (fail) => {
+		const { store, client } = setup();
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'channel', status: true }));
+		const pending = deferred<string[]>();
+		jest.mocked(getWebUploadedAttachments).mockReturnValue(pending.promise);
+		const request = store.dispatch(sendMessage(payload));
+		for (let i = 0; i < 100 && !jest.mocked(getWebUploadedAttachments).mock.calls.length; i++) await Promise.resolve();
+		expect(getWebUploadedAttachments).toHaveBeenCalledTimes(1);
+		expect(revokePreSendAttachmentUrls).not.toHaveBeenCalled();
+		if (fail) pending.reject(new Error('upload failed'));
+		else pending.resolve(['photo']);
+		await request;
+		expect(client.writeChatMessage).toHaveBeenCalled();
+		expect(revokePreSendAttachmentUrls).toHaveBeenCalledWith(
+			expect.objectContaining({ url: 'blob:original', local_source: 'blob:independent-preview' })
+		);
+	});
+
+	it('releases unused URLs when preparing the send fails before there is a message row', async () => {
+		const { store } = setup();
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'channel', status: true }));
+		jest.mocked(generatePathAttachments).mockRejectedValue(new Error('presign failed'));
+		await store.dispatch(sendMessage(payload));
+		expect(revokePreSendAttachmentUrls).toHaveBeenCalledWith(
+			expect.objectContaining({ url: 'blob:original', local_source: 'blob:independent-preview' })
+		);
+	});
+
+	it('keeps a visible message preview alive after the upload completes', async () => {
+		const { store } = setup();
+		await store.dispatch(sendMessage(payload)).unwrap();
+		expect(releasedAttachmentUrls.length).toBeGreaterThan(0);
+		for (const { attachment, keep } of releasedAttachmentUrls) {
+			if ((attachment as { local_source?: string }).local_source === 'blob:independent-preview')
+				expect(keep?.has('blob:independent-preview')).toBe(true);
+		}
+	});
+});
+
+describe('sending with real blob URLs', () => {
+	const fileUtils = jest.requireActual<typeof FileUtils>('../../../../utils/src/lib/utils/file');
+	const draft = jest.requireActual<typeof AttachmentDraft>('./references.slice');
+	let urls: string[];
+	let createUrl: jest.SpyInstance;
+
+	beforeEach(() => {
+		urls = [];
+		const create = URL.createObjectURL.bind(URL);
+		createUrl = jest.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+			const url = create(blob);
+			urls.push(url);
+			return url;
+		});
+		jest.mocked(createLocalPreviewUrl).mockImplementation(fileUtils.createLocalPreviewUrl);
+		jest.mocked(revokePreSendAttachmentUrls).mockImplementation(fileUtils.revokePreSendAttachmentUrls);
+		jest.mocked(generatePathAttachments).mockImplementation(async (_client, _session, files) =>
+			files.map((file) => ({ ...file, url: prepared.url, uploadPath: prepared.uploadPath, uploadName: prepared.uploadName }))
+		);
+	});
+
+	afterEach(() => {
+		for (const url of urls) {
+			fileUtils.forgetLocalPreview(url);
+			URL.revokeObjectURL(url);
+		}
+		createUrl.mockRestore();
+		jest.mocked(createLocalPreviewUrl).mockImplementation(() => 'blob:independent-preview');
+	});
+
+	function localAttachment() {
+		const file = new File(['image bytes'], 'photo.png', { type: 'image/png' });
+		return { ...attachment, url: URL.createObjectURL(file), _sourceFile: file };
+	}
+
+	async function readable(url: string) {
+		return (await fetch(url)).text();
+	}
+
+	it.each(['success', 'presign-failure', 'upload-failure'])('releases every blob from an offscreen send on %s', async (outcome) => {
+		const { store } = setup();
+		const local = localAttachment();
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'channel', status: true }));
+		if (outcome === 'presign-failure') jest.mocked(generatePathAttachments).mockRejectedValueOnce(new Error('presign failed'));
+		if (outcome === 'upload-failure') jest.mocked(getWebUploadedAttachments).mockRejectedValueOnce(new Error('upload failed'));
+		await store.dispatch(sendMessage({ ...payload, attachments: [local] }));
+		expect(urls.length).toBe(2);
+		for (const url of urls) await expect(readable(url)).rejects.toThrow();
+	});
+
+	it('keeps uploads readable after clearing the composer, and keeps the row preview after completion', async () => {
+		const { store } = setup();
+		const local = localAttachment();
+		const prepare = deferred<any[]>();
+		jest.mocked(generatePathAttachments).mockReturnValueOnce(prepare.promise);
+		let draftState = draft.referencesReducer(
+			undefined,
+			draft.referencesActions.setAtachmentAfterUpload({ channelId: 'channel', files: [local] })
+		);
+		const sending = store.dispatch(sendMessage({ ...payload, attachments: [local] }));
+		draftState = draft.referencesReducer(draftState, draft.referencesActions.clearAttachmentDraftAfterSend('channel'));
+		expect(draftState.attachmentAfterUpload.channel).toBeUndefined();
+		await expect(readable(local.url)).resolves.toBe('image bytes');
+		prepare.resolve([{ ...local, url: prepared.url, uploadPath: prepared.uploadPath, uploadName: prepared.uploadName }]);
+		await sending.unwrap();
+		await expect(readable(local.url)).rejects.toThrow();
+		const preview = store.getState().messages.channelMessages.channel.entities['900'].attachments?.[0].local_source;
+		await expect(readable(preview as string)).resolves.toBe('image bytes');
+	});
+
+	it('can retry after a failed presign without losing the original File or leaking the previous preview', async () => {
+		const { store } = setup();
+		const local = localAttachment();
+		jest.mocked(generatePathAttachments).mockRejectedValueOnce(new Error('presign failed'));
+		await store.dispatch(sendMessage({ ...payload, attachments: [local] }));
+		const [id] = store.getState().messages.channelMessages.channel.ids;
+		const failed = store.getState().messages.channelMessages.channel.entities[id];
+		await expect(readable(failed.attachments?.[0].local_source as string)).resolves.toBe('image bytes');
+		await expect(readable(local.url)).resolves.toBe('image bytes');
+		await store.dispatch(resendMessage({ channelId: 'channel', messageId: id as string })).unwrap();
+		await expect(readable(failed.attachments?.[0].local_source as string)).rejects.toThrow();
+		await expect(readable(local.url)).rejects.toThrow();
+		const sent = store.getState().messages.channelMessages.channel.entities['900'];
+		await expect(readable(sent.attachments?.[0].local_source as string)).resolves.toBe('image bytes');
+		expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments[0]).toHaveProperty('_sourceFile', local._sourceFile);
+	});
+
+	it.each(['escape', 'empty-list'])('revokes actual draft URLs via %s without touching a different draft', async (action) => {
+		const local = localAttachment();
+		const keep = localAttachment();
+		let state = draft.referencesReducer(undefined, draft.referencesActions.setAtachmentAfterUpload({ channelId: 'channel', files: [local] }));
+		state = draft.referencesReducer(state, draft.referencesActions.setAtachmentAfterUpload({ channelId: 'other', files: [keep] }));
+		draft.referencesReducer(
+			state,
+			action === 'escape'
+				? draft.referencesActions.clearAttachmentDraft('channel')
+				: draft.referencesActions.setAtachmentAfterUpload({ channelId: 'channel', files: [] })
+		);
+		await expect(readable(local.url)).rejects.toThrow();
+		await expect(readable(keep.url)).resolves.toBe('image bytes');
 	});
 });

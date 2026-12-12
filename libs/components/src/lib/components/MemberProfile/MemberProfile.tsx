@@ -1,6 +1,13 @@
 import { useColorsRoleById } from '@mezon/core';
 import type { ChannelMembersEntity } from '@mezon/store';
-import { selectCurrentChannelId, selectCurrentDmChannelId, selectUserDecorationFrame, selectUserDecorationPro, useAppSelector } from '@mezon/store';
+import {
+	selectCurrentChannelId,
+	selectCurrentDmChannelId,
+	selectUserDecorationFrame,
+	selectUserDecorationPro,
+	selectUserDecorationShowProBadge,
+	useAppSelector
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
 import { EUserStatus, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
@@ -116,6 +123,7 @@ export const BaseMemberProfile = ({
 
 export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; userId: string; isOwner: boolean; isPro: boolean }) {
 	const userRolesClan = useColorsRoleById(userId || '');
+	const showProBadge = useAppSelector((state) => (isPro && userId ? selectUserDecorationShowProBadge(state, userId) === true : false));
 
 	return (
 		<div className="flex items-center text-start gap-1 min-w-0">
@@ -126,10 +134,10 @@ export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; u
 			>
 				{name}
 			</span>
-			<ProNameBadge isPro={isPro} />
+			<ProNameBadge isPro={showProBadge} />
 
 			{isOwner && (
-				<button className="w-[14px] text-center h-[14px] pt-[4px]" data-e2e={generateE2eId('icon.owner')}>
+				<button className="flex items-center justify-center w-4 h-4" data-e2e={generateE2eId('icon.owner')}>
 					<MezonIcon icon={MzIcons16.mzOwner} className="text-[#F0B132]" />
 				</button>
 			)}

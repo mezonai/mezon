@@ -31,12 +31,14 @@ const MicTestComponent = ({
 				<div className="text-lg font-bold text-theme-primary-active tracking-wide mb-2">{t('setting:voice.micTest.title')}</div>
 				<p className="text-xs text-theme-primary-hover mb-3">{t('setting:voice.micTest.description')}</p>
 
-				{permissionState === 'denied' && <div className="text-xs text-red-500 mb-3">{t('setting:voice.errors.permissionDenied')}</div>}
-				{testError && <div className="text-xs text-red-500 mb-3">{testError}</div>}
+				{permissionState === 'denied' && (
+					<div className="text-xs text-danger-readable mb-3">{t('setting:voice.errors.permissionDenied')}</div>
+				)}
+				{testError && <div className="text-xs text-danger-readable mb-3">{testError}</div>}
 
 				<div className="flex items-center gap-3">
 					<button
-						className="btn-primary btn-primary-hover inline-flex items-center justify-center min-h-[40px] min-w-[7.5rem] max-w-[11rem] px-3 py-2 rounded-lg cursor-pointer text-center whitespace-normal break-words leading-tight disabled:opacity-50"
+						className="btn-primary btn-primary-hover disabled-control inline-flex items-center justify-center min-h-[40px] min-w-[7.5rem] max-w-[11rem] px-3 py-2 rounded-lg cursor-pointer text-center whitespace-normal break-words leading-tight"
 						onClick={() => (isTesting ? onStopTest() : void onStartTest())}
 						disabled={permissionState === 'denied'}
 					>
