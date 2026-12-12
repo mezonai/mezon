@@ -1392,6 +1392,9 @@ export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', 
 		};
 		const state = thunkAPI.getState() as RootState;
 		const existingMessage = selectMessageByMessageId(state, channelId, messageId);
+		if (existingMessage?.code === TypeMessage.SendToken) {
+			throw new Error('Transaction messages cannot be edited');
+		}
 		const isAttachmentFieldUpdate = attachments !== undefined;
 		const hasExistingAttachments = (existingMessage?.attachments?.length ?? 0) > 0 || createTimeSeconds !== undefined;
 		const messageCreateTimeSeconds = getMessageCreateTimeSeconds(existingMessage ?? {}) ?? createTimeSeconds;
