@@ -1,0 +1,194 @@
+/** @jest-environment jsdom */
+import { render } from '@testing-library/react';
+import { ChannelType, WebrtcSignalingType } from 'mezon-js';
+import { StrictMode } from 'react';
+import { ChatContextProvider } from './ChatContext';
+
+const mockDispatch = jest.fn();
+const mockNavigate = jest.fn();
+const mockNotify = jest.fn();
+const mockSessionRef = { current: { token: 'session' } };
+const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
+let mockUserId: string;
+
+jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
+jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
+jest.mock('../hooks/useWebRTCCall', () => ({ readSignalSessionId: jest.fn(), isKnownPeerSession: jest.fn(), rememberPeerSession: jest.fn() }));
+jest.mock('../utils/showBrowserNotification', () => ({ showBrowserNotification: (...args: unknown[]) => mockNotify(...args) }));
+jest.mock('react-i18next', () => {
+	const t = (key: string) => key;
+	return { useTranslation: () => ({ t }) };
+});
+jest.mock('@mezon/logger', () => ({}));
+jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }));
+jest.mock('@mezon/utils', () => ({
+	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
+	useLastCallback: jest.requireActual('../../../../../utils/src/lib/hooks/useLastCallback').default,
+	AMOUNT_TOKEN: { TEN_TOKENS: 10 },
+	TOKEN_TO_AMOUNT: { ONE_THOUNSAND: 1000 },
+	EMuteState: { UN_MUTE: 0 },
+	ChannelStatusEnum: { isPrivate: 1 }
+}));
+jest.mock('@mezon/store', () => {
+	const store = { getState: () => ({}) };
+	const actions = (group: string, ...names: string[]) =>
+		Object.fromEntries(names.map((name) => [name, (payload: unknown) => ({ type: `${group}/${name}`, payload })]));
+	return {
+		useAppDispatch: () => mockDispatch,
+		getStore: () => store,
+		getStoreAsync: async () => store,
+		socketState: { status: 'connected', subscribe: () => () => undefined },
+		selectCurrentClanId: () => '10',
+		selectCurrentChannelId: () => 'thread',
+		selectCurrentChannel: () => ({ parent_id: 'parent' }),
+		selectChannelById: () => ({ channel_private: 0 }),
+		selectChannelsByClanId: () => [],
+		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
+		selectDmMetaEntities: () => ({}),
+		selectChannelMetaEntities: () => ({}),
+		selectDMVoiceEntities: () => ({}),
+		selectIsInCall: () => true,
+		selectUserCallId: () => 'ongoing-call-peer',
+		selectEstablishedCall: () => undefined,
+		selectVoiceInfo: () => undefined,
+		selectLiveChannelId: () => undefined,
+		selectDmGroupCurrentId: () => undefined,
+		selectIsLiveActive: () => false,
+		selectCurrentStreamInfo: () => undefined,
+		buildPeerClanProfileUpdate: (event: unknown) => event,
+		friendsActions: actions('friends', 'upsertFriendRequest'),
+		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
+		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId'),
+		clansSlice: { actions: actions('clans', 'removeByClanID') },
+		channelsSlice: { actions: actions('channels', 'removeByChannelID') },
+		directSlice: { actions: actions('direct', 'removeByDirectID') },
+		channelMembers: { actions: actions('members', 'remove') },
+		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId'),
+		directMetaActions: actions('directMeta', 'remove'),
+		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
+		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'markAccessChanged'),
+		voiceActions: actions('voice', 'removeFromClanInvoice'),
+		channelMembersActions: actions('members', 'removeUserByUserIdAndClan'),
+		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans'),
+		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
+		inviteActions: actions('invite', 'removeByClanId'),
+		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
+		emojiSuggestionActions: actions('emoji', 'invalidateCache'),
+		topicsActions: actions('topics', 'removeClanTopics'),
+		defaultNotificationCategoryActions: actions('category', 'unmuteCate'),
+		notificationSettingActions: actions('notifications', 'updateNotiState')
+	};
+});
+
+const dispatched = (type: string) =>
+	mockDispatch.mock.calls
+		.map(([action]) => action)
+		.filter((action) => action.type === type)
+		.map((action) => action.payload);
+
+beforeEach(() => {
+	jest.clearAllMocks();
+	mockUserId = 'first-user';
+	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
+	mockNotify.mockResolvedValue(true);
+});
+
+it('handles events for the current account after switching users and reconnecting', async () => {
+	const { rerender } = render(<ChatContextProvider>{null}</ChatContextProvider>);
+	mockUserId = 'second-user';
+	rerender(<ChatContextProvider>{null}</ChatContextProvider>);
+	const socket = mockClientRef.current;
+	socket.onreconnect(new Event('open'));
+
+	socket.onaddfriend({ user_id: 'friend' });
+	expect(dispatched('friends/upsertFriendRequest')).toEqual([{ user: { user_id: 'friend' }, myId: 'second-user' }]);
+
+	const dm = { channel_id: 'dm', channel_type: ChannelType.CHANNEL_TYPE_DM };
+	await socket.onchannelcreated({ ...dm, creator_id: 'second-user' });
+	await socket.onchannelcreated({ ...dm, channel_id: 'other-dm', creator_id: 'first-user' });
+	expect(dispatched('direct/followReopenedDirectMessage')).toEqual([{ channelId: 'other-dm' }]);
+
+	await socket.oncoffeegiven({ receiver_id: 'first-user', sender_id: 'sender' });
+	expect(mockNotify).not.toHaveBeenCalled();
+	await socket.oncoffeegiven({ receiver_id: 'second-user', sender_id: 'sender' });
+	expect(mockNotify).toHaveBeenCalledTimes(1);
+
+	await socket.onwebrtcsignalingfwd({ caller_id: 'caller', channel_id: 'dm', data_type: WebrtcSignalingType.WEBRTC_SDP_OFFER });
+	expect(socket.forwardWebrtcSignaling).toHaveBeenCalledWith(
+		mockSessionRef.current,
+		'caller',
+		WebrtcSignalingType.WEBRTC_SDP_JOINED_OTHER_CALL,
+		'',
+		'dm',
+		'second-user'
+	);
+});
+
+it('restores every callback it owns after reconnect and unmount', () => {
+	const socket = mockClientRef.current;
+	const previous = { ...socket };
+	const { unmount } = render(
+		<StrictMode>
+			<ChatContextProvider>{null}</ChatContextProvider>
+		</StrictMode>
+	);
+	const registered = Object.keys(socket).filter((name) => socket[name] !== previous[name]);
+	expect(registered).toEqual(expect.arrayContaining(['onconnect', 'onreconnect', 'ondisconnect', 'onchannelcreated', 'onsfubreakoutroomevent']));
+	socket.onreconnect(new Event('open'));
+	const replacement = jest.fn();
+	socket.onpinmessage = replacement;
+	unmount();
+	for (const name of registered) {
+		expect(socket[name]).toBe(name === 'onpinmessage' ? replacement : previous[name]);
+	}
+	expect(socket.onjoinchannelappevent).toBe(previous.onjoinchannelappevent);
+});
+
+it('removes a deleted clan even when viewing another clan and navigates only for the active clan deleted by a peer', () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const { onclandeleted } = mockClientRef.current;
+	onclandeleted({ clan_id: '20', deletor: 'peer' });
+	onclandeleted({ clan_id: '10', deletor: mockUserId });
+	expect(mockNavigate).not.toHaveBeenCalled();
+	onclandeleted({ clan_id: '10', deletor: 'peer' });
+	expect(dispatched('clans/removeByClanID')).toEqual(['20', '10', '10']);
+	expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/friends');
+});
+
+it('updates the DM group once for a peer profile with a channel', () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const { onuserprofileupdate } = mockClientRef.current;
+	onuserprofileupdate({ user_id: 'peer', channel_id: 'group' });
+	onuserprofileupdate({ user_id: 'peer' });
+	expect(dispatched('direct/updateMemberDMGroup')).toEqual([expect.objectContaining({ dmId: 'group', user_id: 'peer' })]);
+	expect(dispatched('users/updateUserProfileAcrossClans')).toHaveLength(2);
+});
+
+it.each([
+	['channel', 'category'],
+	['channel', '0'],
+	['0', 'category']
+])('unmutes channel %s and category %s once per valid ID', async (channel, category) => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	await mockClientRef.current.onunmuteevent({ clan_id: '10', channel_id: channel, category_id: category });
+	expect(dispatched('notifications/updateNotiState')).toEqual(channel === '0' ? [] : [{ active: 0, channelId: channel }]);
+	expect(dispatched('category/unmuteCate')).toEqual(category === '0' ? [] : [{ clanId: '10', categoryId: category }]);
+});
+
+it('removes the active thread by channel ID and removes clan channels only for the current user', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const { onuserchannelremoved, onuserclanremoved } = mockClientRef.current;
+	await onuserchannelremoved({
+		clan_id: '10',
+		channel_id: 'thread',
+		channel_type: ChannelType.CHANNEL_TYPE_THREAD,
+		user_ids: [mockUserId],
+		badge_counts: [0]
+	});
+	expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/10/channels/parent', true);
+	await onuserclanremoved({ clan_id: '20', user_ids: ['peer'] });
+	expect(dispatched('list/removeByClanId')).toEqual([]);
+	await onuserclanremoved({ clan_id: '20', user_ids: [mockUserId] });
+	expect(dispatched('list/remove')).toEqual(['thread']);
+	expect(dispatched('list/removeByClanId')).toEqual([{ clanId: '20' }]);
+});
