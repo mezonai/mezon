@@ -1395,7 +1395,12 @@ export const selectVoiceChannelMembersByChannelId = createSelector(
 );
 
 export const selectUserInvoiceData = createSelector(
-	[getVoiceState, (_, userId: string) => userId, selectCurrentChannelId, selectCurrentClanId],
+	[
+		getVoiceState,
+		(_: RootState, userId: string) => userId,
+		(state: RootState) => selectCurrentChannelId(state),
+		(state: RootState) => selectCurrentClanId(state)
+	],
 	(state, userId, channelId, clanId) => {
 		if (!isRealClanId(clanId) || !channelId) return null;
 		const listByClan = state.listVoiceMemberByClan[clanId];
