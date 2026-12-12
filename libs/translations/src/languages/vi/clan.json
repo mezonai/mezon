@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Đã ghim",
+		"pinnedHint": "Kéo thả để sắp xếp. Nhấn chuột phải để bỏ ghim."
+	},
 	"title": "Tùy chỉnh clan của bạn",
 	"subTitle": "Tạo cho clan mới của bạn một phong cách riêng với tên và biểu tượng. Bạn luôn có thể thay đổi nó sau này.",
 	"clanName": "Tên clan",

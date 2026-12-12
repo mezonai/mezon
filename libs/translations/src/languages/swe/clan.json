@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Fästa",
+		"pinnedHint": "Dra för att ändra ordningen. Högerklicka för att lossa."
+	},
 	"title": "Anpassa din clan",
 	"subTitle": "Ge din nya clan ett unikt utseende med ett namn och ikon. Du kan alltid ändra detta senare.",
 	"clanName": "Clan namn",
