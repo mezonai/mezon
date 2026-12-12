@@ -10,6 +10,8 @@ import type {
 	PreSendMediaAttachment
 } from '@mezon/utils';
 import {
+	CREATING_THREAD,
+	CREATING_TOPIC,
 	Direction_Mode,
 	EBacktickType,
 	EMessageCode,
@@ -19,6 +21,7 @@ import {
 	PRESIGN_PENDING_MAX_AGE_SEC,
 	PublicKeyMaterial,
 	TypeMessage,
+	checkInviteLinkValid,
 	createLocalPreviewUrl,
 	deletePendingUpload,
 	generatePathAttachments,
@@ -75,14 +78,17 @@ import { selectDirectById, selectDirectMessageEntities } from '../direct/direct.
 import { checkE2EE, e2eeActions, selectE2eeByUserIds, selectE2eeMessageEntities } from '../e2ee/e2ee.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, getMezonCtx, isMezonClientSocketOpen, withRetry } from '../helpers';
+import { getLinkInvite } from '../invite/invite.slice';
 import { overriddenPoliciesActions } from '../policies/overriddenPolicies.slice';
 import type { ReactionEntity } from '../reactionMessage/reactionMessage.slice';
 import type { AppDispatch, RootState } from '../store';
 import { toastActions } from '../toasts/toasts.slice';
-import { referencesActions, selectOgpData } from './references.slice';
+import type { OgpEntity } from './references.slice';
+import { referencesActions, selectOgpData, selectOgpPreview } from './references.slice';
 
 type ChannelMessageWithClientMeta = ChannelMessage & { client_send_time?: number; temp_id?: string };
 const sendTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingLateOgpMessageKeys = new Set<string>();
 // Scope acknowledgement waits to a store and conversation. Uploads are excluded:
 // only an active send can produce an echo that races its optimistic replacement.
 const pendingMessageAcks = new WeakMap<() => unknown, Map<string, Set<Promise<void>>>>();
@@ -107,6 +113,102 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 	};
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
+
+type LateOgpTarget = {
+	url: string;
+	index: number;
+	channelId: string;
+};
+
+const lateOgpMessageKey = (channelId: string, topicId: string | undefined, messageId: string): string =>
+	`${channelId}:${topicId || '0'}:${messageId}`;
+
+const hasLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
+	const text = content.t ?? '';
+	const index = text.indexOf(url);
+	if (index < 0) return false;
+	return Boolean(
+		content.mk?.some(
+			(item) =>
+				item.type === EBacktickType.LINK && typeof item.s === 'number' && typeof item.e === 'number' && item.s <= index && index < item.e
+		)
+	);
+};
+
+const fetchClanBannerForLateOgp = async (clanId: string): Promise<string> => {
+	const host = process.env.NX_CHAT_APP_API_GW_HOST;
+	const port = process.env.NX_CHAT_APP_API_GW_PORT;
+	const candidates = [`https://${host}/clans/${clanId}`, `https://${host}:${port}/clans/${clanId}`];
+
+	for (const endpoint of candidates) {
+		try {
+			const response = await fetch(endpoint, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
+			if (!response.ok) continue;
+			const body = await response.json();
+			const banner = body?.banner || body?.clan_banner || body?.data?.banner || body?.data?.clan_banner || '';
+			if (typeof banner === 'string' && banner) return banner;
+		} catch {
+			// Try the other configured API gateway URL.
+		}
+	}
+
+	return '';
+};
+
+const fetchLateOgpPreview = async (target: LateOgpTarget, dispatch: AppDispatch): Promise<OgpEntity | null> => {
+	if (checkInviteLinkValid(target.url)) {
+		try {
+			const invite = await dispatch(getLinkInvite({ inviteId: target.url.slice(-19) })).unwrap();
+			const inviteMetadata = invite as typeof invite & {
+				banner?: string;
+				clan_banner?: string;
+				is_community?: boolean;
+			};
+			let banner = inviteMetadata.banner || inviteMetadata.clan_banner || '';
+			if (!banner && inviteMetadata.clan_id) banner = await fetchClanBannerForLateOgp(inviteMetadata.clan_id);
+			return {
+				url: target.url,
+				index: target.index,
+				channel_id: target.channelId,
+				image: inviteMetadata.clan_logo || '',
+				title: inviteMetadata.clan_name || t('linkMessageInvite:unknownClan'),
+				description: t('linkMessageInvite:memberCount', { count: Number(inviteMetadata.member_count || 0) }),
+				type: 'invite',
+				clan_id: inviteMetadata.clan_id,
+				member_count: inviteMetadata.member_count,
+				banner,
+				is_community: Boolean(inviteMetadata.is_community)
+			};
+		} catch {
+			return null;
+		}
+	}
+
+	try {
+		const response = await fetch(`${process.env.NX_OGP_URL}`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ url: target.url })
+		});
+		if (!response.ok) return null;
+		const data = (await response.json()) as Partial<OgpEntity>;
+		return {
+			url: target.url,
+			index: target.index,
+			channel_id: target.channelId,
+			image: typeof data.image === 'string' ? data.image : '',
+			title: typeof data.title === 'string' ? data.title : '',
+			description: typeof data.description === 'string' ? data.description : '',
+			type: data.type,
+			clan_id: data.clan_id,
+			member_count: data.member_count,
+			banner: data.banner,
+			is_community: data.is_community
+		};
+	} catch {
+		return null;
+	}
+};
 
 export const MESSAGES_FEATURE_KEY = 'messages';
 
@@ -151,6 +253,14 @@ export interface MessagesEntity extends IMessageWithUser {
 	code: number;
 	originalSendPayload?: Partial<SendMessagePayload>;
 }
+
+const hasMessageBeenEdited = (message: MessagesEntity): boolean => {
+	if (message.hide_editted === false) return true;
+	const updateTimeSeconds = Number(message.update_time_seconds);
+	if (!Number.isFinite(updateTimeSeconds) || updateTimeSeconds <= 0) return false;
+	const createTimeSeconds = getMessageCreateTimeSeconds(message);
+	return createTimeSeconds === undefined || updateTimeSeconds > createTimeSeconds;
+};
 
 export interface UserTypingState {
 	id: string;
@@ -1840,31 +1950,55 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const finalAvatar = overrideAvatar || avatar;
 
 		const ogpData = selectOgpData(rootState);
+		const ogpPreview = selectOgpPreview(rootState);
+		const ogpChannelIds = [topicId, CREATING_THREAD, CREATING_TOPIC, channelId].filter(Boolean);
+		const ogpPreviewMatchesMessage = Boolean(
+			ogpPreview &&
+				ogpChannelIds.includes(ogpPreview.channel_id) &&
+				content.t?.includes(ogpPreview.url) &&
+				hasLinkMarkdownForUrl(content, ogpPreview.url) &&
+				!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
+				!isYouTubeLink(ogpPreview.url) &&
+				!isTikTokLink(ogpPreview.url)
+		);
+		const matchingOgpData =
+			ogpData &&
+			ogpChannelIds.includes(ogpData.channel_id) &&
+			content.t?.includes(ogpData.url) &&
+			hasLinkMarkdownForUrl(content, ogpData.url) &&
+			!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
+			!isYouTubeLink(ogpData.url) &&
+			!isTikTokLink(ogpData.url)
+				? ogpData
+				: null;
+		const lateOgpTarget: LateOgpTarget | null =
+			ogpPreviewMatchesMessage && !matchingOgpData && !anonymous && !checkEnableE2EE && !attachments?.length && ogpPreview
+				? { url: ogpPreview.url, index: ogpPreview.index, channelId }
+				: null;
 
-		const isSocialMediaLink = ogpData?.url && (isYouTubeLink(ogpData.url) || isTikTokLink(ogpData.url));
-
-		if (!topicId && ogpData && ogpData?.channel_id === channelId && content?.mk && content?.mk?.length > 0 && !isSocialMediaLink) {
+		if (matchingOgpData && content?.mk && content?.mk?.length > 0) {
 			const mk = [...(content.mk ?? [])];
 
 			mk.push({
-				description: ogpData?.description?.slice(0, 200) || '',
-				image: ogpData?.image || '',
-				title: ogpData.type !== EOgpType.image ? ogpData?.title || '' : '',
+				description: matchingOgpData.description?.slice(0, 200) || '',
+				image: matchingOgpData.image || '',
+				title: matchingOgpData.type !== EOgpType.image ? matchingOgpData.title || '' : '',
 				s: content.t?.length || 0,
 				e: (content.t?.length || 0) + 1,
 				type: EBacktickType.OGP_PREVIEW,
-				index: ogpData.index,
-				clanId: ogpData.clan_id,
-				url: ogpData.url,
-				member_count: ogpData.member_count,
-				banner: ogpData.banner,
-				is_community: ogpData.is_community
+				index: matchingOgpData.index,
+				clanId: matchingOgpData.clan_id,
+				url: matchingOgpData.url,
+				member_count: matchingOgpData.member_count,
+				banner: matchingOgpData.banner,
+				is_community: matchingOgpData.is_community
 			});
 			content = {
 				...content,
 				mk
 			};
 		}
+		const lateOgpText = content.t ?? '';
 		const fakeMessage: ChannelMessageWithClientMeta = {
 			id,
 			code: code || 0, // Add new message
@@ -1893,6 +2027,83 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		let fakeMess = mapMessageChannelToEntity(fakeMessage);
 		const state = getMessagesState(getMessagesRootState(thunkAPI));
 		const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[storeChannelId];
+
+		const attachLateOgpEmbed = async (messageId: string, pendingKey: string, preview: OgpEntity | null) => {
+			if (!pendingLateOgpMessageKeys.has(pendingKey)) return;
+			if (!preview || (!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())) {
+				return;
+			}
+
+			const isUnchanged = (message: Partial<MessagesEntity> | undefined): message is MessagesEntity => {
+				const messageContent = message?.content as IMessageSendPayload | undefined;
+				return Boolean(
+					message &&
+						message.id === messageId &&
+						message.channel_id === storeChannelId &&
+						!hasMessageBeenEdited(message as MessagesEntity) &&
+						messageContent &&
+						messageContent?.t === lateOgpText &&
+						hasLinkMarkdownForUrl(messageContent, preview.url) &&
+						!messageContent.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)
+				);
+			};
+
+			try {
+				const mezon = await ensureSession(getMezonCtx(thunkAPI));
+				const session = mezon.sessionRef.current;
+				const client = mezon.clientRef.current;
+				if (!client || !session) return;
+				const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+				if (!isUnchanged(latest)) return;
+
+				const latestContent = latest.content as IMessageSendPayload;
+				const updatedContent: IMessageSendPayload = {
+					...latestContent,
+					mk: [
+						...(latestContent.mk ?? []),
+						{
+							description: preview.description?.slice(0, 200) || '',
+							image: preview.image || '',
+							title: preview.type !== EOgpType.image ? preview.title || '' : '',
+							s: lateOgpText.length,
+							e: lateOgpText.length + 1,
+							type: EBacktickType.OGP_PREVIEW,
+							index: preview.index,
+							clanId: preview.clan_id,
+							url: preview.url,
+							member_count: preview.member_count,
+							banner: preview.banner,
+							is_community: preview.is_community
+						}
+					]
+				};
+				const createTimeSeconds = getMessageCreateTimeSeconds(latest);
+				const contentForUpdate = withCreateTimeSecondsInUpdateContent(updatedContent, createTimeSeconds);
+
+				await client.updateChannelMessage(
+					session,
+					clanId || '0',
+					channelId || '0',
+					mode,
+					isPublic,
+					messageId,
+					JSON.stringify(contentForUpdate),
+					mentions,
+					undefined,
+					createTimeSeconds,
+					true,
+					topicId || '0',
+					Boolean(topicId)
+				);
+
+				const current = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+				if (isUnchanged(current)) {
+					thunkAPI.dispatch(messagesActions.updateMessageContent({ channelId: storeChannelId, messageId, content: updatedContent }));
+				}
+			} catch (error) {
+				console.error('Late OGP message update failed:', error);
+			}
+		};
 
 		if (!isViewingOlderMessages) {
 			thunkAPI.dispatch(addRealMessage(fakeMess));
@@ -2014,6 +2225,18 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						message: { ...fakeMess, id: messageResult.message_id, message_id: messageResult.message_id, isSending: false }
 					})
 				);
+			}
+
+			if (messageResult?.message_id && lateOgpTarget) {
+				const messageId = messageResult.message_id;
+				const pendingKey = lateOgpMessageKey(channelId, topicId, messageId);
+				if (!pendingLateOgpMessageKeys.has(pendingKey)) {
+					pendingLateOgpMessageKeys.add(pendingKey);
+					void fetchLateOgpPreview(lateOgpTarget, thunkAPI.dispatch as AppDispatch)
+						.then((preview) => attachLateOgpEmbed(messageId, pendingKey, preview))
+						.catch((error) => console.error('Late OGP preview fetch failed:', error))
+						.finally(() => pendingLateOgpMessageKeys.delete(pendingKey));
+				}
 			}
 
 			// Release incoming echoes only after the optimistic row has its server ID.
@@ -2693,6 +2916,10 @@ export const messagesSlice = createSlice({
 				id: messageId,
 				changes: { attachments: withLocalSource }
 			});
+		},
+		updateMessageContent: (state, action: PayloadAction<{ channelId: string; messageId: string; content: IMessageSendPayload }>) => {
+			const message = state.channelMessages[action.payload.channelId]?.entities[action.payload.messageId];
+			if (message) message.content = action.payload.content as MessagesEntity['content'];
 		},
 		applyPresignRefresh: (
 			state,
