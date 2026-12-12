@@ -4,12 +4,8 @@ import { resolve } from 'path';
 import {
 	BACKGROUND_FRAME_INTERVAL_MS,
 	FOREGROUND_FRAME_INTERVAL_MS,
-	MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL,
-	MEDIAPIPE_CAMERA_UTILS_INTEGRITY,
-	MEDIAPIPE_CAMERA_UTILS_URL,
 	MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL,
 	MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL,
-	MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY,
 	MEDIAPIPE_SELFIE_SEGMENTATION_URL,
 	MediaPipeBackgroundProcessor,
 	getTargetFrameIntervalMs
@@ -404,151 +400,16 @@ describe('MediaPipeBackgroundProcessor background-tab pipeline', () => {
 });
 
 describe('MediaPipe scripts in apps/chat/src/index.html', () => {
-	it('are the versioned URLs loadMediaPipeScripts looks up, each pinned with SRI and loaded in CORS mode', () => {
+	it('leaves MediaPipe loading to the background processor', () => {
 		const html = readFileSync(resolve(__dirname, '../../../../../../apps/chat/src/index.html'), 'utf8');
-		const tags = html.match(/<script\s[^>]*cdn\.komu\.vn\/npm\/mediapipe[^>]*>/g) ?? [];
-		const srcs = tags.map((tag) => /src="([^"]+)"/.exec(tag)?.[1]);
-		const entries = tags.map((tag, index) => [srcs[index], /integrity="([^"]+)"/.exec(tag)?.[1]]);
-
-		expect(srcs).toEqual([MEDIAPIPE_CAMERA_UTILS_URL, MEDIAPIPE_SELFIE_SEGMENTATION_URL]);
-		expect(entries).toEqual([
-			[MEDIAPIPE_CAMERA_UTILS_URL, MEDIAPIPE_CAMERA_UTILS_INTEGRITY],
-			[MEDIAPIPE_SELFIE_SEGMENTATION_URL, MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY]
-		]);
-		for (const tag of tags) {
-			expect(tag).toMatch(/integrity="sha384-[A-Za-z0-9+/]{64}"/);
-			expect(tag).toContain('crossorigin="anonymous"');
-		}
+		expect(html).not.toMatch(/<script\s[^>]*mediapipe/);
 	});
 
-	it('pins each jsdelivr fallback URL and the assets URL to the same version as its primary ?v= parameter', () => {
-		const cameraVersion = new URL(MEDIAPIPE_CAMERA_UTILS_URL).searchParams.get('v');
+	it('pins the segmentation fallback and assets to the version of the primary script', () => {
 		const segmentationVersion = new URL(MEDIAPIPE_SELFIE_SEGMENTATION_URL).searchParams.get('v');
 
-		expect(cameraVersion).toBeTruthy();
 		expect(segmentationVersion).toBeTruthy();
-		expect(MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL).toContain(`/@mediapipe/camera_utils@${cameraVersion}/`);
 		expect(MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL).toContain(`/@mediapipe/selfie_segmentation@${segmentationVersion}/`);
 		expect(MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL).toMatch(new RegExp(`/@mediapipe/selfie_segmentation@${segmentationVersion}$`));
-	});
-
-	type FakeScript = { src: string; integrity: string; crossOrigin: string; onload?: () => void; onerror?: (e: unknown) => void };
-	type LoaderOptions = { staticSrcs?: string[]; readyState?: string; globals?: Record<string, unknown> };
-	const primarySrcs = [MEDIAPIPE_CAMERA_UTILS_URL, MEDIAPIPE_SELFIE_SEGMENTATION_URL];
-	let restoreLoader: (() => void) | null = null;
-
-	afterEach(() => {
-		restoreLoader?.();
-		restoreLoader = null;
-	});
-
-	const setupLoader = async ({ staticSrcs = [], readyState, globals = {} }: LoaderOptions = {}) => {
-		const prev = ['window', 'document'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
-		const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-		restoreLoader = () => {
-			warnSpy.mockRestore();
-			for (const [k, d] of prev) {
-				if (d) Object.defineProperty(globalThis, k, d);
-				else Reflect.deleteProperty(globalThis, k);
-			}
-		};
-		const windowLoadHandlers: Array<() => void> = [];
-		const win: Record<string, unknown> = {
-			...globals,
-			addEventListener: jest.fn((event: string, handler: () => void) => {
-				if (event === 'load') windowLoadHandlers.push(handler);
-			})
-		};
-		const appended: FakeScript[] = [];
-		const querySelector = jest.fn((selector: string) =>
-			staticSrcs.some((src) => selector.includes(src)) ? { dataset: {}, addEventListener: jest.fn() } : null
-		);
-		const createElement = jest.fn(() => ({ src: '', integrity: '', crossOrigin: '', async: false, dataset: {} }));
-		const appendChild = jest.fn((el: FakeScript) => appended.push(el));
-		const setGlobal = (k: string, value: unknown) => Object.defineProperty(globalThis, k, { configurable: true, writable: true, value });
-		setGlobal('window', win);
-		setGlobal('document', { readyState, querySelector, createElement, head: { appendChild } });
-		let load!: () => Promise<void>;
-		await jest.isolateModulesAsync(async () => {
-			({ loadMediaPipeScripts: load } = await import('./mediaPipeBackground'));
-		});
-		return { appended, load, win, windowLoadHandlers, querySelector, createElement, appendChild };
-	};
-
-	it('creates fallback script tags with pinned URLs, SRI integrity, and crossorigin=anonymous when static tags are absent', async () => {
-		const { appended, load } = await setupLoader();
-		const loadPromise = load();
-		expect(appended).toHaveLength(1);
-		appended[0].onerror?.(new Error('primary failed'));
-		await flushMicrotasks();
-		expect(appended).toHaveLength(2);
-		appended[1].onload?.();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(3);
-		appended[2].onerror?.(new Error('primary failed'));
-		await flushMicrotasks();
-		expect(appended).toHaveLength(4);
-		appended[3].onload?.();
-		await loadPromise;
-		expect(appended.map(({ src, integrity, crossOrigin }) => ({ src, integrity, crossOrigin }))).toEqual([
-			{ src: MEDIAPIPE_CAMERA_UTILS_URL, integrity: MEDIAPIPE_CAMERA_UTILS_INTEGRITY, crossOrigin: 'anonymous' },
-			{ src: MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL, integrity: MEDIAPIPE_CAMERA_UTILS_INTEGRITY, crossOrigin: 'anonymous' },
-			{ src: MEDIAPIPE_SELFIE_SEGMENTATION_URL, integrity: MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY, crossOrigin: 'anonymous' },
-			{ src: MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL, integrity: MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY, crossOrigin: 'anonymous' }
-		]);
-	});
-
-	it('creates SRI-pinned fallback script tags when static tags exist, readyState is complete, and globals are unset', async () => {
-		const { appended, load } = await setupLoader({ staticSrcs: primarySrcs, readyState: 'complete' });
-		const loadPromise = load();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(1);
-		appended[0].onload?.();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(2);
-		appended[1].onload?.();
-		await loadPromise;
-		expect(appended.map(({ src, integrity, crossOrigin }) => ({ src, integrity, crossOrigin }))).toEqual([
-			{ src: MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL, integrity: MEDIAPIPE_CAMERA_UTILS_INTEGRITY, crossOrigin: 'anonymous' },
-			{ src: MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL, integrity: MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY, crossOrigin: 'anonymous' }
-		]);
-	});
-
-	it('waits for window load when static tags exist and readyState is interactive, then creates SRI-pinned fallback script tags', async () => {
-		const { appended, load, windowLoadHandlers, createElement } = await setupLoader({
-			staticSrcs: primarySrcs,
-			readyState: 'interactive'
-		});
-		const loadPromise = load();
-		await flushMicrotasks();
-		expect(createElement).not.toHaveBeenCalled();
-		expect(appended).toHaveLength(0);
-		expect(windowLoadHandlers).toHaveLength(1);
-		windowLoadHandlers.shift()?.();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(1);
-		appended[0].onload?.();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(1);
-		expect(windowLoadHandlers).toHaveLength(1);
-		windowLoadHandlers.shift()?.();
-		await flushMicrotasks();
-		expect(appended).toHaveLength(2);
-		appended[1].onload?.();
-		await loadPromise;
-		expect(appended.map(({ src, integrity, crossOrigin }) => ({ src, integrity, crossOrigin }))).toEqual([
-			{ src: MEDIAPIPE_CAMERA_UTILS_FALLBACK_URL, integrity: MEDIAPIPE_CAMERA_UTILS_INTEGRITY, crossOrigin: 'anonymous' },
-			{ src: MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL, integrity: MEDIAPIPE_SELFIE_SEGMENTATION_INTEGRITY, crossOrigin: 'anonymous' }
-		]);
-	});
-
-	it('resolves without creating script tags when static tags exist and their globals are set', async () => {
-		const loader = await setupLoader({ staticSrcs: primarySrcs, readyState: 'complete', globals: { Camera: jest.fn() } });
-		const loadPromise = loader.load();
-		loader.win.SelfieSegmentation = jest.fn();
-		await loadPromise;
-		expect(loader.querySelector).toHaveBeenCalledTimes(2);
-		expect(loader.createElement).not.toHaveBeenCalled();
-		expect(loader.appendChild).not.toHaveBeenCalled();
 	});
 });

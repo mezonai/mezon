@@ -33,6 +33,7 @@ jest.mock(
 	() => ({
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/videoSource'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/hlsDownload'),
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/downloadBlob'),
 		IS_SAFARI: true,
 		calculateMediaDimensions: () => ({ width: 320, height: 180 }),
 		createImgproxyUrl: (url: string) => `proxy:${url}`,
@@ -44,7 +45,6 @@ jest.mock(
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('use-debounce', () => ({ useDebouncedCallback: (callback: unknown) => callback }));
-jest.mock('mp4box', () => ({}));
 
 const attachment = {
 	filename: 'movie.mp4',
@@ -179,15 +179,13 @@ describe('a video sent through the file ingest', () => {
 		play = jest.fn(async () => {
 			this.paused = false;
 		});
-		pause() {
+		pause = jest.fn(() => {
 			this.paused = true;
-		}
-		removeAttribute() {
+		});
+		removeAttribute = jest.fn(() => {
 			this.src = '';
-		}
-		load() {
-			return undefined;
-		}
+		});
+		load = jest.fn();
 	}
 
 	let video: FakeVideo;
@@ -301,6 +299,40 @@ describe('a video sent through the file ingest', () => {
 		expect(renderer.root.findByType('img').props.src).toBe(`proxy:${remote.thumbnail}`);
 	});
 
+	it.each(['unmount', 'deactivate'])('releases a video mounted after clicking Play on %s', async (reason) => {
+		render(<MessageVideo attachmentData={remote} />);
+		expect(video.load).not.toHaveBeenCalled();
+		act(() => poster().props.onPlay());
+		await advance(0);
+		expect(video.src).not.toBe('');
+		if (reason === 'unmount') act(() => renderer.unmount());
+		else {
+			mockIsIntersecting = false;
+			act(() => renderer.update(<MessageVideo attachmentData={remote} />));
+		}
+		expect(video.pause).toHaveBeenCalledTimes(1);
+		expect(video.removeAttribute).toHaveBeenCalledWith('src');
+		expect(video.load).toHaveBeenCalledTimes(1);
+		expect(video.src).toBe('');
+	});
+
+	it('cleans each video node after scrolling away and activating a replacement', async () => {
+		render(<MessageVideo attachmentData={remote} />);
+		act(() => poster().props.onPlay());
+		await advance(0);
+		const first = video;
+		mockIsIntersecting = false;
+		act(() => renderer.update(<MessageVideo attachmentData={remote} />));
+		video = new FakeVideo();
+		mockIsIntersecting = true;
+		act(() => renderer.update(<MessageVideo attachmentData={remote} />));
+		act(() => poster().props.onPlay());
+		await advance(0);
+		act(() => renderer.unmount());
+		expect(first.load).toHaveBeenCalledTimes(1);
+		expect(video.load).toHaveBeenCalledTimes(1);
+	});
+
 	it('spins the download button until the file is fetched and ignores presses meanwhile', async () => {
 		render(<MessageVideo attachmentData={remote} isIngest />);
 		act(() => poster().props.onPlay());
@@ -319,6 +351,58 @@ describe('a video sent through the file ingest', () => {
 		await act(async () => finish(new Response('video', { status: 200 })));
 		await advance(0);
 		expect(spinning()).toBe(false);
+	});
+
+	it('keeps the download URL alive after the message unmounts, then releases it', async () => {
+		const originalDocument = globalThis.document;
+		const link = { href: '', download: '', click: jest.fn(), remove: jest.fn() };
+		globalThis.document = { createElement: () => link, body: { appendChild: jest.fn() } } as unknown as Document;
+		const createUrl = jest.spyOn(globalThis.URL, 'createObjectURL');
+		const revokeUrl = jest.spyOn(globalThis.URL, 'revokeObjectURL');
+		fetchMock.mockResolvedValue(new Response('video bytes', { status: 200 }));
+		try {
+			render(<MessageVideo attachmentData={remote} />);
+			const button = renderer.root.find((node) => String((node.props as { className?: string }).className).includes('top-2 right-1'));
+			await act(async () => {
+				await (button.props as unknown as { onClick: () => Promise<void> }).onClick();
+			});
+			expect(link.click).toHaveBeenCalledTimes(1);
+			expect(link.download).toBe(remote.filename);
+			expect(createUrl).toHaveBeenCalledTimes(1);
+			act(() => renderer.unmount());
+			await advance(59_999);
+			expect(revokeUrl).not.toHaveBeenCalled();
+			await advance(1);
+			expect(revokeUrl).toHaveBeenCalledWith(link.href);
+			expect(jest.getTimerCount()).toBe(0);
+		} finally {
+			globalThis.document = originalDocument;
+		}
+	});
+
+	it('aborts a pending download on unmount without creating a blob URL', async () => {
+		const createUrl = jest.spyOn(globalThis.URL, 'createObjectURL');
+		let resolve!: (response: Response) => void;
+		fetchMock.mockImplementation(
+			() =>
+				new Promise<Response>((done) => {
+					resolve = done;
+				})
+		);
+		render(<MessageVideo attachmentData={remote} />);
+		const button = renderer.root.find((node) => String((node.props as { className?: string }).className).includes('top-2 right-1'));
+		let downloading!: Promise<void>;
+		act(() => {
+			downloading = (button.props as unknown as { onClick: () => Promise<void> }).onClick();
+		});
+		act(() => renderer.unmount());
+		expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+		await act(async () => {
+			resolve(new Response('video bytes', { status: 200 }));
+			await downloading;
+		});
+		expect(createUrl).not.toHaveBeenCalled();
+		expect(jest.getTimerCount()).toBe(0);
 	});
 
 	it('offers the download on the poster only once the file is stored and its url is signed', async () => {

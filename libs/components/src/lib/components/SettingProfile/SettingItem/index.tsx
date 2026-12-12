@@ -160,6 +160,13 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				>
 					{t('setting:appSettings.voice')}
 				</button>
+				<br />
+				<button
+					className="p-2 pl-2 ml-[-8px] font-medium text-theme-primary text-theme-primary-hover bg-item-hover mt-1 w-[170px] text-left rounded-[5px]"
+					onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts-modal'))}
+				>
+					{t('common:shortcuts.title')}
+				</button>
 				<div className="hidden">
 					<br />
 					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Accessibility</button>
@@ -181,7 +188,7 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 				<hr className="border-t-theme-primary mt-4" />
 				<br />
 				<button
-					className={`p-2 text-[16px] font-medium text-red-500 ${
+					className={`p-2 text-[16px] font-medium text-danger-readable ${
 						selectedButton === EUserSettings.LOG_OUT ? 'bg-button-secondary bg-item-theme' : ''
 					} mt-1 w-[170px] text-left rounded-[5px] ml-[-8px] `}
 					onClick={() => {

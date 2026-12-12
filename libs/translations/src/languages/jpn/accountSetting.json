@@ -136,7 +136,8 @@
 			"nextButton": "次へ",
 			"failed": "メールの更新に失敗しました",
 			"invalidEmail": "無効なメール",
-			"emailAlreadyLinked": "このメールはすでに使用しています"
+			"emailAlreadyLinked": "このメールはすでに使用しています",
+			"alreadyLinkedToAnother": "このメールは他のアカウントにリンクされています"
 		},
 		"verifyEmail": {
 			"description": "送信された6桁のコードを入力してください",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QRコード画像をコピーしました",
 		"profileLinkCopied": "プロフィールリンクをコピーしました",
 		"qrDownloaded": "QRコード画像をダウンロードしました"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "メールアドレスを追加",
+			"message": "クリックしてアカウントにメールアドレスを追加しましょう"
+		},
+		"phone": {
+			"title": "電話番号を追加",
+			"message": "クリックしてアカウントに電話番号を追加しましょう"
+		}
+	},
+	"captcha": {
+		"rateLimited": "確認の試行回数が多すぎます。しばらくしてから再試行してください。",
+		"failed": "確認に失敗しました。もう一度お試しください。"
 	}
 }

@@ -15,7 +15,8 @@ jest.mock(
 );
 jest.mock('./auth.slice', () => ({
 	authActions: {
-		updateSession: (session: ISession) => ({ type: 'auth/updateSession', payload: session })
+		updateSession: (session: ISession) => ({ type: 'auth/updateSession', payload: session }),
+		resetSession: () => ({ type: 'auth/resetSession' })
 	}
 }));
 
@@ -42,6 +43,7 @@ const makeContext = (session: ISession | null) => {
 		if (action?.type === 'auth/updateSession' && action.payload) {
 			state.auth.session = action.payload;
 		}
+		if (action?.type === 'auth/resetSession') state.auth.session = null;
 		return action;
 	});
 	return {
@@ -65,6 +67,7 @@ beforeEach(() => {
 	process.env.NX_CHAT_APP_API_HOST = 'api.mezon.ai';
 	process.env.NX_CHAT_APP_API_PORT = '443';
 	process.env.NX_CHAT_APP_API_KEY = 'key';
+	process.env.NX_CHAT_APP_API_SECURE = 'true';
 });
 
 afterEach(() => {

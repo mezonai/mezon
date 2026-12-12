@@ -45,6 +45,7 @@
 	"pasteImage": "Dán Ảnh",
 	"pasteOption": "Dán",
 	"pasteAsPlainTextOption": "Dán văn bản thuần túy",
+	"pasteUseShortcut": "Trình duyệt đã chặn dán từ menu này. Nhấn ⌘V (Ctrl+V) để dán.",
 	"toast": {
 		"copyText": "Đã sao chép văn bản tin nhắn",
 		"attachmentIsLoading": "Tệp đính kèm đang tải, vui lòng đợi một chút",
@@ -167,7 +168,8 @@
 	"mapView": {
 		"yourLocation": "Vị trí của bạn",
 		"sender": "Người gửi",
-		"locationOf": "Vị trí của {{name}}"
+		"locationOf": "Vị trí của {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Được chia sẻ bởi {{username}}",
 	"deleteMessageModal": {

@@ -17,15 +17,18 @@ import {
 	EStateFriend,
 	decorationsActions,
 	selectAllAccount,
+	selectClanRosterCapped,
+	selectCurrentClanId,
 	selectFriendById,
 	selectIsProUser,
 	selectStatusInVoice,
+	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity, IMessageWithUser } from '@mezon/utils';
-import { EUserStatus, generateE2eId } from '@mezon/utils';
+import { EUserStatus, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import type { RefObject } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +44,7 @@ import StatusProfile from './StatusProfile';
 import GroupIconBanner from './StatusProfile/groupIconBanner';
 import UserDescription from './UserDescription';
 import PendingFriend from './pendingFriend';
+import { getRosterMissedAuthorDmMeta, isRosterMissedMessageAuthor } from './rosterMissedAuthor';
 
 type ModalUserProfileProps = {
 	userID?: string;
@@ -112,6 +116,7 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
+	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, effectiveUserId) === true : false));
 	const shouldFetchDecoration = Boolean(
 		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
 	);
@@ -134,6 +139,42 @@ const ModalUserProfile = ({
 	const status = useMemberStatus(userID || '');
 	const userById = useUserById(userID);
 	const currentUserId = useUserByUserId(userID);
+	const isClanRosterCapped = useAppSelector((state: RootState) => {
+		const currentClanId = selectCurrentClanId(state);
+		return isRealClanId(currentClanId) ? selectClanRosterCapped(state, currentClanId) : false;
+	});
+	const isRosterMissedAuthorBlocked = useAppSelector(
+		(state: RootState) => !userById && Boolean(userID) && selectFriendById(state, userID || '')?.state === EStateFriend.BLOCK
+	);
+	const canMessageRosterMissedAuthor = useMemo(
+		() =>
+			isRosterMissedMessageAuthor({
+				isFooterProfile,
+				isDM,
+				hasRosterMember: Boolean(userById),
+				isRosterCapped: isClanRosterCapped,
+				userId: userID,
+				messageSenderId: message?.sender_id,
+				checkAnonymous,
+				isUserRemoved,
+				isBlocked: isRosterMissedAuthorBlocked,
+				currentUserId: userProfile?.user?.id || userId
+			}),
+		[
+			isFooterProfile,
+			isDM,
+			userById,
+			isClanRosterCapped,
+			userID,
+			message?.sender_id,
+			checkAnonymous,
+			isUserRemoved,
+			isRosterMissedAuthorBlocked,
+			userProfile?.user?.id,
+			userId
+		]
+	);
+	const rosterMissedAuthorDmMeta = useMemo(() => getRosterMissedAuthorDmMeta(message), [message]);
 	const userStatusById = useMemberStatus(userID || '');
 	const userStatus = useMemo(() => {
 		if (userID === userId) {
@@ -251,6 +292,14 @@ const ModalUserProfile = ({
 	}, [userById, userID, currentUserId?.username, userProfile?.user?.username, isFooterProfile, checkAnonymous, message]);
 
 	const hasProfileDetails = Boolean(isFooterProfile || userById || currentUserId || usernameShow || checkAnonymous || isUserRemoved);
+	const hasMessageProfile = Boolean(isFooterProfile ? userProfile : userById || canMessageRosterMissedAuthor);
+	const showMessageSection = userID !== '0' && !checkAnonymous && !isUserRemoved && !isBlockUser && !isSending && hasMessageProfile;
+	const hasMessageInputTarget = Boolean((isFooterProfile ? userProfile?.user?.username : userById?.user?.username) || canMessageRosterMissedAuthor);
+	const messagePlaceholderName = isFooterProfile
+		? userById?.user?.display_name || userProfile?.user?.display_name || userById?.user?.username || userProfile?.user?.username || usernameShow
+		: !isDM
+			? userById?.clan_nick || userById?.user?.display_name || userById?.user?.username || usernameShow || rosterMissedAuthorDmMeta.displayName
+			: userById?.user?.display_name || userById?.user?.username || usernameShow;
 
 	const handleOnKeyPress = useCallback(
 		(e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -265,13 +314,28 @@ const ModalUserProfile = ({
 					);
 					return;
 				}
+				if (canMessageRosterMissedAuthor) {
+					sendMessage(message?.sender_id || '', rosterMissedAuthorDmMeta.displayName, undefined, rosterMissedAuthorDmMeta.avatar);
+					return;
+				}
 				sendMessage(
 					(isFooterProfile ? userId : userID === message?.sender_id ? message?.sender_id : message?.references?.[0]?.message_sender_id) ||
 						''
 				);
 			}
 		},
-		[userById, content, isFooterProfile, userId, userID, message, isSending, profileContext]
+		[
+			userById,
+			content,
+			isFooterProfile,
+			userId,
+			userID,
+			message,
+			isSending,
+			profileContext,
+			canMessageRosterMissedAuthor,
+			rosterMissedAuthorDmMeta
+		]
 	);
 
 	return (
@@ -341,7 +405,7 @@ const ModalUserProfile = ({
 												currentUserId?.display_name ||
 												usernameShow}
 							</p>
-							{isPro && <ProfileBadges isPro={isPro} palette={proPalette} />}
+							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
 						</div>
 						<p
 							className="text-base font-semibold tracking-wide text-theme-primary my-0 truncate"
@@ -369,27 +433,14 @@ const ModalUserProfile = ({
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}
 
-					{userID !== '0' &&
-					!checkAnonymous &&
-					!isUserRemoved &&
-					!isBlockUser &&
-					!isSending &&
-					(isFooterProfile ? userProfile : userById) ? (
-						(isFooterProfile ? userProfile?.user?.username : userById?.user?.username) ? (
+					{showMessageSection ? (
+						hasMessageInputTarget ? (
 							<div className="w-full items-center mt-2">
 								<input
 									type="text"
 									className={`w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
 									placeholder={t('placeholders.messageUser', {
-										username: isFooterProfile
-											? userById?.user?.display_name ||
-												userProfile?.user?.display_name ||
-												userById?.user?.username ||
-												userProfile?.user?.username ||
-												usernameShow
-											: !isDM
-												? userById?.clan_nick || userById?.user?.display_name || userById?.user?.username || usernameShow
-												: userById?.user?.display_name || userById?.user?.username || usernameShow
+										username: messagePlaceholderName
 									})}
 									value={content}
 									onKeyPress={handleOnKeyPress}

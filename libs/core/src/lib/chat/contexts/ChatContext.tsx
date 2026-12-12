@@ -99,6 +99,7 @@ import {
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
+	selectVoiceJoined,
 	socketState,
 	statusActions,
 	stickerSettingActions,
@@ -251,6 +252,7 @@ import {
 import { createClanEventsRefresher } from './clanEventsRefresh';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
+import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
 
 const MobileEventEmitter = new EventEmitter();
 
@@ -1279,6 +1281,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(listChannelsByUserActions.remove(id));
 					dispatch(topicsActions.removeClanTopics(user?.clan_id));
 					dispatch(channelsActions.removeByClanId(user.clan_id));
+					dispatch(messagesActions.clearChannelMessages({ clanId: user.clan_id, channelIds: channels.map((channel) => channel.id) }));
+					dispatch(galleryActions.clearGalleryChannel({ channelIds: channels.map((channel) => channel.id) }));
 					const isVoiceJoined = selectVoiceInfo(store.getState());
 					if (isVoiceJoined?.channelId === user.clan_id) {
 						//Leave Room If It's been deleted
@@ -1989,7 +1993,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(stickerSettingActions.removeStickersByClanId(clanDelete.clan_id));
 			dispatch(emojiSuggestionActions.invalidateCache());
 			dispatch(stickerSettingActions.invalidateCache());
+			const channelIds = selectChannelsByClanId(store.getState() as unknown as RootState, clanDelete.clan_id).map((channel) => channel.id);
 			dispatch(channelsActions.removeByClanId(clanDelete.clan_id));
+			dispatch(messagesActions.clearChannelMessages({ clanId: clanDelete.clan_id, channelIds }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds }));
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
@@ -2040,6 +2047,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (channelDeleted.channel_id !== '0') {
 				dispatch(channelSettingActions.removeChannelFromSocket(channelDeleted.channel_id));
 			}
+			dispatch(messagesActions.clearChannelMessages({ channelIds: [channelDeleted.channel_id] }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds: [channelDeleted.channel_id] }));
 
 			if (channelDeleted?.deletor === userId) {
 				dispatch(channelsActions.deleteChannelSocket(channelDeleted));
@@ -2132,7 +2141,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
 					frame: event.frame,
-					pro_plan: event.pro_plan
+					pro_plan: event.pro_plan,
+					show_pro_badge: event.show_pro_badge
 				})
 			);
 		},
@@ -3026,6 +3036,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		(event: VoiceJoinWaitingEvent) => {
 			if (event) {
 				dispatch(voiceActions.receiveVoiceJoinWaitingEvent(event));
+				const state = getStore().getState() as unknown as RootState;
+				if (shouldRingForVoiceJoinRequest(event, selectVoiceJoined(state), selectVoiceInfo(state)?.channelId)) {
+					playVoiceJoinRequestSound();
+				}
 			}
 		},
 		[dispatch]

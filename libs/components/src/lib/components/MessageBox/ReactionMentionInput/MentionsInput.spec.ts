@@ -19,6 +19,7 @@ jest.mock(
 		escapeMatchedInlineStyles: (text: string) => text,
 		generateE2eId: (id: string) => id,
 		getPastedFiles: () => [],
+		parseHtmlAsFormattedText: jest.fn(() => ({ text: '', entities: [] })),
 		sanitizeMessageHtml: (html: string) => mockSanitizeMessageHtml(html)
 	}),
 	{ virtual: true }
@@ -31,11 +32,6 @@ jest.mock('react-i18next', () => ({
 jest.mock('./Mention', () => ({
 	__esModule: true,
 	default: () => null
-}));
-
-jest.mock('./parseHtmlAsFormattedText', () => ({
-	__esModule: true,
-	default: jest.fn(() => ({ text: '', entities: [] }))
 }));
 
 jest.mock('./utils/cleanHtml', () => ({

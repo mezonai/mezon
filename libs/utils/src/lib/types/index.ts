@@ -55,13 +55,11 @@ import type {
 export * from './base';
 export * from './config';
 export * from './htmlCanvas';
-export * from './media';
 export * from './message';
 export * from './messageLine';
 export * from './mimeTypes';
 export * from './permissions';
 export * from './style';
-export * from './thumbnailPos';
 
 export type LoadingStatus = 'not loaded' | 'loading' | 'loaded' | 'error';
 

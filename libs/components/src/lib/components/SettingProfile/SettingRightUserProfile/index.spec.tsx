@@ -9,7 +9,7 @@ type ElementNode = {
 
 type RenderResult = {
 	root: {
-		findAllByType: (type: 'button' | 'h4' | 'img') => ElementNode[];
+		findAllByType: (type: 'button' | 'h4' | 'img' | 'input' | 'textarea') => ElementNode[];
 	};
 	unmount: () => void;
 };
@@ -20,17 +20,22 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 const mockDispatch = jest.fn(() => ({ unwrap: () => Promise.resolve() }));
+const mockUpdateUser = jest.fn(() => Promise.resolve(true));
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
-const mockUpdateUserDecoration = jest.fn((frame: number) => ({ type: 'decorations/updateUserDecoration', payload: frame }));
+const mockUpdateUserDecoration = jest.fn((arg: unknown) => ({ type: 'decorations/updateUserDecoration', payload: arg }));
+const mockAddToast = jest.fn((payload: unknown) => ({ type: 'toast/addToast', payload }));
+let lastPreviewProps: Record<string, unknown> | undefined;
 
 type MockState = {
 	proPlan: boolean;
 	frames: Record<string, number | undefined>;
+	showProBadge?: Record<string, boolean | undefined>;
 };
 
 let mockState: MockState = {
 	proPlan: true,
-	frames: {}
+	frames: {},
+	showProBadge: {}
 };
 
 jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual: true });
@@ -38,7 +43,7 @@ jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useAccount: () => ({ updateUser: jest.fn() }),
+		useAccount: () => ({ updateUser: mockUpdateUser }),
 		useAuth: () => ({
 			userProfile: {
 				user: {
@@ -62,7 +67,7 @@ jest.mock(
 		classifyDecorationSaveError: () => 'saveFailed',
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
-			updateUserDecoration: (frame: number) => mockUpdateUserDecoration(frame)
+			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg)
 		},
 		directActions: { updateCurrentUserInDMs: jest.fn() },
 		selectAccountProPlan: () => mockState.proPlan,
@@ -70,7 +75,8 @@ jest.mock(
 		selectLogoCustom: () => '',
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (_state: unknown, userId?: string) => (userId ? mockState.frames[userId] : undefined),
-		toastActions: { addToast: jest.fn(), addToastError: jest.fn() },
+		selectUserDecorationShowProBadge: (_state: unknown, userId?: string) => (userId ? mockState.showProBadge?.[userId] : undefined),
+		toastActions: { addToast: (payload: unknown) => mockAddToast(payload), addToastError: jest.fn() },
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState),
 		userChannelsActions: { updateUserInfo: jest.fn() },
@@ -146,7 +152,10 @@ jest.mock('../../ModalValidateFile/ModalOverData', () => ({
 
 jest.mock('../../PanelClan', () => () => null);
 jest.mock('../ImageEditor/ImageEditor', () => () => null);
-jest.mock('../SettingUserClanProfileCard', () => () => null);
+jest.mock('../SettingUserClanProfileCard', () => (props: Record<string, unknown>) => {
+	lastPreviewProps = props;
+	return null;
+});
 jest.mock('../helper', () => ({ processImage: jest.fn() }));
 
 const USER_ID = '1775731111020111872';
@@ -177,6 +186,9 @@ const getTextContent = (node: unknown): string => {
 const getTileButtons = (rendered: RenderResult) =>
 	rendered.root.findAllByType('button').filter((button) => typeof button.props['aria-pressed'] === 'boolean');
 
+const getBarButtons = (rendered: RenderResult, action: 'reset' | 'save_changes') =>
+	rendered.root.findAllByType('button').filter((button) => button.props['data-e2e'] === `user_setting.profile.user_profile.button.${action}`);
+
 const getFrameImages = (rendered: RenderResult) =>
 	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
 
@@ -184,11 +196,15 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 	beforeEach(() => {
 		mockState = {
 			proPlan: true,
-			frames: {}
+			frames: {},
+			showProBadge: {}
 		};
+		lastPreviewProps = undefined;
 		mockDispatch.mockClear();
 		mockFetchUserDecorations.mockClear();
 		mockUpdateUserDecoration.mockClear();
+		mockAddToast.mockClear();
+		mockUpdateUser.mockClear();
 	});
 
 	it('renders No frame + Automatic tiles first, followed by 9 groups in manifest order with 119 frame tiles', () => {
@@ -290,6 +306,114 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		r.unmount();
 	});
 
+	it('shows the floating unsaved bar as soon as a frame is picked and Reset there restores the saved frame', () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'reset')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		r.unmount();
+	});
+
+	it('saves only the frame from the floating bar when only the frame changed', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUser).not.toHaveBeenCalled();
+
+		r.unmount();
+	});
+
+	it('saves and resets the profile and the frame together from one floating bar', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		const aboutMe = () => r.root.findAllByType('textarea')[0];
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'reset')).toHaveLength(1);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+		expect(r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+		expect(aboutMe().props.value).toBe('');
+		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getBarButtons(r, 'reset')).toHaveLength(0);
+
+		act(() => {
+			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
+		});
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+
+		r.unmount();
+	});
+
+	it('disables the floating bar while the frame is being saved', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 0 }
+		};
+
+		const r = renderPicker();
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		mockDispatch.mockImplementationOnce(() => ({ unwrap: () => new Promise<void>(() => undefined) }));
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(getBarButtons(r, 'save_changes')[0].props.disabled).toBe(true);
+		expect(getBarButtons(r, 'reset')[0].props.disabled).toBe(true);
+
+		r.unmount();
+	});
+
 	it('saves Automatic over a retired frame value', async () => {
 		mockState = {
 			proPlan: true,
@@ -333,6 +457,69 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		});
 
 		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(-1);
+
+		r.unmount();
+	});
+
+	it('disables the Show Pro Badge toggle until own decoration finishes loading and for non-Pro users', () => {
+		mockState = {
+			proPlan: true,
+			frames: {},
+			showProBadge: {}
+		};
+		const loadingRender = renderPicker();
+		const loadingSwitch = loadingRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
+		expect(loadingSwitch?.props.disabled).toBe(true);
+		loadingRender.unmount();
+
+		mockState = {
+			proPlan: false,
+			frames: { [USER_ID]: 0 },
+			showProBadge: { [USER_ID]: true }
+		};
+		const freeRender = renderPicker();
+		const freeSwitch = freeRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
+		expect(freeSwitch?.props.disabled).toBe(true);
+		expect(freeSwitch?.props.checked).toBe(false);
+		freeRender.unmount();
+	});
+
+	it('previews, resets, and saves Show Pro Badge changes via the floating bar', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 47 },
+			showProBadge: { [USER_ID]: false }
+		};
+
+		const r = renderPicker();
+		const getBadgeSwitch = () => r.root.findAllByType('input').find((node) => node.props.role === 'switch')!;
+		expect(getBadgeSwitch().props.disabled).toBe(false);
+		expect(getBadgeSwitch().props.checked).toBe(false);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+
+		act(() => {
+			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
+		});
+		expect(getBadgeSwitch().props.checked).toBe(true);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(true);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+		expect(getBadgeSwitch().props.checked).toBe(false);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(0);
+
+		act(() => {
+			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47, showProBadge: true });
+		expect(mockAddToast).toHaveBeenCalledWith({ message: 'proBadge.saved', type: 'success' });
 
 		r.unmount();
 	});

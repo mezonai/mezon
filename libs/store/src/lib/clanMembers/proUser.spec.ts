@@ -10,6 +10,7 @@ import {
 	fetchUsersClan,
 	selectIsProUser,
 	selectProUserIdSet,
+	selectShowsProBadge,
 	usersClanActions,
 	usersClanReducer
 } from './clan.members';
@@ -267,6 +268,34 @@ describe('selectIsProUser and pro_plan preservation', () => {
 		expect(selectIsProUser(state, PEER_FREE)).toBe(true);
 		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'dm-only-pro')).toBe(true);
 		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'unknown')).toBe(false);
+	});
+
+	it('respects showProBadge preference in selectShowsProBadge while leaving selectIsProUser true', () => {
+		const decorations = {
+			...decorationsReducer(undefined, { type: 'init' }),
+			pro: { 'dm-pro-hidden': true, 'dm-pro-shown': true },
+			showProBadge: { [ME]: false, 'dm-pro-hidden': false, 'dm-pro-shown': true, [PEER_FREE]: true }
+		};
+		const state = {
+			...makeRootState({
+				accountProfile: { pro_plan: true, user: { id: ME, pro_plan: true } },
+				clan1Users: [
+					{ id: PEER_PRO, user: { id: PEER_PRO, pro_plan: true } },
+					{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: false } }
+				]
+			}),
+			[DECORATIONS_FEATURE_KEY]: decorations
+		};
+
+		expect(selectIsProUser(state, ME)).toBe(true);
+		expect(selectShowsProBadge(state, ME)).toBe(false);
+		expect(selectIsProUser(state, PEER_PRO)).toBe(true);
+		expect(selectShowsProBadge(state, PEER_PRO)).toBe(false);
+		expect(selectIsProUser(state, 'dm-pro-hidden')).toBe(true);
+		expect(selectShowsProBadge(state, 'dm-pro-hidden')).toBe(false);
+		expect(selectShowsProBadge(state, 'dm-pro-shown')).toBe(true);
+		expect(selectShowsProBadge(state, PEER_FREE)).toBe(false);
+		expect(selectShowsProBadge(state, '')).toBe(false);
 	});
 });
 

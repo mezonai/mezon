@@ -1,4 +1,4 @@
-import { selectIsProUser, selectUserDecorationFrame, useAppSelector } from '@mezon/store';
+import { selectIsProUser, selectShowsProBadge, selectUserDecorationFrame, useAppSelector } from '@mezon/store';
 import type { AvatarFrameId } from '@mezon/utils';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID, SYSTEM_SENDER_ID, userFrameId } from '@mezon/utils';
 import { useMemo } from 'react';
@@ -25,6 +25,11 @@ const resolveEffectiveUserId = (userId?: string, opts?: UserDecorOptions): strin
 export const useIsProUser = (userId?: string, opts?: UserDecorOptions): boolean => {
 	const effectiveUserId = resolveEffectiveUserId(userId, opts);
 	return useAppSelector((state) => (effectiveUserId ? selectIsProUser(state, effectiveUserId) : false));
+};
+
+export const useShowsProBadge = (userId?: string, opts?: UserDecorOptions): boolean => {
+	const effectiveUserId = resolveEffectiveUserId(userId, opts);
+	return useAppSelector((state) => (effectiveUserId ? selectShowsProBadge(state, effectiveUserId) : false));
 };
 
 export const useUserDecor = (userId?: string, opts?: UserDecorOptions): UserDecor => {

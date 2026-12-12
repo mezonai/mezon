@@ -45,6 +45,7 @@
 	"pasteImage": "Plak Afbeelding",
 	"pasteOption": "Plakken",
 	"pasteAsPlainTextOption": "Plakken als platte tekst",
+	"pasteUseShortcut": "Je browser heeft plakken vanuit dit menu geblokkeerd. Druk op ⌘V (Ctrl+V) om te plakken.",
 	"toast": {
 		"copyText": "Berichttekst gekopieerd",
 		"attachmentIsLoading": "Bijlage is aan het laden, even wachten",
@@ -166,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Je locatie",
 		"sender": "Afzender",
-		"locationOf": "Locatie van {{name}}"
+		"locationOf": "Locatie van {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Gedeeld door {{username}}",
 	"deleteMessageModal": {

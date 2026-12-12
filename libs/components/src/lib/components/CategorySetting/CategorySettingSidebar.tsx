@@ -64,7 +64,7 @@ const CategorySettingSidebar: React.FC<ICategorySettingSidebarProps> = ({
 	return (
 		<div className="flex flex-row flex-1 justify-end">
 			<div className="w-[220px] py-[60px] pl-5 pr-[6px]">
-				<p className="text-[#84ADFF] pl-[10px] pb-[6px] font-bold text-sm tracking-wider uppercase truncate">
+				<p className="text-theme-link pl-[10px] pb-[6px] font-bold text-sm tracking-wider uppercase truncate">
 					{displayCategoryName ?? category.category_name}
 				</p>
 				{categorySettingList.map((settingItem) => (

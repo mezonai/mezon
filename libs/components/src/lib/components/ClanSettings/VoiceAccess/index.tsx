@@ -2,6 +2,7 @@ import { clansActions, selectCurrentClan, selectCurrentClanDirectVoiceAccess, to
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import ModalSaveChanges from '../ClanSettingOverview/ModalSaveChanges';
 
 type VoiceAccessProps = {
 	currentClanId: string;
@@ -14,17 +15,27 @@ const VoiceAccess = ({ currentClanId }: VoiceAccessProps) => {
 	const currentDirectVoiceAccess = useSelector(selectCurrentClanDirectVoiceAccess);
 
 	const [directVoiceAccess, setDirectVoiceAccess] = useState<boolean>(currentDirectVoiceAccess);
+	const [savedDirectVoiceAccess, setSavedDirectVoiceAccess] = useState<boolean>(currentDirectVoiceAccess);
 	const [saving, setSaving] = useState<boolean>(false);
 
 	useEffect(() => {
 		setDirectVoiceAccess(currentDirectVoiceAccess);
+		setSavedDirectVoiceAccess(currentDirectVoiceAccess);
 	}, [currentClan?.clan_id, currentDirectVoiceAccess]);
 
-	const handleToggle = async () => {
-		if (!currentClanId || !currentClan || saving) return;
-		const prevValue = directVoiceAccess;
-		const nextValue = !prevValue;
-		setDirectVoiceAccess(nextValue);
+	const hasChanges = directVoiceAccess !== savedDirectVoiceAccess;
+
+	const handleToggle = () => {
+		if (saving) return;
+		setDirectVoiceAccess((value) => !value);
+	};
+
+	const handleReset = () => {
+		setDirectVoiceAccess(savedDirectVoiceAccess);
+	};
+
+	const handleSave = async () => {
+		if (!currentClanId || !currentClan || !hasChanges || saving) return;
 		setSaving(true);
 		try {
 			await dispatch(
@@ -37,13 +48,13 @@ const VoiceAccess = ({ currentClanId }: VoiceAccessProps) => {
 						logo: currentClan.logo ?? '',
 						welcome_channel_id: currentClan.welcome_channel_id ?? '',
 						prevent_anonymous: !!currentClan.prevent_anonymous,
-						direct_voice_access: nextValue
+						direct_voice_access: directVoiceAccess
 					}
 				})
 			).unwrap();
+			setSavedDirectVoiceAccess(directVoiceAccess);
 		} catch (error) {
 			console.error('Failed to update direct voice access:', error);
-			setDirectVoiceAccess(prevValue);
 			dispatch(
 				toastActions.addToast({
 					message: t('voiceAccess.updateError'),
@@ -69,7 +80,7 @@ const VoiceAccess = ({ currentClanId }: VoiceAccessProps) => {
 					aria-checked={directVoiceAccess}
 					aria-label={t('voiceAccess.directVoiceAccessTitle')}
 					disabled={saving}
-					onClick={() => void handleToggle()}
+					onClick={handleToggle}
 					className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:opacity-60 ${
 						directVoiceAccess ? 'bg-indigo-500' : 'bg-gray-500/60'
 					}`}
@@ -81,6 +92,7 @@ const VoiceAccess = ({ currentClanId }: VoiceAccessProps) => {
 					/>
 				</button>
 			</div>
+			{hasChanges && <ModalSaveChanges onSave={handleSave} onReset={handleReset} disableSave={saving || !currentClanId || !currentClan} />}
 		</div>
 	);
 };

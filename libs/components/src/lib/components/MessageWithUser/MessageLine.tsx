@@ -127,8 +127,6 @@ const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode
 const FormattedPlainText: React.FC<{ text: string; isSearchMessage?: boolean; messageId?: string; keyPrefix: string; isReply: boolean }> = ({
 	text,
 	isSearchMessage,
-	messageId,
-	keyPrefix,
 	isReply
 }) => {
 	const formattedContent = formatMarkdownHeadings(text, isReply);
@@ -324,10 +322,8 @@ const MessageLineComponent = ({
 	mode,
 	isSearchMessage,
 	isJumMessageEnabled,
-	parentWidth,
 	isOnlyContainEmoji,
 	isTokenClickAble,
-	isHideLinkOneImage,
 	isEditted,
 	isInPinMsg,
 	code,
@@ -755,7 +751,7 @@ const MessageLineComponent = ({
 						)
 					);
 				} else if (element.type === EBacktickType.OGP_PREVIEW) {
-					if (!isSending) {
+					if (!isSending && !isReply) {
 						const url = element.url || '';
 						const isInviteLink = checkInviteLinkValid(url);
 						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
@@ -845,7 +841,7 @@ const MessageLineComponent = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5 top-1'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5'}`}
 			>
 				{quickReaction}
 			</span>
@@ -1121,8 +1117,6 @@ export const MentionContent = ({
 	isTokenClickAble,
 	isJumMessageEnabled,
 	mode,
-	index,
-	s,
 	onCloseTooltip
 }: MentionContentProps) => {
 	return (
@@ -1148,7 +1142,7 @@ interface RoleMentionContentProps {
 	s: number;
 }
 
-export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode, index, s }: RoleMentionContentProps) => {
+export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode }: RoleMentionContentProps) => {
 	return (
 		<MentionUser
 			isTokenClickAble={isTokenClickAble}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { defaultAvatarFrameForUser } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { UserAvatarFrame } from './UserAvatarFrame';
-import { useIsProUser, useUserDecor, type UserDecor, type UserDecorOptions } from './useUserDecor';
+import { useIsProUser, useShowsProBadge, useUserDecor, type UserDecor, type UserDecorOptions } from './useUserDecor';
 
 type ImgInstance = { type: string; props: Record<string, unknown> };
 type TestRenderer = {
@@ -19,11 +19,13 @@ const { create } = jest.requireActual<{
 
 type MockState = {
 	proUsers: Record<string, boolean>;
+	showProBadge?: Record<string, boolean | undefined>;
 	frames: Record<string, number | undefined>;
 };
 
 let mockState: MockState = {
 	proUsers: {},
+	showProBadge: {},
 	frames: {}
 };
 
@@ -33,6 +35,8 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		selectIsProUser: (state: MockState, userId?: string) => Boolean(userId && state.proUsers[userId]),
+		selectShowsProBadge: (state: MockState, userId?: string) =>
+			Boolean(userId && state.proUsers[userId] && state.showProBadge?.[userId] === true),
 		selectUserDecorationFrame: (state: MockState, userId?: string) => mockSelectUserDecorationFrame(state, userId),
 		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState)
 	}),
@@ -67,6 +71,17 @@ function renderUseIsProUser(userId?: string, opts?: UserDecorOptions): boolean {
 	let captured = false;
 	const Harness = () => {
 		captured = useIsProUser(userId, opts);
+		return null;
+	};
+	const renderer = create(<Harness />);
+	renderer.unmount();
+	return captured;
+}
+
+function renderUseShowsProBadge(userId?: string, opts?: UserDecorOptions): boolean {
+	let captured = false;
+	const Harness = () => {
+		captured = useShowsProBadge(userId, opts);
 		return null;
 	};
 	const renderer = create(<Harness />);
@@ -225,5 +240,30 @@ describe('UserAvatarFrame', () => {
 		);
 		expect(hiddenRenderer.root.findAllByType('img')).toHaveLength(0);
 		hiddenRenderer.unmount();
+	});
+});
+
+describe('useShowsProBadge', () => {
+	beforeEach(() => {
+		mockState = {
+			proUsers: { 'pro-user': true },
+			showProBadge: { 'pro-user': false },
+			frames: { 'pro-user': 3 }
+		};
+	});
+
+	it('hides badge by default and when false while keeping useUserDecor Pro frame intact', () => {
+		mockState.showProBadge = {};
+		expect(renderUseShowsProBadge('pro-user')).toBe(false);
+		expect(renderUseIsProUser('pro-user')).toBe(true);
+		expect(renderUseUserDecor('pro-user')).toEqual({ isPro: true, frameId: 'fest_1' });
+
+		mockState.showProBadge = { 'pro-user': false };
+		expect(renderUseShowsProBadge('pro-user')).toBe(false);
+
+		mockState.showProBadge = { 'pro-user': true };
+		expect(renderUseShowsProBadge('pro-user')).toBe(true);
+		expect(renderUseShowsProBadge('pro-user', { anonymous: true })).toBe(false);
+		expect(renderUseShowsProBadge('free-user')).toBe(false);
 	});
 });

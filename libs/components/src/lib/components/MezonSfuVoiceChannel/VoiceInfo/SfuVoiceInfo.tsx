@@ -283,7 +283,9 @@ const ButtonNoiseControl = memo(() => {
 	return (
 		<Tooltip
 			placement="top"
-			overlay={preparing ? 'Applying noise suppression…' : 'Noise Suppression'}
+			overlay={
+				<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">{preparing ? 'Applying noise suppression…' : 'Noise Suppression'}</span>
+			}
 			overlayInnerStyle={TOOLTIP_OVERLAY_STYLE}
 			overlayClassName="whitespace-nowrap z-50 !p-0 !pt-5"
 			destroyTooltipOnHide
