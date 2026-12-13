@@ -1,13 +1,4 @@
-import {
-	toChannelPage,
-	useAppParams,
-	useChatSending,
-	useCustomNavigate,
-	useGifsStickersEmoji,
-	useMemberStatus,
-	useMenu,
-	usePathMatch
-} from '@mezon/core';
+import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMemberStatus, useMenu, usePathMatch } from '@mezon/core';
 import type { DirectEntity, RootState } from '@mezon/store';
 import {
 	EInvoice,
@@ -20,6 +11,7 @@ import {
 	galleryActions,
 	getStore,
 	getStoreAsync,
+	gifsStickerEmojiActions,
 	pinMessageActions,
 	searchMessagesActions,
 	selectAllAccount,
@@ -102,11 +94,10 @@ export type ChannelTopbarProps = {
 const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
 	const closeMenu = useSelector(selectCloseMenu);
 	const statusMenu = useSelector(selectStatusMenu);
-	const { setSubPanelActive } = useGifsStickersEmoji();
 
 	const dispatch = useDispatch();
 	const onMouseDownTopbar = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(false));
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};
