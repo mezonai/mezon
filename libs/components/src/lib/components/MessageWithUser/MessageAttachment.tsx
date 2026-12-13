@@ -592,7 +592,7 @@ const ImageAlbum = memo(
 							isSending={message.isSending}
 							isPresignPending={isPresignPending}
 							localSource={(firstImage as PreSendMediaAttachment)?.local_source}
-							loadWhenUnpending={!isPresignPending}
+							loadWhenUnpending={true}
 							isMobile={isMobile}
 							isAwaitingSignature={isAwaitingSignature(firstImage?.url)}
 						/>
