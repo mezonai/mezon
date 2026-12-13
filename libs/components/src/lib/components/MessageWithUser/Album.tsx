@@ -81,7 +81,7 @@ const Album: FC<OwnProps> = ({
 					isSending={isSending}
 					isPresignPending={isPresignPending}
 					localSource={(attachment as PreSendMediaAttachment)?.local_source}
-					loadWhenUnpending={!isPresignPending}
+					loadWhenUnpending={true}
 					isInSearchMessage={isInSearchMessage}
 					isAwaitingSignature={isAwaitingSignatureForUrl?.(images?.[index]?.url)}
 				/>
