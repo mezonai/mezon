@@ -2602,25 +2602,27 @@ export const messagesSlice = createSlice({
 						id: action.payload.id,
 						changes
 					});
-					const replyList = handleUpdateReplyMessage(targetEntity, action.payload.id);
-					if (replyList.length > 0) {
-						const updates: { id: string; changes: MessagesEntity }[] = replyList.map((message) => {
-							return {
-								id: message.id,
-								changes: {
-									...message,
-									references: message.references?.length
-										? [
-												{
-													...message.references[0],
-													content: JSON.stringify(action.payload.content)
-												}
-											]
-										: []
-								}
-							};
+					const originalTarget = original(targetEntity) ?? targetEntity;
+					const replyUpdates: Update<MessagesEntity, string>[] = [];
+					let serializedContent: string | undefined;
+					for (const id of originalTarget.ids) {
+						const message = originalTarget.entities[id];
+						if (message?.references?.[0]?.message_ref_id !== action.payload.id) continue;
+						serializedContent ??= JSON.stringify(action.payload.content);
+						replyUpdates.push({
+							id: id as string,
+							changes: {
+								references: [
+									{
+										...message.references[0],
+										content: serializedContent
+									}
+								]
+							}
 						});
-						channelMessagesAdapter.updateMany(targetEntity, updates);
+					}
+					if (replyUpdates.length > 0) {
+						channelMessagesAdapter.updateMany(targetEntity, replyUpdates);
 					}
 					break;
 				}
@@ -3651,11 +3653,4 @@ const resolveMessageStoreChannelId = (
 	}
 
 	return preferredChannelId;
-};
-
-const handleUpdateReplyMessage = (channelEntity: EntityState<MessagesEntity, string> & { id: string }, message_ref_id: string) => {
-	return channelMessagesAdapter
-		.getSelectors()
-		.selectAll(channelEntity)
-		.filter((message) => message.references?.[0]?.message_ref_id === message_ref_id);
 };

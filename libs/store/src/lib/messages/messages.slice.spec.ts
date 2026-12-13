@@ -2235,3 +2235,145 @@ describe('selectMessageViewportIdsByChannelId performance and invariants (ASTRA-
 		expect(selectMessageViewportIdsByChannelId(store.getState() as never, 'channel')).toEqual(['1118', '1119', '1120']);
 	});
 });
+
+describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
+	const makeMessage = (seq: number, messageRefId?: string) => ({
+		id: String(2000 + seq),
+		channel_id: 'channel',
+		code: TypeMessage.Chat,
+		content: { t: `msg ${seq}` },
+		create_time_seconds: seq,
+		sender_id: 'user',
+		...(messageRefId ? { references: [{ message_ref_id: messageRefId, content: '{"t":"original"}' }] } : {})
+	});
+
+	it('updates every reply on edit without materializing or filtering the full entity array, and tombstones replies on delete', () => {
+		const { store } = setup();
+		for (let i = 1; i <= 1000; i++) {
+			const refId = i === 700 || i === 800 ? '2500' : undefined;
+			store.dispatch(messagesActions.addOneMessage(makeMessage(i, refId) as never));
+		}
+
+		let selectAllMapCalls = 0;
+		const origMap = Array.prototype.map;
+		const mapSpy = jest.spyOn(Array.prototype, 'map').mockImplementation(function (
+			this: unknown[],
+			callback: (value: unknown, index: number, array: unknown[]) => unknown,
+			thisArg?: unknown
+		) {
+			if (this.length >= 999 && !(new Error().stack ?? '').includes('sorted_state_adapter')) {
+				selectAllMapCalls += 1;
+			}
+			return origMap.call(this, callback as never, thisArg);
+		});
+
+		let fullArrayFilterCalls = 0;
+		const origFilter = Array.prototype.filter;
+		const filterSpy = jest.spyOn(Array.prototype, 'filter').mockImplementation(function (
+			this: unknown[],
+			predicate: (value: unknown, index: number, array: unknown[]) => unknown,
+			thisArg?: unknown
+		) {
+			if (this.length >= 999) {
+				fullArrayFilterCalls += 1;
+			}
+			return origFilter.call(this, predicate as never, thisArg);
+		});
+
+		try {
+			store.dispatch(
+				messagesActions.newMessage({
+					id: '2600',
+					channel_id: 'channel',
+					code: TypeMessage.ChatUpdate,
+					content: { t: 'edited 600' },
+					update_time_seconds: 10
+				} as never)
+			);
+			expect(selectAllMapCalls).toBe(0);
+			expect(fullArrayFilterCalls).toBe(0);
+
+			store.dispatch(
+				messagesActions.newMessage({
+					id: '2500',
+					channel_id: 'channel',
+					code: TypeMessage.ChatUpdate,
+					content: { t: 'edited 500' },
+					update_time_seconds: 11
+				} as never)
+			);
+			expect(selectAllMapCalls).toBe(0);
+			expect(fullArrayFilterCalls).toBe(0);
+			const entitiesAfterEdit = store.getState().messages.channelMessages.channel.entities;
+			expect(entitiesAfterEdit['2700'].references?.[0]?.content).toBe('{"t":"edited 500"}');
+			expect(entitiesAfterEdit['2800'].references?.[0]?.content).toBe('{"t":"edited 500"}');
+		} finally {
+			mapSpy.mockRestore();
+			filterSpy.mockRestore();
+		}
+
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '2500',
+				channel_id: 'channel',
+				code: TypeMessage.ChatRemove
+			} as never)
+		);
+		const entitiesAfterDelete = store.getState().messages.channelMessages.channel.entities;
+		expect(entitiesAfterDelete['2500']).toBeUndefined();
+		expect(entitiesAfterDelete['2700'].references?.[0]?.content).toBe('{"t":"Original message was deleted"}');
+		expect(entitiesAfterDelete['2700'].references?.[0]?.message_ref_id).toBeUndefined();
+		expect(entitiesAfterDelete['2800'].references?.[0]?.content).toBe('{"t":"Original message was deleted"}');
+		expect(entitiesAfterDelete['2800'].references?.[0]?.message_ref_id).toBeUndefined();
+	});
+
+	it('keeps Immer draft proxy allocations flat when cached channel history grows from 1,000 to 5,000 with fixed reply count', () => {
+		const countEditProxies = (totalMessages: number) => {
+			const initState = messagesReducer(undefined, { type: '@@INIT' });
+			const ids: string[] = [];
+			const entities: Record<string, ReturnType<typeof makeMessage>> = {};
+			for (let i = 1; i <= totalMessages; i++) {
+				const refId = i === 700 || i === 800 ? '2500' : undefined;
+				const msg = makeMessage(i, refId);
+				ids.push(msg.id);
+				entities[msg.id] = msg;
+			}
+			const baseState = {
+				...initState,
+				channelMessages: {
+					channel: {
+						id: 'channel',
+						ids,
+						entities
+					}
+				}
+			};
+			const editAction = messagesActions.newMessage({
+				id: '2500',
+				channel_id: 'channel',
+				code: TypeMessage.ChatUpdate,
+				content: { t: 'edited 500' },
+				update_time_seconds: 11
+			} as never);
+
+			const proxySpy = jest.spyOn(Proxy, 'revocable');
+			try {
+				const nextState = messagesReducer(baseState as never, editAction);
+				return { proxyCount: proxySpy.mock.calls.length, nextState };
+			} finally {
+				proxySpy.mockRestore();
+			}
+		};
+
+		const at1000 = countEditProxies(1000);
+		const at5000 = countEditProxies(5000);
+
+		expect(at1000.nextState.channelMessages.channel.entities['2700']?.references?.[0]?.content).toBe('{"t":"edited 500"}');
+		expect(at1000.nextState.channelMessages.channel.entities['2800']?.references?.[0]?.content).toBe('{"t":"edited 500"}');
+		expect(at5000.nextState.channelMessages.channel.entities['2700']?.references?.[0]?.content).toBe('{"t":"edited 500"}');
+		expect(at5000.nextState.channelMessages.channel.entities['2800']?.references?.[0]?.content).toBe('{"t":"edited 500"}');
+
+		expect(at5000.proxyCount).toBe(at1000.proxyCount);
+		expect(at1000.proxyCount).toBeLessThan(50);
+	});
+});
