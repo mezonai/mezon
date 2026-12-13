@@ -49,6 +49,7 @@ jest.mock(
 jest.mock('@mezon/utils', () => ({ clearPendingUploads: jest.fn(async () => undefined) }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('../badge/badgeService', () => ({ badgeService: { onReconnect: jest.fn() } }));
 jest.mock('../cache-metadata', () => ({ clearApiCallTracker: jest.fn() }));
 jest.mock('../cdnSignature/cdnSignature.slice', () => ({
 	cdnSignatureActions: { removeAll: jest.fn(() => ({ type: 'cdnSignature/removeAll' })) }
@@ -58,6 +59,12 @@ jest.mock('../channels/channelUser.slice', () => ({
 }));
 jest.mock('../fcm/fcm.slice', () => ({
 	fcmActions: { clearGotifyToken: jest.fn(() => ({ type: 'fcm/clearGotifyToken' })) }
+}));
+jest.mock('../gallery/gallery.slice', () => ({
+	galleryActions: { removeAll: jest.fn(() => ({ type: 'gallery/removeAll' })) }
+}));
+jest.mock('../messages/messages.slice', () => ({
+	messagesActions: { removeAll: jest.fn(() => ({ type: 'messages/removeAll' })) }
 }));
 jest.mock('../helpers', () => ({
 	ensureClientAsync: jest.fn(),

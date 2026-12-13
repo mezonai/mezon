@@ -64,6 +64,7 @@ jest.mock(
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
 		selectIsProUser: () => false,
 		selectStatusInVoice: () => undefined,
+		selectUserDecorationShowProBadge: () => undefined,
 		useAppDispatch: () => jest.fn(),
 		useAppSelector: (selector: (state: Record<string, unknown>) => unknown) => selector({})
 	}),

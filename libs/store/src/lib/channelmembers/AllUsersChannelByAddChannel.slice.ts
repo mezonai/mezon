@@ -197,6 +197,9 @@ export const fetchSearchCtrlK = createAsyncThunk(
 				{ signal }
 			);
 
+			if (cacheSearchKey.size >= 500) {
+				cacheSearchKey.clear();
+			}
 			if (!typeSearch) {
 				cacheSearchKey.add(`@${textSearch}`);
 				cacheSearchKey.add(`#${textSearch}`);

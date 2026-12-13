@@ -343,7 +343,8 @@ const persistedFcmReducer = persistReducer(
 const persistedAccountReducer = persistReducer(
 	{
 		key: ACCOUNT_FEATURE_KEY,
-		storage
+		storage,
+		blacklist: ['isProfileLoadedFromServer']
 	},
 	accountReducer
 );

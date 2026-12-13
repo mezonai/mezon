@@ -1,5 +1,4 @@
-import { PayloadAction } from '@reduxjs/toolkit';
-import * as Sentry from '@sentry/browser';
+import type { PayloadAction } from '@reduxjs/toolkit';
 import { safeJSONParse } from 'mezon-js';
 export type FormalError = {
 	message: string;
@@ -14,11 +13,6 @@ export function isFormalError(error: unknown): error is FormalError {
 
 export function trackError(rawError: unknown) {
 	const formalError = isFormalError(rawError) ? rawError : extractActionError(rawError);
-	if (formalError.message) {
-		Sentry.captureException(formalError.message);
-	} else {
-		Sentry.captureException(formalError);
-	}
 	console.error('formalError', formalError);
 }
 
@@ -52,7 +46,7 @@ export function extractActionError(action: any): FormalError {
 			message: error,
 			name: 'Error',
 			stack: '',
-			action: action
+			action
 		};
 	}
 
@@ -61,7 +55,7 @@ export function extractActionError(action: any): FormalError {
 			message: error.message,
 			name: error.name,
 			stack: error.stack ?? '',
-			action: action
+			action
 		};
 	}
 
@@ -71,7 +65,7 @@ export function extractActionError(action: any): FormalError {
 			name: '',
 			stack: '',
 			...safeJSONParse(JSON.stringify(error)),
-			action: action
+			action
 		};
 	}
 
@@ -79,6 +73,6 @@ export function extractActionError(action: any): FormalError {
 		message: 'Unknown error',
 		name: 'Error',
 		stack: '',
-		action: action
+		action
 	};
 }

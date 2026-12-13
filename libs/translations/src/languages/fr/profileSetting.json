@@ -94,5 +94,14 @@
 			"birthday": "Anniversaire",
 			"zodiac": "Zodiaque vietnamien"
 		}
+	},
+	"proBadge": {
+		"title": "Afficher le badge Pro",
+		"description": "Affichez le badge PRO à côté de votre nom et sur votre profil.",
+		"notPro": "Le badge PRO est réservé aux utilisateurs de Mezon Pro.",
+		"saved": "Paramètre du badge Pro enregistré.",
+		"saveFailed": "Échec de l'enregistrement du paramètre du badge Pro. Veuillez réessayer.",
+		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau le paramètre du badge Pro.",
+		"unsupported": "Les paramètres du badge Pro sont temporairement indisponibles. Veuillez réessayer plus tard."
 	}
 }

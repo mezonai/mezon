@@ -22,6 +22,7 @@ import {
 	selectFriendById,
 	selectIsProUser,
 	selectStatusInVoice,
+	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -115,6 +116,7 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
+	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, effectiveUserId) === true : false));
 	const shouldFetchDecoration = Boolean(
 		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
 	);
@@ -403,7 +405,7 @@ const ModalUserProfile = ({
 												currentUserId?.display_name ||
 												usernameShow}
 							</p>
-							{isPro && <ProfileBadges isPro={isPro} palette={proPalette} />}
+							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
 						</div>
 						<p
 							className="text-base font-semibold tracking-wide text-theme-primary my-0 truncate"
