@@ -81,20 +81,14 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 		}
 	};
 
-	const handleClanMouseDown = (e: React.MouseEvent<HTMLDivElement>, clan: any) => {
+	const handleClanMouseDown = (e: React.MouseEvent<HTMLDivElement>, clanId: string) => {
+		if (e.button !== 0) return;
 		e.preventDefault();
-		e.stopPropagation();
-
-		if (e.button === 2) {
-			return;
-		}
 
 		if (e.ctrlKey || e.metaKey) {
-			if (onClanMouseDown) {
-				onClanMouseDown(e, clan.id, { groupId: group.id, clanId: clan.id });
-			}
+			onClanMouseDown?.(e, clanId, { groupId: group.id, clanId });
 		} else {
-			expandedGroupDragAndDrop.handleMouseDown(e, clan.id);
+			expandedGroupDragAndDrop.handleMouseDown(e, clanId);
 		}
 	};
 
@@ -155,7 +149,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 										option={clan}
 										active={isActive(clan.id)}
 										className="scale-100 hover:scale-105 transition-transform duration-200"
-										onMouseDown={(e) => handleClanMouseDown(e, clan)}
+										onMouseDown={(e) => handleClanMouseDown(e, clan.id)}
 										onClanClick={onClanClick}
 									/>
 

@@ -522,7 +522,7 @@ const ClansList = memo(() => {
 								data-clan-rail-item={item.type === 'clan' ? `clan:${item.id}` : undefined}
 								onMouseEnter={(e) => handleItemMouseEnter(e, item.id)}
 								onMouseMove={(e) => handleItemMouseEnter(e, item.id)}
-								onMouseDown={(e) => handleMouseDown(e, item.id)}
+								onMouseDown={item.type === 'clan' ? (e) => handleMouseDown(e, item.id) : undefined}
 							>
 								{item.type === 'clan' && item.clan ? (
 									<SidebarClanItem

@@ -1,5 +1,7 @@
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
-import { createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
+import { createEntityAdapter, createNextState, createSelector, createSlice } from '@reduxjs/toolkit';
+import type { StateReconciler } from 'redux-persist';
+import autoMergeLevel1 from 'redux-persist/lib/stateReconciler/autoMergeLevel1';
 import type { ClansEntity, FetchClansPayload } from '../clans/clans.slice';
 
 export const SETTING_USER_FEATURE_KEY = 'settingsUser';
@@ -21,6 +23,7 @@ export interface ClanGroupItem {
 export type ClanRailPin = Pick<ClanGroupItem, 'type' | 'id'>;
 
 const clanRailKey = (item: ClanRailPin) => `${item.type}:${item.id}`;
+const clanRailItem = (clanId: string): ClanGroupItem => ({ type: 'clan', id: clanId, clanId });
 const clanGroupAdapter = createEntityAdapter<ClanGroup>();
 
 export interface SettingState {
@@ -46,7 +49,7 @@ function removeClanGroup(state: SettingState, groupId: string) {
 	const group = state.clanGroups.entities[groupId];
 	if (!group) return;
 	state.clanGroupOrder = state.clanGroupOrder.flatMap((item) =>
-		item.type === 'group' && item.id === groupId ? group.clanIds.map((clanId) => ({ type: 'clan' as const, id: clanId, clanId })) : [item]
+		item.type === 'group' && item.id === groupId ? group.clanIds.map(clanRailItem) : [item]
 	);
 	clanGroupAdapter.removeOne(state.clanGroups, groupId);
 	state.pinnedClanItems = state.pinnedClanItems?.filter((item) => item.type !== 'group' || item.id !== groupId);
@@ -56,10 +59,29 @@ function takeClanOutOfGroup(state: SettingState, groupId: string, clanId: string
 	const group = state.clanGroups.entities[groupId];
 	if (!group?.clanIds.includes(clanId)) return;
 	group.clanIds = group.clanIds.filter((id) => id !== clanId);
+	state.clanGroupOrder = state.clanGroupOrder.filter((item) => item.type !== 'clan' || item.id !== clanId);
 	const groupIndex = state.clanGroupOrder.findIndex((item) => item.type === 'group' && item.id === groupId);
-	state.clanGroupOrder.splice(groupIndex < 0 ? state.clanGroupOrder.length : groupIndex + 1, 0, { type: 'clan', id: clanId, clanId });
+	state.clanGroupOrder.splice(groupIndex < 0 ? state.clanGroupOrder.length : groupIndex + 1, 0, clanRailItem(clanId));
 	if (group.clanIds.length < 2) removeClanGroup(state, groupId);
 }
+
+function detachClanFromGroups(state: SettingState, clanId: string) {
+	for (const groupId of Object.keys(state.clanGroups.entities)) takeClanOutOfGroup(state, groupId, clanId);
+}
+
+function removeIndividualClanPins(state: SettingState, clanIds: string[]) {
+	state.pinnedClanItems = state.pinnedClanItems?.filter((pin) => pin.type !== 'clan' || !clanIds.includes(pin.id));
+}
+
+export const reconcileRehydratedSettings: StateReconciler<SettingState> = (inbound, original, reduced, config) => {
+	const restored = autoMergeLevel1<SettingState>(inbound, original, reduced, config);
+	return createNextState(restored, (state) => {
+		// Older clients saved individual pins as shortcuts while leaving the clans in their folders.
+		for (const pin of state.pinnedClanItems ?? []) {
+			if (pin.type === 'clan') detachClanFromGroups(state, pin.id);
+		}
+	});
+};
 
 function pruneClanSettings(state: SettingState, isValidClan: (clanId: string) => boolean) {
 	for (const group of Object.values(state.clanGroups.entities)) {
@@ -93,10 +115,18 @@ export const SettingSlice = createSlice({
 		toggleClanPin: (state, action: PayloadAction<ClanRailPin>) => {
 			const item = action.payload;
 			if (!item.id || (item.type === 'group' && !state.clanGroups.entities[item.id])) return;
+			if (item.type === 'clan') detachClanFromGroups(state, item.id);
 			const pins = (state.pinnedClanItems ??= []);
 			const index = pins.findIndex((pin) => clanRailKey(pin) === clanRailKey(item));
-			if (index >= 0) pins.splice(index, 1);
-			else pins.push(item);
+			if (index < 0) {
+				pins.push(item);
+				return;
+			}
+			pins.splice(index, 1);
+			if (item.type === 'clan') {
+				const order = state.clanGroupOrder.length ? state.clanGroupOrder : (state.clansOrder ?? []).map(clanRailItem);
+				state.clanGroupOrder = [clanRailItem(item.id), ...order.filter((entry) => entry.type !== 'clan' || entry.id !== item.id)];
+			}
 		},
 		togglePinDm: (state, action: PayloadAction<{ dmId: string }>) => {
 			if (!state.pinnedDms) {
@@ -119,12 +149,8 @@ export const SettingSlice = createSlice({
 		createClanGroup: (state, action: PayloadAction<{ clanIds: string[]; name?: string }>) => {
 			const { clanIds, name } = action.payload;
 			const groupId = `group_${Date.now()}`;
-			// A pinned shortcut can still belong to another folder.
-			for (const group of Object.values(state.clanGroups.entities)) {
-				for (const clanId of clanIds) {
-					if (group) takeClanOutOfGroup(state, group.id, clanId);
-				}
-			}
+			for (const clanId of clanIds) detachClanFromGroups(state, clanId);
+			removeIndividualClanPins(state, clanIds);
 
 			const newGroup: ClanGroup = {
 				id: groupId,
@@ -162,9 +188,8 @@ export const SettingSlice = createSlice({
 			const group = state.clanGroups.entities[groupId];
 
 			if (group && !group.clanIds.includes(clanId)) {
-				for (const otherGroup of Object.values(state.clanGroups.entities)) {
-					if (otherGroup && otherGroup.id !== groupId) takeClanOutOfGroup(state, otherGroup.id, clanId);
-				}
+				detachClanFromGroups(state, clanId);
+				removeIndividualClanPins(state, [clanId]);
 				group.clanIds.push(clanId);
 
 				state.clanGroupOrder = state.clanGroupOrder.filter((item) => !(item.type === 'clan' && item.clanId === clanId));
@@ -178,10 +203,10 @@ export const SettingSlice = createSlice({
 		reorderClansInGroup: (state, action: PayloadAction<{ groupId: string; clanIds: string[] }>) => {
 			const { groupId, clanIds } = action.payload;
 			const group = state.clanGroups.entities[groupId];
-
-			if (group) {
-				group.clanIds = clanIds;
-			}
+			if (!group || group.clanIds.length !== clanIds.length) return;
+			// Membership may have changed since the drag started.
+			const reorderedIds = new Set(clanIds);
+			if (group.clanIds.every((id) => reorderedIds.has(id))) group.clanIds = clanIds;
 		},
 
 		toggleGroupExpanded: (state, action: PayloadAction<string>) => {
@@ -211,10 +236,11 @@ export const SettingSlice = createSlice({
 			const pins = state.pinnedClanItems ?? [];
 			const pinKeys = new Set(pins.map(clanRailKey));
 			if (pinKeys.has(clanRailKey(moved))) {
-				// Reordering pins must not overwrite the ordinary order used by Unpin.
-				const orderedKeys = [...new Set(items.map(clanRailKey))];
-				state.pinnedClanItems = orderedKeys.flatMap((key) => pins.filter((pin) => clanRailKey(pin) === key));
-				state.pinnedClanItems.push(...pins.filter((pin) => !orderedKeys.includes(clanRailKey(pin))));
+				// Pins not present in the loaded clan list keep their slots.
+				const visibleKeys = new Set(items.map(clanRailKey));
+				const orderedPins = [...visibleKeys].flatMap((key) => pins.filter((pin) => clanRailKey(pin) === key));
+				let nextVisibleIndex = 0;
+				state.pinnedClanItems = pins.map((pin) => (visibleKeys.has(clanRailKey(pin)) ? orderedPins[nextVisibleIndex++] : pin));
 				return;
 			}
 
@@ -249,11 +275,7 @@ export const SettingSlice = createSlice({
 		initializeClanGroupOrder: (state, action: PayloadAction<string[]>) => {
 			if (state.clanGroupOrder.length === 0) {
 				const order = state.clansOrder?.length ? state.clansOrder : action.payload;
-				state.clanGroupOrder = order.map((clanId) => ({
-					type: 'clan' as const,
-					id: clanId,
-					clanId
-				}));
+				state.clanGroupOrder = order.map(clanRailItem);
 			}
 		},
 		clearClanGroups: (state) => {

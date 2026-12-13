@@ -6,11 +6,12 @@ import type * as StoreModule from '@mezon/store';
 import type { ClanGroupItem } from '@mezon/store';
 import { initialSettingState, selectOrderedClansWithGroups, settingActions, settingUserReducer } from '@mezon/store';
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo, useState } from 'react';
 import { ModalProvider } from 'react-modal-hook';
 import type * as ReduxModule from 'react-redux';
 import { Provider, useSelector } from 'react-redux';
+import SidebarClanItem from '../ModalListClans';
 import PanelClan from '../PanelClan';
 import { ClanGroup } from './index';
 
@@ -28,7 +29,7 @@ jest.mock(
 		selectDefaultNotificationClanByClanId: () => undefined,
 		selectLogoCustom: () => undefined,
 		clansActions: {},
-		defaultNotificationActions: {}
+		defaultNotificationActions: { getDefaultNotificationClan: () => ({ type: 'test/defaultNotificationClan' }) }
 	}),
 	{ virtual: true }
 );
@@ -37,8 +38,9 @@ jest.mock(
 	'@mezon/core',
 	() => ({
 		...jest.requireActual<typeof CoreModule>('../../../../../core/src/lib/chat/hooks/useClanDragAndDrop'),
+		...jest.requireActual<typeof CoreModule>('../../../../../core/src/lib/chat/hooks/useOnClickOutSide'),
 		useEscapeKeyClose: jest.fn(),
-		useOnClickOutside: jest.fn(),
+		useCustomNavigate: () => jest.fn(),
 		useIsClanOwner: () => true,
 		useMarkAsRead: () => ({}),
 		useSettingFooter: () => ({}),
@@ -64,6 +66,7 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		createImgproxyUrl: (url: string) => url,
+		clanFrameId: () => undefined,
 		generateE2eId: (id: string) => id,
 		EUserSettings: {}
 	}),
@@ -72,10 +75,8 @@ jest.mock(
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback || key }) }));
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
-jest.mock('../ModalListClans', () => ({
-	__esModule: true,
-	default: ({ option }: { option: { id: string } }) => <div data-testid={`child-${option.id}`}>{option.id}</div>
-}));
+jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }));
+jest.mock('../ProfileBadges', () => ({ ProAvatarFrame: () => null }));
 jest.mock('../ModalConfirm', () => ({ __esModule: true, default: () => null }));
 jest.mock('../PanelChannel', () => ({ createNotificationTypesListTranslated: () => [] }));
 jest.mock('../SettingProfile/SettingRightProfile', () => ({ EActiveType: {} }));
@@ -83,7 +84,8 @@ jest.mock('../SettingProfile/SettingRightProfile', () => ({ EActiveType: {} }));
 const mockClanEntities = {
 	a: { id: 'a', clan_id: 'a', clan_name: 'Clan A' },
 	b: { id: 'b', clan_id: 'b', clan_name: 'Clan B' },
-	c: { id: 'c', clan_id: 'c', clan_name: 'Clan C' }
+	c: { id: 'c', clan_id: 'c', clan_name: 'Clan C' },
+	d: { id: 'd', clan_id: 'd', clan_name: 'Clan D' }
 };
 const clans = Object.values(mockClanEntities);
 const clanIds = clans.map((clan) => clan.id);
@@ -110,7 +112,52 @@ const Folder = () => {
 	return <ClanGroup group={group} />;
 };
 
+function MenuRail() {
+	const items = useSelector((state: TestState) => selectOrderedClansWithGroups(state, clans));
+	return items.map(
+		(item) =>
+			item && (
+				<div key={item.id} data-testid={`row-${item.id}`}>
+					{item.type === 'clan' ? <SidebarClanItem option={item.clan} /> : <ClanGroup group={item.group} />}
+				</div>
+			)
+	);
+}
+
 describe('clan and folder pin menus', () => {
+	it('closes the folder menu when pressing another clan on the rail', () => {
+		render(
+			<Provider store={makeStore(true)}>
+				<ModalProvider>
+					<Folder />
+					<DragRail />
+				</ModalProvider>
+			</Provider>
+		);
+		fireEvent.contextMenu(screen.getByText('My folder'));
+		expect(screen.getByRole('button', { name: 'Pin Folder' })).toBeTruthy();
+		fireEvent.mouseDown(screen.getByTestId('item-a'), { button: 0 });
+		expect(screen.queryByRole('button', { name: 'Pin Folder' })).toBeNull();
+	});
+
+	it('dismisses the clan menu when pressing a clan inside an expanded folder', () => {
+		const onClose = jest.fn();
+		render(
+			<Provider store={makeStore(true)}>
+				<ModalProvider>
+					<Folder />
+					<PanelClan
+						clan={mockClanEntities.a}
+						coords={{ mouseX: 50, mouseY: 100, distanceToBottom: 500 }}
+						setShowClanListMenuContext={onClose}
+					/>
+				</ModalProvider>
+			</Provider>
+		);
+		fireEvent.mouseDown(screen.getByTitle('Clan B'), { button: 0 });
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
 	it.each([false, true])('pins and unpins a folder through its context menu (expanded: %s)', (isExpanded) => {
 		const store = makeStore(isExpanded);
 		const { container } = render(
@@ -136,24 +183,55 @@ describe('clan and folder pin menus', () => {
 		expect(store.getState().settingsUser.pinnedClanItems).toEqual([]);
 	});
 
-	it('toggles an individual clan pin and closes its menu', () => {
+	it('moves a clan out of its folder through Pin Clan and returns it to the first ordinary row through Unpin Clan', async () => {
 		const store = makeStore();
-		const onClose = jest.fn();
+		store.dispatch(settingActions.addClanToGroup({ groupId: 'folder', clanId: 'a' }));
 		render(
 			<Provider store={store}>
-				<PanelClan
-					clan={mockClanEntities.b}
-					coords={{ mouseX: 50, mouseY: 100, distanceToBottom: 500 }}
-					setShowClanListMenuContext={onClose}
-				/>
+				<ModalProvider>
+					<MenuRail />
+				</ModalProvider>
 			</Provider>
 		);
-		fireEvent.click(screen.getByRole('button', { name: 'Pin Clan' }));
-		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'clan', id: 'b' }]);
+		const folder = () => within(screen.getByTestId('row-folder'));
+		fireEvent.click(folder().getByTitle('Clan B'));
+		fireEvent.contextMenu(folder().getByTitle('Clan A'));
+		fireEvent.click(await screen.findByRole('button', { name: 'Pin Clan' }));
+		expect(folder().queryByTitle('Clan A')).toBeNull();
+		expect(within(screen.getByTestId('row-a')).getByTitle('Clan A')).toBeTruthy();
+		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'clan', id: 'a' }]);
+
+		fireEvent.contextMenu(screen.getByRole('button', { name: 'My folder' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Pin Folder' }));
+		expect(screen.getAllByTitle('Clan A')).toHaveLength(1);
+		fireEvent.contextMenu(within(screen.getByTestId('row-a')).getByTitle('Clan A'));
+		fireEvent.click(await screen.findByRole('button', { name: 'Unpin Clan' }));
+		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'group', id: 'folder' }]);
+		expect(screen.getAllByTestId(/^row-/).map((row) => row.dataset.testid)).toEqual(['row-folder', 'row-a', 'row-d']);
+		expect(folder().queryByTitle('Clan A')).toBeNull();
 		expect(store.getState().settingsUser.clanGroups.entities.folder?.clanIds).toEqual(['b', 'c']);
-		expect(onClose).toHaveBeenCalledTimes(1);
-		fireEvent.click(screen.getByRole('button', { name: 'Unpin Clan' }));
+	});
+
+	it('closes the menu when pinning a child dissolves its pinned folder and puts the child first when unpinned', async () => {
+		const store = makeStore(true);
+		store.dispatch(settingActions.toggleClanPin({ type: 'group', id: 'folder' }));
+		render(
+			<Provider store={store}>
+				<ModalProvider>
+					<MenuRail />
+				</ModalProvider>
+			</Provider>
+		);
+		fireEvent.contextMenu(within(screen.getByTestId('row-folder')).getByTitle('Clan B'));
+		fireEvent.click(await screen.findByRole('button', { name: 'Pin Clan' }));
+		expect(screen.queryByTestId('row-folder')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Pin Clan' })).toBeNull();
+		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'clan', id: 'b' }]);
+
+		fireEvent.contextMenu(within(screen.getByTestId('row-b')).getByTitle('Clan B'));
+		fireEvent.click(await screen.findByRole('button', { name: 'Unpin Clan' }));
 		expect(store.getState().settingsUser.pinnedClanItems).toEqual([]);
+		expect(screen.getAllByTestId(/^row-/).map((row) => row.dataset.testid)).toEqual(['row-b', 'row-a', 'row-c', 'row-d']);
 	});
 });
 
@@ -183,6 +261,7 @@ function DragRail() {
 					<div data-testid={`gap-${index}`} onMouseEnter={() => handleMouseEnter(`gap-${index}`, 0, { top: 0, height: 10 } as DOMRect)} />
 					<div
 						data-testid={`item-${item.id}`}
+						data-group-target={draggingState.groupIntent?.targetId === item.id && draggingState.dropZone === 'center'}
 						onMouseDown={(event) => handleMouseDown(event, item.id)}
 						onMouseEnter={(event) => handleMouseEnter(item.id, event.clientY, { top: 0, height: 40 } as DOMRect)}
 					>
@@ -195,7 +274,7 @@ function DragRail() {
 }
 
 describe('dragging the pinned rail', () => {
-	it('keeps the folder when a child is dropped back into its own folder', () => {
+	it.each([1, 20, 39])('keeps the folder when a child is dropped back into its own folder at y=%i', (clientY) => {
 		const store = makeStore(true);
 		store.dispatch(settingActions.toggleClanPin({ type: 'group', id: 'folder' }));
 		render(
@@ -205,15 +284,14 @@ describe('dragging the pinned rail', () => {
 		);
 		fireEvent.mouseDown(screen.getByTestId('from-group-b'), { button: 0, clientX: 10, clientY: 80 });
 		fireEvent.mouseMove(window, { clientX: 10, clientY: 20 });
-		fireEvent.mouseEnter(screen.getByTestId('item-folder'), { clientY: 20 });
+		fireEvent.mouseEnter(screen.getByTestId('item-folder'), { clientY });
 		fireEvent.mouseUp(window);
 		expect(store.getState().settingsUser.clanGroups.entities.folder).toMatchObject({ clanIds: ['b', 'c'], isExpanded: true });
 		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'group', id: 'folder' }]);
 	});
 
-	it('drags a pinned child out without duplicating its shortcut or retaining the dissolved folder pin', () => {
+	it('drags a child out to the first gap and removes the pin of the dissolved folder', () => {
 		const store = makeStore(true);
-		store.dispatch(settingActions.toggleClanPin({ type: 'clan', id: 'b' }));
 		store.dispatch(settingActions.toggleClanPin({ type: 'group', id: 'folder' }));
 		render(
 			<Provider store={store}>
@@ -225,11 +303,28 @@ describe('dragging the pinned rail', () => {
 		fireEvent.mouseEnter(screen.getByTestId('gap-0'));
 		fireEvent.mouseUp(window);
 		expect(store.getState().settingsUser.clanGroups.entities.folder).toBeUndefined();
-		expect(store.getState().settingsUser.pinnedClanItems).toEqual([{ type: 'clan', id: 'b' }]);
-		expect(selectOrderedClansWithGroups(store.getState(), clans).map((item) => item?.id)).toEqual(['b', 'a', 'c']);
+		expect(store.getState().settingsUser.pinnedClanItems).toEqual([]);
+		expect(selectOrderedClansWithGroups(store.getState(), clans).map((item) => item?.id)).toEqual(['b', 'a', 'c', 'd']);
 	});
 
-	it('reorders a pinned clan before a pinned folder without grouping them or changing the ordinary order', () => {
+	it.each([1, 20, 39])('highlights the folder and adds the dragged clan when dropped at y=%i', (clientY) => {
+		const store = makeStore();
+		store.dispatch(settingActions.toggleClanPin({ type: 'group', id: 'folder' }));
+		render(
+			<Provider store={store}>
+				<DragRail />
+			</Provider>
+		);
+		const folder = screen.getByTestId('item-folder');
+		fireEvent.mouseDown(screen.getByTestId('item-a'), { button: 0, clientX: 10, clientY: 80 });
+		fireEvent.mouseMove(window, { clientX: 10, clientY });
+		fireEvent.mouseEnter(folder, { clientY });
+		expect(folder.getAttribute('data-group-target')).toBe('true');
+		fireEvent.mouseUp(window);
+		expect(store.getState().settingsUser.clanGroups.entities.folder?.clanIds).toEqual(['b', 'c', 'a']);
+	});
+
+	it('reorders a pinned clan through the gap before a pinned folder without changing the ordinary order', () => {
 		const store = makeStore();
 		store.dispatch(settingActions.toggleClanPin({ type: 'group', id: 'folder' }));
 		store.dispatch(settingActions.toggleClanPin({ type: 'clan', id: 'a' }));
@@ -241,7 +336,7 @@ describe('dragging the pinned rail', () => {
 		);
 		fireEvent.mouseDown(screen.getByTestId('item-a'), { button: 0, clientX: 10, clientY: 80 });
 		fireEvent.mouseMove(window, { clientX: 10, clientY: 20 });
-		fireEvent.mouseEnter(screen.getByTestId('item-folder'));
+		fireEvent.mouseEnter(screen.getByTestId('gap-0'));
 		fireEvent.mouseUp(window);
 		expect(store.getState().settingsUser.pinnedClanItems).toEqual([
 			{ type: 'clan', id: 'a' },
