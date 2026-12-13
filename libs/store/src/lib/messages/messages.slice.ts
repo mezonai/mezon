@@ -3363,23 +3363,65 @@ export const selectViewportIdsByChannelId = createCachedSelector([getMessagesSta
 	return messagesState?.channelViewPortMessageIds[channelId] || emptyArray;
 });
 
+export const selectMessagesByChannel = createSelector([getMessagesState, getChannelIdAsSecondParam], (messagesState, channelId) => {
+	return messagesState?.channelMessages?.[channelId];
+});
+
+const areStringArraysEqual = (a: string[], b: string[]) => a === b || (a.length === b.length && a.every((item, index) => item === b[index]));
+
 export const selectMessageViewportIdsByChannelId = createSelector(
-	[selectMessageIdsByChannelId, selectViewportIdsByChannelId],
-	(messageIds, viewportIds) => {
+	[selectMessagesByChannel, selectViewportIdsByChannelId],
+	(channelMessages, viewportIds) => {
 		if (!viewportIds?.length) {
+			const messageIds = (channelMessages?.ids as string[] | undefined) || emptyArray;
 			if (messageIds.length <= MESSAGE_LIST_SLICE) {
 				return messageIds;
 			}
 			return messageIds.slice(-MESSAGE_LIST_SLICE);
 		}
-		const viewportSet = new Set(viewportIds);
-		return messageIds.filter((id) => viewportSet.has(id));
+		const entities = channelMessages?.entities;
+		if (!entities) return emptyArray;
+
+		let isCleanOrdered = true;
+		let prevEntity: MessagesEntity | undefined;
+		for (let i = 0; i < viewportIds.length; i++) {
+			const entity = entities[viewportIds[i]];
+			if (!entity || (prevEntity && orderMessageByIDAscending(prevEntity, entity) >= 0)) {
+				isCleanOrdered = false;
+				break;
+			}
+			prevEntity = entity;
+		}
+		if (isCleanOrdered) {
+			return viewportIds;
+		}
+
+		const seen = new Set<string>();
+		const present: string[] = [];
+		let needsSort = false;
+		let lastEntity: MessagesEntity | undefined;
+		for (let i = 0; i < viewportIds.length; i++) {
+			const id = viewportIds[i];
+			const entity = entities[id];
+			if (!entity || seen.has(id)) continue;
+			seen.add(id);
+			if (lastEntity && orderMessageByIDAscending(lastEntity, entity) > 0) {
+				needsSort = true;
+			}
+			lastEntity = entity;
+			present.push(id);
+		}
+		if (needsSort) {
+			present.sort((a, b) => orderMessageByIDAscending(entities[a], entities[b]));
+		}
+		return present;
+	},
+	{
+		memoizeOptions: {
+			resultEqualityCheck: areStringArraysEqual
+		}
 	}
 );
-
-export const selectMessagesByChannel = createSelector([getMessagesState, getChannelIdAsSecondParam], (messagesState, channelId) => {
-	return messagesState?.channelMessages?.[channelId];
-});
 
 export const selectChannelMessageCache = createSelector([selectMessagesByChannel], (channelMessages) => {
 	return channelMessages?.cache;

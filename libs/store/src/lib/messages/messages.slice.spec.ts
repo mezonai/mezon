@@ -40,6 +40,7 @@ import {
 	selectHasMoreMessageByChannelId,
 	selectLastMessageViewportByChannelId,
 	selectMessageIsLoadingByChannelId,
+	selectMessageViewportIdsByChannelId,
 	sendMessage
 } from './messages.slice';
 import type * as AttachmentDraft from './references.slice';
@@ -2021,5 +2022,216 @@ describe('sending with real blob URLs', () => {
 		);
 		await expect(readable(local.url)).rejects.toThrow();
 		await expect(readable(keep.url)).resolves.toBe('image bytes');
+	});
+});
+
+describe('selectMessageViewportIdsByChannelId performance and invariants (ASTRA-F1-08)', () => {
+	const makeMessage = (seq: number) => ({
+		id: String(1000 + seq),
+		channel_id: 'channel',
+		code: TypeMessage.Chat,
+		content: { t: `msg ${seq}` },
+		create_time_seconds: seq,
+		sender_id: 'user'
+	});
+
+	it('resolves the 50-row viewport on live appends without scanning all cached message IDs', async () => {
+		const { store } = setup();
+		for (let i = 1; i <= 2000; i++) {
+			store.dispatch(messagesActions.addOneMessage(makeMessage(i) as never));
+		}
+		const initialViewport = Array.from({ length: 50 }, (_, idx) => String(1000 + 1951 + idx));
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: initialViewport }));
+
+		await store.dispatch(addNewMessage(makeMessage(2001) as never));
+
+		const state = store.getState();
+		let idReads = 0;
+		const channelData = state.messages.channelMessages.channel;
+		const proxiedIds = new Proxy(channelData.ids, {
+			get(target, prop, receiver) {
+				if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+					idReads += 1;
+				}
+				return Reflect.get(target, prop, receiver);
+			}
+		});
+		const trackedState = {
+			...state,
+			messages: {
+				...state.messages,
+				channelMessages: {
+					...state.messages.channelMessages,
+					channel: {
+						...channelData,
+						ids: proxiedIds
+					}
+				}
+			}
+		};
+
+		const resolved = selectMessageViewportIdsByChannelId(trackedState as never, 'channel');
+		expect(idReads).toBe(0);
+		expect(resolved).toHaveLength(50);
+		expect(resolved[0]).toBe(String(1000 + 1952));
+		expect(resolved[49]).toBe(String(1000 + 2001));
+	});
+
+	it('preserves raw stored viewport order on pending send -> remote S (< F) -> ACK for read receipts while keeping display order sorted', async () => {
+		const ack = deferred<{ message_id: string }>();
+		const { store, client } = setup();
+		client.writeChatMessage.mockReturnValueOnce(ack.promise);
+
+		store.dispatch(
+			messagesActions.addOneMessage({
+				id: '100',
+				channel_id: 'channel',
+				code: TypeMessage.Chat,
+				content: { t: 'old' },
+				create_time_seconds: 1,
+				sender_id: 'peer'
+			} as never)
+		);
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: ['100'] }));
+
+		const request = store.dispatch(sendMessage({ ...payload, attachments: [], content: { t: 'Local upload' } }));
+		await new Promise(setImmediate);
+
+		const viewportBeforeRemote = store.getState().messages.channelViewPortMessageIds.channel;
+		expect(viewportBeforeRemote).toHaveLength(2);
+		const fakeId = viewportBeforeRemote[1];
+
+		await store
+			.dispatch(
+				addNewMessage({
+					id: '200',
+					channel_id: 'channel',
+					code: TypeMessage.Chat,
+					content: { t: 'Remote' },
+					create_time_seconds: 2,
+					sender_id: 'peer',
+					isMe: false
+				} as never)
+			)
+			.unwrap();
+
+		expect(store.getState().messages.channelViewPortMessageIds.channel).toEqual(['100', fakeId, '200']);
+		expect(selectLastMessageViewportByChannelId(store.getState() as never, 'channel')?.id).toBe('200');
+		expect(selectMessageViewportIdsByChannelId(store.getState() as never, 'channel')).toEqual(['100', '200', fakeId]);
+
+		ack.resolve({ message_id: '300' });
+		await request.unwrap();
+
+		expect(store.getState().messages.channelViewPortMessageIds.channel).toEqual(['100', '300', '200']);
+		expect(selectMessageViewportIdsByChannelId(store.getState() as never, 'channel')).toEqual(['100', '200', '300']);
+	});
+
+	it('preserves raw sliding window eviction parity on full 50-row viewport with delayed older ID followed by new ID', async () => {
+		const { store } = setup();
+		const initialIds: string[] = [];
+		for (let seq = 101; seq <= 150; seq++) {
+			const id = String(seq);
+			initialIds.push(id);
+			store.dispatch(
+				messagesActions.addOneMessage({
+					id,
+					channel_id: 'channel',
+					code: TypeMessage.Chat,
+					content: { t: `msg ${seq}` },
+					create_time_seconds: seq,
+					sender_id: 'peer'
+				} as never)
+			);
+		}
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: initialIds }));
+
+		await store
+			.dispatch(
+				addNewMessage({
+					id: '100',
+					channel_id: 'channel',
+					code: TypeMessage.Chat,
+					content: { t: 'delayed 100' },
+					create_time_seconds: 100,
+					sender_id: 'peer',
+					isMe: false
+				} as never)
+			)
+			.unwrap();
+
+		const rawAfterDelayed = store.getState().messages.channelViewPortMessageIds.channel;
+		expect(rawAfterDelayed).toHaveLength(50);
+		expect(rawAfterDelayed[0]).toBe('102');
+		expect(rawAfterDelayed.at(-1)).toBe('100');
+
+		const displayAfterDelayed = selectMessageViewportIdsByChannelId(store.getState() as never, 'channel');
+		expect(displayAfterDelayed[0]).toBe('100');
+		expect(displayAfterDelayed[1]).toBe('102');
+		expect(displayAfterDelayed.at(-1)).toBe('150');
+
+		await store
+			.dispatch(
+				addNewMessage({
+					id: '151',
+					channel_id: 'channel',
+					code: TypeMessage.Chat,
+					content: { t: 'new 151' },
+					create_time_seconds: 151,
+					sender_id: 'peer',
+					isMe: false
+				} as never)
+			)
+			.unwrap();
+
+		const rawAfterNew = store.getState().messages.channelViewPortMessageIds.channel;
+		expect(rawAfterNew).toHaveLength(50);
+		expect(rawAfterNew[0]).toBe('103');
+		expect(rawAfterNew.slice(-3)).toEqual(['150', '100', '151']);
+		expect(rawAfterNew).toContain('100');
+		expect(rawAfterNew).not.toContain('102');
+
+		const displayAfterNew = selectMessageViewportIdsByChannelId(store.getState() as never, 'channel');
+		expect(displayAfterNew).toHaveLength(50);
+		expect(displayAfterNew[0]).toBe('100');
+		expect(displayAfterNew[1]).toBe('103');
+		expect(displayAfterNew.at(-1)).toBe('151');
+	});
+
+	it('preserves reference stability on unrelated edits, drops stale IDs, deduplicates/orders out-of-order IDs, and keeps empty-viewport tail fallback', () => {
+		const { store } = setup();
+		for (let i = 1; i <= 120; i++) {
+			store.dispatch(messagesActions.addOneMessage(makeMessage(i) as never));
+		}
+
+		// Empty viewport falls back to trailing 100 IDs.
+		const fallback = selectMessageViewportIdsByChannelId(store.getState() as never, 'channel');
+		expect(fallback).toHaveLength(100);
+		expect(fallback[0]).toBe(String(1000 + 21));
+		expect(fallback[99]).toBe(String(1000 + 120));
+
+		// Ordered valid viewport keeps exact array reference across unrelated message edit.
+		const ordered = ['1118', '1119', '1120'];
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: ordered }));
+		const beforeEdit = selectMessageViewportIdsByChannelId(store.getState() as never, 'channel');
+		expect(beforeEdit).toEqual(['1118', '1119', '1120']);
+
+		store.dispatch(
+			messagesActions.newMessage({
+				...makeMessage(119),
+				code: TypeMessage.ChatUpdate,
+				content: { t: 'edited' }
+			} as never)
+		);
+		const afterEdit = selectMessageViewportIdsByChannelId(store.getState() as never, 'channel');
+		expect(afterEdit).toBe(beforeEdit);
+
+		// Missing, duplicate, and out-of-order IDs are filtered, deduped, and sorted by adapter order.
+		store.dispatch(
+			messagesActions.setViewportIds({
+				channelId: 'channel',
+				viewportIds: ['1120', 'missing-id', '1118', '1120', '1119']
+			})
+		);
+		expect(selectMessageViewportIdsByChannelId(store.getState() as never, 'channel')).toEqual(['1118', '1119', '1120']);
 	});
 });
