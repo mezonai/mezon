@@ -16,10 +16,19 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { forwardCallSetup } from '../utils/forwardCallSetup';
 
+const expandedTurnUrls = (base: string): string[] => {
+	const trimmed = base.trim();
+	if (!trimmed || trimmed.includes('?transport=') || trimmed.startsWith('turns:')) {
+		return [trimmed];
+	}
+	const core = trimmed.replace(/^turn:/, '');
+	return [`turn:${core}?transport=udp`, `turn:${core}?transport=tcp`, `turns:${core}?transport=tcp`];
+};
+
 const STUN_SERVERS = [
 	{ urls: 'stun:stun.l.google.com:19302' },
 	{
-		urls: process.env.NX_WEBRTC_ICESERVERS_URL as string,
+		urls: expandedTurnUrls(process.env.NX_WEBRTC_ICESERVERS_URL ?? ''),
 		username: process.env.NX_WEBRTC_ICESERVERS_USERNAME,
 		credential: process.env.NX_WEBRTC_ICESERVERS_CREDENTIAL
 	}
