@@ -8,6 +8,8 @@ import {
 	selectChannelById,
 	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
+	selectMessageByMessageId,
+	selectSearchedContentByChannelId,
 	selectTheme,
 	useAppDispatch,
 	useAppSelector
@@ -24,11 +26,13 @@ import {
 	withoutExpiredPresignFinish
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
+import type { MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { MessageContextMenuProvider } from '../../ContextMenu';
+import { SearchHighlightContext } from '../../MarkdownFormatText/PlainText';
 import MessageWithUser from '../../MessageWithUser';
 import EmptySearch from './EmptySearch';
 
@@ -58,6 +62,11 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	};
 
 	const searchChannel = useAppSelector((state) => selectChannelById(state, channelId ?? '')) || {};
+	const searchedContent = useAppSelector((state) => selectSearchedContentByChannelId(state, channelId));
+	const highlightTerms = useMemo(
+		() => [...new Set(searchedContent.split(/[^\p{L}\p{M}\p{N}]+/u).filter((term) => [...term].length >= 2))].sort((a, b) => b.length - a.length),
+		[searchedContent]
+	);
 
 	const channelLabelMap = useMemo(() => {
 		const allChannels = selectAllChannels(getStore().getState());
@@ -123,7 +132,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	}
 
 	return (
-		<>
+		<SearchHighlightContext.Provider value={highlightTerms}>
 			<div className="w-1 h-full bg-theme-primary"></div>
 			<div className="flex flex-col w-[420px] h-full">
 				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat">
@@ -174,7 +183,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 					)}
 				</MessageContextMenuProvider>
 			</div>
-		</>
+		</SearchHighlightContext.Provider>
 	);
 };
 
@@ -211,11 +220,32 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 		return () => clearTimeout(timeout);
 	}, [hasPresignFinish, createTimeSeconds, presignMarkersMaxAgeSec]);
 
+	const messageId = searchMessage.message_id || searchMessage.id;
+	const messageChannelId = searchMessage.channel_id || '';
+	const isMissingAttachments = hasPresignFinish && !searchMessage.attachments?.length;
+	const loadedAttachments = useAppSelector((state) =>
+		isMissingAttachments ? selectMessageByMessageId(state, messageChannelId, messageId)?.attachments : undefined
+	);
+	const shouldFetchAttachments = isMissingAttachments && !loadedAttachments?.length && !!messageChannelId;
+
+	useEffect(() => {
+		if (!shouldFetchAttachments || !createTimeSeconds) return;
+		dispatch(
+			searchMessagesActions.fetchMissingAttachments({
+				clanId: searchMessage.clan_id || '0',
+				channelId: messageChannelId,
+				messageId,
+				createTimeSeconds
+			})
+		);
+	}, [dispatch, shouldFetchAttachments, searchMessage.clan_id, messageChannelId, messageId, createTimeSeconds]);
+
 	const content = searchMessage.content ? withoutExpiredPresignFinish(searchMessage.content, createTimeSeconds, nowSeconds) : searchMessage.content;
 	const isPoll = !!content && ('poll_id' in content || 'question' in content || 'answer_counts' in content);
 
 	const convertedMessage = {
 		...searchMessage,
+		attachments: loadedAttachments?.length ? loadedAttachments : searchMessage.attachments,
 		content,
 		code: isPoll ? TypeMessage.Poll : undefined,
 		clan_avatar: sender?.clan_avatar,
@@ -239,8 +269,14 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 		);
 	};
 
+	const handleClickItem = (event: MouseEvent<HTMLDivElement>) => {
+		if ((event.target as HTMLElement).closest('[data-search-jump]')) {
+			handleClickJump();
+		}
+	};
+
 	return (
-		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group">
+		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group" onClick={handleClickItem}>
 			<button
 				onClick={handleClickJump}
 				className="absolute py-1 px-2 text-textLightTheme dark:text-textDarkTheme dark:bg-bgSecondary bg-bgLightTertiary top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
