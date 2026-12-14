@@ -213,7 +213,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 													{t('buttons.change')}
 												</Button>
 												<Button
-													className="px-6 py-2.5 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
+													className="px-6 py-2.5 bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-lg font-medium text-sm flex items-center gap-2 transition-all hover:scale-105 shadow-lg"
 													onClick={handleRemoveThumbnail}
 													disabled={isUploading}
 												>
@@ -381,7 +381,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 								{t('buttons.cancel')}
 							</Button>
 							<Button
-								className="px-6 py-2.5 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
+								className="px-6 py-2.5 bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
 								onClick={handleConfirmRemove}
 								disabled={isUploading}
 							>

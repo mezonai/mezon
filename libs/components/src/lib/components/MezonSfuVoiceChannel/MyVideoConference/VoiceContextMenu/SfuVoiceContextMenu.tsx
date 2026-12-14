@@ -234,7 +234,7 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 			{canManageVoice && (
 				<button
 					disabled={isKicking}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[var(--mz-danger)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleKick()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.kick')}
 				>

@@ -172,7 +172,7 @@ export const ReportMessageModal = (props: ReportMessageModalProps) => {
 				</div>
 
 				<div className="flex-1 overflow-y-auto p-6 hide-scrollbar max-h-[60vh]">
-					<div className="mb-6 rounded-lg border-theme-primary p-3 bg-theme-setting-nav/20 overflow-hidden max-h-48 thread-scroll">
+					<div className="mb-6 rounded-lg border-theme-primary p-3 bg-theme-setting-nav overflow-hidden max-h-48 thread-scroll">
 						<ColorRoleProvider>
 							<MessageWithUser
 								isSearchMessage={true}

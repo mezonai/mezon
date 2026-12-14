@@ -5,6 +5,13 @@
 	--color-danger-text-readable: #ef4444;
 	--color-danger-surface-readable: #b42318;
 	--color-danger-surface-hover: #8f1d14;
+	--mz-danger-solid: #c81e1e;
+	--mz-danger-solid-hover: #991b1b;
+	--mz-on-danger-solid: #ffffff;
+	--text-muted: color-mix(in srgb, var(--text-theme-primary) 72%, transparent);
+	--text-tertiary: var(--text-muted);
+	--text-disabled: color-mix(in srgb, var(--text-theme-primary) 50%, transparent);
+	--focus-input: var(--border-focus, var(--button-theme-primary));
 	--bg-disabled-control: #e3e5e8;
 	--text-disabled-control: #3d4148;
 }
@@ -14,6 +21,9 @@ html.dark {
 	--color-theme-role-default: #99aab5;
 	--color-theme-name-default: #39c9a7;
 	--color-danger-text-readable: #ef4444;
+	--mz-danger-solid: #da373c;
+	--mz-danger-solid-hover: #a1282c;
+	--mz-on-danger-solid: #ffffff;
 	--bg-disabled-control: #3a3c42;
 	--text-disabled-control: #e6e8eb;
 }
@@ -256,7 +266,7 @@ button.bg-button-secondary {
 }
 
 .border-b-theme-primary {
-	box-shadow: inset 0 -1px 0 var(--border-color-primary);
+	box-shadow: inset 0 -0.5px 0 var(--border-color-primary);
 }
 
 .no-divider-last:last-child {
@@ -512,12 +522,12 @@ button.btn-primary {
 }
 
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-	outline: var(--mz-focus-w, 2px) solid var(--mz-orbit, #f355ff);
+	outline: var(--mz-focus-w, 2px) solid var(--mz-orbit, var(--border-focus, var(--button-theme-primary)));
 	outline-offset: 2px;
 }
 
 #menu :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-	outline-color: var(--mz-orbit-on-rail, var(--mz-orbit, #f355ff));
+	outline-color: var(--mz-orbit-on-rail, var(--mz-orbit, var(--border-focus, var(--button-theme-primary))));
 }
 
 #menu,

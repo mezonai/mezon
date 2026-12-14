@@ -293,7 +293,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 						)}
 						{isPrivateEvent && (
 							<p
-								className="bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded-sm px-1.5 text-center"
+								className="bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-sm px-1.5 text-center"
 								data-e2e={generateE2eId('clan_page.modal.create_event.review.type')}
 							>
 								{t('eventCreator:eventDetail.privateEvent')}

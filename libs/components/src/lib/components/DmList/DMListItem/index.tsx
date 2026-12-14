@@ -152,7 +152,7 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 			) : null}
 			<button
 				type="button"
-				className="group-hover/itemListDm:opacity-100 focus-visible:opacity-100 opacity-0 absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded text-theme-primary hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] transition-colors"
+				className="group-hover/itemListDm:opacity-100 focus-visible:opacity-100 opacity-0 absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded text-theme-primary hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] transition-colors"
 				aria-label={t('close')}
 				onClick={(e) => handleCloseClick(e)}
 				data-e2e={generateE2eId(`chat.direct_message.chat_item.close_dm_button`)}

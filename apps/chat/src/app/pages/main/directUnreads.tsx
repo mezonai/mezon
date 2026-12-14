@@ -84,7 +84,10 @@ const DirectUnreadComponent = ({ directMessage, shouldAnimateOut = false, onMemb
 					<AvatarImage draggable="false" {...avatarProps} />
 				</UserAvatarFrame>
 				{badgeContent && (
-					<div className={badgeClassName} style={{ background: 'var(--mz-danger, #fa6863)', color: 'var(--mz-on-danger, #ffffff)' }}>
+					<div
+						className={badgeClassName}
+						style={{ background: 'var(--mz-danger-solid, #da373c)', color: 'var(--mz-on-danger-solid, #ffffff)' }}
+					>
 						{badgeContent}
 					</div>
 				)}

@@ -11,7 +11,7 @@ export const LeaveButton = ({ onLeave }: { onLeave: () => void }) => {
 			type="button"
 			title={t('disconnect')}
 			aria-label={t('disconnect')}
-			className={`${SFU_CONTROL_BUTTON_CLASS} !bg-[var(--mz-danger)] !text-[var(--mz-on-danger)] !border-transparent hover:opacity-90`}
+			className={`${SFU_CONTROL_BUTTON_CLASS} !bg-[var(--mz-danger-solid,#da373c)] hover:!bg-[var(--mz-danger-solid-hover,#a1282c)] !text-[var(--mz-on-danger-solid,#ffffff)] !border-transparent`}
 			onClick={onLeave}
 			data-e2e={generateE2eId('icon.end_call')}
 		>

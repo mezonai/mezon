@@ -223,7 +223,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 									onClose();
 								}}
 								aria-label="Close"
-								className="h-8 w-8 rounded-full flex items-center justify-center bg-theme-setting-primary/80 border border-theme-primary text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] backdrop-blur-sm cursor-pointer transition-colors"
+								className="h-8 w-8 rounded-full flex items-center justify-center bg-theme-setting-primary border border-theme-primary text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] backdrop-blur-sm cursor-pointer transition-colors"
 							>
 								<MezonIcon icon={MzIcons16.mzClose} />
 							</button>

@@ -535,7 +535,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 						<MezonIcon icon={MzIcons16.mzClose} />
 					</button>
 				</div>
-				<div className="bg-theme-setting-nav/60 border-b border-color-primary flex flex-row items-center justify-between gap-3 px-4 py-2.5 shrink-0">
+				<div className="bg-theme-setting-nav border-b border-color-primary flex flex-row items-center justify-between gap-3 px-4 py-2.5 shrink-0">
 					<div className="flex items-center gap-2">
 						<button
 							type="button"

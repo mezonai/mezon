@@ -262,7 +262,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 								{data.title}
 							</p>
 							{isCommunityEnabled ? (
-								<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-[var(--mz-on-danger)]">
+								<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-white">
 									<MezonIcon icon={MzIcons16.mzCheck} />
 								</span>
 							) : null}
@@ -285,7 +285,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 						</button>
 					</div>
 					<div
-						className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)]"
+						className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] transition-colors"
 						onClick={clearOgpData}
 					>
 						<MezonIcon icon={MzIcons20.mzClose} />
@@ -297,7 +297,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	return (
 		<div className="px-3 pb-2 pt-2 flex bg-theme-input text-theme-primary h-20 items-center gap-2 relative">
 			<div
-				className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)]"
+				className="absolute top-2 right-2 p-1 cursor-pointer rounded-full text-[var(--mz-icon)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] transition-colors"
 				onClick={clearOgpData}
 			>
 				<MezonIcon icon={MzIcons20.mzClose} />

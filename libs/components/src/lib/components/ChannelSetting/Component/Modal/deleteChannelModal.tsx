@@ -118,7 +118,7 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 					<button
 						type="button"
 						onClick={() => handleDeleteChannel(channelId)}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 					>
 						{isThread ? t('confirm.deleteThread.confirmText') : t('confirm.deleteChannel.confirmText')}
 					</button>

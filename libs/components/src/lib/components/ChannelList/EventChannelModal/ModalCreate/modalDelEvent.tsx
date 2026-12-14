@@ -63,7 +63,7 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 						</button>
 						<button
 							onClick={handleDeleteEvent}
-							className="px-4 py-2 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded hover:opacity-90"
+							className="px-4 py-2 bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded transition-colors"
 							data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.confirm_cancel_event')}
 						>
 							{t('actions.cancelEvent')}

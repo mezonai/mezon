@@ -341,7 +341,7 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 	return (
 		<div className="grid grid-cols-2 gap-2.5 w-full">
 			{soundList.length === 0 && (
-				<div className="col-span-full flex flex-col items-center justify-center py-10 px-4 border border-dashed border-theme-primary bg-theme-setting-nav/40 rounded-xl gap-2">
+				<div className="col-span-full flex flex-col items-center justify-center py-10 px-4 border border-dashed border-theme-primary bg-theme-setting-nav rounded-xl gap-2">
 					<div className="h-12 w-12 rounded-2xl bg-theme-setting-nav border border-theme-primary flex items-center justify-center text-[var(--mz-icon)]">
 						<MezonIcon icon={MzIcons32.mzSpeaker} />
 					</div>

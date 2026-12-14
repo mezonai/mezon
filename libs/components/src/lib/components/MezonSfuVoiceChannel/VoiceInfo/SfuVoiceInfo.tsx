@@ -235,11 +235,11 @@ const ButtonControlVoice = memo(
 					<button
 						className={`flex h-9 w-full justify-center items-center transition-colors ${
 							danger
-								? 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110'
+								? 'bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]'
 								: active
 									? activeVariant === 'blue'
 										? 'btn-primary btn-primary-hover'
-										: 'bg-[var(--mz-online)] text-[var(--mz-chat)] hover:brightness-110'
+										: 'bg-[var(--mz-online)] text-white hover:brightness-110'
 									: 'bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active'
 						} p-[6px] rounded-md`}
 						disabled={disabled}

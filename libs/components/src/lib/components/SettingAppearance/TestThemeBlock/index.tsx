@@ -555,8 +555,8 @@ const TestThemeBlock = ({ spec, derived }: TestThemeBlockProps) => {
 						className="px-2.5 py-1 text-xs font-bold"
 						style={{
 							borderRadius: radiusRow,
-							background: 'var(--mz-danger, #fa6863)',
-							color: 'var(--mz-on-danger, #ffffff)'
+							background: 'var(--mz-danger-solid, #da373c)',
+							color: 'var(--mz-on-danger-solid, #ffffff)'
 						}}
 					>
 						Danger
@@ -590,8 +590,8 @@ const TestThemeBlock = ({ spec, derived }: TestThemeBlockProps) => {
 					<span
 						className="px-1.5 py-0.5 text-[10px] font-bold rounded-full"
 						style={{
-							background: 'var(--mz-danger, #fa6863)',
-							color: 'var(--mz-on-danger, #ffffff)'
+							background: 'var(--mz-danger-solid, #da373c)',
+							color: 'var(--mz-on-danger-solid, #ffffff)'
 						}}
 					>
 						9+

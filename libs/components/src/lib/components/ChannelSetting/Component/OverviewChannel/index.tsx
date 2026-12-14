@@ -315,7 +315,7 @@ const OverviewChannel = (props: OverviewChannelProps) => {
 		<div className="w-full min-w-0 flex flex-col text-theme-primary">
 			<div className="flex flex-col gap-5 text-sm" data-e2e={generateE2eId(`clan_page.channel_list.settings.overview`)}>
 				<h3 className="font-semibold text-xl tracking-tight text-theme-primary-active">{t('overview.title')}</h3>
-				<div className="rounded-xl border border-theme-primary bg-theme-setting-nav/40 p-5 flex flex-col gap-5">
+				<div className="rounded-xl border border-[var(--border-color-primary)] bg-theme-setting-nav p-5 flex flex-col gap-5">
 					<div className="flex flex-col gap-1.5">
 						<p className="text-xs font-semibold uppercase tracking-wider text-theme-muted">
 							{isThread ? t('fields.threadName.title') : t('fields.channelName.title')}
@@ -448,7 +448,7 @@ const BottomBlock = ({
 	return (
 		channelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
 		channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-			<div className="rounded-xl border border-theme-primary bg-theme-setting-nav/40 divide-y divide-[var(--border-theme-primary)] text-sm text-theme-primary">
+			<div className="rounded-xl border border-[var(--border-color-primary)] bg-theme-setting-nav divide-y divide-[var(--border-color-primary)] text-sm text-theme-primary">
 				{channelType !== ChannelType.CHANNEL_TYPE_THREAD && (
 					<div className="p-5 flex flex-col gap-2">
 						<div className="flex items-center justify-between gap-4">

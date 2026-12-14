@@ -150,7 +150,7 @@ const ModalPanel: React.FC<ModalPanelProps> = ({
 				{!isClanOwner && (
 					<button
 						onClick={toggleLeaveClanPopup}
-						className="mz-hover flex items-center w-full justify-between rounded-sm text-[var(--mz-danger,#dc2626)] hover:bg-[var(--mz-danger,#dc2626)] hover:text-[var(--mz-on-danger,#ffffff)] group pr-2"
+						className="mz-hover flex items-center w-full justify-between rounded-sm text-[var(--mz-danger,#dc2626)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] group pr-2"
 						data-e2e={generateE2eId(`clan_page.header.modal_panel.item`)}
 					>
 						<li className="text-[14px]  font-medium w-full py-[6px] px-[8px] text-left cursor-pointer list-none ">

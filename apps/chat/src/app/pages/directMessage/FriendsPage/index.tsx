@@ -311,7 +311,7 @@ const FriendsPage = () => {
 									</button>
 									{tab.value === 'pending' && quantityPendingRequest !== 0 && (
 										<div
-											className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-2 grid place-items-center min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--mz-danger)] text-[var(--mz-on-danger)] text-[10px] font-semibold leading-none"
+											className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-2 grid place-items-center min-w-[20px] h-[20px] px-1 rounded-full bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] text-[10px] font-semibold leading-none"
 											data-e2e={generateE2eId('badge.friend_pending')}
 										>
 											{quantityPendingRequest}

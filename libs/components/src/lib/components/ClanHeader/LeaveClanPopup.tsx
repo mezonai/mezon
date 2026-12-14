@@ -44,7 +44,7 @@ const LeaveClanPopup = ({ handleCancel, handleLeave, leaveTitle, leaveName }: IL
 					</button>
 					<button
 						type="button"
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 						onClick={handleLeave}
 					>
 						{leaveTitle}

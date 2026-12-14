@@ -115,7 +115,7 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 
 	return (
 		<div
-			className={`relative border border-theme-primary min-w-250 text-theme-primary bg-theme-setting-nav/70 hover:bg-item-hover text-theme-primary-hover rounded-lg gap-2 my-1.5 px-2.5 py-1.5 flex justify-between items-center cursor-pointer transition-colors group/view-topic-btn ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
+			className={`relative border border-theme-primary min-w-250 text-theme-primary bg-theme-setting-nav hover:bg-item-hover text-theme-primary-hover rounded-lg gap-2 my-1.5 px-2.5 py-1.5 flex justify-between items-center cursor-pointer transition-colors group/view-topic-btn ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
 			onClick={handleOpenTopic}
 			data-e2e={generateE2eId('chat.topic.button.view_topic')}
 		>
@@ -174,7 +174,7 @@ const NumberTopicBadge = memo(({ channel_id }: { channel_id: string }) => {
 	}, []);
 	if (!value) return null;
 	return (
-		<div className="w-4 h-4 text-xs text-[var(--mz-on-danger)] flex items-center justify-center rounded-full bg-[var(--mz-danger)]">
+		<div className="w-4 h-4 text-xs text-[var(--mz-on-danger-solid,#ffffff)] flex items-center justify-center rounded-full bg-[var(--mz-danger-solid,#da373c)]">
 			{' '}
 			{value}{' '}
 		</div>

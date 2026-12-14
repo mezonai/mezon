@@ -85,7 +85,7 @@ const SettingAccount = ({ onSettingProfile }: SettingAccountProps) => {
 				<h1 className="text-xl font-semibold tracking-tight text-theme-primary-active">{t('myAccount')}</h1>
 			</div>
 
-			<div className="w-full rounded-xl border border-theme-primary bg-theme-setting-nav/50 px-5 py-4 flex flex-col sbm:flex-row sbm:items-center justify-between gap-4">
+			<div className="w-full rounded-xl bg-theme-setting-nav border border-[var(--border-color-primary)] px-5 py-4 flex flex-col sbm:flex-row sbm:items-center justify-between gap-4">
 				<div className="flex items-center gap-4 min-w-0" data-e2e={generateE2eId(`user_setting.account.info`)}>
 					<div className="shrink-0">
 						<UserAvatarFrame userId={userProfile?.user?.id}>
@@ -127,7 +127,7 @@ const SettingAccount = ({ onSettingProfile }: SettingAccountProps) => {
 				</div>
 			</div>
 
-			<div className="w-full rounded-xl bg-theme-setting-primary border border-theme-primary divide-y divide-[var(--border-theme-primary)] overflow-hidden">
+			<div className="w-full rounded-xl bg-theme-setting-nav border border-[var(--border-color-primary)] divide-y divide-[var(--border-color-primary)] overflow-hidden">
 				<div className="flex justify-between items-center gap-4 p-4">
 					<div className="min-w-0">
 						<h4 className="uppercase font-semibold text-[11px] tracking-wider text-theme-muted mb-0.5">{t('displayName')}</h4>

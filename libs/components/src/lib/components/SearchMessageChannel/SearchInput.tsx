@@ -83,7 +83,7 @@ const SearchInput = ({
 		(children: any) => (
 			<div className="absolute right-0 top-10 bg-theme-setting-primary border border-theme-primary rounded-xl z-[9999] w-[min(360px,calc(100vw-24px))] overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))]">
 				{valueInputSearch && (
-					<div className="px-3.5 py-2.5 bg-theme-setting-nav/60 border-b border-theme-primary">
+					<div className="px-3.5 py-2.5 bg-theme-setting-nav border-b border-theme-primary">
 						<div className="flex items-center justify-between gap-2.5">
 							<div className="flex flex-row items-center gap-1.5 flex-1 min-w-0">
 								<h3 className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted shrink-0">{t('searchFor')}</h3>

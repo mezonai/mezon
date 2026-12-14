@@ -205,7 +205,7 @@ const ModalDeleteMess = (props: ModalDeleteMessProps) => {
 							type="button"
 							onClick={handleAction}
 							data-e2e={generateE2eId('chat.message_action_modal.confirm_modal.button.confirm')}
-							className="h-9 px-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+							className="h-9 px-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
 							disabled={isLoading}
 						>
 							{isRemoveAttachmentNoContent ? t('deleteMessageModal.remove') : t('deleteMessageModal.delete')}

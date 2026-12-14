@@ -95,7 +95,7 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 				</button>
 				<button
 					type="button"
-					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] flex text-left transition-colors"
+					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] flex text-left transition-colors"
 					onClick={() => {
 						onDeleteFriend(friend);
 						onClose();
@@ -105,7 +105,7 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 				</button>
 				<button
 					type="button"
-					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] flex text-left transition-colors"
+					className="p-2 rounded-[5px] w-full text-[var(--mz-danger)] hover:bg-[var(--mz-danger-solid,#da373c)] hover:text-[var(--mz-on-danger-solid,#ffffff)] flex text-left transition-colors"
 					onClick={() => {
 						onBlockFriend(friend?.user?.username as string, friend?.user?.id as string);
 						onClose();

@@ -361,8 +361,8 @@ const ChannelBadge = memo(({ channelId, buzzState, inline = false }: { channelId
 				<div
 					className="ml-auto min-w-[16px] h-4 px-1 font-bold flex justify-center items-center rounded-full text-[11px]"
 					style={{
-						background: 'var(--mz-danger, #fa6863)',
-						color: 'var(--mz-on-danger, #ffffff)'
+						background: 'var(--mz-danger-solid, #da373c)',
+						color: 'var(--mz-on-danger-solid, #ffffff)'
 					}}
 				>
 					{countNumberNotification}

@@ -749,7 +749,7 @@ const SettingRightUser = ({
 					<div className="flex mt-[10px] gap-x-5">
 						<button
 							type="button"
-							className="bg-[var(--mz-danger,var(--color-danger-surface-readable,#b42318))] text-[var(--mz-on-danger,#ffffff)] hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							className="bg-[var(--mz-danger-solid,var(--color-danger-surface-readable,#da373c))] hover:bg-[var(--mz-danger-solid-hover,var(--color-danger-surface-hover,#a1282c))] text-[var(--mz-on-danger-solid,#ffffff)] font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px] transition-colors cursor-pointer"
 							onClick={handleOpenModalDeleteAcc}
 						>
 							{tAccount('deleteAccount')}

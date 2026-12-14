@@ -100,7 +100,7 @@ const TransferOwnerModal = ({ onClose, member, onClick }: TransferOwnerProps) =>
 
 				<div className="flex gap-4">
 					<ButtonLoading
-						className="bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 rounded-md px-4 py-2 cursor-pointer"
+						className="bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-md px-4 py-2 cursor-pointer transition-colors"
 						onClick={handleOnTransferOwner}
 						label={t('buttons.transfer')}
 						disabled={!checkedTransfer}

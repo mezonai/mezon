@@ -73,7 +73,7 @@ const SearchMessageChannelModal = ({
 			tabIndex={0}
 		>
 			{valueDisplay && (
-				<div className="px-3.5 py-2.5 bg-theme-setting-nav/60 border-b border-theme-primary">
+				<div className="px-3.5 py-2.5 bg-theme-setting-nav border-b border-theme-primary">
 					<div className="flex items-center justify-between gap-2.5">
 						<div className="flex flex-row items-center gap-1.5 flex-1 min-w-0">
 							<h3 className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted shrink-0">{t('searchFor')}</h3>

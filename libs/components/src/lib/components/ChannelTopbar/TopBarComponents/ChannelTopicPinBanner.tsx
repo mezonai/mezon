@@ -1112,7 +1112,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 								{showTopicBadge &&
 									(topicBadgeCount > 0 ? (
 										<div
-											className="absolute -top-1 -right-1 w-4 h-4 min-w-[16px] px-0.5 rounded-full bg-[var(--mz-danger,#fa6863)] text-[var(--mz-on-danger,#ffffff)] text-xs flex items-center justify-center leading-none ring-0 border-0 outline-none"
+											className="absolute -top-1 -right-1 w-4 h-4 min-w-[16px] px-0.5 rounded-full bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] text-xs flex items-center justify-center leading-none ring-0 border-0 outline-none"
 											style={{ boxShadow: 'none' }}
 											data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.topic_item', 'badge')}
 										>
@@ -1120,7 +1120,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 										</div>
 									) : (
 										<div
-											className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--mz-danger,#fa6863)] ring-0 border-0 outline-none"
+											className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[var(--mz-danger-solid,#da373c)] ring-0 border-0 outline-none"
 											style={{ boxShadow: 'none' }}
 											data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.topic_item', 'badge')}
 										/>

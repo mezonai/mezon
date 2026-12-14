@@ -118,7 +118,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 
 			{ongoingEvent && <EventNotification event={ongoingEvent} handleOpenDetail={handleOpenDetail} />}
 
-			<div className="flex flex-col self-stretch gap-1 sbm:hidden" data-testid="mobile-clan-nav-rows">
+			<div className="flex flex-col self-stretch gap-1" data-testid="mobile-clan-nav-rows">
 				{currentClanIsOnboarding && (
 					<Link
 						to={serverGuidePath}
@@ -163,8 +163,8 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 						</div>
 					</div>
 					{eventLoading === 'loaded' && numberEventUpcoming > 0 && (
-						<div className="w-5 h-5 p-2 bg-[var(--mz-danger,#fa6863)] rounded-[50px] flex-col justify-center items-center flex">
-							<div className="text-[var(--mz-on-danger,#ffffff)] text-xs font-medium">{numberEventUpcoming}</div>
+						<div className="w-5 h-5 p-2 bg-[var(--mz-danger-solid,#da373c)] rounded-[50px] flex-col justify-center items-center flex">
+							<div className="text-[var(--mz-on-danger-solid,#ffffff)] text-xs font-medium">{numberEventUpcoming}</div>
 						</div>
 					)}
 				</div>

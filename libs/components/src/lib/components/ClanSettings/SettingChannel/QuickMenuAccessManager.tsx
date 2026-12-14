@@ -373,7 +373,7 @@ const QuickMenuAccessManager: React.FC<QuickMenuAccessManagerProps> = ({ channel
 								<button
 									onClick={handleDeleteConfirm}
 									disabled={loading}
-									className="bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
+									className="bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] disabled:opacity-50 disabled:cursor-not-allowed px-4 py-1.5 text-sm rounded-md font-medium transition-colors duration-200 flex items-center gap-2"
 									data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 								>
 									{loading && <SpinningIcon icon={MzIcons16.mzSpinner} />}

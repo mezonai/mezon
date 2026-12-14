@@ -172,7 +172,7 @@ const SuggestItem = ({
 						<ProNameBadge userId={userId} className="ml-1" />
 						{Number(count) > 0 && (
 							<span
-								className="h-5 px-1.5 text-xs bg-[var(--mz-danger)] text-[var(--mz-on-danger)] rounded-full font-semibold flex items-center ml-2"
+								className="h-5 px-1.5 text-xs bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-full font-semibold flex items-center ml-2"
 								data-e2e={generateE2eId('suggest_item.count_badge')}
 							>
 								{Number(count) > 99 ? '99+' : Number(count)}

@@ -86,8 +86,8 @@ const SidebarLogoItem = () => {
 						combinedBadge >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 					}`}
 					style={{
-						background: 'var(--mz-danger, #fa6863)',
-						color: 'var(--mz-on-danger, #ffffff)'
+						background: 'var(--mz-danger-solid, #da373c)',
+						color: 'var(--mz-on-danger-solid, #ffffff)'
 					}}
 				>
 					{combinedBadge >= 100 ? '99+' : combinedBadge}

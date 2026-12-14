@@ -121,6 +121,9 @@
 	--mz-dnd: #f75d59;
 	--mz-danger: #fa6863;
 	--mz-on-danger: #131118;
+	--mz-danger-solid: #da373c;
+	--mz-danger-solid-hover: #a1282c;
+	--mz-on-danger-solid: #ffffff;
 	--mz-mention-bg: rgba(110, 200, 192, 0.16);
 	--mz-mention-bg-hover: rgba(110, 200, 192, 0.26);
 	--mz-everyone-bg: rgba(102, 203, 121, 0.16);

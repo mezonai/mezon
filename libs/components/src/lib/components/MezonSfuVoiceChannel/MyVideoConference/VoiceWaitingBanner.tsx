@@ -117,7 +117,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerPro
 								type="button"
 								disabled={Boolean(busyUserId)}
 								onClick={() => void handleReview(user.user_id, false)}
-								className="rounded-lg border border-[var(--mz-danger)] px-2.5 py-1 text-xs font-semibold text-[var(--mz-danger)] transition hover:bg-[var(--mz-danger)] hover:text-[var(--mz-on-danger)] disabled:opacity-50"
+								className="rounded-lg border border-[var(--mz-danger)] px-2.5 py-1 text-xs font-semibold text-[var(--mz-danger)] transition hover:bg-[var(--mz-danger-solid,#da373c)] hover:border-transparent hover:text-[var(--mz-on-danger-solid,#ffffff)] disabled:opacity-50"
 							>
 								{t('voiceWaiting.decline', 'Decline')}
 							</button>

@@ -4,11 +4,11 @@ export const ACTIVITY_STRIP_STORAGE_KEY = 'mezon:activity-strip-collapsed:v1';
 const ACTIVITY_STRIP_EVENT = 'mz-activity-strip-change';
 
 export function getActivityStripCollapsed(): boolean {
-	if (typeof localStorage === 'undefined') return false;
+	if (typeof localStorage === 'undefined') return true;
 	try {
-		return localStorage.getItem(ACTIVITY_STRIP_STORAGE_KEY) === '1';
+		return localStorage.getItem(ACTIVITY_STRIP_STORAGE_KEY) !== '0';
 	} catch {
-		return false;
+		return true;
 	}
 }
 

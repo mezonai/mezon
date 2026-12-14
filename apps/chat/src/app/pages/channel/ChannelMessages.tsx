@@ -612,7 +612,7 @@ const ScrollDownButton = memo(
 				} cursor-pointer absolute z-10 rounded-full bg-clip-padding w-8 h-8 flex items-center justify-center bottom-5 right-[12px] transition-all duration-200 hover:scale-105 active:scale-95 active:shadow-inner`}
 			>
 				{unreadCount > 0 && (
-					<div className="absolute -top-1 -right-1 bg-[var(--mz-danger)] text-[var(--mz-on-danger)] text-xs rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 font-semibold">
+					<div className="absolute -top-1 -right-1 bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] text-xs rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 font-semibold">
 						{unreadCount > 99 ? '99+' : unreadCount}
 					</div>
 				)}

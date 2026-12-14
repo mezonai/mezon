@@ -67,8 +67,8 @@ const ModalConfirm = ({
 	const confirmButtonClass = isPrimaryAction
 		? `${buttonColor}`
 		: buttonColor
-			? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-[var(--mz-on-danger)]'}`
-			: 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110';
+			? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-[var(--mz-on-danger-solid,#ffffff)]'}`
+			: 'bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]';
 	const actionHint = `${defaultTitle} ${defaultButtonName}`.toLowerCase();
 	const confirmIcon = isPrimaryAction
 		? MzIcons20.mzSparkles

@@ -1,4 +1,4 @@
-import { ChannelList, ClanHeader, ClanTopStrip } from '@mezon/components';
+import { ChannelList, ClanHeader } from '@mezon/components';
 import { useApp, useGifsStickersEmoji } from '@mezon/core';
 import {
 	appActions,
@@ -139,18 +139,13 @@ const ClanLayout = () => {
 
 	return (
 		<>
-			<ClanTopStrip />
 			<div
-				className={`select-none h-dvh flex-col flex sbm:max-w-[272px] bg-theme-direct-message sbm:border-r sbm:border-[var(--border-primary)] relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px] ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
+				className={`select-none h-dvh flex-col flex sbm:max-w-[272px] bg-theme-direct-message relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px] ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
 			>
 				<ClanHeader name={currentClanName} type="CHANNEL" bannerImage={currentClanBanner} />
 				<ChannelList />
 			</div>
-			<div
-				className={`flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${
-					isClanSubPage ? 'sbm:h-[calc(100dvh-50px)] sbm:mt-[50px]' : 'sbm:h-[calc(100dvh-94px)] sbm:mt-[94px]'
-				} ${isVoiceFullScreen ? 'z-20' : ''}`}
-			>
+			<div className={`flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${isVoiceFullScreen ? 'z-20' : ''}`}>
 				<div
 					className={`flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && !isClanSubPage ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar sbm:h-full overflow-visible`}
 				>
@@ -160,7 +155,7 @@ const ClanLayout = () => {
 				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && !isClanSubPage && (
 					<div
 						ref={chatStreamRef}
-						className="z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-left-theme-primary bg-theme-chat sbm:-mt-[94px] sbm:h-dvh max-xl:w-full max-xl:!border-l-0"
+						className="z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-left-theme-primary bg-theme-chat sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:!border-l-0"
 					>
 						<ChatStream />
 					</div>

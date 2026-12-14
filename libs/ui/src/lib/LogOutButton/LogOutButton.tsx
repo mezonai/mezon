@@ -42,7 +42,7 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 						label={t('logOut')}
 					/>
 				</div>
@@ -84,7 +84,7 @@ export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose
 					<ButtonLoading
 						onClick={handleLogOut}
 						disabled={isDeleting}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110 text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 						label={t('delete')}
 					/>
 				</div>

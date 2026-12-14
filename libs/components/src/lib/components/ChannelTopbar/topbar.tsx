@@ -43,11 +43,9 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const isShowChatStream = useSelector(selectIsShowChatStream);
-	const { isFriendPath, isMemberPath, isChannelPath, isGuidePath } = usePathMatch({
+	const { isFriendPath, isMemberPath } = usePathMatch({
 		isFriendPath: `/chat/direct/friends`,
-		isMemberPath: `/chat/clans/${currentClanId}/member-safety`,
-		isChannelPath: `/chat/clans/${currentClanId}/channel-setting`,
-		isGuidePath: `/chat/clans/${currentClanId}/guide`
+		isMemberPath: `/chat/clans/${currentClanId}/member-safety`
 	});
 	// Thread panel flag is keyed by routing channel id (ClanLayout / useThreads), not voice channel_id.
 	const channelIdForThreadPanel = currentChannelId ?? currentChannelChannelId ?? '';
@@ -72,15 +70,11 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		return isJoined && voiceInfo?.clanId === currentChannelClanId && voiceInfo?.channelId === currentChannelChannelId;
 	}, [isJoined, voiceInfo, currentChannelClanId, currentChannelChannelId]);
 
-	const isClanView = isRealClanId(currentClanId);
-	const isClanSubPage = Boolean(isMemberPath || isChannelPath || isGuidePath);
 	const isTopbarHidden = Boolean(isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel);
 
 	return (
 		<div
-			className={`${isTopbarHidden ? 'hidden' : isClanSubPage ? 'flex sbm:hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 ${
-				isClanView ? 'h-heightTopBar sbm:top-[50px] sbm:h-[44px]' : 'h-heightTopBar top-0'
-			} px-3 min-w-0 items-center ${
+			className={`${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`

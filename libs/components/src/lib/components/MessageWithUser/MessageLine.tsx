@@ -236,7 +236,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 							{clanTitle}
 						</p>
 						{isCommunityEnabled ? (
-							<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-[var(--mz-on-danger)]">
+							<span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--mz-online)] text-white">
 								<MezonIcon icon={MzIcons16.mzCheck} />
 							</span>
 						) : null}

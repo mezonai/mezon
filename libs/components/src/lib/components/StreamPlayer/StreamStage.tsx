@@ -237,7 +237,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 					type="button"
 					title={t('channelVoice:disconnect')}
 					aria-label={t('channelVoice:disconnect')}
-					className={`${SFU_CONTROL_BUTTON_CLASS} !border-transparent !bg-[var(--mz-danger)] !text-[var(--mz-on-danger)] hover:brightness-110`}
+					className={`${SFU_CONTROL_BUTTON_CLASS} !border-transparent !bg-[var(--mz-danger-solid,#da373c)] hover:!bg-[var(--mz-danger-solid-hover,#a1282c)] !text-[var(--mz-on-danger-solid,#ffffff)]`}
 					onClick={onLeave}
 					data-e2e={generateE2eId('icon.end_call')}
 				>

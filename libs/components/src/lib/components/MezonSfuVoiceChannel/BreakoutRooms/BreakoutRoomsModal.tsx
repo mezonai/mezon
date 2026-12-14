@@ -503,7 +503,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 								type="button"
 								disabled={breakoutPending}
 								onClick={handleCloseBreakoutRooms}
-								className="rounded-lg bg-[var(--mz-danger)] px-4 py-2 text-sm font-medium text-[var(--mz-on-danger)] transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+								className="rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] px-4 py-2 text-sm font-medium text-[var(--mz-on-danger-solid,#ffffff)] transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
 							>
 								{t('channelVoice:breakout.close')}
 							</button>
@@ -948,7 +948,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 									<button
 										type="button"
 										onClick={() => handleConfirmDeleteRoom(confirmDeleteRoomIdx)}
-										className="rounded-lg bg-[var(--mz-danger)] px-3.5 py-1.5 text-xs font-medium text-[var(--mz-on-danger)] hover:opacity-90 cursor-pointer"
+										className="rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] px-3.5 py-1.5 text-xs font-medium text-[var(--mz-on-danger-solid,#ffffff)] transition-colors cursor-pointer"
 									>
 										{t('channelVoice:breakout.yes')}
 									</button>

@@ -40,7 +40,7 @@ export const NotiTopicButton = memo(({ channelId }: { channelId: string }) => {
 				<MezonIcon icon={MzIcons20.mzTopic} className="text-[var(--mz-icon)]" />
 			</div>
 			<div className="text-theme-primary">{t('newMentionsInTopic')}</div>
-			<div className="w-4 h-4 rounded-full bg-[var(--mz-danger)] flex items-center justify-center text-xs -top-1 -right-1 text-[var(--mz-on-danger)]">
+			<div className="w-4 h-4 rounded-full bg-[var(--mz-danger-solid,#da373c)] flex items-center justify-center text-xs -top-1 -right-1 text-[var(--mz-on-danger-solid,#ffffff)]">
 				{badge.totalCount > 9 ? '9+' : badge.totalCount}
 			</div>
 		</div>

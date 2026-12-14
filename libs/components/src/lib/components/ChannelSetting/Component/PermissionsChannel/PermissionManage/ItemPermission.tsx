@@ -54,7 +54,7 @@ const ItemPermission = memo((props: ItemPermissionProps) => {
 					disabled={!canEdit}
 					title={denyLabel}
 					aria-label={denyLabel}
-					className={`${buttonClass} ${choice === TypeChoose.Remove ? 'bg-[var(--mz-danger)] text-[var(--mz-on-danger)]' : ''}`}
+					className={`${buttonClass} ${choice === TypeChoose.Remove ? 'bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)]' : ''}`}
 					onClick={handleDeny}
 					data-e2e={generateE2eId('clan_page.settings.role.override.item.button.remove')}
 				>
@@ -73,7 +73,7 @@ const ItemPermission = memo((props: ItemPermissionProps) => {
 					disabled={!canEdit}
 					title={allowLabel}
 					aria-label={allowLabel}
-					className={`${buttonClass} ${choice === TypeChoose.Tick ? 'bg-[var(--mz-online)] text-[var(--mz-chat)]' : ''}`}
+					className={`${buttonClass} ${choice === TypeChoose.Tick ? 'bg-[var(--mz-online)] text-white' : ''}`}
 					onClick={handleAllow}
 					data-e2e={generateE2eId('clan_page.settings.role.override.item.button.tick')}
 				>

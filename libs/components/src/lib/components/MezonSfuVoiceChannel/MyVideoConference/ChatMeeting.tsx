@@ -173,7 +173,7 @@ export const ExternalChatUnreadBadge = React.memo(() => {
 	}
 
 	return (
-		<span className="pointer-events-none absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--mz-danger)] px-1 text-[10px] font-semibold leading-none text-[var(--mz-on-danger)]">
+		<span className="pointer-events-none absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--mz-danger-solid,#da373c)] px-1 text-[10px] font-semibold leading-none text-[var(--mz-on-danger-solid,#ffffff)]">
 			{badgeLabel}
 		</span>
 	);

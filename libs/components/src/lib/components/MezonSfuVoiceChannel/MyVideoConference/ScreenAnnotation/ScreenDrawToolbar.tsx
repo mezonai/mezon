@@ -207,7 +207,7 @@ export const ScreenDrawToolbar = ({ session, onClose }: { session: ScreenDrawSes
 				type="button"
 				title={t('screenDraw.stopAnnotating')}
 				aria-label={t('screenDraw.stopAnnotating')}
-				className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--mz-danger)] text-[var(--mz-on-danger)] hover:brightness-110"
+				className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] transition-colors"
 				onClick={onClose}
 			>
 				<ScreenDrawCloseIcon />

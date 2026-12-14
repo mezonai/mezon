@@ -124,6 +124,9 @@
 	--mz-everyone-bg-hover: rgba(95, 227, 154, 0.26);
 	--mz-accent-ink: #d0b0ff;
 	--mz-on-danger: #131118;
+	--mz-danger-solid: #991b1b;
+	--mz-danger-solid-hover: #7f1d1d;
+	--mz-on-danger-solid: #ffffff;
 	--mz-orbit-pill-bg: #ff8cff;
 	--mz-on-orbit: #131118;
 	--mz-orbit-on-rail: #ff8cff;

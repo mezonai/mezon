@@ -39,7 +39,7 @@ function DirectMessageList() {
 				<div className="relative w-full flex flex-row items-center">
 					<FriendsButton navigateToFriend={dmSort.length === 0} />
 					{quantityPendingRequest > 0 ? (
-						<div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--mz-danger)] text-[var(--mz-on-danger)] font-bold flex items-center justify-center">
+						<div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--mz-danger-solid,#da373c)] text-[var(--mz-on-danger-solid,#ffffff)] font-bold flex items-center justify-center">
 							<div className="text-[9px] leading-[9px]">{quantityPendingRequest}</div>
 						</div>
 					) : null}

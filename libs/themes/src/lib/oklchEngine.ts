@@ -501,6 +501,9 @@ export const ALLOWED_CUSTOM_CSS_VARS: ReadonlySet<string> = new Set([
 	'--mz-dnd',
 	'--mz-danger',
 	'--mz-on-danger',
+	'--mz-danger-solid',
+	'--mz-danger-solid-hover',
+	'--mz-on-danger-solid',
 	'--mz-line',
 	'--mz-hover',
 	'--mz-hover-strong',
@@ -1069,6 +1072,9 @@ export function deriveCustomTheme(rawSpec: CustomThemeSpecV1): DerivedThemeResul
 		'--mz-dnd': tokens.dnd,
 		'--mz-danger': tokens.danger,
 		'--mz-on-danger': tokens.on_danger,
+		'--mz-danger-solid': isAAA ? '#991b1b' : isLightCanvas ? '#c81e1e' : '#da373c',
+		'--mz-danger-solid-hover': isAAA ? '#7f1d1d' : isLightCanvas ? '#991b1b' : '#a1282c',
+		'--mz-on-danger-solid': '#ffffff',
 		'--mz-line': tokens.line,
 		'--mz-hover': tokens.hover,
 		'--mz-hover-strong': tokens.hover_strong,
@@ -1223,7 +1229,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'purple_haze',
 			name: 'Purple Haze',
 			baseMode: 'dark',
-			seed: { surfaceHue: 292, surfaceChroma: 0.045, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
+			seed: { surfaceHue: 292, surfaceChroma: 0.045, accentHex: '#5265ec', orbitHex: '#00d4ff', railTone: 'match' },
 			backdrop: { enabled: true, angle: 154, stops: ['#0eb4be', '#4b0cdf', '#a208a6', '#9952ff', '#208adf'], intensity: 32 },
 			surfaceOverrides: { rail: '#0c061e', side: '#130e25', chat: '#1a152c', raised: '#26203b' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1239,9 +1245,9 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'dark',
 			name: 'Dark',
 			baseMode: 'dark',
-			seed: { surfaceHue: 300, surfaceChroma: 0.016, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
-			backdrop: { enabled: false, angle: 154, stops: ['#4b0cdf', '#a208a6'], intensity: 25 },
-			surfaceOverrides: { rail: '#0c0912', side: '#141119', chat: '#1a1820', raised: '#26232d' },
+			seed: { surfaceHue: 255, surfaceChroma: 0.008, accentHex: '#5265ec', orbitHex: '#6a9fe8', railTone: 'match' },
+			backdrop: { enabled: false, angle: 154, stops: ['#26272b', '#313338'], intensity: 25 },
+			surfaceOverrides: { rail: '#26272b', side: '#2b2d31', chat: '#313338', raised: '#383a40' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1255,9 +1261,9 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'light',
 			name: 'Light',
 			baseMode: 'light',
-			seed: { surfaceHue: 300, surfaceChroma: 0.016, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
-			backdrop: { enabled: false, angle: 154, stops: ['#e0c3fc', '#fbc2eb'], intensity: 25 },
-			surfaceOverrides: { rail: '#e8e4f1', side: '#f3f1fa', chat: '#fcfbff', raised: '#ffffff' },
+			seed: { surfaceHue: 250, surfaceChroma: 0.006, accentHex: '#5265ec', orbitHex: '#4361ee', railTone: 'match' },
+			backdrop: { enabled: false, angle: 154, stops: ['#f0f0f0', '#fbfbfb'], intensity: 25 },
+			surfaceOverrides: { rail: '#ebedef', side: '#f0f0f0', chat: '#f9f9fa', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
 		}
 	},
@@ -1271,7 +1277,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'sunrise',
 			name: 'Sunrise',
 			baseMode: 'light',
-			seed: { surfaceHue: 350, surfaceChroma: 0.03, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
+			seed: { surfaceHue: 350, surfaceChroma: 0.03, accentHex: '#5265ec', orbitHex: '#5265ec', railTone: 'match' },
 			backdrop: { enabled: true, angle: 154, stops: ['#9f4175', '#c49064', '#a6953d'], intensity: 40 },
 			surfaceOverrides: { rail: '#ffdbea', side: '#ffedf4', chat: '#fffafc', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1287,7 +1293,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'cisher',
 			name: 'Cisher',
 			baseMode: 'light',
-			seed: { surfaceHue: 60, surfaceChroma: 0.03, accentHex: '#5c0f97', orbitHex: '#db2ec9', railTone: 'match' },
+			seed: { surfaceHue: 60, surfaceChroma: 0.03, accentHex: '#5265ec', orbitHex: '#5265ec', railTone: 'match' },
 			backdrop: { enabled: true, angle: 180, stops: ['#f3b336', '#ee8558'], intensity: 40 },
 			surfaceOverrides: { rail: '#ffe0c7', side: '#ffefe3', chat: '#fffbf8', raised: '#ffffff' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1303,7 +1309,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'abyss_dark',
 			name: 'Abyss Dark',
 			baseMode: 'dark',
-			seed: { surfaceHue: 282, surfaceChroma: 0.05, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
+			seed: { surfaceHue: 282, surfaceChroma: 0.05, accentHex: '#5265ec', orbitHex: '#6a9fe8', railTone: 'match' },
 			backdrop: { enabled: true, angle: 48, stops: ['#5348ca', '#140730'], intensity: 32 },
 			surfaceOverrides: { rail: '#090621', side: '#100f28', chat: '#161630', raised: '#21213f' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1319,7 +1325,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'redDark',
 			name: 'Red Dark',
 			baseMode: 'dark',
-			seed: { surfaceHue: 20, surfaceChroma: 0.036, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
+			seed: { surfaceHue: 20, surfaceChroma: 0.036, accentHex: '#5265ec', orbitHex: '#ff6666', railTone: 'match' },
 			backdrop: { enabled: true, angle: 65, stops: ['#950909', '#000000'], intensity: 32 },
 			surfaceOverrides: { rail: '#1a0304', side: '#220a0b', chat: '#291112', raised: '#381c1c' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1335,7 +1341,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'berrynade',
 			name: 'Berrynade',
 			baseMode: 'dark',
-			seed: { surfaceHue: 350, surfaceChroma: 0.044, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
+			seed: { surfaceHue: 350, surfaceChroma: 0.044, accentHex: '#5265ec', orbitHex: '#ff6666', railTone: 'match' },
 			backdrop: { enabled: true, angle: 161, stops: ['#af1a6c', '#c26b20', '#e7a525'], intensity: 32 },
 			surfaceOverrides: { rail: '#18030c', side: '#200a14', chat: '#28111a', raised: '#361c26' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }
@@ -1351,7 +1357,7 @@ export const QUY_DAO_PRESETS: PresetDefinition[] = [
 			id: 'sunset',
 			name: 'Sunset',
 			baseMode: 'dark',
-			seed: { surfaceHue: 332, surfaceChroma: 0.044, accentHex: '#882bda', orbitHex: '#f355ff', railTone: 'match' },
+			seed: { surfaceHue: 332, surfaceChroma: 0.044, accentHex: '#5265ec', orbitHex: '#ff6666', railTone: 'match' },
 			backdrop: { enabled: true, angle: 142, stops: ['#48288c', '#db7f4b'], intensity: 32 },
 			surfaceOverrides: { rail: '#150414', side: '#1c0c1b', chat: '#241222', raised: '#311d2f' },
 			chrome: { radius: 'default', density: 'comfortable', contrastPolicy: 'aa', autoFixContrast: true }

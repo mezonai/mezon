@@ -46,7 +46,7 @@ export const SettingsShell = ({
 			onMouseDown={stopMouseDownPropagation ? (event) => event.stopPropagation() : undefined}
 			className={`fixed inset-0 ${zIndexClassName} flex flex-col bg-theme-setting-primary text-theme-primary outline-none`}
 		>
-			<header className="h-14 shrink-0 border-b-theme-primary bg-theme-setting-nav/70">
+			<header className="h-14 shrink-0 border-b-theme-primary bg-theme-setting-nav">
 				<div className={`w-full ${frameWidthClass} mx-auto h-full px-4 sbm:px-6 flex items-center justify-between gap-4`}>
 					<div className="flex items-center gap-2.5 min-w-0">
 						<button
