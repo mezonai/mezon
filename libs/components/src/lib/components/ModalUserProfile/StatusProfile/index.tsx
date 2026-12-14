@@ -35,11 +35,10 @@ import ItemStatusUpdate from './ItemStatusUpdate';
 
 type StatusProfileProps = {
 	userById: ChannelMembersEntity | null;
-	currentClanId?: string | null;
 	modalRef: React.MutableRefObject<boolean>;
 	onClose: () => void;
 };
-const StatusProfile = ({ userById, currentClanId, modalRef, onClose }: StatusProfileProps) => {
+const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 	const { t, i18n } = useTranslation(['userProfile', 'message']);
 	const dispatch = useAppDispatch();
 	const { isMobile } = useAppLayout();
@@ -157,8 +156,6 @@ const StatusProfile = ({ userById, currentClanId, modalRef, onClose }: StatusPro
 	const handleCloseHistoryModal = () => {
 		setIsShowModalHistory(false);
 	};
-	const showBenefitButton = currentClanId !== '0' && !isUserPro;
-
 	const statusIcon = (status: string): ReactNode => {
 		switch (status) {
 			case EUserStatus.ONLINE:
@@ -310,20 +307,27 @@ const StatusProfile = ({ userById, currentClanId, modalRef, onClose }: StatusPro
 				title={t('statusProfile.copyUserId')}
 				className=" px-2 py-[6px] text-theme-primary-hover bg-item-theme-hover"
 			/>
-			{showBenefitButton && (
-				<ItemModal
-					className="rounded-md text-white shadow-sm transition-[filter] duration-150 ease-out hover:brightness-[1.03]"
-					style={{
-						background:
-							'linear-gradient(90deg, #7C3AED 0%, #853EE2 10%, #8F41D6 20%, #9843CB 30%, #A143C0 40%, #AB42B4 50%, #B540A8 60%, #BE3D9D 70%, #C83890 80%, #D13184 90%, #DB2777 100%)',
-						backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
-					}}
-					onClick={openUserBenefitModal}
-					hoverTextColor={false}
-					children={t('statusProfile.userProPlan.enable')}
-					endIcon={<MezonIcon icon={MzIcons16.mzLock} className="text-white" />}
-				/>
-			)}
+			<ItemModal
+				className={
+					isUserPro
+						? 'text-theme-secondary'
+						: 'rounded-md text-white shadow-sm transition-[filter] duration-150 ease-out hover:brightness-[1.03]'
+				}
+				style={
+					isUserPro
+						? undefined
+						: {
+								background:
+									'linear-gradient(90deg, #7C3AED 0%, #853EE2 10%, #8F41D6 20%, #9843CB 30%, #A143C0 40%, #AB42B4 50%, #B540A8 60%, #BE3D9D 70%, #C83890 80%, #D13184 90%, #DB2777 100%)',
+								backgroundImage: 'linear-gradient(90deg in oklab, #7C3AED 0%, #DB2777 100%)'
+							}
+				}
+				onClick={isUserPro ? undefined : openUserBenefitModal}
+				hoverTextColor={false}
+				disabled={isUserPro}
+				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
+				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
+			/>
 			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>
 	);

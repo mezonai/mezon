@@ -427,12 +427,7 @@ const ModalUserProfile = ({
 					)}
 
 					{isFooterProfile ? (
-						<StatusProfile
-							userById={userProfile?.user as ChannelMembersEntity}
-							currentClanId={currentClanId}
-							modalRef={modalRef}
-							onClose={onClose}
-						/>
+						<StatusProfile userById={userProfile?.user as ChannelMembersEntity} modalRef={modalRef} onClose={onClose} />
 					) : (
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}

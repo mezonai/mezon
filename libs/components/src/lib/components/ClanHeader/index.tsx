@@ -257,7 +257,6 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 				onConfirmPlan={(plan) => (plan === 'clan' ? handleBuyClanProPlan() : handleBuyUserProPlan())}
 				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(plan, action) => {
-					const isUserCoupon = action === 'coupon' && plan === 'user';
 					if (plan === 'user') {
 						const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
 						return {
@@ -289,24 +288,9 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 							buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
 						};
 					}
-					const titleKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.title'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponTitle'
-								: 'clanMenu:proPlanConfirm.couponTitle';
-					const messageKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.message'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponMessage'
-								: 'clanMenu:proPlanConfirm.couponMessage';
-					const buttonKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.confirmButton'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponConfirmButton'
-								: 'clanMenu:proPlanConfirm.couponConfirmButton';
+					const titleKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.title' : 'clanMenu:proPlanConfirm.couponTitle';
+					const messageKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.message' : 'clanMenu:proPlanConfirm.couponMessage';
+					const buttonKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.confirmButton' : 'clanMenu:proPlanConfirm.couponConfirmButton';
 					const clanName = currentClanName || t('clanMenu:proPlanConfirm.yourClan');
 					const price = new Intl.NumberFormat(i18n.language).format(clanProPlanPrice);
 					return {
