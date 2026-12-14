@@ -105,7 +105,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 
 	if (isLoading) {
 		return (
-			<div className="flex flex-col w-[420px] h-full border-l border-color-primary bg-theme-chat text-theme-primary">
+			<div className="mz-right-subpanel flex flex-col w-[420px] h-full border-l border-color-primary bg-theme-chat text-theme-primary">
 				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat border-b-theme-primary">
 					<h3 className="select-none">{t('searching')}</h3>
 				</div>
@@ -117,7 +117,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	}
 
 	return (
-		<div className="flex flex-col w-[420px] h-full border-l border-color-primary">
+		<div className="mz-right-subpanel flex flex-col w-[420px] h-full border-l border-color-primary">
 			<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat border-b-theme-primary">
 				<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 			</div>

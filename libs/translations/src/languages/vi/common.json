@@ -720,6 +720,18 @@
 	"cannotSendLocationWithAnonymous": "Không thể gửi vị trí khi đang ẩn danh.",
 	"iconAnimations": "Hiệu ứng icon",
 	"iconAnimationsDesc": "Icon chuyển động khi rê chuột và khi có hoạt động trực tiếp, như đang nhập hay đang phát trực tiếp.",
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Đảo nổi)",
+		"desc": "Bật giao diện các vùng nổi tách đảo và thanh điều khiển kính mờ theo màu theme hiện tại.",
+		"intensityLabel": "Cường độ kính",
+		"subtle": "Nhẹ",
+		"balanced": "Cân bằng",
+		"vivid": "Rõ nét",
+		"refractionTitle": "Khúc xạ mép viền",
+		"refractionDesc": "Uốn nhẹ ánh sáng dọc rìa các thanh điều khiển nổi trên Chromium.",
+		"refractionSafariDesc": "Safari tự động dùng hiệu ứng làm mờ và viền sáng tiêu chuẩn.",
+		"highContrastNotice": "Độ trong suốt tạm tắt khi dùng theme Tương phản cao để bảo toàn khả năng đọc chuẩn AAA."
+	},
 	"openInDesktopApp": {
 		"title": "Mở liên kết này bằng ứng dụng Mezon trên máy tính?",
 		"open": "Mở ứng dụng",

@@ -580,7 +580,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+			<div className="mz-glass-elevated flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
 				<div className="flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 bg-theme-setting-nav border-b border-color-primary">
 					<div className="flex flex-row items-center gap-2.5 shrink-0">
 						<MezonIcon icon={MzIcons20.mzFileImage} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />

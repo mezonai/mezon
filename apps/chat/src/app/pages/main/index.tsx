@@ -177,8 +177,14 @@ function MyApp() {
 	const isShowPopupQuickMess = useSelector(selectIsShowPopupQuickMess);
 
 	const streamStyle = isShowChatStream
-		? { width: `calc(100vw - ${chatStreamWidth}px - 344px)`, right: `${chatStreamWidth}px` }
-		: { width: closeMenu ? undefined : `calc(100vw - 344px)`, right: '0' };
+		? {
+				width: `calc(100vw - ${chatStreamWidth}px - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 3)`,
+				left: `calc(344px + var(--mz-island-pad, 0px) + var(--mz-island-gap, 0px) * 2)`
+			}
+		: {
+				width: closeMenu ? undefined : `calc(100vw - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 2)`,
+				right: `var(--mz-island-pad, 0px)`
+			};
 
 	const previewMode = useSelector(selectOnboardingMode);
 
@@ -194,7 +200,7 @@ function MyApp() {
 			<MemoizedErrorModals />
 
 			<div
-				className={`flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-theme-primary relative`}
+				className={`mz-app-shell flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-theme-primary relative`}
 				onClick={handleClick}
 			>
 				{previewMode?.open && previewMode.clanId === currentClanId && <PreviewOnboardingMode />}
@@ -213,7 +219,7 @@ function MyApp() {
 					isDM={!isRealClanId(currentClanId)}
 				/>
 				<div
-					className={`fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
+					className={`mz-stream-stage-island fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
 					style={streamStyle}
 				>
 					{currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? (

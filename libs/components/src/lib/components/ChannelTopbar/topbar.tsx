@@ -72,9 +72,12 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 
 	const isTopbarHidden = Boolean(isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel);
 
+	const sidePanelType = isThreadPanelOpen ? 'thread' : isTopicPanelOpen ? 'topic' : isStreamChatOpen ? 'stream' : 'none';
+
 	return (
 		<div
-			className={`${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
+			data-side-panel={sidePanelType}
+			className={`mz-topbar-float mz-glass-surface mz-glass-bar ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`

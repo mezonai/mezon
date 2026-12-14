@@ -281,7 +281,7 @@ const FriendsPage = () => {
 	const closeMenuMobile = closeMenu && !statusMenu;
 	const hasAddFriendError = isAlreadyFriend !== null || isInvalidInput || isBlockedUser;
 	return (
-		<div className="flex flex-col flex-1 shrink min-w-0 h-[100%]">
+		<div className="mz-chat-island flex flex-col flex-1 shrink min-w-0 h-[100%]">
 			<div className="flex min-w-0 items-center bg-theme-chat px-6 justify-start h-heightHeader border-b-theme-primary">
 				{closeMenuMobile && (
 					<button type="button" className="text-theme-primary flex items-center justify-center" onClick={() => setStatusMenu(true)}>

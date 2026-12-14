@@ -611,6 +611,18 @@
 	"cannotSendLocationWithAnonymous": "Impossible d'envoyer une position lorsque vous êtes anonyme.",
 	"iconAnimations": "Animations des icônes",
 	"iconAnimationsDesc": "Animer les icônes au survol et pendant une activité en direct, comme la saisie ou un stream.",
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability."
+	},
 	"openInDesktopApp": {
 		"title": "Ouvrir ce lien dans l'application de bureau Mezon ?",
 		"open": "Ouvrir l'app",

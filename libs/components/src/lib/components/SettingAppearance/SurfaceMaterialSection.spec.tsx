@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { GlassIntensityPreset, SurfaceMaterialSettings } from '@mezon/themes';
+import type { ReactElement } from 'react';
+import SurfaceMaterialSection from './SurfaceMaterialSection';
+
+type AnyNode = { props: Record<string, any> };
+const { act, create } = jest.requireActual<{
+	act: (callback: () => void) => void;
+	create: (element: ReactElement) => {
+		root: {
+			findByProps: (props: Record<string, unknown>) => AnyNode;
+			findAllByProps: (props: Record<string, unknown>) => AnyNode[];
+		};
+		unmount: () => void;
+	};
+}>('react-test-renderer');
+
+let mockSettings: SurfaceMaterialSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true };
+let mockHighContrast = false;
+const materialListeners = new Set<() => void>();
+const themeListeners = new Set<() => void>();
+
+const mockSetSurfaceMaterial = jest.fn((partial: Partial<SurfaceMaterialSettings>) => {
+	mockSettings = { ...mockSettings, ...partial };
+	materialListeners.forEach((fn) => fn());
+	return mockSettings;
+});
+
+jest.mock(
+	'@mezon/themes',
+	() => ({
+		getSurfaceMaterial: () => mockSettings,
+		setSurfaceMaterial: (partial: Partial<SurfaceMaterialSettings>) => mockSetSurfaceMaterial(partial),
+		subscribeSurfaceMaterial: (fn: () => void) => {
+			materialListeners.add(fn);
+			return () => materialListeners.delete(fn);
+		},
+		ThemeManager: {
+			getActiveSurfaceContext: () => ({ isHighContrast: mockHighContrast }),
+			subscribe: (fn: () => void) => {
+				themeListeners.add(fn);
+				return () => themeListeners.delete(fn);
+			}
+		}
+	}),
+	{ virtual: true }
+);
+jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: { mzSparkles: 'sparkles', mzInfo: 'info' } }), { virtual: true });
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }), { virtual: true });
+jest.mock('@mezon/utils', () => ({ IS_SAFARI: false }), { virtual: true });
+
+describe('SurfaceMaterialSection', () => {
+	beforeEach(() => {
+		mockSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true };
+		mockHighContrast = false;
+		mockSetSurfaceMaterial.mockClear();
+		materialListeners.clear();
+		themeListeners.clear();
+	});
+
+	it('hides tuning controls when Liquid Glass is disabled and reveals them when enabled', () => {
+		const r = create(<SurfaceMaterialSection />);
+		const toggle = r.root.findByProps({ 'data-testid': 'mz-surface-material-toggle' });
+		expect(toggle.props.checked).toBe(false);
+		expect(r.root.findAllByProps({ 'data-testid': 'mz-glass-intensity-balanced' })).toHaveLength(0);
+
+		act(() => toggle.props.onChange({ target: { checked: true } }));
+		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ mode: 'liquid-glass' });
+		expect(r.root.findByProps({ 'data-testid': 'mz-surface-material-toggle' }).props.checked).toBe(true);
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-intensity-balanced' })).toBeDefined();
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-refraction-toggle' }).props.checked).toBe(true);
+		r.unmount();
+	});
+
+	it('updates intensity and edge refraction toggles and displays high contrast notice when active', () => {
+		mockSettings = { mode: 'liquid-glass', intensity: 'balanced', lensRefraction: true };
+		mockHighContrast = true;
+
+		const r = create(<SurfaceMaterialSection />);
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-hc-notice' })).toBeDefined();
+
+		const vividBtn = r.root.findByProps({ 'data-testid': 'mz-glass-intensity-vivid' });
+		act(() => vividBtn.props.onClick());
+		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ intensity: 'vivid' as GlassIntensityPreset });
+
+		const refractToggle = r.root.findByProps({ 'data-testid': 'mz-glass-refraction-toggle' });
+		act(() => refractToggle.props.onChange({ target: { checked: false } }));
+		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ lensRefraction: false });
+		r.unmount();
+	});
+});

@@ -611,6 +611,18 @@
 	"cannotSendLocationWithAnonymous": "Нельзя поделиться локацией, находясь под \"анонимкой\".",
 	"iconAnimations": "Анимация значков",
 	"iconAnimationsDesc": "Анимировать значки при наведении и во время активности в реальном времени, например при наборе текста или трансляции.",
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability."
+	},
 	"openInDesktopApp": {
 		"title": "Открыть эту ссылку в настольном приложении Mezon?",
 		"open": "Открыть приложение",

@@ -23,6 +23,7 @@ import { getCouponFailureKey } from '../BenefitModal/couponError';
 import { ProMarkSvg } from '../ProfileBadges';
 import IconMotionSwitch from './IconMotionSwitch';
 import ProModStudio, { UnsavedChangesBar } from './ProModStudio';
+import SurfaceMaterialSection from './SurfaceMaterialSection';
 import TestThemeBlock from './TestThemeBlock';
 import ThemeOptions from './ThemeOptions';
 
@@ -569,6 +570,7 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 				/>
 			)}
 
+			<SurfaceMaterialSection />
 			<IconMotionSwitch />
 		</div>
 	);
