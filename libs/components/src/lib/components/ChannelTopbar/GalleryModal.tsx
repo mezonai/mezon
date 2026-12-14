@@ -577,7 +577,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
+			className="absolute top-10 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
 			<div className="mz-glass-elevated flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">

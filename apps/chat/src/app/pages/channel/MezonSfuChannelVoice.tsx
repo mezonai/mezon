@@ -378,6 +378,8 @@ const MezonSfuChannelVoiceInner = () => {
 	const isChannelMezonVoice = currentChannelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
 	const containerRef = useRef<HTMLDivElement>(null);
 
+	const isVoiceJoined = useSelector(selectVoiceJoined);
+	const isVoiceJoinedInCurrentRoom = Boolean(isVoiceJoined && isViewingVoiceRoom);
 	const isShowSettingFooter = useSelector(selectIsShowSettingFooter);
 	const isOpenPopOut = useSelector(selectVoiceOpenPopOut);
 	const isOnMenu = useSelector(selectStatusMenu);
@@ -626,7 +628,8 @@ const MezonSfuChannelVoiceInner = () => {
 	return (
 		<Suspense fallback={<div>loading ...</div>}>
 			<div
-				className={`${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
+				data-voice-joined={isVoiceJoinedInCurrentRoom ? 'true' : 'false'}
+				className={`${!isVoiceFullScreen ? 'mz-voice-stage-island ' : ''}${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
 				style={!isVoiceFullScreen ? { width: 'calc(100% - 72px - 272px)', height: 'calc(100% - 50px)' } : { width: '100vw', height: '100vh' }}
 			>
 				{!rejoinTarget && (token === '' || !serverUrl || !isRealClanId(voiceInfo?.clanId)) ? (
@@ -700,7 +703,7 @@ class VoiceErrorBoundary extends React.Component<{ children: ReactNode }, VoiceE
 		if (this.state.hasError) {
 			return (
 				<div
-					className="absolute bottom-0 right-0 z-30 flex items-center justify-center max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
+					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
 					style={{ width: 'calc(100% - 72px - 272px)', height: 'calc(100% - 50px)' }}
 				>
 					<div className="text-center text-textSecondary">

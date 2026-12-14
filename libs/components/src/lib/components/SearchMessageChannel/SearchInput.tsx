@@ -81,7 +81,7 @@ const SearchInput = ({
 
 	const renderSuggestionsContainer = useCallback(
 		(children: any) => (
-			<div className="absolute right-0 top-10 bg-theme-setting-primary border border-theme-primary rounded-xl z-[9999] w-[min(360px,calc(100vw-24px))] overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))]">
+			<div className="mz-glass-elevated absolute right-0 top-11 bg-theme-setting-primary border border-theme-primary rounded-xl z-[9999] w-[min(360px,calc(100vw-24px))] overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))]">
 				{valueInputSearch && (
 					<div className="px-3.5 py-2.5 bg-theme-setting-nav border-b border-theme-primary">
 						<div className="flex items-center justify-between gap-2.5">

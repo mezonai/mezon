@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ButtonLoading from '../Button/ButtonLoading';
 import { MezonIcon } from '../mezon-icons';
@@ -12,8 +13,8 @@ interface ModalProps {
 
 export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => {
 	const { t } = useTranslation('common');
-	return (
-		<div className="fixed inset-0 flex items-center justify-center z-50 px-4" onClick={onClose}>
+	const modal = (
+		<div className="fixed inset-0 flex items-center justify-center z-[60] px-4" onClick={onClose}>
 			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
 			<div
 				role="dialog"
@@ -36,25 +37,26 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 					<button
 						type="button"
 						onClick={onClose}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
+						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('cancel')}
 					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
+						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 						label={t('logOut')}
 					/>
 				</div>
 			</div>
 		</div>
 	);
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 
 export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose, isDeleting }) => {
 	const { t } = useTranslation('common');
-	return (
-		<div className="fixed inset-0 flex items-center justify-center z-50 px-4" onClick={onClose}>
+	const modal = (
+		<div className="fixed inset-0 flex items-center justify-center z-[60] px-4" onClick={onClose}>
 			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
 			<div
 				role="dialog"
@@ -77,18 +79,19 @@ export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose
 					<button
 						type="button"
 						onClick={onClose}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
+						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 					>
 						{t('cancel')}
 					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
 						disabled={isDeleting}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 						label={t('delete')}
 					/>
 				</div>
 			</div>
 		</div>
 	);
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };

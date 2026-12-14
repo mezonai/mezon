@@ -408,7 +408,7 @@ const DirectMessage = () => {
 					)}
 
 					{resolvedChannelType === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM && (
-						<div className={`mz-right-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
+						<div className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
 							<ModalUserProfile
 								onClose={handleClose}
 								userID={Array.isArray(currentDmGroup?.user_ids) ? currentDmGroup?.user_ids[0] : currentDmGroup?.user_ids}

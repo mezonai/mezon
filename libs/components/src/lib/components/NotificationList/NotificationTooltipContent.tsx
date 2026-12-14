@@ -185,7 +185,7 @@ export function NotificationTooltipContent({ onCloseTooltip }: NotificationToolt
 	};
 
 	return (
-		<div className="flex flex-col bg-theme-setting-primary text-[14px] text-theme-primary rounded-lg w-[480px] max-w-[600px] max-h-[80vh] z-50 overflow-hidden">
+		<div className="mz-glass-elevated flex flex-col bg-theme-setting-primary border border-theme-primary text-[14px] text-theme-primary rounded-xl w-[480px] max-w-[calc(100vw-24px)] max-h-[80vh] z-50 overflow-hidden [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))]">
 			<div className="py-2 px-3 ">
 				<div className="flex flex-row items-center justify-between gap-2 font-bold text-[16px]">
 					<div className="flex flex-row items-center gap-2 justify-start">

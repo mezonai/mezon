@@ -1,4 +1,4 @@
-import { usePathMatch } from '@mezon/core';
+import { useAppParams, usePathMatch } from '@mezon/core';
 import {
 	selectCloseMenu,
 	selectCurrentChannelChannelId,
@@ -6,9 +6,11 @@ import {
 	selectCurrentChannelId,
 	selectCurrentChannelType,
 	selectCurrentClanId,
+	selectCurrentDM,
 	selectIsShowChatStream,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
+	selectIsUseProfileDM,
 	selectStatusMenu,
 	selectVoiceInfo,
 	selectVoiceJoined,
@@ -43,6 +45,9 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const isShowChatStream = useSelector(selectIsShowChatStream);
+	const currentDmGroup = useSelector(selectCurrentDM);
+	const isUseProfileDM = useSelector(selectIsUseProfileDM);
+	const { directId } = useAppParams();
 	const { isFriendPath, isMemberPath } = usePathMatch({
 		isFriendPath: `/chat/direct/friends`,
 		isMemberPath: `/chat/clans/${currentClanId}/member-safety`
@@ -72,17 +77,28 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 
 	const isTopbarHidden = Boolean(isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel);
 
-	const sidePanelType = isThreadPanelOpen ? 'thread' : isTopicPanelOpen ? 'topic' : isStreamChatOpen ? 'stream' : 'none';
+	const isDmProfilePanelOpen =
+		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
+	const sidePanelType = isThreadPanelOpen
+		? 'thread'
+		: isTopicPanelOpen
+			? 'topic'
+			: isStreamChatOpen
+				? 'stream'
+				: isDmProfilePanelOpen
+					? 'dm-profile'
+					: 'none';
 
 	return (
 		<div
 			data-side-panel={sidePanelType}
-			className={`mz-topbar-float mz-glass-surface mz-glass-bar ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
+			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
 			} max-sbm:w-full max-sbm:h-[50px] max-sbm:top-0 max-sbm:right-0 flex-shrink fixed z-10 text-theme-primary`}
 		>
+			<div aria-hidden="true" className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
 			<ChannelTopbar isSidePanelOpen={isSidePanelOpen}>{children}</ChannelTopbar>
 		</div>
 	);

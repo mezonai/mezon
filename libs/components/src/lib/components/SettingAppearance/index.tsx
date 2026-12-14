@@ -70,6 +70,8 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 	committedThemeRef.current = appearanceTheme;
 	const previewActiveRef = useRef(false);
 	previewActiveRef.current = isTryOnPreview || isDirtyDraft;
+	const editingSpecRef = useRef(editingSpec);
+	editingSpecRef.current = editingSpec;
 
 	useEffect(() => {
 		ThemeManager.setActiveUserId(userId);
@@ -246,17 +248,15 @@ const SettingAppearance = (_props: SettingAppearanceProps) => {
 
 	const handleEditSpec = useCallback(
 		(mutator: (draft: CustomThemeSpecV1) => void) => {
-			setEditingSpec((prev) => {
-				const next = cloneSpec(prev);
-				if (!next.id.startsWith('mod_')) {
-					next.id = `mod_${Math.random().toString(36).slice(2, 8)}`;
-					next.name = `${next.name} Mod`.slice(0, 32);
-				}
-				mutator(next);
-				next.updatedAt = Date.now();
-				ThemeManager.applyPreviewSpec(next);
-				return next;
-			});
+			const next = cloneSpec(editingSpecRef.current);
+			if (!next.id.startsWith('mod_')) {
+				next.id = `mod_${Math.random().toString(36).slice(2, 8)}`;
+				next.name = `${next.name} Mod`.slice(0, 32);
+			}
+			mutator(next);
+			next.updatedAt = Date.now();
+			setEditingSpec(next);
+			ThemeManager.applyPreviewSpec(next);
 			setIsDirtyDraft(true);
 			if (!isPro) setIsTryOnPreview(true);
 		},

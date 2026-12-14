@@ -213,7 +213,7 @@ const TopBarChannelText = memo(({ isSidePanelOpen = false }: { isSidePanelOpen?:
 	return (
 		<>
 			<div
-				className={`flex relative flex-1 min-w-0 overflow-hidden items-center gap-2 text-theme-primary ${isSidePanelOpen ? 'mr-2' : 'mr-5'}`}
+				className={`flex relative flex-1 min-w-[84px] overflow-hidden items-center gap-2 text-theme-primary ${isSidePanelOpen ? 'mr-2' : 'mr-2 xl:mr-4'}`}
 			>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
@@ -331,7 +331,7 @@ const TopBarChannelText = memo(({ isSidePanelOpen = false }: { isSidePanelOpen?:
 					))}
 
 				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-					<div className={isSidePanelOpen ? 'hidden min-[1360px]:block' : undefined}>
+					<div className={isSidePanelOpen ? 'hidden 2xl:block' : undefined}>
 						<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
 					</div>
 				)}
@@ -393,7 +393,7 @@ const ActivityStripToggleButton = memo(({ compact = false }: { compact?: boolean
 			aria-label={tooltip}
 			title={tooltip}
 			onClick={toggleCollapsed}
-			className={`hidden sm:inline-flex items-center gap-1.5 ${compact ? 'px-1.5 py-1' : 'px-2.5 py-1'} rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer`}
+			className={`hidden min-[900px]:inline-flex items-center gap-1.5 ${compact ? 'px-1.5 py-1' : 'px-2.5 py-1'} rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer`}
 			style={{
 				background: collapsed ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
 				borderColor: collapsed ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',
@@ -401,7 +401,7 @@ const ActivityStripToggleButton = memo(({ compact = false }: { compact?: boolean
 			}}
 		>
 			<MezonIcon icon={collapsed ? MzIcons16.mzChevronDown : MzIcons16.mzChevronUp} className="text-[var(--mz-icon)] shrink-0" />
-			<span className={compact ? 'hidden 2xl:inline truncate max-w-[180px]' : 'truncate max-w-[180px]'}>{summaryParts.join(' · ')}</span>
+			<span className={compact ? 'hidden 2xl:inline truncate max-w-[180px]' : 'hidden xl:inline truncate max-w-[180px]'}>{summaryParts.join(' · ')}</span>
 		</button>
 	);
 });
@@ -539,12 +539,16 @@ const ChannelTopbarTools = memo(
 			<div className={`items-center h-full flex`}>
 				{!isStream ? (
 					<div className="items-center gap-2 flex">
-						<div className={`relative items-center ${compact ? 'gap-2' : 'gap-4'} hidden sbm:flex sbm:flex-row-reverse`}>
-							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-2' : 'pl-4'}`}>
+						<div className={`relative items-center ${compact ? 'gap-1.5 2xl:gap-2.5' : 'gap-2 lg:gap-3 xl:gap-4'} hidden sbm:flex sbm:flex-row-reverse`}>
+							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}>
 								<InboxButton />
 							</div>
-							<FileButton />
-							<GalleryButton />
+							<div className="hidden min-[900px]:flex items-center">
+								<FileButton />
+							</div>
+							<div className="hidden min-[900px]:flex items-center">
+								<GalleryButton />
+							</div>
 							<MuteButton />
 							<PinButton
 								isDMView={false}
@@ -557,8 +561,14 @@ const ChannelTopbarTools = memo(
 								</div>
 							)}
 							{!isApp && <ThreadButton />}
-							{!isCanvas && <TimelineViewToggleButton />}
-							<CanvasButton onClick={fetchCanvasChannel} />
+							{!isCanvas && (
+								<div className="hidden min-[900px]:flex items-center">
+									<TimelineViewToggleButton />
+								</div>
+							)}
+							<div className="hidden min-[900px]:flex items-center">
+								<CanvasButton onClick={fetchCanvasChannel} />
+							</div>
 						</div>
 						{!isTimelineView && (
 							<div className="sbm:hidden mr-5" onClick={closeMenuOnMobile}>
