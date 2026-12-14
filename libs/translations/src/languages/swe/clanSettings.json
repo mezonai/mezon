@@ -3,9 +3,11 @@
 		"communityOverview": "Gemenskaps översikt",
 		"deleteClan": "Ta bort clan",
 		"sectionTitles": {
+			"general": "Allmänt",
 			"apps": "Applikationer",
 			"moderation": "Moderering",
-			"emotions": "Känslor"
+			"emotions": "Känslor",
+			"community": "Gemenskap"
 		},
 		"items": {
 			"overview": "Översikt",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Direkt röståtkomst",
 		"directVoiceAccessDesc": "Tillåt klanmedlemmar att gå med i röstkanaler direkt utan att vänta. När detta är avstängt måste användare vänta tills en deltagare släpper in dem. Den första personen kommer in direkt.",
 		"updateError": "Kunde inte uppdatera inställningen för direkt röståtkomst."
+	},
+	"transferOwnership": {
+		"description": "Välj en medlem att överföra ägandet av denna klan till."
 	}
 }

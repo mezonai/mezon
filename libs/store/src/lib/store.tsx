@@ -31,7 +31,7 @@ import { reactionReducer } from './reactionMessage/reactionMessage.slice';
 import type { MezonContextValue } from '@mezon/transport';
 import { setEmojiSourceResolver } from '@mezon/utils';
 import { ACTIVITIES_API_FEATURE_KEY, activitiesAPIReducer } from './activities/activitiesAPI.slice';
-import { SETTING_USER_FEATURE_KEY, settingUserReducer } from './app/setting.slice';
+import { SETTING_USER_FEATURE_KEY, reconcileRehydratedSettings, settingUserReducer } from './app/setting.slice';
 import { adminApplicationReducer } from './application/applications.slice';
 import { attachmentReducer } from './attachment/attachments.slice';
 import { auditLogReducer } from './auditLog/auditLog.slice';
@@ -352,7 +352,8 @@ const persistedAccountReducer = persistReducer(
 const persistedSettingUserReducer = persistReducer(
 	{
 		key: SETTING_USER_FEATURE_KEY,
-		storage
+		storage,
+		stateReconciler: reconcileRehydratedSettings
 	},
 	settingUserReducer
 );

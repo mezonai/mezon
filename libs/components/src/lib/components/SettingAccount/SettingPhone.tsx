@@ -142,7 +142,9 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 					).unwrap();
 				} catch (error) {
 					if (isLinkConflictError(error)) {
-						toast.error(t(isLinkedToAnotherAccountError(error) ? 'setPhoneModal.alreadyLinkedToAnother' : 'setPhoneModal.updatePhoneFail'));
+						toast.error(
+							t(isLinkedToAnotherAccountError(error) ? 'setPhoneModal.alreadyLinkedToAnother' : 'setPhoneModal.updatePhoneFail')
+						);
 					}
 					return;
 				}

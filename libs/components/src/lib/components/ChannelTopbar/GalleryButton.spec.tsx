@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { GALLERY_FEATURE_KEY, galleryActions, galleryReducer } from '@mezon/store';
 import { configureStore } from '@reduxjs/toolkit';
 import React from 'react';
 import { Provider } from 'react-redux';
-import { GALLERY_FEATURE_KEY, galleryActions, galleryReducer } from '../../../../../store/src/lib/gallery/gallery.slice';
 import { GalleryButton } from './GalleryModal';
 
 type TestInstance = {

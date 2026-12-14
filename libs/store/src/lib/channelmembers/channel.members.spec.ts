@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { UsersClanEntity } from '@mezon/utils';
+import { createNextState } from '@reduxjs/toolkit';
+import type { ChannelUserListChannelUser } from 'mezon-js';
 import { ACCOUNT_FEATURE_KEY } from '../account/account.slice';
 import { USERS_CLANS_FEATURE_KEY, usersClanActions, usersClanReducer } from '../clanMembers/clan.members';
 import { USER_STATUS_FEATURE_KEY } from '../direct/status.slice';
-import { CHANNEL_MEMBERS_FEATURE_KEY, channelMembersReducer, selectChannelMembersSortedByStatus } from './channel.members';
+import { CHANNEL_MEMBERS_FEATURE_KEY, channelMembersActions, channelMembersReducer, selectChannelMembersSortedByStatus } from './channel.members';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -248,5 +250,21 @@ describe('selectChannelMembersSortedByStatus', () => {
 			online: ['u-charlie'],
 			offline: ['u-aardvark', 'u-alice', 'u-alpha-dup-1', 'u-alpha-dup-2', 'u-bob']
 		});
+	});
+});
+
+describe('setMemberChannels', () => {
+	const members = [
+		{ user_id: 'u-banned', is_banned: true },
+		{ user_id: 'u-member' },
+		{ user_id: 'u-banned', is_banned: true }
+	] as ChannelUserListChannelUser[];
+
+	it('keeps banned user ids as a plain array that reducers can read and persist can save', () => {
+		const state = channelMembersReducer(undefined, channelMembersActions.setMemberChannels({ channelId: PUBLIC_CHANNEL_ID, members }));
+
+		expect(state.bannedUserIds[PUBLIC_CHANNEL_ID]).toEqual(['u-banned']);
+		expect(() => createNextState(state, (draft) => void draft.bannedUserIds[PUBLIC_CHANNEL_ID].includes('u-banned'))).not.toThrow();
+		expect(JSON.parse(JSON.stringify(state.bannedUserIds))).toEqual({ [PUBLIC_CHANNEL_ID]: ['u-banned'] });
 	});
 });

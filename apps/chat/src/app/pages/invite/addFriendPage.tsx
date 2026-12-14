@@ -26,11 +26,16 @@ export default function AddFriendPage() {
 	const [loading, setLoading] = useState(true);
 	const { profile, appData } = useMemo(() => readProfileInvite(username || '', searchParams), [username, searchParams]);
 
+	const profilePath = useMemo(() => {
+		const query = appData ? `?data=${encodeURIComponent(appData)}` : '';
+		return `chat/${encodeURIComponent(username || '')}${query}`;
+	}, [username, appData]);
+
 	const qrValue = useMemo(() => {
 		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
 		if (username && profile?.id) return buildProfileQrUrl(origin, username, profile);
-		return `${origin}/chat/${username}${appData ? `?data=${appData}` : ''}`;
-	}, [username, profile, appData]);
+		return `${origin}/${profilePath}`;
+	}, [username, profile, profilePath]);
 
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -63,9 +68,9 @@ export default function AddFriendPage() {
 
 	useEffect(() => {
 		if (username && isMobileBrowser()) {
-			openAppDeeplink(`invite/chat/${username}${appData ? `?data=${appData}` : ''}`);
+			openAppDeeplink(`invite/${profilePath}`);
 		}
-	}, [username, appData]);
+	}, [username, profilePath]);
 
 	const handleAddFriend = async () => {
 		if (!userProfile?.user?.id || !username || isAddingFriend) return;
