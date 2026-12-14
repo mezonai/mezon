@@ -61,22 +61,25 @@ const MemberClan = () => {
 				100
 			</Menu.Item>
 		];
-		return <>{menuItems}</>;
+		return <div className="flex flex-col gap-0.5 p-1">{menuItems}</div>;
 	}, []);
 	return (
 		<div className="flex flex-col flex-1 shrink min-w-0 w-full bg-theme-chat text-theme-primary h-[100%] z-0 p-4 thread-scroll">
-			<div className="flex flex-col rounded-lg">
+			<div className="flex flex-col flex-1 min-h-0 rounded-lg">
 				<MemberTopBar />
 
 				<TableMember dataMember={filteredMembers} currentPage={currentPage} pageSize={pageSize} />
 
-				<div className="flex flex-row justify-center lg:justify-between items-center px-4 h-[54px] my-2">
+				<div className="flex flex-row shrink-0 justify-center lg:justify-between items-center px-4 h-[54px] my-2">
 					<div className={'hidden lg:flex flex-row items-center'}>
 						{t('show')}
-						<Menu menu={menu}>
-							<div className={'mz-hover flex flex-row items-center justify-center text-center rounded mx-1 px-3 w-12'}>
-								<span className="mr-1">{pageSize}</span>
-								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)]" />
+						<Menu menu={menu} placement="topLeft" className="border-theme-primary">
+							<div className="group flex flex-row items-center justify-between gap-2 h-8 min-w-[72px] px-3 mx-2 rounded-lg cursor-pointer bg-theme-input border-theme-primary">
+								<span>{pageSize}</span>
+								<MezonIcon
+									icon={MzIcons20.mzChevronDown}
+									className="text-[var(--mz-icon)] transition-transform group-[.rc-dropdown-open]:rotate-180"
+								/>
 							</div>
 						</Menu>
 						{t('membersOf', { count: filteredMembers.length })}
