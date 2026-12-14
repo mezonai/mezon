@@ -67,6 +67,11 @@ const isVideoAttachment = (filetype?: string, url?: string) =>
 		(filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX) && !filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) || isTranscodedVideoContainer(url)
 	);
 
+const isAudioAttachment = (filetype?: string) => {
+	const mimeType = filetype?.split(';', 1)[0].trim().toLowerCase();
+	return mimeType === 'audio' || Boolean(mimeType?.startsWith('audio/'));
+};
+
 const getRangeBounds = (startDate: Date | null, endDate: Date | null) => {
 	const interval = { start: GALLERY_MIN_DATE, end: new Date() };
 	return {
@@ -135,7 +140,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		} else if (mediaFilter === 'video') {
 			listAttach = listAttach.filter((att) => isVideoAttachment(att.filetype, att.url));
 		} else if (mediaFilter === 'audio') {
-			listAttach = listAttach.filter((att) => att.filetype?.startsWith('audio'));
+			listAttach = listAttach.filter((att) => isAudioAttachment(att.filetype));
 		}
 
 		if (startDate) {
@@ -696,6 +701,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 							channelId={currentChannelId}
 							handleImageClick={handleImageClick}
 							formatDate={formatDate}
+							mediaFilter={mediaFilter}
 							onLoadMore={handleLoadMoreAttachments}
 							isLoading={paginationState.isLoading}
 							hasMoreBefore={paginationState.hasMoreBefore}
@@ -727,7 +733,7 @@ const GalleryAttachmentTile = React.memo(({ attachment, channelId, dateKey, atta
 
 	const cacheKey = attachment.id || attachment.message_id || `${dateKey}-${attachment.url}-${attachmentIndex}`;
 	const isVideo = isVideoAttachment(attachment.filetype, attachment.url);
-	const isAudio = attachment.filetype?.startsWith('audio');
+	const isAudio = isAudioAttachment(attachment.filetype);
 
 	if (isPresignPending) {
 		return (
@@ -857,6 +863,7 @@ interface GalleryContentProps {
 	channelId: string;
 	handleImageClick: (attachment: AttachmentEntity) => void;
 	formatDate: (date: Date) => string;
+	mediaFilter: MediaFilterType;
 	onLoadMore?: (direction: 'before' | 'after') => void;
 	isLoading?: boolean;
 	hasMoreBefore?: boolean;
@@ -998,6 +1005,7 @@ const GalleryContent = ({
 	channelId,
 	handleImageClick,
 	formatDate,
+	mediaFilter,
 	onLoadMore,
 	isLoading = false,
 	hasMoreBefore = false,
@@ -1055,7 +1063,10 @@ const GalleryContent = ({
 
 					if (item.type === 'imagesGrid') {
 						return (
-							<div key={`${item.dateKey}-grid`} className="gallery-item grid grid-cols-2 gap-3">
+							<div
+								key={`${item.dateKey}-grid`}
+								className={`gallery-item grid ${mediaFilter === 'audio' ? 'grid-cols-2' : 'grid-cols-3'} gap-3`}
+							>
 								{item.attachments.map((attachment: AttachmentEntity, attachmentIndex: number) => (
 									<GalleryAttachmentTile
 										key={attachment.id || attachment.message_id || `${item.dateKey}-${attachment.url}-${attachmentIndex}`}

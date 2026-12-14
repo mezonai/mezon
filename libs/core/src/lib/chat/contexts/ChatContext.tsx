@@ -565,11 +565,12 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 					const createTimeSeconds = message.create_time_seconds ?? Math.floor(Date.now() / 1000);
 					const galleryAttachments = attachmentList
-						.filter(
-							(attachment) =>
-								attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX) ||
-								attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX)
-						)
+						.filter((attachment) => {
+							const isImage = attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX);
+							const isVideo = attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX);
+							const isAudio = attachment.filetype?.startsWith('audio');
+							return isImage || isVideo || isAudio;
+						})
 						.map((attachment) => ({
 							...attachment,
 							channelId: message.channel_id,
