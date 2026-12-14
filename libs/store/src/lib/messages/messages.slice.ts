@@ -79,7 +79,6 @@ import { referencesActions, selectOgpData, selectOgpPreview } from './references
 
 type ChannelMessageWithClientMeta = ChannelMessage & { client_send_time?: number; temp_id?: string };
 const sendTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
-const pendingLateOgpMessageKeys = new Set<string>();
 // Scope acknowledgement waits to a store and conversation. Uploads are excluded:
 // only an active send can produce an echo that races its optimistic replacement.
 const pendingMessageAcks = new WeakMap<() => unknown, Map<string, Set<Promise<void>>>>();
@@ -111,11 +110,6 @@ type LateOgpTarget = {
 	channelId: string;
 };
 
-const lateOgpMessageKey = (channelId: string, topicId: string | undefined, messageId: string): string =>
-	`${channelId}:${topicId || '0'}:${messageId}`;
-
-const extractUrls = (text: string): string[] => (text.match(/https?:\/\/[^\s<>{}"')\]]+/gi) || []).map((url) => url.replace(/[.,!?;:]+$/, ''));
-
 const normalizeUrlForComparison = (url: string): string => {
 	try {
 		return new URL(url.trim()).href;
@@ -124,17 +118,17 @@ const normalizeUrlForComparison = (url: string): string => {
 	}
 };
 
-const textContainsUrl = (text: string, url: string): boolean => {
-	const normalizedUrl = normalizeUrlForComparison(url);
-	return extractUrls(text).some((candidate) => normalizeUrlForComparison(candidate) === normalizedUrl);
-};
-
 const hasNormalizedLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
 	const text = content.t ?? '';
+	const normalizedUrl = normalizeUrlForComparison(url);
 	return Boolean(
 		content.mk?.some((item) => {
 			if (item.type !== EBacktickType.LINK || typeof item.s !== 'number' || typeof item.e !== 'number') return false;
-			return textContainsUrl(text.slice(item.s, item.e), url);
+			const linkUrl = text
+				.slice(item.s, item.e)
+				.trim()
+				.replace(/[.,!?;:]+$/, '');
+			return normalizeUrlForComparison(linkUrl) === normalizedUrl;
 		})
 	);
 };
@@ -1910,7 +1904,6 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const matchingOgpData =
 			ogpData &&
 			ogpChannelIds.includes(ogpData.channel_id) &&
-			textContainsUrl(content.t ?? '', ogpData.url) &&
 			hasNormalizedLinkMarkdownForUrl(content, ogpData.url) &&
 			!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
 			!isYouTubeLink(ogpData.url) &&
@@ -1918,7 +1911,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				? ogpData
 				: null;
 		const lateOgpTarget: LateOgpTarget | null =
-			ogpPreviewMatchesMessage && !matchingOgpData && !anonymous && !checkEnableE2EE && !attachments?.length && ogpPreview
+			ogpPreviewMatchesMessage && !matchingOgpData && !anonymous && !checkEnableE2EE && ogpPreview
 				? { url: ogpPreview.url, index: ogpPreview.index, channelId }
 				: null;
 
@@ -1974,8 +1967,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const state = getMessagesState(getMessagesRootState(thunkAPI));
 		const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[storeChannelId];
 
-		const attachLateOgpEmbed = async (messageId: string, pendingKey: string, preview: OgpEntity | null) => {
-			if (!pendingLateOgpMessageKeys.has(pendingKey)) return;
+		const attachLateOgpEmbed = async (messageId: string, preview: OgpEntity | null) => {
 			if (!preview || (!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())) {
 				return;
 			}
@@ -2171,14 +2163,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			if (messageResult?.message_id && lateOgpTarget) {
 				const messageId = messageResult.message_id;
-				const pendingKey = lateOgpMessageKey(channelId, topicId, messageId);
-				if (!pendingLateOgpMessageKeys.has(pendingKey)) {
-					pendingLateOgpMessageKeys.add(pendingKey);
-					void fetchLateOgpPreview(lateOgpTarget)
-						.then((preview) => attachLateOgpEmbed(messageId, pendingKey, preview))
-						.catch((error) => console.error('Late OGP preview fetch failed:', error))
-						.finally(() => pendingLateOgpMessageKeys.delete(pendingKey));
-				}
+				void fetchLateOgpPreview(lateOgpTarget)
+					.then((preview) => attachLateOgpEmbed(messageId, preview))
+					.catch((error) => console.error('Late OGP preview fetch failed:', error));
 			}
 
 			// Release incoming echoes only after the optimistic row has its server ID.
