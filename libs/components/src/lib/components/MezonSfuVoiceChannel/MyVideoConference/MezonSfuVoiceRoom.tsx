@@ -3571,7 +3571,7 @@ export function MezonSfuVoiceRoom({
 
 	return (
 		<>
-			<div className="relative flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-theme-chat text-theme-primary">
+			<div className="mz-sfu-room-root relative flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-theme-chat text-theme-primary">
 				<ReactionCallHandler sinkId={selectedSpeaker} />
 				<SfuVoiceInteractiveLayer channelId={roomId} sinkId={selectedSpeaker} />
 				<SfuRoomAudioRenderer
@@ -3581,7 +3581,7 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
+				<header className="mz-sfu-header mz-glass-surface mz-glass-bar relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
 						<strong className="truncate text-base text-theme-primary-active">{channelLabel || roomId}</strong>
@@ -3696,7 +3696,7 @@ export function MezonSfuVoiceRoom({
 						<SfuFocusLayoutContainer>
 							<div
 								ref={focusVideoContainerRef}
-								className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-theme-setting-nav"
+								className="mz-sfu-focus-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-theme-primary bg-theme-setting-nav"
 							>
 								<div
 									className="relative h-full w-full min-h-0 min-w-0 [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"

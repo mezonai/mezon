@@ -48,6 +48,9 @@ import {
 	selectDirectMessageIds,
 	selectDirectsUnreadlist,
 	selectHasKeyE2ee,
+	selectIsInCall,
+	selectIsJoin,
+	selectIsLiveActive,
 	selectIsShowChatStream,
 	selectIsShowPopupQuickMess,
 	selectOnboardingMode,
@@ -56,6 +59,7 @@ import {
 	selectOrderedClansWithGroups,
 	selectStatusMenu,
 	selectToastErrors,
+	selectVoiceJoined,
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
@@ -298,6 +302,11 @@ const SidebarMenu = memo(
 		const { setCloseMenu, setStatusMenu } = useMenu();
 		const [isAtTop, setIsAtTop] = useState(true);
 		const clanRailScrollRef = useRef<HTMLDivElement>(null);
+		const isVoiceJoined = useSelector(selectVoiceJoined);
+		const isInCall = useSelector(selectIsInCall);
+		const isJoin = useSelector(selectIsJoin);
+		const isLiveActive = useSelector(selectIsLiveActive);
+		const isFooterExpanded = Boolean(isVoiceJoined || isInCall || isJoin || isLiveActive);
 
 		useEffect(() => {
 			const handleSizeWidth = () => {
@@ -355,7 +364,7 @@ const SidebarMenu = memo(
 				<div className="relative h-full w-full overflow-hidden">
 					<div
 						ref={clanRailScrollRef}
-						className={`top-0 left-0 right-0 flex flex-col items-center pt-0 pb-[68px] overflow-y-auto hide-scrollbar h-[calc(100dvh_-_10px_-_80px)] `}
+						className={`top-0 left-0 right-0 flex flex-col items-center pt-0 ${isFooterExpanded ? 'pb-[196px]' : 'pb-[92px]'} overflow-y-auto hide-scrollbar h-full `}
 						onScroll={(e) => setIsAtTop(e.currentTarget.scrollTop === 0)}
 					>
 						<div className={`flex flex-col items-center sticky top-0 z-50 bg-theme-primary w-full ${isAtTop ? 'pt-3' : 'py-3'}`}>

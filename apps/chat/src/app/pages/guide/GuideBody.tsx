@@ -124,6 +124,9 @@ function GuideBody() {
 								</h2>
 								{totalAnswersLength > 0 && (
 									<div className="flex items-center gap-2">
+										<span className="text-xs font-medium text-theme-muted tabular-nums">
+											{totalNumberAnswer}/{totalAnswersLength}
+										</span>
 										<div className="w-20 h-1.5 rounded-full bg-theme-setting-nav overflow-hidden border border-theme-primary">
 											<div
 												className="h-full rounded-full bg-[var(--mz-online)] transition-all duration-500"
@@ -164,7 +167,7 @@ function GuideBody() {
 												noNeedHover
 												height="h-auto"
 												gap={14}
-												className="rounded-xl border border-theme-primary bg-theme-setting-nav items-center"
+												className="mz-glass-card rounded-xl border border-theme-primary bg-theme-setting-nav items-center"
 												action={
 													rule.image_url ? (
 														<div className="w-14 h-14 rounded-lg overflow-hidden border border-theme-primary shrink-0">
@@ -239,7 +242,7 @@ function GuideBody() {
 					)}
 
 					{isEmpty && (
-						<div className="rounded-xl border border-theme-primary bg-theme-setting-nav px-6 py-10 flex flex-col items-center justify-center text-center gap-3">
+						<div className="mz-glass-card rounded-xl border border-theme-primary bg-theme-setting-nav px-6 py-10 flex flex-col items-center justify-center text-center gap-3">
 							<div className="h-12 w-12 rounded-2xl bg-theme-setting-primary border border-theme-primary flex items-center justify-center text-[var(--mz-icon)]">
 								<MezonIcon icon={MzIcons20.mzGuide} />
 							</div>
@@ -250,7 +253,7 @@ function GuideBody() {
 					)}
 				</div>
 
-				<aside className="rounded-xl border border-theme-primary bg-theme-setting-nav p-4 flex flex-col gap-4 self-start">
+				<aside className="mz-glass-card rounded-xl border border-theme-primary bg-theme-setting-nav p-4 flex flex-col gap-4 self-start">
 					<div className="flex items-center justify-between border-b border-color-primary pb-2.5">
 						<h3 className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t('guide.about')}</h3>
 						<MezonIcon icon={MzIcons16.mzMembers} className="text-[var(--mz-icon)]" />
@@ -310,7 +313,7 @@ const GuideItemMission = ({ mission, onClick, tick }: TypeItemMission) => {
 			noNeedHover
 			height="h-auto"
 			gap={14}
-			className="mz-hover cursor-pointer rounded-xl border border-theme-primary bg-theme-setting-nav bg-item-hover items-center transition-colors"
+			className="mz-glass-card mz-hover cursor-pointer rounded-xl border border-theme-primary bg-theme-setting-nav bg-item-hover items-center transition-colors"
 			icon={
 				<div
 					className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -371,7 +374,7 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 		);
 	};
 	return (
-		<div className="w-full p-4 flex flex-col gap-3 bg-theme-setting-nav border border-theme-primary rounded-xl">
+		<div className="mz-glass-card w-full p-4 flex flex-col gap-3 bg-theme-setting-nav border border-theme-primary rounded-xl">
 			{question.title && (
 				<p className="text-sm font-semibold text-theme-primary-active" data-e2e={generateE2eId('onboarding.clan_guide_page.question')}>
 					{question.title}
@@ -385,6 +388,7 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 							<button
 								type="button"
 								key={`${question.id}-${index}`}
+								data-mz-active={isActive ? 'true' : undefined}
 								onClick={() => handleOnClickQuestion(index)}
 								className={`min-w-[132px] max-w-full rounded-xl px-3.5 py-2.5 border text-left cursor-pointer flex items-center gap-2.5 transition-all ${
 									isActive

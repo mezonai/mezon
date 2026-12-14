@@ -55,7 +55,7 @@ import { SfuReconnectModal } from './SfuReconnectModal';
 type VoiceJoinTarget = NonNullable<ReturnType<typeof selectVoiceInfo>>;
 
 const VOICE_CHAT_PANEL_CLASS =
-	'z-40 w-[500px] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
+	'mz-voice-chat-panel z-40 w-[500px] flex-shrink-0 border-l border-color-primary bg-theme-chat max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
 
 interface VoicePreJoinWrapperProps {
 	loading: boolean;
@@ -344,7 +344,7 @@ const VoiceConferenceContainer = memo(({ containerRef, isOpenPopOut, rejoinTarge
 			ref={containerRef}
 			id="mezonSfuRoom"
 			key={displayedVoiceInfo?.channelId}
-			className={`${!isShow || isOpenPopOut ? '!hidden' : ''} relative flex flex-1 min-w-0 w-full h-full bg-bgPrimary`}
+			className={`${!isShow || isOpenPopOut ? '!hidden' : ''} relative flex flex-1 min-w-0 w-full h-full bg-theme-chat`}
 		>
 			{children}
 		</div>

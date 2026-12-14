@@ -151,8 +151,8 @@ export const SfuControlBar = ({
 	const showPushToTalkHint = joinRole === 'audience' && !pushToTalkHintDismissed && !deviceMenuOpen;
 	const showAgentHint = !agentHintDismissed && !showNetworkWarning && !deviceMenuOpen && !(joinRole === 'audience' && !pushToTalkHintDismissed);
 	return (
-		<footer className="mz-sfu-control-bar mz-glass-surface mz-glass-bar relative z-20 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-color-primary bg-theme-setting-nav text-theme-primary px-4 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
-			<div className="flex items-center justify-start gap-4 max-md:justify-center max-md:gap-3">
+		<footer className="mz-sfu-control-bar mz-glass-surface mz-glass-bar relative z-20 flex shrink-0 items-center justify-between gap-2 border-t border-color-primary bg-theme-setting-nav text-theme-primary px-3 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-2.5 2xl:gap-4 max-md:flex-none max-md:basis-auto max-md:justify-center max-md:gap-3">
 				{!isExternalCalling && (
 					<>
 						<div className="max-md:hidden">
@@ -187,7 +187,7 @@ export const SfuControlBar = ({
 					<RecordingControl channelLabel={channelLabel} />
 				</div>
 			</div>
-			<div className="flex items-center justify-center gap-3 max-md:gap-2" data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}>
+			<div className="flex shrink-0 items-center justify-center gap-1.5 2xl:gap-3 max-md:gap-2" data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}>
 				{joinRole === 'audience' && (
 					<div className="relative">
 						<PushToTalkControl
@@ -272,7 +272,7 @@ export const SfuControlBar = ({
 				)}
 				<LeaveButton onLeave={onLeaveRoom} />
 			</div>
-			<div className="flex justify-end pr-1 max-md:hidden">
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-end gap-1.5 pr-0.5 max-md:hidden">
 				{screenDrawMode && onScreenDrawToggle && (
 					<ScreenDrawControl mode={screenDrawMode} active={screenDrawActive} onToggle={onScreenDrawToggle} />
 				)}

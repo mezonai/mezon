@@ -196,15 +196,21 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay backdrop-blur-[2px] flex flex-row justify-center items-center px-4 text-theme-primary"
+			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay flex flex-row justify-center items-center px-4 text-theme-primary"
 		>
 			<div
 				ref={userProfileRef}
-				className="relative w-[600px] max-w-full h-[640px] max-h-full flex flex-col rounded-lg border-theme-primary bg-modal-theme shadow-lg"
+				role="dialog"
+				aria-modal="true"
+				className="mz-glass-modal relative w-[600px] max-w-full h-[640px] max-h-full flex flex-col rounded-2xl overflow-hidden border border-theme-primary bg-modal-theme shadow-2xl"
 				style={cardStyle}
 			>
 				<div
-					className={`relative w-full h-[180px] shrink-0 rounded-t-lg ${color ? '' : 'bg-theme-chat'}`}
+					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
+						color
+							? ''
+							: 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
+					}`}
 					style={color ? { backgroundColor: color } : undefined}
 					onClick={() => setGroupIconBanner(initOpenModal)}
 				>
@@ -231,7 +237,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					</div>
 				</div>
 
-				<div className="flex-1 min-h-0 overflow-y-auto thread-scroll pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
+				<div className="flex-1 min-h-0 overflow-y-auto thread-scroll pt-[72px] px-5 pb-4 rounded-b-2xl flex flex-col gap-4 bg-transparent">
 					<div className="w-full min-w-0 shrink-0">
 						<div className="flex items-center gap-1.5 min-w-0">
 							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
@@ -242,7 +248,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} userId={userId} />
 				</div>
 
-				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-modal-theme">
+				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
 					<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId} animated>
 						<AvatarImage
 							alt={resolvedUsername}

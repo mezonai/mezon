@@ -45,7 +45,7 @@ export function LiveInfo() {
 	}, [dispatch]);
 
 	return (
-		<div className="border-b border-color-primary px-4 py-2 bg-item-hover shadow-sm transition bg-theme-chat text-theme-primary w-full group">
+		<div className="mz-footer-dock-section border-b border-color-primary px-4 py-2 shadow-sm transition bg-theme-chat text-theme-primary w-full group">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex min-w-0 flex-1 flex-col">
 					<div className="flex items-center gap-1.5">

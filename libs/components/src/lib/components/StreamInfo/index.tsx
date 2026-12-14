@@ -108,7 +108,7 @@ const StreamInfo = ({ type }: StreamInfoProps) => {
 	const callPeerUserId = type === ESummaryInfo.CALL && currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP ? dmUserId || undefined : undefined;
 
 	return (
-		<div className="border-b border-color-primary px-4 py-2 bg-item-hover shadow-sm transition bg-theme-chat text-theme-primary w-full group">
+		<div className="mz-footer-dock-section border-b border-color-primary px-4 py-2 shadow-sm transition bg-theme-chat text-theme-primary w-full group">
 			<div className="flex justify-between items-center">
 				<div className="flex flex-col max-w-[200px]">
 					<div className="flex items-center gap-1">

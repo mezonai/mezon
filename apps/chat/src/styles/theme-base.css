@@ -16,11 +16,16 @@
 	--text-disabled-control: #3d4148;
 }
 
+html:not(.dark) {
+	--mz-danger-ink: color-mix(in srgb, var(--mz-danger, #dc2626) 78%, #000000);
+}
+
 html.dark {
 	--color-theme-link: #84adff;
 	--color-theme-role-default: #99aab5;
 	--color-theme-name-default: #39c9a7;
 	--color-danger-text-readable: #ef4444;
+	--mz-danger-ink: var(--mz-danger, #fa6863);
 	--mz-danger-solid: #da373c;
 	--mz-danger-solid-hover: #a1282c;
 	--mz-on-danger-solid: #ffffff;
@@ -961,6 +966,60 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	background: color-mix(in srgb, var(--mz-side, var(--theme-setting-nav)) 55%, transparent) !important;
 }
 
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-card {
+	background: color-mix(in srgb, var(--mz-raised, var(--theme-setting-nav)) 52%, transparent) !important;
+	border-color: var(--mz-glass-rim-outer) !important;
+	box-shadow: inset 0 1px 0 var(--mz-glass-rim-top);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated .bg-theme-setting-primary {
+	background: transparent !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated button.sticky.bg-theme-setting-primary {
+	background: color-mix(in srgb, var(--mz-raised, var(--theme-setting-primary)) 82%, transparent) !important;
+	-webkit-backdrop-filter: blur(10px);
+	backdrop-filter: blur(10px);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-topbar-float .mz-search-bar {
+	background: color-mix(in srgb, var(--mz-raised, #ffffff) 62%, transparent) !important;
+	border-color: var(--mz-glass-rim-outer);
+}
+
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-topbar-float .mz-search-bar {
+	background: color-mix(in srgb, var(--mz-raised, #1e1f26) 46%, transparent) !important;
+	border-color: var(--mz-glass-rim-outer);
+}
+
+.mz-sfu-chevron-btn {
+	background: var(--mz-raised, var(--theme-setting-primary));
+	border: 1.5px solid var(--mz-line, var(--border-primary));
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-sfu-chevron-btn {
+	background: color-mix(in srgb, var(--mz-raised, #ffffff) 92%, transparent) !important;
+	border-color: var(--mz-glass-rim-outer) !important;
+	-webkit-backdrop-filter: blur(10px) saturate(160%);
+	backdrop-filter: blur(10px) saturate(160%);
+}
+
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-sfu-chevron-btn {
+	background: color-mix(in srgb, var(--mz-raised, #1e1f26) 90%, transparent) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-sfu-chevron-btn:hover:not(:disabled) {
+	background: var(--mz-glass-btn-sec-hover) !important;
+	border-color: var(--mz-glass-rim-top) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) #clan-footer .mz-footer-dock-section {
+	background: transparent !important;
+	box-shadow: none !important;
+	border-bottom-color: var(--mz-glass-rim-outer);
+}
+
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] {
 	--mz-island-bg: var(--mz-chat, #000000);
 	--mz-island-side-bg: var(--mz-side, #0b0b0d);
@@ -971,6 +1030,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-s
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-elevated,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-modal,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-settings-shell,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-card,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-contexify-menu,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__toast {
 	background: var(--mz-glass-tint-fallback) !important;
@@ -984,6 +1044,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 	html[data-mz-material='liquid-glass'] .mz-glass-elevated,
 	html[data-mz-material='liquid-glass'] .mz-glass-modal,
 	html[data-mz-material='liquid-glass'] .mz-glass-settings-shell,
+	html[data-mz-material='liquid-glass'] .mz-glass-card,
 	html[data-mz-material='liquid-glass'] .custom-contexify-menu,
 	html[data-mz-material='liquid-glass'] .Toastify__toast {
 		background: var(--mz-glass-tint-fallback) !important;
@@ -1184,8 +1245,40 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 		height: auto !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
+		background: var(--mz-island-bg);
 		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
 		overflow: hidden;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island #mezonSfuRoom,
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-room-root {
+		background: transparent !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-header {
+		margin: 12px 12px 0;
+		border-radius: 16px;
+		border-bottom-width: 1px !important;
+	}
+
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-tile,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-focus-stage {
+		background: color-mix(in srgb, var(--mz-raised, var(--theme-setting-nav)) 48%, transparent) !important;
+		border-color: var(--mz-glass-rim-outer) !important;
+	}
+
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-tile-inner {
+		background: transparent !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-chat-panel {
+		background: var(--mz-island-side-bg) !important;
+		border-left-color: var(--mz-glass-rim-outer) !important;
+	}
+
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-voice-chat-panel .mz-chat-stream-header {
+		background: color-mix(in srgb, var(--mz-side, var(--theme-setting-nav)) 52%, transparent) !important;
+		border-bottom-color: var(--mz-glass-rim-outer) !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-voice-stage-island[data-voice-joined='false'] {

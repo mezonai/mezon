@@ -130,7 +130,7 @@ export const SettingsNavItem = ({
 	const stateClass = disabled
 		? 'text-theme-disabled opacity-50 cursor-not-allowed'
 		: danger
-			? 'text-[var(--mz-danger,#fa6863)] hover:bg-[color-mix(in_srgb,var(--mz-danger,#fa6863)_12%,transparent)] cursor-pointer'
+			? 'text-[var(--mz-danger-ink,var(--mz-danger,#fa6863))] hover:bg-[color-mix(in_srgb,var(--mz-danger,#fa6863)_12%,transparent)] cursor-pointer'
 			: active
 				? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))] cursor-pointer'
 				: 'text-theme-primary bg-item-hover text-theme-primary-hover cursor-pointer';
