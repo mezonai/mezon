@@ -1,7 +1,21 @@
 import { describe, expect, it } from '@jest/globals';
-import { decodeChatInviteData, normalizeChatInviteBase64 } from './chatInviteData';
+import { buildProfileQrUrl, decodeChatInviteData, encodeChatInviteData, normalizeChatInviteBase64, readProfileInvite } from './chatInviteData';
 
 describe('chatInviteData', () => {
+	it.each([
+		{ name: 'minh.anh', avatar: 'https://profile.mezon.ai/1234567890123456/1234567890123456789_avatar_1234567890123456789.jpg' },
+		{ name: 'Ánh 100% 🌿 + "A"', avatar: 'https://cdn.mezon.ai/avatar%20photo.jpg?token=abc+def&n=1#preview' },
+		{ name: 'Minh Anh', avatar: '/avatars/photo.jpg' },
+		{ name: 'minh.anh', avatar: '' }
+	])('shortens the profile URL and restores the full payload for $avatar', ({ name, avatar }) => {
+		const username = 'minh.anh';
+		const payload = { id: '1840678901234567890', name, avatar };
+		const link = new URL(buildProfileQrUrl('https://mezon.ai', username, payload));
+		const fullData = encodeChatInviteData(payload);
+		expect(link.search.length).toBeLessThan(fullData.length);
+		expect(readProfileInvite(username, link.searchParams)).toEqual({ profile: payload, appData: fullData });
+	});
+
 	it('decodeChatInviteData decodes both URL-encoded and unencoded base64 where + became space', () => {
 		const payload = {
 			id: '1840678901234567890',

@@ -215,7 +215,14 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
-export { decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
+export {
+	buildProfileQrUrl,
+	decodeChatInviteData,
+	encodeChatInviteData,
+	normalizeChatInviteBase64,
+	readProfileInvite,
+	type ChatInvitePayload
+} from './chatInviteData';
 export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,

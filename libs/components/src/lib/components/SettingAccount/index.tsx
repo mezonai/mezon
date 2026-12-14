@@ -2,7 +2,7 @@ import { useAuth } from '@mezon/core';
 import { accountActions, authActions, selectRegisteringStatus, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -27,18 +27,6 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 	const checkUrl = urlImg === undefined || urlImg === '';
 	const isLoadingUpdatePassword = useSelector(selectRegisteringStatus);
 	const [color, setColor] = useState<string>('#323232');
-
-	const qrCodeProfile = useMemo(() => {
-		const qrData = {
-			id: userProfile?.user?.id || '',
-			name: userProfile?.user?.display_name || userProfile?.user?.username || '',
-			avatar: userProfile?.user?.avatar_url || ''
-		};
-		const endcodeData = btoa(encodeURIComponent(JSON.stringify(qrData)));
-		const qrDataLink = `https://mezon.ai/chat/${userProfile?.user?.username}?data=${endcodeData}`;
-
-		return qrDataLink;
-	}, [userProfile]);
 
 	const handleClick = () => {
 		onSettingProfile('Profiles');
@@ -75,9 +63,7 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 		);
 	}, [email, isLoadingUpdatePassword, userProfile?.password_setted]);
 
-	const [openQR, closeQR] = useModal(() => {
-		return <QrProfile onClose={closeQR} qrData={qrCodeProfile} />;
-	}, [qrCodeProfile]);
+	const [openQR, closeQR] = useModal(() => <QrProfile onClose={closeQR} />, []);
 
 	const [openSetPhoneModal, closeSetPhoneModal] = useModal(() => {
 		return <SettingPhone onClose={closeSetPhoneModal} />;
