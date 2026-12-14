@@ -196,7 +196,6 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 				})
 			);
 			if (walletActions.buyUserProPlan.fulfilled.match(result) && result.payload?.ok) {
-				dispatch(accountActions.setUserProPlan(true));
 				dispatch(toastActions.addToast({ message: t('userProfile:statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
 				return true;
 			}

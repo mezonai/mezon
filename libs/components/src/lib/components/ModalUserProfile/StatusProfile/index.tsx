@@ -83,7 +83,6 @@ const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 				})
 			);
 			if (walletActions.buyUserProPlan.fulfilled.match(result) && result.payload?.ok) {
-				dispatch(accountActions.setUserProPlan(true));
 				dispatch(toastActions.addToast({ message: t('statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
 				return true;
 			}
