@@ -101,7 +101,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 			if (item.type === 'clan' && item.clan) {
 				targets.push({
 					clanIds: [item.clan.id],
-					selector: `[data-id="${item.clan.id}"]`
+					selector: `[data-clan-rail-item="clan:${item.clan.id}"]`
 				});
 			} else if (item.type === 'group' && 'group' in item && item.group) {
 				const group = item.group;
@@ -109,7 +109,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 					for (const clanId of group.clanIds) {
 						targets.push({
 							clanIds: [clanId],
-							selector: `[data-id="${clanId}"]`
+							selector: `[data-clan-rail-item="group:${group.id}"] [data-id="${clanId}"]`
 						});
 					}
 				} else {
