@@ -3,6 +3,7 @@ import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { MzIcons24, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -107,6 +108,14 @@ export default function InvitePage() {
 	const isInviteInvalid =
 		inviteLoadingStatus === 'error' || Boolean(selectInvite?.expiry_time_seconds && selectInvite.expiry_time_seconds * 1000 < Date.now());
 
+	if (inviteLoadingStatus !== 'loaded' && inviteLoadingStatus !== 'error') {
+		return (
+			<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary text-theme-primary">
+				<SpinningIcon icon={MzIcons24.mzSpinner} />
+			</div>
+		);
+	}
+
 	if (isInviteInvalid) {
 		return (
 			<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
@@ -117,7 +126,7 @@ export default function InvitePage() {
 					<p className="text-center text-base font-medium mb-5 text-theme-primary-active">{t('firstJoinPopup.invitationInvalid')}</p>
 					<button
 						type="button"
-						onClick={() => navigate('/mezon')}
+						onClick={() => navigate('/mezon', { state: { skipDesktopApp: true } })}
 						className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover"
 					>
 						{t('invite.backToMezon')}
