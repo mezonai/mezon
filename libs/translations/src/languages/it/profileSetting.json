@@ -103,5 +103,22 @@
 		"saveFailed": "Impossibile salvare l'impostazione del badge Pro. Riprova.",
 		"rateLimited": "Attendi qualche secondo prima di modificare nuovamente l'impostazione del badge Pro.",
 		"unsupported": "Le impostazioni del badge Pro non sono temporaneamente disponibili. Riprova più tardi."
+	},
+	"clanBadges": {
+		"title": "Badge del clan",
+		"description": "Scegli i badge dei clan Pro a cui ti sei unito.",
+		"messageBadgeTitle": "Badge del clan nei messaggi",
+		"messageBadgeDescription": "Prende il posto del badge PRO accanto al tuo nome nei messaggi.",
+		"profileBadgesTitle": "Badge del clan sul profilo",
+		"profileBadgesDescription": "Mostra fino a 5 badge del clan sul tuo profilo nell'ordine in cui li selezioni.",
+		"none": "Nessuno",
+		"searchPlaceholder": "Cerca badge o clan...",
+		"maxReached": "Puoi mostrare fino a 5 badge del clan sul tuo profilo.",
+		"noEligibleClans": "Unisciti a un clan Pro con un badge del clan per indossarlo nei messaggi o sul tuo profilo.",
+		"saved": "Badge del clan salvati.",
+		"rateLimited": "Attendi un momento prima di aggiornare nuovamente i badge del clan.",
+		"notEligible": "Uno o più badge del clan selezionati non sono più idonei.",
+		"saveFailed": "Impossibile salvare i badge del clan. Riprova.",
+		"partialSaveFailed": "I badge del clan sono stati salvati, ma non è stato possibile salvare le altre decorazioni del profilo. Riprova."
 	}
 }

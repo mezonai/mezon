@@ -115,7 +115,38 @@
 		"noFrame": "Brak ramki",
 		"notPro": "Ulepsz ten klan do Clan Pro, aby wybrać ramkę.",
 		"saved": "Ramka klanu została zapisana.",
-		"saveFailed": "Nie udało się zapisać ramki klanu. Spróbuj ponownie."
+		"saveFailed": "Nie udało się zapisać ramki klanu. Spróbuj ponownie.",
+		"badge": {
+			"title": "Odznaki klanu",
+			"description": "Utwórz do 3 odznak. Każdy członek może nosić jedną obok swojej nazwy.",
+			"add": "Dodaj odznakę",
+			"newBadge": "Nowa odznaka",
+			"nameLabel": "Nazwa odznaki",
+			"namePlaceholder": "np. Mezoner",
+			"nameHint": "2–16 znaków: litery, cyfry, spacje i myślniki.",
+			"colorLabel": "Kolor odznaki",
+			"colors": {
+				"neutral": "Domyślny",
+				"blackRed": "Czarno-czerwony",
+				"red": "Czerwony",
+				"black": "Czarny",
+				"white": "Biały",
+				"blue": "Niebieski",
+				"green": "Zielony",
+				"purple": "Fioletowy",
+				"yellow": "Żółty"
+			},
+			"iconLabel": "Ikona odznaki",
+			"noIcon": "Brak ikony",
+			"previewLabel": "Podgląd",
+			"sampleName": "Nazwa członka",
+			"remove": "Usuń odznakę",
+			"saved": "Odznaki klanu zostały zapisane.",
+			"saveFailed": "Nie udało się zapisać odznak klanu. Spróbuj ponownie.",
+			"invalidName": "Nazwa musi zawierać 2–16 liter, cyfr, spacji lub myślników i nie może być słowem zastrzeżonym.",
+			"needsPro": "Ten klan potrzebuje Clan Pro, aby ustawić odznaki.",
+			"changedByOther": "Ktoś inny zaktualizował odznaki. Wczytano najnowszą listę."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

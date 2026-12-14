@@ -103,5 +103,22 @@
 		"saveFailed": "Không thể lưu cài đặt huy hiệu Pro. Vui lòng thử lại.",
 		"rateLimited": "Vui lòng đợi vài giây trước khi đổi cài đặt huy hiệu Pro lần nữa.",
 		"unsupported": "Cài đặt huy hiệu Pro tạm thời không khả dụng. Vui lòng thử lại sau."
+	},
+	"clanBadges": {
+		"title": "Huy hiệu clan",
+		"description": "Chọn huy hiệu từ các clan Pro mà bạn đã tham gia.",
+		"messageBadgeTitle": "Huy hiệu clan trong tin nhắn",
+		"messageBadgeDescription": "Hiển thị thay cho huy hiệu PRO cạnh tên bạn trong tin nhắn.",
+		"profileBadgesTitle": "Huy hiệu clan trên hồ sơ",
+		"profileBadgesDescription": "Hiển thị tối đa 5 huy hiệu clan trên hồ sơ theo thứ tự bạn chọn.",
+		"none": "Không có",
+		"searchPlaceholder": "Tìm huy hiệu hoặc clan...",
+		"maxReached": "Bạn chỉ có thể hiển thị tối đa 5 huy hiệu clan trên hồ sơ.",
+		"noEligibleClans": "Hãy tham gia một clan Pro có huy hiệu để đeo trong tin nhắn hoặc trên hồ sơ.",
+		"saved": "Đã lưu huy hiệu clan.",
+		"rateLimited": "Vui lòng đợi một lát trước khi cập nhật lại huy hiệu clan.",
+		"notEligible": "Một hoặc nhiều huy hiệu clan đã chọn không còn dùng được.",
+		"saveFailed": "Không thể lưu huy hiệu clan. Vui lòng thử lại.",
+		"partialSaveFailed": "Đã lưu huy hiệu clan, nhưng không thể lưu các thay đổi trang trí hồ sơ khác. Vui lòng thử lại."
 	}
 }

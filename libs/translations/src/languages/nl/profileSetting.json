@@ -103,5 +103,22 @@
 		"saveFailed": "Kan instelling voor Pro-badge niet opslaan. Probeer het opnieuw.",
 		"rateLimited": "Wacht een paar seconden voordat je de instelling voor de Pro-badge opnieuw wijzigt.",
 		"unsupported": "Instellingen voor Pro-badge zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
+	},
+	"clanBadges": {
+		"title": "Clanbadges",
+		"description": "Kies clanbadges van Pro-clans waarvan je lid bent.",
+		"messageBadgeTitle": "Clanbadge in berichten",
+		"messageBadgeDescription": "Neemt de plaats in van de PRO-badge naast je naam in berichten.",
+		"profileBadgesTitle": "Clanbadges op je profiel",
+		"profileBadgesDescription": "Toon maximaal 5 clanbadges op je profiel in de volgorde waarin je ze kiest.",
+		"none": "Geen",
+		"searchPlaceholder": "Zoek badges of clans...",
+		"maxReached": "Je kunt maximaal 5 clanbadges op je profiel weergeven.",
+		"noEligibleClans": "Word lid van een Pro-clan met een clanbadge om er een te dragen in berichten of op je profiel.",
+		"saved": "Clanbadges opgeslagen.",
+		"rateLimited": "Wacht even voordat je je clanbadges opnieuw bijwerkt.",
+		"notEligible": "Een of meer geselecteerde clanbadges komen niet meer in aanmerking.",
+		"saveFailed": "Kan clanbadges niet opslaan. Probeer het opnieuw.",
+		"partialSaveFailed": "Clanbadges zijn opgeslagen, maar je andere profieldecoraties konden niet worden opgeslagen. Probeer het opnieuw."
 	}
 }

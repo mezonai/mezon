@@ -1,11 +1,12 @@
 import { useAuth, useMemberStatus } from '@mezon/core';
+import type { ClanBadge } from '@mezon/store';
 import { selectAccountCustomStatus, selectAccountProPlan } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import AvatarProfile from '../ModalUserProfile/AvatarProfile';
-import { ProNameBadge } from '../ProfileBadges';
+import { ClanBadgeChip, ProNameBadge, UserMessageClanBadge, UserProfileClanBadges } from '../ProfileBadges';
 import { getColorAverageFromURL } from './AverageColor';
 export type Profilesform = {
 	displayName: string;
@@ -17,6 +18,8 @@ export type propProfilesform = {
 	isLoading?: boolean;
 	draftFrame?: number;
 	draftShowProBadge?: boolean;
+	draftMessageClanBadge?: ClanBadge | null;
+	draftProfileClanBadges?: ClanBadge[];
 };
 const SettingUserClanProfileCard = (props: propProfilesform) => {
 	const { userProfile } = useAuth();
@@ -70,13 +73,30 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 							>
 								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
 							</p>
-							{props.draftShowProBadge !== undefined ? (
-								<ProNameBadge isPro={isPro && props.draftShowProBadge} className="ml-1" />
+							{props.draftMessageClanBadge !== undefined ? (
+								props.draftMessageClanBadge ? (
+									<ClanBadgeChip badge={props.draftMessageClanBadge} className="ml-1" />
+								) : props.draftShowProBadge !== undefined ? (
+									<ProNameBadge isPro={isPro && props.draftShowProBadge} className="ml-1" />
+								) : (
+									<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+								)
 							) : (
-								<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+								<UserMessageClanBadge userId={userProfile?.user?.id} className="ml-1" />
 							)}
 						</div>
 						<p className="font-medium tracking-wide text-sm">{userProfile?.user?.username}</p>
+						{props.draftProfileClanBadges !== undefined ? (
+							props.draftProfileClanBadges.length > 0 ? (
+								<div className="flex flex-wrap items-center gap-1 mt-1.5">
+									{props.draftProfileClanBadges.map((badge) => (
+										<ClanBadgeChip key={`${badge.clanId}:${badge.id}`} badge={badge} />
+									))}
+								</div>
+							) : null
+						) : (
+							<UserProfileClanBadges userId={userProfile?.user?.id} className="mt-1.5" />
+						)}
 					</div>
 				</div>
 			</div>

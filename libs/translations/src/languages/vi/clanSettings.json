@@ -115,7 +115,38 @@
 		"noFrame": "Không có khung",
 		"notPro": "Nâng cấp clan này lên Clan Pro để chọn khung.",
 		"saved": "Đã lưu khung clan.",
-		"saveFailed": "Lưu khung clan thất bại. Vui lòng thử lại."
+		"saveFailed": "Lưu khung clan thất bại. Vui lòng thử lại.",
+		"badge": {
+			"title": "Huy hiệu clan",
+			"description": "Tạo tối đa 3 huy hiệu. Mỗi thành viên có thể đeo một huy hiệu cạnh tên.",
+			"add": "Thêm huy hiệu",
+			"newBadge": "Huy hiệu mới",
+			"nameLabel": "Tên huy hiệu",
+			"namePlaceholder": "VD: Mezoner",
+			"nameHint": "2–16 ký tự: chữ, số, dấu cách và dấu gạch ngang.",
+			"colorLabel": "Màu huy hiệu",
+			"colors": {
+				"neutral": "Mặc định",
+				"blackRed": "Đen đỏ",
+				"red": "Đỏ",
+				"black": "Đen",
+				"white": "Trắng",
+				"blue": "Xanh dương",
+				"green": "Xanh lá",
+				"purple": "Tím",
+				"yellow": "Vàng"
+			},
+			"iconLabel": "Biểu tượng huy hiệu",
+			"noIcon": "Không có biểu tượng",
+			"previewLabel": "Xem trước",
+			"sampleName": "Tên thành viên",
+			"remove": "Gỡ huy hiệu",
+			"saved": "Đã lưu huy hiệu clan.",
+			"saveFailed": "Lưu huy hiệu clan thất bại. Vui lòng thử lại.",
+			"invalidName": "Tên phải gồm 2–16 chữ, số, dấu cách hoặc dấu gạch ngang và không phải từ bị hạn chế.",
+			"needsPro": "Clan này cần có Clan Pro để đặt huy hiệu.",
+			"changedByOther": "Người khác vừa thay đổi huy hiệu. Đã tải lại danh sách mới nhất."
+		}
 	},
 	"joinMode": {
 		"title": "Chế độ tham gia",

@@ -103,5 +103,22 @@
 		"saveFailed": "Pro-Abzeichen-Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut.",
 		"rateLimited": "Bitte warte einige Sekunden, bevor du die Pro-Abzeichen-Einstellung erneut änderst.",
 		"unsupported": "Pro-Abzeichen-Einstellungen sind vorübergehend nicht verfügbar. Bitte versuche es später erneut."
+	},
+	"clanBadges": {
+		"title": "Clan-Abzeichen",
+		"description": "Wähle Clan-Abzeichen aus Pro-Clans, denen du beigetreten bist.",
+		"messageBadgeTitle": "Clan-Abzeichen in Nachrichten",
+		"messageBadgeDescription": "Ersetzt das PRO-Abzeichen neben deinem Namen in Nachrichten.",
+		"profileBadgesTitle": "Clan-Abzeichen in deinem Profil",
+		"profileBadgesDescription": "Zeige bis zu 5 Clan-Abzeichen in deinem Profil in der gewählten Reihenfolge an.",
+		"none": "Keines",
+		"searchPlaceholder": "Abzeichen oder Clans suchen...",
+		"maxReached": "Du kannst bis zu 5 Clan-Abzeichen in deinem Profil anzeigen.",
+		"noEligibleClans": "Tritt einem Pro-Clan mit Abzeichen bei, um eines in Nachrichten oder in deinem Profil zu tragen.",
+		"saved": "Clan-Abzeichen gespeichert.",
+		"rateLimited": "Bitte warte einen Moment, bevor du deine Clan-Abzeichen erneut änderst.",
+		"notEligible": "Mindestens ein ausgewähltes Clan-Abzeichen ist nicht mehr verfügbar.",
+		"saveFailed": "Clan-Abzeichen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+		"partialSaveFailed": "Die Clan-Abzeichen wurden gespeichert, aber deine anderen Profildekorationen konnten nicht gespeichert werden. Bitte versuche es erneut."
 	}
 }

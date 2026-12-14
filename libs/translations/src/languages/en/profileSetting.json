@@ -103,5 +103,22 @@
 		"saveFailed": "Failed to save Pro badge setting. Please try again.",
 		"rateLimited": "Please wait a few seconds before changing your Pro badge setting again.",
 		"unsupported": "Pro badge settings are temporarily unavailable. Please try again later."
+	},
+	"clanBadges": {
+		"title": "Clan badges",
+		"description": "Choose clan badges from Pro clans you have joined.",
+		"messageBadgeTitle": "Clan badge in messages",
+		"messageBadgeDescription": "Takes the place of the PRO badge next to your name in messages.",
+		"profileBadgesTitle": "Clan badges on your profile",
+		"profileBadgesDescription": "Display up to 5 clan badges on your profile in the order you select them.",
+		"none": "None",
+		"searchPlaceholder": "Search badges or clans...",
+		"maxReached": "You can display up to 5 clan badges on your profile.",
+		"noEligibleClans": "Join a Pro clan that has a clan badge to wear one in messages or on your profile.",
+		"saved": "Clan badges saved.",
+		"rateLimited": "Please wait a moment before updating your clan badges again.",
+		"notEligible": "One or more selected clan badges are no longer eligible.",
+		"saveFailed": "Failed to save clan badges. Please try again.",
+		"partialSaveFailed": "Clan badges were saved, but your other profile decoration changes could not be saved. Please try again."
 	}
 }

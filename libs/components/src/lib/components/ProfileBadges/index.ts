@@ -1,9 +1,15 @@
+export { ClanBadgeChip } from './ClanBadgeChip';
+export type { ClanBadgeChipBadge, ClanBadgeChipProps } from './ClanBadgeChip';
 export { ProAvatarFrame } from './ProAvatarFrame';
 export type { ProAvatarFrameProps } from './ProAvatarFrame';
 export { ClanProBadge, ProNameBadge, ProfileBadges } from './ProfileBadges';
 export type { ClanProBadgeProps, ProNameBadgeProps, ProfileBadgesProps } from './ProfileBadges';
 export { UserAvatarFrame } from './UserAvatarFrame';
 export type { UserAvatarFrameProps } from './UserAvatarFrame';
+export { UserMessageClanBadge } from './UserMessageClanBadge';
+export type { UserMessageClanBadgeProps } from './UserMessageClanBadge';
+export { UserProfileClanBadges } from './UserProfileClanBadges';
+export type { UserProfileClanBadgesProps } from './UserProfileClanBadges';
 export { DEFAULT_PRO_PALETTE, PRO_PALETTES, getProPalette, hexToRgba, proCardStyle } from './proPalette';
 export type { ProPalette, ProfileBadgeItem, ProfileBadgeKind } from './proPalette';
 export { useProPalette } from './useProPalette';

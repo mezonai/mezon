@@ -12,7 +12,7 @@ export type UserDecor = {
 	frameId?: AvatarFrameId;
 };
 
-const resolveEffectiveUserId = (userId?: string, opts?: UserDecorOptions): string | undefined => {
+export const resolveEffectiveUserId = (userId?: string, opts?: UserDecorOptions): string | undefined => {
 	const isSkipped =
 		!userId ||
 		userId === SYSTEM_SENDER_ID ||

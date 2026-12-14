@@ -26,7 +26,7 @@ import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProAvatarFrame, ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProfileBadges, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
 import AboutMe from './AboutMe';
@@ -70,7 +70,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, userId) === true : false));
 	const storedFrame = useAppSelector((state) => selectUserDecorationFrame(state, userId || ''));
 	const frameId = userFrameId(isPro, storedFrame, userId || '');
-	const shouldFetchDecoration = Boolean(userId && (isPro || !isSelf));
+	const shouldFetchDecoration = Boolean(userId);
 	const dispatch = useAppDispatch();
 	useEffect(() => {
 		if (userId && shouldFetchDecoration) {
@@ -225,6 +225,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
 						</div>
 						<p className="text-sm text-theme-primary truncate">{resolvedUsername}</p>
+						<UserProfileClanBadges userId={userId} className="mt-1.5" />
 					</div>
 					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
 				</div>

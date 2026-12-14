@@ -103,5 +103,22 @@
 		"saveFailed": "Proバッジ設定の保存に失敗しました。もう一度お試しください。",
 		"rateLimited": "Proバッジ設定を再度変更する前に数秒お待ちください。",
 		"unsupported": "Proバッジ設定は一時的に利用できません。しばらくしてからもう一度お試しください。"
+	},
+	"clanBadges": {
+		"title": "クランバッジ",
+		"description": "参加しているProクランのクランバッジを選択します。",
+		"messageBadgeTitle": "メッセージ内のクランバッジ",
+		"messageBadgeDescription": "メッセージで名前の横のPROバッジの代わりに表示されます。",
+		"profileBadgesTitle": "プロフィールのクランバッジ",
+		"profileBadgesDescription": "選択した順でプロフィールに最大5つのクランバッジを表示します。",
+		"none": "なし",
+		"searchPlaceholder": "バッジやクランを検索...",
+		"maxReached": "プロフィールに表示できるクランバッジは最大5つです。",
+		"noEligibleClans": "メッセージやプロフィールに表示するには、バッジのあるProクランに参加してください。",
+		"saved": "クランバッジを保存しました。",
+		"rateLimited": "クランバッジを再度更新するまで少しお待ちください。",
+		"notEligible": "選択したクランバッジの1つ以上が利用できなくなりました。",
+		"saveFailed": "クランバッジを保存できませんでした。もう一度お試しください。",
+		"partialSaveFailed": "クランバッジは保存されましたが、他のプロフィール装飾の変更を保存できませんでした。もう一度お試しください。"
 	}
 }

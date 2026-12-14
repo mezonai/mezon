@@ -103,5 +103,22 @@
 		"saveFailed": "Nie udało się zapisać ustawienia odznaki Pro. Spróbuj ponownie.",
 		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ustawienia odznaki Pro.",
 		"unsupported": "Ustawienia odznaki Pro są tymczasowo niedostępne. Spróbuj ponownie później."
+	},
+	"clanBadges": {
+		"title": "Odznaki klanów",
+		"description": "Wybierz odznaki z klanów Pro, do których należysz.",
+		"messageBadgeTitle": "Odznaka klanu w wiadomościach",
+		"messageBadgeDescription": "Zastępuje odznakę PRO obok Twojej nazwy w wiadomościach.",
+		"profileBadgesTitle": "Odznaki klanów na profilu",
+		"profileBadgesDescription": "Wyświetlaj maksymalnie 5 odznak klanów na swoim profilu w kolejności wyboru.",
+		"none": "Brak",
+		"searchPlaceholder": "Szukaj odznak lub klanów...",
+		"maxReached": "Możesz wyświetlać maksymalnie 5 odznak klanów na swoim profilu.",
+		"noEligibleClans": "Dołącz do klanu Pro z odznaką klanu, aby nosić ją w wiadomościach lub na swoim profilu.",
+		"saved": "Odznaki klanów zostały zapisane.",
+		"rateLimited": "Poczekaj chwilę przed kolejną aktualizacją odznak klanów.",
+		"notEligible": "Co najmniej jedna wybrana odznaka klanu nie spełnia już wymagań.",
+		"saveFailed": "Nie udało się zapisać odznak klanów. Spróbuj ponownie.",
+		"partialSaveFailed": "Odznaki klanów zostały zapisane, ale nie udało się zapisać pozostałych zmian dekoracji profilu. Spróbuj ponownie."
 	}
 }

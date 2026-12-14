@@ -21,6 +21,7 @@ import {
 	channelSettingActions,
 	channelsActions,
 	channelsSlice,
+	clanBadgesActions,
 	clansActions,
 	clansSlice,
 	collectShownDecorationUserIds,
@@ -63,6 +64,7 @@ import {
 	selectChannelMetaEntities,
 	selectChannelThreads,
 	selectChannelsByClanId,
+	selectClanBadges,
 	selectClanMemberByClanId,
 	selectClanView,
 	selectClansEntities,
@@ -188,6 +190,7 @@ import type {
 	ChannelDeletedEvent,
 	ChannelMessage,
 	ChannelUpdatedEvent,
+	ClanBadgesUpdatedEvent,
 	ClanDeletedEvent,
 	ClanProfileUpdatedEvent,
 	ClanUpdatedEvent,
@@ -1305,6 +1308,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				dispatch(usersClanActions.remove({ userId: id, clanId: user.clan_id }));
 				dispatch(rolesClanActions.updateRemoveUserRole({ userId: id, clanId: user.clan_id }));
 			});
+			if (user.clan_id) {
+				dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: user.clan_id, userIds: user.user_ids }));
+			}
 		},
 		[userId, isMobile]
 	);
@@ -1670,6 +1676,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 							dispatch(accountActions.setUserProPlan(true));
 						} else if (itemId && itemType === CLAN_PRO_PLAN_ITEM_TYPE && isSenderGiveCoffee) {
 							dispatch(clansActions.setClanProPlan({ clanId: itemId, proPlan: true }));
+							dispatch(clanBadgesActions.fetchClanBadges([itemId]));
 						} else if (itemId && extraAttribute.source && itemType === ITEM_TYPE.EMOJI) {
 							dispatch(
 								emojiSuggestionActions.update({
@@ -2004,6 +2011,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(messagesActions.clearChannelMessages({ clanId: clanDelete.clan_id, channelIds }));
 			dispatch(galleryActions.clearGalleryChannel({ channelIds }));
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
+			dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: clanDelete.clan_id, badges: [] }));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
 				dispatch(clansSlice.actions.removeByClanID(clanDelete.clan_id));
@@ -2148,7 +2156,27 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					userId: event.user_id,
 					frame: event.frame,
 					pro_plan: event.pro_plan,
-					show_pro_badge: event.show_pro_badge
+					show_pro_badge: event.show_pro_badge,
+					clan_badge: event.clan_badge,
+					profile_clan_badges: event.profile_clan_badges
+				})
+			);
+			if (event.clan_badge?.clan_id && event.clan_badge.clan_id !== '0' && event.clan_badge.badge_id && event.clan_badge.badge_id !== '0') {
+				dispatch(clanBadgesActions.fetchClanBadges([event.clan_badge.clan_id]));
+			}
+		},
+		[dispatch]
+	);
+
+	const onclanbadgesupdated = useCallback(
+		(event: ClanBadgesUpdatedEvent) => {
+			if (!event?.clan_id || event.clan_id === '0') {
+				return;
+			}
+			dispatch(
+				clanBadgesActions.receiveClanBadgesUpdated({
+					clanId: event.clan_id,
+					badges: event.badges ?? []
 				})
 			);
 		},
@@ -2807,6 +2835,19 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onclanupdated = useCallback(
 		(clanUpdatedEvent: ClanUpdatedEvent) => {
+			if (clanUpdatedEvent?.clan_id && typeof clanUpdatedEvent.pro_plan === 'boolean') {
+				const state = getStore().getState() as unknown as RootState;
+				const existingClan = selectClansEntities(state)?.[clanUpdatedEvent.clan_id];
+				const existingBadges = selectClanBadges(state, clanUpdatedEvent.clan_id);
+				const prevProPlan =
+					existingClan?.pro_plan !== undefined ? Boolean(existingClan.pro_plan) : Boolean(existingBadges && existingBadges.length > 0);
+				if (prevProPlan !== clanUpdatedEvent.pro_plan) {
+					dispatch(clanBadgesActions.handleClanProChanged({ clanId: clanUpdatedEvent.clan_id, proPlan: clanUpdatedEvent.pro_plan }));
+					if (clanUpdatedEvent.pro_plan) {
+						dispatch(clanBadgesActions.fetchClanBadges([clanUpdatedEvent.clan_id]));
+					}
+				}
+			}
 			dispatch(clansActions.applyClanUpdatedEvent(clanUpdatedEvent));
 		},
 		[dispatch]
@@ -2991,6 +3032,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const currentClanId = rootState.clans?.currentClanId;
 		if (currentClanId && currentClanId !== '0') {
 			dispatch(decorationsActions.fetchClanUserDecorations(currentClanId));
+			dispatch(clanBadgesActions.fetchClanBadges([currentClanId]));
 		}
 		const shownDecorationIds = collectShownDecorationUserIds(rootState);
 		if (shownDecorationIds.length > 0) {
@@ -3141,6 +3183,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 			socket.onuserdecorationupdated = onuserdecorationupdated;
 
+			socket.onclanbadgesupdated = onclanbadgesupdated;
+
 			socket.ondeleteaccount = ondeleteaccount;
 
 			socket.onpermissionset = onpermissionset;
@@ -3204,6 +3248,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onchannelupdated,
 			onuserprofileupdate,
 			onuserdecorationupdated,
+			onclanbadgesupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,
@@ -3578,6 +3623,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			socket.onscreenshare = () => {};
 			socket.onuserdecorationupdated = () => undefined;
+			socket.onclanbadgesupdated = () => undefined;
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
 			(socket as PatchedMezonClient).onsfubreakoutroomevent = () => {};
 			// eslint-disable-next-line @typescript-eslint/no-empty-function
@@ -3625,6 +3671,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		onchannelarchive,
 		onuserprofileupdate,
 		onuserdecorationupdated,
+		onclanbadgesupdated,
 		ondeleteaccount,
 		onpermissionset,
 		onpermissionchanged,

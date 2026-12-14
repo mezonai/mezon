@@ -96,7 +96,12 @@ jest.mock('react-redux', () => ({ useSelector: (selector: (state: Record<string,
 const mockLocation = { pathname: '/chat/clans/1/channels/2' };
 jest.mock('react-router-dom', () => ({ useLocation: () => mockLocation, useNavigate: () => mockNavigate }));
 jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('../ProfileBadges', () => ({ ProfileBadges: () => null, proCardStyle: () => undefined, useProPalette: () => ({}) }));
+jest.mock('../ProfileBadges', () => ({
+	ProfileBadges: () => null,
+	UserProfileClanBadges: ({ userId }: { userId?: string }) => <div data-testid="profile-clan-badges" data-userid={userId} />,
+	proCardStyle: () => undefined,
+	useProPalette: () => ({})
+}));
 jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: async () => '' }));
 jest.mock('./AvatarProfile', () => () => null);
 jest.mock('./RoleUserProfile', () => () => null);
@@ -205,5 +210,21 @@ describe('ModalUserProfile roster-missed message author fallback', () => {
 		expect(findMessageInputs(rendered)).toHaveLength(0);
 		expect(hasTextNode(rendered, 'labels.userNotFound')).toBe(false);
 		rendered.unmount();
+	});
+
+	it('renders UserProfileClanBadges under the name unless user is anonymous or removed', async () => {
+		const normalRendered = await renderModal({ userID: 'me-1' });
+		const badges = normalRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges');
+		expect(badges).toHaveLength(1);
+		expect(badges[0].props['data-userid']).toBe('me-1');
+		normalRendered.unmount();
+
+		const anonRendered = await renderModal({ checkAnonymous: true });
+		expect(anonRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges')).toHaveLength(0);
+		anonRendered.unmount();
+
+		const removedRendered = await renderModal({ isUserRemoved: true });
+		expect(removedRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges')).toHaveLength(0);
+		removedRendered.unmount();
 	});
 });

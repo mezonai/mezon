@@ -115,7 +115,38 @@
 		"noFrame": "Nessuna cornice",
 		"notPro": "Passa questo clan a Clan Pro per scegliere una cornice.",
 		"saved": "Cornice del clan salvata.",
-		"saveFailed": "Impossibile salvare la cornice del clan. Riprova."
+		"saveFailed": "Impossibile salvare la cornice del clan. Riprova.",
+		"badge": {
+			"title": "Badge del clan",
+			"description": "Crea fino a 3 badge. Ogni membro può indossarne uno accanto al proprio nome.",
+			"add": "Aggiungi badge",
+			"newBadge": "Nuovo badge",
+			"nameLabel": "Nome del badge",
+			"namePlaceholder": "es. Mezoner",
+			"nameHint": "2–16 caratteri: lettere, numeri, spazi e trattini.",
+			"colorLabel": "Colore del badge",
+			"colors": {
+				"neutral": "Predefinito",
+				"blackRed": "Nero e rosso",
+				"red": "Rosso",
+				"black": "Nero",
+				"white": "Bianco",
+				"blue": "Blu",
+				"green": "Verde",
+				"purple": "Viola",
+				"yellow": "Giallo"
+			},
+			"iconLabel": "Icona del badge",
+			"noIcon": "Nessuna icona",
+			"previewLabel": "Anteprima",
+			"sampleName": "Nome membro",
+			"remove": "Rimuovi badge",
+			"saved": "Badge del clan salvati.",
+			"saveFailed": "Impossibile salvare i badge del clan. Riprova.",
+			"invalidName": "Il nome deve avere 2–16 lettere, numeri, spazi o trattini e non essere una parola riservata.",
+			"needsPro": "Questo clan richiede Clan Pro per impostare i badge.",
+			"changedByOther": "Qualcun altro ha aggiornato i badge. È stato caricato l'elenco più recente."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

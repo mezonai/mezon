@@ -115,7 +115,38 @@
 		"noFrame": "No frame",
 		"notPro": "Upgrade this clan to Clan Pro to choose a frame.",
 		"saved": "Clan frame saved.",
-		"saveFailed": "Failed to save clan frame. Please try again."
+		"saveFailed": "Failed to save clan frame. Please try again.",
+		"badge": {
+			"title": "Clan badges",
+			"description": "Create up to 3 badges. Every member can wear one next to their name.",
+			"add": "Add badge",
+			"newBadge": "New badge",
+			"nameLabel": "Badge name",
+			"namePlaceholder": "e.g. Mezoner",
+			"nameHint": "2–16 characters: letters, numbers, spaces and hyphens.",
+			"colorLabel": "Badge colour",
+			"colors": {
+				"neutral": "Default",
+				"blackRed": "Black & Red",
+				"red": "Red",
+				"black": "Black",
+				"white": "White",
+				"blue": "Blue",
+				"green": "Green",
+				"purple": "Purple",
+				"yellow": "Yellow"
+			},
+			"iconLabel": "Badge icon",
+			"noIcon": "No icon",
+			"previewLabel": "Preview",
+			"sampleName": "Member Name",
+			"remove": "Remove badge",
+			"saved": "Clan badges saved.",
+			"saveFailed": "Failed to save clan badges. Please try again.",
+			"invalidName": "Name must be 2–16 letters, numbers, spaces or hyphens and not a reserved word.",
+			"needsPro": "This clan needs Clan Pro to set badges.",
+			"changedByOther": "Someone else updated the badges. The latest list has been loaded."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

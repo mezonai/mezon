@@ -115,7 +115,38 @@
 		"noFrame": "프레임 없음",
 		"notPro": "프레임을 선택하려면 이 클랜을 Clan Pro로 업그레이드하세요.",
 		"saved": "클랜 프레임이 저장되었습니다.",
-		"saveFailed": "클랜 프레임을 저장하지 못했습니다. 다시 시도해 주세요."
+		"saveFailed": "클랜 프레임을 저장하지 못했습니다. 다시 시도해 주세요.",
+		"badge": {
+			"title": "클랜 배지",
+			"description": "배지를 최대 3개까지 만들 수 있습니다. 모든 멤버가 이름 옆에 하나를 표시할 수 있습니다.",
+			"add": "배지 추가",
+			"newBadge": "새 배지",
+			"nameLabel": "배지 이름",
+			"namePlaceholder": "예: Mezoner",
+			"nameHint": "2–16자: 문자, 숫자, 공백 및 하이픈.",
+			"colorLabel": "배지 색상",
+			"colors": {
+				"neutral": "기본값",
+				"blackRed": "블랙 & 레드",
+				"red": "빨강",
+				"black": "검정",
+				"white": "하양",
+				"blue": "파랑",
+				"green": "초록",
+				"purple": "보라",
+				"yellow": "노랑"
+			},
+			"iconLabel": "배지 아이콘",
+			"noIcon": "아이콘 없음",
+			"previewLabel": "미리보기",
+			"sampleName": "멤버 이름",
+			"remove": "배지 제거",
+			"saved": "클랜 배지가 저장되었습니다.",
+			"saveFailed": "클랜 배지를 저장하지 못했습니다. 다시 시도해 주세요.",
+			"invalidName": "이름은 2–16자의 문자, 숫자, 공백 또는 하이픈이어야 하며 예약어는 사용할 수 없습니다.",
+			"needsPro": "배지를 설정하려면 이 클랜에 Clan Pro가 필요합니다.",
+			"changedByOther": "다른 사용자가 배지를 변경했습니다. 최신 목록을 불러왔습니다."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

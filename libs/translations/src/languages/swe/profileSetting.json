@@ -103,5 +103,22 @@
 		"saveFailed": "Kunde inte spara inställningen för Pro-märke. Försök igen.",
 		"rateLimited": "Vänta några sekunder innan du ändrar inställningen för Pro-märke igen.",
 		"unsupported": "Inställningar för Pro-märke är tillfälligt otillgängliga. Försök igen senare."
+	},
+	"clanBadges": {
+		"title": "Klanmärken",
+		"description": "Välj klanmärken från Pro-klaner som du har gått med i.",
+		"messageBadgeTitle": "Klanmärke i meddelanden",
+		"messageBadgeDescription": "Ersätter PRO-märket bredvid ditt namn i meddelanden.",
+		"profileBadgesTitle": "Klanmärken på din profil",
+		"profileBadgesDescription": "Visa upp till 5 klanmärken på din profil i den ordning du väljer dem.",
+		"none": "Inget",
+		"searchPlaceholder": "Sök märken eller klaner...",
+		"maxReached": "Du kan visa upp till 5 klanmärken på din profil.",
+		"noEligibleClans": "Gå med i en Pro-klan som har ett klanmärke för att bära det i meddelanden eller på din profil.",
+		"saved": "Klanmärken sparade.",
+		"rateLimited": "Vänta en stund innan du uppdaterar dina klanmärken igen.",
+		"notEligible": "Ett eller flera valda klanmärken är inte längre behöriga.",
+		"saveFailed": "Det gick inte att spara klanmärken. Försök igen.",
+		"partialSaveFailed": "Klanmärkena sparades, men dina andra ändringar av profildekorationer kunde inte sparas. Försök igen."
 	}
 }

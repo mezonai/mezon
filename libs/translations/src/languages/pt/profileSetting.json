@@ -103,5 +103,22 @@
 		"saveFailed": "Falha ao salvar a configuração do selo Pro. Tente novamente.",
 		"rateLimited": "Aguarde alguns segundos antes de alterar a configuração do selo Pro novamente.",
 		"unsupported": "As configurações do selo Pro estão temporariamente indisponíveis. Tente novamente mais tarde."
+	},
+	"clanBadges": {
+		"title": "Insígnias de clã",
+		"description": "Escolha insígnias dos clãs Pro dos quais você participa.",
+		"messageBadgeTitle": "Insígnia de clã nas mensagens",
+		"messageBadgeDescription": "Ocupa o lugar do selo PRO ao lado do seu nome nas mensagens.",
+		"profileBadgesTitle": "Insígnias de clã no seu perfil",
+		"profileBadgesDescription": "Exiba até 5 insígnias de clã no seu perfil na ordem em que você selecioná-las.",
+		"none": "Nenhuma",
+		"searchPlaceholder": "Buscar insígnias ou clãs...",
+		"maxReached": "Você pode exibir até 5 insígnias de clã no seu perfil.",
+		"noEligibleClans": "Entre em um clã Pro que tenha uma insígnia de clã para usá-la nas mensagens ou no seu perfil.",
+		"saved": "Insígnias de clã salvas.",
+		"rateLimited": "Aguarde um momento antes de atualizar suas insígnias de clã novamente.",
+		"notEligible": "Uma ou mais insígnias de clã selecionadas não são mais elegíveis.",
+		"saveFailed": "Falha ao salvar as insígnias de clã. Tente novamente.",
+		"partialSaveFailed": "As insígnias de clã foram salvas, mas não foi possível salvar as outras alterações de decoração do perfil. Tente novamente."
 	}
 }
