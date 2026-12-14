@@ -11,7 +11,7 @@ export default function LoginDeeplinkPage() {
 			return;
 		}
 		try {
-			window.location.href = `mezon.ai://login/${loginId}`;
+			window.location.href = `mezon.ai://login/${encodeURIComponent(loginId)}`;
 		} catch (e) {
 			console.error('log  => login deeplink open app error', e);
 		}

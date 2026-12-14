@@ -165,11 +165,7 @@ export const isRateLimitedError = (error: unknown): boolean => {
 	return code === GRPC_RESOURCE_EXHAUSTED || code === HTTP_TOO_MANY_REQUESTS || status === HTTP_TOO_MANY_REQUESTS;
 };
 
-export const addPhoneNumber = createAsyncThunk<
-	ApiLinkAccountConfirmRequest,
-	{ data: ApiLinkAccountMezon; isMobile?: boolean },
-	ThunkConfigWithError
->(
+export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiLinkAccountMezon; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/addPhoneNumber',
 	async ({ data, isMobile = false }, thunkAPI) => {
 		try {
