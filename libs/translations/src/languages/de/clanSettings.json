@@ -3,9 +3,11 @@
 		"communityOverview": "Community-Übersicht",
 		"deleteClan": "Clan löschen",
 		"sectionTitles": {
+			"general": "Allgemein",
 			"apps": "Apps",
 			"moderation": "Moderation",
-			"emotions": "Emotionen"
+			"emotions": "Emotionen",
+			"community": "Community"
 		},
 		"items": {
 			"overview": "Übersicht",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Direkter Sprachzugang",
 		"directVoiceAccessDesc": "Erlaubt Clan-Mitgliedern, Sprachkanälen direkt ohne Wartezeit beizutreten. Wenn deaktiviert, müssen Nutzer warten, bis ein Teilnehmer sie einlässt. Die erste Person tritt sofort bei.",
 		"updateError": "Einstellung für direkten Sprachzugang konnte nicht aktualisiert werden."
+	},
+	"transferOwnership": {
+		"description": "Wähle ein Mitglied aus, auf das der Besitz dieses Clans übertragen werden soll."
 	}
 }

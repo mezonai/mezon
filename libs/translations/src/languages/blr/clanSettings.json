@@ -3,9 +3,11 @@
 		"communityOverview": "Агляд супольнасці",
 		"deleteClan": "Выдаліць клан",
 		"sectionTitles": {
+			"general": "Агульныя",
 			"apps": "Дадаткі",
 			"moderation": "Мадэрацыя",
-			"emotions": "Эмоцыі"
+			"emotions": "Эмоцыі",
+			"community": "Супольнасць"
 		},
 		"items": {
 			"overview": "Агляд",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Выберыце ўдзельніка, якому вы хочаце перадаць уласнасць на гэты клан."
 	}
 }

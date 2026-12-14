@@ -33,13 +33,11 @@ export default function AddFriendPage() {
 	const dataEncode = useMemo(() => decodeChatInviteData(data), [data]);
 	const normalizedData = useMemo(() => (data ? normalizeChatInviteBase64(data) : data), [data]);
 
-	const qrValue = useMemo(() => {
-		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
-		if (normalizedData) {
-			return `${origin}/chat/${username}?data=${normalizedData}`;
-		}
-		return `${origin}/chat/${username}`;
+	const profilePath = useMemo(() => {
+		const query = normalizedData ? `?data=${encodeURIComponent(normalizedData)}` : '';
+		return `chat/${encodeURIComponent(username || '')}${query}`;
 	}, [username, normalizedData]);
+	const qrValue = `${process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin}/${profilePath}`;
 
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -71,8 +69,8 @@ export default function AddFriendPage() {
 	}, [dispatch, dataEncode?.id, userProfile]);
 
 	const navigateDeeplinkMobile = () => {
-		if (isMobileBrowser()) {
-			openAppDeeplink(`invite/chat/${username}?data=${normalizedData}`);
+		if (isMobileBrowser() && username) {
+			openAppDeeplink(`invite/${profilePath}`);
 		}
 	};
 
