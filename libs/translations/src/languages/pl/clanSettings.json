@@ -3,9 +3,11 @@
 		"communityOverview": "Przegląd społeczności",
 		"deleteClan": "Usuń clan",
 		"sectionTitles": {
+			"general": "Ogólne",
 			"apps": "Aplikacje",
 			"moderation": "Moderacja",
-			"emotions": "Emocje"
+			"emotions": "Emocje",
+			"community": "Społeczność"
 		},
 		"items": {
 			"overview": "Przegląd",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Bezpośredni dostęp głosowy",
 		"directVoiceAccessDesc": "Pozwól członkom klanu dołączać bezpośrednio do kanałów głosowych bez czekania. Po wyłączeniu użytkownicy muszą poczekać na akceptację uczestnika. Pierwsza osoba wchodzi natychmiast.",
 		"updateError": "Nie udało się zaktualizować ustawienia bezpośredniego dostępu głosowego."
+	},
+	"transferOwnership": {
+		"description": "Wybierz członka, któremu chcesz przekazać własność tego klanu."
 	}
 }

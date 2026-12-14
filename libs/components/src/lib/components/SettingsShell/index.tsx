@@ -111,12 +111,22 @@ export type SettingsNavItemProps = {
 	active?: boolean;
 	danger?: boolean;
 	disabled?: boolean;
+	indented?: boolean;
 	onClick?: () => void;
 	trailing?: ReactNode;
 	e2eId?: string;
 };
 
-export const SettingsNavItem = ({ label, active = false, danger = false, disabled = false, onClick, trailing, e2eId }: SettingsNavItemProps) => {
+export const SettingsNavItem = ({
+	label,
+	active = false,
+	danger = false,
+	disabled = false,
+	indented = false,
+	onClick,
+	trailing,
+	e2eId
+}: SettingsNavItemProps) => {
 	const stateClass = disabled
 		? 'text-theme-disabled opacity-50 cursor-not-allowed'
 		: danger
@@ -131,7 +141,7 @@ export const SettingsNavItem = ({ label, active = false, danger = false, disable
 			disabled={disabled}
 			onClick={onClick}
 			data-e2e={e2eId}
-			className={`relative w-full h-9 px-3 rounded-lg text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors ${stateClass}`}
+			className={`relative w-full h-9 ${indented ? 'pl-6 pr-3' : 'px-3'} rounded-lg text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors ${stateClass}`}
 		>
 			<span className="truncate flex-1">{label}</span>
 			{trailing}

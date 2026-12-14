@@ -34,6 +34,7 @@ import SettingOnBoarding from './SettingOnBoarding';
 import SettingSidebar from './SettingSidebar';
 import SettingSoundEffect from './SettingSoundEffect';
 import SettingSticker from './SettingSticker';
+import TransferOwnership from './TransferOwnership';
 import VoiceAccess from './VoiceAccess';
 import { useCanViewArchivedChannels } from './hooks/useCanViewArchivedChannels';
 
@@ -44,6 +45,7 @@ export type ModalSettingProps = {
 
 const ClanSetting = (props: ModalSettingProps) => {
 	const { t } = useTranslation('clanSettings');
+	const { t: tMemberTable } = useTranslation('memberTable');
 	const { onClose, initialSetting } = props;
 
 	const listItemSetting = createTranslatedListItemSetting(t);
@@ -52,6 +54,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 		() => [
 			{ id: ItemSetting.OVERVIEW, name: t('sidebar.items.overview') },
 			{ id: ItemSetting.CLAN_PRO, name: t('sidebar.items.clanPro') },
+			{ id: ItemSetting.TRANSFER_OWNERSHIP, name: tMemberTable('transferOwnership') },
 			{ id: ItemSetting.ROLES, name: t('sidebar.items.roles') },
 			{ id: ItemSetting.CATEGORY_ORDER, name: t('sidebar.items.categoryOrder') },
 			{ id: ItemSetting.ARCHIVED_CHANNELS, name: t('sidebar.items.archivedChannels') },
@@ -65,7 +68,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 			{ id: ItemSetting.ON_BOARDING, name: t('sidebar.items.onboarding') },
 			{ id: ItemSetting.ON_COMUNITY, name: t('sidebar.items.enableCommunity') }
 		],
-		[t]
+		[t, tMemberTable]
 	);
 	const [currentSettingId, setCurrentSettingId] = useState<string>(() => (initialSetting ? initialSetting : listItemSetting[0].id));
 	const currentSetting = useMemo(() => {
@@ -126,6 +129,8 @@ const ClanSetting = (props: ModalSettingProps) => {
 				return <ClanSettingOverview />;
 			case ItemSetting.CLAN_PRO:
 				return <ClanProSetting />;
+			case ItemSetting.TRANSFER_OWNERSHIP:
+				return isClanOwner ? <TransferOwnership /> : null;
 			case ItemSetting.ROLES:
 				return <ServerSettingMainRoles />;
 			case ItemSetting.INTEGRATIONS:
@@ -174,6 +179,12 @@ const ClanSetting = (props: ModalSettingProps) => {
 		);
 		onClose();
 	}, [dispatch, onClose]);
+
+	useEffect(() => {
+		if (currentSettingId === ItemSetting.TRANSFER_OWNERSHIP && !isClanOwner) {
+			onClose();
+		}
+	}, [currentSettingId, isClanOwner, onClose]);
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, handleClose);

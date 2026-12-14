@@ -1553,3 +1553,60 @@ input:-webkit-autofill:active {
 		left: 1.5rem;
 	}
 }
+
+html.mobile-open-app-banner-active {
+	--mobile-open-app-banner-offset: calc(56px + env(safe-area-inset-top, 0px));
+	--mobile-app-vh: calc(100dvh - var(--mobile-open-app-banner-offset));
+}
+
+html.mobile-open-app-banner-active #root {
+	position: fixed;
+	top: var(--mobile-open-app-banner-offset);
+	right: 0;
+	bottom: 0;
+	left: 0;
+	overflow: clip;
+}
+
+html.mobile-open-app-banner-active .fixed.top-0:not(.relative):not([data-testid='mobile-open-app-banner']),
+html.mobile-open-app-banner-active .fixed.inset-0:not(.relative):not([data-testid='mobile-open-app-modal']) {
+	top: var(--mobile-open-app-banner-offset);
+	max-height: var(--mobile-app-vh);
+}
+
+@media (min-width: 480px) {
+	html.mobile-open-app-banner-active .sbm\:relative.top-0 {
+		top: 0;
+		max-height: none;
+	}
+}
+
+html.mobile-open-app-banner-active .h-dvh {
+	height: var(--mobile-app-vh);
+}
+
+html.mobile-open-app-banner-active .h-heightWithoutTopBar,
+html.mobile-open-app-banner-active .h-heightWithoutTopBarMobile,
+html.mobile-open-app-banner-active .h-messageViewChatDM {
+	height: calc(var(--mobile-app-vh) - 50px);
+}
+
+html.mobile-open-app-banner-active .h-heighChannelList {
+	height: calc(var(--mobile-app-vh) - 56px);
+}
+
+html.mobile-open-app-banner-active .h-heightMessageViewChat {
+	height: calc(var(--mobile-app-vh) - 112px);
+}
+
+html.mobile-open-app-banner-active .h-heightMessageViewChatMobile {
+	height: calc(var(--mobile-app-vh) - 62px);
+}
+
+html.mobile-open-app-banner-active .h-heightMessageViewChatDM {
+	height: calc(var(--mobile-app-vh) - 100px);
+}
+
+html.mobile-open-app-banner-active .h-heightMessageViewChatThread {
+	height: calc(var(--mobile-app-vh) - 120px);
+}

@@ -21,6 +21,7 @@ type SettingSidebarProps = {
 
 const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDeletePopup }: SettingSidebarProps) => {
 	const { t } = useTranslation('clanSettings');
+	const { t: tMemberTable } = useTranslation('memberTable');
 	const [selectedButton, setSelectedButton] = useState<string | null>(currentSetting);
 	const clanId = useSelector(selectCurrentClanId);
 	const currentClanName = useSelector(selectCurrentClanName);
@@ -39,6 +40,7 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 		const translationMap: Record<string, string> = {
 			[ItemSetting.OVERVIEW]: t('sidebar.items.overview'),
 			[ItemSetting.CLAN_PRO]: t('sidebar.items.clanPro'),
+			[ItemSetting.TRANSFER_OWNERSHIP]: tMemberTable('transferOwnership'),
 			[ItemSetting.ROLES]: t('sidebar.items.roles'),
 			[ItemSetting.EMOJI]: t('sidebar.items.emoji'),
 			[ItemSetting.IMAGE_STICKERS]: t('sidebar.items.imageStickers'),
@@ -57,9 +59,11 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 
 	const getTranslatedSectionTitle = (title: string) => {
 		const sectionMap: Record<string, string> = {
+			General: t('sidebar.sectionTitles.general'),
 			Apps: t('sidebar.sectionTitles.apps'),
 			Moderation: t('sidebar.sectionTitles.moderation'),
-			Emotions: t('sidebar.sectionTitles.emotions')
+			Emotions: t('sidebar.sectionTitles.emotions'),
+			Community: t('sidebar.sectionTitles.community')
 		};
 		return sectionMap[title] || title;
 	};
@@ -68,6 +72,9 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 		const filteredListItem = sidebarItem.listItem.filter((item) => {
 			if (item.id === ItemSetting.OVERVIEW || item.id === ItemSetting.CLAN_PRO || item.id === ItemSetting.ON_COMUNITY) {
 				return hasAdminPermission;
+			}
+			if (item.id === ItemSetting.TRANSFER_OWNERSHIP) {
+				return isClanOwner;
 			}
 			if (item.id === ItemSetting.INTEGRATIONS) {
 				return hasClanPermission || hasChannelPermission;
@@ -129,6 +136,7 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 							onClick={() => handleClickButtonSidebar(setting)}
 							handleMenu={handleMenu}
 							setting={setting}
+							indented
 						/>
 					))}
 				</div>

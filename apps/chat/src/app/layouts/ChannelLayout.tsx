@@ -1,11 +1,13 @@
-import { useGifsStickersEmoji, useIdleRender } from '@mezon/core';
+import { useIdleRender } from '@mezon/core';
 import {
+	gifsStickerEmojiActions,
 	selectClickedOnThreadBoxStatus,
 	selectClickedOnTopicStatus,
 	selectCloseMenu,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
 	selectIsShowCreateTopic,
+	selectSubPanelActive,
 	threadsActions,
 	topicsActions
 } from '@mezon/store';
@@ -24,7 +26,7 @@ const ChannelLayout = () => {
 	const isFocusTopicBox = useSelector(selectClickedOnTopicStatus);
 	const isFocusThreadBox = useSelector(selectClickedOnThreadBoxStatus);
 
-	const { subPanelActive, setSubPanelActive } = useGifsStickersEmoji();
+	const subPanelActive = useSelector(selectSubPanelActive);
 	const openEmojiRightPanel = subPanelActive === SubPanelName.EMOJI_REACTION_RIGHT;
 	const openEmojiBottomPanel = subPanelActive === SubPanelName.EMOJI_REACTION_BOTTOM;
 	const openEmojiPanelOnTopic = (openEmojiRightPanel || openEmojiBottomPanel) && isFocusTopicBox;
@@ -35,7 +37,7 @@ const ChannelLayout = () => {
 	const dispatch = useDispatch();
 
 	const onMouseDown = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(false));
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};

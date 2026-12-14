@@ -1,7 +1,15 @@
-import { useAuth, useChatReaction, useEmojiSuggestionContext, useEscapeKeyClose, useGifsStickersEmoji, usePermissionChecker } from '@mezon/core';
+import {
+	setGifsStickersEmojiPlaceholder,
+	useAuth,
+	useChatReaction,
+	useEmojiSuggestionContext,
+	useEscapeKeyClose,
+	usePermissionChecker
+} from '@mezon/core';
 import {
 	emojiRecentActions,
 	emojiSuggestionActions,
+	gifsStickerEmojiActions,
 	referencesActions,
 	selectAddEmojiState,
 	selectCurrentChannelClanId,
@@ -11,7 +19,9 @@ import {
 	selectMessageByMessageId,
 	selectModeResponsive,
 	selectPendingUnlockMap,
+	selectSubPanelActive,
 	selectThreadCurrentChannel,
+	selectValueInputSearch,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -85,7 +95,8 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 
 	const containerRef = useRef<HTMLDivElement>(null);
 	const categoryRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
-	const { valueInputToCheckHandleSearch, subPanelActive } = useGifsStickersEmoji();
+	const valueInputToCheckHandleSearch = useAppSelector(selectValueInputSearch);
+	const subPanelActive = useAppSelector(selectSubPanelActive);
 	const [emojisSearch, setEmojiSearch] = useState<IEmoji[]>();
 	const modeResponsive = useAppSelector(selectModeResponsive);
 
@@ -150,9 +161,14 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 		)
 	);
 	const { reactionMessageDispatch } = useChatReaction();
-	const { setSubPanelActive, setPlaceHolderInput } = useGifsStickersEmoji();
-	const [emojiId, setEmojiId] = useState<string>('');
-	const [emojiHoverShortCode, setEmojiHoverShortCode] = useState<string>('');
+	const setSubPanelActive = useCallback(
+		(panel: SubPanelName) => {
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(panel));
+		},
+		[dispatch]
+	);
+	const lastHoverRef = useRef<{ id: string; shortname: string }>({ id: '', shortname: '' });
+	const hoverListenerRef = useRef<((next: { id: string; shortname: string }) => void) | null>(null);
 	const [selectedCategory, setSelectedCategory] = useState<string>('');
 	const {
 		emojiAction,
@@ -239,10 +255,14 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 		]
 	);
 
-	const handleOnHover = useCallback((emojiHover: any) => {
-		setEmojiId(emojiHover.id);
-		setEmojiHoverShortCode(emojiHover.shortname);
-		setPlaceHolderInput(emojiHover.shortname);
+	const handleOnHover = useCallback((emojiHover: { id?: string; shortname?: string }) => {
+		const nextHover = {
+			id: emojiHover.id ?? '',
+			shortname: emojiHover.shortname ?? ''
+		};
+		lastHoverRef.current = nextHover;
+		hoverListenerRef.current?.(nextHover);
+		setGifsStickersEmojiPlaceholder(nextHover.shortname);
 	}, []);
 
 	const scrollToCategory = useCallback(
@@ -264,40 +284,53 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 	);
 
 	useEffect(() => {
-		const handleScroll = () => {
-			if (containerRef.current) {
-				const containerRect = containerRef.current.getBoundingClientRect();
-				const containerTop = containerRect.top;
-				const containerBottom = containerRect.bottom;
+		const container = containerRef.current;
+		if (!container) return;
 
-				let closestCategory = '';
-				let minDistance = Number.MAX_VALUE;
+		let rafId = 0;
+		const updateClosestCategory = () => {
+			rafId = 0;
+			if (!containerRef.current) return;
+			const containerRect = containerRef.current.getBoundingClientRect();
+			const containerTop = containerRect.top;
+			const containerBottom = containerRect.bottom;
 
-				Object.keys(categoryRefs.current).forEach((category) => {
-					const ref = categoryRefs.current[category];
-					if (ref) {
-						const refRect = ref.getBoundingClientRect();
-						const refTop = refRect.top;
-						const refBottom = refRect.bottom;
-						const distanceTop = Math.abs(refTop - containerTop);
-						const distanceBottom = Math.abs(refBottom - containerBottom);
-						const distance = Math.min(distanceTop, distanceBottom);
+			let closestCategory = '';
+			let minDistance = Number.MAX_VALUE;
 
-						if (distance < minDistance) {
-							minDistance = distance;
-							closestCategory = category;
-						}
+			Object.keys(categoryRefs.current).forEach((category) => {
+				const ref = categoryRefs.current[category];
+				if (ref) {
+					const refRect = ref.getBoundingClientRect();
+					const distanceTop = Math.abs(refRect.top - containerTop);
+					const distanceBottom = Math.abs(refRect.bottom - containerBottom);
+					const distance = Math.min(distanceTop, distanceBottom);
+
+					if (distance < minDistance) {
+						minDistance = distance;
+						closestCategory = category;
 					}
-				});
-				setSelectedCategory(closestCategory);
+				}
+			});
+			setSelectedCategory(closestCategory);
+		};
+
+		const handleScroll = () => {
+			if (rafId) return;
+			if (typeof requestAnimationFrame === 'function') {
+				rafId = requestAnimationFrame(updateClosestCategory);
+			} else {
+				updateClosestCategory();
 			}
 		};
 
-		const container = containerRef.current;
-		if (container) {
-			container.addEventListener('scroll', handleScroll);
-			return () => container.removeEventListener('scroll', handleScroll);
-		}
+		container.addEventListener('scroll', handleScroll, { passive: true });
+		return () => {
+			container.removeEventListener('scroll', handleScroll);
+			if (rafId && typeof cancelAnimationFrame === 'function') {
+				cancelAnimationFrame(rafId);
+			}
+		};
 	}, []);
 
 	useEffect(() => {
@@ -346,9 +379,9 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 			{valueInputToCheckHandleSearch !== '' && emojisSearch ? (
 				<div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
 					<div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden hide-scrollbar px-2.5 py-2">
-						<EmojisPanel emojisData={emojisSearch} onEmojiSelect={handleEmojiSelect} onEmojiHover={handleOnHover} />
+						<EmojisPanel emojisData={emojisSearch} onEmojiSelect={handleEmojiSelect} onEmojiHover={handleOnHover} isSearchMode={true} />
 					</div>
-					<EmojiHover emojiHoverShortCode={emojiHoverShortCode} isReaction={props.isReaction} emojiId={emojiId} />
+					<EmojiHover isReaction={props.isReaction} hoverListenerRef={hoverListenerRef} lastHoverRef={lastHoverRef} />
 				</div>
 			) : (
 				<div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
@@ -369,7 +402,7 @@ function EmojiCustomPanel(props: EmojiCustomPanelOptions) {
 							);
 						})}
 					</div>
-					<EmojiHover emojiHoverShortCode={emojiHoverShortCode} isReaction={props.isReaction} emojiId={emojiId} />
+					<EmojiHover isReaction={props.isReaction} hoverListenerRef={hoverListenerRef} lastHoverRef={lastHoverRef} />
 				</div>
 			)}
 		</div>
@@ -384,6 +417,7 @@ type DisplayByCategoriesProps = {
 	onClickAddButton?: () => void;
 	showAddButton?: boolean;
 	categoryIcons?: JSX.Element;
+	isSearchMode?: boolean;
 };
 
 const getEmojisByCategories = (emojis: IEmoji[], categoryParam: string) => {
@@ -438,6 +472,7 @@ const DisplayByCategories = React.memo(function DisplayByCategories({
 					categoryName={categoryName}
 					onClickAddButton={onClickAddButton}
 					showAddButton={showAddButton}
+					isSearchMode={false}
 				/>
 			)}
 		</div>
@@ -450,7 +485,8 @@ const EmojisPanel = React.memo(function EmojisPanel({
 	onEmojiHover,
 	categoryName,
 	onClickAddButton,
-	showAddButton
+	showAddButton,
+	isSearchMode = false
 }: DisplayByCategoriesProps) {
 	const { userProfile } = useAuth();
 	const { shiftPressedState } = useEmojiSuggestionContext();
@@ -503,7 +539,7 @@ const EmojisPanel = React.memo(function EmojisPanel({
 	const pendingUnlockItemMap = useAppSelector(selectPendingUnlockMap);
 
 	return (
-		<div className="grid grid-cols-9 gap-1 pt-0.5">
+		<div className={`grid grid-cols-9 gap-1 pt-0.5 ${isSearchMode ? 'overflow-y-auto overflow-x-hidden hide-scrollbar' : ''}`}>
 			{emojisData.map((item, index) => {
 				const isItemPendingUnlock = !!(item.id && pendingUnlockItemMap[item.id]);
 				return (
@@ -520,6 +556,7 @@ const EmojisPanel = React.memo(function EmojisPanel({
 					>
 						<img
 							draggable="false"
+							loading="lazy"
 							src={!item.src ? getSrcEmoji(item?.id || '') : createImgproxyUrl(item.src)}
 							alt={item.shortname}
 							className={'max-h-full max-w-full'}
@@ -556,18 +593,30 @@ const EmojisPanel = React.memo(function EmojisPanel({
 });
 
 type EmojiHoverProps = {
-	emojiHoverShortCode: string;
 	isReaction: boolean | undefined;
-	emojiId: string;
+	hoverListenerRef: React.MutableRefObject<((next: { id: string; shortname: string }) => void) | null>;
+	lastHoverRef: React.MutableRefObject<{ id: string; shortname: string }>;
 };
 
-const EmojiHover = React.memo(function EmojiHover({ emojiHoverShortCode, emojiId }: EmojiHoverProps) {
+const EmojiHover = React.memo(function EmojiHover({ hoverListenerRef, lastHoverRef }: EmojiHoverProps) {
+	const [hover, setHover] = useState(() => lastHoverRef.current);
+
+	useEffect(() => {
+		setHover(lastHoverRef.current);
+		hoverListenerRef.current = setHover;
+		return () => {
+			if (hoverListenerRef.current === setHover) {
+				hoverListenerRef.current = null;
+			}
+		};
+	}, [hoverListenerRef, lastHoverRef]);
+
 	return (
 		<div className="w-full h-11 shrink-0 border-t border-color-primary bg-theme-setting-nav flex flex-row items-center px-3 gap-2.5 justify-start">
-			{emojiId ? (
-				<img draggable="false" className="w-7 h-7 object-contain shrink-0" src={getSrcEmoji(emojiId)} alt={emojiHoverShortCode} />
+			{hover.id ? (
+				<img draggable="false" className="w-7 h-7 object-contain shrink-0" src={getSrcEmoji(hover.id)} alt={hover.shortname} />
 			) : null}
-			<span className="truncate text-xs font-semibold text-theme-primary-active">{emojiHoverShortCode}</span>
+			<span className="truncate text-xs font-semibold text-theme-primary-active">{hover.shortname}</span>
 		</div>
 	);
 });

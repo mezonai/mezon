@@ -3,9 +3,11 @@
 		"communityOverview": "コミュニティ概要",
 		"deleteClan": "クランを削除",
 		"sectionTitles": {
+			"general": "一般",
 			"apps": "アプリ",
 			"moderation": "モデレーション",
-			"emotions": "感情"
+			"emotions": "感情",
+			"community": "コミュニティ"
 		},
 		"items": {
 			"overview": "概要",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "ダイレクトボイスアクセス",
 		"directVoiceAccessDesc": "クランメンバーが待機なしで直接ボイスチャンネルに参加できるようにします。オフにすると、参加者がいるチャンネルに入る際に既存の参加者からの承認が必要になります。最初の参加者はすぐに入室できます。",
 		"updateError": "ダイレクトボイスアクセス設定の更新に失敗しました。"
+	},
+	"transferOwnership": {
+		"description": "このクランの所有権を譲渡するメンバーを選択してください。"
 	}
 }

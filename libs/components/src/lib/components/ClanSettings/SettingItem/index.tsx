@@ -10,9 +10,10 @@ type SettingItemProps = {
 	onClick: () => void;
 	handleMenu: (value: boolean) => void;
 	setting?: ItemObjProps;
+	indented?: boolean;
 };
 
-const SettingItem = ({ name, active = false, onClick, handleMenu, setting }: SettingItemProps) => {
+const SettingItem = ({ name, active = false, onClick, handleMenu, setting, indented = false }: SettingItemProps) => {
 	const currentClanIsOnboarding = useSelector(selectCurrentClanIsOnboarding);
 	const closeMenu = useSelector(selectCloseMenu);
 
@@ -40,6 +41,7 @@ const SettingItem = ({ name, active = false, onClick, handleMenu, setting }: Set
 		<SettingsNavItem
 			label={name}
 			active={active}
+			indented={indented}
 			onClick={handleItemClick}
 			trailing={onboardingTrailing}
 			e2eId={generateE2eId('clan_page.settings.sidebar.item')}
