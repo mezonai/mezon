@@ -45,6 +45,7 @@
 	"pasteImage": "Pegar imagen",
 	"pasteOption": "Pegar",
 	"pasteAsPlainTextOption": "Pegar como texto sin formato",
+	"pasteUseShortcut": "Tu navegador bloqueó el pegado desde este menú. Pulsa ⌘V (Ctrl+V) para pegar.",
 	"toast": {
 		"copyText": "Texto del mensaje copiado",
 		"attachmentIsLoading": "Adjunto cargando, espera un momento",
@@ -170,7 +171,8 @@
 	"mapView": {
 		"yourLocation": "Tu ubicación",
 		"sender": "Remitente",
-		"locationOf": "Ubicación de {{name}}"
+		"locationOf": "Ubicación de {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Compartido por {{username}}",
 	"deleteMessageModal": {
@@ -270,6 +272,9 @@
 	"unknown": "desconocido",
 	"turnOffAnonymousToCreateTopic": "Desactiva el modo anónimo antes de crear un tema",
 	"failAttachment": "Error al subir el archivo",
+	"retryUpload": "Reintentar",
+	"retryingUpload": "Subiendo…",
+	"retryUploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo.",
 	"translation": {
 		"translating": "Traduciendo...",
 		"translatedTo": "Traducido a",

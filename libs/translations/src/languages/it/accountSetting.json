@@ -136,7 +136,8 @@
 			"nextButton": "Avanti",
 			"failed": "Aggiornamento email fallito",
 			"invalidEmail": "Email non valida",
-			"emailAlreadyLinked": "Questa email è già in uso"
+			"emailAlreadyLinked": "Questa email è già in uso",
+			"alreadyLinkedToAnother": "Questa email è già associata a un altro account"
 		},
 		"verifyEmail": {
 			"description": "Inserisci il codice di 6 cifre che ti abbiamo inviato",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "Immagine QR copiata",
 		"profileLinkCopied": "Link del profilo copiato",
 		"qrDownloaded": "Immagine QR scaricata"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Aggiungi la tua email",
+			"message": "Clicca per aggiungere un'email al tuo account"
+		},
+		"phone": {
+			"title": "Aggiungi il tuo numero di telefono",
+			"message": "Clicca per aggiungere un numero di telefono al tuo account"
+		}
+	},
+	"captcha": {
+		"rateLimited": "Troppi tentativi di verifica. Riprova più tardi.",
+		"failed": "Verifica non riuscita. Riprova."
 	}
 }

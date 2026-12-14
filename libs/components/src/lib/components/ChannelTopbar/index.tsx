@@ -1,13 +1,4 @@
-import {
-	toChannelPage,
-	useAppParams,
-	useChatSending,
-	useCustomNavigate,
-	useGifsStickersEmoji,
-	useMemberStatus,
-	useMenu,
-	usePathMatch
-} from '@mezon/core';
+import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMemberStatus, useMenu, usePathMatch } from '@mezon/core';
 import type { DirectEntity, RootState } from '@mezon/store';
 import {
 	EInvoice,
@@ -17,9 +8,9 @@ import {
 	canvasAPIActions,
 	channelsActions,
 	directActions,
-	galleryActions,
 	getStore,
 	getStoreAsync,
+	gifsStickerEmojiActions,
 	pinMessageActions,
 	searchMessagesActions,
 	selectAllAccount,
@@ -84,7 +75,7 @@ import ModalEditGroup from '../ModalEditGroup';
 import { NotificationTooltip } from '../NotificationList';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import SearchMessageChannel from '../SearchMessageChannel';
-import { GalleryModal, useGalleryTarget } from './GalleryModal';
+import { GalleryButton } from './GalleryModal';
 import CanvasModal from './TopBarComponents/Canvas/CanvasModal';
 import FileModal from './TopBarComponents/FilesModal';
 import NotificationSetting from './TopBarComponents/NotificationSetting';
@@ -102,11 +93,10 @@ export type ChannelTopbarProps = {
 const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
 	const closeMenu = useSelector(selectCloseMenu);
 	const statusMenu = useSelector(selectStatusMenu);
-	const { setSubPanelActive } = useGifsStickersEmoji();
 
 	const dispatch = useDispatch();
 	const onMouseDownTopbar = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(false));
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};
@@ -1111,50 +1101,6 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 		</div>
 	);
 });
-
-function GalleryButton() {
-	const { t } = useTranslation('channelTopbar');
-	const [isShowGallery, setIsShowGallery] = useState<boolean>(false);
-	const dispatch = useAppDispatch();
-	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
-	const galleryRef = useRef<HTMLDivElement | null>(null);
-
-	const handleShowGallery = async () => {
-		if (!isShowGallery) {
-			if (!currentChannelId) return;
-			await dispatch(
-				galleryActions.fetchGalleryAttachments({
-					clanId: currentClanId,
-					channelId: currentChannelId,
-					limit: 50,
-					direction: 'initial',
-					noCache: true
-				})
-			);
-		}
-		setIsShowGallery(!isShowGallery);
-	};
-
-	const handleClose = useCallback(() => {
-		setIsShowGallery(false);
-	}, []);
-
-	return (
-		<div className="relative leading-5 h-5" ref={galleryRef} data-e2e={generateE2eId('chat.channel_message.header.button.gallery')}>
-			<button
-				title={t('tooltips.gallery')}
-				className={`group focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
-					isShowGallery ? 'text-[var(--mz-icon-selected)]' : ''
-				}`}
-				onClick={handleShowGallery}
-				onContextMenu={(e) => e.preventDefault()}
-			>
-				<MezonIcon icon={MzIcons20.mzFileImage} />
-			</button>
-			{isShowGallery && <GalleryModal onClose={handleClose} rootRef={galleryRef} />}
-		</div>
-	);
-}
 
 function MemberGroup({ channelId }: { channelId: string }) {
 	const { t } = useTranslation('common');

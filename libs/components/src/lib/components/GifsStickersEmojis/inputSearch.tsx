@@ -1,13 +1,22 @@
-import { useGifs, useGifsStickersEmoji } from '@mezon/core';
+import { setGifsStickersEmojiPlaceholder, useGifs, useGifsStickersEmojiPlaceholder } from '@mezon/core';
+import { gifsStickerEmojiActions, selectSubPanelActive, useAppDispatch, useAppSelector } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { SubPanelName } from '@mezon/utils';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedCallback } from 'use-debounce';
 
 export const InputSearch: React.FC = () => {
 	const { t } = useTranslation('message');
-	const { subPanelActive } = useGifsStickersEmoji();
+	const dispatch = useAppDispatch();
+	const subPanelActive = useAppSelector(selectSubPanelActive);
+	const valuePlaceHolder = useGifsStickersEmojiPlaceholder();
+	const setValueInputSearch = useCallback(
+		(valueSearch: string) => {
+			dispatch(gifsStickerEmojiActions.setValueInputSearch(valueSearch));
+		},
+		[dispatch]
+	);
 	const [valueSearchGif, setValueSearchGif] = useState('');
 	const [valueInput, setValueInput] = useState<string>('');
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -20,8 +29,6 @@ export const InputSearch: React.FC = () => {
 		buttonArrowBackStatus,
 		setButtonArrowBack
 	} = useGifs();
-
-	const { setValueInputSearch, valuePlaceHolder } = useGifsStickersEmoji();
 
 	const debouncedSetValueSearchGif = useDebouncedCallback((value) => {
 		setValueSearchGif(value);
@@ -41,6 +48,7 @@ export const InputSearch: React.FC = () => {
 	}, [valueInput]);
 
 	useEffect(() => {
+		setGifsStickersEmojiPlaceholder(null);
 		if (subPanelActive !== SubPanelName.NONE) {
 			searchInputRef.current?.focus();
 		}
@@ -74,7 +82,7 @@ export const InputSearch: React.FC = () => {
 			default:
 				break;
 		}
-	}, [subPanelActive, valuePlaceHolder]);
+	}, [subPanelActive, t, valuePlaceHolder]);
 
 	useEffect(() => {
 		if (subPanelActive === SubPanelName.GIFS) {

@@ -11,7 +11,7 @@ export const inviteLoader: CustomLoaderFunction = async ({ params, dispatch }) =
 	}
 	dispatch(inviteActions.getLinkInvite({ inviteId }));
 	if (isMobileBrowser()) {
-		openAppDeeplink(`invite/${inviteId}`);
+		openAppDeeplink(`invite/${encodeURIComponent(inviteId)}`);
 	}
 	return null;
 };

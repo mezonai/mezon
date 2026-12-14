@@ -94,5 +94,14 @@
 			"birthday": "Sinh nhật",
 			"zodiac": "12 con giáp"
 		}
+	},
+	"proBadge": {
+		"title": "Hiển thị huy hiệu Pro",
+		"description": "Hiển thị huy hiệu PRO bên cạnh tên và trên hồ sơ của bạn.",
+		"notPro": "Huy hiệu PRO chỉ dành cho người dùng Mezon Pro.",
+		"saved": "Đã lưu cài đặt huy hiệu Pro.",
+		"saveFailed": "Không thể lưu cài đặt huy hiệu Pro. Vui lòng thử lại.",
+		"rateLimited": "Vui lòng đợi vài giây trước khi đổi cài đặt huy hiệu Pro lần nữa.",
+		"unsupported": "Cài đặt huy hiệu Pro tạm thời không khả dụng. Vui lòng thử lại sau."
 	}
 }

@@ -1,10 +1,17 @@
 import type { Coords } from '@mezon/components';
 // eslint-disable-next-line @nx/enforce-module-boundaries
-import { AvatarImage, ModalRemoveMemberClan, PanelMemberTable, ProNameBadge, UserAvatarFrame, UserProfileModalInner } from '@mezon/components';
+import {
+	AvatarImage,
+	ModalRemoveMemberClan,
+	PanelMemberTable,
+	ProNameBadge,
+	TransferOwnerModal,
+	UserAvatarFrame,
+	UserProfileModalInner
+} from '@mezon/components';
 import { useChannelMembersActions, useMemberContext, useOnClickOutside, usePermissionChecker, useRoles } from '@mezon/core';
 import type { RolesClanEntity } from '@mezon/store';
 import {
-	clansActions,
 	rolesClanActions,
 	selectCurrentChannelId,
 	selectCurrentClanId,
@@ -27,7 +34,6 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import RoleNameCard from './RoleNameCard';
-import TransferOwnerModal from './TransferOwnerModal';
 
 type TableMemberItemProps = {
 	userId: string;
@@ -87,15 +93,6 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 			/>
 		);
 	}, [userId, username, avatar]);
-	const dispatch = useAppDispatch();
-	const handleTransferOwner = async () => {
-		const response = await dispatch(clansActions.transferClan({ clanId: currentClanId || '', new_clan_owner: userId || '' }));
-		if (response) {
-			toast.success(t('transferredSuccessfully'));
-		}
-		closeTransfer();
-	};
-
 	const member: ChannelMembersEntity = useMemo(() => {
 		return {
 			id: userId,
@@ -110,8 +107,8 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 	}, [avatar, displayName, userId, username]);
 
 	const [openConfirmTransfer, closeTransfer] = useModal(() => {
-		return <TransferOwnerModal onClose={closeTransfer} onClick={handleTransferOwner} member={member} />;
-	}, []);
+		return <TransferOwnerModal onClose={closeTransfer} member={member} />;
+	}, [member]);
 
 	const [openPanelMember, closePanelMember] = useModal(() => {
 		return (

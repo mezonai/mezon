@@ -7,5 +7,5 @@ export type { UserAvatarFrameProps } from './UserAvatarFrame';
 export { DEFAULT_PRO_PALETTE, PRO_PALETTES, getProPalette, hexToRgba, proCardStyle } from './proPalette';
 export type { ProPalette, ProfileBadgeItem, ProfileBadgeKind } from './proPalette';
 export { useProPalette } from './useProPalette';
-export { useIsProUser, useUserDecor } from './useUserDecor';
+export { useIsProUser, useShowsProBadge, useUserDecor } from './useUserDecor';
 export type { UserDecor, UserDecorOptions } from './useUserDecor';

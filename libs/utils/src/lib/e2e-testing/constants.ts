@@ -440,6 +440,7 @@ export const DATA_E2E_IDENTIFIER = {
 					name_input: '',
 					created_by: '',
 					actions: {
+						edit: '',
 						delete: ''
 					}
 				}
@@ -1078,6 +1079,9 @@ export const DATA_E2E_IDENTIFIER = {
 				button: {
 					reset: '',
 					save_changes: ''
+				},
+				switch: {
+					show_pro_badge: ''
 				},
 				text: {
 					about_me_length: ''

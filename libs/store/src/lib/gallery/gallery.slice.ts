@@ -44,6 +44,13 @@ type fetchGalleryAttachmentsPayload = {
 };
 
 const GALLERY_CACHED_TIME = 1000 * 60 * 60;
+const EMPTY_GALLERY_ATTACHMENTS: AttachmentEntity[] = [];
+const DEFAULT_GALLERY_PAGINATION = {
+	hasMoreBefore: true,
+	hasMoreAfter: true,
+	isLoading: false,
+	limit: 50
+};
 
 const fetchChannelAttachmentsCached = async (
 	getState: () => any,
@@ -179,6 +186,61 @@ const dedupeGalleryAttachments = (existing: AttachmentEntity[], incoming: Attach
 	return incoming.filter((att) => !(att.url && existingKeys.has(att.url)) && !(att.id && existingKeys.has(att.id)));
 };
 
+const getAttachmentTimestamp = (att: AttachmentEntity): number => {
+	const ts = Number(att.create_time_seconds);
+	return Number.isFinite(ts) && ts > 0 ? ts : 0;
+};
+
+const compareAttachmentsDescending = (a: AttachmentEntity, b: AttachmentEntity): number => {
+	const tsA = getAttachmentTimestamp(a);
+	const tsB = getAttachmentTimestamp(b);
+	if (tsA === tsB) return 0;
+	if (tsA === 0) return 1;
+	if (tsB === 0) return -1;
+	return tsB - tsA;
+};
+
+const mergeAttachmentsDescending = (first: AttachmentEntity[], second: AttachmentEntity[]): AttachmentEntity[] => {
+	if (!first.length) return second;
+	if (!second.length) return first;
+	const merged: AttachmentEntity[] = [];
+	let i = 0;
+	let j = 0;
+	while (i < first.length && j < second.length) {
+		if (compareAttachmentsDescending(first[i], second[j]) <= 0) {
+			merged.push(first[i++]);
+		} else {
+			merged.push(second[j++]);
+		}
+	}
+	while (i < first.length) merged.push(first[i++]);
+	while (j < second.length) merged.push(second[j++]);
+	return merged;
+};
+
+const insertAttachmentDescending = (attachments: AttachmentEntity[], att: AttachmentEntity) => {
+	const ts = getAttachmentTimestamp(att);
+	if (ts === 0 || attachments.length === 0) {
+		attachments.push(att);
+		return;
+	}
+	if (getAttachmentTimestamp(attachments[0]) < ts) {
+		attachments.unshift(att);
+		return;
+	}
+	let lo = 0;
+	let hi = attachments.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (getAttachmentTimestamp(attachments[mid]) >= ts) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	attachments.splice(lo, 0, att);
+};
+
 const getInitialChannelGalleryState = () => ({
 	attachments: [] as AttachmentEntity[],
 	pagination: {
@@ -228,10 +290,13 @@ export const gallerySlice = createSlice({
 			}
 		},
 
-		clearGalleryChannel: (state, action: PayloadAction<{ channelId: string }>) => {
-			const { channelId } = action.payload;
-			delete state.galleryByChannel[channelId];
+		clearGalleryChannel: (state, action: PayloadAction<{ channelIds: string[] }>) => {
+			for (const channelId of action.payload.channelIds) {
+				delete state.galleryByChannel[channelId];
+			}
 		},
+
+		removeAll: () => initialGalleryState,
 
 		clearGalleryAttachments: (state, action: PayloadAction<{ channelId: string }>) => {
 			const { channelId } = action.payload;
@@ -251,19 +316,19 @@ export const gallerySlice = createSlice({
 
 		addGalleryAttachments: (state, action: PayloadAction<{ channelId: string; attachments: AttachmentEntity[] }>) => {
 			const { channelId, attachments } = action.payload;
-			if (!state.galleryByChannel[channelId]) {
-				state.galleryByChannel[channelId] = getInitialChannelGalleryState();
+			const channelGallery = state.galleryByChannel[channelId];
+			if (!channelGallery || !attachments.length) {
+				return;
 			}
 
-			const newAttachments = dedupeGalleryAttachments(state.galleryByChannel[channelId].attachments, attachments);
+			const newAttachments = dedupeGalleryAttachments(channelGallery.attachments, attachments);
+			if (!newAttachments.length) {
+				return;
+			}
 
-			state.galleryByChannel[channelId].attachments.push(...newAttachments);
-			state.galleryByChannel[channelId].attachments.sort((a, b) => {
-				if (a.create_time_seconds && b.create_time_seconds) {
-					return b.create_time_seconds - a.create_time_seconds;
-				}
-				return 0;
-			});
+			for (const att of newAttachments) {
+				insertAttachmentDescending(channelGallery.attachments, att);
+			}
 		},
 
 		removeGalleryAttachments: (state, action: PayloadAction<{ channelId: string; messageId: string }>) => {
@@ -272,7 +337,10 @@ export const gallerySlice = createSlice({
 			if (!channelGallery) {
 				return;
 			}
-			channelGallery.attachments = channelGallery.attachments.filter((att) => att.message_id !== messageId);
+			const nextAttachments = channelGallery.attachments.filter((att) => att.message_id !== messageId);
+			if (nextAttachments.length !== channelGallery.attachments.length) {
+				channelGallery.attachments = nextAttachments;
+			}
 		}
 	},
 
@@ -307,7 +375,7 @@ export const gallerySlice = createSlice({
 					if (direction === 'initial' && !fromCache) {
 						// A fresh initial fetch starts a new view (open, media tab, date range); merging it into the old list
 						// would leave a gap that load-more then skips over.
-						channelGallery.attachments = attachments;
+						channelGallery.attachments = [...attachments].sort(compareAttachmentsDescending);
 						channelGallery.pagination.hasMoreBefore = true;
 						channelGallery.pagination.hasMoreAfter = true;
 					} else {
@@ -325,11 +393,12 @@ export const gallerySlice = createSlice({
 						}
 
 						const newAttachments = dedupeGalleryAttachments(channelGallery.attachments, attachments);
-
-						if (direction === 'after') {
-							channelGallery.attachments = [...newAttachments, ...channelGallery.attachments];
-						} else {
-							channelGallery.attachments = [...channelGallery.attachments, ...newAttachments];
+						if (newAttachments.length) {
+							newAttachments.sort(compareAttachmentsDescending);
+							channelGallery.attachments =
+								direction === 'after'
+									? mergeAttachmentsDescending(newAttachments, channelGallery.attachments)
+									: mergeAttachmentsDescending(channelGallery.attachments, newAttachments);
 						}
 					}
 
@@ -361,10 +430,10 @@ export const getGalleryState = (rootState: { [GALLERY_FEATURE_KEY]: GalleryState
 
 export const selectGalleryAttachmentsByChannel = createSelector(
 	[getGalleryState, (state, channelId: string) => channelId],
-	(state, channelId) => state.galleryByChannel[channelId]?.attachments || []
+	(state, channelId) => state.galleryByChannel[channelId]?.attachments || EMPTY_GALLERY_ATTACHMENTS
 );
 
 export const selectGalleryPaginationByChannel = createSelector(
 	[getGalleryState, (state, channelId: string) => channelId],
-	(state, channelId) => state.galleryByChannel[channelId]?.pagination || getInitialChannelGalleryState().pagination
+	(state, channelId) => state.galleryByChannel[channelId]?.pagination || DEFAULT_GALLERY_PAGINATION
 );

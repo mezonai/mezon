@@ -114,6 +114,68 @@ export function useGalleryTarget() {
 	}, [currentClanId, currentChannelId, currentDm?.id]);
 }
 
+export function GalleryButton() {
+	const { t } = useTranslation('channelTopbar');
+	const [isShowGallery, setIsShowGallery] = useState<boolean>(false);
+	const dispatch = useAppDispatch();
+	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
+	const galleryRef = useRef<HTMLDivElement | null>(null);
+	const openRequestIdRef = useRef(0);
+
+	useEffect(() => {
+		openRequestIdRef.current += 1;
+		setIsShowGallery(false);
+	}, [currentClanId, currentChannelId]);
+
+	useEffect(() => {
+		return () => {
+			openRequestIdRef.current += 1;
+		};
+	}, []);
+
+	const handleShowGallery = async () => {
+		if (isShowGallery) {
+			openRequestIdRef.current += 1;
+			setIsShowGallery(false);
+			return;
+		}
+		if (!currentChannelId) return;
+		const requestId = ++openRequestIdRef.current;
+		await dispatch(
+			galleryActions.fetchGalleryAttachments({
+				clanId: currentClanId,
+				channelId: currentChannelId,
+				limit: 50,
+				direction: 'initial',
+				noCache: true
+			})
+		);
+		if (openRequestIdRef.current !== requestId) return;
+		setIsShowGallery(true);
+	};
+
+	const handleClose = useCallback(() => {
+		openRequestIdRef.current += 1;
+		setIsShowGallery(false);
+	}, []);
+
+	return (
+		<div className="relative leading-5 h-5" ref={galleryRef} data-e2e={generateE2eId('chat.channel_message.header.button.gallery')}>
+			<button
+				title={t('tooltips.gallery')}
+				className={`group focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
+					isShowGallery ? 'text-[var(--mz-icon-selected)]' : ''
+				}`}
+				onClick={handleShowGallery}
+				onContextMenu={(e) => e.preventDefault()}
+			>
+				<MezonIcon icon={MzIcons20.mzFileImage} />
+			</button>
+			{isShowGallery && <GalleryModal onClose={handleClose} rootRef={galleryRef} />}
+		</div>
+	);
+}
+
 export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const { t, i18n } = useTranslation('channelTopbar');
 	const dispatch = useAppDispatch();

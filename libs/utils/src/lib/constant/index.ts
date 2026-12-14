@@ -129,7 +129,9 @@ export const WIDTH_CLAN_SIDE_BAR = 72;
 export const WIDTH_CHANNEL_LIST_BOX = 272;
 
 export const DEFAULT_ROLE_COLOR = '#99aab5';
-export const DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR = '#17ac86';
+export const DEFAULT_ROLE_DISPLAY_COLOR = 'var(--color-theme-role-default)';
+export const getRoleDisplayColor = (color?: string | null) => (!color || color === DEFAULT_ROLE_COLOR ? DEFAULT_ROLE_DISPLAY_COLOR : color);
+export const DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR = 'var(--color-theme-name-default)';
 
 export const CHANNEL_INPUT_ID = 'editorReactMentionChannel';
 export const GENERAL_INPUT_ID = 'editorReactMention';

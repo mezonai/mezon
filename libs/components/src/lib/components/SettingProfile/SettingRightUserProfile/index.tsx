@@ -11,6 +11,7 @@ import {
 	selectLogoCustom,
 	selectTheme,
 	selectUserDecorationFrame,
+	selectUserDecorationShowProBadge,
 	toastActions,
 	useAppDispatch,
 	useAppSelector,
@@ -341,8 +342,12 @@ const SettingRightUser = ({
 	const isPro = useSelector(selectAccountProPlan);
 	const currentUserId = userProfile?.user?.id || '';
 	const savedFrameRaw = useAppSelector((state) => selectUserDecorationFrame(state, currentUserId));
+	const savedShowProBadgeRaw = useAppSelector((state) => selectUserDecorationShowProBadge(state, currentUserId));
 	const savedFrame = savedFrameRaw ?? USER_FRAME_AUTO;
+	const savedShowProBadge = savedShowProBadgeRaw ?? false;
+	const isOwnDecorationLoaded = savedFrameRaw !== undefined && savedShowProBadgeRaw !== undefined;
 	const [draftFrame, setDraftFrame] = useState<number>(savedFrame);
+	const [draftShowProBadge, setDraftShowProBadge] = useState<boolean>(savedShowProBadge);
 	const [isSavingFrame, setIsSavingFrame] = useState<boolean>(false);
 
 	useEffect(() => {
@@ -355,7 +360,17 @@ const SettingRightUser = ({
 		setDraftFrame(savedFrame);
 	}, [savedFrame]);
 
+	useEffect(() => {
+		setDraftShowProBadge(savedShowProBadge);
+	}, [savedShowProBadge]);
+
 	const hasFrameChanges = draftFrame !== savedFrame;
+	const hasBadgeChanges = isPro && isOwnDecorationLoaded && draftShowProBadge !== savedShowProBadge;
+	const hasDecorationChanges = hasFrameChanges || hasBadgeChanges;
+	const isProBadgeToggleDisabled = !isPro || !isOwnDecorationLoaded || isSavingFrame;
+	const isProBadgeChecked = isPro && draftShowProBadge;
+	const hasProfileChanges =
+		flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar !== false || editAboutUser !== aboutMe);
 	const canSelectFallback = isPro || savedFrame > 0;
 	const isAutomaticSelected = showsAutomaticFrame(draftFrame);
 	const autoFrameId = useMemo(() => (currentUserId ? defaultAvatarFrameForUser(currentUserId) : undefined), [currentUserId]);
@@ -376,33 +391,47 @@ const SettingRightUser = ({
 		setDraftFrame(frame);
 	}, []);
 
-	const handleResetFrame = useCallback(() => {
-		setDraftFrame(savedFrame);
-	}, [savedFrame]);
+	const handleToggleProBadge = useCallback(
+		(e: ChangeEvent<HTMLInputElement>) => {
+			if (isProBadgeToggleDisabled) {
+				return;
+			}
+			setDraftShowProBadge(e.target.checked);
+		},
+		[isProBadgeToggleDisabled]
+	);
 
-	const handleSaveFrame = useCallback(async () => {
-		if (isSavingFrame || !hasFrameChanges) {
+	const handleResetDecoration = useCallback(() => {
+		setDraftFrame(savedFrame);
+		setDraftShowProBadge(savedShowProBadge);
+	}, [savedFrame, savedShowProBadge]);
+
+	const handleSaveDecoration = useCallback(async () => {
+		if (isSavingFrame || !hasDecorationChanges) {
 			return;
 		}
+		const badgeOnly = hasBadgeChanges && !hasFrameChanges;
+		const payload = hasBadgeChanges ? { frame: draftFrame, showProBadge: draftShowProBadge } : draftFrame;
 		setIsSavingFrame(true);
 		try {
-			await dispatch(decorationsActions.updateUserDecoration(draftFrame)).unwrap();
-			dispatch(toastActions.addToast({ message: t('proAvatarFrame.saved'), type: 'success' }));
+			await dispatch(decorationsActions.updateUserDecoration(payload)).unwrap();
+			dispatch(toastActions.addToast({ message: t(badgeOnly ? 'proBadge.saved' : 'proAvatarFrame.saved'), type: 'success' }));
 		} catch (error) {
 			const reason = classifyDecorationSaveError(error);
+			const prefix = badgeOnly || (hasBadgeChanges && reason === 'unsupported') ? 'proBadge' : 'proAvatarFrame';
 			const messageKey =
 				reason === 'notPro'
-					? 'proAvatarFrame.notPro'
+					? `${prefix}.notPro`
 					: reason === 'rateLimited'
-						? 'proAvatarFrame.rateLimited'
+						? `${prefix}.rateLimited`
 						: reason === 'unsupported'
-							? 'proAvatarFrame.unsupported'
-							: 'proAvatarFrame.saveFailed';
+							? `${prefix}.unsupported`
+							: `${prefix}.saveFailed`;
 			dispatch(toastActions.addToast({ message: t(messageKey), type: 'error' }));
 		} finally {
 			setIsSavingFrame(false);
 		}
-	}, [isSavingFrame, hasFrameChanges, dispatch, draftFrame, t]);
+	}, [isSavingFrame, hasDecorationChanges, hasBadgeChanges, hasFrameChanges, dispatch, draftFrame, draftShowProBadge, t]);
 
 	const handleChangeLogo = (e: ChangeEvent<HTMLInputElement>) => {
 		if (!e.target.files || e.target.files.length === 0) {
@@ -617,8 +646,45 @@ const SettingRightUser = ({
 					</div>
 					<div className="flex-1 flex flex-col gap-2 relative">
 						<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
-						<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} />
+						<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} draftShowProBadge={draftShowProBadge} />
 					</div>
+				</div>
+				<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
+					<div className="flex items-center justify-between gap-4">
+						<div className="flex min-w-0 flex-col gap-1">
+							<h3 id="show-pro-badge-label" className="text-base font-semibold text-theme-primary-active">
+								{t('proBadge.title')}
+							</h3>
+							<p id="show-pro-badge-description" className="text-sm text-theme-primary">
+								{t('proBadge.description')}
+							</p>
+						</div>
+						<label
+							className={`relative inline-flex shrink-0 rounded-full border-2 border-transparent p-px ${isProBadgeToggleDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+							data-e2e={generateE2eId('user_setting.profile.user_profile.switch.show_pro_badge')}
+						>
+							<input
+								type="checkbox"
+								role="switch"
+								checked={isProBadgeChecked}
+								disabled={isProBadgeToggleDisabled}
+								onChange={handleToggleProBadge}
+								aria-labelledby="show-pro-badge-label"
+								aria-describedby="show-pro-badge-description"
+								className="peer sr-only"
+							/>
+							<span
+								className={`flex h-5 w-8 items-center rounded-full border px-0.5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 ${isProBadgeChecked ? 'justify-end border-[#5865f2] bg-[#5865f2] hover:bg-[#4752c4]' : 'justify-start border-color-primary bg-theme-input bg-item-hover'}`}
+							>
+								<span className={`h-3 w-3 rounded-full bg-[var(--text-secondary)] ${isProBadgeChecked ? '' : 'opacity-50'}`} />
+							</span>
+						</label>
+					</div>
+					{!isPro && (
+						<div className="mt-3 rounded-lg border-theme-primary bg-item-theme px-4 py-3 text-sm text-theme-primary">
+							{t('proBadge.notPro')}
+						</div>
+					)}
 				</div>
 				<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
 					<h3 className="text-base font-semibold text-theme-primary-active mb-1">{t('proAvatarFrame.title')}</h3>
@@ -670,32 +736,11 @@ const SettingRightUser = ({
 							onSelect={handleSelectFrame}
 						/>
 					))}
-
-					{hasFrameChanges && (
-						<div className="mt-4 flex items-center justify-end gap-3">
-							<button
-								type="button"
-								disabled={isSavingFrame}
-								onClick={handleResetFrame}
-								className="rounded-[4px] px-3 py-1.5 hover:underline text-sm disabled:opacity-50"
-							>
-								{t('reset')}
-							</button>
-							<button
-								type="button"
-								disabled={isSavingFrame}
-								onClick={handleSaveFrame}
-								className="btn-primary btn-primary-hover rounded-lg px-3 py-1.5 text-nowrap text-sm disabled:opacity-50"
-							>
-								{t('saveChanges')}
-							</button>
-						</div>
-					)}
 				</div>
 				<div className="mt-8">
 					<div className="flex mt-[10px] gap-x-5">
 						<button
-							className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							className="bg-danger-readable bg-danger-readable-hover text-white font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
 						>
 							{tAccount('deleteAccount')}
@@ -703,19 +748,18 @@ const SettingRightUser = ({
 					</div>
 				</div>
 			</div>
-			{(urlImage !== avatar && flags) ||
-			(valueDisplayName !== currentDisplayName && flags) ||
-			(flagsRemoveAvartar !== false && flags) ||
-			(editAboutUser !== aboutMe && flags) ? (
+			{hasProfileChanges || hasDecorationChanges ? (
 				<div className="flex flex-col sm:flex-row gap-2 border-theme-primary shadow-sm bg-modal-theme absolute max-w-[815px] w-[calc(100%-1rem)] sm:w-full left-2 sm:left-1/2 sm:translate-x-[-50%] bottom-4 min-w-0 sm:min-w-96 h-fit p-3 rounded-lg transform z-10">
 					<div className="flex-1 flex items-center min-w-0">
 						<p className="text-theme-message text-sm sm:text-base">{t('unsavedChangesWarning')}</p>
 					</div>
 					<div className="flex flex-row justify-end gap-3 shrink-0">
 						<button
-							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base"
+							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50"
+							disabled={isSavingFrame}
 							onClick={() => {
-								handleClose();
+								if (hasProfileChanges) handleClose();
+								if (hasDecorationChanges) handleResetDecoration();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.reset`)}
 						>
@@ -723,9 +767,11 @@ const SettingRightUser = ({
 						</button>
 
 						<button
-							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base"
+							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50"
+							disabled={isSavingFrame}
 							onClick={() => {
-								handleUpdateUser();
+								if (hasProfileChanges) handleUpdateUser();
+								if (hasDecorationChanges) handleSaveDecoration();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.save_changes`)}
 						>

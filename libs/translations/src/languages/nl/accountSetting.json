@@ -136,7 +136,8 @@
 			"nextButton": "Volgende",
 			"failed": "E-mail bijwerken mislukt",
 			"invalidEmail": "E-mail is niet geldig",
-			"emailAlreadyLinked": "Deze e-mail die je al gebruikt"
+			"emailAlreadyLinked": "Deze e-mail die je al gebruikt",
+			"alreadyLinkedToAnother": "Deze e-mail is al gekoppeld aan een ander account"
 		},
 		"verifyEmail": {
 			"description": "Voer de 6-cijferige code in die naar je is verzonden",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QR-afbeelding gekopieerd",
 		"profileLinkCopied": "Profiellink gekopieerd",
 		"qrDownloaded": "QR-afbeelding gedownload"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Voeg je e-mail toe",
+			"message": "Klik om een e-mail aan je account toe te voegen"
+		},
+		"phone": {
+			"title": "Voeg je telefoonnummer toe",
+			"message": "Klik om een telefoonnummer aan je account toe te voegen"
+		}
+	},
+	"captcha": {
+		"rateLimited": "Te veel verificatiepogingen. Probeer het later opnieuw.",
+		"failed": "Verificatie mislukt. Probeer het opnieuw."
 	}
 }

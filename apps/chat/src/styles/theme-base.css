@@ -1,3 +1,47 @@
+:root {
+	--color-theme-link: #1d4ed8;
+	--color-theme-role-default: #52636d;
+	--color-theme-name-default: #147d64;
+	--color-danger-text-readable: #ef4444;
+	--color-danger-surface-readable: #b42318;
+	--color-danger-surface-hover: #8f1d14;
+	--bg-disabled-control: #e3e5e8;
+	--text-disabled-control: #3d4148;
+}
+
+html.dark {
+	--color-theme-link: #84adff;
+	--color-theme-role-default: #99aab5;
+	--color-theme-name-default: #39c9a7;
+	--color-danger-text-readable: #ef4444;
+	--bg-disabled-control: #3a3c42;
+	--text-disabled-control: #e6e8eb;
+}
+
+.text-danger-readable {
+	color: var(--color-danger-text-readable);
+}
+
+.text-theme-link {
+	color: var(--color-theme-link);
+}
+
+.bg-danger-readable {
+	background-color: var(--color-danger-surface-readable);
+}
+
+.bg-danger-readable-hover:hover {
+	background-color: var(--color-danger-surface-hover);
+}
+
+.disabled-control:disabled,
+.disabled-control[aria-disabled='true'] {
+	background-color: var(--bg-disabled-control) !important;
+	color: var(--text-disabled-control) !important;
+	opacity: 1 !important;
+	cursor: not-allowed;
+}
+
 .bg-theme-primary {
 	background: var(--bg-primary);
 }

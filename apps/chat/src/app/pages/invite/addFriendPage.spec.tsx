@@ -143,11 +143,70 @@ describe('AddFriendPage', () => {
 		const expectedOrigin = process.env.NX_CHAT_APP_REDIRECT_URI || 'https://mezon.ai';
 		const qrNode = renderer.root.findAllByType('div').find((node) => node.props['data-testid'] === 'qr-code');
 		expect(qrNode).toBeDefined();
-		expect(qrNode?.props['data-value']).toBe(`${expectedOrigin}/chat/1840678901234567890?data=${rawBase64}`);
-		expect(mockOpenAppDeeplink).toHaveBeenCalledWith(`invite/chat/1840678901234567890?data=${rawBase64}`);
+		expect(qrNode?.props['data-value']).toBe(`${expectedOrigin}/chat/1840678901234567890?data=${encodeURIComponent(rawBase64)}`);
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith(`invite/chat/1840678901234567890?data=${encodeURIComponent(rawBase64)}`);
 
 		const buttons = renderer.root.findAllByType('button');
 		expect(buttons).toHaveLength(0);
+		renderer.unmount();
+	});
+
+	it('encodes username containing /, ? and # and omits ?data= when data is absent', async () => {
+		mockIsMobile = true;
+		mockUsername = '1/../login/2?x#y';
+		mockSearchParams = new URLSearchParams();
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith('invite/chat/1%2F..%2Flogin%2F2%3Fx%23y');
+		renderer.unmount();
+	});
+
+	it('encodes data containing +, / and = so it survives a URLSearchParams round trip', async () => {
+		mockIsMobile = true;
+		mockUsername = '1840678901234567890';
+		mockSearchParams = new URLSearchParams([['data', 'abc+def/ghi==']]);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith('invite/chat/1840678901234567890?data=abc%2Bdef%2Fghi%3D%3D');
+		const pathArg = mockOpenAppDeeplink.mock.calls[0][0] as string;
+		const query = pathArg.split('?')[1];
+		expect(new URLSearchParams(query).get('data')).toBe('abc+def/ghi==');
+		renderer.unmount();
+	});
+
+	it('keeps a crafted username and data inside the profile QR link', async () => {
+		mockUsername = 'a/b?login_id=999&x=';
+		mockSearchParams = new URLSearchParams([['data', 'x&login_id=999']]);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		const qrNode = renderer.root.findAllByType('div').find((node) => node.props['data-testid'] === 'qr-code');
+		expect(String(qrNode?.props['data-value'])).toMatch(/\/chat\/a%2Fb%3Flogin_id%3D999%26x%3D\?data=x%26login_id%3D999$/);
+		renderer.unmount();
+	});
+
+	it('does not open deeplink when username is undefined', async () => {
+		mockIsMobile = true;
+		mockUsername = undefined;
+		mockSearchParams = new URLSearchParams();
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		expect(mockOpenAppDeeplink).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
 });
