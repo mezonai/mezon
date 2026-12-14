@@ -1,7 +1,7 @@
+import { GIFS_STICKERS_EMOJIS_FEATURE_KEY, gifsStickerEmojiReducer } from '@mezon/store';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { act, create } from 'react-test-renderer';
-import { GIFS_STICKERS_EMOJIS_FEATURE_KEY, gifsStickerEmojiReducer } from '../../../../../store/src/lib/giftStickerEmojiPanel/gifsStickerEmoji.slice';
 import { useGifsStickersEmoji, useGifsStickersEmojiPlaceholder } from './useGifsStickersEmojis';
 
 jest.mock(

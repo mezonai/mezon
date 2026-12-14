@@ -157,11 +157,7 @@ export const isLinkConflictError = (error: unknown): boolean => {
 export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
 	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
 
-export const addPhoneNumber = createAsyncThunk<
-	ApiLinkAccountConfirmRequest,
-	{ data: ApiLinkAccountMezon; isMobile?: boolean },
-	ThunkConfigWithError
->(
+export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiLinkAccountMezon; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/addPhoneNumber',
 	async ({ data, isMobile = false }, thunkAPI) => {
 		try {

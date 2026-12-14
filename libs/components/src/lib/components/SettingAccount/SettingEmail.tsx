@@ -106,7 +106,11 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 					toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
 				} else if (isLinkConflictError(error)) {
 					toast.error(
-						t(isLinkedToAnotherAccountError(error) ? 'emailSetting.updateEmail.alreadyLinkedToAnother' : 'emailSetting.updateEmail.failed')
+						t(
+							isLinkedToAnotherAccountError(error)
+								? 'emailSetting.updateEmail.alreadyLinkedToAnother'
+								: 'emailSetting.updateEmail.failed'
+						)
 					);
 				}
 			} finally {
