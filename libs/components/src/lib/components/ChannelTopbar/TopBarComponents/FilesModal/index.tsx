@@ -1,5 +1,6 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import {
+	appActions,
 	attachmentActions,
 	getStore,
 	messagesActions,
@@ -8,6 +9,7 @@ import {
 	selectCurrentDM,
 	selectCurrentUserId,
 	selectCurrentUsername,
+	selectIsShowCanvas,
 	useAppDispatch,
 	useAppSelector,
 	type AttachmentEntity
@@ -41,6 +43,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 	const pagination = useAppSelector((state) => selectAttachmentPaginationByChannel(state, channelId, AttachmentTypeUpload.doc));
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const currentUsername = useAppSelector(selectCurrentUsername);
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const currentDm = useAppSelector(selectCurrentDM);
 	const modalRef = useRef<HTMLDivElement>(null);
 
@@ -95,6 +98,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 	const handleJumpToMessage = useCallback(
 		(attachment: AttachmentEntity) => {
 			if (!attachment.message_id || !channelId) return;
+			if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
 
 			dispatch(
 				messagesActions.jumpToMessage({
@@ -105,7 +109,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 			);
 			onClose();
 		},
-		[channelId, clanId, dispatch, onClose]
+		[channelId, clanId, dispatch, isShowCanvas, onClose]
 	);
 
 	const filteredAttachments = allAttachments.filter(

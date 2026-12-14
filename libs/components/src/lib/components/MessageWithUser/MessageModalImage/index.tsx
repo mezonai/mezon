@@ -1,6 +1,7 @@
 import { useAppParams, useAttachments, useCdnUrlSigner } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import {
+	appActions,
 	attachmentActions,
 	getStore,
 	messagesActions,
@@ -8,11 +9,14 @@ import {
 	selectAttachment,
 	selectAttachmentListChannelId,
 	selectAttachmentPaginationByChannel,
+	selectChannelById,
 	selectCurrentAttachmentShowImage,
 	selectCurrentChannelId,
 	selectCurrentChannelLabel,
 	selectCurrentClanId,
+	selectCurrentTopicId,
 	selectDmChannelLabelById,
+	selectIsShowCanvas,
 	selectMemberClanByUserId,
 	selectMemberGroupByUserId,
 	selectMessageByMessageId,
@@ -35,8 +39,10 @@ import {
 	isAttachmentPresignPendingForMessage,
 	normalizeClanId
 } from '@mezon/utils';
+import type { ApiMessageAttachment } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { MessageContextMenuProps } from '../../ContextMenu';
 import { useMessageContextMenu } from '../../ContextMenu';
@@ -84,20 +90,31 @@ const MessageModalImage = () => {
 
 	const mode = useAppSelector(selectModeAttachment);
 	const messageId = useAppSelector(selectMessageIdAttachment);
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const channelIdForAttachments = attachmentChannelId;
 	const fallbackChannelId = (directId || currentChannelId) as string;
+	const currentTopicId = useAppSelector(selectCurrentTopicId);
+	const attachmentChannelIdForJump = (currentAttachment as (AttachmentEntity & ApiMessageAttachment) | null)?.channel_id;
+	const topicContextId = currentTopicId && channelIdForAttachments === currentTopicId ? currentTopicId : undefined;
 	const sourceMessage = useAppSelector((state) => {
 		if (!currentAttachment?.message_id) return undefined;
-		const fromAttachmentChannel = channelIdForAttachments
-			? selectMessageByMessageId(state, channelIdForAttachments, currentAttachment.message_id)
-			: undefined;
-		if (fromAttachmentChannel) return fromAttachmentChannel;
-		return fallbackChannelId && fallbackChannelId !== channelIdForAttachments
-			? selectMessageByMessageId(state, fallbackChannelId, currentAttachment.message_id)
-			: undefined;
+		const messageStoreChannelId = topicContextId || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
+		return messageStoreChannelId ? selectMessageByMessageId(state, messageStoreChannelId, currentAttachment.message_id) : undefined;
 	});
-	const messageIdToJump = currentAttachment?.message_id || messageId;
-	const channelIdToJump = channelIdForAttachments || fallbackChannelId || sourceMessage?.channel_id;
+	const topicIdToJump = (sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : undefined) || topicContextId;
+	const topicParentChannelId = useAppSelector((state) => {
+		if (!topicIdToJump) return undefined;
+		const parentChannelId = selectChannelById(state, topicIdToJump)?.parent_id;
+		return parentChannelId && parentChannelId !== '0' ? parentChannelId : undefined;
+	});
+	const channelIdToJump = topicIdToJump
+		? (sourceMessage?.channel_id && sourceMessage.channel_id !== topicIdToJump ? sourceMessage.channel_id : undefined) ||
+			topicParentChannelId ||
+			currentChannelId ||
+			fallbackChannelId
+		: sourceMessage?.channel_id || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
+	const messageIdToJump = currentAttachment?.message_id;
+	const navigate = useNavigate();
 	const { t: tCommon } = useTranslation('common');
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);
 	const { signCdnUrl } = useCdnUrlSigner([urlImg]);
@@ -306,12 +323,15 @@ const MessageModalImage = () => {
 	const handleJumpToMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
 		if (!messageIdToJump || !channelIdToJump) return;
+		if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
 
 		dispatch(
 			messagesActions.jumpToMessage({
 				clanId: sourceMessage?.clan_id || currentClanId || '0',
 				messageId: messageIdToJump,
-				channelId: channelIdToJump
+				channelId: channelIdToJump,
+				topicId: topicIdToJump,
+				navigate
 			})
 		);
 		closeModal();
