@@ -1,6 +1,6 @@
 'use client';
 import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
-import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, useAppDispatch } from '@mezon/store';
+import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, isRateLimitedError, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail } from '@mezon/utils';
@@ -108,6 +108,8 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 					toast.error(
 						t(isLinkedToAnotherAccountError(error) ? 'emailSetting.updateEmail.alreadyLinkedToAnother' : 'emailSetting.updateEmail.failed')
 					);
+				} else {
+					toast.error(t(isRateLimitedError(error) ? 'captcha.rateLimited' : 'emailSetting.updateEmail.failed'));
 				}
 			} finally {
 				submittingRef.current = false;
