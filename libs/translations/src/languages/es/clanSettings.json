@@ -3,9 +3,11 @@
 		"communityOverview": "Resumen de la Comunidad",
 		"deleteClan": "Eliminar Clan",
 		"sectionTitles": {
+			"general": "General",
 			"apps": "Apps",
 			"moderation": "Moderación",
-			"emotions": "Emociones"
+			"emotions": "Emociones",
+			"community": "Comunidad"
 		},
 		"items": {
 			"overview": "Resumen",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Acceso directo a voz",
 		"directVoiceAccessDesc": "Permite que los miembros del clan se unan a canales de voz directamente sin esperar. Cuando está desactivado, quienes se unan a un canal activo deben esperar a que un participante los admita. La primera persona entra de inmediato.",
 		"updateError": "No se pudo actualizar la configuración de acceso directo a voz."
+	},
+	"transferOwnership": {
+		"description": "Selecciona un miembro al que transferir la propiedad de este clan."
 	}
 }
