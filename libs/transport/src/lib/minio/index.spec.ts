@@ -15,6 +15,8 @@ function makeClient() {
 		uploadAttachmentFile: jest.fn(async () => ({ filename: 'stored', url: 'https://storage.example/stored', type_cdn: 1 })),
 		multipartUploadAttachmentFile: jest.fn(async (_session: ApiSession, request: { part_count: number }) => ({
 			upload_id: 'upload',
+			filename: 'user/stored-archive.zip',
+			type_cdn: 1,
 			urls: Array.from({ length: request.part_count }, (_, index) => `https://storage.example/part/${index + 1}`)
 		})),
 		multipartUploadAttachmentFileFinish: jest.fn(async () => ({}))
@@ -26,6 +28,8 @@ function upload(client: ReturnType<typeof makeClient>, filename: string, file: C
 }
 
 beforeEach(() => {
+	process.env.NX_MEZON_CDN_URL = 'https://cdn.example';
+	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
 });
@@ -49,6 +53,57 @@ describe('handleUploadFile', () => {
 
 		await expect(upload(client, 'clip.mp4', makeFile(60 * MiB, 'clip.mp4', 'video/mp4'))).rejects.toThrow('Failed to upload file to MinIO.');
 		expect(client.multipartUploadAttachmentFile).not.toHaveBeenCalled();
+	});
+
+	it.each([1, 2])('returns the stored key on CDN type %i after multipart completion', async (type_cdn) => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: 'upload',
+			filename: 'user/stored-archive.zip',
+			type_cdn,
+			urls: Array.from({ length: 6 }, (_, index) => `https://storage.example/part/${index + 1}`)
+		});
+		const result = await upload(client, 'archive.zip', makeFile(60 * MiB, 'archive.zip', 'application/zip'));
+		expect(result).toMatchObject({
+			url: `${type_cdn === 1 ? 'https://cdn.example' : 'https://r2.example'}/user/stored-archive.zip`,
+			filename: 'archive.zip',
+			filetype: 'application/zip',
+			size: 60 * MiB
+		});
+		expect(client.multipartUploadAttachmentFileFinish).toHaveBeenCalledWith(
+			session,
+			expect.objectContaining({
+				filename: 'user/stored-archive.zip',
+				upload_id: 'upload',
+				parts: Array.from({ length: 6 }, (_, index) => ({ part_number: index + 1, e_tag: 'etag' }))
+			})
+		);
+	});
+
+	it('keeps the start CDN when finish returns only the completed filename', async () => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFileFinish.mockResolvedValue({ filename: 'user/completed.zip' });
+		const result = await upload(client, 'archive.zip', makeFile(50 * MiB + 1, 'archive.zip', 'application/zip'));
+		expect(result.url).toBe('https://cdn.example/user/completed.zip');
+	});
+
+	it('fails instead of publishing an invalid URL when the multipart CDN is unconfigured', async () => {
+		delete process.env.NX_MEZON_CDN_URL;
+		await expect(upload(makeClient(), 'archive.zip', makeFile(50 * MiB + 1, 'archive.zip', 'application/zip'))).rejects.toThrow('CDN');
+	});
+
+	it.each([50 * MiB, 50 * MiB + 1])('uses the correct upload path at the 50 MiB boundary (%i bytes)', async (size) => {
+		const client = makeClient();
+		const result = await upload(client, 'archive.zip', makeFile(size, 'archive.zip', 'application/zip'));
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 1 : 0);
+		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 0 : 1);
+		expect(result.url).toMatch(/^https:\/\/cdn\.example\//);
+	});
+
+	it('does not return an attachment if multipart completion fails', async () => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFileFinish.mockRejectedValue(new Error('finish failed'));
+		await expect(upload(client, 'archive.zip', makeFile(60 * MiB, 'archive.zip', 'application/zip'))).rejects.toThrow('finish failed');
 	});
 
 	it('still uses a multipart upload for a large file that is not a video', async () => {
@@ -89,6 +144,10 @@ class FakeXMLHttpRequest {
 
 	emitProgress(loaded: number, total: number, lengthComputable = true) {
 		this.upload.onprogress?.({ loaded, total, lengthComputable } as ProgressEvent);
+	}
+
+	abort() {
+		this.fail('abort');
 	}
 
 	finish(status: number) {
@@ -189,6 +248,25 @@ describe('uploadFileToPath', () => {
 		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size, () => undefined);
 
 		expect(result).toBe(false);
+	});
+
+	it('aborts a direct XHR fallback and removes its abort listener', async () => {
+		const controller = new AbortController();
+		const removeListener = jest.spyOn(controller.signal, 'removeEventListener');
+		const result = uploadFileToPath('https://storage.example/file', new Blob(['file']), 4, () => undefined, controller.signal);
+		expect(FakeXMLHttpRequest.instances).toHaveLength(1);
+		controller.abort();
+		await expect(result).resolves.toBe(false);
+		expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function));
+	});
+
+	it('does not send XHR if the deadline signal is already aborted', async () => {
+		const controller = new AbortController();
+		controller.abort();
+		await expect(uploadFileToPath('https://storage.example/file', new Blob(['file']), 4, () => undefined, controller.signal)).resolves.toBe(
+			false
+		);
+		expect(FakeXMLHttpRequest.instances).toHaveLength(0);
 	});
 
 	it('keeps the fetch path when no progress callback is provided', async () => {

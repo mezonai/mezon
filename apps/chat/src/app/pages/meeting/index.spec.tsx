@@ -133,7 +133,6 @@ jest.mock(
 	{ virtual: true }
 );
 
-jest.mock('@tiptap/core', () => ({ isNumber: (value: unknown) => typeof value === 'number' }), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({ useParams: () => ({ code: 'room-123' }) }));

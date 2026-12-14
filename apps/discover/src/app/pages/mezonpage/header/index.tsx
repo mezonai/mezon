@@ -27,7 +27,7 @@ const NavItem = memo(({ to, section, label, onClick }: NavLinkProps) => (
 		data-e2e={generateE2eId('homepage.header.link')}
 	>
 		<span className="relative z-10 group-hover:text-white transition-colors duration-300">{label}</span>
-		<span className="absolute inset-0 bg-[#de82e6] translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
+		<span className="absolute inset-0 bg-[#3F2A70] translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
 	</Link>
 ));
 
@@ -101,7 +101,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	return (
 		<header
 			className={`fixed flex flex-col items-center w-full z-50 transition-all duration-500 ease-in-out ${
-				isScrolled ? 'bg-[#8960e0]/90 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.15)] h-[70px]' : 'bg-[#8960e0] h-[80px]'
+				isScrolled ? 'bg-[#4B317F]/90 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.15)] h-[70px]' : 'bg-[#4B317F] h-[80px]'
 			} max-md:h-[72px]`}
 		>
 			<div
@@ -138,14 +138,14 @@ const HeaderMezon = memo((props: HeaderProps) => {
 								className="relative text-[13px] lg:text-[14px] xl:text-[15px] 2xl:text-[16px] leading-[24px] text-white font-semibold flex flex-row items-center px-1.5 lg:px-2 2xl:px-3 py-2 rounded-lg transition-all duration-300 group overflow-hidden whitespace-nowrap flex-shrink-0"
 							>
 								<span className="relative z-10">{link.label}</span>
-								<span className="absolute inset-0 bg-[#de82e6] translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
+								<span className="absolute inset-0 bg-[#3F2A70] translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
 							</a>
 						))}
 					</nav>
 					<div className="flex items-center justify-end gap-1.5 lg:gap-2 xl:gap-3 2xl:gap-4 flex-shrink-0 min-w-fit 2xl:min-w-[260px] ml-auto">
 						<a
 							href={isLogin ? `${process.env.NX_CHAT_APP_REDIRECT_URI}/meet` : `${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
-							className="hidden lg:flex items-center px-3 xl:px-4 2xl:px-[20px] py-[8px] 2xl:py-[10px] bg-white/10 border border-white/20 backdrop-blur-sm rounded-xl text-white text-[13px] lg:text-[14px] 2xl:text-[16px] font-bold whitespace-nowrap hover:bg-[#de82e6] hover:border-[#de82e6] hover:scale-105 active:scale-95 transition-all duration-300 shadow-sm"
+							className="hidden lg:flex items-center px-3 xl:px-4 2xl:px-[20px] py-[8px] 2xl:py-[10px] bg-white/10 border border-white/20 backdrop-blur-sm rounded-xl text-white text-[13px] lg:text-[14px] 2xl:text-[16px] font-bold whitespace-nowrap hover:bg-[#3F2A70] hover:border-[#3F2A70] hover:scale-105 active:scale-95 transition-all duration-300 shadow-sm"
 						>
 							<span className="xl:inline">Mezon Meet</span>
 						</a>

@@ -381,7 +381,7 @@ export class MezonNotificationService {
 				try {
 					const parsed = new URL(link);
 					if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-						window.location.href = link;
+						window.location.href = `${window.location.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
 					}
 				} catch {
 					// ignore invalid URL

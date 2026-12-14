@@ -236,7 +236,14 @@ function downscaledPreviewBlob(img: HTMLImageElement, type: string): Promise<Blo
 function processImageFile<T>(file: File): Promise<T> {
 	return new Promise((resolve) => {
 		const reader = new FileReader();
+		const fallback = () => resolve({ ...createFileMetadata(file), _sourceFile: file } as T);
+		reader.onerror = fallback;
+		reader.onabort = fallback;
 		reader.onload = (event) => {
+			if (typeof event.target?.result !== 'string' || !event.target.result) {
+				fallback();
+				return;
+			}
 			const img = new Image();
 			img.onload = async () => {
 				const metadata = {
@@ -248,18 +255,9 @@ function processImageFile<T>(file: File): Promise<T> {
 				} as T;
 
 				resolve(metadata);
-				URL.revokeObjectURL(img.src);
 			};
-			img.onerror = () => {
-				resolve({
-					...createFileMetadata(file),
-					_sourceFile: file
-				} as T);
-				URL.revokeObjectURL(img.src);
-			};
-			if (event.target?.result) {
-				img.src = event.target.result as string;
-			}
+			img.onerror = fallback;
+			img.src = event.target.result;
 		};
 		reader.readAsDataURL(file);
 	});

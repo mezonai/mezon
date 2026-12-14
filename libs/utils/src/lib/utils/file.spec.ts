@@ -53,3 +53,69 @@ it('treats files with Windows mpeg-tts MIME as non-media without video poster ca
 		createUrl.mockRestore();
 	}
 });
+
+describe('image processing failures', () => {
+	const originalReader = globalThis.FileReader;
+	const originalImage = globalThis.Image;
+	let reader: {
+		onload?: (event: { target: { result: string | null } }) => void;
+		onerror?: () => void;
+		onabort?: () => void;
+		readAsDataURL: jest.Mock;
+	};
+	let img: { src: string; width: number; height: number; onload?: () => Promise<void>; onerror?: () => void };
+	const file = new File(['image'], 'image.gif', { type: 'image/gif' });
+
+	beforeEach(() => {
+		reader = { readAsDataURL: jest.fn() };
+		img = { src: '', width: 320, height: 240 };
+		globalThis.FileReader = jest.fn(() => reader) as unknown as typeof FileReader;
+		globalThis.Image = jest.fn(() => img) as unknown as typeof Image;
+		jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image');
+		jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+	});
+
+	afterEach(() => {
+		globalThis.FileReader = originalReader;
+		globalThis.Image = originalImage;
+		jest.restoreAllMocks();
+	});
+
+	it.each(['error', 'abort', 'empty', 'decode'])('settles with the original file on %s instead of hanging', async (failure) => {
+		const result = processFile(file);
+		if (failure === 'error') reader.onerror?.();
+		else if (failure === 'abort') reader.onabort?.();
+		else if (failure === 'empty') reader.onload?.({ target: { result: null } });
+		else {
+			reader.onload?.({ target: { result: 'data:image/gif;base64,abc' } });
+			img.onerror?.();
+		}
+		await expect(result).resolves.toMatchObject({ filename: 'image.gif', url: 'blob:image', _sourceFile: file });
+		expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+		expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+	});
+
+	it('preserves image metadata without revoking its data URL or upload URL', async () => {
+		const result = processFile(file);
+		reader.onload?.({ target: { result: 'data:image/gif;base64,abc' } });
+		await img.onload?.();
+		await expect(result).resolves.toMatchObject({ width: 320, height: 240, url: 'blob:image', _sourceFile: file });
+		expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+	});
+});
+
+it('revokes each temporary URL while leaving URLs carried to another row intact', () => {
+	const revoke = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+	try {
+		revokePreSendAttachmentUrls({ url: 'blob:file', thumbnail: 'blob:thumb', local_source: 'blob:preview' });
+		expect(revoke.mock.calls).toEqual([['blob:file'], ['blob:thumb'], ['blob:preview']]);
+		revoke.mockClear();
+		revokePreSendAttachmentUrls(
+			{ url: 'https://cdn/file', thumbnail: 'data:image/png;base64,abc', local_source: 'blob:keep' },
+			new Set(['blob:keep'])
+		);
+		expect(revoke).not.toHaveBeenCalled();
+	} finally {
+		revoke.mockRestore();
+	}
+});

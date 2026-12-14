@@ -26,6 +26,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import type { MentionData, MentionProps, MentionState } from './Mention';
 import {
 	clearMentionReplacer,
@@ -1062,11 +1063,32 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				if (!inputRef.current || disabled) return;
 				setContextMenuPosition(null);
 
+				let clipboardItems: ClipboardItems = [];
+				let plainTextOnly = '';
 				try {
-					const [clipboardItem] = asPlainText ? [] : await navigator.clipboard.read();
+					if (asPlainText) {
+						plainTextOnly = await navigator.clipboard.readText();
+					} else {
+						clipboardItems = await navigator.clipboard.read();
+					}
+				} catch (error) {
+					if (error instanceof DOMException && error.name === 'NotAllowedError') {
+						toast.info(t('pasteUseShortcut'));
+						return;
+					}
+					console.error('Failed to paste from clipboard:', error);
+					return;
+				}
+
+				try {
+					const [clipboardItem] = clipboardItems;
 					const readClipboard = async (type: string) =>
 						clipboardItem?.types.includes(type) ? (await clipboardItem.getType(type)).text() : '';
-					const plainText = clipboardItem ? await readClipboard('text/plain') : await navigator.clipboard.readText();
+					const plainText = asPlainText
+						? plainTextOnly
+						: clipboardItem
+							? await readClipboard('text/plain')
+							: await navigator.clipboard.readText();
 					const htmlContent = clipboardItem ? await readClipboard('text/html') : '';
 					if (!inputRef.current) return;
 
@@ -1095,7 +1117,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 					console.error('Failed to paste from clipboard:', error);
 				}
 			},
-			[disabled, onChange, debouncedDetectMention, mentionUsers]
+			[disabled, onChange, debouncedDetectMention, mentionUsers, t]
 		);
 
 		const handleContextMenu = useCallback(

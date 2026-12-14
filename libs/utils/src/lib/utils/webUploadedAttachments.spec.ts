@@ -6,7 +6,6 @@ jest.mock('@mezon/transport', () => ({ CustomFile: class {} }), { virtual: true 
 jest.mock('mezon-js', () => ({ NotificationType: {}, ChannelStreamMode: {}, ChannelType: {} }));
 jest.mock('./windowEnvironment', () => ({}));
 jest.mock('./windowSize', () => ({}));
-jest.mock('./launchMediaWorkers', () => ({}));
 jest.mock('../e2ee/e2ee', () => ({}));
 jest.mock('../helper/mediaDimensions', () => ({}));
 jest.mock('../hooks/useBackgroundMode', () => ({}));

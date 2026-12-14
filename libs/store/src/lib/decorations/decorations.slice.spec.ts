@@ -21,6 +21,7 @@ import {
 	reconcileRehydratedDecorations,
 	selectUserDecorationFrame,
 	selectUserDecorationPro,
+	selectUserDecorationShowProBadge,
 	updateUserDecoration
 } from './decorations.slice';
 
@@ -376,6 +377,7 @@ describe('decorations.slice', () => {
 			decorations: {
 				frames: { 'u-existing-free': 5, 'u-pro-absent': 9 },
 				pro: {},
+				showProBadge: {},
 				fetchedAt: {},
 				stale: { 'u-existing-free': true, 'u-pro-absent': true },
 				generation: 0
@@ -753,6 +755,7 @@ describe('decorations.slice', () => {
 			decorations: {
 				frames: { 'u-existing': 3 },
 				pro: { 'u-existing': true },
+				showProBadge: { 'u-existing': false },
 				fetchedAt: {},
 				stale: {},
 				generation: 0
@@ -826,13 +829,15 @@ describe('decorations.slice', () => {
 		const now = 100 * DECORATIONS_PERSIST_TTL_MS;
 		const picked = pickPersistableDecorations(
 			{
-				frames: { fresh: 3, old: 1, future: 2, noPro: 5 },
-				pro: { fresh: true, old: false, future: false },
+				frames: { fresh: 3, old: 1, future: 2, noPro: 5, noBadge: 6 },
+				pro: { fresh: true, old: false, future: false, noBadge: true },
+				showProBadge: { fresh: false, old: true, future: true },
 				fetchedAt: {
 					fresh: now - DECORATIONS_PERSIST_TTL_MS + 1,
 					old: now - DECORATIONS_PERSIST_TTL_MS,
 					future: now + 1,
 					noPro: now,
+					noBadge: now,
 					orphan: now
 				}
 			},
@@ -841,22 +846,26 @@ describe('decorations.slice', () => {
 		expect(picked).toEqual({
 			frames: { fresh: 3 },
 			pro: { fresh: true },
+			showProBadge: { fresh: false },
 			fetchedAt: { fresh: now - DECORATIONS_PERSIST_TTL_MS + 1 }
 		});
 
 		const frames: Record<string, number> = {};
 		const pro: Record<string, boolean> = {};
+		const showProBadge: Record<string, boolean> = {};
 		const fetchedAt: Record<string, number> = {};
 		for (let i = 0; i < DECORATIONS_PERSIST_MAX_ENTRIES + 2; i += 1) {
 			frames[`u-${i}`] = 1;
 			pro[`u-${i}`] = false;
+			showProBadge[`u-${i}`] = true;
 			fetchedAt[`u-${i}`] = now - DECORATIONS_PERSIST_MAX_ENTRIES - 2 + i;
 		}
-		const capped = pickPersistableDecorations({ frames, pro, fetchedAt }, now);
+		const capped = pickPersistableDecorations({ frames, pro, showProBadge, fetchedAt }, now);
 		expect(Object.keys(capped.frames)).toHaveLength(DECORATIONS_PERSIST_MAX_ENTRIES);
 		expect(capped.frames['u-0']).toBeUndefined();
 		expect(capped.frames['u-1']).toBeUndefined();
 		expect(capped.frames[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(1);
+		expect(capped.showProBadge[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(true);
 	});
 
 	it('writes only persistable entries and rehydrates them under what is already in memory', () => {
@@ -866,23 +875,27 @@ describe('decorations.slice', () => {
 			...initialDecorationsState,
 			frames: { kept: 2, expired: 4 },
 			pro: { kept: true, expired: false },
+			showProBadge: { kept: false, expired: true },
 			fetchedAt: { kept: now - 1, expired: now - DECORATIONS_PERSIST_TTL_MS },
 			stale: { kept: true as const }
 		};
 		expect(decorationsPersistTransform.in(state.frames, 'frames', state)).toEqual({ kept: 2 });
 		expect(decorationsPersistTransform.in(state.pro, 'pro', state)).toEqual({ kept: true });
+		expect(decorationsPersistTransform.in(state.showProBadge, 'showProBadge', state)).toEqual({ kept: false });
 		expect(decorationsPersistTransform.in(state.fetchedAt, 'fetchedAt', state)).toEqual({ kept: now - 1 });
 
 		const reduced = {
 			...initialDecorationsState,
 			frames: { live: 9, savedOnly: 6, noPro: 4 },
 			pro: { live: false },
+			showProBadge: { live: true },
 			fetchedAt: { live: now, savedOnly: now, noPro: now }
 		};
 		const rehydrated = reconcileRehydratedDecorations(
 			{
 				frames: { kept: 2, live: 1, expired: 4, savedOnly: 1 },
 				pro: { kept: true, live: true, expired: false, savedOnly: true },
+				showProBadge: { kept: false, live: false, expired: true, savedOnly: false },
 				fetchedAt: { kept: now - 1, live: now - 5, expired: now - DECORATIONS_PERSIST_TTL_MS, savedOnly: now - DECORATIONS_PERSIST_TTL_MS }
 			},
 			initialDecorationsState,
@@ -890,6 +903,7 @@ describe('decorations.slice', () => {
 		);
 		expect(rehydrated.frames).toEqual({ kept: 2, live: 9, savedOnly: 6, noPro: 4 });
 		expect(rehydrated.pro).toEqual({ kept: true, live: false });
+		expect(rehydrated.showProBadge).toEqual({ kept: false, live: true });
 		expect(rehydrated.fetchedAt).toEqual({ kept: now - 1, live: now, savedOnly: now, noPro: now });
 		expect(rehydrated.stale).toEqual({});
 
@@ -897,5 +911,50 @@ describe('decorations.slice', () => {
 		rehydratedStore.dispatch(fetchUserDecorations(['kept', 'live']));
 		expect(mockListUserDecorations).not.toHaveBeenCalled();
 		nowSpy.mockRestore();
+	});
+
+	it('stores show_pro_badge from user fetch, clan fetch, realtime events, updateUserDecoration, and clears on logout/reset', async () => {
+		const store = createStore();
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [
+				{ user_id: 'u-hidden', frame: 5, pro_plan: true, show_pro_badge: false },
+				{ user_id: 'u-shown', frame: 2, pro_plan: true, show_pro_badge: true },
+				{ user_id: 'u-legacy', frame: 3, pro_plan: true }
+			]
+		});
+		await store.dispatch(fetchUserDecorations(['u-hidden', 'u-shown', 'u-legacy', 'u-absent']));
+
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-hidden')).toBe(false);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-shown')).toBe(true);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-legacy')).toBe(false);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-absent')).toBe(false);
+
+		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-shown', frame: 2, pro_plan: true, show_pro_badge: false }));
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-shown')).toBe(false);
+
+		const beforeLegacyEvent = store.getState()[DECORATIONS_FEATURE_KEY];
+		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-shown', frame: 2, pro_plan: true }));
+		expect(store.getState()[DECORATIONS_FEATURE_KEY]).toBe(beforeLegacyEvent);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-shown')).toBe(false);
+
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 7, pro_plan: true, show_pro_badge: true });
+		const okAction = await store.dispatch(updateUserDecoration({ frame: 7, showProBadge: true }));
+		expect(updateUserDecoration.fulfilled.match(okAction)).toBe(true);
+		expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ token: 't' }, 7, true);
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(7);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(true);
+
+		store.dispatch({ type: 'auth/setLogout' });
+		expect(store.getState()[DECORATIONS_FEATURE_KEY].showProBadge).toEqual({});
+	});
+
+	it('rejects as unsupported (404) when server omits requested show_pro_badge while still applying saved frame', async () => {
+		const store = createStore();
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 9, pro_plan: true });
+		const action = await store.dispatch(updateUserDecoration({ frame: 9, showProBadge: true }));
+		expect(updateUserDecoration.rejected.match(action)).toBe(true);
+		expect(classifyDecorationSaveError(action.payload)).toBe('unsupported');
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(9);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(false);
 	});
 });

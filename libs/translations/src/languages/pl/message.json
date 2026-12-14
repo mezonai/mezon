@@ -45,6 +45,7 @@
 	"pasteImage": "Wklej obraz",
 	"pasteOption": "Wklej",
 	"pasteAsPlainTextOption": "Wklej jako zwykły tekst",
+	"pasteUseShortcut": "Przeglądarka zablokowała wklejanie z tego menu. Naciśnij ⌘V (Ctrl+V), aby wkleić.",
 	"toast": {
 		"copyText": "Skopiowano tekst wiadomości",
 		"attachmentIsLoading": "Załącznik jest ładowany, proszę czekać chwilę",
@@ -166,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Twoja lokalizacja",
 		"sender": "Nadawca",
-		"locationOf": "Lokalizacja {{name}}"
+		"locationOf": "Lokalizacja {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Udostępnione przez {{username}}",
 	"deleteMessageModal": {

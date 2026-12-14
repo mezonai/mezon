@@ -72,6 +72,9 @@ jest.mock(
 		},
 		checkInviteLinkValid: () => false,
 		convertMarkdown: (markdown: string) => markdown,
+		extractYouTubeVideoId: jest.requireActual<{ extractYouTubeVideoId: (url: string) => string }>(
+			'../../../../../utils/src/lib/utils/embed-social'
+		).extractYouTubeVideoId,
 		getFacebookEmbedSize: () => ({ width: 320, height: 180 }),
 		getFacebookEmbedUrl: (url: string) => url,
 		getTikTokEmbedSize: () => ({ width: 320, height: 180 }),
@@ -331,5 +334,66 @@ describe('MarkdownContent LinkContent channel-app URL matching', () => {
 
 		expect(mockGenerateAppUserHash).not.toHaveBeenCalled();
 		expect(mockWindowOpen).not.toHaveBeenCalled();
+	});
+});
+
+describe('MarkdownContent YouTube embed videoId guard', () => {
+	it('extracts only the 11-char videoId when a YouTube URL carries CSS url() injection payload', () => {
+		const craftedUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ"),url("https://evil.example/t.png';
+		const renderer = create(
+			<MarkdownContent
+				content={craftedUrl}
+				isLink={true}
+				typeOfBacktick={EBacktickType.LINKYOUTUBE}
+				isJumMessageEnabled={false}
+				isTokenClickAble={true}
+			/>
+		);
+		const embeds = renderer.root.findAllByType('lite-youtube');
+		expect(embeds).toHaveLength(1);
+		expect(embeds[0].props.videoid).toBe('dQw4w9WgXcQ');
+		renderer.unmount();
+	});
+
+	it('renders lite-youtube with the expected videoId for normal YouTube URLs', () => {
+		const renderer = create(
+			<MarkdownContent
+				content="https://youtu.be/dQw4w9WgXcQ"
+				isLink={true}
+				typeOfBacktick={EBacktickType.LINKYOUTUBE}
+				isJumMessageEnabled={false}
+				isTokenClickAble={true}
+			/>
+		);
+		const embeds = renderer.root.findAllByType('lite-youtube');
+		expect(embeds).toHaveLength(1);
+		expect(embeds[0].props.videoid).toBe('dQw4w9WgXcQ');
+		renderer.unmount();
+	});
+
+	it('renders no lite-youtube embed when the YouTube videoId is shorter than 11 characters', () => {
+		const shortIdRenderer = create(
+			<MarkdownContent
+				content="https://www.youtube.com/watch?v=short"
+				isLink={true}
+				typeOfBacktick={EBacktickType.LINKYOUTUBE}
+				isJumMessageEnabled={false}
+				isTokenClickAble={true}
+			/>
+		);
+		expect(shortIdRenderer.root.findAllByType('lite-youtube')).toHaveLength(0);
+		shortIdRenderer.unmount();
+
+		const shortInjectedRenderer = create(
+			<MarkdownContent
+				content='https://www.youtube.com/watch?v=abc"),url("https://evil.example/t.png'
+				isLink={true}
+				typeOfBacktick={EBacktickType.LINKYOUTUBE}
+				isJumMessageEnabled={false}
+				isTokenClickAble={true}
+			/>
+		);
+		expect(shortInjectedRenderer.root.findAllByType('lite-youtube')).toHaveLength(0);
+		shortInjectedRenderer.unmount();
 	});
 });

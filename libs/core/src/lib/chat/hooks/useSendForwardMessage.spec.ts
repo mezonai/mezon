@@ -85,6 +85,18 @@ describe('linkForwardAttachment', () => {
 		expect(result.attachment.thumbnail).toBe(video.thumbnail);
 	});
 
+	it('does not copy a file that has no channel folder onto itself', async () => {
+		const legacy = {
+			url: 'https://cdn.mezon.ai/legacy/2121_clip.mp4',
+			thumbnail: 'https://cdn.mezon.ai/legacy/2121_clip_thumb.jpg',
+			filetype: 'video/mp4'
+		};
+		const link = jest.fn();
+		const result = await linkForwardAttachment(legacy, DEST_CHANNEL, link, jest.fn());
+		expect(link).not.toHaveBeenCalled();
+		expect(result).toEqual({ attachment: legacy });
+	});
+
 	it('leaves an attachment without a url untouched', async () => {
 		const link = jest.fn();
 		const attachment = { filename: 'note.txt' };
