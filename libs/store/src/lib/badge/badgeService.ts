@@ -1,11 +1,11 @@
 import { ID_MENTION_HERE, TypeMessage, isDMStreamMode, isRealClanId } from '@mezon/utils';
 import type { ApiMessageMention, ChannelMessage } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
-import { Subject, merge, type Subscription } from 'rxjs';
-import { bufferTime, debounceTime, distinctUntilChanged, filter, groupBy, map, mergeMap } from 'rxjs/operators';
+import { Subject, asyncScheduler, merge, type Subscription } from 'rxjs';
+import { buffer, debounceTime, filter, groupBy, last, map, mergeMap, throttleTime } from 'rxjs/operators';
 import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { channelMetaActions } from '../channels/channelmeta.slice';
-import { selectMemberClanByUserId } from '../clanMembers/clan.members';
+import { selectMemberByIdAndClanId } from '../clanMembers/clan.members';
 import { clansActions, serverClanBadgeDelta } from '../clans/clans.slice';
 import { directMetaActions } from '../direct/direct.slice';
 import { selectLatestMessageId } from '../messages/messages.slice';
@@ -319,19 +319,14 @@ class BadgeService extends EventEmitter {
 	private setupPipelines() {
 		const channelResets$ = this.events$.pipe(
 			filter((e): e is ChannelResetEvent => e.type === 'CHANNEL_RESET'),
-			groupBy((e) => e.channelId),
-			mergeMap((group$) => group$.pipe(distinctUntilChanged((prev, curr) => this.isDuplicateReset(prev, curr))))
+			filter((e) => !this.isDuplicateReset(e))
 		);
 
-		const topicResets$ = this.events$.pipe(
-			filter((e): e is TopicResetEvent => e.type === 'TOPIC_RESET'),
-			groupBy((e) => e.channelId),
-			mergeMap((group$) => group$.pipe(distinctUntilChanged((prev, curr) => this.isDuplicateTopicReset(prev, curr))))
-		);
+		const topicResets$ = this.events$.pipe(filter((e): e is TopicResetEvent => e.type === 'TOPIC_RESET'));
 
-		const channelIncrements$ = this.events$.pipe(
-			filter((e): e is ChannelIncrementEvent => e.type === 'CHANNEL_INCREMENT'),
-			bufferTime(BATCH_INTERVAL),
+		const channelIncrementEvents$ = this.events$.pipe(filter((e): e is ChannelIncrementEvent => e.type === 'CHANNEL_INCREMENT'));
+		const channelIncrements$ = channelIncrementEvents$.pipe(
+			buffer(channelIncrementEvents$.pipe(throttleTime(BATCH_INTERVAL, asyncScheduler, { leading: false, trailing: true }))),
 			filter((batch) => batch.length > 0),
 			map((batch) => this.aggregateIncrements(batch))
 		);
@@ -342,22 +337,16 @@ class BadgeService extends EventEmitter {
 
 		const dmIncrements$ = this.events$.pipe(filter((e): e is DmIncrementEvent => e.type === 'DM_INCREMENT'));
 
-		const clanSyncs$ = this.events$.pipe(
-			filter((e): e is ClanSyncEvent => e.type === 'CLAN_SYNC'),
-			groupBy((e) => e.clanId),
-			mergeMap((group$) =>
-				group$.pipe(
-					bufferTime(500),
-					filter((batch) => batch.length > 0),
-					map((batch) => batch[batch.length - 1])
-				)
-			)
+		const clanSyncEvents$ = this.events$.pipe(filter((e): e is ClanSyncEvent => e.type === 'CLAN_SYNC'));
+		const clanSyncs$ = clanSyncEvents$.pipe(
+			buffer(clanSyncEvents$.pipe(throttleTime(500, asyncScheduler, { leading: false, trailing: true }))),
+			mergeMap((batch) => new Set(batch.map((e) => e.clanId)))
 		);
 
 		const clanServerSyncs$ = this.events$.pipe(
 			filter((e): e is ClanServerSyncEvent => e.type === 'CLAN_SERVER_SYNC'),
-			groupBy((e) => e.clanId),
-			mergeMap((group$) => group$.pipe(debounceTime(1000)))
+			groupBy((e) => e.clanId, { duration: (group$) => group$.pipe(debounceTime(1000)) }),
+			mergeMap((group$) => group$.pipe(last()))
 		);
 
 		const markAsReadEvents$ = this.events$.pipe(
@@ -374,7 +363,7 @@ class BadgeService extends EventEmitter {
 			channelDecrements$.pipe(map((e) => () => this.executeChannelDecrement(e))),
 			dmResets$.pipe(map((e) => () => this.executeDmReset(e))),
 			dmIncrements$.pipe(map((e) => () => this.executeDmIncrement(e))),
-			clanSyncs$.pipe(map((e) => () => this.executeClanSync(e.clanId))),
+			clanSyncs$.pipe(map((clanId) => () => this.executeClanSync(clanId))),
 			clanServerSyncs$.pipe(map((e) => () => this.executeClanServerSync(e.clanId))),
 			markAsReadEvents$.pipe(map((e) => () => this.executeMarkAsRead(e)))
 		).subscribe((execute) => {
@@ -616,31 +605,17 @@ class BadgeService extends EventEmitter {
 		return Math.max(0, total - this.getAllTopicNotiClan(clanId));
 	}
 
-	private isDuplicateReset(prev: ChannelResetEvent, curr: ChannelResetEvent): boolean {
+	private isDuplicateReset(event: ChannelResetEvent): boolean {
 		const state = this.getState?.();
 		if (!state) return false;
 
-		const currentBadge = this.getChannelBadgeCount(state, curr.clanId, curr.channelId);
+		const currentBadge = this.getChannelBadgeCount(state, event.clanId, event.channelId);
 
 		if (currentBadge > 0) return false;
 
-		const key = curr.channelId + (curr.messageId || '');
+		const key = event.channelId + (event.messageId || '');
 		const lastProcessed = this.processedResets.get(key);
 
-		if (!lastProcessed) return false;
-
-		return Date.now() - lastProcessed < DEDUP_WINDOW;
-	}
-
-	private isDuplicateTopicReset(prev: TopicResetEvent, curr: TopicResetEvent): boolean {
-		const state = this.getState?.();
-		if (!state) return false;
-
-		const currentBadge = this.getChannelBadgeCount(state, curr.clanId, curr.channelId);
-		if (currentBadge > 0) return false;
-
-		const key = `topic_${curr.channelId}${curr.messageId || ''}`;
-		const lastProcessed = this.processedResets.get(key);
 		if (!lastProcessed) return false;
 
 		return Date.now() - lastProcessed < DEDUP_WINDOW;
@@ -736,7 +711,7 @@ class BadgeService extends EventEmitter {
 	}
 
 	private isMessageMentionOrReply(state: RootState, msg: ChannelMessage, currentUserId: string): boolean {
-		const currentClanUser = selectMemberClanByUserId(state, currentUserId);
+		const currentClanUser = selectMemberByIdAndClanId(state, msg.clan_id ?? '', currentUserId);
 
 		let mentions: ApiMessageMention[] | undefined;
 		if (Array.isArray(msg?.mentions)) {

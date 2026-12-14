@@ -140,7 +140,7 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 				))}
 				{isClanOwner && (
 					<button
-						className={`mt-[5px] text-red-500 w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a]`}
+						className={`mt-[5px] text-danger-readable w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a]`}
 						onClick={setIsShowDeletePopup}
 						data-e2e={generateE2eId('clan_page.settings.sidebar.delete')}
 					>

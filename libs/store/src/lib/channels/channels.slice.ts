@@ -2012,20 +2012,17 @@ export const selectAppChannelsList = createSelector([getChannelsState, (state: R
 	Object.values(state.byClans[clanId]?.appChannelsList || {})
 );
 
+const getScrollStateKey = (_: unknown, channelId: string, viewMode?: 'default' | 'timeline') =>
+	viewMode === 'timeline' ? `${channelId}_timeline` : channelId;
+
 export const selectScrollPositionByChannelId = createSelector(
-	[getChannelsState, (state, channelId: string, viewMode?: 'default' | 'timeline') => ({ channelId, viewMode })],
-	(state, { channelId, viewMode = 'default' }) => {
-		const key = viewMode === 'timeline' ? `${channelId}_timeline` : channelId;
-		return state.scrollPosition?.[key] ?? null;
-	}
+	[getChannelsState, getScrollStateKey],
+	(state, key) => state.scrollPosition?.[key] ?? null
 );
 
 export const selectShowScrollDownButton = createSelector(
-	[getChannelsState, (state, channelId: string, viewMode?: 'default' | 'timeline') => ({ channelId, viewMode })],
-	(state, { channelId, viewMode = 'default' }) => {
-		const key = viewMode === 'timeline' ? `${channelId}_timeline` : channelId;
-		return state.showScrollDownButton?.[key] ?? false;
-	}
+	[getChannelsState, getScrollStateKey],
+	(state, key) => state.showScrollDownButton?.[key] ?? false
 );
 
 export const selectAllChannelsInAllClans = createSelector([getChannelsState, (_, clanId?: string) => clanId as string], (channelsState, clanId) => {

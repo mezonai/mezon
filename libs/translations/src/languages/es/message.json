@@ -45,6 +45,7 @@
 	"pasteImage": "Pegar imagen",
 	"pasteOption": "Pegar",
 	"pasteAsPlainTextOption": "Pegar como texto sin formato",
+	"pasteUseShortcut": "Tu navegador bloqueó el pegado desde este menú. Pulsa ⌘V (Ctrl+V) para pegar.",
 	"toast": {
 		"copyText": "Texto del mensaje copiado",
 		"attachmentIsLoading": "Adjunto cargando, espera un momento",
@@ -170,7 +171,8 @@
 	"mapView": {
 		"yourLocation": "Tu ubicación",
 		"sender": "Remitente",
-		"locationOf": "Ubicación de {{name}}"
+		"locationOf": "Ubicación de {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Compartido por {{username}}",
 	"deleteMessageModal": {

@@ -17,23 +17,29 @@ const { create } = jest.requireActual<{
 
 type MockState = {
 	proUsers: Record<string, boolean>;
+	showProBadge: Record<string, boolean | undefined>;
 	frames: Record<string, number | undefined>;
 	theme: string;
 };
 
 let mockState: MockState = {
 	proUsers: {},
+	showProBadge: {},
 	frames: {},
 	theme: 'dark'
 };
 
 const mockSelectIsProUser = jest.fn((state: MockState, userId?: string) => Boolean(userId && state.proUsers[userId]));
+const mockSelectShowsProBadge = jest.fn((state: MockState, userId?: string) =>
+	Boolean(userId && state.proUsers[userId] && state.showProBadge[userId] === true)
+);
 const mockSelectUserDecorationFrame = jest.fn((state: MockState, userId?: string) => (userId ? state.frames[userId] : undefined));
 
 jest.mock(
 	'@mezon/store',
 	() => ({
 		selectIsProUser: (state: MockState, userId?: string) => mockSelectIsProUser(state, userId),
+		selectShowsProBadge: (state: MockState, userId?: string) => mockSelectShowsProBadge(state, userId),
 		selectTheme: (state: MockState) => state.theme,
 		selectUserDecorationFrame: (state: MockState, userId?: string) => mockSelectUserDecorationFrame(state, userId),
 		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState)
@@ -70,9 +76,11 @@ jest.mock('rc-tooltip', () => ({
 describe('ProNameBadge', () => {
 	beforeEach(() => {
 		mockSelectIsProUser.mockClear();
+		mockSelectShowsProBadge.mockClear();
 		mockSelectUserDecorationFrame.mockClear();
 		mockState = {
 			proUsers: { 'pro-user': true },
+			showProBadge: {},
 			frames: {},
 			theme: 'dark'
 		};
@@ -90,7 +98,12 @@ describe('ProNameBadge', () => {
 		renderer.unmount();
 	});
 
-	it('renders compact PRO pill for Pro users by default', () => {
+	it('hides PRO pill by default for Pro users until showProBadge is explicitly enabled', () => {
+		const hiddenRenderer = create(<ProNameBadge userId="pro-user" />);
+		expect(hiddenRenderer.toJSON()).toBeNull();
+		hiddenRenderer.unmount();
+
+		mockState.showProBadge['pro-user'] = true;
 		const renderer = create(<ProNameBadge userId="pro-user" />);
 		const spans = renderer.root.findAllByType('span');
 		const pill = spans.find((span) => span.props['aria-label'] === 'badges.mezonPro');
@@ -102,14 +115,23 @@ describe('ProNameBadge', () => {
 
 	it('does not subscribe to selectUserDecorationFrame', () => {
 		mockState.frames['pro-user'] = 3;
+		mockState.showProBadge['pro-user'] = true;
 		const renderer = create(<ProNameBadge userId="pro-user" />);
 		expect(mockSelectUserDecorationFrame).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
 
-	it('uses explicit isPro prop without querying selectIsProUser', () => {
+	it('hides PRO pill when Pro user has showProBadge set to false', () => {
+		mockState.showProBadge['pro-user'] = false;
+		const renderer = create(<ProNameBadge userId="pro-user" />);
+		expect(renderer.toJSON()).toBeNull();
+		renderer.unmount();
+	});
+
+	it('uses explicit isPro prop without querying selectIsProUser or selectShowsProBadge', () => {
 		const proRenderer = create(<ProNameBadge userId="free-user" isPro />);
 		expect(mockSelectIsProUser).not.toHaveBeenCalled();
+		expect(mockSelectShowsProBadge).not.toHaveBeenCalled();
 		expect(mockSelectUserDecorationFrame).not.toHaveBeenCalled();
 		expect(proRenderer.root.findAllByType('span').find((span) => span.props['aria-label'] === 'badges.mezonPro')).toBeDefined();
 		proRenderer.unmount();
@@ -117,6 +139,7 @@ describe('ProNameBadge', () => {
 		const freeRenderer = create(<ProNameBadge userId="pro-user" isPro={false} />);
 		expect(freeRenderer.toJSON()).toBeNull();
 		expect(mockSelectIsProUser).not.toHaveBeenCalled();
+		expect(mockSelectShowsProBadge).not.toHaveBeenCalled();
 		freeRenderer.unmount();
 
 		const anonRenderer = create(<ProNameBadge userId="pro-user" isPro anonymous />);

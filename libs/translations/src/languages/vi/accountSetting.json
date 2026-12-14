@@ -136,7 +136,8 @@
 			"nextButton": "Tiếp theo",
 			"failed": "Cập nhật email thất bại",
 			"invalidEmail": "Email không hợp lệ",
-			"emailAlreadyLinked": "Email này bạn đang sử dụng"
+			"emailAlreadyLinked": "Email này bạn đang sử dụng",
+			"alreadyLinkedToAnother": "Email này đã liên kết với tài khoản khác"
 		},
 		"verifyEmail": {
 			"description": "Nhập mã 6 chữ số mà chúng tôi đã gửi đến",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "Đã sao chép ảnh QR",
 		"profileLinkCopied": "Đã sao chép liên kết profile",
 		"qrDownloaded": "Đã tải ảnh QR về máy"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Thêm email",
+			"message": "Bấm để thêm email cho tài khoản nhé"
+		},
+		"phone": {
+			"title": "Thêm số điện thoại",
+			"message": "Bấm để thêm số điện thoại cho tài khoản nhé"
+		}
+	},
+	"captcha": {
+		"rateLimited": "Bạn đã thử xác minh quá nhiều lần. Vui lòng thử lại sau.",
+		"failed": "Xác minh không thành công. Vui lòng thử lại."
 	}
 }

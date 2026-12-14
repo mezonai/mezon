@@ -45,6 +45,7 @@
 	"pasteImage": "Уставіць выяву",
 	"pasteOption": "Уставіць",
 	"pasteAsPlainTextOption": "Уставіць як звычайны тэкст",
+	"pasteUseShortcut": "Браўзер заблакаваў устаўку з гэтага меню. Націсніце ⌘V (Ctrl+V), каб уставіць.",
 	"toast": {
 		"copyText": "Тэкст паведамлення скапіяваны",
 		"attachmentIsLoading": "Укладанне загружаецца, калі ласка, пачакайце",
@@ -166,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Ваша месцазнаходжанне",
 		"sender": "Адпраўнік",
-		"locationOf": "Месцазнаходжанне {{name}}"
+		"locationOf": "Месцазнаходжанне {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Апублікавана {{username}}",
 	"deleteMessageModal": {

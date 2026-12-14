@@ -1,5 +1,5 @@
 import { selectAllRolesClan } from '@mezon/store';
-import { DEFAULT_ROLE_COLOR } from '@mezon/utils';
+import { DEFAULT_ROLE_DISPLAY_COLOR, getRoleDisplayColor } from '@mezon/utils';
 import React, { createContext, useContext, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
@@ -27,7 +27,7 @@ export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 		rolesClan.forEach((role) => {
 			if (!role?.id) return;
 			const roleLevel = role.max_level_permission ?? 0;
-			const roleColor = role.color || DEFAULT_ROLE_COLOR;
+			const roleColor = getRoleDisplayColor(role.color);
 			const roleIcon = role?.role_icon || '';
 
 			role?.role_user_list?.role_users?.forEach((user) => {
@@ -54,7 +54,7 @@ export const ColorRoleProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
 	const contextValue = useMemo(
 		() => ({
-			getUserHighestRoleColor: (userId: string) => userColorMap.get(userId)?.color || DEFAULT_ROLE_COLOR,
+			getUserHighestRoleColor: (userId: string) => userColorMap.get(userId)?.color || DEFAULT_ROLE_DISPLAY_COLOR,
 			getUserHighestRoleIcon: (userId: string) => userColorMap.get(userId)?.icon || ''
 		}),
 		[userColorMap]

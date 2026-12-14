@@ -154,6 +154,7 @@ export const referencesSlice = createSlice({
 			}
 
 			if (files && files.length === 0) {
+				state.attachmentAfterUpload[channelId]?.files.forEach((file) => revokePreSendAttachmentUrls(file));
 				delete state.attachmentAfterUpload[channelId];
 			}
 		},
@@ -280,6 +281,11 @@ export const referencesSlice = createSlice({
 			state.ogpData = action.payload;
 		},
 		clearAttachmentDraft(state, action: PayloadAction<string>) {
+			state.attachmentAfterUpload[action.payload]?.files.forEach((file) => revokePreSendAttachmentUrls(file));
+			delete state.attachmentAfterUpload[action.payload];
+		},
+		clearAttachmentDraftAfterSend(state, action: PayloadAction<string>) {
+			// The send now owns these URLs, including uploads still reading them and retryable messages.
 			delete state.attachmentAfterUpload[action.payload];
 		},
 		clearOgpData(state) {
