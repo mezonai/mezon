@@ -1,4 +1,4 @@
-import { handleUploadPublicFile, isValidUrl, useMezon } from '@mezon/transport';
+import { handleUploadPublicFile, isSameSessionAccount, isValidUrl, useMezon } from '@mezon/transport';
 import { MAX_FILE_SIZE_10MB } from '@mezon/utils';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,10 +57,6 @@ export function useProfileCoverDraft(savedBanner: string) {
 			if (generation.current !== requestGeneration) return;
 			if (!readable) throw new Error('Image could not be decoded');
 			setDraft({ file, previewUrl });
-			if (process.env.NODE_ENV !== 'production') {
-				// eslint-disable-next-line no-console -- Requested diagnostics for the cover save flow.
-				console.info('[Profile cover] Local preview ready; waiting for Save Changes', { type: file.type, size: file.size });
-			}
 			accepted = true;
 		} catch {
 			if (generation.current === requestGeneration) toast.error(t('coverPhoto.invalidImage'));
@@ -79,28 +75,19 @@ export function useProfileCoverDraft(savedBanner: string) {
 		const client = clientRef.current;
 		const session = sessionRef.current;
 		const requestGeneration = generation.current;
+		const sameAccount = () => sessionRef.current === session || (session && isSameSessionAccount(sessionRef.current, session));
 		try {
-			if (!client || !session) {
-				if (process.env.NODE_ENV !== 'production')
-					console.error('[Profile cover] Client or session is not initialized', { clientReady: !!client, sessionReady: !!session });
-				throw new Error('Client or session is not initialized');
-			}
+			if (!client || !session) throw new Error('Client or session is not initialized');
 			const attachment = await handleUploadPublicFile(client, session, draft.file.name, draft.file, { preserveContentType: true });
-			if (generation.current !== requestGeneration) return null;
+			if (!sameAccount()) return null;
 			if (!attachment?.url || !isValidUrl(attachment.url) || attachment.url.length > 255) {
-				if (process.env.NODE_ENV !== 'production') {
-					console.error('[Profile cover] Invalid public image URL', {
-						url: attachment?.url?.split('?')[0],
-						length: attachment?.url?.length
-					});
-				}
 				throw new Error('Invalid cover URL');
 			}
-			// Reuse the uploaded image if UpdateAccount fails and the user retries Save.
-			setDraft({ ...draft, uploadedUrl: attachment.url });
+			// Closing Settings discards the preview, but the submitted save should still finish.
+			if (generation.current === requestGeneration) setDraft({ ...draft, uploadedUrl: attachment.url });
 			return { banner: attachment.url };
 		} catch {
-			if (generation.current === requestGeneration) toast.error(t('coverPhoto.uploadFailed'));
+			if (sameAccount()) toast.error(t('coverPhoto.uploadFailed'));
 			return null;
 		}
 	};

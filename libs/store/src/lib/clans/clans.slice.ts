@@ -626,25 +626,7 @@ export const updateUser = createAsyncThunk<boolean, UpdateLinkUser, { rejectedMe
 				return true;
 			}
 
-			if (banner !== undefined && process.env.NODE_ENV !== 'production') {
-				// eslint-disable-next-line no-console -- Requested diagnostics before protobuf encoding.
-				console.info(
-					'[Profile cover] UpdateAccount request (before protobuf)',
-					JSON.stringify({
-						fields: Object.keys(body),
-						banner: body.banner?.split('?')[0],
-						bannerLength: body.banner?.length,
-						displayNameLength: body.display_name?.length,
-						about_me_length: body.about_me?.length,
-						dob_seconds: body.dob_seconds
-					})
-				);
-			}
 			const response = await mezon.client.updateAccount(mezon.session, body as ApiUpdateAccountRequest);
-			if (banner !== undefined && process.env.NODE_ENV !== 'production') {
-				// eslint-disable-next-line no-console -- Requested diagnostics for the cover save response.
-				console.info('[Profile cover] UpdateAccount response', JSON.stringify({ ok: !!response }));
-			}
 			if (!response) {
 				return thunkAPI.rejectWithValue([], errorMeta);
 			}
@@ -675,14 +657,7 @@ export const updateUser = createAsyncThunk<boolean, UpdateLinkUser, { rejectedMe
 			return response as true;
 		} catch (error) {
 			captureSentryError(error, 'clans/updateUser');
-			if (banner !== undefined && process.env.NODE_ENV !== 'production') {
-				const failure = error as { code?: number; status?: number };
-				console.error(
-					'[Profile cover] UpdateAccount failed',
-					JSON.stringify({ code: failure?.code, status: failure?.status, errorType: error instanceof Error ? error.name : typeof error })
-				);
-			}
-			return thunkAPI.rejectWithValue(error, errorMeta);
+			return thunkAPI.rejectWithValue(error ?? null, errorMeta);
 		}
 	}
 );

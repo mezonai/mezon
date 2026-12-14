@@ -443,7 +443,6 @@ export async function uploadFile(
 	}
 }
 
-/* eslint-disable no-console -- Development-only diagnostics for binary cover upload requests. */
 export async function uploadPublicFile(
 	client: Client,
 	session: ApiSession,
@@ -456,62 +455,29 @@ export async function uploadPublicFile(
 	height?: number,
 	options?: PublicUploadOptions
 ): Promise<ApiMessageAttachment> {
-	const debugCover = options?.preserveContentType && process.env.NODE_ENV !== 'production';
-	let stage = 'UploadOauthFile';
 	try {
-		const request = {
+		const data = await client.uploadOauthFile(session, {
 			filename,
 			filetype: type,
 			size,
 			width,
 			height
-		};
-		if (debugCover) console.info('[Profile cover upload] UploadOauthFile request (before protobuf)', JSON.stringify(request));
-		const data = await client.uploadOauthFile(session, request);
+		});
+		await putFileToPresignedUrl(data, buf, size, options?.preserveContentType ? type : undefined);
 		const profileBase = options?.preserveContentType ? coverProfileReadBase(data.url) : process.env.NX_PROFILE_IMG_URL;
-		const publicUrl = `${profileBase}/${data.filename}`;
-		stage = 'PUT';
-		if (debugCover) {
-			console.info(
-				'[Profile cover upload] UploadOauthFile response',
-				JSON.stringify({
-					filename: data.filename,
-					pageOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
-					uploadTarget: uploadUrlWithoutCredentials(data.url),
-					publicUrl: uploadUrlWithoutCredentials(publicUrl)
-				})
-			);
-		}
-		const status = await putFileToPresignedUrl(data, buf, size, options?.preserveContentType ? type : undefined);
-		if (debugCover) console.info('[Profile cover upload] PUT succeeded', JSON.stringify({ status }));
 		return {
 			filename: originalFilename,
-			url: publicUrl,
+			url: `${profileBase}/${data.filename}`,
 			filetype: type,
 			size,
 			width,
 			height
 		};
 	} catch (error) {
-		if (options?.preserveContentType) {
-			if (debugCover) {
-				const failure = error as { code?: unknown; status?: unknown } | undefined;
-				console.error(
-					'[Profile cover upload] Failed',
-					JSON.stringify({
-						stage,
-						errorType: error instanceof TypeError ? 'TypeError' : error instanceof Error ? 'Error' : typeof error,
-						code: typeof failure?.code === 'number' ? failure.code : undefined,
-						status: typeof failure?.status === 'number' ? failure.status : undefined
-					})
-				);
-			}
-			throw error;
-		}
+		if (options?.preserveContentType) throw error;
 		throw new Error(`${error}`);
 	}
 }
-/* eslint-enable no-console */
 
 function coverProfileReadBase(uploadUrl?: string) {
 	try {
@@ -522,25 +488,9 @@ function coverProfileReadBase(uploadUrl?: string) {
 				return 'https://cdn-dev-profile.nccsoft.vn';
 		}
 	} catch {
-		console.error('[Profile cover upload] Failed to get CDN URL');
+		// Fall back to the configured profile host for a relative upload URL.
 	}
 	return process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
-}
-
-function uploadUrlWithoutCredentials(value?: string) {
-	try {
-		const url = new URL(value || '');
-		return `${url.origin}${url.pathname}`;
-	} catch {
-		return '(missing or invalid URL)';
-	}
-}
-
-function coverUploadUrl(value: string) {
-	if (process.env.NODE_ENV !== 'development' || typeof window === 'undefined' || window.location.hostname !== '127.0.0.1') return value;
-	const url = new URL(value);
-	const target = url.hostname === 'cdn-api.mezon.ai' ? 'production' : url.hostname === 'cdn-api-dev.nccsoft.vn' ? 'development' : undefined;
-	return target ? `/profile-cover-upload/${target}${url.pathname}${url.search}` : value;
 }
 
 async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf: Blob, size: number, contentType?: string) {
@@ -548,13 +498,11 @@ async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf:
 		throw new Error('Failed to upload file. URL not available.');
 	}
 	const res = contentType
-		? await fetch(coverUploadUrl(data.url), { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf, credentials: 'omit' })
+		? await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf, credentials: 'omit' })
 		: await uploadImageToMinIO(data.url, buf, size);
 	if (res.status !== 200) {
-		const error = new Error('Failed to upload file to MinIO.');
-		throw contentType ? Object.assign(error, { status: res.status }) : error;
+		throw new Error('Failed to upload file to MinIO.');
 	}
-	return res.status;
 }
 
 export async function handleUrlInput(url: string): Promise<ApiMessageAttachment> {

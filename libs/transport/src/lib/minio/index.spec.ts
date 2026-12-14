@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession, Client } from 'mezon-js';
-import { handleUploadFile, uploadFileToPath, type CustomFile } from './index';
+import { handleUploadFile, handleUploadPublicFile, uploadFileToPath, type CustomFile } from './index';
 
 const MiB = 1024 * 1024;
 const session = {} as ApiSession;
@@ -32,6 +32,17 @@ beforeEach(() => {
 	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
+});
+
+describe('profile cover uploads', () => {
+	it('uploads directly to the signed URL with the image content type and returns the public profile URL', async () => {
+		const url = 'https://cdn-api.mezon.ai/profile/cover.gif?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'cover.gif' })) } as unknown as Client;
+		const file = makeFile(100, 'cover.gif', 'image/gif');
+		const result = await handleUploadPublicFile(client, session, file.name, file, { preserveContentType: true });
+		expect(fetchMock).toHaveBeenCalledWith(url, { method: 'PUT', headers: { 'Content-Type': 'image/gif' }, body: file, credentials: 'omit' });
+		expect(result.url).toBe('https://profile.mezon.ai/cover.gif');
+	});
 });
 
 describe('handleUploadFile', () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer } from '../account/account.slice';
+import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer, selectProfileBannerByUserId } from '../account/account.slice';
 import type * as DecorationsSliceModule from '../decorations/decorations.slice';
 import { DECORATIONS_FEATURE_KEY, decorationsReducer } from '../decorations/decorations.slice';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback } from '../helpers';
@@ -8,6 +8,7 @@ import {
 	buildPeerClanProfileUpdate,
 	fetchClanMembersWithStatus,
 	fetchUsersClan,
+	initClanMembersAction,
 	selectIsProUser,
 	selectProUserIdSet,
 	selectShowsProBadge,
@@ -76,6 +77,32 @@ const makeRootState = ({
 		clans: { currentClanId }
 	};
 };
+
+describe('profile banners on clan roster refresh', () => {
+	const member = (banner: string) => ({ id: PEER_PRO, user: { id: PEER_PRO, banner } });
+	const socketUpdate = accountActions.profileBannerUpdated({ userId: PEER_PRO, banner: 'socket.png' });
+	const bannerFor = (usersClan: ReturnType<typeof usersClanReducer>) =>
+		selectProfileBannerByUserId({ ...makeRootState({}), usersClan } as never, PEER_PRO, member('stale.png').user);
+
+	it.each(['new.png', ''])('uses the refetched banner "%s" and keeps updates for members outside the response', (banner) => {
+		let state = usersClanReducer(undefined, socketUpdate);
+		state = usersClanReducer(state, accountActions.profileBannerUpdated({ userId: PEER_FREE, banner: 'other.png' }));
+		expect(bannerFor(state)).toBe('socket.png');
+		const roster = { clanId: CLAN_1, users: [member(banner)] as never };
+		state = usersClanReducer(state, fetchUsersClan.fulfilled({ ...roster, fromCache: true }, 'cached', { clanId: CLAN_1 }));
+		expect(bannerFor(state)).toBe('socket.png');
+		state = usersClanReducer(state, fetchUsersClan.fulfilled({ ...roster, fromCache: false }, 'fresh', { clanId: CLAN_1 }));
+		expect(bannerFor(state)).toBe(banner);
+		expect(state.profileBanners).toEqual({ [PEER_FREE]: 'other.png' });
+	});
+
+	it('clears a socket override when opening a freshly loaded roster and accepts subsequent events', () => {
+		let state = usersClanReducer(undefined, socketUpdate);
+		state = usersClanReducer(state, initClanMembersAction({ clanId: CLAN_1, users: [member('')] as never, skipCacheStamp: true }));
+		expect(bannerFor(state)).toBe('');
+		expect(bannerFor(usersClanReducer(state, socketUpdate))).toBe('socket.png');
+	});
+});
 
 describe('selectIsProUser and pro_plan preservation', () => {
 	beforeEach(() => {

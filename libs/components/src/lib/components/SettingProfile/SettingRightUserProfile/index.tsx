@@ -1,5 +1,6 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { useAccount, useAuth } from '@mezon/core';
+import type { RootState } from '@mezon/store';
 import {
 	accountActions,
 	clansActions,
@@ -8,6 +9,7 @@ import {
 	directActions,
 	selectAccountProPlan,
 	selectCurrentClanId,
+	selectCurrentUserId,
 	selectLogoCustom,
 	selectTheme,
 	selectUserDecorationFrame,
@@ -39,7 +41,7 @@ import type { ChangeEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { Coords } from '../../ChannelLink';
@@ -194,6 +196,8 @@ const SettingRightUser = ({
 	const [editAboutUser, setEditAboutUser] = useState(aboutMe);
 	const { sessionRef, clientRef } = useMezon();
 	const { userProfile } = useAuth();
+	const currentUserId = userProfile?.user?.id || '';
+	const store = useStore<RootState>();
 	const cover = useProfileCoverDraft(userProfile?.banner ?? userProfile?.user?.banner ?? '');
 	const coverInputRef = useRef<HTMLInputElement>(null);
 	const [isSaving, setIsSaving] = useState(false);
@@ -217,7 +221,7 @@ const SettingRightUser = ({
 		setIsSaving(true);
 		try {
 			const coverChange = await cover.uploadForSave();
-			if (!coverChange) return;
+			if (!coverChange || selectCurrentUserId(store.getState()) !== currentUserId) return;
 			const result = await updateUser(
 				name,
 				urlImage,
@@ -229,7 +233,8 @@ const SettingRightUser = ({
 				coverChange.banner
 			);
 			if (result !== true) {
-				toast.error(t('updateProfileError'));
+				// The global error listener handles saves without a banner change.
+				if (coverChange.banner !== undefined) toast.error(t('updateProfileError'));
 				return;
 			}
 			handleSaveClose();
@@ -299,14 +304,13 @@ const SettingRightUser = ({
 	const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (!file) return;
+		e.target.value = '';
 		if (!fileTypeImage.includes(file.type)) {
 			setOpenModalType(true);
-			e.target.value = '';
 			return;
 		}
 		if (file.size > MAX_FILE_SIZE_10MB) {
 			sizeWarning.current = ELimitSize.MB_10;
-			e.target.value = '';
 			setOpenModal(true);
 			return;
 		}
@@ -316,11 +320,16 @@ const SettingRightUser = ({
 				return;
 			}
 			setIsLoading(true);
-
-			const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
-			setUrlImage(attachment?.url || '');
-			setFlags(true);
-			setIsLoading(false);
+			try {
+				const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
+				if (!attachment?.url) throw new Error('Missing avatar URL');
+				setUrlImage(attachment.url);
+				setFlags(true);
+			} catch {
+				toast.error(t('updateProfileError'));
+			} finally {
+				setIsLoading(false);
+			}
 		} else {
 			const newImageObject: ImageSourceObject = {
 				filename: file.name,
@@ -332,8 +341,6 @@ const SettingRightUser = ({
 			setImageObject(newImageObject);
 			openModalEditor();
 		}
-
-		e.target.value = '';
 	};
 
 	const handleClose = () => {
@@ -373,7 +380,6 @@ const SettingRightUser = ({
 	};
 	const appearanceTheme = useSelector(selectTheme);
 	const isPro = useSelector(selectAccountProPlan);
-	const currentUserId = userProfile?.user?.id || '';
 	const savedFrameRaw = useAppSelector((state) => selectUserDecorationFrame(state, currentUserId));
 	const savedShowProBadgeRaw = useAppSelector((state) => selectUserDecorationShowProBadge(state, currentUserId));
 	const savedFrame = savedFrameRaw ?? USER_FRAME_AUTO;
