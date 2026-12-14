@@ -221,7 +221,7 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 	useEscapeKeyClose(modalRef, onClose);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 ">
+		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-[60] ">
 			<div className="fixed inset-0 bg-black opacity-80"></div>
 			<div
 				className="relative z-10 p-6 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-[5px] w-[440px] text-[15px]"

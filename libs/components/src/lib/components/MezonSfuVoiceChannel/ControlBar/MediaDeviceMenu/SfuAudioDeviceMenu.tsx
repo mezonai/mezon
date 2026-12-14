@@ -117,7 +117,7 @@ export const SfuAudioDeviceMenu = ({
 			</button>
 
 			{isOpen && (
-				<div className="absolute bottom-7 right-0 w-[240px] rounded-xl bg-theme-contexify border border-theme-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] z-40 overflow-visible max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:w-auto">
+				<div className="mz-glass-elevated absolute bottom-7 right-0 w-[240px] rounded-xl bg-theme-contexify border border-theme-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] z-40 overflow-visible max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:w-auto">
 					{/* Input device item */}
 					<div className={`relative ${hasSetSinkId ? 'border-b border-color-primary' : ''}`}>
 						<div
@@ -140,7 +140,7 @@ export const SfuAudioDeviceMenu = ({
 
 						{expandedDevice === 'input' && (
 							<div
-								className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+								className={`mz-glass-elevated z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 							>
 								{inputDevices.length ? (
 									inputDevices.map((device) => {
@@ -212,7 +212,7 @@ export const SfuAudioDeviceMenu = ({
 
 							{expandedDevice === 'output' && (
 								<div
-									className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+									className={`mz-glass-elevated z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 								>
 									{outputDevices.length ? (
 										outputDevices.map((device) => {

@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { authActions, inviteActions, selectInviteById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,9 @@ export default function InvitePage() {
 	const { t } = useTranslation('common');
 	const { inviteId: inviteIdParam } = useParams();
 	const selectInvite = useSelector(selectInviteById(inviteIdParam || ''));
+	const inviteLoading = useSelector(selectInviteLoadingById(inviteIdParam || ''));
+	const isInvalidInvite =
+		inviteLoading === 'error' || (inviteLoading === 'loaded' && (!selectInvite?.clan_id || selectInvite.clan_id === '0'));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const dispatch = useAppDispatch();
@@ -104,69 +107,84 @@ export default function InvitePage() {
 
 	return (
 		<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
-			<div className="bg-theme-setting-primary border-theme-primary text-theme-primary rounded-md p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
-				<div className="flex items-center justify-center mb-3">
-					<div className="relative w-12 h-12 flex items-center justify-center">
-						{selectInvite?.clan_logo ? (
-							<img
-								className="w-full h-full rounded-md object-cover"
-								src={createImgproxyUrl(selectInvite.clan_logo, { width: 100, height: 100, resizeType: 'fill-down' })}
-								alt=""
-							/>
-						) : (
-							<div className="w-full h-full rounded-md bg-item-theme hover:[background:var(--bg-item-hover)] flex items-center justify-center text-theme-primary text-3xl font-medium select-none">
-								{(selectInvite?.clan_name || 'M').charAt(0).toUpperCase()}
-							</div>
-						)}
-					</div>
-				</div>
-
-				<div className="text-center mb-4 w-full">
-					<p className="text-sm mb-1">{t('invite.invitedToJoin')}</p>
-					<h1
-						className="truncate text-theme-primary-active text-3xl font-medium mb-3 max-w-full"
-						title={selectInvite?.clan_name || t('invite.defaultClanName')}
-					>
-						{selectInvite?.clan_name || t('invite.defaultClanName')}
-					</h1>
-
-					<div className="flex justify-center gap-5 text-sm">
-						<div className="flex items-center justify-around w-fit gap-2 p-2 ">
-							<div className="flex items-center">
-								<div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
-								<span className="">
-									{Number(selectInvite?.member_count || 1).toLocaleString()}{' '}
-									{t('invite.member', { count: selectInvite?.member_count || 1 })}
-								</span>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				{error && <div className="w-full text-center text-red-400 text-sm mb-2">{error}</div>}
-				{joinPending ? (
-					<div className="w-full flex flex-col items-center gap-3">
-						<div className="w-full rounded-md border border-indigo-500/40 bg-indigo-500/10 px-4 py-3 text-center">
-							<p className="text-sm font-semibold text-theme-primary-active">{t('invite.requestSentTitle')}</p>
-							<p className="text-xs text-theme-primary mt-1">{t('invite.requestSentDesc')}</p>
-						</div>
+			<div className="mz-glass-elevated bg-theme-setting-primary border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
+				{isInvalidInvite ? (
+					<div className="w-full text-center flex flex-col items-center gap-4">
+						<h1 className="text-theme-primary-active text-2xl font-semibold">{t('firstJoinPopup.invitationInvalid')}</h1>
 						<button
 							type="button"
 							onClick={() => navigate('/chat/direct/friends')}
-							className="w-full py-[10px] text-base font-medium rounded-md border border-theme-primary text-theme-primary-active hover:bg-item-theme transition-colors"
+							className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer"
 						>
 							{t('invite.backToMezon')}
 						</button>
 					</div>
 				) : (
-					<button
-						onClick={handleJoinChannel}
-						disabled={loading}
-						className={`text-white w-full py-[10px] text-base font-medium rounded-md ${loading ? 'bg-gray-500 cursor-not-allowed' : 'btn-primary btn-primary-hover '}`}
-						data-e2e={generateE2eId('acceptModal.button.acceptInvite')}
-					>
-						{loading ? t('invite.joining') : t('invite.acceptInvite')}
-					</button>
+					<>
+						<div className="flex items-center justify-center mb-3">
+							<div className="relative w-12 h-12 flex items-center justify-center">
+								{selectInvite?.clan_logo ? (
+									<img
+										className="w-full h-full rounded-md object-cover"
+										src={createImgproxyUrl(selectInvite.clan_logo, { width: 100, height: 100, resizeType: 'fill-down' })}
+										alt=""
+									/>
+								) : (
+									<div className="w-full h-full rounded-md bg-item-theme hover:[background:var(--bg-item-hover)] flex items-center justify-center text-theme-primary text-3xl font-medium select-none">
+										{(selectInvite?.clan_name || 'M').charAt(0).toUpperCase()}
+									</div>
+								)}
+							</div>
+						</div>
+
+						<div className="text-center mb-4 w-full">
+							<p className="text-sm mb-1">{t('invite.invitedToJoin')}</p>
+							<h1
+								className="truncate text-theme-primary-active text-3xl font-medium mb-3 max-w-full"
+								title={selectInvite?.clan_name || t('invite.defaultClanName')}
+							>
+								{selectInvite?.clan_name || t('invite.defaultClanName')}
+							</h1>
+
+							<div className="flex justify-center gap-5 text-sm">
+								<div className="flex items-center justify-around w-fit gap-2 p-2 ">
+									<div className="flex items-center">
+										<div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+										<span className="">
+											{Number(selectInvite?.member_count || 1).toLocaleString()}{' '}
+											{t('invite.member', { count: selectInvite?.member_count || 1 })}
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						{error && <div className="w-full text-center text-red-400 text-sm mb-2">{error}</div>}
+						{joinPending ? (
+							<div className="w-full flex flex-col items-center gap-3">
+								<div className="w-full rounded-md border border-indigo-500/40 bg-indigo-500/10 px-4 py-3 text-center">
+									<p className="text-sm font-semibold text-theme-primary-active">{t('invite.requestSentTitle')}</p>
+									<p className="text-xs text-theme-primary mt-1">{t('invite.requestSentDesc')}</p>
+								</div>
+								<button
+									type="button"
+									onClick={() => navigate('/chat/direct/friends')}
+									className="w-full py-[10px] text-base font-medium rounded-md border border-theme-primary text-theme-primary-active hover:bg-item-theme transition-colors"
+								>
+									{t('invite.backToMezon')}
+								</button>
+							</div>
+						) : (
+							<button
+								onClick={handleJoinChannel}
+								disabled={loading}
+								className={`text-white w-full py-[10px] text-base font-medium rounded-md ${loading ? 'bg-gray-500 cursor-not-allowed' : 'btn-primary btn-primary-hover '}`}
+								data-e2e={generateE2eId('acceptModal.button.acceptInvite')}
+							>
+								{loading ? t('invite.joining') : t('invite.acceptInvite')}
+							</button>
+						)}
+					</>
 				)}
 			</div>
 		</div>

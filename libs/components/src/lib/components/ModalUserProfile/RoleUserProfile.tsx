@@ -248,7 +248,7 @@ const AddRolesComp = ({
 
 	return (
 		<div
-			className={`${fullWidth ? 'w-full' : 'w-[300px]'} max-h-60 bg-theme-setting-primary border border-theme-primary rounded-lg text-theme-primary flex flex-col overflow-hidden [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.22))]`}
+			className={`mz-glass-elevated ${fullWidth ? 'w-full' : 'w-[300px]'} max-h-60 bg-theme-setting-primary border border-theme-primary rounded-lg text-theme-primary flex flex-col overflow-hidden [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.22))]`}
 		>
 			<div className="relative w-full shrink-0 border-b border-theme-primary">
 				<input

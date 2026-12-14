@@ -82,7 +82,7 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 	useEscapeKeyClose(modalRef, onClose);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50 px-4 text-theme-primary" onClick={onClose}>
+		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-[60] px-4 text-theme-primary" onClick={onClose}>
 			<div className="fixed inset-0 bg-modal-overlay backdrop-blur-[2px]" />
 			<div
 				role="dialog"

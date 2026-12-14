@@ -750,7 +750,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated,
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu {
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toastify__toast {
 	background: var(--mz-glass-tint-elevated) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow:

@@ -158,7 +158,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 			onCloseMenu={() => setIsSidebarOpen(false)}
 			compact={isThread}
 			stopMouseDownPropagation
-			zIndexClassName="z-[70]"
+			zIndexClassName="z-50"
 			sidebar={
 				<ChannelSettingItem
 					onItemClick={handleSettingItemClick}

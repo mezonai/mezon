@@ -119,9 +119,9 @@
 
 	/* mention */
 	--mention-primary: rgba(67, 97, 238, 0.24);
-	--mention-color: #3298ff;
+	--mention-color: #60b2ff;
 	--bg-mention-hover: rgba(67, 98, 238, 0.39);
-	--color-mention-hover: #3298ff;
+	--color-mention-hover: #60b2ff;
 	--bg-mention-evryone: #2eb08b63;
 	--color-mention-evryone: #2eb08c;
 	--bg-mention-everyone-hover: #2eb08b8c;

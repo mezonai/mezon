@@ -161,7 +161,7 @@
 	--mz-t2: var(--text-theme-primary);
 	--mz-muted: #6b7280;
 	--mz-author: var(--text-secondary);
-	--mz-link: var(--mention-color, #2563eb);
+	--mz-link: #1d4ed8;
 	--mz-accent: var(--button-theme-primary);
 	--mz-accent-hover: var(--bg-button-primary-hover);
 	--mz-accent-ink: #4654c0;

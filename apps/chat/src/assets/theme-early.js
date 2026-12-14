@@ -46,6 +46,28 @@ try {
 		document.documentElement.removeAttribute('data-mz-radius');
 		document.documentElement.removeAttribute('data-mz-density');
 	}
+	try {
+		const surfaceRaw = localStorage.getItem('mezon:surface-material:v1');
+		const surface = surfaceRaw ? JSON.parse(surfaceRaw) : null;
+		const root = document.documentElement;
+		if (surface && surface.mode === 'liquid-glass') {
+			const validIntensities = ['subtle', 'balanced', 'vivid'];
+			const intensity = validIntensities.includes(surface.intensity) ? surface.intensity : 'balanced';
+			root.setAttribute('data-mz-material', 'liquid-glass');
+			root.setAttribute('data-mz-glass-intensity', intensity);
+			root.setAttribute('data-mz-glass-refraction', surface.lensRefraction === false ? 'off' : 'on');
+			if (theme === 'contrast') {
+				root.setAttribute('data-mz-glass-suppressed', 'hc');
+			} else {
+				root.removeAttribute('data-mz-glass-suppressed');
+			}
+		} else {
+			root.removeAttribute('data-mz-material');
+			root.removeAttribute('data-mz-glass-intensity');
+			root.removeAttribute('data-mz-glass-refraction');
+			root.removeAttribute('data-mz-glass-suppressed');
+		}
+	} catch {}
 } catch {
 	document.documentElement.classList.remove('mz-booting');
 }

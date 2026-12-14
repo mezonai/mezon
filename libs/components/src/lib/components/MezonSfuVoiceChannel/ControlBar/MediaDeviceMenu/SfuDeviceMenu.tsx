@@ -43,7 +43,7 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 				{isOpen ? <MezonIcon icon={MzIcons16.mzChevronUp} /> : <MezonIcon icon={MzIcons16.mzChevronDown} />}
 			</button>
 			{isOpen && (
-				<div className="absolute bottom-7 right-0 min-w-[280px] rounded-xl border border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto">
+				<div className="mz-glass-elevated absolute bottom-7 right-0 min-w-[280px] rounded-xl border border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto">
 					<p className="px-2 pb-2 text-xs font-semibold uppercase text-theme-muted">{label}</p>
 					{devices.length ? (
 						devices.map((device) => (

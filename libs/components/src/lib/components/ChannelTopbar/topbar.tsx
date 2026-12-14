@@ -20,7 +20,7 @@ import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { ChannelStreamMode } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import ChannelTopbar from '.';
 
@@ -79,6 +79,25 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 
 	const isDmProfilePanelOpen =
 		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
+	const topbarRef = useRef<HTMLDivElement>(null);
+	const [topbarWidth, setTopbarWidth] = useState(0);
+
+	useEffect(() => {
+		const el = topbarRef.current;
+		if (!el || typeof ResizeObserver === 'undefined') return;
+		setTopbarWidth(el.getBoundingClientRect().width);
+		const observer = new ResizeObserver((entries) => {
+			const w = entries[0]?.contentRect?.width;
+			if (typeof w === 'number') {
+				setTopbarWidth(w);
+			}
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [isTopbarHidden]);
+
+	const isTightTopbar = topbarWidth > 0 && topbarWidth < 720;
+	const isUltraTightTopbar = topbarWidth > 0 && topbarWidth < 600;
 	const sidePanelType = isThreadPanelOpen
 		? 'thread'
 		: isTopicPanelOpen
@@ -91,6 +110,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 
 	return (
 		<div
+			ref={topbarRef}
 			data-side-panel={sidePanelType}
 			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
 				isSidePanelOpen
@@ -99,7 +119,9 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 			} max-sbm:w-full max-sbm:h-[50px] max-sbm:top-0 max-sbm:right-0 flex-shrink fixed z-10 text-theme-primary`}
 		>
 			<div aria-hidden="true" className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
-			<ChannelTopbar isSidePanelOpen={isSidePanelOpen}>{children}</ChannelTopbar>
+			<ChannelTopbar isSidePanelOpen={isSidePanelOpen} isCompact={isSidePanelOpen || isTightTopbar} hideSearch={isUltraTightTopbar}>
+				{children}
+			</ChannelTopbar>
 		</div>
 	);
 });
