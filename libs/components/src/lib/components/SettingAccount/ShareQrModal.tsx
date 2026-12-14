@@ -15,7 +15,7 @@ type ShareQrModalProps = {
 	value: string;
 	displayName: string;
 	avatarUrl: string;
-} & ({ kind: 'profile'; userId: string; username: string; copyLink: string } | { kind: 'clan'; memberCount: number });
+} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number });
 
 const drawRoundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
 	ctx.beginPath();
@@ -164,7 +164,6 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 	const { t } = useTranslation(['accountSetting', 'invitation']);
 	const isClan = props.kind === 'clan';
 	const username = isClan ? '' : props.username;
-	const copyLink = isClan ? value : props.copyLink;
 	const downloadName = isClan ? `mezon-clan-qr-${displayName}.png` : `mezon-qr-${username || 'profile'}.png`;
 	const subtitle = isClan
 		? props.memberCount > 0
@@ -354,14 +353,14 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 	const handleCopyLink = useCallback(async () => {
 		if (isCopiedLink) return;
 		try {
-			await navigator.clipboard.writeText(copyLink);
+			await navigator.clipboard.writeText(value);
 			toast.success(isClan ? t('qrProfile.copiedLink') : t('qrProfile.profileLinkCopied'));
 			setIsCopiedLink(true);
 			setTimeout(() => setIsCopiedLink(false), 2000);
 		} catch (err) {
 			console.error(err);
 		}
-	}, [copyLink, isClan, isCopiedLink, t]);
+	}, [value, isClan, isCopiedLink, t]);
 
 	const handleDownloadQR = useCallback(async () => {
 		if (isDownloading) return;

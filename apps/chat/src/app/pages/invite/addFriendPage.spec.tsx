@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ProfileQrCard } from '@mezon/components';
-import { buildProfileQrUrl, decodeChatInviteData, readProfileInvite } from '@mezon/utils';
+import { decodeChatInviteData } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import AddFriendPage from './addFriendPage';
 
@@ -118,7 +118,7 @@ describe('AddFriendPage', () => {
 		});
 	});
 
-	it('restores legacy base64 with a + in the app link and shows a compact QR for the same profile', async () => {
+	it('restores legacy base64 with a + in both the app link and the profile QR', async () => {
 		mockIsMobile = true;
 		const payload = {
 			id: '1840678901234567890',
@@ -144,8 +144,7 @@ describe('AddFriendPage', () => {
 		const url = new URL(card.props.value as string);
 		expect(url.origin).toBe(expectedOrigin);
 		expect(url.pathname).toBe('/chat/1840678901234567890');
-		expect(readProfileInvite(payload.id, url.searchParams).profile).toEqual(payload);
-		expect(url.search.length).toBeLessThan(rawBase64.length);
+		expect(url.searchParams.get('data')).toBe(rawBase64);
 		expect(qr.findAllByType('path')[0].props.strokeLinecap).toBe('round');
 		expect(mockOpenAppDeeplink).toHaveBeenCalledWith(`invite/chat/1840678901234567890?data=${encodeURIComponent(rawBase64)}`);
 
@@ -154,17 +153,17 @@ describe('AddFriendPage', () => {
 		renderer.unmount();
 	});
 
-	it('restores the avatar, app link and friend request target when opening a compact QR', async () => {
+	it('restores a legacy compact QR and includes the full profile in the new QR and app link', async () => {
 		mockUsername = 'anh.minhnguyen';
 		mockIsFollower = false;
 		mockIsMobile = true;
+		const path = '1234567890123456/1234567890123456789_photo_avatar_example_1234567890123456789.jpg';
 		const payload = {
 			id: '1840678901234567890',
 			name: mockUsername,
-			avatar: 'https://profile.mezon.ai/1234567890123456/1234567890123456789_photo_avatar_example_1234567890123456789.jpg'
+			avatar: `https://profile.mezon.ai/${path}`
 		};
-		const url = new URL(buildProfileQrUrl('https://mezon.ai', mockUsername, payload));
-		mockSearchParams = url.searchParams;
+		mockSearchParams = new URLSearchParams({ data: btoa(JSON.stringify({ id: payload.id })), path });
 
 		let renderer!: TestRenderer;
 		await act(async () => {
@@ -172,15 +171,13 @@ describe('AddFriendPage', () => {
 		});
 		const [card] = renderer.root.findAllByType(ProfileQrCard);
 		expect(card.props).toMatchObject({ displayName: payload.name, userId: payload.id, avatarUrl: payload.avatar });
-		// This profile previously needed a 65 × 65 grid.
-		const [qr] = card.findAllByType('svg');
-		const gridSize = Number(String(qr.props.viewBox).split(' ')[2]);
-		expect(gridSize).toBeLessThanOrEqual(45);
+		const qrUrl = new URL(card.props.value as string);
+		expect(decodeChatInviteData(qrUrl.searchParams.get('data'))).toEqual(payload);
 		expect(mockDispatch).toHaveBeenCalledWith({ type: 'invite/checkMutableRelationship', payload: { userId: payload.id } });
 		const [deeplink] = mockOpenAppDeeplink.mock.calls[0];
 		const appUrl = new URL(`mezon.ai://${deeplink}`);
 		expect(appUrl.pathname).toBe(`/chat/${mockUsername}`);
-		expect(decodeChatInviteData(appUrl.searchParams.get('data'))).toEqual(payload);
+		expect(appUrl.search).toBe(qrUrl.search);
 		const [addFriend] = renderer.root.findAllByType('button');
 		await act(async () => {
 			await (addFriend.props.onClick as () => Promise<void>)();

@@ -11,25 +11,15 @@ export function encodeChatInviteData(payload: ChatInvitePayload): string {
 }
 
 export function buildProfileQrUrl(origin: string, username: string, { id, name, avatar }: ChatInvitePayload): string {
-	const base = `${origin}/chat/${encodeURIComponent(username)}`;
-	// Keep the account ID in the existing data field. The QR can reuse the username
-	// from the path and carry the image path without a second layer of encoding.
-	const identity = name && name !== username ? { id, name } : { id };
-	const json = JSON.stringify(identity);
-	// The decoder runs decodeURIComponent after atob. Only escape literal percent signs and non-ASCII text.
-	const data = btoa(json.replace(/[%\u0080-\u{10ffff}]/gu, encodeURIComponent));
-	const params = new URLSearchParams({ data });
-	if (avatar.startsWith(`${PROFILE_IMAGE_ORIGIN}/`)) {
-		params.set('path', avatar.slice(PROFILE_IMAGE_ORIGIN.length + 1));
-	} else {
-		params.set('avatar', avatar);
-	}
-	return `${base}?${params.toString().replace(/%2F/g, '/')}`;
+	// Mobile scanners read the full profile from data and require a name.
+	const data = encodeChatInviteData({ id, name: name || username, avatar });
+	return `${origin}/chat/${encodeURIComponent(username)}?data=${encodeURIComponent(data)}`;
 }
 
 export function readProfileInvite(username: string, params: URLSearchParams) {
 	const data = params.get('data');
 	const profile = decodeChatInviteData(data);
+	// Older compact QRs stored the avatar separately and could omit the name.
 	const path = params.get('path');
 	const avatar = params.get('avatar');
 	if (!profile?.id || profile.avatar || (path === null && avatar === null)) {

@@ -1,5 +1,5 @@
 import { useAuth } from '@mezon/core';
-import { buildProfileQrUrl, encodeChatInviteData } from '@mezon/utils';
+import { buildProfileQrUrl } from '@mezon/utils';
 import { ShareQrModal } from './ShareQrModal';
 
 const PROFILE_ORIGIN = 'https://mezon.ai';
@@ -23,7 +23,6 @@ const QrProfile = ({ onClose }: { onClose: () => void }) => {
 			displayName={profile.name}
 			avatarUrl={profile.avatar}
 			value={buildProfileQrUrl(PROFILE_ORIGIN, username, profile)}
-			copyLink={`${PROFILE_ORIGIN}/chat/${username}?data=${encodeChatInviteData(profile)}`}
 		/>
 	);
 };
