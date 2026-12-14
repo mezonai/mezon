@@ -15,7 +15,7 @@ const { act, create } = jest.requireActual<{
 	};
 }>('react-test-renderer');
 
-let mockSettings: SurfaceMaterialSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true };
+let mockSettings: SurfaceMaterialSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true, transparency: 50 };
 let mockHighContrast = false;
 const materialListeners = new Set<() => void>();
 const themeListeners = new Set<() => void>();
@@ -29,6 +29,7 @@ const mockSetSurfaceMaterial = jest.fn((partial: Partial<SurfaceMaterialSettings
 jest.mock(
 	'@mezon/themes',
 	() => ({
+		DEFAULT_GLASS_TRANSPARENCY: 50,
 		getSurfaceMaterial: () => mockSettings,
 		setSurfaceMaterial: (partial: Partial<SurfaceMaterialSettings>) => mockSetSurfaceMaterial(partial),
 		subscribeSurfaceMaterial: (fn: () => void) => {
@@ -51,7 +52,7 @@ jest.mock('@mezon/utils', () => ({ IS_SAFARI: false }), { virtual: true });
 
 describe('SurfaceMaterialSection', () => {
 	beforeEach(() => {
-		mockSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true };
+		mockSettings = { mode: 'standard', intensity: 'balanced', lensRefraction: true, transparency: 50 };
 		mockHighContrast = false;
 		mockSetSurfaceMaterial.mockClear();
 		materialListeners.clear();
@@ -68,12 +69,13 @@ describe('SurfaceMaterialSection', () => {
 		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ mode: 'liquid-glass' });
 		expect(r.root.findByProps({ 'data-testid': 'mz-surface-material-toggle' }).props.checked).toBe(true);
 		expect(r.root.findByProps({ 'data-testid': 'mz-glass-intensity-balanced' })).toBeDefined();
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-transparency-slider' }).props.value).toBe(50);
 		expect(r.root.findByProps({ 'data-testid': 'mz-glass-refraction-toggle' }).props.checked).toBe(true);
 		r.unmount();
 	});
 
-	it('updates intensity and edge refraction toggles and displays high contrast notice when active', () => {
-		mockSettings = { mode: 'liquid-glass', intensity: 'balanced', lensRefraction: true };
+	it('updates intensity, transparency slider, reset button, and refraction toggles cleanly', () => {
+		mockSettings = { mode: 'liquid-glass', intensity: 'balanced', lensRefraction: true, transparency: 50 };
 		mockHighContrast = true;
 
 		const r = create(<SurfaceMaterialSection />);
@@ -82,6 +84,14 @@ describe('SurfaceMaterialSection', () => {
 		const vividBtn = r.root.findByProps({ 'data-testid': 'mz-glass-intensity-vivid' });
 		act(() => vividBtn.props.onClick());
 		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ intensity: 'vivid' as GlassIntensityPreset });
+
+		const slider = r.root.findByProps({ 'data-testid': 'mz-glass-transparency-slider' });
+		act(() => slider.props.onChange({ target: { value: '85' } }));
+		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ transparency: 85 });
+
+		const resetBtn = r.root.findByProps({ 'data-testid': 'mz-glass-transparency-reset' });
+		act(() => resetBtn.props.onClick());
+		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ transparency: 50 });
 
 		const refractToggle = r.root.findByProps({ 'data-testid': 'mz-glass-refraction-toggle' });
 		act(() => refractToggle.props.onChange({ target: { checked: false } }));

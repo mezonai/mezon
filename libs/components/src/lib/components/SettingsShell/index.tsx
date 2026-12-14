@@ -44,7 +44,7 @@ export const SettingsShell = ({
 			ref={containerRef}
 			tabIndex={-1}
 			onMouseDown={stopMouseDownPropagation ? (event) => event.stopPropagation() : undefined}
-			className={`fixed inset-0 ${zIndexClassName} flex flex-col bg-theme-setting-primary text-theme-primary outline-none`}
+			className={`mz-glass-settings-shell fixed inset-0 ${zIndexClassName} flex flex-col bg-theme-setting-primary text-theme-primary outline-none`}
 		>
 			<header className="h-14 shrink-0 border-b-theme-primary bg-theme-setting-nav">
 				<div className={`w-full ${frameWidthClass} mx-auto h-full px-4 sbm:px-6 flex items-center justify-between gap-4`}>
@@ -140,6 +140,7 @@ export const SettingsNavItem = ({
 			type="button"
 			disabled={disabled}
 			onClick={onClick}
+			data-mz-active={active ? 'true' : undefined}
 			data-e2e={e2eId}
 			className={`relative w-full h-9 ${indented ? 'pl-6 pr-3' : 'px-3'} rounded-lg text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors ${stateClass}`}
 		>

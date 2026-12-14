@@ -53,7 +53,7 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 				role="dialog"
 				aria-modal="true"
 				onClick={(e) => e.stopPropagation()}
-				className="w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] flex flex-col overflow-hidden"
+				className="mz-glass-modal w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] flex flex-col overflow-hidden"
 			>
 				<div className="px-6 pt-6 pb-4">
 					<div className="flex items-start gap-4">
@@ -128,7 +128,7 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 							closeModal();
 						}}
 						data-e2e={generateE2eId('modal.unpin_message.button.unpin')}
-						className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
+						className="mz-btn-danger-glass h-9 px-4 inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 					>
 						{t('pinnedMessages.unpinIt')}
 					</button>

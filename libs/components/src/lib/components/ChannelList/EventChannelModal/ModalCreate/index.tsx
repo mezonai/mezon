@@ -354,7 +354,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 	const isDisabled = option === '' || errorOption || !isEventChanged || errorTopic || locationTooLong;
 
 	return (
-		<div className="bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card)] rounded-lg text-sm p-4 text-theme-primary">
+		<div className="mz-glass-modal bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card)] rounded-2xl text-sm p-4 text-theme-primary">
 			<div className="flex gap-x-4 mb-4">
 				<HeaderEventCreate tabs={tabs} currentModal={currentModal} onHandleTab={(num: number) => handleCurrentModal(num)} />
 			</div>

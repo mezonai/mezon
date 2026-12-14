@@ -153,17 +153,25 @@ const LoginCallback = () => {
 
 	if (popupFallbackHref) {
 		return (
-			<div className="bg-[#313338] text-white w-screen h-screen flex flex-col gap-3 justify-center items-center px-6 text-center">
-				<p className="text-base font-semibold">{t('quickChatAuthPopup.title')}</p>
-				<p className="text-sm text-white/75">{t('quickChatAuthPopup.description')}</p>
-				<a href={popupFallbackHref} className="mt-1 px-4 py-2 rounded-lg bg-[#8960e0] text-white text-sm font-semibold">
-					{t('quickChatAuthPopup.continue')}
-				</a>
+			<div className="bg-theme-primary text-theme-primary w-screen h-screen flex justify-center items-center px-6">
+				<div className="mz-glass-modal bg-theme-setting-primary border-theme-primary rounded-2xl px-6 py-5 flex flex-col gap-3 items-center text-center shadow-xl max-w-[400px] w-full">
+					<p className="text-base font-semibold text-theme-primary-active">{t('quickChatAuthPopup.title')}</p>
+					<p className="text-sm text-theme-muted">{t('quickChatAuthPopup.description')}</p>
+					<a href={popupFallbackHref} className="mt-1 px-4 py-2 rounded-lg btn-primary btn-primary-hover text-white text-sm font-semibold">
+						{t('quickChatAuthPopup.continue')}
+					</a>
+				</div>
 			</div>
 		);
 	}
 
-	return <div className="bg-[#313338] text-white w-screen h-screen flex justify-center items-center">Processing login...</div>;
+	return (
+		<div className="bg-theme-primary text-theme-primary w-screen h-screen flex justify-center items-center px-6">
+			<div className="mz-glass-modal bg-theme-setting-primary border-theme-primary rounded-2xl px-6 py-4 text-sm font-medium text-theme-primary-active shadow-xl">
+				Processing login...
+			</div>
+		</div>
+	);
 };
 
 export default LoginCallback;

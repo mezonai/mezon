@@ -668,12 +668,18 @@ html[data-mz-material='liquid-glass'] .mz-glass-composer {
 html[data-mz-material='liquid-glass'] {
 	--mz-glass-blur: 18px;
 	--mz-glass-sat: 190%;
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #ffffff) 64%, transparent);
-	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised, #ffffff) 86%, transparent);
+	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #ffffff) var(--mz-glass-surface-pct-light, 60%), transparent);
+	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised, #ffffff) var(--mz-glass-elevated-pct-light, 74%), transparent);
+	--mz-glass-tint-modal: color-mix(in srgb, var(--mz-raised, #ffffff) var(--mz-glass-modal-pct-light, 77%), transparent);
+	--mz-glass-tint-settings: color-mix(in srgb, var(--mz-chat, #ffffff) var(--mz-glass-settings-pct-light, 83%), transparent);
 	--mz-glass-tint-fallback: var(--mz-raised, var(--bg-modal-theme, #ffffff));
 	--mz-glass-rim-top: rgba(255, 255, 255, 0.94);
 	--mz-glass-rim-bottom: color-mix(in srgb, var(--mz-t1, #0f172a) 6%, transparent);
 	--mz-glass-rim-outer: color-mix(in srgb, var(--mz-t1, #0f172a) 13%, transparent);
+	--mz-glass-hover-bg: color-mix(in srgb, var(--mz-raised, #ffffff) 62%, transparent);
+	--mz-glass-hover-rim: rgba(255, 255, 255, 0.85);
+	--mz-glass-btn-sec: color-mix(in srgb, var(--mz-raised, #ffffff) 52%, transparent);
+	--mz-glass-btn-sec-hover: color-mix(in srgb, var(--mz-raised, #ffffff) 78%, transparent);
 	--mz-glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.06);
 	--mz-glass-sheen: linear-gradient(
 		135deg,
@@ -682,18 +688,24 @@ html[data-mz-material='liquid-glass'] {
 		transparent 72%,
 		color-mix(in srgb, var(--mz-accent, #5265ec) 8%, transparent) 100%
 	);
-	--mz-island-bg: color-mix(in srgb, var(--mz-chat, #ffffff) 84%, transparent);
-	--mz-island-side-bg: color-mix(in srgb, var(--mz-side, #f4f5f7) 86%, transparent);
+	--mz-island-bg: color-mix(in srgb, var(--mz-chat, #ffffff) var(--mz-glass-island-pct-light, 77%), transparent);
+	--mz-island-side-bg: color-mix(in srgb, var(--mz-side, #f4f5f7) var(--mz-glass-side-pct-light, 78%), transparent);
 	--mz-island-border: color-mix(in srgb, var(--mz-t1, #0f172a) 12%, transparent);
 }
 
 html.dark[data-mz-material='liquid-glass'] {
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #1e1f26) 52%, transparent);
-	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised, #1e1f26) 80%, transparent);
+	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #1e1f26) var(--mz-glass-surface-pct-dark, 54%), transparent);
+	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised, #1e1f26) var(--mz-glass-elevated-pct-dark, 69%), transparent);
+	--mz-glass-tint-modal: color-mix(in srgb, var(--mz-raised, #1e1f26) var(--mz-glass-modal-pct-dark, 72%), transparent);
+	--mz-glass-tint-settings: color-mix(in srgb, var(--mz-chat, #1e1f26) var(--mz-glass-settings-pct-dark, 79%), transparent);
 	--mz-glass-tint-fallback: var(--mz-raised, var(--bg-modal-theme, #20222a));
 	--mz-glass-rim-top: rgba(255, 255, 255, 0.26);
 	--mz-glass-rim-bottom: rgba(255, 255, 255, 0.06);
 	--mz-glass-rim-outer: rgba(255, 255, 255, 0.15);
+	--mz-glass-hover-bg: color-mix(in srgb, rgba(255, 255, 255, 0.14) 76%, var(--mz-accent, #5265ec) 12%);
+	--mz-glass-hover-rim: rgba(255, 255, 255, 0.22);
+	--mz-glass-btn-sec: color-mix(in srgb, var(--mz-raised, #242632) 52%, rgba(255, 255, 255, 0.06));
+	--mz-glass-btn-sec-hover: color-mix(in srgb, var(--mz-raised, #2e303f) 66%, rgba(255, 255, 255, 0.16));
 	--mz-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
 	--mz-glass-sheen: linear-gradient(
 		135deg,
@@ -702,29 +714,24 @@ html.dark[data-mz-material='liquid-glass'] {
 		transparent 70%,
 		color-mix(in srgb, var(--mz-accent, #5265ec) 12%, transparent) 100%
 	);
-	--mz-island-bg: color-mix(in srgb, var(--mz-chat, #20222a) 74%, transparent);
-	--mz-island-side-bg: color-mix(in srgb, var(--mz-side, #1b1d24) 76%, transparent);
+	--mz-island-bg: color-mix(in srgb, var(--mz-chat, #20222a) var(--mz-glass-island-pct-dark, 71%), transparent);
+	--mz-island-side-bg: color-mix(in srgb, var(--mz-side, #1b1d24) var(--mz-glass-side-pct-dark, 72%), transparent);
 	--mz-island-border: rgba(255, 255, 255, 0.14);
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-intensity='subtle'] {
-	--mz-glass-blur: 14px;
+	--mz-glass-blur: 12px;
 	--mz-glass-sat: 145%;
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #ffffff) 80%, transparent);
-}
-
-html.dark[data-mz-material='liquid-glass'][data-mz-glass-intensity='subtle'] {
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #1e1f26) 72%, transparent);
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-intensity='vivid'] {
-	--mz-glass-blur: 24px;
-	--mz-glass-sat: 215%;
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #ffffff) 54%, transparent);
+	--mz-glass-blur: 26px;
+	--mz-glass-sat: 225%;
+	--mz-glass-rim-top: rgba(255, 255, 255, 0.98);
 }
 
 html.dark[data-mz-material='liquid-glass'][data-mz-glass-intensity='vivid'] {
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised, #1e1f26) 38%, transparent);
+	--mz-glass-rim-top: rgba(255, 255, 255, 0.34);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface {
@@ -762,15 +769,183 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toas
 	backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat));
 }
 
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'].bg-theme-setting-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] > .bg-theme-setting-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] > .bg-modal-theme,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-theme-setting-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-modal-theme {
+	background: var(--mz-glass-tint-modal) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		var(--mz-glass-shadow) !important;
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 6px)) saturate(var(--mz-glass-sat));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) + 6px)) saturate(var(--mz-glass-sat));
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal .bg-theme-setting-nav,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] .bg-theme-setting-nav,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root .bg-theme-setting-nav {
+	background: color-mix(in srgb, var(--mz-side, var(--theme-setting-nav)) 52%, transparent) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-modal-overlay {
+	background: color-mix(in srgb, var(--bg-modal, rgba(0, 0, 0, 0.56)) 78%, transparent);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell {
+	background: var(--mz-glass-tint-settings) !important;
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 8px)) saturate(var(--mz-glass-sat));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) + 8px)) saturate(var(--mz-glass-sat));
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell > header {
+	background: color-mix(in srgb, var(--mz-side, var(--theme-setting-nav)) 52%, transparent) !important;
+	border-bottom: 1px solid var(--mz-glass-rim-outer);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell aside {
+	background: color-mix(in srgb, var(--mz-side, var(--theme-setting-nav)) 44%, transparent) !important;
+	border-right-color: var(--mz-glass-rim-outer);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell main .bg-theme-setting-nav {
+	background: color-mix(in srgb, var(--mz-raised, var(--theme-setting-nav)) 62%, transparent) !important;
+	border-color: var(--mz-glass-rim-outer);
+	box-shadow: inset 0 1px 0 var(--mz-glass-rim-top);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.btn-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-primary {
+	background-color: var(--bg-button-primary, var(--button-theme-primary));
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 52%, rgba(0, 0, 0, 0.08) 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.36),
+		inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+		0 4px 14px color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 32%, transparent);
+	transition:
+		background-color 0.16s ease,
+		box-shadow 0.16s ease,
+		transform 0.12s ease;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-add-friend,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-add-friend {
+	background-color: var(--bg-button-add-friend);
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 52%, rgba(0, 0, 0, 0.08) 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.34),
+		0 4px 12px color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 28%, transparent);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-primary-hover:hover:not(:disabled) {
+	background-color: var(--bg-button-primary-hover);
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(0, 0, 0, 0.06) 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.44),
+		inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+		0 6px 18px color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 42%, transparent);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-primary:active:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-secondary:active:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-btn-danger-glass:active:not(:disabled) {
+	transform: translateY(0.5px);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-secondary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-secondary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-theme-input,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn {
+	background: var(--mz-glass-btn-sec) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		0 2px 8px rgba(0, 0, 0, 0.08);
+	-webkit-backdrop-filter: blur(10px) saturate(160%);
+	backdrop-filter: blur(10px) saturate(160%);
+	transition:
+		background 0.16s ease,
+		border-color 0.16s ease,
+		box-shadow 0.16s ease,
+		transform 0.12s ease;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-secondary:hover:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-secondary:hover:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-secondary-button-hover:hover:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-theme-input:hover:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn:hover:not(:disabled) {
+	background: var(--mz-glass-btn-sec-hover) !important;
+	border-color: var(--mz-glass-rim-top) !important;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-danger-readable,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-btn-danger-glass {
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(0, 0, 0, 0.1) 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.34),
+		0 4px 14px color-mix(in srgb, var(--mz-danger-solid, #da373c) 32%, transparent);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-hover:hover,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-item-hover:hover,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-item-theme-hover:hover,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-item-hover-chat:hover,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu .contexify_item:not(.contexify_item-disabled):hover > .contexify_itemContent {
+	background: var(--mz-glass-hover-bg) !important;
+	box-shadow: inset 0 1px 0 var(--mz-glass-hover-rim);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [data-mz-active='true'],
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-item-msg-selected,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-active-friend-list,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-count-page-active,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-selected-glass {
+	background: color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 20%, var(--mz-glass-tint)) !important;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		0 0 0 1px color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 34%, var(--mz-glass-rim-outer)),
+		0 4px 12px color-mix(in srgb, var(--mz-accent, var(--button-theme-primary)) 16%, transparent) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .highlight-react-theme {
+	background: color-mix(in srgb, var(--bg-highlight-react-theme) 86%, var(--mz-glass-tint)) !important;
+	border: 1px solid color-mix(in srgb, var(--border-highlight-react-theme) 72%, var(--mz-glass-rim-top));
+	box-shadow: inset 0 1px 0 var(--mz-glass-rim-top);
+	-webkit-backdrop-filter: blur(10px) saturate(160%);
+	backdrop-filter: blur(10px) saturate(160%);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-contact-reminder-bar {
+	margin: 6px 16px 0;
+	width: calc(100% - 32px);
+	border-radius: 14px;
+	overflow: hidden;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-reply-glass {
+	border-bottom-color: var(--mz-glass-rim-outer);
+}
+
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu {
 	--contexify-menu-bgColor: transparent;
 }
 
-html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']) #main-layout:not(.is-safari) .mz-glass-pill {
+html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-pill {
 	backdrop-filter: blur(var(--mz-glass-blur)) url(#mz-lg-refract-pill) saturate(var(--mz-glass-sat));
 }
 
-html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']) #main-layout:not(.is-safari) .mz-glass-bar {
+html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-bar {
 	backdrop-filter: blur(var(--mz-glass-blur)) url(#mz-lg-refract-bar) saturate(var(--mz-glass-sat));
 }
 
@@ -794,7 +969,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] {
 
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-surface,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-elevated,
-html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-contexify-menu {
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-modal,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-settings-shell,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-contexify-menu,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__toast {
 	background: var(--mz-glass-tint-fallback) !important;
 	-webkit-backdrop-filter: none !important;
 	backdrop-filter: none !important;
@@ -804,11 +982,18 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-con
 @media (prefers-reduced-transparency: reduce) {
 	html[data-mz-material='liquid-glass'] .mz-glass-surface,
 	html[data-mz-material='liquid-glass'] .mz-glass-elevated,
-	html[data-mz-material='liquid-glass'] .custom-contexify-menu {
+	html[data-mz-material='liquid-glass'] .mz-glass-modal,
+	html[data-mz-material='liquid-glass'] .mz-glass-settings-shell,
+	html[data-mz-material='liquid-glass'] .custom-contexify-menu,
+	html[data-mz-material='liquid-glass'] .Toastify__toast {
 		background: var(--mz-glass-tint-fallback) !important;
 		-webkit-backdrop-filter: none !important;
 		backdrop-filter: none !important;
 		border: 1px solid var(--border-primary) !important;
+	}
+	html[data-mz-material='liquid-glass'] .bg-modal-overlay {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
 	}
 	html[data-mz-material='liquid-glass'] .mz-glass-surface::before {
 		display: none;

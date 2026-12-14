@@ -15,7 +15,6 @@ import { IS_SAFARI, MessageCrypt, UploadLimitReason, throttle } from '@mezon/uti
 // eslint-disable-next-line @nx/enforce-module-boundaries -- shared shell components are required before route-level lazy chunks mount
 import {
 	BreakoutSessionHost,
-	LiquidGlassFilterDefs,
 	LivePublishSession,
 	StreamPlaybackSession,
 	TooManyUpload,
@@ -169,7 +168,6 @@ const MainLayout = memo(
 			>
 				{shouldRender && <MezonSfuChannelVoice />}
 				{shouldRender && <BreakoutSessionHost />}
-				<LiquidGlassFilterDefs />
 				<StreamPlaybackSession />
 				<LivePublishSession />
 				<Outlet />

@@ -91,15 +91,15 @@ const OpenInDesktopAppPrompt = () => {
 	};
 
 	return (
-		<div className="fixed z-50 top-3 left-1/2 -translate-x-1/2 flex items-center gap-3 pl-4 pr-2 py-2 rounded-lg shadow-xl bg-theme-setting-primary border-theme-primary text-theme-primary">
+		<div className="mz-glass-elevated fixed z-50 top-3 left-1/2 -translate-x-1/2 flex items-center gap-3 pl-4 pr-2 py-2 rounded-xl shadow-xl bg-theme-setting-primary border-theme-primary text-theme-primary">
 			<span className="text-sm font-medium whitespace-nowrap">{t('openInDesktopApp.title')}</span>
 			<button
 				onClick={openInApp}
-				className="text-white text-sm font-medium px-3 py-1 rounded-md btn-primary btn-primary-hover whitespace-nowrap"
+				className="text-white text-sm font-medium px-3 py-1 rounded-lg btn-primary btn-primary-hover whitespace-nowrap cursor-pointer"
 			>
 				{t('openInDesktopApp.open')}
 			</button>
-			<button onClick={() => setLink(null)} aria-label={t('openInDesktopApp.dismiss')} className="p-1 rounded-md bg-item-theme-hover">
+			<button onClick={() => setLink(null)} aria-label={t('openInDesktopApp.dismiss')} className="p-1 rounded-lg bg-item-theme-hover cursor-pointer">
 				<MezonIcon icon={MzIcons16.mzClose} />
 			</button>
 		</div>
@@ -110,23 +110,24 @@ export const OpenInDesktopAppPage = ({ link, onContinueInBrowser }: { link: stri
 	const { t } = useTranslation('common');
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
-			<div className="bg-theme-setting-primary border-theme-primary text-theme-primary rounded-md p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
-				<div className="flex items-center justify-center mb-4 w-12 h-12 rounded-md bg-gray-700">
+		<div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-cover bg-center bg-theme-primary p-4">
+			<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
+			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-2xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
+				<div className="flex items-center justify-center mb-4 w-12 h-12 rounded-xl bg-theme-setting-nav border border-theme-primary">
 					<img src={mezonMarkOnDark} alt="Mezon" className="w-7 h-7" />
 				</div>
-				<p className="text-center text-base mb-5">{t('openInDesktopApp.title')}</p>
+				<p className="text-center text-base mb-5 text-theme-primary-active">{t('openInDesktopApp.title')}</p>
 				<button
 					type="button"
 					onClick={() => openDesktopApp(link)}
-					className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover"
+					className="text-white w-full py-[10px] text-base font-medium rounded-lg btn-primary btn-primary-hover cursor-pointer"
 				>
 					{t('openInDesktopApp.open')}
 				</button>
 				<button
 					type="button"
 					onClick={onContinueInBrowser}
-					className="w-full mt-3 py-[10px] text-sm font-medium rounded-md bg-item-theme-hover"
+					className="w-full mt-3 py-[10px] text-sm font-medium rounded-lg bg-button-secondary bg-secondary-button-hover text-theme-primary-active border border-theme-primary cursor-pointer"
 				>
 					{t('openInDesktopApp.continueInBrowser')}
 				</button>
@@ -210,14 +211,14 @@ export const OpenInDesktopAppModal = ({ link, onContinueInBrowser }: { link: str
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="open-desktop-app-title"
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+			className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 bg-modal-overlay p-4"
 			onMouseDown={(event) => {
 				if (event.target === event.currentTarget) {
 					onContinueInBrowser();
 				}
 			}}
 		>
-			<div className="relative bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-2xl">
+			<div className="mz-glass-modal relative bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-2xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-2xl">
 				<button
 					type="button"
 					onClick={onContinueInBrowser}

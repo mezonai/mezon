@@ -621,7 +621,12 @@
 		"refractionTitle": "Edge refraction",
 		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
 		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
-		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability."
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "Transparência do vidro",
+		"transparencyDesc": "Ajuste o nível de transparência das ilhas flutuantes, painéis e modais.",
+		"transparencyReset": "Redefinir",
+		"transparencyOpaque": "Opaco",
+		"transparencyClear": "Claro"
 	},
 	"openInDesktopApp": {
 		"title": "Abrir este link no aplicativo Mezon para desktop?",

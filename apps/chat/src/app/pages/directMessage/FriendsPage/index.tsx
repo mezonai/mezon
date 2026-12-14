@@ -303,6 +303,7 @@ const FriendsPage = () => {
 								<div key={tab.value} className="relative flex items-center justify-center">
 									<button
 										type="button"
+										data-mz-active={isTabActive ? 'true' : undefined}
 										className={`whitespace-nowrap px-3 py-1.5 font-medium rounded-lg border transition-colors ${isTabActive ? '[background:var(--bg-active-button)] text-theme-primary-active border-color-primary' : 'border-transparent text-theme-primary text-theme-primary-hover bg-item-hover'} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[34px]' : ''}`}
 										onClick={() => handleChangeTab(tab.value)}
 										data-e2e={generateE2eId(`friend_page.tab`)}

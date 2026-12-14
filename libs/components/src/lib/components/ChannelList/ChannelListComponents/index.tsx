@@ -123,6 +123,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 					<Link
 						to={serverGuidePath}
 						onClick={handleClose}
+						data-mz-active={isGuidePath ? 'true' : undefined}
 						className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded h-[34px] ${
 							isGuidePath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 						} bg-item-hover text-theme-primary text-theme-primary-hover ${
@@ -172,6 +173,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 				<Link
 					to={memberPath}
 					onClick={handleClose}
+					data-mz-active={isMemberPath ? 'true' : undefined}
 					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
 						isMemberPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 					} bg-item-hover text-theme-primary text-theme-primary-hover ${
@@ -191,6 +193,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 					<Link
 						to={channelSettingPath}
 						onClick={handleClose}
+						data-mz-active={isSettingPath ? 'true' : undefined}
 						className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
 							isSettingPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 						} bg-item-hover text-theme-primary text-theme-primary-hover ${

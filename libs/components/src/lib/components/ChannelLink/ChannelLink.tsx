@@ -217,6 +217,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 					to={channelPath}
 					id={`${channel.category_id}-${channel.id}`}
 					onClick={handleClick}
+					data-mz-active={isActive ? 'true' : undefined}
 					className={`channel-link mz-hover block rounded-lg mt-[0.2rem] text-theme-primary-hover transition-colors ${classes[state]} ${
 						isActive
 							? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))]'

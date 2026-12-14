@@ -621,7 +621,12 @@
 		"refractionTitle": "Edge refraction",
 		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
 		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
-		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability."
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "Прозорість скла",
+		"transparencyDesc": "Налаштуйте прозорість плаваючих островів, панелей і модальних вікон.",
+		"transparencyReset": "Скинути",
+		"transparencyOpaque": "Щільне",
+		"transparencyClear": "Прозоре"
 	},
 	"openInDesktopApp": {
 		"title": "Відкрити це посилання в настільному застосунку Mezon?",

@@ -5,9 +5,11 @@ export { useTheme } from './hooks/useTheme';
 export type { UseThemeReturn } from './hooks/useTheme';
 
 export {
+	DEFAULT_GLASS_TRANSPARENCY,
 	DEFAULT_SURFACE_MATERIAL,
 	SURFACE_MATERIAL_STORAGE_KEY,
 	applySurfaceMaterial,
+	computeGlassOpacityVars,
 	getSurfaceMaterial,
 	setSurfaceMaterial,
 	setSurfaceMaterialHighContrast,

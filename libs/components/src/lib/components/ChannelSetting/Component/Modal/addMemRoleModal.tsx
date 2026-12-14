@@ -222,9 +222,9 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 
 	return (
 		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-[60] ">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
+			<div className="fixed inset-0 bg-black opacity-80 bg-modal-overlay"></div>
 			<div
-				className="relative z-10 p-6 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-[5px] w-[440px] text-[15px]"
+				className="mz-glass-modal relative z-10 p-6 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-2xl w-[440px] text-[15px]"
 				data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.modal')}
 			>
 				<h2 className="text-[24px] font-semibold text-center text-theme-primary-active">{t('addMembersRoles.title')}</h2>

@@ -20,7 +20,7 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 				role="dialog"
 				aria-modal="true"
 				onClick={(e) => e.stopPropagation()}
-				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+				className="mz-glass-modal relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
 			>
 				<div className="px-6 pt-6 pb-5">
 					<div className="flex items-start gap-4">
@@ -43,7 +43,7 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 					</button>
 					<ButtonLoading
 						onClick={handleLogOut}
-						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
+						className="mz-btn-danger-glass h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer"
 						label={t('logOut')}
 					/>
 				</div>
@@ -62,7 +62,7 @@ export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose
 				role="dialog"
 				aria-modal="true"
 				onClick={(e) => e.stopPropagation()}
-				className="relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
+				className="mz-glass-modal relative z-10 w-full max-w-[440px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))] overflow-hidden"
 			>
 				<div className="px-6 pt-6 pb-5">
 					<div className="flex items-start gap-4">
@@ -86,7 +86,7 @@ export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose
 					<ButtonLoading
 						onClick={handleLogOut}
 						disabled={isDeleting}
-						className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+						className="mz-btn-danger-glass h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] text-sm font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
 						label={t('delete')}
 					/>
 				</div>

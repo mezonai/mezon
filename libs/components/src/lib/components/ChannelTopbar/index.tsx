@@ -411,11 +411,12 @@ const ActivityStripToggleButton = memo(({ compact = false }: { compact?: boolean
 		<button
 			type="button"
 			data-testid="mz-activity-strip-toggle"
+			data-mz-active={collapsed ? 'true' : undefined}
 			aria-expanded={!collapsed}
 			aria-label={tooltip}
 			title={tooltip}
 			onClick={toggleCollapsed}
-			className={`hidden min-[900px]:inline-flex items-center gap-1.5 ${compact ? 'px-1.5 py-1' : 'px-2.5 py-1'} rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer`}
+			className={`mz-glass-pill-btn hidden min-[900px]:inline-flex items-center gap-1.5 ${compact ? 'px-1.5 py-1' : 'px-2.5 py-1'} rounded-full border text-xs font-medium shrink-0 transition-colors cursor-pointer`}
 			style={{
 				background: collapsed ? 'var(--mz-active, var(--bg-active-button))' : 'var(--mz-hover, var(--bg-hover))',
 				borderColor: collapsed ? 'var(--mz-accent-ink, var(--mz-accent))' : 'var(--mz-line, var(--border-primary))',

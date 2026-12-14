@@ -69,7 +69,7 @@ const ModalConfirm = ({
 		? `${buttonColor}`
 		: buttonColor
 			? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-[var(--mz-on-danger-solid,#ffffff)]'}`
-			: 'bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]';
+			: 'mz-btn-danger-glass bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]';
 	const actionHint = `${defaultTitle} ${defaultButtonName}`.toLowerCase();
 	const confirmIcon = isPrimaryAction
 		? MzIcons20.mzSparkles
@@ -105,7 +105,7 @@ const ModalConfirm = ({
 				onClick={(e) => e.stopPropagation()}
 			>
 				{variant === 'premium' ? (
-					<div className="relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
+					<div className="mz-glass-modal relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
 						<div className="pointer-events-none absolute -top-28 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/20 blur-3xl" />
 						<div className="relative px-6 pb-6 pt-7 sm:px-7 sm:pb-7">
 							<div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-fuchsia-300/30 bg-gradient-to-br from-fuchsia-500/25 to-indigo-500/20 text-fuchsia-200 shadow-[0_8px_28px_rgba(192,38,211,.2)]">
@@ -145,7 +145,7 @@ const ModalConfirm = ({
 					<div
 						role="dialog"
 						aria-modal="true"
-						className="overflow-hidden rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))]"
+						className="mz-glass-modal overflow-hidden rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))]"
 					>
 						<div className="px-6 pt-6 pb-5">
 							<div className="flex items-start gap-4">

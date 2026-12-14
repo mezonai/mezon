@@ -2,6 +2,7 @@ import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,7 @@ export default function InvitePage() {
 	const inviteLoading = useSelector(selectInviteLoadingById(inviteIdParam || ''));
 	const isInvalidInvite =
 		inviteLoading === 'error' || (inviteLoading === 'loaded' && (!selectInvite?.clan_id || selectInvite.clan_id === '0'));
+	const isInviteResolving = !isInvalidInvite && (inviteLoading === 'loading' || (!inviteLoading && !selectInvite));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const dispatch = useAppDispatch();
@@ -106,9 +108,15 @@ export default function InvitePage() {
 	}, [userJoined, navigate, clanId, t]);
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-cover bg-center bg-theme-primary">
-			<div className="mz-glass-elevated bg-theme-setting-primary border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
-				{isInvalidInvite ? (
+		<div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-cover bg-center bg-theme-primary p-4">
+			<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
+			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-2xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-xl">
+				{isInviteResolving ? (
+					<div className="w-full py-8 flex flex-col items-center gap-3">
+						<SpinningIcon icon={MzIcons20.mzSpinner} />
+						<p className="text-sm text-theme-muted">{t('invite.verifyWait')}</p>
+					</div>
+				) : isInvalidInvite ? (
 					<div className="w-full text-center flex flex-col items-center gap-4">
 						<h1 className="text-theme-primary-active text-2xl font-semibold">{t('firstJoinPopup.invitationInvalid')}</h1>
 						<button
