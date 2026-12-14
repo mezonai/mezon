@@ -141,7 +141,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 						data-e2e={generateE2eId('send_token.modal.transaction_history.item.button.open_detail')}
 					>
 						{isOpened ? (
-							<MezonIcon icon={MzIcons16.mzChevronDown} className="text-red-600 dark:text-red-400 rotate-180" />
+							<MezonIcon icon={MzIcons16.mzChevronUp} className="text-red-600 dark:text-red-400" />
 						) : (
 							<MezonIcon icon={MzIcons16.mzChevronRight} className="text-red-600 dark:text-red-400" />
 						)}
@@ -169,7 +169,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 					data-e2e={generateE2eId('send_token.modal.transaction_history.item.button.open_detail')}
 				>
 					{isOpened ? (
-						<MezonIcon icon={MzIcons16.mzChevronDown} className="text-green-600 dark:text-green-400 rotate-180" />
+						<MezonIcon icon={MzIcons16.mzChevronUp} className="text-green-600 dark:text-green-400" />
 					) : (
 						<MezonIcon icon={MzIcons16.mzChevronRight} className="text-green-600 dark:text-green-400" />
 					)}

@@ -7,7 +7,7 @@ export default {
 
 	'&multiLine': {
 		control: {
-			fontFamily: 'gg sans, sans-serif',
+			fontFamily: "'Source Sans 3', sans-serif",
 			border: 'none',
 			outline: 'none'
 		},

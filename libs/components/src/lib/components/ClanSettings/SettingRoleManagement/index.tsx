@@ -112,7 +112,7 @@ const ServerSettingRoleManagement = (props: EditNewRole) => {
 	return flagOption ? (
 		<>
 			<div
-				className="absolute top-0 left-0 w-full h-full pl-2 flex flex-row flex-1 shrink bg-theme-setting-primary overflow-hidden sbm:pt-[-60px] pt-[10px] max-sm:mt-10 max-sm:pt-10"
+				className="absolute top-0 left-0 w-full h-full pl-2 flex flex-row flex-1 shrink bg-theme-setting-primary overflow-hidden pt-2"
 				data-e2e={generateE2eId('clan_page.settings.role.container')}
 			>
 				<SettingListRole handleClose={props.handleClose} RolesClan={rolesClan} handleUpdateUser={() => handleUpdateUser(true)} />
@@ -130,7 +130,7 @@ const ServerSettingRoleManagement = (props: EditNewRole) => {
 				</div>
 				<SettingUserClanProfileSave PropsSave={saveProfile} />
 			</div>
-			<div className="border-l border-gray-200 dark:border-gray-500 h-screen absolute sbm:top-[-60px] top-[-10px] left-1/3" />
+			<div className="border-left-theme-primary h-full absolute top-0 left-1/3" />
 		</>
 	) : null;
 };

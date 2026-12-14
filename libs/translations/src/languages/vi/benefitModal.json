@@ -48,6 +48,7 @@
 				"soundEffects": { "title": "Hiệu ứng âm thanh nâng cao:", "description": "Tạo hiệu ứng âm thanh dài hơn với nhiều tùy chọn" },
 				"storage": { "title": "Dung lượng lưu trữ:", "description": "Tăng đáng kể dung lượng tệp đính kèm và lịch sử lưu trữ" },
 				"badge": { "title": "Huy hiệu PRO độc quyền:", "description": "Huy hiệu lấp lánh hiển thị trên ảnh đại diện và hồ sơ" },
+				"themeStudio": { "title": "Pro Mod Theme Studio:", "description": "Tự tùy biến màu OKLCH, nền Gradient, lưu tối đa 10 bộ giao diện cá nhân và chia sẻ bằng mã MZTH1" },
 				"bandwidth": { "title": "Băng thông ưu tiên:", "description": "Âm thanh và video chất lượng studio, độ trễ cực thấp" }
 			}
 		},

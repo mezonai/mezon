@@ -184,5 +184,13 @@
 	"poll": "Тавыш бирү",
 	"pollDiscussion": "Тавыш бирү",
 	"pollWithQuestion": "Сораштыру: {{question}}",
-	"messageFrom": "{{username}} хәбәре: {{message}}"
+	"messageFrom": "{{username}} хәбәре: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} беркетелгән",
+		"pins_other": "{{count}} беркетелгән",
+		"topics_one": "{{count}} тема",
+		"topics_other": "{{count}} тема",
+		"collapse": "Беркетелгәннәр һәм темалар панелен җыю",
+		"expand": "Беркетелгәннәр һәм темалар панелен җәю"
+	}
 }

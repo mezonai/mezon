@@ -28,7 +28,7 @@ function GoLiveSwitch({ id, label, checked, disabled, onToggle }: GoLiveSwitchPr
 				disabled={disabled}
 				onClick={onToggle}
 				className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed ${
-					checked ? 'bg-[#5865f2]' : 'bg-zinc-500'
+					checked ? 'bg-[var(--mz-accent,var(--button-theme-primary))]' : 'bg-button-secondary border border-theme-primary'
 				}`}
 			>
 				<span
@@ -349,7 +349,7 @@ export function GoLiveModal({ showModal, onClose, clanId, clanName, channelId, c
 							type="button"
 							onClick={handleGoLive}
 							disabled={submitting}
-							className="rounded bg-[#5865f2] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50"
+							className="rounded btn-primary btn-primary-hover px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							{startLabel}
 						</button>

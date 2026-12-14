@@ -70,15 +70,17 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		return isJoined && voiceInfo?.clanId === currentChannelClanId && voiceInfo?.channelId === currentChannelChannelId;
 	}, [isJoined, voiceInfo, currentChannelClanId, currentChannelChannelId]);
 
+	const isTopbarHidden = Boolean(isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel);
+
 	return (
 		<div
-			className={`${isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel ? 'hidden' : ''} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 flex h-heightTopBar p-3 min-w-0 items-center ${
+			className={`${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:z-20 h-heightTopBar top-0 px-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
-			} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
+			} max-sbm:w-full max-sbm:h-[50px] max-sbm:top-0 max-sbm:right-0 flex-shrink fixed z-10 text-theme-primary`}
 		>
-			<ChannelTopbar>{children}</ChannelTopbar>
+			<ChannelTopbar isSidePanelOpen={isSidePanelOpen}>{children}</ChannelTopbar>
 		</div>
 	);
 });

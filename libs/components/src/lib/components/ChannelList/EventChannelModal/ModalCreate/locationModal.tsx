@@ -1,6 +1,7 @@
 import { useEscapeKeyClose } from '@mezon/core';
 import type { ChannelsEntity } from '@mezon/store';
 import { selectTheme } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import type { ContentSubmitEventProps } from '@mezon/utils';
 import { OptionEvent, filterOptionReactSelect, generateE2eId } from '@mezon/utils';
@@ -82,6 +83,7 @@ const LocationModal = (props: LocationModalProps) => {
 	};
 
 	const appearanceTheme = useSelector(selectTheme);
+	const isLightTheme = ThemeManager.isLightTheme(appearanceTheme);
 
 	const options = voicesChannel.map((voice) => ({
 		value: voice.id,
@@ -255,7 +257,7 @@ const LocationModal = (props: LocationModalProps) => {
 								i18nKey="fields.VoiceChannel.privateAudienceTip"
 								values={{ channelName: selectedVoiceChannel?.channel_label }}
 								components={{
-									channel: <span className="inline-flex items-center align-bottom text-blue-500" />,
+									channel: <span className="inline-flex items-center align-bottom text-[var(--mz-link)]" />,
 									icon: <MezonIcon icon={MzIcons16.mzSpeakerLock} className="shrink-0 mr-0.5" />
 								}}
 							/>
@@ -267,7 +269,7 @@ const LocationModal = (props: LocationModalProps) => {
 				<div>
 					<h3 className="uppercase text-[11px] font-semibold">
 						{t('fields.address.title')}
-						<span className="text-red-500 ml-1">*</span>
+						<span className="text-[var(--mz-danger)] ml-1">*</span>
 					</h3>
 					<input
 						type="text"
@@ -275,10 +277,10 @@ const LocationModal = (props: LocationModalProps) => {
 						value={contentSubmit.address}
 						onChange={onChangeAddress}
 						placeholder={t('fields.address.placeholder')}
-						className={`font-[400] rounded w-full outline-none text-[15px] border px-4 py-3 focus:outline-none bg-theme-input ${locationTooLong ? 'border-red-500' : 'border-theme-primary focus:border-white-500'} ${appearanceTheme === 'light' ? 'lightEventInputAutoFill' : ''}`}
+						className={`font-[400] rounded w-full outline-none text-[15px] text-theme-message px-4 py-3 focus-input bg-theme-input ${locationTooLong ? 'border border-[var(--mz-danger)]' : 'border-theme-primary'} ${isLightTheme ? 'lightEventInputAutoFill' : ''}`}
 						data-e2e={generateE2eId('clan_page.modal.create_event.location.input')}
 					/>
-					{locationTooLong && <p className="text-red-500 text-xs mt-1">{t('errorMessages.locationMaxLength')}</p>}
+					{locationTooLong && <p className="text-[var(--mz-danger)] text-xs mt-1">{t('errorMessages.locationMaxLength')}</p>}
 				</div>
 			)}
 			{displaySelectAudiences && (
@@ -286,7 +288,7 @@ const LocationModal = (props: LocationModalProps) => {
 					<div className="flex flex-col mb-2 mt-3">
 						<h3 className="text-xl text-center font-semibold  ">
 							{t('screens.channelSelection.title')}
-							{isAudienceRequired && <span className="text-red-500 ml-1">*</span>}
+							{isAudienceRequired && <span className="text-[var(--mz-danger)] ml-1">*</span>}
 						</h3>
 						<p className=" text-center">{t('screens.channelSelection.description')}</p>
 					</div>
@@ -307,7 +309,7 @@ const LocationModal = (props: LocationModalProps) => {
 					/>
 					{showClearButton && (
 						<div className="flex justify-end mt-1">
-							<button onClick={handleClearAudience} className="text-blue-500 hover:underline">
+							<button onClick={handleClearAudience} className="text-[var(--mz-link)] hover:underline">
 								{t('actions.clearAudiences')}
 							</button>
 						</div>

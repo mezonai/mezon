@@ -123,37 +123,45 @@ const ThreadModal = ({ onClose, rootRef }: ThreadsProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0  rounded-md shadow-shadowInbox z-30 origin-top-right bg-theme-setting-primary text-theme-message"
+			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 		>
-			<div className="flex flex-col rounded-md min-h-[400px] md:w-[480px] lg:w-[540px] shadow-shadowBorder max-h-[calc(100vh_-_180px)] overflow-hidden">
-				<div className="bg-theme-setting-nav flex flex-row items-center justify-between border-b-theme-primary p-[16px] h-12">
-					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
-						<MezonIcon icon={MzIcons20.mzThread} className="text-[var(--mz-icon)]" />
-						<span className="text-base font-semibold cursor-default ">{t('modals.threads.title')}</span>
+			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+				<div className="bg-theme-setting-nav flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 border-b border-color-primary">
+					<div className="flex flex-row items-center gap-2.5 shrink-0">
+						<MezonIcon icon={MzIcons20.mzThread} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
+						<span className="text-[15px] font-semibold text-theme-primary-active whitespace-nowrap cursor-default">
+							{t('modals.threads.title')}
+						</span>
 					</div>
 					<SearchThread channelId={currentChannelId} />
-					{canManageThread && (
-						<div className="flex flex-row items-center gap-4">
+					<div className="flex flex-row items-center gap-2 shrink-0">
+						{canManageThread && (
 							<button
+								type="button"
 								onClick={handleCreateThread}
-								className=" px-3  text-center text-sm font-medium h-6 rounded-lg btn-primary btn-primary-hover"
+								className="h-8 px-3 inline-flex items-center justify-center rounded-lg btn-primary btn-primary-hover text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
 								data-e2e={generateE2eId('chat.channel_message.header.button.thread.modal.thread_management.button.create_thread')}
 							>
 								{t('modals.threads.create')}
 							</button>
-							<button onClick={onClose}>
-								<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
-							</button>
-						</div>
-					)}
+						)}
+						<button
+							type="button"
+							onClick={onClose}
+							aria-label="Close"
+							className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--mz-icon)] bg-item-hover hover:text-[var(--mz-icon-selected)] transition-colors cursor-pointer"
+						>
+							<MezonIcon icon={MzIcons16.mzClose} />
+						</button>
+					</div>
 				</div>
 				{showThreadSearch && (
-					<ul className="pb-4 pr-4 pl-4 h-[500px] overflow-y-auto overflow-x-hidden app-scroll">
+					<ul className="py-3 px-4 flex-1 max-h-[500px] overflow-y-auto overflow-x-hidden thread-scroll">
 						<GroupThreads preventClosePannel={preventClosePannel} title={t('modals.threads.results')} threads={threadsSearched} />
 					</ul>
 				)}
 				{showThreadList && (
-					<div className="h-[500px]">
+					<div className="flex-1 max-h-[500px] overflow-hidden">
 						<ThreadList preventClosePannel={preventClosePannel} isLoading={isLoading} loadMore={loadMore} threads={threadFetched} />
 					</div>
 				)}

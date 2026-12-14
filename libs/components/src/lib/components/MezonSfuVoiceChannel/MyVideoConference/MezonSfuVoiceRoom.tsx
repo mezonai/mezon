@@ -3216,7 +3216,7 @@ export function MezonSfuVoiceRoom({
 				{joinRole === 'speaker' && localPreview && cameraEnabled ? (
 					<SfuVideo stream={localPreview} muted mirrored />
 				) : (
-					<div className="flex h-full items-center justify-center bg-[#5d5f66]">
+					<div className="flex h-full items-center justify-center bg-theme-setting-nav">
 						<UserAvatarFrame userId={currentUserId}>
 							<AvatarImage
 								username={localDisplayName}
@@ -3230,7 +3230,7 @@ export function MezonSfuVoiceRoom({
 						</UserAvatarFrame>
 					</div>
 				)}
-				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
+				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm text-white">
 					{!isLocalAudioEnabled ? <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" /> : null}
 					<span className="truncate whitespace-nowrap py-0.5">{localDisplayName}</span>
 					<ProNameBadge userId={currentUserId} />
@@ -3248,9 +3248,9 @@ export function MezonSfuVoiceRoom({
 			isScreen: true,
 			hasVideo: true,
 			content: (
-				<div className="relative aspect-video overflow-hidden rounded-xl border-2 border-transparent bg-[#5d5f66]">
+				<div className="relative aspect-video overflow-hidden rounded-xl border-2 border-color-primary bg-theme-setting-nav">
 					<SfuVideo stream={screenStreamRef.current} muted fit="contain" />
-					<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
+					<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm text-white">
 						<MezonIcon icon={MzIcons16.mzScreenShare} className="shrink-0" />
 						<span className="truncate whitespace-nowrap py-0.5">{t('usernameScreen', { username: localDisplayName })}</span>
 					</div>
@@ -3571,7 +3571,7 @@ export function MezonSfuVoiceRoom({
 
 	return (
 		<>
-			<div className="relative flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-[#11111b] text-white">
+			<div className="relative flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-theme-chat text-theme-primary">
 				<ReactionCallHandler sinkId={selectedSpeaker} />
 				<SfuVoiceInteractiveLayer channelId={roomId} sinkId={selectedSpeaker} />
 				<SfuRoomAudioRenderer
@@ -3584,17 +3584,19 @@ export function MezonSfuVoiceRoom({
 				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
-						<strong className="truncate text-base">{channelLabel || roomId}</strong>
-						<span
-							className={`shrink-0 whitespace-nowrap ${
-								connectionState === 'failed'
-									? 'text-red-400'
-									: connectionState === 'connected' && !weakNetwork
-										? 'text-green-400'
-										: 'text-yellow-300'
-							}`}
-						>
-							· {connectionLabel}
+						<strong className="truncate text-base text-theme-primary-active">{channelLabel || roomId}</strong>
+						<span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-theme-muted">
+							<span
+								aria-hidden="true"
+								className={`h-2 w-2 rounded-full ${
+									connectionState === 'failed'
+										? 'bg-[var(--mz-danger)]'
+										: connectionState === 'connected' && !weakNetwork
+											? 'bg-[var(--mz-online)]'
+											: 'bg-[var(--mz-idle)]'
+								}`}
+							/>
+							{connectionLabel}
 						</span>
 					</div>
 					<div className="flex items-center gap-4">
@@ -3694,7 +3696,7 @@ export function MezonSfuVoiceRoom({
 						<SfuFocusLayoutContainer>
 							<div
 								ref={focusVideoContainerRef}
-								className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#5d5f66]"
+								className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-theme-setting-nav"
 							>
 								<div
 									className="relative h-full w-full min-h-0 min-w-0 [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
@@ -3710,7 +3712,7 @@ export function MezonSfuVoiceRoom({
 								<>
 									<button
 										type="button"
-										className={`absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-zinc-900/95 px-3 py-1.5 text-sm text-white shadow-lg transition-[bottom,background-color] hover:bg-zinc-800 ${
+										className={`absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-theme-primary bg-theme-setting-primary px-3 py-1.5 text-sm text-theme-primary-active [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] transition-[bottom,background-color] bg-item-hover ${
 											showFocusThumbnails ? 'bottom-[9.25rem]' : 'bottom-3'
 										}`}
 										title={showFocusThumbnails ? 'Hide participants' : 'Show participants'}
@@ -3729,7 +3731,7 @@ export function MezonSfuVoiceRoom({
 										ref={focusThumbnailsRef}
 										className={`${
 											showFocusThumbnails ? 'flex' : 'hidden'
-										} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
+										} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--border-theme-primary)] [&::-webkit-scrollbar-track]:bg-transparent`}
 										onWheel={(e) => {
 											e.stopPropagation();
 											e.currentTarget.scrollLeft += e.deltaY;

@@ -1,11 +1,14 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import { fetchUserChannels, rolesClanActions, selectChannelById, selectCloseMenu, useAppDispatch, useAppSelector } from '@mezon/store';
-import { MezonIcon, MzIcons32 } from '@mezon/ui';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { generateE2eId } from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import QuickMenuAccessManager from '../ClanSettings/SettingChannel/QuickMenuAccessManager';
+import { SettingsShell } from '../SettingsShell';
 import SettingCategoryChannel from './Component/CategoryChannel';
 import IntegrationsChannel from './Component/IntegrationsChannel';
 import InvitesChannel from './Component/InvitesChannel';
@@ -13,7 +16,6 @@ import OverviewChannel from './Component/OverviewChannel';
 import PermissionsChannel from './Component/PermissionsChannel';
 import StreamThumbnailChannel from './Component/StreamThumbnail';
 import ChannelSettingItem from './channelSettingItem';
-import ExitSetting from './exitSetting';
 
 export type ModalSettingProps = {
 	onClose: () => void;
@@ -114,108 +116,75 @@ const SettingChannel = (props: ModalSettingProps) => {
 
 	useEffect(() => {
 		const handleResize = () => {
-			if (window.innerWidth >= 480) {
-				setIsSidebarOpen(true);
-			} else {
+			if (window.innerWidth >= 768) {
 				setIsSidebarOpen(false);
 			}
 		};
-		handleResize();
 		window.addEventListener('resize', handleResize);
 		return () => window.removeEventListener('resize', handleResize);
 	}, []);
 
-	// The tabs read the channel from the store and would crash on the missing entry before the close lands.
+	const isThread = channel.type === ChannelType.CHANNEL_TYPE_THREAD;
+	const contextIcon = useMemo(() => {
+		if (isThread) {
+			return <MezonIcon icon={channel.channel_private ? MzIcons16.mzThreadPrivate : MzIcons16.mzThread} />;
+		}
+		if (channel.type === ChannelType.CHANNEL_TYPE_MEZON_VOICE) {
+			return <MezonIcon icon={channel.channel_private ? MzIcons16.mzSpeakerLock : MzIcons16.mzSpeaker} />;
+		}
+		if (channel.type === ChannelType.CHANNEL_TYPE_STREAMING) {
+			return <MezonIcon icon={channel.channel_private ? MzIcons16.mzSpeakerLock : MzIcons16.mzLive} />;
+		}
+		if (channel.age_restricted === 1) {
+			return <MezonIcon icon={MzIcons16.mzChannelWarning} />;
+		}
+		return <MezonIcon icon={channel.channel_private ? MzIcons16.mzChannelPrivate : MzIcons16.mzChannel} />;
+	}, [channel.age_restricted, channel.channel_private, channel.type, isThread]);
+
 	if (isChannelGone) {
 		return null;
 	}
 
 	return (
-		<div
-			ref={modalRef}
-			tabIndex={-1}
-			className="flex fixed inset-0  w-screen z-[70] cursor-default"
-			onMouseDown={(event) => event.stopPropagation()}
-			role="button"
+		<SettingsShell
+			containerRef={modalRef}
+			contextTitle={displayChannelLabel || currentChannel?.channel_label || 'Channel'}
+			contextIcon={contextIcon}
+			sectionTitle={getTabTranslation(currentSetting)}
+			onClose={onClose}
+			closeButtonE2eId={generateE2eId('clan_page.settings.button.exit')}
+			menuIsOpen={isSidebarOpen}
+			onToggleMenu={handleMenuBtn}
+			onCloseMenu={() => setIsSidebarOpen(false)}
+			compact={isThread}
+			stopMouseDownPropagation
+			zIndexClassName="z-[70]"
+			sidebar={
+				<ChannelSettingItem
+					onItemClick={handleSettingItemClick}
+					channel={channel}
+					onCloseModal={onClose}
+					stateClose={closeMenu}
+					stateMenu={menu}
+					displayChannelLabel={displayChannelLabel}
+					getTabTranslation={getTabTranslation}
+				/>
+			}
 		>
-			<div className="flex w-screen relative text-white">
-				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
-					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />
-					<div className="relative z-10">
-						{!isSidebarOpen ? (
-							<button
-								className="text-theme-primary w-[30px] h-[30px] text-theme-primary-hover cursor-pointer group/mzi"
-								onClick={handleMenuBtn}
-							>
-								<MezonIcon icon={MzIcons32.mzMenu} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-							</button>
-						) : (
-							<button
-								className="text-theme-primary w-[30px] h-[30px] text-theme-primary-hover cursor-pointer group/mzi"
-								onClick={handleMenuBtn}
-							>
-								<MezonIcon
-									icon={MzIcons32.mzArrowLeftCircle}
-									className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-								/>
-							</button>
-						)}
-					</div>
-					<div onClick={onClose} className="relative z-10 cursor-pointer">
-						<MezonIcon icon={MzIcons32.mzCloseCircle} className="text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]" />
-					</div>
+			{currentSetting === EChannelSettingTab.OVERVIEW && <OverviewChannel channel={channel} onDisplayLabelChange={setDisplayChannelLabel} />}
+			{currentSetting === EChannelSettingTab.PREMISSIONS && (
+				<PermissionsChannel channel_id={channel.id} openModalAdd={openModalAdd} parentRef={modalRef} clanId={channel.clan_id} />
+			)}
+			{currentSetting === EChannelSettingTab.INVITES && <InvitesChannel />}
+			{currentSetting === EChannelSettingTab.INTEGRATIONS && <IntegrationsChannel currentChannel={channel} />}
+			{currentSetting === EChannelSettingTab.CATEGORY && <SettingCategoryChannel channel={channel} />}
+			{currentSetting === EChannelSettingTab.STREAMING && <StreamThumbnailChannel channel={channel} />}
+			{currentSetting === EChannelSettingTab.QUICK_MENU && (
+				<div className="w-full min-w-0 flex flex-col">
+					<QuickMenuAccessManager channelId={channel.channel_id || '0'} clanId={channel.clan_id || '0'} />
 				</div>
-				<div className="flex flex-row flex-1 w-screen overflow-hidden">
-					{isSidebarOpen && (
-						<div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setIsSidebarOpen(false)} />
-					)}
-					<div
-						className={`${
-							!isSidebarOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-						} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 480 ? 'hidden' : ''}`}
-					>
-						<ChannelSettingItem
-							onItemClick={handleSettingItemClick}
-							channel={channel}
-							onCloseModal={onClose}
-							stateClose={closeMenu}
-							stateMenu={menu}
-							displayChannelLabel={displayChannelLabel}
-							getTabTranslation={getTabTranslation}
-						/>
-					</div>
-					<div className="flex-1 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
-						<div className="flex flex-row flex-1 justify-start h-full">
-							<div className="w-full max-w-[740px] pl-4 pr-4 sbm:w-auto sbm:max-w-none sbm:pl-0 sbm:pr-0">
-								<div className="relative max-h-full text-theme-primary pt-[70px] sbm:pt-0">
-									{currentSetting === EChannelSettingTab.OVERVIEW && (
-										<OverviewChannel channel={channel} onDisplayLabelChange={setDisplayChannelLabel} />
-									)}
-									{currentSetting === EChannelSettingTab.PREMISSIONS && (
-										<PermissionsChannel
-											channel_id={channel.id}
-											openModalAdd={openModalAdd}
-											parentRef={modalRef}
-											clanId={channel.clan_id}
-										/>
-									)}
-									{currentSetting === EChannelSettingTab.INVITES && <InvitesChannel />}
-									{currentSetting === EChannelSettingTab.INTEGRATIONS && <IntegrationsChannel currentChannel={channel} />}
-									{currentSetting === EChannelSettingTab.CATEGORY && <SettingCategoryChannel channel={channel} />}
-									{currentSetting === EChannelSettingTab.STREAMING && <StreamThumbnailChannel channel={channel} />}
-									{currentSetting === EChannelSettingTab.QUICK_MENU && (
-										<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-full lg:pt-[94px] sbm:pb-7 pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
-											<QuickMenuAccessManager channelId={channel.channel_id || '0'} clanId={channel.clan_id || '0'} />
-										</div>
-									)}
-								</div>
-							</div>
-							<ExitSetting onClose={onClose} />
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
+			)}
+		</SettingsShell>
 	);
 };
 

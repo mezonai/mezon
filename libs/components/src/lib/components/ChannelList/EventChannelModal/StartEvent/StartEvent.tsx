@@ -1,6 +1,6 @@
 import { useEscapeKeyClose, useEventManagementQuantity } from '@mezon/core';
 import { selectShowModelDetailEvent } from '@mezon/store';
-import { MezonIcon, MzIcons24, MzIcons48 } from '@mezon/ui';
+import { MezonIcon, MzIcons20, MzIcons24, MzIcons48 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,28 +36,30 @@ export const StartEventModal = (props: StartEventModalProps) => {
 						data-e2e={generateE2eId('clan_page.modal.create_event.event_management.number_of_event')}
 					>
 						<MezonIcon icon={MzIcons24.mzEvent} className="text-[var(--mz-icon)]" />
-						<h4 className="font-bold">
+						<h4 className="font-bold text-theme-primary-active">
 							{numberEventManagement === 0 && t('actions.noEvent')}
 							{numberEventManagement === 1 && t('actions.event_one')}
 							{numberEventManagement > 1 && t('actions.event_other', { count: numberEventManagement })}
 						</h4>
 					</div>
-					<div className="w-[0.1px] h-4 bg-gray-400"></div>
-					<div
-						className="btn-primary btn-primary-hover  px-2 py-1 rounded-lg text-white font-medium cursor-pointer"
+					<div className="w-px h-4 bg-[var(--border-primary)]" />
+					<button
+						type="button"
+						className="btn-primary btn-primary-hover px-2 py-1 rounded-lg font-medium cursor-pointer"
 						onClick={onOpenCreate}
 						data-e2e={generateE2eId('clan_page.modal.create_event.button_create')}
 					>
 						{t('actions.create')}
-					</div>
+					</button>
 				</div>
-				<span
-					className="text-5xl leading-3 text-theme-primary-hover cursor-pointer"
+				<button
+					type="button"
+					className="p-1.5 rounded-md text-theme-primary text-theme-primary-hover bg-item-hover cursor-pointer"
 					onClick={onClose}
 					data-e2e={generateE2eId('clan_page.modal.create_event.button_close')}
 				>
-					×
-				</span>
+					<MezonIcon icon={MzIcons20.mzClose} />
+				</button>
 			</div>
 
 			{eventsByUser.length !== 0 ? (

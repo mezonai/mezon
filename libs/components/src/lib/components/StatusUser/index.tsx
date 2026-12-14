@@ -9,10 +9,10 @@ export const RenderTypingIndicator = () => (
 type Status = 'online' | 'idle' | 'dnd' | 'offline';
 
 const statusColors: Record<Status, string> = {
-	online: 'bg-green-500',
-	idle: 'bg-yellow-500',
-	dnd: 'bg-red-500',
-	offline: 'bg-gray-400'
+	online: 'bg-[var(--mz-online)]',
+	idle: 'bg-[var(--mz-idle)]',
+	dnd: 'bg-[var(--mz-dnd)]',
+	offline: 'bg-[var(--mz-muted)]'
 };
 
 export const StatusUser: React.FC<{ status: Status; className?: string }> = ({ status, className = ' w-[12px] h-[12px] p-[2px]' }) => {

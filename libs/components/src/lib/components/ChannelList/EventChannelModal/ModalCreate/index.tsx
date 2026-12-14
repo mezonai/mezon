@@ -354,7 +354,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 	const isDisabled = option === '' || errorOption || !isEventChanged || errorTopic || locationTooLong;
 
 	return (
-		<div className="bg-theme-setting-primary rounded-lg text-sm p-4 text-theme-primary">
+		<div className="bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card)] rounded-lg text-sm p-4 text-theme-primary">
 			<div className="flex gap-x-4 mb-4">
 				<HeaderEventCreate tabs={tabs} currentModal={currentModal} onHandleTab={(num: number) => handleCurrentModal(num)} />
 			</div>
@@ -392,14 +392,14 @@ const ModalCreate = (props: ModalCreateProps) => {
 			)}
 			<div className="flex justify-between mt-4 w-full ">
 				<button
-					className={`px-4 py-2 text-theme-link font-bold whitespace-nowrap ${(currentModal === Tabs_Option.LOCATION || errorTime) && 'hidden'}`}
+					className={`px-4 py-2 text-[var(--mz-link,var(--color-theme-link))] font-bold whitespace-nowrap ${(currentModal === Tabs_Option.LOCATION || errorTime) && 'hidden'}`}
 					onClick={() => handleBack(currentModal)}
 				>
 					{t('actions.back', 'Back')}
 				</button>
 				<div className="flex justify-end gap-x-4 w-full">
 					<button
-						className="px-4 py-2 rounded-md border-theme-primary text-theme-primary-hover font-semibold hover:underline"
+						className="px-4 py-2 rounded-md border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover font-semibold"
 						onClick={() => {
 							onClose();
 							clearEventId();
@@ -411,7 +411,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 						eventId !== '' ? (
 							<button
 								disabled={isDisabled}
-								className={`px-4 py-2 rounded-md text-white font-semibold bg-primary ${isDisabled ? 'bg-opacity-50 cursor-not-allowed' : ''}`}
+								className={`px-4 py-2 rounded-md font-semibold btn-primary btn-primary-hover ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
 								onClick={handleUpdate}
 								data-e2e={generateE2eId('clan_page.modal.create_event.button_edit')}
 							>
@@ -420,7 +420,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 						) : (
 							<button
 								disabled={createStatus === 'loading' || errorTopic || locationTooLong}
-								className={`px-4 py-2 rounded font-semibold text-white bg-primary ${option === '' || errorOption || errorTopic || locationTooLong ? 'bg-opacity-50 cursor-not-allowed' : ''}`}
+								className={`px-4 py-2 rounded font-semibold btn-primary btn-primary-hover ${option === '' || errorOption || errorTopic || locationTooLong ? 'opacity-50 cursor-not-allowed' : ''}`}
 								onClick={() => handleSubmit()}
 								data-e2e={generateE2eId('clan_page.modal.create_event.button_create')}
 							>
@@ -429,7 +429,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 						)
 					) : (
 						<button
-							className={`px-4 py-2 rounded font-semibold text-white bg-primary ${
+							className={`px-4 py-2 rounded font-semibold btn-primary btn-primary-hover ${
 								!buttonWork ||
 								errorTime ||
 								errorOption ||
@@ -437,7 +437,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 								errorTopic ||
 								locationTooLong ||
 								(currentModal === EventTabIndex.EVENTINFO && !contentSubmit.topic)
-									? 'bg-opacity-50 cursor-not-allowed'
+									? 'opacity-50 cursor-not-allowed'
 									: ''
 							}`}
 							onClick={() => handleNext(currentModal)}

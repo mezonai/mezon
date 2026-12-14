@@ -284,7 +284,7 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 			ref={modalRef}
 			tabIndex={-1}
 			onMouseDown={(e) => e.stopPropagation()}
-			className={`absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 max-sbm:w-auto top-8 right-0 z-50 outline-none bg-theme-setting-primary border-theme-primary w-[calc(100vw-2rem)] md:w-[440px] text-theme-primary rounded shadow shadow-neutral-800 ${classNames}`}
+			className={`absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 max-sbm:w-auto top-8 right-0 z-50 outline-none bg-theme-setting-primary border-theme-primary w-[calc(100vw-2rem)] md:w-[440px] text-theme-primary rounded-lg [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] ${classNames ?? ''}`}
 			onClick={(e) => {
 				e.stopPropagation();
 			}}
@@ -296,7 +296,7 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 					<InputField
 						type="text"
 						placeholder={t('createMessageGroup.searchPlaceholder')}
-						className="h-[34px] text-[14px] md:text-[16px] mt-[20px] border-theme-primary "
+						className="h-[34px] text-[14px] md:text-[16px] mt-[20px] border-theme-primary placeholder:text-[var(--text-muted)]"
 						value={searchTerm}
 						onChange={(e) => setSearchTerm(e.target.value)}
 						autoFocus={true}
@@ -334,18 +334,18 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 										</span>
 										<span className="  font-medium">{friend.user?.username}</span>
 									</div>
-									<div className="relative flex flex-row justify-center">
+									<div className="relative flex flex-row items-center justify-center">
 										<input
 											id={`checkbox-item-${index}`}
 											type="checkbox"
 											value={friend.id}
 											checked={selectedFriends.includes(friend?.id || '')}
 											onChange={handleCheckboxChange}
-											className="peer appearance-none forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded-md focus:outline-none"
+											className="peer appearance-none forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded checked:bg-[var(--mz-accent)] checked:border-[var(--mz-accent)] cursor-pointer transition-colors"
 										/>
 										<MezonIcon
 											icon={MzIcons16.mzCheck}
-											className="absolute invisible peer-checked:visible forced-colors:hidden"
+											className="pointer-events-none absolute invisible peer-checked:visible text-[var(--mz-on-accent)] forced-colors:hidden"
 										/>
 									</div>
 								</label>
@@ -358,12 +358,13 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 
 				<div className="p-[20px]">
 					<button
+						type="button"
 						disabled={selectedFriends.length === 0 || isCreating}
 						onClick={handleCreateDM}
-						className={`h-[38px] w-full text-xs md:text-sm text-white rounded ${
+						className={`h-[38px] w-full text-xs md:text-sm font-medium rounded-lg transition-colors ${
 							selectedFriends.length === 0 || isCreating
-								? 'bg-gray-400 cursor-not-allowed'
-								: 'bg-buttonPrimary hover:bg-bgSelectItemHover'
+								? 'bg-button-secondary [background:var(--bg-button-secondary)] text-theme-muted border-theme-primary cursor-not-allowed'
+								: 'btn-primary btn-primary-hover'
 						}`}
 						data-e2e={generateE2eId(`chat.direct_message.button.create_group`)}
 					>

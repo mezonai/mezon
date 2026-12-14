@@ -50,8 +50,10 @@ jest.mock(
 			mzUserPlus: 'userPlus',
 			mzSettings: 'settings',
 			mzBell: 'bell',
-			mzLock: 'lock',
 			mzLeave: 'leave'
+		},
+		MzIcons24: {
+			mzProFill: 'proFill'
 		}
 	}),
 	{ virtual: true }

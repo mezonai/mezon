@@ -184,5 +184,13 @@
 	"poll": "Votazione",
 	"pollDiscussion": "Votazione",
 	"pollWithQuestion": "Sondaggio: {{question}}",
-	"messageFrom": "Messaggio da {{username}}: {{message}}"
+	"messageFrom": "Messaggio da {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} messaggio fissato",
+		"pins_other": "{{count}} messaggi fissati",
+		"topics_one": "{{count}} argomento",
+		"topics_other": "{{count}} argomenti",
+		"collapse": "Comprimi barra messaggi fissati e argomenti",
+		"expand": "Espandi barra messaggi fissati e argomenti"
+	}
 }

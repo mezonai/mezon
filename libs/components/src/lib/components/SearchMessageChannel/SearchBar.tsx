@@ -1,5 +1,6 @@
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import SearchInput from './SearchInput';
 import type { SearchBarProps } from './types';
 
@@ -21,12 +22,14 @@ const SearchBar = ({
 	onClose,
 	setIsShowSearchOptions
 }: SearchBarProps) => {
+	const { t } = useTranslation('searchMessageChannel');
+
 	return (
 		<>
 			<div
-				className={`transition-all duration-300 ${
-					expanded ? 'w-80' : 'w-40'
-				} h-8 pl-2 pr-2 py-3 bg-theme-surface border-theme-primary text-theme-primary rounded-lg items-center inline-flex`}
+				className={`transition-all duration-200 ${
+					expanded ? 'w-64 xl:w-80' : 'w-32 xl:w-40'
+				} max-w-full h-8 pl-2.5 pr-7 bg-theme-surface border border-theme-primary text-theme-primary rounded-lg items-center inline-flex focus-within:border-[var(--mz-accent,var(--mz-orbit))] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--mz-accent,var(--mz-orbit))_22%,transparent)]`}
 			>
 				<SearchInput
 					channelId={channelId}
@@ -45,18 +48,26 @@ const SearchBar = ({
 					setIsShowSearchOptions={setIsShowSearchOptions}
 				/>
 			</div>
-			<div className="w-6 h-6 flex flex-row items-center pl-1 absolute right-1 bg-transparent top-1/2 transform -translate-y-1/2">
+			<div className="w-6 h-6 flex items-center justify-center absolute right-1.5 bg-transparent top-1/2 -translate-y-1/2">
 				<button
+					type="button"
 					onClick={onInputClick}
-					className={`${valueInputSearch ? 'z-0 opacity-0 rotate-0' : 'z-10 opacity-100 rotate-90'} w-4 h-4 absolute transition-transform`}
+					aria-label={t('searchPlaceholder', { defaultValue: 'Search' })}
+					tabIndex={valueInputSearch ? -1 : 0}
+					aria-hidden={Boolean(valueInputSearch)}
+					className={`${valueInputSearch ? 'z-0 opacity-0 scale-75 pointer-events-none' : 'z-10 opacity-100 scale-100'} w-5 h-5 flex items-center justify-center rounded text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] absolute transition-all duration-150 cursor-pointer`}
 				>
-					<MezonIcon icon={MzIcons16.mzSearch} className="text-[var(--mz-icon)]" />
+					<MezonIcon icon={MzIcons16.mzSearch} />
 				</button>
 				<button
+					type="button"
 					onClick={onClose}
-					className={`${valueInputSearch ? 'z-10 opacity-100 rotate-90' : 'z-0 opacity-0 rotate-0'} w-4 h-4 absolute transition-transform`}
+					aria-label={t('clearSearch', { defaultValue: 'Clear search' })}
+					tabIndex={valueInputSearch ? 0 : -1}
+					aria-hidden={!valueInputSearch}
+					className={`${valueInputSearch ? 'z-10 opacity-100 scale-100' : 'z-0 opacity-0 scale-75 pointer-events-none'} w-5 h-5 flex items-center justify-center rounded text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] absolute transition-all duration-150 cursor-pointer`}
 				>
-					<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
+					<MezonIcon icon={MzIcons16.mzClose} />
 				</button>
 			</div>
 		</>

@@ -20,23 +20,23 @@ const ItemStatus = ({ children, description, dropdown, startIcon, type, onClick,
 			className={`mz-hover flex flex-col rounded-sm text-theme-primary ${disabled ? 'cursor-default' : 'cursor-pointer text-theme-primary-hover bg-item-theme-hover'} px-2 group/mzi`}
 			data-e2e={generateE2eId('short_profile.action.button.status')}
 		>
-			<div className="flex items-center justify-between">
+			<div className="flex items-center justify-between gap-1">
 				{startIcon && (
-					<div className="flex items-center justify-center h-[18px] w-[18px] mr-2" data-e2e={generateE2eId('icon.profile_status')}>
+					<div className="flex shrink-0 items-center justify-center h-[18px] w-[18px] mr-1" data-e2e={generateE2eId('icon.profile_status')}>
 						{startIcon}
 					</div>
 				)}
-				<li className="text-[14px] w-full py-[6px] list-none">{children}</li>
+				<li className="text-[14px] flex-1 min-w-0 py-[6px] list-none">{children}</li>
 				{isdoNotDisturb && (
 					<MezonIcon
 						icon={MzIcons16.mzBellOff}
-						className={`mx-3 text-[var(--mz-icon)] ${disabled ? '' : 'group-hover/mzi:text-[var(--mz-icon-selected)]'}`}
+						className={`mx-2 shrink-0 text-[var(--mz-icon)] ${disabled ? '' : 'group-hover/mzi:text-[var(--mz-icon-selected)]'}`}
 					/>
 				)}
 				{dropdown && (
 					<MezonIcon
 						icon={MzIcons20.mzChevronRight}
-						className={`text-[var(--mz-icon)] ${disabled ? '' : 'group-hover/mzi:text-[var(--mz-icon-selected)]'}`}
+						className={`shrink-0 text-[var(--mz-icon)] ${disabled ? '' : 'group-hover/mzi:text-[var(--mz-icon-selected)]'}`}
 					/>
 				)}
 			</div>

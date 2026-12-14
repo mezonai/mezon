@@ -134,21 +134,24 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 
 	return (
 		<div>
-			<div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center sm:justify-between sbm:mt-[60px] mt-[10px] max-sm:gap-2 overflow-visible">
-				<h2 className="text-xl max-sm:text-lg text-theme-primary-active font-semibold flex whitespace-nowrap">
+			<div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center sm:justify-between max-sm:gap-2 overflow-visible">
+				<h2 className="text-xl max-sm:text-lg text-theme-primary-active font-semibold tracking-tight flex whitespace-nowrap">
 					<div>{t('title')}</div>
 				</h2>
-				<div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center max-sm:gap-2 max-sm:w-full">
+				<div className="flex flex-col sm:flex-row gap-2.5 sm:items-center max-sm:w-full flex-wrap">
 					<div className="relative overflow-visible">
-						<div onClick={handleSearchMemberClick} className="flex items-center gap-3 w-full text-[13px] line-clamp-1 break-all">
-							<div className="whitespace-nowrap max-sm:hidden">{t('filterByUser')}</div>
-							<div className="flex items-center gap-1 cursor-pointer bg-input-theme border border-theme-primary rounded-lg px-3 py-2 sm:px-0 sm:py-0 sm:bg-transparent sm:border-0">
-								<div className="sm:hidden text-sm font-medium">{t('filterByUser')}:</div>
-								<div className="one-line">
+						<div onClick={handleSearchMemberClick} className="flex items-center gap-2 w-full text-xs">
+							<span className="whitespace-nowrap text-theme-muted max-sm:hidden">{t('filterByUser')}</span>
+							<button
+								type="button"
+								className="h-9 flex items-center justify-between gap-1.5 cursor-pointer bg-input-theme border border-theme-primary bg-item-hover rounded-lg px-3 text-sm text-theme-primary-active max-sm:w-full transition-colors"
+							>
+								<span className="sm:hidden text-xs text-theme-muted font-medium">{t('filterByUser')}:</span>
+								<span className="one-line">
 									{userFilter && userFilter.username !== UserAuditLog.ALL_USER_AUDIT ? userFilter.username : t('all')}
-								</div>
-								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)]" />
-							</div>
+								</span>
+								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)] shrink-0" />
+							</button>
 						</div>
 						{isShowSearchMemberModal && (
 							<div ref={memberModalRef}>
@@ -165,13 +168,16 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 						)}
 					</div>
 					<div className="relative overflow-visible">
-						<div onClick={handleSearchActionClick} className="flex items-center gap-3 w-full text-[13px] line-clamp-1 break-all">
-							<div className="whitespace-nowrap max-sm:hidden">{t('filterByAction')}</div>
-							<div className="flex items-center gap-1 cursor-pointer bg-input-theme border border-theme-primary rounded-lg px-3 py-2 sm:px-0 sm:py-0 sm:bg-transparent sm:border-0">
-								<div className="sm:hidden text-sm font-medium">{t('filterByAction')}:</div>
-								<div className="one-line">{getTranslatedActionName(actionFilter)}</div>
-								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)]" />
-							</div>
+						<div onClick={handleSearchActionClick} className="flex items-center gap-2 w-full text-xs">
+							<span className="whitespace-nowrap text-theme-muted max-sm:hidden">{t('filterByAction')}</span>
+							<button
+								type="button"
+								className="h-9 flex items-center justify-between gap-1.5 cursor-pointer bg-input-theme border border-theme-primary bg-item-hover rounded-lg px-3 text-sm text-theme-primary-active max-sm:w-full transition-colors"
+							>
+								<span className="sm:hidden text-xs text-theme-muted font-medium">{t('filterByAction')}:</span>
+								<span className="one-line">{getTranslatedActionName(actionFilter)}</span>
+								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)] shrink-0" />
+							</button>
 						</div>
 						{isShowSearchActionModal && (
 							<div ref={actionModalRef}>
@@ -195,14 +201,14 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 							value={selectedDate.split('-').reverse().join('-')}
 							onChange={handleDateChange}
 							max={maxDate}
-							className="w-full sm:w-auto bg-input-theme focus:outline-none focus:ring-0 border-theme-primary rounded-lg p-2 sm:p-2 transition ease-in-out duration-200"
+							className="h-9 w-full sm:w-auto bg-input-theme focus:outline-none focus:ring-0 border border-theme-primary rounded-lg px-3 text-sm text-theme-primary-active transition ease-in-out duration-200"
 						/>
 					</div>
 				</div>
 			</div>
-			<div className="border-b-theme-primary my-[32px]" />
+			<div className="border-b-theme-primary my-5" />
 
-			<div className="overflow-y-auto max-h-[calc(100vh-160px)] mt-4 thread-scroll">
+			<div className="mt-2">
 				<MainAuditLog
 					pageSize={pageSize}
 					setPageSize={setPageSize}

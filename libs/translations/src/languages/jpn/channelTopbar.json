@@ -184,5 +184,13 @@
 	"poll": "投票",
 	"pollDiscussion": "投票",
 	"pollWithQuestion": "投票: {{question}}",
-	"messageFrom": "{{username}}からのメッセージ: {{message}}"
+	"messageFrom": "{{username}}からのメッセージ: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}}件のピン留め",
+		"pins_other": "{{count}}件のピン留め",
+		"topics_one": "{{count}}件のトピック",
+		"topics_other": "{{count}}件のトピック",
+		"collapse": "ピン留め・トピックバーを折りたたむ",
+		"expand": "ピン留め・トピックバーを展開する"
+	}
 }

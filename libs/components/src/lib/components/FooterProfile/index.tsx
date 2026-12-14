@@ -343,7 +343,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 
 	return (
 		<div
-			className={`fixed md:bottom-3 bottom-3 md:left-[12px] left-2 right-2 border border-theme-primary rounded-xl shadow-lg bg-theme-surface min-h-14 w-auto sbm:w-widthProfile z-10 overflow-hidden  ${
+			className={`fixed md:bottom-3 bottom-3 md:left-[12px] left-2 right-2 border border-theme-primary rounded-xl shadow-sm bg-theme-surface min-h-[56px] w-auto sbm:w-widthProfile z-10 overflow-hidden  ${
 				statusMenu ? 'sbm:!w-widthProfile' : 'hidden'
 			} sbm:block `}
 			id="clan-footer"
@@ -353,7 +353,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			{isLiveActive && <LiveInfo />}
 			{isVoiceJoined && <SfuVoiceInfo />}
 			<div
-				className={`flex items-center gap-2 pr-4 pl-2 py-2 font-title text-[15px]
+				className={`flex items-center gap-2 pr-4 pl-2 py-[7px] font-title text-[15px]
 			 font-[500]
 			  transition
 			 w-full group focus-visible:outline-none footer-profile  `}
@@ -378,15 +378,15 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 						<div className="absolute top-5 left-5" data-e2e={generateE2eId('icon.profile_status')}>
 							<UserStatusIconDM status={userStatus as EUserStatus} />
 						</div>
-						<div className="flex flex-col overflow-hidden flex-1">
-							<div className="flex items-center max-w-[150px] max-sbm:max-w-[100px]">
+						<div className="flex flex-col overflow-hidden flex-1 min-w-0">
+							<div className="flex items-center min-w-0 w-full">
 								<p className="text-sm font-medium truncate text-theme-secondary" data-e2e={generateE2eId('footer_profile.name')}>
 									{name}
 								</p>
 								<ProNameBadge userId={resolvedUserId} className="ml-1" />
 							</div>
 							<div
-								className="text-[11px] text-left leading-[14px] max-w-[150px] max-sbm:max-w-[100px] text-theme-primary"
+								className="text-[11px] text-left leading-[14px] min-w-0 w-full text-theme-primary"
 								data-e2e={generateE2eId('footer_profile.user_status')}
 							>
 								<NoiseSuppressionStatus fallback={footerStatusLine} />
@@ -395,16 +395,20 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 					</div>
 				</div>
 				<div className="flex items-center gap-2">
-					<MezonIcon icon={MzIcons20.mzMicOff} className="ml-auto opacity-80 text-[#f00] bg-item-hover hidden" />
+					<MezonIcon icon={MzIcons20.mzMicOff} className="ml-auto opacity-80 text-[var(--mz-danger,#fa6863)] bg-item-hover hidden" />
 					<MezonIcon icon={MzIcons20.mzHeadphones} className="ml-auto opacity-80 text-[var(--mz-icon)] bg-item-hover hidden" />
-					<div
+					<button
+						type="button"
 						onClick={openSetting}
-						className="cursor-pointer ml-auto p-1 group/setting opacity-80  text-theme-primary bg-item-hover hover:rounded-md "
+						className="cursor-pointer ml-auto p-1 group/setting text-theme-primary bg-item-hover rounded-md"
 						data-e2e={generateE2eId(`user_setting.profile.button_setting`)}
 						title={t('setting')}
 					>
-						<MezonIcon icon={MzIcons20.mzSettings} className="group-hover/setting:rotate-180 duration-500 text-[var(--mz-icon)]" />
-					</div>
+						<MezonIcon
+							icon={MzIcons20.mzSettings}
+							className="group-hover/setting:rotate-180 duration-500 text-[var(--mz-icon)] group-hover/setting:text-[var(--mz-icon-selected)]"
+						/>
+					</button>
 				</div>
 			</div>
 		</div>

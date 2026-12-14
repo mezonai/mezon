@@ -201,7 +201,7 @@ const SettingOnBoarding = ({ onClose }: { onClose?: () => void }) => {
 				<MemberProvider>
 					<div className="flex flex-col gap-4 md:gap-8 overflow-x-hidden">
 						<div onClick={() => handleGoToPage(EOnboardingStep.MAIN)} className="flex gap-3 cursor-pointer">
-							<MezonIcon icon={MzIcons16.mzArrowRight} className="rotate-180 text-[var(--mz-icon)] flex-shrink-0" />
+							<MezonIcon icon={MzIcons16.mzArrowLeft} className="text-[var(--mz-icon)] flex-shrink-0" />
 							<div className="font-semibold text-theme-primary" data-e2e={generateE2eId('clan_page.settings.onboarding.button.back')}>
 								{t('buttons.back')}
 							</div>

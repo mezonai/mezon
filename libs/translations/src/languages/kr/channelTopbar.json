@@ -184,5 +184,13 @@
 	"poll": "투표",
 	"pollDiscussion": "투표",
 	"pollWithQuestion": "투표: {{question}}",
-	"messageFrom": "{{username}}님의 메시지: {{message}}"
+	"messageFrom": "{{username}}님의 메시지: {{message}}",
+	"activityStrip": {
+		"pins_one": "고정 {{count}}개",
+		"pins_other": "고정 {{count}}개",
+		"topics_one": "토픽 {{count}}개",
+		"topics_other": "토픽 {{count}}개",
+		"collapse": "고정 및 토픽 바 접기",
+		"expand": "고정 및 토픽 바 펼치기"
+	}
 }

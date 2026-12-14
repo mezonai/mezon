@@ -1,5 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
-import { DEFAULT_THEME, THEME_NAMES, type ThemeName } from '@mezon/themes';
+import { DEFAULT_THEME, ThemeManager, isCustomThemeId, isStandardThemeName, type ThemeName } from '@mezon/themes';
 import type { LoadingStatus } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
@@ -24,7 +24,9 @@ const getInitialTheme = (): ThemeName => {
 
 	try {
 		const currentTheme = localStorage.getItem('current-theme');
-		if (currentTheme && THEME_NAMES.includes(currentTheme as ThemeName)) return currentTheme as ThemeName;
+		if (currentTheme && (isStandardThemeName(currentTheme) || isCustomThemeId(currentTheme))) {
+			return ThemeManager.getCurrentTheme();
+		}
 
 		if (!currentTheme) {
 			const appState = JSON.parse(localStorage.getItem('persist:apps') || '{}');
@@ -37,13 +39,13 @@ const getInitialTheme = (): ThemeName => {
 					legacyTheme = serializedTheme;
 				}
 			}
-			if (typeof legacyTheme === 'string' && THEME_NAMES.includes(legacyTheme as ThemeName)) {
+			if (typeof legacyTheme === 'string' && (isStandardThemeName(legacyTheme) || isCustomThemeId(legacyTheme))) {
 				localStorage.setItem('current-theme', legacyTheme);
-				return legacyTheme as ThemeName;
+				return ThemeManager.getCurrentTheme();
 			}
 		}
 	} catch {
-		// Ignore invalid persisted state and use the default theme.
+		return DEFAULT_THEME;
 	}
 
 	return DEFAULT_THEME;

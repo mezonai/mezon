@@ -8,7 +8,7 @@ interface ISettingLanguageProps {
 	menuIsOpen: boolean;
 }
 
-export const SettingLanguage = ({ menuIsOpen }: ISettingLanguageProps) => {
+export const SettingLanguage = (_props: ISettingLanguageProps) => {
 	const currentLanguage = useSelector(selectCurrentLanguage);
 	const dispatch = useAppDispatch();
 	const { i18n, t } = useTranslation(['setting', 'common']);
@@ -124,31 +124,29 @@ export const SettingLanguage = ({ menuIsOpen }: ISettingLanguageProps) => {
 	};
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-theme-primary text-sm`}
-		>
-			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('setting:language.title')}</h1>
-			<div className="rounded-lg bg-theme-setting-nav p-4">
-				<p className="text-sm font-medium mb-4">{t('setting:language.description')}</p>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm">
+			<h1 className="text-xl font-semibold tracking-tight mb-6 text-theme-primary-active">{t('setting:language.title')}</h1>
+			<div className="rounded-xl bg-theme-setting-nav border border-theme-primary p-4">
+				<p className="text-sm font-medium text-theme-muted mb-4">{t('setting:language.description')}</p>
 
-				<div className="flex flex-col gap-3 mb-6">
+				<div className="flex flex-col gap-2.5">
 					{languageList.map((language) => (
 						<div
 							key={language.value}
 							className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
 								currentLanguage === language.value
-									? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-									: 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+									? 'border-[var(--mz-accent,var(--button-theme-primary))] bg-item-theme'
+									: 'border-color-primary bg-theme-setting-primary bg-item-hover'
 							}`}
 							onClick={() => changeLanguage(language.value)}
 							data-e2e={generateE2eId(`user_setting.language.language_item.language_name`)}
 						>
-							<div className="flex items-center gap-2">
+							<div className="flex items-center gap-2.5">
 								{language.flag && <span className="flex items-center justify-center w-6 h-6">{language.flag}</span>}
-								<span className="text-theme-primary font-medium">{language.title}</span>
+								<span className="text-theme-primary-active font-medium">{language.title}</span>
 							</div>
 							{language.contributedBy ? (
-								<span className="italic text-xs text-theme-primary-secondary pr-2">{`by ${language.contributedBy}`}</span>
+								<span className="italic text-xs text-theme-muted pr-2">{`by ${language.contributedBy}`}</span>
 							) : null}
 						</div>
 					))}

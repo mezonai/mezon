@@ -206,9 +206,7 @@ const RecentEmoji: React.FC<RecentEmojiProps> = ({ message, isTopic }) => {
 	return (
 		<div className="flex items-center">
 			<ReactionPart emojiList={firstThreeElements} messageId={message.id} isOption={true} message={message} isTopic={isTopic} />
-			{firstThreeElements.length > 0 && (
-				<span className="opacity-50 px-1 ml-2 border-l dark:border-borderDividerLight border-borderDivider h-6 inline-flex "></span>
-			)}
+			{firstThreeElements.length > 0 && <span className="px-1 ml-2 border-l border-color-primary h-6 inline-flex"></span>}
 		</div>
 	);
 };

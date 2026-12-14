@@ -82,7 +82,7 @@ export const RecordingControl = memo(({ channelLabel }: RecordingControlProps) =
 				aria-pressed={isActive}
 				onClick={handleToggle}
 				className={`flex items-center cursor-pointer transition-colors ${isBusy ? 'opacity-60 pointer-events-none' : ''} ${
-					isActive ? 'text-[#da373c] hover:text-[#a12829]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'
+					isActive ? 'text-[var(--mz-danger)] hover:opacity-85' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'
 				}`}
 				data-e2e={generateE2eId('clan_page.screen.voice_room.button.record')}
 			>
@@ -92,12 +92,12 @@ export const RecordingControl = memo(({ channelLabel }: RecordingControlProps) =
 			{showBadge && (
 				<div
 					role="status"
-					className="flex items-center gap-1.5 px-2 py-1 rounded-full border border-[#da373c] bg-[#c4362b26] text-xs font-semibold text-[#da373c] select-none whitespace-nowrap"
+					className="flex items-center gap-1.5 px-2 py-1 rounded-full border border-[var(--mz-danger)] bg-[color-mix(in_srgb,var(--mz-danger)_14%,transparent)] text-xs font-semibold text-[var(--mz-danger)] select-none whitespace-nowrap"
 				>
 					<span className="h-2 w-2 rounded-full bg-current" />
 					<RecordingClock startedAt={recording.startedAt} />
 					{!!notes.length && (
-						<span className="flex items-center text-[#efbc39]" aria-label={notes.join(' ')}>
+						<span className="flex items-center text-[var(--mz-idle)]" aria-label={notes.join(' ')}>
 							<StalledGlyph />
 						</span>
 					)}

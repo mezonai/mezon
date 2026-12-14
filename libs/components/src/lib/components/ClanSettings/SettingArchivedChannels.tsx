@@ -96,7 +96,7 @@ const SettingArchivedChannels = () => {
 									</div>
 								</div>
 								<button
-									className="ml-4 px-5 py-1.5 rounded bg-[#5865f2] hover:bg-[#4752c4] text-white font-semibold text-sm transition"
+									className="ml-4 px-5 py-1.5 rounded-lg btn-primary btn-primary-hover font-semibold text-sm transition cursor-pointer"
 									onClick={() => handleRestore(ch.channel_id ?? '')}
 									data-e2e={generateE2eId('clan_page.settings.archived_channels.item.restore_button')}
 								>

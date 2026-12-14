@@ -1,5 +1,6 @@
 import type { RolesClanEntity } from '@mezon/store';
 import { channelUsersActions, selectChannelById, selectCurrentClanId, selectUserChannelIds, useAppDispatch, useAppSelector } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
 import {
@@ -11,7 +12,7 @@ import {
 	searchNormalizeText
 } from '@mezon/utils';
 import type { ChangeEvent, MouseEvent } from 'react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
@@ -53,7 +54,7 @@ type ListRoleMemberProps = {
 };
 
 const PAGER_BUTTON_CLASS =
-	'w-10 h-8 flex items-center justify-center rounded-md border text-theme-primary border-theme-primary btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed';
+	'w-10 h-8 flex items-center justify-center rounded-md border-theme-primary btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed';
 
 const entityKeywords = (row: PermissionEntityRow) => row.member?.keywords ?? [row.title];
 
@@ -111,7 +112,7 @@ const ListRoleMember = memo((props: ListRoleMemberProps) => {
 				listUsersNotInChannel={listUsersNotInChannel}
 				channelId={channelId}
 			/>
-			<div className="flex items-center gap-2 mt-2 h-[28px] px-2 rounded-lg bg-input-secondary">
+			<div className="flex items-center gap-2 mt-2 h-[28px] px-2 rounded-lg border-theme-primary bg-input-secondary focus-within:border-[var(--focus-input)]">
 				<MezonIcon icon={MzIcons16.mzSearch} className="shrink-0 text-[var(--mz-icon)]" />
 				<input
 					type="text"
@@ -131,7 +132,7 @@ const ListRoleMember = memo((props: ListRoleMemberProps) => {
 			{totalPages > 1 && (
 				<div className="flex items-center justify-center gap-1 pt-2 text-theme-primary">
 					<button className={PAGER_BUTTON_CLASS} disabled={currentPage === 0} onClick={handlePreviousPage}>
-						<MezonIcon icon={MzIcons20.mzChevronRight} className="rotate-180" />
+						<MezonIcon icon={MzIcons20.mzChevronLeft} />
 					</button>
 					<span className="w-[88px] shrink-0 text-center text-sm">{pageLabel}</span>
 					<button className={PAGER_BUTTON_CLASS} disabled={currentPage + 1 >= totalPages} onClick={handleNextPage}>
@@ -187,6 +188,7 @@ const EntityRow = memo(({ row, selected, onSelect, onPrefetch }: EntityRowProps)
 
 // Same shape as the member list above, so a name means the same thing in both places.
 const EntityGlyph = ({ row }: { row: PermissionEntityRow }) => {
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
 	if (row.member) {
 		return (
 			<UserAvatarFrame userId={row.id}>
@@ -204,7 +206,13 @@ const EntityGlyph = ({ row }: { row: PermissionEntityRow }) => {
 	if (row.role?.role_icon) {
 		return <img src={createImgproxyUrl(row.role.role_icon)} alt={row.title} className="w-6 h-6 min-w-6 rounded" />;
 	}
-	return <MezonIcon icon={MzIcons24.mzRole} className="min-w-6" style={{ color: row.role?.color || DEFAULT_ROLE_COLOR }} />;
+	return (
+		<MezonIcon
+			icon={MzIcons24.mzRole}
+			className="min-w-6"
+			style={{ color: adaptRoleColor(row.role?.color || DEFAULT_ROLE_COLOR, surface.sideHex, surface.isHighContrast ? 4.5 : 3.0) }}
+		/>
+	);
 };
 
 type HeaderAddRoleMemberProps = {
@@ -427,7 +435,7 @@ const ItemUser = (props: ItemUserProps) => {
 	const namePrioritize = getNameForPrioritize(clanName, displayName, username);
 	const avatarPrioritize = getAvatarForPrioritize(avatarClan, avatar);
 	return (
-		<div className="rounded px-3 py-2 font-semibold dark:hover:bg-bgModifierHover hover:bg-bgLightModeButton dark:hover:text-white hover:text-black flex items-center gap-x-2">
+		<div className="rounded px-3 py-2 font-semibold bg-item-hover text-theme-primary-hover flex items-center gap-x-2">
 			<UserAvatarFrame userId={userId}>
 				<AvatarImage
 					alt={username}

@@ -1,4 +1,4 @@
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -88,6 +88,7 @@ const plans: Plan[] = [
 			{ title: 'plans.user.features.soundEffects.title', description: 'plans.user.features.soundEffects.description' },
 			{ title: 'plans.user.features.storage.title', description: 'plans.user.features.storage.description' },
 			{ title: 'plans.user.features.badge.title', description: 'plans.user.features.badge.description' },
+			{ title: 'plans.user.features.themeStudio.title', description: 'plans.user.features.themeStudio.description' },
 			{ title: 'plans.user.features.bandwidth.title', description: 'plans.user.features.bandwidth.description' }
 		]
 	},
@@ -139,7 +140,7 @@ function FeatureList({ features, variant }: { features: Feature[]; variant: Plan
 					<span
 						className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${checkStyles[variant]}`}
 					>
-						<MezonIcon icon={MzIcons20.mzCheck} className="!h-[11px] !w-[11px]" />
+						<MezonIcon icon={MzIcons16.mzCheck} />
 					</span>
 					<p className="text-[12px] leading-[1.55] text-slate-300">
 						<span className="font-semibold text-slate-100">{feature.title}</span> {feature.description}
@@ -183,8 +184,8 @@ function PlanCard({
 	return (
 		<article className={`relative flex h-full min-h-[570px] flex-col rounded-[22px] border p-5 sm:p-6 ${cardStyles[plan.variant]}`}>
 			{isUser && (
-				<div className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 px-4 py-1 text-[10px] font-bold tracking-[0.13em] text-white shadow-[0_5px_24px_rgba(192,38,211,.45)]">
-					<MezonIcon icon={MzIcons20.mzSparkles} className="!h-[13px] !w-[13px]" />
+				<div className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/20 bg-gradient-to-r from-fuchsia-700 via-purple-700 to-indigo-700 px-4 py-1 text-[10px] font-bold tracking-[0.13em] text-white shadow-[0_5px_24px_rgba(192,38,211,.45)]">
+					<MezonIcon icon={MzIcons16.mzSparkles} />
 					{t('popular')}
 				</div>
 			)}
@@ -198,11 +199,7 @@ function PlanCard({
 					<span
 						className={`flex h-9 w-9 items-center justify-center rounded-xl border ${isUser ? 'border-fuchsia-400/70 text-fuchsia-300' : 'border-indigo-400/50 bg-indigo-500/10 text-indigo-300'}`}
 					>
-						{isUser ? (
-							<MezonIcon icon={MzIcons20.mzOwner} className="!h-[18px] !w-[18px]" />
-						) : (
-							<MezonIcon icon={MzIcons20.mzMembers} className="!h-[19px] !w-[19px]" />
-						)}
+						{isUser ? <MezonIcon icon={MzIcons20.mzOwner} /> : <MezonIcon icon={MzIcons20.mzMembers} />}
 					</span>
 				)}
 				{plan.variant !== 'standard' && (
@@ -262,8 +259,9 @@ function PlanCard({
 				>
 					<label
 						htmlFor={`benefit-${couponPlan}-coupon-code`}
-						className={`mb-2 block text-[10px] font-semibold tracking-wide ${isUser ? 'text-fuchsia-200' : 'text-cyan-200'}`}
+						className={`mb-2 inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wide ${isUser ? 'text-fuchsia-200' : 'text-cyan-200'}`}
 					>
+						<MezonIcon icon={MzIcons16.mzTicket} className="shrink-0" />
 						{t('coupon.label')}
 					</label>
 					<div className="flex gap-2">
@@ -273,7 +271,7 @@ function PlanCard({
 							value={couponCode || ''}
 							onChange={(event) => onCouponCodeChange?.(event.target.value)}
 							placeholder={t('coupon.placeholder')}
-							className={`min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white outline-none placeholder:text-slate-500 ${isUser ? 'focus:border-fuchsia-400/50' : 'focus:border-cyan-400/50'}`}
+							className={`min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white outline-none placeholder:text-slate-400 ${isUser ? 'focus:border-fuchsia-400/50' : 'focus:border-cyan-400/50'}`}
 							autoComplete="off"
 						/>
 						<button
@@ -428,7 +426,7 @@ export default function BenefitModal({
 
 				<header className="relative mx-auto mb-7 max-w-[720px] px-2 text-center sm:mb-8">
 					<div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-purple-300/20 bg-purple-400/10 px-3 py-1 text-[9px] font-bold tracking-[0.18em] text-purple-200">
-						<MezonIcon icon={MzIcons20.mzSparkles} className="!h-3 !w-3" /> {t('membershipLabel')}
+						<MezonIcon icon={MzIcons16.mzSparkles} /> {t('membershipLabel')}
 					</div>
 					<h1
 						id="benefit-modal-title"
@@ -489,7 +487,7 @@ export default function BenefitModal({
 								handleConfirm={handleConfirmPlan}
 								title={confirmation?.title}
 								buttonName={isConfirming ? confirmation?.processingButtonName : confirmation?.buttonName}
-								buttonColor={confirmation?.buttonColor || 'bg-indigo-600 hover:bg-indigo-700'}
+								buttonColor={confirmation?.buttonColor || 'btn-primary btn-primary-hover'}
 								customTitle={confirmation?.message}
 								customTitleHighlights={confirmation?.highlightTerms}
 								disableEnterKey

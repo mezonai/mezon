@@ -26,7 +26,10 @@ const ContactUsPage = () => {
 				}}
 			/>
 
-			<div className="pt-[80px] pb-16" style={{ fontFamily: 'SVN-Avo, sans-serif' }}>
+			<div
+				className="pt-[80px] pb-16"
+				style={{ fontFamily: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif" }}
+			>
 				<div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
 					<div className="py-12 sm:py-16">
 						<h1 className="text-5xl sm:text-6xl  text-gray-900 mb-4 select-text">Contact Mezon</h1>

@@ -255,7 +255,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 						processingButtonName: t(
 							action === 'coupon' ? 'clanMenu:proPlanConfirm.couponProcessing' : 'clanMenu:proPlanConfirm.processing'
 						),
-						buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
+						buttonColor: 'btn-primary btn-primary-hover'
 					};
 				}}
 			/>

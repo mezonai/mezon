@@ -11,9 +11,9 @@ function MemberList() {
 
 	return (
 		<MemberContextMenuProvider>
-			<div className={`contain-strict self-stretch h-full flex-col justify-start items-start flex gap-[24px] w-full`}>
-				<div className="w-full">
-					<div className="flex flex-col gap-4 pr-[2px]">
+			<div className="contain-strict self-stretch h-full flex-col justify-start items-start flex gap-[24px] w-full">
+				<div className="w-full h-full">
+					<div className="flex flex-col gap-4 pr-[2px] h-full">
 						<ListMember key={currentClanId} />
 					</div>
 				</div>

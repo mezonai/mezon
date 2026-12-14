@@ -10,7 +10,6 @@ import {
 	selectMemberClanByUserId,
 	selectMemberCustomStatusByUserId,
 	selectStatusInVoice,
-	selectTheme,
 	selectUserDecorationFrame,
 	selectUserDecorationPro,
 	useAppSelector
@@ -28,7 +27,7 @@ import { ProAvatarFrame } from '../ProfileBadges';
 
 type WithProPlan = { pro_plan?: boolean };
 
-const heightTopBar = 50;
+const heightTopBar = 94;
 
 type TempMemberItemProps = {
 	id: string;
@@ -58,13 +57,13 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 			<span className="flex items-center gap-1" data-e2e={generateE2eId('clan_page.secondary_side_bar.member.in_voice')}>
 				{userVoiceStatus?.status === EInvoice.INVOICE ? (
 					<>
-						<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[#23a55a]" />
-						<span className="opacity-60">{t('inVoice')}</span>
+						<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[var(--mz-online,#23a55a)]" />
+						<span className="text-theme-muted">{t('inVoice')}</span>
 					</>
 				) : (
 					<>
-						<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[#23a55a]" />
-						<span className="opacity-60">{t('shareScreen')}</span>
+						<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[var(--mz-online,#23a55a)]" />
+						<span className="text-theme-muted">{t('shareScreen')}</span>
 					</>
 				)}
 			</span>
@@ -73,9 +72,9 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 		);
 
 	return (
-		<div className={`relative group w-full ${isOffline ? 'opacity-50' : ''}`}>
+		<div className="relative group w-full">
 			<div className="cursor-pointer flex items-center gap-[9px] relative">
-				<div className="relative">
+				<div className={`relative ${isOffline ? 'opacity-60' : ''}`}>
 					<ProAvatarFrame isPro={Boolean(resolvedFrameId)} userId="" frameId={resolvedFrameId}>
 						<AvatarImage
 							alt={username}
@@ -91,9 +90,9 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 					</div>
 				</div>
 				<div className="flex flex-col font-medium min-w-0 flex-1">
-					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} isOffline={isOffline} />
 					<p
-						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[100px] ${typeof secondaryLine === 'string' ? 'opacity-60' : ''}`}
+						className={`text-xs text-left line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[100px] ${typeof secondaryLine === 'string' ? 'text-theme-muted' : 'text-theme-primary'}`}
 					>
 						{secondaryLine}
 					</p>
@@ -137,13 +136,13 @@ const MemoizedMemberItem = memo((props: MemberClanProps) => {
 					<span className="flex items-center gap-1" data-e2e={generateE2eId('clan_page.secondary_side_bar.member.in_voice')}>
 						{userVoiceStatus?.status === EInvoice.INVOICE ? (
 							<>
-								<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[#23a55a]" />
-								<span className="opacity-60">{t('inVoice')}</span>
+								<MezonIcon icon={MzIcons16.mzSpeaker} className="text-[var(--mz-online,#23a55a)]" />
+								<span className="text-theme-muted">{t('inVoice')}</span>
 							</>
 						) : (
 							<>
-								<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[#23a55a]" />
-								<span className="opacity-60">{t('shareScreen')}</span>
+								<MezonIcon icon={MzIcons16.mzScreenShare} className="text-[var(--mz-online,#23a55a)]" />
+								<span className="text-theme-muted">{t('shareScreen')}</span>
 							</>
 						)}
 					</span>
@@ -221,13 +220,13 @@ const ListMember = () => {
 		};
 	}, [members, showFullList, height]);
 
-	const appearanceTheme = useSelector(selectTheme);
 	const currentUserId = useSelector(selectCurrentUserId);
 	const isOwnPro = useSelector(selectAccountProPlan);
 	const ownProUserId = isOwnPro ? currentUserId : '';
+	const parentRef = useRef<HTMLDivElement | null>(null);
 
 	useWindowSize(() => {
-		setHeight(window.innerHeight - heightTopBar);
+		setHeight(parentRef.current?.clientHeight || window.innerHeight - heightTopBar);
 	});
 
 	useEffect(() => {
@@ -243,7 +242,6 @@ const ListMember = () => {
 		};
 	}, [currentClanId]);
 
-	const parentRef = useRef(null);
 	const rowVirtualizer = useVirtualizer({
 		count: lisMembers.users.length,
 		getScrollElement: () => parentRef.current,
@@ -252,14 +250,7 @@ const ListMember = () => {
 	});
 
 	return (
-		<div
-			ref={parentRef}
-			className={`custom-member-list ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'} `}
-			style={{
-				height,
-				overflow: 'auto'
-			}}
-		>
+		<div ref={parentRef} className="custom-member-list thread-scroll h-full overflow-y-auto">
 			<div
 				style={{
 					height: `${rowVirtualizer.getTotalSize()}px`,
@@ -284,11 +275,11 @@ const ListMember = () => {
 						>
 							<div className="flex items-center px-4 h-full">
 								{typeof user === 'object' && 'onlineSeparate' in user ? (
-									<p className="text-theme-primary text-[14px] font-semibold flex items-center gap-[4px] font-title text-xs tracking-wide uppercase">
+									<p className="text-theme-primary font-semibold flex items-center gap-[4px] font-title text-xs tracking-wide uppercase">
 										{t('onlineCount', { count: lisMembers.onlineCount })}
 									</p>
 								) : typeof user === 'object' && 'offlineSeparate' in user ? (
-									<p className="text-theme-primary text-[14px] font-semibold flex items-center gap-[4px] font-title text-xs tracking-wide uppercase">
+									<p className="text-theme-primary font-semibold flex items-center gap-[4px] font-title text-xs tracking-wide uppercase">
 										{t('offlineCount', { count: lisMembers.offlineCount })}
 									</p>
 								) : (

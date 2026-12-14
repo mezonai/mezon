@@ -77,7 +77,7 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 							<ProNameBadge userId={currentOwnerId} className="ml-1" />
 						</div>
 					</div>
-					<div className="font-extrabold text-white text-3xl mt-6">
+					<div className="font-extrabold text-[var(--mz-icon)] text-3xl mt-6">
 						<IconTransfer />
 					</div>
 					<div className="flex flex-col items-center justify-center gap-3 w-40 relative">
@@ -94,7 +94,7 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 							<p className="text-lg font-semibold truncate">{newOwnerName}</p>
 							<ProNameBadge userId={newOwnerId} className="ml-1" />
 						</div>
-						<MezonIcon icon={MzIcons16.mzOwner} className="absolute -top-6 text-[#F0B132]" />
+						<MezonIcon icon={MzIcons16.mzOwner} className="absolute -top-6 text-[var(--mz-idle)]" />
 					</div>
 				</div>
 
@@ -114,12 +114,15 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 
 				<div className="flex gap-4">
 					<ButtonLoading
-						className="bg-[#da373c] text-white hover:bg-[#a12828] rounded-md px-4 py-2 cursor-pointer"
+						className="bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)] rounded-md px-4 py-2 cursor-pointer transition-colors"
 						onClick={handleOnTransferOwner}
 						label={t('buttons.transfer')}
 						disabled={!checkedTransfer}
 					></ButtonLoading>
-					<Button onClick={onClose} className="bg-bgSecondary px-4 py-2 rounded-md">
+					<Button
+						onClick={onClose}
+						className="border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover px-4 py-2 rounded-md"
+					>
 						{t('buttons.cancel')}
 					</Button>
 				</div>

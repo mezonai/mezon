@@ -48,6 +48,7 @@
 				"soundEffects": { "title": "Advanced sound effects:", "description": "Create longer sound effects with more customization" },
 				"storage": { "title": "Storage:", "description": "Much more space for attachments and history" },
 				"badge": { "title": "Exclusive PRO badge:", "description": "A sparkling badge on your avatar and profile" },
+				"themeStudio": { "title": "Pro Mod Theme Studio:", "description": "Customize OKLCH palettes, ambient gradients, save up to 10 personal themes, and share via MZTH1 codes" },
 				"bandwidth": { "title": "Priority bandwidth:", "description": "Studio-quality voice and video with very low latency" }
 			}
 		},

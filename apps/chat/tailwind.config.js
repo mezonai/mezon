@@ -127,8 +127,8 @@ module.exports = {
 			},
 
 			fontFamily: {
-				ggSans: ['gg sans', 'sans-serif'],
-				svnAvo: ['SVN-AVO', 'sans-serif'],
+				ggSans: ['Source Sans 3', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Noto Sans', 'sans-serif'],
+				svnAvo: ['Source Sans 3', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Noto Sans', 'sans-serif'],
 				code: ['Fira Code', 'monospace']
 			},
 			screens: {

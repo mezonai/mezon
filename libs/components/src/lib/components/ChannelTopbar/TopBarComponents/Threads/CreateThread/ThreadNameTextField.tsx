@@ -53,9 +53,9 @@ const ThreadNameTextField = ({ label, placeholder, value, className, onChange, o
 				maxLength={Number(process.env.NX_MAX_LENGTH_NAME_ALLOWED)}
 				data-e2e={generateE2eId('chat.channel_message.thread_box.input.thread_name')}
 			/>
-			{nameThreadError && <span className="mt-1 text-sm font-medium text-[#e44141]">{nameThreadError}</span>}
+			{nameThreadError && <span className="mt-1 text-sm font-medium text-[var(--mz-danger)]">{nameThreadError}</span>}
 			{checkValidate && value.length > 0 && (
-				<span className="mt-1 text-sm font-medium text-[#e44141]">{t('createThread.validation.invalidChannelName')}</span>
+				<span className="mt-1 text-sm font-medium text-[var(--mz-danger)]">{t('createThread.validation.invalidChannelName')}</span>
 			)}
 		</div>
 	);

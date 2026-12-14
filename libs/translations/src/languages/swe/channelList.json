@@ -1,5 +1,6 @@
 {
 	"navigation": {
+		"chat": "Chatt",
 		"clanGuide": "Guide",
 		"events": "Händelser",
 		"events_one": "{{count}} Händelse",

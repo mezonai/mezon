@@ -76,9 +76,13 @@ export const ModalAddPinMess = (props: ModalAddPinMessProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-modal-overlay flex flex-row justify-center items-center"
 		>
-			<div className="w-fit h-fit text-theme-primary bg-theme-setting-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden max-w-[440px]">
+			<div
+				role="dialog"
+				aria-modal="true"
+				className="w-fit h-fit text-theme-primary bg-theme-setting-primary border border-theme-primary [box-shadow:var(--mz-shadow-card)] rounded-lg flex-col justify-start items-start gap-3 inline-flex overflow-hidden max-w-[440px]"
+			>
 				<div className=" max-w-full">
 					<div className="p-4 pb-0">
 						<h3 className="font-semibold pb-4 text-xl text-theme-primary-active">{t('modal.title')}</h3>
@@ -105,6 +109,7 @@ export const ModalAddPinMess = (props: ModalAddPinMessProps) => {
 					</div>
 					<div className="w-full  p-4 flex justify-end gap-x-4 bg-theme-setting-nav">
 						<button
+							type="button"
 							onClick={closeModal}
 							className="px-4 py-2 hover:underline rounded"
 							data-e2e={generateE2eId('chat.message_action_modal.confirm_modal.button.cancel')}
@@ -112,6 +117,7 @@ export const ModalAddPinMess = (props: ModalAddPinMessProps) => {
 							{t('modal.cancel')}
 						</button>
 						<button
+							type="button"
 							data-e2e={generateE2eId('chat.message_action_modal.confirm_modal.button.confirm')}
 							onClick={handlePinMessageAndCloseModal}
 							className="px-4 py-2 hover:bg-opacity-80 rounded-lg btn-primary-hover btn-primary font-medium"

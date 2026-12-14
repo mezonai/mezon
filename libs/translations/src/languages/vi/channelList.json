@@ -1,5 +1,6 @@
 {
 	"navigation": {
+		"chat": "Trò chuyện",
 		"clanGuide": "Hướng dẫn",
 		"events": "Sự kiện",
 		"events_one": "{{count}} Sự kiện",

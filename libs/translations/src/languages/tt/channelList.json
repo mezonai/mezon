@@ -1,5 +1,6 @@
 {
 	"navigation": {
+		"chat": "Чат",
 		"clanGuide": "Клан җитәкчелеге",
 		"events": "Вакыйгалар",
 		"events_one": "{{count}} Вакыйга",

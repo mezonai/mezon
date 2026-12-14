@@ -145,8 +145,8 @@ const MessageTranslation = ({ channelId, messageId, originalText, entry, richCon
 		>
 			{entry.status === 'loading' && (
 				<>
-					<SpinningIcon icon={MzIcons16.mzSpinner} className="text-indigo-500 shrink-0" />
-					<span className="opacity-75">{t('translation.translating')}</span>
+					<SpinningIcon icon={MzIcons16.mzSpinner} className="text-[var(--mz-accent-ink)] shrink-0" />
+					<span className="text-theme-muted">{t('translation.translating')}</span>
 					{languageSelect}
 					{closeButton}
 				</>
@@ -154,11 +154,11 @@ const MessageTranslation = ({ channelId, messageId, originalText, entry, richCon
 
 			{entry.status === 'succeeded' && entry.showingOriginal && (
 				<>
-					<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-icon)] shrink-0 opacity-75" />
+					<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-icon)] shrink-0" />
 					<button
 						type="button"
 						onClick={handleToggleOriginal}
-						className="font-medium text-indigo-500 hover:underline cursor-pointer bg-transparent border-0 p-0"
+						className="font-medium text-[var(--mz-link)] hover:underline cursor-pointer bg-transparent border-0 p-0"
 					>
 						{t('translation.showTranslation')}
 					</button>
@@ -169,14 +169,14 @@ const MessageTranslation = ({ channelId, messageId, originalText, entry, richCon
 
 			{entry.status === 'succeeded' && !entry.showingOriginal && (
 				<>
-					<MezonIcon icon={MzIcons16.mzLanguage} className="text-indigo-500 shrink-0" />
-					<span className="opacity-75">{t('translation.translatedTo')}</span>
+					<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-accent-ink)] shrink-0" />
+					<span className="text-theme-muted">{t('translation.translatedTo')}</span>
 					{languageSelect}
-					<span className="opacity-50">·</span>
+					<span className="text-theme-muted">·</span>
 					<button
 						type="button"
 						onClick={handleToggleOriginal}
-						className="font-medium text-indigo-500 hover:underline cursor-pointer bg-transparent border-0 p-0"
+						className="font-medium text-[var(--mz-link)] hover:underline cursor-pointer bg-transparent border-0 p-0"
 					>
 						{t('translation.showOriginal')}
 					</button>
@@ -197,13 +197,13 @@ const MessageTranslation = ({ channelId, messageId, originalText, entry, richCon
 
 			{entry.status === 'failed' && (
 				<>
-					<MezonIcon icon={MzIcons16.mzLanguage} className="text-red-500 shrink-0" />
-					<span className="text-red-500">{entry.error || t('translation.failed')}</span>
-					<span className="opacity-50">·</span>
+					<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-danger)] shrink-0" />
+					<span className="text-[var(--mz-danger)]">{entry.error || t('translation.failed')}</span>
+					<span className="text-theme-muted">·</span>
 					<button
 						type="button"
 						onClick={handleRetry}
-						className="font-medium text-indigo-500 hover:underline cursor-pointer bg-transparent border-0 p-0"
+						className="font-medium text-[var(--mz-link)] hover:underline cursor-pointer bg-transparent border-0 p-0"
 					>
 						{t('translation.retry')}
 					</button>

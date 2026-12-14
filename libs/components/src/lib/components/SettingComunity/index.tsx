@@ -73,7 +73,7 @@ const HashtagSection = ({
 			</p>
 
 			<div
-				className={`p-3.5 rounded-2xl bg-theme-input/40 border transition-all duration-200 ${
+				className={`p-3.5 rounded-2xl bg-theme-input border transition-all duration-200 ${
 					error ? 'border-2 border-red-500' : 'border-theme-primary'
 				}`}
 			>
@@ -105,7 +105,7 @@ const HashtagSection = ({
 									isSelected
 										? 'bg-item-theme text-theme-primary-active border-2 border-blue-500 shadow-md ring-2 ring-blue-500/20 scale-[1.02] cursor-pointer'
 										: isMaxReached
-											? 'border border-theme-primary opacity-35 bg-theme-input/20 cursor-not-allowed text-theme-primary'
+											? 'border border-theme-primary opacity-35 bg-theme-input cursor-not-allowed text-theme-primary'
 											: 'border border-theme-primary bg-theme-input hover:bg-item-theme-hover hover:border-theme-primary-active text-theme-primary cursor-pointer active:scale-95'
 								}`}
 							>

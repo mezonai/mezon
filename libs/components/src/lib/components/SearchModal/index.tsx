@@ -495,7 +495,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 			{/* Pinned to the top a full list would be centered at: centering made the input
 			    jump up and down under the caret every time the result count changed. */}
 			<div
-				className="relative z-10 mx-4 md:!w-[640px] self-start mt-[max(1rem,calc(50vh-200px))] px-6 py-4 rounded-[6px] shadow-shadowBorder bg-modal-theme-search"
+				className="relative z-10 mx-4 md:!w-[640px] self-start mt-[max(1rem,calc(50vh-200px))] px-6 py-4 rounded-[6px] border border-theme-primary [box-shadow:var(--mz-shadow-card)] bg-modal-theme-search"
 				data-e2e={generateE2eId('modal.search')}
 			>
 				<div className="flex flex-col" data-e2e={generateE2eId('modal.search.input')}>
@@ -530,7 +530,7 @@ const FooterNoteModal = memo(() => {
 	return (
 		<div className="pt-2">
 			<span className="text-[13px] font-medium text-theme-primary">
-				<span className="text-[#2DC770] opacity-100 font-bold">{t('searchModal.protip')} </span>
+				<span className="text-[var(--mz-accent-ink,var(--mz-online))] opacity-100 font-bold">{t('searchModal.protip')} </span>
 				{t('searchModal.protipDescription')}
 			</span>
 		</div>

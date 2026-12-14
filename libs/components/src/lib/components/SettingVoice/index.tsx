@@ -29,7 +29,7 @@ interface ISettingVoiceProps {
 	noiseSuppressionEnabled?: boolean;
 }
 
-export const SettingVoice = ({ menuIsOpen, noiseSuppressionEnabled = false }: ISettingVoiceProps) => {
+export const SettingVoice = ({ noiseSuppressionEnabled = false }: ISettingVoiceProps) => {
 	const { t } = useTranslation(['setting']);
 	const [isNoiseSuppressionEnabled, setIsNoiseSuppressionEnabled] = useState(noiseSuppressionEnabled);
 	const [permissionState, setPermissionState] = useState<'unknown' | 'granted' | 'denied'>('unknown');
@@ -116,9 +116,7 @@ export const SettingVoice = ({ menuIsOpen, noiseSuppressionEnabled = false }: IS
 	}, []);
 
 	return (
-		<div
-			className={`overflow-y-auto flex flex-col flex-1 shrink w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-theme-primary text-sm`}
-		>
+		<div className="w-full min-w-0 flex flex-col text-theme-primary text-sm">
 			<h1 className="text-xl font-semibold tracking-wider mb-6 text-theme-primary-active">{t('setting:voice.title')}</h1>
 
 			<div className="rounded-lg bg-theme-setting-nav p-6">

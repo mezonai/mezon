@@ -164,12 +164,12 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 	}, [sortedChannels, currentPage, pageSize]);
 
 	return (
-		<div className="h-full w-full flex flex-col gap-1 flex-1">
-			<div className="flex flex-row justify-between items-center px-4 h-12 shadow border-b-theme-primary">
+		<div className="h-full min-h-0 w-full flex flex-col gap-1 flex-1 overflow-hidden">
+			<div className="flex flex-row items-center px-3 pr-12 gap-3 h-12 border-b-theme-primary shrink-0">
 				<SortableChannelHeader
 					field="name"
 					label={t('table.columnHeaders.name')}
-					className="flex-1"
+					className="flex-1 min-w-0"
 					sortField={sortField}
 					sortDirection={sortDirection}
 					setSort={setSort}
@@ -177,7 +177,7 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 				<SortableChannelHeader
 					field="members"
 					label={t('table.columnHeaders.members')}
-					className="flex-1 justify-center"
+					className="flex-1 min-w-0 justify-center"
 					sortField={sortField}
 					sortDirection={sortDirection}
 					setSort={setSort}
@@ -185,7 +185,7 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 				<SortableChannelHeader
 					field="messagesCount"
 					label={t('table.columnHeaders.messagesCount')}
-					className="flex-1 justify-center"
+					className="flex-1 min-w-0 justify-center"
 					sortField={sortField}
 					sortDirection={sortDirection}
 					setSort={setSort}
@@ -193,7 +193,7 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 				<SortableChannelHeader
 					field="lastSent"
 					label={t('table.columnHeaders.lastSent')}
-					className="flex-1 justify-center"
+					className="flex-1 min-w-0 justify-center"
 					sortField={sortField}
 					sortDirection={sortDirection}
 					setSort={setSort}
@@ -201,14 +201,14 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 				<SortableChannelHeader
 					field="creator"
 					label={t('table.columnHeaders.creator')}
-					className="flex-1 justify-center"
+					className="flex-1 min-w-0 justify-center"
 					sortField={sortField}
 					sortDirection={sortDirection}
 					setSort={setSort}
 				/>
 			</div>
 
-			<div className="flex-1">
+			<div className="flex-1 min-h-0 overflow-hidden">
 				<AnchorScroll anchorId={clanId} ref={parentRef} className={['hide-scrollbar']} classNameChild={['!justify-start']}>
 					{channelListCut.map((channel) => (
 						<RenderChannelAndThread
@@ -225,9 +225,9 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 						<div className="flex flex-row items-center" data-e2e={generateE2eId('clan_page.channel_management.total_channels')}>
 							{t('table.pagination.show')}
 							<Menu menu={menu}>
-								<div className="flex flex-row items-center justify-center text-center border-theme-primary rounded mx-1 px-3 w-12">
-									<span className="mr-1">{pageSize}</span>
-									<MezonIcon icon={MzIcons20.mzChevronDown} />
+								<div className="flex flex-row items-center justify-center gap-1 text-center border-theme-primary bg-theme-input rounded mx-1 px-2.5 py-0.5 min-w-[58px] cursor-pointer">
+									<span>{pageSize}</span>
+									<MezonIcon icon={MzIcons20.mzChevronDown} className="shrink-0 text-[var(--mz-icon)]" />
 								</div>
 							</Menu>
 							{t('table.pagination.channelOf')} {countChannel}
@@ -346,13 +346,17 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 							showThreadsList ? '' : '-rotate-90'
 						}`}
 					>
-						{isLoadingThreads ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <MezonIcon icon={MzIcons20.mzChevronDown} />}
+						{isLoadingThreads ? (
+							<SpinningIcon icon={MzIcons20.mzSpinner} />
+						) : (
+							<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)]" />
+						)}
 					</div>
 				)}
 			</div>
 
 			{showThreadsList && !searchFilter && (
-				<div className="flex flex-col pl-8">
+				<div className="flex flex-col">
 					{threadsList?.length > 0 ? (
 						threadsList.map((thread) => (
 							<ItemInfor
@@ -372,7 +376,7 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 							/>
 						))
 					) : (
-						<div className="w-full py-4 relative before:content-[' '] before:w-full before:h-[0.08px] before:absolute before:top-0 before:left-0 group text-textPrimaryLight dark:text-textPrimary">
+						<div className="w-full py-4 pl-11 relative before:content-[' '] before:w-full before:h-[0.08px] before:absolute before:top-0 before:left-0 group text-theme-primary">
 							{t('table.threads.noThreads')}
 						</div>
 					)}
@@ -450,7 +454,7 @@ const ItemInfor = ({
 				onClick={closeModalAllMember}
 			>
 				<div
-					className="w-450 max-h-[80vh] min-h-250 rounded-lg flex flex-col gap-2 p-4 overflow-y-auto hide-scrollbar bg-theme-setting-primary text-theme-primary"
+					className="w-450 max-h-[80vh] min-h-250 rounded-lg flex flex-col gap-2 p-4 overflow-y-auto hide-scrollbar bg-theme-setting-primary border-theme-primary text-theme-primary"
 					onClick={(e) => e.stopPropagation()}
 				>
 					<div className="font-semibold pb-3">{t('table.memberModal.listMember')}</div>
@@ -587,51 +591,53 @@ const ChannelRow = ({
 	creatorAvatar,
 	handleShowAllMemberList
 }: ChannelRowProps) => {
+	const { t } = useTranslation('channelSetting');
+
 	return (
 		<div
 			className="cursor-pointer px-3 py-2 pr-12 flex gap-3 items-center w-full bg-item-hover"
 			data-e2e={generateE2eId('clan_page.channel_management.channel_item')}
 		>
-			<div className="h-6 w-6">
-				{!isVoice &&
-					!isStream &&
-					!isApp &&
-					(isThread ? (
-						privateChannel ? (
-							<MezonIcon icon={MzIcons20.mzThreadPrivate} className="text-[var(--mz-icon)]" />
+			<div className={`flex-1 min-w-0 flex items-center gap-3 overflow-hidden ${isThread ? 'pl-8' : ''}`}>
+				<div className="h-6 w-6 shrink-0 flex items-center justify-center">
+					{!isVoice &&
+						!isStream &&
+						!isApp &&
+						(isThread ? (
+							privateChannel ? (
+								<MezonIcon icon={MzIcons20.mzThreadPrivate} className="text-[var(--mz-icon)]" />
+							) : (
+								<MezonIcon icon={MzIcons20.mzThread} className="text-[var(--mz-icon)]" />
+							)
+						) : isAgeRestricted ? (
+							<MezonIcon icon={MzIcons20.mzChannelWarning} className="text-[var(--mz-icon)]" />
+						) : privateChannel ? (
+							<MezonIcon icon={MzIcons20.mzChannelPrivate} className="text-[var(--mz-icon)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzThread} className="text-[var(--mz-icon)]" />
-						)
-					) : isAgeRestricted ? (
-						<MezonIcon icon={MzIcons20.mzChannelWarning} className="text-[var(--mz-icon)]" />
-					) : privateChannel ? (
-						<MezonIcon icon={MzIcons20.mzChannelPrivate} className="text-[var(--mz-icon)]" />
-					) : (
-						<MezonIcon icon={MzIcons20.mzChannel} className="text-[var(--mz-icon)]" />
-					))}
+							<MezonIcon icon={MzIcons20.mzChannel} className="text-[var(--mz-icon)]" />
+						))}
 
-				{isVoice &&
-					(privateChannel ? (
-						<MezonIcon icon={MzIcons20.mzSpeakerLock} className="text-[var(--mz-icon)]" />
-					) : (
-						<MezonIcon icon={MzIcons20.mzSpeaker} className="text-[var(--mz-icon)]" />
-					))}
-				{isStream && <MezonIcon icon={MzIcons20.mzLive} className="text-[var(--mz-icon)]" />}
-				{isApp &&
-					(privateChannel ? (
-						<MezonIcon icon={MzIcons20.mzChannelAppPrivate} className="text-[var(--mz-icon)]" />
-					) : (
-						<MezonIcon icon={MzIcons20.mzChannelApp} className="text-[var(--mz-icon)]" />
-					))}
-			</div>
+					{isVoice &&
+						(privateChannel ? (
+							<MezonIcon icon={MzIcons20.mzSpeakerLock} className="text-[var(--mz-icon)]" />
+						) : (
+							<MezonIcon icon={MzIcons20.mzSpeaker} className="text-[var(--mz-icon)]" />
+						))}
+					{isStream && <MezonIcon icon={MzIcons20.mzLive} className="text-[var(--mz-icon)]" />}
+					{isApp &&
+						(privateChannel ? (
+							<MezonIcon icon={MzIcons20.mzChannelAppPrivate} className="text-[var(--mz-icon)]" />
+						) : (
+							<MezonIcon icon={MzIcons20.mzChannelApp} className="text-[var(--mz-icon)]" />
+						))}
+				</div>
 
-			<div className="flex-1 box-border flex overflow-hidden">
-				<span className="truncate pr-8" data-e2e={generateE2eId('clan_page.channel_management.channel_item.channel_name')}>
+				<span className="truncate" data-e2e={generateE2eId('clan_page.channel_management.channel_item.channel_name')}>
 					{label}
 				</span>
 			</div>
 
-			<div className="flex-1 flex" onClick={handleShowAllMemberList}>
+			<div className="flex-1 min-w-0 flex items-center justify-center" onClick={handleShowAllMemberList}>
 				{privateChannel || isThread ? (
 					<AvatarGroup>
 						{userIds.slice(0, 3).map((member) => (
@@ -641,27 +647,27 @@ const ChannelRow = ({
 						{userIds.length > 3 && <AvatarCount number={userIds.length - 3} />}
 					</AvatarGroup>
 				) : (
-					<p className={`italic text-xs ${isThread ? '-ml-8' : ''}`}>All members</p>
+					<p className="italic text-xs">{t('table.members.allMembers')}</p>
 				)}
 			</div>
 
 			<div
-				className={`flex-1 font-semibold ${isThread ? '-ml-8' : ''}`}
+				className="flex-1 min-w-0 font-semibold text-center"
 				data-e2e={generateE2eId('clan_page.channel_management.channel_item.messages_count')}
 			>
 				{numberFormatter.format(Number(messageCount || 0))}
 			</div>
 
-			<div className="flex-1 flex gap-1 items-center">
+			<div className="flex-1 min-w-0 flex gap-1 items-center justify-center">
 				{lastMessage?.sender_id ? (
 					<>
 						<AvatarUserShort id={lastMessage.sender_id as string} />
-						<div>{date}</div>
+						<div className="truncate">{date}</div>
 					</>
 				) : null}
 			</div>
 
-			<div className="flex w-12 items-center justify-center">
+			<div className="flex-1 min-w-0 flex items-center justify-center">
 				<UserAvatarFrame userId={creatorId}>
 					<AvatarImage
 						title={creatorDisplayName}

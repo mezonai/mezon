@@ -184,5 +184,13 @@
 	"poll": "Голосование",
 	"pollDiscussion": "Голосование",
 	"pollWithQuestion": "Опрос: {{question}}",
-	"messageFrom": "Сообщение от {{username}}: {{message}}"
+	"messageFrom": "Сообщение от {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} закреп",
+		"pins_other": "{{count}} закрепов",
+		"topics_one": "{{count}} тема",
+		"topics_other": "{{count}} тем",
+		"collapse": "Свернуть панель закрепов и тем",
+		"expand": "Развернуть панель закрепов и тем"
+	}
 }

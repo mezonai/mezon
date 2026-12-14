@@ -56,7 +56,7 @@ function MemberListGroupChat({ directMessageId, createId }: MemberListProps) {
 	const { userId } = useAuth();
 
 	return (
-		<div className="self-stretch w-full h-[268px] flex-col justify-start items-start flex pt-[16px] pb-[16px] ml-2 mr-1 gap-[24px]">
+		<div className="self-stretch w-full min-h-full flex-col justify-start items-start flex py-4 px-2 gap-6">
 			<div className="w-full">
 				<p
 					className="mb-3 ml-2 font-semibold flex items-center gap-[4px] font-title text-xs tracking-wide uppercase"

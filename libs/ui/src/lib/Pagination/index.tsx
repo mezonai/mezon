@@ -27,7 +27,7 @@ const Pagination: React.FC<PaginationProps> = ({ totalPages, currentPage, onPage
 				disabled={currentPage === 1}
 				onClick={() => onPageChange(currentPage - 1)}
 			>
-				<MezonIcon icon={MzIcons20.mzChevronRight} className="rotate-180" />
+				<MezonIcon icon={MzIcons20.mzChevronLeft} />
 			</button>
 
 			{pages.map((p, idx) =>

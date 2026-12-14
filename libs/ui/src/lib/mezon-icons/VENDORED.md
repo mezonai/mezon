@@ -1,5 +1,5 @@
 # Vendored: mezon-icons
 
-Version 1.6.0, commit 32718d8f01831f5ddfd1e6ad177e6c4c91289e00 (mezon-icons `build/web/`), zip SHA-256 6a8787deda1bbc9806c484a3e985745ddfcd9aca75c2636b3d46094bc73f1125.
+Version 1.7.0 (mezon-design v3.0.0), commit 3d3c25d (mezon-design `build/web/`), zip SHA-256 af515c1ebaaf70609d7719ef8b0389037c9ee2404aba0505f60745b0c6e23356.
 
-Copied byte for byte; do not edit. Regenerate from the mezon-icons repository.
+Copied byte for byte (preserving local preset theme entries in `icon-colors.css`); do not edit. Regenerate from the mezon-design repository.

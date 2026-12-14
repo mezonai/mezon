@@ -85,6 +85,8 @@ export * from './components/SettingProfile';
 export { SettingServer } from './components/SettingServer';
 export { SettingVoice } from './components/SettingVoice';
 export { useMicTest } from './components/SettingVoice/MicTest';
+export { SettingsNavGroupLabel, SettingsNavItem, SettingsShell } from './components/SettingsShell';
+export type { SettingsNavItemProps, SettingsShellProps } from './components/SettingsShell';
 export { default as MzToast } from './components/ToastController/MzToast';
 export { default as ToastController } from './components/ToastController/ToastController';
 

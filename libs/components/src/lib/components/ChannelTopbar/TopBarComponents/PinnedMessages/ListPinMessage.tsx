@@ -33,11 +33,11 @@ const ListPinMessage = ({
 	}
 
 	return (
-		<div className="min-h-36">
+		<div className="flex flex-1 flex-col min-h-full">
 			{!listPinMessages?.length ? (
 				<EmptyPinMess />
 			) : (
-				<div className="flex flex-col items-center justify-center space-y-2 py-2">
+				<div className="flex flex-col items-center justify-center space-y-2 py-1">
 					{listPinMessages?.map((pinMessage) => {
 						let contentString = pinMessage.content;
 						if (typeof contentString === 'string') {

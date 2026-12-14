@@ -11,11 +11,12 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { DEFAULT_ROLE_COLOR, createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import type { ApiGetOverrideEveryoneChannelResponse } from 'mezon-js';
 import type { MutableRefObject, ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
@@ -85,6 +86,8 @@ const PublicSendMessagePermission = ({
 }: Props) => {
 	const { t } = useTranslation('channelSetting');
 	const dispatch = useAppDispatch();
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const iconTargetContrast = surface.isHighContrast ? 4.5 : 3.0;
 	const roles = useAppSelector(selectAllRolesClan);
 	const roster = useAppSelector(selectEntitesUserClans);
 	const listing = useAppSelector((state) => selectRawDataUserGroup(state, channelId));
@@ -342,7 +345,7 @@ const PublicSendMessagePermission = ({
 								type="button"
 								disabled={!canEdit}
 								onClick={() => setShowModal(true)}
-								className="btn-primary btn-primary-hover px-4 py-1 rounded-lg text-sm text-white bg-[var(--button-theme-primary)] hover:bg-[var(--bg-button-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
+								className="btn-primary btn-primary-hover px-4 py-1 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 								data-e2e={generateE2eId('channel_setting_page.permissions.exclusions.add')}
 							>
 								{t('channelPermission.addExcludeMembersRoles')}
@@ -369,7 +372,9 @@ const PublicSendMessagePermission = ({
 												<MezonIcon
 													icon={MzIcons20.mzRole}
 													className="shrink-0"
-													style={{ color: role?.color || DEFAULT_ROLE_COLOR }}
+													style={{
+														color: adaptRoleColor(role?.color || DEFAULT_ROLE_COLOR, surface.sideHex, iconTargetContrast)
+													}}
 												/>
 											)}
 											<span className="text-sm truncate">{name}</span>
@@ -423,7 +428,7 @@ const PublicSendMessagePermission = ({
 					</div>
 				)}
 				{saveError && (
-					<p role="alert" className="mt-2 text-xs text-theme-primary">
+					<p role="alert" className="mt-2 text-xs text-[var(--mz-danger)]">
 						{saveError}
 					</p>
 				)}

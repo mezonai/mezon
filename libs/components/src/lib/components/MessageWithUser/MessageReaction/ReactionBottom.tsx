@@ -2,7 +2,7 @@ import { useGifsStickersEmoji } from '@mezon/core';
 import { reactionActions, referencesActions } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { SubPanelName } from '@mezon/utils';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 
 type ReactionBottomProps = {
@@ -12,22 +12,15 @@ type ReactionBottomProps = {
 
 const ReactionBottom = ({ smileButtonRef, messageIdRefReaction }: ReactionBottomProps) => {
 	const dispatch = useDispatch();
-	const [highlightColor, setHighLightColor] = useState('#AEAEAE');
-	const { setSubPanelActive, subPanelActive } = useGifsStickersEmoji();
+	const { setSubPanelActive } = useGifsStickersEmoji();
 	const handleClickOpenEmojiBottom = useCallback(
 		(event: React.MouseEvent<HTMLDivElement>) => {
 			setSubPanelActive(SubPanelName.EMOJI_REACTION_BOTTOM);
 			event.stopPropagation();
 			dispatch(referencesActions.setIdReferenceMessageReaction(messageIdRefReaction));
 		},
-		[setSubPanelActive]
+		[setSubPanelActive, dispatch, messageIdRefReaction]
 	);
-
-	useEffect(() => {
-		if (subPanelActive === SubPanelName.EMOJI_REACTION_BOTTOM) {
-			setHighLightColor('#FFFFFF');
-		}
-	});
 
 	const handleHoverSmileButton = useCallback(() => {
 		if (smileButtonRef.current) {
@@ -43,11 +36,11 @@ const ReactionBottom = ({ smileButtonRef, messageIdRefReaction }: ReactionBottom
 			);
 		}
 		setSubPanelActive(SubPanelName.NONE);
-	}, [smileButtonRef, dispatch]);
+	}, [smileButtonRef, dispatch, setSubPanelActive]);
 
 	return (
 		<div onMouseEnter={handleHoverSmileButton} onClick={handleClickOpenEmojiBottom} ref={smileButtonRef}>
-			<MezonIcon icon={MzIcons20.mzEmoji} />
+			<MezonIcon icon={MzIcons20.mzEmoji} className="text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]" />
 		</div>
 	);
 };

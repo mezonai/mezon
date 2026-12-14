@@ -1,5 +1,6 @@
 {
 	"navigation": {
+		"chat": "Чат",
 		"clanGuide": "Дапаможнік клана",
 		"events": "Падзеі",
 		"events_one": "{{count}} Падзея",

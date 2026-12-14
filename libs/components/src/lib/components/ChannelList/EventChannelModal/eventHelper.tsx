@@ -41,7 +41,7 @@ export const renderDescriptionWithLinks = (text?: string) => {
 						href={url?.href}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-blue-500 hover:underline"
+						className="text-[var(--mz-link)] hover:underline"
 						onClick={(e) => e.stopPropagation()}
 					>
 						{part}

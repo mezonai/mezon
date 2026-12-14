@@ -39,25 +39,13 @@ const MemberClan = () => {
 	};
 	const menu = useMemo(() => {
 		const menuItems: ReactElement[] = [
-			<Menu.Item
-				key="10-item"
-				className={'dark:hover:bg-bgModifierHover hover:bg-bgModifierHoverLight'}
-				onClick={() => handleChangePageSize(10)}
-			>
+			<Menu.Item key="10-item" className="bg-item-hover" onClick={() => handleChangePageSize(10)}>
 				10
 			</Menu.Item>,
-			<Menu.Item
-				key="50-item"
-				className={'dark:hover:bg-bgModifierHover hover:bg-bgModifierHoverLight'}
-				onClick={() => handleChangePageSize(50)}
-			>
+			<Menu.Item key="50-item" className="bg-item-hover" onClick={() => handleChangePageSize(50)}>
 				50
 			</Menu.Item>,
-			<Menu.Item
-				key="100-item"
-				className={'dark:hover:bg-bgModifierHover hover:bg-bgModifierHoverLight'}
-				onClick={() => handleChangePageSize(100)}
-			>
+			<Menu.Item key="100-item" className="bg-item-hover" onClick={() => handleChangePageSize(100)}>
 				100
 			</Menu.Item>
 		];
@@ -74,9 +62,9 @@ const MemberClan = () => {
 					<div className={'hidden lg:flex flex-row items-center'}>
 						{t('show')}
 						<Menu menu={menu}>
-							<div className={'mz-hover flex flex-row items-center justify-center text-center rounded mx-1 px-3 w-12'}>
-								<span className="mr-1">{pageSize}</span>
-								<MezonIcon icon={MzIcons20.mzChevronDown} className="text-[var(--mz-icon)]" />
+							<div className="mz-hover flex flex-row items-center justify-center gap-1 text-center border-theme-primary bg-theme-input rounded mx-1 px-2.5 py-0.5 min-w-[58px] cursor-pointer">
+								<span>{pageSize}</span>
+								<MezonIcon icon={MzIcons20.mzChevronDown} className="shrink-0 text-[var(--mz-icon)]" />
 							</div>
 						</Menu>
 						{t('membersOf', { count: filteredMembers.length })}

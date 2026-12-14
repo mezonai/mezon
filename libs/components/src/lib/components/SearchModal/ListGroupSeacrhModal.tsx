@@ -126,9 +126,7 @@ export const ListGroupSearchModal = memo(({ unreadList, listRecent, listItemWith
 			>
 				{!normalizeSearchText && listRecent.length > 0 && (
 					<>
-						<div className="text-xs font-semibold uppercase text-theme-primary py-2 text-theme-primary-active">
-							{t('searchModal.previousChannels')}
-						</div>
+						<div className="text-xs font-semibold uppercase py-2 text-theme-primary-active">{t('searchModal.previousChannels')}</div>
 						<ListSearchModal
 							listSearch={listRecent}
 							focusItemId={activeFocusItemId}

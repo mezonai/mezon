@@ -118,16 +118,17 @@ export default function SetPassword({ onSubmit, submitButtonText, initialEmail =
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-[90%] sm:w-full max-w-md rounded-lg shadow-sm relative bg-theme-setting-primary  text-theme-primary overflow-hidden">
+			<div className="w-[90%] sm:w-full max-w-md rounded-lg border-theme-primary shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
 				<button
+					type="button"
 					onClick={onClose}
 					title={t('setPasswordModal.close')}
-					className="absolute top-4 right-4  focus:outline-none text-theme-primary-active hover:text-red-500"
+					className="absolute top-4 right-4 text-theme-primary-active hover:text-[var(--mz-danger,#fa6863)]"
 				>
 					✕
 				</button>
 
-				<div className="p-6 border-b bg-theme-setting-nav">
+				<div className="p-6 border-b-theme-primary bg-theme-setting-nav">
 					<div className="text-xl font-semibold text-theme-primary">
 						{hasPassword ? t('setPasswordAccount.changePassword') : t('setPasswordModal.title')}
 					</div>
@@ -146,7 +147,7 @@ export default function SetPassword({ onSubmit, submitButtonText, initialEmail =
 								value={email}
 								onChange={handleEmailChange}
 								placeholder={t('setPasswordModal.emailPlaceholder')}
-								className={`bg-theme-input text-theme-primary ${errors.email ? 'border-red-500 dark:border-red-400' : ''}`}
+								className={`bg-theme-input text-theme-primary focus-input focus:ring-2 focus:ring-[var(--focus-input,var(--mz-orbit))] ${errors.email ? '!border-[var(--mz-danger,#fa6863)]' : 'border-theme-primary'}`}
 								readOnly={true}
 								autoComplete="off"
 							/>
@@ -182,12 +183,11 @@ export default function SetPassword({ onSubmit, submitButtonText, initialEmail =
 						<Button
 							type="submit"
 							disabled={disabled}
-							className={`w-full px-4 py-2 rounded-md font-medium focus:outline-none
-								${
-									disabled
-										? 'bg-gray-400 text-white cursor-not-allowed dark:bg-gray-600 dark:text-gray-300'
-										: 'bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer dark:bg-indigo-500 dark:hover:bg-indigo-600'
-								}`}
+							className={`w-full px-4 py-2 rounded-md font-medium ${
+								disabled
+									? 'bg-theme-input text-theme-muted border-theme-primary cursor-not-allowed disabled:opacity-100'
+									: 'btn-primary btn-primary-hover cursor-pointer'
+							}`}
 						>
 							{isLoading === 'loading' ? t('setPasswordModal.loading') : submitButtonText || t('setPasswordAccount.confirm')}
 						</Button>

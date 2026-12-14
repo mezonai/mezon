@@ -19,12 +19,15 @@ export const SortableChannelHeader = ({ field, label, className, sortField, sort
 
 	return (
 		<div
-			className={`flex flex-row gap-1 p-1 items-center cursor-pointer select-none ${isActive ? 'text-gray-200' : 'text-gray-400'} ${className}`}
+			className={`flex flex-row gap-1 p-1 items-center cursor-pointer select-none ${isActive ? 'text-theme-primary-active' : 'text-theme-primary'} ${className}`}
 			onClick={() => setSort(field)}
 		>
 			<span className="text-xs font-bold uppercase">{label}</span>
 
-			<MezonIcon icon={MzIcons20.mzArrowUp} className={`${direction === 'desc' ? 'rotate-180' : ''}`} />
+			<MezonIcon
+				icon={MzIcons20.mzArrowUp}
+				className={`${direction === 'desc' ? 'rotate-180' : ''} ${isActive ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+			/>
 		</div>
 	);
 };

@@ -1,5 +1,5 @@
 import { selectSearchedThreadLoadingStatus, selectThreadInputSearchByChannelId, threadsActions, useAppDispatch } from '@mezon/store';
-import { MezonIcon, MzIcons20, SpinningIcon } from '@mezon/ui';
+import { MezonIcon, MzIcons16, SpinningIcon } from '@mezon/ui';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -34,21 +34,19 @@ const SearchThread = ({ channelId }: SearchThreadProps) => {
 	);
 
 	return (
-		<div className="relative">
-			<div className="transition-all duration-300 w-56 h-6 pl-4 pr-2 py-3 bg-theme-input rounded items-center inline-flex">
+		<div className="relative flex-1 max-w-[240px]">
+			<div className="flex h-8 w-full items-center gap-1.5 rounded-lg border border-theme-primary bg-theme-input px-2.5 focus-within:border-[var(--border-focus,var(--mz-accent))] transition-colors">
 				<input
 					type="text"
 					placeholder={t('menu.thread.searchThreads')}
-					className="text-sm placeholder:text-sm outline-none bg-transparent w-full"
+					className="text-xs text-theme-primary-active placeholder:text-[var(--text-muted)] outline-none bg-transparent w-full min-w-0"
 					onChange={handleChange}
 					value={inputSearchValue}
 				/>
-			</div>
-			<div className="w-5 h-6 flex flex-row items-center pl-1 absolute right-1 bg-transparent top-1/2 transform -translate-y-1/2">
 				{isLoading ? (
-					<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
+					<SpinningIcon icon={MzIcons16.mzSpinner} className="shrink-0 text-[var(--mz-icon)]" />
 				) : (
-					<MezonIcon icon={MzIcons20.mzSearch} className="text-[var(--mz-icon)]" />
+					<MezonIcon icon={MzIcons16.mzSearch} className="shrink-0 text-[var(--mz-icon)]" />
 				)}
 			</div>
 		</div>

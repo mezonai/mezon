@@ -13,8 +13,11 @@ type AudioRecorderUIProps = {
 export const AudioRecorderUI: React.FC<AudioRecorderUIProps> = React.memo(
 	({ isRecording, seconds, audioUrl, onStopRecording, onSendRecording, onResetRecording }) => (
 		<div className="pb-2.5 font-[Arial,sans-serif]">
-			<div className="flex items-center gap-2.5 p-2.5 rounded-[5px] text-white w-[400px]">
-				<button onClick={onResetRecording} className="bg-white text-[#505cdc] border-none rounded-full w-[30px] h-[30px] cursor-pointer">
+			<div className="flex items-center gap-2.5 p-2.5 rounded-[5px] bg-theme-surface border-theme-primary text-theme-primary-active w-full max-w-[400px]">
+				<button
+					onClick={onResetRecording}
+					className="bg-item-theme text-theme-primary-active border-none rounded-full w-[30px] h-[30px] cursor-pointer"
+				>
 					✖
 				</button>
 
@@ -28,14 +31,14 @@ export const AudioRecorderUI: React.FC<AudioRecorderUIProps> = React.memo(
 					{isRecording && (
 						<button
 							onClick={onStopRecording}
-							className="bg-white text-[#505cdc] border-none rounded-full w-[30px] h-[30px] cursor-pointer"
+							className="bg-item-theme text-theme-primary-active border-none rounded-full w-[30px] h-[30px] cursor-pointer"
 						>
 							⏹
 						</button>
 					)}
 				</div>
 
-				<button onClick={onSendRecording} className="bg-white text-[#505cdc] border-none rounded-full w-[30px] h-[30px] cursor-pointer">
+				<button onClick={onSendRecording} className="btn-primary btn-primary-hover border-none rounded-full w-[30px] h-[30px] cursor-pointer">
 					➤
 				</button>
 			</div>

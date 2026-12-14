@@ -1,6 +1,8 @@
 import type { RolesClanEntity } from '@mezon/store';
+import { ThemeManager, adaptRoleColor } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { DEFAULT_ROLE_COLOR, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { useSyncExternalStore } from 'react';
 
 type ListRoleProps = {
 	listItem: RolesClanEntity[];
@@ -10,6 +12,9 @@ type ListRoleProps = {
 
 const ListRole = (props: ListRoleProps) => {
 	const { listItem, selectedRoleIds, handleCheckboxRoleChange } = props;
+	const surface = useSyncExternalStore(ThemeManager.subscribe, ThemeManager.getActiveSurfaceContext, ThemeManager.getActiveSurfaceContext);
+	const iconTargetContrast = surface.isHighContrast ? 4.5 : 3.0;
+
 	return listItem.map((role, index) => (
 		<div
 			className={'flex justify-between py-2 bg-item-hover px-[6px] rounded'}
@@ -35,7 +40,11 @@ const ListRole = (props: ListRoleProps) => {
 				{role.role_icon ? (
 					<img src={createImgproxyUrl(role.role_icon)} alt="" className={'size-5'} />
 				) : (
-					<MezonIcon icon={MzIcons20.mzRole} className="min-w-5" style={{ color: role.color || DEFAULT_ROLE_COLOR }} />
+					<MezonIcon
+						icon={MzIcons20.mzRole}
+						className="min-w-5"
+						style={{ color: adaptRoleColor(role.color || DEFAULT_ROLE_COLOR, surface.sideHex, iconTargetContrast) }}
+					/>
 				)}
 				<p
 					className="text-sm one-line"

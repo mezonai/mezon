@@ -24,8 +24,8 @@ export const BackgroundSelector = memo(({ selectedMode, onSelectMode, disabled =
 							disabled={disabled}
 							className={`group relative flex flex-col items-center justify-center rounded-lg overflow-hidden border transition-all aspect-video ${
 								isSelected
-									? 'border-indigo-500 ring-2 ring-indigo-500/50 shadow-lg shadow-indigo-500/20 scale-[1.02]'
-									: 'border-zinc-700 bg-zinc-900 hover:border-zinc-500 hover:brightness-105'
+									? 'border-[var(--mz-accent,var(--button-theme-primary))] ring-2 ring-[var(--mz-accent,var(--button-theme-primary))]/50 shadow-lg scale-[1.02]'
+									: 'border-color-primary bg-theme-setting-nav hover:brightness-105'
 							} ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
 						>
 							<img
@@ -38,8 +38,8 @@ export const BackgroundSelector = memo(({ selectedMode, onSelectMode, disabled =
 
 							{/* Active badge */}
 							{isSelected && (
-								<div className="absolute top-1 right-1 w-4 h-4 bg-indigo-600 rounded-full flex items-center justify-center shadow">
-									<MezonIcon icon={MzIcons16.mzCheck} className="text-white" />
+								<div className="absolute top-1 right-1 w-4 h-4 btn-primary rounded-full flex items-center justify-center shadow">
+									<MezonIcon icon={MzIcons16.mzCheck} />
 								</div>
 							)}
 						</button>

@@ -48,8 +48,8 @@ export const BreakoutControl = memo(({ isExternalCalling, isOpen = false, onTogg
 				title={returnTooltip}
 				className={`${SFU_CONTROL_BUTTON_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
 			>
-				<MezonIcon icon={MzIcons24.mzArrowLeftCircle} className="text-white max-md:hidden" />
-				<MezonIcon icon={MzIcons20.mzArrowLeftCircle} className="hidden text-white max-md:block" />
+				<MezonIcon icon={MzIcons24.mzArrowLeftCircle} className="max-md:hidden" />
+				<MezonIcon icon={MzIcons20.mzArrowLeftCircle} className="hidden max-md:block" />
 			</button>
 		);
 	}
@@ -69,10 +69,10 @@ export const BreakoutControl = memo(({ isExternalCalling, isOpen = false, onTogg
 			onClick={onToggleModal}
 			aria-label={tooltip}
 			title={tooltip}
-			className={`${SFU_CONTROL_BUTTON_CLASS} ${highlighted ? '!bg-[#5865f2] hover:!bg-[#4752c4]' : ''}`}
+			className={`${SFU_CONTROL_BUTTON_CLASS} ${highlighted ? 'btn-primary btn-primary-hover !border-transparent' : ''}`}
 		>
-			<MezonIcon icon={MzIcons24.mzBreakout} className="text-white max-md:hidden" />
-			<MezonIcon icon={MzIcons20.mzBreakout} className="hidden text-white max-md:block" />
+			<MezonIcon icon={MzIcons24.mzBreakout} className="max-md:hidden" />
+			<MezonIcon icon={MzIcons20.mzBreakout} className="hidden max-md:block" />
 		</button>
 	);
 });

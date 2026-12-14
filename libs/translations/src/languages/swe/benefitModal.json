@@ -24,7 +24,8 @@
 				"soundEffects": { "title": "Avancerade ljudeffekter:", "description": "Skapa längre effekter med fler anpassningsalternativ" },
 				"storage": { "title": "Lagring:", "description": "Mycket mer utrymme för bilagor och historik" },
 				"badge": { "title": "Exklusivt PRO-märke:", "description": "Ett glittrande märke på din avatar och profil" },
-				"bandwidth": { "title": "Prioriterad bandbredd:", "description": "Ljud och video i studiokvalitet med mycket låg fördröjning" }
+				"bandwidth": { "title": "Prioriterad bandbredd:", "description": "Ljud och video i studiokvalitet med mycket låg fördröjning" },
+				"themeStudio": { "title": "Pro Mod Theme Studio:", "description": "Anpassa OKLCH-paletter och bakgrundsgradienter, spara upp till 10 personliga teman och dela med MZTH1-koder" }
 			}
 		},
 		"clan": {

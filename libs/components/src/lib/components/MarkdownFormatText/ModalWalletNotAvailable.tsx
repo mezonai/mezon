@@ -40,8 +40,8 @@ function ModalWalletNotAvailable(props: ModalWalletNotAvailableProps) {
 			<div className="relative bg-theme-setting-primary border-theme-primary rounded-lg shadow-xl max-w-md w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
 				<div className="p-6 pt-8">
 					<div className="flex flex-col items-center text-center space-y-4">
-						<div className="flex items-center justify-center w-16 h-16 bg-[#5865f2]/20 rounded-full">
-							<MezonIcon icon={MzIcons48.mzLock} className="text-[#5865f2]" />
+						<div className="flex items-center justify-center w-16 h-16 bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_16%,transparent)] rounded-full">
+							<MezonIcon icon={MzIcons48.mzLock} className="text-[var(--mz-accent-ink,var(--mz-accent))]" />
 						</div>
 
 						<div className="space-y-2">
@@ -54,7 +54,7 @@ function ModalWalletNotAvailable(props: ModalWalletNotAvailableProps) {
 				<div className="bg-theme-setting-nav px-6 py-4 flex gap-3">
 					<button
 						onClick={handleEnableWallet}
-						className="flex-1 bg-[#5865f2] hover:bg-[#4752c4] text-white font-medium py-2.5 px-4 rounded transition-colors duration-200"
+						className="flex-1 btn-primary btn-primary-hover font-medium py-2.5 px-4 rounded-lg transition-colors duration-200"
 					>
 						{t('wallet.enableWallet')}
 					</button>

@@ -184,5 +184,13 @@
 	"poll": "Vote",
 	"pollDiscussion": "Vote",
 	"pollWithQuestion": "Sondage : {{question}}",
-	"messageFrom": "Message de {{username}} : {{message}}"
+	"messageFrom": "Message de {{username}} : {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} épinglé",
+		"pins_other": "{{count}} épinglés",
+		"topics_one": "{{count}} sujet",
+		"topics_other": "{{count}} sujets",
+		"collapse": "Réduire la barre des messages épinglés et sujets",
+		"expand": "Développer la barre des messages épinglés et sujets"
+	}
 }

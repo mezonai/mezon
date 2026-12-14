@@ -24,7 +24,8 @@
 				"soundEffects": { "title": "Effets sonores avancés :", "description": "Créez des effets plus longs et personnalisables" },
 				"storage": { "title": "Stockage :", "description": "Beaucoup plus d’espace pour les pièces jointes et l’historique" },
 				"badge": { "title": "Badge PRO exclusif :", "description": "Un badge scintillant sur votre avatar et votre profil" },
-				"bandwidth": { "title": "Bande passante prioritaire :", "description": "Audio et vidéo de qualité studio avec une latence minimale" }
+				"bandwidth": { "title": "Bande passante prioritaire :", "description": "Audio et vidéo de qualité studio avec une latence minimale" },
+				"themeStudio": { "title": "Pro Mod Theme Studio :", "description": "Personnalisez des palettes OKLCH et des dégradés d’ambiance, enregistrez jusqu’à 10 thèmes personnels et partagez-les via des codes MZTH1" }
 			}
 		},
 		"clan": {

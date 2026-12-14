@@ -1,5 +1,6 @@
 import { useEscapeKeyClose } from '@mezon/core';
 import { selectTheme } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
 import { TextArea, TimePicker } from '@mezon/ui';
 import type { ContentSubmitEventProps } from '@mezon/utils';
@@ -137,6 +138,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	);
 
 	const appearanceTheme = useSelector(selectTheme);
+	const isLightTheme = ThemeManager.isLightTheme(appearanceTheme);
 	const [openModal, setOpenModal] = useState(false);
 	const [openModalType, setOpenModalType] = useState(false);
 	const { sessionRef, clientRef } = useMezon();
@@ -174,7 +176,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 			<div className="mb-4">
 				<h3 className="uppercase text-[11px] font-semibold inline-flex gap-x-2">
 					{t('fields.eventName.title')}
-					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
+					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[var(--mz-danger)]">✱</p>
 				</h3>
 				<input
 					type="text"
@@ -182,16 +184,16 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 					placeholder={t('fields.eventName.placeholder')}
 					onChange={(e) => setContentSubmit((prev) => ({ ...prev, topic: e.target.value }))}
 					value={contentSubmit.topic}
-					className={`font-[400] rounded w-full  outline-none text-[15px] p-2 focus:outline-none focus:border-white-500 bg-theme-input ${appearanceTheme === 'light' ? 'lightEventInputAutoFill' : ''} ${errorTopic ? 'border border-[#e44141]' : 'border border-theme-primary'}`}
+					className={`font-[400] rounded w-full outline-none text-[15px] text-theme-message p-2 focus-input bg-theme-input ${isLightTheme ? 'lightEventInputAutoFill' : ''} ${errorTopic ? 'border border-[var(--mz-danger)]' : 'border-theme-primary'}`}
 					maxLength={Number(process.env.NX_MAX_LENGTH_NAME_ALLOWED) * 2}
 					data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.event_topic')}
 				/>
-				{errorTopic && <p className="text-[#e44141]  text-xs italic font-thin mt-1">{t('errorMessages.invalidTopic')}</p>}
+				{errorTopic && <p className="text-[var(--mz-danger)] text-xs italic font-thin mt-1">{t('errorMessages.invalidTopic')}</p>}
 			</div>
 			<div className="mb-4" data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.start_date')}>
 				<h3 className="uppercase text-[11px] font-semibold inline-flex gap-x-2">
 					{t('fields.startDate.title')}
-					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
+					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[var(--mz-danger)]">✱</p>
 				</h3>
 				<Suspense fallback={<DatePickerPlaceholder />}>
 					<DatePickerWrapper
@@ -208,7 +210,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 				<div className="w-1/2" data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.start_time')}>
 					<h3 className="uppercase text-[11px] font-semibold inline-flex gap-x-2">
 						{t('fields.startTime.title')}
-						<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
+						<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[var(--mz-danger)]">✱</p>
 					</h3>
 					<TimePicker
 						value={contentSubmit.selectedDateStart + contentSubmit.timeStart}
@@ -219,7 +221,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 				<div className="w-1/2" data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.end_time')}>
 					<h3 className="uppercase text-[11px] font-semibold inline-flex gap-x-2">
 						{t('fields.endTime.title')}
-						<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
+						<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[var(--mz-danger)]">✱</p>
 					</h3>
 					<TimePicker value={contentSubmit.selectedDateEnd + contentSubmit.timeEnd} name="timeEnd" handleChangeTime={handleChangeTimeEnd} />
 				</div>
@@ -228,7 +230,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 				<h3 className="uppercase text-[11px] font-semibold">{t('fields.eventFrequency.title')}</h3>
 				<select
 					name="frequency"
-					className={`cursor-pointer block w-full bg-theme-input   bg-option-theme rounded p-2 font-normal text-sm tracking-wide outline-none border-none ${appearanceTheme === 'light' ? 'customScrollLightMode' : 'app-scroll'}`}
+					className={`cursor-pointer block w-full bg-theme-input text-theme-message border-theme-primary focus-input rounded p-2 font-normal text-sm tracking-wide outline-none ${isLightTheme ? 'customScrollLightMode' : 'app-scroll'}`}
 					value={selectedFrequency}
 					onChange={handleFrequencyChange}
 					data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.event_frequency')}
@@ -240,9 +242,9 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 					))}
 				</select>
 				{errorStart && selectedFrequency === ERepeatType.DOES_NOT_REPEAT ? (
-					<p className="text-[#e44141] text-xs italic font-thin">{t('errorMessages.startTimeFuture')}</p>
+					<p className="text-[var(--mz-danger)] text-xs italic font-thin">{t('errorMessages.startTimeFuture')}</p>
 				) : null}
-				{errorEnd && <p className="text-[#e44141] text-xs italic font-thin">{t('errorMessages.endTimeAfterStart')}</p>}
+				{errorEnd && <p className="text-[var(--mz-danger)] text-xs italic font-thin">{t('errorMessages.endTimeAfterStart')}</p>}
 			</div>
 			<div className="mb-4">
 				<h3 className="uppercase text-[11px] font-semibold">{t('fields.description.title')}</h3>
@@ -263,7 +265,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 				<h3 className="uppercase text-[11px] font-semibold">{t('fields.cover')}</h3>
 				<label className="w-fit block">
 					<div
-						className="text-white font-medium bg-bgSelectItem hover:bg-bgSelectItemHover rounded px-4 py-2 my-2 w-fit cursor-pointer"
+						className="btn-primary btn-primary-hover font-medium rounded px-4 py-2 my-2 w-fit cursor-pointer"
 						onChange={(e) => handleFile(e)}
 					>
 						{t('actions.uploadImage')}

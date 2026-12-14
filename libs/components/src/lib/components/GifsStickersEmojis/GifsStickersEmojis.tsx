@@ -107,37 +107,35 @@ export const GifStickerEmojiPopup = ({
 		const isStreaming = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING;
 		const baseClasses = 'w-[370px] max-w-full max-sm:w-full max-sm:pt-0 max-sm:rounded-none max-sm:mt-[-0.5rem]';
 		const widthClasses = isStreaming ? 'sbm:w-[430px]' : 'sbm:w-[500px]';
-		const heightClasses =
-			emojiAction === EmojiPlaces.EMOJI_REACTION || emojiAction === EmojiPlaces.EMOJI_REACTION_BOTTOM
-				? 'min-h-[400px]'
-				: isShowEmojiPicker
-					? 'min-h-[350px]'
-					: 'min-h-[500px]';
 
-		return `${baseClasses} ${widthClasses} max-sbm:w-[calc(100dvw_-_24px)] max-sbm:rounded-lg h-fit rounded-lg text-theme-primary bg-theme-setting-primary shadow shadow-neutral-900 z-20 ${heightClasses}`;
-	}, [emojiAction, isShowEmojiPicker, currentChannelType]);
-
-	const contentWidthClass = useMemo(() => {
-		const isStreaming = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING;
-		return isStreaming ? 'md:w-[430px]' : 'md:w-[500px]';
+		return `${baseClasses} ${widthClasses} max-sbm:w-[calc(100dvw_-_24px)] max-sbm:rounded-xl rounded-xl border border-theme-primary text-theme-primary bg-theme-setting-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden flex flex-col z-20`;
 	}, [currentChannelType]);
+
+	const bodyHeightClass = useMemo(() => {
+		if (emojiAction === EmojiPlaces.EMOJI_REACTION || emojiAction === EmojiPlaces.EMOJI_REACTION_BOTTOM) {
+			return 'h-[360px]';
+		}
+		if (isShowEmojiPicker) {
+			return 'h-[350px]';
+		}
+		return 'h-[404px]';
+	}, [emojiAction, isShowEmojiPicker]);
 
 	return (
 		<div onClick={(e) => e.stopPropagation()} className={containerClassName}>
-			<div className="w-full flex flex-col border-b-theme-primary pb-4">
+			<div className="w-full flex flex-col gap-2.5 border-b border-color-primary bg-theme-setting-nav px-3 pt-3 pb-2.5 shrink-0">
 				{!idMessageRefReaction && emojiAction !== EmojiPlaces.EMOJI_EDITOR_BUZZ && (
 					<TabBar subPanelActive={subPanelActive} onTabClick={handleTabClick} showTabs={showTabs} />
 				)}
 				<InputSearch />
 			</div>
 
-			<div className={`w-full max-w-full min-h-[400px] text-center ${contentWidthClass}`} ref={emojiRefParentDiv}>
+			<div className={`w-full max-w-full ${bodyHeightClass} overflow-hidden flex`} ref={emojiRefParentDiv}>
 				<ContentPanel
 					subPanelActive={subPanelActive}
 					channelOrDirect={channelOrDirect}
 					mode={mode}
 					channelMode={channelMode}
-					contentWidthClass={contentWidthClass}
 					onClose={closePannel}
 					isShowEmojiPicker={isShowEmojiPicker}
 					idMessageRefReaction={idMessageRefReaction}
@@ -170,28 +168,48 @@ const TabBar = React.memo(
 	}) => {
 		const { t } = useTranslation('common');
 		const getTabClassName = useCallback((isActive: boolean) => {
-			return `relative px-2 mx-2 text-sm rounded-md ${isActive ? 'text-theme-primary-active font-semibold' : 'text-theme-primary'}`;
+			return `h-8 px-3 inline-flex items-center justify-center rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap ${
+				isActive
+					? 'bg-theme-setting-primary text-theme-primary-active border border-theme-primary font-semibold shadow-sm'
+					: 'border border-transparent text-theme-muted text-theme-primary-hover bg-item-hover font-medium'
+			}`;
 		}, []);
 
 		return (
-			<div className="flex justify-start flex-row mt-3 pt-1 max-sm:justify-evenly">
+			<div className="flex items-center justify-start gap-1 max-sm:justify-evenly">
 				{showTabs.gifs && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.GIFS)} onClick={() => onTabClick(SubPanelName.GIFS)}>
+					<button
+						type="button"
+						className={getTabClassName(subPanelActive === SubPanelName.GIFS)}
+						onClick={() => onTabClick(SubPanelName.GIFS)}
+					>
 						{t('gifs')}
 					</button>
 				)}
 				{showTabs.stickers && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.STICKERS)} onClick={() => onTabClick(SubPanelName.STICKERS)}>
+					<button
+						type="button"
+						className={getTabClassName(subPanelActive === SubPanelName.STICKERS)}
+						onClick={() => onTabClick(SubPanelName.STICKERS)}
+					>
 						{t('stickers')}
 					</button>
 				)}
 				{showTabs.emojis && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.EMOJI)} onClick={() => onTabClick(SubPanelName.EMOJI)}>
+					<button
+						type="button"
+						className={getTabClassName(subPanelActive === SubPanelName.EMOJI)}
+						onClick={() => onTabClick(SubPanelName.EMOJI)}
+					>
 						{t('emojis')}
 					</button>
 				)}
 				{showTabs.sounds && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.SOUNDS)} onClick={() => onTabClick(SubPanelName.SOUNDS)}>
+					<button
+						type="button"
+						className={getTabClassName(subPanelActive === SubPanelName.SOUNDS)}
+						onClick={() => onTabClick(SubPanelName.SOUNDS)}
+					>
 						{t('sounds')}
 					</button>
 				)}
@@ -206,7 +224,6 @@ const ContentPanel = React.memo(
 		channelOrDirect,
 		mode,
 		channelMode,
-		contentWidthClass,
 		onClose,
 		isShowEmojiPicker,
 		idMessageRefReaction,
@@ -221,7 +238,6 @@ const ContentPanel = React.memo(
 		channelOrDirect?: ApiChannelDescription;
 		mode?: number;
 		channelMode: number | null;
-		contentWidthClass: string;
 		onClose: () => void;
 		isShowEmojiPicker: boolean;
 		idMessageRefReaction?: string;
@@ -240,7 +256,7 @@ const ContentPanel = React.memo(
 		const isClanView = useSelector(selectClanView);
 		if (subPanelActive === SubPanelName.GIFS) {
 			return (
-				<div className={`flex h-full pr-1 w-full ${contentWidthClass}`}>
+				<div className="flex h-full w-full min-w-0">
 					<TenorGifCategories
 						activeTab={SubPanelName.EMOJI}
 						channelOrDirect={channelOrDirect}
@@ -254,7 +270,7 @@ const ContentPanel = React.memo(
 
 		if (subPanelActive === SubPanelName.STICKERS) {
 			return (
-				<div className={`flex h-full pr-2 w-full ${contentWidthClass}`}>
+				<div className="flex h-full w-full min-w-0">
 					<StickerSquare channel={channelOrDirect} mode={channelMode as number} onClose={onClose} isTopic={isTopic} />
 				</div>
 			);
@@ -262,7 +278,7 @@ const ContentPanel = React.memo(
 
 		if (subPanelActive === SubPanelName.EMOJI || isShowEmojiPicker) {
 			return (
-				<div className={`flex h-full px-2 w-full max-w-full sbm:w-[312px] ${contentWidthClass}`}>
+				<div className="flex h-full w-full min-w-0">
 					<EmojiPickerComp
 						isFocusTopicBox={isFocusTopicBox}
 						currenTopicId={currenTopicId ?? ''}
@@ -283,7 +299,7 @@ const ContentPanel = React.memo(
 		}
 		if (subPanelActive === SubPanelName.SOUNDS) {
 			return (
-				<div className={`flex h-full px-2 pt-2 w-full ${contentWidthClass}`}>
+				<div className="flex h-full w-full min-w-0">
 					<SoundSquare mode={channelMode as number} onClose={onClose} isTopic={isTopic} />
 				</div>
 			);

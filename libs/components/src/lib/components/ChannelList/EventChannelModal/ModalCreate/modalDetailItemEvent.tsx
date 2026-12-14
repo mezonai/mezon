@@ -55,7 +55,7 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 		>
 			<div
 				ref={panelRef}
-				className="w-[600px] min-h-[400px] max-h-[600px] rounded-lg overflow-hidden text-base bg-theme-setting-primary text-theme-primary"
+				className="w-[600px] min-h-[400px] max-h-[600px] rounded-lg overflow-hidden text-base bg-theme-setting-primary border-theme-primary [box-shadow:var(--mz-shadow-card)] text-theme-primary"
 				data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.modal_detail_item')}
 			>
 				{event?.logo && (
@@ -65,18 +65,18 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 						className="w-full h-44 object-cover"
 					/>
 				)}
-				<div className="flex justify-between items-center pt-4 border-b font-bold  cursor-pointer ">
+				<div className="flex justify-between items-center pt-4 border-b-theme-primary font-bold cursor-pointer">
 					<div className="flex items-center gap-x-4 ml-4">
 						<div className="gap-x-6 flex items-center">
 							<h4
-								className={`pb-4 ${currentTab === tabs.event ? 'text-theme-primary-active border-b border-white' : 'text-zinc-400'}`}
+								className={`pb-4 ${currentTab === tabs.event ? 'text-theme-primary-active border-b-2 border-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-theme-primary'}`}
 								onClick={() => setCurrentTab(tabs.event)}
 								data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.modal_detail_item.tab.event_info')}
 							>
 								{t('eventDetail.eventInfo')}
 							</h4>
 							<h4
-								className={`pb-4 ${currentTab === tabs.interest ? 'text-theme-primary-active border-b border-white' : 'text-zinc-400'}`}
+								className={`pb-4 ${currentTab === tabs.interest ? 'text-theme-primary-active border-b-2 border-[var(--mz-accent-ink,var(--mz-accent))]' : 'text-theme-primary'}`}
 								onClick={() => setCurrentTab(tabs.interest)}
 								data-e2e={generateE2eId(
 									'clan_page.modal.create_event.event_management.item.modal_detail_item.tab.number_of_interested'
@@ -86,13 +86,14 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 							</h4>
 						</div>
 					</div>
-					<span
-						className=" leading-3  mr-4 -mt-[14px] text-theme-primary-active hover:text-red-500 cursor-pointer"
+					<button
+						type="button"
+						className="p-1.5 mr-4 -mt-[14px] rounded-md text-theme-primary hover:text-[var(--mz-danger)] bg-item-hover cursor-pointer"
 						onClick={() => clearChooseEvent()}
 						data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.close_detail_modal')}
 					>
-						✕
-					</span>
+						<MezonIcon icon={MzIcons20.mzClose} />
+					</button>
 				</div>
 				{currentTab === tabs.event && <EventInfoDetail event={event} onClose={clearChooseEvent} onCloseAll={onCloseAll} />}
 				{currentTab === tabs.interest && <InterestedDetail userIds={event?.user_ids?.filter((id) => id !== '0') || []} />}
@@ -279,7 +280,7 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 							className="size-5 rounded-full object-cover"
 						/>
 					) : (
-						<div className="size-5 rounded-full bg-bgDisable flex items-center justify-center">
+						<div className="size-5 rounded-full bg-item-theme flex items-center justify-center">
 							<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
 						</div>
 					)}
@@ -305,7 +306,7 @@ const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
 	const { t } = useTranslation('eventCreator');
 
 	return (
-		<div className="p-4 space-y-1 dark:text-zinc-300 text-colorTextLightMode text-base font-semibold max-h-[250px] h-[250px] hide-scrollbar overflow-auto">
+		<div className="p-4 space-y-1 text-theme-primary text-base font-semibold max-h-[250px] h-[250px] hide-scrollbar overflow-auto">
 			{userData.length === 0 ? (
 				<div className="flex items-center justify-center py-4 h-full">
 					<p className="text-center text-theme-primary py-4">{t('eventDetail.noOneInterested')}</p>
@@ -330,7 +331,7 @@ const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
 										className="size-7 rounded-full object-cover"
 									/>
 								) : (
-									<div className="size-7 rounded-full bg-bgDisable flex items-center justify-center">
+									<div className="size-7 rounded-full bg-item-theme flex items-center justify-center">
 										<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
 									</div>
 								)}

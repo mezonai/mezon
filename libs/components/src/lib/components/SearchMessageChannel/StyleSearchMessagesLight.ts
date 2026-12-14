@@ -26,7 +26,7 @@ export default {
 		top: -16,
 		left: -7,
 		list: {
-			backgroundColor: '#FFFFFF',
+			backgroundColor: 'var(--theme-setting-primary)',
 			fontSize: 14,
 			overflowY: 'scroll' as OverflowY,
 			maxHeight: '500px',
@@ -35,7 +35,7 @@ export default {
 		},
 		item: {
 			'&focused': {
-				backgroundColor: '#EBEBED'
+				backgroundColor: 'var(--bg-item-hover)'
 			}
 		}
 	}

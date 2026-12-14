@@ -24,7 +24,8 @@
 				"soundEffects": { "title": "고급 음향 효과:", "description": "더 긴 효과를 만들고 다양하게 맞춤 설정 가능" },
 				"storage": { "title": "저장 공간:", "description": "첨부 파일과 기록을 위한 공간이 크게 늘어납니다" },
 				"badge": { "title": "독점 PRO 배지:", "description": "아바타와 프로필에 반짝이는 배지를 표시합니다" },
-				"bandwidth": { "title": "우선 대역폭:", "description": "지연이 매우 낮은 스튜디오급 음성 및 영상" }
+				"bandwidth": { "title": "우선 대역폭:", "description": "지연이 매우 낮은 스튜디오급 음성 및 영상" },
+				"themeStudio": { "title": "Pro Mod 테마 스튜디오:", "description": "OKLCH 팔레트와 앰비언트 그라데이션을 커스터마이즈하고 최대 10개의 개인 테마를 저장해 MZTH1 코드로 공유하세요" }
 			}
 		},
 		"clan": {

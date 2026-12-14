@@ -22,7 +22,7 @@ export const SettingUserClanProfileSave = (props: SettingUserClanProfileSaveProp
 	};
 	return PropsSave.flagOption || clickRole === 'New Role' ? (
 		<div
-			className="flex flex-row gap-2 dark:bg-bgProfileBody bg-bgLightSecondary text-theme-primary text-sm font-medium absolute max-w-[815px] w-[94%] md:w-full left-1/2 translate-x-[-50%] bottom-2 md:min-w-96 h-fit p-2 md:p-2.5 rounded transform z-10 shadow-sm dark:shadow-gray-400 shadow-gray-600"
+			className="flex flex-row gap-2 bg-modal-theme border-theme-primary text-theme-primary text-sm font-medium absolute max-w-[815px] w-[94%] md:w-full left-1/2 translate-x-[-50%] bottom-2 md:min-w-96 h-fit p-2 md:p-2.5 rounded-lg transform z-10 shadow-sm"
 			data-e2e={generateE2eId('user_setting.profile.clan_profile')}
 		>
 			<div className="flex-1 flex items-center min-w-0">

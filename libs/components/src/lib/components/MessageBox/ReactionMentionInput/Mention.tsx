@@ -397,7 +397,7 @@ export default function Mention({
 				<div className="flex items-center justify-between p-2 h-10">
 					<h3 className="text-xs font-bold text-theme-primary uppercase">{title}</h3>
 				</div>
-				<div className="px-3 py-2 text-sm text-theme-primary opacity-70">{searchingLabel ?? 'Searching...'}</div>
+				<div className="px-3 py-2 text-sm text-theme-muted">{searchingLabel ?? 'Searching...'}</div>
 			</div>
 		);
 	}

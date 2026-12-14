@@ -184,5 +184,13 @@
 	"poll": "Галасаванне",
 	"pollDiscussion": "Галасаванне",
 	"pollWithQuestion": "Апытанне: {{question}}",
-	"messageFrom": "Паведамленне ад {{username}}: {{message}}"
+	"messageFrom": "Паведамленне ад {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} замацаванае",
+		"pins_other": "{{count}} замацаваных",
+		"topics_one": "{{count}} тэма",
+		"topics_other": "{{count}} тэм",
+		"collapse": "Згарнуць панэль замацаванняў і тэм",
+		"expand": "Разгарнуць панэль замацаванняў і тэм"
+	}
 }

@@ -9,3 +9,8 @@
 :root:has(#theme-redDark){--mz-icon:#8c8c8c;--mz-icon-selected:#f7ffff}
 :root:has(#theme-sunrise){--mz-icon:#7b6575;--mz-icon-selected:#2d1b25}
 :root:has(#theme-sunset){--mz-icon:#888888;--mz-icon-selected:#f7ffff}
+:root:has(#theme-contrast){--mz-icon:#9b9ba6;--mz-icon-selected:#ffffff}
+:root:has(#theme-calm_daylight){--mz-icon:#767b78;--mz-icon-selected:#101e16}
+:root:has(#theme-night_amber){--mz-icon:#72757a;--mz-icon-selected:#ebf1f7}
+:root:has(#theme-coral_studio){--mz-icon:#76797d;--mz-icon-selected:#121c26}
+:root:has(#theme-mezon_violet){--mz-icon:#78777c;--mz-icon-selected:#1b1825}

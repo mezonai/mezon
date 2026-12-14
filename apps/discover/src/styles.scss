@@ -6,35 +6,14 @@
 @import '../../../libs/ui/src/lib/mezon-icons/icon-motion.css';
 
 @font-face {
-	font-family: 'gg sans';
-	src: url('/assets/fonts/ggsans-Medium.woff2') format('woff2');
-	font-weight: 500;
+	font-family: 'Source Sans 3';
+	src: url('/assets/fonts/SourceSans3VF-Upright.ttf.woff2') format('woff2');
+	font-weight: 200 900;
 	font-style: normal;
 	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/assets/fonts/ggsans-Semibold.woff2') format('woff2');
-	font-weight: 600;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/assets/fonts/ggsans-Bold.woff2') format('woff2');
-	font-weight: bold;
-	font-style: normal;
-	font-display: swap;
-}
-
-@font-face {
-	font-family: 'gg sans';
-	src: url('/assets/fonts/ggsans-ExtraBold.woff2') format('woff2');
-	font-weight: 800;
-	font-style: normal;
-	font-display: swap;
+	ascent-override: 101.8%;
+	descent-override: 31.6%;
+	line-gap-override: 0%;
 }
 
 :root {
@@ -161,7 +140,7 @@ html,
 body {
 	--tw-bg-opacity: 1;
 	background-color: var(--background-primary);
-	font-family: 'gg sans', sans-serif;
+	font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 	color: var(--text-normal);
 }
 
@@ -301,7 +280,7 @@ input:-webkit-autofill:active {
 	font-size: small;
 	caret-color: white;
 	font-size: inherit;
-	font-family: 'gg sans', 'Noto Sans', sans-serif;
+	font-family: 'Source Sans 3', 'Noto Sans', sans-serif;
 }
 
 .one-line {

@@ -106,11 +106,11 @@ const ThreadItem = ({ thread, isPublicThread = false, preventClosePannel }: Thre
 							</UserAvatarFrame>
 						</div>
 						<div className="inline-flex items-center shrink-0">
-							<span className="max-w-[150px] overflow-hidden text-ellipsis whitespace-nowrap text-[#17AC86] text-sm font-semibold leading-4">
+							<span className="max-w-[150px] overflow-hidden text-ellipsis whitespace-nowrap text-[var(--mz-author,var(--text-theme-primary-active))] text-sm font-semibold leading-4">
 								{senderDisplayName}
 							</span>
 							<ProNameBadge userId={senderId} className="ml-1" />
-							<span className="text-[#17AC86] text-sm font-semibold leading-4">:&nbsp;</span>
+							<span className="text-[var(--mz-author,var(--text-theme-primary-active))] text-sm font-semibold leading-4">:&nbsp;</span>
 						</div>
 						<div className="min-w-0 flex-1">
 							<ThreadModalContent message={message} thread={thread as ChannelsEntity} />

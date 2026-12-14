@@ -219,15 +219,23 @@ export async function withRetry<T>(fn: (() => Promise<T>) | ((session: ApiSessio
 	}
 }
 
-export const restoreLocalStorage = (keys: string[]) => {
+export const restoreLocalStorage = (keys: string[], prefixes: string[] = []) => {
 	const data: Record<string, string | null> = {};
 	keys.forEach((key) => {
 		data[key] = localStorage.getItem(key);
 	});
+	if (prefixes.length > 0) {
+		for (let i = 0; i < localStorage.length; i++) {
+			const key = localStorage.key(i);
+			if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+				data[key] = localStorage.getItem(key);
+			}
+		}
+	}
 	localStorage.clear();
-	keys.forEach((key) => {
-		if (data[key]) {
-			localStorage.setItem(key, data[key]!);
+	Object.entries(data).forEach(([key, value]) => {
+		if (value !== null) {
+			localStorage.setItem(key, value);
 		}
 	});
 };

@@ -69,7 +69,7 @@ const ChannelSetting = () => {
 	}, [selectClanId, permissionsClanId, isAdmin, dispatch]);
 
 	return (
-		<div className="p-4 h-[calc(100vh_-_56px)] flex flex-col text-theme-primary ">
+		<div className="p-4 h-full min-h-0 flex flex-col text-theme-primary overflow-hidden">
 			<div className="flex items-center justify-between">
 				<ChannelTopBar searchQuery={searchFilter} handleSearchChange={handleSearchByNameChannel} />
 			</div>

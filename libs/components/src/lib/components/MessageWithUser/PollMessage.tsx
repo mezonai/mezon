@@ -384,7 +384,7 @@ export const PollMessage = ({
 					</h3>
 					{(isClosed || isExpired) && (
 						<span
-							className="px-2 py-0.5 text-xs font-semibold rounded bg-red-500/10 text-red-500 flex-shrink-0"
+							className="px-2 py-0.5 text-xs font-semibold rounded bg-[color-mix(in_srgb,var(--mz-danger)_12%,transparent)] text-[var(--mz-danger)] flex-shrink-0"
 							data-e2e={generateE2eId('poll.card.ended')}
 						>
 							{t('poll.ended', { defaultValue: 'Poll Ended' })}
@@ -418,11 +418,11 @@ export const PollMessage = ({
 								onClick={canToggleAnswer ? () => handleAnswerToggle(index) : undefined}
 								className={`relative flex items-center justify-between px-3 py-2.5 rounded border overflow-hidden transition-colors ${
 									shouldShowResults
-										? `${isVoted ? 'border-blue-500' : 'border-theme-primary'} cursor-default pointer-events-none`
+										? `${isVoted ? 'border-[var(--mz-accent)]' : 'border-theme-primary'} cursor-default pointer-events-none`
 										: interactionDisabled
 											? '[background:var(--bg-item-hover)] border-transparent cursor-default pointer-events-none'
 											: isSelected
-												? '[background:var(--bg-item-hover)] border-blue-500 hover:[background:var(--bg-active-member-channel)] hover:brightness-105 cursor-pointer'
+												? '[background:var(--bg-item-hover)] border-[var(--mz-accent)] hover:[background:var(--bg-active-member-channel)] hover:brightness-105 cursor-pointer'
 												: '[background:var(--bg-item-hover)] border-transparent cursor-pointer'
 								}`}
 								data-e2e={generateE2eId('poll.card.answer')}
@@ -430,7 +430,7 @@ export const PollMessage = ({
 								{shouldShowResults && (
 									<div className="absolute inset-y-0 left-0 rounded-l min-w-0 overflow-hidden " style={{ width: `${percentage}%` }}>
 										<div
-											className="poll-bar-inner absolute inset-0 origin-left scale-x-0 rounded-l bg-blue-500/20"
+											className="poll-bar-inner absolute inset-0 origin-left scale-x-0 rounded-l bg-[var(--mz-active)]"
 											style={{ animationDelay: `${index * 0.2}s` }}
 										/>
 									</div>
@@ -457,15 +457,15 @@ export const PollMessage = ({
 											aria-hidden="true"
 											className={`w-5 h-5 border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
 												allowMultipleAnswers
-													? `rounded ${isSelected ? 'border-blue-500 bg-blue-500' : 'border-[var(--text-theme-primary)]'}`
+													? `rounded ${isSelected ? 'border-[var(--mz-accent)] bg-[var(--mz-accent)]' : 'border-[var(--text-theme-primary)]'}`
 													: 'rounded-full border-[var(--text-theme-primary)]'
 											}`}
 										>
 											{isSelected &&
 												(allowMultipleAnswers ? (
-													<MezonIcon icon={MzIcons16.mzCheck} className="text-white" />
+													<MezonIcon icon={MzIcons16.mzCheck} className="text-[var(--mz-on-accent)]" />
 												) : (
-													<div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+													<div className="w-2.5 h-2.5 rounded-full bg-[var(--mz-accent)]" />
 												))}
 										</div>
 									)}
@@ -473,11 +473,14 @@ export const PollMessage = ({
 										<div
 											aria-hidden="true"
 											className={`w-5 h-5 flex items-center justify-center flex-shrink-0 ${
-												allowMultipleAnswers ? 'rounded bg-blue-500' : 'rounded-full bg-blue-500/20'
+												allowMultipleAnswers ? 'rounded bg-[var(--mz-accent)]' : 'rounded-full bg-[var(--mz-active)]'
 											}`}
 											data-e2e={generateE2eId('poll.card.voted')}
 										>
-											<MezonIcon icon={MzIcons16.mzCheck} className={allowMultipleAnswers ? 'text-white' : 'text-blue-500'} />
+											<MezonIcon
+												icon={MzIcons16.mzCheck}
+												className={allowMultipleAnswers ? 'text-[var(--mz-on-accent)]' : 'text-[var(--mz-accent-ink)]'}
+											/>
 										</div>
 									)}
 								</div>
@@ -538,7 +541,7 @@ export const PollMessage = ({
 									type="button"
 									onClick={handleVote}
 									disabled={selectedAnswers.length === 0 || isVoting || isClosing}
-									className="px-4 py-1.5 text-sm font-medium rounded transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
+									className="px-4 py-1.5 text-sm font-medium rounded transition-colors btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
 									data-e2e={generateE2eId('poll.card.button.vote')}
 								>
 									{t('poll.voteButton')}

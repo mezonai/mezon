@@ -184,5 +184,13 @@
 	"poll": "Abstimmung",
 	"pollDiscussion": "Abstimmung",
 	"pollWithQuestion": "Umfrage: {{question}}",
-	"messageFrom": "Nachricht von {{username}}: {{message}}"
+	"messageFrom": "Nachricht von {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} angepinnte Nachricht",
+		"pins_other": "{{count}} angepinnte Nachrichten",
+		"topics_one": "{{count}} Thema",
+		"topics_other": "{{count}} Themen",
+		"collapse": "Leiste für Pins & Themen einklappen",
+		"expand": "Leiste für Pins & Themen ausklappen"
+	}
 }

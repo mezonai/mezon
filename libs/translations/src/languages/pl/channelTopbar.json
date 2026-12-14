@@ -184,5 +184,13 @@
 	"poll": "Głosowanie",
 	"pollDiscussion": "Głosowanie",
 	"pollWithQuestion": "Ankieta: {{question}}",
-	"messageFrom": "Wiadomość od {{username}}: {{message}}"
+	"messageFrom": "Wiadomość od {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} przypięta",
+		"pins_other": "{{count}} przypiętych",
+		"topics_one": "{{count}} wątek",
+		"topics_other": "{{count}} wątków",
+		"collapse": "Zwiń pasek przypiętych wiadomości i wątków",
+		"expand": "Rozwiń pasek przypiętych wiadomości i wątków"
+	}
 }

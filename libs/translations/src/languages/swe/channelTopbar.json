@@ -184,5 +184,13 @@
 	"poll": "Röstning",
 	"pollDiscussion": "Röstning",
 	"pollWithQuestion": "Omröstning: {{question}}",
-	"messageFrom": "Meddelande från {{username}}: {{message}}"
+	"messageFrom": "Meddelande från {{username}}: {{message}}",
+	"activityStrip": {
+		"pins_one": "{{count}} fäst",
+		"pins_other": "{{count}} fästa",
+		"topics_one": "{{count}} ämne",
+		"topics_other": "{{count}} ämnen",
+		"collapse": "Fäll ihop fältet för fästa meddelanden och ämnen",
+		"expand": "Expandera fältet för fästa meddelanden och ämnen"
+	}
 }

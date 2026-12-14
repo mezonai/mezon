@@ -224,7 +224,7 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 ">
 			<div className="fixed inset-0 bg-black opacity-80"></div>
 			<div
-				className="relative z-10 p-6 bg-theme-setting-primary text-theme-primary rounded-[5px] w-[440px] text-[15px]"
+				className="relative z-10 p-6 bg-theme-setting-primary border-theme-primary text-theme-primary rounded-[5px] w-[440px] text-[15px]"
 				data-e2e={generateE2eId('channel_setting_page.permissions.section.member_role_management.modal')}
 			>
 				<h2 className="text-[24px] font-semibold text-center text-theme-primary-active">{t('addMembersRoles.title')}</h2>
@@ -250,7 +250,7 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 					<InputField
 						type="text"
 						placeholder={t('addMembersRoles.placeholder')}
-						className="pl-3 py-[6px] w-full text-theme-message rounded-lg outline-none bg-input-secondary"
+						className="pl-3 py-[6px] w-full text-theme-message rounded-lg border-theme-primary focus-input outline-none bg-input-secondary"
 						onChange={handleValueSearch}
 						maxLength={Number(process.env.NX_MAX_LENGTH_NAME_ALLOWED)}
 					/>
@@ -287,7 +287,7 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 					<button
 						color="gray"
 						onClick={onClose}
-						className="px-4 py-2 mr-5 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 focus:outline-none focus:ring focus:border-blue-300"
+						className="px-4 py-2 mr-5 border-theme-primary bg-theme-input text-theme-primary-active bg-secondary-button-hover rounded-lg"
 					>
 						{t('addMembersRoles.cancel')}
 					</button>

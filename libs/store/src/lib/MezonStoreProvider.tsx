@@ -10,12 +10,13 @@ type Props = {
 	readonly store: Store<RootState | RootStateMobile>;
 	readonly loading: React.ReactNode;
 	readonly persistor: Persistor;
+	readonly bootstrapFallback?: React.ReactNode;
 };
 
-export function MezonStoreProvider({ children, store, loading, persistor }: Props) {
+export function MezonStoreProvider({ children, store, loading, persistor, bootstrapFallback }: Props) {
 	return (
 		<Provider store={store}>
-			<BootstrapGate persistor={persistor}>
+			<BootstrapGate persistor={persistor} fallback={bootstrapFallback}>
 				<PersistGate loading={loading} persistor={persistor}>
 					{children}
 				</PersistGate>

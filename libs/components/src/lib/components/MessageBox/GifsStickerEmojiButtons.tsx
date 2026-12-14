@@ -1,6 +1,6 @@
 import { useGifs, useGifsStickersEmoji } from '@mezon/core';
 import { reactionActions, referencesActions, useAppDispatch } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { ILongPressType } from '@mezon/utils';
 import { SubPanelName, generateE2eId } from '@mezon/utils';
 import { memo, useCallback } from 'react';
@@ -14,10 +14,21 @@ export type GifStickerEmojiButtonsProps = {
 	isEmojiPopupVisible?: boolean;
 	isTopic: boolean;
 	isThreadbox: boolean;
+	canSend?: boolean;
+	onSendClick?: () => void;
 };
 
 const GifStickerEmojiButtons = memo(
-	({ hasPermissionEdit, voiceLongPress, isRecording, onToggleEmojiPopup, isTopic, isThreadbox }: GifStickerEmojiButtonsProps) => {
+	({
+		hasPermissionEdit,
+		voiceLongPress,
+		isRecording,
+		onToggleEmojiPopup,
+		isTopic,
+		isThreadbox,
+		canSend = false,
+		onSendClick
+	}: GifStickerEmojiButtonsProps) => {
 		const dispatch = useAppDispatch();
 		const { setSubPanelActive, subPanelActive } = useGifsStickersEmoji();
 		const { setShowCategories, setClickedTrendingGif, setButtonArrowBack } = useGifs();
@@ -83,7 +94,7 @@ const GifStickerEmojiButtons = memo(
 		const cursorPointer = isTopic || hasPermissionEdit;
 
 		return (
-			<div className="flex flex-row absolute h-11 items-center gap-2 top-0 right-3 z-20">
+			<div className="flex flex-row absolute h-[54px] items-center gap-2 top-0 right-2.5 z-20">
 				{!isTopic && !isThreadbox && (
 					<div
 						{...voiceLongPress}
@@ -92,7 +103,7 @@ const GifStickerEmojiButtons = memo(
 					>
 						<MezonIcon
 							icon={MzIcons20.mzMic}
-							className={`${isRecording ? 'text-red-600' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}`}
+							className={`${isRecording ? 'text-[var(--mz-danger)]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}`}
 						/>
 					</div>
 				)}
@@ -100,12 +111,12 @@ const GifStickerEmojiButtons = memo(
 				{!isThreadbox && (
 					<div
 						onClick={handleOpenGifs}
-						className={`block text-theme-primary-hover max-sm:hidden w-5 h-5 ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+						className={`block max-sm:hidden w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 						data-e2e={generateE2eId('mention.button.gif')}
 					>
 						<MezonIcon
 							icon={MzIcons20.mzGif}
-							className={`${subPanelActive === SubPanelName.GIFS ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+							className={`group-hover/mzi:text-[var(--mz-icon-selected)] ${subPanelActive === SubPanelName.GIFS ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
 						/>
 					</div>
 				)}
@@ -113,7 +124,7 @@ const GifStickerEmojiButtons = memo(
 				{!isThreadbox && (
 					<div
 						onClick={handleOpenStickers}
-						className={`block text-theme-primary-hover max-sm:hidden w-5 h-5 ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'} group/mzi`}
+						className={`block max-sm:hidden w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 						data-e2e={generateE2eId('mention.button.sticker')}
 					>
 						<MezonIcon
@@ -125,13 +136,30 @@ const GifStickerEmojiButtons = memo(
 
 				<div
 					onClick={handleOpenEmoji}
-					className={`w-5 h-5 ${
-						subPanelActive === SubPanelName.EMOJI ? 'text-theme-primary-active' : 'text-theme-primary text-theme-primary-hover'
-					} ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+					className={`w-5 h-5 group/mzi ${cursorPointer ? 'cursor-pointer' : 'cursor-not-allowed'}`}
 					data-e2e={generateE2eId('mention.button.emoji')}
 				>
-					<MezonIcon icon={MzIcons20.mzEmoji} className="text-inherit" />
+					<MezonIcon
+						icon={MzIcons20.mzEmoji}
+						className={`group-hover/mzi:text-[var(--mz-icon-selected)] ${subPanelActive === SubPanelName.EMOJI ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}`}
+					/>
 				</div>
+
+				{onSendClick && (
+					<button
+						type="button"
+						onClick={onSendClick}
+						disabled={!canSend || !cursorPointer}
+						aria-label="Send message"
+						className={`ml-1 h-8 w-8 inline-flex items-center justify-center rounded-lg transition-all duration-150 ${
+							canSend && cursorPointer
+								? 'bg-[var(--mz-accent,var(--button-theme-primary))] text-[var(--mz-on-accent,#ffffff)] hover:brightness-110 cursor-pointer'
+								: 'bg-theme-setting-nav text-[var(--mz-icon)] border border-theme-primary opacity-60 cursor-not-allowed'
+						}`}
+					>
+						<MezonIcon icon={MzIcons16.mzSend} />
+					</button>
+				)}
 			</div>
 		);
 	}

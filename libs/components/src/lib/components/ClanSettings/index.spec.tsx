@@ -53,6 +53,8 @@ jest.mock(
 	'@mezon/ui',
 	() => ({
 		MezonIcon: () => null,
+		MzIcons16: { mzClans: 'mzClans', mzChevronRight: 'mzChevronRight', mzClose: 'mzClose' },
+		MzIcons20: { mzClose: 'mzClose', mzMenu: 'mzMenu' },
 		MzIcons32: { mzMenu: 'mzMenu', mzArrowLeftCircle: 'mzArrowLeftCircle', mzCloseCircle: 'mzCloseCircle' }
 	}),
 	{ virtual: true }

@@ -1,8 +1,6 @@
 import { useVirtualizer } from '@mezon/components';
-import { selectTheme } from '@mezon/store';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
 import FriendsListItem from './FriendsListItem';
 import type { FriendListRow } from './friendSorting';
 
@@ -15,7 +13,6 @@ const FRIEND_ROW_HEIGHT = 64;
 
 const FriendList = ({ rows }: ListFriendsProps) => {
 	const { t } = useTranslation('friendsPage');
-	const appearanceTheme = useSelector(selectTheme);
 	const parentRef = useRef<HTMLDivElement>(null);
 
 	const getScrollElement = useCallback(() => parentRef.current, []);
@@ -41,7 +38,7 @@ const FriendList = ({ rows }: ListFriendsProps) => {
 	const items = virtualizer.getVirtualItems();
 
 	return (
-		<div ref={parentRef} className={`h-full w-full overflow-auto thread-scroll ${appearanceTheme === 'light' && `customScrollLightMode`}`}>
+		<div ref={parentRef} className="h-full w-full overflow-auto thread-scroll">
 			<div
 				className="w-full relative"
 				style={{

@@ -256,7 +256,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 													setDuration(option.value);
 													setDurationDropdownOpen(false);
 												}}
-												className="w-full px-3 py-2 text-left text-theme-primary-active bg-item-theme-hover hover:border-l-2 hover:border-l-buttonPrimary cursor-pointer transition-colors duration-150 border-l-2 border-l-transparent"
+												className="w-full px-3 py-2 text-left text-theme-primary-active bg-item-theme-hover hover:border-l-2 hover:border-l-[var(--mz-accent)] cursor-pointer transition-colors duration-150 border-l-2 border-l-transparent"
 												data-e2e={generateE2eId('poll.modal.button.choose_duration')}
 											>
 												{t(option.labelKey)}
@@ -276,7 +276,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 									type="checkbox"
 									checked={allowMultipleAnswers}
 									onChange={(e) => setAllowMultipleAnswers(e.target.checked)}
-									className="w-5 h-5 rounded border-theme-primary accent-buttonPrimary cursor-pointer"
+									className="w-5 h-5 rounded border-theme-primary accent-[var(--mz-accent)] cursor-pointer"
 									data-e2e={generateE2eId('poll.modal.input.allow_multi_answer')}
 								/>
 							</label>
@@ -287,7 +287,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 							type="button"
 							onClick={handlePost}
 							disabled={!canPost}
-							className="px-6 py-2 rounded font-semibold transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
+							className="px-6 py-2 rounded font-semibold transition-colors btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
 							data-e2e={generateE2eId('poll.modal.button.post')}
 						>
 							{t('poll.post')}

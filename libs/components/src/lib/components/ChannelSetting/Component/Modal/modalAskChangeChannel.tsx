@@ -21,7 +21,7 @@ const ModalAskChangeChannel = (props: ModalAskChangeChannelProps) => {
 
 	return (
 		<div
-			className="w-fit min-w-[700px] max-md:min-w-[90%] fixed bottom-[20px] left-[50%] translate-x-[-50%] py-[10px] pl-4 pr-[10px] rounded-[5px] dark:bg-bgProfileBody bg-white text-black dark:text-white text-sm font-medium z-50"
+			className="w-fit min-w-[700px] max-md:min-w-[90%] fixed bottom-[20px] left-[50%] translate-x-[-50%] py-[10px] pl-4 pr-[10px] rounded-[5px] bg-theme-pop border-theme-primary text-theme-primary-active text-sm font-medium z-50"
 			style={SAVE_BAR_SHADOW}
 		>
 			<div className="flex flex-row justify-between items-center gap-4">
@@ -36,7 +36,7 @@ const ModalAskChangeChannel = (props: ModalAskChangeChannelProps) => {
 						{t('unsavedChanges.reset')}
 					</button>
 					<button
-						className="min-w-[120px] rounded-lg px-4 py-1.5 text-nowrap bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-indigo-600"
+						className="min-w-[120px] rounded-lg px-4 py-1.5 text-nowrap btn-primary btn-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
 						onClick={onSave}
 						disabled={isSaving}
 						data-e2e={generateE2eId('channel_setting_page.permissions.modal.ask_change.button.save_changes')}

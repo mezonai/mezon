@@ -9,7 +9,7 @@ const TimelineContent = ({ message }: TimelineContentProps) => {
 
 	return (
 		<div className="timeline-content">
-			{contentText && <p className="text-base font-normal text-textPrimary dark:text-white leading-relaxed">{contentText}</p>}
+			{contentText && <p className="text-base font-normal text-theme-message leading-relaxed">{contentText}</p>}
 		</div>
 	);
 };

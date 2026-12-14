@@ -370,7 +370,7 @@ function MessageWithUser({
 					messageId={message.id}
 					channelId={channelId || message.channel_id}
 					className={classNames(
-						'fullBoxText relative group dark:font-normal font-medium',
+						'fullBoxText relative group font-normal',
 						{
 							'mt-[10px]': !isCombine
 						},
@@ -455,7 +455,7 @@ function MessageWithUser({
 							></div>
 						)}
 						{!!message?.content?.fwd && shouldShowForwardedText && (
-							<div className="flex gap-1 items-center italic font-medium w-full text-theme-primary opacity-60">
+							<div className="flex gap-1 items-center italic font-medium w-full text-theme-muted">
 								<MezonIcon icon={MzIcons16.mzForward} className="text-[var(--mz-icon)]" />
 								<p>{t('forwarded')}</p>
 							</div>
@@ -496,7 +496,7 @@ function MessageWithUser({
 									/>
 								)}
 								{isEphemeralMessage && (
-									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
+									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-muted">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />
 										<span>{t('onlyVisibleToRecipient')}</span>
 									</div>
@@ -588,11 +588,11 @@ function MessageWithUser({
 							className="mz-hover border-t-theme-primary border-divider mt-3 pt-3 flex items-center justify-between cursor-pointer hover:bg-accent transition-colors duration-150 rounded-b-lg -mx-3 -mb-3 px-3 py-2"
 							onClick={handleLeaveComment}
 						>
-							<div className="flex items-center gap-2 text-sm text-theme-primary opacity-75">
-								<MezonIcon icon={MzIcons20.mzChat} className="text-[#92B8FF]" />
+							<div className="flex items-center gap-2 text-sm text-theme-muted">
+								<MezonIcon icon={MzIcons20.mzChat} className="text-[var(--mz-accent-ink)]" />
 								<span>{t('goToTopic')}</span>
 							</div>
-							<MezonIcon icon={MzIcons16.mzChevronRight} className="text-[var(--mz-icon)] opacity-50" />
+							<MezonIcon icon={MzIcons16.mzChevronRight} className="text-[var(--mz-icon)]" />
 						</div>
 					)}
 				</HoverStateWrapper>
@@ -605,8 +605,11 @@ const MessageDateDivider = ({ message }: { message: MessagesEntity }) => {
 	const { t, i18n } = useTranslation('common');
 	const messageDate = message.create_time_seconds ? convertDateStringI18n((message?.create_time_seconds || 0) * 1000, t, i18n.language) : '';
 	return (
-		<div className="mt-5 mb-2  w-full h-px flex items-center justify-center border-b-theme-primary">
-			<span className="px-4 bg-item text-theme-primary text-xs font-semibold bg-theme-primary rounded-lg ">{messageDate}</span>
+		<div className="mt-5 mb-2 w-full flex items-center justify-center relative">
+			<div className="w-full h-px bg-[var(--mz-line,var(--border-color-primary))]" />
+			<span className="absolute px-3 py-0.5 text-theme-primary text-xs font-semibold bg-theme-setting-primary border-theme-primary rounded-full">
+				{messageDate}
+			</span>
 		</div>
 	);
 };

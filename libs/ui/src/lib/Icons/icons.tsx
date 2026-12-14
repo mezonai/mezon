@@ -55,7 +55,12 @@ export const ReplyCorner: React.FC<IconProps> = ({ defaultFill1 = '#AEAEAE', def
 	return (
 		<svg width="20" height="20" viewBox="0 0 32 10" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
 			{' '}
-			<path d="M1 9V6C1 3.23858 3.23858 1 6 1H31" stroke="#535353" strokeLinecap="round" className="icon-ReplyCorner-stroke-1" />{' '}
+			<path
+				d="M1 9V6C1 3.23858 3.23858 1 6 1H31"
+				stroke="var(--mz-icon, #535353)"
+				strokeLinecap="round"
+				className="icon-ReplyCorner-stroke-1"
+			/>{' '}
 		</svg>
 	);
 };
