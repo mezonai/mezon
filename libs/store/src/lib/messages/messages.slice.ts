@@ -21,7 +21,6 @@ import {
 	PRESIGN_PENDING_MAX_AGE_SEC,
 	PublicKeyMaterial,
 	TypeMessage,
-	checkInviteLinkValid,
 	createLocalPreviewUrl,
 	deletePendingUpload,
 	generatePathAttachments,
@@ -70,11 +69,11 @@ import { selectDirectById, selectDirectMessageEntities } from '../direct/direct.
 import { checkE2EE, e2eeActions, selectE2eeByUserIds, selectE2eeMessageEntities } from '../e2ee/e2ee.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, getMezonCtx, isMezonClientSocketOpen, withRetry } from '../helpers';
-import { getLinkInvite } from '../invite/invite.slice';
 import { overriddenPoliciesActions } from '../policies/overriddenPolicies.slice';
 import type { ReactionEntity } from '../reactionMessage/reactionMessage.slice';
 import type { AppDispatch, RootState } from '../store';
 import { toastActions } from '../toasts/toasts.slice';
+import { fetchOgpPreview } from './ogpPreview';
 import type { OgpEntity } from './references.slice';
 import { referencesActions, selectOgpData, selectOgpPreview } from './references.slice';
 
@@ -115,6 +114,31 @@ type LateOgpTarget = {
 const lateOgpMessageKey = (channelId: string, topicId: string | undefined, messageId: string): string =>
 	`${channelId}:${topicId || '0'}:${messageId}`;
 
+const extractUrls = (text: string): string[] => (text.match(/https?:\/\/[^\s<>{}"')\]]+/gi) || []).map((url) => url.replace(/[.,!?;:]+$/, ''));
+
+const normalizeUrlForComparison = (url: string): string => {
+	try {
+		return new URL(url.trim()).href;
+	} catch {
+		return url.trim();
+	}
+};
+
+const textContainsUrl = (text: string, url: string): boolean => {
+	const normalizedUrl = normalizeUrlForComparison(url);
+	return extractUrls(text).some((candidate) => normalizeUrlForComparison(candidate) === normalizedUrl);
+};
+
+const hasNormalizedLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
+	const text = content.t ?? '';
+	return Boolean(
+		content.mk?.some((item) => {
+			if (item.type !== EBacktickType.LINK || typeof item.s !== 'number' || typeof item.e !== 'number') return false;
+			return textContainsUrl(text.slice(item.s, item.e), url);
+		})
+	);
+};
+
 const hasLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
 	const text = content.t ?? '';
 	const index = text.indexOf(url);
@@ -127,80 +151,14 @@ const hasLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boole
 	);
 };
 
-const fetchClanBannerForLateOgp = async (clanId: string): Promise<string> => {
-	const host = process.env.NX_CHAT_APP_API_GW_HOST;
-	const port = process.env.NX_CHAT_APP_API_GW_PORT;
-	const candidates = [`https://${host}/clans/${clanId}`, `https://${host}:${port}/clans/${clanId}`];
-
-	for (const endpoint of candidates) {
-		try {
-			const response = await fetch(endpoint, { method: 'GET', headers: { 'Content-Type': 'application/json' } });
-			if (!response.ok) continue;
-			const body = await response.json();
-			const banner = body?.banner || body?.clan_banner || body?.data?.banner || body?.data?.clan_banner || '';
-			if (typeof banner === 'string' && banner) return banner;
-		} catch {
-			// Try the other configured API gateway URL.
+const fetchLateOgpPreview = (target: LateOgpTarget): Promise<OgpEntity | null> =>
+	fetchOgpPreview(
+		{ url: target.url, index: target.index, channel_id: target.channelId },
+		{
+			unknownClanName: t('linkMessageInvite:unknownClan'),
+			formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
 		}
-	}
-
-	return '';
-};
-
-const fetchLateOgpPreview = async (target: LateOgpTarget, dispatch: AppDispatch): Promise<OgpEntity | null> => {
-	if (checkInviteLinkValid(target.url)) {
-		try {
-			const invite = await dispatch(getLinkInvite({ inviteId: target.url.slice(-19) })).unwrap();
-			const inviteMetadata = invite as typeof invite & {
-				banner?: string;
-				clan_banner?: string;
-				is_community?: boolean;
-			};
-			let banner = inviteMetadata.banner || inviteMetadata.clan_banner || '';
-			if (!banner && inviteMetadata.clan_id) banner = await fetchClanBannerForLateOgp(inviteMetadata.clan_id);
-			return {
-				url: target.url,
-				index: target.index,
-				channel_id: target.channelId,
-				image: inviteMetadata.clan_logo || '',
-				title: inviteMetadata.clan_name || t('linkMessageInvite:unknownClan'),
-				description: t('linkMessageInvite:memberCount', { count: Number(inviteMetadata.member_count || 0) }),
-				type: 'invite',
-				clan_id: inviteMetadata.clan_id,
-				member_count: inviteMetadata.member_count,
-				banner,
-				is_community: Boolean(inviteMetadata.is_community)
-			};
-		} catch {
-			return null;
-		}
-	}
-
-	try {
-		const response = await fetch(`${process.env.NX_OGP_URL}`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ url: target.url })
-		});
-		if (!response.ok) return null;
-		const data = (await response.json()) as Partial<OgpEntity>;
-		return {
-			url: target.url,
-			index: target.index,
-			channel_id: target.channelId,
-			image: typeof data.image === 'string' ? data.image : '',
-			title: typeof data.title === 'string' ? data.title : '',
-			description: typeof data.description === 'string' ? data.description : '',
-			type: data.type,
-			clan_id: data.clan_id,
-			member_count: data.member_count,
-			banner: data.banner,
-			is_community: data.is_community
-		};
-	} catch {
-		return null;
-	}
-};
+	);
 
 export const MESSAGES_FEATURE_KEY = 'messages';
 
@@ -1952,8 +1910,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const matchingOgpData =
 			ogpData &&
 			ogpChannelIds.includes(ogpData.channel_id) &&
-			content.t?.includes(ogpData.url) &&
-			hasLinkMarkdownForUrl(content, ogpData.url) &&
+			textContainsUrl(content.t ?? '', ogpData.url) &&
+			hasNormalizedLinkMarkdownForUrl(content, ogpData.url) &&
 			!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
 			!isYouTubeLink(ogpData.url) &&
 			!isTikTokLink(ogpData.url)
@@ -2037,10 +1995,6 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			};
 
 			try {
-				const mezon = await ensureSession(getMezonCtx(thunkAPI));
-				const session = mezon.sessionRef.current;
-				const client = mezon.clientRef.current;
-				if (!client || !session) return;
 				const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 				if (!isUnchanged(latest)) return;
 
@@ -2066,23 +2020,23 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					]
 				};
 				const createTimeSeconds = getMessageCreateTimeSeconds(latest);
-				const contentForUpdate = withCreateTimeSecondsInUpdateContent(updatedContent, createTimeSeconds);
-
-				await client.updateChannelMessage(
-					session,
-					clanId || '0',
-					channelId || '0',
-					mode,
-					isPublic,
-					messageId,
-					JSON.stringify(contentForUpdate),
-					mentions,
-					undefined,
-					createTimeSeconds,
-					true,
-					topicId || '0',
-					Boolean(topicId)
-				);
+				await thunkAPI
+					.dispatch(
+						editMessageViaApi({
+							channelId,
+							clanId,
+							mode,
+							isPublic,
+							messageId,
+							content: updatedContent,
+							mentions,
+							hideEditted: true,
+							topicId,
+							isTopic: Boolean(topicId),
+							createTimeSeconds
+						})
+					)
+					.unwrap();
 
 				const current = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 				if (isUnchanged(current)) {
@@ -2220,7 +2174,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				const pendingKey = lateOgpMessageKey(channelId, topicId, messageId);
 				if (!pendingLateOgpMessageKeys.has(pendingKey)) {
 					pendingLateOgpMessageKeys.add(pendingKey);
-					void fetchLateOgpPreview(lateOgpTarget, thunkAPI.dispatch as AppDispatch)
+					void fetchLateOgpPreview(lateOgpTarget)
 						.then((preview) => attachLateOgpEmbed(messageId, pendingKey, preview))
 						.catch((error) => console.error('Late OGP preview fetch failed:', error))
 						.finally(() => pendingLateOgpMessageKeys.delete(pendingKey));

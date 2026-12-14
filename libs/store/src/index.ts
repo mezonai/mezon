@@ -64,6 +64,7 @@ export * from './lib/meet/meet.slice';
 export * from './lib/messages/embedMessage.slice';
 export * from './lib/messages/messageTranslation.slice';
 export * from './lib/messages/messages.slice';
+export * from './lib/messages/ogpPreview';
 export * from './lib/messages/references.slice';
 export * from './lib/messages/translateApi';
 export { typingUsersService } from './lib/messages/typingUsersService';
