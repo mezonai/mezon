@@ -514,7 +514,7 @@ button.btn-primary {
 	*,
 	*::before,
 	*::after {
-		transition-duration: 0.01ms !important;
+		transition: none !important;
 		animation-duration: 0.01ms !important;
 	}
 }
@@ -974,6 +974,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-con
 		bottom: calc(var(--mz-island-pad) + 13px) !important;
 		width: calc(72px + var(--mz-island-gap) + 272px - 16px) !important;
 		border-radius: 16px !important;
+	}
+
+	html[data-mz-material='liquid-glass'] #channelList .thread-scroll {
+		padding-bottom: 28px;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-footer-profile-popout {
