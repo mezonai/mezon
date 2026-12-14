@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Épinglés",
+		"pinnedHint": "Faites glisser pour réorganiser. Faites un clic droit pour désépingler."
+	},
 	"title": "Personnalisez votre clan",
 	"subTitle": "Donnez à votre nouveau clan son propre style avec un nom et un icône. Vous pourrez toujours le modifier plus tard.",
 	"clanName": "Nom du clan",

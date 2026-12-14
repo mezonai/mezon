@@ -1,7 +1,8 @@
 import { ChannelList, ClanHeader } from '@mezon/components';
-import { useApp, useGifsStickersEmoji } from '@mezon/core';
+import { useApp } from '@mezon/core';
 import {
 	appActions,
+	gifsStickerEmojiActions,
 	onboardingActions,
 	selectAllAccount,
 	selectCloseMenu,
@@ -109,14 +110,13 @@ const ClanLayout = () => {
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const chatStreamRef = useRef<HTMLDivElement | null>(null);
 	const dispatch = useAppDispatch();
-	const { setSubPanelActive } = useGifsStickersEmoji();
 	const onMouseDownTopicBox = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(true));
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};
 	const onMouseDownThreadBox = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(false));
 		dispatch(threadsActions.setFocusThreadBox(true));
 	};

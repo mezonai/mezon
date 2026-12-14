@@ -17,6 +17,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import {
 	EBacktickType,
 	buildChannelAppLaunchUrl,
+	extractYouTubeVideoId,
 	getFacebookEmbedSize,
 	getFacebookEmbedUrl,
 	getTikTokEmbedSize,
@@ -585,16 +586,6 @@ const TripleBackticks: React.FC<BacktickOpt> = ({ contentBacktick, isLightMode: 
 
 type SocialPlatform = EBacktickType.LINKYOUTUBE | EBacktickType.LINKTIKTOK | EBacktickType.LINKFACEBOOK;
 
-function extractYouTubeId(url: string): string | null {
-	const patterns = [/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/, /youtube\.com\/embed\/([^?&\s]+)/, /youtube\.com\/v\/([^?&\s]+)/];
-
-	for (const pattern of patterns) {
-		const match = url.match(pattern);
-		if (match) return match[1];
-	}
-	return null;
-}
-
 function EmbedSkeleton({ borderColor }: { borderColor: string }) {
 	return (
 		<div className="flex">
@@ -635,7 +626,7 @@ const SocialEmbed: React.FC<{
 	const getEmbedData = () => {
 		switch (platform) {
 			case EBacktickType.LINKYOUTUBE: {
-				const videoId = extractYouTubeId(url);
+				const videoId = extractYouTubeVideoId(url);
 				const size = getYouTubeEmbedSize(url, isSearchMessage);
 				return {
 					type: 'youtube' as const,

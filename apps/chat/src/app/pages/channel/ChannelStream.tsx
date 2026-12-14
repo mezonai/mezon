@@ -181,7 +181,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 					<button
 						type="button"
 						disabled={isJoining}
-						className="w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-green-700"
+						className="disabled-control w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-green-600"
 						onClick={handleJoinChannel}
 					>
 						{isJoining ? t('common:joining') : t('joinStream')}
@@ -191,7 +191,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 						<button
 							type="button"
 							disabled
-							className="w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 text-sm font-semibold text-white opacity-50 cursor-not-allowed"
+							className="disabled-control w-64 max-w-full rounded-3xl bg-green-700 px-4 py-2 text-sm font-semibold text-white cursor-not-allowed"
 						>
 							{t('joinStream')}
 						</button>
@@ -200,7 +200,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 							aria-disabled={isLiveElsewhere}
 							title={goLiveTitle}
 							className={`w-64 max-w-full rounded-3xl bg-[#5865f2] px-4 py-2 text-sm font-semibold text-white transition-colors ${
-								isLiveElsewhere ? 'cursor-not-allowed opacity-50' : 'hover:bg-[#4752c4]'
+								isLiveElsewhere ? 'disabled-control' : 'hover:bg-[#4752c4]'
 							}`}
 							onClick={handleOpenGoLive}
 						>

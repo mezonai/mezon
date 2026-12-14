@@ -67,6 +67,8 @@ const SidebarClanItem = ({ option, active, onMouseDown, className = '', onClanCl
 	}, [coords, option]);
 
 	const handleMouseClick = async (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
+		event.preventDefault();
+		event.stopPropagation();
 		const mouseX = event.clientX;
 		const mouseY = event.clientY;
 		const windowHeight = window.innerHeight;

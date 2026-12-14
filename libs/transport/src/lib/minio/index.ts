@@ -258,13 +258,20 @@ export async function handleUploadFile(
 				});
 
 				const finish = await client.multipartUploadAttachmentFileFinish(session, {
-					filename,
+					filename: start.filename,
 					parts: uploadMultipartFiles,
 					upload_id: start.upload_id
 				});
 
+				// The SDK currently returns an acknowledgement from finish; start owns the stored key and CDN.
+				const storedFilename = finish?.filename || start.filename;
+				const typeCdn = finish?.type_cdn ?? start.type_cdn;
+				if (!storedFilename) throw new Error('Multipart upload is missing its stored filename');
+				const cdn = typeCdn === 1 ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL;
+				if (!cdn || !isValidUrl(cdn)) throw new Error('Multipart upload CDN URL is not configured');
 				resolve({
-					url: filePath,
+					url: `${cdn.replace(/\/+$/, '')}/${storedFilename.replace(/^\/+/, '')}`,
+					filetype: shortFileType,
 					size: file.size,
 					filename,
 					height: file.height,
@@ -321,9 +328,11 @@ export function createUploadFilePath(filename: string, index?: number): { filePa
 	return { filePath, originalFilename };
 }
 
-function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: number) => void): Promise<Response> {
+function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<Response> {
 	return new Promise<Response>((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
+		const abort = () => xhr.abort();
+		const cleanup = () => signal?.removeEventListener('abort', abort);
 		let lastPercent = -1;
 		xhr.open('PUT', url);
 		xhr.upload.onprogress = (event) => {
@@ -338,6 +347,7 @@ function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: num
 			}
 		};
 		xhr.onload = () => {
+			cleanup();
 			if (xhr.status < 200 || xhr.status > 599) {
 				reject(new Error(`Upload failed with status ${xhr.status}`));
 				return;
@@ -348,16 +358,29 @@ function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: num
 			}
 			resolve(new Response(null, { status: xhr.status }));
 		};
-		xhr.onerror = () => reject(new Error('Upload network error'));
-		xhr.onabort = () => reject(new Error('Upload aborted'));
-		xhr.ontimeout = () => reject(new Error('Upload timed out'));
-		xhr.send(minioPresignedPutBody(body));
+		const fail = (message: string) => {
+			cleanup();
+			reject(new Error(message));
+		};
+		xhr.onerror = () => fail('Upload network error');
+		xhr.onabort = () => fail('Upload aborted');
+		xhr.ontimeout = () => fail('Upload timed out');
+		if (signal?.aborted) return fail('Upload aborted');
+		signal?.addEventListener('abort', abort, { once: true });
+		try {
+			xhr.send(minioPresignedPutBody(body));
+		} catch (error) {
+			cleanup();
+			reject(error);
+		}
 	});
 }
 
-export async function uploadFileToPath(uploadPath: string, file: Blob, size: number, onProgress?: (fraction: number) => void) {
+export async function uploadFileToPath(uploadPath: string, file: Blob, _size: number, onProgress?: (fraction: number) => void, signal?: AbortSignal) {
 	try {
-		const res = onProgress ? await putBlobWithProgress(uploadPath, file, onProgress) : await uploadImageToMinIO(uploadPath, file, size);
+		const res = onProgress
+			? await putBlobWithProgress(uploadPath, file, onProgress, signal)
+			: await fetch(uploadPath, { method: 'PUT', body: minioPresignedPutBody(file), signal });
 		// fetch only rejects on a network-level failure — an expired presign (403)
 		// or a bucket 5xx resolves like a success. The caller publishes the object
 		// key on the strength of this return value, so a non-2xx has to read as a

@@ -37,6 +37,10 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 
 		const onUp = () => {
 			if (isDragging && draggedItem && overItem && draggedItem !== overItem) {
+				const reorderItems = (newItems: ClanGroupItem[]) => {
+					setItems(newItems);
+					dispatch(settingActions.reorderClanRailItems({ items: newItems, movedId: draggedFromGroup?.clanId || draggedItem }));
+				};
 				const draggedItemData = items.find((item) => item.id === draggedItem);
 				const overItemData = items.find((item) => item.id === overItem);
 
@@ -57,11 +61,10 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 							clanId: draggedFromGroup.clanId
 						};
 
-						const newItems = [...items];
-						newItems.splice(gapIndex, 0, newClanItem);
-
-						setItems(newItems);
-						dispatch(settingActions.updateClanGroupOrder(newItems));
+						const existingIndex = items.findIndex((item) => item.id === newClanItem.id);
+						const newItems = items.filter((item) => item.id !== newClanItem.id);
+						newItems.splice(existingIndex >= 0 && existingIndex < gapIndex ? gapIndex - 1 : gapIndex, 0, newClanItem);
+						reorderItems(newItems);
 					} else {
 						const oldIndex = items.findIndex((item) => item.id === draggedItem);
 						if (oldIndex !== -1) {
@@ -71,8 +74,7 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 							const insertIndex = oldIndex < gapIndex ? gapIndex - 1 : gapIndex;
 							newItems.splice(insertIndex, 0, movedItem);
 
-							setItems(newItems);
-							dispatch(settingActions.updateClanGroupOrder(newItems));
+							reorderItems(newItems);
 						}
 					}
 
@@ -88,7 +90,7 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 					return;
 				}
 
-				if (draggedFromGroup) {
+				if (draggedFromGroup && !(dropZone === 'center' && overItemData?.groupId === draggedFromGroup.groupId)) {
 					dispatch(
 						settingActions.removeClanFromGroup({
 							groupId: draggedFromGroup.groupId,
@@ -121,38 +123,24 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 								clanId: draggedFromGroup.clanId
 							};
 
-							const newItems = [...items];
-							const insertIndex = dropZone === 'top' ? targetIndex : targetIndex + 1;
+							const newItems = items.filter((item) => item.id !== newClanItem.id);
+							const updatedTargetIndex = newItems.findIndex((item) => item.id === overItem);
+							const insertIndex = dropZone === 'top' ? updatedTargetIndex : updatedTargetIndex + 1;
 							newItems.splice(insertIndex, 0, newClanItem);
-
-							setItems(newItems);
-							dispatch(settingActions.updateClanGroupOrder(newItems));
+							reorderItems(newItems);
 						}
 					} else {
 						dispatch(settingActions.initializeClanGroupOrder(ids));
 					}
-				} else {
-					let isGroupingIntent = false;
-
-					if (draggedItemData?.type === 'clan' && overItemData?.type === 'group') {
-						isGroupingIntent = true;
-					} else if (dropZone === 'center' && draggedItemData?.type === 'clan' && overItemData?.type === 'clan') {
-						isGroupingIntent = true;
-					}
-
-					if (isGroupingIntent) {
-						if (draggedItemData?.type === 'clan' && overItemData?.type === 'clan' && draggedItemData.clanId && overItemData.clanId) {
+				} else if (!draggedFromGroup) {
+					if (dropZone === 'center' && draggedItemData?.type === 'clan' && draggedItemData.clanId) {
+						if (overItemData?.type === 'clan' && overItemData.clanId) {
 							dispatch(
 								settingActions.createClanGroup({
 									clanIds: [overItemData.clanId, draggedItemData.clanId]
 								})
 							);
-						} else if (
-							draggedItemData?.type === 'clan' &&
-							overItemData?.type === 'group' &&
-							draggedItemData.clanId &&
-							overItemData.groupId
-						) {
+						} else if (overItemData?.type === 'group' && overItemData.groupId) {
 							dispatch(
 								settingActions.addClanToGroup({
 									groupId: overItemData.groupId,
@@ -168,11 +156,10 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 							const newItems = [...items];
 							const [movedItem] = newItems.splice(oldIndex, 1);
 
-							const insertIndex = dropZone === 'top' ? newIndex : newIndex + 1;
+							const targetIndex = newItems.findIndex((item) => item.id === overItem);
+							const insertIndex = dropZone === 'top' ? targetIndex : targetIndex + 1;
 							newItems.splice(insertIndex, 0, movedItem);
-
-							setItems(newItems);
-							dispatch(settingActions.updateClanGroupOrder(newItems));
+							reorderItems(newItems);
 						}
 					}
 				}
@@ -196,21 +183,20 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 			window.removeEventListener(WINDOW_EVENTS.mouseMove, onMove);
 			window.removeEventListener(WINDOW_EVENTS.mouseUp, onUp);
 		};
-	}, [startPoint, potentialDrag, isDragging, draggedItem, overItem, dropZone, items, dispatch, setItems, draggedFromGroup]);
+	}, [startPoint, potentialDrag, isDragging, draggedItem, overItem, dropZone, items, dispatch, setItems, draggedFromGroup, ids]);
 
 	const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>, id: string, fromGroup?: { groupId: string; clanId: string }) => {
+		if (e.button !== 0) return;
 		setStartPoint({ x: e.clientX, y: e.clientY });
 		setPotentialDrag(id);
 
-		let offsetX, offsetY;
+		let offsetX;
 
 		if (fromGroup) {
 			offsetX = 20;
-			offsetY = 10;
 		} else {
 			const rect = e.currentTarget.getBoundingClientRect();
 			offsetX = e.clientX - rect.left;
-			offsetY = e.clientY - rect.top;
 		}
 
 		setDragOffset({ x: offsetX, y: 10 });
@@ -235,9 +221,15 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 
 			const topZone = elementHeight * 0.4;
 			const bottomZone = elementHeight * 0.6;
+			const isDraggingClan = draggedFromGroup !== null || items.find((item) => item.id === draggedItem)?.type === 'clan';
+			const targetType = items.find((item) => item.id === id)?.type;
+			const isFolderTarget = isDraggingClan && targetType === 'group';
 
 			let zone: 'top' | 'center' | 'bottom';
-			if (relativeY < topZone) {
+			if (isFolderTarget) {
+				// The whole folder accepts clans. The gaps above and below it handle reordering.
+				zone = 'center';
+			} else if (relativeY < topZone) {
 				zone = 'top';
 			} else if (relativeY > bottomZone) {
 				zone = 'bottom';
@@ -247,22 +239,8 @@ export function useClanGroupDragAndDrop(items: ClanGroupItem[], setItems: (items
 
 			setDropZone(zone);
 
-			const draggedItemData = items.find((item) => item.id === draggedItem);
-			const overItemData = items.find((item) => item.id === id);
-
 			const shouldShowGroupIntent =
-				(draggedItemData?.type === 'clan' && overItemData?.type === 'group') ||
-				(draggedItemData?.type === 'clan' &&
-					overItemData?.type === 'clan' &&
-					zone === 'center' &&
-					relativeY > elementHeight * 0.45 &&
-					relativeY < elementHeight * 0.55) ||
-				(draggedFromGroup && overItemData?.type === 'group') ||
-				(draggedFromGroup &&
-					overItemData?.type === 'clan' &&
-					zone === 'center' &&
-					relativeY > elementHeight * 0.45 &&
-					relativeY < elementHeight * 0.55);
+				isFolderTarget || (isDraggingClan && targetType === 'clan' && relativeY > elementHeight * 0.45 && relativeY < elementHeight * 0.55);
 
 			if (draggedItem && shouldShowGroupIntent) {
 				setGroupIntent({ targetId: id, draggedId: draggedItem });
@@ -322,7 +300,8 @@ export function useExpandedGroupDragAndDrop(groupId: string, clanIds: string[]) 
 					const newClanIds = [...clanIds];
 					const [movedClan] = newClanIds.splice(oldIndex, 1);
 
-					const insertIndex = dropZone === 'top' ? newIndex : newIndex + 1;
+					const targetIndex = newClanIds.indexOf(overItem);
+					const insertIndex = dropZone === 'top' ? targetIndex : targetIndex + 1;
 					newClanIds.splice(insertIndex, 0, movedClan);
 
 					dispatch(
@@ -353,6 +332,7 @@ export function useExpandedGroupDragAndDrop(groupId: string, clanIds: string[]) 
 	}, [startPoint, potentialDrag, isDragging, draggedItem, overItem, dropZone, clanIds, groupId, dispatch]);
 
 	const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>, clanId: string) => {
+		if (e.button !== 0) return;
 		setStartPoint({ x: e.clientX, y: e.clientY });
 		setPotentialDrag(clanId);
 		setDragOffset({

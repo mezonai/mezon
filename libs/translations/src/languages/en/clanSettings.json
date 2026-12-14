@@ -3,9 +3,11 @@
 		"communityOverview": "Community Overview",
 		"deleteClan": "Delete Clan",
 		"sectionTitles": {
+			"general": "General",
 			"apps": "Apps",
 			"moderation": "Moderation",
-			"emotions": "Emotions"
+			"emotions": "Emotions",
+			"community": "Community"
 		},
 		"items": {
 			"overview": "Overview",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Select a member to transfer ownership of this clan to."
 	}
 }

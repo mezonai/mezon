@@ -136,7 +136,8 @@
 			"nextButton": "Weiter",
 			"failed": "E-Mail-Aktualisierung fehlgeschlagen",
 			"invalidEmail": "Ungültige E-Mail-Adresse",
-			"emailAlreadyLinked": "Diese E-Mail wird bereits verwendet"
+			"emailAlreadyLinked": "Diese E-Mail wird bereits verwendet",
+			"alreadyLinkedToAnother": "Diese E-Mail ist bereits mit einem anderen Konto verknüpft"
 		},
 		"verifyEmail": {
 			"description": "Gib den 6-stelligen Code ein, den wir gesendet haben",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QR-Code-Bild kopiert",
 		"profileLinkCopied": "Profil-Link kopiert",
 		"qrDownloaded": "QR-Code-Bild heruntergeladen"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Füge deine E-Mail hinzu",
+			"message": "Klicke hier, um deinem Konto eine E-Mail hinzuzufügen"
+		},
+		"phone": {
+			"title": "Füge deine Telefonnummer hinzu",
+			"message": "Klicke hier, um deinem Konto eine Telefonnummer hinzuzufügen"
+		}
+	},
+	"captcha": {
+		"rateLimited": "Zu viele Verifizierungsversuche. Bitte versuche es später erneut.",
+		"failed": "Verifizierung fehlgeschlagen. Bitte versuche es erneut."
 	}
 }

@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { UsersClanEntity } from '@mezon/utils';
+import type { ReactElement } from 'react';
+import TransferOwnership from './index';
+
+type TestInstance = {
+	type: unknown;
+	props: Record<string, unknown>;
+	findAllByType: (type: unknown) => TestInstance[];
+};
+
+type TestRenderer = {
+	root: {
+		findAll: (predicate: (node: TestInstance) => boolean) => TestInstance[];
+		findAllByType: (type: unknown) => TestInstance[];
+	};
+	unmount: () => void;
+};
+
+const { act, create } = jest.requireActual<{
+	act: (callback: () => void) => void;
+	create: (element: ReactElement) => TestRenderer;
+}>('react-test-renderer');
+
+let mockMembers: UsersClanEntity[] = [];
+let mockCreatorId = 'owner-1';
+
+jest.mock(
+	'@mezon/store',
+	() => ({
+		selectAllUserClans: () => mockMembers,
+		selectCurrentClanCreatorId: () => mockCreatorId,
+		selectTheme: () => 'dark'
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/ui',
+	() => ({
+		InputField: (props: Record<string, unknown>) => <input {...props} />
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		createImgproxyUrl: (url: string) => url,
+		getAvatarForPrioritize: (clanAvatar?: string, avatar?: string) => clanAvatar || avatar || '',
+		getNameForPrioritize: (clanNick?: string, displayName?: string, username?: string) => clanNick || displayName || username || ''
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'react-redux',
+	() => ({
+		useSelector: (selector: (state: unknown) => unknown) => selector({})
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'react-i18next',
+	() => ({
+		useTranslation: () => ({ t: (k: string) => k })
+	}),
+	{ virtual: true }
+);
+
+jest.mock('../../AvatarImage/AvatarImage', () => ({
+	AvatarImage: () => null
+}));
+
+jest.mock('../../ProfileBadges', () => ({
+	ProNameBadge: () => null,
+	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
+}));
+
+const MockTransferOwnerModal = (_props: { member: UsersClanEntity; onClose: () => void }) => null;
+jest.mock('../../TransferOwnerModal', () => ({
+	__esModule: true,
+	default: (props: { member: UsersClanEntity; onClose: () => void }) => <MockTransferOwnerModal {...props} />
+}));
+
+jest.mock('../../virtual-core/useVirtualizer', () => ({
+	useVirtualizer: ({ count, getItemKey }: { count: number; getItemKey?: (index: number) => string | number }) => ({
+		getTotalSize: () => count * 64,
+		getVirtualItems: () =>
+			Array.from({ length: count }, (_, index) => ({
+				index,
+				key: getItemKey ? getItemKey(index) : index,
+				size: 64,
+				start: index * 64
+			}))
+	})
+}));
+
+const makeMember = (id: string, username: string, displayName?: string, clanNick?: string): UsersClanEntity => ({
+	id,
+	clan_nick: clanNick,
+	user: {
+		id,
+		username,
+		display_name: displayName
+	}
+});
+
+const renderPage = () => {
+	let renderer!: TestRenderer;
+	act(() => {
+		renderer = create(<TransferOwnership />);
+	});
+	return renderer;
+};
+
+const getRowTexts = (rows: TestInstance[]) =>
+	rows.flatMap((row) =>
+		row
+			.findAllByType('span')
+			.map((span) => span.props.children)
+			.filter((value): value is string => typeof value === 'string')
+	);
+
+describe('TransferOwnership settings page', () => {
+	beforeEach(() => {
+		mockCreatorId = 'owner-1';
+		mockMembers = [
+			makeMember('owner-1', 'owner_user', 'Owner Display', 'Owner Nick'),
+			makeMember('user-2', 'alice_handle', 'Alice Display', 'Alice Nick'),
+			makeMember('user-3', 'bob_handle', 'Bob Display', ''),
+			makeMember('user-4', 'charlie_handle', '', '')
+		];
+	});
+
+	it('excludes the current clan owner identified by creator_id', () => {
+		mockCreatorId = 'user-2';
+		const r = renderPage();
+		const rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(3);
+		const texts = getRowTexts(rows);
+		expect(texts).not.toContain('alice_handle');
+		expect(texts).toContain('owner_user');
+		expect(texts).toContain('bob_handle');
+		expect(texts).toContain('charlie_handle');
+		r.unmount();
+	});
+
+	it('filters members case-insensitively by clan nickname, display name, and username', () => {
+		const r = renderPage();
+		const searchInput = r.root.findAllByType('input')[0];
+
+		act(() => {
+			(searchInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'ALICE NICK' } });
+		});
+		let rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(1);
+		expect(getRowTexts(rows)).toContain('alice_handle');
+
+		act(() => {
+			(r.root.findAllByType('input')[0].props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'bob display' } });
+		});
+		rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(1);
+		expect(getRowTexts(rows)).toContain('bob_handle');
+
+		act(() => {
+			(r.root.findAllByType('input')[0].props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'CHARLIE_HANDLE' } });
+		});
+		rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(1);
+		expect(getRowTexts(rows)).toContain('charlie_handle');
+		r.unmount();
+	});
+
+	it('shows empty state when search matches no members or clan only has the owner', () => {
+		const r = renderPage();
+		const searchInput = r.root.findAllByType('input')[0];
+
+		act(() => {
+			(searchInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'nonexistent' } });
+		});
+
+		const emptyText = r.root.findAll((node) => node.type === 'p' && node.props.children === 'setupMember.noMembersFound');
+		expect(emptyText).toHaveLength(1);
+		r.unmount();
+
+		mockMembers = [makeMember('owner-1', 'owner_user')];
+		const r2 = renderPage();
+		expect(r2.root.findAll((node) => node.type === 'p' && node.props.children === 'setupMember.noMembersFound')).toHaveLength(1);
+		r2.unmount();
+	});
+
+	it('opens TransferOwnerModal for the clicked member without transferring immediately', () => {
+		const r = renderPage();
+		expect(r.root.findAllByType(MockTransferOwnerModal)).toHaveLength(0);
+
+		const buttons = r.root.findAll((node) => node.type === 'button' && node.props['data-testid'] === 'transfer-ownership-transfer-button');
+		expect(buttons).toHaveLength(3);
+
+		act(() => {
+			(buttons[1].props.onClick as () => void)();
+		});
+
+		const modals = r.root.findAllByType(MockTransferOwnerModal);
+		expect(modals).toHaveLength(1);
+		expect(modals[0].props.member).toEqual(mockMembers[2]);
+		r.unmount();
+	});
+});

@@ -11,9 +11,9 @@ try {
 			}
 		}
 	}
-	if (typeof theme === 'string') {
-		// Keep light appearances aligned with ThemeManager.isLightTheme.
-		document.documentElement.classList.toggle('dark', !['light', 'sunrise'].includes(theme));
+	if (typeof theme === 'string' && theme) {
+		// Leave validation to ThemeManager so this bootstrap cannot reject a newly added theme.
+		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
 } catch {
 	// Ignore corrupted persist:apps — fall back to default theme so the app still boots.

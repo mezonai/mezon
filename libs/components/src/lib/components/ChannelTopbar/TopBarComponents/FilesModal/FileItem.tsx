@@ -15,6 +15,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RenderAttachmentThumbnail } from '../../../ThumbnailAttachmentRender';
 
+export const BLOB_URL_REVOKE_DELAY_MS = 60_000;
+
 type FileItemProps = {
 	readonly attachmentData: AttachmentEntity;
 	readonly mode?: ChannelStreamMode;
@@ -60,6 +62,7 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 			a.href = dataUrl;
 			a.download = attachmentData.filename as string;
 			a.click();
+			setTimeout(() => URL.revokeObjectURL(dataUrl), BLOB_URL_REVOKE_DELAY_MS);
 		} catch (error) {
 			console.error('Error during download:', error);
 		}
