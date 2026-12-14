@@ -3,9 +3,11 @@
 		"communityOverview": "Visão geral da comunidade",
 		"deleteClan": "Excluir clã",
 		"sectionTitles": {
+			"general": "Geral",
 			"apps": "Aplicativos",
 			"moderation": "Moderação",
-			"emotions": "Emojis"
+			"emotions": "Emojis",
+			"community": "Comunidade"
 		},
 		"items": {
 			"overview": "Visão geral",
@@ -143,5 +145,8 @@
 		"directVoiceAccessTitle": "Acesso direto à voz",
 		"directVoiceAccessDesc": "Permite que membros do clã entrem diretamente nos canais de voz sem esperar. Quando desativado, quem entra em um canal ativo precisa aguardar um participante admiti-lo. A primeira pessoa entra imediatamente.",
 		"updateError": "Falha ao atualizar a configuração de acesso direto à voz."
+	},
+	"transferOwnership": {
+		"description": "Selecione um membro para transferir a propriedade deste clã."
 	}
 }

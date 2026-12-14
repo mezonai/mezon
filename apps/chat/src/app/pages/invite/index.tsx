@@ -71,8 +71,8 @@ export default function InvitePage() {
 		const result = await joinChannel();
 		handleBackNavigate();
 		if (!result) {
-			if (isMobileBrowser()) {
-				openAppDeeplink(`invite/${inviteIdParam}`);
+			if (isMobileBrowser() && inviteIdParam) {
+				openAppDeeplink(`invite/${encodeURIComponent(inviteIdParam)}`);
 			}
 			navigate(`/mezon`);
 			return;

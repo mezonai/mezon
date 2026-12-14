@@ -1,12 +1,15 @@
-import { useAuth, useChatSending, useCurrentInbox, useEscapeKeyClose, useGifsStickersEmoji } from '@mezon/core';
+import { setGifsStickersEmojiPlaceholder, useAuth, useChatSending, useCurrentInbox, useEscapeKeyClose } from '@mezon/core';
 import {
 	MediaType,
 	emojiRecentActions,
+	gifsStickerEmojiActions,
 	referencesActions,
 	selectAllStickerSuggestion,
 	selectCurrentClanName,
 	selectDataReferences,
 	selectPendingUnlockMap,
+	selectSubPanelActive,
+	selectValueInputSearch,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -22,7 +25,7 @@ import {
 	getSrcSticker
 } from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageRef, ClanSticker } from 'mezon-js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import ModalBuyItem from './ModalBuyItem';
@@ -87,7 +90,8 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 		mode,
 		fromTopic: isTopic
 	});
-	const { valueInputToCheckHandleSearch, subPanelActive } = useGifsStickersEmoji();
+	const valueInputToCheckHandleSearch = useAppSelector(selectValueInputSearch);
+	const subPanelActive = useAppSelector(selectSubPanelActive);
 	const [searchedStickers, setSearchStickers] = useState<ClanSticker[]>([]);
 	const currentId = useCurrentInbox()?.channel_id;
 	const dataReferences = useAppSelector((state) => selectDataReferences(state, currentId ?? ''));
@@ -129,27 +133,29 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 		].filter(Boolean);
 	}, [searchedStickers]);
 
-	const { setSubPanelActive } = useGifsStickersEmoji();
 	const [selectedType, setSelectedType] = useState('');
 	const categoryRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 	const containerRef = useRef<HTMLDivElement>(null);
 
-	const handleClickImage = (image: StickerPanel) => {
-		const imageUrl = image.url ? image.url : getSrcSticker(image.id || '');
-		if (isReplyAction) {
-			sendMessage({ t: '' }, [], [{ url: imageUrl, filetype: EMimeTypes.sticker, filename: image.id }], [dataReferences], undefined);
+	const handleClickImage = useCallback(
+		(image: StickerPanel) => {
+			const imageUrl = image.url ? image.url : getSrcSticker(image.id || '');
+			if (isReplyAction) {
+				sendMessage({ t: '' }, [], [{ url: imageUrl, filetype: EMimeTypes.sticker, filename: image.id }], [dataReferences], undefined);
 
-			dispatch(
-				referencesActions.setDataReferences({
-					channelId: currentId as string,
-					dataReferences: blankReferenceObj as ApiMessageRef
-				})
-			);
-		} else {
-			sendMessage({ t: '' }, [], [{ url: imageUrl, filetype: EMimeTypes.sticker, filename: image.id }], [], undefined);
-		}
-		setSubPanelActive(SubPanelName.NONE);
-	};
+				dispatch(
+					referencesActions.setDataReferences({
+						channelId: currentId as string,
+						dataReferences: blankReferenceObj as ApiMessageRef
+					})
+				);
+			} else {
+				sendMessage({ t: '' }, [], [{ url: imageUrl, filetype: EMimeTypes.sticker, filename: image.id }], [], undefined);
+			}
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
+		},
+		[currentId, dataReferences, dispatch, isReplyAction, sendMessage]
+	);
 	const scrollToCategory = (event: React.MouseEvent, categoryName: string) => {
 		event.stopPropagation();
 		if (categoryName !== selectedType) {
@@ -169,10 +175,6 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 	useEscapeKeyClose(modalRef, onClose);
 
 	const [stickerBuy, setStickerBuy] = useState<StickerPanel | null>(null);
-	const handleOpenBuySticker = (sticker: StickerPanel) => {
-		setStickerBuy(sticker);
-		openModalListBuy();
-	};
 	const [openModalListBuy, closeModalListBuy] = useModal(() => {
 		const handleConfirmBuyItem = async () => {
 			if (stickerBuy) {
@@ -189,6 +191,13 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 		};
 		return <ModalBuyItem onConfirm={handleConfirmBuyItem} onCancel={closeModalListBuy} />;
 	}, [stickerBuy, userProfile?.user?.id]);
+	const handleOpenBuySticker = useCallback(
+		(sticker: StickerPanel) => {
+			setStickerBuy(sticker);
+			openModalListBuy();
+		},
+		[openModalListBuy]
+	);
 
 	return (
 		<div ref={modalRef} tabIndex={-1} className="outline-none flex h-full w-full md:w-[500px] max-sm:ml-1 pt-3">
@@ -256,10 +265,17 @@ function StickerSquare({ channel, mode, onClose, isTopic = false }: ChannelMessa
 }
 export default StickerSquare;
 
-const CategorizedStickers: React.FC<ICategorizedStickerProps> = ({ stickerList, categoryName, onClickSticker, onOpenBuySticker, logo }) => {
+const CategorizedStickers: React.FC<ICategorizedStickerProps> = React.memo(function CategorizedStickers({
+	stickerList,
+	categoryName,
+	onClickSticker,
+	onOpenBuySticker,
+	logo
+}) {
 	const { t } = useTranslation('common');
-	const stickersListByCategoryName = stickerList.filter((sticker) =>
-		categoryName === FOR_SALE_CATE ? sticker.forSale : sticker.type === categoryName && !sticker.forSale
+	const stickersListByCategoryName = useMemo(
+		() => stickerList.filter((sticker) => (categoryName === FOR_SALE_CATE ? sticker.forSale : sticker.type === categoryName && !sticker.forSale)),
+		[stickerList, categoryName]
 	);
 	const [isShowStickerList, setIsShowStickerList] = useState(categoryName === FOR_SALE_CATE ? false : true);
 	const currentClanName = useAppSelector(selectCurrentClanName);
@@ -303,10 +319,9 @@ const CategorizedStickers: React.FC<ICategorizedStickerProps> = ({ stickerList, 
 			)}
 		</div>
 	);
-};
+});
 
-const StickerPanel: React.FC<IStickerPanelProps> = ({ stickerList, onClickSticker, onOpenBuySticker }) => {
-	const { setPlaceHolderInput } = useGifsStickersEmoji();
+const StickerPanel: React.FC<IStickerPanelProps> = React.memo(function StickerPanel({ stickerList, onClickSticker, onOpenBuySticker }) {
 	const pendingUnlockItemMap = useAppSelector(selectPendingUnlockMap);
 
 	return (
@@ -321,9 +336,10 @@ const StickerPanel: React.FC<IStickerPanelProps> = ({ stickerList, onClickSticke
 								<div
 									className="group relative w-full h-full border border-bgHoverMember aspect-square overflow-hidden flex items-center justify-center rounded-lg cursor-pointer bg-bgIconLight"
 									key={sticker.id}
-									onMouseEnter={() => setPlaceHolderInput(sticker.shortname || '')}
+									onMouseEnter={() => setGifsStickersEmojiPlaceholder(sticker.shortname || '')}
 								>
 									<img
+										loading="lazy"
 										src={sticker.url ? createImgproxyUrl(sticker.url) : getSrcSticker(sticker.id || '', createImgproxyUrl)}
 										alt="sticker"
 										className={`w-full h-full aspect-square object-contain  hover:bg-bgLightModeButton ${sticker.id === '0' ? 'blur-sm' : ''}`}
@@ -365,4 +381,4 @@ const StickerPanel: React.FC<IStickerPanelProps> = ({ stickerList, onClickSticke
 			)}
 		</>
 	);
-};
+});

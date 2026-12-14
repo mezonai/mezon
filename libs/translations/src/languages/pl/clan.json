@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Przypięte",
+		"pinnedHint": "Przeciągnij, aby zmienić kolejność. Kliknij prawym przyciskiem myszy, aby odpiąć."
+	},
 	"title": "Dostosuj swój clan",
 	"subTitle": "Stwórz własny styl dla swojego nowego clana z nazwą i ikoną. Możesz to zawsze później zmienić.",
 	"clanName": "Nazwa clanu",

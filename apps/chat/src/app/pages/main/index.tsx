@@ -54,6 +54,7 @@ import {
 	selectOpenModalAttachment,
 	selectOpenModalE2ee,
 	selectOrderedClansWithGroups,
+	selectPinnedClanItems,
 	selectStatusMenu,
 	selectTheme,
 	selectToastErrors,
@@ -69,6 +70,7 @@ import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
 import ChannelStream from '../channel/ChannelStream';
 import { OpenChannelInAppButton } from '../channel/OpenChannelInAppButton';
+import { ClanRailSections } from './ClanRailSections';
 import { MainContent } from './MainContent';
 import PopupQuickMess from './PopupQuickMess';
 import DirectUnread from './directUnreads';
@@ -418,6 +420,10 @@ const ClansList = memo(() => {
 	const isClanView = useSelector(selectClanView);
 	const allClansEntities = useSelector(selectClansEntities);
 	const allClanIds = useSelector(selectClansIds);
+	const pinnedItems = useSelector(selectPinnedClanItems);
+	const pinnedKeys = new Set(pinnedItems.map((item) => `${item.type}:${item.id}`));
+	const visibleItems = orderedClansWithGroups.filter((item): item is NonNullable<typeof item> => item != null);
+	const pinnedCount = visibleItems.filter((item) => pinnedKeys.has(`${item.type}:${item.id}`)).length;
 
 	const [items, setItems] = useState<ClanGroupItem[]>([]);
 	const { draggingState, handleMouseDown, handleMouseEnter } = useClanGroupDragAndDrop(items, setItems, allClanIds);
@@ -456,10 +462,10 @@ const ClansList = memo(() => {
 	};
 
 	return (
-		<div className="flex flex-col pb-3 gap-1 relative">
-			{orderedClansWithGroups
-				.filter((item): item is NonNullable<typeof item> => item != null)
-				.map((item, index) => {
+		<div className="flex flex-col pb-3 relative">
+			<ClanRailSections
+				pinnedCount={pinnedCount}
+				items={visibleItems.map((item, index) => {
 					const draggingThis = isDragging && draggedItem === item.id;
 					const isOverThis = isDragging && overItem === item.id;
 					const isGroupIntentTarget = groupIntent?.targetId === item.id;
@@ -500,7 +506,7 @@ const ClansList = memo(() => {
 						<div key={item.id}>
 							{index === 0 && (
 								<div
-									className={`h-3 w-full relative transition-all duration-200 ${isOverGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
+									className={`${pinnedCount > 0 ? 'h-2' : 'h-3'} w-full relative transition-all duration-200 ${isOverGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
 									onMouseEnter={(e) => {
 										if (isDragging) {
 											const rect = e.currentTarget.getBoundingClientRect();
@@ -524,9 +530,10 @@ const ClansList = memo(() => {
 
 							<div
 								className={`${item.type === 'group' && item.group.isExpanded ? '' : 'px-2'} relative transition-all duration-200 ${draggedFromGroupStyling}`}
+								data-clan-rail-item={item.type === 'clan' ? `clan:${item.id}` : undefined}
 								onMouseEnter={(e) => handleItemMouseEnter(e, item.id)}
 								onMouseMove={(e) => handleItemMouseEnter(e, item.id)}
-								onMouseDown={(e) => handleMouseDown(e, item.id)}
+								onMouseDown={item.type === 'clan' ? (e) => handleMouseDown(e, item.id) : undefined}
 							>
 								{item.type === 'clan' && item.clan ? (
 									<SidebarClanItem
@@ -594,6 +601,7 @@ const ClansList = memo(() => {
 						</div>
 					);
 				})}
+			/>
 
 			{isDragging && draggedItem && dragPosition && (
 				<div

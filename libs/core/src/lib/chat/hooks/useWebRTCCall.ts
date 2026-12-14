@@ -7,6 +7,8 @@ import {
 	getPreferredInputDeviceId,
 	getPreferredOutputDeviceId,
 	IMessageTypeCallLog,
+	isSocketNotOpenError,
+	isSocketTimeoutError,
 	reportMediaAccessError,
 	requestMediaPermission
 } from '@mezon/utils';
@@ -16,10 +18,19 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { forwardCallSetup } from '../utils/forwardCallSetup';
 
+const expandedTurnUrls = (base: string): string[] => {
+	const trimmed = base.trim();
+	if (!trimmed || trimmed.includes('?transport=') || trimmed.startsWith('turns:')) {
+		return [trimmed];
+	}
+	const core = trimmed.replace(/^turn:/, '');
+	return [`turn:${core}?transport=udp`, `turn:${core}?transport=tcp`, `turns:${core}?transport=tcp`];
+};
+
 const STUN_SERVERS = [
 	{ urls: 'stun:stun.l.google.com:19302' },
 	{
-		urls: process.env.NX_WEBRTC_ICESERVERS_URL as string,
+		urls: expandedTurnUrls(process.env.NX_WEBRTC_ICESERVERS_URL ?? ''),
 		username: process.env.NX_WEBRTC_ICESERVERS_USERNAME,
 		credential: process.env.NX_WEBRTC_ICESERVERS_CREDENTIAL
 	}
@@ -51,15 +62,6 @@ const waitForRelayCandidate = async (pc: RTCPeerConnection, setup: AbortSignal) 
 		await new Promise((resolve) => setTimeout(resolve, PUSH_OFFER_CANDIDATE_POLL_MS));
 	}
 };
-const SOCKET_NOT_OPEN = 'Socket connection has not been established yet.';
-
-const isSocketNotOpen = (error: unknown) => (error instanceof Error ? error.message : error) === SOCKET_NOT_OPEN;
-
-const isSignalingAckTimeout = (error: unknown) => {
-	const message = error instanceof Error ? error.message : error;
-	return message === 'Request timed out.' || message === 'The socket timed out while waiting for a response.';
-};
-
 interface CallState {
 	localStream: MediaStream | null;
 	remoteStream: MediaStream | null;
@@ -269,7 +271,7 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 			try {
 				return await attempt();
 			} catch (error) {
-				if (!isSocketNotOpen(error)) throw error;
+				if (!isSocketNotOpenError(error)) throw error;
 			}
 			if (await tryHttp()) return false;
 			return await attempt();
@@ -714,7 +716,7 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 				await newPc.setLocalDescription(answer);
 				const compressedAnswer = await compress(JSON.stringify(answer));
 				await sendInitialDescription(setup, WebrtcSignalingType.WEBRTC_SDP_ANSWER, compressedAnswer, isShowMeetDM).catch((error) => {
-					if (!isSignalingAckTimeout(error)) throw error;
+					if (!isSocketTimeoutError(error)) throw error;
 					if (!setup.aborted) console.warn('Call answer ACK timed out:', error);
 				});
 				await sendPendingLocalCandidates(newPc);

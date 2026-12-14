@@ -55,17 +55,77 @@ export function findBlockEscapes(t: string, blocks: ReadonlyArray<MarkdownBlockL
 		.sort((a, b) => a - b);
 }
 
-function findTableCells(
-	t: string,
-	lineStart: number,
-	lineEnd: number,
-	occupied: ReadonlyArray<{ s?: number; e?: number }>
-): Array<{ s: number; e: number }> | null {
+interface OccupiedIndex {
+	starts: number[];
+	prefixMaxEnd: number[];
+}
+
+function buildOccupiedIndex(occupied: ReadonlyArray<{ s?: number; e?: number }>): OccupiedIndex {
+	const valid: Array<{ s: number; e: number }> = [];
+	let sorted = true;
+	let prevS = -Infinity;
+	for (let i = 0; i < occupied.length; i++) {
+		const item = occupied[i];
+		const s = item.s ?? 0;
+		const e = item.e ?? 0;
+		if (e <= s) continue;
+		if (s < prevS) sorted = false;
+		prevS = s;
+		valid.push({ s, e });
+	}
+	if (!sorted) {
+		valid.sort((a, b) => a.s - b.s);
+	}
+	const starts = new Array<number>(valid.length);
+	const prefixMaxEnd = new Array<number>(valid.length);
+	let maxEnd = -Infinity;
+	for (let i = 0; i < valid.length; i++) {
+		starts[i] = valid[i].s;
+		if (valid[i].e > maxEnd) maxEnd = valid[i].e;
+		prefixMaxEnd[i] = maxEnd;
+	}
+	return { starts, prefixMaxEnd };
+}
+
+function countStartsAtOrBelow(starts: number[], value: number): number {
+	let lo = 0;
+	let hi = starts.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (starts[mid] <= value) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo;
+}
+
+function countStartsBelow(starts: number[], value: number): number {
+	let lo = 0;
+	let hi = starts.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (starts[mid] < value) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo;
+}
+
+function hasOccupiedCoveringPosition(index: OccupiedIndex, pos: number): boolean {
+	const count = countStartsAtOrBelow(index.starts, pos);
+	return count > 0 && index.prefixMaxEnd[count - 1] > pos;
+}
+
+function findTableCells(t: string, lineStart: number, lineEnd: number, occupiedIndex: OccupiedIndex): Array<{ s: number; e: number }> | null {
 	const pipes: number[] = [];
 	for (let i = lineStart; i < lineEnd; i++) {
 		if (t[i] === '\\') {
 			i++;
-		} else if (t[i] === '|' && !occupied.some((item) => (item.s ?? 0) <= i && i < (item.e ?? 0))) {
+		} else if (t[i] === '|' && !hasOccupiedCoveringPosition(occupiedIndex, i)) {
 			pipes.push(i);
 		}
 	}
@@ -82,20 +142,20 @@ function findTableCells(
 	return cells.length ? cells : null;
 }
 
-function findTable(t: string, lineStart: number, occupied: ReadonlyArray<{ s?: number; e?: number }>): MarkdownBlockLine | null {
+function findTable(t: string, lineStart: number, occupiedIndex: OccupiedIndex): MarkdownBlockLine | null {
 	const lineEndAt = (start: number) => (t.indexOf('\n', start) === -1 ? t.length : t.indexOf('\n', start));
 	const headerEnd = lineEndAt(lineStart);
 	if (headerEnd >= t.length) return null;
 	const delimiterEnd = lineEndAt(headerEnd + 1);
-	const header = findTableCells(t, lineStart, headerEnd, occupied);
-	const delimiter = findTableCells(t, headerEnd + 1, delimiterEnd, occupied);
+	const header = findTableCells(t, lineStart, headerEnd, occupiedIndex);
+	const delimiter = findTableCells(t, headerEnd + 1, delimiterEnd, occupiedIndex);
 	if (
 		!header ||
 		!delimiter ||
 		header.length !== delimiter.length ||
 		!delimiter.every((cell) => TABLE_DELIMITER_RE.test(t.slice(cell.s, cell.e))) ||
-		isLineBlockedByOccupied(lineStart, lineStart, headerEnd, occupied) ||
-		isLineBlockedByOccupied(headerEnd + 1, headerEnd + 1, delimiterEnd, occupied)
+		isLineBlockedByOccupied(lineStart, lineStart, headerEnd, occupiedIndex) ||
+		isLineBlockedByOccupied(headerEnd + 1, headerEnd + 1, delimiterEnd, occupiedIndex)
 	) {
 		return null;
 	}
@@ -103,8 +163,8 @@ function findTable(t: string, lineStart: number, occupied: ReadonlyArray<{ s?: n
 	let tableEnd = delimiterEnd;
 	while (tableEnd < t.length) {
 		const rowEnd = lineEndAt(tableEnd + 1);
-		const cells = findTableCells(t, tableEnd + 1, rowEnd, occupied);
-		if (!cells || isLineBlockedByOccupied(tableEnd + 1, tableEnd + 1, rowEnd, occupied)) break;
+		const cells = findTableCells(t, tableEnd + 1, rowEnd, occupiedIndex);
+		if (!cells || isLineBlockedByOccupied(tableEnd + 1, tableEnd + 1, rowEnd, occupiedIndex)) break;
 		rows.push(cells);
 		tableEnd = rowEnd;
 	}
@@ -126,25 +186,18 @@ function findTable(t: string, lineStart: number, occupied: ReadonlyArray<{ s?: n
 	};
 }
 
-function isLineBlockedByOccupied(
-	lineStart: number,
-	contentStart: number,
-	lineEnd: number,
-	occupied: ReadonlyArray<{ s?: number; e?: number }>
-): boolean {
-	for (const item of occupied) {
-		const s = item.s ?? 0;
-		const e = item.e ?? 0;
-		if (e <= s) continue;
-		if (s < contentStart && e > lineStart) return true;
-		if (s < lineStart && e > lineStart) return true;
-		if (s >= lineStart && s < lineEnd && e > lineEnd) return true;
-	}
-	return false;
+function isLineBlockedByOccupied(lineStart: number, contentStart: number, lineEnd: number, index: OccupiedIndex): boolean {
+	if (index.starts.length === 0) return false;
+	const prefixLimit = contentStart > lineStart ? contentStart : lineStart;
+	const beforePrefix = countStartsBelow(index.starts, prefixLimit);
+	if (beforePrefix > 0 && index.prefixMaxEnd[beforePrefix - 1] > lineStart) return true;
+	const beforeEnd = countStartsBelow(index.starts, lineEnd);
+	return beforeEnd > 0 && index.prefixMaxEnd[beforeEnd - 1] > lineEnd;
 }
 
 export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: number; e?: number }>): MarkdownBlockLine[] {
 	if (!t) return [];
+	const occupiedIndex = buildOccupiedIndex(occupied);
 	const out: MarkdownBlockLine[] = [];
 	const n = t.length;
 	let lineStart = 0;
@@ -154,7 +207,7 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 		const lineEnd = nl === -1 ? n : nl;
 		const line = t.slice(lineStart, lineEnd);
 
-		const table = line.trimStart().startsWith('|') ? findTable(t, lineStart, occupied) : null;
+		const table = line.trimStart().startsWith('|') ? findTable(t, lineStart, occupiedIndex) : null;
 		if (table) {
 			out.push(table);
 			lineStart = table.lineEnd + 1;
@@ -164,7 +217,7 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 		const isHr = HR_RE.test(line);
 		const ulMatch = isHr ? null : UL_RE.exec(line);
 		if (isHr) {
-			if (!isLineBlockedByOccupied(lineStart, lineEnd, lineEnd, occupied)) {
+			if (!isLineBlockedByOccupied(lineStart, lineEnd, lineEnd, occupiedIndex)) {
 				out.push({ lineStart, lineEnd, markerStart: lineStart, contentStart: lineEnd, kind: 'hr', depth: 0, marker: '' });
 			}
 		} else if (ulMatch) {
@@ -172,7 +225,7 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 			const markerStart = lineStart + indent;
 			const task = TASK_RE.exec(line.slice(ulMatch[0].length));
 			const contentStart = lineStart + ulMatch[0].length + (task ? task[0].length : 0);
-			if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupied)) {
+			if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupiedIndex)) {
 				out.push({
 					lineStart,
 					lineEnd,
@@ -190,7 +243,7 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 				const indent = olMatch[1].length;
 				const markerStart = lineStart + indent;
 				const contentStart = lineStart + olMatch[0].length;
-				if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupied)) {
+				if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupiedIndex)) {
 					out.push({
 						lineStart,
 						lineEnd,
@@ -206,7 +259,7 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 				if (quoteMatch) {
 					const markerStart = lineStart;
 					const contentStart = lineStart + quoteMatch[0].length;
-					if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupied)) {
+					if (!isLineBlockedByOccupied(lineStart, contentStart, lineEnd, occupiedIndex)) {
 						out.push({
 							lineStart,
 							lineEnd,
