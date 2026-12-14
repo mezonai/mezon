@@ -3,6 +3,7 @@ import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 interface ModalConfirmProps {
@@ -68,7 +69,7 @@ const ModalConfirm = ({
 		? `${buttonColor}`
 		: buttonColor
 			? `${buttonColor}${/\btext-/.test(buttonColor) ? '' : ' text-[var(--mz-on-danger-solid,#ffffff)]'}`
-			: 'bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]';
+			: 'mz-btn-danger-glass bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-[var(--mz-on-danger-solid,#ffffff)]';
 	const actionHint = `${defaultTitle} ${defaultButtonName}`.toLowerCase();
 	const confirmIcon = isPrimaryAction
 		? MzIcons20.mzSparkles
@@ -96,15 +97,15 @@ const ModalConfirm = ({
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, handleCancel);
 
-	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50" onClick={handleCancel}>
+	const modal = (
+		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-[60]" onClick={handleCancel}>
 			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-modal-overlay'}`} />
 			<div
 				className={`relative z-10 w-[440px] max-w-full px-4 md:px-0 ${variant === 'premium' ? 'sm:w-[480px]' : ''}`}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{variant === 'premium' ? (
-					<div className="relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
+					<div className="mz-glass-modal relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
 						<div className="pointer-events-none absolute -top-28 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/20 blur-3xl" />
 						<div className="relative px-6 pb-6 pt-7 sm:px-7 sm:pb-7">
 							<div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-fuchsia-300/30 bg-gradient-to-br from-fuchsia-500/25 to-indigo-500/20 text-fuchsia-200 shadow-[0_8px_28px_rgba(192,38,211,.2)]">
@@ -125,7 +126,7 @@ const ModalConfirm = ({
 							<button
 								type="button"
 								onClick={handleCancel}
-								className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
+								className="whitespace-nowrap rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
 								data-e2e={generateE2eId('modal.confirm_modal.button.cancel')}
 							>
 								{t('cancel')}
@@ -133,7 +134,7 @@ const ModalConfirm = ({
 							<button
 								type="button"
 								onClick={handleConfirm}
-								className="rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(168,85,247,.3)] transition hover:-translate-y-0.5 hover:from-purple-500 hover:via-fuchsia-500 hover:to-indigo-500 hover:shadow-[0_12px_30px_rgba(168,85,247,.4)] active:translate-y-0"
+								className="whitespace-nowrap rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(168,85,247,.3)] transition hover:-translate-y-0.5 hover:from-purple-500 hover:via-fuchsia-500 hover:to-indigo-500 hover:shadow-[0_12px_30px_rgba(168,85,247,.4)] active:translate-y-0"
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>
 								{defaultButtonName}
@@ -144,7 +145,7 @@ const ModalConfirm = ({
 					<div
 						role="dialog"
 						aria-modal="true"
-						className="overflow-hidden rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))]"
+						className="mz-glass-modal overflow-hidden rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_20px_48px_rgba(0,0,0,0.42))]"
 					>
 						<div className="px-6 pt-6 pb-5">
 							<div className="flex items-start gap-4">
@@ -172,14 +173,14 @@ const ModalConfirm = ({
 							<button
 								type="button"
 								onClick={handleCancel}
-								className="h-9 px-4 inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
+								className="h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active text-sm font-medium transition-colors cursor-pointer"
 								data-e2e={generateE2eId('modal.confirm_modal.button.cancel')}
 							>
 								{t('cancel')}
 							</button>
 							<button
 								type="button"
-								className={`${confirmButtonClass} h-9 px-4 inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all cursor-pointer`}
+								className={`${confirmButtonClass} h-9 px-4 whitespace-nowrap inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all cursor-pointer`}
 								onClick={handleConfirm}
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>
@@ -191,6 +192,7 @@ const ModalConfirm = ({
 			</div>
 		</div>
 	);
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 
 export default ModalConfirm;

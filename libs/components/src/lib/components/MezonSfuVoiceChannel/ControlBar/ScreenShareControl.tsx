@@ -83,30 +83,26 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 				aria-expanded={isOpen}
 				disabled={changingMode}
 				onClick={toggleMenu}
-				className={`group absolute bottom-0 right-0 z-30 flex h-5 min-w-5 items-center whitespace-nowrap rounded-full border-2 border-color-primary bg-theme-surface text-[10px] text-theme-primary-active transition-[max-width,padding,background-color] duration-200 ease-out hover:max-w-24 bg-item-hover hover:px-1.5 focus-visible:max-w-24 focus-visible:px-1.5 disabled:opacity-40 cursor-pointer ${
-					isOpen ? 'max-w-24 px-1.5 justify-end overflow-hidden' : 'max-w-5 px-0 justify-center'
-				}`}
+				className="mz-sfu-chevron-btn absolute -bottom-1 -right-1 z-30 flex h-5 w-5 items-center justify-center rounded-full text-theme-primary-active transition-colors disabled:opacity-40 cursor-pointer"
 			>
-				<span
-					className={`overflow-hidden transition-[max-width,opacity,margin] duration-200 ease-out group-hover:mr-1 group-hover:max-w-20 group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-20 group-focus-visible:opacity-100 ${
-						isOpen ? 'mr-1 max-w-20 opacity-100' : 'px-0 mr-0 max-w-0 opacity-0'
-					}`}
-				>
-					{selectedLabel}
-				</span>
-				{isOpen ? (
-					<MezonIcon icon={MzIcons16.mzChevronUp} className="shrink-0" />
-				) : (
-					<MezonIcon icon={MzIcons16.mzChevronDown} className="shrink-0" />
-				)}
+				{isOpen ? <MezonIcon icon={MzIcons16.mzChevronUp} /> : <MezonIcon icon={MzIcons16.mzChevronDown} />}
 			</button>
 			{isOpen && (
 				<fieldset
-					className="absolute bottom-[52px] right-0 z-30 w-64 rounded-lg border-theme-primary bg-theme-contexify p-3 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
+					className="mz-glass-elevated absolute bottom-[64px] right-0 z-30 w-64 rounded-xl border border-theme-primary bg-theme-contexify p-2.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
 					aria-label={modeLabel}
 				>
 					<legend className="sr-only">{modeLabel}</legend>
-					<label className="flex cursor-pointer items-start gap-2 rounded p-2 bg-item-hover">
+					<div className="px-2 pb-2 mb-1 border-b border-color-primary flex items-center justify-between text-xs gap-2">
+						<span className="font-semibold text-theme-muted truncate">{modeLabel}</span>
+						<span className="px-2 py-0.5 rounded-full bg-theme-setting-nav border border-theme-primary font-semibold text-theme-primary-active shrink-0">
+							{selectedLabel}
+						</span>
+					</div>
+					<label
+						data-mz-active={mode === 'text' ? 'true' : undefined}
+						className="flex cursor-pointer items-start gap-2 rounded-lg p-2 bg-item-hover transition-colors"
+					>
 						<input
 							type="radio"
 							name="screen-share-mode"
@@ -122,7 +118,10 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 							</span>
 						</span>
 					</label>
-					<label className="flex cursor-pointer items-start gap-2 rounded p-2 bg-item-hover">
+					<label
+						data-mz-active={mode === 'video' ? 'true' : undefined}
+						className="flex cursor-pointer items-start gap-2 rounded-lg p-2 bg-item-hover transition-colors mt-1"
+					>
 						<input
 							type="radio"
 							name="screen-share-mode"

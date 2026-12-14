@@ -69,7 +69,7 @@ const SearchMessageChannelModal = ({
 
 	return (
 		<div
-			className="bg-theme-setting-primary border border-theme-primary absolute right-0 top-[calc(100%+6px)] rounded-xl z-[9999] w-[min(360px,calc(100vw-24px))] overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))] outline-none"
+			className="mz-glass-elevated bg-theme-setting-primary border border-theme-primary absolute right-0 top-[calc(100%+14px)] rounded-xl z-[9999] w-[min(360px,calc(100vw-24px))] overflow-hidden [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.28))] outline-none"
 			tabIndex={0}
 		>
 			{valueDisplay && (

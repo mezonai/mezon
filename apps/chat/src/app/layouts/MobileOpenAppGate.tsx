@@ -184,7 +184,7 @@ const MobileOpenAppGate = () => {
 				data-testid="mobile-open-app-modal"
 				className="fixed inset-0 z-[100000001] flex items-center justify-center bg-black/60 backdrop-blur-sm p-5"
 			>
-				<div className="relative w-full max-w-[360px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary px-6 pt-8 pb-6 shadow-2xl flex flex-col items-center">
+				<div className="mz-glass-elevated relative w-full max-w-[360px] rounded-2xl border border-theme-primary bg-theme-setting-primary text-theme-primary px-6 pt-8 pb-6 shadow-2xl flex flex-col items-center">
 					<button
 						type="button"
 						onClick={dismiss}

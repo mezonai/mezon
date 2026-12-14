@@ -56,7 +56,7 @@ const ModalPanel: React.FC<ModalPanelProps> = ({
 	return (
 		<div
 			onClick={(e) => e.stopPropagation()}
-			className="p-2 text-theme-primary rounded-lg w-[250px] border-theme-primary shadow-lg absolute left-1/2 top-[58px] z-[9999] transform translate-x-[-50%] bg-theme-contexify"
+			className="mz-glass-elevated p-2 text-theme-primary rounded-xl w-[250px] border-theme-primary shadow-lg absolute left-1/2 top-[58px] z-[9999] transform translate-x-[-50%] bg-theme-contexify"
 		>
 			<div className="flex flex-col pb-1 mb-1 border-b-theme-primary last:border-b-0 last:mb-0 last:pb-0 no-divider-last">
 				{canManageClan && (

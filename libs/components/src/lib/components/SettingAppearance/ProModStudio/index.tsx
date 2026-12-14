@@ -119,7 +119,7 @@ export const UnsavedChangesBar = ({ isPro, alertTick = 0, isAlerting = false, on
 				key={alertTick}
 				data-testid="mz-unsaved-changes-bar"
 				data-alerting={isAlerting ? 'true' : 'false'}
-				className={`rounded-xl border bg-theme-setting-primary text-theme-primary-active py-2.5 pl-4 pr-2.5 text-sm font-medium transition-colors duration-200 ${
+				className={`mz-glass-elevated rounded-xl border bg-theme-setting-primary text-theme-primary-active py-2.5 pl-4 pr-2.5 text-sm font-medium transition-colors duration-200 ${
 					isAlerting
 						? 'mz-unsaved-shake mz-unsaved-alert'
 						: 'border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]'

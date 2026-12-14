@@ -34,7 +34,8 @@ const ErrorRoutes = () => {
 				'i18nextLng',
 				'persist:wallet',
 				'persist:settingsUser',
-				'mezon-icon-motion'
+				'mezon-icon-motion',
+				'mezon:surface-material:v1'
 			],
 			['mezon:custom-themes:v1:']
 		);
@@ -62,24 +63,24 @@ const ErrorRoutes = () => {
 		<div
 			id="error-crash"
 			style={{ backgroundImage: `url(assets/images/bg-boundary.svg)` }}
-			className="flex flex-col items-center justify-center min-h-screen bg-gray-500 text-gray-300 p-4 error-boundary"
+			className="flex flex-col items-center justify-center min-h-screen bg-theme-primary text-theme-primary p-4 error-boundary"
 		>
-			<div className="max-w-md w-full text-center">
+			<div className="mz-glass-modal max-w-md w-full text-center rounded-2xl border border-theme-primary bg-theme-setting-primary p-6 shadow-xl">
 				<div className="flex justify-center">
 					<Image src={`assets/images/error-boundary.svg`} />
 				</div>
-				<h2 className="mt-6 text-2xl leading-[8px] mb-4 font-semibold text-center text-white leading-none">
+				<h2 className="mt-6 text-2xl leading-[8px] mb-4 font-semibold text-center text-theme-primary-active leading-none">
 					{isOffline ? t('errorBoundary.networkError', 'Network Error') : t('errorBoundary.title')}
 				</h2>
-				<p className="m-3.5 text-base leading-none">
+				<p className="m-3.5 text-base leading-none text-theme-primary">
 					{isOffline
 						? t('errorBoundary.offlineMessage', 'Unable to connect. Please check your internet connection and try again.')
 						: t('errorBoundary.crashMessage')}
 				</p>
-				{!isOffline && <p className="m-3.5 text-base leading-none">{t('errorBoundary.trackedMessage')}</p>}
+				{!isOffline && <p className="m-3.5 text-base leading-none text-theme-muted">{t('errorBoundary.trackedMessage')}</p>}
 				<div className="mt-6">
 					<button
-						className="bg-[#5864f2] hover:bg-indigo-600 disabled:bg-[#3b3d5c] disabled:cursor-not-allowed text-white font-medium w-[130px] h-[44px] px-4 rounded text-sm"
+						className="btn-primary btn-primary-hover disabled:bg-[#3b3d5c] disabled:cursor-not-allowed text-white font-medium w-[130px] h-[44px] px-4 rounded-lg text-sm cursor-pointer"
 						onClick={handleClick}
 						disabled={retrying}
 					>
@@ -89,7 +90,7 @@ const ErrorRoutes = () => {
 			</div>
 			{toastMessage && (
 				<div className="fixed top-4 right-4 z-[9999] animate-[slideIn_0.3s_ease-out]">
-					<div className="bg-[#313338] text-[#f23f43] border border-[#1e1f22] rounded-lg px-4 py-3 shadow-lg text-sm font-medium">
+					<div className="mz-glass-elevated bg-theme-setting-primary text-[var(--mz-danger,#f23f43)] border border-theme-primary rounded-xl px-4 py-3 shadow-lg text-sm font-medium">
 						{toastMessage}
 					</div>
 				</div>

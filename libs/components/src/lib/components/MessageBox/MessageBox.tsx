@@ -179,7 +179,7 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 			<PreviewOgp />
 			<AudioRecorderControl outerRecording={isRecording} onSendRecord={handleEndRecording} />
 			<div
-				className={`flex flex-inline items-start gap-2 box-border min-h-[56px] max-sm:mb-0
+				className={`mz-glass-composer mz-glass-surface mz-glass-bar flex flex-inline items-start gap-2 box-border min-h-[56px] max-sm:mb-0
 			bg-theme-surface rounded-xl relative shadow-sm border-theme-primary ${checkAttachment || hasReplyMessage ? 'rounded-t-none' : 'rounded-t-xl'}
 			${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
 			>

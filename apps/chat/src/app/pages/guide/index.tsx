@@ -24,9 +24,9 @@ function GuideMain() {
 	const resolvedClanName = currentClanName ?? `${clanOwner?.user?.display_name ?? clanOwner?.user?.username}'s ${t('guide.clan')}`;
 
 	return (
-		<div className="w-full h-full overflow-x-hidden overflow-y-auto text-theme-primary scrollbar-hide">
+		<div className="mz-subpage-below-topbar w-full h-full overflow-x-hidden overflow-y-auto text-theme-primary scrollbar-hide">
 			<div className="w-full max-w-[1040px] mx-auto px-4 sbm:px-8 py-6 flex flex-col gap-6">
-				<div className="w-full rounded-2xl border border-theme-primary bg-theme-setting-nav overflow-hidden [box-shadow:var(--mz-shadow-card,0_4px_20px_rgba(0,0,0,0.08))]">
+				<div className="mz-glass-card w-full rounded-2xl border border-theme-primary bg-theme-setting-nav overflow-hidden [box-shadow:var(--mz-shadow-card,0_4px_20px_rgba(0,0,0,0.08))]">
 					<div
 						className={`h-32 sbm:h-40 w-full relative overflow-hidden ${
 							currentClanBanner

@@ -1,5 +1,6 @@
 import type { ToastPayload } from '@mezon/store';
 import { removeToast, selectTheme, selectToasts } from '@mezon/store';
+import { LIGHT_THEMES } from '@mezon/themes';
 import React, { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ToastContainer, toast as showToast } from 'react-toastify';
@@ -26,7 +27,11 @@ const ToastController: React.FC = () => {
 	const appearanceTheme = useSelector(selectTheme);
 	const trackedToasts = useRef<any>({});
 
-	const isDarkMode = appearanceTheme === 'dark';
+	const isDarkMode = appearanceTheme?.startsWith('custom:')
+		? typeof document !== 'undefined'
+			? document.documentElement.classList.contains('dark')
+			: true
+		: !LIGHT_THEMES.includes(appearanceTheme as (typeof LIGHT_THEMES)[number]);
 	const currentTheme = isDarkMode ? 'dark' : 'light';
 
 	useEffect(() => {

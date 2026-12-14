@@ -543,7 +543,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden select-none bg-theme-setting-primary text-theme-primary border border-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))]"
+				className="mz-glass-elevated relative flex flex-col items-center rounded-2xl overflow-hidden select-none bg-theme-setting-primary text-theme-primary border border-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))]"
 				style={{
 					width: 380
 				}}
@@ -574,7 +574,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 						</button>
 
 						{isMenuOpen && (
-							<div className="absolute right-0 mt-2 w-56 rounded-xl bg-theme-contexify border border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.36))] p-1.5 z-50 flex flex-col gap-1 text-theme-primary">
+							<div className="mz-glass-elevated absolute right-0 mt-2 w-56 rounded-xl bg-theme-contexify border border-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.36))] p-1.5 z-50 flex flex-col gap-1 text-theme-primary">
 								<div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-theme-muted">
 									{t('qrProfile.centerLogo')}
 								</div>

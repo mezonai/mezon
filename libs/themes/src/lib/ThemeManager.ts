@@ -20,6 +20,7 @@ import type {
 	ThemeRadiusPreset
 } from './customThemeTypes';
 import { ALLOWED_CUSTOM_CSS_VARS, QUY_DAO_PRESETS, deriveCustomTheme } from './oklchEngine';
+import { setSurfaceMaterialHighContrast } from './surfaceMaterial';
 
 export interface ThemeConfig {
 	name: StandardThemeName;
@@ -194,6 +195,7 @@ function computeAppliedThemeKey(themeName: string, userId: string | null): strin
 }
 
 function notifyListeners(): void {
+	setSurfaceMaterialHighContrast(Boolean(activeSurfaceContext.isHighContrast));
 	listeners.forEach((fn) => {
 		try {
 			fn();

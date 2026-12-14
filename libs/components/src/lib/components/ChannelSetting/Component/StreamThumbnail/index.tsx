@@ -312,7 +312,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 				</div>
 			</div>
 			{showUploadModal && (
-				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+				<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm">
 					<div className=" rounded-2xl bg-theme-setting-primary border-theme-primary shadow-2xl max-w-2xl w-full mx-4 overflow-hidden">
 						<div className="bg-theme-setting-nav">
 							<div className="flex items-center gap-3 p-2 ">
@@ -356,7 +356,7 @@ const StreamThumbnailChannel = (props: StreamThumbnailChannelProps) => {
 			)}
 
 			{showRemoveModal && (
-				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+				<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm">
 					<div className="bg-theme-setting-primary rounded-2xl border-theme-primary shadow-2xl max-w-md w-full mx-4 overflow-hidden">
 						<div className="bg-theme-setting-nav">
 							<div className="flex items-center gap-3 p-2">

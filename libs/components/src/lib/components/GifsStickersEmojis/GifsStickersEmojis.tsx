@@ -108,7 +108,7 @@ export const GifStickerEmojiPopup = ({
 		const baseClasses = 'w-[370px] max-w-full max-sm:w-full max-sm:pt-0 max-sm:rounded-none max-sm:mt-[-0.5rem]';
 		const widthClasses = isStreaming ? 'sbm:w-[430px]' : 'sbm:w-[500px]';
 
-		return `${baseClasses} ${widthClasses} max-sbm:w-[calc(100dvw_-_24px)] max-sbm:rounded-xl rounded-xl border border-theme-primary text-theme-primary bg-theme-setting-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden flex flex-col z-20`;
+		return `${baseClasses} ${widthClasses} mz-glass-elevated max-sbm:w-[calc(100dvw_-_24px)] max-sbm:rounded-xl rounded-xl border border-theme-primary text-theme-primary bg-theme-setting-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden flex flex-col z-20`;
 	}, [currentChannelType]);
 
 	const bodyHeightClass = useMemo(() => {

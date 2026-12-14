@@ -44,7 +44,7 @@ export const SettingsShell = ({
 			ref={containerRef}
 			tabIndex={-1}
 			onMouseDown={stopMouseDownPropagation ? (event) => event.stopPropagation() : undefined}
-			className={`fixed inset-0 ${zIndexClassName} flex flex-col bg-theme-setting-primary text-theme-primary outline-none`}
+			className={`mz-glass-settings-shell fixed inset-0 ${zIndexClassName} flex flex-col bg-theme-setting-primary text-theme-primary outline-none`}
 		>
 			<header className="h-14 shrink-0 border-b-theme-primary bg-theme-setting-nav">
 				<div className={`w-full ${frameWidthClass} mx-auto h-full px-4 sbm:px-6 flex items-center justify-between gap-4`}>
@@ -130,7 +130,7 @@ export const SettingsNavItem = ({
 	const stateClass = disabled
 		? 'text-theme-disabled opacity-50 cursor-not-allowed'
 		: danger
-			? 'text-[var(--mz-danger,#fa6863)] hover:bg-[color-mix(in_srgb,var(--mz-danger,#fa6863)_12%,transparent)] cursor-pointer'
+			? 'text-[var(--mz-danger-ink,var(--mz-danger,#fa6863))] hover:bg-[color-mix(in_srgb,var(--mz-danger,#fa6863)_12%,transparent)] cursor-pointer'
 			: active
 				? 'bg-[color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_12%,transparent)] text-theme-primary-active font-semibold before:content-[""] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--mz-accent,var(--button-theme-primary))] cursor-pointer'
 				: 'text-theme-primary bg-item-hover text-theme-primary-hover cursor-pointer';
@@ -140,6 +140,7 @@ export const SettingsNavItem = ({
 			type="button"
 			disabled={disabled}
 			onClick={onClick}
+			data-mz-active={active ? 'true' : undefined}
 			data-e2e={e2eId}
 			className={`relative w-full h-9 ${indented ? 'pl-6 pr-3' : 'px-3'} rounded-lg text-sm font-medium text-left flex items-center justify-between gap-2 transition-colors ${stateClass}`}
 		>

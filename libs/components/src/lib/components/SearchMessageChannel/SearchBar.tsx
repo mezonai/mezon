@@ -29,7 +29,7 @@ const SearchBar = ({
 			<div
 				className={`transition-all duration-200 ${
 					expanded ? 'w-64 xl:w-80' : 'w-32 xl:w-40'
-				} max-w-full h-8 pl-2.5 pr-7 bg-theme-surface border border-theme-primary text-theme-primary rounded-lg items-center inline-flex focus-within:border-[var(--mz-accent,var(--mz-orbit))] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--mz-accent,var(--mz-orbit))_22%,transparent)]`}
+				} max-w-full h-8 pl-2.5 pr-7 mz-search-bar bg-theme-input border border-theme-primary text-theme-primary rounded-lg items-center inline-flex focus-within:border-[var(--mz-accent,var(--mz-orbit))] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--mz-accent,var(--mz-orbit))_22%,transparent)]`}
 			>
 				<SearchInput
 					channelId={channelId}

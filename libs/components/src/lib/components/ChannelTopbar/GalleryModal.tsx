@@ -577,10 +577,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
+			className="absolute top-10 right-0 max-md:fixed max-md:top-14 max-md:left-3 max-md:right-3 z-[9999] origin-top-right text-theme-primary"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
+			<div className="mz-glass-elevated flex flex-col w-full md:w-[500px] lg:w-[540px] max-md:w-auto min-h-[420px] max-h-[80vh] max-sm:h-[calc(100dvh-4.5rem)] max-sm:min-h-0 rounded-xl border border-theme-primary bg-theme-setting-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))] overflow-hidden">
 				<div className="flex flex-row items-center justify-between gap-3 px-4 h-[52px] shrink-0 bg-theme-setting-nav border-b border-color-primary">
 					<div className="flex flex-row items-center gap-2.5 shrink-0">
 						<MezonIcon icon={MzIcons20.mzFileImage} className="shrink-0 text-[var(--mz-icon-selected,var(--mz-icon))]" />
@@ -645,7 +645,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 										ref={refs.setFloating}
 										style={floatingStyles}
 										{...getFloatingProps()}
-										className="bg-theme-contexify rounded-xl [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.36))] z-[10000] p-4 border border-theme-primary min-w-[300px] text-theme-primary"
+										className="mz-glass-elevated bg-theme-contexify rounded-xl [box-shadow:var(--mz-shadow-card,0_12px_32px_rgba(0,0,0,0.36))] z-[10000] p-4 border border-theme-primary min-w-[300px] text-theme-primary"
 										data-floating-dropdown="true"
 									>
 										<div className="space-y-4">
@@ -882,7 +882,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer rounded-lg overflow-hidden" onClick={onClick}>
+			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer rounded-lg overflow-hidden bg-theme-setting-nav" onClick={onClick}>
 				{isLoading && !isVideoFailed && (
 					<div className="absolute inset-0 bg-theme-setting-nav flex items-center justify-center">
 						<MezonIcon icon={MzIcons32.mzImage} className="text-[var(--mz-icon)] opacity-60" />
@@ -903,7 +903,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 						{isInView ? (
 							<video
 								ref={videoRef}
-								className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className}`}
+								className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className ?? ''}`}
 								onLoadedData={handleLoad}
 								onError={handleVideoError}
 								preload="metadata"
@@ -924,7 +924,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 					<img
 						src={src}
 						alt={alt}
-						className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className}`}
+						className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className ?? ''}`}
 						onLoad={handleLoad}
 						onError={handleError}
 						data-e2e={generateE2eId('clan_page.modal.gallery.image')}

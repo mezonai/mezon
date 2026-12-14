@@ -457,7 +457,7 @@ const RowVirtualizerDynamic = memo(
 				style={{
 					height
 				}}
-				className={`thread-scroll`}
+				className="thread-scroll [overflow-anchor:none]"
 				onWheelCapture={() => {
 					toggleDisableHover(parentRef.current, scrollTimeoutId2);
 				}}
@@ -483,7 +483,7 @@ const RowVirtualizerDynamic = memo(
 							const item = data[virtualRow.index];
 							if (virtualRow.index === 0) {
 								return (
-									<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement}>
+									<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement} className="flow-root">
 										<ChannelBannerAndEvents
 											checkFetchChannel={checkFetchChannel}
 											checkHasChannel={checkHasChannel}
@@ -537,6 +537,7 @@ const RowVirtualizerDynamic = memo(
 											draggable={isDragModeEnabled}
 											onClick={handleChannelClick}
 											ref={virtualizer.measureElement}
+											className="flow-root"
 											data-e2e={generateE2eId('clan_page.channel_list.item')}
 										>
 											<ChannelListItem
@@ -559,7 +560,7 @@ const RowVirtualizerDynamic = memo(
 									);
 								} else {
 									return (
-										<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement}>
+										<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement} className="flow-root">
 											<ThreadLinkWrapper
 												key={item.id}
 												isActive={currentChannelId === item.id}

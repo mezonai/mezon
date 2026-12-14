@@ -34,7 +34,7 @@
 	--theme-setting-nav: color-mix(in oklab, hsl(240 calc(1 * 4.348%) 95.49% /1) 100%, rgb(255, 247, 204) 50%);
 	--private-theme: rgb(144, 224, 176);
 
-	--text-theme-primary: oklab(0.35 0.0328101 -0.0124879);
+	--text-theme-primary: oklab(0.32 0.0328101 -0.0124879);
 
 	--text-theme-message: oklab(0.25 0.0320113 -0.0102456);
 
@@ -77,9 +77,9 @@
 
 	/* mention */
 	--mention-primary: rgba(67, 97, 238, 0.24);
-	--mention-color: #3298ff;
+	--mention-color: #0a4ba0;
 	--bg-mention-hover: rgba(67, 98, 238, 0.39);
-	--color-mention-hover: #3298ff;
+	--color-mention-hover: #0a4ba0;
 	--bg-mention-evryone: #2eb08b63;
 	--color-mention-evryone: #2eb08c;
 	--bg-mention-everyone-hover: #2eb08b8c;
@@ -116,9 +116,9 @@
 	--bg-option-active: #e6e4dc;
 	/* mention */
 	--mention-primary: rgba(67, 97, 238, 0.24);
-	--mention-color: #3298ff;
+	--mention-color: #0a4ba0;
 	--bg-mention-hover: rgba(67, 98, 238, 0.39);
-	--color-mention-hover: #3298ff;
+	--color-mention-hover: #0a4ba0;
 	--bg-mention-evryone: #2eb08b63;
 	--color-mention-evryone: #2eb08c;
 	--bg-mention-everyone-hover: #2eb08b8c;

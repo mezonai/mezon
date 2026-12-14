@@ -281,7 +281,7 @@ const FriendsPage = () => {
 	const closeMenuMobile = closeMenu && !statusMenu;
 	const hasAddFriendError = isAlreadyFriend !== null || isInvalidInput || isBlockedUser;
 	return (
-		<div className="flex flex-col flex-1 shrink min-w-0 h-[100%]">
+		<div className="mz-chat-island flex flex-col flex-1 shrink min-w-0 h-[100%]">
 			<div className="flex min-w-0 items-center bg-theme-chat px-6 justify-start h-heightHeader border-b-theme-primary">
 				{closeMenuMobile && (
 					<button type="button" className="text-theme-primary flex items-center justify-center" onClick={() => setStatusMenu(true)}>
@@ -303,6 +303,7 @@ const FriendsPage = () => {
 								<div key={tab.value} className="relative flex items-center justify-center">
 									<button
 										type="button"
+										data-mz-active={isTabActive ? 'true' : undefined}
 										className={`whitespace-nowrap px-3 py-1.5 font-medium rounded-lg border transition-colors ${isTabActive ? '[background:var(--bg-active-button)] text-theme-primary-active border-color-primary' : 'border-transparent text-theme-primary text-theme-primary-hover bg-item-hover'} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[34px]' : ''}`}
 										onClick={() => handleChangeTab(tab.value)}
 										data-e2e={generateE2eId(`friend_page.tab`)}
