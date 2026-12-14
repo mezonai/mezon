@@ -9,9 +9,10 @@ type SettingItemProps = {
 	onClick: () => void;
 	handleMenu: (value: boolean) => void;
 	setting?: ItemObjProps;
+	indented?: boolean;
 };
 
-const SettingItem = ({ name, active = false, onClick, handleMenu, setting }: SettingItemProps) => {
+const SettingItem = ({ name, active = false, onClick, handleMenu, setting, indented = false }: SettingItemProps) => {
 	const currentClanIsOnboarding = useSelector(selectCurrentClanIsOnboarding);
 	const closeMenu = useSelector(selectCloseMenu);
 
@@ -22,8 +23,7 @@ const SettingItem = ({ name, active = false, onClick, handleMenu, setting }: Set
 		}
 	};
 
-	const baseClasses =
-		'relative w-full py-2 px-[10px] mb-1 text-[16px] font-medium rounded text-left transition-colors flex items-center justify-between gap-2 bg-item-hover';
+	const baseClasses = `relative w-full py-2 ${indented ? 'pl-6 pr-[10px]' : 'px-[10px]'} mb-1 text-[16px] font-medium rounded text-left transition-colors flex items-center justify-between gap-2 bg-item-hover`;
 	const activeClasses = active ? 'bg-item-theme text-theme-primary-active' : '';
 
 	return (

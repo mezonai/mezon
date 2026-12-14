@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Pinned",
+		"pinnedHint": "Drag to reorder. Right-click to unpin."
+	},
 	"title": "Customize Your Clan",
 	"subTitle": "Give your new clan a personality with a name and an icon. You can always change it later.",
 	"clanName": "Clan Name",

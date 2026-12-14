@@ -36,6 +36,7 @@ import { fetchClanMembersWithStatus, usersClanActions } from '../clanMembers/cla
 import { t } from 'i18next';
 import { toast } from 'react-toastify';
 import { emojiSuggestionSlice } from '../emojiSuggestion/emojiSuggestion.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { eventManagementActions } from '../eventManagement/eventManagement.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClient, ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
@@ -382,7 +383,11 @@ export const deleteClan = createAsyncThunk('clans/deleteClans', async (body: Cha
 	}
 });
 
-export const transferClan = createAsyncThunk('clans/transferClan', async (body: { clanId: string; new_clan_owner: string }, thunkAPI) => {
+export const transferClan = createAsyncThunk<
+	{ clanId: string; new_clan_owner: string } | null,
+	{ clanId: string; new_clan_owner: string },
+	ThunkConfigWithError
+>('clans/transferClan', async (body, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		const response = await mezon.client.transferOwnership(mezon.session, {
@@ -398,7 +403,7 @@ export const transferClan = createAsyncThunk('clans/transferClan', async (body: 
 		return null;
 	} catch (error) {
 		captureSentryError(error, 'clans/deleteClans');
-		return thunkAPI.rejectWithValue(error);
+		return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 	}
 });
 

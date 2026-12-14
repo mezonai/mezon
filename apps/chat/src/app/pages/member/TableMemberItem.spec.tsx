@@ -58,7 +58,6 @@ jest.mock(
 	() => {
 		const roleclanSlice = jest.requireActual<typeof RoleClanSlice>('../../../../../../libs/store/src/lib/roleclan/roleclan.slice');
 		return {
-			clansActions: { transferClan: jest.fn() },
 			rolesClanActions: { update: jest.fn() },
 			selectCurrentChannelId: () => 'chan-1',
 			selectCurrentClanId: () => 'clan-1',
@@ -81,6 +80,7 @@ jest.mock(
 		ModalRemoveMemberClan: () => null,
 		PanelMemberTable: () => null,
 		ProNameBadge: () => null,
+		TransferOwnerModal: () => null,
 		UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null,
 		UserProfileModalInner: () => null
 	}),
@@ -121,7 +121,6 @@ jest.mock('./RoleNameCard', () => ({
 	__esModule: true,
 	default: ({ roleName, roleColor }: { roleName: string; roleColor: string }) => <span data-role-card={roleName} data-role-color={roleColor} />
 }));
-jest.mock('./TransferOwnerModal', () => ({ __esModule: true, default: () => null }));
 
 describe('TableMemberItem memo and shared role map selector', () => {
 	const { selectRolesClanByUserIdMap } = jest.requireMock<{

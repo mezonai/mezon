@@ -160,3 +160,4 @@ export { default as ModalEditGroup } from './components/ModalEditGroup';
 export { OtpConfirm } from './components/OtpConfirm/index';
 export { default as SettingChat } from './components/SettingChat';
 export { default as Spelling } from './components/Spelling';
+export { default as TransferOwnerModal } from './components/TransferOwnerModal';
