@@ -51,11 +51,11 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center"
 		>
 			<div
 				ref={panelRef}
-				className="w-[600px] min-h-[400px] max-h-[600px] rounded-lg overflow-hidden text-base bg-theme-setting-primary text-theme-primary"
+				className="mz-glass-modal w-[600px] min-h-[400px] max-h-[600px] rounded-2xl overflow-hidden text-base bg-theme-setting-primary text-theme-primary"
 				data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.modal_detail_item')}
 			>
 				{event?.logo && (

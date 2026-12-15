@@ -664,5 +664,22 @@
 		"title": "Вхід до Mezon виконано",
 		"description": "Ви можете закрити це вікно та продовжити спілкування.",
 		"continue": "Продовжити"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "Прозорість скла",
+		"transparencyDesc": "Налаштуйте прозорість плаваючих островів, панелей і модальних вікон.",
+		"transparencyReset": "Скинути",
+		"transparencyOpaque": "Щільне",
+		"transparencyClear": "Прозоре"
 	}
 }

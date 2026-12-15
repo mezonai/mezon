@@ -29,12 +29,12 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 	}, [isOpen]);
 
 	return (
-		<div ref={menuRef} className="absolute bottom-0 right-0 z-30">
+		<div ref={menuRef} className="absolute -bottom-1 -right-1 z-30">
 			<button
 				type="button"
 				title={label}
 				aria-label={label}
-				className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-zinc-600 bg-zinc-900"
+				className="mz-sfu-chevron-btn flex h-5 w-5 items-center justify-center rounded-full text-theme-primary-active transition-colors cursor-pointer"
 				onClick={(event) => {
 					event.stopPropagation();
 					setIsOpen((value) => !value);
@@ -43,25 +43,29 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 				{isOpen ? <MezonIcon icon={MzIcons16.mzChevronUp} /> : <MezonIcon icon={MzIcons16.mzChevronDown} />}
 			</button>
 			{isOpen && (
-				<div className="absolute bottom-7 right-0 min-w-[280px] rounded-lg bg-zinc-800 p-2 text-white shadow-2xl max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto">
-					<p className="px-2 pb-2 text-xs font-semibold uppercase text-zinc-400">{label}</p>
+				<div className="mz-glass-elevated absolute bottom-8 right-0 min-w-[280px] rounded-xl border border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto">
+					<p className="px-2 pb-2 text-xs font-semibold uppercase text-theme-primary">{label}</p>
 					{devices.length ? (
 						devices.map((device) => (
 							<button
 								key={device.deviceId}
 								type="button"
-								className="flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm hover:bg-zinc-700"
+								className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm bg-item-hover ${
+									device.deviceId === selectedDeviceId
+										? 'bg-item-theme text-[var(--button-theme-primary,#5265ec)] font-medium'
+										: 'text-theme-primary'
+								}`}
 								onClick={() => {
 									onSelect(device.deviceId);
 									setIsOpen(false);
 								}}
 							>
 								<span className="max-w-[220px] truncate">{device.label || label}</span>
-								{device.deviceId === selectedDeviceId && <span className="text-blue-400">●</span>}
+								{device.deviceId === selectedDeviceId && <span className="text-[var(--button-theme-primary,#5265ec)]">●</span>}
 							</button>
 						))
 					) : (
-						<p className="px-3 py-2 text-sm text-zinc-400">{t('device.noDevices', { defaultValue: 'No devices found' })}</p>
+						<p className="px-3 py-2 text-sm text-theme-primary">{t('device.noDevices', { defaultValue: 'No devices found' })}</p>
 					)}
 				</div>
 			)}

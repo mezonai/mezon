@@ -69,7 +69,7 @@ const SearchMessageChannelModal = ({
 
 	return (
 		<div
-			className={` bg-theme-contexify absolute left-0 top-10 pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded theme-base-color z-[9999] w-widthModalSearch shadow `}
+			className={`mz-glass-elevated bg-theme-contexify absolute left-0 top-[calc(100%+14px)] pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded theme-base-color z-[9999] w-widthModalSearch shadow `}
 			tabIndex={0}
 		>
 			{valueDisplay && (

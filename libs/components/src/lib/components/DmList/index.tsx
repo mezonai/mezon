@@ -126,6 +126,7 @@ const FriendsButton = memo(({ navigateToFriend }: { navigateToFriend: boolean })
 
 	return (
 		<button
+			data-mz-active={pathname.includes('friends') ? 'true' : undefined}
 			className={`py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center ${pathname.includes('friends') ? 'text-theme-secondary bg-button-secondary' : 'text-theme-primary'}`}
 			onClick={handleOpenFriendList}
 		>

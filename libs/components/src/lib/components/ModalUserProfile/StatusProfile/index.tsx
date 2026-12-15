@@ -280,7 +280,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 									points: ['br']
 								}
 					}
-					className=" bg-theme-contexify text-theme-primary ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto "
+					className="mz-glass-elevated bg-theme-contexify text-theme-primary rounded-xl ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto "
 				>
 					<div className="capitalize ml-[1px] text-theme-primary" data-e2e={generateE2eId('short_profile.action.button.base')}>
 						<ItemStatus

@@ -319,17 +319,19 @@ const DirectMessage = () => {
 		<>
 			{!isBlocked && draggingState && dmUploadChannelId ? <FileUploadByDnD currentId={dmUploadChannelId} /> : null}
 			<div
-				className={` flex flex-col flex-1 shrink min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible relative mt-[50px] bg-theme-chat text-theme-text`}
+				className={`mz-chat-island flex flex-col flex-1 shrink min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible relative mt-[50px] bg-theme-chat text-theme-text`}
 				onDragEnter={handleDragEnter}
 			>
 				<div
-					className={`cotain-strict flex flex-row flex-1 w-full ${isHaveCallInChannel || isPlayDialTone ? 'h-heightCallDm' : 'h-heightWithoutTopBar'}`}
+					className={`cotain-strict flex flex-row flex-1 w-full ${isHaveCallInChannel || isPlayDialTone ? 'h-heightCallDm' : 'h-heightWithoutTopBar mz-chat-body-row'}`}
 				>
 					<div
-						className={`flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
+						className={`mz-chat-main-col flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
 					>
-						<ContactLinkReminderBar />
-						<div className={`relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
+						<div className="mz-banner-below-topbar flex-shrink-0">
+							<ContactLinkReminderBar />
+						</div>
+						<div className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
 							{
 								<ChannelMessages
 									clanId="0"
@@ -376,7 +378,7 @@ const DirectMessage = () => {
 							</div>
 						)}
 
-						<div className="flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
+						<div className="mz-composer-dock flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
 							{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && (isDmWithoutParticipants || isBlocked) ? (
 								<div
 									className="h-11 opacity-80 bg-theme-input  ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission text-theme-primary rounded one-line"
@@ -398,7 +400,7 @@ const DirectMessage = () => {
 							dataMemberCreate={{ createId: currentDmGroup?.creator_id || '' }}
 						>
 							<div
-								className={`contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
+								className={`mz-right-subpanel contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
 							>
 								<MemberListGroupChat directMessageId={resolvedDirectId} createId={currentDmGroup?.creator_id} />
 							</div>
@@ -406,7 +408,7 @@ const DirectMessage = () => {
 					)}
 
 					{resolvedChannelType === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM && (
-						<div className={`bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
+						<div className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
 							<ModalUserProfile
 								onClose={handleClose}
 								userID={Array.isArray(currentDmGroup?.user_ids) ? currentDmGroup?.user_ids[0] : currentDmGroup?.user_ids}

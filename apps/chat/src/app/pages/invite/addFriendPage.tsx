@@ -94,18 +94,17 @@ export default function AddFriendPage() {
 	const initials = (username || displayName || 'U').charAt(0).toUpperCase();
 
 	return (
-		<div className="bg-[#0a0a0f] h-screen w-screen overflow-hidden flex items-center justify-center relative select-none">
-			<div className="absolute inset-0 bg-gradient-to-br from-indigo-950/20 via-transparent to-purple-950/20 pointer-events-none" />
+		<div className="bg-theme-primary text-theme-primary h-screen w-screen overflow-hidden flex items-center justify-center relative select-none">
+			<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
 			<div
-				className="absolute inset-0 opacity-[0.03] pointer-events-none"
-				style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }}
+				className="absolute inset-0 opacity-[0.04] pointer-events-none"
+				style={{ backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)', backgroundSize: '32px 32px' }}
 			/>
 
 			<div className="relative z-10 w-full max-w-[380px] mx-4 flex flex-col items-center">
-				<div className="w-full bg-[#181920] border border-white/10 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden flex flex-col items-center">
+				<div className="mz-glass-modal w-full bg-theme-setting-primary border border-theme-primary rounded-2xl shadow-2xl overflow-hidden flex flex-col items-center">
 					{username && (
 						<>
-							{/* Personal Information Header */}
 							<div className="w-full flex flex-col items-center px-6 pt-6 pb-3 text-center">
 								<div className="flex items-center gap-2.5">
 									<UserAvatarFrame userId={dataEncode?.id}>
@@ -113,23 +112,23 @@ export default function AddFriendPage() {
 											<img
 												src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
 												alt={displayName}
-												className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
+												className="w-8 h-8 rounded-full border-2 border-[var(--mz-accent,var(--button-theme-primary))] object-cover"
 											/>
 										) : (
-											<div className="w-8 h-8 rounded-full border-2 border-indigo-500/40 bg-indigo-600 flex items-center justify-center font-bold text-xs text-white">
+											<div className="w-8 h-8 rounded-full border-2 border-theme-primary bg-button-primary flex items-center justify-center font-bold text-xs text-white">
 												{initials}
 											</div>
 										)}
 									</UserAvatarFrame>
 									<div className="flex items-center min-w-0">
-										<h2 className="text-lg font-bold text-white tracking-tight uppercase line-clamp-1">{displayName}</h2>
+										<h2 className="text-lg font-bold text-theme-primary-active tracking-tight uppercase line-clamp-1">{displayName}</h2>
 										<ProNameBadge userId={dataEncode?.id} className="ml-1" />
 									</div>
 								</div>
 
 								{dataEncode?.name && username && (
-									<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10">
-										<span className="text-indigo-400 text-xs font-semibold">@{username}</span>
+									<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme-setting-nav border border-theme-primary">
+										<span className="text-[var(--mz-link,var(--mz-accent))] text-xs font-semibold">@{username}</span>
 									</div>
 								)}
 							</div>
@@ -138,7 +137,7 @@ export default function AddFriendPage() {
 								<div
 									className="relative rounded-2xl bg-white px-[30px] py-2 flex flex-col items-center shadow-2xl"
 									style={{
-										boxShadow: '0 20px 40px -15px rgba(0,0,0,0.5), 0 0 25px rgba(99,102,241,0.2)'
+										boxShadow: '0 20px 40px -15px rgba(0,0,0,0.45), 0 0 25px rgba(99,102,241,0.18)'
 									}}
 								>
 									<div className="flex items-center justify-between w-full pb-2 border-b border-slate-100 mb-2 px-0.5">
@@ -203,7 +202,7 @@ export default function AddFriendPage() {
 						{loading ? (
 							<div className="flex flex-col items-center gap-2.5 py-2">
 								<SpinningIcon icon={MzIcons20.mzSpinner} />
-								<p className="text-xs text-white/50">{t('invite.verifyWait')}</p>
+								<p className="text-xs text-theme-muted">{t('invite.verifyWait')}</p>
 							</div>
 						) : (
 							!!userProfile && (
@@ -212,7 +211,7 @@ export default function AddFriendPage() {
 										<button
 											onClick={handleAddFriend}
 											disabled={isAddingFriend}
-											className="w-full py-3 px-6 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-semibold rounded-2xl transition-all duration-200 shadow-lg shadow-indigo-500/25 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm"
+											className="w-full py-3 px-6 btn-primary btn-primary-hover text-white font-semibold rounded-2xl transition-all duration-200 shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm"
 										>
 											{t('invite.addFriend')}
 										</button>
@@ -223,9 +222,9 @@ export default function AddFriendPage() {
 					</div>
 				</div>
 
-				<div className="flex items-center justify-center gap-2 mt-6 opacity-40">
+				<div className="flex items-center justify-center gap-2 mt-6 opacity-60">
 					<img src={DEFAULT_LOGO} alt="Mezon" className="w-4 h-4 object-contain rounded" />
-					<span className="text-xs text-white font-medium tracking-wider uppercase">mezon.ai</span>
+					<span className="text-xs text-theme-muted font-medium tracking-wider uppercase">mezon.ai</span>
 				</div>
 			</div>
 		</div>

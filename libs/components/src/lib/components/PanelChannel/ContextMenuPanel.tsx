@@ -18,7 +18,7 @@ const ContextMenuPanel = ({ panelRef, coords, positionTop, children }: ContextMe
 				bottom: positionTop ? '12px' : 'auto',
 				top: positionTop ? 'auto' : coords.mouseY
 			}}
-			className="outline-none fixed top-full bg-theme-contexify border-theme-primary rounded-lg shadow z-30 w-[200px] py-[10px] px-[10px]"
+			className="mz-glass-elevated outline-none fixed top-full bg-theme-contexify border-theme-primary rounded-xl shadow z-30 w-[200px] py-[10px] px-[10px]"
 		>
 			{children}
 		</div>

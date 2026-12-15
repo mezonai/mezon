@@ -543,7 +543,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
+				className="mz-glass-modal relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
 				style={{
 					width: 380
 				}}
@@ -573,7 +573,7 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 
 						{isMenuOpen && (
 							<div
-								className="absolute right-0 mt-2 w-56 rounded-xl bg-theme-setting-nav border-theme-primary shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-theme-primary"
+								className="mz-glass-elevated absolute right-0 mt-2 w-56 rounded-xl bg-theme-setting-nav border-theme-primary shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-theme-primary"
 								style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
 							>
 								<div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-theme-secondary">

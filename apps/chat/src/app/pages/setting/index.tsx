@@ -62,26 +62,28 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 	useEscapeKeyClose(modalRef, closeSetting);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary">
+		<div ref={modalRef} tabIndex={-1} className="mz-glass-settings-shell z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary">
 			<div className="flex w-screen relative">
 				{menuIsOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setMenuIsOpen(false)} />}
 				<div
 					className={`${
 						!menuIsOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-					} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav`}
+					} mz-glass-settings-nav w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav`}
 				>
 					<SettingItem onItemClick={handleSettingItemClick} initSetting={currentSetting} />
 				</div>
-				{currentSetting === EUserSettings.ACCOUNT && <SettingAccount menuIsOpen={menuIsOpen} onSettingProfile={handleSettingItemClick} />}
-				{currentSetting === EUserSettings.CHAT && <SettingChat menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.DEVICES && <SettingDevices menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.PROFILES && <SettingRightProfile menuIsOpen={menuIsOpen} isDM={isDM} />}
-				{currentSetting === EUserSettings.APPEARANCE && <SettingAppearance menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.LANGUAGE && <SettingLanguage menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.SERVER && <SettingServer menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.VOICE && <SettingVoice menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.NOTIFICATIONS && <SettingNotifications menuIsOpen={menuIsOpen} />}
-				{currentSetting === EUserSettings.ACTIVITY && <SettingActivity menuIsOpen={menuIsOpen} />}
+				<div className="mz-glass-settings-content contents">
+					{currentSetting === EUserSettings.ACCOUNT && <SettingAccount menuIsOpen={menuIsOpen} onSettingProfile={handleSettingItemClick} />}
+					{currentSetting === EUserSettings.CHAT && <SettingChat menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.DEVICES && <SettingDevices menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.PROFILES && <SettingRightProfile menuIsOpen={menuIsOpen} isDM={isDM} />}
+					{currentSetting === EUserSettings.APPEARANCE && <SettingAppearance menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.LANGUAGE && <SettingLanguage menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.SERVER && <SettingServer menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.VOICE && <SettingVoice menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.NOTIFICATIONS && <SettingNotifications menuIsOpen={menuIsOpen} />}
+					{currentSetting === EUserSettings.ACTIVITY && <SettingActivity menuIsOpen={menuIsOpen} />}
+				</div>
 				<ExitSetting onClose={closeSetting} />
 
 				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">

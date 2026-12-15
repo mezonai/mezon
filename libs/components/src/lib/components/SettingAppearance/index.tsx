@@ -1,4 +1,5 @@
 import IconMotionSwitch from './IconMotionSwitch';
+import SurfaceMaterialSection from './SurfaceMaterialSection';
 import TestThemeBlock from './TestThemeBlock';
 import ThemeOptions from './ThemeOptions';
 
@@ -13,6 +14,7 @@ const SettingAppearance = ({ menuIsOpen }: SettingAppearanceProps) => {
 		>
 			<TestThemeBlock />
 			<ThemeOptions />
+			<SurfaceMaterialSection />
 			<IconMotionSwitch />
 		</div>
 	);

@@ -43,11 +43,11 @@ const InternetStatusPopover: React.FC = () => {
 
 	return (
 		<div
-			className={`fixed bottom-6 left-6 z-50 transition-all duration-300 ease-in-out transform ${
+			className={`fixed bottom-[88px] left-4 z-50 transition-all duration-300 ease-in-out transform ${
 				animateOut ? 'translate-y-full opacity-0' : 'translate-y-0 opacity-100'
 			}`}
 		>
-			<div className="flex items-center gap-3 px-4 py-3 bg-theme-contexify rounded-2xl shadow-lg border-theme-primary min-w-[300px]">
+			<div className="mz-glass-elevated flex items-center gap-3 px-4 py-3 bg-theme-contexify rounded-2xl shadow-lg border border-theme-primary min-w-[300px]">
 				<div className="flex-shrink-0">
 					{isOffline ? (
 						<MezonIcon icon={MzIcons24.mzWifiOff} className="text-red-500" />
@@ -66,13 +66,13 @@ const InternetStatusPopover: React.FC = () => {
 					{isOffline && (
 						<button
 							onClick={handleRefresh}
-							className="px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors"
+							className="px-3 py-1.5 text-sm font-medium text-[var(--mz-link,var(--mz-accent))] hover:opacity-80 transition-opacity cursor-pointer"
 						>
 							Refresh
 						</button>
 					)}
 
-					<button onClick={handleClose} className="flex-shrink-0 p-1 rounded-full hover:bg-gray-100 transition-colors">
+					<button onClick={handleClose} className="flex-shrink-0 p-1 rounded-full hover:bg-item-hover transition-colors cursor-pointer">
 						<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
 					</button>
 				</div>

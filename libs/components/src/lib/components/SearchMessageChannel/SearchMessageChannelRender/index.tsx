@@ -110,7 +110,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 		return (
 			<>
 				<div className="w-1 h-full bg-theme-primary"></div>
-				<div className="flex flex-col w-[420px] h-full">
+				<div className="mz-right-subpanel flex flex-col w-[420px] h-full">
 					<div className="flex flex-row justify-between items-center h-14 p-4 text-textLightTheme dark:text-textPrimary bg-bgLightTertiary dark:bg-bgTertiary">
 						<h3 className="select-none">{t('searching')}</h3>
 					</div>
@@ -125,7 +125,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	return (
 		<>
 			<div className="w-1 h-full bg-theme-primary"></div>
-			<div className="flex flex-col w-[420px] h-full">
+			<div className="mz-right-subpanel flex flex-col w-[420px] h-full">
 				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat">
 					<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 				</div>

@@ -664,5 +664,22 @@
 		"title": "Accesso effettuato su Mezon",
 		"description": "Puoi chiudere questa finestra e continuare a chattare.",
 		"continue": "Continua"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "Trasparenza del vetro",
+		"transparencyDesc": "Regola la trasparenza di isole fluttuanti, pannelli e modali.",
+		"transparencyReset": "Ripristina",
+		"transparencyOpaque": "Opaco",
+		"transparencyClear": "Chiaro"
 	}
 }

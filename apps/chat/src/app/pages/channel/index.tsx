@@ -380,33 +380,35 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 				<div className="flex flex-row h-full max-h-full w-full">
 					{!isShowCanvas && !isShowAgeRestricted && (isVoiceChatPanel || currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE) && (
 						<div
-							className={`flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
+							className={`mz-chat-main-col flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
 						>
-							{!isVoiceChatPanel && <ContactLinkReminderBar />}
-							<ChannelTopicPinBanner channelId={channelId} />
-							<div className="relative overflow-y-auto flex-1 min-h-0">
+							<div className="mz-banner-below-topbar flex-shrink-0">
+								{!isVoiceChatPanel && <ContactLinkReminderBar />}
+								<ChannelTopicPinBanner channelId={channelId} />
+							</div>
+							<div className="mz-chat-scroll-stage relative overflow-y-auto flex-1 min-h-0">
 								<ChannelMedia currentChannel={currentChannel} />
 							</div>
-							<div className="flex-shrink-0">
+							<div className="mz-composer-dock flex-shrink-0">
 								<ChannelMainContentText canSendMessage={canSendMessage} channelId={channelId} />
 							</div>
 						</div>
 					)}
 					{isShowCanvas && !isShowAgeRestricted && !isChannelMezonVoice && !isChannelStream && (
-						<div className={`flex flex-1 justify-center thread-scroll overflow-x-hidden scroll-big`}>
+						<div className={`mz-right-subpanel flex flex-1 justify-center thread-scroll overflow-x-hidden scroll-big`}>
 							<Canvas />
 						</div>
 					)}
 
 					{!isShowCanvas && isShowAgeRestricted && !isChannelMezonVoice && !isChannelStream && (
-						<div className={`flex flex-1 justify-center overflow-x-hidden`}>
+						<div className={`mz-right-subpanel flex flex-1 justify-center overflow-x-hidden`}>
 							<AgeRestricted closeAgeRestricted={closeAgeRestricted} />
 						</div>
 					)}
 					{isShowMemberList && !isChannelMezonVoice && !isChannelStream && !isSpecialView && (
 						<div
 							onContextMenu={(event) => event.preventDefault()}
-							className={`border-l border-solid border-color-primary text-theme-primary relative overflow-y-scroll hide-scrollbar flex} ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
+							className={`mz-right-subpanel border-l border-solid border-color-primary text-theme-primary relative overflow-y-scroll hide-scrollbar flex} ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
 							id="memberList"
 							data-e2e={generateE2eId('clan_page.secondary_side_bar')}
 						>

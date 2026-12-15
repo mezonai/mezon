@@ -90,7 +90,7 @@ const SfuVoiceInfo = React.memo(() => {
 	}, [currentVoiceInfo]);
 	return (
 		<div
-			className={`flex flex-col gap-2 rounded-t-lg border-b-2 border-theme-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group`}
+			className="mz-footer-dock-section flex flex-col gap-2 rounded-t-lg border-b border-color-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group"
 			data-e2e={generateE2eId('modal.voice_management')}
 		>
 			<div className="flex justify-between items-center">

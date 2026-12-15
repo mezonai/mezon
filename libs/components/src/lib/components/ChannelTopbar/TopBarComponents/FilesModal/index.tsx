@@ -101,9 +101,9 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 max-md:fixed max-md:top-14 max-md:left-4 max-md:right-4 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-10 right-0 max-md:fixed max-md:top-14 max-md:left-4 max-md:right-4 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
 		>
-			<div className="flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-full md:w-[480px] max-h-[80vh] lg:w-[540px]  shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-full md:w-[480px] max-h-[80vh] lg:w-[540px]  shadow-sm overflow-hidden">
 				<div className=" bg-theme-setting-nav flex flex-row items-center justify-between p-[16px] h-12">
 					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
 						<MezonIcon icon={MzIcons20.mzFile} className="text-[var(--mz-icon)]" />

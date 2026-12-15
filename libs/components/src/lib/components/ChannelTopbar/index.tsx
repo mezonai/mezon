@@ -90,28 +90,50 @@ export type ChannelTopbarProps = {
 	isChannelPath?: boolean;
 };
 
-const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
-	const closeMenu = useSelector(selectCloseMenu);
-	const statusMenu = useSelector(selectStatusMenu);
+const ChannelTopbar = memo(
+	({
+		children,
+		isSidePanelOpen = false,
+		isCompact = false,
+		hideSearch = false
+	}: {
+		children?: ReactNode;
+		isSidePanelOpen?: boolean;
+		isCompact?: boolean;
+		hideSearch?: boolean;
+	}) => {
+		const closeMenu = useSelector(selectCloseMenu);
+		const statusMenu = useSelector(selectStatusMenu);
 
-	const dispatch = useDispatch();
-	const onMouseDownTopbar = () => {
-		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
-		dispatch(topicsActions.setFocusTopicBox(false));
-		dispatch(threadsActions.setFocusThreadBox(false));
-	};
-	return (
-		<div
-			onMouseDown={onMouseDownTopbar}
-			className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
-		>
-			<TopBarChannelText />
-			{children}
-		</div>
-	);
-});
+		const dispatch = useDispatch();
+		const onMouseDownTopbar = () => {
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
+			dispatch(topicsActions.setFocusTopicBox(false));
+			dispatch(threadsActions.setFocusThreadBox(false));
+		};
+		return (
+			<div
+				onMouseDown={onMouseDownTopbar}
+				className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
+			>
+				<TopBarChannelText isSidePanelOpen={isSidePanelOpen} isCompact={isCompact} hideSearch={hideSearch} />
+				{children}
+			</div>
+		);
+	}
+);
 
-const TopBarChannelText = memo(() => {
+const TopBarChannelText = memo(
+	({
+		isSidePanelOpen = false,
+		isCompact = false,
+		hideSearch = false
+	}: {
+		isSidePanelOpen?: boolean;
+		isCompact?: boolean;
+		hideSearch?: boolean;
+	}) => {
+	const effectiveCompact = isCompact || isSidePanelOpen;
 	const { t } = useTranslation('channelTopbar');
 	const channelParentId = useSelector(selectCurrentChannelParentId);
 	const channelLabel = useSelector(selectCurrentChannelLabel);
@@ -217,7 +239,9 @@ const TopBarChannelText = memo(() => {
 
 	return (
 		<>
-			<div className="flex relative flex-1 min-w-0 items-center gap-2 text-theme-primary mr-5">
+			<div
+				className={`flex relative flex-1 min-w-[72px] overflow-hidden items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-2 xl:mr-4'}`}
+			>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
 				</div>
@@ -244,6 +268,7 @@ const TopBarChannelText = memo(() => {
 								label={channelLabel || ''}
 								type={channelType || ChannelType.CHANNEL_TYPE_CHANNEL}
 								onClick={handleCloseCanvas}
+								compact={effectiveCompact}
 							/>
 						</>
 					)
@@ -314,7 +339,7 @@ const TopBarChannelText = memo(() => {
 					</div>
 				)}
 			</div>
-			<div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+			<div className={`flex items-center flex-shrink-0 ${effectiveCompact ? 'gap-1.5' : 'gap-2 sm:gap-4'}`}>
 				{!pagePathTitle &&
 					(channelType ? (
 						<ChannelTopbarTools
@@ -323,13 +348,16 @@ const TopBarChannelText = memo(() => {
 							isVoice={channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE}
 							isApp={channelType === ChannelType.CHANNEL_TYPE_APP}
 							isThread={!!(channelParentId !== '0' && channelParentId)}
+							compact={effectiveCompact}
 						/>
 					) : (
 						<DmTopbarTools />
 					))}
 
-				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
-					<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
+				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && !hideSearch && (
+					<div className={isSidePanelOpen ? 'hidden 2xl:block' : undefined}>
+						<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
+					</div>
 				)}
 			</div>
 
@@ -348,7 +376,8 @@ const TopBarChannelText = memo(() => {
 			)}
 		</>
 	);
-});
+	}
+);
 
 const ChannelTopbarLabel = memo(
 	({
@@ -356,13 +385,15 @@ const ChannelTopbarLabel = memo(
 		label,
 		isPrivate,
 		isAgeRestricted = false,
-		onClick
+		onClick,
+		compact = false
 	}: {
 		type: ChannelType;
 		label: string;
 		isPrivate: boolean;
 		isAgeRestricted?: boolean;
 		onClick?: () => void;
+		compact?: boolean;
 	}) => {
 		const { setStatusMenu } = useMenu();
 
@@ -411,7 +442,7 @@ const ChannelTopbarLabel = memo(
 		};
 
 		return (
-			<div className="flex items-center text-lg gap-3 min-w-0" onClick={onClick}>
+			<div className={`flex items-center text-lg ${compact ? 'gap-1.5' : 'gap-3'} min-w-[72px] shrink`} onClick={onClick}>
 				<div className="flex flex-shrink-0 items-center justify-center text-theme-message">{renderIcon()}</div>
 				<p className="flex-1 min-w-0 text-base font-semibold leading-5 truncate text-theme-message">{label}</p>
 			</div>
@@ -425,13 +456,15 @@ const ChannelTopbarTools = memo(
 		isThread,
 		isApp,
 		isVoice,
-		isStream
+		isStream,
+		compact = false
 	}: {
 		isVoice: boolean;
 		isPagePath: boolean;
 		isThread: boolean;
 		isApp: boolean;
 		isStream: boolean;
+		compact?: boolean;
 	}) => {
 		const dispatch = useAppDispatch();
 		const isTimelineView = useAppSelector(selectTimelineViewMode);
@@ -479,12 +512,18 @@ const ChannelTopbarTools = memo(
 			<div className={`items-center h-full flex`}>
 				{!isStream ? (
 					<div className="items-center gap-2 flex">
-						<div className="relative items-center gap-4 hidden sbm:flex sbm:flex-row-reverse">
-							<div className="relative leading-5 h-5 border-left-theme-primary pl-4">
+						<div
+							className={`relative items-center ${compact ? 'gap-1.5 2xl:gap-2.5' : 'gap-2 lg:gap-3 xl:gap-4'} hidden sbm:flex sbm:flex-row-reverse`}
+						>
+							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}>
 								<InboxButton />
 							</div>
-							<FileButton />
-							<GalleryButton />
+							<div className="hidden min-[900px]:flex items-center">
+								<FileButton />
+							</div>
+							<div className="hidden min-[900px]:flex items-center">
+								<GalleryButton />
+							</div>
 							<MuteButton />
 							<PinButton
 								isDMView={false}
@@ -497,8 +536,14 @@ const ChannelTopbarTools = memo(
 								</div>
 							)}
 							{!isApp && <ThreadButton />}
-							{!isCanvas && <TimelineViewToggleButton />}
-							<CanvasButton onClick={fetchCanvasChannel} />
+							{!isCanvas && (
+								<div className="hidden min-[900px]:flex items-center">
+									<TimelineViewToggleButton />
+								</div>
+							)}
+							<div className="hidden min-[900px]:flex items-center">
+								<CanvasButton onClick={fetchCanvasChannel} />
+							</div>
 						</div>
 						{!isTimelineView && (
 							<div className="sbm:hidden mr-5" onClick={closeMenuOnMobile}>

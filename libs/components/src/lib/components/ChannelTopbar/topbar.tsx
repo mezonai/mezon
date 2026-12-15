@@ -1,4 +1,4 @@
-import { usePathMatch } from '@mezon/core';
+import { useAppParams, usePathMatch } from '@mezon/core';
 import {
 	selectCloseMenu,
 	selectCurrentChannelChannelId,
@@ -6,9 +6,11 @@ import {
 	selectCurrentChannelId,
 	selectCurrentChannelType,
 	selectCurrentClanId,
+	selectCurrentDM,
 	selectIsShowChatStream,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
+	selectIsUseProfileDM,
 	selectStatusMenu,
 	selectVoiceInfo,
 	selectVoiceJoined,
@@ -18,7 +20,7 @@ import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { ChannelStreamMode } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import ChannelTopbar from '.';
 
@@ -43,6 +45,9 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const isShowChatStream = useSelector(selectIsShowChatStream);
+	const currentDmGroup = useSelector(selectCurrentDM);
+	const isUseProfileDM = useSelector(selectIsUseProfileDM);
+	const { directId } = useAppParams();
 	const { isFriendPath, isMemberPath } = usePathMatch({
 		isFriendPath: `/chat/direct/friends`,
 		isMemberPath: `/chat/clans/${currentClanId}/member-safety`
@@ -70,15 +75,53 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		return isJoined && voiceInfo?.clanId === currentChannelClanId && voiceInfo?.channelId === currentChannelChannelId;
 	}, [isJoined, voiceInfo, currentChannelClanId, currentChannelChannelId]);
 
+	const isTopbarHidden = Boolean(isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel);
+
+	const isDmProfilePanelOpen =
+		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
+	const topbarRef = useRef<HTMLDivElement>(null);
+	const [topbarWidth, setTopbarWidth] = useState(0);
+
+	useEffect(() => {
+		const el = topbarRef.current;
+		if (!el || typeof ResizeObserver === 'undefined') return;
+		setTopbarWidth(el.getBoundingClientRect().width);
+		const observer = new ResizeObserver((entries) => {
+			const w = entries[0]?.contentRect?.width;
+			if (typeof w === 'number') {
+				setTopbarWidth(w);
+			}
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [isTopbarHidden]);
+
+	const isTightTopbar = topbarWidth > 0 && topbarWidth < 720;
+	const isUltraTightTopbar = topbarWidth > 0 && topbarWidth < 600;
+	const sidePanelType = isThreadPanelOpen
+		? 'thread'
+		: isTopicPanelOpen
+			? 'topic'
+			: isStreamChatOpen
+				? 'stream'
+				: isDmProfilePanelOpen
+					? 'dm-profile'
+					: 'none';
+
 	return (
 		<div
-			className={`${isFriendPath || isHidden || (closeMenu && statusMenu) || isInCurrentVoiceChannel ? 'hidden' : ''} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 flex h-heightTopBar p-3 min-w-0 items-center ${
+			ref={topbarRef}
+			data-side-panel={sidePanelType}
+			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 h-heightTopBar p-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
 			} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
 		>
-			<ChannelTopbar>{children}</ChannelTopbar>
+			<div aria-hidden="true" className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
+			<ChannelTopbar isSidePanelOpen={isSidePanelOpen} isCompact={isSidePanelOpen || isTightTopbar} hideSearch={isUltraTightTopbar}>
+				{children}
+			</ChannelTopbar>
 		</div>
 	);
 });

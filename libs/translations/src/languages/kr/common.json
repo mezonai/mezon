@@ -664,5 +664,22 @@
 		"title": "Mezon에 로그인되었습니다",
 		"description": "이 창을 닫고 대화를 계속할 수 있습니다.",
 		"continue": "계속"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "유리 투명도",
+		"transparencyDesc": "플로팅 아일랜드, 패널 및 모달의 투명도를 조절합니다.",
+		"transparencyReset": "초기화",
+		"transparencyOpaque": "불투명",
+		"transparencyClear": "투명"
 	}
 }
