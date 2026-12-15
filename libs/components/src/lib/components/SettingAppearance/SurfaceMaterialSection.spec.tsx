@@ -90,4 +90,21 @@ describe('SurfaceMaterialSection', () => {
 		expect(mockSetSurfaceMaterial).toHaveBeenCalledWith({ lensRefraction: false });
 		r.unmount();
 	});
+
+	it('syncs range fill percentage at boundary values and uses top-only divider without 4-sided border conflict', () => {
+		mockSettings = { mode: 'liquid-glass', intensity: 'subtle', lensRefraction: true, transparency: 0 };
+		const r = create(<SurfaceMaterialSection />);
+		const slider = r.root.findByProps({ 'data-testid': 'mz-glass-transparency-slider' });
+		expect(slider.props.style).toEqual({ '--mz-range-pct': '0%' });
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-transparency-reset' }).props.disabled).toBe(false);
+
+		act(() => slider.props.onChange({ target: { value: '100' } }));
+		expect(r.root.findByProps({ 'data-testid': 'mz-glass-transparency-slider' }).props.style).toEqual({ '--mz-range-pct': '100%' });
+
+		const dividerNodes = r.root.findAllByProps({ className: 'pt-3.5 border-t-theme-primary flex flex-col gap-3.5 min-w-0' });
+		expect(dividerNodes).toHaveLength(1);
+		const balancedBtn = r.root.findByProps({ 'data-testid': 'mz-glass-intensity-balanced' });
+		expect(balancedBtn.props.className).toContain('whitespace-nowrap');
+		r.unmount();
+	});
 });

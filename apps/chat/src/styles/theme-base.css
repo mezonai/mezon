@@ -535,32 +535,159 @@ html[data-mz-material='liquid-glass'] {
 	--mz-orbit: var(--button-theme-primary, #5265ec);
 	--mz-danger-solid: var(--color-danger-surface-readable, #da373c);
 	--mz-danger-solid-hover: var(--color-danger-surface-hover, #b42318);
-	--mz-shadow-card: 0 12px 32px rgba(15, 23, 42, 0.14);
-	--mz-glass-blur: 18px;
+	--mz-shadow-card: 0 12px 32px rgba(15, 23, 42, 0.1);
+	--mz-glass-blur: 14px;
 	--mz-glass-sat: 190%;
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised) var(--mz-glass-surface-pct-light, 60%), transparent);
-	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised) var(--mz-glass-elevated-pct-light, 74%), transparent);
-	--mz-glass-tint-modal: color-mix(in srgb, var(--mz-raised) var(--mz-glass-modal-pct-light, 77%), transparent);
-	--mz-glass-tint-settings: color-mix(in srgb, var(--mz-chat) var(--mz-glass-settings-pct-light, 83%), transparent);
-	--mz-glass-tint-fallback: var(--bg-modal-theme, #ffffff);
-	--mz-glass-rim-top: rgba(255, 255, 255, 0.94);
-	--mz-glass-rim-bottom: color-mix(in srgb, var(--mz-t1) 6%, transparent);
-	--mz-glass-rim-outer: color-mix(in srgb, var(--mz-t1) 13%, transparent);
-	--mz-glass-hover-bg: color-mix(in srgb, var(--mz-raised) 62%, transparent);
-	--mz-glass-hover-rim: rgba(255, 255, 255, 0.85);
-	--mz-glass-btn-sec: color-mix(in srgb, var(--mz-raised) 52%, transparent);
-	--mz-glass-btn-sec-hover: color-mix(in srgb, var(--mz-raised) 78%, transparent);
-	--mz-glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.06);
-	--mz-glass-sheen: linear-gradient(
-		135deg,
-		rgba(255, 255, 255, 0.56) 0%,
-		rgba(255, 255, 255, 0.12) 45%,
-		transparent 72%,
-		color-mix(in srgb, var(--mz-accent) 8%, transparent) 100%
+	--mz-glass-bright: 1.04;
+	--mz-glass-contrast: 1.01;
+	--mz-glass-crystal: color-mix(in srgb, #ffffff 78%, var(--mz-raised));
+	--mz-glass-crystal-chat: color-mix(in srgb, #ffffff 68%, var(--mz-chat));
+	--mz-glass-crystal-side: color-mix(in srgb, #ffffff 70%, var(--mz-side));
+	--mz-glass-tint: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(8%, max(calc(var(--mz-glass-surface-pct-light, 60%) * 1.8 - 80%), calc(var(--mz-glass-surface-pct-light, 60%) * 0.625 - 9.5%)), 88%),
+		transparent
 	);
-	--mz-island-bg: color-mix(in srgb, var(--mz-chat) var(--mz-glass-island-pct-light, 77%), transparent);
-	--mz-island-side-bg: color-mix(in srgb, var(--mz-side) var(--mz-glass-side-pct-light, 78%), transparent);
-	--mz-island-border: color-mix(in srgb, var(--mz-t1) 12%, transparent);
+	--mz-glass-tint-elevated: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(16%, max(calc(var(--mz-glass-elevated-pct-light, 74%) * 2.4 - 140%), calc(var(--mz-glass-elevated-pct-light, 74%) * 1 - 36%)), 92%),
+		transparent
+	);
+	--mz-glass-tint-modal: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(50%, calc(var(--mz-glass-modal-pct-light, 77%) * 1.15 - 16.5%), 94%),
+		transparent
+	);
+	--mz-glass-modal-header-bg: color-mix(in srgb, var(--mz-glass-crystal-side) 28%, rgba(255, 255, 255, 0.24));
+	--mz-glass-settings-base-mix: color-mix(in srgb, var(--mz-accent) 14%, #dce5f4);
+	--mz-glass-aurora-1: color-mix(in srgb, var(--mz-accent) 18%, transparent);
+	--mz-glass-aurora-2: rgba(56, 189, 248, 0.18);
+	--mz-glass-aurora-3: rgba(244, 114, 182, 0.15);
+	--mz-glass-aurora-4: rgba(167, 139, 250, 0.14);
+	--mz-glass-settings-veil-top: rgba(236, 242, 252, 0.34);
+	--mz-glass-settings-veil-bot: rgba(244, 247, 253, 0.24);
+	--mz-banner-fb-1: color-mix(in srgb, var(--mz-accent) 34%, transparent);
+	--mz-banner-fb-2: rgba(56, 189, 248, 0.28);
+	--mz-banner-fb-3: rgba(244, 114, 182, 0.24);
+	--mz-banner-fb-top: color-mix(in srgb, var(--mz-accent) 14%, rgba(255, 255, 255, 0.64));
+	--mz-glass-tint-settings: color-mix(
+		in srgb,
+		color-mix(in srgb, var(--mz-chat) 72%, var(--mz-glass-settings-base-mix))
+			clamp(32%, max(calc(var(--mz-glass-settings-pct-light, 83%) * 3.5 - 251%), calc(var(--mz-glass-settings-pct-light, 83%) * 0.55 - 5.4%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-settings-nav: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-side)
+			clamp(32%, max(calc(var(--mz-glass-side-pct-light, 78%) * 2.55 - 155%), calc(var(--mz-glass-side-pct-light, 78%) * 0.65 - 7%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-card: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(42%, max(calc(var(--mz-glass-elevated-pct-light, 74%) * 1.9 - 91%), calc(var(--mz-glass-elevated-pct-light, 74%) * 0.62 + 9.8%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-subcard: color-mix(
+		in srgb,
+		color-mix(in srgb, var(--mz-side) 58%, rgba(255, 255, 255, 0.78))
+			clamp(24%, max(calc(var(--mz-glass-surface-pct-light, 60%) * 1.65 - 65%), calc(var(--mz-glass-surface-pct-light, 60%) * 0.38 + 13.4%)), 86%),
+		transparent
+	);
+	--mz-glass-tint-fallback: var(--bg-modal-theme, #ffffff);
+	--mz-glass-rim-top: rgba(255, 255, 255, 0.96);
+	--mz-glass-rim-subtle: rgba(255, 255, 255, 0.78);
+	--mz-glass-rim-bottom: rgba(255, 255, 255, 0.46);
+	--mz-glass-rim-outer: rgba(15, 23, 42, 0.13);
+	--mz-glass-ring-base: rgba(15, 23, 42, 0.11);
+	--mz-glass-divider: rgba(15, 23, 42, 0.1);
+	--mz-glass-hover-bg: color-mix(in srgb, #ffffff 58%, transparent);
+	--mz-glass-hover-rim: rgba(255, 255, 255, 0.88);
+	--mz-glass-btn-sec: color-mix(in srgb, #ffffff 48%, transparent);
+	--mz-glass-btn-sec-hover: color-mix(in srgb, #ffffff 74%, transparent);
+	--mz-glass-bevel:
+		inset 0 1px 0 rgba(255, 255, 255, 0.96),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.42);
+	--mz-glass-card-bevel:
+		inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+	--mz-glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.05);
+	--mz-glass-card-shadow: 0 14px 36px rgba(15, 23, 42, 0.1), 0 3px 10px rgba(15, 23, 42, 0.05);
+	--mz-glass-sheen: linear-gradient(
+		154deg,
+		rgba(255, 255, 255, 0.44) 0%,
+		rgba(255, 255, 255, 0.14) 18%,
+		rgba(255, 255, 255, 0) 40%,
+		rgba(255, 255, 255, 0.18) 100%
+	);
+	--mz-glass-card-sheen: linear-gradient(
+		148deg,
+		rgba(255, 255, 255, 0.56) 0%,
+		rgba(255, 255, 255, 0.18) 18%,
+		rgba(255, 255, 255, 0.02) 44%,
+		rgba(255, 255, 255, 0.22) 100%
+	);
+	--mz-glass-island-sheen: linear-gradient(
+		158deg,
+		rgba(255, 255, 255, 0.28) 0%,
+		rgba(255, 255, 255, 0.05) 18%,
+		transparent 42%,
+		rgba(255, 255, 255, 0.1) 100%
+	);
+	--mz-glass-settings-bg:
+		radial-gradient(78% 70% at 14% 12%, var(--mz-glass-aurora-1), transparent 60%),
+		radial-gradient(68% 64% at 86% 18%, var(--mz-glass-aurora-2), transparent 58%),
+		radial-gradient(74% 68% at 80% 88%, var(--mz-glass-aurora-3), transparent 60%),
+		radial-gradient(62% 58% at 24% 84%, var(--mz-glass-aurora-4), transparent 58%),
+		linear-gradient(180deg, var(--mz-glass-settings-veil-top) 0%, var(--mz-glass-settings-veil-bot) 100%),
+		var(--mz-glass-tint-settings);
+	--mz-glass-overlay-bg: rgba(15, 23, 42, 0.2);
+	--mz-glass-settings-blur-offset: 2px;
+	--mz-glass-settings-bright: 1.04;
+	--mz-glass-settings-contrast: 1.02;
+	--mz-glass-settings-nav-bg:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.16) 54%, rgba(255, 255, 255, 0.28) 100%),
+		var(--mz-glass-tint-settings-nav);
+	--mz-glass-settings-nav-shadow:
+		inset -1px 0 0 rgba(255, 255, 255, 0.85),
+		4px 0 24px rgba(15, 23, 42, 0.04);
+	--mz-glass-nav-active-bg: var(--mz-glass-sheen), color-mix(in srgb, var(--mz-accent) 10%, rgba(255, 255, 255, 0.72));
+	--mz-glass-card-bright: 1.03;
+	--mz-glass-subcard-bg:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(241, 245, 252, 0.34) 100%),
+		var(--mz-glass-tint-subcard);
+	--mz-glass-subcard-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.9),
+		inset 0 2px 6px rgba(15, 23, 42, 0.03);
+	--mz-account-avatar-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+	--mz-glass-specular-ring: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.98) 0%,
+		rgba(255, 255, 255, 0.42) 24%,
+		rgba(255, 255, 255, 0.12) 52%,
+		rgba(255, 255, 255, 0.24) 78%,
+		rgba(255, 255, 255, 0.74) 100%
+	);
+	--mz-island-bg: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-chat)
+			clamp(16%, max(calc(var(--mz-glass-island-pct-light, 77%) * 2.9 - 187%), calc(var(--mz-glass-island-pct-light, 77%) * 1.05 - 44.5%)), 92%),
+		transparent
+	);
+	--mz-island-side-bg: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-side)
+			clamp(12%, max(calc(var(--mz-glass-side-pct-light, 78%) * 3.2 - 219%), calc(var(--mz-glass-side-pct-light, 78%) * 1.05 - 51%)), 92%),
+		transparent
+	);
+	--mz-island-border: rgba(15, 23, 42, 0.08);
+	--mz-island-bevel:
+		inset 0 1px 0 rgba(255, 255, 255, 0.94),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.34);
+	--mz-island-shadow: 0 10px 28px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03);
 }
 
 html.dark[data-mz-material='liquid-glass'] {
@@ -570,98 +697,284 @@ html.dark[data-mz-material='liquid-glass'] {
 	--mz-t1: var(--text-secondary, #f7ffff);
 	--mz-t2: var(--text-theme-primary, #acacac);
 	--text-muted: var(--text-theme-primary, #acacac);
-	--mz-glass-tint: color-mix(in srgb, var(--mz-raised) var(--mz-glass-surface-pct-dark, 54%), transparent);
-	--mz-glass-tint-elevated: color-mix(in srgb, var(--mz-raised) var(--mz-glass-elevated-pct-dark, 69%), transparent);
-	--mz-glass-tint-modal: color-mix(in srgb, var(--mz-raised) var(--mz-glass-modal-pct-dark, 72%), transparent);
-	--mz-glass-tint-settings: color-mix(in srgb, var(--mz-chat) var(--mz-glass-settings-pct-dark, 79%), transparent);
-	--mz-glass-tint-fallback: var(--bg-modal-theme, #20222a);
-	--mz-glass-rim-top: rgba(255, 255, 255, 0.26);
-	--mz-glass-rim-bottom: rgba(255, 255, 255, 0.06);
-	--mz-glass-rim-outer: rgba(255, 255, 255, 0.15);
-	--mz-glass-hover-bg: color-mix(in srgb, rgba(255, 255, 255, 0.14) 76%, var(--mz-accent) 12%);
-	--mz-glass-hover-rim: rgba(255, 255, 255, 0.22);
-	--mz-glass-btn-sec: color-mix(in srgb, var(--mz-raised) 52%, rgba(255, 255, 255, 0.06));
-	--mz-glass-btn-sec-hover: color-mix(in srgb, var(--mz-raised) 66%, rgba(255, 255, 255, 0.16));
-	--mz-glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.24);
-	--mz-glass-sheen: linear-gradient(
-		135deg,
-		rgba(255, 255, 255, 0.15) 0%,
-		rgba(255, 255, 255, 0.02) 40%,
-		transparent 70%,
-		color-mix(in srgb, var(--mz-accent) 12%, transparent) 100%
+	--mz-glass-sat: 195%;
+	--mz-glass-bright: 1.12;
+	--mz-glass-contrast: 1.02;
+	--mz-glass-crystal: color-mix(in srgb, var(--mz-raised) 84%, rgba(255, 255, 255, 0.16));
+	--mz-glass-crystal-chat: color-mix(in srgb, var(--mz-chat) 88%, rgba(255, 255, 255, 0.12));
+	--mz-glass-crystal-side: color-mix(in srgb, var(--mz-side) 88%, rgba(255, 255, 255, 0.12));
+	--mz-glass-tint: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(7%, max(calc(var(--mz-glass-surface-pct-dark, 54%) * 1.85 - 78%), calc(var(--mz-glass-surface-pct-dark, 54%) * 0.44 - 1.8%)), 86%),
+		transparent
 	);
-	--mz-island-bg: color-mix(in srgb, var(--mz-chat) var(--mz-glass-island-pct-dark, 71%), transparent);
-	--mz-island-side-bg: color-mix(in srgb, var(--mz-side) var(--mz-glass-side-pct-dark, 72%), transparent);
-	--mz-island-border: rgba(255, 255, 255, 0.14);
+	--mz-glass-tint-elevated: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(14%, max(calc(var(--mz-glass-elevated-pct-dark, 69%) * 2.2 - 118%), calc(var(--mz-glass-elevated-pct-dark, 69%) * 0.8 - 21.2%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-modal: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(18%, max(calc(var(--mz-glass-modal-pct-dark, 72%) * 2.35 - 131%), calc(var(--mz-glass-modal-pct-dark, 72%) * 0.9 - 27%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-settings: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-chat)
+			clamp(14%, max(calc(var(--mz-glass-settings-pct-dark, 79%) * 3.3 - 226%), calc(var(--mz-glass-settings-pct-dark, 79%) * 1.2 - 60%)), 92%),
+		transparent
+	);
+	--mz-glass-tint-settings-nav: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-side)
+			clamp(10%, max(calc(var(--mz-glass-side-pct-dark, 72%) * 2.8 - 176%), calc(var(--mz-glass-side-pct-dark, 72%) * 0.7 - 25%)), 90%),
+		transparent
+	);
+	--mz-glass-tint-card: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(10%, max(calc(var(--mz-glass-elevated-pct-dark, 69%) * 2.4 - 140%), calc(var(--mz-glass-elevated-pct-dark, 69%) * 0.62 - 17.2%)), 88%),
+		transparent
+	);
+	--mz-glass-tint-subcard: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(6%, max(calc(var(--mz-glass-surface-pct-dark, 54%) * 1.9 - 86%), calc(var(--mz-glass-surface-pct-dark, 54%) * 0.32 - 0.5%)), 84%),
+		transparent
+	);
+	--mz-glass-tint-fallback: var(--bg-modal-theme, #20222a);
+	--mz-glass-rim-top: rgba(255, 255, 255, 0.28);
+	--mz-glass-rim-subtle: rgba(255, 255, 255, 0.14);
+	--mz-glass-rim-bottom: rgba(255, 255, 255, 0.08);
+	--mz-glass-rim-outer: rgba(255, 255, 255, 0.1);
+	--mz-glass-ring-base: rgba(255, 255, 255, 0.04);
+	--mz-glass-divider: rgba(255, 255, 255, 0.09);
+	--mz-glass-hover-bg: color-mix(in srgb, rgba(255, 255, 255, 0.12) 82%, var(--mz-accent) 18%);
+	--mz-glass-hover-rim: rgba(255, 255, 255, 0.22);
+	--mz-glass-btn-sec: color-mix(in srgb, rgba(255, 255, 255, 0.09) 62%, var(--mz-glass-crystal) 38%);
+	--mz-glass-btn-sec-hover: color-mix(in srgb, rgba(255, 255, 255, 0.16) 68%, var(--mz-glass-crystal) 32%);
+	--mz-glass-bevel:
+		inset 0 1px 0 rgba(255, 255, 255, 0.22),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+	--mz-glass-card-bevel:
+		inset 0 1px 0 rgba(255, 255, 255, 0.18),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+	--mz-glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.2);
+	--mz-glass-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.26), 0 2px 6px rgba(0, 0, 0, 0.14);
+	--mz-glass-sheen: linear-gradient(
+		155deg,
+		rgba(255, 255, 255, 0.11) 0%,
+		rgba(255, 255, 255, 0.025) 18%,
+		rgba(255, 255, 255, 0) 38%,
+		rgba(255, 255, 255, 0.045) 100%
+	);
+	--mz-glass-card-sheen: linear-gradient(
+		155deg,
+		rgba(255, 255, 255, 0.085) 0%,
+		rgba(255, 255, 255, 0.02) 18%,
+		rgba(255, 255, 255, 0) 40%,
+		rgba(255, 255, 255, 0.035) 100%
+	);
+	--mz-glass-island-sheen: linear-gradient(
+		158deg,
+		rgba(255, 255, 255, 0.06) 0%,
+		rgba(255, 255, 255, 0.012) 18%,
+		transparent 42%,
+		rgba(255, 255, 255, 0.025) 100%
+	);
+	--mz-glass-settings-bg: var(--mz-glass-island-sheen), var(--mz-glass-tint-settings);
+	--mz-glass-modal-header-bg: var(--mz-glass-card-sheen), color-mix(in srgb, var(--mz-glass-crystal-side) 46%, transparent);
+	--mz-glass-overlay-bg: color-mix(in srgb, var(--bg-modal, rgba(0, 0, 0, 0.56)) 70%, transparent);
+	--mz-glass-settings-blur-offset: 4px;
+	--mz-glass-settings-bright: var(--mz-glass-bright);
+	--mz-glass-settings-contrast: var(--mz-glass-contrast);
+	--mz-glass-settings-nav-bg: var(--mz-glass-island-sheen), var(--mz-glass-tint-settings-nav);
+	--mz-glass-settings-nav-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+	--mz-glass-nav-active-bg: var(--mz-glass-card-sheen), var(--mz-glass-btn-sec);
+	--mz-glass-card-bright: var(--mz-glass-bright);
+	--mz-glass-subcard-bg: var(--mz-glass-card-sheen), var(--mz-glass-tint-subcard);
+	--mz-glass-subcard-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-subtle),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom);
+	--mz-account-avatar-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+	--mz-glass-specular-ring: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.44) 0%,
+		rgba(255, 255, 255, 0.1) 24%,
+		rgba(255, 255, 255, 0.02) 52%,
+		rgba(255, 255, 255, 0.06) 76%,
+		rgba(255, 255, 255, 0.24) 100%
+	);
+	--mz-island-bg: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-chat)
+			clamp(14%, max(calc(var(--mz-glass-island-pct-dark, 71%) * 2.55 - 150%), calc(var(--mz-glass-island-pct-dark, 71%) * 0.74 - 21.5%)), 90%),
+		transparent
+	);
+	--mz-island-side-bg: color-mix(
+		in srgb,
+		var(--mz-glass-crystal-side)
+			clamp(10%, max(calc(var(--mz-glass-side-pct-dark, 72%) * 2.8 - 176%), calc(var(--mz-glass-side-pct-dark, 72%) * 0.7 - 25%)), 90%),
+		transparent
+	);
+	--mz-island-border: rgba(255, 255, 255, 0.09);
+	--mz-island-bevel:
+		inset 0 1px 0 rgba(255, 255, 255, 0.16),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+	--mz-island-shadow: 0 12px 30px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.16);
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-intensity='subtle'] {
-	--mz-glass-blur: 12px;
-	--mz-glass-sat: 145%;
+	--mz-glass-blur: 10px;
+	--mz-glass-sat: 155%;
+	--mz-glass-bright: 1.02;
+	--mz-glass-contrast: 1.01;
+}
+
+html.dark[data-mz-material='liquid-glass'][data-mz-glass-intensity='subtle'] {
+	--mz-glass-sat: 160%;
+	--mz-glass-bright: 1.06;
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-intensity='vivid'] {
-	--mz-glass-blur: 26px;
-	--mz-glass-sat: 225%;
-	--mz-glass-rim-top: rgba(255, 255, 255, 0.98);
+	--mz-glass-blur: 18px;
+	--mz-glass-sat: 220%;
+	--mz-glass-bright: 1.06;
+	--mz-glass-contrast: 1.03;
+	--mz-glass-rim-top: rgba(255, 255, 255, 1);
+	--mz-glass-specular-ring: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 1) 0%,
+		rgba(255, 255, 255, 0.5) 24%,
+		rgba(255, 255, 255, 0.16) 52%,
+		rgba(255, 255, 255, 0.3) 78%,
+		rgba(255, 255, 255, 0.86) 100%
+	);
 }
 
 html.dark[data-mz-material='liquid-glass'][data-mz-glass-intensity='vivid'] {
-	--mz-glass-rim-top: rgba(255, 255, 255, 0.34);
+	--mz-glass-sat: 225%;
+	--mz-glass-bright: 1.16;
+	--mz-glass-rim-top: rgba(255, 255, 255, 0.42);
+	--mz-glass-specular-ring: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.56) 0%,
+		rgba(255, 255, 255, 0.15) 24%,
+		rgba(255, 255, 255, 0.03) 52%,
+		rgba(255, 255, 255, 0.09) 76%,
+		rgba(255, 255, 255, 0.34) 100%
+	);
 }
 
 html[data-mz-material='liquid-glass'] .mz-app-shell {
-	background: var(--bg-primary);
+	background:
+		radial-gradient(85% 75% at 12% 10%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 16%, transparent), transparent 58%),
+		radial-gradient(75% 70% at 88% 85%, color-mix(in srgb, var(--mz-raised) 32%, transparent), transparent 60%),
+		var(--bg-primary);
+}
+
+html:has(#theme-redDark)[data-mz-material='liquid-glass'] .mz-app-shell {
+	background:
+		radial-gradient(85% 75% at 14% 12%, rgba(225, 29, 72, 0.22), transparent 56%),
+		radial-gradient(78% 72% at 86% 24%, rgba(244, 63, 94, 0.14), transparent 58%),
+		radial-gradient(80% 70% at 78% 88%, rgba(136, 19, 55, 0.24), transparent 60%),
+		var(--bg-primary);
 }
 
 html:has(#theme-dark)[data-mz-material='liquid-glass'] .mz-app-shell {
 	background:
-		radial-gradient(110% 85% at 12% 10%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 16%, transparent), transparent 58%),
-		radial-gradient(90% 80% at 88% 90%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 11%, transparent), transparent 60%),
+		radial-gradient(95% 80% at 10% 8%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 28%, transparent), transparent 56%),
+		radial-gradient(80% 72% at 88% 18%, rgba(56, 189, 248, 0.15), transparent 54%),
+		radial-gradient(88% 76% at 84% 92%, rgba(168, 85, 247, 0.18), transparent 58%),
+		radial-gradient(70% 65% at 20% 88%, rgba(45, 212, 191, 0.11), transparent 54%),
 		var(--bg-primary);
 }
 
 html:has(#theme-light)[data-mz-material='liquid-glass'] .mz-app-shell {
 	background:
-		radial-gradient(110% 85% at 12% 10%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 10%, transparent), transparent 58%),
-		radial-gradient(90% 80% at 88% 90%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 8%, transparent), transparent 60%),
+		radial-gradient(95% 80% at 10% 8%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 24%, transparent), transparent 56%),
+		radial-gradient(80% 72% at 88% 18%, rgba(56, 189, 248, 0.24), transparent 54%),
+		radial-gradient(88% 76% at 84% 92%, rgba(244, 114, 182, 0.21), transparent 58%),
+		radial-gradient(70% 65% at 22% 86%, rgba(167, 139, 250, 0.21), transparent 54%),
 		var(--bg-primary);
+}
+
+html:has(#theme-sunrise)[data-mz-material='liquid-glass'] {
+	--mz-glass-settings-base-mix: #f8e6ea;
+	--mz-glass-aurora-1: rgba(244, 114, 182, 0.18);
+	--mz-glass-aurora-2: rgba(251, 176, 132, 0.2);
+	--mz-glass-aurora-3: rgba(250, 204, 130, 0.16);
+	--mz-glass-aurora-4: rgba(216, 180, 254, 0.16);
+	--mz-glass-settings-veil-top: rgba(255, 246, 244, 0.34);
+	--mz-glass-settings-veil-bot: rgba(255, 249, 242, 0.24);
+	--mz-banner-fb-1: rgba(236, 72, 153, 0.28);
+	--mz-banner-fb-2: rgba(251, 146, 60, 0.26);
+	--mz-banner-fb-3: rgba(250, 204, 21, 0.22);
+	--mz-banner-fb-top: rgba(255, 237, 232, 0.66);
+}
+
+html:has(#theme-cisher)[data-mz-material='liquid-glass'] {
+	--mz-glass-settings-base-mix: #f8ecd4;
+	--mz-glass-aurora-1: rgba(245, 158, 11, 0.18);
+	--mz-glass-aurora-2: rgba(249, 115, 22, 0.16);
+	--mz-glass-aurora-3: rgba(251, 191, 36, 0.18);
+	--mz-glass-aurora-4: rgba(251, 146, 60, 0.14);
+	--mz-glass-settings-veil-top: rgba(255, 250, 238, 0.34);
+	--mz-glass-settings-veil-bot: rgba(255, 248, 235, 0.24);
+	--mz-banner-fb-1: rgba(245, 158, 11, 0.3);
+	--mz-banner-fb-2: rgba(251, 146, 60, 0.28);
+	--mz-banner-fb-3: rgba(253, 224, 71, 0.24);
+	--mz-banner-fb-top: rgba(255, 246, 226, 0.68);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface {
 	isolation: isolate;
-	background: var(--mz-glass-tint) !important;
-	border: 1px solid var(--mz-glass-rim-outer) !important;
-	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		inset 0 -1px 0 var(--mz-glass-rim-bottom),
-		var(--mz-glass-shadow) !important;
-	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat));
-	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat));
+	background: var(--mz-glass-sheen), var(--mz-glass-tint) !important;
+	border: 1px solid var(--mz-glass-ring-base) !important;
+	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
 }
 
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface::before {
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface::before,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card::before,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-surface-material-card::before,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-icon-motion-card::before,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .test-container::before {
 	content: '';
 	position: absolute;
 	inset: 0;
+	padding: 1px;
 	border-radius: inherit;
 	pointer-events: none;
-	background: var(--mz-glass-sheen);
-	z-index: 1;
+	background: var(--mz-glass-specular-ring);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	mask-composite: exclude;
+	z-index: 2;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .contexify,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toastify__toast {
-	background: var(--mz-glass-tint-elevated) !important;
+	background: var(--mz-glass-sheen), var(--mz-glass-tint-elevated) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
-	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		inset 0 -1px 0 var(--mz-glass-rim-bottom),
-		var(--mz-glass-shadow) !important;
-	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat));
-	backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat));
+	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 3px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) + 3px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal,
@@ -670,37 +983,76 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] > .bg-modal-theme,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-theme-setting-primary,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-modal-theme {
-	background: var(--mz-glass-tint-modal) !important;
+	background: var(--mz-glass-sheen), var(--mz-glass-tint-modal) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
-	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		inset 0 -1px 0 var(--mz-glass-rim-bottom),
-		var(--mz-glass-shadow) !important;
-	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 6px)) saturate(var(--mz-glass-sat));
-	backdrop-filter: blur(calc(var(--mz-glass-blur) + 6px)) saturate(var(--mz-glass-sat));
+	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal .bg-theme-setting-nav,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] .bg-theme-setting-nav,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root .bg-theme-setting-nav {
-	background: color-mix(in srgb, var(--mz-side) 52%, transparent) !important;
+	background: var(--mz-glass-modal-header-bg) !important;
+	border-color: var(--mz-glass-divider);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-modal-overlay {
-	background: color-mix(in srgb, var(--bg-modal, rgba(0, 0, 0, 0.56)) 78%, transparent);
-	-webkit-backdrop-filter: blur(8px);
-	backdrop-filter: blur(8px);
+	background: var(--mz-glass-overlay-bg) !important;
+	-webkit-backdrop-filter: blur(10px) saturate(140%);
+	backdrop-filter: blur(10px) saturate(140%);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell {
-	background: var(--mz-glass-tint-settings) !important;
-	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 8px)) saturate(var(--mz-glass-sat));
-	backdrop-filter: blur(calc(var(--mz-glass-blur) + 8px)) saturate(var(--mz-glass-sat));
+	background: var(--mz-glass-settings-bg) !important;
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + var(--mz-glass-settings-blur-offset))) saturate(var(--mz-glass-sat))
+		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) + var(--mz-glass-settings-blur-offset))) saturate(var(--mz-glass-sat))
+		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav {
-	background: color-mix(in srgb, var(--mz-side) 48%, transparent) !important;
+	background: var(--mz-glass-settings-nav-bg) !important;
 	border-right: 1px solid var(--mz-glass-rim-outer);
+	box-shadow: var(--mz-glass-settings-nav-shadow);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-mobile-bar {
+	background: var(--mz-glass-sheen), var(--mz-glass-tint-settings-nav) !important;
+	border-bottom: 1px solid var(--mz-glass-divider);
+	box-shadow:
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 6px 20px rgba(15, 23, 42, 0.06);
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+	.mz-glass-settings-shell
+	.mz-glass-settings-mobile-bar
+	> .pointer-events-none {
+	display: none;
+}
+
+@media (max-width: 639px) {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav {
+		background: var(--mz-glass-sheen), var(--mz-glass-tint-modal) !important;
+		box-shadow:
+			inset -1px 0 0 var(--mz-glass-rim-subtle),
+			var(--mz-glass-shadow);
+		-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+		backdrop-filter: blur(calc(var(--mz-glass-blur) + 4px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+	}
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav button {
+	border-radius: 10px;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav button.bg-button-secondary {
+	background: var(--mz-glass-nav-active-bg) !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav .bg-theme-setting-nav {
@@ -711,15 +1063,246 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	background: transparent !important;
 }
 
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .border-t-theme-primary {
+	border-top-color: var(--mz-glass-divider);
+}
+
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content > div > .bg-theme-setting-primary,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .max-w-\[740px\].bg-theme-setting-primary {
 	background: transparent !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav {
-	background: color-mix(in srgb, var(--mz-raised) 62%, transparent) !important;
-	border-color: var(--mz-glass-rim-outer);
+	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow) !important;
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav:not(.rounded-full) {
+	border-radius: 16px;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-surface-material-card,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-icon-motion-card {
+	border-color: var(--mz-glass-ring-base) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav .bg-theme-setting-primary:not(.mz-glass-value-pill),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-section {
+	background: var(--mz-glass-subcard-bg) !important;
+	border: 1px solid var(--mz-glass-divider) !important;
+	border-radius: 14px;
+	box-shadow: var(--mz-glass-subcard-shadow) !important;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card {
+	border-radius: 18px;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner {
+	border-radius: 17px 17px 0 0;
+	-webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+	mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+	background:
+		radial-gradient(
+			64% 150% at 16% 0%,
+			color-mix(in srgb, color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 82%, #ffffff) 38%, transparent),
+			transparent 68%
+		),
+		radial-gradient(58% 140% at 86% 10%, color-mix(in srgb, var(--mz-accent) 20%, transparent), transparent 66%),
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 78%, #ffffff) 24%, rgba(255, 255, 255, 0.58)) 0%,
+			color-mix(in srgb, color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 78%, #ffffff) 10%, rgba(255, 255, 255, 0.22)) 64%,
+			transparent 100%
+		) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+	background:
+		radial-gradient(66% 155% at 14% 0%, var(--mz-banner-fb-1), transparent 68%),
+		radial-gradient(58% 140% at 52% 10%, var(--mz-banner-fb-2), transparent 66%),
+		radial-gradient(58% 145% at 90% 8%, var(--mz-banner-fb-3), transparent 66%),
+		linear-gradient(
+			180deg,
+			var(--mz-banner-fb-top) 0%,
+			color-mix(in srgb, var(--mz-glass-crystal) 32%, transparent) 68%,
+			transparent 100%
+		) !important;
+}
+
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner {
+	background:
+		radial-gradient(66% 155% at 16% 0%, color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 56%, transparent), transparent 68%),
+		radial-gradient(
+			60% 140% at 86% 12%,
+			color-mix(in srgb, var(--color-text-active-button, var(--mz-accent)) 28%, transparent),
+			transparent 66%
+		),
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 36%, rgba(255, 255, 255, 0.14)) 0%,
+			color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 14%, transparent) 68%,
+			transparent 100%
+		) !important;
+}
+
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+	background:
+		radial-gradient(
+			68% 160% at 16% 0%,
+			color-mix(in srgb, var(--color-text-active-button, var(--mz-accent)) 48%, transparent),
+			transparent 68%
+		),
+		radial-gradient(
+			62% 145% at 86% 12%,
+			color-mix(in srgb, color-mix(in srgb, var(--color-text-active-button, var(--mz-accent)) 68%, var(--mz-accent)) 36%, transparent),
+			transparent 66%
+		),
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--color-text-active-button, var(--mz-accent)) 24%, rgba(255, 255, 255, 0.14)) 0%,
+			color-mix(in srgb, var(--mz-glass-crystal) 28%, transparent) 68%,
+			transparent 100%
+		) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(150deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.1) 34%, transparent 64%);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner::after {
+	background: linear-gradient(150deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 34%, transparent 64%);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card .border-user {
+	border-color: color-mix(in srgb, var(--mz-glass-crystal) 52%, rgba(255, 255, 255, 0.42)) !important;
+	box-shadow: var(--mz-account-avatar-shadow);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-qr-btn {
+	background: var(--mz-glass-card-sheen), var(--mz-glass-btn-sec) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	border-radius: 10px;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 4px 12px rgba(0, 0, 0, 0.12);
+	-webkit-backdrop-filter: blur(12px) saturate(180%) brightness(var(--mz-glass-bright));
+	backdrop-filter: blur(12px) saturate(180%) brightness(var(--mz-glass-bright));
+	transition:
+		background 0.16s ease,
+		border-color 0.16s ease,
+		box-shadow 0.16s ease,
+		transform 0.12s ease;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-qr-btn:hover {
+	background: var(--mz-glass-sheen), var(--mz-glass-btn-sec-hover) !important;
+	border-color: var(--mz-glass-rim-top) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-qr-btn,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-qr-btn .text-black {
+	color: var(--text-secondary) !important;
+}
+
+.mz-glass-segmented {
+	background: color-mix(in srgb, var(--bg-hover, rgba(128, 128, 128, 0.16)) 80%, transparent);
+	border: 1px solid var(--border-primary);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-segmented {
+	background: color-mix(in srgb, var(--mz-glass-crystal) 24%, transparent);
+	border: 1px solid var(--mz-glass-divider);
+	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-segmented button[data-mz-active='true'] {
+	border-color: transparent !important;
+	background: var(--mz-glass-sheen), color-mix(in srgb, var(--mz-accent) 24%, var(--mz-glass-btn-sec-hover)) !important;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 3px 10px color-mix(in srgb, var(--mz-accent) 20%, rgba(0, 0, 0, 0.12)) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-value-pill {
+	background: var(--mz-glass-btn-sec) !important;
+	border-color: var(--mz-glass-rim-outer) !important;
 	box-shadow: inset 0 1px 0 var(--mz-glass-rim-top);
+}
+
+.mz-glass-range {
+	-webkit-appearance: none;
+	appearance: none;
+	height: 6px;
+	border-radius: 9999px;
+	background: linear-gradient(
+		90deg,
+		var(--button-theme-primary, #5265ec) 0%,
+		var(--button-theme-primary, #5265ec) var(--mz-range-pct, 50%),
+		color-mix(in srgb, var(--text-theme-primary, #9ca3af) 26%, transparent) var(--mz-range-pct, 50%),
+		color-mix(in srgb, var(--text-theme-primary, #9ca3af) 26%, transparent) 100%
+	);
+	outline: none;
+}
+
+.mz-glass-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 18px;
+	height: 18px;
+	border-radius: 9999px;
+	background: #ffffff;
+	border: 1px solid rgba(15, 23, 42, 0.14);
+	box-shadow:
+		0 2px 6px rgba(0, 0, 0, 0.28),
+		inset 0 1px 0 rgba(255, 255, 255, 0.95);
+	cursor: pointer;
+	transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mz-glass-range::-webkit-slider-thumb:hover {
+	transform: scale(1.08);
+	box-shadow:
+		0 3px 10px rgba(0, 0, 0, 0.34),
+		0 0 0 3px color-mix(in srgb, var(--button-theme-primary, #5265ec) 28%, transparent);
+}
+
+.mz-glass-range::-moz-range-thumb {
+	width: 18px;
+	height: 18px;
+	border-radius: 9999px;
+	background: #ffffff;
+	border: 1px solid rgba(15, 23, 42, 0.14);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+	cursor: pointer;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-preview-stage {
+	border-color: var(--mz-glass-rim-outer) !important;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .test-container {
+	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
+	border-radius: 16px;
+	border: 1px solid var(--mz-glass-ring-base) !important;
+	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow) !important;
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-primary,
@@ -727,11 +1310,11 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) butto
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-primary,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-primary {
 	background-color: var(--bg-button-primary, var(--button-theme-primary));
-	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 52%, rgba(0, 0, 0, 0.08) 100%);
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 46%, rgba(0, 0, 0, 0.1) 100%);
 	box-shadow:
-		inset 0 1px 0 rgba(255, 255, 255, 0.36),
-		inset 0 -1px 0 rgba(0, 0, 0, 0.16),
-		0 4px 14px color-mix(in srgb, var(--mz-accent) 32%, transparent);
+		inset 0 1px 0.5px rgba(255, 255, 255, 0.48),
+		inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+		0 6px 18px color-mix(in srgb, var(--mz-accent) 36%, transparent);
 	transition:
 		background-color 0.16s ease,
 		box-shadow 0.16s ease,
@@ -758,6 +1341,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .btn-primary:active:not(:disabled),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-secondary:active:not(:disabled),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn:active:not(:disabled),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-btn-danger-glass:active:not(:disabled) {
 	transform: translateY(0.5px);
 }
@@ -766,13 +1350,14 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-b
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-button-secondary,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-theme-input,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn {
-	background: var(--mz-glass-btn-sec) !important;
+	background: var(--mz-glass-card-sheen), var(--mz-glass-btn-sec) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		0 2px 8px rgba(0, 0, 0, 0.08);
-	-webkit-backdrop-filter: blur(10px) saturate(160%);
-	backdrop-filter: blur(10px) saturate(160%);
+		inset 0 1px 0.5px var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 3px 10px rgba(0, 0, 0, 0.1);
+	-webkit-backdrop-filter: blur(12px) saturate(180%) brightness(var(--mz-glass-bright));
+	backdrop-filter: blur(12px) saturate(180%) brightness(var(--mz-glass-bright));
 	transition:
 		background 0.16s ease,
 		border-color 0.16s ease,
@@ -785,11 +1370,12 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) butto
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-secondary-button-hover:hover:not(:disabled),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-theme-input:hover:not(:disabled),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn:hover:not(:disabled) {
-	background: var(--mz-glass-btn-sec-hover) !important;
+	background: var(--mz-glass-sheen), var(--mz-glass-btn-sec-hover) !important;
 	border-color: var(--mz-glass-rim-top) !important;
 	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		0 4px 14px rgba(0, 0, 0, 0.12);
+		inset 0 1px 0.5px var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 6px 16px rgba(0, 0, 0, 0.14);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-danger-readable,
@@ -814,11 +1400,12 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [data
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-item-msg-selected,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-count-page-active,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-selected-glass {
-	background: color-mix(in srgb, var(--mz-accent) 20%, var(--mz-glass-tint)) !important;
+	background: var(--mz-glass-card-sheen), color-mix(in srgb, var(--mz-accent) 26%, var(--mz-glass-tint)) !important;
 	box-shadow:
-		inset 0 1px 0 var(--mz-glass-rim-top),
-		0 0 0 1px color-mix(in srgb, var(--mz-accent) 34%, var(--mz-glass-rim-outer)),
-		0 4px 12px color-mix(in srgb, var(--mz-accent) 16%, transparent) !important;
+		inset 0 1px 0.5px var(--mz-glass-rim-top),
+		inset 0 -1px 0 var(--mz-glass-rim-bottom),
+		0 0 0 1px color-mix(in srgb, var(--mz-accent) 44%, var(--mz-glass-rim-outer)),
+		0 6px 16px color-mix(in srgb, var(--mz-accent) 22%, transparent) !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .highlight-react-theme {
@@ -849,11 +1436,13 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .cont
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-pill {
-	backdrop-filter: blur(var(--mz-glass-blur)) url(#mz-lg-refract-pill) saturate(var(--mz-glass-sat));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-pill);
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-bar {
-	backdrop-filter: blur(var(--mz-glass-blur)) url(#mz-lg-refract-bar) saturate(var(--mz-glass-sat));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-bar);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-composer .bg-theme-surface {
@@ -865,13 +1454,15 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated .bg-theme-setting-nav {
-	background: color-mix(in srgb, var(--mz-side) 55%, transparent) !important;
+	background: var(--mz-glass-card-sheen), color-mix(in srgb, var(--mz-glass-crystal-side) 48%, transparent) !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-card {
-	background: color-mix(in srgb, var(--mz-raised) 52%, transparent) !important;
-	border-color: var(--mz-glass-rim-outer) !important;
-	box-shadow: inset 0 1px 0 var(--mz-glass-rim-top);
+	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow);
+	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) - 2px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+	backdrop-filter: blur(calc(var(--mz-glass-blur) - 2px)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated .bg-theme-setting-primary {
@@ -956,6 +1547,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] {
 	--mz-island-bg: var(--theme-setting-primary);
 	--mz-island-side-bg: var(--theme-setting-nav);
 	--mz-island-border: var(--border-primary);
+	--mz-glass-island-sheen: none;
+	--mz-island-bevel: none;
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-surface,
@@ -963,6 +1556,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-e
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-modal,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-settings-shell,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-card,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account-section,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-contexify-menu,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .contexify,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__toast {
@@ -972,37 +1566,106 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 	border: 1px solid var(--border-primary) !important;
 }
 
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-surface::before,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account-card::before,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-surface-material-card::before,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-icon-motion-card::before,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-glass-settings-shell .test-container::before,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account-banner::after {
+	display: none;
+}
+
 @media (prefers-reduced-transparency: reduce) {
-	html[data-mz-material='liquid-glass'] {
+	html[data-mz-material='liquid-glass'],
+	html.dark[data-mz-material='liquid-glass'] {
 		--mz-island-bg: var(--theme-setting-primary);
 		--mz-island-side-bg: var(--theme-setting-nav);
 		--mz-island-border: var(--border-primary);
+		--mz-glass-island-sheen: none;
+		--mz-island-bevel: none;
+		--mz-glass-sheen: linear-gradient(transparent, transparent);
+		--mz-glass-card-sheen: linear-gradient(transparent, transparent);
+		--mz-glass-tint: var(--mz-glass-tint-fallback);
+		--mz-glass-tint-elevated: var(--mz-glass-tint-fallback);
+		--mz-glass-tint-modal: var(--mz-glass-tint-fallback);
+		--mz-glass-tint-card: var(--theme-setting-nav);
+		--mz-glass-tint-subcard: var(--theme-setting-primary);
+		--mz-glass-tint-settings: var(--mz-glass-tint-fallback);
+		--mz-glass-tint-settings-nav: var(--theme-setting-nav);
+		--mz-glass-modal-header-bg: var(--theme-setting-nav);
+		--mz-glass-settings-bg: var(--mz-glass-tint-fallback);
+		--mz-glass-settings-nav-bg: var(--theme-setting-nav);
+		--mz-glass-nav-active-bg: var(--bg-button-secondary, var(--bg-tertiary));
+		--mz-glass-subcard-bg: var(--theme-setting-primary);
+		--mz-glass-overlay-bg: var(--bg-modal);
+		--mz-glass-btn-sec: var(--bg-button-secondary, var(--bg-tertiary));
+		--mz-glass-btn-sec-hover: var(--bg-secondary-button-hover);
+		--mz-glass-hover-bg: var(--bg-item-hover);
 	}
-	html[data-mz-material='liquid-glass'] .mz-glass-surface,
-	html[data-mz-material='liquid-glass'] .mz-glass-elevated,
-	html[data-mz-material='liquid-glass'] .mz-glass-modal,
-	html[data-mz-material='liquid-glass'] .mz-glass-settings-shell,
-	html[data-mz-material='liquid-glass'] .mz-glass-card,
-	html[data-mz-material='liquid-glass'] .custom-contexify-menu,
-	html[data-mz-material='liquid-glass'] .contexify,
-	html[data-mz-material='liquid-glass'] .Toastify__toast {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'].bg-theme-setting-primary,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] > .bg-theme-setting-primary,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) [role='dialog'] > .bg-modal-theme,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-theme-setting-primary,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-modal-root > div > .bg-modal-theme,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-card,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-section,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .test-container,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .contexify,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toastify__toast {
 		background: var(--mz-glass-tint-fallback) !important;
 		-webkit-backdrop-filter: none !important;
 		backdrop-filter: none !important;
 		border: 1px solid var(--border-primary) !important;
 	}
-	html[data-mz-material='liquid-glass'] .bg-modal-overlay,
-	html[data-mz-material='liquid-glass'] .bg-button-secondary,
-	html[data-mz-material='liquid-glass'] button.bg-theme-input,
-	html[data-mz-material='liquid-glass'] .mz-glass-pill-btn,
-	html[data-mz-material='liquid-glass'] .highlight-react-theme,
-	html[data-mz-material='liquid-glass'] .mz-sfu-chevron-btn,
-	html[data-mz-material='liquid-glass'] #menu .bg-theme-primary {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav {
+		background: var(--theme-setting-nav) !important;
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+		border: 1px solid var(--border-primary) !important;
+	}
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-mobile-bar {
+		background: var(--theme-setting-primary) !important;
 		-webkit-backdrop-filter: none !important;
 		backdrop-filter: none !important;
 	}
-	html[data-mz-material='liquid-glass'] .mz-glass-surface::before {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+		.mz-glass-settings-shell
+		.mz-glass-settings-mobile-bar
+		> .pointer-events-none {
+		display: block;
+	}
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-modal-overlay,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-button-secondary,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) button.bg-theme-input,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-pill-btn,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-qr-btn,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .highlight-react-theme,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-sfu-chevron-btn,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) #menu .bg-theme-primary {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface::before,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card::before,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-surface-material-card::before,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-icon-motion-card::before,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .test-container::before,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner::after {
 		display: none;
+	}
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'],
+	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner,
+	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+		background: var(--mz-account-banner-color, #323232) !important;
+		-webkit-mask-image: none;
+		mask-image: none;
 	}
 }
 
@@ -1025,23 +1688,23 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 		height: auto !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
-		background: var(--mz-island-side-bg);
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+		background: var(--mz-glass-island-sheen), var(--mz-island-side-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 	}
 
 	html[data-mz-material='liquid-glass'] #menu .bg-theme-primary {
-		background: color-mix(in srgb, var(--mz-side) 84%, transparent) !important;
-		-webkit-backdrop-filter: blur(12px);
-		backdrop-filter: blur(12px);
+		background: color-mix(in srgb, var(--mz-glass-crystal-side) 64%, transparent) !important;
+		-webkit-backdrop-filter: blur(12px) saturate(160%);
+		backdrop-filter: blur(12px) saturate(160%);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-sidebar-island {
 		height: 100% !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border) !important;
-		background: var(--mz-island-side-bg);
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+		background: var(--mz-glass-island-sheen), var(--mz-island-side-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 	}
 
@@ -1061,8 +1724,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 		height: 100% !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
-		background: var(--mz-island-bg);
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 		position: relative;
 	}
@@ -1072,7 +1735,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 		margin-top: 0 !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border) !important;
-		background: var(--mz-island-side-bg);
+		background: var(--mz-glass-island-sheen), var(--mz-island-side-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 	}
 
@@ -1226,8 +1890,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 		height: auto !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
-		background: var(--mz-island-bg);
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 	}
 

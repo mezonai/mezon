@@ -35,7 +35,7 @@ function buildBezelMapDataUri(width: number, height: number, cornerRatio: number
 
 			if (sdf <= 0 && sdf > -maxDepth) {
 				const t = 1 - -sdf / maxDepth;
-				const mag = Math.pow(t, 1.65);
+				const mag = Math.pow(t, 2.15) * (1 - 0.12 * (1 - t));
 
 				let nx = 0;
 				let ny = 0;
@@ -87,8 +87,8 @@ export const LiquidGlassFilterDefs = () => {
 			return null;
 		}
 		return {
-			pill: buildBezelMapDataUri(160, 160, 0.42, 0.24, true),
-			bar: buildBezelMapDataUri(64, 96, 0.28, 0.24, false)
+			pill: buildBezelMapDataUri(160, 160, 0.46, 0.26, true),
+			bar: buildBezelMapDataUri(64, 96, 0.32, 0.24, false)
 		};
 	}, [enabled]);
 
@@ -101,11 +101,11 @@ export const LiquidGlassFilterDefs = () => {
 			<defs>
 				<filter id="mz-lg-refract-pill" filterUnits="objectBoundingBox" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
 					<feImage href={maps.pill} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={18} xChannelSelector="R" yChannelSelector="G" />
+					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={14} xChannelSelector="R" yChannelSelector="G" />
 				</filter>
 				<filter id="mz-lg-refract-bar" filterUnits="objectBoundingBox" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
 					<feImage href={maps.bar} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={16} xChannelSelector="R" yChannelSelector="G" />
+					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={12} xChannelSelector="R" yChannelSelector="G" />
 				</filter>
 			</defs>
 		</svg>
