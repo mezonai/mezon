@@ -18,7 +18,7 @@ import type { CacheMetadata } from '../cache-metadata';
 import { clearApiCallTracker, createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 // import { selectCurrentClanId } from '../clans/clans.slice';
 import { settingActions } from '../app/setting.slice';
-import { fetchOwnDecoration } from '../decorations/decorations.slice';
+import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
@@ -109,8 +109,8 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 			(response as IUserAccount & WithProPlan)?.pro_plan ||
 				(response?.user as (NonNullable<IUserAccount['user']> & WithProPlan) | undefined)?.pro_plan
 		);
-		if (ownUserId) {
-			thunkAPI.dispatch(fetchOwnDecoration(ownUserId, isOwnPro));
+		if (ownUserId && isOwnPro) {
+			thunkAPI.dispatch(fetchUserDecorations([ownUserId]));
 		}
 
 		if (response.fromCache) {

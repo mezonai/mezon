@@ -1676,7 +1676,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 							dispatch(accountActions.setUserProPlan(true));
 						} else if (itemId && itemType === CLAN_PRO_PLAN_ITEM_TYPE && isSenderGiveCoffee) {
 							dispatch(clansActions.setClanProPlan({ clanId: itemId, proPlan: true }));
-							dispatch(clanBadgesActions.fetchClanBadges([itemId]));
 						} else if (itemId && extraAttribute.source && itemType === ITEM_TYPE.EMOJI) {
 							dispatch(
 								emojiSuggestionActions.update({
@@ -2161,9 +2160,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					profile_clan_badges: event.profile_clan_badges
 				})
 			);
-			if (event.clan_badge?.clan_id && event.clan_badge.clan_id !== '0' && event.clan_badge.badge_id && event.clan_badge.badge_id !== '0') {
-				dispatch(clanBadgesActions.fetchClanBadges([event.clan_badge.clan_id]));
-			}
 		},
 		[dispatch]
 	);
@@ -2843,9 +2839,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					existingClan?.pro_plan !== undefined ? Boolean(existingClan.pro_plan) : Boolean(existingBadges && existingBadges.length > 0);
 				if (prevProPlan !== clanUpdatedEvent.pro_plan) {
 					dispatch(clanBadgesActions.handleClanProChanged({ clanId: clanUpdatedEvent.clan_id, proPlan: clanUpdatedEvent.pro_plan }));
-					if (clanUpdatedEvent.pro_plan) {
-						dispatch(clanBadgesActions.fetchClanBadges([clanUpdatedEvent.clan_id]));
-					}
 				}
 			}
 			dispatch(clansActions.applyClanUpdatedEvent(clanUpdatedEvent));
@@ -3032,7 +3025,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const currentClanId = rootState.clans?.currentClanId;
 		if (currentClanId && currentClanId !== '0') {
 			dispatch(decorationsActions.fetchClanUserDecorations(currentClanId));
-			dispatch(clanBadgesActions.fetchClanBadges([currentClanId]));
 		}
 		const shownDecorationIds = collectShownDecorationUserIds(rootState);
 		if (shownDecorationIds.length > 0) {

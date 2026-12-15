@@ -1,14 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { configureStore } from '@reduxjs/toolkit';
-import {
-	CLAN_BADGES_FEATURE_KEY,
-	CLAN_BADGES_TTL_MS,
-	clanBadgesActions,
-	clanBadgesReducer,
-	formatClanBadgeRef,
-	parseClanBadgeRef,
-	selectClanBadges
-} from '../clanBadges/clanBadges.slice';
+import { CLAN_BADGES_FEATURE_KEY, clanBadgesActions, clanBadgesReducer, formatClanBadgeRef, parseClanBadgeRef } from '../clanBadges/clanBadges.slice';
 import { ensureSession } from '../helpers';
 import {
 	DECORATIONS_CHUNK_SIZE,
@@ -24,7 +16,6 @@ import {
 	decorationsPersistTransform,
 	decorationsReducer,
 	fetchClanUserDecorations,
-	fetchOwnDecoration,
 	fetchUnknownUserDecorations,
 	fetchUserDecorations,
 	initialDecorationsState,
@@ -728,23 +719,6 @@ describe('decorations.slice', () => {
 		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['leaver']);
 	});
 
-	it('reads a restored own entry again once per session, and asks for a free account only when it has an entry', async () => {
-		const store = createClanStore({ account: { userProfile: { user: { id: 'me' } } } });
-		store.dispatch(fetchOwnDecoration('me', false));
-		expect(mockListUserDecorations).not.toHaveBeenCalled();
-
-		mockListUserDecorations.mockResolvedValue({ decorations: [{ user_id: 'me', frame: 5, clan_badge: { clan_id: '7', badge_id: '8' } }] });
-		await store.dispatch(fetchUserDecorations(['me']));
-		mockListUserDecorations.mockClear();
-		store.dispatch(fetchOwnDecoration('me', false));
-		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(false);
-		await new Promise((r) => setTimeout(r, 0));
-		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
-		store.dispatch(fetchOwnDecoration('me', false));
-		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
-		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
-	});
-
 	it('asks by id for Pro members missing from a clan that was fetched recently', async () => {
 		type Member = { id: string; user: { id: string; pro_plan?: boolean } };
 		const initialMembers: Record<string, Member> = { a: { id: 'a', user: { id: 'a', pro_plan: true } } };
@@ -1122,7 +1096,7 @@ describe('decorations.slice', () => {
 		expect(parseClanBadgeRef('c-1:b-2:extra')).toBeNull();
 	});
 
-	it('stores messageClanBadge and profileClanBadges from user fetch, feeds distinct clan ids to clanBadges, and skips clanBadges when none', async () => {
+	it('stores messageClanBadge and profileClanBadges from user fetch without asking for any clan badge set', async () => {
 		const store = createStore();
 		mockListUserDecorations.mockResolvedValueOnce({
 			decorations: [
@@ -1167,22 +1141,16 @@ describe('decorations.slice', () => {
 				}
 			]
 		});
-		mockListClanBadges.mockResolvedValueOnce({
-			sets: [{ clan_id: 'c-msg', badges: [{ id: 'b-msg', name: 'KOMU', icon: 4, color: 1 }] }]
-		});
 		await store.dispatch(fetchUserDecorations(['u-1', 'u-2']));
 		await new Promise((r) => setTimeout(r, 0));
 
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-1')).toBe('c-msg:b-msg');
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-2')).toBe('c-msg:b-other');
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'u-1')).toEqual(['c-msg:b-msg', 'c-prof-2:b-9']);
-		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
-		expect(mockListClanBadges).toHaveBeenCalledWith({ token: 't' }, ['c-msg']);
-		expect(selectClanBadges(store.getState(), 'c-msg')).toEqual([{ id: 'b-msg', clanId: 'c-msg', name: 'KOMU', icon: 4, color: 1 }]);
-		expect(selectClanBadges(store.getState(), 'c-prof-2')).toBeUndefined();
+		expect(mockListClanBadges).not.toHaveBeenCalled();
 	});
 
-	it('stores messageClanBadge and profileClanBadges from clan fetch, clears absent members, and feeds distinct clan ids', async () => {
+	it('stores messageClanBadge and profileClanBadges from clan fetch, clears absent members, and asks for no clan badge set', async () => {
 		const store = createClanStore({
 			decorations: {
 				frames: { 'u-absent': 2 },
@@ -1230,17 +1198,14 @@ describe('decorations.slice', () => {
 				}
 			]
 		});
-		mockListClanBadges.mockResolvedValueOnce({
-			sets: [{ clan_id: 'c-clan', badges: [{ id: 'b-1', name: 'CLAN', icon: 5, color: 2 }] }]
-		});
 		await store.dispatch(fetchClanUserDecorations('clan-1'));
 
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-worn')).toBe('c-clan:b-1');
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'u-worn')).toEqual(['c-p1:b-1', 'c-p2:b-2']);
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-absent')).toBeUndefined();
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'u-absent')).toEqual([]);
-		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
-		expect(mockListClanBadges).toHaveBeenCalledWith({ token: 't' }, ['c-clan']);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListClanBadges).not.toHaveBeenCalled();
 	});
 
 	it('clears messageClanBadge when profile_clan_badges is an array and clan_badge is undefined, and keeps legacy events unchanged', () => {
@@ -1336,9 +1301,9 @@ describe('decorations.slice', () => {
 		expect(afterLogout.profileClanBadges).toEqual({});
 	});
 
-	it('re-asks old persisted state without new badge fields, fetches distinct clan ids for known persisted users, and refreshes after 30 minutes', async () => {
-		let now = 10_000_000;
-		const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+	it('re-asks old persisted state without new badge fields', async () => {
+		const now = 10_000_000;
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
 
 		const oldPersistedPicked = pickPersistableDecorations(
 			{
@@ -1359,47 +1324,6 @@ describe('decorations.slice', () => {
 		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
 		expect(mockListUserDecorations).toHaveBeenCalledWith({ token: 't' }, ['u-old']);
 		mockListUserDecorations.mockReset();
-
-		const store = createStore({
-			...initialDecorationsState,
-			frames: { 'u-dm': 0, 'u-dm-2': 0, 'u-plain': 0 },
-			pro: { 'u-dm': false, 'u-dm-2': false, 'u-plain': false },
-			showProBadge: { 'u-dm': false, 'u-dm-2': false, 'u-plain': false },
-			messageClanBadge: { 'u-dm': 'c-persisted:b-1', 'u-dm-2': 'c-persisted:b-2', 'u-plain': '' },
-			profileClanBadges: { 'u-dm': ['c-persisted:b-1'], 'u-dm-2': [], 'u-plain': [] },
-			fetchedAt: { 'u-dm': now, 'u-dm-2': now, 'u-plain': now }
-		});
-
-		await store.dispatch(fetchUserDecorations(['u-plain']));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(mockListUserDecorations).not.toHaveBeenCalled();
-		expect(mockListClanBadges).not.toHaveBeenCalled();
-
-		mockListClanBadges.mockResolvedValueOnce({
-			sets: [{ clan_id: 'c-persisted', badges: [{ id: 'b-1', name: 'PERS', icon: 2, color: 1 }] }]
-		});
-		await store.dispatch(fetchUserDecorations(['u-dm', 'u-dm-2']));
-		await new Promise((r) => setTimeout(r, 0));
-
-		expect(mockListUserDecorations).not.toHaveBeenCalled();
-		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
-		expect(mockListClanBadges).toHaveBeenLastCalledWith({ token: 't' }, ['c-persisted']);
-		expect(selectClanBadges(store.getState(), 'c-persisted')).toEqual([{ id: 'b-1', clanId: 'c-persisted', name: 'PERS', icon: 2, color: 1 }]);
-
-		await store.dispatch(fetchUserDecorations(['u-dm']));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
-
-		now += CLAN_BADGES_TTL_MS;
-		mockListClanBadges.mockResolvedValueOnce({
-			sets: [{ clan_id: 'c-persisted', badges: [{ id: 'b-1', name: 'NEW', icon: 3, color: 2 }] }]
-		});
-		await store.dispatch(fetchUserDecorations(['u-dm']));
-		await new Promise((r) => setTimeout(r, 0));
-
-		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
-		expect(mockListClanBadges).toHaveBeenLastCalledWith({ token: 't' }, ['c-persisted']);
-		expect(selectClanBadges(store.getState(), 'c-persisted')).toEqual([{ id: 'b-1', clanId: 'c-persisted', name: 'NEW', icon: 3, color: 2 }]);
 		nowSpy.mockRestore();
 	});
 

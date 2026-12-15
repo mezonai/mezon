@@ -10,6 +10,8 @@ import {
 	clanBadgesReducer,
 	classifyClanBadgeSaveError,
 	fetchClanBadges,
+	requestClanBadgesInView,
+	selectAreClanBadgesFetched,
 	selectClanBadges,
 	selectUserMessageClanBadge,
 	updateClanBadges
@@ -161,6 +163,35 @@ describe('clanBadges.slice', () => {
 		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
 		expect(selectClanBadges(store.getState(), 'c-err')).toEqual([{ id: 'b-9', clanId: 'c-err', name: 'OK', icon: 2, color: 5 }]);
 		expect(worn()?.name).toBe('OK');
+	});
+
+	it('asks once for all clans whose badges come into view together, and again only after 30 minutes or a reconnect', async () => {
+		const store = createStore();
+		const flush = () => new Promise((r) => setTimeout(r, 0));
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+		mockListClanBadges.mockResolvedValue({ sets: [{ clan_id: 'c1', badges: [{ id: 'b1', name: 'KOMU', icon: 1, color: 1 }] }] });
+		for (const clanId of ['c1', 'c2', 'c1']) {
+			store.dispatch(requestClanBadgesInView(clanId) as never);
+		}
+		await flush();
+		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
+		expect(mockListClanBadges).toHaveBeenCalledWith({ token: 't' }, ['c1', 'c2']);
+
+		store.dispatch(requestClanBadgesInView('c1') as never);
+		store.dispatch(requestClanBadgesInView('c2') as never);
+		await flush();
+		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
+
+		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_TTL_MS);
+		store.dispatch(requestClanBadgesInView('c1') as never);
+		await flush();
+		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+		store.dispatch({ type: 'decorations/markAllStale' });
+		expect(selectAreClanBadgesFetched(store.getState(), 'c1')).toBe(false);
+		store.dispatch(requestClanBadgesInView('c1') as never);
+		await flush();
+		expect(mockListClanBadges).toHaveBeenCalledTimes(3);
+		nowSpy.mockRestore();
 	});
 
 	it('refetches known clan badges once 30 minutes have passed', async () => {

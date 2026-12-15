@@ -327,6 +327,23 @@ export const fetchClanBadges = createAsyncThunk<
 	};
 });
 
+const clanIdsInView = new Set<string>();
+
+export const requestClanBadgesInView = (clanId: string) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
+	const fetchedAt = getClanBadgesState(getState() as ClanBadgesRootState).fetchedAt[clanId];
+	if (fetchedAt !== undefined && Date.now() - fetchedAt < CLAN_BADGES_TTL_MS) {
+		return;
+	}
+	if (clanIdsInView.size === 0) {
+		queueMicrotask(() => {
+			const clanIds = Array.from(clanIdsInView);
+			clanIdsInView.clear();
+			dispatch(fetchClanBadges(clanIds));
+		});
+	}
+	clanIdsInView.add(clanId);
+};
+
 export interface ClanBadgeDraftInput {
 	id: string;
 	name: string;
@@ -473,6 +490,7 @@ export const clanBadgesReducer = clanBadgesSlice.reducer;
 export const clanBadgesActions = {
 	...clanBadgesSlice.actions,
 	fetchClanBadges,
+	requestClanBadgesInView,
 	updateClanBadges
 };
 
@@ -483,6 +501,12 @@ export const selectClanBadgesByClan = (rootState: ClanBadgesRootState): Record<s
 
 export const selectClanBadges = (rootState: ClanBadgesRootState, clanId?: string): ClanBadge[] | null | undefined =>
 	clanId && clanId !== '0' ? rootState[CLAN_BADGES_FEATURE_KEY]?.byClan?.[clanId] : undefined;
+
+export const selectUserMessageBadgeClanId = (rootState: ClanBadgesRootState, userId?: string): string =>
+	(userId && parseClanBadgeRef(rootState.decorations?.messageClanBadge?.[userId])?.clanId) || '';
+
+export const selectAreClanBadgesFetched = (rootState: ClanBadgesRootState, clanId: string): boolean =>
+	rootState[CLAN_BADGES_FEATURE_KEY]?.fetchedAt?.[clanId] !== undefined;
 
 export const selectUserMessageClanBadge = (rootState: ClanBadgesRootState, userId?: string): ClanBadge | null | undefined => {
 	if (!userId) {

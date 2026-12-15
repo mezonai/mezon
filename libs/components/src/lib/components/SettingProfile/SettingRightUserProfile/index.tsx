@@ -45,7 +45,7 @@ import {
 	isSupportedUserFrameValue,
 	userFrameId
 } from '@mezon/utils';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -317,6 +317,16 @@ const ProfileClanBadgesRow = memo(({ group, selectedRefs, isSaving, isMaxed, onT
 	</div>
 ));
 
+const useFollowSavedValue = <T,>(saved: T, setDraft: Dispatch<SetStateAction<T>>) => {
+	const savedKey = String(saved);
+	const previousRef = useRef(savedKey);
+	useEffect(() => {
+		const previousKey = previousRef.current;
+		previousRef.current = savedKey;
+		setDraft((draft) => (String(draft) === previousKey ? saved : draft));
+	}, [savedKey]);
+};
+
 const SettingRightUser = ({
 	onClanProfileClick,
 	name,
@@ -577,32 +587,21 @@ const SettingRightUser = ({
 
 	const savedMessageBadgeRef = savedMessageBadgeRefRaw && isWearableRef(savedMessageBadgeRefRaw) ? savedMessageBadgeRefRaw : '';
 	const savedProfileBadgeRefs = useMemo(() => savedProfileBadgeRefsRaw.filter(isWearableRef), [savedProfileBadgeRefsRaw, isWearableRef]);
-	const savedProfileBadgeRefsKey = savedProfileBadgeRefs.join(',');
 
 	const [draftMessageBadgeRef, setDraftMessageBadgeRef] = useState<string>(savedMessageBadgeRef);
 	const [draftProfileBadgeRefs, setDraftProfileBadgeRefs] = useState<string[]>(savedProfileBadgeRefs);
 
 	useEffect(() => {
 		if (currentUserId) {
+			dispatch(decorationsActions.markUserStale(currentUserId));
 			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
 		}
 	}, [dispatch, currentUserId]);
 
-	useEffect(() => {
-		setDraftFrame(savedFrame);
-	}, [savedFrame]);
-
-	useEffect(() => {
-		setDraftShowProBadge(savedShowProBadge);
-	}, [savedShowProBadge]);
-
-	useEffect(() => {
-		setDraftMessageBadgeRef(savedMessageBadgeRef);
-	}, [savedMessageBadgeRef]);
-
-	useEffect(() => {
-		setDraftProfileBadgeRefs(savedProfileBadgeRefs);
-	}, [savedProfileBadgeRefsKey]);
+	useFollowSavedValue(savedFrame, setDraftFrame);
+	useFollowSavedValue(savedShowProBadge, setDraftShowProBadge);
+	useFollowSavedValue(savedMessageBadgeRef, setDraftMessageBadgeRef);
+	useFollowSavedValue(savedProfileBadgeRefs, setDraftProfileBadgeRefs);
 
 	const effectiveDraftMessageBadgeRef = isWearableRef(draftMessageBadgeRef) ? draftMessageBadgeRef : '';
 	const effectiveDraftProfileBadgeRefs = useMemo(() => draftProfileBadgeRefs.filter(isWearableRef), [draftProfileBadgeRefs, isWearableRef]);

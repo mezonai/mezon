@@ -138,6 +138,7 @@ jest.mock(
 		},
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
+			markUserStale: (userId: string) => ({ type: 'decorations/markUserStale', payload: userId }),
 			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg),
 			updateMyClanBadges: (arg: unknown) => mockUpdateMyClanBadges(arg)
 		},
@@ -260,12 +261,14 @@ jest.mock('../helper', () => ({ processImage: jest.fn() }));
 
 const USER_ID = '1775731111020111872';
 
+const pickerElement = () => (
+	<SettingRightUser name="alice" avatar="https://cdn/avt.png" currentDisplayName="Alice" aboutMe="" isDM={false} dob={0} logo="" />
+);
+
 const renderPicker = () => {
 	let rendered!: RenderResult;
 	act(() => {
-		rendered = create(
-			<SettingRightUser name="alice" avatar="https://cdn/avt.png" currentDisplayName="Alice" aboutMe="" isDM={false} dob={0} logo="" />
-		);
+		rendered = create(pickerElement());
 	});
 	return rendered;
 };
@@ -614,6 +617,25 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			expect(Boolean(toggle.props.disabled)).toBe(ownClanBadgesLoading);
 			r.unmount();
 		}
+	});
+
+	it('keeps a frame picked while the saved one is still being read, and follows the saved one otherwise', () => {
+		const read = (r: RenderResult, frame: number) => {
+			mockState = { ...mockState, frames: { [USER_ID]: frame } };
+			act(() => r.update(pickerElement()));
+		};
+		mockState = { proPlan: true, frames: { [USER_ID]: 0 }, showProBadge: { [USER_ID]: false } };
+		const r = renderPicker();
+		read(r, 5);
+		expect(lastPreviewProps?.draftFrame).toBe(5);
+		act(() => {
+			getTileButtons(r)[31].props.onClick?.();
+		});
+		const picked = lastPreviewProps?.draftFrame;
+		expect(picked).not.toBe(5);
+		read(r, 2);
+		expect(lastPreviewProps?.draftFrame).toBe(picked);
+		r.unmount();
 	});
 
 	it('previews, resets, and saves Show Pro Badge changes via the floating bar', async () => {

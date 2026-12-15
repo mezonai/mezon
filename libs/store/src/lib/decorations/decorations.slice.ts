@@ -2,7 +2,7 @@ import { captureSentryError } from '@mezon/logger';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { createTransform } from 'redux-persist';
-import { fetchClanBadges, formatClanBadgeRef, parseClanBadgeRef } from '../clanBadges/clanBadges.slice';
+import { formatClanBadgeRef, parseClanBadgeRef } from '../clanBadges/clanBadges.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
@@ -204,7 +204,6 @@ const inFlightClans = new Map<string, number>();
 const clanFetchedAt = new Map<string, number>();
 const clanAnswerUserIds = new Map<string, Set<string>>();
 const clanRequestUserIds = new Map<string, Set<string>>();
-const ownIdsReadThisSession = new Set<string>();
 const failedUntilByClan = new Map<string, number>();
 let mutationSeq = 0;
 const userMutationSeq = new Map<string, number>();
@@ -250,7 +249,6 @@ const resetTracking = () => {
 	clanFetchedAt.clear();
 	clanAnswerUserIds.clear();
 	clanRequestUserIds.clear();
-	ownIdsReadThisSession.clear();
 	failedUntilByClan.clear();
 	userMutationSeq.clear();
 };
@@ -327,7 +325,6 @@ export const fetchUserDecorations = createAsyncThunk<
 	const now = Date.now();
 	const seen = new Set<string>();
 	const idsToFetch: string[] = [];
-	const knownBadgeClanIds = new Set<string>();
 
 	for (const id of rawIds) {
 		if (!id || id === '0' || seen.has(id)) {
@@ -335,10 +332,6 @@ export const fetchUserDecorations = createAsyncThunk<
 		}
 		seen.add(id);
 		if (Object.prototype.hasOwnProperty.call(decoState.frames, id) && !decoState.stale[id]) {
-			const existingRef = parseClanBadgeRef(decoState.messageClanBadge?.[id]);
-			if (existingRef) {
-				knownBadgeClanIds.add(existingRef.clanId);
-			}
 			continue;
 		}
 		if (inFlightIds.has(id)) {
@@ -351,9 +344,6 @@ export const fetchUserDecorations = createAsyncThunk<
 	}
 
 	if (idsToFetch.length === 0) {
-		if (knownBadgeClanIds.size > 0) {
-			thunkAPI.dispatch(fetchClanBadges(Array.from(knownBadgeClanIds)));
-		}
 		return {
 			frames: {},
 			pro: {},
@@ -376,7 +366,6 @@ export const fetchUserDecorations = createAsyncThunk<
 	const fetchedShowProBadge: Record<string, boolean> = {};
 	const fetchedMessageClanBadge: Record<string, string> = {};
 	const fetchedProfileClanBadges: Record<string, string[]> = {};
-	const wornBadgeClanIds = new Set<string>(knownBadgeClanIds);
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -404,10 +393,6 @@ export const fetchUserDecorations = createAsyncThunk<
 						const normalizedRef = formatClanBadgeRef(item.clan_badge);
 						fetchedMessageClanBadge[item.user_id] = normalizedRef;
 						fetchedProfileClanBadges[item.user_id] = normalizeApiClanBadgeRefs(item.profile_clan_badges);
-						const parsed = parseClanBadgeRef(normalizedRef);
-						if (parsed) {
-							wornBadgeClanIds.add(parsed.clanId);
-						}
 					}
 				}
 			} catch {
@@ -447,9 +432,6 @@ export const fetchUserDecorations = createAsyncThunk<
 			startMutationSeq
 		};
 	}
-	if (getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation === startGeneration && wornBadgeClanIds.size > 0) {
-		thunkAPI.dispatch(fetchClanBadges(Array.from(wornBadgeClanIds)));
-	}
 	return {
 		frames: fetchedFrames,
 		pro: fetchedPro,
@@ -468,17 +450,6 @@ export const fetchUnknownUserDecorations = (rawIds: string[]) => (dispatch: (act
 	const ids = rawIds.filter((id) => !answers.some((userIds) => userIds.has(id)));
 	if (ids.length > 0) {
 		dispatch(fetchUserDecorations(ids));
-	}
-};
-
-export const fetchOwnDecoration = (ownUserId: string, isOwnPro: boolean) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
-	const isRestored = getDecorationsState(getState() as DecorationsRootState).frames[ownUserId] !== undefined;
-	if (isRestored && !ownIdsReadThisSession.has(ownUserId)) {
-		dispatch(decorationsSlice.actions.markUserStale(ownUserId));
-	}
-	if (isOwnPro || isRestored) {
-		ownIdsReadThisSession.add(ownUserId);
-		dispatch(fetchUserDecorations([ownUserId]));
 	}
 };
 
@@ -565,7 +536,6 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		const returnedShowProBadge: Record<string, boolean> = {};
 		const returnedMessageClanBadge: Record<string, string> = {};
 		const returnedProfileClanBadges: Record<string, string[]> = {};
-		const wornBadgeClanIds = new Set<string>();
 		for (const item of response?.decorations ?? []) {
 			if (item?.user_id && item.user_id !== '0') {
 				returnedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
@@ -574,15 +544,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 				const normalizedRef = formatClanBadgeRef(item.clan_badge);
 				returnedMessageClanBadge[item.user_id] = normalizedRef;
 				returnedProfileClanBadges[item.user_id] = normalizeApiClanBadgeRefs(item.profile_clan_badges);
-				const parsed = parseClanBadgeRef(normalizedRef);
-				if (parsed) {
-					wornBadgeClanIds.add(parsed.clanId);
-				}
 			}
-		}
-
-		if (wornBadgeClanIds.size > 0) {
-			thunkAPI.dispatch(fetchClanBadges(Array.from(wornBadgeClanIds)));
 		}
 
 		const absentZeroIds: string[] = [];
@@ -632,6 +594,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	} finally {
 		if (inFlightClans.get(clanId) === fetchToken) {
 			inFlightClans.delete(clanId);
+			clanRequestUserIds.delete(clanId);
 		}
 	}
 });
@@ -860,6 +823,7 @@ export const decorationsSlice = createSlice({
 			inFlightClans.clear();
 			clanFetchedAt.clear();
 			clanAnswerUserIds.clear();
+			clanRequestUserIds.clear();
 			staleEpoch += 1;
 			const nextStale: Record<string, true> = {};
 			for (const userId of Object.keys(state.frames)) {
@@ -920,6 +884,7 @@ export const decorationsSlice = createSlice({
 					}
 					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
+					recordUserMutation(userId);
 				}
 			})
 			.addCase(fetchClanUserDecorations.fulfilled, (state, action) => {

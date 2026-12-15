@@ -262,7 +262,7 @@ const ClanProSetting = () => {
 		if (currentClan?.clan_id) {
 			dispatch(clanBadgesActions.fetchClanBadges([currentClan.clan_id]));
 		}
-	}, [currentClan?.clan_id, dispatch]);
+	}, [currentClan?.clan_id, currentClan?.pro_plan, dispatch]);
 
 	useEffect(() => {
 		setSectionError(null);
