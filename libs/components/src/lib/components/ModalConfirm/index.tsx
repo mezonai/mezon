@@ -101,7 +101,7 @@ const ModalConfirm = ({
 				onClick={(e) => e.stopPropagation()}
 			>
 				{variant === 'premium' ? (
-					<div className="mz-glass-modal relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
+					<div className="relative overflow-hidden rounded-[24px] border border-purple-300/20 bg-[#100b18] shadow-[0_28px_90px_rgba(0,0,0,.72),0_0_48px_rgba(168,85,247,.18)]">
 						<div className="pointer-events-none absolute -top-28 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-fuchsia-500/20 blur-3xl" />
 						<div className="relative px-6 pb-6 pt-7 sm:px-7 sm:pb-7">
 							<div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-fuchsia-300/30 bg-gradient-to-br from-fuchsia-500/25 to-indigo-500/20 text-fuchsia-200 shadow-[0_8px_28px_rgba(192,38,211,.2)]">
@@ -138,7 +138,7 @@ const ModalConfirm = ({
 						</div>
 					</div>
 				) : (
-					<div className="mz-glass-modal bg-theme-setting-primary rounded-md overflow-hidden">
+					<div className="mz-glass-modal bg-theme-setting-primary rounded-xl overflow-hidden">
 						<div className="px-[16px] pt-[16px]">
 							<div className="break-words pb-[16px] text-[20px] font-semibold text-theme-primary-active">
 								<span className="mr-1 capitalize">{defaultTitle}</span>
@@ -148,7 +148,7 @@ const ModalConfirm = ({
 								{customTitle !== '' ? <span>{customTitle}</span> : <span>{defaultMessage && ` ${defaultMessage}`}</span>}
 							</div>
 						</div>
-						<div className="flex items-center justify-end gap-4 rounded-b-md bg-theme-setting-nav p-[16px] text-[14px] font-medium">
+						<div className="flex items-center justify-end gap-4 rounded-b-xl bg-theme-setting-nav p-[16px] text-[14px] font-medium">
 							<div
 								onClick={handleCancel}
 								className="cursor-pointer rounded-lg px-4 text-theme-primary text-theme-primary-hover hover:underline"

@@ -1,3 +1,4 @@
+import { subscribeSurfaceMaterial } from '@mezon/themes';
 import { useEffect, useState } from 'react';
 
 export const useComposerDockHeight = () => {
@@ -12,10 +13,20 @@ export const useComposerDockHeight = () => {
 		let prevPad = 0;
 		let rafId: number | null = null;
 		let pendingDelta = 0;
+		let lastDesktop = window.innerWidth >= 768;
+
+		const cancelPendingScroll = () => {
+			if (rafId !== null) {
+				cancelAnimationFrame(rafId);
+				rafId = null;
+			}
+			pendingDelta = 0;
+		};
 
 		const applyHeight = (rawHeight: number) => {
 			if (document.documentElement.getAttribute('data-mz-material') !== 'liquid-glass' || window.innerWidth < 768) {
-				if (prevPad !== 0) {
+				cancelPendingScroll();
+				if (prevPad !== 0 || mainCol.style.getPropertyValue('--mz-composer-dock-h')) {
 					prevPad = 0;
 					mainCol.style.removeProperty('--mz-composer-dock-h');
 				}
@@ -29,38 +40,57 @@ export const useComposerDockHeight = () => {
 			if (nextPad === prevPad) {
 				return;
 			}
-			const delta = prevPad > 0 && nextPad > prevPad ? nextPad - prevPad : 0;
+			const delta = prevPad > 0 ? nextPad - prevPad : 0;
 			prevPad = nextPad;
 			mainCol.style.setProperty('--mz-composer-dock-h', `${nextPad}px`);
 
-			if (delta > 0) {
-				pendingDelta += delta;
-				if (rafId === null) {
+			if (delta !== 0) {
+				pendingDelta = Math.max(0, pendingDelta + delta);
+				if (pendingDelta > 0 && rafId === null) {
 					rafId = requestAnimationFrame(() => {
 						rafId = null;
 						const shift = pendingDelta;
 						pendingDelta = 0;
+						if (shift <= 0) {
+							return;
+						}
 						const scroller = mainCol.querySelector<HTMLElement>('.messages-scroll');
 						if (scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 48 + shift) {
 							scroller.scrollTop += shift;
 						}
 					});
+				} else if (pendingDelta === 0 && rafId !== null) {
+					cancelPendingScroll();
 				}
 			}
 		};
 
-		applyHeight(composerDock.getBoundingClientRect().height);
+		const syncFromDock = () => {
+			applyHeight(composerDock.getBoundingClientRect().height);
+		};
+
+		const handleResize = () => {
+			const isDesktop = window.innerWidth >= 768;
+			if (isDesktop !== lastDesktop) {
+				lastDesktop = isDesktop;
+				syncFromDock();
+			}
+		};
+
+		syncFromDock();
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
 			const boxHeight = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect?.height ?? composerDock.offsetHeight;
 			applyHeight(boxHeight);
 		});
 		observer.observe(composerDock);
+		const unsubscribeSurface = subscribeSurfaceMaterial(syncFromDock);
+		window.addEventListener('resize', handleResize);
 		return () => {
 			observer.disconnect();
-			if (rafId !== null) {
-				cancelAnimationFrame(rafId);
-			}
+			unsubscribeSurface();
+			window.removeEventListener('resize', handleResize);
+			cancelPendingScroll();
 		};
 	}, [mainCol, composerDock]);
 

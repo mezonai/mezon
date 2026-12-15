@@ -643,7 +643,7 @@ export default function PreJoinCalling() {
 							</div>
 
 							{showBgSelector && (
-								<div className="mz-glass-elevated w-full mb-3 p-3 bg-theme-setting-nav border border-theme-primary rounded-xl shadow-xl transition-all relative">
+								<div className="w-full mb-3 p-3 bg-theme-setting-nav border border-theme-primary rounded-xl shadow-xl transition-all relative">
 									<div className="flex justify-end mb-1">
 										<button
 											type="button"

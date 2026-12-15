@@ -223,7 +223,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
 			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-				<div className="mz-glass-surface rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
+				<div className="mz-glass-surface relative rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
 					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
 				</div>
 				{quickReaction}

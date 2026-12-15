@@ -12,7 +12,7 @@ interface ModalProps {
 export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => {
 	const { t } = useTranslation('common');
 	const modal = (
-		<div className="fixed  inset-0 flex items-center justify-center z-[60]">
+		<div data-mz-portal-modal="true" className="fixed  inset-0 flex items-center justify-center z-[150]">
 			<div className="fixed inset-0 bg-modal-overlay"></div>
 			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary p-6 rounded-[5px] text-center">
 				<h2 className="text-[30px] font-semibold mb-4  text-theme-primary">{t('logOut')}</h2>
@@ -44,7 +44,7 @@ export const LogoutModal: React.FC<ModalProps> = ({ handleLogOut, onClose }) => 
 export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose, isDeleting }) => {
 	const { t } = useTranslation('common');
 	const modal = (
-		<div className="fixed  inset-0 flex items-center justify-center z-[60]">
+		<div data-mz-portal-modal="true" className="fixed  inset-0 flex items-center justify-center z-[150]">
 			<div className="fixed inset-0 bg-modal-overlay"></div>
 			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary p-6 rounded-lg text-center w-[90%] sm:w-auto">
 				<h2 className="text-[30px] font-semibold mb-4 text-theme-primary ">{t('deleteAccount')}</h2>

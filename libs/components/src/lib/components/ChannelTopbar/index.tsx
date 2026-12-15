@@ -876,8 +876,8 @@ function ThreadButton() {
 	};
 
 	const handleCloseThreads = useCallback(() => {
-		if (isShowThread) dispatch(threadsActions.toggleThreadModal());
-	}, [dispatch, isShowThread]);
+		dispatch(threadsActions.hideThreadModal());
+	}, [dispatch]);
 
 	useTopbarPopoverExclusive('thread', Boolean(isShowThread), handleCloseThreads);
 
@@ -979,12 +979,26 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 
 	const pinRef = useRef<HTMLDivElement | null>(null);
 	const openRequestIdRef = useRef(0);
+	const isPinOpenRef = useRef(shouldShowPinMessage);
+	isPinOpenRef.current = shouldShowPinMessage;
+
+	useEffect(() => {
+		openRequestIdRef.current += 1;
+	}, [activeChannelId, currentChannelId]);
+
+	useEffect(() => {
+		return () => {
+			openRequestIdRef.current += 1;
+		};
+	}, []);
 
 	useEffect(() => {
 		return subscribeTopbarPopoverOpen((activeId) => {
 			if (activeId !== 'pin') {
 				openRequestIdRef.current += 1;
-				dispatch(pinMessageActions.closePinModal());
+				if (isPinOpenRef.current) {
+					dispatch(pinMessageActions.closePinModal());
+				}
 			}
 		});
 	}, [dispatch]);
@@ -1139,8 +1153,14 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 	const { t } = useTranslation('channelTopbar');
 	const [openAddToGroup, setOpenAddToGroup] = useState<boolean>(false);
 	const handleOpenAddToGroupModal = () => {
-		setOpenAddToGroup(!openAddToGroup);
+		const next = !openAddToGroup;
+		if (next) announceTopbarPopoverOpen('add-member');
+		setOpenAddToGroup(next);
 	};
+	const handleCloseAddToGroupModal = useCallback(() => {
+		setOpenAddToGroup(false);
+	}, []);
+	useTopbarPopoverExclusive('add-member', openAddToGroup, handleCloseAddToGroupModal);
 	const rootRef = useRef<HTMLDivElement>(null);
 	return (
 		<div
@@ -1154,7 +1174,7 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 					<CreateMessageGroup
 						currentDM={currentDmGroup}
 						isOpen={openAddToGroup}
-						onClose={handleOpenAddToGroupModal}
+						onClose={handleCloseAddToGroupModal}
 						classNames="right-0 left-auto"
 						rootRef={rootRef}
 					/>

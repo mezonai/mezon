@@ -388,7 +388,7 @@ const ListOptionRole = ({
 						<input
 							checked={!!userRolesClan.usersRole[key]}
 							type="checkbox"
-							className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[var(--text-theme-primary)]/45 peer-checked:bg-[var(--button-theme-primary,#5265ec)] peer-checked:border-transparent rounded-md focus:outline-none`}
+							className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[color-mix(in_srgb,var(--text-theme-primary)_45%,transparent)] checked:bg-[var(--button-theme-primary,#5265ec)] checked:border-transparent rounded-md focus:outline-none`}
 							onChange={(e) => {
 								e.stopPropagation();
 								handleAddRoleMemberList(rolesClanEntity[key]);

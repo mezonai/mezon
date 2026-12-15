@@ -12,14 +12,12 @@ export type FileSelectionModalProps = {
 	buttonRef?: React.RefObject<HTMLDivElement>;
 };
 
-function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, buttonRef }: FileSelectionModalProps) {
+function FileSelectionModalContent({ onClose, onUploadFile, onCreatePoll, buttonRef }: Omit<FileSelectionModalProps, 'isOpen'>) {
 	const { t } = useTranslation('message');
 	const modalRef = useRef<HTMLDivElement>(null);
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-	useEscapeKeyClose(modalRef, onClose, isOpen);
+	useEscapeKeyClose(modalRef, onClose);
 	useOnClickOutside(modalRef, onClose, buttonRef);
-
-	if (!isOpen) return null;
 
 	const menuItems = [
 		{
@@ -48,10 +46,10 @@ function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, butto
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="mz-glass-elevated absolute bottom-full mb-2 left-0 z-50 bg-theme-setting-primary rounded-lg shadow-xl min-w-[200px] outline-none focus:outline-none"
+			className="mz-glass-elevated absolute bottom-full mb-2 left-0 z-50 bg-theme-setting-primary rounded-xl shadow-xl min-w-[200px] outline-none focus:outline-none"
 			onClick={(e) => e.stopPropagation()}
 		>
-			<div className="p-2 bg-theme-primary rounded-lg">
+			<div className="p-2 rounded-xl">
 				{menuItems.map((item, index) => (
 					<button
 						key={index}
@@ -70,6 +68,12 @@ function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, butto
 			</div>
 		</div>
 	);
+}
+
+function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, buttonRef }: FileSelectionModalProps) {
+	if (!isOpen) return null;
+
+	return <FileSelectionModalContent onClose={onClose} onUploadFile={onUploadFile} onCreatePoll={onCreatePoll} buttonRef={buttonRef} />;
 }
 
 export default FileSelectionModal;

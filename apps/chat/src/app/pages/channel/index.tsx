@@ -590,7 +590,7 @@ export const BanCountDown = ({ banTime, clanId, channelId, userId }: { banTime: 
 
 	return (
 		<div
-			className="mz-glass-surface mz-composer-notice flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
+			className="mz-glass-surface mz-composer-notice relative flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
 			data-e2e={generateE2eId('mention.banned')}
 		>
 			<MezonIcon icon={MzIcons32.mzClock} className="text-[#e03c47]" />

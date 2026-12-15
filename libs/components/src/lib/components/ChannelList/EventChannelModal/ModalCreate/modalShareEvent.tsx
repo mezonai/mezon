@@ -50,7 +50,7 @@ const ModalShareEvent = (props: ModalShareEventProps) => {
 		>
 			<div
 				ref={panelRef}
-				className="mz-glass-modal w-fit h-fit dark:bg-bgPrimary bg-bgLightModeThird rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="mz-glass-modal w-fit h-fit dark:bg-bgPrimary bg-bgLightModeThird rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
 			>
 				<div className="dark:text-white text-black w-[440px] p-4">
 					<div className="flex justify-between pb-4 font-bold text-base">

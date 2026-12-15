@@ -163,7 +163,7 @@ const SurfaceMaterialSection = () => {
 									'radial-gradient(circle at 18% 25%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 68%, transparent), transparent 52%), radial-gradient(circle at 82% 72%, color-mix(in srgb, #f355ff 48%, transparent), transparent 55%), linear-gradient(120deg, var(--theme-setting-primary, #2b2d31) 0%, var(--theme-setting-nav, #1e1f26) 100%)'
 							}}
 						>
-							<div className="mz-glass-surface rounded-lg px-3 py-1.5 text-xs font-medium text-theme-primary-active shrink-0">
+							<div className="mz-glass-surface relative rounded-lg px-3 py-1.5 text-xs font-medium text-theme-primary-active shrink-0">
 								Mezon
 							</div>
 							<div className="mz-glass-modal rounded-lg px-3 py-1.5 flex items-center gap-2 min-w-0">

@@ -282,7 +282,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 						{isOPenEditOption && (
 							<div
 								ref={panelRef}
-								className="mz-glass-elevated absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
 							>
 								{modeResponsive === ModeResponsive.MODE_CLAN && (
 									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />

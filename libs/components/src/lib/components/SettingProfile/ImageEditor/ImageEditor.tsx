@@ -193,7 +193,7 @@ const ImageEditor = React.memo(({ imageSource, onClose, setImageObject, setImage
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-70 bg-modal-overlay z-[99999]">
-			<div className="mz-glass-modal bg-[#313338] rounded-xl text-white text-center flex flex-col items-center w-[600px] h-fit overflow-hidden">
+			<div className="bg-[#313338] rounded-xl text-white text-center flex flex-col items-center w-[600px] h-fit overflow-hidden">
 				<ImageEditorHeader handleClose={handleClose} t={t} />
 				<ImageEditorCanvas
 					bgCanvasRef={bgCanvasRef}

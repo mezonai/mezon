@@ -12,7 +12,7 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
 import { NotificationCategory, generateE2eId, isRealClanId, sortNotificationsByDate } from '@mezon/utils';
 import type { ApiSdTopic } from 'mezon-js';
@@ -192,6 +192,16 @@ export function NotificationTooltipContent({ onCloseTooltip }: NotificationToolt
 						<InboxButton />
 						<div>{t('inbox')}</div>
 					</div>
+					{onCloseTooltip && (
+						<button
+							type="button"
+							onClick={onCloseTooltip}
+							aria-label={t('common:close')}
+							className="text-theme-primary text-theme-primary-hover group/mzi shrink-0"
+						>
+							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+						</button>
+					)}
 				</div>
 				<div className="flex flex-row border-b-theme-primary">
 					<div className="flex flex-row gap-4 py-3 w-full">

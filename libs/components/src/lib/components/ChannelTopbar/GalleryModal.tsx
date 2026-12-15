@@ -588,10 +588,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sm:fixed top-10 max-sm:top-14 max-sm:w-full right-0 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
+			className="absolute max-sm:fixed top-10 max-sm:top-14 max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
 				<div className="bg-theme-setting-nav flex flex-col p-[16px] shrink-0">
 					<div className="flex flex-row items-center justify-between mb-3">
 						<div className="flex flex-row items-center gap-4">

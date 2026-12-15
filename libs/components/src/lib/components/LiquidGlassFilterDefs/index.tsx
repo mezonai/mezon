@@ -68,16 +68,19 @@ function buildBezelMapDataUri(width: number, height: number, cornerRatio: number
 	return canvas.toDataURL('image/png');
 }
 
+const isRefractionFilterEnabled = () => {
+	const settings = getSurfaceMaterial();
+	return settings.mode === 'liquid-glass' && settings.lensRefraction && !IS_SAFARI;
+};
+
 export const LiquidGlassFilterDefs = () => {
-	const [settings, setSettings] = useState(() => getSurfaceMaterial());
+	const [enabled, setEnabled] = useState(isRefractionFilterEnabled);
 
 	useEffect(() => {
 		return subscribeSurfaceMaterial(() => {
-			setSettings(getSurfaceMaterial());
+			setEnabled(isRefractionFilterEnabled());
 		});
 	}, []);
-
-	const enabled = settings.mode === 'liquid-glass' && settings.lensRefraction && !IS_SAFARI;
 
 	const maps = useMemo(() => {
 		if (!enabled) {

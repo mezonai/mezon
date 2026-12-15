@@ -24,39 +24,35 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 	const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
+	const visibleRef = useRef(visible);
+	visibleRef.current = visible;
 
 	const updatePosition = useCallback(() => {
 		const button = buttonRef.current;
 		if (!button) return;
 		const rect = button.getBoundingClientRect();
 		const topbarBottom = button.closest('.mz-topbar-float')?.getBoundingClientRect().bottom ?? rect.bottom;
-		setPosition({
-			top: Math.round(Math.max(rect.bottom + 10, topbarBottom + 8)),
-			right: Math.max(12, Math.round(window.innerWidth - rect.right))
-		});
+		const nextTop = Math.round(Math.max(rect.bottom + 10, topbarBottom + 8));
+		const nextRight = Math.max(12, Math.round(window.innerWidth - rect.right));
+		setPosition((prev) => (prev && prev.top === nextTop && prev.right === nextRight ? prev : { top: nextTop, right: nextRight }));
 	}, []);
 
 	const handleToggle = useCallback(() => {
-		setVisible((prev) => {
-			const next = !prev;
-			if (next) {
-				setOpenCount((c) => c + 1);
-			}
-			return next;
-		});
+		const next = !visibleRef.current;
+		visibleRef.current = next;
+		if (next) {
+			announceTopbarPopoverOpen('inbox');
+			setOpenCount((c) => c + 1);
+		}
+		setVisible(next);
 	}, []);
 
 	const handleCloseTooltip = useCallback(() => {
+		visibleRef.current = false;
 		setVisible(false);
 	}, []);
 
 	useTopbarPopoverExclusive('inbox', visible, handleCloseTooltip);
-
-	useEffect(() => {
-		if (visible) {
-			announceTopbarPopoverOpen('inbox');
-		}
-	}, [visible]);
 
 	useLayoutEffect(() => {
 		if (!visible) return;
@@ -76,28 +72,47 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 	useEffect(() => {
 		if (!visible) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				setVisible(false);
-			}
-		};
-		const handleMouseDown = (event: MouseEvent) => {
-			const target = event.target as Node | null;
-			if (!target) return;
-			if (buttonRef.current?.contains(target) || panelRef.current?.contains(target)) {
+			if (event.key !== 'Escape' || event.defaultPrevented) return;
+			const openModal = document.querySelector('.mz-modal-root, [data-mz-portal-modal="true"]');
+			if (openModal && !panelRef.current?.contains(openModal)) {
 				return;
 			}
-			setVisible(false);
+			event.preventDefault();
+			event.stopPropagation();
+			handleCloseTooltip();
+		};
+		const handlePointerOutside = (event: MouseEvent) => {
+			const target = event.target as Node | null;
+			if (!target) return;
+			const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+			const button = buttonRef.current;
+			const panel = panelRef.current;
+			if ((button && (path.includes(button) || button.contains(target))) || (panel && (path.includes(panel) || panel.contains(target)))) {
+				return;
+			}
+			const isInsidePortalModal =
+				path.some(
+					(node) =>
+						node instanceof Element &&
+						(node.matches('[data-mz-portal-modal="true"], .mz-modal-root') ||
+							Boolean(node.closest('[data-mz-portal-modal="true"], .mz-modal-root')))
+				) ||
+				Boolean((target instanceof Element ? target : target.parentElement)?.closest('[data-mz-portal-modal="true"], .mz-modal-root'));
+			if (isInsidePortalModal) {
+				return;
+			}
+			handleCloseTooltip();
 		};
 
 		window.addEventListener('keydown', handleKeyDown, true);
-		document.addEventListener('mousedown', handleMouseDown);
-		document.addEventListener('click', handleMouseDown);
+		document.addEventListener('mousedown', handlePointerOutside);
+		document.addEventListener('click', handlePointerOutside);
 		return () => {
 			window.removeEventListener('keydown', handleKeyDown, true);
-			document.removeEventListener('mousedown', handleMouseDown);
-			document.removeEventListener('click', handleMouseDown);
+			document.removeEventListener('mousedown', handlePointerOutside);
+			document.removeEventListener('click', handlePointerOutside);
 		};
-	}, [visible]);
+	}, [visible, handleCloseTooltip]);
 
 	const overlay =
 		visible && position ? (

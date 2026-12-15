@@ -114,4 +114,50 @@ describe('surfaceMaterial', () => {
 			});
 		}
 	});
+
+	it('keeps in-memory state and notifies listeners when localStorage.setItem throws', () => {
+		const listener = jest.fn();
+		const unsub = subscribeSurfaceMaterial(listener);
+		const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new Error('QuotaExceededError');
+		});
+		try {
+			setSurfaceMaterial({ mode: 'liquid-glass' });
+			expect(getSurfaceMaterial()).toEqual({ ...DEFAULT_SURFACE_MATERIAL, mode: 'liquid-glass' });
+			expect(listener).toHaveBeenCalledTimes(1);
+
+			setSurfaceMaterial({ intensity: 'vivid' });
+			expect(getSurfaceMaterial()).toEqual({ ...DEFAULT_SURFACE_MATERIAL, mode: 'liquid-glass', intensity: 'vivid' });
+			expect(listener).toHaveBeenCalledTimes(2);
+		} finally {
+			setItemSpy.mockRestore();
+			setSurfaceMaterial(DEFAULT_SURFACE_MATERIAL);
+			localStorage.clear();
+			unsub();
+		}
+	});
+
+	it('skips listener notifications when unchanged and avoids redundant removeProperty calls', () => {
+		const root = document.documentElement;
+		const listener = jest.fn();
+		const unsub = subscribeSurfaceMaterial(listener);
+		const removePropSpy = jest.spyOn(root.style, 'removeProperty');
+		try {
+			setSurfaceMaterial({ mode: 'liquid-glass', transparency: 75 });
+			expect(listener).toHaveBeenCalledTimes(1);
+
+			setSurfaceMaterial({ transparency: 75 });
+			expect(listener).toHaveBeenCalledTimes(1);
+
+			setSurfaceMaterial({ mode: 'standard' });
+			expect(removePropSpy).toHaveBeenCalledTimes(12);
+			removePropSpy.mockClear();
+
+			applySurfaceMaterial({ ...DEFAULT_SURFACE_MATERIAL, mode: 'standard' });
+			expect(removePropSpy).not.toHaveBeenCalled();
+		} finally {
+			removePropSpy.mockRestore();
+			unsub();
+		}
+	});
 });

@@ -721,7 +721,7 @@ const SettingComunity = ({
 	return (
 		<>
 			<div className="max-w-2xl mx-auto p-6">
-				<div className="mz-glass-modal bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
+				<div className="bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
 					<div className="bg-gradient-to-r from-green-500 to-blue-600 p-6 text-white">
 						<div className="flex items-center gap-3">
 							<div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">

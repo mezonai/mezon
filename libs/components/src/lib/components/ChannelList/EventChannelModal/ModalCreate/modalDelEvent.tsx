@@ -53,7 +53,7 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 		>
 			<div
 				ref={panelRef}
-				className="mz-glass-modal w-fit h-fit bg-theme-setting-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="mz-glass-modal w-fit h-fit bg-theme-setting-primary text-theme-primary rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
 			>
 				<div className=" w-[440px]">
 					<div className="p-4 pb-0">

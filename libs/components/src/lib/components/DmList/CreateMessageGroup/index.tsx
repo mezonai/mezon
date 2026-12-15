@@ -293,7 +293,12 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 				<div className="p-4">
 					<div className="flex items-center justify-between gap-2">
 						<h3 className="text-lg md:text-xl text-theme-primary-active">{t('createMessageGroup.selectFriends')}</h3>
-						<button type="button" onClick={onClose} className="text-theme-primary text-theme-primary-hover group/mzi shrink-0">
+						<button
+							type="button"
+							onClick={onClose}
+							aria-label={t('common:close')}
+							className="text-theme-primary text-theme-primary-hover group/mzi shrink-0"
+						>
 							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 						</button>
 					</div>
@@ -348,7 +353,7 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 											value={friend.id}
 											checked={selectedFriends.includes(friend?.id || '')}
 											onChange={handleCheckboxChange}
-											className="peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[var(--text-theme-primary)]/45 peer-checked:bg-[var(--button-theme-primary,#5265ec)] peer-checked:border-transparent rounded-md focus:outline-none"
+											className="peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[color-mix(in_srgb,var(--text-theme-primary)_45%,transparent)] checked:bg-[var(--button-theme-primary,#5265ec)] checked:border-transparent rounded-md focus:outline-none"
 										/>
 										<MezonIcon
 											icon={MzIcons16.mzCheck}

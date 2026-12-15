@@ -40,6 +40,7 @@ const GLASS_OPACITY_VAR_NAMES = [
 let currentHighContrast = false;
 let cachedRawStorage: string | null = null;
 let cachedSettings: SurfaceMaterialSettings | null = null;
+let hasUnpersistedSettings = false;
 const listeners = new Set<() => void>();
 
 function setAttrIfChanged(el: HTMLElement, name: string, value: string): void {
@@ -61,6 +62,17 @@ function setStylePropIfChanged(style: CSSStyleDeclaration, name: string, value: 
 		return;
 	}
 	style.setProperty(name, value);
+}
+
+function removeStylePropIfPresent(style: CSSStyleDeclaration, name: string): void {
+	if (typeof style.getPropertyValue === 'function' && !style.getPropertyValue(name)) {
+		return;
+	}
+	style.removeProperty(name);
+}
+
+function isSameSurfaceMaterial(a: SurfaceMaterialSettings, b: SurfaceMaterialSettings): boolean {
+	return a.mode === b.mode && a.intensity === b.intensity && a.lensRefraction === b.lensRefraction && a.transparency === b.transparency;
 }
 
 function clampTransparency(value: unknown): number {
@@ -115,26 +127,39 @@ function notifySurfaceMaterialListeners(): void {
 }
 
 export function getSurfaceMaterial(): SurfaceMaterialSettings {
+	let raw: string | null = null;
 	try {
 		if (typeof localStorage === 'undefined') {
-			return { ...DEFAULT_SURFACE_MATERIAL };
+			return hasUnpersistedSettings && cachedSettings ? { ...cachedSettings } : { ...DEFAULT_SURFACE_MATERIAL };
 		}
-		const raw = localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY);
-		if (!raw) {
-			cachedRawStorage = null;
-			cachedSettings = null;
-			return { ...DEFAULT_SURFACE_MATERIAL };
-		}
-		if (raw === cachedRawStorage && cachedSettings) {
+		raw = localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY);
+	} catch {
+		if (hasUnpersistedSettings && cachedSettings) {
 			return { ...cachedSettings };
 		}
+		cachedRawStorage = null;
+		cachedSettings = null;
+		return { ...DEFAULT_SURFACE_MATERIAL };
+	}
+	if (raw === cachedRawStorage && cachedSettings) {
+		return { ...cachedSettings };
+	}
+	if (!raw) {
+		cachedRawStorage = null;
+		cachedSettings = null;
+		hasUnpersistedSettings = false;
+		return { ...DEFAULT_SURFACE_MATERIAL };
+	}
+	try {
 		const parsed = sanitizeSettings(JSON.parse(raw));
 		cachedRawStorage = raw;
 		cachedSettings = parsed;
+		hasUnpersistedSettings = false;
 		return { ...parsed };
 	} catch {
 		cachedRawStorage = null;
 		cachedSettings = null;
+		hasUnpersistedSettings = false;
 		return { ...DEFAULT_SURFACE_MATERIAL };
 	}
 }
@@ -172,7 +197,7 @@ export function applySurfaceMaterial(settings?: SurfaceMaterialSettings, isHighC
 				removeAttrIfPresent(root, 'data-mz-glass-transparency');
 				removeAttrIfPresent(root, 'data-mz-glass-suppressed');
 				if (root.style && typeof root.style.removeProperty === 'function') {
-					GLASS_OPACITY_VAR_NAMES.forEach((k) => root.style.removeProperty(k));
+					GLASS_OPACITY_VAR_NAMES.forEach((k) => removeStylePropIfPresent(root.style, k));
 				}
 			}
 		}
@@ -183,20 +208,38 @@ export function applySurfaceMaterial(settings?: SurfaceMaterialSettings, isHighC
 export function setSurfaceMaterial(partial: Partial<SurfaceMaterialSettings>): SurfaceMaterialSettings {
 	const prev = getSurfaceMaterial();
 	const next = sanitizeSettings({ ...prev, ...partial });
+	const changed = !isSameSurfaceMaterial(prev, next);
+	const serialized = JSON.stringify(next);
 	try {
 		if (typeof localStorage !== 'undefined') {
-			const serialized = JSON.stringify(next);
-			if (serialized !== cachedRawStorage) {
-				localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, serialized);
+			if (changed || hasUnpersistedSettings) {
+				if (serialized !== cachedRawStorage) {
+					localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, serialized);
+				}
+				cachedRawStorage = serialized;
+				cachedSettings = next;
+				hasUnpersistedSettings = false;
 			}
-			cachedRawStorage = serialized;
+		} else if (changed) {
+			cachedRawStorage = null;
 			cachedSettings = next;
+			hasUnpersistedSettings = true;
 		}
 	} catch {
-		return applySurfaceMaterial(next);
+		let currentRaw: string | null = null;
+		try {
+			currentRaw = localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY);
+		} catch {
+			currentRaw = null;
+		}
+		cachedRawStorage = currentRaw;
+		cachedSettings = next;
+		hasUnpersistedSettings = true;
 	}
 	const applied = applySurfaceMaterial(next);
-	notifySurfaceMaterialListeners();
+	if (changed) {
+		notifySurfaceMaterialListeners();
+	}
 	return applied;
 }
 

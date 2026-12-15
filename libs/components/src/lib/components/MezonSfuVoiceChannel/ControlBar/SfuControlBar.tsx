@@ -151,7 +151,8 @@ export const SfuControlBar = ({
 	const showPushToTalkHint = joinRole === 'audience' && !pushToTalkHintDismissed && !deviceMenuOpen;
 	const showAgentHint = !agentHintDismissed && !showNetworkWarning && !deviceMenuOpen && !(joinRole === 'audience' && !pushToTalkHintDismissed);
 	return (
-		<footer className="mz-sfu-control-bar mz-glass-surface mz-glass-bar relative z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-theme-setting-nav px-3 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
+		<footer className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-theme-setting-nav px-3 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
+			<div aria-hidden="true" className="mz-sfu-control-bar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
 			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-2.5 2xl:gap-4 max-md:flex-none max-md:basis-auto max-md:justify-center max-md:gap-3">
 				{!isExternalCalling && (
 					<>

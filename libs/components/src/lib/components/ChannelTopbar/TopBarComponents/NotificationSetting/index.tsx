@@ -142,9 +142,9 @@ const NotificationSetting = ({ onClose, rootRef }: { onClose: () => void; rootRe
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="mz-glass-elevated absolute top-10 right-0 shadow-2xl shadow-black/20 rounded-lg z-[99999999] bg-theme-setting-primary  border-theme-primary "
+			className="mz-glass-elevated absolute top-10 right-0 shadow-2xl shadow-black/20 rounded-xl z-[99999999] bg-theme-setting-primary  border-theme-primary "
 		>
-			<div className="flex flex-col rounded-[4px] w-[202px] shadow-sm overflow-hidden py-[6px] px-[8px]">
+			<div className="flex flex-col rounded-xl w-[202px] shadow-sm overflow-hidden py-[6px] px-[8px]">
 				<div className="flex flex-col pb-1 mb-1 border-b-theme-primary last:border-b-0 last:mb-0 last:pb-0 ">
 					{!getNotificationChannelSelected?.time_mute_seconds ? (
 						<Menu

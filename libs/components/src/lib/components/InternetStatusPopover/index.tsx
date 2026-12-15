@@ -72,7 +72,7 @@ const InternetStatusPopover: React.FC = () => {
 						</button>
 					)}
 
-					<button onClick={handleClose} className="flex-shrink-0 p-1 rounded-full hover:bg-item-hover transition-colors cursor-pointer">
+					<button onClick={handleClose} className="flex-shrink-0 p-1 rounded-full bg-item-hover transition-colors cursor-pointer">
 						<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
 					</button>
 				</div>
