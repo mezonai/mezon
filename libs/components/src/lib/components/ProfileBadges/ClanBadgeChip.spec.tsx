@@ -39,31 +39,31 @@ describe('ClanBadgeChip', () => {
 		empty.unmount();
 	});
 
-	it('renders flat chip with 11px masked icon, 10px bold name, 160px max width, ellipsis, and catalog colors', () => {
-		const renderer = create(<ClanBadgeChip badge={{ name: 'NCC-rẻ', icon: 8, color: 1 }} className="ml-1" />);
+	it('renders a grey chip where only the 11px icon has the catalog color, with a 10px bold name, 160px max width and ellipsis', () => {
+		const renderer = create(<ClanBadgeChip badge={{ name: 'NCC-rẻ', icon: 8, color: 2 }} className="ml-1" />);
 		const spans = renderer.root.findAllByType('span');
 		const root = spans[0];
 		expect(root.props.title).toBe('NCC-rẻ');
 		expect(root.props['aria-label']).toBe('NCC-rẻ');
 		expect(String(root.props.className)).toContain('h-[16px]');
-		expect(String(root.props.className)).toContain('px-[4px]');
+		expect(String(root.props.className)).toContain('px-[5px]');
 		expect(String(root.props.className)).toContain('gap-[3px]');
 		expect(String(root.props.className)).toContain('rounded-[4px]');
 		expect(String(root.props.className)).toContain('max-w-[160px]');
 		expect(String(root.props.className)).toContain('text-[10px]');
 		expect(String(root.props.className)).toContain('font-bold');
 		expect(String(root.props.className)).toContain('ml-1');
-		expect(root.props.style).toEqual({
-			backgroundColor: '#1B1B20',
-			color: '#FF6B6B',
-			borderColor: '#4A262B'
-		});
+		expect(root.props.style).toBeUndefined();
+		expect(String(root.props.className)).toContain('text-theme-primary-active bg-[color-mix(');
 
 		expect(renderer.root.findAllByType('img')).toHaveLength(0);
 		const iconSpan = spans[1];
 		expect(String(iconSpan.props.className)).toContain('w-[11px]');
 		expect(String(iconSpan.props.className)).toContain('h-[11px]');
+		expect(String(iconSpan.props.className)).toContain('dark:text-[color:var(--clan-badge-icon-dark)]');
 		expect(iconSpan.props.style).toMatchObject({
+			'--clan-badge-icon': '#D92D43',
+			'--clan-badge-icon-dark': '#FF6B7A',
 			backgroundColor: 'currentColor',
 			mask: 'url("/assets/images/clan-badges/lightning.svg") center / contain no-repeat',
 			WebkitMask: 'url("/assets/images/clan-badges/lightning.svg") center / contain no-repeat'
@@ -76,15 +76,28 @@ describe('ClanBadgeChip', () => {
 	});
 
 	it('uses neutral theme classes when color is 0, undefined, or unknown and omits icon span when icon is absent', () => {
-		for (const color of [0, undefined, 99, -1]) {
+		for (const color of [0, undefined, 4, 99, -1]) {
 			const renderer = create(<ClanBadgeChip badge={{ name: 'KOMU', icon: 0, color }} />);
 			const spans = renderer.root.findAllByType('span');
 			expect(spans).toHaveLength(2);
-			expect(String(spans[0].props.className)).toContain('bg-item-theme');
+			expect(String(spans[0].props.className)).toContain('bg-[color-mix(');
 			expect(String(spans[0].props.className)).toContain('text-theme-primary-active');
 			expect(spans[0].props.style).toBeUndefined();
 			expect(spans[1].children).toEqual(['KOMU']);
 			expect(renderer.root.findAllByType('img')).toHaveLength(0);
+			renderer.unmount();
+		}
+	});
+
+	it('draws the black chips with white text and only their icon in color', () => {
+		for (const [color, icon] of [
+			[1, '#FF5C6C'],
+			[3, '#FFFFFF']
+		] as const) {
+			const renderer = create(<ClanBadgeChip badge={{ name: 'KOMU', icon: 18, color }} />);
+			const spans = renderer.root.findAllByType('span');
+			expect(String(spans[0].props.className)).toContain('text-white bg-[#1B1B20]');
+			expect(spans[1].props.style).toMatchObject({ '--clan-badge-icon': icon, '--clan-badge-icon-dark': icon });
 			renderer.unmount();
 		}
 	});

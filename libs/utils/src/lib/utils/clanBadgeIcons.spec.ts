@@ -76,20 +76,21 @@ describe('clanBadgeIcons', () => {
 		}
 	});
 
-	it('defines 8 colors with ids 1..8 in fixed order and returns undefined for neutral or unknown ids', () => {
+	it('keeps the stored color ids, with 4 retired, and returns undefined for neutral or unknown ids', () => {
 		expect(CLAN_BADGE_COLOR_NEUTRAL).toBe(0);
-		expect(CLAN_BADGE_COLORS).toHaveLength(8);
-		expect(CLAN_BADGE_COLORS.map((entry) => entry.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-		expect(clanBadgeColor(1)).toEqual({ id: 1, key: 'blackRed', background: '#1B1B20', text: '#FF6B6B', border: '#4A262B' });
-		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', background: '#D92D43', text: '#FFFFFF', border: '#D92D43' });
-		expect(clanBadgeColor(3)).toEqual({ id: 3, key: 'black', background: '#1B1B20', text: '#F4F4F5', border: '#45454D' });
-		expect(clanBadgeColor(4)).toEqual({ id: 4, key: 'white', background: '#F1F1F4', text: '#27272A', border: '#D9D9E0' });
-		expect(clanBadgeColor(5)).toEqual({ id: 5, key: 'blue', background: '#3566E0', text: '#FFFFFF', border: '#3566E0' });
-		expect(clanBadgeColor(6)).toEqual({ id: 6, key: 'green', background: '#17824F', text: '#FFFFFF', border: '#17824F' });
-		expect(clanBadgeColor(7)).toEqual({ id: 7, key: 'purple', background: '#7C4DE3', text: '#FFFFFF', border: '#7C4DE3' });
-		expect(clanBadgeColor(8)).toEqual({ id: 8, key: 'yellow', background: '#F5C542', text: '#3B2A00', border: '#F5C542' });
+		expect(CLAN_BADGE_COLORS.map((entry) => [entry.id, entry.key])).toEqual([
+			[1, 'blackRed'],
+			[2, 'red'],
+			[3, 'black'],
+			[5, 'blue'],
+			[6, 'green'],
+			[7, 'purple'],
+			[8, 'yellow']
+		]);
+		expect(clanBadgeColor(1)).toEqual({ id: 1, key: 'blackRed', iconOnLight: '#FF5C6C', iconOnDark: '#FF5C6C', blackChip: true });
+		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', iconOnLight: '#D92D43', iconOnDark: '#FF6B7A', blackChip: false });
 
-		for (const invalid of [undefined, 0, -1, 9, 999, 1.5, Number.NaN]) {
+		for (const invalid of [undefined, 0, -1, 4, 9, 999, 1.5, Number.NaN]) {
 			expect(clanBadgeColor(invalid)).toBeUndefined();
 		}
 	});

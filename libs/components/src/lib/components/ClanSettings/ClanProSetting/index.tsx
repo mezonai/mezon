@@ -164,9 +164,7 @@ const BadgeDraftTile = memo(({ index, draft, selected, hasError, fallbackLabel, 
 			{normalizedName ? (
 				<ClanBadgeChip badge={{ name: normalizedName, icon: draft.icon, color: draft.color }} />
 			) : (
-				<span className="inline-flex items-center h-[16px] px-[4px] rounded-[4px] border border-theme-primary bg-item-theme text-theme-primary text-[10px] font-bold tracking-[0.2px] leading-none">
-					{fallbackLabel}
-				</span>
+				<ClanBadgeChip badge={{ name: fallbackLabel }} className="opacity-60" />
 			)}
 		</button>
 	);

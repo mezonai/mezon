@@ -14,9 +14,11 @@ export type ClanBadgeChipProps = {
 };
 
 const BASE_CHIP_CLASSNAME =
-	'inline-flex items-center gap-[3px] h-[16px] px-[4px] rounded-[4px] border text-[10px] font-bold tracking-[0.2px] leading-none select-none shrink-0 align-middle max-w-[160px]';
+	'inline-flex items-center gap-[3px] h-[16px] px-[5px] rounded-[4px] text-[10px] font-bold tracking-[0.2px] leading-none select-none shrink-0 align-middle max-w-[160px]';
 
-const NEUTRAL_COLOR_CLASSNAME = 'border-theme-primary bg-item-theme text-theme-primary-active';
+const GREY_CHIP_CLASSNAME = 'text-theme-primary-active bg-[color-mix(in_srgb,currentColor_14%,transparent)]';
+const BLACK_CHIP_CLASSNAME = 'text-white bg-[#1B1B20] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]';
+const ICON_COLOR_CLASSNAME = 'text-[color:var(--clan-badge-icon)] dark:text-[color:var(--clan-badge-icon-dark)]';
 
 const ClanBadgeChipBase = ({ badge, className }: ClanBadgeChipProps) => {
 	if (!badge?.name) {
@@ -25,18 +27,22 @@ const ClanBadgeChipBase = ({ badge, className }: ClanBadgeChipProps) => {
 
 	const colorEntry = clanBadgeColor(badge.color);
 	const iconStyle = clanBadgeIconStyle(badge.icon);
-	const chipClassName = [BASE_CHIP_CLASSNAME, colorEntry ? '' : NEUTRAL_COLOR_CLASSNAME, className ?? ''].filter(Boolean).join(' ');
-	const chipStyle: CSSProperties | undefined = colorEntry
-		? {
-				backgroundColor: colorEntry.background,
-				color: colorEntry.text,
-				borderColor: colorEntry.border
-			}
+	const chipClassName = [BASE_CHIP_CLASSNAME, colorEntry?.blackChip ? BLACK_CHIP_CLASSNAME : GREY_CHIP_CLASSNAME, className ?? '']
+		.filter(Boolean)
+		.join(' ');
+	const iconColorStyle = colorEntry
+		? ({ '--clan-badge-icon': colorEntry.iconOnLight, '--clan-badge-icon-dark': colorEntry.iconOnDark } as CSSProperties)
 		: undefined;
 
 	return (
-		<span className={chipClassName} style={chipStyle} title={badge.name} aria-label={badge.name}>
-			{iconStyle ? <span aria-hidden="true" className="w-[11px] h-[11px] shrink-0 inline-block" style={iconStyle} /> : null}
+		<span className={chipClassName} title={badge.name} aria-label={badge.name}>
+			{iconStyle ? (
+				<span
+					aria-hidden="true"
+					className={`w-[11px] h-[11px] shrink-0 inline-block ${colorEntry ? ICON_COLOR_CLASSNAME : ''}`}
+					style={{ ...iconStyle, ...iconColorStyle }}
+				/>
+			) : null}
 			<span className="truncate min-w-0 leading-[14px]">{badge.name}</span>
 		</span>
 	);
