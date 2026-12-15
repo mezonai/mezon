@@ -38,7 +38,30 @@ const GLASS_OPACITY_VAR_NAMES = [
 ] as const;
 
 let currentHighContrast = false;
+let cachedRawStorage: string | null = null;
+let cachedSettings: SurfaceMaterialSettings | null = null;
 const listeners = new Set<() => void>();
+
+function setAttrIfChanged(el: HTMLElement, name: string, value: string): void {
+	if (typeof el.getAttribute === 'function' && el.getAttribute(name) === value) {
+		return;
+	}
+	el.setAttribute(name, value);
+}
+
+function removeAttrIfPresent(el: HTMLElement, name: string): void {
+	if (typeof el.hasAttribute === 'function' && !el.hasAttribute(name)) {
+		return;
+	}
+	el.removeAttribute(name);
+}
+
+function setStylePropIfChanged(style: CSSStyleDeclaration, name: string, value: string): void {
+	if (typeof style.getPropertyValue === 'function' && style.getPropertyValue(name) === value) {
+		return;
+	}
+	style.setProperty(name, value);
+}
 
 function clampTransparency(value: unknown): number {
 	if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -98,10 +121,20 @@ export function getSurfaceMaterial(): SurfaceMaterialSettings {
 		}
 		const raw = localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY);
 		if (!raw) {
+			cachedRawStorage = null;
+			cachedSettings = null;
 			return { ...DEFAULT_SURFACE_MATERIAL };
 		}
-		return sanitizeSettings(JSON.parse(raw));
+		if (raw === cachedRawStorage && cachedSettings) {
+			return { ...cachedSettings };
+		}
+		const parsed = sanitizeSettings(JSON.parse(raw));
+		cachedRawStorage = raw;
+		cachedSettings = parsed;
+		return { ...parsed };
 	} catch {
+		cachedRawStorage = null;
+		cachedSettings = null;
 		return { ...DEFAULT_SURFACE_MATERIAL };
 	}
 }
@@ -119,25 +152,25 @@ export function applySurfaceMaterial(settings?: SurfaceMaterialSettings, isHighC
 		const root = document.documentElement;
 		if (typeof root.setAttribute === 'function' && typeof root.removeAttribute === 'function') {
 			if (resolved.mode === 'liquid-glass') {
-				root.setAttribute('data-mz-material', 'liquid-glass');
-				root.setAttribute('data-mz-glass-intensity', resolved.intensity);
-				root.setAttribute('data-mz-glass-refraction', resolved.lensRefraction ? 'on' : 'off');
-				root.setAttribute('data-mz-glass-transparency', String(resolved.transparency));
+				setAttrIfChanged(root, 'data-mz-material', 'liquid-glass');
+				setAttrIfChanged(root, 'data-mz-glass-intensity', resolved.intensity);
+				setAttrIfChanged(root, 'data-mz-glass-refraction', resolved.lensRefraction ? 'on' : 'off');
+				setAttrIfChanged(root, 'data-mz-glass-transparency', String(resolved.transparency));
 				if (root.style && typeof root.style.setProperty === 'function') {
 					const opacityVars = computeGlassOpacityVars(resolved.transparency);
-					Object.entries(opacityVars).forEach(([k, v]) => root.style.setProperty(k, v));
+					Object.entries(opacityVars).forEach(([k, v]) => setStylePropIfChanged(root.style, k, v));
 				}
 				if (currentHighContrast) {
-					root.setAttribute('data-mz-glass-suppressed', 'hc');
+					setAttrIfChanged(root, 'data-mz-glass-suppressed', 'hc');
 				} else {
-					root.removeAttribute('data-mz-glass-suppressed');
+					removeAttrIfPresent(root, 'data-mz-glass-suppressed');
 				}
 			} else {
-				root.removeAttribute('data-mz-material');
-				root.removeAttribute('data-mz-glass-intensity');
-				root.removeAttribute('data-mz-glass-refraction');
-				root.removeAttribute('data-mz-glass-transparency');
-				root.removeAttribute('data-mz-glass-suppressed');
+				removeAttrIfPresent(root, 'data-mz-material');
+				removeAttrIfPresent(root, 'data-mz-glass-intensity');
+				removeAttrIfPresent(root, 'data-mz-glass-refraction');
+				removeAttrIfPresent(root, 'data-mz-glass-transparency');
+				removeAttrIfPresent(root, 'data-mz-glass-suppressed');
 				if (root.style && typeof root.style.removeProperty === 'function') {
 					GLASS_OPACITY_VAR_NAMES.forEach((k) => root.style.removeProperty(k));
 				}
@@ -152,7 +185,12 @@ export function setSurfaceMaterial(partial: Partial<SurfaceMaterialSettings>): S
 	const next = sanitizeSettings({ ...prev, ...partial });
 	try {
 		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify(next));
+			const serialized = JSON.stringify(next);
+			if (serialized !== cachedRawStorage) {
+				localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, serialized);
+			}
+			cachedRawStorage = serialized;
+			cachedSettings = next;
 		}
 	} catch {
 		return applySurfaceMaterial(next);

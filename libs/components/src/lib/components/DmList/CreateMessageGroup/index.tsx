@@ -284,14 +284,19 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 			ref={modalRef}
 			tabIndex={-1}
 			onMouseDown={(e) => e.stopPropagation()}
-			className={`absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 max-sbm:w-auto top-8 right-0 z-50 outline-none bg-theme-setting-primary border-theme-primary w-[calc(100vw-2rem)] md:w-[440px] text-theme-primary rounded shadow shadow-neutral-800 ${classNames}`}
+			className={`mz-glass-elevated absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 max-sbm:w-auto top-8 right-0 z-50 outline-none bg-theme-setting-primary border-theme-primary w-[calc(100vw-2rem)] md:w-[440px] text-theme-primary rounded-xl shadow shadow-neutral-800 ${classNames}`}
 			onClick={(e) => {
 				e.stopPropagation();
 			}}
 		>
 			<div className="cursor-default text-start">
 				<div className="p-4">
-					<h3 className="text-lg md:text-xl text-theme-primary-active">{t('createMessageGroup.selectFriends')}</h3>
+					<div className="flex items-center justify-between gap-2">
+						<h3 className="text-lg md:text-xl text-theme-primary-active">{t('createMessageGroup.selectFriends')}</h3>
+						<button type="button" onClick={onClose} className="text-theme-primary text-theme-primary-hover group/mzi shrink-0">
+							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+						</button>
+					</div>
 					<p className="text-sm md:text-base pt-1">{t('createMessageGroup.canAddMoreFriends', { count: remainingCanAdd })}</p>
 					<InputField
 						type="text"
@@ -303,7 +308,7 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 					/>
 				</div>
 				{listFriends.length > 0 ? (
-					<div ref={boxRef} className="w-full h-[190px] overflow-y-auto overflow-x-hidden thread-scroll">
+					<div ref={boxRef} className="w-full h-[190px] pb-2 overflow-y-auto overflow-x-hidden thread-scroll">
 						{listFriends.map((friend: FriendsEntity, index) => (
 							<div
 								key={friend.id}
@@ -330,9 +335,11 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 											className={`text-sm md:text-base font-medium text-theme-primary-active one-line`}
 											data-e2e={generateE2eId(`chat.direct_message.friend_list.username_friend_item`)}
 										>
-											{friend.user?.display_name}
+											{friend.user?.display_name || friend.user?.username}
 										</span>
-										<span className="  font-medium">{friend.user?.username}</span>
+										{friend.user?.display_name && friend.user.display_name !== friend.user.username && (
+											<span className="font-medium">{friend.user?.username}</span>
+										)}
 									</div>
 									<div className="relative flex flex-row justify-center">
 										<input
@@ -341,11 +348,11 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 											value={friend.id}
 											checked={selectedFriends.includes(friend?.id || '')}
 											onChange={handleCheckboxChange}
-											className="peer appearance-none forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded-md focus:outline-none"
+											className="peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[var(--text-theme-primary)]/45 peer-checked:bg-[var(--button-theme-primary,#5265ec)] peer-checked:border-transparent rounded-md focus:outline-none"
 										/>
 										<MezonIcon
 											icon={MzIcons16.mzCheck}
-											className="absolute invisible peer-checked:visible forced-colors:hidden"
+											className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none text-white"
 										/>
 									</div>
 								</label>
@@ -360,10 +367,10 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 					<button
 						disabled={selectedFriends.length === 0 || isCreating}
 						onClick={handleCreateDM}
-						className={`h-[38px] w-full text-xs md:text-sm text-white rounded ${
+						className={`h-[38px] w-full text-xs md:text-sm rounded-lg font-medium transition-opacity ${
 							selectedFriends.length === 0 || isCreating
-								? 'bg-gray-400 cursor-not-allowed'
-								: 'bg-buttonPrimary hover:bg-bgSelectItemHover'
+								? 'btn-primary opacity-50 cursor-not-allowed'
+								: 'btn-primary btn-primary-hover'
 						}`}
 						data-e2e={generateE2eId(`chat.direct_message.button.create_group`)}
 					>

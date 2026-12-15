@@ -10,31 +10,57 @@ export const useComposerDockHeight = () => {
 		}
 
 		let prevPad = 0;
+		let rafId: number | null = null;
+		let pendingDelta = 0;
 
-		const syncDockHeight = () => {
-			const dockHeight = Math.ceil(composerDock.getBoundingClientRect().height);
+		const applyHeight = (rawHeight: number) => {
+			if (document.documentElement.getAttribute('data-mz-material') !== 'liquid-glass' || window.innerWidth < 768) {
+				if (prevPad !== 0) {
+					prevPad = 0;
+					mainCol.style.removeProperty('--mz-composer-dock-h');
+				}
+				return;
+			}
+			const dockHeight = Math.ceil(rawHeight);
 			if (dockHeight <= 0) {
 				return;
 			}
 			const nextPad = Math.max(84, dockHeight + 8);
-			const isGlassDesktop =
-				document.documentElement.getAttribute('data-mz-material') === 'liquid-glass' && window.innerWidth >= 768;
-			const scroller = mainCol.querySelector<HTMLElement>('.messages-scroll');
-			const wasNearBottom = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 48 : false;
-
+			if (nextPad === prevPad) {
+				return;
+			}
+			const delta = prevPad > 0 && nextPad > prevPad ? nextPad - prevPad : 0;
+			prevPad = nextPad;
 			mainCol.style.setProperty('--mz-composer-dock-h', `${nextPad}px`);
 
-			if (isGlassDesktop && scroller && wasNearBottom && prevPad > 0 && nextPad > prevPad) {
-				scroller.scrollTop += nextPad - prevPad;
+			if (delta > 0) {
+				pendingDelta += delta;
+				if (rafId === null) {
+					rafId = requestAnimationFrame(() => {
+						rafId = null;
+						const shift = pendingDelta;
+						pendingDelta = 0;
+						const scroller = mainCol.querySelector<HTMLElement>('.messages-scroll');
+						if (scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 48 + shift) {
+							scroller.scrollTop += shift;
+						}
+					});
+				}
 			}
-			prevPad = nextPad;
 		};
 
-		syncDockHeight();
-		const observer = new ResizeObserver(syncDockHeight);
+		applyHeight(composerDock.getBoundingClientRect().height);
+		const observer = new ResizeObserver((entries) => {
+			const entry = entries[entries.length - 1];
+			const boxHeight = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect?.height ?? composerDock.offsetHeight;
+			applyHeight(boxHeight);
+		});
 		observer.observe(composerDock);
 		return () => {
 			observer.disconnect();
+			if (rafId !== null) {
+				cancelAnimationFrame(rafId);
+			}
 		};
 	}, [mainCol, composerDock]);
 

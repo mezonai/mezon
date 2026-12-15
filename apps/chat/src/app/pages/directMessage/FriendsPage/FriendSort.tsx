@@ -111,7 +111,7 @@ const FriendSort = ({ value, onChange }: FriendSortProps) => {
 			onVisibleChange={handleVisibleChange}
 			align={{ offset: [0, 8] }}
 			menu={menu}
-			className="bg-theme-contexify border-theme-primary shadow-lg p-1.5 min-w-[220px]"
+			className="mz-glass-elevated bg-theme-contexify border-theme-primary rounded-xl shadow-lg p-1.5 min-w-[220px]"
 		>
 			<button
 				type="button"

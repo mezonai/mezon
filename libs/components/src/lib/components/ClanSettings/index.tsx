@@ -187,7 +187,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 		navigate('/mezon');
 	};
 	return (
-		<div ref={modalRef} tabIndex={-1} className="mz-glass-settings-shell flex fixed inset-0  w-screen z-30" data-e2e={generateE2eId('clan_page.settings')}>
+		<div ref={modalRef} tabIndex={-1} className="mz-glass-settings-shell flex fixed inset-0 w-screen z-50" data-e2e={generateE2eId('clan_page.settings')}>
 			<div className="flex flex-col w-screen h-full">
 				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
 					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />

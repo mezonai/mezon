@@ -3,7 +3,7 @@
 	--mz-link: var(--color-theme-link);
 	--color-theme-role-default: #52636d;
 	--color-theme-name-default: #147d64;
-	--color-danger-text-readable: #ef4444;
+	--color-danger-text-readable: #c41e1e;
 	--color-danger-surface-readable: #b42318;
 	--color-danger-surface-hover: #8f1d14;
 	--bg-disabled-control: #e3e5e8;
@@ -11,6 +11,7 @@
 }
 
 html.dark {
+	color-scheme: dark;
 	--color-theme-link: #84adff;
 	--color-theme-role-default: #99aab5;
 	--color-theme-name-default: #39c9a7;
@@ -696,6 +697,10 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	border-right: 1px solid var(--mz-glass-rim-outer);
 }
 
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav .bg-theme-setting-nav {
+	background: transparent !important;
+}
+
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content {
 	background: transparent !important;
 }
@@ -868,9 +873,14 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-elevated button.sticky.bg-theme-setting-primary {
-	background: color-mix(in srgb, var(--mz-raised) 82%, transparent) !important;
-	-webkit-backdrop-filter: blur(10px);
-	backdrop-filter: blur(10px);
+	background: color-mix(in srgb, var(--mz-raised) 90%, transparent) !important;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+html[data-mz-material='liquid-glass'] .mz-jump-fab.opacity-0 {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-topbar-float .mz-search-bar {
@@ -1047,7 +1057,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-friends-topbar {
-		margin: 10px 12px 0;
+		margin: 9px 11px 0;
 		border-radius: 16px;
 		border-bottom-width: 1px !important;
 	}
@@ -1125,9 +1135,19 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-glass-composer {
+		box-sizing: border-box;
 		width: 100% !important;
 		max-width: 100% !important;
 		border-radius: 16px;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-composer-dock .mz-composer-notice {
+		width: calc(100% - 24px) !important;
+		margin-left: 12px !important;
+		margin-right: 12px !important;
+		margin-bottom: 12px !important;
+		border-radius: 14px !important;
+		opacity: 1 !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-jump-fab,
@@ -1137,7 +1157,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 
 	html[data-mz-material='liquid-glass'] #clan-footer {
 		left: calc(var(--mz-island-pad) + 8px) !important;
-		bottom: calc(var(--mz-island-pad) + 13px) !important;
+		bottom: calc(var(--mz-island-pad) + 17px) !important;
 		width: calc(72px + var(--mz-island-gap) + 272px - 16px) !important;
 		border-radius: 16px !important;
 	}
@@ -1148,7 +1168,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 
 	html[data-mz-material='liquid-glass'] .mz-footer-profile-popout {
 		left: calc(var(--mz-island-pad) + 8px) !important;
-		bottom: calc(var(--mz-island-pad) + 77px) !important;
+		bottom: calc(var(--mz-island-pad) + 81px) !important;
+		width: calc(72px + var(--mz-island-gap) + 272px - 16px) !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-subpage-below-topbar {
@@ -1249,6 +1270,22 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__
 	}
 	html[data-mz-material='liquid-glass'] .mz-topbar-float .mz-search-bar.w-80 {
 		width: 11rem;
+	}
+}
+
+@media (min-width: 768px) and (max-width: 920px) {
+	html[data-mz-material='liquid-glass'] .mz-topbar-float {
+		padding-left: 8px;
+		padding-right: 8px;
+	}
+	html[data-mz-material='liquid-glass'] .mz-topbar-float .mz-search-bar.w-40 {
+		width: 5.25rem;
+	}
+	html[data-mz-material='liquid-glass'] .mz-topbar-float .gap-1\.5 {
+		gap: 2px;
+	}
+	html[data-mz-material='liquid-glass'] .mz-topbar-float .pl-1\.5 {
+		padding-left: 4px;
 	}
 }
 

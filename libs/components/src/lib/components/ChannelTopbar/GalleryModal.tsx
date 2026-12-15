@@ -52,6 +52,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
+import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarPopoverBus';
 
 const DatePickerWrapper = lazy(() => import('../ChannelList/EventChannelModal/ModalCreate/DatePickerWrapper'));
 
@@ -121,6 +122,15 @@ export function GalleryButton() {
 	}, [currentClanId, currentChannelId]);
 
 	useEffect(() => {
+		return subscribeTopbarPopoverOpen((activeId) => {
+			if (activeId !== 'gallery') {
+				openRequestIdRef.current += 1;
+				setIsShowGallery(false);
+			}
+		});
+	}, []);
+
+	useEffect(() => {
 		return () => {
 			openRequestIdRef.current += 1;
 		};
@@ -133,6 +143,7 @@ export function GalleryButton() {
 			return;
 		}
 		if (!currentChannelId) return;
+		announceTopbarPopoverOpen('gallery');
 		const requestId = ++openRequestIdRef.current;
 		await dispatch(
 			galleryActions.fetchGalleryAttachments({

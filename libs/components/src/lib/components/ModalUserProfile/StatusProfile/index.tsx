@@ -276,8 +276,8 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 									points: ['tc', 'bc']
 								}
 							: {
-									offset: [0, 10],
-									points: ['br']
+									offset: [28, 0],
+									points: ['bl', 'br']
 								}
 					}
 					className="mz-glass-elevated bg-theme-contexify text-theme-primary rounded-xl ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto "

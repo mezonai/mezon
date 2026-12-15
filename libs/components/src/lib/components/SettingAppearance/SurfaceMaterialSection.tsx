@@ -8,8 +8,11 @@ import {
 } from '@mezon/themes';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { IS_SAFARI } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const areSettingsEqual = (a: SurfaceMaterialSettings, b: SurfaceMaterialSettings): boolean =>
+	a.mode === b.mode && a.intensity === b.intensity && a.lensRefraction === b.lensRefraction && a.transparency === b.transparency;
 
 const INTENSITY_OPTIONS: readonly { id: GlassIntensityPreset; labelKey: string }[] = [
 	{ id: 'subtle', labelKey: 'surfaceMaterial.subtle' },
@@ -22,29 +25,33 @@ const SurfaceMaterialSection = () => {
 	const [settings, setSettings] = useState<SurfaceMaterialSettings>(() => getSurfaceMaterial());
 	const [isHighContrast, setIsHighContrast] = useState<boolean>(() => isSurfaceMaterialHighContrast());
 
+	const updateSettingsState = useCallback((next: SurfaceMaterialSettings) => {
+		setSettings((prev) => (areSettingsEqual(prev, next) ? prev : next));
+	}, []);
+
 	useEffect(() => {
 		return subscribeSurfaceMaterial(() => {
-			setSettings(getSurfaceMaterial());
+			updateSettingsState(getSurfaceMaterial());
 			setIsHighContrast(isSurfaceMaterialHighContrast());
 		});
-	}, []);
+	}, [updateSettingsState]);
 
 	const isGlassEnabled = settings.mode === 'liquid-glass';
 
 	const handleToggleGlass = (checked: boolean) => {
-		setSettings(setSurfaceMaterial({ mode: checked ? 'liquid-glass' : 'standard' }));
+		updateSettingsState(setSurfaceMaterial({ mode: checked ? 'liquid-glass' : 'standard' }));
 	};
 
 	const handleIntensityChange = (intensity: GlassIntensityPreset) => {
-		setSettings(setSurfaceMaterial({ intensity }));
+		updateSettingsState(setSurfaceMaterial({ intensity }));
 	};
 
 	const handleToggleRefraction = (checked: boolean) => {
-		setSettings(setSurfaceMaterial({ lensRefraction: checked }));
+		updateSettingsState(setSurfaceMaterial({ lensRefraction: checked }));
 	};
 
 	const handleTransparencyChange = (transparency: number) => {
-		setSettings(setSurfaceMaterial({ transparency }));
+		updateSettingsState(setSurfaceMaterial({ transparency }));
 	};
 
 	return (

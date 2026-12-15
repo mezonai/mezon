@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { RedDot } from '../ChannelTopbar';
+import { announceTopbarPopoverOpen, useTopbarPopoverExclusive } from '../ChannelTopbar/topbarPopoverBus';
 import { NotificationTooltipContent } from './NotificationTooltipContent';
 
 const SFU_HEADER_ICON_BUTTON_CLASS = '[--sfu-header-icon-fill:var(--mz-icon)] hover:[--sfu-header-icon-fill:var(--text-secondary)] transition-colors';
@@ -49,6 +50,14 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 		setVisible(false);
 	}, []);
 
+	useTopbarPopoverExclusive('inbox', visible, handleCloseTooltip);
+
+	useEffect(() => {
+		if (visible) {
+			announceTopbarPopoverOpen('inbox');
+		}
+	}, [visible]);
+
 	useLayoutEffect(() => {
 		if (!visible) return;
 		updatePosition();
@@ -80,11 +89,13 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 			setVisible(false);
 		};
 
-		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener('keydown', handleKeyDown, true);
 		document.addEventListener('mousedown', handleMouseDown);
+		document.addEventListener('click', handleMouseDown);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener('keydown', handleKeyDown, true);
 			document.removeEventListener('mousedown', handleMouseDown);
+			document.removeEventListener('click', handleMouseDown);
 		};
 	}, [visible]);
 

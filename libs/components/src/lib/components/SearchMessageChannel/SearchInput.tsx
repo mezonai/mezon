@@ -85,7 +85,7 @@ const SearchInput = ({
 	const renderSuggestionsContainer = useCallback(
 		(children: any) => (
 			<div
-				className={`mz-glass-elevated absolute left-0 top-11 pb-3 bg-theme-setting-primary ${valueInputSearch ? 'pt-0' : 'pt-3'} rounded  z-[9999] w-widthModalSearch min-h-heightModalSearch shadow`}
+				className={`mz-glass-elevated absolute right-0 top-11 pb-3 bg-theme-setting-primary ${valueInputSearch ? 'pt-0' : 'pt-3'} rounded-xl z-[9999] w-widthModalSearch max-w-[calc(100vw-24px)] min-h-heightModalSearch shadow`}
 			>
 				{valueInputSearch && (
 					<div className="first:mt-0 mt-3 p-3 rounded-t border-b last:border-b-0 last:bottom-b-0">

@@ -22,9 +22,9 @@ const PopupQuickMess = memo(() => {
 		};
 	}, []);
 	return (
-		<div className="justify-center items-center flex overflow-x-hidden overflow-y-auto fixed inset-0 z-50 outline-none focus:outline-none bg-black bg-opacity-80 dark:text-white text-black hide-scrollbar overflow-hidden">
+		<div className="justify-center items-center flex overflow-x-hidden overflow-y-auto fixed inset-0 z-50 outline-none focus:outline-none bg-black bg-opacity-80 bg-modal-overlay dark:text-white text-black hide-scrollbar overflow-hidden">
 			<div className="relative w-full max-w-[440px] sm:h-auto undefined">
-				<div className="rounded overflow-hidden">
+				<div className="mz-glass-modal rounded-xl overflow-hidden">
 					<div className="dark:bg-bgPrimary bg-white p-5 text-center space-y-7">
 						<h4 className="font-semibold">{t('quickMess.title')}</h4>
 						<p className="dark:text-contentTertiary text-colorTextLightMode">{t('quickMess.message')}</p>

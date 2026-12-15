@@ -82,6 +82,7 @@ import NotificationSetting from './TopBarComponents/NotificationSetting';
 import PinnedMessages from './TopBarComponents/PinnedMessages';
 
 import ThreadModal from './TopBarComponents/Threads/ThreadModal';
+import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen, useTopbarPopoverExclusive } from './topbarPopoverBus';
 
 export type ChannelTopbarProps = {
 	isChannelVoice?: boolean;
@@ -774,12 +775,16 @@ function FileButton() {
 	const fileRef = useRef<HTMLDivElement | null>(null);
 
 	const handleShowFile = () => {
-		setIsShowFile(!isShowFile);
+		const next = !isShowFile;
+		if (next) announceTopbarPopoverOpen('file');
+		setIsShowFile(next);
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowFile(false);
 	}, []);
+
+	useTopbarPopoverExclusive('file', isShowFile, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={fileRef} data-e2e={generateE2eId('chat.channel_message.header.button.file')}>
@@ -803,13 +808,17 @@ function CanvasButton({ onClick }: { onClick?: () => void }) {
 	const [isShowCanvas, setIsShowCanvas] = useState<boolean>(false);
 	const canvasRef = useRef<HTMLDivElement | null>(null);
 	const handleShowCanvas = async () => {
-		setIsShowCanvas(!isShowCanvas);
+		const next = !isShowCanvas;
+		if (next) announceTopbarPopoverOpen('canvas');
+		setIsShowCanvas(next);
 		onClick?.();
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowCanvas(false);
 	}, []);
+
+	useTopbarPopoverExclusive('canvas', isShowCanvas, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={canvasRef} data-e2e={generateE2eId('chat.channel_message.header.button.canvas')}>
@@ -862,8 +871,15 @@ function ThreadButton() {
 	const dispatch = useDispatch();
 
 	const handleToggleThreads = () => {
+		if (!isShowThread) announceTopbarPopoverOpen('thread');
 		dispatch(threadsActions.toggleThreadModal());
 	};
+
+	const handleCloseThreads = useCallback(() => {
+		if (isShowThread) dispatch(threadsActions.toggleThreadModal());
+	}, [dispatch, isShowThread]);
+
+	useTopbarPopoverExclusive('thread', Boolean(isShowThread), handleCloseThreads);
 
 	return (
 		<div className="relative leading-5 h-5 group" ref={threadRef} data-e2e={generateE2eId('chat.channel_message.header.button.thread')}>
@@ -920,12 +936,16 @@ function MuteButton() {
 	const notiRef = useRef<HTMLDivElement | null>(null);
 
 	const handleShowNotificationSetting = () => {
-		setIsShowNotificationSetting(!isShowNotificationSetting);
+		const next = !isShowNotificationSetting;
+		if (next) announceTopbarPopoverOpen('mute');
+		setIsShowNotificationSetting(next);
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowNotificationSetting(false);
 	}, []);
+
+	useTopbarPopoverExclusive('mute', isShowNotificationSetting, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={notiRef} data-e2e={generateE2eId('chat.channel_message.header.button.mute')}>
@@ -958,6 +978,16 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 	const isShowPinBadgeFinal = isDMView ? isShowPinDMBadge : isShowPinBadge;
 
 	const pinRef = useRef<HTMLDivElement | null>(null);
+	const openRequestIdRef = useRef(0);
+
+	useEffect(() => {
+		return subscribeTopbarPopoverOpen((activeId) => {
+			if (activeId !== 'pin') {
+				openRequestIdRef.current += 1;
+				dispatch(pinMessageActions.closePinModal());
+			}
+		});
+	}, [dispatch]);
 
 	const handleClosePinMessage = useCallback(() => {
 		if (isShowPinBadge) dispatch(pinMessageActions.setIsShowPinBadge(false));
@@ -966,6 +996,11 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 	}, [dispatch, isShowPinBadge, isShowPinDMBadge]);
 
 	const handleTogglePinMessage = useCallback(async () => {
+		if (shouldShowPinMessage) {
+			openRequestIdRef.current += 1;
+			handleClosePinMessage();
+			return;
+		}
 		const store = getStore();
 		const state = store.getState();
 		const currentClanId = selectCurrentClanId(state) as string;
@@ -974,8 +1009,13 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 		if (!currentDmGroup?.id && !currentChannelId) {
 			return;
 		}
+		announceTopbarPopoverOpen('pin');
+		const requestId = ++openRequestIdRef.current;
 		const channelId = currentChannelId || currentDmGroup.id;
 		await dispatch(pinMessageActions.fetchChannelPinMessages({ channelId, clanId: currentClanId }));
+		if (openRequestIdRef.current !== requestId) {
+			return;
+		}
 		dispatch(pinMessageActions.togglePinModal({ channelId, isDM: isDMView }));
 
 		if (isDMView && currentDmGroup?.id && isShowPinDMBadge) {
@@ -984,7 +1024,7 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 		if (!isDMView && currentChannelId && isShowPinBadge) {
 			dispatch(channelsActions.setShowPinBadgeOfChannel({ clanId: currentClanId, channelId: currentChannelId, isShow: false }));
 		}
-	}, [currentChannelId, dispatch, isDMView, isShowPinBadge, isShowPinDMBadge]);
+	}, [currentChannelId, dispatch, handleClosePinMessage, isDMView, isShowPinBadge, isShowPinDMBadge, shouldShowPinMessage]);
 
 	return (
 		<div className="relative leading-5 h-5" ref={pinRef} data-e2e={generateE2eId('chat.channel_message.header.button.pin')}>
