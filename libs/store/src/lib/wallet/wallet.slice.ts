@@ -10,7 +10,7 @@ import { selectAllAccount } from '../account/account.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
-import { toastActions } from '../toasts';
+import { EErrorType, toastActions } from '../toasts';
 import {
 	clearWalletCredentials,
 	extractUserIdFromJwt,
@@ -167,8 +167,12 @@ const sendTransaction = createAsyncThunk(
 		},
 		thunkAPI
 	) => {
-		const failTransaction = (message: string) => {
-			toast.error(message);
+		const failTransaction = (message: string, errType?: EErrorType) => {
+			if (errType) {
+				thunkAPI.dispatch(toastActions.addToastError({ message, errType }));
+			} else {
+				toast.error(message);
+			}
 			return { ok: false, error: message };
 		};
 
@@ -186,7 +190,7 @@ const sendTransaction = createAsyncThunk(
 
 		if (!sender || !zkProofs || !ephemeralKeyPair) {
 			const errMsg = i18n.t('message:wallet.notAvailable');
-			return failTransaction(errMsg);
+			return failTransaction(errMsg, EErrorType.WALLET);
 		}
 
 		if (!recipient) {

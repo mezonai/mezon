@@ -456,7 +456,6 @@ export const buyClanProPlan = createAsyncThunk(
 				.unwrap();
 
 			if (!response?.ok) {
-				toast.error(response?.error || 'Clan Pro purchase failed');
 				return null;
 			}
 
