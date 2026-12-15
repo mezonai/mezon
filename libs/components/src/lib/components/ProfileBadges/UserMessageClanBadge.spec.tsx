@@ -175,6 +175,32 @@ describe('UserMessageClanBadge', () => {
 		it.each([
 			['a reconnect', [reconnect]],
 			['a Pro renewal', [pro(false), pro(true)]]
+		])('still retries when the request before %s answers after the newer one failed', async (_what, actions) => {
+			jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+			const store = createStore();
+			let answerOld!: (value: unknown) => void;
+			mockListClanBadges
+				.mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)))
+				.mockRejectedValueOnce(new Error('slow'))
+				.mockResolvedValue(answer);
+			const rendered = await render(store, element);
+			await act(async () => {
+				actions.forEach((action) => store.dispatch(action));
+			});
+			await act(async () => answerOld({ sets: [] }));
+			expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(10_001);
+			});
+			expect(mockListClanBadges).toHaveBeenCalledTimes(3);
+			expect(shown(rendered)).toBe(true);
+			rendered.unmount();
+			jest.useRealTimers();
+		});
+
+		it.each([
+			['a reconnect', [reconnect]],
+			['a Pro renewal', [pro(false), pro(true)]]
 		])('waits the whole pause after a failure that follows %s', async (_what, actions) => {
 			jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
 			const store = createStore();

@@ -304,7 +304,9 @@ export const fetchClanBadges = createAsyncThunk<
 				const response = await mezon.client.listClanBadges(mezon.session, chunk);
 				for (const id of chunk) {
 					fetchedBadges[id] = null;
-					failedUntilById.delete(id);
+					if (inFlightIds.get(id) === fetchToken) {
+						failedUntilById.delete(id);
+					}
 				}
 				for (const set of response?.sets ?? []) {
 					if (set?.clan_id && set.clan_id !== '0') {
