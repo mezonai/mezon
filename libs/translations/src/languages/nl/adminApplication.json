@@ -33,11 +33,11 @@
 			"confirm": "Bevestigen"
 		},
 		"errors": {
-			"nameRequired": "Naam is vereist om je nieuwe {type} aan te maken.",
+			"nameRequired": "Naam is vereist om je nieuwe {{type}} aan te maken.",
 			"urlRequired": "URL is vereist om je nieuwe app aan te maken.",
 			"invalidUrl": "Voer een geldige URL in (bijv. https://voorbeeld.nl).",
 			"createFailed": "App kon niet worden aangemaakt of ontbreekt ID in reactie",
-			"unexpectedError": "Er is een onverwachte fout opgetreden. {message}"
+			"unexpectedError": "Er is een onverwachte fout opgetreden. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "In schaduw-modus kan bot alle berichten ontvangen die naar de maker worden verzonden, maar kan berichten niet verzenden."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "App embleem",
 			"remove": "Verwijderen",
-			"size": "Grootte: {size}"
+			"size": "Grootte: {{size}}"
 		},
 		"form": {
 			"name": "Naam",
@@ -190,6 +190,10 @@
 		}
 	},
 	"backToApps": "Terug naar Apps",
+	"appNotFound": {
+		"title": "App niet gevonden",
+		"description": "Deze app bestaat niet of je hebt er geen toegang toe."
+	},
 	"selectLabel": "KIES {{type}}",
 	"settings": "INSTELLINGEN",
 	"flows": {

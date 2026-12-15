@@ -9,6 +9,11 @@ import type {
 	ApiCheckDuplicateNameResponse,
 	ApiClanDesc,
 	ApiClanDescList,
+	ApiJoinPendingItem,
+	ApiListJoinPendingRequest,
+	ApiListJoinPendingResponse,
+	ApiReviewJoinPendingRequest,
+	ApiReviewJoinPendingResponse,
 	ApiUpdateAccountRequest,
 	ClanUpdatedEvent,
 	MezonUpdateClanDescBody
@@ -31,6 +36,7 @@ import { fetchClanMembersWithStatus, usersClanActions } from '../clanMembers/cla
 import { t } from 'i18next';
 import { toast } from 'react-toastify';
 import { emojiSuggestionSlice } from '../emojiSuggestion/emojiSuggestion.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { eventManagementActions } from '../eventManagement/eventManagement.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClient, ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
@@ -301,6 +307,27 @@ export const fetchClans = createAsyncThunk(
 	}
 );
 
+export const applyClanUpdatedEvent = createAsyncThunk<void, ClanUpdatedEvent>(
+	'clans/applyClanUpdatedEvent',
+	async (event, { dispatch, getState }) => {
+		if (!event?.clan_id) return;
+
+		const state = getState() as RootState;
+		dispatch(clansActions.update({ dataUpdate: event }));
+
+		if (event.prevent_anonymous) {
+			const clanChannels = state.channels?.byClans[event.clan_id];
+			const channelIds = Object.keys(state.account?.anonymousMode ?? {}).filter(
+				(channelId) =>
+					clanChannels?.entities.entities[channelId] ||
+					clanChannels?.currentChannelId === channelId ||
+					state.listchannelbyusers?.entities[channelId]?.clan_id === event.clan_id
+			);
+			dispatch(accountActions.turnOffAnonymous({ channelIds, topic: state.clans.currentClanId === event.clan_id }));
+		}
+	}
+);
+
 type CreatePayload = {
 	clan_name: string;
 	logo?: string;
@@ -356,7 +383,11 @@ export const deleteClan = createAsyncThunk('clans/deleteClans', async (body: Cha
 	}
 });
 
-export const transferClan = createAsyncThunk('clans/transferClan', async (body: { clanId: string; new_clan_owner: string }, thunkAPI) => {
+export const transferClan = createAsyncThunk<
+	{ clanId: string; new_clan_owner: string } | null,
+	{ clanId: string; new_clan_owner: string },
+	ThunkConfigWithError
+>('clans/transferClan', async (body, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		const response = await mezon.client.transferOwnership(mezon.session, {
@@ -372,7 +403,7 @@ export const transferClan = createAsyncThunk('clans/transferClan', async (body: 
 		return null;
 	} catch (error) {
 		captureSentryError(error, 'clans/deleteClans');
-		return thunkAPI.rejectWithValue(error);
+		return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 	}
 });
 
@@ -488,9 +519,19 @@ export const removeClanUsers = createAsyncThunk('clans/removeClanUsers', async (
 	}
 });
 
+export const CLAN_JOIN_MODE_INSTANT = 0;
+export const CLAN_JOIN_MODE_REQUEST_APPROVAL = 1;
+
+export type ClanUpdateDescRequest = MezonUpdateClanDescBody;
+export type JoinPendingItem = ApiJoinPendingItem;
+export type ListJoinPendingRequest = ApiListJoinPendingRequest;
+export type ListJoinPendingResponse = ApiListJoinPendingResponse;
+export type ReviewJoinPendingRequest = ApiReviewJoinPendingRequest;
+export type ReviewJoinPendingResponse = ApiReviewJoinPendingResponse;
+
 export const updateClan = createAsyncThunk(
 	'clans/updateClans',
-	async ({ clan_id, request }: { clan_id: string; request: MezonUpdateClanDescBody }, thunkAPI) => {
+	async ({ clan_id, request }: { clan_id: string; request: ClanUpdateDescRequest }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 
@@ -502,6 +543,32 @@ export const updateClan = createAsyncThunk(
 			return response;
 		} catch (error) {
 			captureSentryError(error, 'clans/updateClans');
+			return thunkAPI.rejectWithValue(error);
+		}
+	}
+);
+
+export const listJoinPending = createAsyncThunk<ListJoinPendingResponse, ListJoinPendingRequest>(
+	'clans/listJoinPending',
+	async (request, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			return await mezon.client.listJoinPending(mezon.session, request);
+		} catch (error) {
+			captureSentryError(error, 'clans/listJoinPending');
+			return thunkAPI.rejectWithValue(error);
+		}
+	}
+);
+
+export const reviewJoinPending = createAsyncThunk<ReviewJoinPendingResponse, ReviewJoinPendingRequest>(
+	'clans/reviewJoinPending',
+	async (request, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			return await mezon.client.reviewJoinPending(mezon.session, request);
+		} catch (error) {
+			captureSentryError(error, 'clans/reviewJoinPending');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
@@ -663,6 +730,35 @@ export const listClanBadgeCount = createAsyncThunk<any, void>('clans/listClanBad
 		return thunkAPI.rejectWithValue(error);
 	}
 });
+
+export const serverClanBadgeDelta = (server: number | null, current: number, localFloor: number): number => {
+	if (server === null) return 0;
+	const target = Math.max(server, localFloor, 0);
+	return target < current ? target - current : 0;
+};
+
+export const syncClanBadgeFromServer = createAsyncThunk<number | null, { clanId: string }>(
+	'clans/syncClanBadgeFromServer',
+	async ({ clanId }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await fetchDataWithSocketFallback(
+				mezon,
+				{
+					api_name: 'ListClanBadgeCount'
+				},
+				(session) => mezon.client.listClanBadgeCount(session),
+				'clan_badge_count'
+			);
+
+			const item = response?.list_badge?.find((entry) => entry.clan_id === clanId);
+			return item ? Math.max(0, item.badge ?? 0) : null;
+		} catch (error) {
+			captureSentryError(error, 'clans/syncClanBadgeFromServer');
+			return null;
+		}
+	}
+);
 
 export const updateHasUnreadBasedOnChannels = createAsyncThunk<{ clanId: string; hasUnread: boolean }, { clanId: string }>(
 	'clans/updateHasUnreadBasedOnChannels',
@@ -866,7 +962,10 @@ export const clansSlice = createSlice({
 					is_community: rawData.is_community ?? currentClanData?.is_community,
 					community_banner: rawData.community_banner ?? currentClanData?.community_banner,
 					short_url: rawData.short_url ?? currentClanData?.short_url,
-					hashtags: rawData.hashtags ?? currentClanData?.hashtags
+					hashtags: rawData.hashtags ?? currentClanData?.hashtags,
+					join_mode: dataUpdate.join_mode ?? currentClanData?.join_mode,
+					direct_voice_access: dataUpdate.direct_voice_access ?? currentClanData?.direct_voice_access,
+					frame: dataUpdate.frame ?? currentClanData?.frame
 				}
 			});
 		},
@@ -924,6 +1023,21 @@ export const clansSlice = createSlice({
 			state.loadingStatus = 'error';
 			state.error = action.error.message;
 		});
+		builder.addCase(updateClan.fulfilled, (state: ClansState, action) => {
+			const { clan_id, request } = action.meta.arg;
+			if (request.frame !== undefined) {
+				clansAdapter.updateOne(state, {
+					id: clan_id,
+					changes: { frame: request.frame }
+				});
+			}
+			if (request.direct_voice_access !== undefined) {
+				clansAdapter.updateOne(state, {
+					id: clan_id,
+					changes: { direct_voice_access: request.direct_voice_access }
+				});
+			}
+		});
 		builder.addCase(transferClan.fulfilled, (state: ClansState, action) => {
 			if (!action.payload) return;
 			const { clanId, new_clan_owner } = action.payload;
@@ -971,6 +1085,40 @@ export const clansSlice = createSlice({
 				state.loadingStatus = 'loaded';
 			}
 		});
+		builder
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunity/fulfilled' || action.type === 'comunity/updateCommunityStatus/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; enabled?: boolean }>) => {
+					const { clan_id, enabled } = action.payload ?? {};
+					if (!clan_id || typeof enabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: enabled }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/updateCommunityShortUrl/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string }>) => {
+					const { clan_id } = action.payload ?? {};
+					if (!clan_id) return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: true }
+					});
+				}
+			)
+			.addMatcher(
+				(action) => action.type === 'comunity/getCommunityInfo/fulfilled',
+				(state: ClansState, action: PayloadAction<{ clan_id?: string; isCommunityEnabled?: boolean }>) => {
+					const { clan_id, isCommunityEnabled } = action.payload ?? {};
+					if (!clan_id || typeof isCommunityEnabled !== 'boolean') return;
+					clansAdapter.updateOne(state, {
+						id: clan_id,
+						changes: { is_community: isCommunityEnabled }
+					});
+				}
+			);
 	}
 });
 
@@ -1000,8 +1148,11 @@ export const clansReducer = clansSlice.reducer;
 export const clansActions = {
 	...clansSlice.actions,
 	fetchClans,
+	applyClanUpdatedEvent,
 	createClan,
 	updateClan,
+	listJoinPending,
+	reviewJoinPending,
 	removeClanUsers,
 	changeCurrentClan,
 	updateUser,
@@ -1012,6 +1163,7 @@ export const clansActions = {
 	buyClanProPlan,
 	updateHasUnreadBasedOnChannels,
 	listClanBadgeCount,
+	syncClanBadgeFromServer,
 	listChannelBadgeCount,
 	applyCouponPro
 };
@@ -1059,6 +1211,8 @@ export const selectCurrentClanIsOnboarding = createSelector(selectCurrentClan, (
 export const selectCurrentClanWelcomeChannelId = createSelector(selectCurrentClan, (clan) => clan?.welcome_channel_id);
 export const selectCurrentClanIsCommunity = createSelector(selectCurrentClan, (clan) => clan?.is_community);
 export const selectCurrentClanPreventAnonymous = createSelector(selectCurrentClan, (clan) => clan?.prevent_anonymous ?? false);
+export const selectCurrentClanJoinMode = createSelector(selectCurrentClan, (clan) => clan?.join_mode ?? CLAN_JOIN_MODE_INSTANT);
+export const selectCurrentClanDirectVoiceAccess = createSelector(selectCurrentClan, (clan) => clan?.direct_voice_access ?? true);
 
 export const selectBadgeCountAllClan = createSelector(getClansState, (state) => {
 	return selectAllBadgeClan(state.clanUnreadStates).reduce((total, count) => total + (isRealClanId(count.clan_id) ? (count.badge ?? 0) : 0), 0);

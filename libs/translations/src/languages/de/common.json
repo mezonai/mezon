@@ -222,6 +222,53 @@
 		"noResults": "Es wurden keine Ergebnisse gefunden.",
 		"search": "Kanäle suchen"
 	},
+	"shortcuts": {
+		"title": "Tastenkürzel",
+		"hint": "Drücke jederzeit {{f1}} oder {{combo}}, um diese Liste zu öffnen.",
+		"or": "oder",
+		"groups": {
+			"general": "Allgemein",
+			"navigation": "Suche & Navigation",
+			"messaging": "Nachrichten",
+			"voice": "Sprachanrufe",
+			"media": "Bilder, Videos & PDF"
+		},
+		"items": {
+			"openShortcuts": "Tastenkürzel anzeigen",
+			"closeDialog": "Offenen Dialog oder offenes Fenster schließen",
+			"focusComposer": "Zurück zum Nachrichtenfeld",
+			"quickSwitcher": "Schnell zu einem anderen Kanal oder Chat wechseln",
+			"searchMessages": "Nachrichten in diesem Kanal suchen",
+			"moveSelection": "In den Ergebnissen nach oben oder unten gehen",
+			"openSelection": "Ausgewähltes Ergebnis öffnen",
+			"send": "Nachricht senden",
+			"newLine": "Neue Zeile",
+			"editLast": "Deine letzte Nachricht bearbeiten (bei leerem Nachrichtenfeld)",
+			"cancelEdit": "Bearbeiten abbrechen",
+			"cancelReply": "Antwort abbrechen",
+			"clearAttachments": "Nicht gesendete Anhänge entfernen",
+			"pickSuggestion": "Vorschlag auswählen (@Erwähnung, Emoji oder Befehl)",
+			"closeSuggestion": "Vorschläge ausblenden",
+			"bold": "Fett",
+			"undo": "Rückgängig",
+			"redo": "Wiederholen",
+			"pastePlain": "Ohne Formatierung einfügen",
+			"buzz": "Buzz senden",
+			"anonymous": "Anonymen Modus ein- oder ausschalten (nur in Clan-Kanälen)",
+			"toggleMute": "Mikrofon stummschalten oder wieder einschalten",
+			"pushToTalk": "Gedrückt halten, um bei stummgeschaltetem Mikrofon zu sprechen",
+			"drawUndo": "Zeichnen auf deinem geteilten Bildschirm rückgängig machen",
+			"drawRedo": "Zeichnen auf deinem geteilten Bildschirm wiederholen",
+			"drawPointer": "Zum Werkzeug „Auswählen und verschieben“ wechseln",
+			"previous": "Vorheriges Bild oder Video",
+			"next": "Nächstes Bild oder Video",
+			"playPause": "Video abspielen oder pausieren",
+			"pdfPage": "Im PDF blättern",
+			"zoomIn": "PDF vergrößern",
+			"zoomOut": "PDF verkleinern",
+			"zoomReset": "PDF-Zoom zurücksetzen"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Info",
 		"activity": "Aktivität",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Clan-Profil bearbeiten",
 		"editMainProfile": "Hauptprofil bearbeiten",
 		"memberSince": "Mitglied seit",
+		"conversationSince": "Unterhaltung seit",
 		"note": "Notiz",
 		"addNotePlaceholder": "Klicken, um eine Notiz hinzuzufügen"
 	},
@@ -366,12 +414,16 @@
 		"alreadyMember": "Du bist bereits Mitglied!",
 		"invitedToJoin": "Du wurdest eingeladen",
 		"defaultClanName": "Mezon Clan",
-		"member": "Mitglied",
-		"member_plural": "Mitglieder",
+		"member": "Mitglieder",
+		"member_one": "Mitglied",
+		"member_other": "Mitglieder",
 		"clanSettings": "Clan-Einstellungen",
 		"customizeAnytime": "Du kannst diese Einstellungen jederzeit anpassen",
 		"joining": "Tritt bei...",
-		"acceptInvite": "Einladung annehmen"
+		"acceptInvite": "Einladung annehmen",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "Clan",
@@ -558,6 +610,59 @@
 		"title": "Diesen Link in der Mezon-Desktop-App öffnen?",
 		"open": "App öffnen",
 		"dismiss": "Schließen",
-		"continueInBrowser": "Im Browser fortfahren"
+		"continueInBrowser": "Im Browser fortfahren",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-Desktop-App wurde nicht gefunden. Lade sie herunter oder fahre im Browser fort.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
+	},
+	"openInMobileApp": {
+		"title": "Nimm in der Mezon-App an diesem Meeting teil",
+		"description": "Auf Mobilgeräten sind Meetings nur in der Mezon-App verfügbar.",
+		"open": "App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Wenn du sie noch nicht hast, lade sie herunter. Wenn du sie schon hast, aktualisiere sie auf die neueste Version und tippe dann erneut auf „App öffnen“.",
+		"dontHaveApp": "Du hast die App noch nicht?",
+		"download": "Mezon herunterladen"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon ist in der App besser",
+		"modalDescription": "Erhalte sofortige Benachrichtigungen, flüssigere Sprach- und Videoanrufe und schnellen Zugriff auf deine Clans und Nachrichten.",
+		"openMezon": "Mezon öffnen",
+		"close": "Schließen",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "In der Mezon-App öffnen",
+		"bannerOpen": "Öffnen",
+		"gateTitle": "Mehr in der Mezon-App",
+		"gateMessage": "Mach in der App weiter, um mit deinen Clans und Freunden zu chatten.",
+		"gateCta": "Mezon-App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Lade sie aus dem Store, um fortzufahren.",
+		"getApp": "App herunterladen"
+	},
+	"mobileDownload": {
+		"title": "Mezon für Mobilgeräte herunterladen",
+		"description": "Scanne mit deinem Smartphone einen QR-Code oder wähle unten deinen App-Store aus.",
+		"iosDevices": "iPhone und iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Mezon aus {{store}} herunterladen",
+		"openStore": "{{store}} öffnen"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Bei Mezon angemeldet",
+		"description": "Du kannst dieses Fenster schließen und weiterchatten.",
+		"continue": "Weiter"
 	}
 }

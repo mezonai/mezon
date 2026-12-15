@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { UserStatusIconClan } from '../MemberProfile';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 interface ShareContactCardProps {
 	embed: IEmbedProps;
@@ -191,24 +192,29 @@ const ShareContactCard = ({ embed }: ShareContactCardProps) => {
 			<div className=" bg-theme-primary p-4">
 				<div className="flex items-center gap-3">
 					<div className="relative">
-						<AvatarImage
-							alt={displayName || username}
-							username={username}
-							className="w-12 h-12 rounded-full border-2 border-white/30"
-							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={avatar}
-						/>
-						<div className="rounded-full right-[-4px] absolute bottom-0 inline-flex items-center justify-center gap-1 p-[3px] text-sm ">
+						<UserAvatarFrame userId={userId}>
+							<AvatarImage
+								alt={displayName || username}
+								username={username}
+								className="w-12 h-12 rounded-full border-2 border-white/30"
+								srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+								src={avatar}
+							/>
+						</UserAvatarFrame>
+						<div className="rounded-full right-[-4px] absolute bottom-0 z-10 inline-flex items-center justify-center gap-1 p-[3px] text-sm ">
 							<UserStatusIconClan channelId={currentChannelId || ''} userId={userId || ''} status={userMeta?.status} isShareContact />
 						</div>
 					</div>
 					<div className="flex-1 min-w-0">
-						<p
-							className="text-theme-primary-active font-semibold text-base truncate"
-							data-e2e={generateE2eId('chat.share_contact.display_name')}
-						>
-							{displayName || username}
-						</p>
+						<div className="flex items-center min-w-0">
+							<p
+								className="text-theme-primary-active font-semibold text-base truncate"
+								data-e2e={generateE2eId('chat.share_contact.display_name')}
+							>
+								{displayName || username}
+							</p>
+							<ProNameBadge userId={userId} className="ml-1" />
+						</div>
 						<p className="text-theme-primary text-sm truncate" data-e2e={generateE2eId('chat.share_contact.username')}>
 							@{username}
 						</p>

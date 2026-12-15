@@ -33,7 +33,7 @@
 			"muteThreadStatus": "스레드 알림 끄기",
 			"unmuteChannelStatus": "채널 알림 켜기",
 			"unmuteThreadStatus": "스레드 알림 켜기",
-			"mutedUntil": "{{date}} 까지 알림 끔",
+			"mutedUntil": "알림 끄기 종료:",
 			"muteSuccess": "알림 성공적으로 끔!",
 			"unMuteSuccess": "알림 성공적으로 켬!",
 			"muteFailed": "알림 끄기 실패!",

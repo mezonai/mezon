@@ -25,6 +25,7 @@ import BuzzBadge from '../../BuzzBadge';
 import LeaveGroupModal from '../../LeaveGroupModal';
 import { UserStatusIconClan } from '../../MemberProfile';
 import ModalConfirm from '../../ModalConfirm';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 export type DirectMessProp = {
 	id: string;
 	currentDmGroupId: string;
@@ -170,18 +171,21 @@ const DmItemProfile = ({
 	channel_label: string;
 }) => {
 	const userStatus = useMemberStatus(direct?.user_ids?.[0] || '');
+	const dmPeerUserId = !isTypeDMGroup ? direct?.user_ids?.[0] : undefined;
 	return (
 		<div
-			className={`relative flex gap-2 items-center text-theme-primary-hover  ${highlight ? 'text-theme-primary-active' : 'text-theme-primary'}`}
+			className={`relative flex gap-2 items-center min-w-0 flex-1 text-theme-primary-hover  ${highlight ? 'text-theme-primary-active' : 'text-theme-primary'}`}
 		>
-			<AvatarImage
-				alt={name}
-				username={name}
-				className="min-w-8 min-h-8 max-w-8 max-h-8"
-				classNameText="font-semibold"
-				srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={avatar}
-			/>
+			<UserAvatarFrame userId={dmPeerUserId}>
+				<AvatarImage
+					alt={name}
+					username={name}
+					className="min-w-8 min-h-8 max-w-8 max-h-8"
+					classNameText="font-semibold"
+					srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={avatar}
+				/>
+			</UserAvatarFrame>
 
 			{isTypeDMGroup ? (
 				<div className="flex flex-col justify-center ">
@@ -208,10 +212,13 @@ const DmInvoiceProfile = memo(({ userId, directId, status, name }: { userId: str
 				<UserStatusIconClan channelId={directId} userId={userId} status={status} />
 			</div>
 
-			<div className="flex flex-col justify-center">
-				<span className="one-line text-start leading-4" data-e2e={generateE2eId(`chat.direct_message.chat_item.username`)}>
-					{name}
-				</span>
+			<div className="flex flex-col justify-center min-w-0">
+				<div className="flex items-center min-w-0">
+					<span className="one-line text-start leading-4" data-e2e={generateE2eId(`chat.direct_message.chat_item.username`)}>
+						{name}
+					</span>
+					<ProNameBadge userId={userId} className="ml-1" />
+				</div>
 				{!!checkUserInvoice && (
 					<p
 						className="opacity-60 text-theme-primary text-xs text-start flex gap-[2px] items-center"

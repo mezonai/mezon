@@ -12,6 +12,7 @@ import type {
 	PreSendMediaAttachment,
 	RequestInput
 } from '../types';
+import { ETypeLinkMedia } from '../types';
 import { isTranscodedVideoContainer } from './videoSource';
 
 export const VIDEO_PROCESS_CONCURRENCY = 2;
@@ -235,7 +236,14 @@ function downscaledPreviewBlob(img: HTMLImageElement, type: string): Promise<Blo
 function processImageFile<T>(file: File): Promise<T> {
 	return new Promise((resolve) => {
 		const reader = new FileReader();
+		const fallback = () => resolve({ ...createFileMetadata(file), _sourceFile: file } as T);
+		reader.onerror = fallback;
+		reader.onabort = fallback;
 		reader.onload = (event) => {
+			if (typeof event.target?.result !== 'string' || !event.target.result) {
+				fallback();
+				return;
+			}
 			const img = new Image();
 			img.onload = async () => {
 				const metadata = {
@@ -247,25 +255,20 @@ function processImageFile<T>(file: File): Promise<T> {
 				} as T;
 
 				resolve(metadata);
-				URL.revokeObjectURL(img.src);
 			};
-			img.onerror = () => {
-				resolve({
-					...createFileMetadata(file),
-					_sourceFile: file
-				} as T);
-				URL.revokeObjectURL(img.src);
-			};
-			if (event.target?.result) {
-				img.src = event.target.result as string;
-			}
+			img.onerror = fallback;
+			img.src = event.target.result;
 		};
 		reader.readAsDataURL(file);
 	});
 }
 
 export function processFile<T>(file: File): Promise<T> {
-	if (file.type.endsWith('adobe.photoshop') || (!file.type.startsWith('image/') && !file.type.startsWith('video/'))) {
+	if (
+		file.type.endsWith('adobe.photoshop') ||
+		file.type.endsWith(ETypeLinkMedia.VIDEO_TS_FILE) ||
+		(!file.type.startsWith('image/') && !file.type.startsWith('video/'))
+	) {
 		return processNonMediaFile(file);
 	}
 
@@ -286,7 +289,7 @@ export async function processFilesForAttachment(files: File[]): Promise<ApiMessa
 	const lightweightIndexes: number[] = [];
 
 	files.forEach((file, index) => {
-		if (file.type.startsWith('video/')) {
+		if (file.type.startsWith('video/') && !file.type.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) {
 			videoIndexes.push(index);
 		} else {
 			lightweightIndexes.push(index);
@@ -324,7 +327,7 @@ const UNSUPPORTED_MEDIA_TYPES = new Set([
 ]);
 
 /** Extensions of the types above, for senders that give us no usable MIME. */
-const UNSUPPORTED_MEDIA_EXTENSIONS = new Set(['wmv', 'avi', 'flv', 'mkv', 'rmvb', 'wma', 'ra', 'tiff', 'tif', 'bmp', 'psd']);
+const UNSUPPORTED_MEDIA_EXTENSIONS = new Set(['wmv', 'avi', 'flv', 'mkv', 'm2ts', 'mts', 'rmvb', 'wma', 'ra', 'tiff', 'tif', 'bmp', 'psd']);
 
 export function isMediaTypeNotSupported(mediaType?: string, url?: string) {
 	if (isTranscodedVideoContainer(url)) {

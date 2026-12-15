@@ -23,7 +23,7 @@ import { Menu as MenuDropdown } from '@mezon/ui';
 import { EPermission, FOR_15_MINUTES_SEC, FOR_1_HOUR_SEC, FOR_24_HOURS_SEC, FOR_3_HOURS_SEC, FOR_8_HOURS_SEC } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { CSSProperties, FC } from 'react';
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Menu, useContextMenu } from 'react-contexify';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -154,21 +154,22 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 	const { show } = useContextMenu({
 		id: MEMBER_CONTEXT_MENU_ID
 	});
+	const showRef = useRef(show);
+	showRef.current = show;
 
-	const showMenu = useCallback(
-		(event: React.MouseEvent) => {
-			show({ event });
-		},
-		[show]
-	);
+	const showMenu = useCallback((event: React.MouseEvent) => {
+		showRef.current({ event });
+	}, []);
 
 	const isThread = currentChannelType === ChannelType.CHANNEL_TYPE_THREAD;
 
 	const isCreator = userProfile?.user?.id === currentChannelCreatorId;
 
-	const memberIsClanOwner = currentUser?.user?.id === currentClanCreatorId;
+	const memberId = currentUser?.user?.id;
+	const memberIsClanOwner = memberId === currentClanCreatorId;
 
-	const isSelf = userProfile?.user?.id === currentUser?.user?.id;
+	const isSelf = userProfile?.user?.id === memberId;
+	const canManageChannelBans = hasAdminPermission && !isSelf;
 
 	const shouldShowKickOption = !isSelf && (hasClanOwnerPermission || (hasAdminPermission && !memberIsClanOwner));
 
@@ -210,7 +211,9 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 			case 'markAsRead':
 				return !!currentUser;
 			case 'banChat':
-				return hasAdminPermission && !isSelf;
+				return canManageChannelBans && !!memberId && !!currentClanCreatorId && !memberIsClanOwner;
+			case 'unBanChat':
+				return canManageChannelBans;
 			default:
 				return true;
 		}
@@ -412,15 +415,18 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 		[currentChannelId, hasAdminPermission]
 	);
 
-	const contextValue: MemberContextMenuContextType = {
-		setCurrentHandlers,
-		showMenu,
-		openUserProfile,
-		openRemoveMemberModal,
-		openProfileItem,
-		setCurrentUser,
-		showContextMenu
-	};
+	const contextValue: MemberContextMenuContextType = useMemo(
+		() => ({
+			setCurrentHandlers,
+			showMenu,
+			openUserProfile,
+			openRemoveMemberModal,
+			openProfileItem,
+			setCurrentUser,
+			showContextMenu
+		}),
+		[setCurrentHandlers, showMenu, openUserProfile, openRemoveMemberModal, openProfileItem, setCurrentUser, showContextMenu]
+	);
 
 	const [warningStatus, setWarningStatus] = useState<string>('var(--bg-item-hover)');
 
@@ -444,15 +450,16 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 		if (!currentHandlers) {
 			return <></>;
 		}
-		const menuItems = [
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_15_MINUTES_SEC)}>{t('muteFor15Minutes')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_1_HOUR_SEC)}>{t('muteFor1Hour')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_3_HOURS_SEC)}>{t('muteFor3Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_8_HOURS_SEC)}>{t('muteFor8Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_24_HOURS_SEC)}>{t('muteFor24Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, Infinity)}>{t('muteUntilTurnedBack')}</ItemPanel>
-		];
-		return <>{menuItems}</>;
+		return (
+			<>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_15_MINUTES_SEC)}>{t('muteFor15Minutes')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_1_HOUR_SEC)}>{t('muteFor1Hour')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_3_HOURS_SEC)}>{t('muteFor3Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_8_HOURS_SEC)}>{t('muteFor8Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_24_HOURS_SEC)}>{t('muteFor24Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, Infinity)}>{t('muteUntilTurnedBack')}</ItemPanel>
+			</>
+		);
 	}, [t, currentHandlers]);
 	return (
 		<MemberContextMenuContext.Provider value={contextValue}>
@@ -516,7 +523,7 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 							</MenuDropdown>
 						)}
 
-						{shouldShow('banChat') && isBan && (
+						{shouldShow('unBanChat') && isBan && (
 							<MemberMenuItem
 								label={t('member.unBanChat')}
 								onClick={() => currentHandlers.handleBanChat(true)}

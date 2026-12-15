@@ -15,6 +15,7 @@ interface IHeaderProps {
 const Header = ({ toggleSideBar, isShowSideBar }: IHeaderProps) => {
 	const { userProfile } = useAuth();
 	const [showMenu, setShowMenu] = useState(false);
+	const [failedAvatarUrl, setFailedAvatarUrl] = useState<string>();
 	const menuRef = useRef<HTMLDivElement>(null);
 	const { isDarkMode, toggleDarkMode } = useAppearance();
 
@@ -69,11 +70,12 @@ const Header = ({ toggleSideBar, isShowSideBar }: IHeaderProps) => {
 					/>
 				</button>
 				<div onClick={handleAvatarClick}>
-					{userProfile?.user?.avatar_url ? (
+					{userProfile?.user?.avatar_url && failedAvatarUrl !== userProfile.user.avatar_url ? (
 						<img
-							src={createImgproxyUrl(userProfile?.user?.avatar_url ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={createImgproxyUrl(userProfile.user.avatar_url, { width: 100, height: 100, resizeType: 'fill-down' })}
 							className="w-[40px] h-[40px] rounded-full object-cover cursor-pointer"
 							alt=""
+							onError={() => setFailedAvatarUrl(userProfile.user?.avatar_url)}
 						/>
 					) : (
 						<div className="size-10 rounded-full bg-bgDisable flex items-center justify-center">

@@ -1,9 +1,10 @@
-import { useEmojiSuggestionContext, useGifsStickersEmoji, useReference } from '@mezon/core';
+import { useEmojiSuggestionContext, useReference } from '@mezon/core';
 import type { ChannelsEntity } from '@mezon/store';
 import {
 	channelMembersActions,
 	emojiSuggestionActions,
 	getStore,
+	gifsStickerEmojiActions,
 	quickMenuActions,
 	referencesActions,
 	selectAddEmojiState,
@@ -45,6 +46,7 @@ import type {
 	RequestInput
 } from '@mezon/utils';
 import {
+	ApiMessageEntityTypes,
 	CHANNEL_INPUT_ID,
 	CREATING_TOPIC,
 	GENERAL_INPUT_ID,
@@ -65,6 +67,7 @@ import {
 	filterEmptyArrays,
 	getMessageCharLimit,
 	isRealClanId,
+	parseHtmlAsFormattedText,
 	processEntitiesDirectly,
 	searchMentionsHashtag
 } from '@mezon/utils';
@@ -92,7 +95,6 @@ import {
 	useKeyboardHandler,
 	useRemoteMentionSearch
 } from './hooks';
-import parseHtmlAsFormattedToText, { ApiMessageEntityTypes } from './parseHtmlAsFormattedText';
 import { sendMessageInParts } from './sendLongMessage';
 import { getCanvasTitles } from './utils/canvas';
 
@@ -294,7 +296,12 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 		isTopic: props.isTopic
 	});
 
-	const { setSubPanelActive } = useGifsStickersEmoji();
+	const setSubPanelActive = useCallback(
+		(panel: SubPanelName) => {
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(panel));
+		},
+		[dispatch]
+	);
 
 	useFocusManager({
 		editorRef: editorElementRef as RefObject<HTMLDivElement>,
@@ -590,12 +597,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					})
 				);
 
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 
 				setMentionUpdated([]);
 				setDisplayPlaintext('');
@@ -736,12 +738,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					return;
 				}
 				setMentionEveryone(false);
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 				updateDraft?.({
 					valueTextInput: '',
 					content: '',
@@ -825,12 +822,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					isReset: true
 				})
 			);
-			dispatch(
-				referencesActions.setAtachmentAfterUpload({
-					channelId: props.currentChannelId ?? '',
-					files: []
-				})
-			);
+			dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 			setMentionUpdated([]);
 			setDisplayPlaintext('');
 			setIsPasteMulti(false);
@@ -946,7 +938,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	);
 
 	const onChangeMentionInput = (html: string) => {
-		const { text: newPlainTextValue, entities, linkPreview } = parseHtmlAsFormattedToText(html);
+		const { text: newPlainTextValue, entities, linkPreview } = parseHtmlAsFormattedText(html);
 
 		if (cachedLinkOgp.current !== linkPreview.url) {
 			dispatch(referencesActions.setOgpPreview(linkPreview.url ? { ...linkPreview, channel_id: props.currentChannelId || '' } : null));
@@ -1238,6 +1230,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 										showAvatar={suggestion.display !== TITLE_MENTION_HERE}
 										display={suggestion.display}
 										color={suggestion.color}
+										userId={!suggestion.isRole && suggestion.display !== TITLE_MENTION_HERE ? suggestion.id : undefined}
 									/>
 								</div>
 							);

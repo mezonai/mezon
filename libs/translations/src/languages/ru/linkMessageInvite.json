@@ -6,14 +6,16 @@
 	"joining": "Присоединение...",
 	"goToClan": "Перейти в клан",
 	"unknownClan": "Неизвестный клан",
-	"memberCount": "{{count}} участник",
-	"memberCount_plural": "{{count}} участников",
+	"memberCount": "{{count}} участников",
+	"memberCount_one": "{{count}} участник",
+	"memberCount_other": "{{count}} участников",
 	"failedToJoin": "Не удалось присоединиться к этому клану.",
 	"inviteTo": "Пригласить в {{clanName}}",
 	"noThanks": "Нет, спасибо",
 	"invalidInvite": {
 		"title": "Недействительное приглашение",
 		"message": "Попробуйте отправить новое приглашение!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }
-

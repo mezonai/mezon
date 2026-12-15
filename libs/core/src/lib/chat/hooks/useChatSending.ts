@@ -21,10 +21,12 @@ import type { IMessageSendPayload } from '@mezon/utils';
 import {
 	TypeMessage,
 	getMessageCreateTimeSeconds,
+	hasImageQrFlag,
 	isDMStreamMode,
 	isDmOrGroupChannelType,
 	isRealClanId,
-	withCreateTimeSecondsInUpdateContent
+	withCreateTimeSecondsInUpdateContent,
+	withImageQrFlag
 } from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ApiSdTopic, ApiSdTopicRequest } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
@@ -288,6 +290,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			addChannelLinkDetails(trimContent);
 			if (hasExistingAttachments && !isAttachmentFieldUpdate) {
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
+				if (hasImageQrFlag(existingMessage?.content)) {
+					trimContent = withImageQrFlag(trimContent);
+				}
 			}
 			const updateAttachments = isAttachmentFieldUpdate ? attachments : undefined;
 			try {

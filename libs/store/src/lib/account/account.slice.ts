@@ -3,7 +3,14 @@ import { notificationService, type IUserAccount, type LoadingStatus } from '@mez
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
-import type { ApiAccountEmail, ApiLinkAccountConfirmRequest, ApiLinkAccountMezon, ApiUpdateUsernameRequest, ApiUserStatusUpdate } from 'mezon-js';
+import type {
+	ApiAccountEmail,
+	ApiLinkAccountConfirmRequest,
+	ApiLinkAccountMezon,
+	ApiSession,
+	ApiUpdateUsernameRequest,
+	ApiUserStatusUpdate
+} from 'mezon-js';
 import { toast } from 'react-toastify';
 import type { ISession } from '../auth/auth.slice';
 import { authActions } from '../auth/auth.slice';
@@ -11,6 +18,7 @@ import type { CacheMetadata } from '../cache-metadata';
 import { clearApiCallTracker, createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 // import { selectCurrentClanId } from '../clans/clans.slice';
 import { settingActions } from '../app/setting.slice';
+import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
@@ -32,6 +40,7 @@ export interface AccountState {
 	topicAnonymousMode: boolean;
 	cache?: CacheMetadata;
 	avatarVersion: number;
+	isProfileLoadedFromServer: boolean;
 }
 
 export const initialAccountState: AccountState = {
@@ -40,7 +49,8 @@ export const initialAccountState: AccountState = {
 	userProfile: null,
 	anonymousMode: {},
 	topicAnonymousMode: false,
-	avatarVersion: 0
+	avatarVersion: 0,
+	isProfileLoadedFromServer: false
 };
 
 export const fetchUserProfileCached = async (getState: () => RootState, mezon: MezonValueContext, noCache = false) => {
@@ -90,6 +100,17 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 		}
 		if (response?.user?.id) {
 			thunkAPI.dispatch(settingActions.setSettingLocal(response?.user?.id));
+			if (typeof walletActions.hydrateWalletCredentials === 'function') {
+				thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId: response.user.id }));
+			}
+		}
+		const ownUserId = response?.user?.id;
+		const isOwnPro = Boolean(
+			(response as IUserAccount & WithProPlan)?.pro_plan ||
+				(response?.user as (NonNullable<IUserAccount['user']> & WithProPlan) | undefined)?.pro_plan
+		);
+		if (ownUserId && isOwnPro) {
+			thunkAPI.dispatch(fetchUserDecorations([ownUserId]));
 		}
 
 		if (response.fromCache) {
@@ -125,9 +146,28 @@ export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_,
 	}
 });
 
-export const addPhoneNumber = createAsyncThunk(
+const GRPC_ALREADY_EXISTS = 6;
+const HTTP_CONFLICT = 409;
+
+export const isLinkConflictError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_ALREADY_EXISTS || code === HTTP_CONFLICT || status === HTTP_CONFLICT;
+};
+
+export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
+	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
+
+const GRPC_RESOURCE_EXHAUSTED = 8;
+const HTTP_TOO_MANY_REQUESTS = 429;
+
+export const isRateLimitedError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_RESOURCE_EXHAUSTED || code === HTTP_TOO_MANY_REQUESTS || status === HTTP_TOO_MANY_REQUESTS;
+};
+
+export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiLinkAccountMezon; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/addPhoneNumber',
-	async ({ data, isMobile = false }: { data: ApiLinkAccountMezon; isMobile?: boolean }, thunkAPI) => {
+	async ({ data, isMobile = false }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.linkSMS(mezon.session, data);
@@ -142,17 +182,24 @@ export const addPhoneNumber = createAsyncThunk(
 					const data = await err.json().catch(() => null);
 					messageData = data?.message || '';
 				}
-				return thunkAPI.rejectWithValue({ ...err, message: messageData });
+				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
+			} else if (isLinkConflictError(error)) {
+				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
+				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number;
+				return thunkAPI.rejectWithValue(
+					{ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !phoneNumber?.trim() },
+					{ error: { toast: false } }
+				);
 			} else {
-				return thunkAPI.rejectWithValue(error);
+				return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 			}
 		}
 	}
 );
 
-export const linkEmail = createAsyncThunk(
+export const linkEmail = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiAccountEmail; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/linkEmail',
-	async ({ data, isMobile = false }: { data: ApiAccountEmail; isMobile?: boolean }, thunkAPI) => {
+	async ({ data, isMobile = false }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await mezon.client.linkEmail(mezon.session, data);
@@ -167,10 +214,32 @@ export const linkEmail = createAsyncThunk(
 					const data = await err.json().catch(() => null);
 					messageData = data?.message || '';
 				}
-				return thunkAPI.rejectWithValue({ ...err, message: messageData });
+				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
+			} else if (isLinkConflictError(error)) {
+				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
+				const email = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.email;
+				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !email?.trim() }, { error: { toast: false } });
 			} else {
-				return thunkAPI.rejectWithValue(error);
+				return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 			}
+		}
+	}
+);
+
+export const confirmLinkMezonOTP = createAsyncThunk<ApiSession, ApiLinkAccountConfirmRequest, ThunkConfigWithError>(
+	'account/confirmLinkMezonOTP',
+	async (data, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.confirmLinkMezonOTP(mezon.session, data);
+			if (!response) {
+				throw new Error('Invalid link email confirmation');
+			}
+			return response;
+		} catch (error) {
+			captureSentryError(error, 'account/confirmLinkMezonOTP');
+			const reason = error instanceof Error ? error.message : error;
+			return thunkAPI.rejectWithValue(reason ?? 'Unable to confirm link OTP', { error: { toast: false } });
 		}
 	}
 );
@@ -242,6 +311,15 @@ export const updateAccountUsername = createAsyncThunk<string, ApiUpdateUsernameR
 	}
 );
 
+export const buildOwnProfileAccountPatch = (event: { encrypt_private_key?: string }, currentEncryptPrivateKey?: string): IUserAccount | null => {
+	if (!event.encrypt_private_key || event.encrypt_private_key === currentEncryptPrivateKey) {
+		return null;
+	}
+	return {
+		encrypt_private_key: event.encrypt_private_key
+	};
+};
+
 export const accountSlice = createSlice({
 	name: ACCOUNT_FEATURE_KEY,
 	initialState: initialAccountState,
@@ -249,14 +327,14 @@ export const accountSlice = createSlice({
 		setAccount(state, action) {
 			state.account = action.payload;
 		},
-		turnOffAnonymous(state, action: PayloadAction<{ id: string; topic: boolean }>) {
-			const { id, topic } = action.payload;
-			if (state.anonymousMode?.[id]) {
-				const next = { ...state.anonymousMode };
-				delete next[id];
-				state.anonymousMode = next;
+		turnOffAnonymous(state, action: PayloadAction<({ id: string } | { channelIds: string[] }) & { topic: boolean }>) {
+			const channelIds = 'channelIds' in action.payload ? action.payload.channelIds : [action.payload.id];
+			for (const channelId of channelIds) {
+				if (state.anonymousMode?.[channelId]) {
+					delete state.anonymousMode[channelId];
+				}
 			}
-			if (topic) {
+			if (action.payload.topic) {
 				state.topicAnonymousMode = false;
 			}
 		},
@@ -335,6 +413,8 @@ export const accountSlice = createSlice({
 			const nextUser = action.payload.user as (NonNullable<IUserAccount['user']> & WithProPlan) | undefined;
 			const preservedProPlan = nextProfile.pro_plan !== undefined ? nextProfile.pro_plan : prevProfile?.pro_plan;
 			const preservedUserProPlan = nextUser?.pro_plan !== undefined ? nextUser.pro_plan : prevUser?.pro_plan;
+			const preservedEncryptPrivateKey =
+				action.payload.encrypt_private_key !== undefined ? action.payload.encrypt_private_key : state.userProfile?.encrypt_private_key;
 			const mergedUser: (NonNullable<IUserAccount['user']> & WithProPlan) | undefined =
 				state.userProfile?.user || action.payload.user
 					? {
@@ -347,7 +427,7 @@ export const accountSlice = createSlice({
 				...state.userProfile,
 				...action.payload,
 				user: mergedUser,
-				encrypt_private_key: action.payload.encrypt_private_key,
+				encrypt_private_key: preservedEncryptPrivateKey,
 				...(preservedProPlan !== undefined ? { pro_plan: preservedProPlan } : {})
 			};
 			state.userProfile = mergedProfile;
@@ -384,6 +464,7 @@ export const accountSlice = createSlice({
 				if (!fromCache) {
 					state.userProfile = profileData;
 					state.cache = createCacheMetadata();
+					state.isProfileLoadedFromServer = true;
 				}
 
 				state.loadingStatus = 'loaded';
@@ -413,6 +494,7 @@ export const accountActions = {
 	verifyPhone,
 	updateAccountStatus,
 	linkEmail,
+	confirmLinkMezonOTP,
 	updateAccountUsername
 };
 
@@ -422,11 +504,26 @@ export const selectAllAccount = createSelector(getAccountState, (state: AccountS
 
 export const selectCurrentUserId = createSelector(getAccountState, (state: AccountState) => state?.userProfile?.user?.id || '');
 
-export const selectAnonymousMode = createSelector([getAccountState, (_, channelId: string) => channelId], (state: AccountState, channelId) => {
-	return !!state.anonymousMode?.[channelId];
-});
+export const selectIsProfileLoadedFromServer = createSelector(getAccountState, (state: AccountState) => Boolean(state.isProfileLoadedFromServer));
 
-export const selectTopicAnonymousMode = createSelector(getAccountState, (state: AccountState) => state.topicAnonymousMode);
+const getCurrentClanPreventAnonymous = (rootState: { [ACCOUNT_FEATURE_KEY]: AccountState }): boolean => {
+	const clans = (rootState as Partial<RootState>).clans;
+	const currentClanId = clans?.currentClanId;
+	return Boolean(currentClanId && clans?.entities?.[currentClanId]?.prevent_anonymous);
+};
+
+export const selectAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous, (_, channelId: string) => channelId],
+	(state: AccountState, preventAnonymous, channelId) => {
+		if (preventAnonymous) return false;
+		return !!state.anonymousMode?.[channelId];
+	}
+);
+
+export const selectTopicAnonymousMode = createSelector(
+	[getAccountState, getCurrentClanPreventAnonymous],
+	(state: AccountState, preventAnonymous) => !preventAnonymous && state.topicAnonymousMode
+);
 
 export const selectAccountCustomStatus = createSelector(getAccountState, (state: AccountState) => state.userProfile?.user?.user_status || '');
 

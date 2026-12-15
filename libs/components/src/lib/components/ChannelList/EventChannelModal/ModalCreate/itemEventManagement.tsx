@@ -25,6 +25,7 @@ import { toast } from 'react-toastify';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import ButtonCopy from '../../../ButtonSwitchCustom/CopyButtonComponent';
 import ModalInvite from '../../../ListMemberInvite/modalInvite';
+import { UserAvatarFrame } from '../../../ProfileBadges';
 import { renderDescriptionWithLinks } from '../eventHelper';
 import { createI18nTimeFormatter } from '../timeFomatEvent';
 import ModalDelEvent from './modalDelEvent';
@@ -304,18 +305,20 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 								className="flex  items-center gap-x-4 mb-3 mr-4"
 								data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.open_detail_modal')}
 							>
-								<AvatarImage
-									alt={creatorDisplayName}
-									username={creatorDisplayName}
-									className="min-w-6 min-h-6 max-w-6 max-h-6"
-									srcImgProxy={createImgproxyUrl((userCreate?.clan_avatar || userCreate?.user?.avatar_url) ?? '', {
-										width: 100,
-										height: 100,
-										resizeType: 'fill-down'
-									})}
-									src={userCreate?.clan_avatar || userCreate?.user?.avatar_url}
-									classNameText="text-[9px] pt-[3px]"
-								/>
+								<UserAvatarFrame userId={event.creator_id}>
+									<AvatarImage
+										alt={creatorDisplayName}
+										username={creatorDisplayName}
+										className="min-w-6 min-h-6 max-w-6 max-h-6"
+										srcImgProxy={createImgproxyUrl((userCreate?.clan_avatar || userCreate?.user?.avatar_url) ?? '', {
+											width: 100,
+											height: 100,
+											resizeType: 'fill-down'
+										})}
+										src={userCreate?.clan_avatar || userCreate?.user?.avatar_url}
+										classNameText="text-[9px] pt-[3px]"
+									/>
+								</UserAvatarFrame>
 								<div
 									className="flex items-center gap-x-1 w-full justify-end px-2 py-1 rounded-full bg-theme-primary text-theme-primary-active"
 									title={t(

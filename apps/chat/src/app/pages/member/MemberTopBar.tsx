@@ -1,13 +1,20 @@
 import { useMemberContext } from '@mezon/core';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDebouncedCallback } from 'use-debounce';
+
+const SEARCH_DEBOUNCE_MS = 180;
 
 const MemberTopBar = () => {
 	const { t } = useTranslation('memberTable');
 	const { searchQuery, setSearchQuery } = useMemberContext();
+	const [inputValue, setInputValue] = useState(searchQuery);
+	const applySearch = useDebouncedCallback(setSearchQuery, SEARCH_DEBOUNCE_MS);
 
 	const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		setSearchQuery(e.target.value);
+		setInputValue(e.target.value);
+		applySearch(e.target.value);
 	};
 
 	return (
@@ -22,7 +29,7 @@ const MemberTopBar = () => {
 							type="text"
 							placeholder={t('topBar.searchPlaceholder')}
 							className=" outline-none bg-transparent  w-full"
-							value={searchQuery}
+							value={inputValue}
 							onChange={handleSearchChange}
 						/>
 					</div>

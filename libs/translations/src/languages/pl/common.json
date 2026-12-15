@@ -222,6 +222,53 @@
 		"noResults": "Wygląda na to, że nie znalazłeś tego, czego szukasz?",
 		"search": "Szukaj kanałów"
 	},
+	"shortcuts": {
+		"title": "Skróty klawiszowe",
+		"hint": "Naciśnij {{f1}} lub {{combo}}, aby w każdej chwili otworzyć tę listę.",
+		"or": "lub",
+		"groups": {
+			"general": "Ogólne",
+			"navigation": "Wyszukiwanie i nawigacja",
+			"messaging": "Wiadomości",
+			"voice": "Połączenia głosowe",
+			"media": "Obrazy, filmy i PDF"
+		},
+		"items": {
+			"openShortcuts": "Pokaż skróty klawiszowe",
+			"closeDialog": "Zamknij otwarte okno",
+			"focusComposer": "Wróć do pola wiadomości",
+			"quickSwitcher": "Szybko przejdź do innego kanału lub rozmowy",
+			"searchMessages": "Szukaj wiadomości na tym kanale",
+			"moveSelection": "Przechodź w górę lub w dół po wynikach",
+			"openSelection": "Otwórz zaznaczony wynik",
+			"send": "Wyślij wiadomość",
+			"newLine": "Nowa linia",
+			"editLast": "Edytuj swoją ostatnią wiadomość (gdy pole wiadomości jest puste)",
+			"cancelEdit": "Anuluj edycję",
+			"cancelReply": "Anuluj odpowiedź",
+			"clearAttachments": "Usuń niewysłane załączniki",
+			"pickSuggestion": "Wybierz podpowiedź (@wzmianka, emoji lub polecenie)",
+			"closeSuggestion": "Ukryj podpowiedzi",
+			"bold": "Pogrubienie",
+			"undo": "Cofnij",
+			"redo": "Ponów",
+			"pastePlain": "Wklej bez formatowania",
+			"buzz": "Wyślij Buzz",
+			"anonymous": "Włącz lub wyłącz tryb anonimowy (tylko na kanałach clanu)",
+			"toggleMute": "Wycisz lub włącz mikrofon",
+			"pushToTalk": "Przytrzymaj, aby mówić przy wyciszonym mikrofonie",
+			"drawUndo": "Cofnij rysowanie na udostępnianym ekranie",
+			"drawRedo": "Ponów rysowanie na udostępnianym ekranie",
+			"drawPointer": "Przełącz na narzędzie Zaznacz i przesuń",
+			"previous": "Poprzedni obraz lub film",
+			"next": "Następny obraz lub film",
+			"playPause": "Odtwórz lub wstrzymaj film",
+			"pdfPage": "Przewracaj strony PDF",
+			"zoomIn": "Powiększ PDF",
+			"zoomOut": "Pomniejsz PDF",
+			"zoomReset": "Przywróć domyślne powiększenie PDF"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "O mnie",
 		"activity": "Aktywność",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Edytuj profil clanu",
 		"editMainProfile": "Edytuj główny profil",
 		"memberSince": "Członek od",
+		"conversationSince": "Rozmowa od",
 		"note": "Notatka",
 		"addNotePlaceholder": "Kliknij, aby dodać notatkę"
 	},
@@ -367,11 +415,15 @@
 		"invitedToJoin": "Zostałeś zaproszony do dołączenia",
 		"defaultClanName": "Clan Mezon",
 		"member": "Członek",
-		"member_plural": "Członek",
+		"member_one": "Członek",
+		"member_other": "Członek",
 		"clanSettings": "Ustawienia Clanu",
 		"customizeAnytime": "Możesz dostosować te ustawienia w dowolnym momencie",
 		"joining": "Dołączanie...",
-		"acceptInvite": "Akceptuj zaproszenie"
+		"acceptInvite": "Akceptuj zaproszenie",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -558,6 +610,59 @@
 		"title": "Otworzyć ten link w aplikacji Mezon na komputer?",
 		"open": "Otwórz aplikację",
 		"dismiss": "Zamknij",
-		"continueInBrowser": "Kontynuuj w przeglądarce"
+		"continueInBrowser": "Kontynuuj w przeglądarce",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie wykryto aplikacji Mezon na komputer. Pobierz ją lub kontynuuj w przeglądarce.",
+		"dontHaveApp": "Nie masz aplikacji?",
+		"download": "Pobierz Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Dołącz do tego spotkania w aplikacji Mezon",
+		"description": "Na urządzeniach mobilnych spotkania są dostępne tylko w aplikacji Mezon.",
+		"open": "Otwórz aplikację",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie udało się otworzyć aplikacji Mezon. Jeśli jej nie masz, pobierz ją. Jeśli już ją masz, zaktualizuj ją do najnowszej wersji i ponownie stuknij „Otwórz aplikację”.",
+		"dontHaveApp": "Nie masz aplikacji?",
+		"download": "Pobierz Mezon"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon działa lepiej w aplikacji",
+		"modalDescription": "Otrzymuj natychmiastowe powiadomienia, płynniejsze rozmowy głosowe i wideo oraz szybki dostęp do klanów i wiadomości.",
+		"openMezon": "Otwórz Mezon",
+		"close": "Zamknij",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Otwórz w aplikacji Mezon",
+		"bannerOpen": "Otwórz",
+		"gateTitle": "Zobacz więcej w aplikacji Mezon",
+		"gateMessage": "Kontynuuj w aplikacji, aby rozmawiać z klanami i znajomymi.",
+		"gateCta": "Otwórz aplikację Mezon",
+		"opening": "Otwieranie aplikacji...",
+		"notInstalled": "Nie udało się otworzyć aplikacji Mezon. Pobierz ją ze sklepu, aby kontynuować.",
+		"getApp": "Pobierz aplikację"
+	},
+	"mobileDownload": {
+		"title": "Pobierz Mezon na urządzenia mobilne",
+		"description": "Zeskanuj kod QR telefonem lub wybierz sklep z aplikacjami poniżej.",
+		"iosDevices": "iPhone i iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Pobierz Mezon z {{store}}",
+		"openStore": "Otwórz {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Zalogowano w Mezon",
+		"description": "Możesz zamknąć to okno i kontynuować rozmowę.",
+		"continue": "Kontynuuj"
 	}
 }

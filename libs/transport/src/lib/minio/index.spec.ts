@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession, Client } from 'mezon-js';
-import { handleUploadFile, type CustomFile } from './index';
+import { handleUploadFile, uploadFileToPath, type CustomFile } from './index';
 
 const MiB = 1024 * 1024;
 const session = {} as ApiSession;
@@ -15,6 +15,8 @@ function makeClient() {
 		uploadAttachmentFile: jest.fn(async () => ({ filename: 'stored', url: 'https://storage.example/stored', type_cdn: 1 })),
 		multipartUploadAttachmentFile: jest.fn(async (_session: ApiSession, request: { part_count: number }) => ({
 			upload_id: 'upload',
+			filename: 'user/stored-archive.zip',
+			type_cdn: 1,
 			urls: Array.from({ length: request.part_count }, (_, index) => `https://storage.example/part/${index + 1}`)
 		})),
 		multipartUploadAttachmentFileFinish: jest.fn(async () => ({}))
@@ -26,6 +28,8 @@ function upload(client: ReturnType<typeof makeClient>, filename: string, file: C
 }
 
 beforeEach(() => {
+	process.env.NX_MEZON_CDN_URL = 'https://cdn.example';
+	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
 });
@@ -51,6 +55,57 @@ describe('handleUploadFile', () => {
 		expect(client.multipartUploadAttachmentFile).not.toHaveBeenCalled();
 	});
 
+	it.each([1, 2])('returns the stored key on CDN type %i after multipart completion', async (type_cdn) => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: 'upload',
+			filename: 'user/stored-archive.zip',
+			type_cdn,
+			urls: Array.from({ length: 6 }, (_, index) => `https://storage.example/part/${index + 1}`)
+		});
+		const result = await upload(client, 'archive.zip', makeFile(60 * MiB, 'archive.zip', 'application/zip'));
+		expect(result).toMatchObject({
+			url: `${type_cdn === 1 ? 'https://cdn.example' : 'https://r2.example'}/user/stored-archive.zip`,
+			filename: 'archive.zip',
+			filetype: 'application/zip',
+			size: 60 * MiB
+		});
+		expect(client.multipartUploadAttachmentFileFinish).toHaveBeenCalledWith(
+			session,
+			expect.objectContaining({
+				filename: 'user/stored-archive.zip',
+				upload_id: 'upload',
+				parts: Array.from({ length: 6 }, (_, index) => ({ part_number: index + 1, e_tag: 'etag' }))
+			})
+		);
+	});
+
+	it('keeps the start CDN when finish returns only the completed filename', async () => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFileFinish.mockResolvedValue({ filename: 'user/completed.zip' });
+		const result = await upload(client, 'archive.zip', makeFile(50 * MiB + 1, 'archive.zip', 'application/zip'));
+		expect(result.url).toBe('https://cdn.example/user/completed.zip');
+	});
+
+	it('fails instead of publishing an invalid URL when the multipart CDN is unconfigured', async () => {
+		delete process.env.NX_MEZON_CDN_URL;
+		await expect(upload(makeClient(), 'archive.zip', makeFile(50 * MiB + 1, 'archive.zip', 'application/zip'))).rejects.toThrow('CDN');
+	});
+
+	it.each([50 * MiB, 50 * MiB + 1])('uses the correct upload path at the 50 MiB boundary (%i bytes)', async (size) => {
+		const client = makeClient();
+		const result = await upload(client, 'archive.zip', makeFile(size, 'archive.zip', 'application/zip'));
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 1 : 0);
+		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 0 : 1);
+		expect(result.url).toMatch(/^https:\/\/cdn\.example\//);
+	});
+
+	it('does not return an attachment if multipart completion fails', async () => {
+		const client = makeClient();
+		client.multipartUploadAttachmentFileFinish.mockRejectedValue(new Error('finish failed'));
+		await expect(upload(client, 'archive.zip', makeFile(60 * MiB, 'archive.zip', 'application/zip'))).rejects.toThrow('finish failed');
+	});
+
 	it('still uses a multipart upload for a large file that is not a video', async () => {
 		const client = makeClient();
 
@@ -59,5 +114,169 @@ describe('handleUploadFile', () => {
 		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
 		expect(client.multipartUploadAttachmentFileFinish).toHaveBeenCalledTimes(1);
 		expect(client.uploadAttachmentFile).not.toHaveBeenCalled();
+	});
+});
+
+class FakeXMLHttpRequest {
+	static instances: FakeXMLHttpRequest[] = [];
+	static onSend?: (xhr: FakeXMLHttpRequest) => void;
+
+	method = '';
+	url = '';
+	body: unknown;
+	status = 0;
+	upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null };
+	onload: (() => void) | null = null;
+	onerror: (() => void) | null = null;
+	onabort: (() => void) | null = null;
+	ontimeout: (() => void) | null = null;
+
+	open(method: string, url: string) {
+		this.method = method;
+		this.url = url;
+	}
+
+	send(body: unknown) {
+		this.body = body;
+		FakeXMLHttpRequest.instances.push(this);
+		FakeXMLHttpRequest.onSend?.(this);
+	}
+
+	emitProgress(loaded: number, total: number, lengthComputable = true) {
+		this.upload.onprogress?.({ loaded, total, lengthComputable } as ProgressEvent);
+	}
+
+	abort() {
+		this.fail('abort');
+	}
+
+	finish(status: number) {
+		this.status = status;
+		this.onload?.();
+	}
+
+	fail(kind: 'error' | 'abort' | 'timeout') {
+		if (kind === 'error') this.onerror?.();
+		else if (kind === 'abort') this.onabort?.();
+		else this.ontimeout?.();
+	}
+}
+
+describe('uploadFileToPath', () => {
+	let originalXHR: typeof XMLHttpRequest | undefined;
+	let errorSpy: jest.SpiedFunction<typeof console.error>;
+
+	beforeEach(() => {
+		originalXHR = globalThis.XMLHttpRequest;
+		globalThis.XMLHttpRequest = FakeXMLHttpRequest as unknown as typeof XMLHttpRequest;
+		FakeXMLHttpRequest.instances = [];
+		FakeXMLHttpRequest.onSend = undefined;
+		errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	});
+
+	afterEach(() => {
+		if (originalXHR === undefined) {
+			delete (globalThis as { XMLHttpRequest?: typeof XMLHttpRequest }).XMLHttpRequest;
+		} else {
+			globalThis.XMLHttpRequest = originalXHR;
+		}
+		errorSpy.mockRestore();
+	});
+
+	it('throttles progress to whole-percent changes and emits 1 on a 200 load without using fetch', async () => {
+		const progress: number[] = [];
+		const file = makeFile(1000, 'clip.mp4', 'video/mp4');
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhr.emitProgress(100, 1000, false);
+			xhr.emitProgress(10, 1000);
+			xhr.emitProgress(15, 1000);
+			xhr.emitProgress(19, 1000);
+			xhr.emitProgress(20, 1000);
+			xhr.emitProgress(500, 1000);
+			xhr.finish(200);
+		};
+
+		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size, (fraction) => progress.push(fraction));
+
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(FakeXMLHttpRequest.instances).toHaveLength(1);
+		const [xhr] = FakeXMLHttpRequest.instances;
+		expect(xhr.method).toBe('PUT');
+		expect(xhr.url).toBe('https://storage.example/clip.mp4');
+		expect((xhr.body as Blob).type).toBe('');
+		expect((xhr.body as Blob).size).toBe(1000);
+		expect(progress).toEqual([0.01, 0.02, 0.5, 1]);
+		expect(result).toBeInstanceOf(Response);
+		expect((result as Response).status).toBe(200);
+	});
+
+	it('does not duplicate 1 on a 200 load when progress already reached 100%', async () => {
+		const progress: number[] = [];
+		const file = makeFile(1000, 'clip.mp4', 'video/mp4');
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhr.emitProgress(500, 1000);
+			xhr.emitProgress(1000, 1000);
+			xhr.finish(200);
+		};
+
+		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size, (fraction) => progress.push(fraction));
+
+		expect(progress).toEqual([0.5, 1]);
+		expect((result as Response).status).toBe(200);
+	});
+
+	it('returns false on a 403 load without emitting 1', async () => {
+		const progress: number[] = [];
+		const file = makeFile(1000, 'clip.mp4', 'video/mp4');
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhr.emitProgress(500, 1000);
+			xhr.finish(403);
+		};
+
+		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size, (fraction) => progress.push(fraction));
+
+		expect(progress).toEqual([0.5]);
+		expect(result).toBe(false);
+	});
+
+	it.each(['error', 'abort', 'timeout'] as const)('returns false on %s', async (kind) => {
+		const file = makeFile(1000, 'clip.mp4', 'video/mp4');
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhr.fail(kind);
+		};
+
+		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size, () => undefined);
+
+		expect(result).toBe(false);
+	});
+
+	it('aborts a direct XHR fallback and removes its abort listener', async () => {
+		const controller = new AbortController();
+		const removeListener = jest.spyOn(controller.signal, 'removeEventListener');
+		const result = uploadFileToPath('https://storage.example/file', new Blob(['file']), 4, () => undefined, controller.signal);
+		expect(FakeXMLHttpRequest.instances).toHaveLength(1);
+		controller.abort();
+		await expect(result).resolves.toBe(false);
+		expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function));
+	});
+
+	it('does not send XHR if the deadline signal is already aborted', async () => {
+		const controller = new AbortController();
+		controller.abort();
+		await expect(uploadFileToPath('https://storage.example/file', new Blob(['file']), 4, () => undefined, controller.signal)).resolves.toBe(
+			false
+		);
+		expect(FakeXMLHttpRequest.instances).toHaveLength(0);
+	});
+
+	it('keeps the fetch path when no progress callback is provided', async () => {
+		const file = makeFile(1000, 'clip.mp4', 'video/mp4');
+
+		const result = await uploadFileToPath('https://storage.example/clip.mp4', file, file.size);
+
+		expect(FakeXMLHttpRequest.instances).toHaveLength(0);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(result).toBeInstanceOf(Response);
+		expect((result as Response).status).toBe(200);
 	});
 });

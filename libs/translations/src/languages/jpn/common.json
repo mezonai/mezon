@@ -222,6 +222,53 @@
 		"noResults": "お探しのものが見つかりませんか？",
 		"search": "チャンネルを検索"
 	},
+	"shortcuts": {
+		"title": "キーボードショートカット",
+		"hint": "{{f1}} または {{combo}} を押すと、いつでもこの一覧を開けます。",
+		"or": "または",
+		"groups": {
+			"general": "一般",
+			"navigation": "検索と移動",
+			"messaging": "メッセージ",
+			"voice": "音声通話",
+			"media": "画像・動画・PDF"
+		},
+		"items": {
+			"openShortcuts": "キーボードショートカットを表示",
+			"closeDialog": "開いているダイアログやウィンドウを閉じる",
+			"focusComposer": "メッセージ入力欄に戻る",
+			"quickSwitcher": "別のチャンネルや会話にすばやく移動",
+			"searchMessages": "このチャンネルのメッセージを検索",
+			"moveSelection": "結果の中を上下に移動",
+			"openSelection": "選択中の結果を開く",
+			"send": "メッセージを送信",
+			"newLine": "改行",
+			"editLast": "最後に送ったメッセージを編集（入力欄が空のとき）",
+			"cancelEdit": "編集をキャンセル",
+			"cancelReply": "返信をキャンセル",
+			"clearAttachments": "未送信の添付ファイルを削除",
+			"pickSuggestion": "候補を選択（@メンション、絵文字、コマンド）",
+			"closeSuggestion": "候補を閉じる",
+			"bold": "太字",
+			"undo": "元に戻す",
+			"redo": "やり直す",
+			"pastePlain": "書式なしで貼り付け",
+			"buzz": "Buzzを送信",
+			"anonymous": "匿名モードのオン/オフ（クランのチャンネルのみ）",
+			"toggleMute": "マイクのミュート/ミュート解除",
+			"pushToTalk": "ミュート中、押している間だけ話す",
+			"drawUndo": "共有画面への描画を元に戻す",
+			"drawRedo": "共有画面への描画をやり直す",
+			"drawPointer": "「選択して移動」ツールに切り替え",
+			"previous": "前の画像・動画",
+			"next": "次の画像・動画",
+			"playPause": "動画を再生/一時停止",
+			"pdfPage": "PDFのページをめくる",
+			"zoomIn": "PDFを拡大",
+			"zoomOut": "PDFを縮小",
+			"zoomReset": "PDFの拡大率をリセット"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "概要",
 		"activity": "アクティビティ",
@@ -231,6 +278,7 @@
 		"editClanProfile": "クランプロフィールを編集",
 		"editMainProfile": "メインプロフィールを編集",
 		"memberSince": "メンバー desde",
+		"conversationSince": "会話開始日",
 		"note": "メモ",
 		"addNotePlaceholder": "メモを追加するにはクリック"
 	},
@@ -367,11 +415,15 @@
 		"invitedToJoin": "招待されました",
 		"defaultClanName": "Mezonクラン",
 		"member": "メンバー",
-		"member_plural": "メンバー",
+		"member_one": "メンバー",
+		"member_other": "メンバー",
 		"clanSettings": "クラン設定",
 		"customizeAnytime": "これらの設定はいつでもカスタマイズできます",
 		"joining": "参加中...",
-		"acceptInvite": "招待を承認"
+		"acceptInvite": "招待を承認",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "クラン",
@@ -558,6 +610,59 @@
 		"title": "このリンクを Mezon デスクトップアプリで開きますか？",
 		"open": "アプリで開く",
 		"dismiss": "閉じる",
-		"continueInBrowser": "ブラウザで続ける"
+		"continueInBrowser": "ブラウザで続ける",
+		"opening": "アプリを開いています...",
+		"notInstalled": "Mezon デスクトップアプリが見つかりませんでした。ダウンロードするか、ブラウザで続けてください。",
+		"dontHaveApp": "アプリをお持ちではありませんか？",
+		"download": "Mezon をダウンロード"
+	},
+	"openInMobileApp": {
+		"title": "Mezon アプリでこのミーティングに参加",
+		"description": "モバイルでは、ミーティングは Mezon アプリでのみ利用できます。",
+		"open": "アプリで開く",
+		"opening": "アプリを開いています...",
+		"notInstalled": "Mezon アプリを開けませんでした。まだインストールしていない場合はダウンロードしてください。インストール済みの場合は最新版に更新してから、もう一度「アプリで開く」をタップしてください。",
+		"dontHaveApp": "アプリをお持ちではありませんか？",
+		"download": "Mezon をダウンロード"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon はアプリでさらに快適に",
+		"modalDescription": "即時通知、よりスムーズな音声・ビデオ通話、クランやメッセージへの素早いアクセスを利用できます。",
+		"openMezon": "Mezon を開く",
+		"close": "閉じる",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mezon アプリで開く",
+		"bannerOpen": "開く",
+		"gateTitle": "Mezon アプリでもっと見る",
+		"gateMessage": "アプリで続けて、クランや友だちとチャットしましょう。",
+		"gateCta": "Mezon アプリを開く",
+		"opening": "アプリを開いています...",
+		"notInstalled": "Mezon アプリを開けませんでした。ストアからダウンロードして続けてください。",
+		"getApp": "アプリを入手"
+	},
+	"mobileDownload": {
+		"title": "モバイル版 Mezon をダウンロード",
+		"description": "スマートフォンで QR コードをスキャンするか、以下からアプリストアを選択してください。",
+		"iosDevices": "iPhone と iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} から Mezon をダウンロード",
+		"openStore": "{{store}} を開く"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Mezon にログインしました",
+		"description": "このウィンドウを閉じてチャットを続けられます。",
+		"continue": "続ける"
 	}
 }

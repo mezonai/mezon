@@ -793,6 +793,33 @@ export const selectRolesClanEntities = createSelector(
 		return clanData ? clanData.roles : {};
 	}
 );
+
+const EMPTY_ROLES: RolesClanEntity[] = [];
+
+export const selectRolesClanByUserIdMap = createSelector([selectRolesClanEntities], (rolesClanEntity): Map<string, RolesClanEntity[]> => {
+	const map = new Map<string, RolesClanEntity[]>();
+	for (const key in rolesClanEntity) {
+		const role = rolesClanEntity[key];
+		const roleUsers = role?.role_user_list?.role_users;
+		if (!roleUsers) continue;
+		const seen = new Set<string>();
+		for (const listUser of roleUsers) {
+			const uid = listUser?.id;
+			if (!uid || seen.has(uid)) continue;
+			seen.add(uid);
+			let list = map.get(uid);
+			if (!list) {
+				list = [];
+				map.set(uid, list);
+			}
+			list.push(role);
+		}
+	}
+	return map;
+});
+
+export const selectRolesClanByUserId = (state: RootState, userId: string): RolesClanEntity[] =>
+	selectRolesClanByUserIdMap(state).get(userId) ?? EMPTY_ROLES;
 export const selectRolesByClanId = createSelector([getRolesClanState, (state: RootState, clanId: string) => clanId], (state, clanId) => {
 	const clanData = state.byClans[clanId];
 	return clanData ? clanData.roles : {};

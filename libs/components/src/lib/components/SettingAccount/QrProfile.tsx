@@ -2,13 +2,14 @@ import { mezonAppIcon } from '@mezon/assets';
 import { useAuth } from '@mezon/core';
 import { useTheme } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, writePngToClipboard } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
 import { toast } from 'react-toastify';
 import { ModalLayout } from '../../components';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 const DEFAULT_LOGO = mezonAppIcon;
 const QR_SIZE = 175;
@@ -491,20 +492,15 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 	}, [avatarUrl, customCenterLogo, currentTheme, displayName, username]);
 
 	const handleCopyQR = useCallback(async () => {
-		if (isCopiedImg) return;
-		const canvas = await buildCanvas();
-		if (!canvas) return;
-		canvas.toBlob(async (blob) => {
-			if (!blob) return;
-			try {
-				await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-				toast.success(t('qrProfile.qrCopiedSuccess'));
-				setIsCopiedImg(true);
-				setTimeout(() => setIsCopiedImg(false), 2000);
-			} catch (err) {
-				console.error(err);
-			}
+		if (isCopiedImg || !containerRef.current?.querySelector('svg')) return;
+		const copied = await writePngToClipboard(async () => {
+			const canvas = await buildCanvas();
+			return canvas ? new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png')) : null;
 		});
+		if (!copied) return;
+		toast.success(t('qrProfile.qrCopiedSuccess'));
+		setIsCopiedImg(true);
+		setTimeout(() => setIsCopiedImg(false), 2000);
 	}, [buildCanvas, isCopiedImg, t]);
 
 	const handleCopyLink = useCallback(async () => {
@@ -627,14 +623,19 @@ const QrProfile = ({ onClose, qrData }: QrProfileProps) => {
 
 				<div className="w-full flex flex-col items-center px-6 pt-1 pb-5 text-center">
 					<div className="flex items-center gap-2.5">
-						<AvatarImage
-							alt={username}
-							username={username}
-							className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
-							srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={avatarUrl}
-						/>
-						<h2 className="text-lg font-bold text-theme-primary tracking-tight uppercase line-clamp-1">{displayName}</h2>
+						<UserAvatarFrame userId={userProfile?.user?.id}>
+							<AvatarImage
+								alt={username}
+								username={username}
+								className="w-8 h-8 rounded-full border-2 border-indigo-500/40 object-cover"
+								srcImgProxy={createImgproxyUrl(avatarUrl ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+								src={avatarUrl}
+							/>
+						</UserAvatarFrame>
+						<div className="flex items-center min-w-0">
+							<h2 className="text-lg font-bold text-theme-primary tracking-tight uppercase line-clamp-1">{displayName}</h2>
+							<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
+						</div>
 					</div>
 
 					{username && (

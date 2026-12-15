@@ -6,13 +6,16 @@
 	"joining": "Joining...",
 	"goToClan": "Go to Clan",
 	"unknownClan": "Unknown Clan",
-	"memberCount": "{{count}} Member",
-	"memberCount_plural": "{{count}} Members",
+	"memberCount": "{{count}} Members",
+	"memberCount_one": "{{count}} Member",
+	"memberCount_other": "{{count}} Members",
 	"failedToJoin": "Failed to join this clan.",
 	"inviteTo": "INVITE TO {{clanName}}",
 	"noThanks": "No, Thanks",
 	"invalidInvite": {
 		"title": "Invalid Invite",
 		"message": "Try sending a new invite!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }

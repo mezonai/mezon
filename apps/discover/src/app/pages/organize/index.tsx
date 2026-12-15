@@ -1,21 +1,13 @@
 'use client';
 
-import mezonPackage from '@mezon/package-js';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { Platform, getPlatform } from '@mezon/utils';
 import { useEffect, useState } from 'react';
+import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import Footer from '../mezonpage/footer';
 import HeaderMezon from '../mezonpage/header';
 
 const OrganizePage = () => {
-	const platform = getPlatform();
-	const version = mezonPackage.desktopVersion;
-	const downloadUrl: string =
-		platform === Platform.MACOS
-			? 'https://apps.apple.com/vn/app/mezon-desktop/id6756601798?mt=12'
-			: platform === Platform.LINUX
-				? `${process.env.NX_CLOUDFLARE_CDN_URL}/desktop/release/latest/mezon_${version}_amd64.deb`
-				: 'https://apps.microsoft.com/detail/9pf25lf1fj17';
+	const { downloadUrl, onDownloadClick } = useDesktopDownload();
 
 	const [activeFeature, setActiveFeature] = useState(0);
 
@@ -74,6 +66,7 @@ const OrganizePage = () => {
 							</p>
 							<a
 								href={downloadUrl}
+								onClick={onDownloadClick}
 								className="inline-flex items-center gap-2 px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-full font-semibold text-lg transition-all shadow-lg hover:shadow-xl"
 							>
 								Download

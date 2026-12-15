@@ -5,7 +5,7 @@ export const loginDeeplinkLoader: CustomLoaderFunction = async ({ params }) => {
 	const { loginId } = params;
 	if (loginId) {
 		try {
-			window.location.href = `mezon.ai://login/${loginId}`;
+			window.location.href = `mezon.ai://login/${encodeURIComponent(loginId)}`;
 		} catch (e) {
 			console.error('log  => login deeplink redirect error', e);
 		}

@@ -222,6 +222,53 @@
 		"noResults": "Схоже, не знайдено те, що ви шукаєте?",
 		"search": "Пошук каналів"
 	},
+	"shortcuts": {
+		"title": "Гарячі клавіші",
+		"hint": "Натисніть {{f1}} або {{combo}}, щоб будь-коли відкрити цей список.",
+		"or": "або",
+		"groups": {
+			"general": "Загальні",
+			"navigation": "Пошук і переходи",
+			"messaging": "Повідомлення",
+			"voice": "Голосові дзвінки",
+			"media": "Зображення, відео та PDF"
+		},
+		"items": {
+			"openShortcuts": "Відкрити список гарячих клавіш",
+			"closeDialog": "Закрити відкрите вікно",
+			"focusComposer": "Повернутися до поля введення повідомлення",
+			"quickSwitcher": "Швидко перейти до іншого каналу чи чату",
+			"searchMessages": "Шукати повідомлення в цьому каналі",
+			"moveSelection": "Переходити між результатами вгору і вниз",
+			"openSelection": "Відкрити вибраний результат",
+			"send": "Надіслати повідомлення",
+			"newLine": "Новий рядок",
+			"editLast": "Редагувати останнє повідомлення (коли поле введення порожнє)",
+			"cancelEdit": "Скасувати редагування",
+			"cancelReply": "Скасувати відповідь",
+			"clearAttachments": "Прибрати ненадіслані вкладення",
+			"pickSuggestion": "Вибрати підказку (@згадка, емодзі чи команда)",
+			"closeSuggestion": "Сховати підказки",
+			"bold": "Жирний шрифт",
+			"undo": "Скасувати",
+			"redo": "Повторити",
+			"pastePlain": "Вставити без форматування",
+			"buzz": "Надіслати Buzz",
+			"anonymous": "Увімкнути або вимкнути анонімний режим (лише в каналах клану)",
+			"toggleMute": "Вимкнути або увімкнути мікрофон",
+			"pushToTalk": "Утримуйте, щоб говорити з вимкненим мікрофоном",
+			"drawUndo": "Скасувати дію під час малювання на екрані",
+			"drawRedo": "Повторити дію під час малювання на екрані",
+			"drawPointer": "Перейти до інструмента «Виділити й перемістити»",
+			"previous": "Попереднє зображення чи відео",
+			"next": "Наступне зображення чи відео",
+			"playPause": "Відтворити відео або поставити на паузу",
+			"pdfPage": "Гортати сторінки PDF",
+			"zoomIn": "Збільшити PDF",
+			"zoomOut": "Зменшити PDF",
+			"zoomReset": "Повернути початковий масштаб PDF"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Про мене",
 		"activity": "Діяльність",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Редагувати профіль клану",
 		"editMainProfile": "Редагувати головний профіль",
 		"memberSince": "Учасник з",
+		"conversationSince": "Спілкування з",
 		"note": "Примітка",
 		"addNotePlaceholder": "Натисніть, щоб додати примітку"
 	},
@@ -366,12 +414,16 @@
 		"alreadyMember": "Ви вже учасник!",
 		"invitedToJoin": "Ви запрошені приєднатися до",
 		"defaultClanName": "Клан Mezon",
-		"member": "Учасник",
-		"member_plural": "Учасники",
+		"member": "Учасники",
+		"member_one": "Учасник",
+		"member_other": "Учасники",
 		"clanSettings": "Налаштування клану",
 		"customizeAnytime": "Ви можете налаштувати ці параметри будь-коли",
 		"joining": "Приєднання...",
-		"acceptInvite": "Прийняти запрошення"
+		"acceptInvite": "Прийняти запрошення",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "клан",
@@ -558,6 +610,59 @@
 		"title": "Відкрити це посилання в настільному застосунку Mezon?",
 		"open": "Відкрити застосунок",
 		"dismiss": "Закрити",
-		"continueInBrowser": "Продовжити в браузері"
+		"continueInBrowser": "Продовжити в браузері",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Настільний застосунок Mezon не знайдено. Завантажте його або продовжіть у браузері.",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Приєднайтеся до цієї зустрічі в застосунку Mezon",
+		"description": "На мобільних пристроях зустрічі доступні лише в застосунку Mezon.",
+		"open": "Відкрити застосунок",
+		"opening": "Відкриття застосунку...",
+		"notInstalled": "Не вдалося відкрити застосунок Mezon. Якщо його ще немає, завантажте його. Якщо він уже встановлений, оновіть його до останньої версії й знову натисніть «Відкрити застосунок».",
+		"dontHaveApp": "Немає застосунку?",
+		"download": "Завантажити Mezon"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "У застосунку Mezon зручніше",
+		"modalDescription": "Отримуйте миттєві сповіщення, плавніші голосові та відеодзвінки і швидкий доступ до кланів і повідомлень.",
+		"openMezon": "Відкрити Mezon",
+		"close": "Закрити",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Відкрити в застосунку Mezon",
+		"bannerOpen": "Відкрити",
+		"gateTitle": "Більше в застосунку Mezon",
+		"gateMessage": "Продовжіть у застосунку, щоб спілкуватися з кланами та друзями.",
+		"gateCta": "Відкрити застосунок Mezon",
+		"opening": "Відкриваємо застосунок...",
+		"notInstalled": "Не вдалося відкрити застосунок Mezon. Завантажте його з магазину, щоб продовжити.",
+		"getApp": "Завантажити застосунок"
+	},
+	"mobileDownload": {
+		"title": "Завантажити Mezon для мобільних пристроїв",
+		"description": "Відскануйте QR-код телефоном або виберіть магазин застосунків нижче.",
+		"iosDevices": "iPhone та iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Завантажити Mezon з {{store}}",
+		"openStore": "Відкрити {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Вхід до Mezon виконано",
+		"description": "Ви можете закрити це вікно та продовжити спілкування.",
+		"continue": "Продовжити"
 	}
 }

@@ -7,6 +7,7 @@ import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import type { ProcessedUser } from './dataHelper';
 
 type ItemPorp = {
@@ -84,6 +85,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 	return isExternalCalling ? (
 		<ItemInviteUser
 			userId={usersInviteExternal?.id}
+			type={usersInviteExternal?.type}
 			avatar={usersInviteExternal?.clan_avatar}
 			displayName={usersInviteExternal?.clan_nick}
 			username={usersInviteExternal?.username}
@@ -99,7 +101,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 	) : dmGroup ? (
 		<ItemInviteDM
 			channelID={dmGroup.channel_id}
-			type={Number(dmGroup.type)}
+			userId={dmGroup.type === ChannelType.CHANNEL_TYPE_GROUP ? undefined : dmGroup.user_ids?.[0]}
 			avatar={
 				dmGroup.type === ChannelType.CHANNEL_TYPE_GROUP ? dmGroup.channel_avatar || '/assets/images/avatar-group.png' : dmGroup.avatars?.at(0)
 			}
@@ -114,7 +116,7 @@ export default ListMemberInviteItem;
 
 type ItemInviteDMProps = {
 	channelID?: string;
-	type?: number;
+	userId?: string;
 	avatar?: string;
 	label?: string;
 	isInviteSent?: boolean;
@@ -124,21 +126,26 @@ type ItemInviteDMProps = {
 
 const ItemInviteDM = (props: ItemInviteDMProps) => {
 	const { t } = useTranslation('invitation');
-	const { channelID = '', avatar = '', label = '', isInviteSent = false, username = '', onHandle } = props;
+	const { channelID = '', userId, avatar = '', label = '', isInviteSent = false, username = '', onHandle } = props;
 	return (
 		<div
 			key={channelID}
 			className="flex items-center justify-between h-fit group rounded-lg bg-item-hover p-1"
 			data-e2e={generateE2eId('clan_page.modal.invite_people.user_item')}
 		>
-			<AvatarImage
-				alt={username}
-				username={username}
-				className="min-w-10 min-h-10 max-w-10 max-h-10"
-				srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={avatar}
-			/>
-			<p className="mr-auto px-[10px] flex-1 overflow-hidden text truncate text-theme-primary-active">{label}</p>
+			<UserAvatarFrame userId={userId}>
+				<AvatarImage
+					alt={username}
+					username={username}
+					className="min-w-10 min-h-10 max-w-10 max-h-10"
+					srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={avatar}
+				/>
+			</UserAvatarFrame>
+			<div className="mr-auto px-[10px] flex-1 flex items-center min-w-0">
+				<p className="overflow-hidden text truncate text-theme-primary-active">{label}</p>
+				<ProNameBadge userId={userId} className="ml-1" />
+			</div>
 			<button
 				data-e2e={generateE2eId('clan_page.modal.invite_people.user_item.button.invite')}
 				onClick={onHandle}
@@ -157,6 +164,7 @@ const ItemInviteDM = (props: ItemInviteDMProps) => {
 
 type ItemInviteUserProps = {
 	userId?: string;
+	type?: number;
 	avatar?: string;
 	displayName?: string;
 	username?: string;
@@ -166,19 +174,24 @@ type ItemInviteUserProps = {
 
 const ItemInviteUser = (props: ItemInviteUserProps) => {
 	const { t } = useTranslation('invitation');
-	const { userId = '', avatar = '', displayName = '', username = '', isInviteSent = false, onHandle } = props;
+	const { userId = '', type, avatar = '', displayName = '', username = '', isInviteSent = false, onHandle } = props;
+	const decorUserId = type === ChannelType.CHANNEL_TYPE_GROUP ? undefined : userId;
 	return (
 		<div key={userId} className="flex items-center justify-between h-14">
-			<AvatarImage
-				alt={username}
-				username={username}
-				className="min-w-10 min-h-10 max-w-10 max-h-10"
-				srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={avatar}
-			/>
-			<p className="mr-auto pl-[10px] max-w-[300px] truncate">
-				{displayName} <span className="text-xs text-gray-500">{username}</span>
-			</p>
+			<UserAvatarFrame userId={decorUserId}>
+				<AvatarImage
+					alt={username}
+					username={username}
+					className="min-w-10 min-h-10 max-w-10 max-h-10"
+					srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={avatar}
+				/>
+			</UserAvatarFrame>
+			<div className="mr-auto pl-[10px] max-w-[300px] flex items-center min-w-0">
+				<span className="truncate">{displayName}</span>
+				<ProNameBadge userId={decorUserId} className="ml-1" />
+				{username && <span className="text-xs text-gray-500 ml-1 truncate">{username}</span>}
+			</div>
 
 			<button
 				onClick={onHandle}

@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "Tải Từ",
-		"cdnUrl": "CDN Url"
+		"cdnUrl": "CDN Url",
+		"error": "Không lấy được liên kết tải xuống. Vui lòng kiểm tra kết nối và thử lại."
 	},
 	"header": {
 		"home": "Trang Chủ",

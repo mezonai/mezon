@@ -20,10 +20,12 @@ import DeleteClanModal from '../DeleteClanModal';
 import SettingComunity from '../SettingComunity';
 import { ExitSetting } from '../SettingProfile';
 import AuditLog from './AuditLog';
+import ClanProSetting from './ClanProSetting';
 import ClanSettingOverview from './ClanSettingOverview';
 import Integrations from './Integrations';
 import type { ItemObjProps } from './ItemObj';
 import { ItemSetting, createTranslatedListItemSetting } from './ItemObj';
+import JoinRequests from './JoinRequests';
 import CategoryOrderSetting from './OrderCategorySetting';
 import SettingArchivedChannels from './SettingArchivedChannels';
 import SettingEmoji from './SettingEmoji';
@@ -32,6 +34,8 @@ import SettingOnBoarding from './SettingOnBoarding';
 import SettingSidebar from './SettingSidebar';
 import SettingSoundEffect from './SettingSoundEffect';
 import SettingSticker from './SettingSticker';
+import TransferOwnership from './TransferOwnership';
+import VoiceAccess from './VoiceAccess';
 import { useCanViewArchivedChannels } from './hooks/useCanViewArchivedChannels';
 
 export type ModalSettingProps = {
@@ -41,6 +45,7 @@ export type ModalSettingProps = {
 
 const ClanSetting = (props: ModalSettingProps) => {
 	const { t } = useTranslation('clanSettings');
+	const { t: tMemberTable } = useTranslation('memberTable');
 	const { onClose, initialSetting } = props;
 
 	const listItemSetting = createTranslatedListItemSetting(t);
@@ -48,6 +53,8 @@ const ClanSetting = (props: ModalSettingProps) => {
 	const allSettings: ItemObjProps[] = useMemo(
 		() => [
 			{ id: ItemSetting.OVERVIEW, name: t('sidebar.items.overview') },
+			{ id: ItemSetting.CLAN_PRO, name: t('sidebar.items.clanPro') },
+			{ id: ItemSetting.TRANSFER_OWNERSHIP, name: tMemberTable('transferOwnership') },
 			{ id: ItemSetting.ROLES, name: t('sidebar.items.roles') },
 			{ id: ItemSetting.CATEGORY_ORDER, name: t('sidebar.items.categoryOrder') },
 			{ id: ItemSetting.ARCHIVED_CHANNELS, name: t('sidebar.items.archivedChannels') },
@@ -56,10 +63,12 @@ const ClanSetting = (props: ModalSettingProps) => {
 			{ id: ItemSetting.VOIDE_STICKERS, name: t('sidebar.items.voiceStickers') },
 			{ id: ItemSetting.INTEGRATIONS, name: t('sidebar.items.integrations') },
 			{ id: ItemSetting.AUDIT_LOG, name: t('sidebar.items.auditLog') },
+			{ id: ItemSetting.JOIN_REQUESTS, name: t('sidebar.items.joinRequests') },
+			{ id: ItemSetting.VOICE_ACCESS, name: t('sidebar.items.voiceAccess') },
 			{ id: ItemSetting.ON_BOARDING, name: t('sidebar.items.onboarding') },
 			{ id: ItemSetting.ON_COMUNITY, name: t('sidebar.items.enableCommunity') }
 		],
-		[t]
+		[t, tMemberTable]
 	);
 	const [currentSettingId, setCurrentSettingId] = useState<string>(() => (initialSetting ? initialSetting : listItemSetting[0].id));
 	const currentSetting = useMemo(() => {
@@ -67,7 +76,12 @@ const ClanSetting = (props: ModalSettingProps) => {
 	}, [currentSettingId, allSettings]);
 
 	const dispatch = useAppDispatch();
-	const [canManageClan, canManagerChannel] = usePermissionChecker([EPermission.manageClan, EPermission.manageChannel]);
+	const [isClanOwner, canManageClan, canManagerChannel, isAdmin] = usePermissionChecker([
+		EPermission.clanOwner,
+		EPermission.manageClan,
+		EPermission.manageChannel,
+		EPermission.administrator
+	]);
 	const { canViewArchivedChannels } = useCanViewArchivedChannels();
 
 	const handleSettingItemClick = (settingItem: ItemObjProps) => {
@@ -118,6 +132,10 @@ const ClanSetting = (props: ModalSettingProps) => {
 		switch (currentSettingId) {
 			case ItemSetting.OVERVIEW:
 				return <ClanSettingOverview />;
+			case ItemSetting.CLAN_PRO:
+				return <ClanProSetting />;
+			case ItemSetting.TRANSFER_OWNERSHIP:
+				return isClanOwner ? <TransferOwnership /> : null;
 			case ItemSetting.ROLES:
 				return <ServerSettingMainRoles />;
 			case ItemSetting.INTEGRATIONS:
@@ -136,6 +154,10 @@ const ClanSetting = (props: ModalSettingProps) => {
 				return canViewArchivedChannels ? <SettingArchivedChannels /> : null;
 			case ItemSetting.AUDIT_LOG:
 				return <AuditLog currentClanId={currentClanId} />;
+			case ItemSetting.JOIN_REQUESTS:
+				return isClanOwner ? <JoinRequests currentClanId={currentClanId} /> : null;
+			case ItemSetting.VOICE_ACCESS:
+				return isClanOwner || isAdmin ? <VoiceAccess currentClanId={currentClanId} /> : null;
 			case ItemSetting.ON_BOARDING:
 				return <SettingOnBoarding onClose={onClose} />;
 			case ItemSetting.ON_COMUNITY:
@@ -151,6 +173,12 @@ const ClanSetting = (props: ModalSettingProps) => {
 			dispatch(onboardingActions.closeToOnboard());
 		}
 	}, [currentSettingId, dispatch]);
+
+	useEffect(() => {
+		if (currentSettingId === ItemSetting.TRANSFER_OWNERSHIP && !isClanOwner) {
+			onClose();
+		}
+	}, [currentSettingId, isClanOwner, onClose]);
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, onClose);
@@ -195,7 +223,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 					<div
 						className={`${
 							!isSidebarOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-						} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 768 ? 'hidden' : ''}`}
+						} w-1/6 xl:w-1/4 min-w-60 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 768 ? 'hidden' : ''}`}
 					>
 						<div className="overflow-y-auto sbm:h-auto sbm:flex-1 h-full thread-scroll">
 							<SettingSidebar

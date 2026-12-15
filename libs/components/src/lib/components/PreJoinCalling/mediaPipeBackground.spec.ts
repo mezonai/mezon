@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import {
 	BACKGROUND_FRAME_INTERVAL_MS,
 	FOREGROUND_FRAME_INTERVAL_MS,
+	MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL,
+	MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL,
+	MEDIAPIPE_SELFIE_SEGMENTATION_URL,
 	MediaPipeBackgroundProcessor,
 	getTargetFrameIntervalMs
 } from './mediaPipeBackground';
@@ -391,5 +396,20 @@ describe('MediaPipeBackgroundProcessor background-tab pipeline', () => {
 		expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0);
 
 		processor.destroy();
+	});
+});
+
+describe('MediaPipe scripts in apps/chat/src/index.html', () => {
+	it('leaves MediaPipe loading to the background processor', () => {
+		const html = readFileSync(resolve(__dirname, '../../../../../../apps/chat/src/index.html'), 'utf8');
+		expect(html).not.toMatch(/<script\s[^>]*mediapipe/);
+	});
+
+	it('pins the segmentation fallback and assets to the version of the primary script', () => {
+		const segmentationVersion = new URL(MEDIAPIPE_SELFIE_SEGMENTATION_URL).searchParams.get('v');
+
+		expect(segmentationVersion).toBeTruthy();
+		expect(MEDIAPIPE_SELFIE_SEGMENTATION_FALLBACK_URL).toContain(`/@mediapipe/selfie_segmentation@${segmentationVersion}/`);
+		expect(MEDIAPIPE_SELFIE_SEGMENTATION_ASSETS_URL).toMatch(new RegExp(`/@mediapipe/selfie_segmentation@${segmentationVersion}$`));
 	});
 });

@@ -9,16 +9,27 @@ import {
 } from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend } from '@mezon/utils';
+import { isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 
-const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
-	if (!appChannel?.app_url) return '';
+const SAFE_SUBPATH = /^[\w\-./~]*$/;
 
-	const url = new URL(appChannel.app_url);
+const isSafeSubpath = (subpath: string) => SAFE_SUBPATH.test(subpath) && !subpath.split('/').some((segment) => segment === '.' || segment === '..');
 
-	if (appChannel.subpath) {
-		url.pathname = `${url.pathname}${appChannel.subpath}`.replace(/\/\/+/g, '/');
+export const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
+	if (!appChannel || !isHttpOrHttpsUrl(appChannel.app_url)) return '';
+
+	const url = new URL(appChannel.app_url.trim());
+
+	if (appChannel.subpath && isSafeSubpath(appChannel.subpath)) {
+		const basePath = url.pathname;
+		const basePrefix = basePath.endsWith('/') ? basePath : `${basePath}/`;
+		url.pathname = `${basePath}${appChannel.subpath}`.replace(/\/\/+/g, '/');
+		const candidate = url.pathname;
+		if (candidate !== basePath && !candidate.startsWith(basePrefix)) {
+			url.pathname = basePath;
+		}
 	}
 
 	if (appChannel.code) {
@@ -55,13 +66,15 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 		}
 	}, [sendTokenEvent]);
 
-	return appChannel?.app_url ? (
+	const appUrl = buildAppUrl(appChannel);
+
+	return appUrl ? (
 		<div className="relative w-full h-full rounded-b-lg">
 			<div className="w-full h-full">
 				<iframe
 					allow="clipboard-read; clipboard-write; camera"
 					title={appChannel?.app_url}
-					src={buildAppUrl(appChannel)}
+					src={appUrl}
 					className="w-full h-full rounded-b-lg"
 				/>
 			</div>

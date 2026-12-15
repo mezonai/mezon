@@ -72,5 +72,36 @@
 		"description": "Create or join a clan to get started!",
 		"createClan": "Create a clan",
 		"joinClan": "Join a clan"
+	},
+	"proAvatarFrame": {
+		"title": "Pro Avatar Frame",
+		"description": "Choose a Pro decoration frame to display around your avatar.",
+		"noFrame": "No frame",
+		"automatic": "Automatic",
+		"notPro": "Upgrade to Mezon Pro to choose an avatar frame.",
+		"saved": "Avatar frame saved.",
+		"saveFailed": "Failed to save avatar frame. Please try again.",
+		"rateLimited": "Please wait a few seconds before changing your avatar frame again.",
+		"unsupported": "Avatar frame updates are temporarily unavailable. Please try again later.",
+		"groups": {
+			"basic": "Basic",
+			"tet": "Lunar New Year",
+			"xmas": "Christmas",
+			"legend": "Legendary",
+			"it": "Tech crew",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Birthday",
+			"zodiac": "Vietnamese zodiac"
+		}
+	},
+	"proBadge": {
+		"title": "Show Pro Badge",
+		"description": "Display the PRO badge next to your name and on your profile.",
+		"notPro": "The PRO badge is available for Mezon Pro users.",
+		"saved": "Pro badge setting saved.",
+		"saveFailed": "Failed to save Pro badge setting. Please try again.",
+		"rateLimited": "Please wait a few seconds before changing your Pro badge setting again.",
+		"unsupported": "Pro badge settings are temporarily unavailable. Please try again later."
 	}
 }

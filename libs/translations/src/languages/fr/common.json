@@ -222,6 +222,53 @@
 		"noResults": "Il semble que vous ne trouviez pas ce que vous cherchez ?",
 		"search": "Rechercher des salons"
 	},
+	"shortcuts": {
+		"title": "Raccourcis clavier",
+		"hint": "Appuyez sur {{f1}} ou {{combo}} à tout moment pour ouvrir cette liste.",
+		"or": "ou",
+		"groups": {
+			"general": "Général",
+			"navigation": "Recherche et navigation",
+			"messaging": "Messages",
+			"voice": "Appels vocaux",
+			"media": "Images, vidéos et PDF"
+		},
+		"items": {
+			"openShortcuts": "Afficher les raccourcis clavier",
+			"closeDialog": "Fermer la boîte de dialogue ou la fenêtre ouverte",
+			"focusComposer": "Revenir à la zone de message",
+			"quickSwitcher": "Aller rapidement à un autre canal ou à une autre conversation",
+			"searchMessages": "Rechercher des messages dans ce canal",
+			"moveSelection": "Monter ou descendre dans les résultats",
+			"openSelection": "Ouvrir le résultat sélectionné",
+			"send": "Envoyer le message",
+			"newLine": "Retour à la ligne",
+			"editLast": "Modifier votre dernier message (quand la zone de message est vide)",
+			"cancelEdit": "Annuler la modification",
+			"cancelReply": "Annuler la réponse",
+			"clearAttachments": "Retirer les pièces jointes non envoyées",
+			"pickSuggestion": "Choisir une suggestion (@mention, émoji ou commande)",
+			"closeSuggestion": "Masquer les suggestions",
+			"bold": "Gras",
+			"undo": "Annuler",
+			"redo": "Rétablir",
+			"pastePlain": "Coller sans mise en forme",
+			"buzz": "Envoyer un Buzz",
+			"anonymous": "Activer ou désactiver le mode anonyme (canaux de clan uniquement)",
+			"toggleMute": "Couper ou réactiver le micro",
+			"pushToTalk": "Maintenir pour parler quand le micro est coupé",
+			"drawUndo": "Annuler le dessin sur votre écran partagé",
+			"drawRedo": "Rétablir le dessin sur votre écran partagé",
+			"drawPointer": "Passer à l’outil Sélectionner et déplacer",
+			"previous": "Image ou vidéo précédente",
+			"next": "Image ou vidéo suivante",
+			"playPause": "Lire ou mettre en pause la vidéo",
+			"pdfPage": "Tourner les pages du PDF",
+			"zoomIn": "Zoomer sur le PDF",
+			"zoomOut": "Dézoomer le PDF",
+			"zoomReset": "Réinitialiser le zoom du PDF"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "À propos de moi",
 		"activity": "Activité",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Modifier le profil du Clan",
 		"editMainProfile": "Modifier le profil principal",
 		"memberSince": "Membre depuis",
+		"conversationSince": "Conversation depuis",
 		"note": "Note",
 		"addNotePlaceholder": "Cliquez pour ajouter une note"
 	},
@@ -366,12 +414,16 @@
 		"alreadyMember": "Vous êtes déjà membre !",
 		"invitedToJoin": "Vous êtes invité à rejoindre",
 		"defaultClanName": "Clan Mezon",
-		"member": "Membre",
-		"member_plural": "Membres",
+		"member": "Membres",
+		"member_one": "Membre",
+		"member_other": "Membres",
 		"clanSettings": "Paramètres du Clan",
 		"customizeAnytime": "Vous pouvez personnaliser ces paramètres à tout moment",
 		"joining": "Rejoindre...",
-		"acceptInvite": "Accepter l'invitation"
+		"acceptInvite": "Accepter l'invitation",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -558,6 +610,59 @@
 		"title": "Ouvrir ce lien dans l'application de bureau Mezon ?",
 		"open": "Ouvrir l'app",
 		"dismiss": "Fermer",
-		"continueInBrowser": "Continuer dans le navigateur"
+		"continueInBrowser": "Continuer dans le navigateur",
+		"opening": "Ouverture de l'app...",
+		"notInstalled": "L'application de bureau Mezon n'a pas été détectée. Téléchargez-la ou continuez dans le navigateur.",
+		"dontHaveApp": "Vous n'avez pas l'app ?",
+		"download": "Télécharger Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Rejoignez cette réunion dans l'app Mezon",
+		"description": "Sur mobile, les réunions sont uniquement disponibles dans l'app Mezon.",
+		"open": "Ouvrir l'app",
+		"opening": "Ouverture de l'app...",
+		"notInstalled": "Impossible d'ouvrir l'app Mezon. Si vous ne l'avez pas encore, téléchargez-la. Si vous l'avez déjà, mettez-la à jour vers la dernière version, puis touchez à nouveau « Ouvrir l'app ».",
+		"dontHaveApp": "Vous n'avez pas l'app ?",
+		"download": "Télécharger Mezon"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon est meilleur dans l'application",
+		"modalDescription": "Recevez des notifications instantanées, une voix et une vidéo plus fluides et un accès rapide à vos clans et messages.",
+		"openMezon": "Ouvrir Mezon",
+		"close": "Fermer",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Ouvrir dans l'application Mezon",
+		"bannerOpen": "Ouvrir",
+		"gateTitle": "En voir plus dans l'application Mezon",
+		"gateMessage": "Continuez dans l'application pour discuter avec vos clans et amis.",
+		"gateCta": "Ouvrir l'application Mezon",
+		"opening": "Ouverture de l'application...",
+		"notInstalled": "Impossible d'ouvrir l'application Mezon. Téléchargez-la depuis le store pour continuer.",
+		"getApp": "Obtenir l'application"
+	},
+	"mobileDownload": {
+		"title": "Télécharger Mezon pour mobile",
+		"description": "Scannez un code QR avec votre téléphone ou choisissez votre boutique d'applications ci-dessous.",
+		"iosDevices": "iPhone et iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Télécharger Mezon depuis {{store}}",
+		"openStore": "Ouvrir {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Connecté à Mezon",
+		"description": "Vous pouvez fermer cette fenêtre et continuer à discuter.",
+		"continue": "Continuer"
 	}
 }

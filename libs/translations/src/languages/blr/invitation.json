@@ -53,8 +53,9 @@
 	"acceptModal": {
 		"title": "Далучыцца да клана",
 		"invitedToJoin": "Вы запрошаны далучыцца да",
-		"memberCount": "{{count}} Удзельнік",
-		"memberCount_plural": "{{count}} Удзельнікаў",
+		"memberCount": "{{count}} Удзельнікаў",
+		"memberCount_one": "{{count}} Удзельнік",
+		"memberCount_other": "{{count}} Удзельнікаў",
 		"clanSettings": "Налады клана",
 		"customizeAnytime": "Вы можаце наладзіць гэта ў любы час",
 		"noThanks": "Не, дзякуй",
@@ -62,6 +63,9 @@
 		"joining": "Далучэнне...",
 		"toast": {
 			"alreadyMember": "Вы ўжо ўдзельнік!"
-		}
+		},
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"close": "Close"
 	}
 }

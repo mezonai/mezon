@@ -55,8 +55,33 @@
 		"processing": "처리 중...",
 		"invitePeople": "참가자 초대",
 		"clanSettings": "클랜 설정",
+		"clanBenefits": "Pro 플랜 활성화",
+		"clanIsPro": "클랜이 Pro가 되었습니다!",
 		"notificationSettings": "알림 설정",
 		"showEmptyCategories": "빈 카테고리 표시",
 		"leaveClan": "클랜 나가기"
+	},
+	"proPlanConfirm": {
+		"title": "Clan Pro 구매 확인",
+		"message": "연간 {{price}} 토큰으로 {{clanName}}의 Clan Pro를 활성화하시겠습니까?",
+		"yourClan": "내 클랜",
+		"confirmButton": "구매 확정",
+		"processing": "구매 처리 중…",
+		"purchaseUnavailable": "수신자의 사용자 ID가 설정될 때까지 구매할 수 없습니다.",
+		"purchaseSubmitted": "Clan Pro 결제가 제출되었습니다.",
+		"couponTitle": "Clan Pro 쿠폰 확인",
+		"couponMessage": "이 쿠폰을 사용하여 {{clanName}}의 Clan Pro를 활성화하시겠습니까?",
+		"couponConfirmButton": "Clan Pro 활성화",
+		"couponProcessing": "쿠폰 적용 중…",
+		"couponApplied": "쿠폰이 적용되었습니다.",
+		"couponFailed": "이 쿠폰을 적용할 수 없습니다.",
+		"couponNotFound": "이 쿠폰을 찾을 수 없습니다.",
+		"couponExpiredOrWrongPlan": "이 쿠폰은 만료되었거나 이 플랜에 사용할 수 없습니다.",
+		"couponAlreadyUsed": "이미 사용된 쿠폰입니다.",
+		"couponNotClanOwner": "클랜 소유자만 이 쿠폰을 사용할 수 있습니다.",
+		"userCouponTitle": "User Pro 쿠폰 확인",
+		"userCouponMessage": "이 쿠폰을 사용하여 {{userName}}의 User Pro를 활성화하시겠습니까?",
+		"userCouponConfirmButton": "User Pro 활성화",
+		"yourAccount": "내 계정"
 	}
 }

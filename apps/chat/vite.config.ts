@@ -6,33 +6,20 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type PluginOption } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Shared build config is outside application projects.
+import { manualChunks } from '../vite.manual-chunks';
 
 const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf-8'));
 const APP_VERSION = packageJson.version;
 
-function chatAssetPathsPlugin(path: string): PluginOption {
-	return {
-		name: 'chat-asset-paths',
-		transform(code) {
-			if (!code.includes('/chat/assets/')) {
-				return;
-			}
-
-			const rewritten = code.replace(/(?<!\/chat)\/assets\//g, `${path}assets/`);
-			if (rewritten === code) {
-				return;
-			}
-
-			return { code: rewritten, map: null };
-		}
-	};
-}
-
 export default defineConfig(({ mode }) => {
 	const workspaceRoot = path.resolve(__dirname, '../..');
-	const env = loadEnv(mode, workspaceRoot, 'NX_');
-	const streamingUrl = env.NX_CHAT_APP_STREAMING_URL?.trim() ?? '';
 	const appRoot = path.join(workspaceRoot, 'apps/chat');
+	const env = {
+		...loadEnv(mode, workspaceRoot, 'NX_'),
+		...loadEnv(mode, appRoot, 'NX_')
+	};
+	const streamingUrl = env.NX_CHAT_APP_STREAMING_URL?.trim() ?? '';
 	return {
 		root: path.join(appRoot, 'src'),
 		publicDir: mode === 'production' ? false : path.join(appRoot, 'src/assets'),
@@ -85,7 +72,7 @@ export default defineConfig(({ mode }) => {
 					`connect-src 'self' ws: wss: https: blob: *.mezon.ai media.tenor.com *.googletagmanager.com *.google-analytics.com *.googleapis.com *.gstatic.com ${streamingUrl}`,
 					`media-src 'self' blob: https: *.mezon.ai media.tenor.com ${streamingUrl}`,
 					"child-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com",
-					"frame-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com https://quiz.mezon.ai https://blackboard.mezon.ai https://interactive.mezon.ai",
+					"frame-src 'self' https://www.youtube.com https://www.tiktok.com https://www.facebook.com https://player.vimeo.com",
 					"base-uri 'self'",
 					"form-action 'self' *.mezon.ai",
 					"frame-ancestors 'self'"
@@ -100,7 +87,6 @@ export default defineConfig(({ mode }) => {
 		},
 
 		plugins: [
-			chatAssetPathsPlugin(mode === 'production' ? '/chat' : './chat'),
 			react({
 				babel: {
 					plugins: [
@@ -123,12 +109,24 @@ export default defineConfig(({ mode }) => {
 			viteStaticCopy({
 				targets: [
 					{
+						src: path.join(appRoot, 'src/notification-sw.js').replace(/\\/g, '/'),
+						dest: mode === 'production' ? '.' : 'chat'
+					},
+					{
 						src: path.join(workspaceRoot, 'libs/assets/src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
 					},
 					{
 						src: path.join(appRoot, 'src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
+					},
+					{
+						src: path.join(appRoot, 'src/robots.txt').replace(/\\/g, '/'),
+						dest: '.'
+					},
+					{
+						src: path.join(appRoot, 'src/sitemap.xml').replace(/\\/g, '/'),
+						dest: '.'
 					}
 				],
 				watch: {
@@ -170,6 +168,7 @@ export default defineConfig(({ mode }) => {
 			'process.env.NX_PRO_PLAN_RECIPIENT_ID': JSON.stringify(env.NX_PRO_PLAN_RECIPIENT_ID ?? ''),
 			'process.env.NX_PRO_PLAN_USER_PRICE': JSON.stringify(env.NX_PRO_PLAN_USER_PRICE ?? ''),
 			'process.env.NX_PRO_PLAN_CLAN_PRICE': JSON.stringify(env.NX_PRO_PLAN_CLAN_PRICE ?? ''),
+			'process.env.NX_CHAT_APP_TRANSLATE_API_URL': JSON.stringify(env.NX_CHAT_APP_TRANSLATE_API_URL ?? ''),
 			...Object.keys(env).reduce(
 				(acc, key) => {
 					acc[`process.env.${key}`] = JSON.stringify(env[key]);
@@ -237,67 +236,7 @@ export default defineConfig(({ mode }) => {
 						}
 						return 'assets/[name].[hash][ext]';
 					},
-					manualChunks: (id) => {
-						const normalizedId = id.replace(/\\/g, '/');
-
-						if (normalizedId.includes('node_modules')) {
-							if (normalizedId.includes('@tiptap')) {
-								return 'vendor-tiptap';
-							}
-							if (normalizedId.includes('react-datepicker')) {
-								return 'vendor-datepicker';
-							}
-							if (normalizedId.includes('react-pdf') || normalizedId.includes('pdfjs-dist')) {
-								return 'vendor-pdf';
-							}
-							if (normalizedId.includes('react') || normalizedId.includes('react-dom') || normalizedId.includes('scheduler')) {
-								return 'vendor-react';
-							}
-							if (normalizedId.includes('react-router')) {
-								return 'vendor-router';
-							}
-							if (normalizedId.includes('@reduxjs') || normalizedId.includes('redux') || normalizedId.includes('react-redux')) {
-								return 'vendor-redux';
-							}
-							if (normalizedId.includes('mezon-js')) {
-								return 'vendor-mezon';
-							}
-							if (normalizedId.includes('mezon-protobuf')) {
-								return 'vendor-protobuf';
-							}
-						}
-
-						if (normalizedId.includes('libs/translations/src/languages/en')) {
-							return 'i18n-en';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/vi')) {
-							return 'i18n-vi';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/es')) {
-							return 'i18n-es';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/ru')) {
-							return 'i18n-ru';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/tt')) {
-							return 'i18n-tt';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/de')) {
-							return 'i18n-de';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/pt')) {
-							return 'i18n-pt';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/it')) {
-							return 'i18n-it';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/jpn')) {
-							return 'i18n-jpn';
-						}
-						if (normalizedId.includes('libs/translations/src/languages/pl')) {
-							return 'i18n-pl';
-						}
-					}
+					manualChunks
 				}
 			},
 			sourcemap: mode === 'development',

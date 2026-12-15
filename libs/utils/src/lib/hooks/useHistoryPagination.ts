@@ -30,6 +30,7 @@ export function useHistoryPagination(
 	const requestRef = useRef<object>();
 	const firstId = messageIds?.[0];
 	const lastId = messageIds?.[messageIds.length - 1];
+	const count = messageIds?.length ?? 0;
 
 	const checkEdge = useLastCallback((direction: Direction, retry = false) => {
 		const container = containerRef.current;
@@ -38,7 +39,8 @@ export function useHistoryPagination(
 		directionRef.current = direction;
 		if (requestRef.current || state.isLoading || state.isJumping) return;
 		if (direction === 'top' ? !state.hasMoreTop : !state.hasMoreBottom) return;
-		const key = `${state.scopeId}:${direction}:${direction === 'top' ? firstId : lastId}`;
+		// A failed send stays last in the window, so the bottom key also follows the rest of the window.
+		const key = `${state.scopeId}:${direction}:${direction === 'top' ? firstId : `${firstId}:${lastId}:${count}`}`;
 		// Avoid even a layout read until the cursor advances or the user retries.
 		const attempted = attemptedRef.current[direction];
 		if (attempted?.key === key && (!retry || Date.now() - attempted.at < RETRY_INTERVAL_MS)) return;
@@ -129,5 +131,5 @@ export function useHistoryPagination(
 
 	useEffect(() => {
 		if (directionRef.current) scheduleCheck(directionRef.current);
-	}, [firstId, lastId, state.isLoading, state.isJumping, state.hasMoreTop, state.hasMoreBottom, scheduleCheck]);
+	}, [firstId, lastId, count, state.isLoading, state.isJumping, state.hasMoreTop, state.hasMoreBottom, scheduleCheck]);
 }

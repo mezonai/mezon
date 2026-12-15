@@ -29,6 +29,7 @@ import BaseProfile from '../../../MemberProfile/BaseProfile';
 import MessageAttachment from '../../../MessageWithUser/MessageAttachment';
 import { MessageLine } from '../../../MessageWithUser/MessageLine';
 import { PollMessage } from '../../../MessageWithUser/PollMessage';
+import { ProNameBadge } from '../../../ProfileBadges';
 import ShareContactCard from '../../../ShareContact/ShareContactCard';
 type ItemPinMessageProps = {
 	pinMessage: PinMessageEntity;
@@ -64,6 +65,7 @@ const getPinAttachments = (rawAttachments: unknown): ApiMessageAttachment[] => {
 
 const ItemPinMessage = (props: ItemPinMessageProps) => {
 	const { t } = useTranslation('channelTopbar');
+	const { t: tPin } = useTranslation('pinMessage');
 	const { pinMessage, contentString, handleUnPinMessage, onClose, mode } = props;
 	const senderId = String(pinMessage.sender_id || '');
 	const checkAnonymous = pinMessage?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
@@ -151,12 +153,22 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 		>
 			<div className="flex items-start gap-2 w-full ">
 				<div className="pointer-events-none">
-					<BaseProfile avatar={avatarToShow || ''} name={nameToShow} hideIcon={true} hideName={true} isAnonymous={checkAnonymous} />
+					<BaseProfile
+						avatar={avatarToShow || ''}
+						name={nameToShow}
+						hideIcon={true}
+						hideName={true}
+						isAnonymous={checkAnonymous}
+						userId={senderId}
+					/>
 				</div>
 
 				<div className="relative flex flex-col gap-1 text-left w-[85%] enableSelectText cursor-text">
 					<div className="flex items-center gap-4">
-						<div className="font-medium ">{nameToShow}</div>
+						<div className="font-medium inline-flex items-center">
+							{nameToShow}
+							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
+						</div>
 						<div className=" text-[10px]">{messageTime}</div>
 					</div>
 					<div className="leading-6">
@@ -195,7 +207,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 						)}
 					</div>
 					{firstAttachment && (
-						<div className="flex items-end gap-1">
+						<div className="flex flex-col">
 							<div
 								className={
 									isImageOrVideo
@@ -227,7 +239,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 							</div>
 
 							{remainingCount > 0 && (
-								<div className="bg-theme-setting-primary text-theme-primary text-md px-1.5 py-0.5 rounded-full flex items-center justify-center min-h-[35px] min-w-[35px]">
+								<div className="bg-theme-setting-primary w-fit text-sm text-theme-primary text-md px-1.5 py-0.5 rounded-full flex items-center justify-center min-h-6 min-w-[35px]">
 									+{remainingCount}
 								</div>
 							)}

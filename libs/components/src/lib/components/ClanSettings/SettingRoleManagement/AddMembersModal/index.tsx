@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 interface ModalProps {
 	isOpen: boolean;
 	RolesClan: RolesClanEntity[];
@@ -190,16 +191,21 @@ const ItemMemberModal = (props: ItemMemberModalProps) => {
 	return (
 		<li key={id}>
 			<label htmlFor={id} className="w-full inline-flex justify-between items-center bg-item-theme-hover cursor-pointer">
-				<div className="inline-flex gap-x-2">
-					<AvatarImage
-						alt={username}
-						username={username}
-						className="min-w-5 min-h-5 max-w-5 max-h-5"
-						srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={avatarPrioritize}
-						classNameText="text-[9px] pt-[3px]"
-					/>
-					<p className="font-semibold one-line">{namePrioritize}</p>
+				<div className="inline-flex items-center min-w-0 gap-x-2">
+					<UserAvatarFrame userId={id}>
+						<AvatarImage
+							alt={username}
+							username={username}
+							className="min-w-5 min-h-5 max-w-5 max-h-5"
+							srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatarPrioritize}
+							classNameText="text-[9px] pt-[3px]"
+						/>
+					</UserAvatarFrame>
+					<div className="inline-flex items-center min-w-0">
+						<p className="font-semibold one-line">{namePrioritize}</p>
+						<ProNameBadge userId={id} className="ml-1" />
+					</div>
 					<p className="text-contentTertiary one-line">{username}</p>
 				</div>
 				<input id={id} type="checkbox" checked={checked} onChange={(event) => onHandle(event.target.checked)} />

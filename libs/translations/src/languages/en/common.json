@@ -222,6 +222,53 @@
 		"unreadChannels": "Unread channels",
 		"noResults": "Can't seem to find what you're looking for?"
 	},
+	"shortcuts": {
+		"title": "Keyboard shortcuts",
+		"hint": "Press {{f1}} or {{combo}} anytime to open this list.",
+		"or": "or",
+		"groups": {
+			"general": "General",
+			"navigation": "Search & navigation",
+			"messaging": "Messages",
+			"voice": "Voice calls",
+			"media": "Images, videos & PDF"
+		},
+		"items": {
+			"openShortcuts": "Open keyboard shortcuts",
+			"closeDialog": "Close the open dialog or window",
+			"focusComposer": "Go back to the message box",
+			"quickSwitcher": "Jump to another channel or conversation",
+			"searchMessages": "Search messages in this channel",
+			"moveSelection": "Move up or down the results",
+			"openSelection": "Open the selected result",
+			"send": "Send message",
+			"newLine": "New line",
+			"editLast": "Edit your last message (when the message box is empty)",
+			"cancelEdit": "Cancel editing",
+			"cancelReply": "Cancel reply",
+			"clearAttachments": "Remove unsent attachments",
+			"pickSuggestion": "Pick a suggestion (@mention, emoji or command)",
+			"closeSuggestion": "Hide suggestions",
+			"bold": "Bold",
+			"undo": "Undo",
+			"redo": "Redo",
+			"pastePlain": "Paste without formatting",
+			"buzz": "Send a Buzz",
+			"anonymous": "Turn anonymous mode on or off (clan channels only)",
+			"toggleMute": "Mute or unmute your mic",
+			"pushToTalk": "Hold to talk while muted",
+			"drawUndo": "Undo drawing on your shared screen",
+			"drawRedo": "Redo drawing on your shared screen",
+			"drawPointer": "Switch to the Select and move tool",
+			"previous": "Previous image or video",
+			"next": "Next image or video",
+			"playPause": "Play or pause the video",
+			"pdfPage": "Turn PDF pages",
+			"zoomIn": "Zoom in on the PDF",
+			"zoomOut": "Zoom out of the PDF",
+			"zoomReset": "Reset PDF zoom"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "About Me",
 		"activity": "Activity",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Edit Clan Profile",
 		"editMainProfile": "Edit Main Profile",
 		"memberSince": "Member Since",
+		"conversationSince": "Conversation Since",
 		"note": "Note",
 		"addNotePlaceholder": "Click to add a note"
 	},
@@ -366,12 +414,16 @@
 		"alreadyMember": "You are already a member!",
 		"invitedToJoin": "You've been invited to join",
 		"defaultClanName": "Mezon Clan",
-		"member": "Member",
-		"member_plural": "Members",
+		"member": "Members",
+		"member_one": "Member",
+		"member_other": "Members",
 		"clanSettings": "Clan Settings",
 		"customizeAnytime": "You can customize these at any time",
 		"joining": "Joining...",
-		"acceptInvite": "Accept Invite"
+		"acceptInvite": "Accept Invite",
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"backToMezon": "Back to Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -558,6 +610,59 @@
 		"title": "Open this link in the Mezon desktop app?",
 		"open": "Open app",
 		"dismiss": "Close",
-		"continueInBrowser": "Continue in browser"
+		"continueInBrowser": "Continue in browser",
+		"opening": "Opening app...",
+		"notInstalled": "Mezon desktop app wasn't detected. Download it or continue in browser.",
+		"dontHaveApp": "Don't have the app?",
+		"download": "Download Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Join this meeting in the Mezon app",
+		"description": "On mobile, meetings are only available in the Mezon app.",
+		"open": "Open app",
+		"opening": "Opening app...",
+		"notInstalled": "Couldn't open the Mezon app. If you don't have it yet, download it. If you do, update it to the latest version, then tap Open app again.",
+		"dontHaveApp": "Don't have the app?",
+		"download": "Download Mezon"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon is better in the app",
+		"modalDescription": "Get instant notifications, smoother voice and video, and quick access to your clans and messages.",
+		"openMezon": "Open Mezon",
+		"close": "Close",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Open in the Mezon app",
+		"bannerOpen": "Open",
+		"gateTitle": "See more in the Mezon app",
+		"gateMessage": "Continue in the app to keep chatting with your clans and friends.",
+		"gateCta": "Open Mezon App",
+		"opening": "Opening app...",
+		"notInstalled": "Couldn't open the Mezon app. Get it from the store to continue.",
+		"getApp": "Get the app"
+	},
+	"mobileDownload": {
+		"title": "Download Mezon for mobile",
+		"description": "Scan a QR code with your phone or choose your app store below.",
+		"iosDevices": "iPhone and iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Download Mezon from {{store}}",
+		"openStore": "Open {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Waiting for admission...",
+		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
+		"cancel": "Cancel",
+		"wantsToJoin": "Wants to join this voice channel",
+		"admit": "Admit",
+		"decline": "Decline",
+		"declinedToast": "Your request to join the voice channel was declined.",
+		"reviewError": "Failed to review voice join request.",
+		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Signed in to Mezon",
+		"description": "You can close this window and continue chatting.",
+		"continue": "Continue"
 	}
 }

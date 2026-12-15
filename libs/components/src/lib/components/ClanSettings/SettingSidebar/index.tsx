@@ -20,6 +20,7 @@ type SettingSidebarProps = {
 
 const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDeletePopup }: SettingSidebarProps) => {
 	const { t } = useTranslation('clanSettings');
+	const { t: tMemberTable } = useTranslation('memberTable');
 	const [selectedButton, setSelectedButton] = useState<string | null>(currentSetting);
 	const clanId = useSelector(selectCurrentClanId);
 	const currentClanName = useSelector(selectCurrentClanName);
@@ -37,6 +38,8 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 	const getTranslatedItemName = (item: ItemObjProps) => {
 		const translationMap: Record<string, string> = {
 			[ItemSetting.OVERVIEW]: t('sidebar.items.overview'),
+			[ItemSetting.CLAN_PRO]: t('sidebar.items.clanPro'),
+			[ItemSetting.TRANSFER_OWNERSHIP]: tMemberTable('transferOwnership'),
 			[ItemSetting.ROLES]: t('sidebar.items.roles'),
 			[ItemSetting.EMOJI]: t('sidebar.items.emoji'),
 			[ItemSetting.IMAGE_STICKERS]: t('sidebar.items.imageStickers'),
@@ -45,6 +48,8 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 			[ItemSetting.ARCHIVED_CHANNELS]: t('sidebar.items.archivedChannels'),
 			[ItemSetting.INTEGRATIONS]: t('sidebar.items.integrations'),
 			[ItemSetting.AUDIT_LOG]: t('sidebar.items.auditLog'),
+			[ItemSetting.JOIN_REQUESTS]: t('sidebar.items.joinRequests'),
+			[ItemSetting.VOICE_ACCESS]: t('sidebar.items.voiceAccess'),
 			[ItemSetting.ON_BOARDING]: t('sidebar.items.onboarding'),
 			[ItemSetting.ON_COMUNITY]: isCommunityEnabled ? t('sidebar.communityOverview') : t('sidebar.items.enableCommunity')
 		};
@@ -53,23 +58,34 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 
 	const getTranslatedSectionTitle = (title: string) => {
 		const sectionMap: Record<string, string> = {
+			General: t('sidebar.sectionTitles.general'),
 			Apps: t('sidebar.sectionTitles.apps'),
 			Moderation: t('sidebar.sectionTitles.moderation'),
-			Emotions: t('sidebar.sectionTitles.emotions')
+			Emotions: t('sidebar.sectionTitles.emotions'),
+			Community: t('sidebar.sectionTitles.community')
 		};
 		return sectionMap[title] || title;
 	};
 
 	const sideBarListItemWithPermissions = sideBarListItem.map((sidebarItem) => {
 		const filteredListItem = sidebarItem.listItem.filter((item) => {
-			if (item.id === ItemSetting.OVERVIEW || item.id === ItemSetting.ON_COMUNITY) {
+			if (item.id === ItemSetting.OVERVIEW || item.id === ItemSetting.CLAN_PRO || item.id === ItemSetting.ON_COMUNITY) {
 				return hasAdminPermission;
+			}
+			if (item.id === ItemSetting.TRANSFER_OWNERSHIP) {
+				return isClanOwner;
 			}
 			if (item.id === ItemSetting.INTEGRATIONS) {
 				return hasClanPermission || hasChannelPermission;
 			}
 			if ([ItemSetting.ROLES, ItemSetting.AUDIT_LOG].includes(item.id)) {
 				return hasClanPermission;
+			}
+			if (item.id === ItemSetting.JOIN_REQUESTS) {
+				return isClanOwner;
+			}
+			if (item.id === ItemSetting.VOICE_ACCESS) {
+				return isClanOwner || hasAdminPermission;
 			}
 			if (item.id === ItemSetting.ARCHIVED_CHANNELS) {
 				return canViewArchivedChannels;
@@ -102,7 +118,7 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 
 	return (
 		<div className="flex flex-row flex-1 justify-end max-sbm:justify-start">
-			<div className="w-[220px] pt-[80px] pb-[60px] sbm:py-[60px] pl-5 pr-5">
+			<div className="w-[240px] pt-[80px] pb-[60px] sbm:py-[60px] pl-5 pr-5">
 				<p className=" pl-[10px] pb-[6px] font-bold text-sm tracking-wider uppercase truncate text-theme-primary-active">{currentClanName}</p>
 				{sideBarListItemWithPermissions.map((sidebarItem, index) => (
 					<div
@@ -125,13 +141,14 @@ const SettingSidebar = ({ onClickItem, handleMenu, currentSetting, setIsShowDele
 								onClick={() => handleClickButtonSidebar(setting)}
 								handleMenu={handleMenu}
 								setting={setting}
+								indented
 							/>
 						))}
 					</div>
 				))}
 				{isClanOwner && (
 					<button
-						className={`mt-[5px] text-red-500 w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a]`}
+						className={`mt-[5px] text-danger-readable w-full py-1 px-[10px] mb-1 text-[16px] font-medium rounded text-left hover:bg-[#f67e882a]`}
 						onClick={setIsShowDeletePopup}
 						data-e2e={generateE2eId('clan_page.settings.sidebar.delete')}
 					>

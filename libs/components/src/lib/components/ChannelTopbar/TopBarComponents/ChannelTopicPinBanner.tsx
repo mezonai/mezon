@@ -37,6 +37,7 @@ import { useLocation } from 'react-router-dom';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { parsePollData } from '../../MessageWithUser/parsePollData';
 import ModalConfirm from '../../ModalConfirm';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 const extractPollQuestion = (content: any): string => {
 	if (!content) return '';
@@ -816,6 +817,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		isAnonymous: isPinAnonymous
 	});
 	const pinUserNameDisplay = pinUserName || 'Member';
+	const pinSenderId = String(latestPin?.sender_id || pinMessageInStore?.sender_id || '');
+	const isPinDecorAnonymous = Boolean(isPinAnonymous || pinMessageInStore?.isAnonymous);
 
 	const pinTimeSeconds = pinMessageInStore?.create_time_seconds || latestPin?.create_time_seconds;
 	const pinFormattedTime = useMemo(() => {
@@ -1137,24 +1140,29 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 							data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.pin_item')}
 						>
 							<div className="shrink-0 flex items-center justify-center">
-								<AvatarImage
-									alt={pinUserNameDisplay}
-									username={pinUserNameDisplay}
-									className="!w-7 !h-7 !min-w-7 !min-h-7 rounded-full text-xs shrink-0"
-									classNameText="text-[10px]"
-									srcImgProxy={
-										pinAvatarUrl
-											? createImgproxyUrl(pinAvatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })
-											: undefined
-									}
-									src={pinAvatarUrl}
-									isAnonymous={isPinAnonymous}
-								/>
+								<UserAvatarFrame userId={pinSenderId} anonymous={isPinDecorAnonymous}>
+									<AvatarImage
+										alt={pinUserNameDisplay}
+										username={pinUserNameDisplay}
+										className="!w-7 !h-7 !min-w-7 !min-h-7 rounded-full text-xs shrink-0"
+										classNameText="text-[10px]"
+										srcImgProxy={
+											pinAvatarUrl
+												? createImgproxyUrl(pinAvatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })
+												: undefined
+										}
+										src={pinAvatarUrl}
+										isAnonymous={isPinAnonymous}
+									/>
+								</UserAvatarFrame>
 							</div>
 							<div className="flex flex-col min-w-0 flex-1 justify-center">
-								<div className="flex items-baseline gap-2 min-w-0">
-									<span className="text-sm font-semibold text-theme-primary-active truncate leading-tight">
-										{pinUserNameDisplay}
+								<div className="flex items-center gap-2 min-w-0">
+									<span className="inline-flex items-center min-w-0">
+										<span className="text-sm font-semibold text-theme-primary-active truncate leading-tight">
+											{pinUserNameDisplay}
+										</span>
+										<ProNameBadge userId={pinSenderId} anonymous={isPinDecorAnonymous} className="ml-1" />
 									</span>
 									{pinFormattedTime && (
 										<span className="text-xs text-theme-primary font-normal shrink-0 leading-tight">{pinFormattedTime}</span>

@@ -100,6 +100,105 @@ describe('findMarkdownBlockLines', () => {
 			{ lineStart: 22, lineEnd: 31, markerStart: 22, contentStart: 25, kind: 'ol', depth: 0, marker: '1.' }
 		]);
 	});
+
+	it('indexes occupied tokens once for large lists instead of scanning occupied per line', () => {
+		const lines: string[] = [];
+		const occupied: Array<{ s: number; e: number }> = [];
+		let offset = 0;
+		for (let i = 0; i < 150; i++) {
+			const prefix = `- item ${i} `;
+			const token = ':smile:';
+			const line = `${prefix}${token}`;
+			lines.push(line);
+			occupied.push({ s: offset + prefix.length, e: offset + line.length });
+			offset += line.length + 1;
+		}
+		const text = lines.join('\n');
+
+		let occupiedReads = 0;
+		const proxiedOccupied = new Proxy(occupied, {
+			get(target, prop, receiver) {
+				if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+					occupiedReads += 1;
+				}
+				return Reflect.get(target, prop, receiver);
+			}
+		});
+
+		const blocks = findMarkdownBlockLines(text, proxiedOccupied);
+		expect(blocks).toHaveLength(150);
+		expect(blocks.every((block) => block.kind === 'ul')).toBe(true);
+		expect(occupiedReads).toBeLessThanOrEqual(occupied.length);
+	});
+
+	it('indexes occupied tokens for large tables without calling occupied.some per delimiter', () => {
+		const header = '| col1 | col2 | col3 |';
+		const sep = '|---|---|---|';
+		const rows: string[] = [header, sep];
+		const occupied: Array<{ s: number; e: number }> = [];
+		let offset = header.length + 1 + sep.length + 1;
+		for (let r = 0; r < 30; r++) {
+			const c1 = ':ok:';
+			const c2 = '`x|y`';
+			const row = `| ${c1} | ${c2} | v${r} |`;
+			const c1Start = offset + 2;
+			const c2Start = c1Start + c1.length + 3;
+			occupied.push({ s: c1Start, e: c1Start + c1.length });
+			occupied.push({ s: c2Start, e: c2Start + c2.length });
+			rows.push(row);
+			offset += row.length + 1;
+		}
+		const text = rows.join('\n');
+
+		let occupiedReads = 0;
+		const proxiedOccupied = new Proxy(occupied, {
+			get(target, prop, receiver) {
+				if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+					occupiedReads += 1;
+				}
+				return Reflect.get(target, prop, receiver);
+			}
+		});
+
+		let someCalls = 0;
+		const origSome = Array.prototype.some;
+		const someSpy = jest.spyOn(Array.prototype, 'some').mockImplementation(function (
+			this: unknown[],
+			predicate: (value: unknown, index: number, array: unknown[]) => unknown,
+			thisArg?: unknown
+		) {
+			if (this === proxiedOccupied || this === occupied) {
+				someCalls += 1;
+			}
+			return origSome.call(this, predicate as never, thisArg);
+		});
+
+		try {
+			const blocks = findMarkdownBlockLines(text, proxiedOccupied);
+			expect(blocks).toHaveLength(1);
+			expect(blocks[0].kind).toBe('table');
+			expect(blocks[0].rows).toHaveLength(31);
+			expect(someCalls).toBe(0);
+			expect(occupiedReads).toBeLessThanOrEqual(occupied.length);
+		} finally {
+			someSpy.mockRestore();
+		}
+	});
+
+	it('handles unsorted and degenerate occupied intervals identically', () => {
+		const text = ['- hello', '`x` - world', '| `a|b` | c |', '|---|---|', '| 1 | 2 |'].join('\n');
+		const codeStart = text.indexOf('`x`');
+		const tableCodeStart = text.indexOf('`a|b`');
+		const occupied = [
+			{ s: tableCodeStart, e: tableCodeStart + 5 },
+			{ s: 5, e: 5 },
+			{ s: 12, e: 8 },
+			{ s: codeStart, e: codeStart + 3 }
+		];
+		const blocks = findMarkdownBlockLines(text, occupied);
+		expect(blocks.map((block) => block.kind)).toEqual(['ul', 'table']);
+		expect(blocks[1].rows?.[0].map((cell) => text.slice(cell.s, cell.e))).toEqual(['`a|b`', 'c']);
+	});
 });
 
 describe('findNamedLinks', () => {

@@ -20,7 +20,7 @@
   "newMessage": "Новае паведамленне",
   "newMention": "Новае згадванне",
   "newMentionsInTopic": "Новыя згадванні ў тэме",
-	"clanRailNew": "Новае",
+  "clanRailNew": "Новае",
   "discover": "Адкрыць",
   "createClan": "Стварыць клан",
   "closePreviewMode": "Зачыніць рэжым папярэдняга прагляду",
@@ -220,7 +220,54 @@
     "mentions": "Згадванні",
     "unreadChannels": "Непрачытаныя каналы",
     "noResults": "Падобна, не знойдзена тое, што вы шукаеце?",
-		"search": "Пошук каналаў"
+    "search": "Пошук каналаў"
+  },
+  "shortcuts": {
+    "title": "Гарачыя клавішы",
+    "hint": "Націсніце {{f1}} або {{combo}}, каб у любы момант адкрыць гэты спіс.",
+    "or": "або",
+    "groups": {
+      "general": "Агульныя",
+      "navigation": "Пошук і пераходы",
+      "messaging": "Паведамленні",
+      "voice": "Галасавыя званкі",
+      "media": "Выявы, відэа і PDF"
+    },
+    "items": {
+      "openShortcuts": "Адкрыць спіс гарачых клавіш",
+      "closeDialog": "Закрыць адкрытае акно",
+      "focusComposer": "Вярнуцца да поля ўводу паведамлення",
+      "quickSwitcher": "Хутка перайсці ў іншы канал або чат",
+      "searchMessages": "Шукаць паведамленні ў гэтым канале",
+      "moveSelection": "Перамяшчацца па выніках уверх і ўніз",
+      "openSelection": "Адкрыць выбраны вынік",
+      "send": "Даслаць паведамленне",
+      "newLine": "Новы радок",
+      "editLast": "Змяніць апошняе паведамленне (калі поле ўводу пустое)",
+      "cancelEdit": "Скасаваць рэдагаванне",
+      "cancelReply": "Скасаваць адказ",
+      "clearAttachments": "Прыбраць недасланыя ўкладанні",
+      "pickSuggestion": "Выбраць падказку (@згадка, эмодзі або каманда)",
+      "closeSuggestion": "Схаваць падказкі",
+      "bold": "Тлусты шрыфт",
+      "undo": "Адмяніць",
+      "redo": "Паўтарыць",
+      "pastePlain": "Уставіць без фарматавання",
+      "buzz": "Даслаць Buzz",
+      "anonymous": "Уключыць або выключыць ананімны рэжым (толькі ў каналах клана)",
+      "toggleMute": "Выключыць або ўключыць мікрафон",
+      "pushToTalk": "Утрымлівайце, каб гаварыць пры выключаным мікрафоне",
+      "drawUndo": "Адмяніць дзеянне пры маляванні на экране",
+      "drawRedo": "Паўтарыць дзеянне пры маляванні на экране",
+      "drawPointer": "Пераключыцца на інструмент «Вылучыць і перамясціць»",
+      "previous": "Папярэдняя выява або відэа",
+      "next": "Наступная выява або відэа",
+      "playPause": "Прайграць відэа або паставіць на паўзу",
+      "pdfPage": "Гартаць старонкі PDF",
+      "zoomIn": "Павялічыць PDF",
+      "zoomOut": "Паменшыць PDF",
+      "zoomReset": "Вярнуць зыходны маштаб PDF"
+    }
   },
   "userProfile": {
     "aboutMe": "Пра мяне",
@@ -231,6 +278,7 @@
     "editClanProfile": "Рэдагаваць профіль клана",
     "editMainProfile": "Рэдагаваць галоўны профіль",
     "memberSince": "Удзельнік з",
+    "conversationSince": "Размова з",
     "note": "Нататка",
     "addNotePlaceholder": "Націсніце, каб дадаць нататку"
   },
@@ -300,8 +348,8 @@
     "qr": {
       "signIn": "Увайсці праз QR-код",
       "useMobile": "Выкарыстоўвайце Mezon на мабільным для сканавання QR",
-			"openToConfirm": "Адкрыйце Mezon на тэлефоне, каб пацвердзіць уваход",
-			"openApp": "Адкрыць праграму"
+      "openToConfirm": "Адкрыйце Mezon на тэлефоне, каб пацвердзіць уваход",
+      "openApp": "Адкрыць праграму"
     },
     "loginToMezon": "Увайдзіце ў акаўнт Mezon",
     "emailAddress": "Адрас электроннай пошты",
@@ -366,12 +414,16 @@
     "alreadyMember": "Вы ўжо ўдзельнік!",
     "invitedToJoin": "Вы запрошаны далучыцца да",
     "defaultClanName": "Клан Mezon",
-    "member": "Удзельнік",
-    "member_plural": "Удзельнікі",
+    "member": "Удзельнікі",
+    "member_one": "Удзельнік",
+    "member_other": "Удзельнікі",
     "clanSettings": "Налады клана",
     "customizeAnytime": "Вы можаце наладзіць гэтыя параметры ў любы час",
     "joining": "Далучэнне...",
-    "acceptInvite": "Прыняць запрашэнне"
+    "acceptInvite": "Прыняць запрашэнне",
+    "requestSentTitle": "Join request sent",
+    "requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+    "backToMezon": "Back to Mezon"
   },
   "guide": {
     "clan": "клан",
@@ -384,7 +436,7 @@
     "noQuestions": "У вас яшчэ няма пытанняў. Наладзьце пытанні для гэтага клана!",
     "noRules": "У вас яшчэ няма правілаў. Наладзьце правілы для гэтага клана!",
     "noMissions": "У вас яшчэ няма заданняў. Наладзьце заданні для гэтага клана!",
-		"emptyGuideLine": "Інструкцыі пакуль не дададзены!"
+    "emptyGuideLine": "Інструкцыі пакуль не дададзены!"
   },
   "updateUsername": {
     "enterUsername": "Увядзіце імя Mezon",
@@ -536,7 +588,7 @@
     "accessDenied": "Доступ забаронены",
     "accessDeniedDesc": "У вас няма правоў доступу да гэтага канала ці клана. Звярніцеся да адміністратара сервера, калі лічыце, што гэта памылка.",
     "goToWelcomeChannel": "Перайсці на прывітальны канал",
-	"goToFriendPage": "Перайсці на старонку сяброў",
+    "goToFriendPage": "Перайсці на старонку сяброў",
     "okayGotIt": "Добра, зразумела"
   },
   "reportMessage": {
@@ -558,6 +610,59 @@
     "title": "Адкрыць гэтую спасылку ў настольнай праграме Mezon?",
     "open": "Адкрыць праграму",
     "dismiss": "Закрыць",
-    "continueInBrowser": "Працягнуць у браўзеры"
+    "continueInBrowser": "Працягнуць у браўзеры",
+    "opening": "Адкрыццё праграмы...",
+    "notInstalled": "Настольная праграма Mezon не знойдзена. Спампуйце яе або працягніце ў браўзеры.",
+    "dontHaveApp": "Няма праграмы?",
+    "download": "Спампаваць Mezon"
+  },
+  "openInMobileApp": {
+    "title": "Далучыцеся да гэтай сустрэчы ў праграме Mezon",
+    "description": "На мабільных прыладах сустрэчы даступныя толькі ў праграме Mezon.",
+    "open": "Адкрыць праграму",
+    "opening": "Адкрыццё праграмы...",
+    "notInstalled": "Не ўдалося адкрыць праграму Mezon. Калі яе яшчэ няма, спампуйце яе. Калі яна ўжо ўсталявана, абнавіце яе да апошняй версіі і зноў націсніце «Адкрыць праграму».",
+    "dontHaveApp": "Няма праграмы?",
+    "download": "Спампаваць Mezon"
+  },
+  "mobileOpenApp": {
+    "modalTitle": "У праграме Mezon зручней",
+    "modalDescription": "Атрымлівайце імгненныя апавяшчэнні, больш плаўныя галасавыя і відэазванкі і хуткі доступ да кланаў і паведамленняў.",
+    "openMezon": "Адкрыць Mezon",
+    "close": "Закрыць",
+    "bannerTitle": "Mezon",
+    "bannerSubtitle": "Адкрыць у праграме Mezon",
+    "bannerOpen": "Адкрыць",
+    "gateTitle": "Больш у праграме Mezon",
+    "gateMessage": "Працягніце ў праграме, каб размаўляць з кланамі і сябрамі.",
+    "gateCta": "Адкрыць праграму Mezon",
+    "opening": "Адкрываем праграму...",
+    "notInstalled": "Не ўдалося адкрыць праграму Mezon. Спампуйце яе з крамы, каб працягнуць.",
+    "getApp": "Спампаваць праграму"
+  },
+  "mobileDownload": {
+    "title": "Спампаваць Mezon для мабільных прылад",
+    "description": "Адсканіруйце QR-код тэлефонам або выберыце краму праграм ніжэй.",
+    "iosDevices": "iPhone і iPad",
+    "androidDevices": "Android",
+    "qrCodeTitle": "Спампаваць Mezon з {{store}}",
+    "openStore": "Адкрыць {{store}}"
+  },
+  "voiceWaiting": {
+    "title": "Waiting for admission...",
+    "subtitle": "Someone in the voice channel needs to admit you before you can join.",
+    "cancel": "Cancel",
+    "wantsToJoin": "Wants to join this voice channel",
+    "admit": "Admit",
+    "decline": "Decline",
+    "declinedToast": "Your request to join the voice channel was declined.",
+    "reviewError": "Failed to review voice join request.",
+    "timedOutToast": "Your request to join the voice channel timed out. Please try again.",
+    "requestExpired": "This join request has expired or was already handled."
+  },
+  "quickChatAuthPopup": {
+    "title": "Уваход у Mezon выкананы",
+    "description": "Вы можаце закрыць гэтае акно і працягнуць размову.",
+    "continue": "Працягнуць"
   }
 }

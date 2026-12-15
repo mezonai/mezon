@@ -1,4 +1,4 @@
-import { useIsIntersecting, type ObserveFn } from '@mezon/utils';
+import { isHttpOrHttpsUrl, toCssUrl, useIsIntersecting, type ObserveFn } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
 
 type EmbedAnimationProps = {
@@ -35,10 +35,13 @@ export const EmbedAnimation = ({
 
 	useEffect(() => {
 		const fetchAnimationData = async () => {
-			if (!url_position) {
+			if (!isHttpOrHttpsUrl(url_position)) {
 				return;
 			}
 			const jsonPosition = (await (await fetch(url_position)).json()) as TDataAnimation;
+			const backgroundImage = toCssUrl(url_image);
+			const durationSeconds = Number.isFinite(Number(duration)) ? Number(duration) : 2;
+			const iterationCount = repeat && Number.isFinite(Number(repeat)) ? Number(repeat) : 'infinite';
 
 			pool?.map((poolItem, index) => {
 				const style = document.createElement('style');
@@ -57,9 +60,9 @@ export const EmbedAnimation = ({
 					style.innerHTML = `
 
           .box_animation_${index}_${messageId} {
-            background-image: url(${url_image});
-            animation: animation_embed_${index}_${messageId} ${duration}s steps(1) forwards;
-            animation-iteration-count: ${repeat ? repeat : 'infinite'};
+            background-image: ${backgroundImage};
+            animation: animation_embed_${index}_${messageId} ${durationSeconds}s steps(1) forwards;
+            animation-iteration-count: ${iterationCount};
             background-repeat : no-repeat;
             width : ${heightItem * ratioWidthBig}px !important;
             height : ${widthItem * ratioWidthBig}px !important;
@@ -81,8 +84,8 @@ export const EmbedAnimation = ({
                 background-size: ${jsonPosition.meta.size.w * ratioWidthSmall}px ${jsonPosition.meta.size.h * ratioWidthSmall}px;
                 }
                 .box_animation_${index}_${messageId}{
-                animation: animation_embed_${index}_${messageId}_small ${duration}s steps(1) forwards;
-                animation-iteration-count: ${repeat ? repeat : 'infinite'};
+                animation: animation_embed_${index}_${messageId}_small ${durationSeconds}s steps(1) forwards;
+                animation-iteration-count: ${iterationCount};
 
                 }
             }
@@ -91,7 +94,7 @@ export const EmbedAnimation = ({
 					style.innerHTML = `
 
           .box_animation_${index}_${messageId} {
-            background-image: url(${url_image});
+            background-image: ${backgroundImage};
             background-repeat : no-repeat;
             background-position: -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.x * ratioWidthBig}px -${jsonPosition.frames[poolItem[poolItem.length - 1]].frame.y * ratioWidthBig}px;
             background-size: ${jsonPosition.meta.size.w * ratioWidthBig}px ${jsonPosition.meta.size.h * ratioWidthBig}px;

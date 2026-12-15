@@ -170,7 +170,7 @@
 		"quickReplies": "Snelle antwoorden",
 		"quickRepliesDescription": "Suggesties voor snelle antwoorden weergeven op basis van het laatste bericht in het kanaal.",
 		"quickReaction": "Snelle reactie",
-		"quickReactionDescription": "Verschijnt in de hoek van een bericht als je eroverheen beweegt.",
+		"quickReactionDescription": "Verschijnt naast een bericht als je eroverheen beweegt. Houd een emoji naast een bericht of in de werkbalk ingedrukt om deze instelling te openen.",
 		"quickReactionChange": "Wijzigen",
 		"onlyFriendsDm": {
 			"title": "Geen berichten van onbekenden ontvangen",

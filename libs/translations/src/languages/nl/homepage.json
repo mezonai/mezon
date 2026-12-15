@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "Downloaden van",
-		"cdnUrl": "CDN URL"
+		"cdnUrl": "CDN URL",
+		"error": "De downloadlink kon niet worden opgehaald. Controleer je verbinding en probeer het opnieuw."
 	},
 	"header": {
 		"home": "Thuis",

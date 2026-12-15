@@ -2,6 +2,7 @@ import type { EUserStatus } from '@mezon/utils';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import { UserStatusIconClan } from './IconStatus';
 
 const BaseProfile = ({
@@ -12,7 +13,8 @@ const BaseProfile = ({
 	status,
 	displayName,
 	userStatus,
-	isAnonymous
+	isAnonymous,
+	userId
 }: {
 	avatar: string;
 	name?: string;
@@ -22,18 +24,21 @@ const BaseProfile = ({
 	hideName?: boolean;
 	userStatus?: string;
 	isAnonymous?: boolean;
+	userId?: string;
 }) => {
 	return (
 		<div className={`relative h-10 flex gap-3 items-center text-theme-primary`}>
-			<AvatarImage
-				alt={name || ''}
-				username={name}
-				className="min-w-8 min-h-8 max-w-8 max-h-8"
-				classNameText="font-semibold"
-				srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-				src={avatar}
-				isAnonymous={isAnonymous}
-			/>
+			<UserAvatarFrame userId={userId} anonymous={isAnonymous}>
+				<AvatarImage
+					alt={name || ''}
+					username={name}
+					className="min-w-8 min-h-8 max-w-8 max-h-8"
+					classNameText="font-semibold"
+					srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+					src={avatar}
+					isAnonymous={isAnonymous}
+				/>
+			</UserAvatarFrame>
 			{!hideIcon && (
 				<div
 					className="rounded-full left-5 absolute bottom-0 inline-flex items-center justify-center gap-1 p-[3px] text-sm text-theme-primary"
@@ -46,9 +51,12 @@ const BaseProfile = ({
 			{!hideName && (
 				<div className="flex flex-col justify-center min-w-0 flex-1">
 					{(displayName || name) && (
-						<span className="one-line text-start truncate" data-e2e={generateE2eId('base_profile.display_name')}>
-							{displayName || name}
-						</span>
+						<div className="flex items-center min-w-0">
+							<span className="one-line text-start truncate" data-e2e={generateE2eId('base_profile.display_name')}>
+								{displayName || name}
+							</span>
+							<ProNameBadge userId={userId} anonymous={isAnonymous} className="ml-1" />
+						</div>
 					)}
 					{userStatus && (
 						<span

@@ -7,12 +7,15 @@
 	"goToClan": "Vai al Clan",
 	"unknownClan": "Clan non identificato",
 	"memberCount": "{{count}} Membri",
-	"memberCount_plural": "{{count}} Membri",
+	"memberCount_one": "{{count}} Membri",
+	"memberCount_other": "{{count}} Membri",
 	"failedToJoin": "Impossibile unirsi a questo clan.",
 	"inviteTo": "INVITO A PARTECIPARE A {{clanName}}",
 	"noThanks": "No, grazie",
 	"invalidInvite": {
 		"title": "Invito non valido",
 		"message": "Prova a inviare un altro invito!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }

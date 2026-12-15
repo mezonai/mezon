@@ -86,8 +86,10 @@
 	},
 	"sort": {
 		"label": "並べ替え",
-		"recent": "最近のやり取り",
-		"name": "名前 (A–Z)"
+		"recent": "最近やり取りした友達",
+		"least": "やり取りが最も少ない友達",
+		"name": "名前 (A–Z)",
+		"nameDescending": "名前 (Z–A)"
 	},
 	"sections": {
 		"recent": "最近",

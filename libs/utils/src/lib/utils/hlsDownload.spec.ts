@@ -219,4 +219,49 @@ describe('fetchDownloadBlob', () => {
 		fetchMock.mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
 		await expect(hasFinishedHlsCopy(VIDEO)).resolves.toBe(false);
 	});
+
+	it('reassembles from HLS when the original request is rejected (CDN 403 without CORS headers)', async () => {
+		const { init, seg0, seg1 } = buildSyntheticHlsFmp4();
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === VIDEO) {
+				throw new TypeError('Failed to fetch');
+			}
+			if (url.startsWith(`${PLAYLIST}?probe=`)) {
+				return new Response(FINISHED_PLAYLIST, { status: 200 });
+			}
+			if (url === `${BASE}/init.mp4`) {
+				return new Response(init, { status: 200 });
+			}
+			if (url === `${BASE}/seg00000.m4s`) {
+				return new Response(seg0, { status: 200 });
+			}
+			if (url === `${BASE}/seg00001.m4s`) {
+				return new Response(seg1, { status: 200 });
+			}
+			return new Response('Unexpected', { status: 404 });
+		});
+
+		const blob = await fetchDownloadBlob(VIDEO);
+		expect(blob).toBeDefined();
+		expect(fetchMock).toHaveBeenCalledTimes(5);
+
+		const outBytes = new Uint8Array(await blob!.arrayBuffer());
+		const indexer = new FragmentedMp4Indexer();
+		const combined = concat(init, seg0, seg1);
+		indexer.push(combined);
+		const expectedBlob = finalizedMp4Blob(new Blob([combined], { type: 'video/mp4' }), indexer.finish()!, 'video/mp4');
+		const expectedBytes = new Uint8Array(await expectedBlob.arrayBuffer());
+		expect(Array.from(outBytes)).toEqual(Array.from(expectedBytes));
+	});
+
+	it('rethrows when the download is aborted', async () => {
+		const controller = new AbortController();
+		controller.abort();
+		const abortError = new DOMException('The operation was aborted.', 'AbortError');
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockRejectedValue(abortError);
+
+		await expect(fetchDownloadBlob(VIDEO, controller.signal)).rejects.toBe(abortError);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
 });

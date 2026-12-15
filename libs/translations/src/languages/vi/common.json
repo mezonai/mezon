@@ -222,6 +222,53 @@
 		"unreadChannels": "Kênh chưa đọc",
 		"noResults": "Có vẻ như không tìm thấy thứ bạn đang tìm?"
 	},
+	"shortcuts": {
+		"title": "Phím tắt",
+		"hint": "Nhấn {{f1}} hoặc {{combo}} để mở bảng này bất cứ lúc nào.",
+		"or": "hoặc",
+		"groups": {
+			"general": "Chung",
+			"navigation": "Tìm kiếm & di chuyển",
+			"messaging": "Soạn tin nhắn",
+			"voice": "Gọi thoại",
+			"media": "Xem ảnh, video và PDF"
+		},
+		"items": {
+			"openShortcuts": "Mở bảng phím tắt",
+			"closeDialog": "Đóng hộp thoại hoặc cửa sổ đang mở",
+			"focusComposer": "Quay lại ô soạn tin",
+			"quickSwitcher": "Chuyển nhanh sang kênh hoặc tin nhắn khác",
+			"searchMessages": "Tìm tin nhắn trong kênh",
+			"moveSelection": "Lên/xuống trong danh sách kết quả",
+			"openSelection": "Mở kết quả đang chọn",
+			"send": "Gửi tin nhắn",
+			"newLine": "Xuống dòng",
+			"editLast": "Sửa tin vừa gửi (khi ô soạn tin còn trống)",
+			"cancelEdit": "Huỷ chỉnh sửa",
+			"cancelReply": "Huỷ trả lời",
+			"clearAttachments": "Gỡ tệp đính kèm chưa gửi",
+			"pickSuggestion": "Chọn gợi ý khi tag tên, chèn emoji hoặc gõ lệnh",
+			"closeSuggestion": "Ẩn danh sách gợi ý",
+			"bold": "In đậm",
+			"undo": "Hoàn tác",
+			"redo": "Làm lại",
+			"pastePlain": "Dán không kèm định dạng",
+			"buzz": "Gửi Buzz",
+			"anonymous": "Bật/tắt chế độ ẩn danh (chỉ trong kênh của clan)",
+			"toggleMute": "Tắt/bật mic",
+			"pushToTalk": "Giữ để nói khi đang tắt mic",
+			"drawUndo": "Hoàn tác nét vẽ trên màn hình đang chia sẻ",
+			"drawRedo": "Làm lại nét vẽ trên màn hình đang chia sẻ",
+			"drawPointer": "Chuyển sang công cụ Chọn và di chuyển",
+			"previous": "Ảnh/video trước",
+			"next": "Ảnh/video kế tiếp",
+			"playPause": "Phát/tạm dừng video",
+			"pdfPage": "Lật trang PDF",
+			"zoomIn": "Phóng to PDF",
+			"zoomOut": "Thu nhỏ PDF",
+			"zoomReset": "Đưa PDF về cỡ ban đầu"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Thông tin",
 		"activity": "Hoạt động",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Chỉnh sửa hồ sơ Clan",
 		"editMainProfile": "Chỉnh sửa hồ sơ chính",
 		"memberSince": "Thành viên từ",
+		"conversationSince": "Trò chuyện từ",
 		"note": "Ghi chú",
 		"addNotePlaceholder": "Nhấp để thêm ghi chú"
 	},
@@ -367,11 +415,15 @@
 		"invitedToJoin": "Bạn được mời tham gia",
 		"defaultClanName": "Clan Mezon",
 		"member": "Thành viên",
-		"member_plural": "Thành viên",
+		"member_one": "Thành viên",
+		"member_other": "Thành viên",
 		"clanSettings": "Cài đặt Clan",
 		"customizeAnytime": "Bạn có thể tùy chỉnh những cài đặt này bất cứ lúc nào",
 		"joining": "Đang tham gia...",
-		"acceptInvite": "Chấp nhận lời mời"
+		"acceptInvite": "Chấp nhận lời mời",
+		"requestSentTitle": "Đã gửi yêu cầu tham gia",
+		"requestSentDesc": "Yêu cầu tham gia clan của bạn đang chờ chủ sở hữu clan phê duyệt.",
+		"backToMezon": "Quay lại Mezon"
 	},
 	"guide": {
 		"clan": "clan",
@@ -558,6 +610,59 @@
 		"title": "Mở liên kết này bằng ứng dụng Mezon trên máy tính?",
 		"open": "Mở ứng dụng",
 		"dismiss": "Đóng",
-		"continueInBrowser": "Tiếp tục trên trình duyệt"
+		"continueInBrowser": "Tiếp tục trên trình duyệt",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không tìm thấy ứng dụng Mezon trên máy tính. Hãy tải về hoặc tiếp tục trên trình duyệt.",
+		"dontHaveApp": "Chưa có ứng dụng?",
+		"download": "Tải Mezon"
+	},
+	"openInMobileApp": {
+		"title": "Tham gia cuộc họp này bằng ứng dụng Mezon",
+		"description": "Trên điện thoại, cuộc họp chỉ khả dụng trong ứng dụng Mezon.",
+		"open": "Mở ứng dụng",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không mở được ứng dụng Mezon. Nếu chưa cài, hãy tải về. Nếu đã cài, hãy cập nhật lên bản mới nhất rồi nhấn Mở ứng dụng lần nữa.",
+		"dontHaveApp": "Chưa có ứng dụng?",
+		"download": "Tải Mezon"
+	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon tốt hơn trên ứng dụng",
+		"modalDescription": "Nhận thông báo tức thì, gọi thoại và video mượt hơn, truy cập nhanh clan và tin nhắn của bạn.",
+		"openMezon": "Mở Mezon",
+		"close": "Đóng",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mở trong ứng dụng Mezon",
+		"bannerOpen": "Mở",
+		"gateTitle": "Xem thêm trên ứng dụng Mezon",
+		"gateMessage": "Tiếp tục trên ứng dụng để trò chuyện cùng clan và bạn bè.",
+		"gateCta": "Mở ứng dụng Mezon",
+		"opening": "Đang mở ứng dụng...",
+		"notInstalled": "Không mở được ứng dụng Mezon. Hãy tải ứng dụng từ cửa hàng để tiếp tục.",
+		"getApp": "Tải ứng dụng"
+	},
+	"mobileDownload": {
+		"title": "Tải Mezon cho thiết bị di động",
+		"description": "Quét mã QR bằng điện thoại hoặc chọn cửa hàng ứng dụng bên dưới.",
+		"iosDevices": "iPhone và iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Tải Mezon từ {{store}}",
+		"openStore": "Mở {{store}}"
+	},
+	"voiceWaiting": {
+		"title": "Đang chờ được chấp nhận...",
+		"subtitle": "Một thành viên trong kênh thoại cần chấp nhận để bạn có thể tham gia.",
+		"cancel": "Hủy",
+		"wantsToJoin": "Muốn tham gia kênh thoại này",
+		"admit": "Chấp nhận",
+		"decline": "Từ chối",
+		"declinedToast": "Yêu cầu tham gia kênh thoại của bạn đã bị từ chối.",
+		"reviewError": "Không thể xử lý yêu cầu tham gia kênh thoại.",
+		"timedOutToast": "Yêu cầu tham gia kênh thoại của bạn đã hết thời gian chờ. Vui lòng thử lại.",
+		"requestExpired": "Yêu cầu tham gia này đã hết hạn hoặc đã được xử lý."
+	},
+	"quickChatAuthPopup": {
+		"title": "Đã đăng nhập vào Mezon",
+		"description": "Bạn có thể đóng cửa sổ này và tiếp tục trò chuyện.",
+		"continue": "Tiếp tục"
 	}
 }

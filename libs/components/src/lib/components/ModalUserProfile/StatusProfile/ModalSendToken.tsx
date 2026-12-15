@@ -1,14 +1,17 @@
 import type { FriendsEntity, ISendTokenDetailType } from '@mezon/store';
 import { selectAllCtrlK, selectAllFriends, selectWalletDetail, useAppDispatch, userChannelsActions } from '@mezon/store';
+import { useMezon } from '@mezon/transport';
 import { ButtonLoading, Input, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { SearchItemProps } from '@mezon/utils';
-import { createImgproxyUrl, formatNumber, generateE2eId } from '@mezon/utils';
+import { compareBigInt, createImgproxyUrl, formatNumber, generateE2eId } from '@mezon/utils';
 import Dropdown from 'rc-dropdown';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import { AvatarImage, ModalLayout } from '../../../components';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { presetReceiver } from './presetReceiver';
 
 type ModalSendTokenProps = {
 	onClose: () => void;
@@ -57,13 +60,20 @@ const ModalSendToken = ({
 	const { t, i18n } = useTranslation(['userProfile', 'message'], { keyPrefix: 'statusProfile.sendTokenModal' });
 	const friends = useSelector(selectAllFriends);
 	const walletDetail = useSelector(selectWalletDetail);
+	const { mmnRef } = useMezon();
 	const searchCtrlK = useSelector(selectAllCtrlK);
 	const [searchTerm, setSearchTerm] = useState(infoSendToken?.receiver_name || '');
 	const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 	const [tokenNumber, setTokenNumber] = useState('');
 	const [noteSendToken, setNoteSendToken] = useState(note || '');
-	const [walletBalanceError, setWalletBalanceError] = useState<string | null>(null);
 	const dispatch = useAppDispatch();
+	const mmnClient = mmnRef.current;
+	const isValidToken = Number.isSafeInteger(token) && token > 0;
+	const walletBalanceError =
+		isValidToken && mmnClient && compareBigInt(walletDetail?.balance || '0', mmnClient.scaleAmountToDecimals(token)) < 0
+			? t('errors.exceedWalletBalance')
+			: null;
+	const isSendDisabled = isButtonDisabled || !selectedUserId || !isValidToken || !mmnClient || !!walletBalanceError;
 
 	useEffect(() => {
 		return () => {
@@ -71,10 +81,6 @@ const ModalSendToken = ({
 			setToken(0);
 		};
 	}, [setToken]);
-
-	useEffect(() => {
-		setWalletBalanceError(null);
-	}, [walletDetail?.balance]);
 
 	const searchAbortRef = useRef<AbortController | null>(null);
 
@@ -115,17 +121,8 @@ const ModalSendToken = ({
 		const cleanedValue = rawValue.replace(/[^0-9]/g, '');
 		const numericValue = Number(cleanedValue);
 
-		const walletBalanceRaw = Number(walletDetail?.balance || 0);
-		const walletBalance = walletBalanceRaw;
-
 		setTokenNumber(formatNumber(numericValue, i18n.language === 'vi' ? 'vi-VN' : 'en-US'));
 		setToken(numericValue);
-
-		setWalletBalanceError(null);
-
-		if (numericValue > walletBalance) {
-			setWalletBalanceError(t('errors.exceedWalletBalance'));
-		}
 	};
 
 	const handleChangeNote = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,15 +186,20 @@ const ModalSendToken = ({
 							className="flex items-center gap-3 p-3 bg-item-theme-hover cursor-pointer transition-colors h-12 w-full min-w-0"
 							data-e2e={generateE2eId('send_token.modal.send.select.item')}
 						>
-							<AvatarImage
-								alt={user?.username ?? ''}
-								username={user?.username ?? ''}
-								srcImgProxy={createImgproxyUrl(user.avatar_url ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-								src={user.avatar_url}
-								className="w-8 h-8 flex-shrink-0"
-								classNameText="text-xs w-8 h-8"
-							/>
-							<span className="font-medium truncate flex-1 min-w-0">{user.username}</span>
+							<UserAvatarFrame userId={user.id}>
+								<AvatarImage
+									alt={user?.username ?? ''}
+									username={user?.username ?? ''}
+									srcImgProxy={createImgproxyUrl(user.avatar_url ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+									src={user.avatar_url}
+									className="w-8 h-8 flex-shrink-0"
+									classNameText="text-xs w-8 h-8"
+								/>
+							</UserAvatarFrame>
+							<div className="flex items-center flex-1 min-w-0">
+								<span className="font-medium truncate">{user.username}</span>
+								<ProNameBadge userId={user.id} className="ml-1" />
+							</div>
 						</div>
 					))
 				) : (
@@ -219,7 +221,8 @@ const ModalSendToken = ({
 	}, [token, i18n.language]);
 
 	const handleSendToken = () => {
-		const userData = mergedUsers.find((user) => user.id === selectedUserId);
+		if (isSendDisabled) return;
+		const userData = mergedUsers.find((user) => user.id === selectedUserId) ?? presetReceiver(infoSendToken, selectedUserId);
 		handleSaveSendToken(userData?.id, userData?.username, userData?.avatar_url, userData?.display_name);
 	};
 
@@ -324,7 +327,7 @@ const ModalSendToken = ({
 					<ButtonLoading
 						className="flex-1 h-12 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-600 hover:text-white text-white font-medium"
 						onClick={handleSendToken}
-						disabled={isButtonDisabled || !selectedUserId || token <= 0 || !!walletBalanceError}
+						disabled={isSendDisabled}
 						label={t('buttons.sendTokens')}
 						data-e2e={generateE2eId('send_token.modal.send.button.send')}
 					/>

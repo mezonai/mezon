@@ -53,8 +53,9 @@
 	"acceptModal": {
 		"title": "Participar do Clã",
 		"invitedToJoin": "Você foi convidado para participar",
-		"memberCount": "{{count}} Membro",
-		"memberCount_plural": "{{count}} Membros",
+		"memberCount": "{{count}} Membros",
+		"memberCount_one": "{{count}} Membro",
+		"memberCount_other": "{{count}} Membros",
 		"clanSettings": "Configurações do Clã",
 		"customizeAnytime": "Você pode personalizar isso a qualquer momento",
 		"noThanks": "Não, obrigado",
@@ -62,6 +63,9 @@
 		"joining": "Entrando...",
 		"toast": {
 			"alreadyMember": "Você já é um membro!"
-		}
+		},
+		"requestSentTitle": "Join request sent",
+		"requestSentDesc": "Your request to join this clan is waiting for approval from the clan owner.",
+		"close": "Close"
 	}
 }

@@ -84,6 +84,35 @@ export function sanitizeUrl(url: string | undefined, options: SecureURLOptions =
 	}
 }
 
+export function isHttpOrHttpsUrl(url: string | undefined): url is string {
+	if (!url) return false;
+	const trimmed = url.trim();
+	if (!/^https?:\/\//i.test(trimmed)) return false;
+	try {
+		const parsed = new URL(trimmed);
+		return Boolean(parsed.hostname);
+	} catch {
+		return false;
+	}
+}
+
+export function toCssUrl(url: string | undefined): string {
+	if (!isHttpOrHttpsUrl(url)) {
+		return 'none';
+	}
+	const href = new URL(url.trim()).href;
+	let escaped = '';
+	for (let i = 0; i < href.length; i++) {
+		const code = href.charCodeAt(i);
+		if (code === 0x22 || code === 0x5c || code < 0x20 || code === 0x7f) {
+			escaped += `\\${code.toString(16)} `;
+		} else {
+			escaped += href[i];
+		}
+	}
+	return `url("${escaped}")`;
+}
+
 export function sanitizeHref(url: string | undefined): string | undefined {
 	if (!url) return undefined;
 	const trimmed = url.trim();

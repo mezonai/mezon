@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "入手先",
-		"cdnUrl": "CDN URL"
+		"cdnUrl": "CDN URL",
+		"error": "ダウンロードリンクを取得できませんでした。接続を確認して、もう一度お試しください。"
 	},
 	"header": {
 		"home": "ホーム",

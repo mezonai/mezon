@@ -55,13 +55,11 @@ import type {
 export * from './base';
 export * from './config';
 export * from './htmlCanvas';
-export * from './media';
 export * from './message';
 export * from './messageLine';
 export * from './mimeTypes';
 export * from './permissions';
 export * from './style';
-export * from './thumbnailPos';
 
 export type LoadingStatus = 'not loaded' | 'loading' | 'loaded' | 'error';
 
@@ -462,6 +460,7 @@ export interface IMessageSendPayload {
 	fwd?: boolean;
 	lky?: ILinkYoutubeOnMessage[];
 	isCard?: boolean;
+	is_qr?: string;
 	rpl?: number;
 	lsnt?: number;
 	question?: string;
@@ -479,6 +478,7 @@ export interface IMessageSendPayload {
 	type?: EPollType;
 	presign_finish?: string[];
 	presign_ingest?: string[];
+	presign_failed?: string[];
 	create_time_seconds?: number;
 }
 
@@ -1036,6 +1036,7 @@ export type SearchItemProps = {
 	clanId?: string;
 	searchName?: string;
 	isSearchedOnServer?: boolean;
+	isFriend?: boolean;
 };
 
 export enum EEmojiCategory {

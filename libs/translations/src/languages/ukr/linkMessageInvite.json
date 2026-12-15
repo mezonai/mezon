@@ -7,12 +7,15 @@
 	"goToClan": "Перейти до клану",
 	"unknownClan": "Невідомий клан",
 	"memberCount": "{{count}} Учасників",
-	"memberCount_plural": "{{count}} Учасників",
+	"memberCount_one": "{{count}} Учасників",
+	"memberCount_other": "{{count}} Учасників",
 	"failedToJoin": "Не вдалося приєднатися до цього клану.",
 	"inviteTo": "ЗАПРОСИТИ ДО {{clanName}}",
 	"noThanks": "Ні, дякую",
 	"invalidInvite": {
 		"title": "Недійсне запрошення",
 		"message": "Спробуйте надіслати інше запрошення!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }

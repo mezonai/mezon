@@ -8,6 +8,13 @@ import { batch } from 'react-redux';
 import { ACCOUNT_FEATURE_KEY, selectAllAccount, selectCurrentUserId, type AccountState } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
+import {
+	fetchClanUserDecorations,
+	selectUserDecorationPro,
+	selectUserDecorationShowProBadge,
+	type DECORATIONS_FEATURE_KEY,
+	type DecorationsState
+} from '../decorations/decorations.slice';
 import { convertStatusClan, selectStatusEntities, statusActions } from '../direct/status.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
@@ -18,9 +25,30 @@ export const USERS_CLANS_FEATURE_KEY = 'usersClan';
 type WithProPlan = { pro_plan?: boolean };
 const readProPlan = (value: unknown): boolean | undefined => (value as WithProPlan | null | undefined)?.pro_plan;
 
+export type PeerProfileUpdatePayload = {
+	userId: string;
+	avatar?: string;
+	display_name?: string;
+	about_me?: string;
+};
+
+export const buildPeerClanProfileUpdate = (event: {
+	user_id: string;
+	avatar?: string;
+	display_name?: string;
+	about_me?: string;
+}): PeerProfileUpdatePayload => ({
+	userId: event.user_id,
+	...(event.avatar ? { avatar: event.avatar } : {}),
+	...(event.display_name ? { display_name: event.display_name } : {}),
+	...(event.about_me ? { about_me: event.about_me } : {})
+});
+
 export const CLAN_USERS_LIST_LIMIT = 1000;
 
-export const initClanMembersAction = createAction<{ users: UsersClanEntity[]; clanId: string }>('UsersClan/initClanMembers');
+export const initClanMembersAction = createAction<{ users: UsersClanEntity[]; clanId: string; skipCacheStamp?: boolean }>(
+	'UsersClan/initClanMembers'
+);
 
 /*
  * Update these interfaces according to your requirements.
@@ -103,12 +131,55 @@ export const fetchUsersClan = createAsyncThunk('UsersClan/fetchUsersClan', async
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		const response = await fetchUsersClanCached(thunkAPI.getState as () => RootState, mezon, clanId, noCache);
+		if (clanId && clanId !== '0') {
+			thunkAPI.dispatch(fetchClanUserDecorations({ clanId, members: response?.users }));
+		}
 		return { users: response?.users, fromCache: response.fromCache, clanId };
 	} catch (error) {
 		captureSentryError(error, 'UsersClan/fetchUsersClan');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
+
+export const selectClanMemberInLoadedClans = (state: RootState, userId?: string): UsersClanEntity | undefined => {
+	if (!userId) return undefined;
+	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
+	if (!byClans) return undefined;
+	const currentClanId = state.clans?.currentClanId;
+	const currentMember = currentClanId ? byClans[currentClanId]?.entities?.entities?.[userId] : undefined;
+	if (currentMember) return currentMember;
+	for (const clanId of Object.keys(byClans)) {
+		const member = byClans[clanId]?.entities?.entities?.[userId];
+		if (member) return member;
+	}
+	return undefined;
+};
+
+export const fetchClanMemberAcrossClans = createAsyncThunk(
+	'UsersClan/fetchClanMemberAcrossClans',
+	async ({ userId }: { userId: string }, thunkAPI) => {
+		const getState = thunkAPI.getState as () => RootState;
+		if (!userId || selectClanMemberInLoadedClans(getState(), userId)) return;
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const clanIds = (getState().clans?.ids ?? []) as string[];
+			for (const clanId of clanIds) {
+				if (!clanId || clanId === '0' || getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.entities?.ids?.length) continue;
+				try {
+					const response = await fetchUsersClanCached(getState, mezon, clanId);
+					if (!response.fromCache && response.users.length) {
+						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId, skipCacheStamp: true }));
+					}
+				} catch (error) {
+					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+				}
+				if (selectClanMemberInLoadedClans(getState(), userId)) return;
+			}
+		} catch (error) {
+			captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+		}
+	}
+);
 
 // Finds members of a clan (or of a private channel, a thread under one included) by name on the server, for clans the
 // store only holds part of. Needs mezon-api with SearchMentionUsers: an older socket server answers 404.
@@ -232,6 +303,9 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 					thunkAPI.dispatch(statusActions.updateBulkStatus(statusData));
 				}
 			});
+			if (membersResponse && clanId && clanId !== '0') {
+				thunkAPI.dispatch(fetchClanUserDecorations(clanId));
+			}
 		} catch (error) {
 			captureSentryError(error, 'UsersClan/fetchClanMembersWithStatus');
 			return thunkAPI.rejectWithValue(error);
@@ -481,35 +555,31 @@ export const UsersClanSlice = createSlice({
 				}
 			});
 		},
-		updateUserProfileAcrossClans: (
-			state,
-			action: PayloadAction<{ userId: string; avatar?: string; display_name?: string; about_me?: string }>
-		) => {
+		updateUserProfileAcrossClans: (state, action: PayloadAction<PeerProfileUpdatePayload>) => {
 			const { userId, avatar, display_name, about_me } = action.payload;
 			Object.keys(state.byClans).forEach((clanId) => {
 				const existingMember = state.byClans[clanId].entities.entities[userId];
 				if (existingMember) {
-					const updates: Partial<UsersClanEntity> = {
-						user: {
-							...existingMember.user
-						}
+					const hasAvatarChange = avatar !== undefined && existingMember.user?.avatar_url !== avatar;
+					const hasDisplayNameChange = display_name !== undefined && existingMember.user?.display_name !== display_name;
+					const hasAboutMeChange = about_me !== undefined && existingMember.user?.about_me !== about_me;
+
+					if (!hasAvatarChange && !hasDisplayNameChange && !hasAboutMeChange) {
+						return;
+					}
+
+					const nextUser = {
+						...existingMember.user,
+						...(hasAvatarChange ? { avatar_url: avatar } : {}),
+						...(hasDisplayNameChange ? { display_name } : {}),
+						...(hasAboutMeChange ? { about_me } : {})
 					};
-
-					if (avatar !== undefined) {
-						updates.user!.avatar_url = avatar;
-					}
-
-					if (display_name !== undefined) {
-						updates.user!.display_name = display_name;
-					}
-
-					if (about_me !== undefined) {
-						updates.user!.about_me = about_me;
-					}
 
 					UsersClanAdapter.updateOne(state.byClans[clanId].entities, {
 						id: userId,
-						changes: updates
+						changes: {
+							user: nextUser
+						}
 					});
 				}
 			});
@@ -540,20 +610,16 @@ export const UsersClanSlice = createSlice({
 		},
 		removeBannedUser: (state, action: PayloadAction<{ clanId: string; channelId: string; userIds: string[] }>) => {
 			const { clanId, channelId, userIds } = action.payload;
-			const banList: Update<UsersClanEntity, string>[] = userIds.map((id) => {
-				const oldBanList = state.byClans?.[clanId]?.entities?.entities[id].ban_list || {};
-				const newBanList = { ...oldBanList };
+			const clanEntities = state.byClans?.[clanId]?.entities;
+			if (!clanEntities || !userIds?.length) return;
+			const banList: Update<UsersClanEntity, string>[] = userIds.flatMap((id) => {
+				const member = clanEntities.entities[id];
+				if (!member) return [];
+				const newBanList = { ...(member.ban_list || {}) };
 				delete newBanList[channelId];
-				return {
-					id,
-					changes: {
-						ban_list: newBanList
-					}
-				};
+				return [{ id, changes: { ban_list: newBanList } }];
 			});
-			if (state.byClans[clanId]?.entities) {
-				UsersClanAdapter.updateMany(state.byClans[clanId]?.entities, banList);
-			}
+			UsersClanAdapter.updateMany(clanEntities, banList);
 		},
 		upsertBanFromChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; users: ChannelUserListChannelUser[] }>) => {
 			const { clanId, channelId, users } = action.payload;
@@ -587,7 +653,7 @@ export const UsersClanSlice = createSlice({
 	extraReducers: (builder) => {
 		builder
 			.addCase(initClanMembersAction, (state, action) => {
-				const { users, clanId } = action.payload;
+				const { users, clanId, skipCacheStamp } = action.payload;
 				if (!state.byClans[clanId]) {
 					state.byClans[clanId] = getInitialClanState();
 				}
@@ -602,7 +668,11 @@ export const UsersClanSlice = createSlice({
 					ids: users.map((u) => u.id),
 					entities: newEntities
 				};
-				state.byClans[clanId].cache = createCacheMetadata();
+				if (skipCacheStamp) {
+					delete state.byClans[clanId].cache;
+				} else {
+					state.byClans[clanId].cache = createCacheMetadata();
+				}
 				state.byClans[clanId].rosterCapped = users.length >= CLAN_USERS_LIST_LIMIT;
 			})
 			.addCase(fetchUsersClan.pending, (state: UsersClanState) => {
@@ -687,7 +757,7 @@ export const UsersClanSlice = createSlice({
  * Export reducer for store configuration.
  */
 export const usersClanReducer = UsersClanSlice.reducer;
-export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers };
+export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers, fetchClanMemberAcrossClans };
 
 const { selectAll, selectById, selectEntities } = UsersClanAdapter.getSelectors();
 
@@ -843,36 +913,54 @@ export const selectBanMemberByChannelId = createSelector(
 type ProUserRootState = {
 	[ACCOUNT_FEATURE_KEY]?: AccountState;
 	[USERS_CLANS_FEATURE_KEY]?: UsersClanState;
+	[DECORATIONS_FEATURE_KEY]?: DecorationsState;
 	clans?: { currentClanId?: string | null };
 };
 
-export const selectIsProUser = createSelector(
-	[
-		(state: ProUserRootState) => state[ACCOUNT_FEATURE_KEY]?.userProfile,
-		(state: ProUserRootState) => state[USERS_CLANS_FEATURE_KEY]?.byClans,
-		(state: ProUserRootState) => state.clans?.currentClanId,
-		(_state: ProUserRootState, userId?: string) => userId
-	],
-	(accountProfile, byClans, currentClanId, userId): boolean => {
-		if (!userId) return false;
-		if (accountProfile?.user?.id === userId) {
-			return Boolean(readProPlan(accountProfile) || readProPlan(accountProfile?.user));
-		}
-		if (!byClans) return false;
-		if (currentClanId) {
-			const currentMember = byClans[currentClanId]?.entities?.entities?.[userId];
-			const currentPro = readProPlan(currentMember?.user);
-			if (currentPro !== undefined) {
-				return Boolean(currentPro);
-			}
-		}
+const EMPTY_PRO_USER_SET: ReadonlySet<string> = new Set();
+
+export const selectProUserIdSet = createSelector(
+	[(state: ProUserRootState) => state[USERS_CLANS_FEATURE_KEY]?.byClans],
+	(byClans): ReadonlySet<string> => {
+		if (!byClans) return EMPTY_PRO_USER_SET;
+		const ids = new Set<string>();
 		for (const clanId of Object.keys(byClans)) {
-			if (clanId === currentClanId) continue;
-			const member = byClans[clanId]?.entities?.entities?.[userId];
-			if (readProPlan(member?.user)) {
-				return true;
+			const entities = byClans[clanId]?.entities?.entities;
+			if (!entities) continue;
+			for (const memberId of Object.keys(entities)) {
+				if (readProPlan(entities[memberId]?.user)) {
+					ids.add(memberId);
+				}
 			}
 		}
-		return false;
+		return ids;
 	}
 );
+
+export const selectIsProUser = (state: ProUserRootState, userId?: string): boolean => {
+	if (!userId) return false;
+	const accountProfile = state[ACCOUNT_FEATURE_KEY]?.userProfile;
+	if (accountProfile?.user?.id === userId) {
+		return Boolean(readProPlan(accountProfile) || readProPlan(accountProfile?.user));
+	}
+	if (selectUserDecorationPro(state, userId) === true) {
+		return true;
+	}
+	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
+	if (!byClans) return false;
+	const currentClanId = state.clans?.currentClanId;
+	if (currentClanId) {
+		const currentMember = byClans[currentClanId]?.entities?.entities?.[userId];
+		const currentPro = readProPlan(currentMember?.user);
+		if (currentPro !== undefined) {
+			return Boolean(currentPro);
+		}
+	}
+	return selectProUserIdSet(state).has(userId);
+};
+
+export const selectShowsProBadge = (state: ProUserRootState, userId?: string): boolean => {
+	if (!userId) return false;
+	if (!selectIsProUser(state, userId)) return false;
+	return selectUserDecorationShowProBadge(state, userId) === true;
+};

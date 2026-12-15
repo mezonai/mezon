@@ -144,5 +144,41 @@
 	"a11y": {
 		"verified": "праверана",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Звязацца з намі",
+		"supportTitle": "Падтрымка Mezon",
+		"panelAriaLabel": "Чат падтрымкі Mezon",
+		"openInMezon": "Адкрыць у Mezon",
+		"closeAriaLabel": "Закрыць чат падтрымкі",
+		"status": {
+			"hereToHelp": "Мы гатовыя дапамагчы",
+			"online": "У сетцы",
+			"connecting": "Падключэнне...",
+			"unableToConnect": "Не ўдалося падключыцца"
+		},
+		"guest": {
+			"greeting": "Прывітанне!",
+			"description": "Чым мы можам дапамагчы сёння? Увайдзіце праз акаўнт Mezon, каб напісаць нашай камандзе наўпрост.",
+			"sessionExpired": "Сесія скончылася. Увайдзіце зноў, каб працягнуць.",
+			"signingIn": "Уваход праз Mezon...",
+			"continue": "Працягнуць",
+			"cancel": "Адмена",
+			"loginWithMezon": "Увайсці праз Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Вітаем! Напішыце нам, і наша каманда адкажа прама тут.",
+			"tryAgain": "Паспрабаваць зноў",
+			"sending": "Адпраўка...",
+			"attachment": "[Укладанне]",
+			"inputPlaceholder": "Увядзіце паведамленне...",
+			"inputAriaLabel": "Паведамленне ў падтрымку Mezon",
+			"sendAriaLabel": "Адправіць паведамленне"
+		},
+		"errors": {
+			"connectFailed": "Не ўдалося падключыцца да чата Mezon. Паспрабуйце зноў.",
+			"disconnected": "Злучэнне страчана. Паспрабуйце зноў.",
+			"sendFailed": "Не ўдалося адправіць паведамленне. Паспрабуйце зноў."
+		}
 	}
 }

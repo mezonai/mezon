@@ -29,6 +29,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useState } f
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 type DmCallingProps = {
 	readonly dmGroupId?: Readonly<string>;
@@ -355,6 +356,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		const avatarClass = mode === 'main' ? '!size-28' : mode === 'pip' ? '!size-10' : '!size-20';
 		const avatarTextClass = mode === 'main' ? '!text-5xl' : mode === 'pip' ? '!text-base' : '!text-3xl';
 		const actionLabel = mode === 'main' ? t('dmCall.restoreLayout') : t('dmCall.enlarge', { name: label });
+		const tileUserId = tile === 'local' ? userId : dmUserId;
 
 		return (
 			<div
@@ -380,19 +382,22 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 				/>
 				{!hasVideo && (
 					<div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-neutral-800 to-neutral-900">
-						<AvatarImage
-							alt={avatarName}
-							username={avatarName}
-							src={avatar}
-							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
-							className={`${avatarClass} font-semibold`}
-							classNameText={`${avatarTextClass} font-semibold`}
-						/>
+						<UserAvatarFrame userId={tileUserId}>
+							<AvatarImage
+								alt={avatarName}
+								username={avatarName}
+								src={avatar}
+								srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
+								className={`${avatarClass} font-semibold`}
+								classNameText={`${avatarTextClass} font-semibold`}
+							/>
+						</UserAvatarFrame>
 					</div>
 				)}
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm">
 					{isMicMuted && <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" />}
 					<span className="truncate">{label}</span>
+					<ProNameBadge userId={tileUserId} />
 				</div>
 				{mode !== 'pip' && (
 					<div className="absolute top-2 left-2 rounded-md bg-black/60 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
@@ -455,16 +460,17 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 				{!isShowMeetDM && !isRemoteVideo && (
 					<div className="justify-center items-center gap-2 sbm:gap-4 flex w-full">
 						{avatarImages.map((avatar, index) => (
-							<AvatarImage
-								key={index}
-								height={'60px'}
-								alt={`Avatar ${index + 1}`}
-								username={nameImages[index] ? nameImages[index] : ``}
-								className="min-w-[55px] min-h-[55px] max-w-[55px] max-h-[55px] sbm:min-w-[75px] sbm:min-h-[75px] sbm:max-w-[75px] sbm:max-h-[75px] font-semibold"
-								srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
-								src={avatar}
-								classNameText="!text-3xl sbm:!text-4xl font-semibold"
-							/>
+							<UserAvatarFrame key={index} userId={currentDmGroup?.user_ids?.[index]}>
+								<AvatarImage
+									height={'60px'}
+									alt={`Avatar ${index + 1}`}
+									username={nameImages[index] ? nameImages[index] : ``}
+									className="min-w-[55px] min-h-[55px] max-w-[55px] max-h-[55px] sbm:min-w-[75px] sbm:min-h-[75px] sbm:max-w-[75px] sbm:max-h-[75px] font-semibold"
+									srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 300, height: 300, resizeType: 'fill-down' })}
+									src={avatar}
+									classNameText="!text-3xl sbm:!text-4xl font-semibold"
+								/>
+							</UserAvatarFrame>
 						))}
 					</div>
 				)}

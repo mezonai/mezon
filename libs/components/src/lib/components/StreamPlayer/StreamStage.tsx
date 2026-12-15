@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { LiveCommentInput, LiveCommentStack, useStreamComments } from '../LiveComments';
 import { SFU_CONTROL_BUTTON_CLASS } from '../MezonSfuVoiceChannel/ControlBar/controlStyles';
+import { ProNameBadge } from '../ProfileBadges';
 import { StreamMenu } from './StreamMenu';
 import { StreamOutputDeviceMenu } from './StreamOutputDeviceMenu';
 import { StreamLiveBadge, StreamPublisherAvatar, StreamViewerCount, useStreamPublisher } from './StreamPublisher';
@@ -155,7 +156,10 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 				{publisher && (
 					<>
 						<StreamPublisherAvatar publisher={publisher} className="!size-7 !min-w-7" classNameText="!text-xs" />
-						<span className="truncate font-semibold">{publisher.name}</span>
+						<div className="flex min-w-0 items-center">
+							<span className="truncate font-semibold">{publisher.name}</span>
+							<ProNameBadge userId={publisher.userId} className="ml-1" />
+						</div>
 					</>
 				)}
 				<StreamLiveBadge />

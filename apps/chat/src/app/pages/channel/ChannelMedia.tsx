@@ -85,7 +85,7 @@ const KeyPressListener = ({ currentChannel, mode }: KeyPressListenerProps) => {
 		if (isBanned) return;
 
 		const handleKeyPress = (event: KeyboardEvent) => {
-			if (event.ctrlKey && (event.key === 'g' || event.key === 'G')) {
+			if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
 				event.preventDefault();
 				const state = getStore().getState();
 				const inTopicBox = document.activeElement?.closest(`#${GENERAL_INPUT_ID}`);

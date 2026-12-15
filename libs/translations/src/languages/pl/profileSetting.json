@@ -72,5 +72,36 @@
 		"description": "Utwórz lub dołącz do clanu, aby skonfigurować swój profil clanu.",
 		"createClan": "Utwórz clan",
 		"joinClan": "Dołącz do clanu"
+	},
+	"proAvatarFrame": {
+		"title": "Ramka awatara Pro",
+		"description": "Wybierz dekoracyjną ramkę Pro wyświetlaną wokół awatara.",
+		"noFrame": "Brak ramki",
+		"automatic": "Automatycznie",
+		"notPro": "Ulepsz do Mezon Pro, aby wybrać ramkę awatara.",
+		"saved": "Ramka awatara została zapisana.",
+		"saveFailed": "Nie udało się zapisać ramki awatara. Spróbuj ponownie.",
+		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ramki awatara.",
+		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później.",
+		"groups": {
+			"basic": "Podstawowe",
+			"tet": "Księżycowy Nowy Rok",
+			"xmas": "Boże Narodzenie",
+			"legend": "Legendarne",
+			"it": "Ekipa IT",
+			"cosmos": "Kosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Urodziny",
+			"zodiac": "Wietnamski zodiak"
+		}
+	},
+	"proBadge": {
+		"title": "Pokaż odznakę Pro",
+		"description": "Wyświetlaj odznakę PRO obok swojego imienia i w profilu.",
+		"notPro": "Odznaka PRO jest dostępna dla użytkowników Mezon Pro.",
+		"saved": "Zapisano ustawienie odznaki Pro.",
+		"saveFailed": "Nie udało się zapisać ustawienia odznaki Pro. Spróbuj ponownie.",
+		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ustawienia odznaki Pro.",
+		"unsupported": "Ustawienia odznaki Pro są tymczasowo niedostępne. Spróbuj ponownie później."
 	}
 }

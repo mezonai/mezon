@@ -170,7 +170,7 @@
 		"quickReplies": "Risposte rapide",
 		"quickRepliesDescription": "Mostra suggerimenti di risposte rapide basati sull'ultimo messaggio nel canale.",
 		"quickReaction": "Reazione rapida",
-		"quickReactionDescription": "Compare nell'angolo del messaggio quando ci passi sopra con il mouse.",
+		"quickReactionDescription": "Compare accanto al messaggio quando ci passi sopra con il mouse. Tieni premuta un'emoji accanto a un messaggio o nella sua barra degli strumenti per aprire questa impostazione.",
 		"quickReactionChange": "Cambia",
 		"onlyFriendsDm": {
 			"title": "Non ricevere messaggi da sconosciuti",

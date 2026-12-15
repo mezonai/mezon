@@ -19,6 +19,11 @@ import {
 	directActions,
 	gifsStickerEmojiActions,
 	giveCoffeeActions,
+	hasE2EEContent,
+	hasSpoilerMarkup,
+	mapAppLocaleToTranslateLang,
+	maskRichTextForTranslation,
+	messageTranslationActions,
 	messagesActions,
 	notificationActions,
 	pinMessageActions,
@@ -36,6 +41,7 @@ import {
 	selectCurrentClanId,
 	selectCurrentTopicId,
 	selectDefaultCanvasByChannelId,
+	selectDirectById,
 	selectDmChannelIdById,
 	selectDmChannelPrivateById,
 	selectDmCreatorIdById,
@@ -45,6 +51,7 @@ import {
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIdsByChannelId,
+	selectMessageTranslationById,
 	selectModeResponsive,
 	selectQuickMenuByChannelId,
 	selectTheme,
@@ -54,11 +61,12 @@ import {
 	threadsActions,
 	toggleIsShowPopupForwardTrue,
 	topicsActions,
+	translateMessage,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import type { ContextMenuItem, IMessageWithUser } from '@mezon/utils';
+import type { ContextMenuItem, IMentionOnMessage, IMessageWithUser } from '@mezon/utils';
 import {
 	EEventAction,
 	EMOJI_GIVE_COFFEE,
@@ -72,6 +80,7 @@ import {
 	SubPanelName,
 	TOKEN_TO_AMOUNT,
 	TypeMessage,
+	addMention,
 	formatMoney,
 	handleCopyImage,
 	handleCopyLink,
@@ -132,7 +141,7 @@ function MessageContextMenu({
 	linkContent,
 	isLinkContent
 }: MessageContextMenuProps) {
-	const { t } = useTranslation('contextMenu');
+	const { t, i18n } = useTranslation(['contextMenu', 'message']);
 	const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 	const { setOpenThreadMessageState } = useReference();
 	const { startCreateTopicFromMessage } = useTopics();
@@ -557,6 +566,88 @@ function MessageContextMenu({
 		return message?.code === TypeMessage.Poll;
 	}, [message?.code]);
 
+	const translationEntry = useAppSelector((state) => selectMessageTranslationById(state, message?.id, message?.channel_id));
+	const isDmE2EE = useAppSelector((state) =>
+		Boolean(
+			(message?.channel_id && selectDirectById(state, message.channel_id)?.e2ee) ||
+				(!isClanView && currentDmId && selectDirectById(state, currentDmId)?.e2ee)
+		)
+	);
+	const isE2EEMessage = hasE2EEContent(message?.content) || isDmE2EE;
+
+	const isTranslationVisible = Boolean(!isE2EEMessage && translationEntry?.visible && translationEntry.sourceText === message?.content?.t);
+	const isTranslationReady = isTranslationVisible && translationEntry?.status === 'succeeded';
+	const isShowingOriginal = Boolean(translationEntry?.showingOriginal);
+	const activeTranslatedText =
+		isTranslationReady && !isShowingOriginal && translationEntry?.translatedText ? translationEntry.translatedText : undefined;
+
+	const messageRichContent = useMemo(
+		() => (message?.content ? addMention(message.content, (message.mentions as IMentionOnMessage[]) ?? []) : undefined),
+		[message?.content, message?.mentions]
+	);
+
+	const canTranslateMessage =
+		checkPos &&
+		!isPollMessage &&
+		notAllowedType &&
+		!message?.content?.callLog?.callLogType &&
+		message?.code !== TypeMessage.SendToken &&
+		!isE2EEMessage &&
+		!hasSpoilerMarkup(message?.content) &&
+		Boolean(message?.content?.t?.trim()) &&
+		maskRichTextForTranslation(message?.content?.t ?? '', messageRichContent).hasTranslatableText;
+
+	const translateMenuLabel = useMemo(() => {
+		if (!isTranslationVisible) {
+			return t('translateMessage');
+		}
+		if (isTranslationReady) {
+			return isShowingOriginal ? t('translation.showTranslation', { ns: 'message' }) : t('translation.showOriginal', { ns: 'message' });
+		}
+		return t('hideTranslation');
+	}, [isShowingOriginal, isTranslationReady, isTranslationVisible, t]);
+
+	const handleTranslateMessage = useCallback(() => {
+		const messageText = message?.content?.t;
+		if (!message?.id || !messageText?.trim() || isE2EEMessage || hasSpoilerMarkup(message?.content)) return;
+		const channelId = message.channel_id;
+		if (isTranslationReady) {
+			dispatch(
+				messageTranslationActions.setMessageTranslationShowOriginal({
+					channelId,
+					messageId: message.id,
+					showingOriginal: !isShowingOriginal
+				})
+			);
+			return;
+		}
+		if (isTranslationVisible) {
+			dispatch(messageTranslationActions.hideMessageTranslation({ channelId, messageId: message.id }));
+			return;
+		}
+		const targetLang = mapAppLocaleToTranslateLang(i18n.language);
+		dispatch(
+			translateMessage({
+				channelId,
+				messageId: message.id,
+				text: messageText,
+				targetLang,
+				richContent: messageRichContent
+			})
+		);
+	}, [
+		dispatch,
+		i18n.language,
+		isE2EEMessage,
+		isShowingOriginal,
+		isTranslationReady,
+		isTranslationVisible,
+		message?.channel_id,
+		message?.content,
+		message?.id,
+		messageRichContent
+	]);
+
 	const isTopicRootMessage = useMemo(() => message?.code === TypeMessage.Topic, [message?.code]);
 
 	const [enableEditMessageItem, enableReportMessageItem] = useMemo(() => {
@@ -831,7 +922,7 @@ function MessageContextMenu({
 				t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(message?.content?.t ?? '');
+						await handleCopyLink(activeTranslatedText ?? message?.content?.t ?? '');
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
 					}
@@ -852,6 +943,14 @@ function MessageContextMenu({
 					}
 				},
 				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(canTranslateMessage, (builder) => {
+			builder.addMenuItem(
+				'translateMessage',
+				translateMenuLabel,
+				handleTranslateMessage,
+				<MezonIcon icon={MzIcons16.mzLanguage} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
 		builder.when(!isTopic && pinMessageStatus === true, (builder) => {
@@ -1013,7 +1112,12 @@ function MessageContextMenu({
 		isErrorMessage,
 		handleResendMessage,
 		handleDeleteErrorMessage,
-		hasSelectedText
+		hasSelectedText,
+		canTranslateMessage,
+		activeTranslatedText,
+		translateMenuLabel,
+		handleTranslateMessage,
+		t
 	]);
 	/* eslint-disable no-console */
 

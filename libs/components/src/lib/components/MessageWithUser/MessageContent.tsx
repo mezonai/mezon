@@ -21,16 +21,16 @@ import {
 	ETypeLinkMedia,
 	generateE2eId,
 	isValidEmojiData,
-	patchLinkTokens
+	patchLinkTokens,
+	TypeMessage
 } from '@mezon/utils';
-import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
+import { safeJSONParse } from 'mezon-js';
 import React, { memo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { UserAvatarFrame } from '../ProfileBadges';
 import { MessageLine } from './MessageLine';
-import { parsePollData } from './parsePollData';
-import { PollMessage } from './PollMessage';
 
 type IMessageContentProps = {
 	message: IMessageWithUser;
@@ -41,10 +41,13 @@ type IMessageContentProps = {
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isEphemeral?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
 	quickReaction?: React.ReactNode;
+	activeTranslatedText?: string;
+	activeTranslatedContent?: IExtendedMessage;
 };
 
 const MessageContent = ({
@@ -55,11 +58,11 @@ const MessageContent = ({
 	isEphemeral,
 	isSending,
 	onContextMenu,
-	quickReaction
+	quickReaction,
+	activeTranslatedText,
+	activeTranslatedContent
 }: IMessageContentProps) => {
 	const lines = message?.content?.t;
-	const contentUpdatedMention = addMention(message.content, message?.mentions as any);
-	const isOnlyContainEmoji = isValidEmojiData(contentUpdatedMention);
 	const lineValue = (() => {
 		if (lines === undefined && typeof message.content === 'string') {
 			return safeJSONParse(message.content).t;
@@ -67,6 +70,11 @@ const MessageContent = ({
 			return lines;
 		}
 	})();
+	const contentUpdatedMention = activeTranslatedText
+		? ((activeTranslatedContent ?? { t: activeTranslatedText }) as IExtendedMessage)
+		: addMention(message.content, message?.mentions as any);
+	const isOnlyContainEmoji = activeTranslatedText ? false : isValidEmojiData(contentUpdatedMention);
+	const displayLines = activeTranslatedText ?? (lineValue as string);
 
 	const handleCopyMessage = (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => {};
 
@@ -77,7 +85,7 @@ const MessageContent = ({
 			isInTopic={isInTopic}
 			content={contentUpdatedMention}
 			message={message}
-			lines={lineValue as string}
+			lines={displayLines}
 			mode={mode}
 			onCopy={handleCopyMessage}
 			isEphemeral={isEphemeral}
@@ -95,6 +103,7 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 	const rplCount = topicMeata?.rpl || 0;
 	const topicCreator = useAppSelector((state) => selectMemberClanByUserId(state, message?.content?.cid as string));
 	const avatarToDisplay = topicCreator?.clan_avatar ? topicCreator?.clan_avatar : topicCreator?.user?.avatar_url;
+	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || (message?.content?.cid as string | undefined);
 	const handleOpenTopic = useCallback(() => {
 		dispatch(topicsActions.setIsShowCreateTopic(true));
 		dispatch(threadsActions.setIsShowCreateThread({ channelId: message.channel_id as string, isShowCreateThread: false }));
@@ -111,13 +120,17 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 			data-e2e={generateE2eId('chat.topic.button.view_topic')}
 		>
 			<div className="flex items-center gap-2 text-sm h-fit flex-1 min-w-0">
-				<AvatarImage
-					alt={`${topicCreator?.user?.username}'s avatar`}
-					username={topicCreator?.user?.username}
-					className="!size-7 rounded-md object-cover flex-shrink-0"
-					srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-					src={avatarToDisplay}
-				/>
+				<div className="shrink-0">
+					<UserAvatarFrame userId={topicCreatorId}>
+						<AvatarImage
+							alt={`${topicCreator?.user?.username}'s avatar`}
+							username={topicCreator?.user?.username}
+							className="!size-7 rounded-md object-cover"
+							srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatarToDisplay}
+						/>
+					</UserAvatarFrame>
+				</div>
 				<div className="flex flex-wrap items-center gap-x-2 flex-1 min-w-0">
 					<p className="break-words color-mention min-w-0 font-medium" data-e2e={generateE2eId('chat.topic.number_replies')}>
 						{rplCount > 0
@@ -166,9 +179,12 @@ export default memo(
 		prev.message === curr.message &&
 		prev.mode === curr.mode &&
 		prev.isSearchMessage === curr.isSearchMessage &&
+		prev.isPreview === curr.isPreview &&
 		prev.isInTopic === curr.isInTopic &&
 		prev.isEphemeral === curr.isEphemeral &&
-		prev.isSending === curr.isSending
+		prev.isSending === curr.isSending &&
+		prev.activeTranslatedText === curr.activeTranslatedText &&
+		prev.activeTranslatedContent === curr.activeTranslatedContent
 );
 
 const MessageText = ({
@@ -190,6 +206,7 @@ const MessageText = ({
 	mode?: number;
 	content?: IExtendedMessage;
 	isSearchMessage?: boolean;
+	isPreview?: boolean;
 	isInTopic?: boolean;
 	isOnlyContainEmoji?: boolean;
 	onCopy?: (event: React.ClipboardEvent<HTMLDivElement>, startIndex: number, endIndex: number) => void;
@@ -224,24 +241,12 @@ const MessageText = ({
 
 	const hasLinkMarkdown = !!linkFromMarkdown;
 
-	const pollData = displayLine ? parsePollData(displayLine) : null;
+	const isPollMessage = message.code === TypeMessage.Poll;
 
 	return (
 		// eslint-disable-next-line react/jsx-no-useless-fragment
 		<>
-			{pollData ? (
-				<PollMessage
-					question={pollData.question}
-					answers={pollData.answers}
-					duration={pollData.duration}
-					allowMultipleAnswers={pollData.allowMultipleAnswers}
-					messageId={message.id}
-					channelId={message.channel_id}
-					interactionDisabled={!!isSearchMessage}
-					isDirect={mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP}
-					quickReaction={quickReaction && <span className="absolute right-4 bottom-0 w-0 h-0">{quickReaction}</span>}
-				/>
-			) : displayLine?.length > 0 || hasLinkMarkdown ? (
+			{!isPollMessage && (displayLine?.length > 0 || hasLinkMarkdown) ? (
 				<MessageLine
 					isEditted={showEditted}
 					isHideLinkOneImage={checkOneLinkImage}

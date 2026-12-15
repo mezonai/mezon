@@ -5,7 +5,7 @@ export interface ThemeConfig {
 	color: string;
 }
 
-export const AVAILABLE_THEMES: ThemeConfig[] = [
+export const AVAILABLE_THEMES = [
 	{
 		name: 'dark',
 		displayName: 'Dark Theme',
@@ -60,15 +60,27 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 		color: 'linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), linear-gradient(141.68deg, rgb(72, 40, 140) 27.57%, rgb(219, 127, 75) 71.25%)',
 		cssFile: '/assets/themes/sunset.css'
 	}
-];
+] as const satisfies readonly ThemeConfig[];
 
-const LIGHT_THEMES = ['light', 'sunrise'];
+export type ThemeName = (typeof AVAILABLE_THEMES)[number]['name'];
+export const THEME_NAMES: ThemeName[] = AVAILABLE_THEMES.map((theme) => theme.name);
+export const DEFAULT_THEME: ThemeName = 'purple_haze';
 
-let currentThemeLink: HTMLLinkElement | null = null;
+const LIGHT_THEMES: string[] = ['light', 'sunrise', 'cisher'];
+
 let loadingOverlay: HTMLDivElement | null = null;
+let latestThemeLoadId = 0;
+let loadingOverlayOwnerId: number | null = null;
 
-const DEFAULT_THEME = 'purple_haze';
+const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
+const CHAT_APP_BASE_PATH = '/chat/';
+
 export class ThemeManager {
+	private static getThemeStylesheetUrl(cssFile: string): string {
+		const appBasePath = process.env['NODE_ENV'] === 'production' ? CHAT_APP_BASE_PATH : '/';
+		return `${appBasePath}${cssFile.replace(/^\/+/, '')}`;
+	}
+
 	static isLightTheme(themeName: string): boolean {
 		return LIGHT_THEMES.includes(themeName);
 	}
@@ -77,8 +89,9 @@ export class ThemeManager {
 		return this.isLightTheme(themeName) ? 'light' : 'dark';
 	}
 
-	private static showLoadingOverlay(): void {
+	private static showLoadingOverlay(ownerId: number): void {
 		this.hideLoadingOverlay();
+		loadingOverlayOwnerId = ownerId;
 
 		loadingOverlay = document.createElement('div');
 		loadingOverlay.id = 'theme-loading-overlay';
@@ -127,11 +140,13 @@ export class ThemeManager {
 		document.body.appendChild(loadingOverlay);
 	}
 
-	private static hideLoadingOverlay(): void {
+	private static hideLoadingOverlay(ownerId?: number): void {
+		if (ownerId !== undefined && loadingOverlayOwnerId !== ownerId) return;
 		if (loadingOverlay) {
 			loadingOverlay.remove();
 			loadingOverlay = null;
 		}
+		loadingOverlayOwnerId = null;
 	}
 
 	static async loadTheme(themeName: string, showLoading = true): Promise<'light' | 'dark'> {
@@ -145,59 +160,89 @@ export class ThemeManager {
 			return this.getAppearanceType(DEFAULT_THEME);
 		}
 
+		const requestId = ++latestThemeLoadId;
 		if (showLoading) {
-			this.showLoadingOverlay();
+			this.showLoadingOverlay(requestId);
 		}
 
+		let pendingThemeLink: HTMLLinkElement | null = null;
 		try {
-			// Remove all existing theme links
-			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
-			existingThemeLinks.forEach((link) => link.remove());
-
+			const stylesheetUrl = this.getThemeStylesheetUrl(theme.cssFile);
 			const link = document.createElement('link');
 			link.rel = 'stylesheet';
-			link.href = theme.cssFile;
+			link.href = stylesheetUrl;
 			link.id = `theme-${themeName}`;
-
-			document.head.appendChild(link);
+			pendingThemeLink = link;
 
 			await new Promise<void>((resolve, reject) => {
+				const timeoutId = setTimeout(() => {
+					link.onload = null;
+					link.onerror = null;
+					reject(new Error(`Timed out loading theme stylesheet "${stylesheetUrl}"`));
+				}, THEME_STYLESHEET_TIMEOUT_MS);
+
+				const cleanup = () => {
+					clearTimeout(timeoutId);
+					link.onload = null;
+					link.onerror = null;
+				};
+
 				link.onload = () => {
+					cleanup();
 					resolve();
 				};
+
+				link.onerror = () => {
+					cleanup();
+					reject(new Error(`Failed to load theme stylesheet "${stylesheetUrl}"`));
+				};
+
+				try {
+					// Register handlers before appending so cached stylesheets cannot race the listeners.
+					document.head.appendChild(link);
+				} catch (error) {
+					cleanup();
+					reject(error);
+				}
 			});
 
-			currentThemeLink = link;
+			if (requestId !== latestThemeLoadId) {
+				link.remove();
+				return this.getAppearanceType(this.getCurrentTheme());
+			}
+
 			localStorage.setItem('current-theme', themeName);
+			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
+			existingThemeLinks.forEach((existingLink) => {
+				if (existingLink !== link) existingLink.remove();
+			});
 
 			return this.getAppearanceType(themeName);
 		} catch (error) {
 			console.error(`Failed to load theme "${themeName}":`, error);
 
-			const failedLink = document.getElementById(`theme-${themeName}`);
-			if (failedLink) {
-				failedLink.remove();
-			}
+			pendingThemeLink?.remove();
+			if (requestId !== latestThemeLoadId) return this.getAppearanceType(this.getCurrentTheme());
 
 			if (themeName !== DEFAULT_THEME) {
-				console.log(`Falling back to default theme: ${DEFAULT_THEME}`);
-				return this.loadTheme(DEFAULT_THEME, false);
+				console.warn(`Falling back to default theme: ${DEFAULT_THEME}`);
+				return await this.loadTheme(DEFAULT_THEME, false);
 			}
 
 			throw error;
 		} finally {
 			if (showLoading) {
 				setTimeout(() => {
-					this.hideLoadingOverlay();
+					this.hideLoadingOverlay(requestId);
 				}, 200);
 			}
 		}
 	}
 
-	static getCurrentTheme(): 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' {
-		const stored = localStorage.getItem('current-theme');
+	static getCurrentTheme(): ThemeName {
+		const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('current-theme') : null;
 		if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
-			return stored as 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+			return stored as ThemeName;
 		}
 		return DEFAULT_THEME;
 	}
@@ -212,7 +257,7 @@ export class ThemeManager {
 		}
 	}
 
-	static getAvailableThemes(): ThemeConfig[] {
+	static getAvailableThemes(): readonly ThemeConfig[] {
 		return AVAILABLE_THEMES;
 	}
 

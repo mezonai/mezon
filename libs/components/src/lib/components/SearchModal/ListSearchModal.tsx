@@ -62,6 +62,7 @@ const ListSearchModal = (props: ListSearchModalProps) => {
 							emojiId=""
 							count={item.count_messsage_unread}
 							isUnread={isUnread}
+							userId={item.type !== ChannelType.CHANNEL_TYPE_GROUP ? item.idDM : undefined}
 						/>
 					)}
 				</div>

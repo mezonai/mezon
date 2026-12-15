@@ -15,7 +15,7 @@ import {
 } from '@mezon/store';
 import { useTheme } from '@mezon/themes';
 import { Button, MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId, writePngToClipboard } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
@@ -681,20 +681,15 @@ const ModalQR = ({ closeModalEdit, data }: { closeModalEdit: () => void; data: s
 	}, [currentClanLogo, currentClanName, customCenterLogo, currentTheme, membersClanCount, clanInitial]);
 
 	const handleCopyQR = useCallback(async () => {
-		if (isCopiedImg) return;
-		const canvas = await buildCanvas();
-		if (!canvas) return;
-		canvas.toBlob(async (blob) => {
-			if (!blob) return;
-			try {
-				await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-				toast.success(t('accountSetting:qrProfile.qrCopiedSuccess', { defaultValue: 'QR image copied' }));
-				setIsCopiedImg(true);
-				setTimeout(() => setIsCopiedImg(false), 2000);
-			} catch (err) {
-				console.error(err);
-			}
+		if (isCopiedImg || !containerRef.current?.querySelector('svg')) return;
+		const copied = await writePngToClipboard(async () => {
+			const canvas = await buildCanvas();
+			return canvas ? new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png')) : null;
 		});
+		if (!copied) return;
+		toast.success(t('accountSetting:qrProfile.qrCopiedSuccess', { defaultValue: 'QR image copied' }));
+		setIsCopiedImg(true);
+		setTimeout(() => setIsCopiedImg(false), 2000);
 	}, [buildCanvas, isCopiedImg, t]);
 
 	const handleCopyLink = useCallback(async () => {
@@ -838,7 +833,7 @@ const ModalQR = ({ closeModalEdit, data }: { closeModalEdit: () => void; data: s
 					<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme-setting-nav border-theme-primary">
 						<span className="text-indigo-400 text-xs font-semibold">
 							{membersClanCount > 0
-								? t('invitation:acceptModal.memberCount_plural', {
+								? t('invitation:acceptModal.memberCount', {
 										count: membersClanCount,
 										defaultValue: `${membersClanCount} members`
 									})

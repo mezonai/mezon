@@ -9,7 +9,8 @@
 	},
 	"download": {
 		"getItFrom": "다운로드",
-		"cdnUrl": "CDN URL"
+		"cdnUrl": "CDN URL",
+		"error": "다운로드 링크를 가져올 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요."
 	},
 	"header": {
 		"home": "홈",

@@ -46,6 +46,7 @@ import { SfuVoiceInfo } from '../MezonSfuVoiceChannel';
 import { NoiseSuppressionStatus } from '../MezonSfuVoiceChannel/NoiseSuppressionStatus';
 import ModalCustomStatus from '../ModalUserProfile/StatusProfile/ModalCustomStatus';
 import ModalSendToken from '../ModalUserProfile/StatusProfile/ModalSendToken';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import StreamInfo from '../StreamInfo';
 import { LiveInfo } from '../StreamPlayer';
 import ModalFooterProfile from './ModalFooterProfile';
@@ -69,6 +70,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 	const userWallet = useSelector(selectWalletDetail);
 	const myProfile = useAuth();
 	const userMemberStatus = useAppSelector((state) => selectMemberCustomStatusById(state, myProfile.userId as string));
+	const resolvedUserId = userId || myProfile.userId;
 	const { t } = useTranslation(['setting', 'token']);
 	const { t: tUserProfile } = useTranslation('userProfile');
 	const { mmnRef } = useMezon();
@@ -148,7 +150,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			const response = await createDirectMessageWithUser(userId, display_name, username, avatar);
 			if (response?.channel_id) {
 				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
-				sendInviteMessage(
+				await sendInviteMessage(
 					`Funds Transferred: ${formatMoney(tokenValue)}₫ | ${note}`,
 					response.channel_id,
 					channelMode,
@@ -165,7 +167,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			setUserSearchError('Please select a user');
 			return;
 		}
-		if (token <= 0) {
+		if (!Number.isSafeInteger(token) || token <= 0) {
 			setError(t('token:toast.error.amountMustThanZero'));
 			return;
 		}
@@ -201,7 +203,9 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			).unwrap();
 			dispatch(giveCoffeeActions.setSendTokenEvent({ tokenEvent, status: TOKEN_SUCCESS_STATUS }));
 			if (id) {
-				await sendNotificationMessage(id, token, note ?? '', username, avatar, display_name);
+				await sendNotificationMessage(id, token, note ?? '', username, avatar, display_name).catch((notifyError) =>
+					console.error('Failed to send token notification:', notifyError)
+				);
 			}
 		} catch (err) {
 			dispatch(giveCoffeeActions.setSendTokenEvent({ tokenEvent, status: TOKEN_FAILED_STATUS }));
@@ -357,28 +361,30 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 				<div className={`footer-profile h-10 flex-1 flex pl-2 items-center  text-theme-primary bg-item-hover rounded-md`}>
 					<div
 						ref={modalControlRef}
-						className="cursor-pointer flex items-center gap-3 relative flex-1"
+						className="cursor-pointer flex items-center gap-3 relative flex-1 min-w-0"
 						onClick={handleClick}
 						data-e2e={generateE2eId('footer_profile.avatar')}
 					>
-						<AvatarImage
-							alt={''}
-							username={username}
-							className="min-w-8 min-h-8 max-w-8 max-h-8 flex-shrink-0"
-							classNameText="font-semibold"
-							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={avatar}
-						/>
+						<UserAvatarFrame userId={resolvedUserId}>
+							<AvatarImage
+								alt={''}
+								username={username}
+								className="min-w-8 min-h-8 max-w-8 max-h-8 flex-shrink-0"
+								classNameText="font-semibold"
+								srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+								src={avatar}
+							/>
+						</UserAvatarFrame>
 						<div className="absolute top-5 left-5" data-e2e={generateE2eId('icon.profile_status')}>
 							<UserStatusIconDM status={userStatus as EUserStatus} />
 						</div>
 						<div className="flex flex-col overflow-hidden flex-1">
-							<p
-								className="text-sm font-medium truncate max-w-[150px] max-sbm:max-w-[100px] text-theme-secondary"
-								data-e2e={generateE2eId('footer_profile.name')}
-							>
-								{name}
-							</p>
+							<div className="flex items-center max-w-[150px] max-sbm:max-w-[100px]">
+								<p className="text-sm font-medium truncate text-theme-secondary" data-e2e={generateE2eId('footer_profile.name')}>
+									{name}
+								</p>
+								<ProNameBadge userId={resolvedUserId} className="ml-1" />
+							</div>
 							<div
 								className="text-[11px] text-left leading-[14px] max-w-[150px] max-sbm:max-w-[100px] text-theme-primary"
 								data-e2e={generateE2eId('footer_profile.user_status')}

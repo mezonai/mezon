@@ -21,7 +21,7 @@ export function useSeenMessagePool() {
 
 	const markAsReadSeen = useCallback(
 		(message: MessagesEntity, mode: number, badge_count: number, options?: MarkAsReadOptions) => {
-			if (message?.isSending) {
+			if (message?.isSending || message?.isError) {
 				return;
 			}
 			dispatch(

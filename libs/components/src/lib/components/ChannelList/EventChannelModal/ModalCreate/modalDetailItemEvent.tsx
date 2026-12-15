@@ -4,6 +4,7 @@ import {
 	eventManagementActions,
 	selectChannelById,
 	selectChooseEvent,
+	selectCurrentClan,
 	selectCurrentClanLogo,
 	selectCurrentClanName,
 	selectMemberClanByUserId,
@@ -12,10 +13,11 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { clanFrameId, createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { ProAvatarFrame, ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import { renderDescriptionWithLinks } from '../eventHelper';
 import { timeFomat } from '../timeFomatEvent';
 
@@ -111,8 +113,10 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 	const { event, onClose, onCloseAll } = props;
 	const { t } = useTranslation('eventCreator');
 	const channelVoice = useAppSelector((state) => selectChannelById(state, event?.channel_voice_id ?? '')) || {};
+	const currentClan = useSelector(selectCurrentClan);
 	const currentClanLogo = useSelector(selectCurrentClanLogo);
 	const currentClanName = useSelector(selectCurrentClanName);
+	const clanFrame = clanFrameId(currentClan?.pro_plan, currentClan?.frame);
 	const avatarClan = currentClanName?.charAt(0).toUpperCase();
 	const userCreate = useAppSelector((state) => selectMemberClanByUserId(state, event?.creator_id || ''));
 	const time = useMemo(() => timeFomat((event?.start_time_seconds || 0) * 1000), [event?.start_time_seconds]);
@@ -141,6 +145,18 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 	const avatarDefault = userCreate?.clan_avatar || userCreate?.user?.avatar_url;
 	const userName = userCreate?.clan_nick || userCreate?.user?.display_name || userCreate?.user?.username;
 
+	const clanLogoContent = currentClanLogo ? (
+		<img
+			src={createImgproxyUrl(currentClanLogo, { width: 100, height: 100, resizeType: 'fill-down' })}
+			alt={currentClanName}
+			className="size-5 rounded-full"
+		/>
+	) : (
+		<div className="size-5 rounded-full flex justify-center items-center text-theme-primary text-lg font-bold bg-item-theme hover:[background:var(--bg-item-hover)]">
+			{avatarClan}
+		</div>
+	);
+
 	return (
 		<div className="px-4 py-8 space-y-2 text-theme-primary max-h-[370px] h-fit hide-scrollbar overflow-auto">
 			<h4
@@ -158,16 +174,12 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 				{event?.title}
 			</p>
 			<div className="flex items-center gap-x-3">
-				{currentClanLogo ? (
-					<img
-						src={createImgproxyUrl(currentClanLogo, { width: 100, height: 100, resizeType: 'fill-down' })}
-						alt={currentClanName}
-						className="size-5 rounded-full"
-					/>
+				{clanFrame ? (
+					<ProAvatarFrame isPro userId="" frameId={clanFrame}>
+						{clanLogoContent}
+					</ProAvatarFrame>
 				) : (
-					<div className="size-5 rounded-full flex justify-center items-center text-theme-primary text-lg font-bold bg-item-theme hover:[background:var(--bg-item-hover)]">
-						{avatarClan}
-					</div>
+					clanLogoContent
 				)}
 				<p className="hover:underline">{currentClanName}</p>
 			</div>
@@ -259,17 +271,19 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 				</p>
 			</div>
 			<div className="flex items-center gap-x-3">
-				{avatarDefault ? (
-					<img
-						src={createImgproxyUrl(avatarDefault, { width: 100, height: 100, resizeType: 'fill-down' })}
-						alt={userName}
-						className="size-5 rounded-full object-cover"
-					/>
-				) : (
-					<div className="size-5 rounded-full bg-bgDisable flex items-center justify-center">
-						<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
-					</div>
-				)}
+				<UserAvatarFrame userId={event?.creator_id}>
+					{avatarDefault ? (
+						<img
+							src={createImgproxyUrl(avatarDefault, { width: 100, height: 100, resizeType: 'fill-down' })}
+							alt={userName}
+							className="size-5 rounded-full object-cover"
+						/>
+					) : (
+						<div className="size-5 rounded-full bg-bgDisable flex items-center justify-center">
+							<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
+						</div>
+					)}
+				</UserAvatarFrame>
 				<p>{t('eventDetail.createdBy', { username: userName })}</p>
 			</div>
 			<div
@@ -300,6 +314,7 @@ const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
 				userData.map((user, index) => {
 					const name = user?.clan_nick || user?.user?.display_name || user?.user?.username;
 					const avatarUrl = user?.clan_avatar || user?.user?.avatar_url;
+					const attendeeUserId = user?.user?.id || user?.id;
 
 					return (
 						<div
@@ -307,25 +322,30 @@ const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
 							className="flex items-center gap-x-3 rounded bg-item-theme-hover p-2"
 							data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.modal_detail_item.user_interested.item')}
 						>
-							{avatarUrl ? (
-								<img
-									src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-									alt={name}
-									className="size-7 rounded-full object-cover"
-								/>
-							) : (
-								<div className="size-7 rounded-full bg-bgDisable flex items-center justify-center">
-									<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
-								</div>
-							)}
-							<p
-								className="text-theme-primary"
-								data-e2e={generateE2eId(
-									'clan_page.modal.create_event.event_management.item.modal_detail_item.user_interested.item.display_name'
+							<UserAvatarFrame userId={attendeeUserId}>
+								{avatarUrl ? (
+									<img
+										src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+										alt={name}
+										className="size-7 rounded-full object-cover"
+									/>
+								) : (
+									<div className="size-7 rounded-full bg-bgDisable flex items-center justify-center">
+										<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
+									</div>
 								)}
-							>
-								{name}
-							</p>
+							</UserAvatarFrame>
+							<div className="flex items-center min-w-0">
+								<p
+									className="text-theme-primary truncate"
+									data-e2e={generateE2eId(
+										'clan_page.modal.create_event.event_management.item.modal_detail_item.user_interested.item.display_name'
+									)}
+								>
+									{name}
+								</p>
+								<ProNameBadge userId={attendeeUserId} className="ml-1" />
+							</div>
 						</div>
 					);
 				})

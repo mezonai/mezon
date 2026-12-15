@@ -35,7 +35,8 @@ const decodeOrParseField = <T>(field: string | undefined, decodeFunc: (data: unk
 
 	try {
 		if (field.startsWith('[') || field.startsWith('{')) {
-			return safeJSONParse(field) as T[];
+			const parsed = safeJSONParse(field);
+			return Array.isArray(parsed) ? (parsed as T[]) : parsed?.[propertyName];
 		}
 
 		const decoded = decodeFunc(Buffer.from(field, 'base64')) as Record<string, T[] | undefined>;
@@ -150,7 +151,8 @@ export const searchMessageSlice = createSlice({
 			if (!state.byChannels[channelId]) {
 				state.byChannels[channelId] = getInitialChannelState();
 			}
-			SearchMessageAdapter.addOne(state.byChannels[channelId].entities, message);
+			const channelState = state.byChannels[channelId];
+			channelState.entities = SearchMessageAdapter.addOne(channelState.entities, message);
 		},
 		remove: (state, action: PayloadAction<{ channelId: string; messageId: string }>) => {
 			const { channelId, messageId } = action.payload;
@@ -210,11 +212,10 @@ export const searchMessageSlice = createSlice({
 					state.byChannels[channelId] = getInitialChannelState();
 				}
 
-				if (isMobile) {
-					SearchMessageAdapter.addMany(state.byChannels[channelId].entities, searchMessage);
-				} else {
-					SearchMessageAdapter.setAll(state.byChannels[channelId].entities, searchMessage);
-				}
+				const channelState = state.byChannels[channelId];
+				channelState.entities = isMobile
+					? SearchMessageAdapter.addMany(channelState.entities, searchMessage)
+					: SearchMessageAdapter.setAll(channelState.entities, searchMessage);
 				state.loadingStatus = 'loaded';
 			})
 			.addCase(fetchListSearchMessage.rejected, (state: SearchMessageState, action) => {

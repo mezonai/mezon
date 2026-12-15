@@ -13,18 +13,23 @@ type ListSearchForwardMessageProps = {
 	searchText: string;
 	selectedObjectIdSends: any[];
 	handleToggle: (id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => void;
+	keepOrder?: boolean;
 };
 
 const ListSearchForwardMessage = (props: ListSearchForwardMessageProps) => {
-	const { listSearch, searchText, selectedObjectIdSends, handleToggle } = props;
+	const { listSearch, searchText, selectedObjectIdSends, handleToggle, keepOrder } = props;
 
 	const filteredList = useMemo(() => filterListByName(listSearch, searchText, false), [listSearch, searchText]);
-	const sortedList = useMemo(() => sortFilteredList(filteredList, searchText, false), [filteredList, searchText]);
+	const sortedList = useMemo(
+		() => (keepOrder ? filteredList : sortFilteredList(filteredList, searchText, false)),
+		[filteredList, searchText, keepOrder]
+	);
 	const visibleList = useMemo(() => {
+		if (keepOrder) return sortedList;
 		let local = 0;
 		let searched = 0;
 		return sortedList.filter((item) => (item.isSearchedOnServer ? ++searched : ++local) <= MAX_ROWS_PER_SOURCE);
-	}, [sortedList]);
+	}, [sortedList, keepOrder]);
 
 	const onToggleChannel = useCallback(
 		(id: string, type: number, isPublic: boolean, clanId: string, channelLabel: string) => {
@@ -61,6 +66,7 @@ const ListSearchForwardMessage = (props: ListSearchForwardMessageProps) => {
 							onToggle={onToggleDm}
 							typeChat={item.typeChat}
 							isFriend={item.isFriend}
+							userId={item.typeChat === ChannelType.CHANNEL_TYPE_DM ? item.id : undefined}
 						/>
 					) : (
 						<ItemChannel
@@ -97,10 +103,11 @@ type ItemDmProps = {
 	onToggle: (id: string, type: number, isFriend: boolean) => void;
 	typeChat?: number;
 	isFriend?: boolean;
+	userId?: string;
 };
 
 const ItemDm = memo((props: ItemDmProps) => {
-	const { id, name, avatar, searchText, checked, username, hiddenSubText, onToggle, typeChat, isFriend } = props;
+	const { id, name, avatar, searchText, checked, username, hiddenSubText, onToggle, typeChat, isFriend, userId } = props;
 
 	const handleToggle = useCallback(() => {
 		onToggle(id, typeChat || 0, Boolean(isFriend));
@@ -118,6 +125,7 @@ const ItemDm = memo((props: ItemDmProps) => {
 					wrapSuggestItemStyle="gap-x-1"
 					subTextStyle="text-[13px]"
 					emojiId=""
+					userId={userId}
 				/>
 			</div>
 			<Checkbox className="w-4 h-4 focus:ring-transparent" id={`checkbox-item-${id}`} checked={checked} onChange={handleToggle} />

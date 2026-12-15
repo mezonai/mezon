@@ -18,6 +18,7 @@ const AvatarPlaceholder = ({ className = '', onClick }: { className?: string; on
 		className={`flex items-center justify-center rounded-full bg-bgDisable ${onClick ? 'cursor-pointer' : ''} ${className}`}
 		onClick={onClick}
 		data-e2e={generateE2eId('avatar.image')}
+		data-ignore-on-paste="true"
 	>
 		<MezonIcon icon={MzIcons24.mzUser} className="w-[60%] h-[60%] text-[var(--mz-icon)]" />
 	</div>
@@ -40,7 +41,7 @@ export const AvatarImage = ({
 	const isError = !!srcImgProxy && failedProxySrc === srcImgProxy;
 	const canRetrySrc = !!src && src !== srcImgProxy && failedSrc !== src;
 
-	const computedClassName = `size-10 rounded-full object-cover min-w-5 min-h-5 cursor-pointer ${className}`;
+	const computedClassName = `size-10 rounded-full object-cover min-w-5 min-h-5 cursor-pointer select-none ${className}`;
 	const handleError = () => {
 		setFailedProxySrc(srcImgProxy);
 	};
@@ -72,6 +73,7 @@ export const AvatarImage = ({
 				alt={alt}
 				{...rest}
 				data-e2e={generateE2eId('avatar.image')}
+				data-ignore-on-paste="true"
 			/>
 		);
 	}
@@ -94,6 +96,7 @@ export const AvatarImage = ({
 			alt={alt}
 			{...rest}
 			data-e2e={generateE2eId('avatar.image')}
+			data-ignore-on-paste="true"
 		/>
 	);
 };

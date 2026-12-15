@@ -1,5 +1,6 @@
 import type { MezonContextValue } from '@mezon/transport';
 import { isOnline, socketState } from '@mezon/transport';
+import { SOCKET_NOT_OPEN_ERROR } from '@mezon/utils';
 import type { GetThunkAPI } from '@reduxjs/toolkit';
 import type { ApiSession, Client } from 'mezon-js';
 import type { DongClient, IndexerClient, MmnClient, ZkClient } from 'mmn-client-js';
@@ -69,7 +70,7 @@ export async function ensureSocket(mezon: MezonContextValue): Promise<MezonValue
 	while (typeof client.isOpen !== 'function' || !client.isOpen()) {
 		waitIterations += 1;
 		if (Date.now() > deadline) {
-			throw new Error('Socket connection has not been established yet.');
+			throw new Error(SOCKET_NOT_OPEN_ERROR);
 		}
 		await sleep(100);
 	}
@@ -208,7 +209,7 @@ export async function withRetry<T>(fn: (() => Promise<T>) | ((session: ApiSessio
 		}
 
 		if (enforceMezonSocket && mezonCtx && !isMezonClientSocketOpen(mezonCtx)) {
-			throw new Error('Socket connection has not been established yet.');
+			throw new Error(SOCKET_NOT_OPEN_ERROR);
 		}
 
 		return await withTimeout(executeCall(), timeoutMs);

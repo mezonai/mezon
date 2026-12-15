@@ -1,4 +1,4 @@
-import { AvatarImage } from '@mezon/components';
+import { AvatarImage, ProNameBadge, UserAvatarFrame } from '@mezon/components';
 import type { ActivitiesEntity } from '@mezon/store';
 import { selectActivityByUserId, useAppSelector } from '@mezon/store';
 import type { IUserProfileActivity } from '@mezon/utils';
@@ -41,18 +41,23 @@ const ActivityItem = ({ user, activity }: { user?: IUserProfileActivity; activit
 		<div className="w-full text-theme-primary">
 			<div className="flex items-center gap-[9px] relative ">
 				<div className="relative">
-					<AvatarImage
-						alt={username}
-						username={username}
-						className="min-w-8 min-h-8 max-w-8 max-h-8"
-						classNameText="font-semibold"
-						srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={avatar}
-					/>
+					<UserAvatarFrame userId={user?.id}>
+						<AvatarImage
+							alt={username}
+							username={username}
+							className="min-w-8 min-h-8 max-w-8 max-h-8"
+							classNameText="font-semibold"
+							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatar}
+						/>
+					</UserAvatarFrame>
 				</div>
 
 				<div className="flex flex-col font-medium flex-1 min-w-0">
-					<span className="text-base font-medium truncate">{username}</span>
+					<div className="flex items-center min-w-0">
+						<span className="text-base font-medium truncate">{username}</span>
+						<ProNameBadge userId={user?.id} className="ml-1" />
+					</div>
 					{subtitle && <p className="w-full text-[12px] opacity-60 truncate">{subtitle}</p>}
 				</div>
 			</div>

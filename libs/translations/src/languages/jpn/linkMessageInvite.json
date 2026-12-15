@@ -7,12 +7,15 @@
 	"goToClan": "クランに移動",
 	"unknownClan": "不明なクラン",
 	"memberCount": "{{count}} メンバー",
-	"memberCount_plural": "{{count}} メンバー",
+	"memberCount_one": "{{count}} メンバー",
+	"memberCount_other": "{{count}} メンバー",
 	"failedToJoin": "このクランに参加できません。",
 	"inviteTo": "{{clanName}}に参加する",
 	"noThanks": "なし、ありがとう",
 	"invalidInvite": {
 		"title": "無効な招待",
 		"message": "別の招待を送信してください!"
-	}
+	},
+	"requestSent": "Request Sent",
+	"requestSentDesc": "Your join request is waiting for approval from the clan owner."
 }

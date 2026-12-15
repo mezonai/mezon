@@ -1,4 +1,5 @@
 import {
+	ContactLinkReminderBar,
 	DirectMessageBox,
 	DirectMessageContextMenuProvider,
 	DMCT_GROUP_CHAT_ID,
@@ -149,7 +150,6 @@ function DirectSeenListener({
 
 const DirectMessage = () => {
 	const { t } = useTranslation('message');
-	// TODO: move selector to store
 	const currentDirect = useSelector(selectCurrentDM);
 	const currentDirectId = useSelector(selectDmGroupCurrentId);
 	const { directId: routeDirectId = '', type: routeType } = useAppParams();
@@ -169,7 +169,6 @@ const DirectMessage = () => {
 
 	const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-	// check
 	const currentDmGroup = useSelector((state) => selectDmGroupById(state, resolvedDirectId));
 
 	const resolvedChannelType = useMemo(() => {
@@ -258,9 +257,9 @@ const DirectMessage = () => {
 		}
 	}, [isShowCreateThread, setIsShowMemberList]);
 
-	const setMarginleft = messagesContainerRef?.current?.getBoundingClientRect()
-		? window.innerWidth - messagesContainerRef?.current?.getBoundingClientRect().right + 155
-		: 0;
+	const messagesContainerRect =
+		subPanelActive === SubPanelName.EMOJI_REACTION_RIGHT ? messagesContainerRef.current?.getBoundingClientRect() : undefined;
+	const setMarginleft = messagesContainerRect ? window.innerWidth - messagesContainerRect.right + 155 : 0;
 
 	const isDmChannel = useMemo(
 		() => (currentDmGroup?.type ?? resolvedChannelType) !== ChannelType.CHANNEL_TYPE_GROUP,
@@ -329,6 +328,7 @@ const DirectMessage = () => {
 					<div
 						className={`flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
 					>
+						<ContactLinkReminderBar />
 						<div className={`relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
 							{
 								<ChannelMessages
@@ -475,7 +475,7 @@ const KeyPressListener = ({ currentChannel, mode, isBlocked }: KeyPressListenerP
 		isListenerAttached.current = true;
 
 		const handleKeyPress = (event: KeyboardEvent) => {
-			if (event.ctrlKey && (event.key === 'g' || event.key === 'G')) {
+			if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
 				event.preventDefault();
 				if (!isBlockedRef.current) {
 					openModalBuzz();

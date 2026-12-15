@@ -8,6 +8,7 @@ import { Fragment, forwardRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 type UserReactionPanelProps = {
 	emojiShowPanel: EmojiDataOptionals;
@@ -139,24 +140,29 @@ const SenderItem: React.FC<SenderItemProps> = ({ sender, emojiShowPanel, userId,
 	return (
 		<div className="m-2 flex flex-row justify-start mb-2 items-center gap-2 relative  ">
 			<div className="w-8 h-8">
-				<AvatarImage
-					className="w-8 h-8"
-					alt="user avatar"
-					useUserPlaceholder
-					username={user?.clan_nick || user?.user?.display_name || user?.user?.username}
-					srcImgProxy={createImgproxyUrl((user?.clan_avatar || user?.user?.avatar_url) ?? '', {
-						width: 100,
-						height: 100,
-						resizeType: 'fill-down'
-					})}
-					src={user?.clan_avatar || user?.user?.avatar_url}
-				/>
+				<UserAvatarFrame userId={sender?.sender_id}>
+					<AvatarImage
+						className="w-8 h-8"
+						alt="user avatar"
+						useUserPlaceholder
+						username={user?.clan_nick || user?.user?.display_name || user?.user?.username}
+						srcImgProxy={createImgproxyUrl((user?.clan_avatar || user?.user?.avatar_url) ?? '', {
+							width: 100,
+							height: 100,
+							resizeType: 'fill-down'
+						})}
+						src={user?.clan_avatar || user?.user?.avatar_url}
+					/>
+				</UserAvatarFrame>
 			</div>
 
-			<NameComponent
-				id={sender.sender_id ?? ''}
-				name={user?.clan_nick || user?.user?.display_name || user?.user?.username || t('labels.noInformationShort')}
-			/>
+			<div className="flex items-center min-w-0">
+				<NameComponent
+					id={sender.sender_id ?? ''}
+					name={user?.clan_nick || user?.user?.display_name || user?.user?.username || t('labels.noInformationShort')}
+				/>
+				<ProNameBadge userId={sender?.sender_id} className="ml-1" />
+			</div>
 			<p className="text-xs absolute right-8 text-theme-primary-hover text-theme-primary ">{sender.count}</p>
 			{sender.sender_id === userId.userId && sender.count && sender.count > 0 && (
 				<div onClick={handleRemoveEmojiSender} className="right-1 absolute cursor-pointer text-theme-primary hover:text-red-500 group/mzi">

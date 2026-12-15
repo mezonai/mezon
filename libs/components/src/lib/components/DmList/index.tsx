@@ -1,5 +1,5 @@
 import { useFriends } from '@mezon/core';
-import { appActions, selectDirectMessageIds, selectDmSort, selectPinnedDms, useAppDispatch } from '@mezon/store';
+import { appActions, selectDmSort, selectOrderedDirectMessageIds, selectPinnedDms, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { memo, useEffect, useMemo, useRef } from 'react';
@@ -15,38 +15,29 @@ export type CategoriesState = Record<string, boolean>;
 
 function DirectMessageList() {
 	const { t } = useTranslation('directMessage');
-	const dmGroupChatList = useSelector(selectDmSort);
-	const directIds = useSelector(selectDirectMessageIds);
+	const dmGroupChatList = useSelector(selectOrderedDirectMessageIds);
+	// DM metadata is persisted, so it can prevent redirects while direct messages reload.
+	const dmSort = useSelector(selectDmSort);
 	const { quantityPendingRequest } = useFriends();
 	const pinnedDmIds = useSelector(selectPinnedDms);
 	const pinnedDmSet = useMemo(() => new Set(pinnedDmIds), [pinnedDmIds]);
-	const directSortSet = useMemo(() => new Set(dmGroupChatList), [dmGroupChatList]);
-	const directIdsSet = useMemo(() => new Set(directIds), [directIds]);
 	const { pinnedDMs, unpinnedDMs } = useMemo(() => {
 		const pinned: string[] = [];
 		const unpinned: string[] = [];
 
-		const base = dmGroupChatList ?? [];
-
-		const push = (id: string) => {
-			if (!directIdsSet.has(id)) return;
+		for (const id of dmGroupChatList) {
 			if (pinnedDmSet.has(id)) pinned.push(id);
 			else unpinned.push(id);
-		};
-
-		for (const id of base) push(id);
-		for (const id of directIds) {
-			if (!directSortSet.has(id)) push(id);
 		}
 
 		return { pinnedDMs: pinned, unpinnedDMs: unpinned };
-	}, [dmGroupChatList, directIds, pinnedDmSet, directIdsSet, directSortSet]);
+	}, [dmGroupChatList, pinnedDmSet]);
 
 	return (
 		<>
 			<div className="mt-5 px-2 py-1">
 				<div className="w-full flex flex-row items-center">
-					<FriendsButton navigateToFriend={dmGroupChatList?.length === 0} />
+					<FriendsButton navigateToFriend={dmSort.length === 0} />
 					{quantityPendingRequest > 0 ? (
 						<div className="absolute w-[16px] h-[16px] rounded-full bg-colorDanger text-[#fff] font-bold flex items-center justify-center right-[25px]">
 							<div className="text-[9px] leading-[9px]">{quantityPendingRequest}</div>

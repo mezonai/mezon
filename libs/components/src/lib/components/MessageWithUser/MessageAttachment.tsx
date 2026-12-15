@@ -3,6 +3,7 @@ import {
 	attachmentActions,
 	buildTopicAttachmentList,
 	getStore,
+	messagesActions,
 	selectCurrentChannel,
 	selectCurrentClanId,
 	selectCurrentDM,
@@ -11,6 +12,7 @@ import {
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIdsByChannelId,
+	selectPresignUploadStatus,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -40,6 +42,7 @@ import { MezonIcon, MzIcons40 } from '@mezon/ui';
 import type { ApiMessageAttachment, ChannelStreamMode } from 'mezon-js';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import Album from './Album';
 import { MessageAudio } from './MessageAudio/MessageAudio';
 import MessageLinkFile from './MessageLinkFile';
@@ -220,6 +223,7 @@ const Attachments: React.FC<{
 										isSending={message.isSending}
 										isPresignPending={isPresignPendingForUrl(video.url)}
 										isIngest={isPresignIngestAttachment(video.url, presignIngestKeys)}
+										isCdnSignaturePending={isAwaitingSignature(video.url)}
 										observeIntersection={observeIntersectionForLoading}
 									/>
 									{videoQuickReaction}
@@ -288,6 +292,47 @@ const Attachments: React.FC<{
 
 Attachments.displayName = 'Attachments';
 
+const PresignUploadRetry = memo(
+	({ channelId, messageId, showFailedText, className }: { channelId: string; messageId: string; showFailedText?: boolean; className?: string }) => {
+		const { t } = useTranslation('message');
+		const dispatch = useAppDispatch();
+		const upload = useAppSelector((state) => selectPresignUploadStatus(state, channelId, messageId));
+		const status = upload?.status;
+		const expiresAt = upload?.expiresAt;
+		const [now, setNow] = useState(Date.now);
+		useEffect(() => {
+			if (expiresAt === undefined) return;
+			const timeout = setTimeout(() => setNow(Date.now()), expiresAt - Date.now());
+			return () => clearTimeout(timeout);
+		}, [expiresAt]);
+		const handleRetry = useCallback(() => {
+			dispatch(messagesActions.retryPresignUpload({ channelId, messageId }))
+				.unwrap()
+				.catch(() => toast.error(t('retryUploadFailed')));
+		}, [dispatch, channelId, messageId, t]);
+
+		if (!status || (expiresAt !== undefined && now >= expiresAt)) {
+			return null;
+		}
+
+		return (
+			<div className={`flex items-center gap-2 shrink-0 ${className ?? ''}`}>
+				{showFailedText && status === 'failed' && <span className="text-sm text-red-500">{t('failAttachment')}</span>}
+				<button
+					type="button"
+					onClick={handleRetry}
+					disabled={status === 'retrying'}
+					className="px-3 py-1 text-sm font-medium rounded transition-colors bg-buttonPrimary hover:bg-buttonPrimaryHover text-white disabled:opacity-50 disabled:cursor-not-allowed"
+				>
+					{status === 'retrying' ? t('retryingUpload') : t('retryUpload')}
+				</button>
+			</div>
+		);
+	}
+);
+
+PresignUploadRetry.displayName = 'PresignUploadRetry';
+
 // TODO: refactor component for message lines
 const MessageAttachment = memo(
 	({
@@ -329,6 +374,8 @@ const MessageAttachment = memo(
 
 			return visibleAttachments.length ? visibleAttachments : null;
 		}, [message.attachments, message.content, messageCreateTimeSeconds, nowSeconds]);
+		const canRetryUpload = !isPreview && !isInSearchMessage;
+		const uploadChannelId = message.topic_id && message.topic_id !== '0' ? message.topic_id : message.channel_id;
 		if (!message?.attachments?.length) {
 			return null;
 		}
@@ -350,22 +397,26 @@ const MessageAttachment = memo(
 						<p className="text-red-500">{attachment?.filename ?? t('attachments.attachment')}</p>
 						<p className="text-theme-primary">{t('failAttachment')}</p>
 					</div>
+					{canRetryUpload && <PresignUploadRetry channelId={uploadChannelId} messageId={message.id} />}
 					{quickReaction}
 				</div>
 			);
 		}
 		return (
-			<Attachments
-				mode={mode}
-				message={message}
-				attachments={validateAttachment}
-				onContextMenu={onContextMenu}
-				observeIntersectionForLoading={observeIntersectionForLoading}
-				isInSearchMessage={isInSearchMessage}
-				isTopic={isTopic}
-				defaultMaxWidth={defaultMaxWidth}
-				quickReaction={quickReaction}
-			/>
+			<>
+				<Attachments
+					mode={mode}
+					message={message}
+					attachments={validateAttachment}
+					onContextMenu={onContextMenu}
+					observeIntersectionForLoading={observeIntersectionForLoading}
+					isInSearchMessage={isInSearchMessage}
+					isTopic={isTopic}
+					defaultMaxWidth={defaultMaxWidth}
+					quickReaction={quickReaction}
+				/>
+				{canRetryUpload && <PresignUploadRetry channelId={uploadChannelId} messageId={message.id} showFailedText className="mt-1" />}
+			</>
 		);
 	},
 	(prev, next) =>
@@ -502,12 +553,18 @@ const ImageAlbum = memo(
 			[images, message, mode, dispatch, isTopic]
 		);
 
+		const albumImages = useMemo(() => (isInSearchMessage ? images.slice(0, 1) : images), [images, isInSearchMessage]);
+
 		const albumLayout = useMemo(() => {
-			if (images.length >= 2) {
-				return calculateAlbumLayout(false, true, images, isMobile, defaultMaxWidth);
+			if (images.length < 2) return null;
+			if (isInSearchMessage) {
+				return {
+					layout: [{ dimensions: { width: 120, height: 120, x: 0, y: 0 }, sides: 0 }],
+					containerStyle: { width: 120, height: 120 }
+				};
 			}
-			return null;
-		}, [images, isMobile, defaultMaxWidth]);
+			return calculateAlbumLayout(false, true, images, isMobile, defaultMaxWidth);
+		}, [images, isMobile, defaultMaxWidth, isInSearchMessage]);
 
 		const photoProps = useMemo(() => {
 			if (images.length === 1) {
@@ -534,10 +591,10 @@ const ImageAlbum = memo(
 
 		if (images.length >= 2 && albumLayout) {
 			return (
-				<div className="w-full">
+				<div className={isInSearchMessage ? 'w-full flex items-end gap-1 py-1' : 'w-full'}>
 					<div className={quickReaction ? 'relative w-fit max-w-full' : ''}>
 						<Album
-							album={images.map((image) => signAttachment(image, signCdnUrl)) as any}
+							album={albumImages.map((image) => signAttachment(image, signCdnUrl)) as any}
 							observeIntersection={observeIntersectionForLoading}
 							albumLayout={albumLayout}
 							onClick={handleClick}
@@ -548,10 +605,15 @@ const ImageAlbum = memo(
 							isAwaitingSignatureForUrl={isAwaitingSignature}
 							isMobile={isMobile}
 							messageId={message.id}
-							images={images}
+							images={albumImages}
 						/>
 						{quickReaction}
 					</div>
+					{isInSearchMessage && (
+						<div className="bg-theme-setting-primary text-theme-primary text-md px-1.5 py-0.5 rounded-full flex items-center justify-center min-h-[35px] min-w-[35px]">
+							+{images.length - 1}
+						</div>
+					)}
 				</div>
 			);
 		}
@@ -580,7 +642,7 @@ const ImageAlbum = memo(
 							isSending={message.isSending}
 							isPresignPending={isPresignPending}
 							localSource={(firstImage as PreSendMediaAttachment)?.local_source}
-							loadWhenUnpending={!isPresignPending}
+							loadWhenUnpending={true}
 							isMobile={isMobile}
 							isAwaitingSignature={isAwaitingSignature(firstImage?.url)}
 						/>

@@ -2,6 +2,7 @@ export default {
 	displayName: 'transport',
 	rootDir: '../..',
 	roots: ['<rootDir>/libs/transport/src'],
+	coverageDirectory: '<rootDir>/coverage/libs/transport',
 	testEnvironment: 'node',
 	transform: {
 		'^.+\\.[tj]sx?$': [
