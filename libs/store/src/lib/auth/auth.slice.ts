@@ -304,7 +304,15 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
-		const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
+		const restoreKey = [
+			'persist:apps',
+			'persist:settingsUser',
+			'current-theme',
+			'hideNotificationContent',
+			'i18nextLng',
+			'mezon-icon-motion',
+			'mezon:surface-material:v1'
+		];
 		if (sessionState) {
 			restoreKey.push('mezon_session');
 		}

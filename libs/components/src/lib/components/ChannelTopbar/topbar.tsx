@@ -81,23 +81,8 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 	const isDmProfilePanelOpen =
 		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
 	const topbarRef = useRef<HTMLDivElement>(null);
-	const [topbarWidth, setTopbarWidth] = useState(0);
-
-	useEffect(() => {
-		const el = topbarRef.current;
-		if (!el || typeof ResizeObserver === 'undefined') return;
-		setTopbarWidth(el.getBoundingClientRect().width);
-		const observer = new ResizeObserver((entries) => {
-			const w = entries[0]?.contentRect?.width;
-			if (typeof w === 'number') {
-				setTopbarWidth(w);
-			}
-		});
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, [isTopbarHidden]);
-
 	const [isLiquidGlass, setIsLiquidGlass] = useState(() => getSurfaceMaterial().mode === 'liquid-glass');
+	const [isTightTopbar, setIsTightTopbar] = useState(false);
 
 	useEffect(() => {
 		setIsLiquidGlass(getSurfaceMaterial().mode === 'liquid-glass');
@@ -106,7 +91,27 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		});
 	}, []);
 
-	const isTightTopbar = topbarWidth > 0 && topbarWidth < 720;
+	useEffect(() => {
+		if (!isLiquidGlass || isTopbarHidden) {
+			setIsTightTopbar(false);
+			return;
+		}
+		const el = topbarRef.current;
+		if (!el || typeof ResizeObserver === 'undefined') return;
+		const updateTight = (width: number) => {
+			const next = width > 0 && width < 720;
+			setIsTightTopbar((prev) => (prev === next ? prev : next));
+		};
+		updateTight(el.getBoundingClientRect().width);
+		const observer = new ResizeObserver((entries) => {
+			const w = entries[0]?.contentRect?.width;
+			if (typeof w === 'number') {
+				updateTight(w);
+			}
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [isLiquidGlass, isTopbarHidden]);
 	const sidePanelType = isThreadPanelOpen
 		? 'thread'
 		: isTopicPanelOpen
@@ -127,7 +132,10 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
 			} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
 		>
-			<div aria-hidden="true" className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
+			<div
+				aria-hidden="true"
+				className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
+			/>
 			<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isLiquidGlass && (isSidePanelOpen || isTightTopbar)}>
 				{children}
 			</ChannelTopbar>

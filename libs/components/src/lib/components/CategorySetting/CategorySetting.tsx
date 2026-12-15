@@ -26,7 +26,7 @@ export const CategorySetting: React.FC<ICategorySettingProps> = ({ onClose, cate
 	}, [category?.category_name]);
 
 	return (
-		<div className="mz-glass-settings-shell flex fixed inset-0 w-screen z-50" onMouseDown={(event) => event.stopPropagation()}>
+		<div className="mz-glass-settings-shell flex fixed inset-0 w-screen z-30" onMouseDown={(event) => event.stopPropagation()}>
 			<div className="flex w-screen relative text-white">
 				<div className="h-fit absolute top-5 right-5 block sbm:hidden z-[1]">
 					<div

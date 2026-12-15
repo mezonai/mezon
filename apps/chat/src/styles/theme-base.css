@@ -12,7 +12,6 @@
 }
 
 html.dark {
-	color-scheme: dark;
 	--color-theme-link: #84adff;
 	--color-theme-role-default: #99aab5;
 	--color-theme-name-default: #39c9a7;
@@ -691,6 +690,7 @@ html[data-mz-material='liquid-glass'] {
 }
 
 html.dark[data-mz-material='liquid-glass'] {
+	color-scheme: dark;
 	--mz-chat: var(--theme-setting-primary, #313338);
 	--mz-side: var(--theme-setting-nav, #2b2d31);
 	--mz-raised: var(--bg-theme-contexify, #252525);

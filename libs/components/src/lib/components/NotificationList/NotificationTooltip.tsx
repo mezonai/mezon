@@ -33,7 +33,9 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 		const rect = button.getBoundingClientRect();
 		const topbarBottom = button.closest('.mz-topbar-float')?.getBoundingClientRect().bottom ?? rect.bottom;
 		const nextTop = Math.round(Math.max(rect.bottom + 10, topbarBottom + 8));
-		const nextRight = Math.max(12, Math.round(window.innerWidth - rect.right));
+		const panelWidth = Math.min(480, Math.max(0, window.innerWidth - 24));
+		const maxRight = Math.max(12, window.innerWidth - panelWidth - 12);
+		const nextRight = Math.min(maxRight, Math.max(12, Math.round(window.innerWidth - rect.right)));
 		setPosition((prev) => (prev && prev.top === nextTop && prev.right === nextRight ? prev : { top: nextTop, right: nextRight }));
 	}, []);
 
@@ -96,8 +98,7 @@ export const NotificationTooltip = memo(({ useSfuHeaderIconFill = false }: Notif
 						node instanceof Element &&
 						(node.matches('[data-mz-portal-modal="true"], .mz-modal-root') ||
 							Boolean(node.closest('[data-mz-portal-modal="true"], .mz-modal-root')))
-				) ||
-				Boolean((target instanceof Element ? target : target.parentElement)?.closest('[data-mz-portal-modal="true"], .mz-modal-root'));
+				) || Boolean((target instanceof Element ? target : target.parentElement)?.closest('[data-mz-portal-modal="true"], .mz-modal-root'));
 			if (isInsidePortalModal) {
 				return;
 			}

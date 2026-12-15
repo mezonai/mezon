@@ -115,8 +115,9 @@ describe('inviteSlice getLinkInvite invalid vs transient error handling', () => 
 		createClientMock.mockReturnValue({ getLinkInvite: jest.fn().mockRejectedValue(errorObj) });
 		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
 
-		await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'bad-id' }));
+		const action = await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'bad-id' }));
 
+		expect((action.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
 		expect(selectInviteLoadingById('bad-id')(store.getState())).toBe('error');
 		expect(selectIsInviteInvalidById('bad-id')(store.getState())).toBe(true);
 	});
@@ -129,18 +130,16 @@ describe('inviteSlice getLinkInvite invalid vs transient error handling', () => 
 		createClientMock.mockReturnValue({ getLinkInvite: jest.fn().mockRejectedValue(errorObj) });
 		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
 
-		await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'transient-id' }));
+		const action = await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'transient-id' }));
 
+		expect((action.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
 		expect(selectInviteLoadingById('transient-id')(store.getState())).toBe('error');
 		expect(selectIsInviteInvalidById('transient-id')(store.getState())).toBe(false);
 	});
 
 	it('marks invite invalid when fulfilled with empty or zero clan_id and valid otherwise', async () => {
 		createClientMock.mockReturnValue({
-			getLinkInvite: jest
-				.fn()
-				.mockResolvedValueOnce({ clan_id: '0' })
-				.mockResolvedValueOnce({ clan_id: '12345', clan_name: 'Valid Clan' })
+			getLinkInvite: jest.fn().mockResolvedValueOnce({ clan_id: '0' }).mockResolvedValueOnce({ clan_id: '12345', clan_name: 'Valid Clan' })
 		});
 		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
 

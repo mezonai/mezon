@@ -635,6 +635,7 @@ describe('logOut clean-up order', () => {
 		await pending;
 
 		expect(calls).toEqual(['logOutMezon:start', 'logOutMezon:end', 'publish:null:logout', 'clearStorage']);
+		expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:surface-material:v1']));
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
 	});

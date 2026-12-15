@@ -24,9 +24,9 @@ export default function InvitePage() {
 	const selectInvite = useSelector(selectInviteById(inviteIdParam || ''));
 	const inviteLoading = useSelector(selectInviteLoadingById(inviteIdParam || ''));
 	const isInvalidInviteById = useSelector(selectIsInviteInvalidById(inviteIdParam || ''));
-	const isInvalidInvite =
-		isInvalidInviteById || Boolean(selectInvite?.expiry_time_seconds && selectInvite.expiry_time_seconds * 1000 < Date.now());
-	const isInviteResolving = !isInvalidInvite && (inviteLoading === 'loading' || (!inviteLoading && !selectInvite));
+	const isInvalidInvite = isInvalidInviteById || Boolean(selectInvite?.expiry_time_seconds && selectInvite.expiry_time_seconds * 1000 < Date.now());
+	const isInviteLoadError = !isInvalidInvite && !selectInvite && inviteLoading === 'error';
+	const isInviteResolving = !isInvalidInvite && !isInviteLoadError && (inviteLoading === 'loading' || (!inviteLoading && !selectInvite));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const dispatch = useAppDispatch();
@@ -97,6 +97,12 @@ export default function InvitePage() {
 		dispatch(inviteActions.setIsClickInvite(false));
 	};
 
+	const handleRetryLoadInvite = () => {
+		if (inviteIdParam) {
+			dispatch(inviteActions.getLinkInvite({ inviteId: inviteIdParam }));
+		}
+	};
+
 	useEffect(() => {
 		if (userJoined) {
 			navigate(`/chat/clans/${clanId}/member-safety`);
@@ -132,6 +138,25 @@ export default function InvitePage() {
 							type="button"
 							onClick={() => navigate('/mezon', { state: { skipDesktopApp: true } })}
 							className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer"
+						>
+							{t('invite.backToMezon')}
+						</button>
+					</div>
+				) : isInviteLoadError ? (
+					<div className="w-full text-center flex flex-col items-center gap-3">
+						<h1 className="text-theme-primary-active text-2xl font-semibold">{t('failedToLoad')}</h1>
+						<p className="text-sm text-theme-muted">{t('errorBoundary.connectionFailed')}</p>
+						<button
+							type="button"
+							onClick={handleRetryLoadInvite}
+							className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer"
+						>
+							{t('errorBoundary.reload')}
+						</button>
+						<button
+							type="button"
+							onClick={() => navigate('/mezon', { state: { skipDesktopApp: true } })}
+							className="w-full py-[10px] text-base font-medium rounded-md border border-theme-primary text-theme-primary-active hover:bg-item-theme transition-colors cursor-pointer"
 						>
 							{t('invite.backToMezon')}
 						</button>

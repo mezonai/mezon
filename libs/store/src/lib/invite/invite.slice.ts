@@ -5,6 +5,7 @@ import type { IInvite, LoadingStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import type { ApiInviteUserRes, ApiLinkInviteUser } from 'mezon-js';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 
 export const INVITE_FEATURE_KEY = 'invite';
@@ -102,28 +103,31 @@ const isInviteNotFoundError = async (error: unknown): Promise<boolean> => {
 	return false;
 };
 
-export const getLinkInvite = createAsyncThunk('invite/getLinkInvite', async ({ inviteId }: InviteUser, thunkAPI) => {
-	try {
-		const gw_login = {
-			host: process.env.NX_CHAT_APP_API_GW_HOST as string,
-			port: process.env.NX_CHAT_APP_API_GW_PORT as string,
-			key: process.env.NX_CHAT_APP_API_KEY as string,
-			ssl: process.env.NX_CHAT_APP_API_SECURE === 'true'
-		};
-		const mezon = createClient(gw_login);
-		const response = await mezon.getLinkInvite(inviteId);
+export const getLinkInvite = createAsyncThunk<ReturnType<typeof mapInviteToEntity>, InviteUser, ThunkConfigWithError>(
+	'invite/getLinkInvite',
+	async ({ inviteId }, thunkAPI) => {
+		try {
+			const gw_login = {
+				host: process.env.NX_CHAT_APP_API_GW_HOST as string,
+				port: process.env.NX_CHAT_APP_API_GW_PORT as string,
+				key: process.env.NX_CHAT_APP_API_KEY as string,
+				ssl: process.env.NX_CHAT_APP_API_SECURE === 'true'
+			};
+			const mezon = createClient(gw_login);
+			const response = await mezon.getLinkInvite(inviteId);
 
-		if (!response) {
-			return thunkAPI.rejectWithValue({ notFound: true });
+			if (!response) {
+				return thunkAPI.rejectWithValue({ notFound: true }, { error: { toast: false } });
+			}
+
+			return mapInviteToEntity(response, inviteId);
+		} catch (error) {
+			const notFound = await isInviteNotFoundError(error);
+			captureSentryError(error, 'invite/getLinkInvite');
+			return thunkAPI.rejectWithValue({ notFound }, { error: { toast: false } });
 		}
-
-		return mapInviteToEntity(response, inviteId);
-	} catch (error) {
-		const notFound = await isInviteNotFoundError(error);
-		captureSentryError(error, 'invite/getLinkInvite');
-		return thunkAPI.rejectWithValue({ notFound });
 	}
-});
+);
 
 export const checkMutableRelationship = createAsyncThunk('invite/getMutableRelation', async ({ userId }: { userId: string }, thunkAPI) => {
 	try {

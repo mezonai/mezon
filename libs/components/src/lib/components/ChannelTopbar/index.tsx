@@ -92,15 +92,7 @@ export type ChannelTopbarProps = {
 };
 
 const ChannelTopbar = memo(
-	({
-		children,
-		isSidePanelOpen = false,
-		isCompact = false
-	}: {
-		children?: ReactNode;
-		isSidePanelOpen?: boolean;
-		isCompact?: boolean;
-	}) => {
+	({ children, isSidePanelOpen = false, isCompact = false }: { children?: ReactNode; isSidePanelOpen?: boolean; isCompact?: boolean }) => {
 		const closeMenu = useSelector(selectCloseMenu);
 		const statusMenu = useSelector(selectStatusMenu);
 
@@ -122,14 +114,7 @@ const ChannelTopbar = memo(
 	}
 );
 
-const TopBarChannelText = memo(
-	({
-		isSidePanelOpen = false,
-		isCompact = false
-	}: {
-		isSidePanelOpen?: boolean;
-		isCompact?: boolean;
-	}) => {
+const TopBarChannelText = memo(({ isSidePanelOpen = false, isCompact = false }: { isSidePanelOpen?: boolean; isCompact?: boolean }) => {
 	const effectiveCompact = isCompact || isSidePanelOpen;
 	const { t } = useTranslation('channelTopbar');
 	const channelParentId = useSelector(selectCurrentChannelParentId);
@@ -236,9 +221,7 @@ const TopBarChannelText = memo(
 
 	return (
 		<>
-			<div
-				className={`flex relative flex-1 min-w-0 overflow-hidden items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-5'}`}
-			>
+			<div className={`flex relative flex-1 min-w-0 items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-5'}`}>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
 				</div>
@@ -371,8 +354,7 @@ const TopBarChannelText = memo(
 			)}
 		</>
 	);
-	}
-);
+});
 
 const ChannelTopbarLabel = memo(
 	({
@@ -510,7 +492,9 @@ const ChannelTopbarTools = memo(
 						<div
 							className={`relative items-center ${compact ? 'gap-1.5 2xl:gap-2.5' : 'gap-2 lg:gap-3 xl:gap-4'} hidden sbm:flex sbm:flex-row-reverse`}
 						>
-							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}>
+							<div
+								className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}
+							>
 								<InboxButton />
 							</div>
 							<FileButton />
