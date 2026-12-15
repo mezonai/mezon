@@ -196,6 +196,7 @@ export type MyClanBadgesSaveErrorReason = 'notEligible' | 'rateLimited' | 'faile
 
 type DecorationsRootState = { [DECORATIONS_FEATURE_KEY]?: DecorationsState };
 
+const sessionStartedAt = Date.now();
 const inFlightIds = new Map<string, number>();
 let fetchSeq = 0;
 let staleEpoch = 0;
@@ -811,8 +812,8 @@ export const decorationsSlice = createSlice({
 				}
 			}
 		},
-		markUserStale(state, action: PayloadAction<string>) {
-			if (state.frames[action.payload] !== undefined) {
+		markRestoredUserStale(state, action: PayloadAction<string>) {
+			if ((state.fetchedAt[action.payload] ?? sessionStartedAt) < sessionStartedAt) {
 				state.stale[action.payload] = true;
 			}
 		},

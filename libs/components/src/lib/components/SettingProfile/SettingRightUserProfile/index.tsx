@@ -593,7 +593,7 @@ const SettingRightUser = ({
 
 	useEffect(() => {
 		if (currentUserId) {
-			dispatch(decorationsActions.markUserStale(currentUserId));
+			dispatch(decorationsActions.markRestoredUserStale(currentUserId));
 			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
 		}
 	}, [dispatch, currentUserId]);

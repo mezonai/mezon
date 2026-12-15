@@ -674,11 +674,28 @@ describe('decorations.slice', () => {
 		await store.dispatch(fetchUserDecorations(['me']));
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
 
-		store.dispatch(decorationsActions.markUserStale('me'));
+		store.dispatch(decorationsActions.markRestoredUserStale('me'));
+		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
+	});
+
+	it('does not trust a copy of the last session for the own badges, also after a frame save', async () => {
+		const store = createStore({
+			...initialDecorationsState,
+			frames: { me: 5 },
+			messageClanBadge: { me: '7:8' },
+			profileClanBadges: { me: ['7:8'] },
+			fetchedAt: { me: 1 }
+		});
+		store.dispatch(decorationsActions.markRestoredUserStale('me'));
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'me', frame: 6, show_pro_badge: true });
 		await store.dispatch(updateUserDecoration(6));
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(false);
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'me')).toBe('7:8');
+
+		mockListUserDecorations.mockResolvedValueOnce({ decorations: [{ user_id: 'me', frame: 6, clan_badge: { clan_id: '7', badge_id: '9' } }] });
+		await store.dispatch(fetchUserDecorations(['me']));
+		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'me')).toBe('7:9');
 	});
 
 	it('asks by id for somebody who joined during or after the clan request or left during or after it', async () => {
