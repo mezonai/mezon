@@ -1,7 +1,26 @@
 import { describe, expect, it } from '@jest/globals';
-import { decodeChatInviteData, normalizeChatInviteBase64 } from './chatInviteData';
+import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from './chatInviteData';
 
 describe('chatInviteData', () => {
+	it.each([
+		{ name: 'minh.anh', avatar: 'https://profile.mezon.ai/1234567890123456/1234567890123456789_avatar_1234567890123456789.jpg' },
+		{ name: 'Nguyễn Ánh 100% 🌿 + "A"', avatar: 'https://cdn.mezon.ai/avatar%20photo.jpg?token=abc+def&n=1#preview' },
+		{ name: 'Minh Anh', avatar: '/avatars/photo.jpg' },
+		{ name: 'minh.anh', avatar: '' }
+	])('encodes the entire profile in data for mobile scanners ($name, $avatar)', ({ name, avatar }) => {
+		const username = 'minh.anh';
+		const payload = { id: '1840678901234567890', name, avatar };
+		const link = new URL(buildProfileQrUrl('https://mezon.ai', username, payload));
+		const fullData = btoa(encodeURIComponent(JSON.stringify(payload)));
+		expect(link.search).toBe(`?data=${encodeURIComponent(fullData)}`);
+		expect(decodeChatInviteData(link.searchParams.get('data'))).toEqual(payload);
+	});
+
+	it('uses the username as the required name when the display name is empty', () => {
+		const link = new URL(buildProfileQrUrl('https://mezon.ai', 'minh.anh', { id: '123', name: '', avatar: '' }));
+		expect(decodeChatInviteData(link.searchParams.get('data'))).toEqual({ id: '123', name: 'minh.anh', avatar: '' });
+	});
+
 	it('decodeChatInviteData decodes both URL-encoded and unencoded base64 where + became space', () => {
 		const payload = {
 			id: '1840678901234567890',

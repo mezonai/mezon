@@ -428,12 +428,16 @@ export const buyClanProPlan = createAsyncThunk(
 		try {
 			const normalizedRecipientUserId = (proPlanRecipientUserId || '').trim();
 			if (!clanId || !normalizedRecipientUserId || !senderUserId) {
-				return thunkAPI.rejectWithValue('Clan Pro purchase details are incomplete');
+				const message = 'Clan Pro purchase details are incomplete';
+				toast.error(message);
+				return null;
 			}
 
 			const price = BigInt(clanPrice);
 			if (price <= 0n) {
-				return thunkAPI.rejectWithValue('Clan Pro price must be greater than zero');
+				const message = 'Clan Pro price must be greater than zero';
+				toast.error(message);
+				return null;
 			}
 
 			const response = await thunkAPI
@@ -457,14 +461,21 @@ export const buyClanProPlan = createAsyncThunk(
 				.unwrap();
 
 			if (!response?.ok) {
-				return thunkAPI.rejectWithValue(response?.error || 'Clan Pro purchase failed');
+				return null;
 			}
 
 			return response;
 		} catch (error) {
 			console.error('buyClanProPlan: ', error);
 			captureSentryError(error, 'clans/buyClanProPlan');
-			return thunkAPI.rejectWithValue(error);
+			const message =
+				error instanceof Error
+					? error.message
+					: typeof error === 'string'
+						? error
+						: (error as { message?: string })?.message || 'Clan Pro purchase failed';
+			toast.error(message);
+			return null;
 		}
 	}
 );
@@ -581,12 +592,14 @@ type UpdateLinkUser = {
 	dob: number;
 	noCache?: boolean;
 	logo?: string;
+	banner?: string;
 	encrypt_private_key?: string;
 };
 
-export const updateUser = createAsyncThunk(
+export const updateUser = createAsyncThunk<boolean, UpdateLinkUser, { rejectedMeta: { error: { toast: boolean } } }>(
 	'clans/updateUser',
-	async ({ avatar_url, display_name, about_me, logo, noCache: _noCache = false, dob, encrypt_private_key }: UpdateLinkUser, thunkAPI) => {
+	async ({ avatar_url, display_name, about_me, logo, banner, noCache: _noCache = false, dob, encrypt_private_key }: UpdateLinkUser, thunkAPI) => {
+		const errorMeta = { error: { toast: banner === undefined } };
 		try {
 			const state = thunkAPI.getState() as RootState;
 			const currentUser = state.account?.userProfile;
@@ -613,8 +626,12 @@ export const updateUser = createAsyncThunk(
 				}
 			}
 
-			if (logo !== currentUser?.logo) {
+			if (logo !== undefined && logo !== currentUser?.logo) {
 				body.logo = logo;
+			}
+
+			if (banner !== undefined && banner !== (currentUser?.banner ?? currentUser?.user?.banner ?? '')) {
+				body.banner = banner;
 			}
 
 			if (encrypt_private_key && encrypt_private_key !== currentUser?.encrypt_private_key) {
@@ -627,21 +644,23 @@ export const updateUser = createAsyncThunk(
 
 			const response = await mezon.client.updateAccount(mezon.session, body as ApiUpdateAccountRequest);
 			if (!response) {
-				return thunkAPI.rejectWithValue([]);
+				return thunkAPI.rejectWithValue([], errorMeta);
+			}
+			if ((thunkAPI.getState() as RootState).account.userProfile?.user?.id !== currentUser?.user?.id) {
+				return thunkAPI.rejectWithValue('Account changed', errorMeta);
 			}
 			if (response) {
 				thunkAPI.dispatch(
 					accountActions.setUpdateAccount({
-						logo,
-						encrypt_private_key,
+						...(body.banner !== undefined && { banner: body.banner }),
+						...(body.logo !== undefined && { logo: body.logo }),
+						...(body.encrypt_private_key !== undefined && { encrypt_private_key: body.encrypt_private_key }),
 						user: {
-							avatar_url: avatar_url || '',
-							display_name: display_name || '',
-							lang_tag: 'en',
-							location: '',
-							timezone: '',
-							about_me,
-							dob_seconds: body.dob_seconds
+							...(body.banner !== undefined && { banner: body.banner }),
+							...(body.avatar_url !== undefined && { avatar_url: body.avatar_url }),
+							...(body.display_name !== undefined && { display_name: body.display_name }),
+							...(body.about_me !== undefined && { about_me: body.about_me }),
+							...(body.dob_seconds !== undefined && { dob_seconds: body.dob_seconds })
 						}
 					})
 				);
@@ -654,7 +673,7 @@ export const updateUser = createAsyncThunk(
 			return response as true;
 		} catch (error) {
 			captureSentryError(error, 'clans/updateUser');
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(error ?? null, errorMeta);
 		}
 	}
 );

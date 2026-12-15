@@ -163,13 +163,13 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 					/>
 				</div>
 
-				<div className="relative flex flex-col gap-1 text-left w-[85%] enableSelectText cursor-text">
-					<div className="flex items-center gap-4">
-						<div className="font-medium inline-flex items-center">
-							{nameToShow}
-							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
+				<div className="relative flex flex-col gap-1 text-left w-[85%] min-w-0 enableSelectText cursor-text">
+					<div className="flex items-center gap-4 min-w-0 pr-24">
+						<div className="font-medium inline-flex items-center min-w-0">
+							<span className="truncate">{nameToShow}</span>
+							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1 shrink-0" />
 						</div>
-						<div className=" text-[10px]">{messageTime}</div>
+						<div className="text-[10px] whitespace-nowrap shrink-0">{messageTime}</div>
 					</div>
 					<div className="leading-6">
 						{isShareContact && shareContactEmbed ? (
@@ -250,7 +250,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 			<div className="absolute h-fit flex gap-x-2 items-center opacity-0 right-2 top-2 group-hover/item-pinMess:opacity-100">
 				<button
 					onClick={handleJumpMess}
-					className="text-xs border-theme-primary bg-button-secondary bg-secondary-button-hover rounded-lg px-2 py-1 h-fit text-theme-primary-hover cursor-pointer"
+					className="text-xs whitespace-nowrap border-theme-primary bg-button-secondary bg-secondary-button-hover rounded-lg px-2 py-1 h-fit text-theme-primary text-theme-primary-hover cursor-pointer"
 					data-e2e={generateE2eId('common.pin_message.button.jump')}
 				>
 					{t('tooltips.jump')}

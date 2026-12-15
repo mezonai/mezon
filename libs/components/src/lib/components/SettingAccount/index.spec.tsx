@@ -5,6 +5,7 @@ import { ModalProvider } from 'react-modal-hook';
 import SettingAccount from './index';
 
 let mockAvatarUrl = 'https://cdn.example.com/avatar.png';
+let mockBannerUrl: string | undefined;
 const mockGetColorAverageFromURL = jest.fn<(url: string) => Promise<string>>();
 
 jest.mock(
@@ -13,11 +14,13 @@ jest.mock(
 		useAuth: () => ({
 			userProfile: {
 				email: 'user@example.com',
+				banner: mockBannerUrl,
 				user: {
 					id: 'u1',
 					username: 'tester',
 					display_name: 'Tester',
-					avatar_url: mockAvatarUrl
+					avatar_url: mockAvatarUrl,
+					banner: mockBannerUrl
 				}
 			}
 		})
@@ -61,6 +64,7 @@ describe('SettingAccount banner glass fallback', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 		mockAvatarUrl = 'https://cdn.example.com/avatar.png';
+		mockBannerUrl = undefined;
 	});
 
 	afterEach(() => {
@@ -95,6 +99,23 @@ describe('SettingAccount banner glass fallback', () => {
 		await waitFor(() => {
 			expect(banner.style.backgroundColor).toBe('rgb(34, 197, 94)');
 		});
+		expect(banner.getAttribute('data-mz-banner-fallback')).toBeNull();
+	});
+
+	it('marks banner image attribute and preserves cover image URL when user has a custom banner', async () => {
+		mockBannerUrl = 'https://cdn.example.com/cover.jpg';
+		mockGetColorAverageFromURL.mockResolvedValueOnce('#111111');
+		const { container } = render(
+			<ModalProvider>
+				<SettingAccount onSettingProfile={jest.fn()} menuIsOpen={false} />
+			</ModalProvider>
+		);
+
+		const banner = container.querySelector('.mz-account-banner') as HTMLDivElement;
+		await waitFor(() => {
+			expect(banner.style.backgroundImage).toContain('https://cdn.example.com/cover.jpg');
+		});
+		expect(banner.getAttribute('data-mz-has-banner-image')).toBe('true');
 		expect(banner.getAttribute('data-mz-banner-fallback')).toBeNull();
 	});
 });

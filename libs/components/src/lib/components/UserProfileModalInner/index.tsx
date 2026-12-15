@@ -9,6 +9,7 @@ import {
 	selectFriendById,
 	selectIsProUser,
 	selectModeResponsive,
+	selectProfileBannerByUserId,
 	selectUserDecorationFrame,
 	selectUserDecorationShowProBadge,
 	useAppDispatch,
@@ -27,6 +28,7 @@ import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
 import { ProAvatarFrame, ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
 import AboutMe from './AboutMe';
@@ -57,6 +59,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const userProfileRef = useRef<HTMLDivElement | null>(null);
 	const modeResponsive = useAppSelector(selectModeResponsive);
 	const userById = useUserById(userId);
+	const banner = useAppSelector((state) => selectProfileBannerByUserId(state, userId || '', user?.user ?? user));
 	const clanMember = useAppSelector((state) => selectClanMemberInLoadedClans(state as RootState, userId));
 	const account = useSelector(selectAllAccount);
 
@@ -205,13 +208,15 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 				className="mz-glass-modal relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
 				style={cardStyle}
 			>
-				<div
+				<ProfileCover
 					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
-						color
+						color || banner
 							? ''
 							: 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
 					}`}
-					style={color ? { backgroundColor: color } : undefined}
+					color={color}
+					banner={banner}
+					imageWidth={600}
 					onClick={() => setGroupIconBanner(initOpenModal)}
 				>
 					<div className="absolute top-[10px] right-[10px] flex items-center gap-2">
@@ -222,7 +227,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 							user={bannerUser}
 						/>
 					</div>
-				</div>
+				</ProfileCover>
 
 				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-2xl flex flex-col gap-4 bg-transparent">
 					<div className="w-full min-w-0">

@@ -1106,6 +1106,9 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-a
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner {
 	border-radius: 17px 17px 0 0;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner:not([data-mz-has-banner-image='true']) {
 	-webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
 	mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
 	background:
@@ -1123,7 +1126,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-a
 		) !important;
 }
 
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+	.mz-account-banner[data-mz-banner-fallback='true']:not([data-mz-has-banner-image='true']) {
 	background:
 		radial-gradient(66% 155% at 14% 0%, var(--mz-banner-fb-1), transparent 68%),
 		radial-gradient(58% 140% at 52% 10%, var(--mz-banner-fb-2), transparent 66%),
@@ -1136,7 +1140,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-a
 		) !important;
 }
 
-html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner {
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner:not([data-mz-has-banner-image='true']) {
 	background:
 		radial-gradient(66% 155% at 16% 0%, color-mix(in srgb, var(--mz-account-banner-color, var(--mz-accent)) 56%, transparent), transparent 68%),
 		radial-gradient(
@@ -1152,7 +1156,8 @@ html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) 
 		) !important;
 }
 
-html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+	.mz-account-banner[data-mz-banner-fallback='true']:not([data-mz-has-banner-image='true']) {
 	background:
 		radial-gradient(
 			68% 160% at 16% 0%,
@@ -1659,10 +1664,12 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner::after {
 		display: none;
 	}
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner,
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'],
-	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner,
-	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner[data-mz-banner-fallback='true'] {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner:not([data-mz-has-banner-image='true']),
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+		.mz-account-banner[data-mz-banner-fallback='true']:not([data-mz-has-banner-image='true']),
+	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-banner:not([data-mz-has-banner-image='true']),
+	html.dark[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
+		.mz-account-banner[data-mz-banner-fallback='true']:not([data-mz-has-banner-image='true']) {
 		background: var(--mz-account-banner-color, #323232) !important;
 		-webkit-mask-image: none;
 		mask-image: none;
