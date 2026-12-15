@@ -80,14 +80,14 @@ describe('clanBadgeIcons', () => {
 		expect(CLAN_BADGE_COLOR_NEUTRAL).toBe(0);
 		expect(CLAN_BADGE_COLORS).toHaveLength(8);
 		expect(CLAN_BADGE_COLORS.map((entry) => entry.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-		expect(clanBadgeColor(1)).toEqual({ id: 1, key: 'blackRed', background: '#17171B', text: '#FF5C5C', border: '#C8102E' });
-		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', background: '#C8102E', text: '#FFFFFF', border: '#C8102E' });
-		expect(clanBadgeColor(3)).toEqual({ id: 3, key: 'black', background: '#17171B', text: '#F4F4F5', border: '#52525B' });
-		expect(clanBadgeColor(4)).toEqual({ id: 4, key: 'white', background: '#F4F4F5', text: '#17171B', border: '#D4D4D8' });
-		expect(clanBadgeColor(5)).toEqual({ id: 5, key: 'blue', background: '#1D4ED8', text: '#FFFFFF', border: '#1D4ED8' });
-		expect(clanBadgeColor(6)).toEqual({ id: 6, key: 'green', background: '#15803D', text: '#FFFFFF', border: '#15803D' });
-		expect(clanBadgeColor(7)).toEqual({ id: 7, key: 'purple', background: '#6D28D9', text: '#FFFFFF', border: '#6D28D9' });
-		expect(clanBadgeColor(8)).toEqual({ id: 8, key: 'yellow', background: '#FACC15', text: '#1C1917', border: '#FACC15' });
+		expect(clanBadgeColor(1)).toEqual({ id: 1, key: 'blackRed', background: '#1B1B20', text: '#FF6B6B', border: '#4A262B' });
+		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', background: '#D92D43', text: '#FFFFFF', border: '#D92D43' });
+		expect(clanBadgeColor(3)).toEqual({ id: 3, key: 'black', background: '#1B1B20', text: '#F4F4F5', border: '#45454D' });
+		expect(clanBadgeColor(4)).toEqual({ id: 4, key: 'white', background: '#F1F1F4', text: '#27272A', border: '#D9D9E0' });
+		expect(clanBadgeColor(5)).toEqual({ id: 5, key: 'blue', background: '#3566E0', text: '#FFFFFF', border: '#3566E0' });
+		expect(clanBadgeColor(6)).toEqual({ id: 6, key: 'green', background: '#17824F', text: '#FFFFFF', border: '#17824F' });
+		expect(clanBadgeColor(7)).toEqual({ id: 7, key: 'purple', background: '#7C4DE3', text: '#FFFFFF', border: '#7C4DE3' });
+		expect(clanBadgeColor(8)).toEqual({ id: 8, key: 'yellow', background: '#F5C542', text: '#3B2A00', border: '#F5C542' });
 
 		for (const invalid of [undefined, 0, -1, 9, 999, 1.5, Number.NaN]) {
 			expect(clanBadgeColor(invalid)).toBeUndefined();

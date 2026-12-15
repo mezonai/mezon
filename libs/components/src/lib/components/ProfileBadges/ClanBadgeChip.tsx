@@ -14,7 +14,7 @@ export type ClanBadgeChipProps = {
 };
 
 const BASE_CHIP_CLASSNAME =
-	'inline-flex items-center gap-[3px] h-[18px] px-[6px] rounded-[4px] border text-[11px] font-bold leading-none select-none shrink-0 align-middle max-w-[160px]';
+	'inline-flex items-center gap-[3px] h-[16px] px-[4px] rounded-[4px] border text-[10px] font-bold tracking-[0.2px] leading-none select-none shrink-0 align-middle max-w-[160px]';
 
 const NEUTRAL_COLOR_CLASSNAME = 'border-theme-primary bg-item-theme text-theme-primary-active';
 
@@ -36,8 +36,8 @@ const ClanBadgeChipBase = ({ badge, className }: ClanBadgeChipProps) => {
 
 	return (
 		<span className={chipClassName} style={chipStyle} title={badge.name} aria-label={badge.name}>
-			{iconStyle ? <span aria-hidden="true" className="w-[12px] h-[12px] shrink-0 inline-block" style={iconStyle} /> : null}
-			<span className="truncate min-w-0">{badge.name}</span>
+			{iconStyle ? <span aria-hidden="true" className="w-[11px] h-[11px] shrink-0 inline-block" style={iconStyle} /> : null}
+			<span className="truncate min-w-0 leading-[14px]">{badge.name}</span>
 		</span>
 	);
 };

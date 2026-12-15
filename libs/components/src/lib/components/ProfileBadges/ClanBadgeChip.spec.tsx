@@ -39,30 +39,30 @@ describe('ClanBadgeChip', () => {
 		empty.unmount();
 	});
 
-	it('renders flat chip with 12px masked icon, 11px bold name, 160px max width, ellipsis, and catalog colors', () => {
+	it('renders flat chip with 11px masked icon, 10px bold name, 160px max width, ellipsis, and catalog colors', () => {
 		const renderer = create(<ClanBadgeChip badge={{ name: 'NCC-rẻ', icon: 8, color: 1 }} className="ml-1" />);
 		const spans = renderer.root.findAllByType('span');
 		const root = spans[0];
 		expect(root.props.title).toBe('NCC-rẻ');
 		expect(root.props['aria-label']).toBe('NCC-rẻ');
-		expect(String(root.props.className)).toContain('h-[18px]');
-		expect(String(root.props.className)).toContain('px-[6px]');
+		expect(String(root.props.className)).toContain('h-[16px]');
+		expect(String(root.props.className)).toContain('px-[4px]');
 		expect(String(root.props.className)).toContain('gap-[3px]');
 		expect(String(root.props.className)).toContain('rounded-[4px]');
 		expect(String(root.props.className)).toContain('max-w-[160px]');
-		expect(String(root.props.className)).toContain('text-[11px]');
+		expect(String(root.props.className)).toContain('text-[10px]');
 		expect(String(root.props.className)).toContain('font-bold');
 		expect(String(root.props.className)).toContain('ml-1');
 		expect(root.props.style).toEqual({
-			backgroundColor: '#17171B',
-			color: '#FF5C5C',
-			borderColor: '#C8102E'
+			backgroundColor: '#1B1B20',
+			color: '#FF6B6B',
+			borderColor: '#4A262B'
 		});
 
 		expect(renderer.root.findAllByType('img')).toHaveLength(0);
 		const iconSpan = spans[1];
-		expect(String(iconSpan.props.className)).toContain('w-[12px]');
-		expect(String(iconSpan.props.className)).toContain('h-[12px]');
+		expect(String(iconSpan.props.className)).toContain('w-[11px]');
+		expect(String(iconSpan.props.className)).toContain('h-[11px]');
 		expect(iconSpan.props.style).toMatchObject({
 			backgroundColor: 'currentColor',
 			mask: 'url("/assets/images/clan-badges/lightning.svg") center / contain no-repeat',
@@ -70,6 +70,7 @@ describe('ClanBadgeChip', () => {
 		});
 
 		expect(String(spans[2].props.className)).toContain('truncate');
+		expect(String(spans[2].props.className)).toContain('leading-[14px]');
 		expect(spans[2].children).toEqual(['NCC-rẻ']);
 		renderer.unmount();
 	});

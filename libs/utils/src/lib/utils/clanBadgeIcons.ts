@@ -28,14 +28,14 @@ export type ClanBadgeIconKey = ClanBadgeIconEntry['key'];
 export const CLAN_BADGE_ICON_NONE = 0;
 
 export const CLAN_BADGE_COLORS = [
-	{ id: 1, key: 'blackRed', background: '#17171B', text: '#FF5C5C', border: '#C8102E' },
-	{ id: 2, key: 'red', background: '#C8102E', text: '#FFFFFF', border: '#C8102E' },
-	{ id: 3, key: 'black', background: '#17171B', text: '#F4F4F5', border: '#52525B' },
-	{ id: 4, key: 'white', background: '#F4F4F5', text: '#17171B', border: '#D4D4D8' },
-	{ id: 5, key: 'blue', background: '#1D4ED8', text: '#FFFFFF', border: '#1D4ED8' },
-	{ id: 6, key: 'green', background: '#15803D', text: '#FFFFFF', border: '#15803D' },
-	{ id: 7, key: 'purple', background: '#6D28D9', text: '#FFFFFF', border: '#6D28D9' },
-	{ id: 8, key: 'yellow', background: '#FACC15', text: '#1C1917', border: '#FACC15' }
+	{ id: 1, key: 'blackRed', background: '#1B1B20', text: '#FF6B6B', border: '#4A262B' },
+	{ id: 2, key: 'red', background: '#D92D43', text: '#FFFFFF', border: '#D92D43' },
+	{ id: 3, key: 'black', background: '#1B1B20', text: '#F4F4F5', border: '#45454D' },
+	{ id: 4, key: 'white', background: '#F1F1F4', text: '#27272A', border: '#D9D9E0' },
+	{ id: 5, key: 'blue', background: '#3566E0', text: '#FFFFFF', border: '#3566E0' },
+	{ id: 6, key: 'green', background: '#17824F', text: '#FFFFFF', border: '#17824F' },
+	{ id: 7, key: 'purple', background: '#7C4DE3', text: '#FFFFFF', border: '#7C4DE3' },
+	{ id: 8, key: 'yellow', background: '#F5C542', text: '#3B2A00', border: '#F5C542' }
 ] as const;
 
 export type ClanBadgeColorEntry = (typeof CLAN_BADGE_COLORS)[number];

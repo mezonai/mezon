@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16" fill="none">
-  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16">
-    <rect width="16" height="16" fill="#fff"/>
-    <circle cx="10" cy="6" r="1.4" fill="#000"/>
-  </mask>
-  <g mask="url(#cut)">
-    <path d="M14 2C11 2 8.3 3.5 6.3 5.6L5 8.6L7.4 11L10.4 9.7C12.5 7.7 14 5 14 2Z" fill="#000" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>
-    <path d="M4.9 6.4L2.4 7.1L1.8 9L4 8.6L4.9 6.4ZM9.6 11.1L8.9 13.6L7 14.2L7.4 12L9.6 11.1Z" fill="#000" stroke="#000" stroke-width="0.5" stroke-linejoin="round"/>
-    <path d="M4.4 11.6L2.2 13.8" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
