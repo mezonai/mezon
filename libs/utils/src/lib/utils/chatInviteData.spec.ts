@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, readProfileInvite } from './chatInviteData';
+import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from './chatInviteData';
 
 describe('chatInviteData', () => {
 	it.each([
@@ -13,7 +13,7 @@ describe('chatInviteData', () => {
 		const link = new URL(buildProfileQrUrl('https://mezon.ai', username, payload));
 		const fullData = btoa(encodeURIComponent(JSON.stringify(payload)));
 		expect(link.search).toBe(`?data=${encodeURIComponent(fullData)}`);
-		expect(readProfileInvite(username, link.searchParams)).toEqual({ profile: payload, appData: fullData });
+		expect(decodeChatInviteData(link.searchParams.get('data'))).toEqual(payload);
 	});
 
 	it('uses the username as the required name when the display name is empty', () => {

@@ -4,34 +4,11 @@ export type ChatInvitePayload = {
 	avatar: string;
 };
 
-const PROFILE_IMAGE_ORIGIN = 'https://profile.mezon.ai';
-
-export function encodeChatInviteData(payload: ChatInvitePayload): string {
-	return btoa(encodeURIComponent(JSON.stringify(payload)));
-}
-
 export function buildProfileQrUrl(origin: string, username: string, { id, name, avatar }: ChatInvitePayload): string {
 	// Mobile scanners read the full profile from data and require a name.
-	const data = encodeChatInviteData({ id, name: name || username, avatar });
+	const payload = { id, name: name || username, avatar };
+	const data = btoa(encodeURIComponent(JSON.stringify(payload)));
 	return `${origin}/chat/${encodeURIComponent(username)}?data=${encodeURIComponent(data)}`;
-}
-
-export function readProfileInvite(username: string, params: URLSearchParams) {
-	const data = params.get('data');
-	const profile = decodeChatInviteData(data);
-	// Older compact QRs stored the avatar separately and could omit the name.
-	const path = params.get('path');
-	const avatar = params.get('avatar');
-	if (!profile?.id || profile.avatar || (path === null && avatar === null)) {
-		return { profile, appData: data ? normalizeChatInviteBase64(data) : null };
-	}
-
-	const payload = {
-		id: profile.id,
-		name: profile.name || username,
-		avatar: path !== null ? `${PROFILE_IMAGE_ORIGIN}/${path}` : avatar || ''
-	};
-	return { profile: payload, appData: encodeChatInviteData(payload) };
 }
 
 export function normalizeChatInviteBase64(raw: string): string {

@@ -3,7 +3,7 @@ import { ProfileQrCard } from '@mezon/components';
 import { useAuth } from '@mezon/core';
 import { checkMutableRelationship, selectAddFriendRequestLoading, sendRequestAddFriend, useAppDispatch } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
-import { buildProfileQrUrl, readProfileInvite } from '@mezon/utils';
+import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from '@mezon/utils';
 import type { ApiIsFollowerResponse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,15 +21,17 @@ export default function AddFriendPage() {
 	const { t } = useTranslation('common');
 	const [searchParams] = useSearchParams();
 	const { username } = useParams();
+	const data = searchParams.get('data');
 	const { userProfile } = useAuth();
 	const [error, setError] = useState<ErrorTypeMutable | null>(null);
 	const [loading, setLoading] = useState(true);
-	const { profile, appData } = useMemo(() => readProfileInvite(username || '', searchParams), [username, searchParams]);
+	const profile = useMemo(() => decodeChatInviteData(data), [data]);
 
 	const profilePath = useMemo(() => {
+		const appData = data && normalizeChatInviteBase64(data);
 		const query = appData ? `?data=${encodeURIComponent(appData)}` : '';
 		return `chat/${encodeURIComponent(username || '')}${query}`;
-	}, [username, appData]);
+	}, [username, data]);
 
 	const qrValue = useMemo(() => {
 		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;

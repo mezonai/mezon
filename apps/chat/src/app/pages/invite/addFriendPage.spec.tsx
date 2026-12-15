@@ -153,17 +153,16 @@ describe('AddFriendPage', () => {
 		renderer.unmount();
 	});
 
-	it('restores a legacy compact QR and includes the full profile in the new QR and app link', async () => {
+	it('keeps the full profile in the QR and app link and sends the friend request by username', async () => {
 		mockUsername = 'anh.minhnguyen';
 		mockIsFollower = false;
 		mockIsMobile = true;
-		const path = '1234567890123456/1234567890123456789_photo_avatar_example_1234567890123456789.jpg';
 		const payload = {
 			id: '1840678901234567890',
-			name: mockUsername,
-			avatar: `https://profile.mezon.ai/${path}`
+			name: 'Nguyễn Minh Anh',
+			avatar: 'https://profile.mezon.ai/1234567890123456/avatar.jpg'
 		};
-		mockSearchParams = new URLSearchParams({ data: btoa(JSON.stringify({ id: payload.id })), path });
+		mockSearchParams = new URLSearchParams({ data: btoa(encodeURIComponent(JSON.stringify(payload))) });
 
 		let renderer!: TestRenderer;
 		await act(async () => {
