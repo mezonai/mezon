@@ -378,7 +378,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 			onClick={handleClickLink}
 			onContextMenu={handleContextMenu}
 			rel="noopener noreferrer"
-			className="text-[var(--mz-link)] cursor-pointer break-words underline tagLink"
+			className="text-[var(--color-theme-link)] cursor-pointer break-words underline tagLink"
 			target="_blank"
 		>
 			{linkLabel ?? (isGoogleMaps ? <span>{t('locationSharedMessage')}</span> : content)}

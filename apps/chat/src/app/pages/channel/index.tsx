@@ -51,6 +51,7 @@ import {
 	usersClanActions
 } from '@mezon/store';
 import { MezonIcon, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
+import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
 import {
 	DONE_ONBOARDING_STATUS,
 	EOverriddenPermission,
@@ -291,6 +292,7 @@ type ChannelMainContentProps = {
 
 const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentProps) => {
 	const dispatch = useAppDispatch();
+	const { setMainColRef, setComposerDockRef } = useComposerDockHeight();
 	const currentChannel = useAppSelector((state) => selectChannelById(state, channelId)) || {};
 	const { draggingState, setDraggingState } = useDragAndDrop();
 	const isSearchMessage = useAppSelector((state) => selectIsSearchMessage(state, channelId));
@@ -380,6 +382,7 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 				<div className="flex flex-row h-full max-h-full w-full">
 					{!isShowCanvas && !isShowAgeRestricted && (isVoiceChatPanel || currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE) && (
 						<div
+							ref={setMainColRef}
 							className={`mz-chat-main-col flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
 						>
 							<div className="mz-banner-below-topbar flex-shrink-0">
@@ -389,7 +392,7 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 							<div className="mz-chat-scroll-stage relative overflow-y-auto flex-1 min-h-0">
 								<ChannelMedia currentChannel={currentChannel} />
 							</div>
-							<div className="mz-composer-dock flex-shrink-0">
+							<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0">
 								<ChannelMainContentText canSendMessage={canSendMessage} channelId={channelId} />
 							</div>
 						</div>

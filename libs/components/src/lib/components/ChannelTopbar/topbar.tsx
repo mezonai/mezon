@@ -16,6 +16,7 @@ import {
 	selectVoiceJoined,
 	useAppSelector
 } from '@mezon/store';
+import { getSurfaceMaterial, subscribeSurfaceMaterial } from '@mezon/themes';
 import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { ChannelStreamMode } from 'mezon-js';
@@ -96,8 +97,16 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		return () => observer.disconnect();
 	}, [isTopbarHidden]);
 
+	const [isLiquidGlass, setIsLiquidGlass] = useState(() => getSurfaceMaterial().mode === 'liquid-glass');
+
+	useEffect(() => {
+		setIsLiquidGlass(getSurfaceMaterial().mode === 'liquid-glass');
+		return subscribeSurfaceMaterial(() => {
+			setIsLiquidGlass(getSurfaceMaterial().mode === 'liquid-glass');
+		});
+	}, []);
+
 	const isTightTopbar = topbarWidth > 0 && topbarWidth < 720;
-	const isUltraTightTopbar = topbarWidth > 0 && topbarWidth < 600;
 	const sidePanelType = isThreadPanelOpen
 		? 'thread'
 		: isTopicPanelOpen
@@ -119,7 +128,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 			} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
 		>
 			<div aria-hidden="true" className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]" />
-			<ChannelTopbar isSidePanelOpen={isSidePanelOpen} isCompact={isSidePanelOpen || isTightTopbar} hideSearch={isUltraTightTopbar}>
+			<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isLiquidGlass && (isSidePanelOpen || isTightTopbar)}>
 				{children}
 			</ChannelTopbar>
 		</div>

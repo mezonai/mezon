@@ -89,7 +89,7 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 			</button>
 			{isOpen && (
 				<fieldset
-					className="mz-glass-elevated absolute bottom-[64px] right-0 z-30 w-64 rounded-xl border border-theme-primary bg-theme-contexify p-2.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
+					className="mz-glass-elevated absolute bottom-[64px] right-0 z-50 w-64 rounded-xl border border-theme-primary bg-theme-contexify p-2.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
 					aria-label={modeLabel}
 				>
 					<legend className="sr-only">{modeLabel}</legend>

@@ -29,7 +29,7 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 	}, [isOpen]);
 
 	return (
-		<div ref={menuRef} className="absolute -bottom-1 -right-1 z-30">
+		<div ref={menuRef} className={`absolute -bottom-1 -right-1 ${isOpen ? 'z-50' : 'z-30'}`}>
 			<button
 				type="button"
 				title={label}

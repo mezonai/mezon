@@ -7,13 +7,19 @@ const { act, create } = jest.requireActual<{
 	create: (element: ReactElement, options?: { createNodeMock?: (el: unknown) => unknown }) => { unmount: () => void };
 }>('react-test-renderer');
 
-type KeyListener = (event: {
+type KeyEvent = {
 	key: string;
 	shiftKey?: boolean;
+	target?: unknown;
 	defaultPrevented?: boolean;
+	propagationStopped?: boolean;
+	immediatePropagationStopped?: boolean;
 	preventDefault: () => void;
 	stopPropagation: () => void;
-}) => void;
+	stopImmediatePropagation: () => void;
+};
+
+type KeyListener = (event: KeyEvent) => void;
 
 type FakeButton = {
 	focus: jest.Mock;
@@ -26,18 +32,23 @@ type FakeContainer = {
 	focus: jest.Mock;
 	contains: (node: unknown) => boolean;
 	querySelectorAll: () => FakeButton[];
+	addEventListener: jest.Mock<(type: string, fn: KeyListener) => void>;
+	removeEventListener: jest.Mock<(type: string, fn: KeyListener) => void>;
+	listeners: KeyListener[];
 };
 
 const originalDocumentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
 const originalGetComputedStyle = globalThis.getComputedStyle;
 
-let listeners: KeyListener[] = [];
+let docCaptureListeners: KeyListener[] = [];
+let docBubbleListeners: KeyListener[] = [];
+let mountedContainers: FakeContainer[] = [];
 let fakeDoc: {
 	activeElement: unknown;
 	body: object;
 	documentElement: object;
-	addEventListener: jest.Mock<(type: string, fn: KeyListener) => void>;
-	removeEventListener: jest.Mock<(type: string, fn: KeyListener) => void>;
+	addEventListener: jest.Mock<(type: string, fn: KeyListener, capture?: boolean) => void>;
+	removeEventListener: jest.Mock<(type: string, fn: KeyListener, capture?: boolean) => void>;
 };
 
 function makeFakeFocusable(): FakeButton {
@@ -53,44 +64,101 @@ function makeFakeFocusable(): FakeButton {
 }
 
 function makeFakeContainer(buttons: FakeButton[]): FakeContainer {
+	const listeners: KeyListener[] = [];
 	const container: FakeContainer = {
 		focus: jest.fn(() => {
 			fakeDoc.activeElement = container;
 		}),
 		contains: (node: unknown) => node === container || buttons.includes(node as FakeButton),
-		querySelectorAll: () => buttons
+		querySelectorAll: () => buttons,
+		addEventListener: jest.fn((type: string, fn: KeyListener) => {
+			if (type === 'keydown') listeners.push(fn);
+		}),
+		removeEventListener: jest.fn((type: string, fn: KeyListener) => {
+			if (type === 'keydown') {
+				const idx = listeners.indexOf(fn);
+				if (idx !== -1) listeners.splice(idx, 1);
+			}
+		}),
+		listeners
 	};
+	mountedContainers.push(container);
 	return container;
 }
 
-function dispatchKey(key: string, shiftKey = false) {
-	const event = {
+function dispatchKey(key: string, shiftKey = false, ancestorBubbleListeners: KeyListener[] = []) {
+	const target = fakeDoc.activeElement ?? fakeDoc.body;
+	const event: KeyEvent = {
 		key,
 		shiftKey,
+		target,
 		defaultPrevented: false,
+		propagationStopped: false,
+		immediatePropagationStopped: false,
 		preventDefault: jest.fn(() => {
 			event.defaultPrevented = true;
 		}),
-		stopPropagation: jest.fn()
+		stopPropagation: jest.fn(() => {
+			event.propagationStopped = true;
+		}),
+		stopImmediatePropagation: jest.fn(() => {
+			event.propagationStopped = true;
+			event.immediatePropagationStopped = true;
+		})
 	};
-	for (const fn of [...listeners]) {
+
+	for (const fn of [...docCaptureListeners]) {
 		fn(event);
+		if (event.immediatePropagationStopped) return event;
+	}
+	if (event.propagationStopped) return event;
+
+	const targetContainer = [...mountedContainers].reverse().find((c) => c.contains(target));
+	if (targetContainer) {
+		for (const fn of [...targetContainer.listeners]) {
+			fn(event);
+			if (event.immediatePropagationStopped) return event;
+		}
+		if (event.propagationStopped) return event;
+	}
+
+	for (const fn of ancestorBubbleListeners) {
+		fn(event);
+		if (event.immediatePropagationStopped) return event;
+		if (event.propagationStopped) return event;
+	}
+
+	for (const fn of [...docBubbleListeners]) {
+		fn(event);
+		if (event.immediatePropagationStopped) return event;
 	}
 	return event;
 }
 
 beforeEach(() => {
-	listeners = [];
+	docCaptureListeners = [];
+	docBubbleListeners = [];
+	mountedContainers = [];
 	const body = {};
 	fakeDoc = {
 		activeElement: body,
 		body,
 		documentElement: {},
-		addEventListener: jest.fn((type: string, fn: KeyListener) => {
-			if (type === 'keydown') listeners.push(fn);
+		addEventListener: jest.fn((type: string, fn: KeyListener, capture?: boolean) => {
+			if (type !== 'keydown') return;
+			if (capture) {
+				docCaptureListeners.push(fn);
+			} else {
+				docBubbleListeners.push(fn);
+			}
 		}),
-		removeEventListener: jest.fn((type: string, fn: KeyListener) => {
-			if (type === 'keydown') listeners = listeners.filter((item) => item !== fn);
+		removeEventListener: jest.fn((type: string, fn: KeyListener, capture?: boolean) => {
+			if (type !== 'keydown') return;
+			if (capture) {
+				docCaptureListeners = docCaptureListeners.filter((item) => item !== fn);
+			} else {
+				docBubbleListeners = docBubbleListeners.filter((item) => item !== fn);
+			}
 		})
 	};
 	Object.defineProperty(globalThis, 'document', {
@@ -198,5 +266,42 @@ describe('Modal', () => {
 		act(() => {
 			renderer.unmount();
 		});
+	});
+
+	it('does not propagate Escape to outer ancestor elements or pre-registered document listeners', () => {
+		const outerDocumentListener = jest.fn();
+		const outerAncestorListener = jest.fn();
+		fakeDoc.addEventListener('keydown', outerDocumentListener);
+
+		const innerButton = makeFakeFocusable();
+		const container = makeFakeContainer([innerButton]);
+		const onClose = jest.fn();
+
+		let renderer!: ReturnType<typeof create>;
+		act(() => {
+			renderer = create(
+				<Modal onClose={onClose}>
+					<div>content</div>
+				</Modal>,
+				{ createNodeMock: () => container }
+			);
+		});
+
+		fakeDoc.activeElement = innerButton;
+		dispatchKey('Escape', false, [outerAncestorListener]);
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(outerAncestorListener).not.toHaveBeenCalled();
+		expect(outerDocumentListener).not.toHaveBeenCalled();
+
+		fakeDoc.activeElement = fakeDoc.body;
+		dispatchKey('Escape', false, [outerAncestorListener]);
+		expect(onClose).toHaveBeenCalledTimes(2);
+		expect(outerAncestorListener).not.toHaveBeenCalled();
+		expect(outerDocumentListener).not.toHaveBeenCalled();
+
+		act(() => {
+			renderer.unmount();
+		});
+		fakeDoc.removeEventListener('keydown', outerDocumentListener);
 	});
 });

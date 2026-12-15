@@ -84,7 +84,17 @@ const ModalConfirm = ({
 	const isDangerButton = /\bbg-red-|\bbg-colorDanger|\bbg-danger/.test(buttonColor);
 
 	const modal = (
-		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-[60]" onClick={handleCancel}>
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			data-mz-portal-modal="true"
+			className="fixed inset-0 flex items-center justify-center z-[150]"
+			onMouseDown={(e) => e.stopPropagation()}
+			onClick={(e) => {
+				e.stopPropagation();
+				handleCancel();
+			}}
+		>
 			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-modal-overlay'}`} />
 			<div
 				className={`relative z-10 w-[440px] max-w-full px-4 md:px-0 ${variant === 'premium' ? 'sm:w-[480px]' : ''}`}

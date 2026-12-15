@@ -66,7 +66,7 @@ const InternetStatusPopover: React.FC = () => {
 					{isOffline && (
 						<button
 							onClick={handleRefresh}
-							className="px-3 py-1.5 text-sm font-medium text-[var(--mz-link,var(--mz-accent))] hover:opacity-80 transition-opacity cursor-pointer"
+							className="px-3 py-1.5 text-sm font-medium text-[var(--mz-link,var(--color-theme-link))] hover:opacity-80 transition-opacity cursor-pointer"
 						>
 							Refresh
 						</button>

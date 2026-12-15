@@ -419,7 +419,7 @@ const SidebarMenu = memo(
 							</div>
 						</div>
 					</div>
-					<ClanRailUnreadFloatButton scrollContainerRef={clanRailScrollRef} />
+					<ClanRailUnreadFloatButton scrollContainerRef={clanRailScrollRef} bottomReservePx={isFooterExpanded ? 196 : 92} />
 				</div>
 			</div>
 		);

@@ -128,7 +128,7 @@ export default function AddFriendPage() {
 
 								{dataEncode?.name && username && (
 									<div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme-setting-nav border border-theme-primary">
-										<span className="text-[var(--mz-link,var(--mz-accent))] text-xs font-semibold">@{username}</span>
+										<span className="text-[var(--mz-link,var(--color-theme-link))] text-xs font-semibold">@{username}</span>
 									</div>
 								)}
 							</div>

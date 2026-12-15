@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsInviteInvalidById, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,8 +15,7 @@ export default function InvitePage() {
 	const { inviteId: inviteIdParam } = useParams();
 	const selectInvite = useSelector(selectInviteById(inviteIdParam || ''));
 	const inviteLoading = useSelector(selectInviteLoadingById(inviteIdParam || ''));
-	const isInvalidInvite =
-		inviteLoading === 'error' || (inviteLoading === 'loaded' && (!selectInvite?.clan_id || selectInvite.clan_id === '0'));
+	const isInvalidInvite = useSelector(selectIsInviteInvalidById(inviteIdParam || ''));
 	const isInviteResolving = !isInvalidInvite && (inviteLoading === 'loading' || (!inviteLoading && !selectInvite));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();

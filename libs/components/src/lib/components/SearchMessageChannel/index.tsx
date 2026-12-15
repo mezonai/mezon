@@ -34,7 +34,7 @@ const SearchMessageChannel = ({ mode }: SearchMessageChannelProps) => {
 	} = useSearchLogic(mode);
 
 	return (
-		<div className="relative hidden lg:block " ref={inputRef}>
+		<div className="relative hidden sbm:block " ref={inputRef}>
 			<SearchBar
 				expanded={expanded}
 				valueInputSearch={valueInputSearch}

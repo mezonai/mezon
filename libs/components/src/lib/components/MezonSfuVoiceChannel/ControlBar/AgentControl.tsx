@@ -77,7 +77,7 @@ const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 	const { t } = useTranslation('channelVoice');
 
 	return (
-		<div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 z-30 mb-[14px] w-72 max-md:hidden">
+		<div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 z-20 mb-[14px] w-72 max-md:hidden">
 			<div className="mz-glass-elevated pointer-events-auto relative rounded-xl border border-theme-primary bg-theme-setting-primary p-3.5 text-left text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]">
 				<div className="flex items-center gap-2">
 					<span className="flex h-5 w-5 shrink-0 items-center justify-center">

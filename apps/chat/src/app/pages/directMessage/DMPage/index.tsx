@@ -63,6 +63,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import ChannelMessages from '../../channel/ChannelMessages';
 import { ChannelTyping } from '../../channel/ChannelTyping';
+import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 
 const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	const dispatch = useAppDispatch();
@@ -168,6 +169,7 @@ const DirectMessage = () => {
 	const loadedChannelsRef = useRef<Set<string>>(new Set());
 
 	const messagesContainerRef = useRef<HTMLDivElement>(null);
+	const { setMainColRef, setComposerDockRef } = useComposerDockHeight();
 
 	const currentDmGroup = useSelector((state) => selectDmGroupById(state, resolvedDirectId));
 
@@ -326,6 +328,7 @@ const DirectMessage = () => {
 					className={`cotain-strict flex flex-row flex-1 w-full ${isHaveCallInChannel || isPlayDialTone ? 'h-heightCallDm' : 'h-heightWithoutTopBar mz-chat-body-row'}`}
 				>
 					<div
+						ref={setMainColRef}
 						className={`mz-chat-main-col flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
 					>
 						<div className="mz-banner-below-topbar flex-shrink-0">
@@ -378,7 +381,7 @@ const DirectMessage = () => {
 							</div>
 						)}
 
-						<div className="mz-composer-dock flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
+						<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
 							{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && (isDmWithoutParticipants || isBlocked) ? (
 								<div
 									className="h-11 opacity-80 bg-theme-input  ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission text-theme-primary rounded one-line"

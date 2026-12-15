@@ -63,9 +63,11 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 		setShowClanListMenuContext?.();
 	}, []);
 
+	const [isShowLeaveClanPopup, setIsShowLeaveClanPopup] = useState(false);
+
 	useEscapeKeyClose(panelRef, handClosePannel);
 	useOnClickOutside(panelRef, () => {
-		if (!checkMenuOpen.current) {
+		if (!checkMenuOpen.current && !isShowLeaveClanPopup) {
 			handClosePannel();
 		}
 	});
@@ -125,7 +127,6 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 		handClosePannel();
 	};
 
-	const [isShowLeaveClanPopup, setIsShowLeaveClanPopup] = useState(false);
 	const navigate = useNavigate();
 	const toggleLeaveClanPopup = () => {
 		setIsShowLeaveClanPopup(!isShowLeaveClanPopup);
@@ -133,7 +134,8 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 	const { removeMemberClan } = useChannelMembersActions();
 	const handleLeaveClan = async () => {
 		const currentClanId = await removeMemberClan({ channelId: '', clanId: clan?.clan_id as string, userIds: [] });
-		toggleLeaveClanPopup();
+		setIsShowLeaveClanPopup(false);
+		handClosePannel();
 		if (currentClanId === clan?.clan_id) {
 			navigate('/chat/direct/friends');
 		}

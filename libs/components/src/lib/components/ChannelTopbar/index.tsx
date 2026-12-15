@@ -94,13 +94,11 @@ const ChannelTopbar = memo(
 	({
 		children,
 		isSidePanelOpen = false,
-		isCompact = false,
-		hideSearch = false
+		isCompact = false
 	}: {
 		children?: ReactNode;
 		isSidePanelOpen?: boolean;
 		isCompact?: boolean;
-		hideSearch?: boolean;
 	}) => {
 		const closeMenu = useSelector(selectCloseMenu);
 		const statusMenu = useSelector(selectStatusMenu);
@@ -116,7 +114,7 @@ const ChannelTopbar = memo(
 				onMouseDown={onMouseDownTopbar}
 				className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
 			>
-				<TopBarChannelText isSidePanelOpen={isSidePanelOpen} isCompact={isCompact} hideSearch={hideSearch} />
+				<TopBarChannelText isSidePanelOpen={isSidePanelOpen} isCompact={isCompact} />
 				{children}
 			</div>
 		);
@@ -126,12 +124,10 @@ const ChannelTopbar = memo(
 const TopBarChannelText = memo(
 	({
 		isSidePanelOpen = false,
-		isCompact = false,
-		hideSearch = false
+		isCompact = false
 	}: {
 		isSidePanelOpen?: boolean;
 		isCompact?: boolean;
-		hideSearch?: boolean;
 	}) => {
 	const effectiveCompact = isCompact || isSidePanelOpen;
 	const { t } = useTranslation('channelTopbar');
@@ -240,7 +236,7 @@ const TopBarChannelText = memo(
 	return (
 		<>
 			<div
-				className={`flex relative flex-1 min-w-[72px] overflow-hidden items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-2 xl:mr-4'}`}
+				className={`flex relative flex-1 min-w-0 overflow-hidden items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-5'}`}
 			>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
@@ -354,10 +350,8 @@ const TopBarChannelText = memo(
 						<DmTopbarTools />
 					))}
 
-				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && !hideSearch && (
-					<div className={isSidePanelOpen ? 'hidden 2xl:block' : undefined}>
-						<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
-					</div>
+				{!isMemberPath && !isChannelPath && channelType !== ChannelType.CHANNEL_TYPE_STREAMING && (
+					<SearchMessageChannel mode={channelType ? ChannelStreamMode.STREAM_MODE_CHANNEL : ChannelStreamMode.STREAM_MODE_DM} />
 				)}
 			</div>
 
@@ -442,7 +436,7 @@ const ChannelTopbarLabel = memo(
 		};
 
 		return (
-			<div className={`flex items-center text-lg ${compact ? 'gap-1.5' : 'gap-3'} min-w-[72px] shrink`} onClick={onClick}>
+			<div className={`flex items-center text-lg ${compact ? 'gap-1.5' : 'gap-3'} min-w-0 shrink`} onClick={onClick}>
 				<div className="flex flex-shrink-0 items-center justify-center text-theme-message">{renderIcon()}</div>
 				<p className="flex-1 min-w-0 text-base font-semibold leading-5 truncate text-theme-message">{label}</p>
 			</div>
@@ -518,12 +512,8 @@ const ChannelTopbarTools = memo(
 							<div className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}>
 								<InboxButton />
 							</div>
-							<div className="hidden min-[900px]:flex items-center">
-								<FileButton />
-							</div>
-							<div className="hidden min-[900px]:flex items-center">
-								<GalleryButton />
-							</div>
+							<FileButton />
+							<GalleryButton />
 							<MuteButton />
 							<PinButton
 								isDMView={false}
@@ -536,14 +526,8 @@ const ChannelTopbarTools = memo(
 								</div>
 							)}
 							{!isApp && <ThreadButton />}
-							{!isCanvas && (
-								<div className="hidden min-[900px]:flex items-center">
-									<TimelineViewToggleButton />
-								</div>
-							)}
-							<div className="hidden min-[900px]:flex items-center">
-								<CanvasButton onClick={fetchCanvasChannel} />
-							</div>
+							{!isCanvas && <TimelineViewToggleButton />}
+							<CanvasButton onClick={fetchCanvasChannel} />
 						</div>
 						{!isTimelineView && (
 							<div className="sbm:hidden mr-5" onClick={closeMenuOnMobile}>

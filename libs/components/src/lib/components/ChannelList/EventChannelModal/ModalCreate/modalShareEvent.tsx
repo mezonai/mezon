@@ -2,6 +2,7 @@ import { useOnClickOutside } from '@mezon/core';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ButtonCopy from '../../../ButtonSwitchCustom/CopyButtonComponent';
 
@@ -38,16 +39,18 @@ const ModalShareEvent = (props: ModalShareEventProps) => {
 		}
 	}, []);
 
-	return (
+	const modal = (
 		<div
 			ref={modalRef}
 			tabIndex={-1}
+			data-mz-portal-modal="true"
 			onKeyDown={handleKeyDown}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			onMouseDown={(e) => e.stopPropagation()}
+			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-[150] bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center"
 		>
 			<div
 				ref={panelRef}
-				className="w-fit h-fit dark:bg-bgPrimary bg-bgLightModeThird rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="mz-glass-modal w-fit h-fit dark:bg-bgPrimary bg-bgLightModeThird rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
 			>
 				<div className="dark:text-white text-black w-[440px] p-4">
 					<div className="flex justify-between pb-4 font-bold text-base">
@@ -82,5 +85,7 @@ const ModalShareEvent = (props: ModalShareEventProps) => {
 			</div>
 		</div>
 	);
+
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 export default ModalShareEvent;

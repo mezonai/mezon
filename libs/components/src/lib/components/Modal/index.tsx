@@ -87,9 +87,27 @@ const Modal = ({ onClose, className, children, closeOnOverlayClick = true }: Mod
 			}
 		};
 
-		document.addEventListener('keydown', handleKeyDown);
+		const handleDocumentFallbackKeyDown = (event: KeyboardEvent) => {
+			if (openModalStack[openModalStack.length - 1] !== element) {
+				return;
+			}
+			const active = document.activeElement;
+			const activeIsOutside = !active || active === document.body || active === document.documentElement;
+			const targetIsOutside = !event.target || event.target === document.body || event.target === document.documentElement;
+			if (!activeIsOutside || !targetIsOutside) {
+				return;
+			}
+			handleKeyDown(event);
+			if (event.defaultPrevented && typeof event.stopImmediatePropagation === 'function') {
+				event.stopImmediatePropagation();
+			}
+		};
+
+		element.addEventListener('keydown', handleKeyDown);
+		document.addEventListener('keydown', handleDocumentFallbackKeyDown, true);
 		return () => {
-			document.removeEventListener('keydown', handleKeyDown);
+			element.removeEventListener('keydown', handleKeyDown);
+			document.removeEventListener('keydown', handleDocumentFallbackKeyDown, true);
 			const idx = openModalStack.lastIndexOf(element);
 			if (idx !== -1) {
 				openModalStack.splice(idx, 1);
