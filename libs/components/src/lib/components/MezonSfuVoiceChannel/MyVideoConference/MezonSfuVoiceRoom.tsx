@@ -103,7 +103,13 @@ import {
 } from './screenShareQuality';
 import { isSelfMuteShortcut, runSelfMuteShortcut } from './selfMuteShortcut';
 
-import { AUDIO_SLOT_RELEASE_DRAIN_MS, AudioSlotReleaseQueue, HOLD_TO_TALK_RELEASE_TAIL_MS, PTT_RELEASE_TAIL_MS } from './pttReleaseTail';
+import {
+	AUDIO_SLOT_RELEASE_DRAIN_MS,
+	AudioSlotReleaseQueue,
+	HOLD_TO_TALK_RELEASE_TAIL_MS,
+	PTT_RELEASE_TAIL_MS,
+	PushToTalkAckTracker
+} from './pttReleaseTail';
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
 import { SFU_MEDIA_POOL_VERSION, SfuSlotAssignments } from './sfuSlotAssignments';
@@ -758,6 +764,11 @@ export function MezonSfuVoiceRoom({
 	const pushToTalkReleaseTimerRef = useRef<number | undefined>(undefined);
 	const holdToTalkReleaseTimerRef = useRef<number | undefined>(undefined);
 	const audioSlotReleaseQueueRef = useRef(new AudioSlotReleaseQueue());
+	const pttAckTrackerRef = useRef(new PushToTalkAckTracker());
+	const sendPushToTalk = useCallback((ws: WebSocket, active: boolean) => {
+		pttAckTrackerRef.current.recordSent(active);
+		ws.send(JSON.stringify({ type: 'push_to_talk', active }));
+	}, []);
 	const clearPushToTalkReleaseTimer = useCallback(() => {
 		if (pushToTalkReleaseTimerRef.current !== undefined) {
 			window.clearTimeout(pushToTalkReleaseTimerRef.current);
@@ -776,20 +787,19 @@ export function MezonSfuVoiceRoom({
 			clearPushToTalkReleaseTimer();
 			if (connectionEpochRef.current !== epoch || pushToTalkRequestedRef.current) return;
 			const audioTrack = localStreamRef.current?.getAudioTracks()[0];
-			const audioTransceiver = pcRef.current?.getTransceivers().find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
-			if (audioTransceiver?.sender.track) {
-				await audioTransceiver.sender.replaceTrack(null).catch(() => undefined);
-			}
-			if (connectionEpochRef.current !== epoch || pushToTalkRequestedRef.current) return;
 			if (audioTrack) setAudioTrackEnabled(audioTrack, false);
 			pushToTalkActiveRef.current = false;
 			setPushToTalkActive(false);
 			if (wsRef.current?.readyState === WebSocket.OPEN) {
-				wsRef.current.send(JSON.stringify({ type: 'push_to_talk', active: false }));
+				sendPushToTalk(wsRef.current, false);
 				sendMute(reportedMute(true, isScreenAudioActive()));
 			}
+			const audioTransceiver = pcRef.current?.getTransceivers().find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
+			if (audioTransceiver?.sender.track) {
+				await audioTransceiver.sender.replaceTrack(null).catch(() => undefined);
+			}
 		},
-		[clearPushToTalkReleaseTimer, isScreenAudioActive, sendMute, setAudioTrackEnabled]
+		[clearPushToTalkReleaseTimer, isScreenAudioActive, sendMute, sendPushToTalk, setAudioTrackEnabled]
 	);
 	const microphoneEnabledRef = useRef(microphoneEnabled);
 	microphoneEnabledRef.current = microphoneEnabled;
@@ -1687,6 +1697,7 @@ export function MezonSfuVoiceRoom({
 	useEffect(() => {
 		let disposed = false;
 		const audioSlotReleaseQueue = audioSlotReleaseQueueRef.current;
+		const pttAckTracker = pttAckTrackerRef.current;
 		localMediaPreparedRef.current = false;
 		setLocalMediaPrepared(false);
 		let reconnectAllowed = true;
@@ -1921,6 +1932,7 @@ export function MezonSfuVoiceRoom({
 			pendingForcedMuteRef.current = undefined;
 			clearPushToTalkReleaseTimer();
 			audioSlotReleaseQueueRef.current.clear();
+			pttAckTrackerRef.current.reset();
 			muteSyncRef.current = new SfuMuteSync();
 			currentSfuRoleRef.current = joinRole;
 			joinedRef.current = false;
@@ -2149,7 +2161,7 @@ export function MezonSfuVoiceRoom({
 					await audioTransceiver.sender.replaceTrack(getOutgoingAudioTrack(audioTrack));
 					audioTransceiver.direction = 'sendonly';
 				}
-				if (joinRole !== 'audience' || pushToTalkRequestedRef.current) {
+				if (joinRole !== 'audience' || pushToTalkRequestedRef.current || pushToTalkDrainingRef.current) {
 					pushToTalkActiveRef.current = true;
 					setPushToTalkActive(true);
 				}
@@ -2390,7 +2402,7 @@ export function MezonSfuVoiceRoom({
 					const resumePushToTalk = joinRole === 'audience' && pushToTalkRequestedRef.current;
 					if (!reportedMute(!desiredMediaRef.current.microphoneEnabled, isScreenAudioActive()) || resumePushToTalk) sendMute(false);
 					if (resumePushToTalk) {
-						ws.send(JSON.stringify({ type: 'push_to_talk', active: true }));
+						sendPushToTalk(ws, true);
 					}
 					if (joinRole === 'speaker') {
 						ws.send(JSON.stringify({ type: 'camera', active: desiredMediaRef.current.cameraEnabled }));
@@ -2409,18 +2421,26 @@ export function MezonSfuVoiceRoom({
 					screenKeyframeRecovery.wake();
 				}
 				if (message.type === 'push_to_talk_changed' && typeof message.active === 'boolean') {
-					if (!message.active) clearPushToTalkReleaseTimer();
-					const allowAudio = message.active && (pushToTalkRequestedRef.current || pushToTalkDrainingRef.current);
-					const uiActive = message.active && pushToTalkRequestedRef.current;
-					const audioTrack = localStreamRef.current?.getAudioTracks()[0];
-					if (audioTrack) setAudioTrackEnabled(audioTrack, allowAudio);
-					const audioSender = pcRef.current?.getTransceivers().find((item) => item.mid === '0')?.sender;
-					const outgoing = allowAudio ? getOutgoingAudioTrack(audioTrack) : null;
-					if (audioSender && audioSender.track !== outgoing && (outgoing || !allowAudio)) {
-						void audioSender.replaceTrack(outgoing).catch(() => undefined);
+					const action = pttAckTrackerRef.current.observeChanged(message.active, {
+						requested: pushToTalkRequestedRef.current,
+						draining: pushToTalkDrainingRef.current
+					});
+					if (action.kind !== 'ignore') {
+						if (action.cancelReleaseTimer) clearPushToTalkReleaseTimer();
+						const audioTrack = localStreamRef.current?.getAudioTracks()[0];
+						if (audioTrack) setAudioTrackEnabled(audioTrack, action.allowAudio);
+						const audioSender = pcRef.current?.getTransceivers().find((item) => item.mid === '0')?.sender;
+						const outgoing = action.allowAudio ? getOutgoingAudioTrack(audioTrack) : null;
+						if (audioSender && audioSender.track !== outgoing && (outgoing || !action.allowAudio)) {
+							void audioSender.replaceTrack(outgoing).catch(() => undefined);
+						}
+						pushToTalkActiveRef.current = action.allowAudio;
+						setPushToTalkActive(action.allowAudio);
+						if (action.sendRelease && ws.readyState === WebSocket.OPEN) {
+							sendPushToTalk(ws, false);
+							sendMute(reportedMute(true, isScreenAudioActive()));
+						}
 					}
-					pushToTalkActiveRef.current = uiActive;
-					setPushToTalkActive(uiActive);
 				}
 				if (message.type === 'role_changed' && message.role) {
 					void handleRoleChanged(message.role).catch((cause) => {
@@ -2496,6 +2516,7 @@ export function MezonSfuVoiceRoom({
 					const errorMsg = message.message || 'SFU signaling error';
 					if (screenKeyframeRecovery.isRecentRequestError(errorMsg)) return;
 					if (errorMsg === 'invalid_push_to_talk' || errorMsg === 'push_to_talk_rejected') {
+						if (!pttAckTrackerRef.current.observeError()) return;
 						clearPushToTalkReleaseTimer();
 						pushToTalkRequestedRef.current = false;
 						const audioTrack = localStreamRef.current?.getAudioTracks()[0];
@@ -2722,6 +2743,7 @@ export function MezonSfuVoiceRoom({
 			clearPushToTalkReleaseTimer();
 			clearHoldToTalkReleaseTimer();
 			audioSlotReleaseQueue.clear();
+			pttAckTracker.reset();
 			removeVisibilityListener();
 			removeNetworkListeners();
 			clearIceRecoveryTimer();
@@ -2775,6 +2797,7 @@ export function MezonSfuVoiceRoom({
 		routeOutgoingAudio,
 		setAudioTrackEnabled,
 		sendMute,
+		sendPushToTalk,
 		isExternalCalling,
 		joinRole,
 		roomId,
@@ -2925,8 +2948,6 @@ export function MezonSfuVoiceRoom({
 			if (!active) {
 				if (wasDraining || pushToTalkReleaseTimerRef.current !== undefined) return;
 				if (!pushToTalkActiveRef.current) return;
-				pushToTalkActiveRef.current = false;
-				setPushToTalkActive(false);
 				pushToTalkDrainingRef.current = true;
 				const releaseEpoch = connectionEpochRef.current;
 				pushToTalkReleaseTimerRef.current = window.setTimeout(() => {
@@ -3003,7 +3024,7 @@ export function MezonSfuVoiceRoom({
 			setPushToTalkActive(true);
 			if (wsRef.current?.readyState === WebSocket.OPEN) {
 				sendMute(reportedMute(false, isScreenAudioActive()));
-				wsRef.current.send(JSON.stringify({ type: 'push_to_talk', active: true }));
+				sendPushToTalk(wsRef.current, true);
 			}
 		},
 		[
@@ -3016,6 +3037,7 @@ export function MezonSfuVoiceRoom({
 			openPreferredMicrophone,
 			setAudioTrackEnabled,
 			sendMute,
+			sendPushToTalk,
 			syncSelectedMicrophone
 		]
 	);

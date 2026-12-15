@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { AUDIO_SLOT_RELEASE_DRAIN_MS, AudioSlotReleaseQueue } from './pttReleaseTail';
+import { AUDIO_SLOT_RELEASE_DRAIN_MS, AudioSlotReleaseQueue, PushToTalkAckTracker } from './pttReleaseTail';
 
 describe('AudioSlotReleaseQueue', () => {
 	afterEach(() => {
@@ -77,5 +77,80 @@ describe('AudioSlotReleaseQueue', () => {
 		jest.advanceTimersByTime(AUDIO_SLOT_RELEASE_DRAIN_MS);
 		expect(onDrainA).not.toHaveBeenCalled();
 		expect(onDrainB).not.toHaveBeenCalled();
+	});
+});
+
+describe('PushToTalkAckTracker', () => {
+	it('ignores stale active:false ack from an earlier release when a newer press is draining', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		// Previous release sent active:false, then user quickly pressed active:true and released (draining).
+		tracker.recordSent(false);
+		tracker.recordSent(true);
+
+		expect(tracker.observeChanged(false, { requested: false, draining: true })).toEqual({ kind: 'ignore' });
+		expect(tracker.observeChanged(true, { requested: false, draining: true })).toEqual({
+			kind: 'apply',
+			allowAudio: true,
+			cancelReleaseTimer: false,
+			sendRelease: false
+		});
+	});
+
+	it('ignores expected active:false ack if user already requested PTT again or is draining', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		tracker.recordSent(false);
+		expect(tracker.observeChanged(false, { requested: true, draining: false })).toEqual({ kind: 'ignore' });
+	});
+
+	it('applies unsolicited active:false from the server and cancels any release timer', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		expect(tracker.observeChanged(false, { requested: false, draining: true })).toEqual({
+			kind: 'apply',
+			allowAudio: false,
+			cancelReleaseTimer: true,
+			sendRelease: false
+		});
+	});
+
+	it('requests release when unexpected active:true arrives with nothing requested or draining', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		tracker.recordSent(true);
+		expect(tracker.observeChanged(true, { requested: false, draining: false })).toEqual({
+			kind: 'apply',
+			allowAudio: false,
+			cancelReleaseTimer: false,
+			sendRelease: true
+		});
+	});
+
+	it('does not request duplicate release when active:true arrives while active:false is already in flight', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		tracker.recordSent(true);
+		tracker.recordSent(false);
+		expect(tracker.observeChanged(true, { requested: false, draining: false })).toEqual({
+			kind: 'apply',
+			allowAudio: false,
+			cancelReleaseTimer: false,
+			sendRelease: false
+		});
+	});
+
+	it('tracks errors and resets pending operations cleanly', () => {
+		const tracker = new PushToTalkAckTracker();
+
+		tracker.recordSent(false);
+		tracker.recordSent(true);
+		expect(tracker.observeError()).toBe(false);
+		expect(tracker.observeError()).toBe(true);
+
+		tracker.recordSent(true);
+		tracker.reset();
+		expect(tracker.hasPendingRelease()).toBe(false);
+		expect(tracker.observeError()).toBe(true);
 	});
 });

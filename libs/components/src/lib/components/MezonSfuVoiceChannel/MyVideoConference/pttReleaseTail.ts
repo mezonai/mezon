@@ -91,3 +91,58 @@ export class AudioSlotReleaseQueue {
 		this.audioSlotPeers.clear();
 	}
 }
+
+export type PushToTalkChangedAction = { kind: 'ignore' } | { kind: 'apply'; allowAudio: boolean; cancelReleaseTimer: boolean; sendRelease: boolean };
+
+/**
+ * Matches server push_to_talk_changed acknowledgements against FIFO outbound push_to_talk toggles
+ * so stale active:false acks do not abort newer release tails and unexpected active:true turns release cleanly.
+ */
+export class PushToTalkAckTracker {
+	private pendingOps: boolean[] = [];
+
+	recordSent(active: boolean): void {
+		this.pendingOps.push(active);
+	}
+
+	reset(): void {
+		this.pendingOps = [];
+	}
+
+	hasPendingRelease(): boolean {
+		return this.pendingOps.includes(false);
+	}
+
+	observeError(): boolean {
+		if (this.pendingOps.length > 0) {
+			this.pendingOps.shift();
+		}
+		return this.pendingOps.length === 0;
+	}
+
+	observeChanged(serverActive: boolean, state: { requested: boolean; draining: boolean }): PushToTalkChangedAction {
+		const wasExpectedAck = this.pendingOps[0] === serverActive;
+		if (wasExpectedAck) {
+			this.pendingOps.shift();
+		}
+		const hasNewerPending = this.pendingOps.length > 0;
+
+		if (!serverActive) {
+			if (hasNewerPending || (wasExpectedAck && (state.requested || state.draining))) {
+				return { kind: 'ignore' };
+			}
+			return { kind: 'apply', allowAudio: false, cancelReleaseTimer: true, sendRelease: false };
+		}
+
+		if (state.requested || state.draining) {
+			return { kind: 'apply', allowAudio: true, cancelReleaseTimer: false, sendRelease: false };
+		}
+
+		return {
+			kind: 'apply',
+			allowAudio: false,
+			cancelReleaseTimer: false,
+			sendRelease: !this.hasPendingRelease()
+		};
+	}
+}
