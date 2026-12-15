@@ -136,7 +136,8 @@
 			"nextButton": "Next",
 			"failed": "Email update failed",
 			"invalidEmail": "Invalid email",
-			"emailAlreadyLinked": "This email you are using"
+			"emailAlreadyLinked": "This email you are using",
+			"alreadyLinkedToAnother": "This email is already linked to another account"
 		},
 		"verifyEmail": {
 			"description": "Enter the 6-digit code we sent to",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QR image copied",
 		"profileLinkCopied": "Profile link copied",
 		"qrDownloaded": "QR image downloaded"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Add your email",
+			"message": "Click to add an email to your account"
+		},
+		"phone": {
+			"title": "Add your phone number",
+			"message": "Click to add a phone number to your account"
+		}
+	},
+	"captcha": {
+		"rateLimited": "Too many verification attempts. Please try again later.",
+		"failed": "Verification failed. Please try again."
 	}
 }

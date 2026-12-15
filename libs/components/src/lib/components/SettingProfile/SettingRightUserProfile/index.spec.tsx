@@ -9,7 +9,7 @@ type ElementNode = {
 
 type RenderResult = {
 	root: {
-		findAllByType: (type: 'button' | 'h4' | 'img' | 'textarea') => ElementNode[];
+		findAllByType: (type: 'button' | 'h4' | 'img' | 'input' | 'textarea') => ElementNode[];
 	};
 	unmount: () => void;
 };
@@ -22,16 +22,20 @@ const { act, create } = jest.requireActual<{
 const mockDispatch = jest.fn(() => ({ unwrap: () => Promise.resolve() }));
 const mockUpdateUser = jest.fn(() => Promise.resolve(true));
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
-const mockUpdateUserDecoration = jest.fn((frame: number) => ({ type: 'decorations/updateUserDecoration', payload: frame }));
+const mockUpdateUserDecoration = jest.fn((arg: unknown) => ({ type: 'decorations/updateUserDecoration', payload: arg }));
+const mockAddToast = jest.fn((payload: unknown) => ({ type: 'toast/addToast', payload }));
+let lastPreviewProps: Record<string, unknown> | undefined;
 
 type MockState = {
 	proPlan: boolean;
 	frames: Record<string, number | undefined>;
+	showProBadge?: Record<string, boolean | undefined>;
 };
 
 let mockState: MockState = {
 	proPlan: true,
-	frames: {}
+	frames: {},
+	showProBadge: {}
 };
 
 jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual: true });
@@ -63,7 +67,7 @@ jest.mock(
 		classifyDecorationSaveError: () => 'saveFailed',
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
-			updateUserDecoration: (frame: number) => mockUpdateUserDecoration(frame)
+			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg)
 		},
 		directActions: { updateCurrentUserInDMs: jest.fn() },
 		selectAccountProPlan: () => mockState.proPlan,
@@ -71,7 +75,8 @@ jest.mock(
 		selectLogoCustom: () => '',
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (_state: unknown, userId?: string) => (userId ? mockState.frames[userId] : undefined),
-		toastActions: { addToast: jest.fn(), addToastError: jest.fn() },
+		selectUserDecorationShowProBadge: (_state: unknown, userId?: string) => (userId ? mockState.showProBadge?.[userId] : undefined),
+		toastActions: { addToast: (payload: unknown) => mockAddToast(payload), addToastError: jest.fn() },
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState),
 		userChannelsActions: { updateUserInfo: jest.fn() },
@@ -147,7 +152,10 @@ jest.mock('../../ModalValidateFile/ModalOverData', () => ({
 
 jest.mock('../../PanelClan', () => () => null);
 jest.mock('../ImageEditor/ImageEditor', () => () => null);
-jest.mock('../SettingUserClanProfileCard', () => () => null);
+jest.mock('../SettingUserClanProfileCard', () => (props: Record<string, unknown>) => {
+	lastPreviewProps = props;
+	return null;
+});
 jest.mock('../helper', () => ({ processImage: jest.fn() }));
 
 const USER_ID = '1775731111020111872';
@@ -188,11 +196,14 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 	beforeEach(() => {
 		mockState = {
 			proPlan: true,
-			frames: {}
+			frames: {},
+			showProBadge: {}
 		};
+		lastPreviewProps = undefined;
 		mockDispatch.mockClear();
 		mockFetchUserDecorations.mockClear();
 		mockUpdateUserDecoration.mockClear();
+		mockAddToast.mockClear();
 		mockUpdateUser.mockClear();
 	});
 
@@ -446,6 +457,69 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		});
 
 		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(-1);
+
+		r.unmount();
+	});
+
+	it('disables the Show Pro Badge toggle until own decoration finishes loading and for non-Pro users', () => {
+		mockState = {
+			proPlan: true,
+			frames: {},
+			showProBadge: {}
+		};
+		const loadingRender = renderPicker();
+		const loadingSwitch = loadingRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
+		expect(loadingSwitch?.props.disabled).toBe(true);
+		loadingRender.unmount();
+
+		mockState = {
+			proPlan: false,
+			frames: { [USER_ID]: 0 },
+			showProBadge: { [USER_ID]: true }
+		};
+		const freeRender = renderPicker();
+		const freeSwitch = freeRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
+		expect(freeSwitch?.props.disabled).toBe(true);
+		expect(freeSwitch?.props.checked).toBe(false);
+		freeRender.unmount();
+	});
+
+	it('previews, resets, and saves Show Pro Badge changes via the floating bar', async () => {
+		mockState = {
+			proPlan: true,
+			frames: { [USER_ID]: 47 },
+			showProBadge: { [USER_ID]: false }
+		};
+
+		const r = renderPicker();
+		const getBadgeSwitch = () => r.root.findAllByType('input').find((node) => node.props.role === 'switch')!;
+		expect(getBadgeSwitch().props.disabled).toBe(false);
+		expect(getBadgeSwitch().props.checked).toBe(false);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+
+		act(() => {
+			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
+		});
+		expect(getBadgeSwitch().props.checked).toBe(true);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(true);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+
+		act(() => {
+			getBarButtons(r, 'reset')[0].props.onClick?.();
+		});
+		expect(getBadgeSwitch().props.checked).toBe(false);
+		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(0);
+
+		act(() => {
+			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
+		});
+		await act(async () => {
+			getBarButtons(r, 'save_changes')[0].props.onClick?.();
+		});
+
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47, showProBadge: true });
+		expect(mockAddToast).toHaveBeenCalledWith({ message: 'proBadge.saved', type: 'success' });
 
 		r.unmount();
 	});

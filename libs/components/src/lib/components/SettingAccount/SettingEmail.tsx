@@ -1,5 +1,6 @@
 'use client';
-import { accountActions, authActions, useAppDispatch } from '@mezon/store';
+import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
+import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, isRateLimitedError, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail } from '@mezon/utils';
@@ -23,6 +24,7 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const submittingRef = useRef(false);
 	const formFieldsRef = useRef<HTMLFieldSetElement>(null);
+	const { acquireCaptchaToken, captchaOverlay } = useMezonCaptcha();
 
 	const translateEmailError = useCallback(
 		(errorCode: string) => {
@@ -83,10 +85,20 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 			submittingRef.current = true;
 			setIsSubmitting(true);
 			try {
+				let captchaToken: string | null = null;
+				try {
+					captchaToken = await acquireCaptchaToken('link_email');
+				} catch (error) {
+					if (error instanceof CaptchaFailedError) {
+						toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
+					}
+					return;
+				}
 				const response = await dispatch(
 					accountActions.linkEmail({
 						data: {
-							email
+							email,
+							...(captchaToken ? { vars: { captcha_token: captchaToken } } : {})
 						}
 					})
 				).unwrap();
@@ -97,14 +109,24 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 				} else {
 					toast.error(t('emailSetting.updateEmail.failed'));
 				}
-			} catch {
-				// Request errors are displayed by the store error listener.
+			} catch (error) {
+				if (isLinkConflictError(error)) {
+					toast.error(
+						t(
+							isLinkedToAnotherAccountError(error)
+								? 'emailSetting.updateEmail.alreadyLinkedToAnother'
+								: 'emailSetting.updateEmail.failed'
+						)
+					);
+				} else {
+					toast.error(t(isRateLimitedError(error) ? 'captcha.rateLimited' : 'emailSetting.updateEmail.failed'));
+				}
 			} finally {
 				submittingRef.current = false;
 				setIsSubmitting(false);
 			}
 		},
-		[count, dispatch, email, errors.email, isLoading, t]
+		[acquireCaptchaToken, count, dispatch, email, errors.email, isLoading, t]
 	);
 	const handleSetOTP = (e: string[]) => {
 		setOtp(e);
@@ -184,6 +206,7 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 					</div>
 				</form>
 			</div>
+			{captchaOverlay}
 		</div>
 	);
 }

@@ -167,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Ваше місцерозташування",
 		"sender": "Відправник",
-		"locationOf": "Місцерозташування {{name}}"
+		"locationOf": "Місцерозташування {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Поділено {{username}}",
 	"deleteMessageModal": {
@@ -271,6 +272,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Вимкніть анонімний режим, перш ніж створювати тему",
 	"failAttachment": "Не вдалося завантажити файл",
+	"retryUpload": "Повторити",
+	"retryingUpload": "Завантаження…",
+	"retryUploadFailed": "Не вдалося завантажити файл. Спробуйте ще раз.",
 	"translation": {
 		"translating": "Перекладається...",
 		"translatedTo": "Перекладено на",

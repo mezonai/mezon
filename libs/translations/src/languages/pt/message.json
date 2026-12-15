@@ -167,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Sua localização",
 		"sender": "Remetente",
-		"locationOf": "Localização de {{name}}"
+		"locationOf": "Localização de {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Compartilhado por {{username}}",
 	"deleteMessageModal": {
@@ -271,6 +272,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Desativa o modo anónimo antes de criares um tópico",
 	"failAttachment": "Falha ao carregar o ficheiro",
+	"retryUpload": "Tentar novamente",
+	"retryingUpload": "A carregar…",
+	"retryUploadFailed": "Não foi possível carregar o ficheiro. Tenta novamente.",
 	"translation": {
 		"translating": "Traduzindo...",
 		"translatedTo": "Traduzido para",

@@ -5,7 +5,7 @@ export interface ThemeConfig {
 	color: string;
 }
 
-export const AVAILABLE_THEMES: ThemeConfig[] = [
+export const AVAILABLE_THEMES = [
 	{
 		name: 'dark',
 		displayName: 'Dark Theme',
@@ -60,15 +60,18 @@ export const AVAILABLE_THEMES: ThemeConfig[] = [
 		color: 'linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), linear-gradient(141.68deg, rgb(72, 40, 140) 27.57%, rgb(219, 127, 75) 71.25%)',
 		cssFile: '/assets/themes/sunset.css'
 	}
-];
+] as const satisfies readonly ThemeConfig[];
 
-const LIGHT_THEMES = ['light', 'sunrise'];
+export type ThemeName = (typeof AVAILABLE_THEMES)[number]['name'];
+export const THEME_NAMES: ThemeName[] = AVAILABLE_THEMES.map((theme) => theme.name);
+export const DEFAULT_THEME: ThemeName = 'purple_haze';
+
+const LIGHT_THEMES: string[] = ['light', 'sunrise', 'cisher'];
 
 let loadingOverlay: HTMLDivElement | null = null;
 let latestThemeLoadId = 0;
 let loadingOverlayOwnerId: number | null = null;
 
-const DEFAULT_THEME = 'purple_haze';
 const THEME_STYLESHEET_TIMEOUT_MS = 15_000;
 const CHAT_APP_BASE_PATH = '/chat/';
 
@@ -222,7 +225,7 @@ export class ThemeManager {
 			if (requestId !== latestThemeLoadId) return this.getAppearanceType(this.getCurrentTheme());
 
 			if (themeName !== DEFAULT_THEME) {
-				console.log(`Falling back to default theme: ${DEFAULT_THEME}`);
+				console.warn(`Falling back to default theme: ${DEFAULT_THEME}`);
 				return await this.loadTheme(DEFAULT_THEME, false);
 			}
 
@@ -236,10 +239,10 @@ export class ThemeManager {
 		}
 	}
 
-	static getCurrentTheme(): 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark' {
-		const stored = localStorage.getItem('current-theme');
+	static getCurrentTheme(): ThemeName {
+		const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('current-theme') : null;
 		if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
-			return stored as 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+			return stored as ThemeName;
 		}
 		return DEFAULT_THEME;
 	}
@@ -254,7 +257,7 @@ export class ThemeManager {
 		}
 	}
 
-	static getAvailableThemes(): ThemeConfig[] {
+	static getAvailableThemes(): readonly ThemeConfig[] {
 		return AVAILABLE_THEMES;
 	}
 

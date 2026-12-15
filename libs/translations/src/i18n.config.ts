@@ -139,12 +139,18 @@ const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 			default:
 				return {} as LanguageBundle;
 		}
-	})().then((bundle) => registerLanguageBundle(language, bundle));
+	})()
+		.then((bundle) => registerLanguageBundle(language, bundle))
+		.catch((error) => {
+			bundleCache.delete(language);
+			throw error;
+		});
 	bundleCache.set(language, cached);
 	return cached;
 };
 
-i18n.use(languageDetector)
+export const i18nReady = i18n
+	.use(languageDetector)
 	.use(initReactI18next)
 	.use(
 		resourcesToBackend(async (language: string, namespace: string) => {

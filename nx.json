@@ -1,8 +1,6 @@
 {
 	"$schema": "./node_modules/nx/schemas/nx-schema.json",
-	"affected": {
-		"defaultBase": "master"
-	},
+	"defaultBase": "develop",
 	"targetDefaults": {
 		"build": {
 			"cache": true,
@@ -60,20 +58,6 @@
 		}
 	},
 	"plugins": [
-		{
-			"plugin": "@nx/react-native/plugin",
-			"options": {
-				"startTargetName": "start",
-				"podInstallTargetName": "pod-install",
-				"bundleTargetName": "bundle",
-				"runIosTargetName": "run-ios",
-				"runAndroidTargetName": "run-android",
-				"buildIosTargetName": "build-ios",
-				"buildAndroidTargetName": "build-android",
-				"syncDepsTargetName": "sync-deps",
-				"upgradeTargetname": "upgrade"
-			}
-		},
 		{
 			"plugin": "@nx/eslint/plugin",
 			"options": {

@@ -2,32 +2,34 @@ import { useEscapeKeyClose, useMemberStatus, useOnClickOutside, useSettingFooter
 import type { ChannelMembersEntity, RootState } from '@mezon/store';
 import {
 	decorationsActions,
+	selectAllAccount,
+	selectClanMemberInLoadedClans,
 	selectCurrentClanId,
 	selectCurrentUserId,
 	selectFriendById,
 	selectIsProUser,
 	selectModeResponsive,
+	selectUserDecorationFrame,
+	selectUserDecorationShowProBadge,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	usersClanActions
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
-import { EUserSettings, ModeResponsive } from '@mezon/utils';
+import { EUserSettings, EUserStatus, ModeResponsive, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
-import AvatarProfile from '../ModalUserProfile/AvatarProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
 import AboutMe from './AboutMe';
-import Activity from './Activity';
-import MutualFriends from './MutualFriends';
-import MutualServers from './MutualServers';
-import ProfileTabs, { typeTab } from './ProfileTabs';
 
 type UserProfileModalInnerProps = {
 	onClose?: () => void;
@@ -48,34 +50,26 @@ const initOpenModal = {
 	openOption: false
 };
 
-const UserProfileModalInner = ({
-	userId,
-	directId,
-	notify,
-	onClose,
-	isDM,
-	user,
-	avatar,
-	name,
-	usernameAva,
-	status,
-	customStatus
-}: UserProfileModalInnerProps) => {
+const VISIBLE_STATUSES: (EUserStatus | undefined)[] = [EUserStatus.ONLINE, EUserStatus.IDLE, EUserStatus.DO_NOT_DISTURB];
+
+const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, name, usernameAva, customStatus }: UserProfileModalInnerProps) => {
 	const { t } = useTranslation('common');
 	const userProfileRef = useRef<HTMLDivElement | null>(null);
 	const modeResponsive = useAppSelector(selectModeResponsive);
 	const userById = useUserById(userId);
+	const clanMember = useAppSelector((state) => selectClanMemberInLoadedClans(state as RootState, userId));
+	const account = useSelector(selectAllAccount);
 
 	const infoFriend = useAppSelector((state: RootState) => selectFriendById(state, userById?.user?.id || userId || ''));
-	const checkAddFriend = useMemo(() => {
-		return infoFriend?.state;
-	}, [infoFriend]);
+	const checkAddFriend = infoFriend?.state;
 	const [openGroupIconBanner, setGroupIconBanner] = useState<OpenModalProps>(initOpenModal);
-	const [activeTab, setActiveTab] = useState<string>(typeTab.ABOUT_ME);
 	const [color, setColor] = useState<string>('');
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
+	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, userId) === true : false));
+	const storedFrame = useAppSelector((state) => selectUserDecorationFrame(state, userId || ''));
+	const frameId = userFrameId(isPro, storedFrame, userId || '');
 	const shouldFetchDecoration = Boolean(userId && (isPro || !isSelf));
 	const dispatch = useAppDispatch();
 	useEffect(() => {
@@ -83,37 +77,80 @@ const UserProfileModalInner = ({
 			dispatch(decorationsActions.fetchUnknownUserDecorations([userId]));
 		}
 	}, [dispatch, userId, shouldFetchDecoration]);
+
+	const needsClanLookup = Boolean(userId && !isSelf && !clanMember);
+	useEffect(() => {
+		if (needsClanLookup && userId) {
+			dispatch(usersClanActions.fetchClanMemberAcrossClans({ userId }));
+		}
+	}, [dispatch, needsClanLookup, userId]);
+
 	const proPalette = useProPalette();
 	const cardStyle = useMemo(() => (isPro ? proCardStyle(proPalette) : undefined), [isPro, proPalette]);
 	const [isOPenEditOption, setIsOPenEditOption] = useState(false);
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile, setIsShowSettingProfileInitTab, setClanIdSettingProfile } =
 		useSettingFooter();
-	const displayAvatar = userById?.clan_avatar || userById?.user?.avatar_url;
-	const displayUsername = name || userById?.clan_nick || userById?.user?.display_name || userById?.user?.username;
 	const userStatus = useMemberStatus(userId || '');
 	const currentClanId = useSelector(selectCurrentClanId);
 
-	const handleActiveTabChange = (tabId: string) => {
-		setActiveTab(tabId);
-	};
+	const peerIndex = userId && Array.isArray(user?.user_ids) ? (user.user_ids as string[]).indexOf(userId) : -1;
+	const peerUsername: string | undefined = peerIndex >= 0 ? user?.usernames?.[peerIndex] : undefined;
+	const peerDisplayName: string | undefined = peerIndex >= 0 ? user?.display_names?.[peerIndex] : undefined;
+	const peerAvatar: string | undefined = peerIndex >= 0 ? user?.avatars?.[peerIndex] : undefined;
 
-	const checkUrl = (url: string | undefined) => {
-		if (url !== undefined && url !== '') return true;
-		return false;
-	};
+	const username = usernameAva || userById?.user?.username || peerUsername || clanMember?.user?.username || notify?.content?.username || '';
+	const resolvedUsername = isSelf ? account?.user?.username || username : username;
+	const displayName =
+		name ||
+		userById?.clan_nick ||
+		userById?.user?.display_name ||
+		peerDisplayName ||
+		clanMember?.user?.display_name ||
+		(isSelf ? account?.user?.display_name : undefined) ||
+		resolvedUsername;
+	const displayAvatar =
+		avatar ||
+		userById?.clan_avatar ||
+		userById?.user?.avatar_url ||
+		peerAvatar ||
+		clanMember?.user?.avatar_url ||
+		(isSelf ? account?.user?.avatar_url : undefined) ||
+		'';
+	const aboutMe = isSelf ? account?.user?.about_me : userById?.user?.about_me || clanMember?.user?.about_me;
+	const createTime =
+		(userById?.user as any)?.create_time ||
+		user?.create_time_seconds ||
+		(userById?.user as any)?.create_time_seconds ||
+		(user?.user as any)?.create_time_seconds;
+	const statusText = customStatus || (userStatus.user_status as string) || '';
+	const showStatusIcon = VISIBLE_STATUSES.includes(userStatus?.status as EUserStatus);
+
+	const bannerUser = useMemo<ChannelMembersEntity | null>(() => {
+		if (userById?.user?.id) return userById;
+		if (!userId) return null;
+		return {
+			id: userId,
+			user: {
+				id: userId,
+				username: resolvedUsername,
+				display_name: peerDisplayName || clanMember?.user?.display_name || resolvedUsername,
+				avatar_url: peerAvatar || clanMember?.user?.avatar_url || displayAvatar
+			}
+		} as ChannelMembersEntity;
+	}, [userById, userId, resolvedUsername, peerDisplayName, peerAvatar, clanMember, displayAvatar]);
 
 	useEffect(() => {
-		const getColor = async () => {
-			if (checkUrl(userById?.user?.avatar_url)) {
-				const url = userById?.user?.avatar_url;
-				const colorImg = await getColorAverageFromURL(url || '');
-				if (colorImg) setColor(colorImg);
-			}
+		let cancelled = false;
+		setColor('');
+		if (!displayAvatar) return;
+		getColorAverageFromURL(displayAvatar).then((colorImg) => {
+			if (!cancelled && colorImg) setColor(colorImg);
+		});
+		return () => {
+			cancelled = true;
 		};
-
-		getColor();
-	}, [userById?.user?.avatar_url]);
+	}, [displayAvatar]);
 
 	useOnClickOutside(userProfileRef, () => onClose?.());
 
@@ -163,98 +200,92 @@ const UserProfileModalInner = ({
 		>
 			<div
 				ref={userProfileRef}
-				className="w-[600px] h-[90vh] bg-theme-setting-primary rounded-lg flex-col justify-start items-start inline-flex"
+				className="relative w-[600px] h-[640px] max-h-full flex flex-col rounded-lg border-theme-primary bg-modal-theme shadow-lg"
 				style={cardStyle}
 			>
 				<div
-					className={`relative flex justify-end w-full h-[210px] rounded-t-md ${!color && 'dark:bg-bgAvatarDark bg-bgAvatarLight'}`}
-					style={{ backgroundColor: color }}
+					className={`relative w-full h-[180px] shrink-0 rounded-t-lg ${color ? '' : 'bg-theme-chat'}`}
+					style={color ? { backgroundColor: color } : undefined}
 					onClick={() => setGroupIconBanner(initOpenModal)}
 				>
-					<div className={`rounded-tl-lg rounded-tr-lg h-[60px]  flex justify-end gap-x-2 p-2 `}>
+					<div className="absolute top-[10px] right-[10px] flex items-center gap-2">
 						<GroupIconBanner
 							checkAddFriend={checkAddFriend}
 							openModal={openGroupIconBanner}
 							setOpenModal={setGroupIconBanner}
-							user={userById as ChannelMembersEntity}
+							user={bannerUser}
 						/>
 					</div>
-					<div className="flex absolute bottom-[-60px] w-full">
-						<AvatarProfile
-							avatar={avatar || displayAvatar}
-							username={displayUsername || notify?.content?.username}
-							userToDisplay={userById}
-							customStatus={customStatus || (userStatus.user_status as string)}
-							userID={userId}
-							statusOnline={userStatus?.status}
-							styleAvatar="w-[120px] h-[120px] rounded-full"
-							isPro={isPro}
+				</div>
+
+				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
+					<div className="w-full min-w-0">
+						<div className="flex items-center gap-1.5 min-w-0">
+							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
+							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
+						</div>
+						<p className="text-sm text-theme-primary truncate">{resolvedUsername}</p>
+					</div>
+					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
+				</div>
+
+				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-modal-theme">
+					<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId} animated>
+						<AvatarImage
+							alt={resolvedUsername}
+							username={resolvedUsername}
+							className="w-[96px] h-[96px] min-w-[96px] min-h-[96px] rounded-full object-cover my-0"
+							srcImgProxy={
+								displayAvatar ? createImgproxyUrl(displayAvatar, { width: 300, height: 300, resizeType: 'fill-down' }) : undefined
+							}
+							src={displayAvatar}
+							useUserPlaceholder
+							classNameText="!text-5xl"
 						/>
-						{isSelf ? (
-							<div className="flex items-end pr-4">
-								<button
-									onClick={handleOpenEditOption}
-									className="relative flex items-center h-8 px-4 rounded-[3px] text-theme-primary text-theme-primary-hover group/mzi"
-								>
-									<MezonIcon
-										icon={MzIcons20.mzEdit}
-										className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-									/>
-									<span className="text-sm font-semibold one-line text-theme-primary-active">{t('userProfile.editProfile')}</span>
-								</button>
-								{isOPenEditOption && (
-									<div
-										ref={panelRef}
-										className={`absolute left-[calc(100%_+_10px)] top-[38px] bg-theme-setting-primary rounded-sm p-2 z-[1] mr-2 w-fit shadow-lg outline-none`}
-									>
-										{modeResponsive === ModeResponsive.MODE_CLAN && (
-											<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />
-										)}
-										<ItemPanel children={t('userProfile.editMainProfile')} onClick={handleOpenUserProfileSetting} />
-									</div>
-								)}
-							</div>
-						) : null}
-					</div>
-				</div>
-				<div className="bg-theme-contexify pt-[60px] pb-4 px-4 rounded-b-md w-full flex-1">
-					<div className="flex flex-col gap-3 h-full">
-						<div className="mt-4">
-							<div className="flex items-center gap-1.5 min-w-0">
-								<h3 className="text-2xl font-semibold text-theme-primary truncate">
-									{name ||
-										userById?.clan_nick ||
-										userById?.user?.display_name ||
-										userById?.user?.username ||
-										notify?.content?.username}
-								</h3>
-								{isPro && <ProfileBadges isPro={isPro} palette={proPalette} />}
-							</div>
-							<p className="text-sm font-normal text-theme-primary">
-								{usernameAva || userById?.user?.username || notify?.content?.username}
-							</p>
+					</ProAvatarFrame>
+					{showStatusIcon && (
+						<div
+							className="absolute right-[5px] bottom-[5px] z-10 flex rounded-full p-[2px] bg-modal-theme"
+							data-e2e={generateE2eId('icon.profile_status')}
+						>
+							<UserStatusIcon status={userStatus?.status as EUserStatus} />
 						</div>
-						<div className="flex-1 bg-theme-setting-primary rounded-lg shadow-shadowInbox">
-							<ProfileTabs activeTab={activeTab} onActiveTabChange={handleActiveTabChange} />
-							<div className="p-4 text-theme-primary	">
-								{activeTab === typeTab.ABOUT_ME && (
-									<AboutMe
-										userId={userId}
-										createTime={
-											(userById?.user as any)?.create_time ||
-											user?.create_time_seconds ||
-											(userById?.user as any)?.create_time_seconds ||
-											(user?.user as any)?.create_time_seconds
-										}
-									/>
-								)}
-								{activeTab === typeTab.ACTIVITY && <Activity />}
-								{activeTab === typeTab.MUTUAL_FRIENDS && <MutualFriends />}
-								{activeTab === typeTab.MUTUAL_SERVERS && <MutualServers />}
-							</div>
+					)}
+					{statusText && (
+						<div className="absolute right-[-20px] top-[25px] w-[14px] h-[14px] rounded-full bg-theme-chat border border-[var(--bg-modal-theme)]" />
+					)}
+				</div>
+
+				{statusText && (
+					<div className="absolute left-[134px] top-[194px] max-w-[250px] w-fit">
+						<div className="px-4 py-3 rounded-xl bg-theme-chat border-theme-primary shadow-md text-sm text-theme-primary">
+							<p className="break-words whitespace-normal line-clamp-2 hover:line-clamp-none">{statusText}</p>
 						</div>
 					</div>
-				</div>
+				)}
+
+				{isSelf && (
+					<div className="absolute right-[18px] top-[200px]">
+						<button
+							onClick={handleOpenEditOption}
+							className="relative flex items-center gap-1 h-[34px] px-3 rounded text-theme-primary text-theme-primary-hover bg-item-hover group/mzi"
+						>
+							<MezonIcon icon={MzIcons20.mzEdit} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+							<span className="text-sm font-semibold one-line text-theme-primary-active">{t('userProfile.editProfile')}</span>
+						</button>
+						{isOPenEditOption && (
+							<div
+								ref={panelRef}
+								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+							>
+								{modeResponsive === ModeResponsive.MODE_CLAN && (
+									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />
+								)}
+								<ItemPanel children={t('userProfile.editMainProfile')} onClick={handleOpenUserProfileSetting} />
+							</div>
+						)}
+					</div>
+				)}
 			</div>
 		</div>
 	);

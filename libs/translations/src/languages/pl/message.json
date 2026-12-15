@@ -167,7 +167,8 @@
 	"mapView": {
 		"yourLocation": "Twoja lokalizacja",
 		"sender": "Nadawca",
-		"locationOf": "Lokalizacja {{name}}"
+		"locationOf": "Lokalizacja {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "Udostępnione przez {{username}}",
 	"deleteMessageModal": {
@@ -271,6 +272,9 @@
 	},
 	"turnOffAnonymousToCreateTopic": "Wyłącz tryb anonimowy przed utworzeniem tematu",
 	"failAttachment": "Nie udało się przesłać pliku",
+	"retryUpload": "Ponów",
+	"retryingUpload": "Przesyłanie…",
+	"retryUploadFailed": "Nie udało się przesłać pliku. Spróbuj ponownie.",
 	"translation": {
 		"translating": "Tłumaczenie...",
 		"translatedTo": "Przetłumaczono na",

@@ -565,28 +565,34 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (attachmentList?.length && message?.code === TypeMessage.Chat) {
 					dispatch(attachmentActions.addAttachments({ listAttachments: attachmentList, channelId: message.channel_id }));
 
-					const createTimeSeconds = message.create_time_seconds ?? Math.floor(Date.now() / 1000);
-					const galleryAttachments = attachmentList
-						.filter(
-							(attachment) =>
-								attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX) ||
-								attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX)
-						)
-						.map((attachment) => ({
-							...attachment,
-							channelId: message.channel_id,
-							clanId: message.clan_id,
-							isVideo: attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX),
-							create_time_seconds: createTimeSeconds,
-							create_time: new Date(createTimeSeconds * 1000).toISOString()
-						}));
+					if (store.getState().gallery?.galleryByChannel?.[message.channel_id]) {
+						const createTimeSeconds = message.create_time_seconds ?? Math.floor(Date.now() / 1000);
+						const galleryAttachments = attachmentList
+							.filter(
+								(attachment) =>
+									attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX) ||
+									attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX)
+							)
+							.map((attachment) => ({
+								...attachment,
+								channelId: message.channel_id,
+								clanId: message.clan_id,
+								isVideo: attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX),
+								create_time_seconds: createTimeSeconds,
+								create_time: new Date(createTimeSeconds * 1000).toISOString()
+							}));
 
-					if (galleryAttachments.length) {
-						dispatch(galleryActions.addGalleryAttachments({ channelId: message.channel_id, attachments: galleryAttachments }));
+						if (galleryAttachments.length) {
+							dispatch(galleryActions.addGalleryAttachments({ channelId: message.channel_id, attachments: galleryAttachments }));
+						}
 					}
 				} else if (message?.code === TypeMessage.ChatRemove && message?.attachments) {
 					dispatch(attachmentActions.removeAttachments({ messageId: message?.message_id as string, channelId: message.channel_id }));
-					dispatch(galleryActions.removeGalleryAttachments({ channelId: message.channel_id, messageId: message?.message_id as string }));
+					if (store.getState().gallery?.galleryByChannel?.[message.channel_id]) {
+						dispatch(
+							galleryActions.removeGalleryAttachments({ channelId: message.channel_id, messageId: message?.message_id as string })
+						);
+					}
 				}
 
 				if (
@@ -1281,6 +1287,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(listChannelsByUserActions.remove(id));
 					dispatch(topicsActions.removeClanTopics(user?.clan_id));
 					dispatch(channelsActions.removeByClanId(user.clan_id));
+					dispatch(messagesActions.clearChannelMessages({ clanId: user.clan_id, channelIds: channels.map((channel) => channel.id) }));
+					dispatch(galleryActions.clearGalleryChannel({ channelIds: channels.map((channel) => channel.id) }));
 					const isVoiceJoined = selectVoiceInfo(store.getState());
 					if (isVoiceJoined?.channelId === user.clan_id) {
 						//Leave Room If It's been deleted
@@ -1991,7 +1999,10 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(stickerSettingActions.removeStickersByClanId(clanDelete.clan_id));
 			dispatch(emojiSuggestionActions.invalidateCache());
 			dispatch(stickerSettingActions.invalidateCache());
+			const channelIds = selectChannelsByClanId(store.getState() as unknown as RootState, clanDelete.clan_id).map((channel) => channel.id);
 			dispatch(channelsActions.removeByClanId(clanDelete.clan_id));
+			dispatch(messagesActions.clearChannelMessages({ clanId: clanDelete.clan_id, channelIds }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds }));
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
@@ -2042,6 +2053,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (channelDeleted.channel_id !== '0') {
 				dispatch(channelSettingActions.removeChannelFromSocket(channelDeleted.channel_id));
 			}
+			dispatch(messagesActions.clearChannelMessages({ channelIds: [channelDeleted.channel_id] }));
+			dispatch(galleryActions.clearGalleryChannel({ channelIds: [channelDeleted.channel_id] }));
 
 			if (channelDeleted?.deletor === userId) {
 				dispatch(channelsActions.deleteChannelSocket(channelDeleted));
@@ -2134,7 +2147,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				decorationsActions.receiveDecorationUpdated({
 					userId: event.user_id,
 					frame: event.frame,
-					pro_plan: event.pro_plan
+					pro_plan: event.pro_plan,
+					show_pro_badge: event.show_pro_badge
 				})
 			);
 		},

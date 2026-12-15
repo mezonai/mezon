@@ -36,6 +36,8 @@ import {
 	holdPendingUploadLock,
 	isDMStreamMode,
 	isRealClanId,
+	isSocketNotOpenError,
+	isSocketTimeoutError,
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
@@ -49,7 +51,15 @@ import {
 	withImageQrFlag
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
-import { createAsyncThunk, createEntityAdapter, createSelector, createSelectorCreator, createSlice, weakMapMemoize } from '@reduxjs/toolkit';
+import {
+	createAsyncThunk,
+	createEntityAdapter,
+	createSelector,
+	createSelectorCreator,
+	createSlice,
+	original,
+	weakMapMemoize
+} from '@reduxjs/toolkit';
 import { Snowflake } from '@theinternetfolks/snowflake';
 import { t } from 'i18next';
 import type { ApiChannelMessageHeader, ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ChannelMessage, MessageButtonClicked } from 'mezon-js';
@@ -162,6 +172,7 @@ export const MESSAGES_FEATURE_KEY = 'messages';
 
 /** Retry schedule for the presign_finish patch; the last entry means "no more waiting". */
 const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
+const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
 export const mapMessageChannelToEntity = (channelMess: ChannelMessage, lastSeenId?: string): IMessageWithUser => {
@@ -242,6 +253,7 @@ export interface MessagesState {
 	presignRefreshAt: Record<string, number>;
 	/** presign key -> share of the file the file ingest holds, while this client uploads it. */
 	attachmentUploadProgress: Record<string, number>;
+	presignUploadStatus?: Record<string, PresignUploadState>;
 	isJumpingToPresent: Record<string, boolean>;
 	channelMessages: Record<
 		string,
@@ -1069,6 +1081,7 @@ function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string
 	void merged.finally(() => {
 		if (lastSeenSocketWriteChainByKey.get(key) === merged) {
 			lastSeenSocketWriteChainByKey.delete(key);
+			lastSeenSocketWriteGenByKey.delete(key);
 		}
 	});
 	return merged;
@@ -1096,6 +1109,9 @@ async function performDedupedSerializedLastSeenSocketRpc(params: {
 		const client = mezon.clientRef.current;
 		if (!client) return;
 		await client.writeLastSeenMessage(mezon.session, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount);
+		if (lastSeenSocketRpcFingerprintByPairKey.size >= 500) {
+			lastSeenSocketRpcFingerprintByPairKey.clear();
+		}
 		lastSeenSocketRpcFingerprintByPairKey.set(pairKey, fingerprint);
 	});
 }
@@ -1600,6 +1616,84 @@ const patchPendingUpload = createAsyncThunk(
 	}
 );
 
+export type PresignUploadStatus = 'failed' | 'retrying';
+
+export type PresignUploadState = { status: PresignUploadStatus; expiresAt?: number };
+
+type PresignUploadRetry = {
+	upload: PendingUpload;
+	attachments: (ApiMessageAttachment & { uploadPath?: string })[];
+	publicAttachments: ApiMessageAttachment[];
+	storeChannelId: string;
+	presignIngest: string[];
+	hasImageQr: () => boolean;
+	presignFinish?: string[];
+};
+
+const presignUploadRetries = new Map<string, PresignUploadRetry>();
+
+const getPresignUploadRetryKey = (channelId: string, messageId: string) => `${channelId}:${messageId}`;
+
+const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, retry: PresignUploadRetry) => {
+	const channelId = retry.storeChannelId;
+	const { messageId } = retry.upload;
+	const expiresAt = retry.presignFinish ? undefined : retry.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
+	if (expiresAt !== undefined && Date.now() >= expiresAt) {
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
+		return;
+	}
+	presignUploadRetries.set(getPresignUploadRetryKey(channelId, messageId), retry);
+	thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'failed', expiresAt }));
+};
+
+export const retryPresignUpload = createAsyncThunk(
+	'messages/retryPresignUpload',
+	async ({ channelId, messageId }: { channelId: string; messageId: string }, thunkAPI): Promise<IMessageSendPayload> => {
+		const retryKey = getPresignUploadRetryKey(channelId, messageId);
+		const retry = presignUploadRetries.get(retryKey);
+		if (!retry) {
+			throw new Error('Upload retry is not available for this message');
+		}
+		presignUploadRetries.delete(retryKey);
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'retrying' }));
+		const release = await holdPendingUploadLock(messageId);
+		let presignFinish = retry.presignFinish;
+		try {
+			if (!presignFinish) {
+				try {
+					presignFinish = await thunkAPI.dispatch(uploadPendingAttachments({ messageId, attachments: retry.attachments })).unwrap();
+				} catch (error) {
+					await thunkAPI.dispatch(patchPendingUpload({ upload: retry.upload }));
+					throw error;
+				}
+				retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
+				thunkAPI.dispatch(
+					messagesActions.updateSendingMessageAttachments({
+						channelId: retry.storeChannelId,
+						messageId,
+						attachments: retry.publicAttachments
+					})
+				);
+				await new Promise((resolve) => setTimeout(resolve, 1000));
+			}
+			const patched = await thunkAPI
+				.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish, imageQr: retry.hasImageQr() }))
+				.unwrap();
+			if (!patched) {
+				throw new Error('Presign patch failed');
+			}
+			thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
+			return patched;
+		} catch (error) {
+			markPresignUploadFailed(thunkAPI, { ...retry, presignFinish });
+			throw error;
+		} finally {
+			retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+			release?.();
+		}
+	}
+);
+
 const resumedUploads = new Set<string>();
 
 export const resumePendingUploads = createAsyncThunk('messages/resumePendingUploads', async (_: void, thunkAPI) => {
@@ -1658,12 +1752,18 @@ export const addRealMessage = createAsyncThunk('chat/addRealMessage', async (pay
 	return true;
 });
 
-const isMessagePermissionDenied = (error: unknown): boolean => {
+const getSendErrorMessages = (error: unknown): string[] => {
 	const outer = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
 	const inner = typeof outer.error === 'object' && outer.error !== null ? (outer.error as Record<string, unknown>) : {};
-	const messages = [error, outer.message, outer.error, inner.message].filter((value): value is string => typeof value === 'string');
-	if (messages.some((message) => /must join channel before sending/i.test(message))) return false;
-	return messages.some((message) =>
+	return [error, outer.message, outer.error, inner.message].filter((value): value is string => typeof value === 'string');
+};
+
+const isChannelNotJoinedError = (error: unknown): boolean =>
+	getSendErrorMessages(error).some((message) => /must join channel before sending/i.test(message));
+
+const isMessagePermissionDenied = (error: unknown): boolean => {
+	if (isChannelNotJoinedError(error)) return false;
+	return getSendErrorMessages(error).some((message) =>
 		/permission denied|no permission|permission.*(?:send|message)|(?:not allowed|not permitted|cannot).*send|no[-_ ]send/i.test(message)
 	);
 };
@@ -1793,11 +1893,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 		const frameBytes = Buffer.byteLength(JSON.stringify({ ...payload, content, attachments: attachmentsMessage }), 'utf8');
 
-		let res;
-
-		if (frameBytes > SOCKET_MESSAGE_MAX_BYTES) {
+		const sendOverHttp = () => {
 			sentOverHttp = true;
-			res = await client.sendChannelMessageApi(
+			return client.sendChannelMessageApi(
 				session,
 				clanId,
 				channelId,
@@ -1813,46 +1911,33 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				code,
 				topicId
 			);
+		};
+
+		let res;
+
+		if (frameBytes > SOCKET_MESSAGE_MAX_BYTES) {
+			res = await sendOverHttp();
 		} else {
 			try {
-				if (client) {
-					res = await client.writeChatMessage(
-						mezon.session,
-						clanId,
-						channelId,
-						mode,
-						isPublic,
-						content,
-						anonymous && !topicId ? undefined : mentions,
-						attachmentsMessage,
-						references,
-						anonymous,
-						mentionEveryone,
-						'',
-						code,
-						topicId
-					);
-				} else {
-					throw new Error('Socket not connected');
-				}
-			} catch (err) {
-				if (isMessagePermissionDenied(err)) throw err;
-				res = await client.sendChannelMessage(
-					session,
+				res = await client.writeChatMessage(
+					mezon.session,
 					clanId,
 					channelId,
 					mode,
 					isPublic,
-					typeof content === 'object' ? JSON.stringify(content) : content,
+					content,
 					anonymous && !topicId ? undefined : mentions,
 					attachmentsMessage,
 					references,
 					anonymous,
 					mentionEveryone,
-					avatar,
+					'',
 					code,
 					topicId
 				);
+			} catch (err) {
+				if (!isSocketNotOpenError(err) && !isChannelNotJoinedError(err)) throw err;
+				res = await sendOverHttp();
 			}
 		}
 		thunkAPI.dispatch(referencesActions.clearOgpData());
@@ -1867,7 +1952,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		} catch (error) {
 			if (isMessagePermissionDenied(error)) throw error;
 			if (sentOverHttp) throw error;
-			if (error === 'The socket timed out while waiting for a response.') {
+			if (isSocketTimeoutError(error)) {
 				const timeoutError = new Error('SOCKET_TIMEOUT');
 				timeoutError.name = 'SocketTimeoutError';
 				throw timeoutError;
@@ -2219,6 +2304,14 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					attachments.map((attachment) => getPreSendSourceFile(attachment))
 				).catch(() => undefined);
 				const releaseUpload = await holdPendingUploadLock(pendingUpload.messageId);
+				const uploadRetry: PresignUploadRetry = {
+					upload: pendingUpload,
+					attachments,
+					publicAttachments: attachmentsMessage,
+					storeChannelId,
+					presignIngest,
+					hasImageQr: () => imageQrScan.hasFound()
+				};
 				try {
 					const presign_finish = await thunkAPI
 						.dispatch(uploadPendingAttachments({ messageId: pendingUpload.messageId, attachments }))
@@ -2240,17 +2333,12 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					void thunkAPI
 						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
 						.unwrap()
-						.then(async (patched) => {
-							if (!patched) return;
-							const contentAfterImageQr = imageQrInPatch
-								? patched
-								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
-							if (lateOgpPreviewPromise) {
-								// Both edits replace the full content, so start the OGP edit only after this patch.
-								void lateOgpPreviewPromise
-									.then((preview) => attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr))
-									.catch((error) => console.error('Late OGP message update failed:', error));
+						.then((patched) => {
+							if (!patched) {
+								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
+								return;
 							}
+							if (!imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
 						})
 						.catch(() => undefined)
 						.finally(() => {
@@ -2259,7 +2347,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						});
 				} catch (error) {
 					console.error('error: ', error);
-					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => releaseUpload?.());
+					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => {
+						releaseUpload?.();
+						markPresignUploadFailed(thunkAPI, uploadRetry);
+					});
 				}
 			}
 			return true;
@@ -2314,6 +2405,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			throw error;
 		} finally {
 			finishMessageAck?.();
+			if (isViewingOlderMessages) {
+				// No optimistic row owns these URLs, so its attachment reducer cannot release them.
+				sendingAttachmentsMessage.forEach((attachment) => revokePreSendAttachmentUrls(attachment));
+			}
 		}
 	}
 
@@ -2607,6 +2702,7 @@ export const initialMessagesState: MessagesState = {
 	channelDraftMessage: {},
 	presignRefreshAt: {},
 	attachmentUploadProgress: {},
+	presignUploadStatus: {},
 	isFocused: false,
 	isViewingOlderMessagesByChannelId: {},
 	isJumpingToPresent: {},
@@ -2783,25 +2879,27 @@ export const messagesSlice = createSlice({
 						id: action.payload.id,
 						changes
 					});
-					const replyList = handleUpdateReplyMessage(targetEntity, action.payload.id);
-					if (replyList.length > 0) {
-						const updates: { id: string; changes: MessagesEntity }[] = replyList.map((message) => {
-							return {
-								id: message.id,
-								changes: {
-									...message,
-									references: message.references?.length
-										? [
-												{
-													...message.references[0],
-													content: JSON.stringify(action.payload.content)
-												}
-											]
-										: []
-								}
-							};
+					const originalTarget = original(targetEntity) ?? targetEntity;
+					const replyUpdates: Update<MessagesEntity, string>[] = [];
+					let serializedContent: string | undefined;
+					for (const id of originalTarget.ids) {
+						const message = originalTarget.entities[id];
+						if (message?.references?.[0]?.message_ref_id !== action.payload.id) continue;
+						serializedContent ??= JSON.stringify(action.payload.content);
+						replyUpdates.push({
+							id: id as string,
+							changes: {
+								references: [
+									{
+										...message.references[0],
+										content: serializedContent
+									}
+								]
+							}
 						});
-						channelMessagesAdapter.updateMany(targetEntity, updates);
+					}
+					if (replyUpdates.length > 0) {
+						channelMessagesAdapter.updateMany(targetEntity, replyUpdates);
 					}
 					break;
 				}
@@ -2953,6 +3051,21 @@ export const messagesSlice = createSlice({
 				state.attachmentUploadProgress[key] = progress;
 			}
 		},
+		setPresignUploadStatus: (
+			state,
+			action: PayloadAction<{ channelId: string; messageId: string; status?: PresignUploadStatus; expiresAt?: number }>
+		) => {
+			const { channelId, messageId, status, expiresAt } = action.payload;
+			const key = getPresignUploadRetryKey(channelId, messageId);
+			if (!state.presignUploadStatus) {
+				state.presignUploadStatus = {};
+			}
+			if (status) {
+				state.presignUploadStatus[key] = { status, expiresAt };
+			} else {
+				delete state.presignUploadStatus[key];
+			}
+		},
 		markAsError: (
 			state,
 			action: PayloadAction<{
@@ -2976,8 +3089,22 @@ export const messagesSlice = createSlice({
 				}
 			});
 		},
-		clearChannelMessages: (state, action: PayloadAction<string>) => {
-			handleRemoveManyMessages(state, action.payload);
+		clearChannelMessages: (state, action: PayloadAction<{ channelIds?: string[]; clanId?: string }>) => {
+			const { channelIds = [], clanId } = action.payload;
+			const targets = new Set(channelIds);
+			if (clanId) {
+				const channelMessages = original(state.channelMessages) ?? state.channelMessages;
+				for (const channelId in channelMessages) {
+					const channel = channelMessages[channelId];
+					if (channel?.entities[channel.ids[0]]?.clan_id === clanId) targets.add(channelId);
+				}
+			}
+			for (const channelId of targets) {
+				delete state.channelMessages[channelId];
+				delete state.channelViewPortMessageIds[channelId];
+				delete state.firstMessageId[channelId];
+				delete state.isViewingOlderMessagesByChannelId[channelId];
+			}
 		},
 		remove: (
 			state,
@@ -3086,24 +3213,16 @@ export const messagesSlice = createSlice({
 			}>
 		) => {
 			const { userId, clanId, clanNick, clanAvt } = action.payload;
-			for (const channelId in state.channelMessages) {
-				const channel = state.channelMessages[channelId];
-				if (channel) {
-					const updatedEntities = { ...channel.entities };
-					for (const messageId in updatedEntities) {
-						const message = updatedEntities[messageId];
-						if (message && message.sender_id === userId && message.clan_id === clanId) {
-							updatedEntities[messageId] = {
-								...message,
-								clan_avatar: clanAvt,
-								clan_nick: clanNick
-							};
-						}
-					}
-					state.channelMessages[channelId] = {
-						...channel,
-						entities: updatedEntities
-					};
+			const channelMessages = original(state.channelMessages) ?? state.channelMessages;
+			for (const channelId in channelMessages) {
+				const entities = channelMessages[channelId]?.entities;
+				if (!entities) continue;
+				for (const messageId in entities) {
+					const message = entities[messageId];
+					if (message?.sender_id !== userId || message.clan_id !== clanId) continue;
+					const draft = state.channelMessages[channelId].entities[messageId];
+					draft.clan_avatar = clanAvt;
+					draft.clan_nick = clanNick;
 				}
 			}
 		},
@@ -3364,6 +3483,9 @@ export const refreshPresignMessage = createAsyncThunk(
 		if (last && now - last < PRESIGN_REFRESH_MIN_GAP_MS) {
 			return;
 		}
+		if (presignRefreshLocal.size >= 500) {
+			presignRefreshLocal.clear();
+		}
 		presignRefreshLocal.set(messageId, now);
 		thunkAPI.dispatch(messagesActions.markPresignRefresh({ messageId, at: now }));
 
@@ -3401,6 +3523,7 @@ export const messagesActions = {
 	sendMessageViaApi,
 	editMessageViaApi,
 	resumePendingUploads,
+	retryPresignUpload,
 	resendMessage,
 	sendEphemeralMessage,
 	fetchMessages,
@@ -3458,6 +3581,11 @@ export const selectOpenOptionMessageState = createSelector(getMessagesState, (st
 
 export const selectAttachmentUploadProgress = (state: RootState, key?: string): number | undefined =>
 	key === undefined ? undefined : getMessagesState(state).attachmentUploadProgress?.[key];
+
+export const selectPresignUploadStatus = (state: RootState, channelId?: string, messageId?: string): PresignUploadState | undefined =>
+	channelId === undefined || messageId === undefined
+		? undefined
+		: getMessagesState(state).presignUploadStatus?.[getPresignUploadRetryKey(channelId, messageId)];
 
 export const selectUnreadMessageEntries = createSelector(getMessagesState, (state) => state.unreadMessagesEntries);
 
@@ -3517,7 +3645,7 @@ export const selectHasMoreBottomByChannelId = createSelector([getMessagesState, 
 const emptyObject = {};
 const emptyArray: string[] = [];
 
-export const createCachedSelector = createSelectorCreator({
+export const createCachedSelector: ReturnType<typeof createSelectorCreator<typeof weakMapMemoize, typeof weakMapMemoize>> = createSelectorCreator({
 	memoize: weakMapMemoize,
 	argsMemoize: weakMapMemoize
 });
@@ -3539,23 +3667,65 @@ export const selectViewportIdsByChannelId = createCachedSelector([getMessagesSta
 	return messagesState?.channelViewPortMessageIds[channelId] || emptyArray;
 });
 
+export const selectMessagesByChannel = createSelector([getMessagesState, getChannelIdAsSecondParam], (messagesState, channelId) => {
+	return messagesState?.channelMessages?.[channelId];
+});
+
+const areStringArraysEqual = (a: string[], b: string[]) => a === b || (a.length === b.length && a.every((item, index) => item === b[index]));
+
 export const selectMessageViewportIdsByChannelId = createSelector(
-	[selectMessageIdsByChannelId, selectViewportIdsByChannelId],
-	(messageIds, viewportIds) => {
+	[selectMessagesByChannel, selectViewportIdsByChannelId],
+	(channelMessages, viewportIds) => {
 		if (!viewportIds?.length) {
+			const messageIds = (channelMessages?.ids as string[] | undefined) || emptyArray;
 			if (messageIds.length <= MESSAGE_LIST_SLICE) {
 				return messageIds;
 			}
 			return messageIds.slice(-MESSAGE_LIST_SLICE);
 		}
-		const viewportSet = new Set(viewportIds);
-		return messageIds.filter((id) => viewportSet.has(id));
+		const entities = channelMessages?.entities;
+		if (!entities) return emptyArray;
+
+		let isCleanOrdered = true;
+		let prevEntity: MessagesEntity | undefined;
+		for (let i = 0; i < viewportIds.length; i++) {
+			const entity = entities[viewportIds[i]];
+			if (!entity || (prevEntity && orderMessageByIDAscending(prevEntity, entity) >= 0)) {
+				isCleanOrdered = false;
+				break;
+			}
+			prevEntity = entity;
+		}
+		if (isCleanOrdered) {
+			return viewportIds;
+		}
+
+		const seen = new Set<string>();
+		const present: string[] = [];
+		let needsSort = false;
+		let lastEntity: MessagesEntity | undefined;
+		for (let i = 0; i < viewportIds.length; i++) {
+			const id = viewportIds[i];
+			const entity = entities[id];
+			if (!entity || seen.has(id)) continue;
+			seen.add(id);
+			if (lastEntity && orderMessageByIDAscending(lastEntity, entity) > 0) {
+				needsSort = true;
+			}
+			lastEntity = entity;
+			present.push(id);
+		}
+		if (needsSort) {
+			present.sort((a, b) => orderMessageByIDAscending(entities[a], entities[b]));
+		}
+		return present;
+	},
+	{
+		memoizeOptions: {
+			resultEqualityCheck: areStringArraysEqual
+		}
 	}
 );
-
-export const selectMessagesByChannel = createSelector([getMessagesState, getChannelIdAsSecondParam], (messagesState, channelId) => {
-	return messagesState?.channelMessages?.[channelId];
-});
 
 export const selectChannelMessageCache = createSelector([selectMessagesByChannel], (channelMessages) => {
 	return channelMessages?.cache;
@@ -3785,11 +3955,4 @@ const resolveMessageStoreChannelId = (
 	}
 
 	return preferredChannelId;
-};
-
-const handleUpdateReplyMessage = (channelEntity: EntityState<MessagesEntity, string> & { id: string }, message_ref_id: string) => {
-	return channelMessagesAdapter
-		.getSelectors()
-		.selectAll(channelEntity)
-		.filter((message) => message.references?.[0]?.message_ref_id === message_ref_id);
 };

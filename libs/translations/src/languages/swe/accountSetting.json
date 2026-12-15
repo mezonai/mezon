@@ -136,7 +136,8 @@
 			"nextButton": "Nästa",
 			"failed": "Misslyckades uppdatera e-post",
 			"invalidEmail": "Ogiltig e-post",
-			"emailAlreadyLinked": "Du använder redan denna e-post"
+			"emailAlreadyLinked": "Du använder redan denna e-post",
+			"alreadyLinkedToAnother": "Denna e-post är redan länkad till ett annat konto"
 		},
 		"verifyEmail": {
 			"description": "Ange 6-siffriga koden som vi skickade till",
@@ -163,5 +164,19 @@
 		"qrCopiedSuccess": "QR-kodsbild kopierad",
 		"profileLinkCopied": "Profillänk kopierad",
 		"qrDownloaded": "QR-kodsbild nedladdad"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Lägg till din e-post",
+			"message": "Klicka för att lägga till en e-post till ditt konto"
+		},
+		"phone": {
+			"title": "Lägg till ditt telefonnummer",
+			"message": "Klicka för att lägga till ett telefonnummer till ditt konto"
+		}
+	},
+	"captcha": {
+		"rateLimited": "För många verifieringsförsök. Försök igen senare.",
+		"failed": "Verifieringen misslyckades. Försök igen."
 	}
 }
