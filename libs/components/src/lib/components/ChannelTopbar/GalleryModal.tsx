@@ -36,6 +36,7 @@ import {
 	LoadMoreDirection,
 	convertDateStringI18n,
 	createImgproxyUrl,
+	downloadBlob,
 	generateAttachmentId,
 	generateE2eId,
 	getAudioFileExtension,
@@ -854,36 +855,54 @@ const GalleryAudioPlayer = ({ src, filename, t }: GalleryAudioPlayerProps) => {
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [duration, setDuration] = useState(0);
+	const [isInView, setIsInView] = useState(false);
+	const containerRef = useRef<HTMLDivElement>(null);
 	const audioControlRef = useRef<{ togglePlay: () => void; seekStart: () => void; seek: (time: number) => void; seekEnd: () => void }>(null);
+	useEffect(() => {
+		const container = containerRef.current;
+		if (!container) return;
+		if (typeof IntersectionObserver === 'undefined') {
+			setIsInView(true);
+			return;
+		}
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) {
+					setIsInView(true);
+					observer.disconnect();
+				}
+			},
+			{ rootMargin: '100px', threshold: 0.01 }
+		);
+		observer.observe(container);
+
+		return () => observer.disconnect();
+	}, []);
 	const handleDownload = async () => {
 		try {
 			const response = await fetch(src);
 			if (!response.ok) return;
 
 			const blob = await response.blob();
-			const blobUrl = URL.createObjectURL(blob);
-			const link = document.createElement('a');
-			link.href = blobUrl;
-			link.download = filename || `audio-file.${getAudioFileExtension(blob.type, src)}`;
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-			URL.revokeObjectURL(blobUrl);
+			downloadBlob(blob, filename || `audio-file.${getAudioFileExtension(blob.type, src)}`);
 		} catch (error) {
 			console.error('Audio download failed:', error);
 		}
 	};
 
 	return (
-		<div className="flex w-full min-w-0 items-center gap-1.5">
-			<MessageAudioControl
-				ref={audioControlRef}
-				audioUrl={src}
-				setDuration={setDuration}
-				setCurrentTime={setCurrentTime}
-				setIsPlaying={setIsPlaying}
-				isPlaying={isPlaying}
-			/>
+		<div ref={containerRef} className="flex w-full min-w-0 items-center gap-1.5">
+			{isInView && (
+				<MessageAudioControl
+					ref={audioControlRef}
+					audioUrl={src}
+					setDuration={setDuration}
+					setCurrentTime={setCurrentTime}
+					setIsPlaying={setIsPlaying}
+					isPlaying={isPlaying}
+				/>
+			)}
 			<button
 				type="button"
 				aria-label={t(isPlaying ? 'gallery.audioControls.pause' : 'gallery.audioControls.play')}
