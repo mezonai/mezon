@@ -25,12 +25,14 @@ export interface ClanBadgeRef {
 export interface ClanBadgesState {
 	byClan: Record<string, ClanBadge[] | null>;
 	fetchedAt: Record<string, number>;
+	failed: Record<string, true>;
 	generation: number;
 }
 
 export const initialClanBadgesState: ClanBadgesState = {
 	byClan: {},
 	fetchedAt: {},
+	failed: {},
 	generation: 0
 };
 
@@ -168,6 +170,7 @@ const normalizeApiBadges = (
 };
 
 const applyClanBadgeSet = (state: ClanBadgesState, clanId: string, nextBadges: ClanBadge[] | null, fetchedAt: number) => {
+	delete state.failed[clanId];
 	if (nextBadges === null || nextBadges.length === 0) {
 		if (state.byClan[clanId] !== null) {
 			state.byClan[clanId] = null;
@@ -207,6 +210,7 @@ const resetState = (state: ClanBadgesState) => {
 	resetTracking();
 	state.byClan = {};
 	state.fetchedAt = {};
+	state.failed = {};
 	state.generation += 1;
 };
 
@@ -226,6 +230,7 @@ const applyProPlanChange = (state: ClanBadgesState, clanId: string, proPlan: boo
 export const fetchClanBadges = createAsyncThunk<
 	{
 		badges: Record<string, ClanBadge[] | null>;
+		failedIds: string[];
 		fetchedAt: number;
 		generation: number;
 		startMutationSeq: number;
@@ -261,7 +266,7 @@ export const fetchClanBadges = createAsyncThunk<
 	}
 
 	if (idsToFetch.length === 0) {
-		return { badges: {}, fetchedAt: now, generation: startGeneration, startMutationSeq };
+		return { badges: {}, failedIds: [], fetchedAt: now, generation: startGeneration, startMutationSeq };
 	}
 
 	for (const id of idsToFetch) {
@@ -315,6 +320,7 @@ export const fetchClanBadges = createAsyncThunk<
 
 	return {
 		badges: fetchedBadges,
+		failedIds: idsToFetch.filter((id) => fetchedBadges[id] === undefined),
 		fetchedAt: Date.now(),
 		generation: startGeneration,
 		startMutationSeq
@@ -415,12 +421,15 @@ export const clanBadgesSlice = createSlice({
 				if (action.payload.generation !== state.generation) {
 					return;
 				}
-				const { badges, fetchedAt, startMutationSeq } = action.payload;
+				const { badges, failedIds, fetchedAt, startMutationSeq } = action.payload;
 				for (const [clanId, badgeSet] of Object.entries(badges)) {
 					if ((clanMutationSeq.get(clanId) ?? 0) > startMutationSeq) {
 						continue;
 					}
 					applyClanBadgeSet(state, clanId, badgeSet, fetchedAt);
+				}
+				for (const clanId of failedIds) {
+					state.failed[clanId] = true;
 				}
 			})
 			.addCase(updateClanBadges.fulfilled, (state, action) => {
@@ -487,6 +496,10 @@ export const selectUserMessageClanBadge = (rootState: ClanBadgesRootState, userI
 	if (!parsed) {
 		return null;
 	}
-	const set = rootState[CLAN_BADGES_FEATURE_KEY]?.byClan?.[parsed.clanId];
-	return set === undefined ? undefined : (set?.find((badge) => badge.id === parsed.badgeId) ?? null);
+	const clanBadges = rootState[CLAN_BADGES_FEATURE_KEY];
+	const set = clanBadges?.byClan?.[parsed.clanId];
+	if (set === undefined && !clanBadges?.failed?.[parsed.clanId]) {
+		return undefined;
+	}
+	return set?.find((badge) => badge.id === parsed.badgeId) ?? null;
 };

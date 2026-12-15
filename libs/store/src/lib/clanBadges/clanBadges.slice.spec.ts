@@ -147,7 +147,9 @@ describe('clanBadges.slice', () => {
 
 		await store.dispatch(fetchClanBadges(['c-err']));
 		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
+		const worn = () => selectUserMessageClanBadge({ ...store.getState(), decorations: { messageClanBadge: { u: 'c-err:b-9' } } }, 'u');
 		expect(selectClanBadges(store.getState(), 'c-err')).toBeUndefined();
+		expect(worn()).toBeNull();
 
 		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_RETRY_PAUSE_MS - 1);
 		await store.dispatch(fetchClanBadges(['c-err']));
@@ -158,6 +160,7 @@ describe('clanBadges.slice', () => {
 		await store.dispatch(fetchClanBadges(['c-err']));
 		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
 		expect(selectClanBadges(store.getState(), 'c-err')).toEqual([{ id: 'b-9', clanId: 'c-err', name: 'OK', icon: 2, color: 5 }]);
+		expect(worn()?.name).toBe('OK');
 	});
 
 	it('refetches known clan badges once 30 minutes have passed', async () => {

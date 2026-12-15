@@ -76,6 +76,7 @@ type MockState = {
 	showProBadge?: Record<string, boolean | undefined>;
 	messageClanBadge?: Record<string, string | undefined>;
 	profileClanBadges?: Record<string, string[] | undefined>;
+	ownClanBadgesLoading?: boolean;
 	clans?: MockClan[];
 	clanBadges?: Record<string, MockBadge[] | null | undefined>;
 };
@@ -159,6 +160,7 @@ jest.mock(
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (_state: unknown, userId?: string) => (userId ? mockState.frames[userId] : undefined),
 		selectUserDecorationMessageClanBadge: (_state: unknown, userId?: string) => (userId ? mockState.messageClanBadge?.[userId] : undefined),
+		selectUserDecorationClanBadgesLoaded: () => !mockState.ownClanBadgesLoading,
 		selectUserDecorationProfileClanBadges: (_state: unknown, userId?: string) => (userId && mockState.profileClanBadges?.[userId]) || [],
 		selectUserDecorationShowProBadge: (_state: unknown, userId?: string) => (userId ? mockState.showProBadge?.[userId] : undefined),
 		toastActions: { addToast: (payload: unknown) => mockAddToast(payload), addToastError: jest.fn() },
@@ -594,6 +596,24 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		expect(freeSwitch?.props.disabled).toBe(true);
 		expect(freeSwitch?.props.checked).toBe(false);
 		freeRender.unmount();
+	});
+
+	it('locks the clan badge choice until the saved one is known, so a save cannot wipe it', () => {
+		const badge = { id: 'b-1', clanId: 'c-1', name: 'KOMU', icon: 1, color: 1 };
+		for (const ownClanBadgesLoading of [true, false]) {
+			mockState = {
+				proPlan: false,
+				frames: { [USER_ID]: 0 },
+				showProBadge: { [USER_ID]: false },
+				clans: [{ id: 'c-1', clan_id: 'c-1', clan_name: 'One', pro_plan: true }],
+				clanBadges: { 'c-1': [badge] },
+				ownClanBadgesLoading
+			} as MockState;
+			const r = renderPicker();
+			const toggle = r.root.findAll((node) => node.type === 'button' && node.props['data-testid'] === 'profile-clan-badge-c-1:b-1')[0];
+			expect(Boolean(toggle.props.disabled)).toBe(ownClanBadgesLoading);
+			r.unmount();
+		}
 	});
 
 	it('previews, resets, and saves Show Pro Badge changes via the floating bar', async () => {

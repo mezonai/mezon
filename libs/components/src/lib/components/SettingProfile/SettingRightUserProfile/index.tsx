@@ -17,6 +17,7 @@ import {
 	selectCurrentClanId,
 	selectLogoCustom,
 	selectTheme,
+	selectUserDecorationClanBadgesLoaded,
 	selectUserDecorationFrame,
 	selectUserDecorationMessageClanBadge,
 	selectUserDecorationProfileClanBadges,
@@ -493,6 +494,7 @@ const SettingRightUser = ({
 	const savedShowProBadgeRaw = useAppSelector((state) => selectUserDecorationShowProBadge(state, currentUserId));
 	const savedMessageBadgeRefRaw = useAppSelector((state) => selectUserDecorationMessageClanBadge(state, currentUserId));
 	const savedProfileBadgeRefsRaw = useAppSelector((state) => selectUserDecorationProfileClanBadges(state, currentUserId));
+	const areOwnClanBadgesLoaded = useAppSelector((state) => selectUserDecorationClanBadgesLoaded(state, currentUserId));
 	const allClans = useSelector(selectAllClans);
 	const clanBadgesByClan = useAppSelector(selectClanBadgesByClan);
 	const savedFrame = savedFrameRaw ?? USER_FRAME_AUTO;
@@ -609,9 +611,10 @@ const SettingRightUser = ({
 	const hasProBadgeChanges = isPro && isOwnDecorationLoaded && draftShowProBadge !== savedShowProBadge;
 	const hasFrameOrProBadgeChanges = hasFrameChanges || hasProBadgeChanges;
 	const hasClanBadgeChanges =
-		effectiveDraftMessageBadgeRef !== savedMessageBadgeRef ||
-		effectiveDraftProfileBadgeRefs.length !== savedProfileBadgeRefs.length ||
-		effectiveDraftProfileBadgeRefs.some((ref, idx) => ref !== savedProfileBadgeRefs[idx]);
+		areOwnClanBadgesLoaded &&
+		(effectiveDraftMessageBadgeRef !== savedMessageBadgeRef ||
+			effectiveDraftProfileBadgeRefs.length !== savedProfileBadgeRefs.length ||
+			effectiveDraftProfileBadgeRefs.some((ref, idx) => ref !== savedProfileBadgeRefs[idx]));
 	const hasDecorationChanges = hasFrameOrProBadgeChanges || hasClanBadgeChanges;
 	const isProBadgeToggleDisabled = !isPro || !isOwnDecorationLoaded || isSavingFrame;
 	const isProBadgeChecked = isPro && draftShowProBadge;
@@ -1069,7 +1072,7 @@ const SettingRightUser = ({
 									aria-labelledby="clan-message-badge-label"
 									isSearchable={true}
 									isClearable={false}
-									isDisabled={isSavingFrame}
+									isDisabled={isSavingFrame || !areOwnClanBadgesLoaded}
 									options={messageBadgeOptions}
 									value={selectedMessageBadgeOption}
 									onChange={handleSelectMessageClanBadge}
@@ -1090,7 +1093,7 @@ const SettingRightUser = ({
 											key={group.clanId}
 											group={group}
 											selectedRefs={effectiveDraftProfileBadgeRefs}
-											isSaving={isSavingFrame}
+											isSaving={isSavingFrame || !areOwnClanBadgesLoaded}
 											isMaxed={isProfileBadgesMaxed}
 											onToggle={handleToggleProfileClanBadge}
 										/>

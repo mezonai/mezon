@@ -29,7 +29,7 @@ export const CLAN_BADGE_ICON_NONE = 0;
 
 export const CLAN_BADGE_COLORS = [
 	{ id: 1, key: 'blackRed', iconOnLight: '#FF5C6C', iconOnDark: '#FF5C6C', blackChip: true },
-	{ id: 2, key: 'red', iconOnLight: '#D92D43', iconOnDark: '#FF6B7A', blackChip: false },
+	{ id: 2, key: 'red', iconOnLight: '#D92D43', iconOnDark: '#FF808D', blackChip: false },
 	{ id: 3, key: 'black', iconOnLight: '#FFFFFF', iconOnDark: '#FFFFFF', blackChip: true },
 	{ id: 5, key: 'blue', iconOnLight: '#3566E0', iconOnDark: '#7AA2FF', blackChip: false },
 	{ id: 6, key: 'green', iconOnLight: '#17824F', iconOnDark: '#4ADE94', blackChip: false },

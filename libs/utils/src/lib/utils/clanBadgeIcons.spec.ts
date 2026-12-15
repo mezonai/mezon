@@ -88,7 +88,7 @@ describe('clanBadgeIcons', () => {
 			[8, 'yellow']
 		]);
 		expect(clanBadgeColor(1)).toEqual({ id: 1, key: 'blackRed', iconOnLight: '#FF5C6C', iconOnDark: '#FF5C6C', blackChip: true });
-		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', iconOnLight: '#D92D43', iconOnDark: '#FF6B7A', blackChip: false });
+		expect(clanBadgeColor(2)).toEqual({ id: 2, key: 'red', iconOnLight: '#D92D43', iconOnDark: '#FF808D', blackChip: false });
 
 		for (const invalid of [undefined, 0, -1, 4, 9, 999, 1.5, Number.NaN]) {
 			expect(clanBadgeColor(invalid)).toBeUndefined();

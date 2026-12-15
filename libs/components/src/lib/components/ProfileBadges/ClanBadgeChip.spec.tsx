@@ -63,7 +63,7 @@ describe('ClanBadgeChip', () => {
 		expect(String(iconSpan.props.className)).toContain('dark:text-[color:var(--clan-badge-icon-dark)]');
 		expect(iconSpan.props.style).toMatchObject({
 			'--clan-badge-icon': '#D92D43',
-			'--clan-badge-icon-dark': '#FF6B7A',
+			'--clan-badge-icon-dark': '#FF808D',
 			backgroundColor: 'currentColor',
 			mask: 'url("/assets/images/clan-badges/lightning.svg") center / contain no-repeat',
 			WebkitMask: 'url("/assets/images/clan-badges/lightning.svg") center / contain no-repeat'
