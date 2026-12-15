@@ -19,8 +19,8 @@ jest.mock('react-i18next', () => {
 	const t = (key: string) => key;
 	return { useTranslation: () => ({ t }) };
 });
-jest.mock('@mezon/logger', () => ({}));
-jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }));
+jest.mock('@mezon/logger', () => ({}), { virtual: true });
+jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }), { virtual: true });
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	useLastCallback: jest.requireActual('../../../../../utils/src/lib/hooks/useLastCallback').default,
@@ -29,7 +29,9 @@ jest.mock('@mezon/utils', () => ({
 	EMuteState: { UN_MUTE: 0 },
 	ChannelStatusEnum: { isPrivate: 1 }
 }));
-jest.mock('@mezon/store', () => {
+jest.mock('@mezon/store', () => mockStoreModule(), { virtual: true });
+
+function mockStoreModule() {
 	const store = { getState: () => ({}) };
 	const actions = (group: string, ...names: string[]) =>
 		Object.fromEntries(names.map((name) => [name, (payload: unknown) => ({ type: `${group}/${name}`, payload })]));
@@ -64,6 +66,8 @@ jest.mock('@mezon/store', () => {
 		directSlice: { actions: actions('direct', 'removeByDirectID') },
 		channelMembers: { actions: actions('members', 'remove') },
 		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId'),
+		messagesActions: actions('messages', 'clearChannelMessages'),
+		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
 		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'markAccessChanged'),
@@ -78,7 +82,7 @@ jest.mock('@mezon/store', () => {
 		defaultNotificationCategoryActions: actions('category', 'unmuteCate'),
 		notificationSettingActions: actions('notifications', 'updateNotiState')
 	};
-});
+}
 
 const dispatched = (type: string) =>
 	mockDispatch.mock.calls
