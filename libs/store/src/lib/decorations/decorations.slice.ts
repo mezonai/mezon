@@ -203,6 +203,8 @@ const failedUntilById = new Map<string, number>();
 const inFlightClans = new Map<string, number>();
 const clanFetchedAt = new Map<string, number>();
 const clanAnswerUserIds = new Map<string, Set<string>>();
+const clanRequestUserIds = new Map<string, Set<string>>();
+const ownIdsReadThisSession = new Set<string>();
 const failedUntilByClan = new Map<string, number>();
 let mutationSeq = 0;
 const userMutationSeq = new Map<string, number>();
@@ -247,6 +249,8 @@ const resetTracking = () => {
 	inFlightClans.clear();
 	clanFetchedAt.clear();
 	clanAnswerUserIds.clear();
+	clanRequestUserIds.clear();
+	ownIdsReadThisSession.clear();
 	failedUntilByClan.clear();
 	userMutationSeq.clear();
 };
@@ -460,11 +464,21 @@ export const fetchUserDecorations = createAsyncThunk<
 });
 
 export const fetchUnknownUserDecorations = (rawIds: string[]) => (dispatch: (action: unknown) => unknown) => {
-	const freshSince = Date.now() - DECORATIONS_CLAN_FRESHNESS_MS;
-	const freshAnswers = Array.from(clanAnswerUserIds).filter(([clanId]) => (clanFetchedAt.get(clanId) ?? 0) > freshSince);
-	const ids = rawIds.filter((id) => !freshAnswers.some(([, userIds]) => userIds.has(id)));
+	const answers = Array.from(clanAnswerUserIds.values());
+	const ids = rawIds.filter((id) => !answers.some((userIds) => userIds.has(id)));
 	if (ids.length > 0) {
 		dispatch(fetchUserDecorations(ids));
+	}
+};
+
+export const fetchOwnDecoration = (ownUserId: string, isOwnPro: boolean) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
+	const isRestored = getDecorationsState(getState() as DecorationsRootState).frames[ownUserId] !== undefined;
+	if (isRestored && !ownIdsReadThisSession.has(ownUserId)) {
+		dispatch(decorationsSlice.actions.markUserStale(ownUserId));
+	}
+	if (isOwnPro || isRestored) {
+		ownIdsReadThisSession.add(ownUserId);
+		dispatch(fetchUserDecorations([ownUserId]));
 	}
 };
 
@@ -528,6 +542,7 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	inFlightClans.set(clanId, fetchToken);
 	const members = freshMembers ?? Object.values((thunkAPI.getState() as RootState).usersClan?.byClans?.[clanId]?.entities?.entities ?? {});
 	const askedUserIds = new Set(members.map((member) => member?.user?.id || member?.id || ''));
+	clanRequestUserIds.set(clanId, askedUserIds);
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -816,6 +831,7 @@ export const decorationsSlice = createSlice({
 					continue;
 				}
 				clanAnswerUserIds.get(clanId)?.delete(userId);
+				clanRequestUserIds.get(clanId)?.delete(userId);
 				let mutated = false;
 				if (parseClanBadgeRef(state.messageClanBadge?.[userId])?.clanId === clanId) {
 					state.messageClanBadge[userId] = '';

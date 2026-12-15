@@ -30,7 +30,7 @@ jest.mock('../app/setting.slice', () => ({
 	settingActions: { setSettingLocal: jest.fn((id: string) => ({ type: 'setting/setSettingLocal', payload: id })) }
 }));
 jest.mock('../decorations/decorations.slice', () => ({
-	fetchUserDecorations: jest.fn((ids: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: ids }))
+	fetchOwnDecoration: jest.fn((id: string, isPro: boolean) => ({ type: 'decorations/fetchOwnDecoration', payload: [id, isPro] }))
 }));
 jest.mock('../helpers', () => ({ ensureSession: jest.fn(), getMezonCtx: jest.fn(), withRetry: jest.fn() }));
 jest.mock('../wallet/wallet.slice', () => ({
@@ -188,7 +188,7 @@ describe('buildOwnProfileAccountPatch and getUserProfile decoration fetch', () =
 		expect(state.userProfile?.user?.display_name).toBe('New Name');
 	});
 
-	it('dispatches fetchUserDecorations for own Pro account after getUserProfile loads and skips non-Pro', async () => {
+	it('asks for the own decoration after getUserProfile loads and says whether the account is Pro', async () => {
 		const dispatched: unknown[] = [];
 		const dispatch = jest.fn((action: unknown) => {
 			dispatched.push(action);
@@ -198,12 +198,12 @@ describe('buildOwnProfileAccountPatch and getUserProfile decoration fetch', () =
 
 		jest.mocked(withRetry).mockResolvedValueOnce({ pro_plan: true, user: { id: 'u-pro', pro_plan: true } } as never);
 		await getUserProfile()(dispatch as never, getState, undefined);
-		expect(dispatched).toContainEqual({ type: 'decorations/fetchUserDecorations', payload: ['u-pro'] });
+		expect(dispatched).toContainEqual({ type: 'decorations/fetchOwnDecoration', payload: ['u-pro', true] });
 
 		dispatched.length = 0;
 		jest.mocked(withRetry).mockResolvedValueOnce({ pro_plan: false, user: { id: 'u-free', pro_plan: false } } as never);
 		await getUserProfile()(dispatch as never, getState, undefined);
-		expect(dispatched.some((a) => (a as { type?: string }).type === 'decorations/fetchUserDecorations')).toBe(false);
+		expect(dispatched).toContainEqual({ type: 'decorations/fetchOwnDecoration', payload: ['u-free', false] });
 	});
 });
 
