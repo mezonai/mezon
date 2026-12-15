@@ -276,7 +276,7 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 	};
 
 	return (
-		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group" onClick={handleClickItem}>
+		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group" data-search-item onClick={handleClickItem}>
 			<button
 				onClick={handleClickJump}
 				className="absolute py-1 px-2 text-textLightTheme dark:text-textDarkTheme dark:bg-bgSecondary bg-bgLightTertiary top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"

@@ -997,7 +997,7 @@ const MessageLineComponent = ({
 									<>
 										<div
 											ref={markClippedTable}
-											className="peer w-fit max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
+											className="peer w-fit [[data-search-item]_&]:max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
 										>
 											{table}
 										</div>

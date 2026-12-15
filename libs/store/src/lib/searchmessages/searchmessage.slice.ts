@@ -14,6 +14,7 @@ import type {
 	ApiSortParam
 } from 'mezon-js';
 import { decodeAttachments, decodeMentions, decodeReactions, decodeRefs, safeJSONParse } from 'mezon-js';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 export const SEARCH_MESSAGES_FEATURE_KEY = 'searchMessages';
 
@@ -128,53 +129,52 @@ export const fetchListSearchMessage = createAsyncThunk(
 
 const recoveredAttachments = new Map<string, Promise<ApiMessageAttachment[]>>();
 
-export const fetchMissingAttachments = createAsyncThunk(
-	'searchMessage/fetchMissingAttachments',
-	async (
-		{ clanId, channelId, messageId, createTimeSeconds }: { clanId: string; channelId: string; messageId: string; createTimeSeconds: number },
-		thunkAPI
-	) => {
-		let request = recoveredAttachments.get(messageId);
-		if (!request) {
-			if (recoveredAttachments.size >= 500) {
-				recoveredAttachments.clear();
-			}
-			request = ensureSession(getMezonCtx(thunkAPI))
-				.then((mezon) =>
-					mezon.client.listChannelAttachments(
-						mezon.session,
-						clanId,
-						channelId,
-						'',
-						undefined,
-						50,
-						createTimeSeconds + 2,
-						createTimeSeconds - 2
-					)
+export const fetchMissingAttachments = createAsyncThunk<
+	{ channelId: string; messageId: string; attachments: ApiMessageAttachment[] },
+	{ clanId: string; channelId: string; messageId: string; createTimeSeconds: number },
+	ThunkConfigWithError
+>('searchMessage/fetchMissingAttachments', async ({ clanId, channelId, messageId, createTimeSeconds }, thunkAPI) => {
+	const cacheKey = `${channelId}:${messageId}`;
+	let request = recoveredAttachments.get(cacheKey);
+	if (!request) {
+		if (recoveredAttachments.size >= 500) {
+			recoveredAttachments.clear();
+		}
+		request = ensureSession(getMezonCtx(thunkAPI))
+			.then((mezon) =>
+				mezon.client.listChannelAttachments(
+					mezon.session,
+					clanId,
+					channelId,
+					'',
+					undefined,
+					100,
+					createTimeSeconds + 60,
+					createTimeSeconds - 2
 				)
-				.then((response) =>
-					(response.attachments ?? [])
-						.filter((attachment) => attachment.message_id === messageId)
-						.map(({ filename, filetype, filesize, url, width, height }) => ({
-							filename,
-							filetype,
-							url,
-							width,
-							height,
-							size: Number(filesize) || undefined
-						}))
-				);
-			recoveredAttachments.set(messageId, request);
-			request.catch(() => recoveredAttachments.delete(messageId));
-		}
-		try {
-			return { messageId, attachments: await request };
-		} catch (error) {
-			captureSentryError(error, 'searchMessage/fetchMissingAttachments');
-			return thunkAPI.rejectWithValue(error);
-		}
+			)
+			.then((response) =>
+				(response.attachments ?? [])
+					.filter((attachment) => attachment.message_id === messageId)
+					.map(({ filename, filetype, filesize, url, width, height }) => ({
+						filename,
+						filetype,
+						url,
+						width,
+						height,
+						size: Number(filesize) || undefined
+					}))
+			);
+		recoveredAttachments.set(cacheKey, request);
+		request.catch(() => recoveredAttachments.delete(cacheKey));
 	}
-);
+	try {
+		return { channelId, messageId, attachments: await request };
+	} catch (error) {
+		captureSentryError(error, 'searchMessage/fetchMissingAttachments');
+		return thunkAPI.rejectWithValue(error, { error: { toast: false } });
+	}
+});
 
 const getInitialChannelState = () => {
 	return {
@@ -276,10 +276,10 @@ export const searchMessageSlice = createSlice({
 				state.error = action.error.message;
 			})
 			.addCase(fetchMissingAttachments.fulfilled, (state: SearchMessageState, action) => {
-				const { messageId, attachments } = action.payload;
+				const { channelId, messageId, attachments } = action.payload;
 				if (!attachments.length) return;
 				Object.values(state.byChannels).forEach((channelState) => {
-					if (channelState.entities.entities[messageId]) {
+					if (channelState.entities.entities[messageId]?.channel_id === channelId) {
 						SearchMessageAdapter.updateOne(channelState.entities, { id: messageId, changes: { attachments } });
 					}
 				});
