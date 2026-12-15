@@ -84,6 +84,24 @@ describe('profile banners on clan roster refresh', () => {
 	const bannerFor = (usersClan: ReturnType<typeof usersClanReducer>) =>
 		selectProfileBannerByUserId({ ...makeRootState({}), usersClan } as never, PEER_PRO, member('stale.png').user);
 
+	it('keeps the live banner in a cached clan after loading another clan with the same member', () => {
+		let state = usersClanReducer(undefined, initClanMembersAction({ clanId: CLAN_1, users: [member('old.png')] }));
+		state = usersClanReducer(state, socketUpdate);
+		state = usersClanReducer(state, initClanMembersAction({ clanId: CLAN_2, users: [member('socket.png')] }));
+
+		expect(bannerFor(state)).toBe('socket.png');
+	});
+
+	it('updates every loaded clan and ignores empty banners from unrelated profile events', () => {
+		const { usersClan } = makeRootState({ clan1Users: [member('old.png')], clan2Users: [member('old.png')] });
+		const updated = usersClanReducer(usersClan, socketUpdate);
+
+		for (const clanId of [CLAN_1, CLAN_2]) {
+			expect(updated.byClans[clanId].entities.entities[PEER_PRO].user?.banner).toBe('socket.png');
+		}
+		expect(usersClanReducer(updated, accountActions.profileBannerUpdated({ userId: PEER_PRO, banner: '' }))).toBe(updated);
+	});
+
 	it.each(['new.png', ''])('uses the refetched banner "%s" and keeps updates for members outside the response', (banner) => {
 		let state = usersClanReducer(undefined, socketUpdate);
 		state = usersClanReducer(state, accountActions.profileBannerUpdated({ userId: PEER_FREE, banner: 'other.png' }));

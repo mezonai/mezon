@@ -671,7 +671,13 @@ export const UsersClanSlice = createSlice({
 		builder
 			.addCase(profileBannerUpdated, (state, action) => {
 				const { userId, banner } = action.payload;
-				if (userId && banner) state.profileBanners[userId] = banner;
+				if (!userId || !banner) return;
+
+				state.profileBanners[userId] = banner;
+				for (const clan of Object.values(state.byClans)) {
+					const user = clan.entities.entities[userId]?.user;
+					if (user) user.banner = banner;
+				}
 			})
 			.addCase(initClanMembersAction, (state, action) => {
 				replaceClanRoster(state, action.payload);
