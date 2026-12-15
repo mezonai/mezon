@@ -138,6 +138,7 @@ jest.mock(
 		},
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
+			markUserStale: (userId: string) => ({ type: 'decorations/markUserStale', payload: userId }),
 			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg),
 			updateMyClanBadges: (arg: unknown) => mockUpdateMyClanBadges(arg)
 		},

@@ -681,27 +681,47 @@ describe('decorations.slice', () => {
 		mockListUserDecorations.mockResolvedValueOnce({ decorations: [{ user_id: 'me', frame: 5, clan_badge: { clan_id: '7', badge_id: '8' } }] });
 		await store.dispatch(fetchUserDecorations(['me']));
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
+
+		store.dispatch(decorationsActions.markUserStale('me'));
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'me', frame: 6, show_pro_badge: true });
+		await store.dispatch(updateUserDecoration(6));
+		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(false);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'me')).toBe('7:8');
 	});
 
-	it('asks by id for somebody who joined after the clan answer or left the clan since', async () => {
+	it('asks by id for somebody who joined during or after the clan request, left since, or when the answer is old', async () => {
 		const member = (id: string) => ({ id, user: { id } });
 		const usersClan = (state = { byClans: { c1: { entities: { entities: { a: member('a') } } } } }, action: { type: string }) =>
 			action.type === 'test/join' ? { byClans: { c1: { entities: { entities: { a: member('a'), joiner: member('joiner') } } } } } : state;
 		const store = configureStore({ reducer: { [DECORATIONS_FEATURE_KEY]: decorationsReducer, usersClan } });
-		mockListUserDecorations.mockResolvedValueOnce({ decorations: [] });
+		mockListUserDecorations.mockImplementationOnce(async () => {
+			store.dispatch({ type: 'test/join' });
+			return { decorations: [] };
+		});
 		await store.dispatch(fetchClanUserDecorations('c1') as never);
-		store.dispatch({ type: 'test/join' });
 		mockListUserDecorations.mockResolvedValueOnce({ decorations: [{ user_id: 'joiner', frame: 2, pro_plan: true }] });
 		store.dispatch(fetchUnknownUserDecorations(['a', 'joiner']) as never);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['joiner']);
 		expect(selectUserDecorationFrame(store.getState(), 'joiner')).toBe(2);
 
+		mockListUserDecorations.mockClear();
+		store.dispatch(fetchUnknownUserDecorations(['a']) as never);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListUserDecorations).not.toHaveBeenCalled();
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DECORATIONS_CLAN_FRESHNESS_MS + 1);
+		mockListUserDecorations.mockRejectedValueOnce(new Error('offline'));
+		store.dispatch(fetchUnknownUserDecorations(['a']) as never);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mockListUserDecorations).toHaveBeenCalledTimes(1);
+		nowSpy.mockReturnValue(Date.now() + 60_000);
+
 		store.dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: 'c1', userIds: ['a'] }));
 		mockListUserDecorations.mockResolvedValueOnce({ decorations: [] });
 		store.dispatch(fetchUnknownUserDecorations(['a']) as never);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['a']);
+		nowSpy.mockRestore();
 	});
 
 	it('asks by id for Pro members missing from a clan that was fetched recently', async () => {

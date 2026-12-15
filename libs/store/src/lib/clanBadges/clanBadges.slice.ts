@@ -221,8 +221,8 @@ const applyProPlanChange = (state: ClanBadgesState, clanId: string, proPlan: boo
 	delete state.fetchedAt[clanId];
 	failedUntilById.delete(clanId);
 	inFlightIds.delete(clanId);
+	recordClanMutation(clanId);
 	if (!proPlan) {
-		recordClanMutation(clanId);
 		state.byClan[clanId] = null;
 	}
 };
