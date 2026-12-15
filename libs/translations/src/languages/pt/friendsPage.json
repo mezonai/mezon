@@ -87,7 +87,6 @@
 	"sort": {
 		"label": "Ordenar",
 		"recent": "Amigos com interação recente",
-		"least": "Amigos com menos interação",
 		"name": "Nome (A–Z)",
 		"nameDescending": "Nome (Z–A)"
 	},
