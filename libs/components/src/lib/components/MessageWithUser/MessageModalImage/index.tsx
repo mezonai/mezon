@@ -24,6 +24,7 @@ import {
 	selectModeAttachment,
 	selectModeResponsive,
 	selectOpenModalAttachment,
+	selectPinMessageByChannelId,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -96,10 +97,22 @@ const MessageModalImage = () => {
 	const currentTopicId = useAppSelector(selectCurrentTopicId);
 	const attachmentChannelIdForJump = (currentAttachment as (AttachmentEntity & ApiMessageAttachment) | null)?.channel_id;
 	const topicContextId = currentTopicId && channelIdForAttachments === currentTopicId ? currentTopicId : undefined;
+	const sourceMessageId = useAppSelector((state) => {
+		const attachmentMessageId = currentAttachment?.message_id;
+		if (!attachmentMessageId) return undefined;
+		const pinnedMessage = selectPinMessageByChannelId(state, channelIdForAttachments).find(
+			(pinMessage) => String(pinMessage.id) === String(attachmentMessageId)
+		);
+		return pinnedMessage?.message_id ? String(pinnedMessage.message_id) : String(attachmentMessageId);
+	});
 	const sourceMessage = useAppSelector((state) => {
-		if (!currentAttachment?.message_id) return undefined;
+		if (!sourceMessageId) return undefined;
 		const messageStoreChannelId = topicContextId || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
-		return messageStoreChannelId ? selectMessageByMessageId(state, messageStoreChannelId, currentAttachment.message_id) : undefined;
+		const messageFromStore = messageStoreChannelId ? selectMessageByMessageId(state, messageStoreChannelId, sourceMessageId) : undefined;
+		if (messageFromStore) return messageFromStore;
+		return fallbackChannelId && fallbackChannelId !== messageStoreChannelId
+			? selectMessageByMessageId(state, fallbackChannelId, sourceMessageId)
+			: undefined;
 	});
 	const topicIdToJump = (sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : undefined) || topicContextId;
 	const topicParentChannelId = useAppSelector((state) => {
@@ -113,7 +126,7 @@ const MessageModalImage = () => {
 			currentChannelId ||
 			fallbackChannelId
 		: sourceMessage?.channel_id || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
-	const messageIdToJump = currentAttachment?.message_id;
+	const messageIdToJump = sourceMessageId;
 	const navigate = useNavigate();
 	const { t: tCommon } = useTranslation('common');
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);

@@ -44,11 +44,15 @@ jest.mock(
 		selectCurrentChannelId: () => 'c1',
 		selectCurrentChannelLabel: () => 'general',
 		selectCurrentClanId: () => 'clan',
+		selectCurrentTopicId: () => undefined,
+		selectIsShowCanvas: () => false,
 		selectDmChannelLabelById: () => '',
+		selectChannelById: () => undefined,
 		selectMemberClanByUserId: () => undefined,
 		selectMemberGroupByUserId: () => undefined,
 		selectMessageByMessageId: () => undefined,
 		selectMessageIdAttachment: () => 'm1',
+		selectPinMessageByChannelId: () => [],
 		selectModeAttachment: () => 2,
 		selectModeResponsive: () => 'CLAN',
 		selectOpenModalAttachment: () => true,
@@ -57,6 +61,7 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
 jest.mock(
 	'@mezon/ui',
 	() => ({
