@@ -428,12 +428,16 @@ export const buyClanProPlan = createAsyncThunk(
 		try {
 			const normalizedRecipientUserId = (proPlanRecipientUserId || '').trim();
 			if (!clanId || !normalizedRecipientUserId || !senderUserId) {
-				return thunkAPI.rejectWithValue('Clan Pro purchase details are incomplete');
+				const message = 'Clan Pro purchase details are incomplete';
+				toast.error(message);
+				return null;
 			}
 
 			const price = BigInt(clanPrice);
 			if (price <= 0n) {
-				return thunkAPI.rejectWithValue('Clan Pro price must be greater than zero');
+				const message = 'Clan Pro price must be greater than zero';
+				toast.error(message);
+				return null;
 			}
 
 			const response = await thunkAPI
@@ -457,14 +461,21 @@ export const buyClanProPlan = createAsyncThunk(
 				.unwrap();
 
 			if (!response?.ok) {
-				return thunkAPI.rejectWithValue(response?.error || 'Clan Pro purchase failed');
+				return null;
 			}
 
 			return response;
 		} catch (error) {
 			console.error('buyClanProPlan: ', error);
 			captureSentryError(error, 'clans/buyClanProPlan');
-			return thunkAPI.rejectWithValue(error);
+			const message =
+				error instanceof Error
+					? error.message
+					: typeof error === 'string'
+						? error
+						: (error as { message?: string })?.message || 'Clan Pro purchase failed';
+			toast.error(message);
+			return null;
 		}
 	}
 );
