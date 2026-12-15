@@ -126,7 +126,7 @@ jest.mock(
 	() => ({
 		accountActions: { deleteAccount: jest.fn() },
 		clanBadgesActions: {
-			fetchClanBadges: (clanIds: string[]) => mockFetchClanBadges(clanIds)
+			requestClanBadgesInView: (clanIds: string[]) => mockFetchClanBadges(clanIds)
 		},
 		clansActions: { updateUser: jest.fn() },
 		classifyDecorationSaveError: (error: unknown) => classifyMockError(error),
@@ -136,9 +136,10 @@ jest.mock(
 			if (reason === 'notPro') return 'notEligible';
 			return 'failed';
 		},
+		selectClanBadgesRequestKey: (_state: unknown, clanIds: readonly string[]) => clanIds.join(),
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
-			markRestoredUserStale: (userId: string) => ({ type: 'decorations/markRestoredUserStale', payload: userId }),
+			markUnconfirmedUserStale: (userId: string) => ({ type: 'decorations/markUnconfirmedUserStale', payload: userId }),
 			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg),
 			updateMyClanBadges: (arg: unknown) => mockUpdateMyClanBadges(arg)
 		},

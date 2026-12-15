@@ -1,14 +1,8 @@
-import {
-	clanBadgesActions,
-	selectAreClanBadgesFetched,
-	selectUserMessageBadgeClanId,
-	selectUserMessageClanBadge,
-	useAppDispatch,
-	useAppSelector
-} from '@mezon/store';
-import { memo, useEffect } from 'react';
+import { selectUserMessageBadgeClanId, selectUserMessageClanBadge, useAppSelector } from '@mezon/store';
+import { memo } from 'react';
 import { ClanBadgeChip } from './ClanBadgeChip';
 import { ProNameBadge } from './ProfileBadges';
+import { useClanBadgesInView } from './useClanBadgesInView';
 import { resolveEffectiveUserId } from './useUserDecor';
 
 export type UserMessageClanBadgeProps = {
@@ -18,13 +12,8 @@ export type UserMessageClanBadgeProps = {
 };
 
 const WornClanBadge = ({ userId, clanId, className }: { userId: string; clanId: string; className?: string }) => {
-	const dispatch = useAppDispatch();
 	const badge = useAppSelector((state) => selectUserMessageClanBadge(state, userId));
-	const areBadgesFetched = useAppSelector((state) => selectAreClanBadgesFetched(state, clanId));
-
-	useEffect(() => {
-		dispatch(clanBadgesActions.requestClanBadgesInView(clanId));
-	}, [dispatch, clanId, areBadgesFetched]);
+	useClanBadgesInView([clanId]);
 
 	if (badge === undefined) {
 		return null;

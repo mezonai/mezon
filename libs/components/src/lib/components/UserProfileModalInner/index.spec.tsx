@@ -63,9 +63,9 @@ jest.mock(
 			...clanBadges,
 			clanBadgesActions: {
 				...clanBadges.clanBadgesActions,
-				fetchClanBadges: (ids: string[]) => {
+				requestClanBadgesInView: (ids: string[]) => {
 					mockFetchClanBadges(ids);
-					return { type: 'clanBadges/fetchClanBadges', payload: ids };
+					return { type: 'clanBadges/requestClanBadgesInView', payload: ids };
 				}
 			},
 			decorationsActions: {

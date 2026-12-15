@@ -3,7 +3,6 @@ import { useAccount, useAuth } from '@mezon/core';
 import type { ClanBadge } from '@mezon/store';
 import {
 	accountActions,
-	clanBadgesActions,
 	clansActions,
 	classifyDecorationSaveError,
 	classifyMyClanBadgesSaveError,
@@ -57,7 +56,7 @@ import type { Coords } from '../../ChannelLink';
 import { ELimitSize } from '../../ModalValidateFile';
 import { ModalErrorTypeUpload, ModalOverData } from '../../ModalValidateFile/ModalOverData';
 import PanelClan from '../../PanelClan';
-import { ClanBadgeChip, ProAvatarFrame } from '../../ProfileBadges';
+import { ClanBadgeChip, ProAvatarFrame, useClanBadgesInView } from '../../ProfileBadges';
 import ImageEditor from '../ImageEditor/ImageEditor';
 import type { Profilesform } from '../SettingUserClanProfileCard';
 import PreviewSetting from '../SettingUserClanProfileCard';
@@ -317,6 +316,8 @@ const ProfileClanBadgesRow = memo(({ group, selectedRefs, isSaving, isMaxed, onT
 	</div>
 ));
 
+const OWN_BADGES_RETRY_MS = 11_000;
+
 const useFollowSavedValue = <T,>(saved: T, setDraft: Dispatch<SetStateAction<T>>) => {
 	const savedKey = String(saved);
 	const previousRef = useRef(savedKey);
@@ -522,13 +523,8 @@ const SettingRightUser = ({
 	}, [allClans]);
 
 	const joinedProClanIds = useMemo(() => joinedProClans.map((clan) => (clan.clan_id || clan.id) as string), [joinedProClans]);
-	const joinedProClanIdsKey = joinedProClanIds.join(',');
 
-	useEffect(() => {
-		if (joinedProClanIds.length > 0) {
-			dispatch(clanBadgesActions.fetchClanBadges(joinedProClanIds));
-		}
-	}, [dispatch, joinedProClanIdsKey]);
+	useClanBadgesInView(joinedProClanIds);
 
 	const eligibleClanGroups = useMemo<EligibleClanGroup[]>(() => {
 		const groups: EligibleClanGroup[] = [];
@@ -592,11 +588,17 @@ const SettingRightUser = ({
 	const [draftProfileBadgeRefs, setDraftProfileBadgeRefs] = useState<string[]>(savedProfileBadgeRefs);
 
 	useEffect(() => {
-		if (currentUserId) {
-			dispatch(decorationsActions.markRestoredUserStale(currentUserId));
-			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
+		if (!currentUserId || areOwnClanBadgesLoaded) {
+			return;
 		}
-	}, [dispatch, currentUserId]);
+		const readOwnBadges = () => {
+			dispatch(decorationsActions.markUnconfirmedUserStale(currentUserId));
+			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
+		};
+		readOwnBadges();
+		const retry = setInterval(readOwnBadges, OWN_BADGES_RETRY_MS);
+		return () => clearInterval(retry);
+	}, [dispatch, currentUserId, areOwnClanBadgesLoaded]);
 
 	useFollowSavedValue(savedFrame, setDraftFrame);
 	useFollowSavedValue(savedShowProBadge, setDraftShowProBadge);

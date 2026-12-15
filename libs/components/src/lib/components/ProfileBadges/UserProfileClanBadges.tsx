@@ -1,14 +1,8 @@
 import type { ClanBadge } from '@mezon/store';
-import {
-	clanBadgesActions,
-	parseClanBadgeRef,
-	selectClanBadgesByClan,
-	selectUserDecorationProfileClanBadges,
-	useAppDispatch,
-	useAppSelector
-} from '@mezon/store';
-import { memo, useEffect, useMemo } from 'react';
+import { parseClanBadgeRef, selectClanBadgesByClan, selectUserDecorationProfileClanBadges, useAppSelector } from '@mezon/store';
+import { memo, useMemo } from 'react';
 import { ClanBadgeChip } from './ClanBadgeChip';
+import { useClanBadgesInView } from './useClanBadgesInView';
 import { resolveEffectiveUserId } from './useUserDecor';
 
 export type UserProfileClanBadgesProps = {
@@ -21,7 +15,6 @@ const EMPTY_BADGE_REFS: readonly string[] = [];
 
 const UserProfileClanBadgesBase = ({ userId, anonymous, className }: UserProfileClanBadgesProps) => {
 	const effectiveUserId = resolveEffectiveUserId(userId, { anonymous });
-	const dispatch = useAppDispatch();
 	const profileClanBadges = useAppSelector((state) =>
 		effectiveUserId ? selectUserDecorationProfileClanBadges(state, effectiveUserId) : EMPTY_BADGE_REFS
 	);
@@ -41,11 +34,7 @@ const UserProfileClanBadgesBase = ({ userId, anonymous, className }: UserProfile
 		return Array.from(distinct);
 	}, [effectiveUserId, profileClanBadges]);
 
-	useEffect(() => {
-		if (clanIdsToFetch.length > 0) {
-			dispatch(clanBadgesActions.fetchClanBadges(clanIdsToFetch));
-		}
-	}, [dispatch, clanIdsToFetch]);
+	useClanBadgesInView(clanIdsToFetch);
 
 	const badges = useMemo(() => {
 		if (!effectiveUserId || profileClanBadges.length === 0) {

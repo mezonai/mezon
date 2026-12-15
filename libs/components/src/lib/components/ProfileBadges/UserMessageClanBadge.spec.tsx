@@ -3,6 +3,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import type { ReactElement } from 'react';
 import { Provider } from 'react-redux';
 import { UserMessageClanBadge } from './UserMessageClanBadge';
+import { UserProfileClanBadges } from './UserProfileClanBadges';
 
 const { act, create } = jest.requireActual<{
 	act: (cb: () => void | Promise<void>) => Promise<void>;
@@ -22,6 +23,7 @@ jest.mock(
 	() => {
 		const { useDispatch, useSelector } = jest.requireActual<typeof import('react-redux')>('react-redux');
 		return {
+			...jest.requireActual<object>('../../../../../store/src/lib/decorations/decorations.slice'),
 			...jest.requireActual<object>('../../../../../store/src/lib/clanBadges/clanBadges.slice'),
 			useAppDispatch: () => useDispatch(),
 			useAppSelector: (selector: (state: unknown) => unknown) => useSelector(selector)
@@ -43,7 +45,7 @@ const createStore = () =>
 	configureStore({
 		reducer: {
 			[CLAN_BADGES_FEATURE_KEY]: clanBadgesReducer,
-			decorations: () => ({ messageClanBadge: { wearer: 'c1:b1', other: 'c2:b2', plain: '' } })
+			decorations: () => ({ messageClanBadge: { wearer: 'c1:b1', other: 'c2:b2', plain: '' }, profileClanBadges: { wearer: ['c1:b1'] } })
 		}
 	});
 
@@ -100,5 +102,69 @@ describe('UserMessageClanBadge', () => {
 		});
 		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
 		expect(second.toJSON()).toEqual(['KOMU', 'Mezoner', 'KOMU']);
+	});
+
+	describe.each([
+		['a message', <UserMessageClanBadge key="message" userId="wearer" />],
+		['a profile', <UserProfileClanBadges key="profile" userId="wearer" />]
+	])('shown on %s', (_place, element) => {
+		const answer = { sets: [{ clan_id: 'c1', badges: [{ id: 'b1', name: 'KOMU' }] }] };
+		const pro = (proPlan: boolean) => ({ type: 'clans/setClanProPlan', payload: { clanId: 'c1', proPlan } });
+		const reconnect = { type: 'decorations/markAllStale' };
+		const shown = (rendered: Awaited<ReturnType<typeof render>>) => JSON.stringify(rendered.toJSON()).includes('KOMU');
+
+		it.each([
+			['the connection comes back', [reconnect]],
+			['the clan renews Pro', [pro(false), pro(true)]]
+		])('asks again when %s during the first request', async (_when, actions) => {
+			const store = createStore();
+			let answerFirst!: (value: unknown) => void;
+			mockListClanBadges.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve))).mockResolvedValue(answer);
+			const rendered = await render(store, element);
+			await act(async () => {
+				actions.forEach((action) => store.dispatch(action));
+			});
+			await act(async () => answerFirst({ sets: [] }));
+			expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+			expect(shown(rendered)).toBe(true);
+		});
+
+		it('asks nothing when the clan loses Pro and asks once when it is back', async () => {
+			const store = createStore();
+			mockListClanBadges.mockResolvedValue(answer);
+			const rendered = await render(store, element);
+			await act(async () => {
+				store.dispatch(pro(false));
+			});
+			expect(shown(rendered)).toBe(false);
+			expect(mockListClanBadges).toHaveBeenCalledTimes(1);
+			await act(async () => {
+				store.dispatch(pro(true));
+			});
+			expect(shown(rendered)).toBe(true);
+			expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+		});
+
+		it('tries a failed request again, three times at most, and once more after a reconnect', async () => {
+			jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+			const store = createStore();
+			mockListClanBadges.mockRejectedValue(new Error('down'));
+			const rendered = await render(store, element);
+			expect(mockListClanBadges).toHaveBeenCalledTimes(1);
+			for (const calls of [2, 3, 3, 3]) {
+				await act(async () => {
+					await jest.advanceTimersByTimeAsync(10_001);
+				});
+				expect(mockListClanBadges).toHaveBeenCalledTimes(calls);
+			}
+			mockListClanBadges.mockResolvedValue(answer);
+			await act(async () => {
+				store.dispatch(reconnect);
+			});
+			expect(mockListClanBadges).toHaveBeenCalledTimes(4);
+			expect(shown(rendered)).toBe(true);
+			rendered.unmount();
+			jest.useRealTimers();
+		});
 	});
 });

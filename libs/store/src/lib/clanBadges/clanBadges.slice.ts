@@ -7,6 +7,7 @@ import { ensureSession, getMezonCtx } from '../helpers';
 export const CLAN_BADGES_FEATURE_KEY = 'clanBadges';
 export const CLAN_BADGES_CHUNK_SIZE = 100;
 export const CLAN_BADGES_RETRY_PAUSE_MS = 10_000;
+export const CLAN_BADGES_MAX_ATTEMPTS = 3;
 export const CLAN_BADGES_TTL_MS = 30 * 60 * 1000;
 
 export interface ClanBadge {
@@ -25,7 +26,8 @@ export interface ClanBadgeRef {
 export interface ClanBadgesState {
 	byClan: Record<string, ClanBadge[] | null>;
 	fetchedAt: Record<string, number>;
-	failed: Record<string, true>;
+	failed: Record<string, number>;
+	invalidated: Record<string, number>;
 	generation: number;
 }
 
@@ -33,6 +35,7 @@ export const initialClanBadgesState: ClanBadgesState = {
 	byClan: {},
 	fetchedAt: {},
 	failed: {},
+	invalidated: {},
 	generation: 0
 };
 
@@ -211,19 +214,26 @@ const resetState = (state: ClanBadgesState) => {
 	state.byClan = {};
 	state.fetchedAt = {};
 	state.failed = {};
+	state.invalidated = {};
 	state.generation += 1;
+};
+
+const invalidateClanBadges = (state: ClanBadgesState, clanId: string) => {
+	delete state.fetchedAt[clanId];
+	failedUntilById.delete(clanId);
+	state.invalidated[clanId] = (state.invalidated[clanId] ?? 0) + 1;
 };
 
 const applyProPlanChange = (state: ClanBadgesState, clanId: string, proPlan: boolean) => {
 	if (!clanId || clanId === '0') {
 		return;
 	}
-	delete state.fetchedAt[clanId];
-	failedUntilById.delete(clanId);
 	inFlightIds.delete(clanId);
 	recordClanMutation(clanId);
-	if (!proPlan) {
-		state.byClan[clanId] = null;
+	if (proPlan) {
+		invalidateClanBadges(state, clanId);
+	} else {
+		applyClanBadgeSet(state, clanId, null, Date.now());
 	}
 };
 
@@ -298,7 +308,9 @@ export const fetchClanBadges = createAsyncThunk<
 				if (getClanBadgesState(thunkAPI.getState() as ClanBadgesRootState).generation === startGeneration) {
 					const retryAt = Date.now() + CLAN_BADGES_RETRY_PAUSE_MS;
 					for (const id of chunk) {
-						failedUntilById.set(id, retryAt);
+						if (inFlightIds.get(id) === fetchToken) {
+							failedUntilById.set(id, retryAt);
+						}
 					}
 				}
 			}
@@ -307,7 +319,9 @@ export const fetchClanBadges = createAsyncThunk<
 		if (getClanBadgesState(thunkAPI.getState() as ClanBadgesRootState).generation === startGeneration) {
 			const retryAt = Date.now() + CLAN_BADGES_RETRY_PAUSE_MS;
 			for (const id of idsToFetch) {
-				failedUntilById.set(id, retryAt);
+				if (inFlightIds.get(id) === fetchToken) {
+					failedUntilById.set(id, retryAt);
+				}
 			}
 		}
 	} finally {
@@ -318,9 +332,17 @@ export const fetchClanBadges = createAsyncThunk<
 		}
 	}
 
+	const failedIds = idsToFetch.filter((id) => fetchedBadges[id] === undefined);
+	if (failedIds.length > 0) {
+		setTimeout(
+			() => thunkAPI.dispatch(clanBadgesSlice.actions.retryFailed({ clanIds: failedIds, generation: startGeneration })),
+			CLAN_BADGES_RETRY_PAUSE_MS
+		);
+	}
+
 	return {
 		badges: fetchedBadges,
-		failedIds: idsToFetch.filter((id) => fetchedBadges[id] === undefined),
+		failedIds,
 		fetchedAt: Date.now(),
 		generation: startGeneration,
 		startMutationSeq
@@ -329,19 +351,23 @@ export const fetchClanBadges = createAsyncThunk<
 
 const clanIdsInView = new Set<string>();
 
-export const requestClanBadgesInView = (clanId: string) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
-	const fetchedAt = getClanBadgesState(getState() as ClanBadgesRootState).fetchedAt[clanId];
-	if (fetchedAt !== undefined && Date.now() - fetchedAt < CLAN_BADGES_TTL_MS) {
+export const requestClanBadgesInView = (clanIds: readonly string[]) => (dispatch: (action: unknown) => unknown, getState: () => unknown) => {
+	const { fetchedAt } = getClanBadgesState(getState() as ClanBadgesRootState);
+	const now = Date.now();
+	const missing = clanIds.filter((id) => fetchedAt[id] === undefined || now - fetchedAt[id] >= CLAN_BADGES_TTL_MS);
+	if (missing.length === 0) {
 		return;
 	}
 	if (clanIdsInView.size === 0) {
 		queueMicrotask(() => {
-			const clanIds = Array.from(clanIdsInView);
+			const batch = Array.from(clanIdsInView);
 			clanIdsInView.clear();
-			dispatch(fetchClanBadges(clanIds));
+			dispatch(fetchClanBadges(batch));
 		});
 	}
-	clanIdsInView.add(clanId);
+	for (const id of missing) {
+		clanIdsInView.add(id);
+	}
 };
 
 export interface ClanBadgeDraftInput {
@@ -430,6 +456,16 @@ export const clanBadgesSlice = createSlice({
 		handleClanProChanged(state, action: PayloadAction<{ clanId: string; proPlan: boolean }>) {
 			applyProPlanChange(state, action.payload.clanId, action.payload.proPlan);
 		},
+		retryFailed(state, action: PayloadAction<{ clanIds: string[]; generation: number }>) {
+			if (action.payload.generation !== state.generation) {
+				return;
+			}
+			for (const clanId of action.payload.clanIds) {
+				if ((state.failed[clanId] ?? CLAN_BADGES_MAX_ATTEMPTS) < CLAN_BADGES_MAX_ATTEMPTS) {
+					invalidateClanBadges(state, clanId);
+				}
+			}
+		},
 		reset: resetState
 	},
 	extraReducers: (builder) => {
@@ -446,7 +482,9 @@ export const clanBadgesSlice = createSlice({
 					applyClanBadgeSet(state, clanId, badgeSet, fetchedAt);
 				}
 				for (const clanId of failedIds) {
-					state.failed[clanId] = true;
+					if ((clanMutationSeq.get(clanId) ?? 0) <= startMutationSeq) {
+						state.failed[clanId] = (state.failed[clanId] ?? 0) + 1;
+					}
 				}
 			})
 			.addCase(updateClanBadges.fulfilled, (state, action) => {
@@ -464,8 +502,7 @@ export const clanBadgesSlice = createSlice({
 			.addCase(updateClanBadges.rejected, (state, action) => {
 				const clanId = action.meta.arg.clanId;
 				if (clanId && clanId !== '0' && classifyClanBadgeSaveError(action.payload) === 'notFound') {
-					delete state.fetchedAt[clanId];
-					failedUntilById.delete(clanId);
+					invalidateClanBadges(state, clanId);
 				}
 			})
 			.addCase('clans/setClanProPlan', (state, action) => {
@@ -505,8 +542,10 @@ export const selectClanBadges = (rootState: ClanBadgesRootState, clanId?: string
 export const selectUserMessageBadgeClanId = (rootState: ClanBadgesRootState, userId?: string): string =>
 	(userId && parseClanBadgeRef(rootState.decorations?.messageClanBadge?.[userId])?.clanId) || '';
 
-export const selectAreClanBadgesFetched = (rootState: ClanBadgesRootState, clanId: string): boolean =>
-	rootState[CLAN_BADGES_FEATURE_KEY]?.fetchedAt?.[clanId] !== undefined;
+export const selectClanBadgesRequestKey = (rootState: ClanBadgesRootState, clanIds: readonly string[]): string => {
+	const { fetchedAt, invalidated, generation } = getClanBadgesState(rootState);
+	return clanIds.map((id) => (fetchedAt[id] === undefined ? `${id}:${generation}:${invalidated[id] ?? 0}` : id)).join();
+};
 
 export const selectUserMessageClanBadge = (rootState: ClanBadgesRootState, userId?: string): ClanBadge | null | undefined => {
 	if (!userId) {

@@ -11,8 +11,8 @@ import {
 	classifyClanBadgeSaveError,
 	fetchClanBadges,
 	requestClanBadgesInView,
-	selectAreClanBadgesFetched,
 	selectClanBadges,
+	selectClanBadgesRequestKey,
 	selectUserMessageClanBadge,
 	updateClanBadges
 } from './clanBadges.slice';
@@ -171,24 +171,24 @@ describe('clanBadges.slice', () => {
 		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
 		mockListClanBadges.mockResolvedValue({ sets: [{ clan_id: 'c1', badges: [{ id: 'b1', name: 'KOMU', icon: 1, color: 1 }] }] });
 		for (const clanId of ['c1', 'c2', 'c1']) {
-			store.dispatch(requestClanBadgesInView(clanId) as never);
+			store.dispatch(requestClanBadgesInView([clanId]) as never);
 		}
 		await flush();
 		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
 		expect(mockListClanBadges).toHaveBeenCalledWith({ token: 't' }, ['c1', 'c2']);
 
-		store.dispatch(requestClanBadgesInView('c1') as never);
-		store.dispatch(requestClanBadgesInView('c2') as never);
+		store.dispatch(requestClanBadgesInView(['c1']) as never);
+		store.dispatch(requestClanBadgesInView(['c2']) as never);
 		await flush();
 		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
 
 		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_TTL_MS);
-		store.dispatch(requestClanBadgesInView('c1') as never);
+		store.dispatch(requestClanBadgesInView(['c1']) as never);
 		await flush();
 		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
 		store.dispatch({ type: 'decorations/markAllStale' });
-		expect(selectAreClanBadgesFetched(store.getState(), 'c1')).toBe(false);
-		store.dispatch(requestClanBadgesInView('c1') as never);
+		expect(selectClanBadgesRequestKey(store.getState(), ['c1'])).not.toBe('c1');
+		store.dispatch(requestClanBadgesInView(['c1']) as never);
 		await flush();
 		expect(mockListClanBadges).toHaveBeenCalledTimes(3);
 		nowSpy.mockRestore();
@@ -243,14 +243,13 @@ describe('clanBadges.slice', () => {
 		store.dispatch(clanBadgesActions.handleClanProChanged({ clanId: 'c-1', proPlan: false }));
 		expect(selectClanBadges(store.getState(), 'c-1')).toBeNull();
 
-		mockListClanBadges.mockResolvedValueOnce({ sets: [] });
 		await store.dispatch(fetchClanBadges(['c-1']));
-		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
 
 		store.dispatch({ type: 'clans/setClanProPlan', payload: { clanId: 'c-1', proPlan: true } });
 		mockListClanBadges.mockResolvedValueOnce({ sets: [{ clan_id: 'c-1', badges: [{ id: 'b-1', name: 'PRO', icon: 11, color: 1 }] }] });
 		await store.dispatch(fetchClanBadges(['c-1']));
-		expect(mockListClanBadges).toHaveBeenCalledTimes(3);
+		expect(mockListClanBadges).toHaveBeenCalledTimes(2);
 		expect(selectClanBadges(store.getState(), 'c-1')).toEqual([{ id: 'b-1', clanId: 'c-1', name: 'PRO', icon: 11, color: 1 }]);
 	});
 

@@ -32,10 +32,11 @@ import type { ChangeEvent, CompositionEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { ClanBadgeChip, ProAvatarFrame } from '../../ProfileBadges';
+import { ClanBadgeChip, ProAvatarFrame, useClanBadgesInView } from '../../ProfileBadges';
 import ModalSaveChanges from '../ClanSettingOverview/ModalSaveChanges';
 
 const EMPTY_BADGE_LIST: ClanBadge[] = [];
+const EMPTY_CLAN_IDS: string[] = [];
 const COLOR_SWATCHES = [{ id: CLAN_BADGE_COLOR_NEUTRAL, key: 'neutral' as const }, ...CLAN_BADGE_COLORS];
 const DEFAULT_SWATCH_ICON_ID = 11;
 
@@ -258,11 +259,7 @@ const ClanProSetting = () => {
 	draftBadgesRef.current = draftBadges;
 	const prevSavedRef = useRef({ clanId: currentClan?.clan_id, badges: savedBadgesRaw });
 
-	useEffect(() => {
-		if (currentClan?.clan_id) {
-			dispatch(clanBadgesActions.fetchClanBadges([currentClan.clan_id]));
-		}
-	}, [currentClan?.clan_id, currentClan?.pro_plan, dispatch]);
+	useClanBadgesInView(currentClan?.clan_id ? [currentClan.clan_id] : EMPTY_CLAN_IDS);
 
 	useEffect(() => {
 		setSectionError(null);

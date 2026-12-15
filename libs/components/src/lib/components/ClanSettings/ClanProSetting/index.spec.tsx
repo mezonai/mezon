@@ -46,6 +46,7 @@ const mockDispatch = jest.fn();
 const mockUpdateClan = jest.fn();
 const mockUpdateClanBadges = jest.fn();
 const mockFetchClanBadges = jest.fn();
+const mockUseClanBadgesInView = jest.fn();
 const mockAddToast = jest.fn();
 
 jest.mock(
@@ -111,6 +112,7 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('../../ProfileBadges', () => ({
 	ProAvatarFrame: ({ children }: { children: ReactNode }) => children,
+	useClanBadgesInView: (clanIds: string[]) => mockUseClanBadgesInView(clanIds),
 	ClanBadgeChip: ({ badge }: { badge?: { name?: string; icon?: number; color?: number } | null }) =>
 		badge?.name ? <span data-testid="chip-preview">{`${badge.name}:${badge.icon ?? 0}:${badge.color ?? 0}`}</span> : null
 }));
@@ -207,7 +209,7 @@ describe('ClanProSetting', () => {
 
 	it('saves only the changed part (frame only, badge list only, or both)', async () => {
 		const renderer = await renderComponent();
-		expect(mockFetchClanBadges).toHaveBeenCalledWith(['clan-1']);
+		expect(mockUseClanBadgesInView).toHaveBeenCalledWith(['clan-1']);
 
 		const frameButton = renderer.root
 			.findAllByType('button')
@@ -434,7 +436,7 @@ describe('ClanProSetting', () => {
 			savedBadges: undefined
 		};
 		const renderer = await renderComponent();
-		expect(mockFetchClanBadges).toHaveBeenCalledWith(['clan-1']);
+		expect(mockUseClanBadgesInView).toHaveBeenCalledWith(['clan-1']);
 
 		mockFetchClanBadges.mockClear();
 		await act(async () => {

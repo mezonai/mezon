@@ -46,9 +46,9 @@ jest.mock(
 			...clanBadges,
 			clanBadgesActions: {
 				...clanBadges.clanBadgesActions,
-				fetchClanBadges: (...args: unknown[]) => {
+				requestClanBadgesInView: (...args: unknown[]) => {
 					mockFetchClanBadges(...args);
-					return { type: 'clanBadges/fetchClanBadges' };
+					return { type: 'clanBadges/requestClanBadgesInView' };
 				}
 			},
 			selectIsProUser: (state: Record<string, Record<string, Record<string, unknown>>>, userId?: string) =>

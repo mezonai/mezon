@@ -68,6 +68,7 @@ export interface DecorationsState {
 	profileClanBadges: Record<string, string[]>;
 	fetchedAt: Record<string, number>;
 	stale: Record<string, true>;
+	confirmed: Record<string, true>;
 	generation: number;
 }
 
@@ -79,6 +80,7 @@ export const initialDecorationsState: DecorationsState = {
 	profileClanBadges: {},
 	fetchedAt: {},
 	stale: {},
+	confirmed: {},
 	generation: 0
 };
 
@@ -196,7 +198,6 @@ export type MyClanBadgesSaveErrorReason = 'notEligible' | 'rateLimited' | 'faile
 
 type DecorationsRootState = { [DECORATIONS_FEATURE_KEY]?: DecorationsState };
 
-const sessionStartedAt = Date.now();
 const inFlightIds = new Map<string, number>();
 let fetchSeq = 0;
 let staleEpoch = 0;
@@ -212,6 +213,15 @@ const userMutationSeq = new Map<string, number>();
 const recordUserMutation = (userId: string) => {
 	mutationSeq += 1;
 	userMutationSeq.set(userId, mutationSeq);
+};
+
+const confirmUser = (state: DecorationsState, userId: string) => {
+	if (!state.confirmed) {
+		state.confirmed = {};
+	}
+	if (!state.confirmed[userId]) {
+		state.confirmed[userId] = true;
+	}
 };
 
 const collectUncachedClanProIds = (
@@ -749,6 +759,9 @@ export const decorationsSlice = createSlice({
 				}
 				const nextShowProBadge = show_pro_badge ?? state.showProBadge[userId] ?? false;
 				const hasBadgeFields = clan_badge !== undefined || Array.isArray(profile_clan_badges);
+				if (hasBadgeFields) {
+					confirmUser(state, userId);
+				}
 				const nextMessageClanBadge = hasBadgeFields ? formatClanBadgeRef(clan_badge) : (state.messageClanBadge[userId] ?? '');
 				const nextProfileClanBadges = Array.isArray(profile_clan_badges)
 					? normalizeApiClanBadgeRefs(profile_clan_badges)
@@ -812,8 +825,8 @@ export const decorationsSlice = createSlice({
 				}
 			}
 		},
-		markRestoredUserStale(state, action: PayloadAction<string>) {
-			if ((state.fetchedAt[action.payload] ?? sessionStartedAt) < sessionStartedAt) {
+		markUnconfirmedUserStale(state, action: PayloadAction<string>) {
+			if (state.frames[action.payload] !== undefined && !state.confirmed?.[action.payload]) {
 				state.stale[action.payload] = true;
 			}
 		},
@@ -825,6 +838,8 @@ export const decorationsSlice = createSlice({
 			clanFetchedAt.clear();
 			clanAnswerUserIds.clear();
 			clanRequestUserIds.clear();
+			userMutationSeq.clear();
+			state.confirmed = {};
 			staleEpoch += 1;
 			const nextStale: Record<string, true> = {};
 			for (const userId of Object.keys(state.frames)) {
@@ -841,6 +856,7 @@ export const decorationsSlice = createSlice({
 			state.profileClanBadges = {};
 			state.fetchedAt = {};
 			state.stale = {};
+			state.confirmed = {};
 			state.generation += 1;
 		}
 	},
@@ -885,6 +901,7 @@ export const decorationsSlice = createSlice({
 					}
 					state.fetchedAt[userId] = fetchedAt;
 					delete state.stale[userId];
+					confirmUser(state, userId);
 					recordUserMutation(userId);
 				}
 			})
@@ -1054,6 +1071,7 @@ export const decorationsSlice = createSlice({
 				}
 				state.fetchedAt[userId] = fetchedAt;
 				delete state.stale[userId];
+				confirmUser(state, userId);
 				failedUntilById.delete(userId);
 			})
 			.addCase('auth/setLogout', (state) => {
@@ -1065,6 +1083,7 @@ export const decorationsSlice = createSlice({
 				state.profileClanBadges = {};
 				state.fetchedAt = {};
 				state.stale = {};
+				state.confirmed = {};
 				state.generation += 1;
 			})
 			.addCase('auth/resetSession', (state) => {
@@ -1076,6 +1095,7 @@ export const decorationsSlice = createSlice({
 				state.profileClanBadges = {};
 				state.fetchedAt = {};
 				state.stale = {};
+				state.confirmed = {};
 				state.generation += 1;
 			});
 	}
@@ -1106,10 +1126,8 @@ export const selectUserDecorationMessageClanBadge = (rootState: DecorationsRootS
 	return value && parseClanBadgeRef(value) ? value : undefined;
 };
 
-export const selectUserDecorationClanBadgesLoaded = (rootState: DecorationsRootState, userId = ''): boolean => {
-	const decorations = rootState[DECORATIONS_FEATURE_KEY];
-	return decorations?.messageClanBadge?.[userId] !== undefined && !decorations.stale?.[userId];
-};
+export const selectUserDecorationClanBadgesLoaded = (rootState: DecorationsRootState, userId = ''): boolean =>
+	Boolean(rootState[DECORATIONS_FEATURE_KEY]?.confirmed?.[userId]);
 
 export const selectUserDecorationProfileClanBadges = (rootState: DecorationsRootState, userId?: string): readonly string[] =>
 	(userId && rootState[DECORATIONS_FEATURE_KEY]?.profileClanBadges?.[userId]) || EMPTY_PROFILE_CLAN_BADGES;
