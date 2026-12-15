@@ -1,7 +1,15 @@
 import { useInvite } from '@mezon/core';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { authActions, inviteActions, selectInviteById, selectInviteLoadingById, selectIsInviteInvalidById, selectIsLogin, useAppDispatch } from '@mezon/store';
+import {
+	authActions,
+	inviteActions,
+	selectInviteById,
+	selectInviteLoadingById,
+	selectIsInviteInvalidById,
+	selectIsLogin,
+	useAppDispatch
+} from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
@@ -15,7 +23,9 @@ export default function InvitePage() {
 	const { inviteId: inviteIdParam } = useParams();
 	const selectInvite = useSelector(selectInviteById(inviteIdParam || ''));
 	const inviteLoading = useSelector(selectInviteLoadingById(inviteIdParam || ''));
-	const isInvalidInvite = useSelector(selectIsInviteInvalidById(inviteIdParam || ''));
+	const isInvalidInviteById = useSelector(selectIsInviteInvalidById(inviteIdParam || ''));
+	const isInvalidInvite =
+		isInvalidInviteById || Boolean(selectInvite?.expiry_time_seconds && selectInvite.expiry_time_seconds * 1000 < Date.now());
 	const isInviteResolving = !isInvalidInvite && (inviteLoading === 'loading' || (!inviteLoading && !selectInvite));
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
@@ -120,7 +130,7 @@ export default function InvitePage() {
 						<h1 className="text-theme-primary-active text-2xl font-semibold">{t('firstJoinPopup.invitationInvalid')}</h1>
 						<button
 							type="button"
-							onClick={() => navigate('/chat/direct/friends')}
+							onClick={() => navigate('/mezon', { state: { skipDesktopApp: true } })}
 							className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer"
 						>
 							{t('invite.backToMezon')}
