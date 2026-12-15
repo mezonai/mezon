@@ -1709,27 +1709,36 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 	let content = payload.content;
 	const imageQrScan = scanImageQr(sourceAttachments);
 	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
-		if (!(await imageQrScan.result)) return;
+		try {
+			if (!(await imageQrScan.result)) return undefined;
+		} catch {
+			return undefined;
+		}
 		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
-		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
-		await thunkAPI
-			.dispatch(
-				editMessageViaApi({
-					content: withImageQrFlag(sentContent),
-					channelId,
-					clanId,
-					isPublic,
-					messageId,
-					mentions,
-					mode,
-					hideEditted: true,
-					topicId,
-					isTopic: Boolean(topicId)
-				})
-			)
-			.unwrap()
-			.catch(() => undefined);
+		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return undefined;
+		const contentWithImageQr = withImageQrFlag(sentContent);
+		try {
+			await thunkAPI
+				.dispatch(
+					editMessageViaApi({
+						content: contentWithImageQr,
+						channelId,
+						clanId,
+						isPublic,
+						messageId,
+						mentions,
+						mode,
+						hideEditted: true,
+						topicId,
+						isTopic: Boolean(topicId)
+					})
+				)
+				.unwrap();
+			return contentWithImageQr;
+		} catch {
+			return undefined;
+		}
 	};
 	const clientSendTime = Date.now();
 	const tempId = `${storeChannelId}-${Snowflake.generate()}`;
@@ -1967,7 +1976,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const state = getMessagesState(getMessagesRootState(thunkAPI));
 		const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[storeChannelId];
 
-		const attachLateOgpEmbed = async (messageId: string, preview: OgpEntity | null) => {
+		const attachLateOgpEmbed = async (messageId: string, preview: OgpEntity | null, contentAfterPriorUpdate?: IMessageSendPayload) => {
 			if (!preview || (!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())) {
 				return;
 			}
@@ -1991,10 +2000,17 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				if (!isUnchanged(latest)) return;
 
 				const latestContent = latest.content as IMessageSendPayload;
+				// The socket event may still be pending locally; retain markers from the completed patch.
+				const baseContent = contentAfterPriorUpdate
+					? {
+							...contentAfterPriorUpdate,
+							...(mergePresignFinishContent(contentAfterPriorUpdate, latestContent) as IMessageSendPayload)
+						}
+					: latestContent;
 				const updatedContent: IMessageSendPayload = {
-					...latestContent,
+					...baseContent,
 					mk: [
-						...(latestContent.mk ?? []),
+						...(baseContent.mk ?? []),
 						{
 							description: preview.description?.slice(0, 200) || '',
 							image: preview.image || '',
@@ -2161,19 +2177,27 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				);
 			}
 
-			if (messageResult?.message_id && lateOgpTarget) {
-				const messageId = messageResult.message_id;
-				void fetchLateOgpPreview(lateOgpTarget)
-					.then((preview) => attachLateOgpEmbed(messageId, preview))
-					.catch((error) => console.error('Late OGP preview fetch failed:', error));
-			}
+			const lateOgpPreviewPromise =
+				messageResult?.message_id && lateOgpTarget
+					? fetchLateOgpPreview(lateOgpTarget).catch((error) => {
+							console.error('Late OGP preview fetch failed:', error);
+							return null;
+						})
+					: undefined;
 
 			// Release incoming echoes only after the optimistic row has its server ID.
 			finishMessageAck();
 			finishMessageAck = undefined;
 
-			if (!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id) {
-				void syncLateImageQr(messageResult.message_id, content);
+			const lateImageQrPromise =
+				!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id
+					? syncLateImageQr(messageResult.message_id, content).catch(() => undefined)
+					: Promise.resolve(undefined);
+			if (!usePresignFirst && lateOgpPreviewPromise && messageResult?.message_id) {
+				const messageId = messageResult.message_id;
+				void Promise.all([lateOgpPreviewPromise, lateImageQrPromise])
+					.then(([preview, imageQrContent]) => attachLateOgpEmbed(messageId, preview, imageQrContent ?? content))
+					.catch((error) => console.error('Late OGP message update failed:', error));
 			}
 
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
@@ -2216,8 +2240,17 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					void thunkAPI
 						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
 						.unwrap()
-						.then((patched) => {
-							if (patched && !imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+						.then(async (patched) => {
+							if (!patched) return;
+							const contentAfterImageQr = imageQrInPatch
+								? patched
+								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
+							if (lateOgpPreviewPromise) {
+								// Both edits replace the full content, so start the OGP edit only after this patch.
+								void lateOgpPreviewPromise
+									.then((preview) => attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr))
+									.catch((error) => console.error('Late OGP message update failed:', error));
+							}
 						})
 						.catch(() => undefined)
 						.finally(() => {
