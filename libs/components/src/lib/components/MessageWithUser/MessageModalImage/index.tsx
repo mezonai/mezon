@@ -114,7 +114,7 @@ const MessageModalImage = () => {
 			? selectMessageByMessageId(state, fallbackChannelId, sourceMessageId)
 			: undefined;
 	});
-	const topicIdToJump = (sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : undefined) || topicContextId;
+	const topicIdToJump = sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : undefined;
 	const topicParentChannelId = useAppSelector((state) => {
 		if (!topicIdToJump) return undefined;
 		const parentChannelId = selectChannelById(state, topicIdToJump)?.parent_id;
