@@ -197,6 +197,21 @@ it('orders an ephemeral row by its time among channel messages, whatever its id'
 	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(3), serverMessageId(4)]);
 });
 
+it('keeps an ephemeral reply below the own command sent in the same second', () => {
+	const command = { ...serverReply(2), content: { t: '*command' }, create_time_seconds: 2.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), command, ephemeral, serverReply(3)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+});
+
 it('keeps a failed row below an ephemeral row that is newer than it', () => {
 	const failed = { id: (BigInt(1796883669069) << BigInt(22)).toString(), code: 0, content: { t: 'Failed' }, create_time_seconds: 2, isError: true };
 	const ephemeral = {

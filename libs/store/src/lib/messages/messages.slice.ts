@@ -3258,7 +3258,7 @@ export function orderMessageByIDAscending(a: MessagesEntity, b: MessagesEntity) 
 	}
 
 	if (!aPending && (a.code === TypeMessage.Ephemeral || b.code === TypeMessage.Ephemeral) && a.create_time_seconds && b.create_time_seconds) {
-		const timeDiff = +a.create_time_seconds - +b.create_time_seconds;
+		const timeDiff = Math.floor(+a.create_time_seconds) - Math.floor(+b.create_time_seconds);
 		if (timeDiff) return timeDiff;
 	}
 
