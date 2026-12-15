@@ -14,6 +14,7 @@ const MemberClan = () => {
 	const currentClanId = useSelector(selectCurrentClanId);
 	const [currentPage, setCurrentPage] = useState(1);
 	const [pageSize, setPageSize] = useState(10);
+	const [isPageSizeMenuOpen, setIsPageSizeMenuOpen] = useState(false);
 	const { filteredMembers, searchQuery } = useMemberContext();
 	const totalPages = useMemo(() => {
 		return Math.ceil(filteredMembers.length / pageSize);
@@ -36,6 +37,7 @@ const MemberClan = () => {
 	const handleChangePageSize = (pageSize: number) => {
 		setPageSize(pageSize);
 		setCurrentPage(1);
+		setIsPageSizeMenuOpen(false);
 	};
 	const menu = useMemo(() => {
 		const menuItems: ReactElement[] = [
@@ -73,12 +75,18 @@ const MemberClan = () => {
 				<div className="flex flex-row shrink-0 justify-center lg:justify-between items-center px-4 h-[54px] my-2">
 					<div className={'hidden lg:flex flex-row items-center'}>
 						{t('show')}
-						<Menu menu={menu} placement="topLeft" className="border-theme-primary">
-							<div className="group flex flex-row items-center justify-between gap-2 h-8 min-w-[72px] px-3 mx-2 rounded-lg cursor-pointer bg-theme-input border-theme-primary">
+						<Menu
+							menu={menu}
+							placement="topLeft"
+							visible={isPageSizeMenuOpen}
+							onVisibleChange={setIsPageSizeMenuOpen}
+							className="border-theme-primary"
+						>
+							<div className="flex flex-row items-center justify-between gap-2 h-8 min-w-[72px] px-3 mx-2 rounded-lg cursor-pointer bg-theme-input border-theme-primary">
 								<span>{pageSize}</span>
 								<MezonIcon
 									icon={MzIcons20.mzChevronDown}
-									className="text-[var(--mz-icon)] transition-transform group-[.rc-dropdown-open]:rotate-180"
+									className={`text-[var(--mz-icon)] transition-transform ${isPageSizeMenuOpen ? 'rotate-180' : ''}`}
 								/>
 							</div>
 						</Menu>
