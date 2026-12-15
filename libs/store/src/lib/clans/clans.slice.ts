@@ -441,7 +441,6 @@ export const buyClanProPlan = createAsyncThunk(
 						sender: senderUserId,
 						recipient: normalizedRecipientUserId,
 						isSendByAddress: true,
-						isMobile: true,
 						amount: clanPrice,
 						textData: ETransferType.UnlockItem,
 						extraInfo: {

@@ -111,7 +111,6 @@ const ModalUserProfile = ({
 	}, []);
 
 	const userProfile = useSelector(selectAllAccount);
-	const currentClanId = useAppSelector(selectCurrentClanId);
 
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
