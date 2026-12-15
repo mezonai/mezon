@@ -44,6 +44,7 @@
 	"copied": "Copied!",
 	"copy": "Copy",
 	"joinModal": {
+		"loadFailed": "We couldn’t load the invite link. Please try again later.",
 		"subtitle": "Choose how you want to join this clan",
 		"scanQr": "Scan QR Code",
 		"scanHint": "Use your phone camera to scan and join",
