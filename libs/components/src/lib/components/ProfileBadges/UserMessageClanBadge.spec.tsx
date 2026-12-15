@@ -59,6 +59,7 @@ const render = async (store: ReturnType<typeof createStore>, element: ReactEleme
 
 describe('UserMessageClanBadge', () => {
 	afterEach(() => {
+		createStore().dispatch({ type: 'auth/setLogout' });
 		mockListClanBadges.mockReset();
 	});
 
@@ -157,12 +158,41 @@ describe('UserMessageClanBadge', () => {
 				});
 				expect(mockListClanBadges).toHaveBeenCalledTimes(calls);
 			}
-			mockListClanBadges.mockResolvedValue(answer);
+			mockListClanBadges.mockRejectedValueOnce(new Error('slow')).mockResolvedValue(answer);
 			await act(async () => {
 				store.dispatch(reconnect);
 			});
 			expect(mockListClanBadges).toHaveBeenCalledTimes(4);
+			await act(async () => {
+				await jest.advanceTimersByTimeAsync(10_001);
+			});
+			expect(mockListClanBadges).toHaveBeenCalledTimes(5);
 			expect(shown(rendered)).toBe(true);
+			rendered.unmount();
+			jest.useRealTimers();
+		});
+
+		it.each([
+			['a reconnect', [reconnect]],
+			['a Pro renewal', [pro(false), pro(true)]]
+		])('waits the whole pause after a failure that follows %s', async (_what, actions) => {
+			jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+			const store = createStore();
+			mockListClanBadges.mockRejectedValue(new Error('down'));
+			const rendered = await render(store, element);
+			const wait = (ms: number) =>
+				act(async () => {
+					await jest.advanceTimersByTimeAsync(ms);
+				});
+			await wait(9_000);
+			await act(async () => {
+				actions.forEach((action) => store.dispatch(action));
+			});
+			expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+			await wait(9_000);
+			expect(mockListClanBadges).toHaveBeenCalledTimes(2);
+			await wait(1_001);
+			expect(mockListClanBadges).toHaveBeenCalledTimes(3);
 			rendered.unmount();
 			jest.useRealTimers();
 		});

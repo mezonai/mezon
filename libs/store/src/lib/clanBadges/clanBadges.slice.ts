@@ -224,6 +224,12 @@ const invalidateClanBadges = (state: ClanBadgesState, clanId: string) => {
 	state.invalidated[clanId] = (state.invalidated[clanId] ?? 0) + 1;
 };
 
+const allowRetries = (state: ClanBadgesState, clanId: string) => {
+	if (state.failed[clanId]) {
+		state.failed[clanId] = 0;
+	}
+};
+
 const applyProPlanChange = (state: ClanBadgesState, clanId: string, proPlan: boolean) => {
 	if (!clanId || clanId === '0') {
 		return;
@@ -231,6 +237,7 @@ const applyProPlanChange = (state: ClanBadgesState, clanId: string, proPlan: boo
 	inFlightIds.delete(clanId);
 	recordClanMutation(clanId);
 	if (proPlan) {
+		allowRetries(state, clanId);
 		invalidateClanBadges(state, clanId);
 	} else {
 		applyClanBadgeSet(state, clanId, null, Date.now());
@@ -333,11 +340,14 @@ export const fetchClanBadges = createAsyncThunk<
 	}
 
 	const failedIds = idsToFetch.filter((id) => fetchedBadges[id] === undefined);
+	const retryAtById = new Map(failedIds.map((id) => [id, failedUntilById.get(id)]));
 	if (failedIds.length > 0) {
-		setTimeout(
-			() => thunkAPI.dispatch(clanBadgesSlice.actions.retryFailed({ clanIds: failedIds, generation: startGeneration })),
-			CLAN_BADGES_RETRY_PAUSE_MS
-		);
+		setTimeout(() => {
+			const clanIds = failedIds.filter((id) => retryAtById.get(id) && retryAtById.get(id) === failedUntilById.get(id));
+			if (clanIds.length > 0) {
+				thunkAPI.dispatch(clanBadgesSlice.actions.retryFailed({ clanIds, generation: startGeneration }));
+			}
+		}, CLAN_BADGES_RETRY_PAUSE_MS);
 	}
 
 	return {
@@ -516,6 +526,9 @@ export const clanBadgesSlice = createSlice({
 			.addCase('decorations/markAllStale', (state) => {
 				state.fetchedAt = {};
 				state.generation += 1;
+				for (const clanId of Object.keys(state.failed)) {
+					allowRetries(state, clanId);
+				}
 				failedUntilById.clear();
 				inFlightIds.clear();
 			});
@@ -561,7 +574,7 @@ export const selectUserMessageClanBadge = (rootState: ClanBadgesRootState, userI
 	}
 	const clanBadges = rootState[CLAN_BADGES_FEATURE_KEY];
 	const set = clanBadges?.byClan?.[parsed.clanId];
-	if (set === undefined && !clanBadges?.failed?.[parsed.clanId]) {
+	if (set === undefined && clanBadges?.failed?.[parsed.clanId] === undefined) {
 		return undefined;
 	}
 	return set?.find((badge) => badge.id === parsed.badgeId) ?? null;
