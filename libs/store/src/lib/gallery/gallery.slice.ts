@@ -45,6 +45,16 @@ type fetchGalleryAttachmentsPayload = {
 
 const GALLERY_CACHED_TIME = 1000 * 60 * 60;
 const EMPTY_GALLERY_ATTACHMENTS: AttachmentEntity[] = [];
+// listChannelAttachments filters filetype exactly, while the voice recorder stores its MIME type.
+const AUDIO_GALLERY_FILE_TYPES = [
+	'audio',
+	'audio/mp4;codecs=mp4a.40.2',
+	'audio/mp4',
+	'audio/webm;codecs=opus',
+	'audio/webm',
+	'audio/ogg;codecs=opus',
+	'audio/ogg'
+];
 const DEFAULT_GALLERY_PAGINATION = {
 	hasMoreBefore: true,
 	hasMoreAfter: true,
@@ -122,24 +132,31 @@ export const fetchGalleryAttachments = createAsyncThunk(
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 
-			const response = await fetchChannelAttachmentsCached(
-				thunkAPI.getState,
-				mezon,
-				clanId,
-				channelId,
-				fileType,
-				undefined,
-				limit,
-				before,
-				after,
-				noCache
+			const fileTypes = mediaFilter === 'audio' ? AUDIO_GALLERY_FILE_TYPES : [fileType];
+			const responses = await Promise.all(
+				fileTypes.map((requestedFileType) =>
+					fetchChannelAttachmentsCached(
+						thunkAPI.getState,
+						mezon,
+						clanId,
+						channelId,
+						requestedFileType,
+						undefined,
+						limit,
+						before,
+						after,
+						noCache
+					)
+				)
 			);
+			const responseAttachments = responses.flatMap((response) => response.attachments ?? []);
+			const fromCache = responses.every((response) => response.fromCache);
 
-			if (!response.attachments) {
-				return { attachments: [], channelId, direction, fromCache: response.fromCache };
+			if (!responseAttachments.length) {
+				return { attachments: [], channelId, direction, fromCache };
 			}
 
-			const attachments = response.attachments
+			const attachments = responseAttachments
 				.filter((att) => {
 					const isImage = att?.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX);
 					const isVideo = att?.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX);
@@ -163,8 +180,11 @@ export const fetchGalleryAttachments = createAsyncThunk(
 						? new Date(Number(attachmentRes.create_time_seconds) * 1000).toISOString()
 						: undefined
 				}));
+			attachments.sort(compareAttachmentsDescending);
+			const pageAttachments =
+				attachments.length > limit ? (direction === 'after' ? attachments.slice(-limit) : attachments.slice(0, limit)) : attachments;
 
-			return { attachments, channelId, direction, fromCache: response.fromCache };
+			return { attachments: pageAttachments, channelId, direction, fromCache };
 		} catch (error) {
 			captureSentryError(error, 'gallery/fetchGalleryAttachments');
 			return thunkAPI.rejectWithValue(error);
