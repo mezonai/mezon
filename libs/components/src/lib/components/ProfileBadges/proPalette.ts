@@ -6,12 +6,6 @@ export type ProPalette = {
 	accent: string;
 };
 
-export type ProfileBadgeKind = 'pro' | 'quest' | 'clan';
-
-export type ProfileBadgeItem = {
-	kind: ProfileBadgeKind;
-};
-
 export const DEFAULT_PRO_PALETTE: ProPalette = {
 	start: '#8b5cf6',
 	end: '#ec4899',

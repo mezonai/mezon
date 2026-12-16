@@ -42,7 +42,7 @@ jest.mock(
 );
 jest.mock('@mezon/ui', () => ({}), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' } }) }));
-jest.mock('../ProfileBadges', () => ({ ProNameBadge: () => null, UserMessageClanBadge: () => null }));
+jest.mock('../ProfileBadges', () => ({ ProNameBadge: () => null }));
 
 const renderName = (mode: ChannelStreamMode, overrides: Partial<IMessageWithUser> = {}) => {
 	const message = {

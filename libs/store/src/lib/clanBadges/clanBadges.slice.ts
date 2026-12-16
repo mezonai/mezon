@@ -8,7 +8,7 @@ export const CLAN_BADGES_FEATURE_KEY = 'clanBadges';
 export const CLAN_BADGES_CHUNK_SIZE = 100;
 export const CLAN_BADGES_RETRY_PAUSE_MS = 10_000;
 export const CLAN_BADGES_MAX_ATTEMPTS = 3;
-export const CLAN_BADGES_TTL_MS = 30 * 60 * 1000;
+export const CLAN_BADGES_TTL_MS = 5 * 60 * 1000;
 
 export interface ClanBadge {
 	id: string;
@@ -41,12 +41,7 @@ export const initialClanBadgesState: ClanBadgesState = {
 
 export type ClanBadgeSaveErrorReason = 'invalidName' | 'notPro' | 'notFound' | 'rateLimited' | 'forbidden' | 'failed';
 
-type ClanBadgesRootState = {
-	[CLAN_BADGES_FEATURE_KEY]?: ClanBadgesState;
-	decorations?: {
-		messageClanBadge?: Record<string, string>;
-	};
-};
+type ClanBadgesRootState = { [CLAN_BADGES_FEATURE_KEY]?: ClanBadgesState };
 
 const inFlightIds = new Map<string, number>();
 const failedUntilById = new Map<string, number>();
@@ -554,30 +549,12 @@ export const selectClanBadgesByClan = (rootState: ClanBadgesRootState): Record<s
 export const selectClanBadges = (rootState: ClanBadgesRootState, clanId?: string): ClanBadge[] | null | undefined =>
 	clanId && clanId !== '0' ? rootState[CLAN_BADGES_FEATURE_KEY]?.byClan?.[clanId] : undefined;
 
-export const selectUserMessageBadgeClanId = (rootState: ClanBadgesRootState, userId?: string): string =>
-	(userId && parseClanBadgeRef(rootState.decorations?.messageClanBadge?.[userId])?.clanId) || '';
-
 export const selectClanBadgesRequestKey = (rootState: ClanBadgesRootState, clanIds: readonly string[]): string => {
 	const { fetchedAt, invalidated, generation } = getClanBadgesState(rootState);
 	return clanIds.map((id) => (fetchedAt[id] === undefined ? `${id}:${generation}:${invalidated[id] ?? 0}` : id)).join();
 };
 
-export const selectUserMessageClanBadge = (rootState: ClanBadgesRootState, userId?: string): ClanBadge | null | undefined => {
-	if (!userId) {
-		return null;
-	}
-	const ref = rootState.decorations?.messageClanBadge?.[userId];
-	if (!ref) {
-		return null;
-	}
+export const selectClanBadgeByRef = (rootState: ClanBadgesRootState, ref: string): ClanBadge | undefined => {
 	const parsed = parseClanBadgeRef(ref);
-	if (!parsed) {
-		return null;
-	}
-	const clanBadges = rootState[CLAN_BADGES_FEATURE_KEY];
-	const set = clanBadges?.byClan?.[parsed.clanId];
-	if (set === undefined && clanBadges?.failed?.[parsed.clanId] === undefined) {
-		return undefined;
-	}
-	return set?.find((badge) => badge.id === parsed.badgeId) ?? null;
+	return parsed ? selectClanBadges(rootState, parsed.clanId)?.find((badge) => badge.id === parsed.badgeId) : undefined;
 };

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { DecorationsState } from '@mezon/store';
 import type { IMessageWithUser } from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { Profiler, type ReactElement, type ReactNode } from 'react';
@@ -54,8 +55,9 @@ jest.mock(
 			selectIsProUser: (state: Record<string, Record<string, Record<string, unknown>>>, userId?: string) =>
 				Boolean(userId && state.decorations?.pro?.[userId] === true),
 			selectMemberClanByUserId: () => undefined,
-			selectShowsProBadge: (state: Record<string, Record<string, Record<string, unknown>>>, userId?: string) =>
-				Boolean(userId && state.decorations?.pro?.[userId] === true && state.decorations?.showProBadge?.[userId] === true),
+			selectNameBadge: (state: { decorations: DecorationsState }, userId = '') =>
+				state.decorations.messageClanBadge[userId] ||
+				(state.decorations.pro[userId] && state.decorations.showProBadge[userId] ? decorations.NAME_BADGE_PRO : ''),
 			selectTheme: () => 'dark',
 			selectUserDecorationFrame: () => 0,
 			useAppDispatch: () => mockDispatch,
@@ -212,7 +214,7 @@ describe('MessageHead clan badge', () => {
 		renderer.unmount();
 	});
 
-	it('shows clan badge instead of Pro for Pro users, nothing while clan set is unknown, Pro when badge is gone, and respects Pro switch off', async () => {
+	it('shows the clan badge instead of Pro, and nothing, never Pro, while its look is unknown or when it is gone', async () => {
 		const store = createTestStore();
 		store.dispatch(
 			decorationsActions.receiveDecorationUpdated({
@@ -258,7 +260,7 @@ describe('MessageHead clan badge', () => {
 		});
 
 		expect(findClanChips(renderer)).toHaveLength(0);
-		expect(findProBadges(renderer)).toHaveLength(1);
+		expect(findProBadges(renderer)).toHaveLength(0);
 
 		await act(async () => {
 			store.dispatch(
@@ -266,24 +268,13 @@ describe('MessageHead clan badge', () => {
 					userId: 'user-1',
 					frame: 0,
 					pro_plan: true,
-					show_pro_badge: false,
-					clan_badge: { clan_id: 'clan-1', badge_id: 'b-1' }
+					show_pro_badge: true,
+					profile_clan_badges: []
 				})
 			);
 		});
 		expect(findClanChips(renderer)).toHaveLength(0);
-		expect(findProBadges(renderer)).toHaveLength(0);
-
-		await act(async () => {
-			store.dispatch(
-				clanBadgesActions.receiveClanBadgesUpdated({
-					clanId: 'clan-1',
-					badges: [{ id: 'b-1', name: 'KOMU', icon: 18, color: 1 }]
-				})
-			);
-		});
-		expect(findClanChips(renderer).map((node) => node.props.title)).toEqual(['KOMU']);
-		expect(findProBadges(renderer)).toHaveLength(0);
+		expect(findProBadges(renderer)).toHaveLength(1);
 
 		renderer.unmount();
 	});
@@ -328,7 +319,7 @@ describe('MessageHead clan badge', () => {
 		}
 	});
 
-	it('keeps only the Pro badge in search results and renders no badge for anonymous or system senders', async () => {
+	it('shows the same badge in search results and none for anonymous or system senders', async () => {
 		const store = createTestStore();
 		store.dispatch(
 			decorationsActions.receiveDecorationUpdated({
@@ -391,8 +382,8 @@ describe('MessageHead clan badge', () => {
 					</Provider>
 				);
 			});
-			expect(findClanChips(renderer)).toHaveLength(0);
-			expect(findProBadges(renderer)).toHaveLength(1);
+			expect(findClanChips(renderer).map((node) => node.props.title)).toEqual(['MEZN']);
+			expect(findProBadges(renderer)).toHaveLength(0);
 			renderer.unmount();
 		}
 	});

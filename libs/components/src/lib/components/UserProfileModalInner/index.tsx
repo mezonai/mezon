@@ -11,7 +11,6 @@ import {
 	selectModeResponsive,
 	selectProfileBannerByUserId,
 	selectUserDecorationFrame,
-	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector,
 	usersClanActions
@@ -27,7 +26,7 @@ import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProAvatarFrame, ProfileBadges, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
@@ -70,7 +69,6 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
-	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, userId) === true : false));
 	const storedFrame = useAppSelector((state) => selectUserDecorationFrame(state, userId || ''));
 	const frameId = userFrameId(isPro, storedFrame, userId || '');
 	const shouldFetchDecoration = Boolean(userId);
@@ -227,7 +225,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					<div className="w-full min-w-0">
 						<div className="flex items-center gap-1.5 min-w-0">
 							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
-							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
+							<ProNameBadge userId={userId} large />
 						</div>
 						<p className="text-sm text-theme-primary truncate">{resolvedUsername}</p>
 						<UserProfileClanBadges userId={userId} className="mt-1.5" />

@@ -6,7 +6,7 @@ import { generateE2eId } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import AvatarProfile from '../ModalUserProfile/AvatarProfile';
-import { ClanBadgeChip, ProNameBadge, UserMessageClanBadge, UserProfileClanBadges } from '../ProfileBadges';
+import { ClanBadgeChip, ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from './AverageColor';
 export type Profilesform = {
@@ -19,8 +19,7 @@ export type propProfilesform = {
 	currentDisplayName?: string;
 	isLoading?: boolean;
 	draftFrame?: number;
-	draftShowProBadge?: boolean;
-	draftMessageClanBadge?: ClanBadge | null;
+	draftNameBadge?: string;
 	draftProfileClanBadges?: ClanBadge[];
 };
 const SettingUserClanProfileCard = (props: propProfilesform) => {
@@ -80,17 +79,7 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 							>
 								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
 							</p>
-							{props.draftMessageClanBadge !== undefined ? (
-								props.draftMessageClanBadge ? (
-									<ClanBadgeChip badge={props.draftMessageClanBadge} className="ml-1" />
-								) : props.draftShowProBadge !== undefined ? (
-									<ProNameBadge isPro={isPro && props.draftShowProBadge} className="ml-1" />
-								) : (
-									<ProNameBadge userId={userProfile?.user?.id} className="ml-1" />
-								)
-							) : (
-								<UserMessageClanBadge userId={userProfile?.user?.id} className="ml-1" />
-							)}
+							<ProNameBadge badge={props.draftNameBadge} userId={userProfile?.user?.id} className="ml-1" />
 						</div>
 						<p className="font-medium tracking-wide text-sm">{userProfile?.user?.username}</p>
 						{props.draftProfileClanBadges !== undefined ? (

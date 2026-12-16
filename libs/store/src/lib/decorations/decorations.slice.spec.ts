@@ -9,8 +9,8 @@ import {
 	DECORATIONS_PERSIST_MAX_ENTRIES,
 	DECORATIONS_PERSIST_TTL_MS,
 	DECORATIONS_RETRY_PAUSE_MS,
+	NAME_BADGE_PRO,
 	classifyDecorationSaveError,
-	classifyMyClanBadgesSaveError,
 	collectShownDecorationUserIds,
 	decorationsActions,
 	decorationsPersistTransform,
@@ -27,7 +27,6 @@ import {
 	selectUserDecorationPro,
 	selectUserDecorationProfileClanBadges,
 	selectUserDecorationShowProBadge,
-	updateMyClanBadges,
 	updateUserDecoration
 } from './decorations.slice';
 
@@ -67,7 +66,6 @@ const createClanStore = (options?: {
 describe('decorations.slice', () => {
 	const mockListUserDecorations = jest.fn();
 	const mockUpdateUserDecoration = jest.fn();
-	const mockUpdateMyClanBadges = jest.fn();
 	const mockListClanBadges = jest.fn();
 
 	beforeEach(() => {
@@ -75,14 +73,12 @@ describe('decorations.slice', () => {
 		clanBadgesReducer(undefined, clanBadgesActions.reset());
 		mockListUserDecorations.mockReset();
 		mockUpdateUserDecoration.mockReset();
-		mockUpdateMyClanBadges.mockReset();
 		mockListClanBadges.mockReset();
 		mockListClanBadges.mockResolvedValue({ sets: [] });
 		jest.mocked(ensureSession).mockResolvedValue({
 			client: {
 				listUserDecorations: mockListUserDecorations,
 				updateUserDecoration: mockUpdateUserDecoration,
-				updateMyClanBadges: mockUpdateMyClanBadges,
 				listClanBadges: mockListClanBadges
 			},
 			session: { token: 't' }
@@ -231,18 +227,18 @@ describe('decorations.slice', () => {
 		const store = createStore();
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 12 });
 
-		const okAction = await store.dispatch(updateUserDecoration(12));
+		const okAction = await store.dispatch(updateUserDecoration({ frame: 12 }));
 		expect(updateUserDecoration.fulfilled.match(okAction)).toBe(true);
 		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(12);
 
 		mockUpdateUserDecoration.mockRejectedValueOnce({ code: 0, error: { code: 429, message: 'cooldown' } });
-		const errAction = await store.dispatch(updateUserDecoration(4));
+		const errAction = await store.dispatch(updateUserDecoration({ frame: 4 }));
 		expect(updateUserDecoration.rejected.match(errAction)).toBe(true);
 		expect((errAction.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
 		expect(classifyDecorationSaveError(errAction.payload)).toBe('rateLimited');
 
 		mockUpdateUserDecoration.mockRejectedValueOnce({ status: 412, json: async () => ({ code: 9 }) });
-		const httpErrAction = await store.dispatch(updateUserDecoration(4));
+		const httpErrAction = await store.dispatch(updateUserDecoration({ frame: 4 }));
 		expect(updateUserDecoration.rejected.match(httpErrAction)).toBe(true);
 		expect(classifyDecorationSaveError(httpErrAction.payload)).toBe('notPro');
 	});
@@ -350,7 +346,7 @@ describe('decorations.slice', () => {
 		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'self-1', frame: 3 }));
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: '0', frame: 0 });
 
-		const action = await store.dispatch(updateUserDecoration(7));
+		const action = await store.dispatch(updateUserDecoration({ frame: 7 }));
 		expect(updateUserDecoration.rejected.match(action)).toBe(true);
 		expect(classifyDecorationSaveError(action.payload)).toBe('unsupported');
 		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(3);
@@ -469,7 +465,7 @@ describe('decorations.slice', () => {
 
 		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-rt', frame: 14 }));
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'u-own', frame: 9 });
-		await store.dispatch(updateUserDecoration(9));
+		await store.dispatch(updateUserDecoration({ frame: 9 }));
 
 		resolveClan({
 			decorations: [
@@ -664,17 +660,26 @@ describe('decorations.slice', () => {
 		expect(mockListUserDecorations).toHaveBeenLastCalledWith({ token: 't' }, ['fetchedMember']);
 	});
 
-	it('does not take a frame save for an answer about the clan badges', async () => {
-		const store = createClanStore({ account: { userProfile: { user: { id: 'me' } } } });
-		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'me', frame: 5, show_pro_badge: true });
-		await store.dispatch(updateUserDecoration(5));
-		expect(selectUserDecorationFrame(store.getState(), 'me')).toBe(5);
+	it('takes the answer of a save for the whole own decoration, badges included', async () => {
+		const store = createStore({
+			...initialDecorationsState,
+			frames: { me: 5 },
+			messageClanBadge: { me: '7:8' },
+			profileClanBadges: { me: ['7:8'] },
+			fetchedAt: { me: 1 }
+		});
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(false);
-		mockListUserDecorations.mockResolvedValueOnce({ decorations: [{ user_id: 'me', frame: 5, clan_badge: { clan_id: '7', badge_id: '8' } }] });
-		await store.dispatch(fetchUserDecorations(['me']));
-		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
-
-		store.dispatch(decorationsActions.markUnconfirmedUserStale('me'));
+		mockUpdateUserDecoration.mockResolvedValueOnce({
+			user_id: 'me',
+			frame: 6,
+			show_pro_badge: false,
+			clan_badge: { clan_id: '7', badge_id: '9' },
+			profile_clan_badges: []
+		});
+		await store.dispatch(updateUserDecoration({ frame: 6 }));
+		expect(selectUserDecorationFrame(store.getState(), 'me')).toBe(6);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'me')).toBe('7:9');
+		expect(selectUserDecorationProfileClanBadges(store.getState(), 'me')).toEqual([]);
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(true);
 	});
 
@@ -715,7 +720,7 @@ describe('decorations.slice', () => {
 		expect(loaded()).toBe(false);
 	});
 
-	it('does not trust a copy of the last session for the own badges, also after a frame save', async () => {
+	it('does not trust a copy of the last session for the own badges', async () => {
 		const store = createStore({
 			...initialDecorationsState,
 			frames: { me: 5 },
@@ -724,8 +729,6 @@ describe('decorations.slice', () => {
 			fetchedAt: { me: 1 }
 		});
 		store.dispatch(decorationsActions.markUnconfirmedUserStale('me'));
-		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'me', frame: 6, show_pro_badge: true });
-		await store.dispatch(updateUserDecoration(6));
 		expect(selectUserDecorationClanBadgesLoaded(store.getState(), 'me')).toBe(false);
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'me')).toBe('7:8');
 
@@ -1114,9 +1117,9 @@ describe('decorations.slice', () => {
 		expect(selectUserDecorationShowProBadge(store.getState(), 'u-shown')).toBe(false);
 
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 7, pro_plan: true, show_pro_badge: true });
-		const okAction = await store.dispatch(updateUserDecoration({ frame: 7, showProBadge: true }));
+		const okAction = await store.dispatch(updateUserDecoration({ frame: 7, nameBadge: NAME_BADGE_PRO }));
 		expect(updateUserDecoration.fulfilled.match(okAction)).toBe(true);
-		expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ token: 't' }, 7, true);
+		expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ token: 't' }, 7, true, undefined, undefined);
 		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(7);
 		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(true);
 
@@ -1124,14 +1127,20 @@ describe('decorations.slice', () => {
 		expect(store.getState()[DECORATIONS_FEATURE_KEY].showProBadge).toEqual({});
 	});
 
-	it('rejects as unsupported (404) when server omits requested show_pro_badge while still applying saved frame', async () => {
+	it('rejects as unsupported (404) when the server did not save the requested badge, and keeps what it did save', async () => {
 		const store = createStore();
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 9, pro_plan: true });
-		const action = await store.dispatch(updateUserDecoration({ frame: 9, showProBadge: true }));
-		expect(updateUserDecoration.rejected.match(action)).toBe(true);
-		expect(classifyDecorationSaveError(action.payload)).toBe('unsupported');
+		const pro = await store.dispatch(updateUserDecoration({ frame: 9, nameBadge: NAME_BADGE_PRO }));
+		expect(updateUserDecoration.rejected.match(pro)).toBe(true);
+		expect(classifyDecorationSaveError(pro.payload)).toBe('unsupported');
 		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(9);
 		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(false);
+
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 10, pro_plan: true, show_pro_badge: true });
+		const clan = await store.dispatch(updateUserDecoration({ frame: 10, nameBadge: 'c-1:b-1' }));
+		expect(classifyDecorationSaveError(clan.payload)).toBe('unsupported');
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(10);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'self-1')).toBeUndefined();
 	});
 
 	it('formats and parses clan badge refs and rejects invalid or zero values', () => {
@@ -1446,55 +1455,39 @@ describe('decorations.slice', () => {
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'u-1')).toEqual(['clan-y:b-1']);
 	});
 
-	it('updates own clan badges via updateMyClanBadges, applies full decoration response, and rejects with classified errors', async () => {
+	it('saves the frame, the badge next to the name and the profile badges in one request and sends only what is given', async () => {
 		const store = createStore();
-		mockUpdateMyClanBadges.mockResolvedValueOnce({
-			user_id: 'self-1',
-			frame: 12,
-			pro_plan: false,
-			show_pro_badge: false,
-			clan_badge: { clan_id: 'c-2', badge_id: 'b-2' },
-			profile_clan_badges: [
-				{ clan_id: 'c-2', badge_id: 'b-2' },
-				{ clan_id: 'c-1', badge_id: 'b-1' }
-			]
-		});
-		const ok = await store.dispatch(updateMyClanBadges({ messageClanBadge: 'c-2:b-2', profileClanBadges: ['c-2:b-2', 'c-1:b-1'] }));
-		expect(updateMyClanBadges.fulfilled.match(ok)).toBe(true);
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledWith(
-			{ token: 't' },
+		const ref = (value: string) => ({ clan_id: value.split(':')[0], badge_id: value.split(':')[1] });
+		const none = undefined;
+		for (const { arg, sent, saved } of [
 			{
-				clan_badge: { clan_id: 'c-2', badge_id: 'b-2' },
-				profile_clan_badges: [
-					{ clan_id: 'c-2', badge_id: 'b-2' },
-					{ clan_id: 'c-1', badge_id: 'b-1' }
-				]
-			}
-		);
-		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(12);
-		expect(selectUserDecorationMessageClanBadge(store.getState(), 'self-1')).toBe('c-2:b-2');
-		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual(['c-2:b-2', 'c-1:b-1']);
+				arg: { frame: 12, nameBadge: 'c-2:b-2', profileClanBadges: ['c-2:b-2', 'c-1:b-1'] },
+				sent: [12, none, ref('c-2:b-2'), [ref('c-2:b-2'), ref('c-1:b-1')]],
+				saved: { show_pro_badge: false, clan_badge: ref('c-2:b-2'), profile_clan_badges: [ref('c-2:b-2'), ref('c-1:b-1')] }
+			},
+			{
+				arg: { frame: 12, nameBadge: NAME_BADGE_PRO },
+				sent: [12, true, none, none],
+				saved: { show_pro_badge: true, profile_clan_badges: [ref('c-2:b-2')] }
+			},
+			{ arg: { frame: 12, nameBadge: '' }, sent: [12, false, null, none], saved: { show_pro_badge: false, profile_clan_badges: [] } },
+			{ arg: { frame: 3, profileClanBadges: [] }, sent: [3, none, none, []], saved: { show_pro_badge: false, profile_clan_badges: [] } },
+			{ arg: { frame: 4 }, sent: [4, none, none, none], saved: { show_pro_badge: false, profile_clan_badges: [] } }
+		]) {
+			mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: arg.frame, pro_plan: true, ...saved });
+			const action = await store.dispatch(updateUserDecoration(arg));
+			expect(updateUserDecoration.fulfilled.match(action)).toBe(true);
+			expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ token: 't' }, ...sent);
+			const state = store.getState();
+			expect(selectUserDecorationFrame(state, 'self-1')).toBe(arg.frame);
+			expect(selectUserDecorationShowProBadge(state, 'self-1')).toBe(saved.show_pro_badge);
+			expect(selectUserDecorationMessageClanBadge(state, 'self-1')).toBe(saved.clan_badge ? 'c-2:b-2' : undefined);
+			expect(selectUserDecorationProfileClanBadges(state, 'self-1')).toHaveLength(saved.profile_clan_badges.length);
+		}
 
-		mockUpdateMyClanBadges.mockResolvedValueOnce({
-			user_id: 'self-1',
-			frame: 12,
-			pro_plan: false,
-			show_pro_badge: false,
-			profile_clan_badges: []
-		});
-		await store.dispatch(updateMyClanBadges({ messageClanBadge: '', profileClanBadges: [] }));
-		expect(mockUpdateMyClanBadges).toHaveBeenLastCalledWith({ token: 't' }, { profile_clan_badges: [] });
+		mockUpdateUserDecoration.mockRejectedValueOnce({ status: 429, json: async () => ({ code: 8 }) });
+		const rateErr = await store.dispatch(updateUserDecoration({ frame: 4, nameBadge: 'c-1:b-1' }));
+		expect(classifyDecorationSaveError(rateErr.payload)).toBe('rateLimited');
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'self-1')).toBeUndefined();
-		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual([]);
-
-		mockUpdateMyClanBadges.mockRejectedValueOnce({ status: 429, json: async () => ({ code: 8 }) });
-		const rateErr = await store.dispatch(updateMyClanBadges({ messageClanBadge: 'c-1:b-1', profileClanBadges: [] }));
-		expect(updateMyClanBadges.rejected.match(rateErr)).toBe(true);
-		expect(classifyMyClanBadgesSaveError(rateErr.payload)).toBe('rateLimited');
-
-		mockUpdateMyClanBadges.mockRejectedValueOnce({ code: 9 });
-		const eligErr = await store.dispatch(updateMyClanBadges({ messageClanBadge: 'c-1:b-1', profileClanBadges: [] }));
-		expect(classifyMyClanBadgesSaveError(eligErr.payload)).toBe('notEligible');
-		expect(classifyMyClanBadgesSaveError({ status: 500 })).toBe('failed');
 	});
 });

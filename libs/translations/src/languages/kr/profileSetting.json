@@ -105,30 +105,21 @@
 			"zodiac": "베트남 12간지"
 		}
 	},
-	"proBadge": {
-		"title": "Pro 배지 표시",
-		"description": "이름 옆과 프로필에 PRO 배지를 표시합니다.",
-		"notPro": "PRO 배지는 Mezon Pro 사용자에게 제공됩니다.",
-		"saved": "Pro 배지 설정이 저장되었습니다.",
-		"saveFailed": "Pro 배지 설정을 저장하지 못했습니다. 다시 시도해 주세요.",
-		"rateLimited": "Pro 배지 설정을 다시 변경하기 전에 몇 초만 기다려 주세요.",
-		"unsupported": "Pro 배지 설정을 일시적으로 사용할 수 없습니다. 나중에 다시 시도해 주세요."
-	},
 	"clanBadges": {
-		"title": "클랜 배지",
-		"description": "가입한 Pro 클랜의 클랜 배지를 선택하세요.",
-		"messageBadgeTitle": "메시지의 클랜 배지",
-		"messageBadgeDescription": "메시지에서 이름 옆의 PRO 배지 자리를 대신합니다.",
+		"title": "배지",
+		"description": "이름 옆 배지와 프로필에 표시할 클랜 배지를 선택하세요.",
+		"nameBadgeTitle": "이름 옆 배지",
+		"nameBadgeDescription": "이름 옆에는 배지가 하나만 표시됩니다. PRO 또는 클랜 배지 하나입니다.",
+		"proOnly": "PRO 배지는 Mezon Pro 사용자에게 제공됩니다.",
 		"profileBadgesTitle": "프로필의 클랜 배지",
 		"profileBadgesDescription": "선택한 순서대로 프로필에 최대 5개의 클랜 배지를 표시합니다.",
 		"none": "없음",
 		"searchPlaceholder": "배지 또는 클랜 검색...",
 		"maxReached": "프로필에는 최대 5개의 클랜 배지만 표시할 수 있습니다.",
-		"noEligibleClans": "메시지나 프로필에 착용하려면 클랜 배지가 있는 Pro 클랜에 가입하세요.",
-		"saved": "클랜 배지가 저장되었습니다.",
-		"rateLimited": "클랜 배지를 다시 변경하기 전에 잠시 기다려 주세요.",
-		"notEligible": "선택한 클랜 배지 중 하나 이상을 더 이상 사용할 수 없습니다.",
-		"saveFailed": "클랜 배지를 저장하지 못했습니다. 다시 시도해 주세요.",
-		"partialSaveFailed": "클랜 배지는 저장되었지만 다른 프로필 장식 변경 사항을 저장하지 못했습니다. 다시 시도해 주세요."
+		"noEligibleClans": "클랜 배지를 달려면 배지가 있는 Pro 클랜에 가입하세요.",
+		"saved": "배지를 저장했습니다.",
+		"rateLimited": "몇 초 후에 배지를 다시 변경해 주세요.",
+		"notEligible": "선택한 배지나 프레임을 더 이상 사용할 수 없습니다. 아무것도 저장되지 않았습니다.",
+		"saveFailed": "배지를 저장하지 못했습니다. 다시 시도해 주세요."
 	}
 }

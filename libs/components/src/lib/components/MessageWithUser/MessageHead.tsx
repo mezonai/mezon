@@ -20,7 +20,7 @@ import {
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
-import { ProNameBadge, UserMessageClanBadge } from '../ProfileBadges';
+import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
 
 type IMessageHeadProps = {
@@ -59,10 +59,9 @@ const BaseMessageHead = ({
 	mode,
 	onClick,
 	isDM,
-	isSearchMessage,
 	userRolesClan,
 	clanNickFromStore
-}: IMessageHeadProps & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
+}: Omit<IMessageHeadProps, 'isSearchMessage'> & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const messageTime = message?.create_time_seconds
 		? convertUnixSecondsToTimeString(message.create_time_seconds, t, i18n.language)
@@ -116,15 +115,7 @@ const BaseMessageHead = ({
 					</div>
 				) : (
 					<>
-						{isSearchMessage ? (
-							<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
-						) : (
-							<UserMessageClanBadge
-								userId={message.sender_id}
-								anonymous={isAnonymous || Boolean(message.isAnonymous)}
-								className="ml-1"
-							/>
-						)}
+						<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
 						{userRolesClan?.highestPermissionRoleIcon &&
 							mode !== ChannelStreamMode.STREAM_MODE_DM &&
 							mode !== ChannelStreamMode.STREAM_MODE_GROUP && (
@@ -144,7 +135,7 @@ const BaseMessageHead = ({
 	);
 };
 
-export const DMMessageHead = (props: Omit<IMessageHeadProps, 'isDM'>) => {
+export const DMMessageHead = (props: Omit<IMessageHeadProps, 'isDM' | 'isSearchMessage'>) => {
 	return <BaseMessageHead {...props} isDM={true} />;
 };
 
@@ -157,14 +148,14 @@ export const SearchClanMessageHead = (props: Omit<IMessageHeadProps, 'isDM' | 'i
 	const userRolesClan = useColorsRoleById(props.message?.sender_id);
 	const userClan = useAppSelector((state) => selectMemberClanByUserId(state, props.message?.sender_id || ''));
 	const clanNickFromStore = userClan?.clan_nick;
-	return <BaseMessageHead {...props} isDM={false} isSearchMessage={true} userRolesClan={userRolesClan} clanNickFromStore={clanNickFromStore} />;
+	return <BaseMessageHead {...props} isDM={false} userRolesClan={userRolesClan} clanNickFromStore={clanNickFromStore} />;
 };
 
 const MessageHead = (props: IMessageHeadProps) => {
 	const { isSearchMessage, ...headProps } = props;
 
 	if (headProps.isDM || headProps.mode === ChannelStreamMode.STREAM_MODE_DM || headProps.mode === ChannelStreamMode.STREAM_MODE_GROUP) {
-		return <DMMessageHead {...headProps} isSearchMessage={isSearchMessage} />;
+		return <DMMessageHead {...headProps} />;
 	}
 
 	if (isSearchMessage) {

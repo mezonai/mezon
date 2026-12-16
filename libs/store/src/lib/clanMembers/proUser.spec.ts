@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer, selectProfileBannerByUserId } from '../account/account.slice';
 import type * as DecorationsSliceModule from '../decorations/decorations.slice';
-import { DECORATIONS_FEATURE_KEY, decorationsReducer } from '../decorations/decorations.slice';
+import { DECORATIONS_FEATURE_KEY, NAME_BADGE_PRO, decorationsReducer } from '../decorations/decorations.slice';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback } from '../helpers';
 import {
 	USERS_CLANS_FEATURE_KEY,
@@ -10,8 +10,8 @@ import {
 	fetchUsersClan,
 	initClanMembersAction,
 	selectIsProUser,
+	selectNameBadge,
 	selectProUserIdSet,
-	selectShowsProBadge,
 	usersClanActions,
 	usersClanReducer
 } from './clan.members';
@@ -315,11 +315,12 @@ describe('selectIsProUser and pro_plan preservation', () => {
 		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'unknown')).toBe(false);
 	});
 
-	it('respects showProBadge preference in selectShowsProBadge while leaving selectIsProUser true', () => {
+	it('decides the one badge next to a name: the clan badge, else PRO when it is shown, else nothing', () => {
 		const decorations = {
 			...decorationsReducer(undefined, { type: 'init' }),
-			pro: { 'dm-pro-hidden': true, 'dm-pro-shown': true },
-			showProBadge: { [ME]: false, 'dm-pro-hidden': false, 'dm-pro-shown': true, [PEER_FREE]: true }
+			pro: { 'dm-pro-hidden': true, 'dm-pro-shown': true, both: true },
+			showProBadge: { [ME]: false, 'dm-pro-hidden': false, 'dm-pro-shown': true, [PEER_FREE]: true, both: true },
+			messageClanBadge: { [ME]: '', [PEER_PRO]: '7:71', free: '7:72', both: '7:71', broken: 'x' }
 		};
 		const state = {
 			...makeRootState({
@@ -333,14 +334,17 @@ describe('selectIsProUser and pro_plan preservation', () => {
 		};
 
 		expect(selectIsProUser(state, ME)).toBe(true);
-		expect(selectShowsProBadge(state, ME)).toBe(false);
+		expect(selectNameBadge(state, ME)).toBe('');
 		expect(selectIsProUser(state, PEER_PRO)).toBe(true);
-		expect(selectShowsProBadge(state, PEER_PRO)).toBe(false);
+		expect(selectNameBadge(state, PEER_PRO)).toBe('7:71');
 		expect(selectIsProUser(state, 'dm-pro-hidden')).toBe(true);
-		expect(selectShowsProBadge(state, 'dm-pro-hidden')).toBe(false);
-		expect(selectShowsProBadge(state, 'dm-pro-shown')).toBe(true);
-		expect(selectShowsProBadge(state, PEER_FREE)).toBe(false);
-		expect(selectShowsProBadge(state, '')).toBe(false);
+		expect(selectNameBadge(state, 'dm-pro-hidden')).toBe('');
+		expect(selectNameBadge(state, 'dm-pro-shown')).toBe(NAME_BADGE_PRO);
+		expect(selectNameBadge(state, PEER_FREE)).toBe('');
+		expect(selectNameBadge(state, 'free')).toBe('7:72');
+		expect(selectNameBadge(state, 'both')).toBe('7:71');
+		expect(selectNameBadge(state, 'broken')).toBe('');
+		expect(selectNameBadge(state, '')).toBe('');
 	});
 });
 

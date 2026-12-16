@@ -45,16 +45,10 @@ let mockAccountId = USER_ID;
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
 const mockFetchClanBadges = jest.fn((clanIds: string[]) => ({ type: 'clanBadges/fetchClanBadges', payload: clanIds }));
 let nextUpdateDecorationReject: unknown;
-let nextUpdateMyClanBadgesReject: unknown;
 const mockUpdateUserDecoration = jest.fn((arg: unknown) => {
 	const err = nextUpdateDecorationReject;
 	nextUpdateDecorationReject = undefined;
 	return createAction('decorations/updateUserDecoration', arg, err);
-});
-const mockUpdateMyClanBadges = jest.fn((arg: unknown) => {
-	const err = nextUpdateMyClanBadgesReject;
-	nextUpdateMyClanBadgesReject = undefined;
-	return createAction('decorations/updateMyClanBadges', arg, err);
 });
 const mockAddToast = jest.fn((payload: unknown) => ({ type: 'toast/addToast', payload }));
 let lastPreviewProps: Record<string, unknown> | undefined;
@@ -135,18 +129,11 @@ jest.mock(
 		},
 		clansActions: { updateUser: jest.fn() },
 		classifyDecorationSaveError: (error: unknown) => classifyMockError(error),
-		classifyMyClanBadgesSaveError: (error: unknown) => {
-			const reason = classifyMockError(error);
-			if (reason === 'rateLimited') return 'rateLimited';
-			if (reason === 'notPro') return 'notEligible';
-			return 'failed';
-		},
 		selectClanBadgesRequestKey: (_state: unknown, clanIds: readonly string[]) => clanIds.join(),
 		decorationsActions: {
 			fetchUserDecorations: (userIds: string[]) => mockFetchUserDecorations(userIds),
 			markUnconfirmedUserStale: (userId: string) => ({ type: 'decorations/markUnconfirmedUserStale', payload: userId }),
-			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg),
-			updateMyClanBadges: (arg: unknown) => mockUpdateMyClanBadges(arg)
+			updateUserDecoration: (arg: unknown) => mockUpdateUserDecoration(arg)
 		},
 		directActions: { updateCurrentUserInDMs: jest.fn() },
 		formatClanBadgeRef: (ref?: { clan_id?: string; badge_id?: string; clanId?: string; badgeId?: string } | null) => {
@@ -167,10 +154,15 @@ jest.mock(
 		selectLogoCustom: () => '',
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (_state: unknown, userId?: string) => (userId ? mockState.frames[userId] : undefined),
-		selectUserDecorationMessageClanBadge: (_state: unknown, userId?: string) => (userId ? mockState.messageClanBadge?.[userId] : undefined),
+		NAME_BADGE_PRO: 'pro',
+		selectClanBadgeByRef: (_state: unknown, ref: string) =>
+			Object.values(mockState.clanBadges ?? {})
+				.flatMap((badges) => badges ?? [])
+				.find((badge) => `${badge.clanId}:${badge.id}` === ref),
+		selectNameBadge: (_state: unknown, userId = '') =>
+			mockState.messageClanBadge?.[userId] || (mockState.proPlan && mockState.showProBadge?.[userId] ? 'pro' : ''),
 		selectUserDecorationClanBadgesLoaded: () => !mockState.ownClanBadgesLoading,
 		selectUserDecorationProfileClanBadges: (_state: unknown, userId?: string) => (userId && mockState.profileClanBadges?.[userId]) || [],
-		selectUserDecorationShowProBadge: (_state: unknown, userId?: string) => (userId ? mockState.showProBadge?.[userId] : undefined),
 		toastActions: { addToast: (payload: unknown) => mockAddToast(payload), addToastError: jest.fn() },
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: MockState) => unknown) => selector(mockState),
@@ -239,6 +231,8 @@ jest.mock('react-redux', () => ({
 jest.mock('react-toastify', () => ({
 	toast: { success: jest.fn(), error: (message: string) => mockError(message) }
 }));
+
+jest.mock('rc-tooltip', () => ({ __esModule: true, default: ({ children }: { children: ReactNode }) => children }));
 
 jest.mock('react-select', () => ({
 	__esModule: true,
@@ -406,7 +400,6 @@ describe('SettingRightUser profile saves', () => {
 describe('SettingRightUser Pro avatar frame picker', () => {
 	beforeEach(() => {
 		nextUpdateDecorationReject = undefined;
-		nextUpdateMyClanBadgesReject = undefined;
 		mockState = {
 			proPlan: true,
 			frames: {},
@@ -421,7 +414,6 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		mockFetchUserDecorations.mockClear();
 		mockFetchClanBadges.mockClear();
 		mockUpdateUserDecoration.mockClear();
-		mockUpdateMyClanBadges.mockClear();
 		mockAddToast.mockClear();
 		mockUpdateUser.mockClear();
 	});
@@ -523,7 +515,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			saveButtons[0].props.onClick?.();
 		});
 
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47 });
 		expect(mockDispatch).toHaveBeenCalled();
 
 		r.unmount();
@@ -568,7 +560,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();
 		});
 
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47 });
 		expect(mockUpdateUser).not.toHaveBeenCalled();
 
 		r.unmount();
@@ -611,7 +603,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		});
 
 		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(47);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47 });
 
 		r.unmount();
 	});
@@ -654,7 +646,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			saveButtons[0].props.onClick?.();
 		});
 
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(0);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 0 });
 
 		r.unmount();
 	});
@@ -679,32 +671,40 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			saveButtons[0].props.onClick?.();
 		});
 
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith(-1);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: -1 });
 
 		r.unmount();
 	});
 
-	it('disables the Show Pro Badge toggle until own decoration finishes loading and for non-Pro users', () => {
-		mockState = {
-			proPlan: true,
-			frames: {},
-			showProBadge: {}
+	const getPicker = (r: RenderResult) => {
+		const node = r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')[0];
+		const options = node.props.options as Array<{ value: string; label: string; entry?: unknown }>;
+		return {
+			node,
+			options,
+			value: (node.props.value as { value: string }).value,
+			pick: (value: string) =>
+				act(() => {
+					(node.props.onChange as (opt: unknown) => void)(options.find((option) => option.value === value));
+				})
 		};
-		const loadingRender = renderPicker();
-		const loadingSwitch = loadingRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
-		expect(loadingSwitch?.props.disabled).toBe(true);
-		loadingRender.unmount();
+	};
+	const save = (r: RenderResult) =>
+		act(async () => {
+			await (getBarButtons(r, 'save_changes')[0].props.onClick as () => Promise<void>)();
+		});
 
-		mockState = {
-			proPlan: false,
-			frames: { [USER_ID]: 0 },
-			showProBadge: { [USER_ID]: true }
-		};
-		const freeRender = renderPicker();
-		const freeSwitch = freeRender.root.findAllByType('input').find((node) => node.props.role === 'switch');
-		expect(freeSwitch?.props.disabled).toBe(true);
-		expect(freeSwitch?.props.checked).toBe(false);
-		freeRender.unmount();
+	it('offers PRO next to the name to Pro users only and says so to the others', () => {
+		for (const proPlan of [true, false]) {
+			mockState = { proPlan, frames: { [USER_ID]: 0 }, showProBadge: { [USER_ID]: true } };
+			const r = renderPicker();
+			const picker = getPicker(r);
+			expect(picker.options.map((option) => option.value)).toEqual(proPlan ? ['', 'pro'] : ['']);
+			expect(picker.value).toBe(proPlan ? 'pro' : '');
+			expect(r.root.findAllByType('p').some((p) => getTextContent(p) === 'clanBadges.proOnly')).toBe(!proPlan);
+			expect(r.root.findAllByType('input').some((node) => node.props.role === 'switch')).toBe(false);
+			r.unmount();
+		}
 	});
 
 	it('locks the clan badge choice until the saved one is known, so a save cannot wipe it', () => {
@@ -721,6 +721,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			const r = renderPicker();
 			const toggle = r.root.findAll((node) => node.type === 'button' && node.props['data-testid'] === 'profile-clan-badge-c-1:b-1')[0];
 			expect(Boolean(toggle.props.disabled)).toBe(ownClanBadgesLoading);
+			expect(getPicker(r).node.props.isDisabled).toBe(ownClanBadgesLoading);
 			r.unmount();
 		}
 	});
@@ -744,44 +745,44 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		r.unmount();
 	});
 
-	it('previews, resets, and saves Show Pro Badge changes via the floating bar', async () => {
+	it('previews, resets and saves the one badge next to the name: PRO, a clan badge or none', async () => {
 		mockState = {
 			proPlan: true,
 			frames: { [USER_ID]: 47 },
-			showProBadge: { [USER_ID]: false }
+			showProBadge: { [USER_ID]: true },
+			messageClanBadge: {},
+			clans: [{ id: 'c-1', clan_name: 'One', pro_plan: true }],
+			clanBadges: { 'c-1': [{ id: 'b-1', clanId: 'c-1', name: 'ONE', icon: 1, color: 1 }] }
 		};
 
 		const r = renderPicker();
-		const getBadgeSwitch = () => r.root.findAllByType('input').find((node) => node.props.role === 'switch')!;
-		expect(getBadgeSwitch().props.disabled).toBe(false);
-		expect(getBadgeSwitch().props.checked).toBe(false);
-		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+		expect(getPicker(r).value).toBe('pro');
+		expect(lastPreviewProps?.draftNameBadge).toBe('pro');
+		expect(getBarButtons(r, 'save_changes')).toHaveLength(0);
 
-		act(() => {
-			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
-		});
-		expect(getBadgeSwitch().props.checked).toBe(true);
-		expect(lastPreviewProps?.draftShowProBadge).toBe(true);
-		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
-
+		getPicker(r).pick('c-1:b-1');
+		expect(lastPreviewProps?.draftNameBadge).toBe('c-1:b-1');
 		act(() => {
 			getBarButtons(r, 'reset')[0].props.onClick?.();
 		});
-		expect(getBadgeSwitch().props.checked).toBe(false);
-		expect(lastPreviewProps?.draftShowProBadge).toBe(false);
+		expect(lastPreviewProps?.draftNameBadge).toBe('pro');
 		expect(getBarButtons(r, 'save_changes')).toHaveLength(0);
 
-		act(() => {
-			(getBadgeSwitch().props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
-		});
-		await act(async () => {
-			getBarButtons(r, 'save_changes')[0].props.onClick?.();
-		});
-
-		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 47, showProBadge: true });
-		expect(mockAddToast).toHaveBeenCalledWith({ message: 'proBadge.saved', type: 'success' });
-
+		for (const badge of ['c-1:b-1', '']) {
+			getPicker(r).pick(badge);
+			await save(r);
+			expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ frame: 47, nameBadge: badge });
+			expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.saved', type: 'success' });
+		}
 		r.unmount();
+
+		mockState = { ...mockState, showProBadge: {}, messageClanBadge: { [USER_ID]: 'c-1:b-1' } };
+		const worn = renderPicker();
+		expect(getPicker(worn).value).toBe('c-1:b-1');
+		getPicker(worn).pick('pro');
+		await save(worn);
+		expect(mockUpdateUserDecoration).toHaveBeenLastCalledWith({ frame: 47, nameBadge: 'pro' });
+		worn.unmount();
 	});
 
 	it('fetches badges only for joined Pro clans and shows an explanatory line when none are eligible', () => {
@@ -799,12 +800,12 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		const r = renderPicker();
 		expect(mockFetchClanBadges).toHaveBeenCalledWith(['c-pro-empty']);
 		expect(r.root.findAllByType('p').some((p) => getTextContent(p) === 'clanBadges.noEligibleClans')).toBe(true);
-		expect(r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')).toHaveLength(0);
+		expect(getPicker(r).options.map((option) => option.value)).toEqual(['']);
 		expect(r.root.findAll((n) => String(n.props['data-testid'] ?? '').startsWith('profile-clan-badges-row-'))).toHaveLength(0);
 		r.unmount();
 	});
 
-	it('lists several badges of one clan in the searchable message badge dropdown and matches by badge name and clan name', () => {
+	it('lists several badges of one clan in the searchable dropdown and matches by badge name and clan name', () => {
 		const clans: MockClan[] = [
 			{ id: 'c-1', clan_name: 'Alpha Clan', pro_plan: true, logo: 'https://cdn/1.png' },
 			{ id: 'c-2', clan_name: 'Beta Guild', pro_plan: true },
@@ -834,7 +835,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 
 		const r = renderPicker();
 		expect(mockFetchClanBadges).toHaveBeenCalledWith(['c-1', 'c-2']);
-		expect(r.root.findAllByType('p').some((p) => getTextContent(p) === 'clanBadges.messageBadgeDescription')).toBe(true);
+		expect(r.root.findAllByType('p').some((p) => getTextContent(p) === 'clanBadges.nameBadgeDescription')).toBe(true);
 
 		const selectNode = r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')[0];
 		const options = selectNode.props.options as Array<{ value: string; label: string; entry?: unknown }>;
@@ -909,7 +910,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		act(() => {
 			(selectNode.props.onChange as (opt: { value: string; label: string }) => void)(options[2]);
 		});
-		expect(lastPreviewProps?.draftMessageClanBadge).toEqual(clanBadges['c-1'][1]);
+		expect(lastPreviewProps?.draftNameBadge).toBe('c-1:b-2');
 
 		const getToggle = (ref: string) => r.root.findAllByType('button').find((n) => n.props.id === `profile-clan-badge-${ref}`)!;
 		expect(getToggle('c-1:b-1').props.className).toContain('min-h-[28px]');
@@ -960,18 +961,19 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		await act(async () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();
 		});
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledWith({
-			messageClanBadge: 'c-1:b-2',
+		expect(mockUpdateUserDecoration).toHaveBeenCalledTimes(1);
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({
+			frame: 0,
+			nameBadge: 'c-1:b-2',
 			profileClanBadges: ['c-2:b-5', 'c-1:b-2', 'c-3:b-6', 'c-1:b-1', 'c-1:b-3']
 		});
-		expect(mockUpdateUserDecoration).not.toHaveBeenCalled();
 		expect(mockUpdateUser).not.toHaveBeenCalled();
 		expect(mockAddToast).toHaveBeenCalledWith({ message: 'clanBadges.saved', type: 'success' });
 
 		r.unmount();
 	});
 
-	it('hides ineligible saved choices and drops them on the next save of the clan badges section', async () => {
+	it('hides saved choices that cannot be worn any more and sends only what the user changed', async () => {
 		mockState = {
 			proPlan: false,
 			frames: { [USER_ID]: 0 },
@@ -991,7 +993,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 
 		const r = renderPicker();
 		expect(getBarButtons(r, 'save_changes')).toHaveLength(0);
-		expect(lastPreviewProps?.draftMessageClanBadge).toBeNull();
+		expect(lastPreviewProps?.draftNameBadge).toBe('');
 		expect(lastPreviewProps?.draftProfileClanBadges).toEqual([{ id: 'b-1', clanId: 'c-1', name: 'ONE', icon: 1, color: 1 }]);
 
 		const selectNode = r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')[0];
@@ -1004,10 +1006,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		await act(async () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();
 		});
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledWith({
-			messageClanBadge: 'c-2:b-2',
-			profileClanBadges: ['c-1:b-1']
-		});
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 0, nameBadge: 'c-2:b-2' });
 
 		r.unmount();
 	});
@@ -1034,11 +1033,11 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		await act(async () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();
 		});
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledWith({ messageClanBadge: 'c-2:b-2', profileClanBadges: ['c-2:b-2'] });
+		expect(mockUpdateUserDecoration).toHaveBeenCalledWith({ frame: 0, profileClanBadges: ['c-2:b-2'] });
 		r.unmount();
 	});
 
-	it('saves clan badges and frame in one click and keeps the frame in the form when only its save fails', async () => {
+	it('saves the frame and the badges in one request and keeps the whole form when it fails', async () => {
 		mockState = {
 			proPlan: true,
 			frames: { [USER_ID]: 0 },
@@ -1050,73 +1049,32 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		};
 
 		const r = renderPicker();
-		const selectNode = r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')[0];
-		const options = selectNode.props.options as Array<{ value: string }>;
-		act(() => {
-			(selectNode.props.onChange as (opt: { value: string }) => void)(options[1]);
-		});
+		getPicker(r).pick('c-1:b-1');
 		act(() => {
 			getTileButtons(r)[31].props.onClick?.();
 		});
+		const request = { frame: lastPreviewProps?.draftFrame, nameBadge: 'c-1:b-1' };
 
-		await act(async () => {
-			await (getBarButtons(r, 'save_changes')[0].props.onClick as () => Promise<void>)();
-		});
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledTimes(1);
-		expect(mockUpdateUserDecoration).toHaveBeenCalledTimes(1);
-		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'proAvatarFrame.saved', type: 'success' });
+		for (const [error, toast] of [
+			[{ code: 8 }, 'clanBadges.rateLimited'],
+			[{ code: 9 }, 'clanBadges.notEligible'],
+			[{ code: 5 }, 'clanBadges.saveFailed'],
+			[{ status: 500 }, 'clanBadges.saveFailed']
+		] as const) {
+			mockUpdateUserDecoration.mockClear();
+			nextUpdateDecorationReject = error;
+			await save(r);
+			expect(mockUpdateUserDecoration.mock.calls).toEqual([[request]]);
+			expect(mockAddToast).toHaveBeenLastCalledWith({ message: toast, type: 'error' });
+			expect(getTileButtons(r)[31].props['aria-pressed']).toBe(true);
+			expect(getPicker(r).value).toBe('c-1:b-1');
+			expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
+		}
 
-		mockUpdateMyClanBadges.mockClear();
 		mockUpdateUserDecoration.mockClear();
-		nextUpdateDecorationReject = { status: 500 };
-		await act(async () => {
-			await (getBarButtons(r, 'save_changes')[0].props.onClick as () => Promise<void>)();
-		});
-		expect(mockUpdateMyClanBadges).toHaveBeenCalledTimes(1);
-		expect(mockUpdateUserDecoration).toHaveBeenCalledTimes(1);
-		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.partialSaveFailed', type: 'error' });
-		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(true);
-		expect(getBarButtons(r, 'save_changes')).toHaveLength(1);
-
-		r.unmount();
-	});
-
-	it('shows distinct error toasts for clan badge rateLimited, notEligible, and saveFailed', async () => {
-		mockState = {
-			proPlan: false,
-			frames: { [USER_ID]: 0 },
-			showProBadge: { [USER_ID]: false },
-			messageClanBadge: {},
-			profileClanBadges: {},
-			clans: [{ id: 'c-1', clan_name: 'One', pro_plan: true }],
-			clanBadges: { 'c-1': [{ id: 'b-1', clanId: 'c-1', name: 'ONE', icon: 1, color: 1 }] }
-		};
-
-		const r = renderPicker();
-		const selectNode = r.root.findAll((n) => n.props['data-testid'] === 'clan-badge-select')[0];
-		const options = selectNode.props.options as Array<{ value: string }>;
-		act(() => {
-			(selectNode.props.onChange as (opt: { value: string }) => void)(options[1]);
-		});
-
-		nextUpdateMyClanBadgesReject = { code: 8 };
-		await act(async () => {
-			getBarButtons(r, 'save_changes')[0].props.onClick?.();
-		});
-		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.rateLimited', type: 'error' });
-
-		nextUpdateMyClanBadgesReject = { code: 9 };
-		await act(async () => {
-			getBarButtons(r, 'save_changes')[0].props.onClick?.();
-		});
-		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.notEligible', type: 'error' });
-
-		nextUpdateMyClanBadgesReject = { status: 500 };
-		await act(async () => {
-			getBarButtons(r, 'save_changes')[0].props.onClick?.();
-		});
-		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.saveFailed', type: 'error' });
-
+		await save(r);
+		expect(mockUpdateUserDecoration.mock.calls).toEqual([[request]]);
+		expect(mockAddToast).toHaveBeenLastCalledWith({ message: 'clanBadges.saved', type: 'success' });
 		r.unmount();
 	});
 });

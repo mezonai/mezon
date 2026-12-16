@@ -105,30 +105,21 @@
 			"zodiac": "Vietnamese dierenriem"
 		}
 	},
-	"proBadge": {
-		"title": "Pro-badge weergeven",
-		"description": "Toon de PRO-badge naast je naam en op je profiel.",
-		"notPro": "De PRO-badge is beschikbaar voor Mezon Pro-gebruikers.",
-		"saved": "Instelling voor Pro-badge opgeslagen.",
-		"saveFailed": "Kan instelling voor Pro-badge niet opslaan. Probeer het opnieuw.",
-		"rateLimited": "Wacht een paar seconden voordat je de instelling voor de Pro-badge opnieuw wijzigt.",
-		"unsupported": "Instellingen voor Pro-badge zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
-	},
 	"clanBadges": {
-		"title": "Clanbadges",
-		"description": "Kies clanbadges van Pro-clans waarvan je lid bent.",
-		"messageBadgeTitle": "Clanbadge in berichten",
-		"messageBadgeDescription": "Neemt de plaats in van de PRO-badge naast je naam in berichten.",
+		"title": "Badges",
+		"description": "Kies de badge naast je naam en de clanbadges op je profiel.",
+		"nameBadgeTitle": "Badge naast je naam",
+		"nameBadgeDescription": "Iedereen ziet één badge naast je naam: PRO of één clanbadge.",
+		"proOnly": "De PRO-badge is beschikbaar voor Mezon Pro-gebruikers.",
 		"profileBadgesTitle": "Clanbadges op je profiel",
 		"profileBadgesDescription": "Toon maximaal 5 clanbadges op je profiel in de volgorde waarin je ze kiest.",
 		"none": "Geen",
 		"searchPlaceholder": "Zoek badges of clans...",
 		"maxReached": "Je kunt maximaal 5 clanbadges op je profiel weergeven.",
-		"noEligibleClans": "Word lid van een Pro-clan met een clanbadge om er een te dragen in berichten of op je profiel.",
-		"saved": "Clanbadges opgeslagen.",
-		"rateLimited": "Wacht even voordat je je clanbadges opnieuw bijwerkt.",
-		"notEligible": "Een of meer geselecteerde clanbadges komen niet meer in aanmerking.",
-		"saveFailed": "Kan clanbadges niet opslaan. Probeer het opnieuw.",
-		"partialSaveFailed": "Clanbadges zijn opgeslagen, maar je andere profieldecoraties konden niet worden opgeslagen. Probeer het opnieuw."
+		"noEligibleClans": "Word lid van een Pro-clan met badges om er een te dragen.",
+		"saved": "Badges opgeslagen.",
+		"rateLimited": "Wacht een paar seconden voordat je je badges opnieuw wijzigt.",
+		"notEligible": "Een gekozen badge of kader is niet meer beschikbaar voor jou. Er is niets opgeslagen.",
+		"saveFailed": "Je badges konden niet worden opgeslagen. Probeer het opnieuw."
 	}
 }

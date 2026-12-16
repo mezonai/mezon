@@ -194,7 +194,6 @@ export const reconcileRehydratedDecorations = (
 };
 
 export type DecorationSaveErrorReason = 'notPro' | 'rateLimited' | 'unsupported' | 'failed';
-export type MyClanBadgesSaveErrorReason = 'notEligible' | 'rateLimited' | 'failed';
 
 type DecorationsRootState = { [DECORATIONS_FEATURE_KEY]?: DecorationsState };
 
@@ -296,17 +295,6 @@ export const classifyDecorationSaveError = (error: unknown): DecorationSaveError
 	if (typeof status === 'number') {
 		const mapped = mapHttpOrEnvelopeCode(status);
 		if (mapped) return mapped;
-	}
-	return 'failed';
-};
-
-export const classifyMyClanBadgesSaveError = (error: unknown): MyClanBadgesSaveErrorReason => {
-	const reason = classifyDecorationSaveError(error);
-	if (reason === 'rateLimited') {
-		return 'rateLimited';
-	}
-	if (reason === 'notPro') {
-		return 'notEligible';
 	}
 	return 'failed';
 };
@@ -610,121 +598,94 @@ export const fetchClanUserDecorations = createAsyncThunk<
 	}
 });
 
-export type UpdateUserDecorationArg = number | { frame: number; showProBadge?: boolean };
+export const NAME_BADGE_PRO = 'pro';
 
-export const updateUserDecoration = createAsyncThunk<
-	{ userId: string; frame: number; showProBadge?: boolean; fetchedAt: number; generation: number },
-	UpdateUserDecorationArg,
-	ThunkConfigWithError
->('decorations/updateUserDecoration', async (arg, thunkAPI) => {
-	const frame = typeof arg === 'number' ? arg : arg.frame;
-	const requestedShowProBadge = typeof arg === 'number' ? undefined : arg.showProBadge;
-	const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await mezon.client.updateUserDecoration(mezon.session, frame, requestedShowProBadge);
-		if (!response?.user_id || response.user_id === '0') {
-			return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
-		}
-		const ownUserId = (thunkAPI.getState() as RootState).account?.userProfile?.user?.id || '';
-		const userId = response.user_id || ownUserId;
-		const savedFrame = typeof response.frame === 'number' ? response.frame : frame;
-		if (requestedShowProBadge !== undefined && typeof response.show_pro_badge !== 'boolean') {
-			return thunkAPI.rejectWithValue(
-				{
-					code: 404,
-					appliedUserId: userId,
-					appliedFrame: savedFrame,
-					fetchedAt: Date.now(),
-					generation: startGeneration
-				},
-				{ error: { toast: false } }
-			);
-		}
-		return {
-			userId,
-			frame: savedFrame,
-			...(typeof response.show_pro_badge === 'boolean' ? { showProBadge: response.show_pro_badge } : {}),
-			fetchedAt: Date.now(),
-			generation: startGeneration
-		};
-	} catch (error) {
-		if (classifyDecorationSaveError(error) === 'failed') {
-			captureSentryError(error, 'decorations/updateUserDecoration');
-		}
-		if (error && typeof (error as { json?: unknown }).json === 'function') {
-			const body = await (error as { json: () => Promise<{ code?: unknown }> }).json().catch(() => null);
-			const status = (error as { status?: unknown }).status;
-			if (body && typeof body.code === 'number') {
-				return thunkAPI.rejectWithValue({ code: body.code, ...(typeof status === 'number' ? { status } : {}) }, { error: { toast: false } });
-			}
-		}
-		return thunkAPI.rejectWithValue(error ?? null, { error: { toast: false } });
-	}
-});
-
-export interface UpdateMyClanBadgesArg {
-	messageClanBadge: string;
-	profileClanBadges: string[];
+export interface UpdateUserDecorationArg {
+	frame: number;
+	nameBadge?: string;
+	profileClanBadges?: readonly string[];
 }
 
-export const updateMyClanBadges = createAsyncThunk<
-	{
-		userId: string;
-		frame?: number;
-		pro?: boolean;
-		showProBadge?: boolean;
-		messageClanBadge: string;
-		profileClanBadges: string[];
-		fetchedAt: number;
-		generation: number;
-	},
-	UpdateMyClanBadgesArg,
-	ThunkConfigWithError
->('decorations/updateMyClanBadges', async (arg, thunkAPI) => {
-	const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
-	const clanBadgeRef = toApiClanBadgeRef(arg.messageClanBadge);
-	const profileRefs = (Array.isArray(arg.profileClanBadges) ? arg.profileClanBadges : [])
-		.map(toApiClanBadgeRef)
-		.filter((ref): ref is { clan_id: string; badge_id: string } => Boolean(ref));
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await mezon.client.updateMyClanBadges(mezon.session, {
-			...(clanBadgeRef ? { clan_badge: clanBadgeRef } : {}),
-			profile_clan_badges: profileRefs
-		});
-		if (!response?.user_id || response.user_id === '0') {
-			return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
-		}
-		const ownUserId = (thunkAPI.getState() as RootState).account?.userProfile?.user?.id || '';
-		const userId = response.user_id || ownUserId;
-		return {
-			userId,
-			...(typeof response.frame === 'number' ? { frame: response.frame } : {}),
-			...(typeof response.pro_plan === 'boolean' ? { pro: response.pro_plan } : {}),
-			...(typeof response.show_pro_badge === 'boolean' ? { showProBadge: response.show_pro_badge } : {}),
-			messageClanBadge: formatClanBadgeRef(response.clan_badge),
-			profileClanBadges: normalizeApiClanBadgeRefs(response.profile_clan_badges),
-			fetchedAt: Date.now(),
-			generation: startGeneration
-		};
-	} catch (error) {
-		if (classifyMyClanBadgesSaveError(error) === 'failed') {
-			captureSentryError(error, 'decorations/updateMyClanBadges');
-		}
-		if (error && typeof (error as { json?: unknown }).json === 'function') {
-			const body = await (error as { json: () => Promise<{ code?: unknown }> }).json().catch(() => null);
-			const status = (error as { status?: unknown }).status;
-			if (body && typeof body.code === 'number') {
-				return thunkAPI.rejectWithValue({ code: body.code, ...(typeof status === 'number' ? { status } : {}) }, { error: { toast: false } });
+type SavedDecoration = {
+	userId: string;
+	frame: number;
+	pro: boolean;
+	showProBadge: boolean;
+	messageClanBadge: string;
+	profileClanBadges: string[];
+	fetchedAt: number;
+	generation: number;
+};
+
+export const updateUserDecoration = createAsyncThunk<SavedDecoration, UpdateUserDecorationArg, ThunkConfigWithError>(
+	'decorations/updateUserDecoration',
+	async ({ frame, nameBadge, profileClanBadges }, thunkAPI) => {
+		const startGeneration = getDecorationsState(thunkAPI.getState() as DecorationsRootState).generation;
+		const choosesPro = nameBadge === NAME_BADGE_PRO;
+		const showProBadge = choosesPro || (nameBadge === '' ? false : undefined);
+		const clanBadge = nameBadge === undefined || choosesPro ? undefined : (toApiClanBadgeRef(nameBadge) ?? null);
+		const profileRefs = profileClanBadges?.map(toApiClanBadgeRef).filter((ref): ref is { clan_id: string; badge_id: string } => Boolean(ref));
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.updateUserDecoration(mezon.session, frame, showProBadge, clanBadge, profileRefs);
+			if (!response?.user_id || response.user_id === '0') {
+				return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
 			}
-			if (typeof status === 'number') {
-				return thunkAPI.rejectWithValue({ status }, { error: { toast: false } });
+			const saved: SavedDecoration = {
+				userId: response.user_id,
+				frame: typeof response.frame === 'number' ? response.frame : frame,
+				pro: Boolean(response.pro_plan),
+				showProBadge: Boolean(response.show_pro_badge),
+				messageClanBadge: formatClanBadgeRef(response.clan_badge),
+				profileClanBadges: normalizeApiClanBadgeRefs(response.profile_clan_badges),
+				fetchedAt: Date.now(),
+				generation: startGeneration
+			};
+			const savedNameBadge = saved.messageClanBadge || (saved.showProBadge ? NAME_BADGE_PRO : '');
+			if (nameBadge !== undefined && nameBadge !== savedNameBadge) {
+				return thunkAPI.rejectWithValue({ code: 404, saved }, { error: { toast: false } });
 			}
+			return saved;
+		} catch (error) {
+			if (classifyDecorationSaveError(error) === 'failed') {
+				captureSentryError(error, 'decorations/updateUserDecoration');
+			}
+			if (error && typeof (error as { json?: unknown }).json === 'function') {
+				const body = await (error as { json: () => Promise<{ code?: unknown }> }).json().catch(() => null);
+				const status = (error as { status?: unknown }).status;
+				if (body && typeof body.code === 'number') {
+					return thunkAPI.rejectWithValue(
+						{ code: body.code, ...(typeof status === 'number' ? { status } : {}) },
+						{ error: { toast: false } }
+					);
+				}
+				if (typeof status === 'number') {
+					return thunkAPI.rejectWithValue({ status }, { error: { toast: false } });
+				}
+			}
+			return thunkAPI.rejectWithValue(error ?? null, { error: { toast: false } });
 		}
-		return thunkAPI.rejectWithValue(error ?? null, { error: { toast: false } });
 	}
-});
+);
+
+const applySavedDecoration = (state: DecorationsState, saved: SavedDecoration) => {
+	if (saved.generation !== state.generation) {
+		return;
+	}
+	const { userId, frame, pro, showProBadge, messageClanBadge, profileClanBadges, fetchedAt } = saved;
+	recordUserMutation(userId);
+	state.frames[userId] = frame;
+	state.pro[userId] = pro;
+	state.showProBadge[userId] = showProBadge;
+	state.messageClanBadge[userId] = messageClanBadge;
+	if (!areStringArraysEqual(state.profileClanBadges[userId], profileClanBadges)) {
+		state.profileClanBadges[userId] = profileClanBadges;
+	}
+	state.fetchedAt[userId] = fetchedAt;
+	delete state.stale[userId];
+	confirmUser(state, userId);
+	failedUntilById.delete(userId);
+};
 
 export const decorationsSlice = createSlice({
 	name: DECORATIONS_FEATURE_KEY,
@@ -971,108 +932,13 @@ export const decorationsSlice = createSlice({
 				}
 			})
 			.addCase(updateUserDecoration.fulfilled, (state, action) => {
-				if (action.payload.generation !== state.generation) {
-					return;
-				}
-				const { userId, frame, showProBadge, fetchedAt } = action.payload;
-				if (!userId) {
-					return;
-				}
-				recordUserMutation(userId);
-				if (!state.showProBadge) {
-					state.showProBadge = {};
-				}
-				if (!state.messageClanBadge) {
-					state.messageClanBadge = {};
-				}
-				if (!state.profileClanBadges) {
-					state.profileClanBadges = {};
-				}
-				if (state.frames[userId] !== frame) {
-					state.frames[userId] = frame;
-				}
-				if (showProBadge !== undefined && state.showProBadge[userId] !== showProBadge) {
-					state.showProBadge[userId] = showProBadge;
-				}
-				state.fetchedAt[userId] = fetchedAt;
-				if (state.messageClanBadge[userId] === undefined) {
-					state.stale[userId] = true;
-				}
-				failedUntilById.delete(userId);
+				applySavedDecoration(state, action.payload);
 			})
 			.addCase(updateUserDecoration.rejected, (state, action) => {
-				const payload = action.payload as
-					| { appliedUserId?: string; appliedFrame?: number; fetchedAt?: number; generation?: number }
-					| null
-					| undefined;
-				if (!payload?.appliedUserId || typeof payload.appliedFrame !== 'number' || payload.generation !== state.generation) {
-					return;
+				const saved = (action.payload as { saved?: SavedDecoration } | null | undefined)?.saved;
+				if (saved) {
+					applySavedDecoration(state, saved);
 				}
-				recordUserMutation(payload.appliedUserId);
-				if (!state.showProBadge) {
-					state.showProBadge = {};
-				}
-				if (!state.messageClanBadge) {
-					state.messageClanBadge = {};
-				}
-				if (!state.profileClanBadges) {
-					state.profileClanBadges = {};
-				}
-				if (state.frames[payload.appliedUserId] !== payload.appliedFrame) {
-					state.frames[payload.appliedUserId] = payload.appliedFrame;
-				}
-				if (state.showProBadge[payload.appliedUserId] === undefined) {
-					state.showProBadge[payload.appliedUserId] = false;
-				}
-				state.fetchedAt[payload.appliedUserId] = payload.fetchedAt ?? Date.now();
-				if (state.messageClanBadge[payload.appliedUserId] === undefined) {
-					state.stale[payload.appliedUserId] = true;
-				}
-				failedUntilById.delete(payload.appliedUserId);
-			})
-			.addCase(updateMyClanBadges.fulfilled, (state, action) => {
-				if (action.payload.generation !== state.generation) {
-					return;
-				}
-				const { userId, frame, pro, showProBadge, messageClanBadge, profileClanBadges, fetchedAt } = action.payload;
-				if (!userId) {
-					return;
-				}
-				recordUserMutation(userId);
-				if (!state.showProBadge) {
-					state.showProBadge = {};
-				}
-				if (!state.messageClanBadge) {
-					state.messageClanBadge = {};
-				}
-				if (!state.profileClanBadges) {
-					state.profileClanBadges = {};
-				}
-				if (typeof frame === 'number' && state.frames[userId] !== frame) {
-					state.frames[userId] = frame;
-				} else if (state.frames[userId] === undefined) {
-					state.frames[userId] = 0;
-				}
-				if (typeof pro === 'boolean' && state.pro[userId] !== pro) {
-					state.pro[userId] = pro;
-				} else if (state.pro[userId] === undefined) {
-					state.pro[userId] = false;
-				}
-				if (typeof showProBadge === 'boolean' && state.showProBadge[userId] !== showProBadge) {
-					state.showProBadge[userId] = showProBadge;
-				} else if (state.showProBadge[userId] === undefined) {
-					state.showProBadge[userId] = false;
-				}
-				if (state.messageClanBadge[userId] !== messageClanBadge) {
-					state.messageClanBadge[userId] = messageClanBadge;
-				}
-				if (!areStringArraysEqual(state.profileClanBadges[userId], profileClanBadges)) {
-					state.profileClanBadges[userId] = profileClanBadges;
-				}
-				state.fetchedAt[userId] = fetchedAt;
-				delete state.stale[userId];
-				confirmUser(state, userId);
-				failedUntilById.delete(userId);
 			})
 			.addCase('auth/setLogout', (state) => {
 				resetTracking();
@@ -1108,8 +974,7 @@ export const decorationsActions = {
 	fetchUserDecorations,
 	fetchUnknownUserDecorations,
 	fetchClanUserDecorations,
-	updateUserDecoration,
-	updateMyClanBadges
+	updateUserDecoration
 };
 
 export const selectUserDecorationFrame = (rootState: DecorationsRootState, userId?: string): number | undefined =>

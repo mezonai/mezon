@@ -124,7 +124,7 @@ jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: asy
 jest.mock('../SettingProfile/SettingRightProfile', () => ({ EActiveType: { USER_SETTING: 'user', CLAN_SETTING: 'clan' } }));
 jest.mock('./AboutMe', () => () => null);
 jest.mock('../ProfileBadges/ProAvatarFrame', () => ({ ProAvatarFrame: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../ProfileBadges/ProfileBadges', () => ({ ProfileBadges: () => null }));
+jest.mock('../ProfileBadges/ProfileBadges', () => ({ ProNameBadge: () => null }));
 jest.mock('../ProfileBadges/proPalette', () => ({ proCardStyle: () => undefined }));
 jest.mock('../ProfileBadges/useProPalette', () => ({ useProPalette: () => ({}) }));
 

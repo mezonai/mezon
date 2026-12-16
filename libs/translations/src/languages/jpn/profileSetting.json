@@ -105,30 +105,21 @@
 			"zodiac": "ベトナム十二支"
 		}
 	},
-	"proBadge": {
-		"title": "Proバッジを表示",
-		"description": "名前の横やプロフィールにPROバッジを表示します。",
-		"notPro": "PROバッジはMezon Proユーザー向けです。",
-		"saved": "Proバッジ設定を保存しました。",
-		"saveFailed": "Proバッジ設定の保存に失敗しました。もう一度お試しください。",
-		"rateLimited": "Proバッジ設定を再度変更する前に数秒お待ちください。",
-		"unsupported": "Proバッジ設定は一時的に利用できません。しばらくしてからもう一度お試しください。"
-	},
 	"clanBadges": {
-		"title": "クランバッジ",
-		"description": "参加しているProクランのクランバッジを選択します。",
-		"messageBadgeTitle": "メッセージ内のクランバッジ",
-		"messageBadgeDescription": "メッセージで名前の横のPROバッジの代わりに表示されます。",
+		"title": "バッジ",
+		"description": "名前の横のバッジと、プロフィールに表示するクランバッジを選択します。",
+		"nameBadgeTitle": "名前の横のバッジ",
+		"nameBadgeDescription": "名前の横に表示されるバッジは1つです。PROまたはクランバッジのどちらかです。",
+		"proOnly": "PROバッジはMezon Proユーザー向けです。",
 		"profileBadgesTitle": "プロフィールのクランバッジ",
 		"profileBadgesDescription": "選択した順でプロフィールに最大5つのクランバッジを表示します。",
 		"none": "なし",
 		"searchPlaceholder": "バッジやクランを検索...",
 		"maxReached": "プロフィールに表示できるクランバッジは最大5つです。",
-		"noEligibleClans": "メッセージやプロフィールに表示するには、バッジのあるProクランに参加してください。",
-		"saved": "クランバッジを保存しました。",
-		"rateLimited": "クランバッジを再度更新するまで少しお待ちください。",
-		"notEligible": "選択したクランバッジの1つ以上が利用できなくなりました。",
-		"saveFailed": "クランバッジを保存できませんでした。もう一度お試しください。",
-		"partialSaveFailed": "クランバッジは保存されましたが、他のプロフィール装飾の変更を保存できませんでした。もう一度お試しください。"
+		"noEligibleClans": "クランバッジを付けるには、バッジのあるProクランに参加してください。",
+		"saved": "バッジを保存しました。",
+		"rateLimited": "数秒待ってから、もう一度バッジを変更してください。",
+		"notEligible": "選択したバッジまたはフレームは利用できなくなりました。何も保存されていません。",
+		"saveFailed": "バッジを保存できませんでした。もう一度お試しください。"
 	}
 }

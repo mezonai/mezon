@@ -11,9 +11,9 @@ import {
 	classifyClanBadgeSaveError,
 	fetchClanBadges,
 	requestClanBadgesInView,
+	selectClanBadgeByRef,
 	selectClanBadges,
 	selectClanBadgesRequestKey,
-	selectUserMessageClanBadge,
 	updateClanBadges
 } from './clanBadges.slice';
 
@@ -149,9 +149,9 @@ describe('clanBadges.slice', () => {
 
 		await store.dispatch(fetchClanBadges(['c-err']));
 		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
-		const worn = () => selectUserMessageClanBadge({ ...store.getState(), decorations: { messageClanBadge: { u: 'c-err:b-9' } } }, 'u');
+		const worn = () => selectClanBadgeByRef(store.getState(), 'c-err:b-9');
 		expect(selectClanBadges(store.getState(), 'c-err')).toBeUndefined();
-		expect(worn()).toBeNull();
+		expect(worn()).toBeUndefined();
 
 		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_RETRY_PAUSE_MS - 1);
 		await store.dispatch(fetchClanBadges(['c-err']));
@@ -165,7 +165,7 @@ describe('clanBadges.slice', () => {
 		expect(worn()?.name).toBe('OK');
 	});
 
-	it('asks once for all clans whose badges come into view together, and again only after 30 minutes or a reconnect', async () => {
+	it('asks once for all clans whose badges come into view together, and again only after 5 minutes or a reconnect', async () => {
 		const store = createStore();
 		const flush = () => new Promise((r) => setTimeout(r, 0));
 		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
@@ -182,6 +182,7 @@ describe('clanBadges.slice', () => {
 		await flush();
 		expect(mockListClanBadges).toHaveBeenCalledTimes(1);
 
+		expect(CLAN_BADGES_TTL_MS).toBe(5 * 60 * 1000);
 		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_TTL_MS);
 		store.dispatch(requestClanBadgesInView(['c1']) as never);
 		await flush();
@@ -386,19 +387,8 @@ describe('clanBadges.slice', () => {
 		expect(classifyClanBadgeSaveError(new Error('network'))).toBe('failed');
 	});
 
-	it('resolves stable message badge, undefined while unknown, and null when none or gone', () => {
-		const store = createStore({
-			decorations: {
-				messageClanBadge: {
-					'u-wears': 'c-1:b-2',
-					'u-removed-badge': 'c-1:b-gone',
-					'u-unknown-clan': 'c-unloaded:b-1',
-					'u-empty': '',
-					'u-missing-clan': 'c-none:b-1',
-					'u-bad-ref': 'invalid'
-				}
-			}
-		});
+	it('finds the look of a worn badge, the same object each time, and nothing for an unknown, removed or broken reference', () => {
+		const store = createStore();
 		store.dispatch(
 			clanBadgesActions.receiveClanBadgesUpdated({
 				clanId: 'c-1',
@@ -410,16 +400,25 @@ describe('clanBadges.slice', () => {
 		);
 		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c-none', badges: [] }));
 
-		const first = selectUserMessageClanBadge(store.getState(), 'u-wears');
-		const second = selectUserMessageClanBadge(store.getState(), 'u-wears');
+		const first = selectClanBadgeByRef(store.getState(), 'c-1:b-2');
 		expect(first).toEqual({ id: 'b-2', clanId: 'c-1', name: 'Mezoner', icon: 8, color: 2 });
-		expect(second).toBe(first);
+		expect(selectClanBadgeByRef(store.getState(), 'c-1:b-2')).toBe(first);
+		for (const ref of ['c-unloaded:b-1', 'c-1:b-gone', 'c-none:b-1', 'invalid', '']) {
+			expect(selectClanBadgeByRef(store.getState(), ref)).toBeUndefined();
+		}
+	});
 
-		expect(selectUserMessageClanBadge(store.getState(), 'u-unknown-clan')).toBeUndefined();
-		expect(selectUserMessageClanBadge(store.getState(), 'u-removed-badge')).toBeNull();
-		expect(selectUserMessageClanBadge(store.getState(), 'u-empty')).toBeNull();
-		expect(selectUserMessageClanBadge(store.getState(), 'u-missing-clan')).toBeNull();
-		expect(selectUserMessageClanBadge(store.getState(), 'u-bad-ref')).toBeNull();
-		expect(selectUserMessageClanBadge(store.getState(), 'u-unknown')).toBeNull();
+	it('keeps the old look on screen while a refresh after the 5 minutes runs', async () => {
+		const store = createStore();
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c-1', badges: [{ id: 'b-1', name: 'Old', icon: 1, color: 1 }] }));
+		nowSpy.mockReturnValue(1_000_000 + CLAN_BADGES_TTL_MS);
+		let answer!: (value: unknown) => void;
+		mockListClanBadges.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const refresh = store.dispatch(fetchClanBadges(['c-1']));
+		expect(selectClanBadgeByRef(store.getState(), 'c-1:b-1')?.name).toBe('Old');
+		answer({ sets: [{ clan_id: 'c-1', badges: [{ id: 'b-1', name: 'New', icon: 1, color: 1 }] }] });
+		await refresh;
+		expect(selectClanBadgeByRef(store.getState(), 'c-1:b-1')?.name).toBe('New');
 	});
 });

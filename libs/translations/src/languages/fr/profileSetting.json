@@ -105,30 +105,21 @@
 			"zodiac": "Zodiaque vietnamien"
 		}
 	},
-	"proBadge": {
-		"title": "Afficher le badge Pro",
-		"description": "Affichez le badge PRO à côté de votre nom et sur votre profil.",
-		"notPro": "Le badge PRO est réservé aux utilisateurs de Mezon Pro.",
-		"saved": "Paramètre du badge Pro enregistré.",
-		"saveFailed": "Échec de l'enregistrement du paramètre du badge Pro. Veuillez réessayer.",
-		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau le paramètre du badge Pro.",
-		"unsupported": "Les paramètres du badge Pro sont temporairement indisponibles. Veuillez réessayer plus tard."
-	},
 	"clanBadges": {
-		"title": "Badges de clan",
-		"description": "Choisissez des badges parmi les clans Pro que vous avez rejoints.",
-		"messageBadgeTitle": "Badge de clan dans les messages",
-		"messageBadgeDescription": "Remplace le badge PRO à côté de votre nom dans les messages.",
+		"title": "Badges",
+		"description": "Choisissez le badge à côté de votre nom et les badges de clan de votre profil.",
+		"nameBadgeTitle": "Badge à côté de votre nom",
+		"nameBadgeDescription": "Tout le monde voit un seul badge à côté de votre nom : PRO ou un badge de clan.",
+		"proOnly": "Le badge PRO est réservé aux utilisateurs de Mezon Pro.",
 		"profileBadgesTitle": "Badges de clan sur votre profil",
 		"profileBadgesDescription": "Affichez jusqu'à 5 badges de clan sur votre profil dans l'ordre de sélection.",
 		"none": "Aucun",
 		"searchPlaceholder": "Rechercher des badges ou des clans...",
 		"maxReached": "Vous pouvez afficher jusqu'à 5 badges de clan sur votre profil.",
-		"noEligibleClans": "Rejoignez un clan Pro disposant de badges pour en porter un dans les messages ou sur votre profil.",
-		"saved": "Badges de clan enregistrés.",
-		"rateLimited": "Veuillez patienter un instant avant de modifier à nouveau vos badges de clan.",
-		"notEligible": "Un ou plusieurs badges de clan sélectionnés ne sont plus disponibles.",
-		"saveFailed": "Impossible d'enregistrer les badges de clan. Veuillez réessayer.",
-		"partialSaveFailed": "Les badges de clan ont été enregistrés, mais les autres modifications de décoration du profil n'ont pas pu être enregistrées. Veuillez réessayer."
+		"noEligibleClans": "Rejoignez un clan Pro qui a des badges pour en porter un.",
+		"saved": "Badges enregistrés.",
+		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau vos badges.",
+		"notEligible": "Un badge ou un cadre choisi n'est plus disponible pour vous. Rien n'a été enregistré.",
+		"saveFailed": "Impossible d'enregistrer vos badges. Veuillez réessayer."
 	}
 }

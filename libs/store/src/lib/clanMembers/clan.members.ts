@@ -10,7 +10,9 @@ import { profileBannerUpdated } from '../account/profileBanner.actions';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 import {
+	NAME_BADGE_PRO,
 	fetchClanUserDecorations,
+	selectUserDecorationMessageClanBadge,
 	selectUserDecorationPro,
 	selectUserDecorationShowProBadge,
 	type DECORATIONS_FEATURE_KEY,
@@ -941,8 +943,8 @@ export const selectIsProUser = (state: ProUserRootState, userId?: string): boole
 	return selectProUserIdSet(state).has(userId);
 };
 
-export const selectShowsProBadge = (state: ProUserRootState, userId?: string): boolean => {
-	if (!userId) return false;
-	if (!selectIsProUser(state, userId)) return false;
-	return selectUserDecorationShowProBadge(state, userId) === true;
+export const selectNameBadge = (state: ProUserRootState, userId?: string): string => {
+	const clanBadge = selectUserDecorationMessageClanBadge(state, userId);
+	if (clanBadge) return clanBadge;
+	return selectUserDecorationShowProBadge(state, userId) && selectIsProUser(state, userId) ? NAME_BADGE_PRO : '';
 };

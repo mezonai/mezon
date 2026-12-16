@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { configureStore } from '@reduxjs/toolkit';
-import type { ReactElement } from 'react';
+import { Profiler, type ReactElement } from 'react';
 import { Provider } from 'react-redux';
-import { UserMessageClanBadge } from './UserMessageClanBadge';
+import { ProNameBadge } from './ProfileBadges';
 import { UserProfileClanBadges } from './UserProfileClanBadges';
 
 const { act, create } = jest.requireActual<{
@@ -25,27 +25,45 @@ jest.mock(
 		return {
 			...jest.requireActual<object>('../../../../../store/src/lib/decorations/decorations.slice'),
 			...jest.requireActual<object>('../../../../../store/src/lib/clanBadges/clanBadges.slice'),
+			selectTheme: () => 'dark',
+			selectNameBadge: (
+				{ decorations }: { decorations: { messageClanBadge: Record<string, string>; showProBadge: Record<string, boolean> } },
+				id = ''
+			) => decorations.messageClanBadge[id] || (decorations.showProBadge[id] ? 'pro' : ''),
 			useAppDispatch: () => useDispatch(),
 			useAppSelector: (selector: (state: unknown) => unknown) => useSelector(selector)
 		};
 	},
 	{ virtual: true }
 );
-jest.mock('./ProfileBadges', () => ({ ProNameBadge: () => 'PRO' }));
-jest.mock('./ClanBadgeChip', () => ({ ClanBadgeChip: ({ badge }: { badge: { name: string } }) => badge.name }));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('rc-tooltip', () => ({ __esModule: true, default: () => 'PRO' }));
+jest.mock('./useProPalette', () => ({ useProPalette: () => ({ start: '#000000', end: '#000000', accent: '#000000' }) }));
+jest.mock('./ClanBadgeChip', () => ({ ClanBadgeChip: ({ badge }: { badge?: { name: string } }) => badge?.name ?? null }));
 jest.mock('./useUserDecor', () => ({
 	resolveEffectiveUserId: (userId?: string, options?: { anonymous?: boolean }) => (options?.anonymous ? undefined : userId)
 }));
 
-const { clanBadgesReducer, CLAN_BADGES_FEATURE_KEY } = jest.requireActual<typeof import('../../../../../store/src/lib/clanBadges/clanBadges.slice')>(
-	'../../../../../store/src/lib/clanBadges/clanBadges.slice'
-);
+const { DECORATIONS_FEATURE_KEY, decorationsActions, decorationsReducer, initialDecorationsState } = jest.requireActual<
+	typeof import('../../../../../store/src/lib/decorations/decorations.slice')
+>('../../../../../store/src/lib/decorations/decorations.slice');
+const { clanBadgesActions, clanBadgesReducer, CLAN_BADGES_FEATURE_KEY } = jest.requireActual<
+	typeof import('../../../../../store/src/lib/clanBadges/clanBadges.slice')
+>('../../../../../store/src/lib/clanBadges/clanBadges.slice');
 
 const createStore = () =>
 	configureStore({
 		reducer: {
 			[CLAN_BADGES_FEATURE_KEY]: clanBadgesReducer,
-			decorations: () => ({ messageClanBadge: { wearer: 'c1:b1', other: 'c2:b2', plain: '' }, profileClanBadges: { wearer: ['c1:b1'] } })
+			[DECORATIONS_FEATURE_KEY]: decorationsReducer
+		},
+		preloadedState: {
+			[DECORATIONS_FEATURE_KEY]: {
+				...initialDecorationsState,
+				messageClanBadge: { wearer: 'c1:b1', other: 'c2:b2', plain: '', both: 'c1:b1' },
+				showProBadge: { pro: true, both: true },
+				profileClanBadges: { wearer: ['c1:b1'] }
+			}
 		}
 	});
 
@@ -57,22 +75,99 @@ const render = async (store: ReturnType<typeof createStore>, element: ReactEleme
 	return rendered;
 };
 
-describe('UserMessageClanBadge', () => {
+const text = (rendered: Awaited<ReturnType<typeof render>>) => JSON.stringify(rendered.toJSON()) ?? '';
+const KOMU = { clanId: 'c1', badges: [{ id: 'b1', name: 'KOMU', icon: 1, color: 1 }] };
+
+describe('ProNameBadge', () => {
 	afterEach(() => {
 		createStore().dispatch({ type: 'auth/setLogout' });
 		mockListClanBadges.mockReset();
 	});
 
-	it('asks for no clan badges for somebody who wears none or is anonymous', async () => {
+	it('shows one badge: the clan badge, else PRO, else nothing', async () => {
+		const store = createStore();
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+		for (const [userId, anonymous, shown] of [
+			['wearer', false, ['KOMU']],
+			['both', false, ['KOMU']],
+			['pro', false, ['PRO']],
+			['plain', false, []],
+			['stranger', false, []],
+			['wearer', true, []],
+			['pro', true, []]
+		] as const) {
+			const rendered = await render(store, <ProNameBadge userId={userId} anonymous={anonymous} />);
+			expect(['KOMU', 'PRO'].filter((name) => text(rendered).includes(name))).toEqual(shown);
+			rendered.unmount();
+		}
+	});
+
+	it('shows nothing, never PRO, while the look of the clan badge is unknown or when it is gone', async () => {
+		const store = createStore();
+		mockListClanBadges.mockReturnValue(new Promise(() => undefined));
+		const rendered = await render(store, <ProNameBadge userId="both" />);
+		expect(rendered.toJSON()).toBeNull();
+		await act(async () => {
+			store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+		});
+		expect(text(rendered)).toContain('KOMU');
+		await act(async () => {
+			store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c1', badges: [] }));
+		});
+		expect(rendered.toJSON()).toBeNull();
+	});
+
+	it('draws a given badge without looking at the user', async () => {
+		const store = createStore();
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+		for (const [badge, shown] of [
+			['', ''],
+			['pro', 'PRO'],
+			['c1:b1', 'KOMU']
+		]) {
+			const rendered = await render(store, <ProNameBadge userId="pro" badge={badge} />);
+			expect(text(rendered)).toContain(shown || 'null');
+			rendered.unmount();
+		}
+	});
+
+	it('renders no row again when the badges of other people or of other clans change', async () => {
+		const store = createStore();
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+		const onRender = jest.fn();
 		const rendered = await render(
+			store,
+			<Profiler id="rows" onRender={onRender}>
+				{['wearer', 'pro', 'plain', 'stranger'].flatMap((id) => [0, 1, 2].map((row) => <ProNameBadge key={`${id}${row}`} userId={id} />))}
+			</Profiler>
+		);
+		const renders = onRender.mock.calls.length;
+		await act(async () => {
+			const worn = { clan_badge: { clan_id: 'c9', badge_id: 'b9' }, profile_clan_badges: [] };
+			store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'someone', frame: 3, pro_plan: true, show_pro_badge: true }));
+			store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'other', frame: 3, pro_plan: false, ...worn }));
+			store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c9', badges: [{ id: 'b9', name: 'Nine' }] }));
+			store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c1', badges: [...KOMU.badges, { id: 'b2', name: 'Two' }] }));
+		});
+		expect(onRender).toHaveBeenCalledTimes(renders);
+		await act(async () => {
+			store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'c1', badges: [{ id: 'b1', name: 'Renamed' }] }));
+		});
+		expect(onRender).toHaveBeenCalledTimes(renders + 1);
+		expect(text(rendered)).toContain('Renamed');
+		rendered.unmount();
+	});
+
+	it('asks for no looks for somebody who wears no clan badge or is anonymous', async () => {
+		await render(
 			createStore(),
 			<>
-				<UserMessageClanBadge userId="plain" />
-				<UserMessageClanBadge userId="stranger" />
-				<UserMessageClanBadge userId="wearer" anonymous />
+				<ProNameBadge userId="plain" />
+				<ProNameBadge userId="pro" />
+				<ProNameBadge userId="stranger" />
+				<ProNameBadge userId="wearer" anonymous />
 			</>
 		);
-		expect(rendered.toJSON()).toEqual(['PRO', 'PRO', 'PRO']);
 		expect(mockListClanBadges).not.toHaveBeenCalled();
 	});
 
@@ -86,9 +181,9 @@ describe('UserMessageClanBadge', () => {
 		});
 		const heads = (
 			<>
-				<UserMessageClanBadge userId="wearer" />
-				<UserMessageClanBadge userId="other" />
-				<UserMessageClanBadge userId="wearer" />
+				<ProNameBadge userId="wearer" />
+				<ProNameBadge userId="other" />
+				<ProNameBadge userId="wearer" />
 			</>
 		);
 		const first = await render(store, heads);
@@ -106,7 +201,7 @@ describe('UserMessageClanBadge', () => {
 	});
 
 	describe.each([
-		['a message', <UserMessageClanBadge key="message" userId="wearer" />],
+		['a message', <ProNameBadge key="message" userId="wearer" />],
 		['a profile', <UserProfileClanBadges key="profile" userId="wearer" />]
 	])('shown on %s', (_place, element) => {
 		const answer = { sets: [{ clan_id: 'c1', badges: [{ id: 'b1', name: 'KOMU' }] }] };

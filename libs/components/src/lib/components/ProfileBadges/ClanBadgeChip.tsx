@@ -14,7 +14,7 @@ export type ClanBadgeChipProps = {
 };
 
 const BASE_CHIP_CLASSNAME =
-	'inline-flex items-center gap-[3px] h-[16px] px-[5px] rounded-[4px] text-[10px] font-bold tracking-[0.2px] leading-none select-none shrink-0 align-middle max-w-[160px]';
+	'inline-flex items-center gap-[3px] h-[16px] px-[5px] rounded-[4px] text-[10px] font-bold tracking-[0.2px] leading-none select-none min-w-[22px] shrink-[1000] align-middle max-w-[160px]';
 
 const GREY_CHIP_CLASSNAME = 'text-theme-primary-active bg-[color-mix(in_srgb,currentColor_14%,transparent)]';
 const BLACK_CHIP_CLASSNAME = 'text-white bg-[#1B1B20] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]';
