@@ -6,6 +6,7 @@ import { CallSight, PIP_RETURN_WINDOW_MS, dismissalInApp, dismissalOnWindowClose
 
 interface UseCallPipOptions {
 	connected: boolean;
+	failed: boolean;
 	sharing: boolean;
 	sharesFullDisplay: boolean;
 	callInView: boolean;
@@ -13,7 +14,7 @@ interface UseCallPipOptions {
 
 const isDocumentVisible = () => document.visibilityState === 'visible';
 
-export const useCallPip = ({ connected, sharing, sharesFullDisplay, callInView }: UseCallPipOptions) => {
+export const useCallPip = ({ connected, failed, sharing, sharesFullDisplay, callInView }: UseCallPipOptions) => {
 	const supported = isDocumentPipSupported();
 	const autoOpen = useSelector(selectVoiceCallPipAutoOpen) === 'always';
 	const [pipWindow, setPipWindow] = useState<Window | null>(null);
@@ -39,7 +40,7 @@ export const useCallPip = ({ connected, sharing, sharesFullDisplay, callInView }
 	}, []);
 
 	const close = useCallback(() => {
-		setDismissal('until-return');
+		setDismissal(dismissalOnWindowClosed(sharingRef.current, false));
 		removeWindow();
 	}, [removeWindow]);
 
@@ -113,6 +114,10 @@ export const useCallPip = ({ connected, sharing, sharesFullDisplay, callInView }
 		handledReturnsRef.current = presence.returns;
 		if (sight.regains(returned, callInView) && openedByRef.current === 'auto') removeWindow();
 	}, [callInView, presence, removeWindow, sight]);
+
+	useEffect(() => {
+		if (failed) removeWindow();
+	}, [failed, pipWindow, removeWindow]);
 
 	const canAutoOpen = supported && autoOpen && connected && !pipWindow && !dismissal;
 

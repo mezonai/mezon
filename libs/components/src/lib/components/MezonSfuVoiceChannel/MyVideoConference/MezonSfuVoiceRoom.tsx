@@ -843,6 +843,7 @@ export function MezonSfuVoiceRoom({
 	const sharesFullDisplay = capturesFullDisplay(localScreenTrack);
 	const callPip = useCallPip({
 		connected: connectionState === 'connected',
+		failed: connectionState === 'failed',
 		sharing: screenSharing,
 		sharesFullDisplay,
 		callInView: isCallInView
@@ -3939,12 +3940,16 @@ export function MezonSfuVoiceRoom({
 						showCaptureWarning={sharesFullDisplay}
 						raisingHand={isExternalCalling ? undefined : raisingHand}
 						onMicrophoneToggle={() => {
-							if (!microphoneEnabled && microphonePermissionState !== 'granted') void handleRequestMicrophonePermission();
-							else toggleMicrophone();
+							if (!microphoneEnabled && microphonePermissionState !== 'granted') {
+								window.focus();
+								void handleRequestMicrophonePermission();
+							} else toggleMicrophone();
 						}}
 						onCameraToggle={() => {
-							if (!cameraEnabled && cameraPermissionState !== 'granted') void handleRequestCameraPermission();
-							else toggleCamera();
+							if (!cameraEnabled && cameraPermissionState !== 'granted') {
+								window.focus();
+								void handleRequestCameraPermission();
+							} else toggleCamera();
 						}}
 						onLeave={onLeaveRoom}
 					/>
