@@ -331,23 +331,25 @@ const DirectMessage = () => {
 						ref={setMainColRef}
 						className={`mz-chat-main-col flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
 					>
-						<div className="mz-banner-below-topbar flex-shrink-0">
-							<ContactLinkReminderBar />
-						</div>
-						<div className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
-							{
-								<ChannelMessages
-									clanId="0"
-									isDM={true}
-									channelId={resolvedDirectId}
-									isPrivate={currentDmGroup?.channel_private}
-									channelLabel={currentDmGroup?.channel_label}
-									username={isDmChannel ? currentDmGroup?.usernames?.at(-1) : undefined}
-									type={isDmChannel ? ChannelType.CHANNEL_TYPE_DM : ChannelType.CHANNEL_TYPE_GROUP}
-									mode={mode}
-									avatarDM={isDmChannel ? currentDmGroup?.avatars?.at(-1) : '/assets/images/avatar-group.png'}
-								/>
-							}
+						<div className="mz-chat-stage-card flex min-h-0 flex-shrink flex-col">
+							<div className="mz-banner-below-topbar flex-shrink-0">
+								<ContactLinkReminderBar />
+							</div>
+							<div className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
+								{
+									<ChannelMessages
+										clanId="0"
+										isDM={true}
+										channelId={resolvedDirectId}
+										isPrivate={currentDmGroup?.channel_private}
+										channelLabel={currentDmGroup?.channel_label}
+										username={isDmChannel ? currentDmGroup?.usernames?.at(-1) : undefined}
+										type={isDmChannel ? ChannelType.CHANNEL_TYPE_DM : ChannelType.CHANNEL_TYPE_GROUP}
+										mode={mode}
+										avatarDM={isDmChannel ? currentDmGroup?.avatars?.at(-1) : '/assets/images/avatar-group.png'}
+									/>
+								}
+							</div>
 						</div>
 
 						{subPanelActive === SubPanelName.EMOJI_REACTION_RIGHT && (

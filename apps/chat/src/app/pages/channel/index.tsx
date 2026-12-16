@@ -215,7 +215,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	if (!canSendMessage) {
 		return (
 			<div
-				className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+				className="mz-glass-surface mz-composer-notice h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
 				data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 			>
 				{canSendMessage === false && t('noPermissionToSendMessage')}
@@ -262,7 +262,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 			{showPreviewMode && <OnboardingGuide currentMission={currentMission} missionSum={missionSum} missionDone={missionDone} />}
 			{!isSpecialViewMode && currentChannel && <ChannelMessageBox clanId={currentChannel?.clan_id} channel={currentChannel} mode={mode} />}
 			{!isSpecialViewMode && isAppChannel && (
-				<div className="flex gap-2 px-3 pt-2 text-theme-primary">
+				<div className="mz-composer-app-actions flex gap-2 px-3 pt-2 text-theme-primary">
 					<div
 						onClick={handleLaunchApp}
 						className="mz-hover group/mzi w-[calc(50%_-_4px)] border-theme-primary flex gap-1 items-center justify-center bg-item-theme py-2 px-2 rounded-md cursor-pointer font-medium text-theme-primary-hover"
@@ -279,7 +279,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 			{!isSpecialViewMode && currentChannel && currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE ? (
 				<ChannelTyping channelId={currentChannel?.id} mode={mode} isPublic={currentChannel ? !currentChannel?.channel_private : false} />
 			) : (
-				<div className="h-4"></div>
+				<div className="mz-composer-typing-spacer h-4"></div>
 			)}
 		</div>
 	);
@@ -385,12 +385,14 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 							ref={setMainColRef}
 							className={`mz-chat-main-col flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
 						>
-							<div className="mz-banner-below-topbar flex-shrink-0">
-								{!isVoiceChatPanel && <ContactLinkReminderBar />}
-								<ChannelTopicPinBanner channelId={channelId} />
-							</div>
-							<div className="mz-chat-scroll-stage relative overflow-y-auto flex-1 min-h-0">
-								<ChannelMedia currentChannel={currentChannel} />
+							<div className="mz-chat-stage-card flex min-h-0 flex-1 flex-col overflow-hidden">
+								<div className="mz-banner-below-topbar flex-shrink-0">
+									{!isVoiceChatPanel && <ContactLinkReminderBar />}
+									<ChannelTopicPinBanner channelId={channelId} />
+								</div>
+								<div className="mz-chat-scroll-stage relative overflow-y-auto flex-1 min-h-0">
+									<ChannelMedia currentChannel={currentChannel} />
+								</div>
 							</div>
 							<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0">
 								<ChannelMainContentText canSendMessage={canSendMessage} channelId={channelId} />

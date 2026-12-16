@@ -75,5 +75,49 @@ export const useComposerDockHeight = () => {
 		};
 	}, [mainCol, composerDock, isLiquidGlassDesktop]);
 
+	useEffect(() => {
+		const isPrimaryChatStage = Boolean(mainCol?.closest?.('.mz-chat-island'));
+		if (!mainCol || !isPrimaryChatStage) {
+			return;
+		}
+		if (!isLiquidGlassDesktop || typeof ResizeObserver === 'undefined') {
+			if (typeof document !== 'undefined') {
+				document.documentElement?.style?.removeProperty('--mz-topbar-right-inset');
+			}
+			return;
+		}
+
+		let prevInset: string | null = null;
+		const syncTopbarRight = () => {
+			if (typeof window === 'undefined' || typeof document === 'undefined') {
+				return;
+			}
+			const rect = mainCol.getBoundingClientRect();
+			if (rect.width <= 0) {
+				prevInset = null;
+				document.documentElement?.style?.removeProperty('--mz-topbar-right-inset');
+				return;
+			}
+			const nextInset = `${Math.max(0, Math.round(window.innerWidth - rect.right) + 12)}px`;
+			if (nextInset === prevInset) {
+				return;
+			}
+			prevInset = nextInset;
+			document.documentElement?.style?.setProperty('--mz-topbar-right-inset', nextInset);
+		};
+
+		syncTopbarRight();
+		const observer = new ResizeObserver(syncTopbarRight);
+		observer.observe(mainCol);
+		window.addEventListener('resize', syncTopbarRight);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', syncTopbarRight);
+			if (typeof document !== 'undefined') {
+				document.documentElement?.style?.removeProperty('--mz-topbar-right-inset');
+			}
+		};
+	}, [mainCol, isLiquidGlassDesktop]);
+
 	return { setMainColRef, setComposerDockRef };
 };

@@ -82,7 +82,8 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
 	const topbarRef = useRef<HTMLDivElement>(null);
 	const [isLiquidGlass, setIsLiquidGlass] = useState(() => getSurfaceMaterial().mode === 'liquid-glass');
-	const [isTightTopbar, setIsTightTopbar] = useState(false);
+	const [topbarTightMode, setTopbarTightMode] = useState<'' | 'compact' | 'ultra'>('');
+	const isTightTopbar = topbarTightMode !== '';
 
 	useEffect(() => {
 		setIsLiquidGlass(getSurfaceMaterial().mode === 'liquid-glass');
@@ -93,18 +94,18 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 
 	useEffect(() => {
 		if (!isLiquidGlass || isTopbarHidden) {
-			setIsTightTopbar(false);
+			setTopbarTightMode('');
 			return;
 		}
 		const el = topbarRef.current;
 		if (!el || typeof ResizeObserver === 'undefined') return;
 		const updateTight = (width: number) => {
-			const next = width > 0 && width < 720;
-			setIsTightTopbar((prev) => (prev === next ? prev : next));
+			const next: '' | 'compact' | 'ultra' = width > 0 && width < 520 ? 'ultra' : width >= 520 && width < 720 ? 'compact' : '';
+			setTopbarTightMode((prev) => (prev === next ? prev : next));
 		};
 		updateTight(el.getBoundingClientRect().width);
 		const observer = new ResizeObserver((entries) => {
-			const w = entries[0]?.contentRect?.width;
+			const w = entries[0]?.borderBoxSize?.[0]?.inlineSize ?? entries[0]?.contentRect?.width;
 			if (typeof w === 'number') {
 				updateTight(w);
 			}
@@ -126,6 +127,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		<div
 			ref={topbarRef}
 			data-side-panel={sidePanelType}
+			data-tight={isLiquidGlass && topbarTightMode ? topbarTightMode : undefined}
 			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 h-heightTopBar p-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
