@@ -7,6 +7,7 @@ import {
 	useAppDispatch,
 	voiceActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,8 +37,8 @@ export const BreakoutInviteModal: React.FC<BreakoutInviteModalProps> = ({ clanId
 				dispatch(voiceActions.dismissBreakoutInvite());
 			}
 		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
 	}, [dispatch, invite]);
 
 	if (!breakoutInvite || !invite) {

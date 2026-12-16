@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnyToVoidFunction } from '../types';
 import { debounce, throttle, windowSize } from '../utils';
@@ -37,10 +38,10 @@ export function useWindowSize(onResize?: (size: { width: number; height: number 
 			throttledSetSize();
 		};
 
-		window.addEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
 
 		return () => {
-			window.removeEventListener('resize', handleResize);
+			window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 		};
 	}, [setIsResizingDebounced, onResize]);
 

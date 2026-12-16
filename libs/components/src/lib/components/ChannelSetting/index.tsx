@@ -1,5 +1,6 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import { fetchUserChannels, rolesClanActions, selectChannelById, selectCloseMenu, useAppDispatch, useAppSelector } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -103,6 +104,11 @@ const SettingChannel = (props: ModalSettingProps) => {
 	useOnClickOutside(modalRef, handleClose);
 
 	useEffect(() => {
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, onClose);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, onClose);
+	}, [onClose]);
+
+	useEffect(() => {
 		if (isChannelGone) {
 			onClose();
 		}
@@ -121,8 +127,8 @@ const SettingChannel = (props: ModalSettingProps) => {
 			}
 		};
 		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, []);
 
 	// The tabs read the channel from the store and would crash on the missing entry before the close lands.

@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import debounce from 'lodash.debounce';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,10 +44,10 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 		}, 100);
 
 		updateBodyHeight();
-		window.addEventListener('resize', updateBodyHeight);
+		window.addEventListener(WINDOW_EVENTS.resize, updateBodyHeight);
 
 		return () => {
-			window.removeEventListener('resize', updateBodyHeight);
+			window.removeEventListener(WINDOW_EVENTS.resize, updateBodyHeight);
 		};
 	}, [sideBarIsOpen]);
 

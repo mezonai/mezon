@@ -1,4 +1,5 @@
 import { mezonLogoOnDark, mezonMarkOnDark } from '@mezon/assets';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { Image, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import throttle from 'lodash/throttle';
@@ -93,9 +94,9 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('scroll', handleScroll);
+		window.addEventListener(WINDOW_EVENTS.scroll, handleScroll);
 		handleScroll();
-		return () => window.removeEventListener('scroll', handleScroll);
+		return () => window.removeEventListener(WINDOW_EVENTS.scroll, handleScroll);
 	}, [handleScroll]);
 
 	return (

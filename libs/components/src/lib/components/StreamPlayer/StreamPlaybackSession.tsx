@@ -16,6 +16,7 @@ import {
 	videoStreamActions,
 	watchStream
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { setPreferredOutputDeviceId, sinkIdForHtmlMediaElement } from '@mezon/utils';
 import type Hls from 'hls.js';
 import type { LevelDetails } from 'hls.js';
@@ -100,10 +101,10 @@ export function StreamPlaybackSession() {
 		if (!channelId) return;
 		const rewatch = () => void dispatch(watchStream({ channelId, watching: true }));
 		const renew = setInterval(rewatch, WATCH_RENEW_MS);
-		window.addEventListener('mezon:socket-reconnect', rewatch);
+		window.addEventListener(WINDOW_EVENTS.mezonSocketReconnect, rewatch);
 		return () => {
 			clearInterval(renew);
-			window.removeEventListener('mezon:socket-reconnect', rewatch);
+			window.removeEventListener(WINDOW_EVENTS.mezonSocketReconnect, rewatch);
 		};
 	}, [channelId, dispatch]);
 
@@ -148,8 +149,8 @@ export function StreamPlaybackSession() {
 			video.play().catch((error: unknown) => {
 				if (disposed || (error as DOMException | undefined)?.name !== 'NotAllowedError') return;
 				const retry = () => void video.play().catch(() => undefined);
-				window.addEventListener('pointerdown', retry, { once: true, signal: listeners.signal });
-				window.addEventListener('keydown', retry, { once: true, signal: listeners.signal });
+				window.addEventListener(WINDOW_EVENTS.pointerDown, retry, { once: true, signal: listeners.signal });
+				window.addEventListener(WINDOW_EVENTS.keyDown, retry, { once: true, signal: listeners.signal });
 			});
 		};
 
@@ -274,7 +275,7 @@ export function StreamPlaybackSession() {
 			if (whep) stopWhep(whep, true);
 			void dispatch(watchStream({ channelId, watching: false }));
 		};
-		window.addEventListener('pagehide', handlePageHide, { signal: listeners.signal });
+		window.addEventListener(WINDOW_EVENTS.pageHide, handlePageHide, { signal: listeners.signal });
 		const handleEnded = () => {
 			stopRef.current(false);
 			if (clanId) {

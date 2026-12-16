@@ -20,6 +20,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { Menu, MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
 import { IMessageTypeCallLog, createImgproxyUrl, ensureMediaPermission, useMediaPermissions } from '@mezon/utils';
@@ -214,8 +215,8 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') setActiveVideo(null);
 		};
-		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 	}, [activeVideo]);
 
 	const handleTileClick = (tile: VideoTileKey) => {

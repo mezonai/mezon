@@ -21,6 +21,7 @@ import {
 	useAppDispatch,
 	walletActions
 } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { CLAN_PRO_PLAN_MIN_PRICE, EPermission, USER_PRO_PLAN_MIN_PRICE, USER_PRO_PLAN_PRICE, generateE2eId } from '@mezon/utils';
 import type { ApiCreateCategoryDescRequest } from 'mezon-js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -110,7 +111,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	};
 
 	const handleInputFocus = () => {
-		window.dispatchEvent(new CustomEvent('open-search-modal'));
+		window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.openSearchModal));
 		inputRef.current?.blur();
 	};
 
@@ -377,6 +378,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		),
 		[canManageClan, hasChildModalRef, closeModalClan, toOnboard]
 	);
+
+	useEffect(() => {
+		const closeClanSettings = () => {
+			closeServerSettingsModal();
+			closeNotiSettingModal();
+		};
+
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeClanSettings);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeClanSettings);
+	}, [closeServerSettingsModal, closeNotiSettingModal]);
 
 	useEffect(() => {
 		if (toOnboard === null) return;

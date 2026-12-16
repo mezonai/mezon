@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { throttle } from './schedulers';
 import { IS_IOS } from './windowEnvironment';
 
@@ -29,11 +30,11 @@ const handleOrientationChange = throttle(
 	false
 );
 
-window.addEventListener('orientationchange', handleOrientationChange);
+window.addEventListener(WINDOW_EVENTS.orientationChange, handleOrientationChange);
 if (IS_IOS) {
 	window.visualViewport!.addEventListener('resize', handleResize);
 } else {
-	window.addEventListener('resize', handleResize);
+	window.addEventListener(WINDOW_EVENTS.resize, handleResize);
 }
 
 export function updateSizes(): IDimensions {

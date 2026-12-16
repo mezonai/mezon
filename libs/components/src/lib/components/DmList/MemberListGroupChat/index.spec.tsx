@@ -106,6 +106,15 @@ jest.mock(
 	{ virtual: true }
 );
 
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		CLOSE_CLAN_SETTINGS_EVENT: 'mezon:close-clan-settings',
+		WINDOW_EVENTS: new Proxy({}, { get: (_target, eventName: string | symbol) => String(eventName) })
+	}),
+	{ virtual: true }
+);
+
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: { mzOwner: 'owner' } }), { virtual: true });
 
 jest.mock(
