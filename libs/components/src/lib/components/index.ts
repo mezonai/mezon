@@ -6,4 +6,3 @@ export { Canvas } from './Canvas';
 export * from './DmCall';
 export * from './EmojiPicker/EmojiRolePanel';
 export * from './OtpConfirm';
-export * from './PDFViewer';

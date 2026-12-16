@@ -1306,4 +1306,24 @@ describe('TalkToUsWidget', () => {
 			renderer.unmount();
 		});
 	});
+
+	it('falls back safely when localStorage getter throws in quick chat helpers', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+		try {
+			expect(readPersistedQuickChatSession()).toEqual({ isLoggedIn: false, session: null, userId: null });
+			expect(() => clearPersistedQuickChatSession()).not.toThrow();
+		} finally {
+			if (original) {
+				Object.defineProperty(globalThis, 'localStorage', original);
+			} else {
+				delete (globalThis as { localStorage?: unknown }).localStorage;
+			}
+		}
+	});
 });

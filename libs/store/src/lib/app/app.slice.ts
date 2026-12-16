@@ -20,9 +20,8 @@ import { voiceActions } from '../voice/voice.slice';
 export const APP_FEATURE_KEY = 'app';
 
 const getInitialTheme = (): ThemeName => {
-	if (typeof localStorage === 'undefined') return DEFAULT_THEME;
-
 	try {
+		if (typeof localStorage === 'undefined') return DEFAULT_THEME;
 		const currentTheme = localStorage.getItem('current-theme');
 		if (currentTheme && THEME_NAMES.includes(currentTheme as ThemeName)) return currentTheme as ThemeName;
 
@@ -156,9 +155,13 @@ export interface AppState {
 
 const getInitialLanguage = (): 'en' | 'vi' => {
 	if (typeof window !== 'undefined') {
-		const storedLang = localStorage.getItem('i18nextLng');
-		if (storedLang === 'vi' || storedLang === 'en') {
-			return storedLang;
+		try {
+			const storedLang = localStorage.getItem('i18nextLng');
+			if (storedLang === 'vi' || storedLang === 'en') {
+				return storedLang;
+			}
+		} catch {
+			void 0;
 		}
 		const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (timezone === 'Asia/Ho_Chi_Minh' || timezone === 'Asia/Saigon') {

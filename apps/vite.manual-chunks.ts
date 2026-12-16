@@ -11,7 +11,6 @@ export function manualChunks(id: string): string | undefined {
 
 	if (packageName.startsWith('@tiptap/')) return 'vendor-tiptap';
 	if (packageName === 'react-datepicker') return 'vendor-datepicker';
-	if (packageName === 'react-pdf' || packageName === 'pdfjs-dist') return 'vendor-pdf';
 	if (['react-router', 'react-router-dom', '@remix-run/router'].includes(packageName)) return 'vendor-router';
 	if (['@reduxjs/toolkit', 'redux', 'react-redux', 'redux-thunk', 'redux-persist', 'reselect'].includes(packageName)) return 'vendor-redux';
 	if (['react', 'react-dom', 'scheduler'].includes(packageName)) return 'vendor-react';
