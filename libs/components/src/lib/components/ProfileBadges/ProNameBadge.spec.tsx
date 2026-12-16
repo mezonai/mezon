@@ -131,6 +131,28 @@ describe('ProNameBadge', () => {
 		}
 	});
 
+	it('renders nothing and triggers no badge fetch for invalid badge strings', async () => {
+		const store = createStore();
+		for (const badge of ['invalid', '0:b1', 'c1:0', 'c1:b1:extra']) {
+			const rendered = await render(store, <ProNameBadge badge={badge} />);
+			expect(rendered.toJSON()).toBeNull();
+			rendered.unmount();
+		}
+		expect(mockListClanBadges).not.toHaveBeenCalled();
+	});
+
+	it('shows nothing, never PRO, when a user wearing a clan badge leaves that clan even if showProBadge was set', async () => {
+		const store = createStore();
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+		const rendered = await render(store, <ProNameBadge userId="both" />);
+		expect(text(rendered)).toContain('KOMU');
+		await act(async () => {
+			store.dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: 'c1', userIds: ['both'] }));
+		});
+		expect(rendered.toJSON()).toBeNull();
+		rendered.unmount();
+	});
+
 	it('renders no row again when the badges of other people or of other clans change', async () => {
 		const store = createStore();
 		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));

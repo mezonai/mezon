@@ -1,4 +1,4 @@
-import { NAME_BADGE_PRO, parseClanBadgeRef, selectClanBadgeByRef, selectNameBadge, useAppSelector } from '@mezon/store';
+import { NAME_BADGE_PRO, parseClanBadgeRef, selectClanBadgesByClan, selectNameBadge, useAppSelector } from '@mezon/store';
 import Tooltip from 'rc-tooltip';
 import type { CSSProperties } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -13,6 +13,7 @@ import { resolveEffectiveUserId } from './useUserDecor';
 const TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover', 'focus'];
 const HOVER_ONLY_TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover'];
 const OVERLAY_INNER_STYLE: CSSProperties = { minHeight: 'auto', padding: 0, background: 'transparent' };
+const EMPTY_CLAN_IDS: readonly string[] = [];
 
 type ProBadgeTileProps = {
 	label: string;
@@ -116,8 +117,12 @@ const ProBadge = memo(({ large, className }: BadgeProps) => {
 });
 
 const WornClanBadge = memo(({ badge, className }: { badge: string; className?: string }) => {
-	const clanBadge = useAppSelector((state) => selectClanBadgeByRef(state, badge));
-	useClanBadgesInView([parseClanBadgeRef(badge)?.clanId ?? '']);
+	const parsed = useMemo(() => parseClanBadgeRef(badge), [badge]);
+	const clanId = parsed?.clanId;
+	const badgeId = parsed?.badgeId;
+	const clanIds = useMemo(() => (clanId ? [clanId] : EMPTY_CLAN_IDS), [clanId]);
+	const clanBadge = useAppSelector((state) => (clanId && badgeId ? selectClanBadgesByClan(state)[clanId]?.find((item) => item.id === badgeId) : undefined));
+	useClanBadgesInView(clanIds);
 
 	return <ClanBadgeChip badge={clanBadge} className={className} />;
 });

@@ -550,7 +550,15 @@ export const selectClanBadges = (rootState: ClanBadgesRootState, clanId?: string
 	clanId && clanId !== '0' ? rootState[CLAN_BADGES_FEATURE_KEY]?.byClan?.[clanId] : undefined;
 
 export const selectClanBadgesRequestKey = (rootState: ClanBadgesRootState, clanIds: readonly string[]): string => {
+	const count = clanIds.length;
+	if (count === 0) {
+		return '';
+	}
 	const { fetchedAt, invalidated, generation } = getClanBadgesState(rootState);
+	if (count === 1) {
+		const id = clanIds[0];
+		return fetchedAt[id] === undefined ? `${id}:${generation}:${invalidated[id] ?? 0}` : id;
+	}
 	return clanIds.map((id) => (fetchedAt[id] === undefined ? `${id}:${generation}:${invalidated[id] ?? 0}` : id)).join();
 };
 

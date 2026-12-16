@@ -1020,7 +1020,7 @@ describe('decorations.slice', () => {
 		expect(capped.frames['u-0']).toBeUndefined();
 		expect(capped.frames['u-1']).toBeUndefined();
 		expect(capped.frames[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(1);
-		expect(capped.showProBadge[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(true);
+		expect(capped.showProBadge[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe(false);
 		expect(capped.messageClanBadge[`u-${DECORATIONS_PERSIST_MAX_ENTRIES + 1}`]).toBe('c-1:b-1');
 	});
 
@@ -1422,7 +1422,7 @@ describe('decorations.slice', () => {
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'u-1')).toEqual(['clan-y:b-1']);
 		expect(selectUserDecorationFrame(store.getState(), 'u-1')).toBe(7);
 		expect(selectUserDecorationPro(store.getState(), 'u-1')).toBe(true);
-		expect(selectUserDecorationShowProBadge(store.getState(), 'u-1')).toBe(true);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-1')).toBe(false);
 		expect(store.getState()[DECORATIONS_FEATURE_KEY].fetchedAt['u-1']).toBe(1000);
 
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-2')).toBe('clan-y:b-1');
@@ -1489,5 +1489,127 @@ describe('decorations.slice', () => {
 		const rateErr = await store.dispatch(updateUserDecoration({ frame: 4, nameBadge: 'c-1:b-1' }));
 		expect(classifyDecorationSaveError(rateErr.payload)).toBe('rateLimited');
 		expect(selectUserDecorationMessageClanBadge(store.getState(), 'self-1')).toBeUndefined();
+	});
+
+	it('rejects as unsupported (404) when an older server ignores profile_clan_badges, while keeping saved fields', async () => {
+		const store = createStore();
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 11, pro_plan: true });
+		const profileOnly = await store.dispatch(updateUserDecoration({ frame: 11, profileClanBadges: ['c-1:b-1'] }));
+		expect(updateUserDecoration.rejected.match(profileOnly)).toBe(true);
+		expect(classifyDecorationSaveError(profileOnly.payload)).toBe('unsupported');
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(11);
+		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual([]);
+
+		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 12, pro_plan: true, show_pro_badge: true });
+		const proAndProfile = await store.dispatch(
+			updateUserDecoration({ frame: 12, nameBadge: NAME_BADGE_PRO, profileClanBadges: ['c-1:b-1'] })
+		);
+		expect(updateUserDecoration.rejected.match(proAndProfile)).toBe(true);
+		expect(classifyDecorationSaveError(proAndProfile.payload)).toBe('unsupported');
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(12);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(true);
+		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual([]);
+
+		mockUpdateUserDecoration.mockResolvedValueOnce({
+			user_id: 'self-1',
+			frame: 13,
+			pro_plan: true,
+			profile_clan_badges: [{ clan_id: 'c-1', badge_id: 'b-1' }]
+		});
+		const clearProfile = await store.dispatch(updateUserDecoration({ frame: 13, profileClanBadges: [] }));
+		expect(updateUserDecoration.rejected.match(clearProfile)).toBe(true);
+		expect(classifyDecorationSaveError(clearProfile.payload)).toBe('unsupported');
+		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(13);
+		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual(['c-1:b-1']);
+	});
+
+	it('keeps a clan badge exclusive over showProBadge across persist, load, events, and clan removal', async () => {
+		const now = 50 * DECORATIONS_PERSIST_TTL_MS;
+		const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+
+		const mixedState = {
+			...initialDecorationsState,
+			frames: { 'u-both': 4 },
+			pro: { 'u-both': true },
+			showProBadge: { 'u-both': true },
+			messageClanBadge: { 'u-both': 'c-1:b-1' },
+			profileClanBadges: { 'u-both': ['c-1:b-1'] },
+			fetchedAt: { 'u-both': now - 1 }
+		};
+		const picked = pickPersistableDecorations(mixedState, now);
+		expect(picked.showProBadge['u-both']).toBe(false);
+		expect(picked.messageClanBadge['u-both']).toBe('c-1:b-1');
+
+		const rehydrated = reconcileRehydratedDecorations(picked, initialDecorationsState, initialDecorationsState);
+		expect(rehydrated.showProBadge['u-both']).toBe(false);
+
+		const rawMixedRoot = { [DECORATIONS_FEATURE_KEY]: mixedState };
+		expect(selectUserDecorationShowProBadge(rawMixedRoot, 'u-both')).toBe(false);
+
+		const rehydratedStore = createStore(rehydrated);
+		expect(selectUserDecorationMessageClanBadge(rehydratedStore.getState(), 'u-both')).toBe('c-1:b-1');
+		rehydratedStore.dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: 'c-1', userIds: ['u-both'] }));
+		expect(selectUserDecorationMessageClanBadge(rehydratedStore.getState(), 'u-both')).toBeUndefined();
+		expect(selectUserDecorationShowProBadge(rehydratedStore.getState(), 'u-both')).toBe(false);
+
+		const proUserStore = createStore({
+			...initialDecorationsState,
+			frames: { 'u-pro': 2 },
+			pro: { 'u-pro': true },
+			showProBadge: { 'u-pro': true },
+			messageClanBadge: { 'u-pro': '' },
+			profileClanBadges: { 'u-pro': ['c-1:b-1'] },
+			fetchedAt: { 'u-pro': now }
+		});
+		proUserStore.dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: 'c-1', userIds: ['u-pro'] }));
+		expect(selectUserDecorationShowProBadge(proUserStore.getState(), 'u-pro')).toBe(true);
+		expect(selectUserDecorationProfileClanBadges(proUserStore.getState(), 'u-pro')).toEqual([]);
+
+		const store = createClanStore({
+			usersClan: {
+				byClans: {
+					'c-1': { entities: { entities: { 'u-c': { id: 'u-c', user: { id: 'u-c', pro_plan: true } } } } }
+				}
+			}
+		});
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [{ user_id: 'u-f', frame: 1, pro_plan: true, show_pro_badge: true, clan_badge: { clan_id: 'c-1', badge_id: 'b-1' } }]
+		});
+		await store.dispatch(fetchUserDecorations(['u-f']));
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-f')).toBe(false);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-f')).toBe('c-1:b-1');
+
+		mockListUserDecorations.mockResolvedValueOnce({
+			decorations: [{ user_id: 'u-c', frame: 1, pro_plan: true, show_pro_badge: true, clan_badge: { clan_id: 'c-1', badge_id: 'b-1' } }]
+		});
+		await store.dispatch(fetchClanUserDecorations('c-1'));
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-c')).toBe(false);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-c')).toBe('c-1:b-1');
+
+		store.dispatch(
+			decorationsActions.receiveDecorationUpdated({
+				userId: 'u-e',
+				frame: 2,
+				pro_plan: true,
+				show_pro_badge: true,
+				clan_badge: { clan_id: 'c-1', badge_id: 'b-1' }
+			})
+		);
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-e')).toBe(false);
+		store.dispatch(decorationsActions.receiveDecorationUpdated({ userId: 'u-e', frame: 3, pro_plan: true, show_pro_badge: true }));
+		expect(selectUserDecorationShowProBadge(store.getState(), 'u-e')).toBe(false);
+		expect(selectUserDecorationMessageClanBadge(store.getState(), 'u-e')).toBe('c-1:b-1');
+
+		mockUpdateUserDecoration.mockResolvedValueOnce({
+			user_id: 'self-1',
+			frame: 5,
+			pro_plan: true,
+			show_pro_badge: true,
+			clan_badge: { clan_id: 'c-1', badge_id: 'b-1' }
+		});
+		await store.dispatch(updateUserDecoration({ frame: 5, nameBadge: 'c-1:b-1' }));
+		expect(selectUserDecorationShowProBadge(store.getState(), 'self-1')).toBe(false);
+
+		nowSpy.mockRestore();
 	});
 });

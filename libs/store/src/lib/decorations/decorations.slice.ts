@@ -119,10 +119,11 @@ export const pickPersistableDecorations = (state: Partial<PersistedDecorations>,
 		fetchedAt: {}
 	};
 	for (const id of ids) {
+		const normalizedMessageClanBadge = normalizeClanBadgeRefString(messageClanBadge[id]);
 		picked.frames[id] = frames[id];
 		picked.pro[id] = pro[id];
-		picked.showProBadge[id] = showProBadge[id];
-		picked.messageClanBadge[id] = normalizeClanBadgeRefString(messageClanBadge[id]);
+		picked.showProBadge[id] = normalizedMessageClanBadge ? false : showProBadge[id];
+		picked.messageClanBadge[id] = normalizedMessageClanBadge;
 		picked.profileClanBadges[id] = normalizeClanBadgeRefStrings(profileClanBadges[id]);
 		picked.fetchedAt[id] = fetchedAt[id];
 	}
@@ -386,10 +387,10 @@ export const fetchUserDecorations = createAsyncThunk<
 				}
 				for (const item of response?.decorations ?? []) {
 					if (item?.user_id) {
+						const normalizedRef = formatClanBadgeRef(item.clan_badge);
 						fetchedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
 						fetchedPro[item.user_id] = Boolean(item.pro_plan);
-						fetchedShowProBadge[item.user_id] = item.show_pro_badge ?? false;
-						const normalizedRef = formatClanBadgeRef(item.clan_badge);
+						fetchedShowProBadge[item.user_id] = normalizedRef ? false : (item.show_pro_badge ?? false);
 						fetchedMessageClanBadge[item.user_id] = normalizedRef;
 						fetchedProfileClanBadges[item.user_id] = normalizeApiClanBadgeRefs(item.profile_clan_badges);
 					}
@@ -537,10 +538,10 @@ export const fetchClanUserDecorations = createAsyncThunk<
 		const returnedProfileClanBadges: Record<string, string[]> = {};
 		for (const item of response?.decorations ?? []) {
 			if (item?.user_id && item.user_id !== '0') {
+				const normalizedRef = formatClanBadgeRef(item.clan_badge);
 				returnedFrames[item.user_id] = typeof item.frame === 'number' ? item.frame : 0;
 				returnedPro[item.user_id] = Boolean(item.pro_plan);
-				returnedShowProBadge[item.user_id] = item.show_pro_badge ?? false;
-				const normalizedRef = formatClanBadgeRef(item.clan_badge);
+				returnedShowProBadge[item.user_id] = normalizedRef ? false : (item.show_pro_badge ?? false);
 				returnedMessageClanBadge[item.user_id] = normalizedRef;
 				returnedProfileClanBadges[item.user_id] = normalizeApiClanBadgeRefs(item.profile_clan_badges);
 			}
@@ -631,18 +632,23 @@ export const updateUserDecoration = createAsyncThunk<SavedDecoration, UpdateUser
 			if (!response?.user_id || response.user_id === '0') {
 				return thunkAPI.rejectWithValue({ code: 404 }, { error: { toast: false } });
 			}
+			const messageClanBadge = formatClanBadgeRef(response.clan_badge);
 			const saved: SavedDecoration = {
 				userId: response.user_id,
 				frame: typeof response.frame === 'number' ? response.frame : frame,
 				pro: Boolean(response.pro_plan),
-				showProBadge: Boolean(response.show_pro_badge),
-				messageClanBadge: formatClanBadgeRef(response.clan_badge),
+				showProBadge: messageClanBadge ? false : Boolean(response.show_pro_badge),
+				messageClanBadge,
 				profileClanBadges: normalizeApiClanBadgeRefs(response.profile_clan_badges),
 				fetchedAt: Date.now(),
 				generation: startGeneration
 			};
 			const savedNameBadge = saved.messageClanBadge || (saved.showProBadge ? NAME_BADGE_PRO : '');
-			if (nameBadge !== undefined && nameBadge !== savedNameBadge) {
+			const requestedProfileBadges = profileRefs ? normalizeApiClanBadgeRefs(profileRefs) : undefined;
+			if (
+				(nameBadge !== undefined && nameBadge !== savedNameBadge) ||
+				(requestedProfileBadges !== undefined && !areStringArraysEqual(saved.profileClanBadges, requestedProfileBadges))
+			) {
 				return thunkAPI.rejectWithValue({ code: 404, saved }, { error: { toast: false } });
 			}
 			return saved;
@@ -676,7 +682,7 @@ const applySavedDecoration = (state: DecorationsState, saved: SavedDecoration) =
 	recordUserMutation(userId);
 	state.frames[userId] = frame;
 	state.pro[userId] = pro;
-	state.showProBadge[userId] = showProBadge;
+	state.showProBadge[userId] = messageClanBadge ? false : showProBadge;
 	state.messageClanBadge[userId] = messageClanBadge;
 	if (!areStringArraysEqual(state.profileClanBadges[userId], profileClanBadges)) {
 		state.profileClanBadges[userId] = profileClanBadges;
@@ -718,12 +724,12 @@ export const decorationsSlice = createSlice({
 				if (!state.profileClanBadges) {
 					state.profileClanBadges = {};
 				}
-				const nextShowProBadge = show_pro_badge ?? state.showProBadge[userId] ?? false;
 				const hasBadgeFields = clan_badge !== undefined || Array.isArray(profile_clan_badges);
 				if (hasBadgeFields) {
 					confirmUser(state, userId);
 				}
 				const nextMessageClanBadge = hasBadgeFields ? formatClanBadgeRef(clan_badge) : (state.messageClanBadge[userId] ?? '');
+				const nextShowProBadge = nextMessageClanBadge ? false : (show_pro_badge ?? state.showProBadge[userId] ?? false);
 				const nextProfileClanBadges = Array.isArray(profile_clan_badges)
 					? normalizeApiClanBadgeRefs(profile_clan_badges)
 					: (state.profileClanBadges[userId] ?? EMPTY_PROFILE_CLAN_BADGES);
@@ -773,6 +779,10 @@ export const decorationsSlice = createSlice({
 				let mutated = false;
 				if (parseClanBadgeRef(state.messageClanBadge?.[userId])?.clanId === clanId) {
 					state.messageClanBadge[userId] = '';
+					if (!state.showProBadge) {
+						state.showProBadge = {};
+					}
+					state.showProBadge[userId] = false;
 					mutated = true;
 				}
 				const profileRefs = state.profileClanBadges?.[userId];
@@ -848,11 +858,11 @@ export const decorationsSlice = createSlice({
 					if (state.pro[userId] !== nextPro) {
 						state.pro[userId] = nextPro;
 					}
-					const nextShowProBadge = showProBadge[userId] ?? false;
+					const nextMessageClanBadge = messageClanBadge[userId] ?? '';
+					const nextShowProBadge = nextMessageClanBadge ? false : (showProBadge[userId] ?? false);
 					if (state.showProBadge[userId] !== nextShowProBadge) {
 						state.showProBadge[userId] = nextShowProBadge;
 					}
-					const nextMessageClanBadge = messageClanBadge[userId] ?? '';
 					if (state.messageClanBadge[userId] !== nextMessageClanBadge) {
 						state.messageClanBadge[userId] = nextMessageClanBadge;
 					}
@@ -891,11 +901,11 @@ export const decorationsSlice = createSlice({
 					if (state.pro[userId] !== nextPro) {
 						state.pro[userId] = nextPro;
 					}
-					const nextShowProBadge = showProBadge[userId] ?? false;
+					const nextMessageClanBadge = messageClanBadge[userId] ?? '';
+					const nextShowProBadge = nextMessageClanBadge ? false : (showProBadge[userId] ?? false);
 					if (state.showProBadge[userId] !== nextShowProBadge) {
 						state.showProBadge[userId] = nextShowProBadge;
 					}
-					const nextMessageClanBadge = messageClanBadge[userId] ?? '';
 					if (state.messageClanBadge[userId] !== nextMessageClanBadge) {
 						state.messageClanBadge[userId] = nextMessageClanBadge;
 					}
@@ -983,8 +993,16 @@ export const selectUserDecorationFrame = (rootState: DecorationsRootState, userI
 export const selectUserDecorationPro = (rootState: DecorationsRootState, userId?: string): boolean | undefined =>
 	userId ? rootState[DECORATIONS_FEATURE_KEY]?.pro?.[userId] : undefined;
 
-export const selectUserDecorationShowProBadge = (rootState: DecorationsRootState, userId?: string): boolean | undefined =>
-	userId ? rootState[DECORATIONS_FEATURE_KEY]?.showProBadge?.[userId] : undefined;
+export const selectUserDecorationShowProBadge = (rootState: DecorationsRootState, userId?: string): boolean | undefined => {
+	if (!userId) {
+		return undefined;
+	}
+	const deco = rootState[DECORATIONS_FEATURE_KEY];
+	if (deco?.messageClanBadge?.[userId] && parseClanBadgeRef(deco.messageClanBadge[userId])) {
+		return false;
+	}
+	return deco?.showProBadge?.[userId];
+};
 
 export const selectUserDecorationMessageClanBadge = (rootState: DecorationsRootState, userId?: string): string | undefined => {
 	const value = userId ? rootState[DECORATIONS_FEATURE_KEY]?.messageClanBadge?.[userId] : undefined;

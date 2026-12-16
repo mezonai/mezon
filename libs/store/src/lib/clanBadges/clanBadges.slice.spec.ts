@@ -421,4 +421,33 @@ describe('clanBadges.slice', () => {
 		await refresh;
 		expect(selectClanBadgeByRef(store.getState(), 'c-1:b-1')?.name).toBe('New');
 	});
+
+	it('produces identical request keys across 0, 1, and multiple clanIds', async () => {
+		const store = createStore();
+		const reference = (clanIds: readonly string[]) => {
+			const { fetchedAt, invalidated, generation } = store.getState()[CLAN_BADGES_FEATURE_KEY];
+			return clanIds.map((id) => (fetchedAt[id] === undefined ? `${id}:${generation}:${invalidated[id] ?? 0}` : id)).join();
+		};
+		const assertMatches = () => {
+			for (const ids of [[], ['c1'], [''], ['c1', 'c2'], ['c1', 'c2', 'c3']]) {
+				expect(selectClanBadgesRequestKey(store.getState(), ids)).toBe(reference(ids));
+			}
+		};
+
+		assertMatches();
+
+		mockListClanBadges.mockResolvedValueOnce({ sets: [{ clan_id: 'c1', badges: [{ id: 'b1', name: 'One', icon: 1, color: 1 }] }] });
+		await store.dispatch(fetchClanBadges(['c1']));
+		assertMatches();
+
+		store.dispatch(clanBadgesActions.handleClanProChanged({ clanId: 'c1', proPlan: false }));
+		assertMatches();
+
+		mockUpdateClanBadges.mockRejectedValueOnce({ status: 404, json: async () => ({ code: 5 }) });
+		await store.dispatch(updateClanBadges({ clanId: 'c2', badges: [] }));
+		assertMatches();
+
+		store.dispatch({ type: 'decorations/markAllStale' });
+		assertMatches();
+	});
 });
