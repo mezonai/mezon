@@ -108,7 +108,7 @@ const LoginCallback = () => {
 			processedCallbackRef.current = callbackKey;
 
 			if (!consumeAndVerifyOAuthState(state)) {
-				navigate('/login');
+				openUnknown();
 				return;
 			}
 
