@@ -115,4 +115,26 @@ describe('developerPortalRedirect', () => {
 			Object.defineProperty(globalThis, 'sessionStorage', { value: prev, configurable: true, writable: true });
 		}
 	});
+
+	it('falls back safely when sessionStorage getter throws', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+		Object.defineProperty(globalThis, 'sessionStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+		try {
+			expect(() => savePostLoginRedirect('/developers/applications')).not.toThrow();
+			expect(consumePostLoginRedirect()).toBeNull();
+			expect(() => saveQuickChatAuthFlow('/clans?openChat=1', true)).not.toThrow();
+			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: null, popup: false });
+		} finally {
+			if (original) {
+				Object.defineProperty(globalThis, 'sessionStorage', original);
+			} else {
+				delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+			}
+		}
+	});
 });

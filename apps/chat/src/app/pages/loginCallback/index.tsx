@@ -18,8 +18,9 @@ import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 
 function persistAuthenticatedSession(session: unknown): void {
-	if (!session || typeof localStorage === 'undefined') return;
+	if (!session) return;
 	try {
+		if (typeof localStorage === 'undefined') return;
 		const raw = localStorage.getItem('persist:auth');
 		const outer = raw ? JSON.parse(raw) : {};
 		outer.session = JSON.stringify(session);
