@@ -127,7 +127,8 @@
 							(!target || target === window) &&
 							splash &&
 							splash.style.display !== 'none' &&
-							(!event.filename || event.filename.indexOf(location.origin + '/') === 0) &&
+							event.filename &&
+							event.filename.indexOf(location.origin + '/') === 0 &&
 							!/ResizeObserver loop/i.test(event.message || '')
 						) {
 							showReloadMessage();
