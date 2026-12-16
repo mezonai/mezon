@@ -69,7 +69,6 @@ const SfuVoiceInfo = React.memo(() => {
 	}, []);
 
 	const setPushToTalk = useCallback((active: boolean) => {
-		setPushToTalkActive(active);
 		window.dispatchEvent(new CustomEvent('mezon-sfu-push-to-talk', { detail: { active } }));
 	}, []);
 
