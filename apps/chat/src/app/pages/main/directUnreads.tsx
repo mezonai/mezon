@@ -1,4 +1,4 @@
-import { AvatarImage } from '@mezon/components';
+import { AvatarImage, UserAvatarFrame } from '@mezon/components';
 import { useCustomNavigate } from '@mezon/core';
 import type { DMMetaEntity } from '@mezon/store';
 import { directActions, selectDirectById, useAppDispatch, useAppSelector } from '@mezon/store';
@@ -64,7 +64,7 @@ const DirectUnreadComponent = ({ directMessage, shouldAnimateOut = false, onMemb
 
 	const badgeClassName = useMemo(
 		() =>
-			`flex items-center text-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] ${
+			`z-10 flex items-center text-center justify-center text-[12px] font-bold rounded-full bg-colorDanger absolute bottom-[-1px] right-[-2px] ${
 				(directMessage?.count_mess_unread || 0) >= 10 ? 'w-[22px] h-[16px]' : 'w-[16px] h-[16px]'
 			}`,
 		[directMessage?.count_mess_unread]
@@ -75,10 +75,14 @@ const DirectUnreadComponent = ({ directMessage, shouldAnimateOut = false, onMemb
 		return directMessage.count_mess_unread >= 100 ? '99+' : directMessage.count_mess_unread;
 	}, [directMessage?.count_mess_unread]);
 
+	const dmPeerUserId = direct.type === ChannelType.CHANNEL_TYPE_DM ? direct.user_ids?.[0] : undefined;
+
 	return (
 		<NavLink to="#" onClick={handleClick} draggable="false" className={linkClassName}>
 			<div className={innerDivClassName} data-e2e={generateE2eId('chat.direct_message.side_bar.item', direct.id)}>
-				<AvatarImage draggable="false" {...avatarProps} />
+				<UserAvatarFrame userId={dmPeerUserId}>
+					<AvatarImage draggable="false" {...avatarProps} />
+				</UserAvatarFrame>
 				{badgeContent && <div className={badgeClassName}>{badgeContent}</div>}
 			</div>
 		</NavLink>

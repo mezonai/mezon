@@ -1,7 +1,7 @@
 import { clansActions, selectCurrentClan, toastActions, useAppDispatch } from '@mezon/store';
 import { Image } from '@mezon/ui';
 import type { AvatarFrameId } from '@mezon/utils';
-import { AVATAR_FRAMES, createImgproxyUrl } from '@mezon/utils';
+import { CLAN_FRAMES, createImgproxyUrl } from '@mezon/utils';
 import type { MezonUpdateClanDescBody } from 'mezon-js';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -86,8 +86,7 @@ const ClanProSetting = () => {
 
 	const hasChanges = draftFrame !== savedFrame;
 	const canSelectNoFrame = isPro || savedFrame > 0;
-	const previewFrameId: AvatarFrameId | undefined =
-		draftFrame >= 1 && draftFrame <= AVATAR_FRAMES.length ? AVATAR_FRAMES[draftFrame - 1] : undefined;
+	const previewFrameId: AvatarFrameId | undefined = draftFrame >= 1 && draftFrame <= CLAN_FRAMES.length ? CLAN_FRAMES[draftFrame - 1] : undefined;
 	const clanInitial = (currentClan?.clan_name || '').trim().charAt(0).toUpperCase();
 
 	const handleSelectFrame = useCallback((frame: number) => {
@@ -140,7 +139,7 @@ const ClanProSetting = () => {
 				</ProAvatarFrame>
 			</div>
 
-			<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] md:grid-cols-5 gap-3">
 				<button
 					type="button"
 					disabled={!canSelectNoFrame}
@@ -152,7 +151,7 @@ const ClanProSetting = () => {
 					<span className="text-xs text-theme-primary truncate max-w-full">{t('clanPro.noFrame')}</span>
 				</button>
 
-				{AVATAR_FRAMES.map((frameId, idx) => (
+				{CLAN_FRAMES.map((frameId, idx) => (
 					<FrameTile
 						key={frameId}
 						frameId={frameId}

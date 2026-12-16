@@ -73,6 +73,16 @@
 		"createClan": "Crear un clan",
 		"joinClan": "Unirse a un clan"
 	},
+	"coverPhoto": {
+		"label": "FOTO DE PORTADA",
+		"change": "Cambiar portada",
+		"remove": "Eliminar portada",
+		"saving": "Guardando…",
+		"invalidType": "Elige una imagen JPG, PNG, GIF o WebP.",
+		"tooLarge": "Las fotos de portada deben tener un tamaño máximo de 10 MB.",
+		"invalidImage": "No se pudo abrir esta imagen. Elige otra imagen.",
+		"uploadFailed": "No se pudo subir la foto de portada. Inténtalo de nuevo."
+	},
 	"proAvatarFrame": {
 		"title": "Marco de avatar Pro",
 		"description": "Elige un marco decorativo Pro para mostrar alrededor de tu avatar.",
@@ -82,6 +92,26 @@
 		"saved": "Marco de avatar guardado.",
 		"saveFailed": "No se pudo guardar el marco de avatar. Inténtalo de nuevo.",
 		"rateLimited": "Espera unos segundos antes de volver a cambiar tu marco de avatar.",
-		"unsupported": "Las actualizaciones de marcos de avatar no están disponibles temporalmente. Inténtalo más tarde."
+		"unsupported": "Las actualizaciones de marcos de avatar no están disponibles temporalmente. Inténtalo más tarde.",
+		"groups": {
+			"basic": "Básico",
+			"tet": "Año Nuevo Lunar",
+			"xmas": "Navidad",
+			"legend": "Legendario",
+			"it": "Equipo tech",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Cumpleaños",
+			"zodiac": "Zodiaco vietnamita"
+		}
+	},
+	"proBadge": {
+		"title": "Mostrar insignia Pro",
+		"description": "Muestra la insignia PRO junto a tu nombre y en tu perfil.",
+		"notPro": "La insignia PRO está disponible para usuarios de Mezon Pro.",
+		"saved": "Configuración de insignia Pro guardada.",
+		"saveFailed": "Error al guardar la configuración de la insignia Pro. Inténtalo de nuevo.",
+		"rateLimited": "Espera unos segundos antes de volver a cambiar la configuración de la insignia Pro.",
+		"unsupported": "La configuración de la insignia Pro no está disponible temporalmente. Inténtalo más tarde."
 	}
 }

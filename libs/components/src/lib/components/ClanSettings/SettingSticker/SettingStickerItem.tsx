@@ -9,6 +9,7 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import ModalConfirm from '../../ModalConfirm';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 type SettingEmojiListProps = {
 	updateSticker: (sticker: ClanSticker) => void;
@@ -70,19 +71,24 @@ const SettingStickerItem = ({ sticker, updateSticker }: SettingEmojiListProps) =
 				{sticker.shortname}
 			</p>
 
-			<div className="flex items-end justify-center gap-1">
-				{avatarUrl ? (
-					<img
-						className="w-4 h-4 rounded-full select-none object-cover"
-						src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-						alt=""
-					/>
-				) : (
-					<div className="size-4 rounded-full bg-bgDisable flex items-center justify-center">
-						<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
-					</div>
-				)}
-				<p className=" max-w-20 truncate">{dataAuthor?.clan_nick || dataAuthor?.user?.username}</p>
+			<div className="flex items-center justify-center gap-1 w-full min-w-0">
+				<UserAvatarFrame userId={sticker.creator_id}>
+					{avatarUrl ? (
+						<img
+							className="w-4 h-4 rounded-full select-none object-cover"
+							src={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+							alt=""
+						/>
+					) : (
+						<div className="size-4 rounded-full bg-bgDisable flex items-center justify-center">
+							<MezonIcon icon={MzIcons16.mzUser} className="text-[var(--mz-icon)]" />
+						</div>
+					)}
+				</UserAvatarFrame>
+				<div className="flex items-center min-w-0">
+					<p className=" max-w-20 truncate">{dataAuthor?.clan_nick || dataAuthor?.user?.username}</p>
+					<ProNameBadge userId={sticker.creator_id} className="ml-1" />
+				</div>
 			</div>
 			{hasDeleteOrEditPermission && (
 				<div className="group-hover:flex absolute flex-col right-[-12px] top-[-12px] gap-1 hidden select-none">

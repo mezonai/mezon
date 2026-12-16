@@ -19,7 +19,7 @@ export const RecordingIndicator = memo(({ presentUserIds, resolveName }: Recordi
 	const label = others.length ? t('recording.byMany', { name, count: others.length }) : t('recording.by', { name });
 
 	return (
-		<div className="pointer-events-none absolute left-4 top-[76px] z-20 flex max-w-[360px] items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
+		<div className="pointer-events-none absolute left-4 top-[58px] z-20 flex max-w-[360px] items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
 			<span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
 			<span className="truncate">{label}</span>
 		</div>

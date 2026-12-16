@@ -1,12 +1,9 @@
-import { captureSentryError } from '@mezon/logger';
 import type { IChannel, IChannelUser, LoadingStatus } from '@mezon/utils';
 import { isDmOrGroupChannelType } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import type { ChannelDescription } from 'mezon-js';
 import type { CacheMetadata } from '../cache-metadata';
-import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 
 export const LIST_CHANNELS_USER_FEATURE_KEY = 'listchannelbyusers';
@@ -45,76 +42,6 @@ export const listChannelsByUserAdapter = createEntityAdapter({
 export interface ListChannelsByUserRootState {
 	[LIST_CHANNELS_USER_FEATURE_KEY]: ListChannelsByUserState;
 }
-
-const selectAllChannelsByUserEntities = listChannelsByUserAdapter.getSelectors().selectAll;
-
-const selectCachedChannelsByUser = createSelector([(state: RootState) => state[LIST_CHANNELS_USER_FEATURE_KEY]], (channelsByUserState) => {
-	return selectAllChannelsByUserEntities(channelsByUserState);
-});
-
-export const fetchListChannelsByUserCached = async (getState: () => RootState, ensuredMezon: MezonValueContext, noCache = false) => {
-	const currentState = getState();
-	const channelsByUserState = currentState[LIST_CHANNELS_USER_FEATURE_KEY];
-
-	const apiKey = createApiKey('fetchChannelsByUser', ensuredMezon.session?.token || '');
-
-	const shouldForceCall = shouldForceApiCall(apiKey, channelsByUserState?.cache, noCache);
-
-	if (!shouldForceCall) {
-		const channels = selectCachedChannelsByUser(currentState);
-		return {
-			channeldesc: channels,
-			time: Date.now(),
-			fromCache: true
-		};
-	}
-
-	const response = await withRetry((session) => ensuredMezon.client.listChannelByUserId(session), {
-		maxRetries: 3,
-		initialDelay: 1000,
-		scope: 'user-channels',
-		mezon: ensuredMezon
-	});
-
-	markApiFirstCalled(apiKey);
-
-	return {
-		...response,
-		time: Date.now(),
-		fromCache: false
-	};
-};
-
-type fetchUserChannelsPayload = {
-	noCache?: boolean;
-	isClearChannel?: boolean;
-};
-
-type FetchMessagesPayloadAction = {
-	channels: ChannelUsersEntity[];
-	isClearChannel?: boolean;
-	fromCache: boolean;
-};
-
-export const fetchListChannelsByUser = createAsyncThunk<
-	{ channels: ChannelUsersEntity[]; isClearChannel: boolean; fromCache: boolean },
-	fetchUserChannelsPayload
->('channelsByUser/fetchListChannelsByUser', async ({ noCache = false, isClearChannel = false }: fetchUserChannelsPayload, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await fetchListChannelsByUserCached(thunkAPI.getState as () => RootState, mezon, noCache);
-		if (!response?.channeldesc) {
-			return { channels: [], isClearChannel, fromCache: response?.fromCache || false };
-		}
-
-		const channels = response.channeldesc.map(mapChannelsByUserToEntity);
-
-		return { channels, isClearChannel, fromCache: response.fromCache };
-	} catch (error) {
-		captureSentryError(error, 'channelsByUser/fetchListChannelsByUser');
-		return thunkAPI.rejectWithValue(error);
-	}
-});
 
 const channelDetailsInFlight = new Set<string>();
 const CHANNEL_DETAIL_MAX_CONCURRENT = 2;
@@ -333,29 +260,6 @@ export const listChannelsByUserSlice = createSlice({
 		bulkRemove: (state, action: PayloadAction<string[]>) => {
 			listChannelsByUserAdapter.removeMany(state, action.payload);
 		}
-	},
-	extraReducers: (builder) => {
-		builder
-			.addCase(fetchListChannelsByUser.pending, (state: ListChannelsByUserState) => {
-				state.loadingStatus = 'loading';
-			})
-			.addCase(fetchListChannelsByUser.fulfilled, (state: ListChannelsByUserState, action: PayloadAction<FetchMessagesPayloadAction>) => {
-				const { channels, isClearChannel, fromCache } = action.payload;
-				if (!fromCache) {
-					if (isClearChannel) {
-						listChannelsByUserAdapter.setAll(state, channels);
-					} else {
-						listChannelsByUserAdapter.upsertMany(state, channels);
-					}
-					state.cache = createCacheMetadata();
-				}
-
-				state.loadingStatus = 'loaded';
-			})
-			.addCase(fetchListChannelsByUser.rejected, (state: ListChannelsByUserState, action) => {
-				state.loadingStatus = 'error';
-				state.error = action.error.message;
-			});
 	}
 });
 
@@ -385,7 +289,6 @@ export const listchannelsByUserReducer = listChannelsByUserSlice.reducer;
 
 export const listChannelsByUserActions = {
 	...listChannelsByUserSlice.actions,
-	fetchListChannelsByUser,
 	fetchChannelDetail
 };
 

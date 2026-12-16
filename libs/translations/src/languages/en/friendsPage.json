@@ -86,8 +86,9 @@
 	},
 	"sort": {
 		"label": "Sort",
-		"recent": "Recent interaction",
-		"name": "Name (A–Z)"
+		"recent": "Friends with Recent Interaction",
+		"name": "Name (A–Z)",
+		"nameDescending": "Name (Z–A)"
 	},
 	"sections": {
 		"recent": "Recent",

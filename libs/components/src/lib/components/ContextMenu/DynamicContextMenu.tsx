@@ -56,7 +56,7 @@ type Props = {
 	currentChannelId?: string;
 };
 
-const HIDDEN_CALL_LOG_MENU_ITEM_IDS = new Set(['reply', 'forwardMessage', 'forwardAll', 'copyText', 'addToInbox']);
+const HIDDEN_CALL_LOG_MENU_ITEM_IDS = new Set(['reply', 'forwardMessage', 'forwardAll', 'copyText', 'translateMessage', 'addToInbox']);
 
 const contextSubmenuAlign = {
 	points: ['tl', 'tr'] as [string, string],

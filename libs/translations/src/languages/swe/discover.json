@@ -44,6 +44,7 @@
 	"copied": "Kopierad!",
 	"copy": "Kopiera",
 	"joinModal": {
+		"loadFailed": "Det går inte att ladda inbjudningslänken just nu. Försök igen senare.",
 		"subtitle": "Välj hur du vill gå med i den här klanen",
 		"scanQr": "Skanna QR-kod",
 		"scanHint": "Använd telefonens kamera för att skanna och gå med",
@@ -144,5 +145,41 @@
 	"a11y": {
 		"verified": "verifierad",
 		"communityCard": "{{name}}{{verified}}, {{members}}"
+	},
+	"talkToUs": {
+		"launcher": "Prata med oss",
+		"supportTitle": "Mezon Support",
+		"panelAriaLabel": "Mezon supportchatt",
+		"openInMezon": "Öppna i Mezon",
+		"closeAriaLabel": "Stäng supportchatten",
+		"status": {
+			"hereToHelp": "Vi är här för att hjälpa",
+			"online": "Online",
+			"connecting": "Ansluter...",
+			"unableToConnect": "Kunde inte ansluta"
+		},
+		"guest": {
+			"greeting": "Hej!",
+			"description": "Hur kan vi hjälpa dig idag? Logga in med ditt Mezon-konto för att chatta direkt med vårt team.",
+			"sessionExpired": "Din session har gått ut. Logga in igen för att fortsätta.",
+			"signingIn": "Loggar in med Mezon...",
+			"continue": "Fortsätt",
+			"cancel": "Avbryt",
+			"loginWithMezon": "Logga in med Mezon"
+		},
+		"chat": {
+			"emptyGreeting": "Hej! Skicka ett meddelande så svarar vårt team direkt här.",
+			"tryAgain": "Försök igen",
+			"sending": "Skickar...",
+			"attachment": "[Bilaga]",
+			"inputPlaceholder": "Skriv ett meddelande...",
+			"inputAriaLabel": "Meddelande till Mezon support",
+			"sendAriaLabel": "Skicka meddelande"
+		},
+		"errors": {
+			"connectFailed": "Kunde inte ansluta till Mezon-chatten. Försök igen.",
+			"disconnected": "Anslutningen bröts. Försök igen.",
+			"sendFailed": "Det gick inte att skicka meddelandet. Försök igen."
+		}
 	}
 }

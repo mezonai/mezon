@@ -170,7 +170,7 @@
 		"quickReplies": "Snabbsvar",
 		"quickRepliesDescription": "Visa förslag på snabbsvar baserade på det senaste meddelandet i kanalen.",
 		"quickReaction": "Snabbreaktion",
-		"quickReactionDescription": "Visas i hörnet av ett meddelande när du för musen över det.",
+		"quickReactionDescription": "Visas bredvid ett meddelande när du för musen över det. Håll in en emoji bredvid ett meddelande eller i dess verktygsfält för att öppna den här inställningen.",
 		"quickReactionChange": "Ändra",
 		"onlyFriendsDm": {
 			"title": "Ta inte emot meddelanden från främlingar",

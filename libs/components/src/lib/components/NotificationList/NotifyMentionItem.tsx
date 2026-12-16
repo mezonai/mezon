@@ -10,6 +10,7 @@ import MessageAttachment from '../MessageWithUser/MessageAttachment';
 import MessageHead from '../MessageWithUser/MessageHead';
 import { MessageLine } from '../MessageWithUser/MessageLine';
 import MessageReply from '../MessageWithUser/MessageReply/MessageReply';
+import { UserAvatarFrame } from '../ProfileBadges';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
 	readonly isUnreadTab?: boolean;
@@ -108,17 +109,21 @@ function MentionTabContent({ message, onCloseTooltip }: IMentionTabContent) {
 			)}
 
 			<div className="flex flex-row p-1 w-full gap-4  rounded-lg bg-item-theme">
-				<AvatarImage
-					alt="user avatar"
-					className="w-10 h-10 min-w-10"
-					username={message?.username}
-					srcImgProxy={createImgproxyUrl((priorityAvatar ? priorityAvatar : message.avatar) ?? '', {
-						width: 100,
-						height: 100,
-						resizeType: 'fill-down'
-					})}
-					src={priorityAvatar ? priorityAvatar : message.avatar}
-				/>
+				<div className="self-start shrink-0">
+					<UserAvatarFrame userId={message.sender_id} anonymous={Boolean(message.isAnonymous)}>
+						<AvatarImage
+							alt="user avatar"
+							className="w-10 h-10 min-w-10"
+							username={message?.username}
+							srcImgProxy={createImgproxyUrl((priorityAvatar ? priorityAvatar : message.avatar) ?? '', {
+								width: 100,
+								height: 100,
+								resizeType: 'fill-down'
+							})}
+							src={priorityAvatar ? priorityAvatar : message.avatar}
+						/>
+					</UserAvatarFrame>
+				</div>
 
 				<div className="h-full w-full">
 					<MessageHead message={message} mode={ChannelStreamMode.STREAM_MODE_CHANNEL} />

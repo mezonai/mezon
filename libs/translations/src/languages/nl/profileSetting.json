@@ -73,6 +73,16 @@
 		"createClan": "Clan aanmaken",
 		"joinClan": "Clan betreden"
 	},
+	"coverPhoto": {
+		"label": "OMSLAGFOTO",
+		"change": "Omslagfoto wijzigen",
+		"remove": "Omslagfoto verwijderen",
+		"saving": "Aan het opslaan…",
+		"invalidType": "Kies een JPG-, PNG-, GIF- of WebP-afbeelding.",
+		"tooLarge": "Omslagfoto’s mogen maximaal 10 MB groot zijn.",
+		"invalidImage": "Deze afbeelding kon niet worden geopend. Kies een andere afbeelding.",
+		"uploadFailed": "De omslagfoto kon niet worden geüpload. Probeer het opnieuw."
+	},
 	"proAvatarFrame": {
 		"title": "Pro-avatarkader",
 		"description": "Kies een Pro-decoratiekader om rond je avatar weer te geven.",
@@ -82,6 +92,26 @@
 		"saved": "Avatarkader opgeslagen.",
 		"saveFailed": "Opslaan van avatarkader mislukt. Probeer het opnieuw.",
 		"rateLimited": "Wacht een paar seconden voordat je je avatarkader opnieuw wijzigt.",
-		"unsupported": "Updates voor avatarkaders zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
+		"unsupported": "Updates voor avatarkaders zijn tijdelijk niet beschikbaar. Probeer het later opnieuw.",
+		"groups": {
+			"basic": "Basis",
+			"tet": "Maannieuwjaar",
+			"xmas": "Kerstmis",
+			"legend": "Legendarisch",
+			"it": "Techteam",
+			"cosmos": "Kosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Verjaardag",
+			"zodiac": "Vietnamese dierenriem"
+		}
+	},
+	"proBadge": {
+		"title": "Pro-badge weergeven",
+		"description": "Toon de PRO-badge naast je naam en op je profiel.",
+		"notPro": "De PRO-badge is beschikbaar voor Mezon Pro-gebruikers.",
+		"saved": "Instelling voor Pro-badge opgeslagen.",
+		"saveFailed": "Kan instelling voor Pro-badge niet opslaan. Probeer het opnieuw.",
+		"rateLimited": "Wacht een paar seconden voordat je de instelling voor de Pro-badge opnieuw wijzigt.",
+		"unsupported": "Instellingen voor Pro-badge zijn tijdelijk niet beschikbaar. Probeer het later opnieuw."
 	}
 }

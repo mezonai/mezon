@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 type AvatarUserProps = {
 	user: UsersClanEntity;
@@ -28,13 +29,15 @@ const AvatarUser = ({ user }: AvatarUserProps) => {
 		<div className="w-6 h-6 rounded-full">
 			<div className="w-6 h-6">
 				{userClan ? (
-					<AvatarImage
-						alt={username || ''}
-						username={username}
-						className="min-w-6 min-h-6 max-w-6 max-h-6"
-						srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-						src={avatar}
-					/>
+					<UserAvatarFrame userId={user?.id || user?.user?.id}>
+						<AvatarImage
+							alt={username || ''}
+							username={username}
+							className="min-w-6 min-h-6 max-w-6 max-h-6"
+							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+							src={avatar}
+						/>
+					</UserAvatarFrame>
 				) : (
 					<MezonIcon icon={MzIcons20.mzUserCircle} className="text-[var(--mz-icon)]" />
 				)}
@@ -148,7 +151,10 @@ const SearchMemberAuditLogModal = ({
 									onClick={() => handleMemberClick(user)}
 								>
 									<span className="">{user?.icon}</span>
-									<span className="ml-3">{user?.name}</span>
+									<span className="ml-3 flex items-center min-w-0">
+										<span className="truncate">{user?.name}</span>
+										{user?.userId ? <ProNameBadge userId={user.userId} className="ml-1" /> : null}
+									</span>
 									{selectedUser === user?.userId && (
 										<span className="ml-auto ">
 											<MezonIcon icon={MzIcons20.mzCheckCircle} />

@@ -97,6 +97,7 @@
 		"copyUserId": "Copy User ID",
 		"userProPlan": {
 			"enable": "Enable User Pro Plan",
+			"active": "Pro Membership is Active.",
 			"confirmTitle": "Confirm User Pro Plan purchase",
 			"confirmMessage": "Enable User Pro Plan for {{price}} tokens per year?",
 			"confirmButton": "Confirm purchase",

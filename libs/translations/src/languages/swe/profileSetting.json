@@ -73,6 +73,16 @@
 		"createClan": "Skapa clan",
 		"joinClan": "Gå med i clan"
 	},
+	"coverPhoto": {
+		"label": "OMSLAGSBILD",
+		"change": "Ändra omslagsbild",
+		"remove": "Ta bort omslagsbild",
+		"saving": "Sparar…",
+		"invalidType": "Välj en bild i formatet JPG, PNG, GIF eller WebP.",
+		"tooLarge": "Omslagsbilder får vara högst 10 MB stora.",
+		"invalidImage": "Det gick inte att öppna bilden. Välj en annan bild.",
+		"uploadFailed": "Det gick inte att ladda upp omslagsbilden. Försök igen."
+	},
 	"proAvatarFrame": {
 		"title": "Pro-avatarram",
 		"description": "Välj en Pro-dekorationsram att visa runt din avatar.",
@@ -82,6 +92,26 @@
 		"saved": "Avatarramen har sparats.",
 		"saveFailed": "Det gick inte att spara avatarramen. Försök igen.",
 		"rateLimited": "Vänta några sekunder innan du ändrar din avatarram igen.",
-		"unsupported": "Uppdateringar av avatarram är tillfälligt otillgängliga. Försök igen senare."
+		"unsupported": "Uppdateringar av avatarram är tillfälligt otillgängliga. Försök igen senare.",
+		"groups": {
+			"basic": "Grundläggande",
+			"tet": "Månnyår",
+			"xmas": "Jul",
+			"legend": "Legendariskt",
+			"it": "Techteamet",
+			"cosmos": "Kosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Födelsedag",
+			"zodiac": "Vietnamesisk zodiak"
+		}
+	},
+	"proBadge": {
+		"title": "Visa Pro-märke",
+		"description": "Visa PRO-märket bredvid ditt namn och på din profil.",
+		"notPro": "PRO-märket är tillgängligt för Mezon Pro-användare.",
+		"saved": "Inställning för Pro-märke sparad.",
+		"saveFailed": "Kunde inte spara inställningen för Pro-märke. Försök igen.",
+		"rateLimited": "Vänta några sekunder innan du ändrar inställningen för Pro-märke igen.",
+		"unsupported": "Inställningar för Pro-märke är tillfälligt otillgängliga. Försök igen senare."
 	}
 }

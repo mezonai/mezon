@@ -96,6 +96,7 @@ function renderPollTextWithEmoji(text: string, classNameOrOptions?: string | Ren
 export { renderPollTextWithEmoji };
 
 export type PollVoter = {
+	userId?: string;
 	displayName: string;
 	username: string;
 	avatar?: string;
@@ -108,6 +109,7 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 	const member = entry?.user?.username || entry?.user?.display_name ? entry : undefined;
 	if (member) {
 		return {
+			userId,
 			displayName: member.clan_nick || member.user?.display_name || member.user?.username || userId,
 			username: member.user?.username || userId,
 			avatar: member.clan_avatar || member.user?.avatar_url
@@ -116,12 +118,13 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 	const dmProfile = selectMemberDMByUserId(state, userId);
 	if (dmProfile) {
 		return {
+			userId,
 			displayName: dmProfile.display_name || dmProfile.username || userId,
 			username: dmProfile.username || userId,
 			avatar: dmProfile.avatar_url
 		};
 	}
-	return { displayName: userId, username: userId };
+	return { userId, displayName: userId, username: userId };
 };
 
 export type PollMessageProps = {

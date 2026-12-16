@@ -1,14 +1,23 @@
 import i18n from '@mezon/translations';
 import { USER_PRO_PLAN_ITEM_TYPE, USER_PRO_PLAN_MIN_PRICE, USER_PRO_PLAN_PRICE, compareBigInt, type LoadingStatus } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
-import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createListenerMiddleware, createSelector, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import { safeJSONParse } from 'mezon-js';
 import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
+import { toast } from 'react-toastify';
 import { selectAllAccount } from '../account/account.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
 import { EErrorType, toastActions } from '../toasts';
+import {
+	clearWalletCredentials,
+	extractUserIdFromJwt,
+	loadOrMigrateWalletCredentials,
+	saveWalletCredentials,
+	scrubLegacyWalletStorage
+} from './walletVault';
 
 export const WALLET_FEATURE_KEY = 'wallet';
 
@@ -24,7 +33,10 @@ export interface WalletState {
 	zkProofs?: IZkProof;
 	ephemeralKeyPair?: IEphemeralKeyPair;
 	isEnabled?: boolean;
+	ownerUserId?: string;
 }
+
+let sendTransactionLock: Promise<void> = Promise.resolve();
 
 function isValidMmnAddress(mmnClient: MmnClient, value: string): boolean {
 	try {
@@ -62,15 +74,44 @@ const fetchEphemeralKeyPair = createAsyncThunk('wallet/fetchEphemeralKeyPair', a
 	};
 });
 
-const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt: string }, thunkAPI) => {
+const hydrateWalletCredentials = createAsyncThunk('wallet/hydrateWalletCredentials', async ({ userId }: { userId: string }, thunkAPI) => {
+	const normalizedUserId = (userId || '').trim();
+	if (!normalizedUserId) {
+		return null;
+	}
+	const state = thunkAPI.getState() as RootState;
+	const walletState = state[WALLET_FEATURE_KEY];
+	if (walletState?.ephemeralKeyPair && walletState?.zkProofs && walletState?.ownerUserId === normalizedUserId) {
+		return {
+			ephemeralKeyPair: walletState.ephemeralKeyPair,
+			zkProofs: walletState.zkProofs,
+			userId: normalizedUserId
+		};
+	}
+	const credentials = await loadOrMigrateWalletCredentials(normalizedUserId);
+	if (!credentials) {
+		return null;
+	}
+	return {
+		ephemeralKeyPair: credentials.ephemeralKeyPair,
+		zkProofs: credentials.zkProofs,
+		userId: normalizedUserId
+	};
+});
+
+const fetchZkProofs = createAsyncThunk<
+	{ response: IZkProof; ephemeralKeyPair: IEphemeralKeyPair; userId: string },
+	{ jwt: string; userId?: string },
+	ThunkConfigWithError
+>('wallet/fetchZkProofs', async (req, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.zkClient || !mezon.mmnClient) {
-			return;
+			return thunkAPI.rejectWithValue('ZkClient or MmnClient not initialized', { error: { toast: false } });
 		}
 		const ephemeralKeyPair = await mezon.mmnClient.generateEphemeralKeyPair();
 		const store = thunkAPI.getState() as RootState;
-		const userId = selectAllAccount(store)?.user?.id || '';
+		const userId = req.userId || selectAllAccount(store)?.user?.id || extractUserIdFromJwt(req.jwt) || '';
 		const address = await mezon.mmnClient.getAddressFromUserId(userId || '');
 		const response = await mezon.zkClient.getZkProofs({
 			userId,
@@ -79,13 +120,17 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 			ephemeralPublicKey: ephemeralKeyPair.publicKey
 		});
 		if (response) {
-			await thunkAPI.dispatch(walletActions.fetchWalletDetail({ userId }));
+			if (userId) {
+				await saveWalletCredentials(userId, { ephemeralKeyPair, zkProofs: response });
+				await thunkAPI.dispatch(walletActions.fetchWalletDetail({ userId }));
+			}
 			thunkAPI.dispatch(walletActions.setIsEnabledWallet(true));
 		}
 
 		return {
 			response,
-			ephemeralKeyPair
+			ephemeralKeyPair,
+			userId
 		};
 	} catch (error) {
 		if (error instanceof Error) {
@@ -96,6 +141,9 @@ const fetchZkProofs = createAsyncThunk('wallet/fetchZkProofs', async (req: { jwt
 				})
 			);
 		}
+		return thunkAPI.rejectWithValue(error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred'), {
+			error: { toast: false }
+		});
 	}
 });
 
@@ -108,8 +156,7 @@ const sendTransaction = createAsyncThunk(
 			amount,
 			textData,
 			extraInfo,
-			isSendByAddress,
-			isMobile = false
+			isSendByAddress
 		}: {
 			sender?: string;
 			recipient?: string;
@@ -117,73 +164,95 @@ const sendTransaction = createAsyncThunk(
 			textData?: string;
 			extraInfo?: ExtraInfo;
 			isSendByAddress?: boolean;
-			isMobile?: boolean;
 		},
 		thunkAPI
 	) => {
-		const notifyError = (message: string) => {
-			if (!isMobile) {
-				thunkAPI.dispatch(toastActions.addToast({ message, type: 'error' }));
+		const failTransaction = (message: string, errType?: EErrorType) => {
+			if (errType) {
+				thunkAPI.dispatch(toastActions.addToastError({ message, errType }));
+			} else {
+				toast.error(message);
 			}
+			return { ok: false, error: message };
 		};
 
-		const zkProofs = selectZkProofs(thunkAPI.getState() as any);
-		const ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		let zkProofs = selectZkProofs(thunkAPI.getState() as any);
+		let ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		if (!zkProofs || !ephemeralKeyPair) {
+			const hydrationUserId = selectAllAccount(thunkAPI.getState() as RootState)?.user?.id || (!isSendByAddress ? sender : '') || '';
+			if (hydrationUserId) {
+				await thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId: hydrationUserId }));
+				zkProofs = selectZkProofs(thunkAPI.getState() as any);
+				ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+			}
+		}
 		const walletDetail = selectWalletDetail(thunkAPI.getState() as any);
 
 		if (!sender || !zkProofs || !ephemeralKeyPair) {
 			const errMsg = i18n.t('message:wallet.notAvailable');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue({ message: i18n.t('message:wallet.notAvailable'), errType: EErrorType.WALLET });
+			return failTransaction(errMsg, EErrorType.WALLET);
 		}
 
 		if (!recipient) {
 			const errMsg = i18n.t('token:toast.error.mustSelectUser');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
 		if (amount === undefined || amount === null || amount === '') {
 			const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		let mezon: Awaited<ReturnType<typeof ensureSession>>;
+		try {
+			mezon = await ensureSession(getMezonCtx(thunkAPI));
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
+			return failTransaction(errMsg);
+		}
 		if (!mezon.mmnClient) {
-			return thunkAPI.rejectWithValue('MmnClient not initialized');
+			return failTransaction('MmnClient not initialized');
 		}
 
 		let scaledAmount: string;
 		try {
 			if (BigInt(amount) <= 0n) {
 				const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-				notifyError(errMsg);
-				return thunkAPI.rejectWithValue(errMsg);
+				return failTransaction(errMsg);
 			}
 			scaledAmount = mezon.mmnClient.scaleAmountToDecimals(amount);
 		} catch {
 			const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
 		if (compareBigInt(walletDetail?.balance || '', scaledAmount) < 0) {
 			const errMsg = i18n.t('token:toast.error.exceedWallet');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
-		const senderAddress = isSendByAddress
-			? isValidMmnAddress(mezon.mmnClient, sender)
-				? sender
-				: mezon.mmnClient.getAddressFromUserId(sender)
-			: undefined;
+		let senderAddress: string | undefined;
+		try {
+			senderAddress = isSendByAddress
+				? isValidMmnAddress(mezon.mmnClient, sender)
+					? sender
+					: mezon.mmnClient.getAddressFromUserId(sender)
+				: undefined;
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
+			return failTransaction(errMsg);
+		}
 
 		if (isSendByAddress && !isValidMmnAddress(mezon.mmnClient, recipient)) {
 			const errMsg = 'Invalid recipient address';
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
+
+		const previousSend = sendTransactionLock;
+		let releaseSendLock: () => void = () => undefined;
+		sendTransactionLock = new Promise<void>((resolve) => {
+			releaseSendLock = resolve;
+		});
+		await previousSend;
 
 		try {
 			const currentNonce = senderAddress
@@ -192,8 +261,7 @@ const sendTransaction = createAsyncThunk(
 
 			if (currentNonce?.error) {
 				const errMsg = safeJSONParse(currentNonce.error)?.message || currentNonce.error;
-				notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
-				return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+				return failTransaction(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
 			}
 
 			const response = senderAddress
@@ -224,15 +292,15 @@ const sendTransaction = createAsyncThunk(
 
 			if (!response?.ok) {
 				const errMsg = safeJSONParse(response.error)?.message || response.error;
-				notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
-				return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+				return failTransaction(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
 			}
 
 			return response;
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
+		} finally {
+			releaseSendLock();
 		}
 	}
 );
@@ -243,34 +311,49 @@ const buyUserProPlan = createAsyncThunk(
 		{ senderUserId, senderUsername, recipientUserId }: { senderUserId: string; senderUsername: string; recipientUserId: string },
 		thunkAPI
 	) => {
-		const normalizedRecipientUserId = (recipientUserId || '').trim();
-		if (!senderUserId || !normalizedRecipientUserId) {
-			return thunkAPI.rejectWithValue('User Pro purchase details are incomplete');
-		}
+		try {
+			const normalizedRecipientUserId = (recipientUserId || '').trim();
+			if (!senderUserId || !normalizedRecipientUserId) {
+				const message = 'User Pro purchase details are incomplete';
+				toast.error(message);
+				return null;
+			}
 
-		if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
-			return thunkAPI.rejectWithValue('User Pro price is invalid');
-		}
+			if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
+				const message = 'User Pro price is invalid';
+				toast.error(message);
+				return null;
+			}
 
-		return thunkAPI
-			.dispatch(
-				sendTransaction({
-					sender: senderUserId,
-					recipient: normalizedRecipientUserId,
-					isSendByAddress: true,
-					amount: USER_PRO_PLAN_PRICE,
-					textData: 'unlock item',
-					extraInfo: {
-						type: ETransferType.UnlockItem,
-						ItemId: String(senderUserId),
-						ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
-						UserReceiverId: normalizedRecipientUserId,
-						UserSenderId: String(senderUserId),
-						UserSenderUsername: senderUsername
-					}
-				})
-			)
-			.unwrap();
+			return await thunkAPI
+				.dispatch(
+					sendTransaction({
+						sender: senderUserId,
+						recipient: normalizedRecipientUserId,
+						isSendByAddress: true,
+						amount: USER_PRO_PLAN_PRICE,
+						textData: 'unlock item',
+						extraInfo: {
+							type: ETransferType.UnlockItem,
+							ItemId: String(senderUserId),
+							ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
+							UserReceiverId: normalizedRecipientUserId,
+							UserSenderId: String(senderUserId),
+							UserSenderUsername: senderUsername
+						}
+					})
+				)
+				.unwrap();
+		} catch (error) {
+			const message =
+				error instanceof Error
+					? error.message
+					: typeof error === 'string'
+						? error
+						: (error as { message?: string })?.message || 'User Pro purchase failed';
+			toast.error(message);
+			return null;
+		}
 	}
 );
 
@@ -286,8 +369,13 @@ const claimAmountRedEnvelopeQR = createAsyncThunk(
 		},
 		thunkAPI
 	) => {
-		const zkProofs = selectZkProofs(thunkAPI.getState() as any);
-		const ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		let zkProofs = selectZkProofs(thunkAPI.getState() as any);
+		let ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		if ((!zkProofs || !ephemeralKeyPair) && userId) {
+			await thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId }));
+			zkProofs = selectZkProofs(thunkAPI.getState() as any);
+			ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		}
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.dongClient) {
 			return thunkAPI.rejectWithValue('DongClient not initialized');
@@ -319,8 +407,13 @@ const claimRedEnvelopeQR = createAsyncThunk(
 		},
 		thunkAPI
 	) => {
-		const zkProofs = selectZkProofs(thunkAPI.getState() as any);
-		const ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		let zkProofs = selectZkProofs(thunkAPI.getState() as any);
+		let ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		if ((!zkProofs || !ephemeralKeyPair) && userId) {
+			await thunkAPI.dispatch(walletActions.hydrateWalletCredentials({ userId }));
+			zkProofs = selectZkProofs(thunkAPI.getState() as any);
+			ephemeralKeyPair = selectEphemeralKeyPair(thunkAPI.getState() as any);
+		}
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!mezon.dongClient) {
 			return thunkAPI.rejectWithValue('DongClient not initialized');
@@ -344,7 +437,8 @@ export const initialWalletState: WalletState = {
 	wallet: undefined,
 	zkProofs: undefined,
 	ephemeralKeyPair: undefined,
-	isEnabled: false
+	isEnabled: false,
+	ownerUserId: undefined
 };
 
 export const walletSlice = createSlice({
@@ -371,6 +465,7 @@ export const walletSlice = createSlice({
 			state.wallet = undefined;
 			state.zkProofs = undefined;
 			state.ephemeralKeyPair = undefined;
+			state.ownerUserId = undefined;
 			state.loadingStatus = 'not loaded';
 			state.error = null;
 			state.isEnabled = false;
@@ -381,6 +476,7 @@ export const walletSlice = createSlice({
 			state.error = null;
 			state.zkProofs = undefined;
 			state.ephemeralKeyPair = undefined;
+			state.ownerUserId = undefined;
 			state.loadingStatus = 'not loaded';
 		}
 	},
@@ -417,12 +513,32 @@ export const walletSlice = createSlice({
 				if (action?.payload?.ephemeralKeyPair) {
 					state.ephemeralKeyPair = action.payload.ephemeralKeyPair;
 				}
+				if (action?.payload?.userId) {
+					state.ownerUserId = action.payload.userId;
+				}
 				state.loadingStatus = 'loaded';
 			})
 			.addCase(fetchZkProofs.rejected, (state: WalletState, action) => {
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
+			})
+			.addCase(hydrateWalletCredentials.fulfilled, (state: WalletState, action) => {
+				if (action.payload) {
+					state.zkProofs = action.payload.zkProofs;
+					state.ephemeralKeyPair = action.payload.ephemeralKeyPair;
+					state.ownerUserId = action.payload.userId;
+					state.isEnabled = true;
+				}
 			});
+	}
+});
+
+export const walletVaultListenerMiddleware = createListenerMiddleware();
+walletVaultListenerMiddleware.startListening({
+	matcher: isAnyOf(walletSlice.actions.setLogout, walletSlice.actions.resetState),
+	effect: async () => {
+		scrubLegacyWalletStorage();
+		await clearWalletCredentials();
 	}
 });
 
@@ -433,6 +549,7 @@ export const walletActions = {
 	fetchWalletDetail,
 	fetchEphemeralKeyPair,
 	fetchZkProofs,
+	hydrateWalletCredentials,
 	sendTransaction,
 	buyUserProPlan,
 	claimAmountRedEnvelopeQR,

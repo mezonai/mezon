@@ -73,6 +73,16 @@
 		"createClan": "Créer un clan",
 		"joinClan": "Rejoindre un clan"
 	},
+	"coverPhoto": {
+		"label": "PHOTO DE COUVERTURE",
+		"change": "Modifier la couverture",
+		"remove": "Supprimer la couverture",
+		"saving": "Sauvegarde…",
+		"invalidType": "Choisissez une image JPG, PNG, GIF ou WebP.",
+		"tooLarge": "La photo de couverture ne doit pas dépasser 10 Mo.",
+		"invalidImage": "Impossible d’ouvrir cette image. Choisissez une autre image.",
+		"uploadFailed": "Impossible de téléverser la photo de couverture. Veuillez réessayer."
+	},
 	"proAvatarFrame": {
 		"title": "Cadre d'avatar Pro",
 		"description": "Choisissez un cadre décoratif Pro à afficher autour de votre avatar.",
@@ -82,6 +92,26 @@
 		"saved": "Cadre d'avatar enregistré.",
 		"saveFailed": "Échec de l'enregistrement du cadre d'avatar. Veuillez réessayer.",
 		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau votre cadre d'avatar.",
-		"unsupported": "Les mises à jour du cadre d'avatar sont temporairement indisponibles. Veuillez réessayer plus tard."
+		"unsupported": "Les mises à jour du cadre d'avatar sont temporairement indisponibles. Veuillez réessayer plus tard.",
+		"groups": {
+			"basic": "Basique",
+			"tet": "Nouvel An lunaire",
+			"xmas": "Noël",
+			"legend": "Légendaire",
+			"it": "Équipe tech",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Anniversaire",
+			"zodiac": "Zodiaque vietnamien"
+		}
+	},
+	"proBadge": {
+		"title": "Afficher le badge Pro",
+		"description": "Affichez le badge PRO à côté de votre nom et sur votre profil.",
+		"notPro": "Le badge PRO est réservé aux utilisateurs de Mezon Pro.",
+		"saved": "Paramètre du badge Pro enregistré.",
+		"saveFailed": "Échec de l'enregistrement du paramètre du badge Pro. Veuillez réessayer.",
+		"rateLimited": "Veuillez patienter quelques secondes avant de modifier à nouveau le paramètre du badge Pro.",
+		"unsupported": "Les paramètres du badge Pro sont temporairement indisponibles. Veuillez réessayer plus tard."
 	}
 }

@@ -73,6 +73,16 @@
 		"createClan": "クランを作成",
 		"joinClan": "クランに参加"
 	},
+	"coverPhoto": {
+		"label": "カバー画像",
+		"change": "カバー画像を変更",
+		"remove": "カバー画像を削除",
+		"saving": "保存中…",
+		"invalidType": "JPG、PNG、GIF、WebP形式の画像を選択してください。",
+		"tooLarge": "カバー画像は10 MB以下にしてください。",
+		"invalidImage": "この画像を開けませんでした。別の画像を選択してください。",
+		"uploadFailed": "カバー画像をアップロードできませんでした。もう一度お試しください。"
+	},
 	"proAvatarFrame": {
 		"title": "Proアバターフレーム",
 		"description": "アバターの周りに表示するProデコレーションフレームを選択します。",
@@ -82,6 +92,26 @@
 		"saved": "アバターフレームを保存しました。",
 		"saveFailed": "アバターフレームの保存に失敗しました。もう一度お試しください。",
 		"rateLimited": "アバターフレームを再度変更する前に数秒お待ちください。",
-		"unsupported": "アバターフレームの更新は一時的に利用できません。しばらくしてからもう一度お試しください。"
+		"unsupported": "アバターフレームの更新は一時的に利用できません。しばらくしてからもう一度お試しください。",
+		"groups": {
+			"basic": "ベーシック",
+			"tet": "旧正月",
+			"xmas": "クリスマス",
+			"legend": "伝説",
+			"it": "ITチーム",
+			"cosmos": "宇宙",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "誕生日",
+			"zodiac": "ベトナム十二支"
+		}
+	},
+	"proBadge": {
+		"title": "Proバッジを表示",
+		"description": "名前の横やプロフィールにPROバッジを表示します。",
+		"notPro": "PROバッジはMezon Proユーザー向けです。",
+		"saved": "Proバッジ設定を保存しました。",
+		"saveFailed": "Proバッジ設定の保存に失敗しました。もう一度お試しください。",
+		"rateLimited": "Proバッジ設定を再度変更する前に数秒お待ちください。",
+		"unsupported": "Proバッジ設定は一時的に利用できません。しばらくしてからもう一度お試しください。"
 	}
 }

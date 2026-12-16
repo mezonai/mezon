@@ -18,6 +18,7 @@ import type { MutableRefObject, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import EveryoneExclusionsModal from '../Modal/everyoneExclusionsModal';
 import { channelUserProfiles, permissionMemberRow } from './permissionMemberList';
 import { permissionsChannelSwitchClass } from './permissionsSwitchClass';
@@ -397,15 +398,20 @@ const PublicSendMessagePermission = ({
 											removeLabel={t('channelPermission.removeException', { name: row.name })}
 											onRemove={() => removeException('users', userId)}
 										>
-											<AvatarImage
-												alt={row.username}
-												username={row.name}
-												className="size-6 min-w-6"
-												src={row.avatar}
-												srcImgProxy={createImgproxyUrl(row.avatar)}
-												classNameText="text-[9px]"
-											/>
-											<span className="text-sm truncate">{row.name}</span>
+											<UserAvatarFrame userId={userId}>
+												<AvatarImage
+													alt={row.username}
+													username={row.name}
+													className="size-6 min-w-6"
+													src={row.avatar}
+													srcImgProxy={createImgproxyUrl(row.avatar)}
+													classNameText="text-[9px]"
+												/>
+											</UserAvatarFrame>
+											<div className="flex items-center min-w-0">
+												<span className="text-sm truncate">{row.name}</span>
+												<ProNameBadge userId={userId} className="ml-1" />
+											</div>
 											{row.username && row.username !== row.name && (
 												<span className="text-sm font-light truncate">{row.username}</span>
 											)}

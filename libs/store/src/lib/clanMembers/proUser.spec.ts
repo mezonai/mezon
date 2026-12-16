@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer } from '../account/account.slice';
+import { ACCOUNT_FEATURE_KEY, accountActions, accountReducer, selectProfileBannerByUserId } from '../account/account.slice';
+import type * as DecorationsSliceModule from '../decorations/decorations.slice';
+import { DECORATIONS_FEATURE_KEY, decorationsReducer } from '../decorations/decorations.slice';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback } from '../helpers';
 import {
 	USERS_CLANS_FEATURE_KEY,
 	buildPeerClanProfileUpdate,
 	fetchClanMembersWithStatus,
 	fetchUsersClan,
+	initClanMembersAction,
 	selectIsProUser,
+	selectProUserIdSet,
+	selectShowsProBadge,
 	usersClanActions,
 	usersClanReducer
 } from './clan.members';
@@ -23,6 +28,7 @@ jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn
 jest.mock('../auth/auth.slice', () => ({ authActions: {} }));
 jest.mock('../app/setting.slice', () => ({ settingActions: {} }));
 jest.mock('../decorations/decorations.slice', () => ({
+	...jest.requireActual<typeof DecorationsSliceModule>('../decorations/decorations.slice'),
 	fetchClanUserDecorations: jest.fn((clanId: string) => ({ type: 'decorations/fetchClanUserDecorations', payload: clanId }))
 }));
 jest.mock('../wallet/wallet.slice', () => ({ walletActions: {} }));
@@ -71,6 +77,50 @@ const makeRootState = ({
 		clans: { currentClanId }
 	};
 };
+
+describe('profile banners on clan roster refresh', () => {
+	const member = (banner: string) => ({ id: PEER_PRO, user: { id: PEER_PRO, banner } });
+	const socketUpdate = accountActions.profileBannerUpdated({ userId: PEER_PRO, banner: 'socket.png' });
+	const bannerFor = (usersClan: ReturnType<typeof usersClanReducer>) =>
+		selectProfileBannerByUserId({ ...makeRootState({}), usersClan } as never, PEER_PRO, member('stale.png').user);
+
+	it('keeps the live banner in a cached clan after loading another clan with the same member', () => {
+		let state = usersClanReducer(undefined, initClanMembersAction({ clanId: CLAN_1, users: [member('old.png')] }));
+		state = usersClanReducer(state, socketUpdate);
+		state = usersClanReducer(state, initClanMembersAction({ clanId: CLAN_2, users: [member('socket.png')] }));
+
+		expect(bannerFor(state)).toBe('socket.png');
+	});
+
+	it('updates every loaded clan and ignores empty banners from unrelated profile events', () => {
+		const { usersClan } = makeRootState({ clan1Users: [member('old.png')], clan2Users: [member('old.png')] });
+		const updated = usersClanReducer(usersClan, socketUpdate);
+
+		for (const clanId of [CLAN_1, CLAN_2]) {
+			expect(updated.byClans[clanId].entities.entities[PEER_PRO].user?.banner).toBe('socket.png');
+		}
+		expect(usersClanReducer(updated, accountActions.profileBannerUpdated({ userId: PEER_PRO, banner: '' }))).toBe(updated);
+	});
+
+	it.each(['new.png', ''])('uses the refetched banner "%s" and keeps updates for members outside the response', (banner) => {
+		let state = usersClanReducer(undefined, socketUpdate);
+		state = usersClanReducer(state, accountActions.profileBannerUpdated({ userId: PEER_FREE, banner: 'other.png' }));
+		expect(bannerFor(state)).toBe('socket.png');
+		const roster = { clanId: CLAN_1, users: [member(banner)] as never };
+		state = usersClanReducer(state, fetchUsersClan.fulfilled({ ...roster, fromCache: true }, 'cached', { clanId: CLAN_1 }));
+		expect(bannerFor(state)).toBe('socket.png');
+		state = usersClanReducer(state, fetchUsersClan.fulfilled({ ...roster, fromCache: false }, 'fresh', { clanId: CLAN_1 }));
+		expect(bannerFor(state)).toBe(banner);
+		expect(state.profileBanners).toEqual({ [PEER_FREE]: 'other.png' });
+	});
+
+	it('clears a socket override when opening a freshly loaded roster and accepts subsequent events', () => {
+		let state = usersClanReducer(undefined, socketUpdate);
+		state = usersClanReducer(state, initClanMembersAction({ clanId: CLAN_1, users: [member('')] as never, skipCacheStamp: true }));
+		expect(bannerFor(state)).toBe('');
+		expect(bannerFor(usersClanReducer(state, socketUpdate))).toBe('socket.png');
+	});
+});
 
 describe('selectIsProUser and pro_plan preservation', () => {
 	beforeEach(() => {
@@ -209,6 +259,88 @@ describe('selectIsProUser and pro_plan preservation', () => {
 			clans: { currentClanId: CLAN_1 }
 		};
 		expect(selectIsProUser(state, ME)).toBe(true);
+	});
+
+	it('memoizes selectProUserIdSet on byClans across clan switches and updates on member pro changes', () => {
+		const state = makeRootState({
+			accountProfile: { user: { id: ME } },
+			clan1Users: [
+				{ id: PEER_PRO, user: { id: PEER_PRO, pro_plan: true } },
+				{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: false } }
+			],
+			clan2Users: [{ id: 'other-pro', user: { id: 'other-pro', pro_plan: true } }],
+			currentClanId: CLAN_1
+		});
+
+		const firstSet = selectProUserIdSet(state);
+		expect(firstSet.has(PEER_PRO)).toBe(true);
+		expect(firstSet.has('other-pro')).toBe(true);
+		expect(firstSet.has(PEER_FREE)).toBe(false);
+
+		const sameByClansState = { ...state, clans: { currentClanId: '0' } };
+		expect(selectProUserIdSet(sameByClansState)).toBe(firstSet);
+
+		const updatedUsersClan = usersClanReducer(
+			state[USERS_CLANS_FEATURE_KEY],
+			usersClanActions.upsertMany({
+				clanId: CLAN_2,
+				users: [{ id: 'new-pro', user: { id: 'new-pro', pro_plan: true } }] as never
+			})
+		);
+		const updatedSet = selectProUserIdSet({ ...state, [USERS_CLANS_FEATURE_KEY]: updatedUsersClan });
+		expect(updatedSet).not.toBe(firstSet);
+		expect(updatedSet.has('new-pro')).toBe(true);
+		expect(updatedSet.has(PEER_PRO)).toBe(true);
+	});
+	it('returns true for a non-clan user when decoration pro is true alone and preserves own account precedence', () => {
+		const decorations = {
+			...decorationsReducer(undefined, { type: 'init' }),
+			pro: {
+				'dm-only-pro': true,
+				[ME]: true,
+				[PEER_FREE]: false
+			}
+		};
+		const state = {
+			...makeRootState({
+				accountProfile: { pro_plan: false, user: { id: ME, pro_plan: false } },
+				clan1Users: [{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: true } }]
+			}),
+			[DECORATIONS_FEATURE_KEY]: decorations
+		};
+		expect(selectIsProUser(state, 'dm-only-pro')).toBe(true);
+		expect(selectIsProUser(state, ME)).toBe(false);
+		expect(selectIsProUser(state, PEER_FREE)).toBe(true);
+		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'dm-only-pro')).toBe(true);
+		expect(selectIsProUser({ [DECORATIONS_FEATURE_KEY]: decorations }, 'unknown')).toBe(false);
+	});
+
+	it('respects showProBadge preference in selectShowsProBadge while leaving selectIsProUser true', () => {
+		const decorations = {
+			...decorationsReducer(undefined, { type: 'init' }),
+			pro: { 'dm-pro-hidden': true, 'dm-pro-shown': true },
+			showProBadge: { [ME]: false, 'dm-pro-hidden': false, 'dm-pro-shown': true, [PEER_FREE]: true }
+		};
+		const state = {
+			...makeRootState({
+				accountProfile: { pro_plan: true, user: { id: ME, pro_plan: true } },
+				clan1Users: [
+					{ id: PEER_PRO, user: { id: PEER_PRO, pro_plan: true } },
+					{ id: PEER_FREE, user: { id: PEER_FREE, pro_plan: false } }
+				]
+			}),
+			[DECORATIONS_FEATURE_KEY]: decorations
+		};
+
+		expect(selectIsProUser(state, ME)).toBe(true);
+		expect(selectShowsProBadge(state, ME)).toBe(false);
+		expect(selectIsProUser(state, PEER_PRO)).toBe(true);
+		expect(selectShowsProBadge(state, PEER_PRO)).toBe(false);
+		expect(selectIsProUser(state, 'dm-pro-hidden')).toBe(true);
+		expect(selectShowsProBadge(state, 'dm-pro-hidden')).toBe(false);
+		expect(selectShowsProBadge(state, 'dm-pro-shown')).toBe(true);
+		expect(selectShowsProBadge(state, PEER_FREE)).toBe(false);
+		expect(selectShowsProBadge(state, '')).toBe(false);
 	});
 });
 

@@ -1,7 +1,9 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@mezon/utils';
 import { EBacktickType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
+import OgpEmbed from './OgpEmbed';
 import './lite-embeds';
 
 type JsonNode = string | { type: string; props: Record<string, unknown>; children: JsonNode[] | null } | null;
@@ -14,7 +16,13 @@ type TestInstance = {
 type TestRenderer = {
 	root: TestInstance;
 	toJSON: () => JsonNode | JsonNode[];
+	update: (element: ReactElement) => void;
 	unmount: () => void;
+};
+type MarkdownBlocksModule = {
+	findMarkdownBlockLines: typeof findMarkdownBlockLines;
+	findBlockEscapes: typeof findBlockEscapes;
+	findNamedLinks: typeof findNamedLinks;
 };
 
 const { create, act } = jest.requireActual<{
@@ -42,38 +50,47 @@ jest.mock(
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: { mzCheck: {}, mzCopy: {}, mzPaste: {} } }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
-	() => ({
-		...jest.requireActual<object>('../../../../../utils/src/lib/types/messageLine'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/inlineMarkdownStyles'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/markdownBlocks'),
-		ETokenMessage: {
-			MENTIONS: 'mentions',
-			EMOJIS: 'ej',
-			HASHTAGS: 'hg',
-			LINKS: 'lk',
-			VOICE_LINKS: 'vk',
-			MARKDOWNS: 'mk',
-			LINKYOUTUBE: 'lk_yt',
-			OGP_PREVIEW: 'lk_ogp'
-		},
-		ID_MENTION_HERE: '1775731111020111321',
-		NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
-		TITLE_MENTION_HERE: '@here',
-		TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
-		checkInviteLinkValid: () => false,
-		convertMarkdown: (markdown: string) => markdown,
-		createImgproxyUrl: (url: string) => url,
-		generateE2eId: (id: string) => id,
-		getFacebookEmbedSize: () => ({ width: 320, height: 180 }),
-		getFacebookEmbedUrl: (url: string) => url,
-		getTikTokEmbedSize: () => ({ width: 320, height: 180 }),
-		getTikTokEmbedUrl: (url: string) => url,
-		getYouTubeEmbedSize: () => ({ width: 320, height: 180 })
-	}),
+	() => {
+		const actualMarkdownBlocks = jest.requireActual<MarkdownBlocksModule>('../../../../../utils/src/lib/utils/markdownBlocks');
+		return {
+			...jest.requireActual<object>('../../../../../utils/src/lib/types/messageLine'),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/inlineMarkdownStyles'),
+			...actualMarkdownBlocks,
+			findMarkdownBlockLines: jest.fn(actualMarkdownBlocks.findMarkdownBlockLines),
+			findBlockEscapes: jest.fn(actualMarkdownBlocks.findBlockEscapes),
+			findNamedLinks: jest.fn(actualMarkdownBlocks.findNamedLinks),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
+			ETokenMessage: {
+				MENTIONS: 'mentions',
+				EMOJIS: 'ej',
+				HASHTAGS: 'hg',
+				LINKS: 'lk',
+				VOICE_LINKS: 'vk',
+				MARKDOWNS: 'mk',
+				LINKYOUTUBE: 'lk_yt',
+				OGP_PREVIEW: 'lk_ogp'
+			},
+			ID_MENTION_HERE: '1775731111020111321',
+			NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
+			TITLE_MENTION_HERE: '@here',
+			TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
+			checkInviteLinkValid: () => false,
+			convertMarkdown: (markdown: string) => markdown,
+			createImgproxyUrl: (url: string) => url,
+			generateE2eId: (id: string) => id,
+			getFacebookEmbedSize: () => ({ width: 320, height: 180 }),
+			getFacebookEmbedUrl: (url: string) => url,
+			getTikTokEmbedSize: () => ({ width: 320, height: 180 }),
+			getTikTokEmbedUrl: (url: string) => url,
+			getYouTubeEmbedSize: () => ({ width: 320, height: 180 })
+		};
+	},
 	{ virtual: true }
 );
 jest.mock('mezon-js', () => ({ ChannelStreamMode: { STREAM_MODE_CHANNEL: 2 } }), { virtual: true });
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => (key === 'message.edited' ? 'edited' : key) }) }));
+jest.mock('react-i18next', () => ({
+	useTranslation: jest.fn(() => ({ t: (key: string) => (key === 'message.edited' ? 'edited' : key) }))
+}));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn(), jest.fn()] }), { virtual: true });
@@ -316,6 +333,27 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(replyRenderer.root.findAllByType('div').length).toBeLessThanOrEqual(2);
 		replyRenderer.unmount();
 
+		const ogpUrl = 'https://github.com/mezonai/mezon/pull/1';
+		const ogpText = `check ${ogpUrl}`;
+		const ogpContent = {
+			t: ogpText,
+			mk: [
+				{ type: EBacktickType.LINK, s: 6, e: ogpText.length },
+				{ type: EBacktickType.OGP_PREVIEW, s: ogpText.length, e: ogpText.length + 1, url: ogpUrl, title: 'PR' }
+			]
+		};
+		const ogpReplyRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={false} isJumMessageEnabled={true} isEditted={false} messageId="m5o" isReply={true} />
+		);
+		expect(collectText(ogpReplyRenderer.toJSON())).toBe(ogpText);
+		expect(ogpReplyRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(0);
+		ogpReplyRenderer.unmount();
+		const ogpMessageRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m5o" />
+		);
+		expect(ogpMessageRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(1);
+		ogpMessageRenderer.unmount();
+
 		const chanUrl = 'https://mezon.ai/chat/clans/1111111111111111111/channels/2222222222222222222';
 		const chanText = `go [general](${chanUrl})`;
 		const cs = chanText.indexOf(chanUrl);
@@ -332,5 +370,183 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(chanRenderer.root.findAllByType('a')).toHaveLength(0);
 		expect(collectText(chanRenderer.toJSON())).toBe(chanText);
 		chanRenderer.unmount();
+	});
+});
+
+describe('MessageLine memoization', () => {
+	const {
+		findMarkdownBlockLines: findMarkdownBlockLinesSpy,
+		findBlockEscapes: findBlockEscapesSpy,
+		findNamedLinks: findNamedLinksSpy
+	} = jest.requireMock<{
+		findMarkdownBlockLines: jest.Mock;
+		findBlockEscapes: jest.Mock;
+		findNamedLinks: jest.Mock;
+	}>('@mezon/utils');
+	const { useTranslation: useTranslationSpy } = jest.requireMock<{
+		useTranslation: jest.Mock;
+	}>('react-i18next');
+
+	beforeEach(() => {
+		findMarkdownBlockLinesSpy.mockClear();
+		findBlockEscapesSpy.mockClear();
+		findNamedLinksSpy.mockClear();
+		useTranslationSpy.mockClear();
+	});
+
+	it('skips re-parsing when re-rendered with identical props or after internal spoiler state updates', () => {
+		const t = '> quoted\nsee secret';
+		const secretStart = t.indexOf('secret');
+		const content = {
+			t,
+			mk: [{ type: EBacktickType.SPOILER, s: secretStart, e: secretStart + 6 }]
+		};
+
+		const renderer = create(
+			<MessageLine content={content} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />
+		);
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(1);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			renderer.update(<MessageLine content={content} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />);
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(1);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		const spoiler = renderer.root.findAll((node) => typeof node.props.onClickCapture === 'function')[0];
+		act(() => {
+			(spoiler.props.onClickCapture as (event: object) => void)({ preventDefault: () => undefined, stopPropagation: () => undefined });
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(2);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			renderer.update(
+				<MessageLine content={{ ...content }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m9" />
+			);
+		});
+
+		expect(useTranslationSpy).toHaveBeenCalledTimes(3);
+		expect(findMarkdownBlockLinesSpy).toHaveBeenCalledTimes(1);
+		expect(findBlockEscapesSpy).toHaveBeenCalledTimes(1);
+		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
+
+		renderer.unmount();
+	});
+});
+
+describe('MessageLine range scan performance (ASTRA-F2-09)', () => {
+	it('avoids rescanning every token per list line on a 150-line bullet list with inline emojis', () => {
+		const lines: string[] = [];
+		const ej: Array<{ emojiid: string; s: number; e: number }> = [];
+		let offset = 0;
+		for (let i = 0; i < 150; i++) {
+			const prefix = `- item ${i} `;
+			const token = ':smile:';
+			const line = `${prefix}${token}`;
+			lines.push(line);
+			ej.push({ emojiid: `e-${i}`, s: offset + prefix.length, e: offset + line.length });
+			offset += line.length + 1;
+		}
+		const t = lines.join('\n');
+
+		let tokenArrayForEachCalls = 0;
+		let tokenArrayForEachIterations = 0;
+		const origForEach = Array.prototype.forEach;
+		const forEachSpy = jest.spyOn(Array.prototype, 'forEach').mockImplementation(function (
+			this: unknown[],
+			callback: (value: unknown, index: number, array: unknown[]) => void,
+			thisArg?: unknown
+		) {
+			if (this.length === 150 && (this[0] as { kindOf?: string } | undefined)?.kindOf === 'ej') {
+				tokenArrayForEachCalls += 1;
+				return origForEach.call(
+					this,
+					function (this: unknown, value: unknown, index: number, array: unknown[]) {
+						tokenArrayForEachIterations += 1;
+						return callback.call(this, value, index, array);
+					},
+					thisArg
+				);
+			}
+			return origForEach.call(this, callback, thisArg);
+		});
+
+		try {
+			const renderer = create(
+				<MessageLine content={{ t, ej }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="perf-list" />
+			);
+			expect(tokenArrayForEachCalls).toBe(0);
+			expect(tokenArrayForEachIterations).toBe(0);
+			const expectedListText = lines.map((_, i) => `• item ${i} :smile:`).join('\n');
+			expect(collectText(renderer.toJSON())).toBe(expectedListText);
+			renderer.unmount();
+		} finally {
+			forEachSpy.mockRestore();
+		}
+	});
+
+	it('avoids linear token scans in table escaped-pipe checks and preserves quotes and trailing OGP previews', () => {
+		const header = '| col1 | col2 | col3 | col4 |';
+		const sep = '|---|---|---|---|';
+		const rows: string[] = [header, sep];
+		const ej: Array<{ emojiid: string; s: number; e: number }> = [];
+		const mk: Array<{ type: EBacktickType; s: number; e: number; url?: string }> = [];
+
+		let offset = header.length + 1 + sep.length + 1;
+		for (let r = 0; r < 29; r++) {
+			const c1 = 'a\\|b';
+			const c2 = ':ok:';
+			const c3 = '`x\\|y`';
+			const c4 = `v${r}`;
+			const row = `| ${c1} | ${c2} | ${c3} | ${c4} |`;
+			const c2Start = offset + `| ${c1} | `.length;
+			ej.push({ emojiid: `e-${r}`, s: c2Start, e: c2Start + c2.length });
+			const c3Start = c2Start + c2.length + ' | '.length;
+			mk.push({ type: EBacktickType.SINGLE, s: c3Start, e: c3Start + c3.length });
+			rows.push(row);
+			offset += row.length + 1;
+		}
+		const quote = '> quoted tail';
+		const quoteEmojiStart = offset + '> quoted '.length;
+		const t = `${rows.join('\n')}\n${quote}`;
+		ej.push({ emojiid: 'e-quote', s: quoteEmojiStart, e: offset + quote.length });
+		mk.push({ type: EBacktickType.OGP_PREVIEW, s: t.length, e: t.length + 20, url: 'https://example.com' });
+
+		let tokenArraySomeCalls = 0;
+		const origSome = Array.prototype.some;
+		const someSpy = jest.spyOn(Array.prototype, 'some').mockImplementation(function (
+			this: unknown[],
+			predicate: (value: unknown, index: number, array: unknown[]) => unknown,
+			thisArg?: unknown
+		) {
+			if (this.length === ej.length + mk.length && (this[0] as { kindOf?: string } | undefined)?.kindOf !== undefined) {
+				tokenArraySomeCalls += 1;
+			}
+			return origSome.call(this, predicate as never, thisArg);
+		});
+
+		try {
+			const renderer = create(
+				<MessageLine content={{ t, ej, mk }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="perf-table" />
+			);
+			expect(tokenArraySomeCalls).toBe(0);
+			expect(renderer.root.findAllByType('table')).toHaveLength(1);
+			expect(renderer.root.findAll((node) => node.type === OgpEmbed)).toHaveLength(1);
+			expect(collectText(renderer.toJSON())).toBe(t);
+			renderer.unmount();
+		} finally {
+			someSpy.mockRestore();
+		}
 	});
 });

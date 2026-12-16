@@ -73,6 +73,16 @@
 		"createClan": "Clan erstellen",
 		"joinClan": "Clan beitreten"
 	},
+	"coverPhoto": {
+		"label": "TITELBILD",
+		"change": "Titelbild ändern",
+		"remove": "Titelbild entfernen",
+		"saving": "Speichern…",
+		"invalidType": "Wähle ein Bild im Format JPG, PNG, GIF oder WebP.",
+		"tooLarge": "Titelbilder dürfen höchstens 10 MB groß sein.",
+		"invalidImage": "Dieses Bild konnte nicht geöffnet werden. Wähle ein anderes Bild.",
+		"uploadFailed": "Das Titelbild konnte nicht hochgeladen werden. Bitte versuche es erneut."
+	},
 	"proAvatarFrame": {
 		"title": "Pro-Avatar-Rahmen",
 		"description": "Wähle einen Pro-Dekorationsrahmen für deinen Avatar.",
@@ -82,6 +92,26 @@
 		"saved": "Avatar-Rahmen gespeichert.",
 		"saveFailed": "Avatar-Rahmen konnte nicht gespeichert werden. Bitte versuche es erneut.",
 		"rateLimited": "Bitte warte ein paar Sekunden, bevor du deinen Avatar-Rahmen erneut änderst.",
-		"unsupported": "Avatar-Rahmen-Updates sind vorübergehend nicht verfügbar. Bitte versuche es später erneut."
+		"unsupported": "Avatar-Rahmen-Updates sind vorübergehend nicht verfügbar. Bitte versuche es später erneut.",
+		"groups": {
+			"basic": "Basis",
+			"tet": "Mondneujahr",
+			"xmas": "Weihnachten",
+			"legend": "Legendär",
+			"it": "Tech-Crew",
+			"cosmos": "Kosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Geburtstag",
+			"zodiac": "Vietnamesischer Tierkreis"
+		}
+	},
+	"proBadge": {
+		"title": "Pro-Abzeichen anzeigen",
+		"description": "Zeige das PRO-Abzeichen neben deinem Namen und in deinem Profil an.",
+		"notPro": "Das PRO-Abzeichen ist für Mezon-Pro-Nutzer verfügbar.",
+		"saved": "Pro-Abzeichen-Einstellung gespeichert.",
+		"saveFailed": "Pro-Abzeichen-Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut.",
+		"rateLimited": "Bitte warte einige Sekunden, bevor du die Pro-Abzeichen-Einstellung erneut änderst.",
+		"unsupported": "Pro-Abzeichen-Einstellungen sind vorübergehend nicht verfügbar. Bitte versuche es später erneut."
 	}
 }

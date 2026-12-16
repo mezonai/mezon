@@ -36,7 +36,6 @@ import {
 	setPreferredInputDeviceId,
 	useMediaPermissions
 } from '@mezon/utils';
-import { isNumber } from '@tiptap/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -141,7 +140,7 @@ export default function PreJoinCalling() {
 	}, [getGuestAccessToken, dispatch, t]);
 
 	useEffect(() => {
-		if (isNumber(getJoinCallExtStatus) && getJoinCallExtStatus) {
+		if (typeof getJoinCallExtStatus === 'number' && getJoinCallExtStatus) {
 			const errorCode = grpcCodeFromEnvelopeStatus(getJoinCallExtStatus);
 			setError(errorExternal(errorCode === 16 ? 'invalid_meeting_link' : `error_${errorCode}`));
 		}

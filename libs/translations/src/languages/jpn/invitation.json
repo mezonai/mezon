@@ -7,6 +7,9 @@
 		"sendLinkText": "または、{{type}}リンクを彼らに送信",
 		"expiresIn": "招待リンクは{{time}}後に期限切れになります"
 	},
+	"qrClan": {
+		"useClanLogo": "クランのロゴを使用"
+	},
 	"expiration": {
 		"30minutes": "30分",
 		"1hour": "1時間",

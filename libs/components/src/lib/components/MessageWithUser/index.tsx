@@ -1,9 +1,19 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { startCreateTopicFromMessage } from '@mezon/core';
 import type { MessagesEntity, RootState } from '@mezon/store';
-import { getPoll, getStore, selectBanMeInChannel, useAppDispatch } from '@mezon/store';
+import {
+	getPoll,
+	getStore,
+	hasE2EEContent,
+	hasSpoilerMarkup,
+	selectBanMeInChannel,
+	selectDirectById,
+	selectMessageTranslationById,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import type { ObserveFn, UsersClanEntity } from '@mezon/utils';
+import type { IExtendedMessage, IMentionOnMessage, ObserveFn, UsersClanEntity } from '@mezon/utils';
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
@@ -13,13 +23,15 @@ import {
 	WIDTH_CHANNEL_LIST_BOX,
 	WIDTH_CLAN_SIDE_BAR,
 	WIDTH_PANEL_PROFILE,
+	addMention,
 	convertDateStringI18n,
 	convertTimeHour,
 	convertTimestampToTimeRemainingI18n,
-	generateE2eId
+	generateE2eId,
+	parseLocationFromMessage
 } from '@mezon/utils';
 import classNames from 'classnames';
-import { ChannelStreamMode } from 'mezon-js';
+import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
 import type { ReactNode } from 'react';
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,8 +46,10 @@ import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
 import MessageHead from './MessageHead';
 import MessageInput from './MessageInput';
+import MessageLocationCard from './MessageLocationCard';
 import MessageReaction, { QuickReaction } from './MessageReaction/MessageReaction';
 import MessageReply from './MessageReply/MessageReply';
+import MessageTranslation from './MessageTranslation';
 import { PollMessage } from './PollMessage';
 
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
@@ -72,6 +86,7 @@ export type MessageWithUserProps = {
 	previousMessage?: MessagesEntity;
 	channelId?: string;
 	isPreview?: boolean;
+	allowTranslation?: boolean;
 };
 
 const PollMessageWrapper = ({
@@ -166,8 +181,48 @@ function MessageWithUser({
 	isSelected,
 	previousMessage,
 	channelId,
-	isPreview
+	isPreview,
+	allowTranslation
 }: Readonly<MessageWithUserProps>) {
+	const shouldShowTranslation = Boolean(allowTranslation && !isPreview && !isSearchMessage);
+	const translationEntry = useAppSelector((state) => {
+		if (!shouldShowTranslation) {
+			return undefined;
+		}
+		const entry = selectMessageTranslationById(state, message?.id, message?.channel_id);
+		if (!entry) {
+			return undefined;
+		}
+		if (
+			state.direct &&
+			((message?.channel_id && selectDirectById(state, message.channel_id)?.e2ee) || (channelId && selectDirectById(state, channelId)?.e2ee))
+		) {
+			return undefined;
+		}
+		return entry;
+	});
+	const parsedMessageContent = typeof message?.content === 'string' ? safeJSONParse(message.content) : message?.content;
+	const originalText = typeof parsedMessageContent?.t === 'string' ? parsedMessageContent.t : undefined;
+	const isTranslationVisible = Boolean(
+		shouldShowTranslation &&
+			translationEntry?.visible &&
+			originalText?.trim() &&
+			translationEntry.sourceText === originalText &&
+			!hasE2EEContent(parsedMessageContent) &&
+			!hasSpoilerMarkup(parsedMessageContent)
+	);
+	const activeTranslatedText =
+		isTranslationVisible && !translationEntry?.showingOriginal && translationEntry?.status === 'succeeded' && translationEntry.translatedText
+			? translationEntry.translatedText
+			: undefined;
+	const activeTranslatedContent = activeTranslatedText ? (translationEntry?.translatedContent as IExtendedMessage | undefined) : undefined;
+	const translationRichContent = useMemo(
+		() =>
+			isTranslationVisible && parsedMessageContent
+				? addMention(parsedMessageContent, (message?.mentions as IMentionOnMessage[]) ?? [])
+				: undefined,
+		[isTranslationVisible, message?.mentions, parsedMessageContent]
+	);
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const userId = user?.user?.id as string;
@@ -195,7 +250,7 @@ function MessageWithUser({
 	const checkReplied = userId && message?.references && message?.references[0]?.message_sender_id === userId;
 
 	const hasIncludeMention = (() => {
-		if (!userId) return false;
+		if (!userId || message?.content?.fwd) return false;
 		if (!checkAnonymous && typeof message?.content?.t == 'string') {
 			if (Array.isArray(message?.mentions) && message?.mentions?.some((mention) => mention?.user_id === ID_MENTION_HERE)) return true;
 		}
@@ -213,11 +268,14 @@ function MessageWithUser({
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
 
+	const location = useMemo(() => parseLocationFromMessage(message?.code, message?.content?.t), [message?.code, message?.content?.t]);
+
 	const quickReactionTarget = (() => {
 		if (!popup || isEphemeralMessage || isSearchMessage || message?.isError) return undefined;
 		if (message?.code === TypeMessage.Poll) return 'poll';
 		if (message?.content?.callLog?.callLogType) return 'callLog';
 		if (message?.code === TypeMessage.SendToken) return 'token';
+		if (location) return 'location';
 		if (!isTopic && message?.code === TypeMessage.Topic) return 'topic';
 		if (message?.content?.embed?.length) return 'embed';
 		if (message?.attachments?.length) return 'attachment';
@@ -412,7 +470,7 @@ function MessageWithUser({
 								isTopic={!!isTopic}
 							/>
 						)}
-						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && (
+						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && !location && (
 							<>
 								<MessageContent
 									message={message}
@@ -420,11 +478,23 @@ function MessageWithUser({
 									isError={message?.isError}
 									mode={mode}
 									isSearchMessage={isSearchMessage}
+									isPreview={isPreview}
 									isInTopic={isTopic}
 									isEphemeral={isEphemeralMessage}
 									onContextMenu={onContextMenu}
-									quickReaction={renderQuickReaction('text', 'left-1 -top-3')}
+									quickReaction={renderQuickReaction('text', 'left-1 -top-3 z-[2]')}
+									activeTranslatedText={activeTranslatedText}
+									activeTranslatedContent={activeTranslatedContent}
 								/>
+								{isTranslationVisible && translationEntry && (
+									<MessageTranslation
+										channelId={message.channel_id}
+										messageId={message.id}
+										originalText={originalText}
+										entry={translationEntry}
+										richContent={translationRichContent}
+									/>
+								)}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />
@@ -432,6 +502,14 @@ function MessageWithUser({
 									</div>
 								)}
 							</>
+						)}
+						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && location && (
+							<MessageLocationCard
+								message={message}
+								isMe={message.sender_id === userId}
+								onContextMenu={onContextMenu}
+								quickReaction={renderQuickReaction('location', '-right-3 -bottom-3 z-[2]')}
+							/>
 						)}
 						{(message?.attachments?.length as number) > 0 && (
 							<MessageAttachment
@@ -590,9 +668,10 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 	return (
 		<div
 			className={classNames(
-				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
+				'message-list-item relative message-container transition-colors duration-150',
 				{
-					'w-full min-w-0': isSearchMessage
+					'w-full min-w-0': isSearchMessage,
+					'bg-item-hover': !isSearchMessage
 				},
 				className
 			)}
@@ -606,7 +685,9 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 			{isHover && (
 				<>
 					{!showMessageHead && create_time && (
-						<span className="absolute text-theme-primary left-[24px] top-[4px] text-[11px]">{convertTimeHour(create_time)}</span>
+						<span className="absolute text-theme-primary left-[24px] top-[4px] text-[11px] select-none">
+							{convertTimeHour(create_time)}
+						</span>
 					)}
 					{renderPopup()}
 				</>

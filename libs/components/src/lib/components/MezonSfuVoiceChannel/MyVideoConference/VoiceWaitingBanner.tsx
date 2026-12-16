@@ -11,6 +11,7 @@ import { createImgproxyUrl } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
 interface VoiceWaitingBannerProps {
 	channelId: string;
@@ -78,7 +79,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerPro
 	};
 
 	return (
-		<div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
+		<div className="pointer-events-auto absolute left-1/2 top-[62px] z-30 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-3">
 			{waitingUsers.map((user) => {
 				const label = user.display_name?.trim() || user.username?.trim() || user.user_id;
 				const isBusy = busyUserId === user.user_id;
@@ -88,19 +89,24 @@ export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerPro
 						className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-zinc-900/95 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-md"
 					>
 						<div className="flex min-w-0 flex-1 items-center gap-2.5">
-							<AvatarImage
-								alt={label}
-								username={user.username || label}
-								className="h-8 w-8 shrink-0 rounded-full"
-								srcImgProxy={createImgproxyUrl(user.avatar ?? '', {
-									width: 80,
-									height: 80,
-									resizeType: 'fill-down'
-								})}
-								src={user.avatar ?? ''}
-							/>
+							<UserAvatarFrame userId={user.user_id}>
+								<AvatarImage
+									alt={label}
+									username={user.username || label}
+									className="h-8 w-8 shrink-0 rounded-full"
+									srcImgProxy={createImgproxyUrl(user.avatar ?? '', {
+										width: 80,
+										height: 80,
+										resizeType: 'fill-down'
+									})}
+									src={user.avatar ?? ''}
+								/>
+							</UserAvatarFrame>
 							<div className="min-w-0 flex-1">
-								<div className="truncate text-sm font-semibold">{label}</div>
+								<div className="flex items-center min-w-0">
+									<span className="truncate text-sm font-semibold">{label}</span>
+									<ProNameBadge userId={user.user_id} className="ml-1" />
+								</div>
 								<div className="truncate text-xs text-zinc-300">
 									{t('voiceWaiting.wantsToJoin', 'Wants to join this voice channel')}
 								</div>

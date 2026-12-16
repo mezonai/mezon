@@ -1,3 +1,5 @@
+import { isRealClanId } from '@mezon/utils';
+
 export const CLAN_EVENTS_REFRESH_DELAY_MS = 500;
 
 type ClanEventsRefresherOptions = {
@@ -14,7 +16,8 @@ export function createClanEventsRefresher({ refresh, delayMs = CLAN_EVENTS_REFRE
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	const schedule = (clanId: string) => {
-		if (!clanId || clanId === '0') {
+		// A DM or group arrives with '0' or a negative synthetic clan id; the server answers ListEvents for those with 403.
+		if (!isRealClanId(clanId)) {
 			return;
 		}
 		const existing = timers.get(clanId);

@@ -228,7 +228,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 				</div>
 			</div>
 
-			<div className="flex w-full h-[calc(100vh_-_30px_-_56px)] bg-[#141414] max-[480px]:flex-col">
+			<div className="flex w-full h-[calc(100dvh_-_30px_-_56px)] bg-[#141414] max-[480px]:flex-col">
 				<div className="flex-1 flex justify-center items-center px-5 py-3 overflow-hidden h-full w-full relative" onClick={onClose}>
 					{showSkeleton && isMediaLoading && (
 						<div
@@ -263,7 +263,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 						<img
 							src={createImgproxyUrl(currentUrl, { width: 0, height: 0, resizeType: 'force' })}
 							alt=""
-							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100vh_-_30px_-_56px)] h-auto' : 'h-auto'}`}
+							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px)] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
 							onWheel={handleWheel}
 							onMouseUp={handleMouseUp}

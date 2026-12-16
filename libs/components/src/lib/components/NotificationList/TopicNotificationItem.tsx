@@ -28,6 +28,7 @@ import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { extractIdsFromUrl } from '../MessageWithUser/MessageLine';
+import { UserAvatarFrame } from '../ProfileBadges';
 
 export type TopicProps = {
 	readonly topic: ApiSdTopic;
@@ -201,6 +202,7 @@ function AllTabContent({ messageReplied, subject, topic }: ITopicTabContent) {
 
 	const { priorityAvatar, isAnonymous } = useGetPriorityNameFromUserClan(resolvedSenderId);
 	const lastSentUser = useAppSelector((state) => selectMemberClanByUserId(state, resolvedSenderId));
+	const isDecorAnonymous = Boolean(isAnonymous || (!topic?.last_sent_message?.sender_id && originalMessage?.isAnonymous));
 
 	const renderMessagePreview = () => {
 		if (isShareContact) return t('notification:contactMessage');
@@ -228,23 +230,25 @@ function AllTabContent({ messageReplied, subject, topic }: ITopicTabContent) {
 	return (
 		<div className="flex flex-col p-2 bg-item-theme rounded-lg">
 			<div className="flex flex-row items-start p-1 w-full gap-4 rounded-lg relative">
-				<div className="relative w-12 h-12">
-					<AvatarImage
-						alt="user avatar"
-						className="!w-12 !h-12 rounded-full border-2 border-color-theme z-10"
-						username={isAnonymous ? '' : lastSentUser?.user?.username}
-						isAnonymous={isAnonymous}
-						srcImgProxy={
-							isAnonymous
-								? ''
-								: createImgproxyUrl((priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url) ?? '', {
-										width: 100,
-										height: 100,
-										resizeType: 'fill-down'
-									})
-						}
-						src={isAnonymous ? '' : priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url}
-					/>
+				<div className="relative w-12 h-12 shrink-0 z-10">
+					<UserAvatarFrame userId={resolvedSenderId} anonymous={isDecorAnonymous}>
+						<AvatarImage
+							alt="user avatar"
+							className="!w-12 !h-12 rounded-full border-2 border-color-theme"
+							username={isAnonymous ? '' : lastSentUser?.user?.username}
+							isAnonymous={isAnonymous}
+							srcImgProxy={
+								isAnonymous
+									? ''
+									: createImgproxyUrl((priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url) ?? '', {
+											width: 100,
+											height: 100,
+											resizeType: 'fill-down'
+										})
+							}
+							src={isAnonymous ? '' : priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url}
+						/>
+					</UserAvatarFrame>
 				</div>
 				<div className="h-full flex-1 max-w-full min-w-0 gap-1">
 					<div>

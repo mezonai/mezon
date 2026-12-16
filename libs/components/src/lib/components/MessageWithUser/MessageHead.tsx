@@ -11,6 +11,7 @@ import {
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
+import { ProNameBadge } from '../ProfileBadges';
 import getPendingNames from './usePendingNames';
 
 type IMessageHeadProps = {
@@ -61,7 +62,7 @@ const BaseMessageHead = ({
 	return (
 		<>
 			<div
-				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer hover:underline' : ''}`}
+				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
 				onClick={onClick}
 				role={onClick ? 'button' : undefined}
 				style={{
@@ -80,6 +81,7 @@ const BaseMessageHead = ({
 					</div>
 				) : (
 					<>
+						<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
 						{userRolesClan?.highestPermissionRoleIcon &&
 							mode !== ChannelStreamMode.STREAM_MODE_DM &&
 							mode !== ChannelStreamMode.STREAM_MODE_GROUP && (
@@ -87,6 +89,7 @@ const BaseMessageHead = ({
 									loading="lazy"
 									src={createImgproxyUrl(userRolesClan.highestPermissionRoleIcon)}
 									alt=""
+									data-ignore-on-paste="true"
 									className="'w-5 h-5 ml-1"
 								/>
 							)}

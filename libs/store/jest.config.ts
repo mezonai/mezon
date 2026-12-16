@@ -2,6 +2,7 @@ export default {
 	displayName: 'store',
 	rootDir: '../..',
 	roots: ['<rootDir>/libs/store/src'],
+	coverageDirectory: '<rootDir>/coverage/libs/store',
 	testEnvironment: 'node',
 	transform: {
 		'^.+\\.[tj]sx?$': [

@@ -9,6 +9,53 @@
 		"noResults": "Эзләгән әйберегезне таба алмыйсызмы?",
 		"search": "Каналлар эзләү"
 	},
+	"shortcuts": {
+		"title": "Кайнар төймәләр",
+		"hint": "Бу исемлекне теләсә кайчан ачу өчен {{f1}} яки {{combo}} төймәсенә басыгыз.",
+		"or": "яки",
+		"groups": {
+			"general": "Гомуми",
+			"navigation": "Эзләү һәм күчү",
+			"messaging": "Хәбәрләр",
+			"voice": "Тавышлы шалтыратулар",
+			"media": "Рәсемнәр, видео һәм PDF"
+		},
+		"items": {
+			"openShortcuts": "Кайнар төймәләр исемлеген ачу",
+			"closeDialog": "Ачык тәрәзәне ябу",
+			"focusComposer": "Хәбәр язу кырына кайту",
+			"quickSwitcher": "Башка каналга яки чатка тиз күчү",
+			"searchMessages": "Бу каналда хәбәрләр эзләү",
+			"moveSelection": "Нәтиҗәләр буенча өскә яки аска күчү",
+			"openSelection": "Сайланган нәтиҗәне ачу",
+			"send": "Хәбәр җибәрү",
+			"newLine": "Яңа юл",
+			"editLast": "Соңгы хәбәрегезне үзгәртү (язу кыры буш булганда)",
+			"cancelEdit": "Үзгәртүне кире кагу",
+			"cancelReply": "Җавапны кире кагу",
+			"clearAttachments": "Җибәрелмәгән кушымталарны бетерү",
+			"pickSuggestion": "Тәкъдимне сайлау (@искә алу, эмодзи яки команда)",
+			"closeSuggestion": "Тәкъдимнәрне яшерү",
+			"bold": "Калын шрифт",
+			"undo": "Кире кайтару",
+			"redo": "Кабатлау",
+			"pastePlain": "Форматсыз кую",
+			"buzz": "Buzz җибәрү",
+			"anonymous": "Аноним режимны кабызу яки сүндерү (клан каналларында гына)",
+			"toggleMute": "Микрофонны сүндерү яки кабызу",
+			"pushToTalk": "Микрофон сүнгәндә сөйләшү өчен басып торыгыз",
+			"drawUndo": "Экранда рәсем ясаганда гамәлне кире кайтару",
+			"drawRedo": "Экранда рәсем ясаганда гамәлне кабатлау",
+			"drawPointer": "«Сайлау һәм күчерү» коралына күчү",
+			"previous": "Алдагы рәсем яки видео",
+			"next": "Киләсе рәсем яки видео",
+			"playPause": "Видеоны уйнату яки туктатып тору",
+			"pdfPage": "PDF битләрен актару",
+			"zoomIn": "PDF-ны зурайту",
+			"zoomOut": "PDF-ны кечерәйтү",
+			"zoomReset": "PDF-ның башлангыч масштабын кайтару"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Миңа хакта",
 		"activity": "Эшчәнлек",
@@ -18,6 +65,7 @@
 		"editClanProfile": "Клан профилен үзгәртү",
 		"editMainProfile": "Төп профильне үзгәртү",
 		"memberSince": "Катнаша башлады",
+		"conversationSince": "Сөйләшү башланган",
 		"note": "Искәрмә",
 		"addNotePlaceholder": "Искәрмә өстәү өчен басыгыз"
 	},
@@ -257,8 +305,8 @@
 	"todayAt": "Бүген",
 	"today": "Бүген",
 	"yesterdayAt": "Кичә",
-	"todayAtTime": "Бүген {{вакыт} at{{time}}",
-	"yesterdayAtTime": "Кичә {{вакыт} at{{time}}",
+	"todayAtTime": "Бүген {{time}}",
+	"yesterdayAtTime": "Кичә {{time}}",
 	"justNow": "Хәзер",
 	"sampleMessage": "Миңа кара, мин матур күбәләк",
 	"switchingTheme": "Теманы күчү ...",
@@ -284,7 +332,7 @@
 	"copiedCanvasLink": "Күчерелгән картиналар буфер тактасына сылтама",
 	"forwarded": "Алга",
 	"dropFilesToUploadToTopic": "Темага йөкләү өчен монда файлларны ташлагыз",
-	"uploadToChannel": "# {{ChannelName} to йөкләү{{channelName}}",
+	"uploadToChannel": "#{{channelName}} каналына йөкләү",
 	"uploadInstructions": "Йөкләгәнче аңлатмалар өсти аласыз. Турыдан-туры йөкләү өчен сменаны тотыгыз.",
 	"login": {
 		"welcomeBack": "КЕРЕК",
@@ -426,7 +474,7 @@
 		"notificationTitle": "Хәбәрләр рөхсәте",
 		"notificationError": "Хәбәр итү рөхсәте кире кагылды.",
 		"typeTitle": "{{type}}мөмкин түгел",
-		"typeDesc": "Мезонга сезнең {{тибыгыз} to рөхсәтен бирегез{{type}}",
+		"typeDesc": "Mezon кушымтасына {{type}} кулланырга рөхсәт итү",
 		"endCallTitle": "Соңгы шалтырату",
 		"endCallDesc": "Зинһар, шалтыратуны туктатырга телисезме?",
 		"permissionRequired": "Рөхсәт кирәк",
@@ -577,6 +625,29 @@
 		"dontHaveApp": "Кушымта юкмы?",
 		"download": "Mezon йөкләү"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon кушымтада уңайлырак",
+		"modalDescription": "Шунда ук белдерүләр, тавыш һәм видеоның шомарак эшләве, кланнарга һәм хәбәрләргә тиз керү.",
+		"openMezon": "Mezon ачу",
+		"close": "Ябу",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Mezon кушымтасында ачу",
+		"bannerOpen": "Ачу",
+		"gateTitle": "Mezon кушымтасында күбрәк",
+		"gateMessage": "Кланнар һәм дуслар белән аралашуны кушымтада дәвам итегез.",
+		"gateCta": "Mezon кушымтасын ачу",
+		"opening": "Кушымта ачыла...",
+		"notInstalled": "Mezon кушымтасын ачып булмады. Дәвам итү өчен аны кибеттән йөкләгез.",
+		"getApp": "Кушымтаны алу"
+	},
+	"mobileDownload": {
+		"title": "Мобиль җайланмалар өчен Mezon йөкләү",
+		"description": "Телефоныгыз белән QR-кодны сканерлагыз яки түбәннән кушымталар кибетен сайлагыз.",
+		"iosDevices": "iPhone һәм iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "{{store}} аша Mezon йөкләү",
+		"openStore": "{{store}} ачу"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +659,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Mezon системасына керелде",
+		"description": "Бу тәрәзәне ябып, сөйләшүне дәвам итә аласыз.",
+		"continue": "Дәвам итү"
 	}
 }

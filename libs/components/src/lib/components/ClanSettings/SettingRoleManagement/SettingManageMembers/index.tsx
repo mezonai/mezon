@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import { AddMembersModal } from '../AddMembersModal';
 
 const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: RolesClanEntity[]; hasPermissionEdit: boolean }) => {
@@ -157,15 +158,20 @@ const ItemMember = (props: ItemMemberProps) => {
 	const avatarPrioritize = getAvatarForPrioritize(clanAvatar, avatar);
 	return (
 		<li key={id} className="flex justify-between items-center">
-			<div className="flex gap-x-2">
-				<AvatarImage
-					alt={username}
-					username={username}
-					className="min-w-6 min-h-6 max-w-6 max-h-6"
-					srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-					src={avatarPrioritize}
-				/>
-				<span className="font-medium one-line">{namePrioritize}</span>
+			<div className="flex items-center min-w-0 gap-x-2">
+				<UserAvatarFrame userId={id}>
+					<AvatarImage
+						alt={username}
+						username={username}
+						className="min-w-6 min-h-6 max-w-6 max-h-6"
+						srcImgProxy={createImgproxyUrl(avatarPrioritize ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+						src={avatarPrioritize}
+					/>
+				</UserAvatarFrame>
+				<div className="flex items-center min-w-0">
+					<span className="font-medium one-line">{namePrioritize}</span>
+					<ProNameBadge userId={id} className="ml-1" />
+				</div>
 				<span className="font-light">{username}</span>
 			</div>
 			{!isNewRole && hasPermissionEdit ? (

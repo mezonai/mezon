@@ -73,6 +73,16 @@
 		"createClan": "Utwórz clan",
 		"joinClan": "Dołącz do clanu"
 	},
+	"coverPhoto": {
+		"label": "ZDJĘCIE W TLE",
+		"change": "Zmień zdjęcie w tle",
+		"remove": "Usuń zdjęcie w tle",
+		"saving": "Zapisywanie…",
+		"invalidType": "Wybierz obraz w formacie JPG, PNG, GIF lub WebP.",
+		"tooLarge": "Zdjęcia w tle nie mogą przekraczać 10 MB.",
+		"invalidImage": "Nie można otworzyć tego obrazu. Wybierz inny obraz.",
+		"uploadFailed": "Nie udało się przesłać zdjęcia w tle. Spróbuj ponownie."
+	},
 	"proAvatarFrame": {
 		"title": "Ramka awatara Pro",
 		"description": "Wybierz dekoracyjną ramkę Pro wyświetlaną wokół awatara.",
@@ -82,6 +92,26 @@
 		"saved": "Ramka awatara została zapisana.",
 		"saveFailed": "Nie udało się zapisać ramki awatara. Spróbuj ponownie.",
 		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ramki awatara.",
-		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później."
+		"unsupported": "Aktualizacje ramki awatara są tymczasowo niedostępne. Spróbuj ponownie później.",
+		"groups": {
+			"basic": "Podstawowe",
+			"tet": "Księżycowy Nowy Rok",
+			"xmas": "Boże Narodzenie",
+			"legend": "Legendarne",
+			"it": "Ekipa IT",
+			"cosmos": "Kosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Urodziny",
+			"zodiac": "Wietnamski zodiak"
+		}
+	},
+	"proBadge": {
+		"title": "Pokaż odznakę Pro",
+		"description": "Wyświetlaj odznakę PRO obok swojego imienia i w profilu.",
+		"notPro": "Odznaka PRO jest dostępna dla użytkowników Mezon Pro.",
+		"saved": "Zapisano ustawienie odznaki Pro.",
+		"saveFailed": "Nie udało się zapisać ustawienia odznaki Pro. Spróbuj ponownie.",
+		"rateLimited": "Poczekaj kilka sekund przed ponowną zmianą ustawienia odznaki Pro.",
+		"unsupported": "Ustawienia odznaki Pro są tymczasowo niedostępne. Spróbuj ponownie później."
 	}
 }

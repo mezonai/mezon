@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import type { PollVoter } from './PollMessage';
 import { renderPollTextWithEmoji } from './PollMessage';
 
@@ -135,19 +136,28 @@ export const PollDetailModal = ({
 									<ul className="space-y-2">
 										{detailVoters.map((voter, i) => (
 											<li key={i} className="flex items-center gap-3">
-												<AvatarImage
-													alt={voter.displayName}
-													username={voter.username}
-													className="w-10 h-10 flex-shrink-0 rounded-full object-cover"
-													src={voter.avatar}
-													srcImgProxy={
-														voter.avatar
-															? createImgproxyUrl(voter.avatar, { width: 100, height: 100, resizeType: 'fill-down' })
-															: undefined
-													}
-												/>
+												<UserAvatarFrame userId={voter.userId}>
+													<AvatarImage
+														alt={voter.displayName}
+														username={voter.username}
+														className="w-10 h-10 flex-shrink-0 rounded-full object-cover"
+														src={voter.avatar}
+														srcImgProxy={
+															voter.avatar
+																? createImgproxyUrl(voter.avatar, {
+																		width: 100,
+																		height: 100,
+																		resizeType: 'fill-down'
+																	})
+																: undefined
+														}
+													/>
+												</UserAvatarFrame>
 												<div className="min-w-0 flex-1">
-													<p className="text-sm font-medium text-theme-primary truncate">{voter.displayName}</p>
+													<div className="flex items-center min-w-0">
+														<p className="text-sm font-medium text-theme-primary truncate">{voter.displayName}</p>
+														<ProNameBadge userId={voter.userId} className="ml-1" />
+													</div>
 													<p className="text-xs text-theme-primary truncate">{voter.username}</p>
 												</div>
 											</li>

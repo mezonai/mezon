@@ -3,9 +3,11 @@
 		"communityOverview": "Gemenskaps översikt",
 		"deleteClan": "Ta bort clan",
 		"sectionTitles": {
+			"general": "Allmänt",
 			"apps": "Applikationer",
 			"moderation": "Moderering",
-			"emotions": "Känslor"
+			"emotions": "Känslor",
+			"community": "Gemenskap"
 		},
 		"items": {
 			"overview": "Översikt",
@@ -121,7 +123,8 @@
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
 		"requestTitle": "Request to join, owner approves",
 		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",
@@ -142,5 +145,8 @@
 		"directVoiceAccessTitle": "Direkt röståtkomst",
 		"directVoiceAccessDesc": "Tillåt klanmedlemmar att gå med i röstkanaler direkt utan att vänta. När detta är avstängt måste användare vänta tills en deltagare släpper in dem. Den första personen kommer in direkt.",
 		"updateError": "Kunde inte uppdatera inställningen för direkt röståtkomst."
+	},
+	"transferOwnership": {
+		"description": "Välj en medlem att överföra ägandet av denna klan till."
 	}
 }

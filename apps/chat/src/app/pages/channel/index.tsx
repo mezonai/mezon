@@ -1,5 +1,13 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { AgeRestricted, Canvas, ChannelTopicPinBanner, FileUploadByDnD, MemberList, SearchMessageChannelRender } from '@mezon/components';
+import {
+	AgeRestricted,
+	Canvas,
+	ChannelTopicPinBanner,
+	ContactLinkReminderBar,
+	FileUploadByDnD,
+	MemberList,
+	SearchMessageChannelRender
+} from '@mezon/components';
 import { useAppNavigation, useAuth, useDragAndDrop, usePermissionChecker, useSearchMessages, useSeenMessagePool } from '@mezon/core';
 import type { ChannelsEntity } from '@mezon/store';
 import {
@@ -56,6 +64,7 @@ import {
 	buildChannelAppLaunchUrl,
 	generateE2eId,
 	isBackgroundModeActive,
+	isHttpOrHttpsUrl,
 	titleMission,
 	useBackgroundMode
 } from '@mezon/utils';
@@ -227,7 +236,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 		if (isAppChannel) {
 			const store = getStore();
 			const appChannel = selectAppChannelById(store.getState(), channelId);
-			if (appChannel.app_id && appChannel.app_url) {
+			if (appChannel.app_id && isHttpOrHttpsUrl(appChannel.app_url)) {
 				const hashData = await dispatch(
 					channelAppActions.generateAppUserHash({
 						appId: appChannel.app_id
@@ -239,7 +248,9 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 						clanId: currentChannel?.clan_id ?? '',
 						clanName: launchClanName
 					});
-					window.open(urlWithHash, currentChannel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+					if (urlWithHash) {
+						window.open(urlWithHash, currentChannel?.channel_label, 'width=900,height=700,noopener,noreferrer');
+					}
 				}
 			}
 		}
@@ -371,6 +382,7 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 						<div
 							className={`flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
 						>
+							{!isVoiceChatPanel && <ContactLinkReminderBar />}
 							<ChannelTopicPinBanner channelId={channelId} />
 							<div className="relative overflow-y-auto flex-1 min-h-0">
 								<ChannelMedia currentChannel={currentChannel} />

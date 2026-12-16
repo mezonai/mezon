@@ -101,7 +101,10 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 				)}
 			</button>
 			{isOpen && (
-				<fieldset className="absolute bottom-16 right-0 z-30 w-64 rounded-lg bg-zinc-800 p-3 text-white shadow-2xl" aria-label={modeLabel}>
+				<fieldset
+					className="absolute bottom-[52px] right-0 z-30 w-64 rounded-lg bg-zinc-800 p-3 text-white shadow-2xl"
+					aria-label={modeLabel}
+				>
 					<legend className="sr-only">{modeLabel}</legend>
 					<label className="flex cursor-pointer items-start gap-2 rounded p-2 hover:bg-zinc-700">
 						<input type="radio" name="screen-share-mode" value="text" checked={mode === 'text'} onChange={handleModeChange} />

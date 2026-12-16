@@ -33,11 +33,11 @@
 			"confirm": "Xác nhận"
 		},
 		"errors": {
-			"nameRequired": "Tên là bắt buộc để tạo {type} mới của bạn.",
+			"nameRequired": "Tên là bắt buộc để tạo {{type}} mới của bạn.",
 			"urlRequired": "URL là bắt buộc để tạo ứng dụng mới của bạn.",
 			"invalidUrl": "Vui lòng nhập URL hợp lệ (ví dụ: https://example.com).",
 			"createFailed": "Không thể tạo ứng dụng hoặc thiếu ID trong phản hồi",
-			"unexpectedError": "Đã xảy ra lỗi không mong muốn.{message}"
+			"unexpectedError": "Đã xảy ra lỗi không mong muốn. {{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "Ở chế độ ẩn, bot có thể nhận tất cả tin nhắn gửi đến người tạo, nhưng không thể gửi tin nhắn."
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "Biểu tượng ứng dụng",
 			"remove": "Xóa",
-			"size": "Kích thước: {size}"
+			"size": "Kích thước: {{size}}"
 		},
 		"form": {
 			"name": "Tên",

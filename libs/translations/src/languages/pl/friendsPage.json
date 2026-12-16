@@ -86,8 +86,9 @@
 	},
 	"sort": {
 		"label": "Sortuj",
-		"recent": "Ostatnia interakcja",
-		"name": "Nazwa (A–Z)"
+		"recent": "Znajomi z ostatnimi interakcjami",
+		"name": "Nazwa (A–Z)",
+		"nameDescending": "Nazwa (Z–A)"
 	},
 	"sections": {
 		"recent": "Ostatnie",

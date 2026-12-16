@@ -3,9 +3,11 @@
 		"communityOverview": "커뮤니티 개요",
 		"deleteClan": "클랜 삭제",
 		"sectionTitles": {
+			"general": "일반",
 			"apps": "애플리케이션",
 			"moderation": "검열",
-			"emotions": "감정"
+			"emotions": "감정",
+			"community": "커뮤니티"
 		},
 		"items": {
 			"overview": "개요",
@@ -121,7 +123,8 @@
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
 		"requestTitle": "Request to join, owner approves",
 		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",
@@ -142,5 +145,8 @@
 		"directVoiceAccessTitle": "음성 채널 바로 입장",
 		"directVoiceAccessDesc": "클랜 멤버가 대기 없이 음성 채널에 바로 입장할 수 있도록 허용합니다. 끄면 이미 참여자가 있는 음성 채널에 입장할 때 참여자의 수락을 기다려야 합니다. 첫 번째 입장자는 바로 입장합니다.",
 		"updateError": "음성 채널 바로 입장 설정을 업데이트하지 못했습니다."
+	},
+	"transferOwnership": {
+		"description": "이 클랜의 소유권을 이전할 멤버를 선택하세요."
 	}
 }

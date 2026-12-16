@@ -73,6 +73,16 @@
 		"createClan": "Criar clã",
 		"joinClan": "Participar de um clã"
 	},
+	"coverPhoto": {
+		"label": "FOTO DE CAPA",
+		"change": "Alterar capa",
+		"remove": "Remover capa",
+		"saving": "Salvando…",
+		"invalidType": "Escolha uma imagem JPG, PNG, GIF ou WebP.",
+		"tooLarge": "As fotos de capa devem ter no máximo 10 MB.",
+		"invalidImage": "Não foi possível abrir esta imagem. Escolha outra imagem.",
+		"uploadFailed": "Não foi possível enviar a foto de capa. Tente novamente."
+	},
 	"proAvatarFrame": {
 		"title": "Moldura de avatar Pro",
 		"description": "Escolha uma moldura decorativa Pro para exibir ao redor do seu avatar.",
@@ -82,6 +92,26 @@
 		"saved": "Moldura de avatar salva.",
 		"saveFailed": "Falha ao salvar a moldura de avatar. Tente novamente.",
 		"rateLimited": "Aguarde alguns segundos antes de alterar sua moldura de avatar novamente.",
-		"unsupported": "As atualizações de moldura de avatar estão temporariamente indisponíveis. Tente novamente mais tarde."
+		"unsupported": "As atualizações de moldura de avatar estão temporariamente indisponíveis. Tente novamente mais tarde.",
+		"groups": {
+			"basic": "Básico",
+			"tet": "Ano Novo Lunar",
+			"xmas": "Natal",
+			"legend": "Lendário",
+			"it": "Equipe de TI",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Aniversário",
+			"zodiac": "Zodíaco vietnamita"
+		}
+	},
+	"proBadge": {
+		"title": "Mostrar selo Pro",
+		"description": "Exiba o selo PRO ao lado do seu nome e no seu perfil.",
+		"notPro": "O selo PRO está disponível para usuários do Mezon Pro.",
+		"saved": "Configuração do selo Pro salva.",
+		"saveFailed": "Falha ao salvar a configuração do selo Pro. Tente novamente.",
+		"rateLimited": "Aguarde alguns segundos antes de alterar a configuração do selo Pro novamente.",
+		"unsupported": "As configurações do selo Pro estão temporariamente indisponíveis. Tente novamente mais tarde."
 	}
 }

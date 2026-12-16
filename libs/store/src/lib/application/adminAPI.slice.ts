@@ -1,5 +1,5 @@
 import type { AdminSessionContext } from '../auth/adminSession';
-import { getAdminSession } from '../auth/adminSession';
+import { expireAdminSession, getAdminApiUrl, getAdminSession } from '../auth/adminSession';
 
 export async function callApiAdmin<T>({
 	path,
@@ -13,24 +13,25 @@ export async function callApiAdmin<T>({
 	decodeBody: (data: Uint8Array) => T;
 }): Promise<T> {
 	try {
-		const { token } = await getAdminSession(thunkAPI);
-		const response = await fetch(`https://${process.env.NX_CHAT_APP_API_HOST}:${process.env.NX_CHAT_APP_API_PORT}${path}`, {
-			method: 'POST',
-			headers: {
-				Authorization: `Bearer ${token}`,
-				Accept: 'application/proto',
-				'Content-Type': 'application/proto'
-			},
-			body: Uint8Array.from(data)
-		});
+		let session = await getAdminSession(thunkAPI);
+		const request = (token: string) =>
+			fetch(`${getAdminApiUrl()}${path}`, {
+				method: 'POST',
+				headers: {
+					Authorization: `Bearer ${token}`,
+					Accept: 'application/proto',
+					'Content-Type': 'application/proto'
+				},
+				body: Uint8Array.from(data)
+			});
+		let response = await request(session.token);
 
+		if (response.status === 401 || response.status === 403) {
+			session = await getAdminSession(thunkAPI, { rejectedSession: session });
+			response = await request(session.token);
+		}
 		if (response.status === 401) {
-			const err = new Error(`HTTP ${path} 401`) as Error & {
-				status: number;
-			};
-
-			err.status = 401;
-			throw err;
+			expireAdminSession(thunkAPI, session, `HTTP ${path} 401`);
 		}
 
 		if (!response.ok) {

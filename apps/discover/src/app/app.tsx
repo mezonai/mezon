@@ -5,6 +5,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ScrollToTop from './components/common/ScrollToTop';
+import TalkToUsWidget from './components/TalkToUsWidget';
 import { DiscoverProvider } from './context/DiscoverContext';
 import { useDiscoverAnalytics } from './hooks/useDiscoverAnalytics';
 import { useMezonDiscover } from './hooks/useMezonDiscover';
@@ -84,6 +85,7 @@ function AppWithStore() {
 					<Route path="/aiagent" element={<AiAgentPage />} />
 				</Routes>
 			</Suspense>
+			<TalkToUsWidget />
 		</div>
 	);
 }

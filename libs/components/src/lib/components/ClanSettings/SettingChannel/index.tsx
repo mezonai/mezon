@@ -25,6 +25,7 @@ import type { Coords } from '../../ChannelLink';
 
 import type { IChannel } from '@mezon/utils';
 import PanelChannelTable from '../../PanelChannel/PanelChannelTable';
+import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import type { ChannelSortDirection, ChannelSortField } from './SortableChannelHeader';
 import { SortableChannelHeader } from './SortableChannelHeader';
 
@@ -530,6 +531,7 @@ const ItemInfor = ({
 					lastMessage={lastMessage}
 					date={date}
 					numberFormatter={numberFormatter}
+					creatorId={creatorId}
 					creatorDisplayName={creatorChannel?.clan_nick || creatorChannel?.user?.display_name || creatorChannel?.user?.username || ''}
 					creatorAvatar={creatorChannel?.clan_avatar || creatorChannel?.user?.avatar_url || ''}
 					handleShowAllMemberList={handleShowAllMemberList}
@@ -561,6 +563,7 @@ type ChannelRowProps = {
 	lastMessage?: ApiChannelMessageHeader;
 	date: string | null;
 	numberFormatter: Intl.NumberFormat;
+	creatorId?: string;
 	creatorDisplayName: string;
 	creatorAvatar: string;
 	handleShowAllMemberList: () => void;
@@ -579,6 +582,7 @@ const ChannelRow = ({
 	lastMessage,
 	date,
 	numberFormatter,
+	creatorId,
 	creatorDisplayName,
 	creatorAvatar,
 	handleShowAllMemberList
@@ -657,15 +661,17 @@ const ChannelRow = ({
 				) : null}
 			</div>
 
-			<div className="overflow-hidden flex w-12 items-center justify-center">
-				<AvatarImage
-					title={creatorDisplayName}
-					alt={creatorDisplayName}
-					username={creatorDisplayName}
-					src={creatorAvatar}
-					srcImgProxy={createImgproxyUrl(creatorAvatar, { width: 100, height: 100, resizeType: 'fill-down' })}
-					className="w-8 h-8 min-w-8 min-h-8 max-w-8 max-h-8"
-				/>
+			<div className="flex w-12 items-center justify-center">
+				<UserAvatarFrame userId={creatorId}>
+					<AvatarImage
+						title={creatorDisplayName}
+						alt={creatorDisplayName}
+						username={creatorDisplayName}
+						src={creatorAvatar}
+						srcImgProxy={createImgproxyUrl(creatorAvatar, { width: 100, height: 100, resizeType: 'fill-down' })}
+						className="w-8 h-8 min-w-8 min-h-8 max-w-8 max-h-8"
+					/>
+				</UserAvatarFrame>
 			</div>
 		</div>
 	);
@@ -682,15 +688,22 @@ export const AvatarUserShort = ({ id, showName = false }: { id: string; showName
 
 	return (
 		<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>
-			<AvatarImage
-				alt={displayName || 'User avatar'}
-				username={displayName}
-				src={avatarUrl}
-				srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-				className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
-			/>
+			<UserAvatarFrame userId={id}>
+				<AvatarImage
+					alt={displayName || 'User avatar'}
+					username={displayName}
+					src={avatarUrl}
+					srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+					className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
+				/>
+			</UserAvatarFrame>
 
-			{showName ? <div>{displayName}</div> : null}
+			{showName ? (
+				<div className="flex items-center min-w-0">
+					<span className="truncate">{displayName}</span>
+					<ProNameBadge userId={id} className="ml-1" />
+				</div>
+			) : null}
 		</div>
 	);
 };

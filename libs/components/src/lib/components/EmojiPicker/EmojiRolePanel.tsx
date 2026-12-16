@@ -103,40 +103,54 @@ export const EmojiRolePanel: React.FC<EmojiRolePanelProps> = ({ onEmojiSelect, o
 	);
 
 	useEffect(() => {
-		const handleScroll = () => {
-			if (containerRef.current) {
-				const containerRect = containerRef.current.getBoundingClientRect();
-				const containerTop = containerRect.top;
-				const containerBottom = containerRect.bottom;
+		const container = containerRef.current;
+		if (!container) return;
 
-				let closestCategory = '';
-				let minDistance = Number.MAX_VALUE;
+		let rafId: number | null = null;
 
-				Object.keys(categoryRefs.current).forEach((category) => {
-					const ref = categoryRefs.current[category];
-					if (ref) {
-						const refRect = ref.getBoundingClientRect();
-						const refTop = refRect.top;
-						const refBottom = refRect.bottom;
-						const distanceTop = Math.abs(refTop - containerTop);
-						const distanceBottom = Math.abs(refBottom - containerBottom);
-						const distance = Math.min(distanceTop, distanceBottom);
+		const updateSelectedCategory = () => {
+			rafId = null;
+			if (!containerRef.current) return;
 
-						if (distance < minDistance) {
-							minDistance = distance;
-							closestCategory = category;
-						}
+			const containerRect = containerRef.current.getBoundingClientRect();
+			const containerTop = containerRect.top;
+			const containerBottom = containerRect.bottom;
+
+			let closestCategory = '';
+			let minDistance = Number.MAX_VALUE;
+
+			Object.keys(categoryRefs.current).forEach((category) => {
+				const ref = categoryRefs.current[category];
+				if (ref) {
+					const refRect = ref.getBoundingClientRect();
+					const refTop = refRect.top;
+					const refBottom = refRect.bottom;
+					const distanceTop = Math.abs(refTop - containerTop);
+					const distanceBottom = Math.abs(refBottom - containerBottom);
+					const distance = Math.min(distanceTop, distanceBottom);
+
+					if (distance < minDistance) {
+						minDistance = distance;
+						closestCategory = category;
 					}
-				});
-				setSelectedCategory(closestCategory);
-			}
+				}
+			});
+			setSelectedCategory((prev) => (prev === closestCategory ? prev : closestCategory));
 		};
 
-		const container = containerRef.current;
-		if (container) {
-			container.addEventListener('scroll', handleScroll);
-			return () => container.removeEventListener('scroll', handleScroll);
-		}
+		const handleScroll = () => {
+			if (rafId !== null) return;
+			rafId = window.requestAnimationFrame(updateSelectedCategory);
+		};
+
+		container.addEventListener('scroll', handleScroll);
+		return () => {
+			container.removeEventListener('scroll', handleScroll);
+			if (rafId !== null) {
+				window.cancelAnimationFrame(rafId);
+				rafId = null;
+			}
+		};
 	}, []);
 
 	const modalRef = useRef<HTMLDivElement>(null);

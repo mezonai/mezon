@@ -17,7 +17,7 @@ import {
 import { EMuteState, FOR_15_MINUTES_SEC, FOR_1_HOUR_SEC, FOR_24_HOURS_SEC, FOR_3_HOURS_SEC, FOR_8_HOURS_SEC } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { FC } from 'react';
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Menu, Submenu, useContextMenu } from 'react-contexify';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -57,6 +57,8 @@ export const DirectMessageContextMenuProvider: FC<DirectMessageContextMenuProps>
 	const { directId } = useAppParams();
 	const { navigate } = useAppNavigation();
 	const { show } = useContextMenu({ id: contextMenuId });
+	const showRef = useRef(show);
+	showRef.current = show;
 
 	const getChannelId = currentUser?.channelId || currentUser?.channel_id;
 	const getChannelType = currentUser?.type;
@@ -104,12 +106,9 @@ export const DirectMessageContextMenuProvider: FC<DirectMessageContextMenuProps>
 		},
 		[setCurrentUser, showShareContactModal]
 	);
-	const showMenu = useCallback(
-		(event: React.MouseEvent) => {
-			show({ event });
-		},
-		[show]
-	);
+	const showMenu = useCallback((event: React.MouseEvent) => {
+		showRef.current({ event });
+	}, []);
 
 	const { menuStyles } = useMenuStyles(warningStatus);
 
@@ -202,16 +201,19 @@ export const DirectMessageContextMenuProvider: FC<DirectMessageContextMenuProps>
 	const isFriend = infoFriend?.state === EStateFriend.FRIEND;
 	const shouldShowShareContact = contextMenuId === DMCT_GROUP_CHAT_ID && !isSelf && isFriend && !didIBlockUser;
 
-	const contextValue: DirectMessageContextMenuContextType = {
-		setCurrentHandlers,
-		showMenu,
-		setCurrentUser,
-		showContextMenu,
-		openUserProfile,
-		openProfileItem,
-		contextMenuId,
-		mutedUntilText
-	};
+	const contextValue: DirectMessageContextMenuContextType = useMemo(
+		() => ({
+			setCurrentHandlers,
+			showMenu,
+			setCurrentUser,
+			showContextMenu,
+			openUserProfile,
+			openProfileItem,
+			contextMenuId,
+			mutedUntilText
+		}),
+		[setCurrentHandlers, showMenu, setCurrentUser, showContextMenu, openUserProfile, openProfileItem, contextMenuId, mutedUntilText]
+	);
 
 	const shouldShowMenu = currentHandlers && !isSelf;
 

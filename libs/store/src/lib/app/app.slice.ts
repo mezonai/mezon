@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { DEFAULT_THEME, THEME_NAMES, type ThemeName } from '@mezon/themes';
 import type { LoadingStatus } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
@@ -6,7 +7,6 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { listChannelsByUserActions } from '../channels/channelUser.slice';
 import { usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
@@ -18,6 +18,36 @@ import { usersStreamActions } from '../stream/usersStream.slice';
 import { voiceActions } from '../voice/voice.slice';
 
 export const APP_FEATURE_KEY = 'app';
+
+const getInitialTheme = (): ThemeName => {
+	if (typeof localStorage === 'undefined') return DEFAULT_THEME;
+
+	try {
+		const currentTheme = localStorage.getItem('current-theme');
+		if (currentTheme && THEME_NAMES.includes(currentTheme as ThemeName)) return currentTheme as ThemeName;
+
+		if (!currentTheme) {
+			const appState = JSON.parse(localStorage.getItem('persist:apps') || '{}');
+			const serializedTheme = appState?.themeApp ?? appState?.theme;
+			let legacyTheme = serializedTheme;
+			if (typeof serializedTheme === 'string') {
+				try {
+					legacyTheme = JSON.parse(serializedTheme);
+				} catch {
+					legacyTheme = serializedTheme;
+				}
+			}
+			if (typeof legacyTheme === 'string' && THEME_NAMES.includes(legacyTheme as ThemeName)) {
+				localStorage.setItem('current-theme', legacyTheme);
+				return legacyTheme as ThemeName;
+			}
+		}
+	} catch {
+		// Ignore invalid persisted state and use the default theme.
+	}
+
+	return DEFAULT_THEME;
+};
 
 const REFRESH_APP_CONFIG = {
 	maxAttempts: 5,
@@ -89,7 +119,7 @@ export interface showSettingFooterProps {
 }
 
 export interface AppState {
-	themeApp: 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+	themeApp: ThemeName;
 	currentLanguage: 'en' | 'vi';
 	loadingStatus: LoadingStatus;
 	error?: string | null;
@@ -120,6 +150,7 @@ export interface AppState {
 	autoHidden: boolean;
 	isQuickReply: boolean;
 	quickReactionEmoji: { id: string; shortname: string } | null;
+	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 }
 
@@ -144,7 +175,7 @@ const getInitialLanguage = (): 'en' | 'vi' => {
 
 export const initialAppState: AppState = {
 	loadingStatus: 'not loaded',
-	themeApp: 'sunrise',
+	themeApp: getInitialTheme(),
 	currentLanguage: getInitialLanguage(),
 	isShowMemberList: true,
 	isShowChatStream: false,
@@ -173,6 +204,7 @@ export const initialAppState: AppState = {
 	autoHidden: false,
 	isQuickReply: false,
 	quickReactionEmoji: null,
+	isQuickReactionEnabled: true,
 	voiceUserVolumes: {}
 };
 
@@ -280,7 +312,6 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		const fetchClansPromise = thunkAPI.dispatch(clansActions.fetchClans({}));
-		thunkAPI.dispatch(listChannelsByUserActions.fetchListChannelsByUser({}));
 
 		if (isClanView && currentClanId) {
 			await yieldToMain();
@@ -470,6 +501,9 @@ export const appSlice = createSlice({
 		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
 			state.quickReactionEmoji = action.payload;
 		},
+		toggleIsQuickReactionEnabled: (state) => {
+			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
+		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
 			if (!userId) return;
@@ -546,6 +580,7 @@ export const selectMediaChannelViewMode = createSelector(getAppState, (state: Ap
 export const selectAutoHidden = createSelector(getAppState, (state: AppState) => state.autoHidden);
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
 export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
+export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

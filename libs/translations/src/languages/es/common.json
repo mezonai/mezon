@@ -222,6 +222,53 @@
 		"noResults": "¿Parece que no encuentras lo que buscas?",
 		"search": "Buscar canales"
 	},
+	"shortcuts": {
+		"title": "Atajos de teclado",
+		"hint": "Pulsa {{f1}} o {{combo}} en cualquier momento para abrir esta lista.",
+		"or": "o",
+		"groups": {
+			"general": "General",
+			"navigation": "Búsqueda y navegación",
+			"messaging": "Mensajes",
+			"voice": "Llamadas de voz",
+			"media": "Imágenes, videos y PDF"
+		},
+		"items": {
+			"openShortcuts": "Abrir los atajos de teclado",
+			"closeDialog": "Cerrar el cuadro de diálogo o la ventana abierta",
+			"focusComposer": "Volver al cuadro de mensaje",
+			"quickSwitcher": "Ir rápidamente a otro canal o conversación",
+			"searchMessages": "Buscar mensajes en este canal",
+			"moveSelection": "Subir o bajar por los resultados",
+			"openSelection": "Abrir el resultado seleccionado",
+			"send": "Enviar mensaje",
+			"newLine": "Nueva línea",
+			"editLast": "Editar tu último mensaje (con el cuadro de mensaje vacío)",
+			"cancelEdit": "Cancelar la edición",
+			"cancelReply": "Cancelar la respuesta",
+			"clearAttachments": "Quitar los adjuntos sin enviar",
+			"pickSuggestion": "Elegir una sugerencia (@mención, emoji o comando)",
+			"closeSuggestion": "Ocultar sugerencias",
+			"bold": "Negrita",
+			"undo": "Deshacer",
+			"redo": "Rehacer",
+			"pastePlain": "Pegar sin formato",
+			"buzz": "Enviar un Buzz",
+			"anonymous": "Activar o desactivar el modo anónimo (solo en canales del clan)",
+			"toggleMute": "Silenciar o activar tu micrófono",
+			"pushToTalk": "Mantén pulsado para hablar con el micrófono silenciado",
+			"drawUndo": "Deshacer el dibujo en tu pantalla compartida",
+			"drawRedo": "Rehacer el dibujo en tu pantalla compartida",
+			"drawPointer": "Cambiar a la herramienta Seleccionar y mover",
+			"previous": "Imagen o video anterior",
+			"next": "Imagen o video siguiente",
+			"playPause": "Reproducir o pausar el video",
+			"pdfPage": "Pasar las páginas del PDF",
+			"zoomIn": "Ampliar el PDF",
+			"zoomOut": "Reducir el PDF",
+			"zoomReset": "Restablecer el zoom del PDF"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Sobre mí",
 		"activity": "Actividad",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Editar perfil del Clan",
 		"editMainProfile": "Editar perfil principal",
 		"memberSince": "Miembro desde",
+		"conversationSince": "Conversación desde",
 		"note": "Nota",
 		"addNotePlaceholder": "Haz clic para añadir una nota"
 	},
@@ -577,6 +625,29 @@
 		"dontHaveApp": "¿No tienes la app?",
 		"download": "Descargar Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon es mejor en la app",
+		"modalDescription": "Recibe notificaciones al instante, voz y vídeo más fluidos y acceso rápido a tus clanes y mensajes.",
+		"openMezon": "Abrir Mezon",
+		"close": "Cerrar",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Abrir en la app de Mezon",
+		"bannerOpen": "Abrir",
+		"gateTitle": "Ver más en la app de Mezon",
+		"gateMessage": "Continúa en la app para seguir chateando con tus clanes y amigos.",
+		"gateCta": "Abrir la app de Mezon",
+		"opening": "Abriendo la app...",
+		"notInstalled": "No se pudo abrir la app de Mezon. Descárgala de la tienda para continuar.",
+		"getApp": "Obtener la app"
+	},
+	"mobileDownload": {
+		"title": "Descarga Mezon para móviles",
+		"description": "Escanea un código QR con tu teléfono o elige tu tienda de aplicaciones a continuación.",
+		"iosDevices": "iPhone y iPad",
+		"androidDevices": "Android",
+		"qrCodeTitle": "Descarga Mezon desde {{store}}",
+		"openStore": "Abrir {{store}}"
+	},
 	"voiceWaiting": {
 		"title": "Waiting for admission...",
 		"subtitle": "Someone in the voice channel needs to admit you before you can join.",
@@ -588,5 +659,10 @@
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
 		"requestExpired": "This join request has expired or was already handled."
+	},
+	"quickChatAuthPopup": {
+		"title": "Sesión iniciada en Mezon",
+		"description": "Puedes cerrar esta ventana y seguir chateando.",
+		"continue": "Continuar"
 	}
 }

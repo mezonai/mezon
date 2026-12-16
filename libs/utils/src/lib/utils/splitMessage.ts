@@ -1,5 +1,7 @@
+import { ID_MENTION_HERE } from '../constant';
 import type { IMarkdownOnMessage, IMessageSendPayload, IStartEndIndex } from '../types';
 import { EBacktickType } from '../types/messageLine';
+import { findMarkdownBlockLines } from './markdownBlocks';
 
 export const MESSAGE_CHAR_LIMIT = 2048;
 export const MESSAGE_CHAR_LIMIT_PRO = 4096;
@@ -19,7 +21,24 @@ const LINK_MARKDOWN_TYPES = new Set<EBacktickType>([
 	EBacktickType.OGP_PREVIEW
 ]);
 
+const CODE_MARKDOWN_TYPES = new Set<EBacktickType>([EBacktickType.TRIPLE, EBacktickType.SINGLE, EBacktickType.PRE, EBacktickType.CODE]);
+
+const EMBED_LINK_MARKDOWN_TYPES = new Set<EBacktickType>([EBacktickType.LINKYOUTUBE, EBacktickType.LINKFACEBOOK, EBacktickType.LINKTIKTOK]);
+
 const HANDLED_PAYLOAD_KEYS = new Set(['t', 'hg', 'ej', 'lk', 'vk', 'mk', 'cvtt', 'mentions']);
+
+export interface MessageTableSpan {
+	s: number;
+	bodyStart: number;
+	e: number;
+	pipes: number[];
+}
+
+export interface MessageSplitRange {
+	start: number;
+	end: number;
+	header?: { s: number; e: number; rowPrefix?: string };
+}
 
 export function getMessageCharLimit({ isPro, isBot }: { isPro?: boolean; isBot?: boolean } = {}): number {
 	if (isBot) {
@@ -165,25 +184,126 @@ function snapToGraphemeBoundary(text: string, start: number, maxEnd: number): nu
 	return lastBoundary > start ? lastBoundary : maxEnd;
 }
 
+function findCellPipes(text: string, start: number, end: number, occupied: ReadonlyArray<{ s?: number; e?: number }>): number[] {
+	const pipes: number[] = [];
+	for (let i = start; i < end; i += 1) {
+		if (text[i] === '\\') {
+			i += 1;
+		} else if (text[i] === '|' && !occupied.some((item) => (item.s ?? 0) <= i && i < (item.e ?? 0))) {
+			pipes.push(i);
+		}
+	}
+	return pipes;
+}
+
+function findTableSpans(text: string, occupied: ReadonlyArray<{ s?: number; e?: number }>): MessageTableSpan[] {
+	if (!text.includes('|')) {
+		return [];
+	}
+	return findMarkdownBlockLines(text, occupied).flatMap((block) => {
+		if (block.kind !== 'table') {
+			return [];
+		}
+		const headerEnd = text.indexOf('\n', block.lineStart);
+		const delimiterEnd = headerEnd === -1 ? -1 : text.indexOf('\n', headerEnd + 1);
+		if (delimiterEnd === -1 || delimiterEnd >= block.lineEnd) {
+			return [];
+		}
+		const bodyStart = delimiterEnd + 1;
+		return [{ s: block.lineStart, bodyStart, e: block.lineEnd, pipes: findCellPipes(text, bodyStart, block.lineEnd, occupied) }];
+	});
+}
+
+function fitsWithinLimits(text: string, start: number, end: number, limit: number, maxBytes?: number): boolean {
+	const slice = text.slice(start, end);
+	const byteLimit = maxBytes !== undefined && Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : undefined;
+	return countMessageChars(slice) <= limit && (byteLimit === undefined || utf8ByteLength(slice) <= byteLimit);
+}
+
+function tableRowEnd(text: string, table: MessageTableSpan, rowStart: number): number {
+	const newline = text.indexOf('\n', rowStart);
+	return newline === -1 || newline > table.e ? table.e : newline;
+}
+
+function continuationRowPrefix(text: string, table: MessageTableSpan, start: number): string | undefined {
+	const rowStart = text.lastIndexOf('\n', start - 1) + 1;
+	const openedCells = table.pipes.filter((pipe) => pipe >= rowStart && pipe < start).length;
+	return openedCells > 0 ? `|${' |'.repeat(openedCells - 1)} ` : undefined;
+}
+
+function findRepeatableTableHeader(
+	text: string,
+	tables: ReadonlyArray<MessageTableSpan>,
+	start: number,
+	limit: number,
+	maxBytes?: number
+): { span: NonNullable<MessageSplitRange['header']>; chars: number; bytes: number } | undefined {
+	if (start === 0) {
+		return undefined;
+	}
+	const table = tables.find((span) => span.bodyStart <= start && start < span.e);
+	if (!table) {
+		return undefined;
+	}
+	const atRowStart = text[start - 1] === '\n';
+	const rowPrefix = atRowStart ? '' : continuationRowPrefix(text, table, start);
+	if (rowPrefix === undefined) {
+		return undefined;
+	}
+	const headerText = text.slice(table.s, table.bodyStart) + rowPrefix;
+	const chars = countMessageChars(headerText);
+	const bytes = utf8ByteLength(headerText);
+	const byteLimit = maxBytes !== undefined && Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : undefined;
+	if (chars * 2 > limit || (byteLimit !== undefined && bytes * 2 > byteLimit)) {
+		return undefined;
+	}
+	return { span: { s: table.s, e: table.bodyStart, ...(rowPrefix ? { rowPrefix } : {}) }, chars, bytes };
+}
+
+function findTableCutBeforeBody(tables: ReadonlyArray<MessageTableSpan>, start: number, end: number): MessageTableSpan | undefined {
+	return tables.find((span) => span.s > start && span.s < end && end <= span.bodyStart);
+}
+
+function findOversizedFirstRowTable(
+	text: string,
+	tables: ReadonlyArray<MessageTableSpan>,
+	start: number,
+	end: number,
+	maxEnd: number,
+	limit: number,
+	maxBytes?: number
+): MessageTableSpan | undefined {
+	const table = tables.find((span) => span.s >= start && span.s < end && end <= span.bodyStart);
+	if (!table || maxEnd <= table.bodyStart) {
+		return undefined;
+	}
+	return fitsWithinLimits(text, table.s, tableRowEnd(text, table, table.bodyStart), limit, maxBytes) ? undefined : table;
+}
+
 export function splitMessageRanges(
 	text: string,
 	limit: number,
 	atomicRanges: Array<{ s: number; e: number }> = [],
-	maxBytes?: number
-): Array<{ start: number; end: number }> {
+	maxBytes?: number,
+	tables: ReadonlyArray<MessageTableSpan> = []
+): MessageSplitRange[] {
 	if (limit <= 0 || utf16IndexWithinLimits(text, 0, limit, maxBytes) >= text.length) {
 		return [{ start: 0, end: text.length }];
 	}
 
 	const validAtomic = atomicRanges.filter((range) => range.s >= 0 && range.e > range.s && range.e <= text.length);
-	const ranges: Array<{ start: number; end: number }> = [];
+	const ranges: MessageSplitRange[] = [];
 	let start = 0;
 
 	while (start < text.length) {
-		const maxEnd = utf16IndexWithinLimits(text, start, limit, maxBytes);
+		const header = findRepeatableTableHeader(text, tables, start, limit, maxBytes);
+		const partHeader = header ? { header: header.span } : {};
+		const maxEnd = header
+			? utf16IndexWithinLimits(text, start, limit - header.chars, maxBytes === undefined ? undefined : maxBytes - header.bytes)
+			: utf16IndexWithinLimits(text, start, limit, maxBytes);
 		if (maxEnd >= text.length) {
 			if (text.slice(start).trim().length > 0) {
-				ranges.push({ start, end: text.length });
+				ranges.push({ start, end: text.length, ...partHeader });
 			}
 			break;
 		}
@@ -206,6 +326,13 @@ export function splitMessageRanges(
 			while (end > start && text[end - 1] === '\r') {
 				end -= 1;
 			}
+		}
+
+		const oversizedFirstRowTable = findOversizedFirstRowTable(text, tables, start, end, maxEnd, limit, maxBytes);
+		if (oversizedFirstRowTable) {
+			const rowBreak = findLastMatchBreak(text, oversizedFirstRowTable.bodyStart, scanLimit, (ch) => ch === ' ' || ch === '\t');
+			end = rowBreak ? rowBreak.end : snapToGraphemeBoundary(text, start, maxEnd);
+			next = rowBreak ? rowBreak.next : end;
 		}
 
 		let adjusted = true;
@@ -239,8 +366,17 @@ export function splitMessageRanges(
 			}
 		}
 
+		const cutTable = findTableCutBeforeBody(tables, start, end);
+		if (cutTable) {
+			end = cutTable.s;
+			next = cutTable.s;
+			while (end > start && (text[end - 1] === '\n' || text[end - 1] === '\r')) {
+				end -= 1;
+			}
+		}
+
 		if (text.slice(start, end).trim().length > 0) {
-			ranges.push({ start, end });
+			ranges.push({ start, end, ...partHeader });
 		}
 		start = next;
 	}
@@ -259,7 +395,7 @@ function collectAtomicRanges(items: ReadonlyArray<IStartEndIndex> | undefined, t
 	}
 }
 
-function shiftAtomicEntities<T extends IStartEndIndex>(items: ReadonlyArray<T> | undefined, start: number, end: number): T[] {
+function shiftAtomicEntities<T extends IStartEndIndex>(items: ReadonlyArray<T> | undefined, start: number, end: number, delta = 0): T[] {
 	if (!items || items.length === 0) {
 		return [];
 	}
@@ -268,15 +404,15 @@ function shiftAtomicEntities<T extends IStartEndIndex>(items: ReadonlyArray<T> |
 		if (typeof item.s === 'number' && typeof item.e === 'number' && item.s >= start && item.e <= end) {
 			result.push({
 				...item,
-				s: item.s - start,
-				e: item.e - start
+				s: item.s - start + delta,
+				e: item.e - start + delta
 			});
 		}
 	}
 	return result;
 }
 
-function sliceMarkdownEntities(items: ReadonlyArray<IMarkdownOnMessage> | undefined, start: number, end: number): IMarkdownOnMessage[] {
+function sliceMarkdownEntities(items: ReadonlyArray<IMarkdownOnMessage> | undefined, start: number, end: number, delta = 0): IMarkdownOnMessage[] {
 	if (!items || items.length === 0) {
 		return [];
 	}
@@ -289,8 +425,8 @@ function sliceMarkdownEntities(items: ReadonlyArray<IMarkdownOnMessage> | undefi
 			if (item.s >= start && item.e <= end) {
 				result.push({
 					...item,
-					s: item.s - start,
-					e: item.e - start
+					s: item.s - start + delta,
+					e: item.e - start + delta
 				});
 			}
 		} else {
@@ -299,8 +435,8 @@ function sliceMarkdownEntities(items: ReadonlyArray<IMarkdownOnMessage> | undefi
 			if (clippedEnd > clippedStart) {
 				const clipped: IMarkdownOnMessage = {
 					...item,
-					s: clippedStart - start,
-					e: clippedEnd - start
+					s: clippedStart - start + delta,
+					e: clippedEnd - start + delta
 				};
 				if (item.type === EBacktickType.PRE && clippedStart > item.s && 'language' in clipped) {
 					delete clipped.language;
@@ -310,6 +446,10 @@ function sliceMarkdownEntities(items: ReadonlyArray<IMarkdownOnMessage> | undefi
 		}
 	}
 	return result;
+}
+
+function withoutHereMentions<M>(items: M[]): M[] {
+	return items.filter((item) => (item as { user_id?: string }).user_id !== ID_MENTION_HERE);
 }
 
 function splitPayloadAtBudget<M extends { s?: number; e?: number }>(
@@ -341,7 +481,10 @@ function splitPayloadAtBudget<M extends { s?: number; e?: number }>(
 		}
 	}
 
-	const ranges = splitMessageRanges(text, limit, atomicRanges, textBudget);
+	const codeRanges = (content.mk ?? []).filter((item) => item.type !== undefined && CODE_MARKDOWN_TYPES.has(item.type));
+	const tables = findTableSpans(text, [...atomicRanges, ...codeRanges]);
+
+	const ranges = splitMessageRanges(text, limit, atomicRanges, textBudget, tables);
 	if (ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === text.length) {
 		if (!hasByteLimit || depth >= MAX_RESPLIT_DEPTH) {
 			return [{ content, mentions }];
@@ -365,37 +508,53 @@ function splitPayloadAtBudget<M extends { s?: number; e?: number }>(
 	}
 
 	const builtParts = ranges.map((range, index) => {
+		const headerText = range.header ? text.slice(range.header.s, range.header.e) + (range.header.rowPrefix ?? '') : '';
+		const delta = headerText.length;
+		const withHeader = <T>(
+			pick: (start: number, end: number, offset: number) => T[],
+			adaptHeader: (items: T[]) => T[] = (items) => items
+		): T[] =>
+			range.header
+				? [...adaptHeader(pick(range.header.s, range.header.e, 0)), ...pick(range.start, range.end, delta)]
+				: pick(range.start, range.end, 0);
+		const partText = headerText + text.slice(range.start, range.end);
 		const partContent: IMessageSendPayload =
 			index === 0
 				? {
 						...(extraFields as Partial<IMessageSendPayload>),
-						t: text.slice(range.start, range.end)
+						t: partText
 					}
 				: {
-						t: text.slice(range.start, range.end)
+						t: partText
 					};
 
-		const hg = shiftAtomicEntities(content.hg, range.start, range.end);
+		const hg = withHeader((start, end, offset) => shiftAtomicEntities(content.hg, start, end, offset));
 		if (hg.length > 0) {
 			partContent.hg = hg;
 		}
 
-		const ej = shiftAtomicEntities(content.ej, range.start, range.end);
+		const ej = withHeader((start, end, offset) => shiftAtomicEntities(content.ej, start, end, offset));
 		if (ej.length > 0) {
 			partContent.ej = ej;
 		}
 
-		const lk = shiftAtomicEntities(content.lk, range.start, range.end);
+		const lk = withHeader((start, end, offset) => shiftAtomicEntities(content.lk, start, end, offset));
 		if (lk.length > 0) {
 			partContent.lk = lk;
 		}
 
-		const vk = shiftAtomicEntities(content.vk, range.start, range.end);
+		const vk = withHeader((start, end, offset) => shiftAtomicEntities(content.vk, start, end, offset));
 		if (vk.length > 0) {
 			partContent.vk = vk;
 		}
 
-		const mk = sliceMarkdownEntities(content.mk, range.start, range.end);
+		const mk = withHeader(
+			(start, end, offset) => sliceMarkdownEntities(content.mk, start, end, offset),
+			(items) =>
+				items.map((item) =>
+					item.type !== undefined && EMBED_LINK_MARKDOWN_TYPES.has(item.type) ? { ...item, type: EBacktickType.LINK } : item
+				)
+		);
 		if (mk.length > 0) {
 			partContent.mk = mk;
 		}
@@ -405,7 +564,10 @@ function splitPayloadAtBudget<M extends { s?: number; e?: number }>(
 		}
 
 		if (contentMentions) {
-			const shiftedContentMentions = shiftAtomicEntities(contentMentions, range.start, range.end);
+			const shiftedContentMentions = withHeader(
+				(start, end, offset) => shiftAtomicEntities(contentMentions, start, end, offset),
+				withoutHereMentions
+			);
 			if (shiftedContentMentions.length > 0) {
 				(partContent as IMessageSendPayload & { mentions?: M[] }).mentions = shiftedContentMentions;
 			}
@@ -413,7 +575,7 @@ function splitPayloadAtBudget<M extends { s?: number; e?: number }>(
 
 		return {
 			content: partContent,
-			mentions: shiftAtomicEntities(mentions, range.start, range.end)
+			mentions: withHeader((start, end, offset) => shiftAtomicEntities(mentions, start, end, offset), withoutHereMentions)
 		};
 	});
 

@@ -15,14 +15,16 @@ const selectGroupProUsers = createSelector(
 	[
 		(state: RootState) => state.account,
 		(state: RootState) => state.usersClan,
+		(state: RootState) => state.decorations,
 		(state: RootState) => state.clans?.currentClanId,
 		(_state: RootState, members?: ChannelMembersEntity[]) => members
 	],
-	(account, usersClan, currentClanId, members): Record<string, boolean> => {
+	(account, usersClan, decorations, currentClanId, members): Record<string, boolean> => {
 		if (!members?.length) return EMPTY_PRO_USERS;
 		const sliceState = {
 			account,
 			usersClan,
+			decorations,
 			clans: { currentClanId }
 		};
 		const result: Record<string, boolean> = {};

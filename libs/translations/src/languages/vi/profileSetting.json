@@ -73,6 +73,16 @@
 		"createClan": "Tạo clan",
 		"joinClan": "Tham gia clan"
 	},
+	"coverPhoto": {
+		"label": "ẢNH BÌA",
+		"change": "Đổi ảnh bìa",
+		"remove": "Xóa ảnh bìa",
+		"saving": "Đang lưu…",
+		"invalidType": "Chọn ảnh JPG, PNG, GIF hoặc WebP.",
+		"tooLarge": "Ảnh bìa phải có dung lượng tối đa 10 MB.",
+		"invalidImage": "Không thể mở ảnh này. Vui lòng chọn ảnh khác.",
+		"uploadFailed": "Không thể tải ảnh bìa lên. Vui lòng thử lại."
+	},
 	"proAvatarFrame": {
 		"title": "Khung ảnh đại diện Pro",
 		"description": "Chọn khung trang trí Pro để hiển thị quanh ảnh đại diện của bạn.",
@@ -82,6 +92,26 @@
 		"saved": "Đã lưu khung ảnh đại diện.",
 		"saveFailed": "Lưu khung ảnh đại diện thất bại. Vui lòng thử lại.",
 		"rateLimited": "Vui lòng đợi vài giây trước khi đổi khung ảnh đại diện lần nữa.",
-		"unsupported": "Cập nhật khung ảnh đại diện tạm thời không khả dụng. Vui lòng thử lại sau."
+		"unsupported": "Cập nhật khung ảnh đại diện tạm thời không khả dụng. Vui lòng thử lại sau.",
+		"groups": {
+			"basic": "Cơ bản",
+			"tet": "Tết",
+			"xmas": "Giáng sinh",
+			"legend": "Huyền thoại",
+			"it": "Dân IT",
+			"cosmos": "Vũ trụ",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Sinh nhật",
+			"zodiac": "12 con giáp"
+		}
+	},
+	"proBadge": {
+		"title": "Hiển thị huy hiệu Pro",
+		"description": "Hiển thị huy hiệu PRO bên cạnh tên và trên hồ sơ của bạn.",
+		"notPro": "Huy hiệu PRO chỉ dành cho người dùng Mezon Pro.",
+		"saved": "Đã lưu cài đặt huy hiệu Pro.",
+		"saveFailed": "Không thể lưu cài đặt huy hiệu Pro. Vui lòng thử lại.",
+		"rateLimited": "Vui lòng đợi vài giây trước khi đổi cài đặt huy hiệu Pro lần nữa.",
+		"unsupported": "Cài đặt huy hiệu Pro tạm thời không khả dụng. Vui lòng thử lại sau."
 	}
 }

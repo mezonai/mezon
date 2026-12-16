@@ -3,9 +3,11 @@
 		"communityOverview": "Przegląd społeczności",
 		"deleteClan": "Usuń clan",
 		"sectionTitles": {
+			"general": "Ogólne",
 			"apps": "Aplikacje",
 			"moderation": "Moderacja",
-			"emotions": "Emocje"
+			"emotions": "Emocje",
+			"community": "Społeczność"
 		},
 		"items": {
 			"overview": "Przegląd",
@@ -121,7 +123,8 @@
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
 		"requestTitle": "Request to join, owner approves",
 		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",
@@ -142,5 +145,8 @@
 		"directVoiceAccessTitle": "Bezpośredni dostęp głosowy",
 		"directVoiceAccessDesc": "Pozwól członkom klanu dołączać bezpośrednio do kanałów głosowych bez czekania. Po wyłączeniu użytkownicy muszą poczekać na akceptację uczestnika. Pierwsza osoba wchodzi natychmiast.",
 		"updateError": "Nie udało się zaktualizować ustawienia bezpośredniego dostępu głosowego."
+	},
+	"transferOwnership": {
+		"description": "Wybierz członka, któremu chcesz przekazać własność tego klanu."
 	}
 }

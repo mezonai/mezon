@@ -20,12 +20,13 @@ import {
 	styleSegments
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
-import React, { useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { CanvasHashtag, ChannelHashtag, EmojiMarkup, MarkdownContent, MentionUser, PlainText } from '../../components';
 import OgpEmbed from './OgpEmbed';
+import { installMessageCopyHandler } from './messageCopy';
 
 interface RenderContentProps {
 	content: IExtendedMessage;
@@ -89,6 +90,34 @@ export function extractIdsFromUrl(url: string) {
 	return { clanId, channelId, canvasId };
 }
 
+function findFirstElementAtOrAfter(elements: ElementToken[], start: number): number {
+	let lo = 0;
+	let hi = elements.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if ((elements[mid].s ?? 0) < start) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo;
+}
+
+function hasElementCoveringPosition(elements: ElementToken[], prefixMaxEnd: number[], pos: number): boolean {
+	let lo = 0;
+	let hi = elements.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if ((elements[mid].s ?? 0) <= pos) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo > 0 && prefixMaxEnd[lo - 1] > pos;
+}
+
 const HEADING_SIZES = ['', 'text-4xl', 'text-3xl', 'text-2xl', 'text-xl', 'text-lg', 'text-base'];
 
 const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode[] => {
@@ -126,8 +155,6 @@ const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode
 const FormattedPlainText: React.FC<{ text: string; isSearchMessage?: boolean; messageId?: string; keyPrefix: string; isReply: boolean }> = ({
 	text,
 	isSearchMessage,
-	messageId,
-	keyPrefix,
 	isReply
 }) => {
 	const formattedContent = formatMarkdownHeadings(text, isReply);
@@ -303,15 +330,32 @@ const getSelectionRange = (containerRef: HTMLDivElement | null) => {
 	return { startIndex: 0, endIndex: 0 };
 };
 
-export const MessageLine = ({
+const isNonStyleMarkdownToken = (type?: EBacktickType) =>
+	type === EBacktickType.TRIPLE ||
+	type === EBacktickType.SINGLE ||
+	type === EBacktickType.PRE ||
+	type === EBacktickType.CODE ||
+	type === EBacktickType.LINK ||
+	type === EBacktickType.VOICE_LINK ||
+	type === EBacktickType.LINKYOUTUBE ||
+	type === EBacktickType.LINKFACEBOOK ||
+	type === EBacktickType.LINKTIKTOK ||
+	type === EBacktickType.OGP_PREVIEW;
+
+const markClippedTable = (element: HTMLDivElement | null) => {
+	element?.toggleAttribute('data-clipped', element.scrollHeight > element.clientHeight);
+};
+
+const isLinkMarkdownType = (type?: EBacktickType) =>
+	type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
+
+const MessageLineComponent = ({
 	content,
 	mode,
 	isSearchMessage,
 	isJumMessageEnabled,
-	parentWidth,
 	isOnlyContainEmoji,
 	isTokenClickAble,
-	isHideLinkOneImage,
 	isEditted,
 	isInPinMsg,
 	code,
@@ -330,58 +374,63 @@ export const MessageLine = ({
 }: RenderContentProps) => {
 	const { t: translate } = useTranslation('common');
 	mode = mode ?? ChannelStreamMode.STREAM_MODE_CHANNEL;
-	const { t, mentions = [], hg = [], ej = [], mk = [], lk = [], vk = [], lky = [] } = content || {};
+	const { t, mentions, hg, ej, mk, lk, vk, lky } = content || {};
 	const [revealedSpoilers, setRevealedSpoilers] = useState<number[]>([]);
 
-	const isNonStyleMarkdownToken = (type?: EBacktickType) =>
-		type === EBacktickType.TRIPLE ||
-		type === EBacktickType.SINGLE ||
-		type === EBacktickType.PRE ||
-		type === EBacktickType.CODE ||
-		type === EBacktickType.LINK ||
-		type === EBacktickType.VOICE_LINK ||
-		type === EBacktickType.LINKYOUTUBE ||
-		type === EBacktickType.LINKFACEBOOK ||
-		type === EBacktickType.LINKTIKTOK ||
-		type === EBacktickType.OGP_PREVIEW;
-	const styleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
-	const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
-	const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
-	const mkm = Array.isArray(mk)
-		? mk.filter((item) => isNonStyleMarkdownToken(item.type)).map((item) => ({ ...item, kindOf: ETokenMessage.MARKDOWNS }))
-		: [];
-	const lkm = Array.isArray(lk) ? lk.map((item) => ({ ...item, kindOf: ETokenMessage.LINKS })) : [];
-	const lkym = Array.isArray(lky) ? lky.map((item) => ({ ...item, kindOf: ETokenMessage.LINKYOUTUBE })) : [];
-	const vkm = Array.isArray(vk) ? vk.map((item) => ({ ...item, kindOf: ETokenMessage.VOICE_LINKS })) : [];
-	const mtm = Array.isArray(mentions)
-		? mentions
-				.filter((item) => {
-					if (!isAnonymous) return true;
-					const isHereMention =
-						item.user_id === ID_MENTION_HERE ||
-						item.user_id === 'here' ||
-						(!item.role_id && (!item.user_id || item.user_id === '0') && t?.substring(item.s ?? 0, item.e ?? 0) === TITLE_MENTION_HERE);
-					return !isHereMention;
-				})
-				.map((item) => ({ ...item, kindOf: ETokenMessage.MENTIONS }))
-		: [];
-	const elements: ElementToken[] = [...mtm, ...hgm, ...ejm, ...mkm, ...lkm, ...lkym, ...vkm]
-		.sort((a, b) => (a.s ?? 0) - (b.s ?? 0))
-		.filter((element, index, sortedArray) => {
-			if (index === 0) return true;
-			const prevElement = sortedArray[index - 1];
-			const currentStart = element.s ?? 0;
-			const prevEnd = prevElement.e ?? 0;
-			return currentStart >= prevEnd;
-		});
+	const { styleTokens, mkm, elements, prefixMaxEnd } = useMemo(() => {
+		const nextStyleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
+		const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
+		const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
+		const nextMkm = Array.isArray(mk)
+			? mk.filter((item) => isNonStyleMarkdownToken(item.type)).map((item) => ({ ...item, kindOf: ETokenMessage.MARKDOWNS }))
+			: [];
+		const lkm = Array.isArray(lk) ? lk.map((item) => ({ ...item, kindOf: ETokenMessage.LINKS })) : [];
+		const lkym = Array.isArray(lky) ? lky.map((item) => ({ ...item, kindOf: ETokenMessage.LINKYOUTUBE })) : [];
+		const vkm = Array.isArray(vk) ? vk.map((item) => ({ ...item, kindOf: ETokenMessage.VOICE_LINKS })) : [];
+		const mtm = Array.isArray(mentions)
+			? mentions
+					.filter((item) => {
+						if (!isAnonymous) return true;
+						const isHereMention =
+							item.user_id === ID_MENTION_HERE ||
+							item.user_id === 'here' ||
+							(!item.role_id &&
+								(!item.user_id || item.user_id === '0') &&
+								t?.substring(item.s ?? 0, item.e ?? 0) === TITLE_MENTION_HERE);
+						return !isHereMention;
+					})
+					.map((item) => ({ ...item, kindOf: ETokenMessage.MENTIONS }))
+			: [];
+		const nextElements: ElementToken[] = [...mtm, ...hgm, ...ejm, ...nextMkm, ...lkm, ...lkym, ...vkm]
+			.sort((a, b) => (a.s ?? 0) - (b.s ?? 0))
+			.filter((element, index, sortedArray) => {
+				if (index === 0) return true;
+				const prevElement = sortedArray[index - 1];
+				const currentStart = element.s ?? 0;
+				const prevEnd = prevElement.e ?? 0;
+				return currentStart >= prevEnd;
+			});
+		const nextPrefixMaxEnd: number[] = new Array(nextElements.length);
+		let maxEnd = -Infinity;
+		for (let i = 0; i < nextElements.length; i++) {
+			const end = nextElements[i].e ?? 0;
+			if (end > maxEnd) maxEnd = end;
+			nextPrefixMaxEnd[i] = maxEnd;
+		}
+		return { styleTokens: nextStyleTokens, mkm: nextMkm, elements: nextElements, prefixMaxEnd: nextPrefixMaxEnd };
+	}, [mk, hg, ej, lk, lky, vk, mentions, isAnonymous, t]);
 
 	const isDeletedMessage = code === TypeMessage.ChatRemove || t === 'Original message was deleted';
-	const isLinkMarkdownType = (type?: EBacktickType) =>
-		type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
-	const blockLines: MarkdownBlockLine[] = !isJumMessageEnabled && !isDeletedMessage && t ? findMarkdownBlockLines(t, elements) : [];
-	const blockEscapes = !isDeletedMessage && t ? findBlockEscapes(t, blockLines) : [];
-	const linkElements = elements.filter((el) => el.kindOf === ETokenMessage.MARKDOWNS && isLinkMarkdownType(el.type));
-	const namedLinks: Map<number, NamedLink> = t ? findNamedLinks(t, linkElements, elements) : new Map();
+	const blockLines: MarkdownBlockLine[] = useMemo(
+		() => (!isJumMessageEnabled && !isDeletedMessage && t ? findMarkdownBlockLines(t, elements) : []),
+		[isJumMessageEnabled, isDeletedMessage, t, elements]
+	);
+	const blockEscapes = useMemo(() => (!isDeletedMessage && t ? findBlockEscapes(t, blockLines) : []), [isDeletedMessage, t, blockLines]);
+	const namedLinks: Map<number, NamedLink> = useMemo(() => {
+		if (!t) return new Map();
+		const linkElements = elements.filter((el) => el.kindOf === ETokenMessage.MARKDOWNS && isLinkMarkdownType(el.type));
+		return findNamedLinks(t, linkElements, elements);
+	}, [t, elements]);
 	const isQuickReactionAtEnd = !!quickReaction && !isEditted;
 	const trailingOgpStart =
 		isQuickReactionAtEnd && !isSending
@@ -478,12 +527,17 @@ export const MessageLine = ({
 			});
 		};
 
-		elements.forEach((element, index) => {
+		const startIdx = findFirstElementAtOrAfter(elements, start);
+		for (let index = startIdx; index < elements.length; index++) {
+			const element = elements[index];
 			const s = element.s ?? 0;
+			if (!includeTrailing && s >= end) {
+				break;
+			}
 			const e = element.e ?? 0;
 			const inRange = (s >= start && e <= end && s < end) || (includeTrailing && s >= start && e > end);
 			if (!inRange || s < rangeLastIndex) {
-				return;
+				continue;
 			}
 
 			const contentInElement = t?.substring(s, e);
@@ -530,7 +584,7 @@ export const MessageLine = ({
 								key={`${keyPrefix}linkChannel${s}-${messageId}`}
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
-								channelHastagId={channelId}
+								channelHashtagId={channelId}
 								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
@@ -565,6 +619,7 @@ export const MessageLine = ({
 								<span className="hidden">{label}</span>
 								<img
 									src={createImgproxyUrl(contentInElement, { width: 0, height: 0, resizeType: 'force' })}
+									data-md-src={contentInElement}
 									alt={label}
 									title={label || undefined}
 									loading="lazy"
@@ -600,7 +655,7 @@ export const MessageLine = ({
 						</span>
 					);
 					rangeLastIndex = namedLink.close + 1;
-					return;
+					continue;
 				}
 
 				const linkGapEnd = Math.min(s, end);
@@ -625,7 +680,7 @@ export const MessageLine = ({
 				);
 				rangeNodes.push(wrapWithStyle(linkNode, styleAt(styleTokens, s, e), `${keyPrefix}link-${s}-${messageId}`));
 				rangeLastIndex = e;
-				return;
+				continue;
 			}
 
 			const gapEnd = Math.min(s, end);
@@ -641,7 +696,7 @@ export const MessageLine = ({
 							key={elemKey}
 							isTokenClickAble={isTokenClickAble}
 							isJumMessageEnabled={isJumMessageEnabled}
-							channelHastagId={element.channelId || ''}
+							channelHashtagId={element.channelId || ''}
 							channelLabel={element.channelLabel}
 							channelType={element.channelType}
 							channelPrivate={element.channelPrivate}
@@ -740,7 +795,7 @@ export const MessageLine = ({
 						)
 					);
 				} else if (element.type === EBacktickType.OGP_PREVIEW) {
-					if (!isSending) {
+					if (!isSending && !isReply) {
 						const url = element.url || '';
 						const isInviteLink = checkInviteLinkValid(url);
 						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
@@ -804,7 +859,7 @@ export const MessageLine = ({
 			}
 
 			rangeLastIndex = e;
-		});
+		}
 
 		if (t && rangeLastIndex < end) {
 			pushPlainRange(rangeLastIndex, end, 'end');
@@ -830,7 +885,7 @@ export const MessageLine = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5'}`}
 			>
 				{quickReaction}
 			</span>
@@ -860,7 +915,11 @@ export const MessageLine = ({
 
 				if (block.kind === 'quote') {
 					formattedContent.push(
-						<div key={`quote-${block.lineStart}-${messageId}`} className="border-l-4 border-[var(--text-theme-primary)] pl-3 opacity-90">
+						<div
+							key={`quote-${block.lineStart}-${messageId}`}
+							className="border-l-4 border-[var(--text-theme-primary)] pl-3 opacity-90"
+							data-md-prefix={t.slice(block.lineStart, block.contentStart)}
+						>
 							<span className="hidden">{t.slice(block.markerStart, block.contentStart)}</span>
 							{renderRange(block.contentStart, block.lineEnd, `b${blockIdx}-`)}
 							{blockQuickReaction}
@@ -893,7 +952,7 @@ export const MessageLine = ({
 									);
 									let from = cell.s;
 									for (let i = cell.s; i < cell.e; i++) {
-										if (t[i] === '\\' && t[i + 1] === '|' && !elements.some((el) => (el.s ?? 0) <= i && i < (el.e ?? 0))) {
+										if (t[i] === '\\' && t[i + 1] === '|' && !hasElementCoveringPosition(elements, prefixMaxEnd, i)) {
 											cellNodes.push(
 												...renderRange(from, i, `${cellKey}${from}-`),
 												<span key={`${cellKey}esc-${i}`} className="hidden">
@@ -925,13 +984,35 @@ export const MessageLine = ({
 							})}
 						</tr>
 					);
+					const table = (
+						<table className="border-collapse">
+							<thead>{rows.slice(0, 1).map(renderRow)}</thead>
+							<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
+						</table>
+					);
 					formattedContent.push(
 						<div key={`table-${block.lineStart}-${messageId}`} className="flex items-end py-1">
 							<div className="min-w-0 overflow-x-auto overflow-y-hidden">
-								<table className="border-collapse">
-									<thead>{rows.slice(0, 1).map(renderRow)}</thead>
-									<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
-								</table>
+								{isSearchMessage ? (
+									<>
+										<div
+											ref={markClippedTable}
+											className="peer w-fit [[data-search-item]_&]:max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
+										>
+											{table}
+										</div>
+										<button
+											type="button"
+											data-search-jump
+											className="hidden peer-data-[clipped]:flex sticky left-0 items-center gap-1 mt-1 text-xs text-theme-primary hover:underline"
+										>
+											<MezonIcon icon={MzIcons16.mzChevronDown} />
+											{translate('searchMessageChannel:jump')}
+										</button>
+									</>
+								) : (
+									table
+								)}
 							</div>
 							{blockQuickReaction && <span className="pb-4">{blockQuickReaction}</span>}
 						</div>
@@ -939,10 +1020,15 @@ export const MessageLine = ({
 				} else {
 					const markerEnd = block.markerStart + block.marker.length;
 					formattedContent.push(
-						<div key={`list-${block.lineStart}-${messageId}`} className="flex" style={{ paddingLeft: block.depth * 20 }}>
+						<div
+							key={`list-${block.lineStart}-${messageId}`}
+							className="flex"
+							style={{ paddingLeft: block.depth * 20 }}
+							data-md-prefix={t.slice(block.lineStart, block.contentStart)}
+						>
 							<span className="hidden">{t.slice(block.lineStart, block.markerStart)}</span>
 							{block.checked !== undefined ? (
-								<span className="select-none w-5 shrink-0 flex justify-center pt-[0.2em]">
+								<span className="select-none w-5 shrink-0 flex justify-center pt-[0.2em]" data-ignore-on-paste="true">
 									<input
 										type="checkbox"
 										checked={block.checked}
@@ -952,9 +1038,13 @@ export const MessageLine = ({
 									/>
 								</span>
 							) : block.kind === 'ul' ? (
-								<span className="select-none w-5 shrink-0 text-center">{block.marker}</span>
+								<span className="select-none w-5 shrink-0 text-center" data-ignore-on-paste="true">
+									{block.marker}
+								</span>
 							) : (
-								<span className="min-w-[1.5rem] shrink-0 text-right pr-1">{block.marker}</span>
+								<span className="min-w-[1.5rem] shrink-0 text-right pr-1" data-ignore-on-paste="true">
+									{block.marker}
+								</span>
 							)}
 							<span className="hidden">{t.slice(markerEnd, block.contentStart)}</span>
 							<div className="min-w-0 flex-1">
@@ -1005,10 +1095,12 @@ export const MessageLine = ({
 
 	const divRef = useRef<HTMLDivElement>(null);
 
+	useEffect(installMessageCopyHandler, []);
+
 	const handleCopy = (event: React.ClipboardEvent<HTMLDivElement>) => {
 		const { startIndex, endIndex } = getSelectionRange(divRef.current);
 
-		const isSelectionHasMention = mentions.find((mention) => {
+		const isSelectionHasMention = mentions?.find((mention) => {
 			return (mention.s || 0) >= startIndex && (mention.e as number) <= endIndex;
 		});
 
@@ -1049,6 +1141,8 @@ export const MessageLine = ({
 		</div>
 	);
 };
+
+export const MessageLine = memo(MessageLineComponent);
 interface VoiceLinkContentProps {
 	isTokenClickAble: boolean;
 	isJumMessageEnabled: boolean;
@@ -1089,8 +1183,6 @@ export const MentionContent = ({
 	isTokenClickAble,
 	isJumMessageEnabled,
 	mode,
-	index,
-	s,
 	onCloseTooltip
 }: MentionContentProps) => {
 	return (
@@ -1116,7 +1208,7 @@ interface RoleMentionContentProps {
 	s: number;
 }
 
-export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode, index, s }: RoleMentionContentProps) => {
+export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode }: RoleMentionContentProps) => {
 	return (
 		<MentionUser
 			isTokenClickAble={isTokenClickAble}

@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Fixados",
+		"pinnedHint": "Arraste para reordenar. Clique com o botão direito para desafixar."
+	},
 	"title": "Personalize seu clã",
 	"subTitle": "Dê um estilo único ao seu novo clã com um nome e um ícone. Você sempre poderá alterá-los mais tarde.",
 	"clanName": "Nome do clã",

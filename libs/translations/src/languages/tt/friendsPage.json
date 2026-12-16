@@ -86,8 +86,9 @@
 	},
 	"sort": {
 		"label": "Тәртипләү",
-		"recent": "Соңгы аралашу",
-		"name": "Исем (A–Z)"
+		"recent": "Күптән түгел аралашкан дуслар",
+		"name": "Исем (A–Z)",
+		"nameDescending": "Исем (Z–A)"
 	},
 	"sections": {
 		"recent": "Соңгы",

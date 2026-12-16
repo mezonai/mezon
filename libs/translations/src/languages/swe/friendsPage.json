@@ -86,8 +86,9 @@
 	},
 	"sort": {
 		"label": "Sortera",
-		"recent": "Senaste interaktion",
-		"name": "Namn (A–Z)"
+		"recent": "Vänner med senaste interaktion",
+		"name": "Namn (A–Z)",
+		"nameDescending": "Namn (Z–A)"
 	},
 	"sections": {
 		"recent": "Senaste",

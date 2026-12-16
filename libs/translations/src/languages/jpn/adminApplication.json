@@ -33,11 +33,11 @@
 			"confirm": "確認"
 		},
 		"errors": {
-			"nameRequired": "新しい{type}を作成するには名前が必要です。",
+			"nameRequired": "新しい{{type}}を作成するには名前が必要です。",
 			"urlRequired": "新しいアプリケーションを作成するにはURLが必要です。",
 			"invalidUrl": "有効なURLを入力してください（例：https://example.com）。",
 			"createFailed": "アプリケーションを作成できませんでした。またはレスポンスにIDが不足しています",
-			"unexpectedError": "予期しないエラーが発生しました。{message}"
+			"unexpectedError": "予期しないエラーが発生しました。{{message}}"
 		},
 		"notifications": {
 			"shadowModeInfo": "シャドウモードでは、ボットは作成者に送信されたすべてのメッセージを受信できますが、メッセージを送信することはできません。"
@@ -68,7 +68,7 @@
 		"appIcon": {
 			"label": "アプリケーションアイコン",
 			"remove": "削除",
-			"size": "サイズ：{size}"
+			"size": "サイズ：{{size}}"
 		},
 		"form": {
 			"name": "名前",

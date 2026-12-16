@@ -2,6 +2,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useMemo } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import type { SfuRemoteMedia } from '../../types';
 import { SfuVideo } from '../Media/SfuVideo';
 import { useActiveSoundReaction } from '../Reaction';
@@ -48,13 +49,15 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 					className="flex h-full items-center justify-center bg-[#5d5f66]"
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.open_context')}
 				>
-					<AvatarImage
-						username={displayName}
-						alt={displayName}
-						src={avatar}
-						srcImgProxy={avatar ? createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined}
-						className="!h-20 !w-20 !min-h-20 !min-w-20"
-					/>
+					<UserAvatarFrame userId={participant.userId}>
+						<AvatarImage
+							username={displayName}
+							alt={displayName}
+							src={avatar}
+							srcImgProxy={avatar ? createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined}
+							className="!h-20 !w-20 !min-h-20 !min-w-20"
+						/>
+					</UserAvatarFrame>
 				</div>
 			)}
 			<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
@@ -62,6 +65,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 				<span className="truncate whitespace-nowrap py-0.5" data-e2e={generateE2eId('clan_page.screen.voice_room.username')}>
 					{displayName}
 				</span>
+				<ProNameBadge userId={participant.userId} />
 			</div>
 			{participant.role === 'audience' && (
 				<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>

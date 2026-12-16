@@ -3,9 +3,11 @@
 		"communityOverview": "Community-overzicht",
 		"deleteClan": "Clan verwijderen",
 		"sectionTitles": {
+			"general": "Algemeen",
 			"apps": "Apps",
 			"moderation": "Moderatie",
-			"emotions": "Emoties"
+			"emotions": "Emoties",
+			"community": "Gemeenschap"
 		},
 		"items": {
 			"overview": "Overzicht",
@@ -121,7 +123,8 @@
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
 		"requestTitle": "Request to join, owner approves",
 		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",
@@ -142,5 +145,8 @@
 		"directVoiceAccessTitle": "Directe spraaktoegang",
 		"directVoiceAccessDesc": "Sta clanleden toe om direct zonder wachten aan spraakkanalen deel te nemen. Indien uitgeschakeld moeten gebruikers wachten tot een deelnemer hen toelaat. De eerste persoon komt direct binnen.",
 		"updateError": "Kan instelling voor directe spraaktoegang niet bijwerken."
+	},
+	"transferOwnership": {
+		"description": "Selecteer een lid om het eigendom van deze clan aan over te dragen."
 	}
 }

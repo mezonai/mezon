@@ -3,9 +3,11 @@
 		"communityOverview": "Җәмгыять күзәтүе",
 		"deleteClan": "Кланны бетерү",
 		"sectionTitles": {
+			"general": "Гомуми",
 			"apps": "Кушымталар",
 			"moderation": "Модерация",
-			"emotions": "Эмоцияләр"
+			"emotions": "Эмоцияләр",
+			"community": "Җәмгыять"
 		},
 		"items": {
 			"overview": "Күзәтү",
@@ -121,7 +123,8 @@
 		"instantDesc": "Anyone with a valid invite link joins the clan immediately.",
 		"requestTitle": "Request to join, owner approves",
 		"requestDesc": "Users with an invite link submit a pending join request for the clan owner to approve.",
-		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately."
+		"communityNote": "Note: If this clan is a Community clan, Join mode is ignored and anyone can join immediately.",
+		"updateError": "Failed to update join mode setting."
 	},
 	"joinRequests": {
 		"description": "Review pending requests from users who tried to join this clan via an invite link.",
@@ -142,5 +145,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Бу кланның хуҗа хокукларын тапшыру өчен катнашучыны сайлагыз."
 	}
 }

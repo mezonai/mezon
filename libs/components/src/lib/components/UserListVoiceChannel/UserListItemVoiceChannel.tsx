@@ -4,6 +4,7 @@ import { createImgproxyUrl, generateE2eId, getAvatarForPrioritize, getNameForPri
 import type { ReactNode } from 'react';
 import { memo } from 'react';
 import { AvatarImage } from '../../components';
+import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 function UserListItem({
 	id,
@@ -27,26 +28,35 @@ function UserListItem({
 			className={`bg-item-hover text-theme-primary-hover w-[90%] flex justify-between p-1 pr-2 rounded-lg ml-[18px] items-center gap-3 cursor-pointer`}
 			data-e2e={generateE2eId('clan_page.channel_list.item.user_list.item')}
 		>
-			<div className="flex items-center gap-2">
-				<div className="w-5 h-5">
+			<div className="flex items-center gap-2 min-w-0">
+				<div className="w-5 h-5 shrink-0">
 					{avatar || name ? (
-						<AvatarImage
-							alt={avatar || ''}
-							username={name}
-							className="min-w-5 min-h-5 max-w-5 max-h-5"
-							srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
-							src={avatar}
-						/>
+						<UserAvatarFrame userId={id}>
+							<AvatarImage
+								alt={avatar || ''}
+								username={name}
+								className="min-w-5 min-h-5 max-w-5 max-h-5"
+								srcImgProxy={createImgproxyUrl(avatar ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
+								src={avatar}
+							/>
+						</UserAvatarFrame>
 					) : (
 						<MezonIcon icon={MzIcons20.mzUserCircle} className="text-[var(--mz-icon)]" />
 					)}
 				</div>
-				<div>{name ? <NameComponent id={id || ''} name={name || ''} /> : null}</div>
+				<div className="flex items-center min-w-0">
+					{name ? (
+						<>
+							<NameComponent id={id || ''} name={name || ''} />
+							<ProNameBadge userId={id} className="ml-1" />
+						</>
+					) : null}
+				</div>
 			</div>
 			{showScreenShareIcon && invoiceStatus?.status === EInvoice.SHARING_SCREEN ? (
 				<MezonIcon
 					icon={MzIcons16.mzScreenShare}
-					className="text-[#22c55e]"
+					className="text-[#22c55e] shrink-0"
 					data-e2e={generateE2eId('clan_page.channel_list.item.user_list.item.screen_share')}
 				/>
 			) : null}

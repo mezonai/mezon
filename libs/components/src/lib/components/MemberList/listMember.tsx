@@ -12,6 +12,7 @@ import {
 	selectStatusInVoice,
 	selectTheme,
 	selectUserDecorationFrame,
+	selectUserDecorationPro,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
@@ -47,9 +48,11 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 	const isOffline = userMeta?.status === EUserStatus.INVISIBLE || !userMeta?.online;
 	const memberUser = user?.user as WithProPlan | undefined;
 	const isOwnPro = Boolean(ownProUserId && id === ownProUserId);
-	const isPro = Boolean(memberUser?.pro_plan) || isOwnPro;
-	const frame = useAppSelector((state) => selectUserDecorationFrame(state, id));
-	const resolvedFrameId = userFrameId(isPro, frame, id);
+	const frameUserId = user?.user?.id || user?.id || id;
+	const decorationPro = useAppSelector((state) => selectUserDecorationPro(state, frameUserId) === true);
+	const isPro = Boolean(memberUser?.pro_plan) || isOwnPro || decorationPro;
+	const frame = useAppSelector((state) => selectUserDecorationFrame(state, frameUserId));
+	const resolvedFrameId = userFrameId(isPro, frame, frameUserId);
 	const secondaryLine =
 		userVoiceStatus && userMeta?.online ? (
 			<span className="flex items-center gap-1" data-e2e={generateE2eId('clan_page.secondary_side_bar.member.in_voice')}>
@@ -87,8 +90,8 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 						<UserStatusIconClan channelId={currentChannelID || ''} userId={id || ''} status={userMeta?.status} />
 					</div>
 				</div>
-				<div className="flex flex-col font-medium">
-					<ClanUserName userId={user.user?.id as string} name={username} isOwner={!!isOwner} />
+				<div className="flex flex-col font-medium min-w-0 flex-1">
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
 					<p
 						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[100px] ${typeof secondaryLine === 'string' ? 'opacity-60' : ''}`}
 					>

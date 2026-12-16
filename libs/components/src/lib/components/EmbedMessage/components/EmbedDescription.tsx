@@ -1,5 +1,5 @@
 import type { IMarkdownOnMessage } from '@mezon/utils';
-import { EBacktickType, parseHtmlAsFormattedText, processMarkdownEntities, sanitizeHref } from '@mezon/utils';
+import { EBacktickType, parseMarkdownAsFormattedText, processMarkdownEntities, sanitizeHref } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { MarkdownContent } from '../../MarkdownFormatText/MarkdownContent';
@@ -52,7 +52,7 @@ function renderMarkdown(item: IMarkdownOnMessage, value: string, key: string, me
 
 export function EmbedDescription({ description, messageId }: EmbedDescriptionProps) {
 	const content = useMemo(() => {
-		const { text, entities } = parseHtmlAsFormattedText(String(description || ''));
+		const { text, entities } = parseMarkdownAsFormattedText(String(description || ''));
 		const markdownList = [...processMarkdownEntities(text, entities)].sort((a, b) => (a.s ?? 0) - (b.s ?? 0));
 		const nodes: ReactNode[] = [];
 		let lastIndex = 0;

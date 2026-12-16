@@ -170,7 +170,7 @@
 		"quickReplies": "Schnellantworten",
 		"quickRepliesDescription": "Schnellantwortvorschläge basierend auf der letzten Nachricht im Kanal anzeigen.",
 		"quickReaction": "Schnellreaktion",
-		"quickReactionDescription": "Wird in der Ecke einer Nachricht angezeigt, wenn du mit der Maus darüberfährst.",
+		"quickReactionDescription": "Wird neben einer Nachricht angezeigt, wenn du mit der Maus darüberfährst. Halte ein Emoji neben einer Nachricht oder in ihrer Symbolleiste gedrückt, um diese Einstellung zu öffnen.",
 		"quickReactionChange": "Ändern",
 		"onlyFriendsDm": {
 			"title": "Keine Nachrichten von Fremden erhalten",

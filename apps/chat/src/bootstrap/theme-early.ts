@@ -1,10 +1,18 @@
 try {
-	const raw = localStorage.getItem('persist:apps');
-	if (raw) {
-		const appData = JSON.parse(raw);
-		if (appData && appData.theme === 'dark') {
-			document.documentElement.classList.add('dark');
+	let theme = localStorage.getItem('current-theme');
+	if (!theme) {
+		const appData = JSON.parse(localStorage.getItem('persist:apps') || '{}');
+		const serializedTheme = appData?.themeApp ?? appData?.theme;
+		if (typeof serializedTheme === 'string') {
+			try {
+				theme = JSON.parse(serializedTheme);
+			} catch {
+				theme = serializedTheme;
+			}
 		}
+	}
+	if (typeof theme === 'string') {
+		document.documentElement.classList.toggle('dark', !['light', 'sunrise'].includes(theme));
 	}
 } catch {
 	// Ignore corrupted persist:apps — fall back to default theme so the app still boots.
