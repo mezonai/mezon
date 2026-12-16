@@ -1,6 +1,6 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import { fetchUserChannels, rolesClanActions, selectChannelById, selectCloseMenu, useAppDispatch, useAppSelector } from '@mezon/store';
-import { WINDOW_EVENTS } from '@mezon/transport';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -102,6 +102,11 @@ const SettingChannel = (props: ModalSettingProps) => {
 
 	useEscapeKeyClose(modalRef, handleClose);
 	useOnClickOutside(modalRef, handleClose);
+
+	useEffect(() => {
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, onClose);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, onClose);
+	}, [onClose]);
 
 	useEffect(() => {
 		if (isChannelGone) {
