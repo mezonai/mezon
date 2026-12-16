@@ -2333,12 +2333,18 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					void thunkAPI
 						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
 						.unwrap()
-						.then((patched) => {
+						.then(async (patched) => {
 							if (!patched) {
 								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
 								return;
 							}
-							if (!imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+							const contentAfterImageQr = imageQrInPatch
+								? patched
+								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
+							if (lateOgpPreviewPromise) {
+								const preview = await lateOgpPreviewPromise;
+								await attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr);
+							}
 						})
 						.catch(() => undefined)
 						.finally(() => {
