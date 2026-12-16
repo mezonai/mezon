@@ -76,7 +76,7 @@ function NotifyMentionItem({ notify, isUnreadTab, onCloseTooltip }: NotifyMentio
 	return (
 		<div className=" bg-transparent rounded-[8px] relative group">
 			<button
-				className="absolute py-1 px-2 top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
+				className="mz-glass-pill-btn absolute py-1 px-2 top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
 				onClick={handleClickJump}
 			>
 				{t('tooltips.jump')}

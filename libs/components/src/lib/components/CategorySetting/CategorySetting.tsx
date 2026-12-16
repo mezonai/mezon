@@ -31,14 +31,14 @@ export const CategorySetting: React.FC<ICategorySettingProps> = ({ onClose, cate
 				<div className="h-fit absolute top-5 right-5 block sbm:hidden z-[1]">
 					<div
 						onClick={() => onClose()}
-						className="rounded-full p-[10px] border-2 dark:border-[#a8a6a6] border-black cursor-pointer dark:text-[#a8a6a6] text-black"
+						className="mz-glass-pill-btn rounded-full p-[10px] border-2 dark:border-[#a8a6a6] border-black cursor-pointer dark:text-[#a8a6a6] text-black"
 					>
 						<MezonIcon icon={MzIcons16.mzClose} />
 					</div>
 				</div>
 				<div className="h-fit absolute top-5 left-5 block sbm:hidden z-[1]">
 					<button
-						className={`bg-[#AEAEAE] w-[30px] h-[30px] rounded-[50px] font-bold transform hover:scale-105 hover:bg-slate-400 transition duration-300 ease-in-out flex justify-center items-center ${menu ? 'rotate-90' : '-rotate-90'}`}
+						className={`mz-glass-pill-btn bg-[#AEAEAE] w-[30px] h-[30px] rounded-[50px] font-bold transform hover:scale-105 hover:bg-slate-400 transition duration-300 ease-in-out flex justify-center items-center ${menu ? 'rotate-90' : '-rotate-90'}`}
 						onClick={() => setMenu(!menu)}
 					>
 						<MezonIcon icon={MzIcons20.mzChevronDown} />

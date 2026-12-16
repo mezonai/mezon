@@ -170,28 +170,44 @@ const TabBar = React.memo(
 	}) => {
 		const { t } = useTranslation('common');
 		const getTabClassName = useCallback((isActive: boolean) => {
-			return `relative px-2 mx-2 text-sm rounded-md ${isActive ? 'text-theme-primary-active font-semibold' : 'text-theme-primary'}`;
+			return `relative px-2 mx-2 text-sm rounded-md ${isActive ? 'text-theme-primary-active font-semibold' : 'mz-hover text-theme-primary'}`;
 		}, []);
 
 		return (
 			<div className="flex justify-start flex-row mt-3 pt-1 max-sm:justify-evenly">
 				{showTabs.gifs && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.GIFS)} onClick={() => onTabClick(SubPanelName.GIFS)}>
+					<button
+						data-mz-active={subPanelActive === SubPanelName.GIFS ? 'true' : undefined}
+						className={getTabClassName(subPanelActive === SubPanelName.GIFS)}
+						onClick={() => onTabClick(SubPanelName.GIFS)}
+					>
 						{t('gifs')}
 					</button>
 				)}
 				{showTabs.stickers && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.STICKERS)} onClick={() => onTabClick(SubPanelName.STICKERS)}>
+					<button
+						data-mz-active={subPanelActive === SubPanelName.STICKERS ? 'true' : undefined}
+						className={getTabClassName(subPanelActive === SubPanelName.STICKERS)}
+						onClick={() => onTabClick(SubPanelName.STICKERS)}
+					>
 						{t('stickers')}
 					</button>
 				)}
 				{showTabs.emojis && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.EMOJI)} onClick={() => onTabClick(SubPanelName.EMOJI)}>
+					<button
+						data-mz-active={subPanelActive === SubPanelName.EMOJI ? 'true' : undefined}
+						className={getTabClassName(subPanelActive === SubPanelName.EMOJI)}
+						onClick={() => onTabClick(SubPanelName.EMOJI)}
+					>
 						{t('emojis')}
 					</button>
 				)}
 				{showTabs.sounds && (
-					<button className={getTabClassName(subPanelActive === SubPanelName.SOUNDS)} onClick={() => onTabClick(SubPanelName.SOUNDS)}>
+					<button
+						data-mz-active={subPanelActive === SubPanelName.SOUNDS ? 'true' : undefined}
+						className={getTabClassName(subPanelActive === SubPanelName.SOUNDS)}
+						onClick={() => onTabClick(SubPanelName.SOUNDS)}
+					>
 						{t('sounds')}
 					</button>
 				)}

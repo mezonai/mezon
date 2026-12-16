@@ -1,19 +1,23 @@
-import { subscribeSurfaceMaterial } from '@mezon/themes';
 import { useEffect, useState } from 'react';
+import { useIsLiquidGlassDesktop } from './useFooterDockHeight';
 
 export const useComposerDockHeight = () => {
 	const [mainCol, setMainColRef] = useState<HTMLDivElement | null>(null);
 	const [composerDock, setComposerDockRef] = useState<HTMLDivElement | null>(null);
+	const isLiquidGlassDesktop = useIsLiquidGlassDesktop();
 
 	useEffect(() => {
-		if (!mainCol || !composerDock || typeof ResizeObserver === 'undefined') {
+		if (!mainCol) {
+			return;
+		}
+		if (!isLiquidGlassDesktop || !composerDock || typeof ResizeObserver === 'undefined') {
+			mainCol.style?.removeProperty('--mz-composer-dock-h');
 			return;
 		}
 
 		let prevPad = 0;
 		let rafId: number | null = null;
 		let pendingDelta = 0;
-		let lastDesktop = window.innerWidth >= 768;
 
 		const cancelPendingScroll = () => {
 			if (rafId !== null) {
@@ -24,19 +28,11 @@ export const useComposerDockHeight = () => {
 		};
 
 		const applyHeight = (rawHeight: number) => {
-			if (document.documentElement.getAttribute('data-mz-material') !== 'liquid-glass' || window.innerWidth < 768) {
-				cancelPendingScroll();
-				if (prevPad !== 0 || mainCol.style.getPropertyValue('--mz-composer-dock-h')) {
-					prevPad = 0;
-					mainCol.style.removeProperty('--mz-composer-dock-h');
-				}
-				return;
-			}
-			const dockHeight = Math.ceil(rawHeight);
+			const dockHeight = Math.ceil(rawHeight - 0.01);
 			if (dockHeight <= 0) {
 				return;
 			}
-			const nextPad = Math.max(84, dockHeight + 8);
+			const nextPad = Math.max(92, dockHeight + 16);
 			if (nextPad === prevPad) {
 				return;
 			}
@@ -65,34 +61,19 @@ export const useComposerDockHeight = () => {
 			}
 		};
 
-		const syncFromDock = () => {
-			applyHeight(composerDock.getBoundingClientRect().height);
-		};
-
-		const handleResize = () => {
-			const isDesktop = window.innerWidth >= 768;
-			if (isDesktop !== lastDesktop) {
-				lastDesktop = isDesktop;
-				syncFromDock();
-			}
-		};
-
-		syncFromDock();
+		applyHeight(composerDock.getBoundingClientRect().height);
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
-			const boxHeight = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect?.height ?? composerDock.offsetHeight;
+			const boxHeight = entry?.borderBoxSize?.[0]?.blockSize ?? composerDock.getBoundingClientRect().height;
 			applyHeight(boxHeight);
 		});
 		observer.observe(composerDock);
-		const unsubscribeSurface = subscribeSurfaceMaterial(syncFromDock);
-		window.addEventListener('resize', handleResize);
 		return () => {
 			observer.disconnect();
-			unsubscribeSurface();
-			window.removeEventListener('resize', handleResize);
 			cancelPendingScroll();
+			mainCol.style?.removeProperty('--mz-composer-dock-h');
 		};
-	}, [mainCol, composerDock]);
+	}, [mainCol, composerDock, isLiquidGlassDesktop]);
 
 	return { setMainColRef, setComposerDockRef };
 };

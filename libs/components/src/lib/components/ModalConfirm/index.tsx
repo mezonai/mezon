@@ -82,6 +82,12 @@ const ModalConfirm = ({
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, handleCancel);
 	const isDangerButton = /\bbg-red-|\bbg-colorDanger|\bbg-danger/.test(buttonColor);
+	const isPrimaryButton =
+		!isDangerButton &&
+		/\bbg-indigo-|\bbg-blue-|\bbg-primary\b|\bbtn-primary|\bbg-button-primary|\bbg-buttonPrimary|\bbg-\[#5865f2\]|\bbg-\[#5265ec\]/i.test(
+			buttonColor
+		);
+	const confirmGlassClass = isDangerButton ? 'mz-btn-danger-glass ' : isPrimaryButton ? 'mz-btn-primary-glass ' : '';
 
 	const modal = (
 		<div
@@ -157,7 +163,7 @@ const ModalConfirm = ({
 								{t('cancel')}
 							</div>
 							<div
-								className={`${isDangerButton ? 'mz-btn-danger-glass ' : ''}${buttonColor} cursor-pointer rounded-lg px-[25px] py-[8px] text-white`}
+								className={`${confirmGlassClass}${buttonColor} cursor-pointer rounded-lg px-[25px] py-[8px] text-white`}
 								onClick={handleConfirm}
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>

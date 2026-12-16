@@ -149,15 +149,15 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 							<ProNameBadge userId={userProfile?.user?.id} className="ml-1 shrink-0" />
 						</div>
 					</div>
-					<div className="flex gap-2 shrink-0 flex-wrap">
+					<div className="flex items-center gap-2 shrink-0 flex-wrap mt-4 lg:mt-8">
 						<div
 							onClick={openQR}
-							className="mz-account-qr-btn flex items-center justify-center p-2 bg-white mt-4 lg:mt-8 h-fit rounded-md cursor-pointer"
+							className="mz-account-qr-btn inline-flex items-center justify-center w-10 h-10 shrink-0 box-border bg-white rounded-lg cursor-pointer"
 						>
-							<MezonIcon icon={MzIcons24.mzQr} className="text-black" />
+							<MezonIcon icon={MzIcons24.mzQr} className="text-black shrink-0" />
 						</div>
 						<div
-							className="mt-4 lg:mt-8 btn-primary btn-primary-hover h-fit px-4 py-2 rounded-lg cursor-pointer w-fit text-center whitespace-nowrap"
+							className="btn-primary btn-primary-hover inline-flex items-center justify-center h-10 px-4 box-border rounded-lg cursor-pointer w-fit text-center whitespace-nowrap"
 							onClick={handleClick}
 							data-e2e={generateE2eId(`user_setting.account.edit_profile`)}
 						>

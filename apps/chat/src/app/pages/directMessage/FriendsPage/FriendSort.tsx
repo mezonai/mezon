@@ -117,8 +117,9 @@ const FriendSort = ({ value, onChange }: FriendSortProps) => {
 				type="button"
 				aria-expanded={open}
 				aria-haspopup="true"
+				data-mz-active={open ? 'true' : undefined}
 				data-e2e={generateE2eId('friend_page.button.sort')}
-				className={`h-[44px] shrink-0 px-4 rounded-lg border-theme-primary text-theme-primary-hover bg-item-hover flex items-center gap-2 text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${open ? '[background:var(--bg-active-button)] text-theme-primary-active' : '[background:var(--bg-primary)] text-theme-primary'}`}
+				className={`h-[44px] shrink-0 px-4 rounded-lg border-theme-primary text-theme-primary-hover bg-item-hover flex items-center gap-2 text-[15px] font-medium whitespace-nowrap cursor-pointer transition-colors ${open ? '[background:var(--bg-active-button)] text-theme-primary-active' : 'mz-glass-pill-btn [background:var(--bg-primary)] text-theme-primary'}`}
 			>
 				<MezonIcon icon={MzIcons20.mzSwap} className="text-[var(--mz-icon)] rotate-90 shrink-0" />
 				<span>{t('sort.label')}</span>

@@ -72,6 +72,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
+import { useFooterDockHeight, useIsLiquidGlassDesktop } from '../../hooks/useFooterDockHeight';
 import ChannelStream from '../channel/ChannelStream';
 import { OpenChannelInAppButton } from '../channel/OpenChannelInAppButton';
 import { ClanRailSections } from './ClanRailSections';
@@ -81,6 +82,7 @@ import DirectUnread from './directUnreads';
 
 function MyApp() {
 	const dispatch = useAppDispatch();
+	useFooterDockHeight();
 	const currentClanId = useSelector(selectCurrentClanId);
 	const [openCreateClanModal, closeCreateClanModal] = useModal(() => <ModalCreateClan open={true} onClose={closeCreateClanModal} />);
 	const isSearchModalOpenRef = useRef(false);
@@ -322,6 +324,7 @@ const SidebarMenu = memo(
 		const isJoin = useSelector(selectIsJoin);
 		const isLiveActive = useSelector(selectIsLiveActive);
 		const isFooterExpanded = Boolean(isVoiceJoined || isInCall || isJoin || isLiveActive);
+		const isLiquidGlassDesktop = useIsLiquidGlassDesktop();
 
 		useEffect(() => {
 			const handleSizeWidth = () => {
@@ -379,7 +382,7 @@ const SidebarMenu = memo(
 				<div className="relative h-full w-full overflow-hidden">
 					<div
 						ref={clanRailScrollRef}
-						className={`top-0 left-0 right-0 flex flex-col items-center pt-0 ${isFooterExpanded ? 'pb-[196px]' : 'pb-[92px]'} overflow-y-auto hide-scrollbar h-full `}
+						className={`mz-clan-rail-scroll top-0 left-0 right-0 flex flex-col items-center pt-0 ${isFooterExpanded ? 'pb-[196px]' : 'pb-[92px]'} overflow-y-auto hide-scrollbar h-full `}
 						onScroll={(e) => setIsAtTop(e.currentTarget.scrollTop === 0)}
 					>
 						<div className={`flex flex-col items-center sticky top-0 z-50 bg-theme-primary w-full ${isAtTop ? 'pt-3' : 'py-3'}`}>
@@ -388,7 +391,7 @@ const SidebarMenu = memo(
 							{isAtTop && <div className="w-10 border-b border-color-theme mx-auto mt-3" />}
 						</div>
 
-						<div className="pb-12">
+						<div className="mz-clan-rail-list pb-12">
 							<ClansList />
 							<div>
 								<NavLinkComponent>
@@ -419,7 +422,10 @@ const SidebarMenu = memo(
 							</div>
 						</div>
 					</div>
-					<ClanRailUnreadFloatButton scrollContainerRef={clanRailScrollRef} bottomReservePx={isFooterExpanded ? 196 : 92} />
+					<ClanRailUnreadFloatButton
+						scrollContainerRef={clanRailScrollRef}
+						bottomReservePx={isLiquidGlassDesktop ? 12 : isFooterExpanded ? 196 : 92}
+					/>
 				</div>
 			</div>
 		);

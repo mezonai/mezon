@@ -353,7 +353,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			{isLiveActive && <LiveInfo />}
 			{isVoiceJoined && <SfuVoiceInfo />}
 			<div
-				className={`flex items-center gap-2 pr-4 pl-2 py-2 font-title text-[15px]
+				className={`mz-footer-profile-row flex items-center gap-2 pr-4 pl-2 py-2 font-title text-[15px]
 			 font-[500]
 			  transition
 			 w-full group focus-visible:outline-none footer-profile  `}

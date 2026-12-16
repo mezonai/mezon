@@ -243,7 +243,7 @@ const EventNotification = ({ event, handleOpenDetail }: { event: EventManagement
 				<MezonIcon icon={MzIcons20.mzLocation} className="text-[var(--mz-icon)]" />
 				<p className="ml-2 text-channelActiveLightColor dark:text-channelActiveColor">{event.address}</p>
 			</div>
-			<div className="text-center py-1 bg-green-700 mt-2 rounded select-none" onClick={handleOpenDetail}>
+			<div className="text-center py-1 bg-green-700 mt-2 rounded select-none cursor-pointer" onClick={handleOpenDetail}>
 				<p className=" text-channelActiveLightColor dark:text-channelActiveColor  font-medium">{t('ongoingEvent.eventDetail')}</p>
 			</div>
 		</div>

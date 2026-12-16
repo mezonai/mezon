@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { ModalProvider } from 'react-modal-hook';
 import SettingAccount from './index';
 
@@ -117,5 +117,56 @@ describe('SettingAccount banner glass fallback', () => {
 		});
 		expect(banner.getAttribute('data-mz-has-banner-image')).toBe('true');
 		expect(banner.getAttribute('data-mz-banner-fallback')).toBeNull();
+	});
+
+	it('renders QR and Edit User Profile buttons with matched height and centered row alignment', async () => {
+		mockGetColorAverageFromURL.mockResolvedValueOnce('#22c55e');
+		const onSettingProfile = jest.fn();
+		const { container } = render(
+			<ModalProvider>
+				<SettingAccount onSettingProfile={onSettingProfile} menuIsOpen={false} />
+			</ModalProvider>
+		);
+
+		await waitFor(() => {
+			expect(mockGetColorAverageFromURL).toHaveBeenCalledTimes(1);
+		});
+
+		const qrButton = container.querySelector('.mz-account-qr-btn') as HTMLDivElement;
+		const editProfileButton = container.querySelector('[data-e2e="user_setting.account.edit_profile"]') as HTMLDivElement;
+		expect(qrButton).toBeTruthy();
+		expect(editProfileButton).toBeTruthy();
+		expect(qrButton.parentElement).toBe(editProfileButton.parentElement);
+
+		const actionsRow = qrButton.parentElement as HTMLDivElement;
+		expect(actionsRow.classList.contains('flex')).toBe(true);
+		expect(actionsRow.classList.contains('items-center')).toBe(true);
+		expect(actionsRow.classList.contains('mt-4')).toBe(true);
+		expect(actionsRow.classList.contains('lg:mt-8')).toBe(true);
+
+		expect(qrButton.classList.contains('w-10')).toBe(true);
+		expect(qrButton.classList.contains('h-10')).toBe(true);
+		expect(qrButton.classList.contains('box-border')).toBe(true);
+		expect(qrButton.classList.contains('inline-flex')).toBe(true);
+		expect(qrButton.classList.contains('items-center')).toBe(true);
+		expect(qrButton.classList.contains('justify-center')).toBe(true);
+		expect(qrButton.classList.contains('h-fit')).toBe(false);
+		expect(qrButton.classList.contains('p-2')).toBe(false);
+		expect(qrButton.classList.contains('mt-4')).toBe(false);
+		expect(qrButton.classList.contains('lg:mt-8')).toBe(false);
+
+		expect(editProfileButton.classList.contains('h-10')).toBe(true);
+		expect(editProfileButton.classList.contains('px-4')).toBe(true);
+		expect(editProfileButton.classList.contains('box-border')).toBe(true);
+		expect(editProfileButton.classList.contains('inline-flex')).toBe(true);
+		expect(editProfileButton.classList.contains('items-center')).toBe(true);
+		expect(editProfileButton.classList.contains('justify-center')).toBe(true);
+		expect(editProfileButton.classList.contains('h-fit')).toBe(false);
+		expect(editProfileButton.classList.contains('py-2')).toBe(false);
+		expect(editProfileButton.classList.contains('mt-4')).toBe(false);
+		expect(editProfileButton.classList.contains('lg:mt-8')).toBe(false);
+
+		fireEvent.click(editProfileButton);
+		expect(onSettingProfile).toHaveBeenCalledWith('Profiles');
 	});
 });
