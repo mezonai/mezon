@@ -1820,6 +1820,16 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		padding-top: 12px;
 	}
 
+	html[data-mz-material='liquid-glass'] .mz-voice-chat-panel .mz-chat-scroll-stage .messages-wrap,
+	html[data-mz-material='liquid-glass'] .mz-side-island .mz-chat-scroll-stage .messages-wrap {
+		padding-top: 12px;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-voice-chat-panel .mz-banner-below-topbar:not(:empty),
+	html[data-mz-material='liquid-glass'] .mz-side-island .mz-banner-below-topbar:not(:empty) {
+		padding-top: 0;
+	}
+
 	html[data-mz-material='liquid-glass'] .mz-right-subpanel {
 		padding-top: 66px;
 		height: 100% !important;
@@ -1903,7 +1913,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-voice-stage-island #mezonSfuRoom,
-	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-room-root {
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-room-root,
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-prejoin-stage {
 		background: transparent !important;
 	}
 
@@ -1937,10 +1948,12 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		border-bottom-color: var(--mz-glass-rim-outer) !important;
 	}
 
-	html[data-mz-material='liquid-glass'] .mz-voice-stage-island[data-voice-joined='false'] {
-		z-index: 5 !important;
-		padding-top: 68px;
-		background: var(--mz-island-bg);
+	html[data-mz-material='liquid-glass'] #main-layout:has(> .mz-voice-stage-island:not(.hidden):not(.pointer-events-none)) .mz-topbar-float {
+		display: none !important;
+	}
+
+	html[data-mz-material='liquid-glass'] #main-layout:has(> .mz-voice-stage-island:not(.hidden):not(.pointer-events-none)) .mz-chat-stage-wrap {
+		visibility: hidden !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-dm-profile-subpanel {

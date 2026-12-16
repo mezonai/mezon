@@ -67,8 +67,8 @@ export const SfuPreJoinVoiceChannel: React.FC<PreJoinVoiceChannelProps> = ({
 				${isCurrentChannel ? 'hidden' : ''}
 				${statusMenu ? 'max-sbm:hidden' : ''}`}
 		>
-			<div className="flex min-w-0 flex-1 flex-col bg-gray-300 dark:bg-[var(--theme-setting-primary)]">
-				<header className="flex h-heightTopBar shrink-0 items-center justify-between gap-5 p-3 border-b-theme-primary bg-theme-chat text-theme-primary">
+			<div className="mz-voice-prejoin-stage flex min-w-0 flex-1 flex-col bg-gray-300 dark:bg-[var(--theme-setting-primary)]">
+				<header className="mz-sfu-header mz-glass-surface mz-glass-bar relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-5 p-3 border-b-theme-primary bg-theme-chat text-theme-primary">
 					<div className="flex min-w-0 items-center gap-3 text-lg">
 						<MezonIcon icon={isPrivateVoice ? MzIcons20.mzSpeakerLock : MzIcons20.mzSpeaker} className="shrink-0 text-[var(--mz-icon)]" />
 						<p className="min-w-0 truncate text-base font-semibold leading-5 text-theme-message">{channel_label}</p>
@@ -138,7 +138,7 @@ export const SfuPreJoinVoiceChannel: React.FC<PreJoinVoiceChannelProps> = ({
 									<MezonIcon icon={MzIcons16.mzChevronDown} className="text-white" />
 								</button>
 								{showJoinOptions && (
-									<div className="absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-color-primary bg-theme-setting-nav py-1 text-left shadow-xl">
+									<div className="mz-glass-popover absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-color-primary bg-theme-setting-nav py-1 text-left shadow-xl">
 										{(['speaker', 'audience'] as const).map((role) => (
 											<button
 												key={role}
