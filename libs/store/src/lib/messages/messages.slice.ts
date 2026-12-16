@@ -209,7 +209,8 @@ export interface MessagesEntity extends IMessageWithUser {
 	originalSendPayload?: Partial<SendMessagePayload>;
 }
 
-const hasMessageBeenEdited = (message: MessagesEntity): boolean => {
+export const hasMessageBeenEdited = (message: MessagesEntity): boolean => {
+	if (message.hide_editted === true) return false;
 	if (message.hide_editted === false) return true;
 	const updateTimeSeconds = Number(message.update_time_seconds);
 	if (!Number.isFinite(updateTimeSeconds) || updateTimeSeconds <= 0) return false;

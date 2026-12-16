@@ -30,6 +30,7 @@ import {
 	addNewMessage,
 	fetchMessages,
 	fetchMessagesCached,
+	hasMessageBeenEdited,
 	jumpToMessage,
 	loadMoreMessage,
 	messagesActions,
@@ -47,6 +48,7 @@ import {
 import type * as AttachmentDraft from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
@@ -128,8 +130,15 @@ jest.mock('../helpers', () => ({
 }));
 jest.mock('./references.slice', () => ({
 	selectOgpData: () => undefined,
+	selectOgpPreview: () => undefined,
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
+
+it('does not treat a hidden presign update as an edit despite its newer timestamp', () => {
+	expect(hasMessageBeenEdited({ hide_editted: true, update_time_seconds: 2 } as never)).toBe(false);
+	expect(hasMessageBeenEdited({ hide_editted: false, update_time_seconds: 2 } as never)).toBe(true);
+	expect(hasMessageBeenEdited({ update_time_seconds: 2 } as never)).toBe(true);
+});
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
