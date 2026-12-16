@@ -29,7 +29,13 @@ import {
 } from '../mezon';
 import { isRealtimeServerPinned, pinnedRealtimeServerHost } from '../realtimeServer';
 import { publishSessionUpdate, subscribeSessionUpdate } from '../sessionBridge';
-import { isSameSessionAccount, persistSessionTokens, readStoredSession, withSessionRecoveryLock } from '../sessionRecovery';
+import {
+	isDifferentSessionAccount,
+	isSameSessionAccount,
+	persistSessionTokens,
+	readStoredSession,
+	withSessionRecoveryLock
+} from '../sessionRecovery';
 import { socketState } from '../socketState';
 
 let connectInFlight: Promise<ApiSession | null> | null = null;
@@ -349,7 +355,18 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 	const lastPersistedSidRef = React.useRef<string | null>(null);
 
 	React.useEffect(() => {
-		const unsubscribe = subscribeSessionUpdate(({ session }) => {
+		let accountInvalidated = false;
+		const unsubscribe = subscribeSessionUpdate(({ session, source }) => {
+			if (accountInvalidated) {
+				return;
+			}
+			if (source === 'cross-tab' && sessionRef.current && (!session || isDifferentSessionAccount(sessionRef.current, session))) {
+				accountInvalidated = true;
+				clientRef.current?.disconnect?.(false);
+				socketState.status = 'disconnected';
+				sessionRef.current = null;
+				return;
+			}
 			sessionRef.current = session;
 		});
 		return unsubscribe;
