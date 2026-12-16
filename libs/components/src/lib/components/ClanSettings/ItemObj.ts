@@ -31,6 +31,7 @@ export type ListSideBarProps = {
 export const ItemSetting = {
 	OVERVIEW: 'overview',
 	CLAN_PRO: 'clan-pro',
+	TRANSFER_OWNERSHIP: 'transfer-ownership',
 	ROLES: 'roles',
 	EMOJI: 'emoji',
 	IMAGE_STICKERS: 'Stickers',
@@ -59,6 +60,7 @@ export const createTranslatedListItemSetting = (t: (key: string) => string): Ite
 export const listItemSetting: ItemObjProps[] = [
 	{ id: ItemSetting.OVERVIEW, name: 'Overview' },
 	{ id: ItemSetting.CLAN_PRO, name: 'Clan Pro' },
+	{ id: ItemSetting.TRANSFER_OWNERSHIP, name: 'Transfer Ownership' },
 	{ id: ItemSetting.ROLES, name: 'Roles' },
 	{ id: ItemSetting.CATEGORY_ORDER, name: 'Category Order' },
 	{ id: ItemSetting.ARCHIVED_CHANNELS, name: 'Archived Channels' }
@@ -114,7 +116,7 @@ export const listItemEmotions: ItemObjProps[] = [
 
 export const sideBarListItem: ListSideBarProps[] = [
 	{
-		title: '',
+		title: 'General',
 		listItem: listItemSetting
 	},
 	{
@@ -130,7 +132,7 @@ export const sideBarListItem: ListSideBarProps[] = [
 		listItem: listItemSettingModeration
 	},
 	{
-		title: '',
+		title: 'Community',
 		listItem: communitySettingsList
 	}
 ];

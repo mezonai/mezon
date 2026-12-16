@@ -1,9 +1,10 @@
-import { MezonIcon, MzIcons16, MzIcons24 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, SpinningIcon } from '@mezon/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
 import { toast } from 'react-toastify';
-import { copyText, trackDiscoverEvent } from './communityUtils';
+import { useDiscover } from '../../context/DiscoverContext';
+import { copyText, getInviteUrl, trackDiscoverEvent, type DiscoverClan } from './communityUtils';
 
 interface DiscoverDialogProps {
 	open: boolean;
@@ -62,43 +63,91 @@ const DiscoverDialog = ({ open, title, onClose, children }: DiscoverDialogProps)
 
 interface JoinClanModalProps {
 	open: boolean;
-	inviteUrl: string | null;
-	clanId?: string;
+	clan: DiscoverClan;
 	onClose: () => void;
 }
 
-export const JoinClanModal = ({ open, inviteUrl, clanId, onClose }: JoinClanModalProps) => {
+export const JoinClanModal = ({ open, clan, onClose }: JoinClanModalProps) => {
 	const { t } = useTranslation('discover');
 
+	return (
+		<DiscoverDialog open={open} title={t('joinClan')} onClose={onClose}>
+			<JoinClanContent key={`${clan.clan_id}:${clan.invite_id}`} clan={clan} />
+		</DiscoverDialog>
+	);
+};
+
+const JoinClanContent = ({ clan }: { clan: DiscoverClan }) => {
+	const { t } = useTranslation(['discover', 'common']);
+	const { inviteChecker } = useDiscover();
+	const { clan_id: clanId, invite_id: inviteId } = clan;
+	const inviteUrl = getInviteUrl(clan);
+	const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(() =>
+		inviteId && inviteChecker.isVerified(inviteId, clanId) ? 'ready' : 'loading'
+	);
+
+	useEffect(() => {
+		if (!inviteId || !inviteUrl || status !== 'loading') return;
+		let cancelled = false;
+		inviteChecker.check(inviteId, clanId).then((valid) => {
+			if (cancelled) return;
+			setStatus(valid ? 'ready' : 'error');
+			if (!valid) trackDiscoverEvent('clan_join_failure', { clan_id: clanId, reason: 'invite_load_failed' });
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [inviteChecker, clanId, inviteId, inviteUrl, status]);
+
+	if (!inviteUrl || status === 'error') {
+		return (
+			<>
+				<div role="alert" className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm leading-5 text-red-800">
+					<MezonIcon icon={MzIcons20.mzError} className="shrink-0" />
+					<p>{inviteUrl ? t('joinModal.loadFailed') : t('detail.noInvite')}</p>
+				</div>
+				{inviteUrl && (
+					<button
+						type="button"
+						onClick={() => setStatus('loading')}
+						className="mt-4 w-full rounded-md bg-[#5865f2] px-6 py-3 font-semibold text-white hover:bg-[#4752c4]"
+					>
+						{t('error.retry')}
+					</button>
+				)}
+			</>
+		);
+	}
+
+	if (status === 'loading') {
+		return (
+			<div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-gray-600">
+				<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[#5865f2]" />
+				{t('common:loadingInvite')}
+			</div>
+		);
+	}
+
 	const handleJoinNow = () => {
-		if (!inviteUrl) {
-			toast.error(t('detail.noInvite'));
-			trackDiscoverEvent('clan_join_failure', { clan_id: clanId, reason: 'no_invite' });
-			return;
-		}
 		trackDiscoverEvent('clan_join_success', { clan_id: clanId, method: 'direct' });
 		window.open(inviteUrl, '_blank', 'noopener,noreferrer');
 	};
 
 	return (
-		<DiscoverDialog open={open} title={t('joinClan')} onClose={onClose}>
+		<>
 			<p className="text-gray-600 text-sm leading-5 mb-6 text-left">{t('joinModal.subtitle')}</p>
 			<div className="space-y-4">
 				<div className="text-center p-4 border-2 border-gray-200 rounded-lg">
 					<p className="text-gray-700 mb-3 font-medium leading-5">{t('joinModal.scanQr')}</p>
 					<div className="flex justify-center mb-3">
 						<div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">
-							{inviteUrl ? (
-								<QRCode
-									value={inviteUrl}
-									size={120}
-									fgColor="#000000"
-									bgColor="#FFFFFF"
-									style={{ height: 'auto', maxWidth: '100%', width: '120px' }}
-								/>
-							) : (
-								<div className="w-[120px] h-[120px] bg-gray-100 rounded" />
-							)}
+							<QRCode
+								value={inviteUrl}
+								size={120}
+								fgColor="#000000"
+								bgColor="#FFFFFF"
+								style={{ height: 'auto', maxWidth: '100%', width: '120px' }}
+							/>
 						</div>
 					</div>
 					<p className="text-xs text-gray-500 leading-4">{t('joinModal.scanHint')}</p>
@@ -109,15 +158,14 @@ export const JoinClanModal = ({ open, inviteUrl, clanId, onClose }: JoinClanModa
 					<button
 						type="button"
 						onClick={handleJoinNow}
-						disabled={!inviteUrl}
-						className="bg-[#5865f2] text-white px-6 py-3 rounded-md font-semibold hover:bg-[#4752c4] transition-colors w-full disabled:opacity-50 disabled:cursor-not-allowed"
+						className="bg-[#5865f2] text-white px-6 py-3 rounded-md font-semibold hover:bg-[#4752c4] transition-colors w-full"
 					>
 						{t('joinNow')}
 					</button>
 					<p className="text-xs text-gray-500 mt-2 leading-4">{t('joinModal.openHint')}</p>
 				</div>
 			</div>
-		</DiscoverDialog>
+		</>
 	);
 };
 

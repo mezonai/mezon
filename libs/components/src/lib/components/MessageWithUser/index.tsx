@@ -668,9 +668,10 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 	return (
 		<div
 			className={classNames(
-				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
+				'message-list-item relative message-container transition-colors duration-150',
 				{
-					'w-full min-w-0': isSearchMessage
+					'w-full min-w-0': isSearchMessage,
+					'bg-item-hover': !isSearchMessage
 				},
 				className
 			)}

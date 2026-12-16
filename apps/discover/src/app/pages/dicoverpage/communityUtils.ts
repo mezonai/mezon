@@ -81,7 +81,7 @@ export function trackDiscoverEvent(eventName: string, params?: Record<string, un
 }
 
 export function getInviteUrl(clan: DiscoverClan): string | null {
-	if (!clan.invite_id) return null;
+	if (!clan.invite_id || clan.invite_id === '0') return null;
 	return `https://mezon.ai/invite/${clan.invite_id}`;
 }
 

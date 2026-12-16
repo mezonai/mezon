@@ -10,8 +10,12 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
+import { useState } from 'react';
+import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
+import type { Coords } from '../ChannelLink';
 import SidebarClanItem from '../ModalListClans';
+import { ClanGroupContextMenu } from './ClanGroupContextMenu';
 
 export type ClanGroupProps = {
 	group: ClanGroupType;
@@ -25,6 +29,17 @@ export type ClanGroupProps = {
 
 const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIntent, onClanMouseDown, onClanClick }: ClanGroupProps) => {
 	const dispatch = useDispatch();
+	const [coords, setCoords] = useState<Coords>({ mouseX: 0, mouseY: 0, distanceToBottom: 0 });
+	const [openContextMenu, closeContextMenu] = useModal(
+		() => <ClanGroupContextMenu groupId={group.id} coords={coords} onClose={closeContextMenu} />,
+		[group.id, coords]
+	);
+	const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+		event.preventDefault();
+		event.stopPropagation();
+		setCoords({ mouseX: event.clientX, mouseY: event.clientY, distanceToBottom: window.innerHeight - event.clientY });
+		openContextMenu();
+	};
 	const allClansEntities = useSelector(selectClansEntities);
 
 	const currentClanId = useSelector(selectCurrentClanId);
@@ -66,20 +81,14 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 		}
 	};
 
-	const handleClanMouseDown = (e: React.MouseEvent<HTMLDivElement>, clan: any) => {
+	const handleClanMouseDown = (e: React.MouseEvent<HTMLDivElement>, clanId: string) => {
+		if (e.button !== 0) return;
 		e.preventDefault();
-		e.stopPropagation();
-
-		if (e.button === 2) {
-			return;
-		}
 
 		if (e.ctrlKey || e.metaKey) {
-			if (onClanMouseDown) {
-				onClanMouseDown(e, clan.id, { groupId: group.id, clanId: clan.id });
-			}
+			onClanMouseDown?.(e, clanId, { groupId: group.id, clanId });
 		} else {
-			expandedGroupDragAndDrop.handleMouseDown(e, clan.id);
+			expandedGroupDragAndDrop.handleMouseDown(e, clanId);
 		}
 	};
 
@@ -103,6 +112,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 					className={`relative h-[40px] ${isGroupIntent ? 'ring-2 ring-blue-400' : ''}`}
 					onMouseDown={onMouseDown}
 					onMouseEnter={onMouseEnter}
+					onContextMenu={handleContextMenu}
 				>
 					<button
 						onClick={handleToggle}
@@ -139,7 +149,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 										option={clan}
 										active={isActive(clan.id)}
 										className="scale-100 hover:scale-105 transition-transform duration-200"
-										onMouseDown={(e) => handleClanMouseDown(e, clan)}
+										onMouseDown={(e) => handleClanMouseDown(e, clan.id)}
 										onClanClick={onClanClick}
 									/>
 
@@ -197,6 +207,7 @@ const ClanGroup = ({ group, onMouseDown, onMouseEnter, className = '', isGroupIn
 			onMouseDown={onMouseDown}
 			onMouseEnter={onMouseEnter}
 			onClick={handleToggle}
+			onContextMenu={handleContextMenu}
 		>
 			<div className="w-[40px] h-[40px] rounded-lg relative overflow-hidden dark:bg-bgSecondary bg-bgLightMode hover:dark:bg-bgSecondary600 hover:bg-bgLightModeButton transition-all duration-200">
 				{displayClans.length === 1 && displayClans[0] ? (

@@ -36,7 +36,7 @@ const Install: React.FC = () => {
 
 	const navigateDeeplinkMobile = (applicationId: string) => {
 		try {
-			window.location.href = `mezon.ai://bot/install/${applicationId}`;
+			window.location.href = `mezon.ai://bot/install/${encodeURIComponent(applicationId)}`;
 		} catch (e) {
 			console.error('log  => navigateDeeplinkMobile error', e);
 		}
