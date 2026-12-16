@@ -57,6 +57,10 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function getConnectionIdentity(isLoggedIn: boolean, userId: string | null, peerId: string): string {
+	return `${isLoggedIn ? `user:${userId || ''}` : 'anonymous'}:${peerId}`;
+}
+
 function getGatewayConfig() {
 	const host = (process.env.NX_CHAT_APP_API_GW_HOST || '').trim() || 'gw.mezon.ai';
 	const port = (process.env.NX_CHAT_APP_API_GW_PORT || '').trim() || '443';
@@ -113,8 +117,7 @@ async function refreshSessionIfNeeded(
 		const { status, tokens } = await fetchSessionRefresh(apiUrl, cfg.serverKey, latestRefreshToken, Boolean(active.is_remember));
 		if (tokens) {
 			const nextSession: ApiSession = { ...active, ...tokens };
-			const currentStored = readStoredSession();
-			if (!currentStored || isSameSessionAccount(currentStored, active)) {
+			if (isSameSessionAccount(readStoredSession(), active)) {
 				persistSessionTokens(nextSession);
 			}
 			return { session: nextSession, refreshed: true, refused: false };
@@ -144,8 +147,7 @@ async function resolveHealthySession(session: ApiSession): Promise<{ session: Ap
 		api_url: (payload.api_url || '').trim() || session.api_url,
 		session_id: (payload.session_id || '').trim() || session.session_id
 	};
-	const currentStored = readStoredSession();
-	if (!currentStored || isSameSessionAccount(currentStored, session)) {
+	if (isSameSessionAccount(readStoredSession(), session)) {
 		persistSessionTokens(nextSession);
 	}
 	return { session: nextSession, rejected: false };
@@ -168,6 +170,8 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 	const authStateRef = useRef<QuickChatAuthState>(authState);
 	const userIdRef = useRef<string | null>(authState.userId);
 	const isOpenRef = useRef(isOpen);
+	const connectionIdentityKey = getConnectionIdentity(authState.isLoggedIn, authState.userId, peerId);
+	const sessionScopeRef = useRef({ key: connectionIdentityKey, generation: 0 });
 
 	authStateRef.current = authState;
 	isOpenRef.current = isOpen;
@@ -185,21 +189,35 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		}
 	}, []);
 
+	const resetSession = useCallback(
+		(nextStatus: QuickChatStatus, nextIdentityKey: string) => {
+			sessionScopeRef.current = {
+				key: nextIdentityKey,
+				generation: sessionScopeRef.current.generation + 1
+			};
+			disconnectClient();
+			setChannelId(null);
+			setMessages([]);
+			setUnreadCount(0);
+			setError(null);
+			setIsSending(false);
+			setStatus(nextStatus);
+		},
+		[disconnectClient]
+	);
+
 	const expireSession = useCallback(() => {
 		clearPersistedQuickChatSession();
-		disconnectClient();
 		userIdRef.current = null;
 		setAuthState({ isLoggedIn: false, session: null, userId: null });
-		setChannelId(null);
-		setMessages([]);
-		setUnreadCount(0);
-		setError(null);
 		setSessionExpired(true);
-		setStatus('unauthenticated');
-	}, [disconnectClient]);
+		resetSession('unauthenticated', getConnectionIdentity(false, null, peerId));
+	}, [peerId, resetSession]);
 
 	const syncAuthFromStorage = useCallback((): boolean => {
 		const next = readPersistedQuickChatSession();
+		const nextIdentityKey = getConnectionIdentity(next.isLoggedIn, next.userId, peerId);
+		const identityChanged = sessionScopeRef.current.key !== nextIdentityKey;
 		setAuthState((prev) => {
 			if (
 				prev.isLoggedIn === next.isLoggedIn &&
@@ -212,20 +230,21 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			return next;
 		});
 		userIdRef.current = next.userId;
-		if (!next.isLoggedIn) {
-			disconnectClient();
-			setChannelId(null);
-			setMessages([]);
-			setUnreadCount(0);
-			setError(null);
-			setStatus('unauthenticated');
-			return false;
-		} else {
-			setSessionExpired(false);
-			setStatus((prev) => (prev === 'unauthenticated' ? 'idle' : prev));
-			return true;
+		if (identityChanged) {
+			resetSession(next.isLoggedIn ? 'idle' : 'unauthenticated', nextIdentityKey);
 		}
-	}, [disconnectClient]);
+		if (!next.isLoggedIn) {
+			if (!identityChanged) {
+				setStatus('unauthenticated');
+			}
+			return false;
+		}
+		setSessionExpired(false);
+		if (!identityChanged) {
+			setStatus((prev) => (prev === 'unauthenticated' ? 'idle' : prev));
+		}
+		return true;
+	}, [peerId, resetSession]);
 
 	useEffect(() => {
 		if (!enabled) {
@@ -267,6 +286,13 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		: '';
 
 	useEffect(() => {
+		if (sessionScopeRef.current.key === connectionIdentityKey) {
+			return;
+		}
+		resetSession(authState.isLoggedIn ? 'idle' : 'unauthenticated', connectionIdentityKey);
+	}, [authState.isLoggedIn, connectionIdentityKey, resetSession]);
+
+	useEffect(() => {
 		if (!enabled || !peerId) {
 			disconnectClient();
 			return;
@@ -287,6 +313,8 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		let cancelled = false;
 		let finished = false;
 		let aborted = false;
+		const generation = sessionScopeRef.current.generation;
+		const isStale = () => cancelled || sessionScopeRef.current.generation !== generation;
 		const cfg = getGatewayConfig();
 		const client = new Client(cfg.serverKey, cfg.host, cfg.port, cfg.useSSL);
 
@@ -308,16 +336,21 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			setStatus('connecting');
 			setError(null);
 
-			let activeSession = readPersistedQuickChatSession().session || authStateRef.current.session;
+			const persisted = readPersistedQuickChatSession();
+			if (getConnectionIdentity(persisted.isLoggedIn, persisted.userId, peerId) !== connectionIdentityKey) {
+				syncAuthFromStorage();
+				return;
+			}
+			let activeSession = persisted.session || authStateRef.current.session;
 			if (!activeSession) {
-				if (!cancelled) {
+				if (!isStale()) {
 					setStatus('unauthenticated');
 				}
 				return;
 			}
 
 			const initialRefresh = await refreshSessionIfNeeded(activeSession, false);
-			if (cancelled) return;
+			if (isStale()) return;
 			if (initialRefresh.refused) {
 				expireSession();
 				return;
@@ -326,7 +359,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 			if (!activeSession.ws_url || !isAllowedWsUrl(activeSession.ws_url)) {
 				const healthy = await resolveHealthySession(activeSession);
-				if (cancelled) return;
+				if (isStale()) return;
 				if (!healthy.rejected) {
 					activeSession = healthy.session;
 				}
@@ -343,13 +376,13 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				if (sessionRef.current) {
 					sessionRef.current = updated;
 				}
-				const currentStored = readStoredSession();
-				if (!currentStored || isSameSessionAccount(currentStored, baseSession)) {
+				if (isSameSessionAccount(readStoredSession(), baseSession)) {
 					persistSessionTokens(updated);
 				}
 			};
 
 			client.onrefreshsession = (refreshed: ApiSession) => {
+				if (isStale()) return;
 				persistRefreshedSessionId(refreshed?.session_id);
 			};
 
@@ -387,7 +420,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 				try {
 					await client.connect(credential, wsUrl, true);
-					if (cancelled) {
+					if (isStale()) {
 						throw new Error('Cancelled');
 					}
 					if (droppedDuringBootstrap || !client.isOpen()) {
@@ -402,7 +435,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 							user_ids: [peerId]
 						})
 					);
-					if (cancelled) {
+					if (isStale()) {
 						throw new Error('Cancelled');
 					}
 
@@ -412,14 +445,14 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 					}
 
 					await raceWithDisconnect(client.joinChat(candidate, '0', resolvedChannelId, ChannelType.CHANNEL_TYPE_DM, false));
-					if (cancelled) {
+					if (isStale()) {
 						throw new Error('Cancelled');
 					}
 
 					const history = await raceWithDisconnect(
 						client.listChannelMessages(candidate, '0', resolvedChannelId, undefined, undefined, MESSAGE_HISTORY_LIMIT)
 					);
-					if (cancelled) {
+					if (isStale()) {
 						throw new Error('Cancelled');
 					}
 					if (droppedDuringBootstrap || !client.isOpen()) {
@@ -441,20 +474,20 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 			try {
 				opened = await openSessionAndConversation(activeSession, false);
 			} catch {
-				if (cancelled) return;
+				if (isStale()) return;
 				await sleep(SOCKET_RETRY_DELAY_MS);
-				if (cancelled) return;
+				if (isStale()) return;
 				try {
 					opened = await openSessionAndConversation(activeSession, false);
 				} catch {
-					if (cancelled) return;
+					if (isStale()) return;
 					let hasForcedRefresh = false;
 					const currentToken = activeSession.token?.trim() || '';
 					const tokenFreshBeforeRecovery = Boolean(currentToken) && !isJwtExpired(currentToken);
 					if (!tokenFreshBeforeRecovery) {
 						const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
 						hasForcedRefresh = true;
-						if (cancelled) return;
+						if (isStale()) return;
 						if (retryRefresh.refused) {
 							expireSession();
 							return;
@@ -466,10 +499,10 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 					}
 
 					let healthy = await resolveHealthySession(activeSession);
-					if (cancelled) return;
+					if (isStale()) return;
 					if (healthy.rejected && !hasForcedRefresh) {
 						const retryRefresh = await refreshSessionIfNeeded(activeSession, true);
-						if (cancelled) return;
+						if (isStale()) return;
 						if (retryRefresh.refused) {
 							expireSession();
 							return;
@@ -479,18 +512,18 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 							throw new Error('Unable to refresh session.');
 						}
 						healthy = await resolveHealthySession(activeSession);
-						if (cancelled) return;
+						if (isStale()) return;
 					}
 					if (!healthy.rejected) {
 						activeSession = healthy.session;
 					}
 					await sleep(SOCKET_RETRY_DELAY_MS);
-					if (cancelled) return;
+					if (isStale()) return;
 					opened = await openSessionAndConversation(activeSession, true);
 				}
 			}
 
-			if (cancelled) {
+			if (isStale()) {
 				abortClient();
 				return;
 			}
@@ -555,7 +588,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 		};
 
 		bootstrap().catch(() => {
-			if (cancelled) return;
+			if (isStale()) return;
 			abortClient();
 			setError('connectFailed');
 			setStatus('error');
@@ -567,7 +600,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				abortClient();
 			}
 		};
-	}, [enabled, isOpen, peerId, authSessionKey, connectAttempt, disconnectClient, expireSession]);
+	}, [enabled, isOpen, peerId, authSessionKey, connectionIdentityKey, connectAttempt, disconnectClient, expireSession, syncAuthFromStorage]);
 
 	useEffect(() => {
 		if (!enabled || !isOpen || status !== 'error' || error !== 'disconnected' || typeof window === 'undefined') {
@@ -591,12 +624,17 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 	const sendMessage = useCallback(
 		async (rawText: string): Promise<boolean> => {
 			const trimmed = rawText.trim();
-			const client = clientRef.current;
-			const activeSession = sessionRef.current;
-			const activeChannelId = channelIdRef.current;
 			if (!trimmed) {
 				return false;
 			}
+			const persistedAuth = readPersistedQuickChatSession();
+			if (getConnectionIdentity(persistedAuth.isLoggedIn, persistedAuth.userId, peerId) !== sessionScopeRef.current.key) {
+				syncAuthFromStorage();
+				return false;
+			}
+			const client = clientRef.current;
+			const activeSession = sessionRef.current;
+			const activeChannelId = channelIdRef.current;
 			if (!client || !activeSession || !activeChannelId || !client.isOpen()) {
 				disconnectClient();
 				setError('disconnected');
@@ -606,6 +644,7 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 
 			const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 			const nowSeconds = Math.floor(Date.now() / 1000);
+			const generation = sessionScopeRef.current.generation;
 			const optimistic: QuickChatMessage = {
 				id: tempId,
 				senderId: userIdRef.current || '',
@@ -636,6 +675,9 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 					'',
 					0
 				);
+				if (sessionScopeRef.current.generation !== generation) {
+					return false;
+				}
 				const ackId = String(ack?.message_id || '').trim();
 				setMessages((prev) => {
 					const filtered = prev.filter((item) => item.id !== tempId);
@@ -652,14 +694,19 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				});
 				return true;
 			} catch {
+				if (sessionScopeRef.current.generation !== generation) {
+					return false;
+				}
 				setMessages((prev) => prev.filter((item) => item.id !== tempId));
 				setError('sendFailed');
 				return false;
 			} finally {
-				setIsSending(false);
+				if (sessionScopeRef.current.generation === generation) {
+					setIsSending(false);
+				}
 			}
 		},
-		[disconnectClient]
+		[disconnectClient, peerId, syncAuthFromStorage]
 	);
 
 	const retry = useCallback(() => {

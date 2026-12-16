@@ -30,11 +30,12 @@ const LiveCommentBubble = memo(({ comment }: { comment: LiveCommentItem }) => {
 		[comment.avatar]
 	);
 
-	const motionClassName = entered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0';
+	const motionClassName = comment.leaving ? '-translate-y-4 opacity-0' : entered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0';
+	const durationClassName = comment.leaving ? 'duration-300' : 'duration-200';
 
 	return (
 		<div
-			className={`pointer-events-none relative isolate flex max-w-full items-start gap-2 rounded-2xl border-theme-primary px-3 py-2 shadow-lg backdrop-blur-sm transition-all duration-200 ease-out ${motionClassName}`}
+			className={`pointer-events-none relative isolate flex max-w-full items-start gap-2 rounded-2xl border-theme-primary px-3 py-2 shadow-lg backdrop-blur-sm transition-all ease-out ${durationClassName} ${motionClassName}`}
 		>
 			<span aria-hidden="true" className="absolute inset-0 -z-10 rounded-2xl bg-theme-setting-primary opacity-85" />
 			<UserAvatarFrame userId={comment.senderId}>

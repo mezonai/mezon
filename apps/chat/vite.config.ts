@@ -241,7 +241,7 @@ export default defineConfig(({ mode }) => {
 			},
 			sourcemap: mode === 'development',
 			minify: mode === 'production' ? 'esbuild' : false,
-			target: 'esnext',
+			target: ['es2022', 'safari15', 'chrome90'],
 			chunkSizeWarningLimit: 1000
 		}
 	};

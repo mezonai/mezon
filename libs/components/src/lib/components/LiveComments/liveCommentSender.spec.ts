@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import {
 	MAX_LIVE_COMMENT_LENGTH,
+	MAX_STREAM_COMMENT_LENGTH,
 	canAcceptLiveCommentSender,
 	findMemberInAnyLoadedClan,
 	formatStreamCommentToken,
@@ -171,6 +172,18 @@ describe('liveCommentSender', () => {
 			const longInput = `  ${'z'.repeat(MAX_LIVE_COMMENT_LENGTH + 10)}  `;
 			const formatted = formatStreamCommentToken(longInput);
 			expect(formatted).toBe(`comment:${'z'.repeat(MAX_LIVE_COMMENT_LENGTH)}`);
+		});
+
+		it('clamps stream comment tokens to maxLength when passed', () => {
+			const longInput = `  ${'z'.repeat(MAX_STREAM_COMMENT_LENGTH + 25)}  `;
+			const formatted = formatStreamCommentToken(longInput, MAX_STREAM_COMMENT_LENGTH);
+			expect(formatted).toBe(`comment:${'z'.repeat(MAX_STREAM_COMMENT_LENGTH)}`);
+			expect(formatStreamCommentToken('😀'.repeat(MAX_STREAM_COMMENT_LENGTH + 10), MAX_STREAM_COMMENT_LENGTH)).toBe(
+				`comment:${'😀'.repeat(MAX_STREAM_COMMENT_LENGTH)}`
+			);
+			expect(formatStreamCommentToken('x'.repeat(MAX_STREAM_COMMENT_LENGTH + 50))).toBe(
+				`comment:${'x'.repeat(MAX_STREAM_COMMENT_LENGTH + 50)}`
+			);
 		});
 	});
 

@@ -425,7 +425,7 @@ export function convertPastedHtmlToMarkdown(html: string, entities?: string[]): 
 					cell.childNodes.forEach((child) => walk(child, next, inner));
 					return joinPasteTokens(inner)
 						.replace(/\s*\n\s*/g, ' ')
-						.replace(/(?<!\\)\|/g, '\\|');
+						.replace(/\|/g, (match, offset, source) => (offset > 0 && source[offset - 1] === '\\' ? match : '\\|'));
 				})
 			);
 			const columns = Math.max(0, ...rows.map((row) => row.length));
