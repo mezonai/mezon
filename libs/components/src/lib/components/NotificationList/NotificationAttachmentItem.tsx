@@ -1,10 +1,14 @@
 import { useCdnUrlSigner } from '@mezon/core';
 import { Button, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ApiMessageAttachment } from 'mezon-js';
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePopup } from '../DraggablePopup';
+import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { RenderAttachmentThumbnail } from '../ThumbnailAttachmentRender';
 import { isNotificationImageAttachment } from './notificationAttachment';
+
+const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
 
 function formatFileSize(bytes?: number) {
 	if (!bytes || typeof bytes !== 'number' || isNaN(bytes) || bytes <= 0) return '';
@@ -42,6 +46,27 @@ export const NotificationAttachmentItem = ({
 	const attachmentFilename = attachment?.filename || '';
 	const attachmentUrl = attachment?.url || '';
 	const isImage = isNotificationImageAttachment(attachmentType, attachmentFilename, attachmentUrl);
+	const isPDF = attachmentType === 'application/pdf' || attachmentFilename.toLowerCase().endsWith('.pdf');
+	const [openPDFViewer] = usePopup(
+		({ closePopup }: { closePopup: () => void }) =>
+			isPDF && attachment.url ? (
+				<Suspense fallback={<div>{t('loadingPdfViewer', { defaultValue: 'Loading PDF Viewer...' })}</div>}>
+					<PDFViewerModal isOpen={true} onClose={closePopup} pdfUrl={attachment.url} filename={attachment.filename} />
+				</Suspense>
+			) : null,
+		{
+			customHeaderFactory: ({ closePopup, maximizeToggle }) => (
+				<PDFHeader filename={attachment.filename || 'Document'} onClose={closePopup} onMaximize={maximizeToggle} />
+			),
+			customFooterFactory: () => <PDFFooter filename={attachment.filename || 'Document'} />,
+			initialPosition: 'center',
+			initialWidth: 800,
+			initialHeight: 600,
+			minWidth: 600,
+			minHeight: 400,
+			popupId: `pdf-viewer-${attachment.filename || 'doc'}-${attachment.url || index}`
+		}
+	);
 
 	const handleDownload = async (event: React.MouseEvent) => {
 		event.stopPropagation();
@@ -66,6 +91,12 @@ export const NotificationAttachmentItem = ({
 		} catch {
 			window.open(url, '_blank');
 		}
+	};
+
+	const handleView = (event: React.MouseEvent) => {
+		event.stopPropagation();
+		if (isPDF && attachment.url && !isPresignPending) openPDFViewer();
+		else if (!isPDF) void handleDownload(event);
 	};
 
 	const displayName = useMemo(() => {
@@ -110,14 +141,14 @@ export const NotificationAttachmentItem = ({
 			} rounded-lg bg-item-theme hover:bg-item-theme-hover transition-colors group border-theme-primary`}
 		>
 			<div className={`flex items-center ${compact ? 'gap-2' : 'gap-3'} min-w-0 flex-1`}>
-				<div className="shrink-0 flex items-center justify-center cursor-pointer" onClick={handleDownload}>
+				<div className="shrink-0 flex items-center justify-center cursor-pointer" onClick={handleView}>
 					{thumbnail}
 				</div>
 				<div className="min-w-0 flex-1">
 					<p
 						className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-theme-primary truncate hover:text-blue-400 cursor-pointer`}
 						title={displayName}
-						onClick={handleDownload}
+						onClick={handleView}
 					>
 						{displayName}
 					</p>
@@ -126,6 +157,15 @@ export const NotificationAttachmentItem = ({
 			</div>
 
 			<div className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2'} shrink-0`}>
+				{isPDF && !isPresignPending && attachment.url && (
+					<Button
+						onClick={handleView}
+						className="rounded px-2 py-1 text-xs btn-primary btn-primary-hover text-white"
+						title={t('view', { ns: 'common', defaultValue: 'View' })}
+					>
+						{t('view', { ns: 'common', defaultValue: 'View' })}
+					</Button>
+				)}
 				<Button
 					onClick={handleDownload}
 					className={`rounded-md ${
