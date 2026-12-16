@@ -1,6 +1,6 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { useAccount, useAuth } from '@mezon/core';
-import type { ClanBadge } from '@mezon/store';
+import type { ClanBadge, RootState } from '@mezon/store';
 import {
 	accountActions,
 	clansActions,
@@ -14,6 +14,7 @@ import {
 	selectAllClans,
 	selectClanBadgesByClan,
 	selectCurrentClanId,
+	selectCurrentUserId,
 	selectLogoCustom,
 	selectTheme,
 	selectUserDecorationClanBadgesLoaded,
@@ -48,7 +49,7 @@ import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import Select from 'react-select';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -61,6 +62,7 @@ import ImageEditor from '../ImageEditor/ImageEditor';
 import type { Profilesform } from '../SettingUserClanProfileCard';
 import PreviewSetting from '../SettingUserClanProfileCard';
 import { processImage } from '../helper';
+import { useProfileCoverDraft } from './useProfileCoverDraft';
 
 type UserFrameAvatarProps = {
 	size: 'md' | 'lg';
@@ -353,6 +355,12 @@ const SettingRightUser = ({
 	const [editAboutUser, setEditAboutUser] = useState(aboutMe);
 	const { sessionRef, clientRef } = useMezon();
 	const { userProfile } = useAuth();
+	const currentUserId = userProfile?.user?.id || '';
+	const store = useStore<RootState>();
+	const cover = useProfileCoverDraft(userProfile?.banner ?? userProfile?.user?.banner ?? '');
+	const coverInputRef = useRef<HTMLInputElement>(null);
+	const [isSaving, setIsSaving] = useState(false);
+	const savingRef = useRef(false);
 	const [urlImage, setUrlImage] = useState(avatar);
 	const { updateUser } = useAccount();
 	const [flags, setFlags] = useState(true);
@@ -367,9 +375,28 @@ const SettingRightUser = ({
 	const [valueDisplayName, setValueDisplayName] = useState<string>(currentDisplayName || '');
 
 	const handleUpdateUser = async () => {
-		if (name || urlImage || valueDisplayName || editAboutUser || dob) {
-			const result = await updateUser(name, urlImage, valueDisplayName.trim(), editAboutUser, dob, userProfile?.logo || '');
-			if (result === true) handleSaveClose();
+		if (savingRef.current || cover.isPreparing || isLoading) return;
+		savingRef.current = true;
+		setIsSaving(true);
+		try {
+			const coverChange = await cover.uploadForSave();
+			if (!coverChange || selectCurrentUserId(store.getState()) !== currentUserId) return;
+			const result = await updateUser(
+				name,
+				urlImage,
+				valueDisplayName.trim(),
+				editAboutUser,
+				dob,
+				userProfile?.logo || '',
+				undefined,
+				coverChange.banner
+			);
+			if (result !== true) {
+				// The global error listener handles saves without a banner change.
+				if (coverChange.banner !== undefined) toast.error(t('updateProfileError'));
+				return;
+			}
+			handleSaveClose();
 			if (currentClanId && userProfile?.user?.id) {
 				await dispatch(
 					usersClanActions.updateUserDisplayName({
@@ -396,6 +423,11 @@ const SettingRightUser = ({
 					})
 				);
 			}
+		} catch {
+			toast.error(t('updateProfileError'));
+		} finally {
+			savingRef.current = false;
+			setIsSaving(false);
 		}
 	};
 
@@ -431,14 +463,13 @@ const SettingRightUser = ({
 	const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (!file) return;
+		e.target.value = '';
 		if (!fileTypeImage.includes(file.type)) {
 			setOpenModalType(true);
-			e.target.value = '';
 			return;
 		}
 		if (file.size > MAX_FILE_SIZE_10MB) {
 			sizeWarning.current = ELimitSize.MB_10;
-			e.target.value = '';
 			setOpenModal(true);
 			return;
 		}
@@ -448,11 +479,16 @@ const SettingRightUser = ({
 				return;
 			}
 			setIsLoading(true);
-
-			const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
-			setUrlImage(attachment?.url || '');
-			setFlags(true);
-			setIsLoading(false);
+			try {
+				const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
+				if (!attachment?.url) throw new Error('Missing avatar URL');
+				setUrlImage(attachment.url);
+				setFlags(true);
+			} catch {
+				toast.error(t('updateProfileError'));
+			} finally {
+				setIsLoading(false);
+			}
 		} else {
 			const newImageObject: ImageSourceObject = {
 				filename: file.name,
@@ -464,11 +500,11 @@ const SettingRightUser = ({
 			setImageObject(newImageObject);
 			openModalEditor();
 		}
-
-		e.target.value = '';
 	};
 
 	const handleClose = () => {
+		if (savingRef.current) return;
+		cover.reset();
 		setValueDisplayName(currentDisplayName);
 		setEditAboutUser(aboutMe);
 		setUrlImage(avatar);
@@ -476,11 +512,14 @@ const SettingRightUser = ({
 		setFlagsRemoveAvartar(false);
 	};
 	const handleSaveClose = () => {
+		cover.reset();
 		setFlags(false);
+		setFlagsRemoveAvartar(false);
 	};
 	const editProfile: Profilesform = {
 		displayName: valueDisplayName || '',
-		urlImage: urlImage === MEZON_AVATAR_URL ? mezonAppIcon : urlImage || ''
+		urlImage: urlImage === MEZON_AVATAR_URL ? mezonAppIcon : urlImage || '',
+		banner: cover.banner
 	};
 	const handleDisplayName = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (!e.target.value.startsWith(' ')) {
@@ -500,7 +539,6 @@ const SettingRightUser = ({
 	};
 	const appearanceTheme = useSelector(selectTheme);
 	const isPro = useSelector(selectAccountProPlan);
-	const currentUserId = userProfile?.user?.id || '';
 	const savedFrameRaw = useAppSelector((state) => selectUserDecorationFrame(state, currentUserId));
 	const savedShowProBadgeRaw = useAppSelector((state) => selectUserDecorationShowProBadge(state, currentUserId));
 	const savedMessageBadgeRefRaw = useAppSelector((state) => selectUserDecorationMessageClanBadge(state, currentUserId));
@@ -617,6 +655,7 @@ const SettingRightUser = ({
 			effectiveDraftProfileBadgeRefs.length !== savedProfileBadgeRefs.length ||
 			effectiveDraftProfileBadgeRefs.some((ref, idx) => ref !== savedProfileBadgeRefs[idx]));
 	const hasDecorationChanges = hasFrameOrProBadgeChanges || hasClanBadgeChanges;
+	const isSavingChanges = isSaving || isSavingFrame;
 	const isProBadgeToggleDisabled = !isPro || !isOwnDecorationLoaded || isSavingFrame;
 	const isProBadgeChecked = isPro && draftShowProBadge;
 	const isProfileBadgesMaxed = effectiveDraftProfileBadgeRefs.length >= MAX_PROFILE_CLAN_BADGES;
@@ -667,7 +706,9 @@ const SettingRightUser = ({
 		return entry.badge.name.normalize('NFC').toLowerCase().includes(query) || entry.clanName.normalize('NFC').toLowerCase().includes(query);
 	}, []);
 	const hasProfileChanges =
-		flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar !== false || editAboutUser !== aboutMe);
+		cover.hasChanges ||
+		cover.isPreparing ||
+		(flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar || editAboutUser !== aboutMe));
 	const canSelectFallback = isPro || savedFrame > 0;
 	const isAutomaticSelected = showsAutomaticFrame(draftFrame);
 	const autoFrameId = useMemo(() => (currentUserId ? defaultAvatarFrameForUser(currentUserId) : undefined), [currentUserId]);
@@ -915,7 +956,44 @@ const SettingRightUser = ({
 		<>
 			<div className="flex-1 flex flex-col min-w-0 z-0">
 				<div className="flex gap-8 sbm:flex-row flex-col">
-					<div className="flex-1 ">
+					<fieldset disabled={isSaving} className="flex-1 min-w-0">
+						<div className="mb-8">
+							<p className="font-semibold tracking-wide text-sm">{t('coverPhoto.label')}</p>
+							<div className="grid grid-cols-2 mt-[10px] gap-x-5">
+								<button
+									type="button"
+									className="font-medium bg-[var(--button-theme-primary)] hover:bg-[var(--bg-button-primary-hover)] text-white rounded-lg p-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+									onClick={() => coverInputRef.current?.click()}
+									disabled={isSaving || cover.isPreparing}
+									data-e2e={generateE2eId('user_setting.profile.user_profile.button.change_cover')}
+								>
+									{t('coverPhoto.change')}
+								</button>
+								<button
+									type="button"
+									className="bg-[var(--bg-tertiary)] text-theme-primary-hover bg-secondary-button-hover border-theme-primary font-medium rounded-lg p-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+									onClick={cover.remove}
+									disabled={isSaving || cover.isPreparing || !cover.banner}
+									data-e2e={generateE2eId('user_setting.profile.user_profile.button.remove_cover')}
+								>
+									{t('coverPhoto.remove')}
+								</button>
+							</div>
+							<input
+								ref={coverInputRef}
+								type="file"
+								accept="image/jpeg,image/png,image/gif,image/webp"
+								className="hidden"
+								aria-label={t('coverPhoto.change')}
+								disabled={isSaving || cover.isPreparing}
+								onChange={(event) => {
+									const file = event.target.files?.[0];
+									event.target.value = '';
+									if (file && !savingRef.current) return cover.selectFile(file);
+								}}
+								data-e2e={generateE2eId('user_setting.profile.user_profile.upload.cover_photo')}
+							/>
+						</div>
 						<div data-e2e={generateE2eId(`user_setting.profile.user_profile.input.display_name`)}>
 							<label htmlFor="inputField" className="font-semibold tracking-wide text-sm">
 								{t('displayName')}
@@ -1004,8 +1082,8 @@ const SettingRightUser = ({
 								</label>
 							</div>
 						</div>
-					</div>
-					<div className="flex-1 flex flex-col gap-2 relative">
+					</fieldset>
+					<div className="flex-1 min-w-0 flex flex-col gap-2 relative">
 						<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
 						<PreviewSetting
 							isLoading={isLoading}
@@ -1161,6 +1239,7 @@ const SettingRightUser = ({
 						<button
 							className="bg-danger-readable bg-danger-readable-hover text-white font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
+							disabled={isSaving}
 						>
 							{tAccount('deleteAccount')}
 						</button>
@@ -1174,8 +1253,8 @@ const SettingRightUser = ({
 					</div>
 					<div className="flex flex-row justify-end gap-3 shrink-0">
 						<button
-							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50"
-							disabled={isSavingFrame}
+							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+							disabled={isSavingChanges}
 							onClick={() => {
 								if (hasProfileChanges) handleClose();
 								if (hasDecorationChanges) handleResetDecoration();
@@ -1186,15 +1265,15 @@ const SettingRightUser = ({
 						</button>
 
 						<button
-							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50"
-							disabled={isSavingFrame}
+							className="btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+							disabled={isSavingChanges || cover.isPreparing || isLoading}
 							onClick={() => {
 								if (hasProfileChanges) handleUpdateUser();
 								if (hasDecorationChanges) handleSaveDecoration();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.save_changes`)}
 						>
-							{t('saveChanges')}
+							{t(isSavingChanges ? 'coverPhoto.saving' : 'saveChanges')}
 						</button>
 					</div>
 				</div>

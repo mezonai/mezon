@@ -23,6 +23,7 @@ const { act, create } = jest.requireActual<{
 	create: (element: ReactElement) => RenderResult;
 }>('react-test-renderer');
 
+const USER_ID = '1775731111020111872';
 const createAction = (type: string, payload: unknown, rejectValue?: unknown) => ({
 	type,
 	payload,
@@ -37,6 +38,10 @@ const mockDispatch = jest.fn((action: unknown) => {
 	return { unwrap: () => Promise.resolve() };
 });
 const mockUpdateUser = jest.fn(() => Promise.resolve(true));
+const mockUpload = jest.fn<() => Promise<{ url: string }>>();
+const mockError = jest.fn();
+const mockSessionRef = { current: { token: 'alice' } };
+let mockAccountId = USER_ID;
 const mockFetchUserDecorations = jest.fn((userIds: string[]) => ({ type: 'decorations/fetchUserDecorations', payload: userIds }));
 const mockFetchClanBadges = jest.fn((clanIds: string[]) => ({ type: 'clanBadges/fetchClanBadges', payload: clanIds }));
 let nextUpdateDecorationReject: unknown;
@@ -100,7 +105,7 @@ jest.mock(
 		useAuth: () => ({
 			userProfile: {
 				user: {
-					id: '1775731111020111872',
+					id: USER_ID,
 					username: 'alice',
 					display_name: 'Alice',
 					avatar_url: 'https://cdn/avt.png'
@@ -158,6 +163,7 @@ jest.mock(
 		selectAllClans: () => mockState.clans ?? [],
 		selectClanBadgesByClan: () => mockState.clanBadges ?? {},
 		selectCurrentClanId: () => 'clan-1',
+		selectCurrentUserId: () => mockAccountId,
 		selectLogoCustom: () => '',
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (_state: unknown, userId?: string) => (userId ? mockState.frames[userId] : undefined),
@@ -176,7 +182,12 @@ jest.mock(
 
 jest.mock(
 	'@mezon/transport',
-	() => ({ handleUploadPublicFile: jest.fn(), useMezon: () => ({ sessionRef: { current: null }, clientRef: { current: null } }) }),
+	() => ({
+		handleUploadPublicFile: () => mockUpload(),
+		isValidUrl: (url: string) => url.startsWith('https://'),
+		...jest.requireActual<object>('../../../../../../transport/src/lib/sessionRecovery'),
+		useMezon: () => ({ sessionRef: mockSessionRef, clientRef: { current: {} } })
+	}),
 	{
 		virtual: true
 	}
@@ -221,11 +232,12 @@ jest.mock('react-modal-hook', () => ({
 }));
 
 jest.mock('react-redux', () => ({
+	useStore: () => ({ getState: () => mockState }),
 	useSelector: (selector: (state: MockState) => unknown) => selector(mockState)
 }));
 
 jest.mock('react-toastify', () => ({
-	toast: { success: jest.fn() }
+	toast: { success: jest.fn(), error: (message: string) => mockError(message) }
 }));
 
 jest.mock('react-select', () => ({
@@ -259,8 +271,6 @@ jest.mock('../SettingUserClanProfileCard', () => (props: Record<string, unknown>
 	return null;
 });
 jest.mock('../helper', () => ({ processImage: jest.fn() }));
-
-const USER_ID = '1775731111020111872';
 
 const pickerElement = () => (
 	<SettingRightUser name="alice" avatar="https://cdn/avt.png" currentDisplayName="Alice" aboutMe="" isDM={false} dob={0} logo="" />
@@ -297,6 +307,101 @@ const getBarButtons = (rendered: RenderResult, action: 'reset' | 'save_changes')
 
 const getFrameImages = (rendered: RenderResult) =>
 	rendered.root.findAllByType('img').filter((img) => img.props.src?.includes('https://cdn.komu.vn/avatar-decorator/'));
+
+describe('SettingRightUser profile saves', () => {
+	const originalImage = globalThis.Image;
+	const changeBio = (r: RenderResult) => {
+		const change = r.root.findAllByType('textarea')[0].props.onChange as (event: { target: { value: string } }) => void;
+		act(() => change({ target: { value: 'new bio' } }));
+	};
+	const selectImage = (r: RenderResult, kind: 'cover' | 'avatar') => {
+		const input = r.root
+			.findAllByType('input')
+			.find(({ props }) => (kind === 'cover' ? props['aria-label'] === 'coverPhoto.change' : props.type === 'file' && !props['data-e2e']));
+		if (!input) throw new Error(`Missing ${kind} input`);
+		const change = input.props.onChange as (event: { target: { files: File[] } }) => Promise<void>;
+		return change({ target: { files: [new File(['gif'], 'image.gif', { type: 'image/gif' })] } });
+	};
+
+	beforeEach(() => {
+		mockAccountId = USER_ID;
+		mockSessionRef.current = { token: 'alice' };
+		mockUpdateUser.mockClear();
+		mockUpload.mockReset();
+		mockError.mockClear();
+		globalThis.Image = class {
+			onload?: () => void;
+			set src(_value: string) {
+				this.onload?.();
+			}
+		} as unknown as typeof Image;
+	});
+
+	afterEach(() => {
+		globalThis.Image = originalImage;
+		mockAccountId = USER_ID;
+	});
+
+	it('enables Save again and keeps the previous avatar after a failed GIF upload', async () => {
+		const r = renderPicker();
+		changeBio(r);
+		mockUpload.mockRejectedValueOnce(new Error('Upload failed'));
+		await act(async () => selectImage(r, 'avatar'));
+		expect(getBarButtons(r, 'save_changes')[0].props.disabled).toBe(false);
+		expect(lastPreviewProps?.profiles).toMatchObject({ urlImage: 'https://cdn/avt.png' });
+		expect(mockError).toHaveBeenCalledTimes(1);
+		r.unmount();
+	});
+
+	it.each(['same account', 'different account', 'different session owner'])(
+		'finishes a submitted save after unmount only for the same user (%s)',
+		async (scenario) => {
+			const r = renderPicker();
+			changeBio(r);
+			await act(async () => selectImage(r, 'cover'));
+			let finish!: (value: { url: string }) => void;
+			mockUpload.mockReturnValueOnce(
+				new Promise((resolve) => {
+					finish = resolve;
+				})
+			);
+			act(() => getBarButtons(r, 'save_changes')[0].props.onClick?.());
+			expect(mockUpload).toHaveBeenCalledTimes(1);
+			act(() => r.unmount());
+			if (scenario === 'different account') mockAccountId = 'other';
+			if (scenario === 'different session owner') mockSessionRef.current = { token: 'bob' };
+			await act(async () => finish({ url: 'https://cdn/cover.gif' }));
+			if (scenario === 'same account') {
+				expect(mockUpdateUser).toHaveBeenCalledWith(
+					'alice',
+					'https://cdn/avt.png',
+					'Alice',
+					'new bio',
+					0,
+					'',
+					undefined,
+					'https://cdn/cover.gif'
+				);
+			} else {
+				expect(mockUpdateUser).not.toHaveBeenCalled();
+			}
+		}
+	);
+
+	it.each([false, true])('shows a local save error only when the global error is suppressed (cover changed: %s)', async (coverChanged) => {
+		const r = renderPicker();
+		changeBio(r);
+		if (coverChanged) {
+			await act(async () => selectImage(r, 'cover'));
+			mockUpload.mockResolvedValueOnce({ url: 'https://cdn/cover.gif' });
+		}
+		mockUpdateUser.mockResolvedValueOnce(false);
+		await act(async () => getBarButtons(r, 'save_changes')[0].props.onClick?.());
+		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+		expect(mockError).toHaveBeenCalledTimes(coverChanged ? 1 : 0);
+		r.unmount();
+	});
+});
 
 describe('SettingRightUser Pro avatar frame picker', () => {
 	beforeEach(() => {

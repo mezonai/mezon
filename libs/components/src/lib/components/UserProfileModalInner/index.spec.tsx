@@ -82,6 +82,7 @@ jest.mock(
 			selectFriendById: () => undefined,
 			selectIsProUser: () => false,
 			selectModeResponsive: () => 'clan',
+			selectProfileBannerByUserId: () => undefined,
 			useAppDispatch: () => mockDispatch,
 			useAppSelector: (selector: (state: unknown) => unknown) => useSelector(selector),
 			usersClanActions: { fetchClanMemberAcrossClans: jest.fn(() => ({ type: 'usersClan/fetch' })) }

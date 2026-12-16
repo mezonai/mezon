@@ -2,12 +2,13 @@ import { useAuth } from '@mezon/core';
 import { accountActions, authActions, selectRegisteringStatus, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
+import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import QrProfile from './QrProfile';
 import SetEmail from './SettingEmail';
@@ -27,18 +28,6 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 	const checkUrl = urlImg === undefined || urlImg === '';
 	const isLoadingUpdatePassword = useSelector(selectRegisteringStatus);
 	const [color, setColor] = useState<string>('#323232');
-
-	const qrCodeProfile = useMemo(() => {
-		const qrData = {
-			id: userProfile?.user?.id || '',
-			name: userProfile?.user?.display_name || userProfile?.user?.username || '',
-			avatar: userProfile?.user?.avatar_url || ''
-		};
-		const endcodeData = btoa(encodeURIComponent(JSON.stringify(qrData)));
-		const qrDataLink = `https://mezon.ai/chat/${userProfile?.user?.username}?data=${endcodeData}`;
-
-		return qrDataLink;
-	}, [userProfile]);
 
 	const handleClick = () => {
 		onSettingProfile('Profiles');
@@ -75,9 +64,7 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 		);
 	}, [email, isLoadingUpdatePassword, userProfile?.password_setted]);
 
-	const [openQR, closeQR] = useModal(() => {
-		return <QrProfile onClose={closeQR} qrData={qrCodeProfile} />;
-	}, [qrCodeProfile]);
+	const [openQR, closeQR] = useModal(() => <QrProfile onClose={closeQR} />, []);
 
 	const [openSetPhoneModal, closeSetPhoneModal] = useModal(() => {
 		return <SettingPhone onClose={closeSetPhoneModal} />;
@@ -99,7 +86,12 @@ const SettingAccount = ({ onSettingProfile, menuIsOpen }: SettingAccountProps) =
 		>
 			<h1 className="text-xl font-semibold tracking-wider text-theme-primary-active  mb-8">{t('myAccount')}</h1>
 			<div className="w-full rounded-lg bg-theme-setting-nav">
-				<div style={{ backgroundColor: color }} className="h-[100px]  "></div>
+				<ProfileCover
+					banner={userProfile?.banner ?? userProfile?.user?.banner}
+					color={color}
+					imageWidth={900}
+					className="h-[100px] rounded-t-lg"
+				/>
 				<div className="flex justify-between relative -top-5 px-4 flex-col sbm:flex-row sbm:items-center">
 					<div className="flex items-center gap-x-4" data-e2e={generateE2eId(`user_setting.account.info`)}>
 						<UserAvatarFrame userId={userProfile?.user?.id}>

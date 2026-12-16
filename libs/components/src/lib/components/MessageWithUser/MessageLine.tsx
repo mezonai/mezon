@@ -342,6 +342,10 @@ const isNonStyleMarkdownToken = (type?: EBacktickType) =>
 	type === EBacktickType.LINKTIKTOK ||
 	type === EBacktickType.OGP_PREVIEW;
 
+const markClippedTable = (element: HTMLDivElement | null) => {
+	element?.toggleAttribute('data-clipped', element.scrollHeight > element.clientHeight);
+};
+
 const isLinkMarkdownType = (type?: EBacktickType) =>
 	type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
 
@@ -980,13 +984,35 @@ const MessageLineComponent = ({
 							})}
 						</tr>
 					);
+					const table = (
+						<table className="border-collapse">
+							<thead>{rows.slice(0, 1).map(renderRow)}</thead>
+							<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
+						</table>
+					);
 					formattedContent.push(
 						<div key={`table-${block.lineStart}-${messageId}`} className="flex items-end py-1">
 							<div className="min-w-0 overflow-x-auto overflow-y-hidden">
-								<table className="border-collapse">
-									<thead>{rows.slice(0, 1).map(renderRow)}</thead>
-									<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
-								</table>
+								{isSearchMessage ? (
+									<>
+										<div
+											ref={markClippedTable}
+											className="peer w-fit [[data-search-item]_&]:max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
+										>
+											{table}
+										</div>
+										<button
+											type="button"
+											data-search-jump
+											className="hidden peer-data-[clipped]:flex sticky left-0 items-center gap-1 mt-1 text-xs text-theme-primary hover:underline"
+										>
+											<MezonIcon icon={MzIcons16.mzChevronDown} />
+											{translate('searchMessageChannel:jump')}
+										</button>
+									</>
+								) : (
+									table
+								)}
 							</div>
 							{blockQuickReaction && <span className="pb-4">{blockQuickReaction}</span>}
 						</div>

@@ -21,6 +21,7 @@ import {
 	selectCurrentClanId,
 	selectFriendById,
 	selectIsProUser,
+	selectProfileBannerByUserId,
 	selectStatusInVoice,
 	selectUserDecorationShowProBadge,
 	useAppDispatch,
@@ -37,6 +38,7 @@ import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { ProfileBadges, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
 import RoleUserProfile from './RoleUserProfile';
@@ -92,6 +94,7 @@ const ModalUserProfile = ({
 	avatar,
 	positionType,
 	isDM,
+	user,
 	onClose,
 	rootRef,
 	isUserRemoved,
@@ -131,6 +134,9 @@ const ModalUserProfile = ({
 	const cardStyle = useMemo(() => (showProCardGlow ? proCardStyle(proPalette) : undefined), [showProCardGlow, proPalette]);
 
 	const { userId } = useAuth();
+	const banner = useAppSelector((state) =>
+		selectProfileBannerByUserId(state, checkAnonymous || isUserRemoved ? '' : (isFooterProfile ? userId : userID) || '', user?.user)
+	);
 	const { createDirectMessageWithUser } = useDirect();
 	const { sendInviteMessage } = useSendInviteMessage();
 	const userInvoice = useSelector((state) => selectStatusInVoice(state, userID as string));
@@ -344,9 +350,10 @@ const ModalUserProfile = ({
 			style={cardStyle}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
-			<div
+			<ProfileCover
 				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} flex justify-end gap-x-2 p-2 `}
-				style={{ backgroundColor: color }}
+				color={color}
+				banner={banner}
 			>
 				{userInvoice && !isFooterProfile && !isDM && <MemberInVoiceButton channelId={userInvoice?.channelId} />}
 				{!checkUser && !checkAnonymous && (
@@ -359,7 +366,7 @@ const ModalUserProfile = ({
 						kichUser={message?.user}
 					/>
 				)}
-			</div>
+			</ProfileCover>
 			<AvatarProfile
 				avatar={avatar || avatarByUserId}
 				username={
@@ -427,7 +434,7 @@ const ModalUserProfile = ({
 					)}
 
 					{isFooterProfile ? (
-						<StatusProfile userById={userProfile?.user as ChannelMembersEntity} isDM={isDM} modalRef={modalRef} onClose={onClose} />
+						<StatusProfile userById={userProfile?.user as ChannelMembersEntity} modalRef={modalRef} onClose={onClose} />
 					) : (
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}

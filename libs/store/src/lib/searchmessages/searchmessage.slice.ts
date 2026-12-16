@@ -14,6 +14,7 @@ import type {
 	ApiSortParam
 } from 'mezon-js';
 import { decodeAttachments, decodeMentions, decodeReactions, decodeRefs, safeJSONParse } from 'mezon-js';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
 export const SEARCH_MESSAGES_FEATURE_KEY = 'searchMessages';
 
@@ -79,6 +80,7 @@ export interface SearchMessageState {
 			currentPage: number;
 			valueInputSearch: string;
 			searchedRequest: ApiSearchMessageRequest;
+			searchedContent: string;
 		}
 	>;
 	loadingStatus: LoadingStatus;
@@ -125,13 +127,63 @@ export const fetchListSearchMessage = createAsyncThunk(
 	}
 );
 
+const recoveredAttachments = new Map<string, Promise<ApiMessageAttachment[]>>();
+
+export const fetchMissingAttachments = createAsyncThunk<
+	{ channelId: string; messageId: string; attachments: ApiMessageAttachment[] },
+	{ clanId: string; channelId: string; messageId: string; createTimeSeconds: number },
+	ThunkConfigWithError
+>('searchMessage/fetchMissingAttachments', async ({ clanId, channelId, messageId, createTimeSeconds }, thunkAPI) => {
+	const cacheKey = `${channelId}:${messageId}`;
+	let request = recoveredAttachments.get(cacheKey);
+	if (!request) {
+		if (recoveredAttachments.size >= 500) {
+			recoveredAttachments.clear();
+		}
+		request = ensureSession(getMezonCtx(thunkAPI))
+			.then((mezon) =>
+				mezon.client.listChannelAttachments(
+					mezon.session,
+					clanId,
+					channelId,
+					'',
+					undefined,
+					100,
+					createTimeSeconds + 60,
+					createTimeSeconds - 2
+				)
+			)
+			.then((response) =>
+				(response.attachments ?? [])
+					.filter((attachment) => attachment.message_id === messageId)
+					.map(({ filename, filetype, filesize, url, width, height }) => ({
+						filename,
+						filetype,
+						url,
+						width,
+						height,
+						size: Number(filesize) || undefined
+					}))
+			);
+		recoveredAttachments.set(cacheKey, request);
+		request.catch(() => recoveredAttachments.delete(cacheKey));
+	}
+	try {
+		return { channelId, messageId, attachments: await request };
+	} catch (error) {
+		captureSentryError(error, 'searchMessage/fetchMissingAttachments');
+		return thunkAPI.rejectWithValue(error, { error: { toast: false } });
+	}
+});
+
 const getInitialChannelState = () => {
 	return {
 		entities: SearchMessageAdapter.getInitialState(),
 		totalResult: 0,
 		currentPage: 1,
 		valueInputSearch: '',
-		searchedRequest: {} as ApiSearchMessageRequest
+		searchedRequest: {} as ApiSearchMessageRequest,
+		searchedContent: ''
 	};
 };
 
@@ -216,11 +268,21 @@ export const searchMessageSlice = createSlice({
 				channelState.entities = isMobile
 					? SearchMessageAdapter.addMany(channelState.entities, searchMessage)
 					: SearchMessageAdapter.setAll(channelState.entities, searchMessage);
+				channelState.searchedContent = action.meta.arg.filters?.find((filter) => filter.field_name === 'content')?.field_value ?? '';
 				state.loadingStatus = 'loaded';
 			})
 			.addCase(fetchListSearchMessage.rejected, (state: SearchMessageState, action) => {
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
+			})
+			.addCase(fetchMissingAttachments.fulfilled, (state: SearchMessageState, action) => {
+				const { channelId, messageId, attachments } = action.payload;
+				if (!attachments.length) return;
+				Object.values(state.byChannels).forEach((channelState) => {
+					if (channelState.entities.entities[messageId]?.channel_id === channelId) {
+						SearchMessageAdapter.updateOne(channelState.entities, { id: messageId, changes: { attachments } });
+					}
+				});
 			});
 	}
 });
@@ -229,7 +291,8 @@ export const searchMessageReducer = searchMessageSlice.reducer;
 
 export const searchMessagesActions = {
 	...searchMessageSlice.actions,
-	fetchListSearchMessage
+	fetchListSearchMessage,
+	fetchMissingAttachments
 };
 
 const { selectAll } = SearchMessageAdapter.getSelectors();
@@ -275,6 +338,10 @@ export const selectValueInputSearchMessage = createSelector([getSearchMessageSta
 
 export const selectSearchedRequestByChannelId = createSelector([getSearchMessageState, (_, channelId: string) => channelId], (state, channelId) => {
 	return state.byChannels[channelId]?.searchedRequest ?? ({} as ApiSearchMessageRequest);
+});
+
+export const selectSearchedContentByChannelId = createSelector([getSearchMessageState, (_, channelId: string) => channelId], (state, channelId) => {
+	return state.byChannels[channelId]?.searchedContent ?? '';
 });
 
 export const selectSearchMessagesLoadingStatus = createSelector(getSearchMessageState, (state) => state.loadingStatus);
