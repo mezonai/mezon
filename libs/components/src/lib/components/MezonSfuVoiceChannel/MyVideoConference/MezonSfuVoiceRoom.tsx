@@ -1089,7 +1089,12 @@ export function MezonSfuVoiceRoom({
 				peerStateByIdRef.current.set(peerId, updated);
 				return updated;
 			});
-			slotAssignmentsRef.current.seedMembers(peers);
+			const assignedPoolSlots = slotAssignmentsRef.current.seedMembers(peers);
+			for (const { kind, slot, peerId } of assignedPoolSlots) {
+				if (kind === 'audio') {
+					audioSlotReleaseQueueRef.current.observeAssigned(slot, peerId);
+				}
+			}
 			if (slotAssignmentsRef.current.enabled) {
 				if (pcRef.current) syncRemoteMedia(pcRef.current);
 				return;
@@ -2300,6 +2305,8 @@ export function MezonSfuVoiceRoom({
 				if (message.type === 'slot_assigned' || message.type === 'slot_released') {
 					if (message.type === 'slot_released' && message.kind === 'audio' && typeof message.slot === 'number') {
 						const slot = message.slot;
+						const releasePeerId =
+							message.peer_id != null ? String(message.peer_id) : slotAssignmentsRef.current.getPoolSlotPeerId('audio', slot);
 						audioSlotReleaseQueueRef.current.scheduleRelease(
 							slot,
 							() => {
@@ -2309,13 +2316,9 @@ export function MezonSfuVoiceRoom({
 								}
 							},
 							AUDIO_SLOT_RELEASE_DRAIN_MS,
-							message.peer_id != null ? String(message.peer_id) : undefined
+							releasePeerId
 						);
 						return;
-					}
-					if (message.type === 'slot_assigned' && message.kind === 'audio' && typeof message.slot === 'number') {
-						const assignedPeerId = message.peer_id != null && String(message.peer_id) !== '0' ? String(message.peer_id) : undefined;
-						audioSlotReleaseQueueRef.current.observeAssigned(message.slot, assignedPeerId);
 					}
 					if (slotAssignmentsRef.current.handle(message)) {
 						if (message.type === 'slot_assigned' && message.peer_id != null) {
@@ -2325,6 +2328,10 @@ export function MezonSfuVoiceRoom({
 								peer_id: message.peer_id,
 								user_id: message.user_id ?? peerStateByIdRef.current.get(peerId)?.user_id
 							});
+						}
+						if (message.type === 'slot_assigned' && message.kind === 'audio' && typeof message.slot === 'number') {
+							const assignedPeerId = message.peer_id != null && String(message.peer_id) !== '0' ? String(message.peer_id) : undefined;
+							audioSlotReleaseQueueRef.current.observeAssigned(message.slot, assignedPeerId);
 						}
 						if (pcRef.current) syncRemoteMedia(pcRef.current);
 					}

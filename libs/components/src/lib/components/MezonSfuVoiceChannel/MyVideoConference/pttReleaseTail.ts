@@ -5,6 +5,7 @@ export const AUDIO_SLOT_RELEASE_DRAIN_MS = 400;
 type PendingAudioSlotRelease = {
 	timer: ReturnType<typeof setTimeout>;
 	peerId?: string;
+	onDrain: () => void;
 };
 
 type SnapshotPeerSlot = {
@@ -23,8 +24,22 @@ export class AudioSlotReleaseQueue {
 
 	observeAssigned(slot: number, peerId?: string): void {
 		this.cancelSlot(slot);
+		const peerReleasesToFlush: Array<() => void> = [];
 		if (peerId) {
+			for (const [pendingSlot, entry] of this.timers.entries()) {
+				if (pendingSlot !== slot && entry.peerId === peerId) {
+					clearTimeout(entry.timer);
+					this.timers.delete(pendingSlot);
+					this.audioSlotPeers.delete(pendingSlot);
+					peerReleasesToFlush.push(entry.onDrain);
+				}
+			}
 			this.audioSlotPeers.set(slot, peerId);
+		} else {
+			this.audioSlotPeers.delete(slot);
+		}
+		for (const onDrain of peerReleasesToFlush) {
+			onDrain();
 		}
 	}
 
@@ -51,7 +66,7 @@ export class AudioSlotReleaseQueue {
 			this.audioSlotPeers.delete(slot);
 			onDrain();
 		}, delayMs);
-		this.timers.set(slot, { timer, peerId: ownerPeerId });
+		this.timers.set(slot, { timer, peerId: ownerPeerId, onDrain });
 	}
 
 	cancelSlot(slot: number): boolean {
