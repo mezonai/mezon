@@ -87,7 +87,6 @@
 	"sort": {
 		"label": "정렬",
 		"recent": "최근에 교류한 친구",
-		"least": "교류가 가장 적은 친구",
 		"name": "이름 (A–Z)",
 		"nameDescending": "이름 (Z–A)"
 	},
