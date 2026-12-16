@@ -123,6 +123,7 @@ interface VoiceConferenceContentProps {
 	handleFullScreen: () => void;
 	isShowChatVoice: boolean;
 	isVoiceFullScreen: boolean;
+	isCallInView: boolean;
 	handleToggleChat: () => void;
 	isPrivateVoice?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
@@ -145,6 +146,7 @@ const VoiceConferenceContent = memo(
 		handleFullScreen,
 		isShowChatVoice,
 		isVoiceFullScreen,
+		isCallInView,
 		handleToggleChat,
 		isPrivateVoice,
 		onRefreshToken,
@@ -298,6 +300,7 @@ const VoiceConferenceContent = memo(
 					channelLabel={voiceInfo?.channelLabel || ''}
 					isChatOpen={isShowChatVoice}
 					isFullScreen={isVoiceFullScreen}
+					isCallInView={isCallInView}
 					onLeaveRoom={() => void handleLeaveRoom()}
 					onReconnectRequired={onReconnectRequired}
 					onFullScreen={handleFullScreen}
@@ -379,6 +382,7 @@ const MezonSfuChannelVoiceInner = () => {
 	const containerRef = useRef<HTMLDivElement>(null);
 
 	const isShowSettingFooter = useSelector(selectIsShowSettingFooter);
+	const isCallInView = isViewingVoiceRoom && isChannelMezonVoice && !isShowSettingFooter?.status;
 	const isOpenPopOut = useSelector(selectVoiceOpenPopOut);
 	const isOnMenu = useSelector(selectStatusMenu);
 
@@ -651,6 +655,7 @@ const MezonSfuChannelVoiceInner = () => {
 									handleFullScreen={handleFullScreen}
 									isShowChatVoice={isShowChatVoice && isViewingVoiceRoom}
 									isVoiceFullScreen={!!isVoiceFullScreen}
+									isCallInView={isCallInView}
 									handleToggleChat={handleToggleChat}
 									onRefreshToken={handleRefreshToken}
 									onSfuFailover={handleSfuFailover}
