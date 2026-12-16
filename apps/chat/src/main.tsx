@@ -1,7 +1,7 @@
 import * as ReactDOM from 'react-dom/client';
 
 import { showSelfXssWarning } from '@mezon/logger';
-import { ThemeManager, applySurfaceMaterial, initSurfaceMaterialContrastSync } from '@mezon/themes';
+import { ThemeManager, applySurfaceMaterial, initSurfaceMaterialContrastSync, initSurfaceMaterialViewportSync } from '@mezon/themes';
 import { i18nReady } from '@mezon/translations';
 import { applyIconMotion } from '@mezon/ui';
 import App from './app/app';
@@ -15,6 +15,7 @@ showSelfXssWarning();
 ThemeManager.initializeTheme();
 applySurfaceMaterial();
 initSurfaceMaterialContrastSync();
+initSurfaceMaterialViewportSync();
 applyIconMotion();
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);

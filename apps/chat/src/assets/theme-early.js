@@ -18,8 +18,42 @@ try {
 } catch {}
 
 try {
-	const surfaceRaw = localStorage.getItem('mezon:surface-material:v1');
-	const surface = surfaceRaw ? JSON.parse(surfaceRaw) : null;
+	let surfaceRaw = null;
+	try {
+		surfaceRaw = localStorage.getItem('mezon:surface-material:v1');
+	} catch {
+		surfaceRaw = null;
+	}
+	let surface = null;
+	if (surfaceRaw) {
+		try {
+			surface = JSON.parse(surfaceRaw);
+		} catch {
+			surface = null;
+		}
+	}
+	const hasExplicitMode = Boolean(surface && typeof surface === 'object' && (surface.mode === 'standard' || surface.mode === 'liquid-glass'));
+	let mode = hasExplicitMode ? surface.mode : 'standard';
+	if (!hasExplicitMode && typeof window !== 'undefined') {
+		let hasLargeViewport = false;
+		if (typeof window.matchMedia === 'function') {
+			try {
+				hasLargeViewport = Boolean(window.matchMedia('(min-width: 768px)')?.matches);
+			} catch {
+				hasLargeViewport = typeof window.innerWidth === 'number' && isFinite(window.innerWidth) && window.innerWidth >= 768;
+			}
+		} else {
+			hasLargeViewport = typeof window.innerWidth === 'number' && isFinite(window.innerWidth) && window.innerWidth >= 768;
+		}
+		if (hasLargeViewport) {
+			const ua = typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '';
+			const platform = typeof navigator !== 'undefined' && navigator.platform ? navigator.platform : '';
+			const maxTouchPoints = typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
+			const isIPad = /iPad/i.test(ua) || platform === 'iPad' || (platform === 'MacIntel' && maxTouchPoints > 1);
+			const isPhone = /iPhone|iPod|Windows Phone|IEMobile|Opera Mini/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
+			mode = isIPad || !isPhone ? 'liquid-glass' : 'standard';
+		}
+	}
 	const root = document.documentElement;
 	const opacityKeys = [
 		'--mz-glass-surface-pct-light',
@@ -35,17 +69,16 @@ try {
 		'--mz-glass-side-pct-dark',
 		'--mz-glass-settings-pct-dark'
 	];
-	if (surface && surface.mode === 'liquid-glass') {
+	if (mode === 'liquid-glass') {
+		const src = surface && typeof surface === 'object' ? surface : {};
 		const validIntensities = ['subtle', 'balanced', 'vivid'];
-		const intensity = validIntensities.includes(surface.intensity) ? surface.intensity : 'balanced';
+		const intensity = validIntensities.includes(src.intensity) ? src.intensity : 'balanced';
 		const transparency =
-			typeof surface.transparency === 'number' && isFinite(surface.transparency)
-				? Math.round(Math.max(0, Math.min(100, surface.transparency)))
-				: 50;
+			typeof src.transparency === 'number' && isFinite(src.transparency) ? Math.round(Math.max(0, Math.min(100, src.transparency))) : 50;
 		const t = transparency / 100;
 		root.setAttribute('data-mz-material', 'liquid-glass');
 		root.setAttribute('data-mz-glass-intensity', intensity);
-		root.setAttribute('data-mz-glass-refraction', surface.lensRefraction === false ? 'off' : 'on');
+		root.setAttribute('data-mz-glass-refraction', src.lensRefraction === false ? 'off' : 'on');
 		root.setAttribute('data-mz-glass-transparency', String(transparency));
 		root.style.setProperty('--mz-glass-surface-pct-light', `${Math.round(92 - t * 64)}%`);
 		root.style.setProperty('--mz-glass-elevated-pct-light', `${Math.round(96 - t * 44)}%`);

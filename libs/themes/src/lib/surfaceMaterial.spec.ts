@@ -1,18 +1,52 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
 	DEFAULT_SURFACE_MATERIAL,
+	SURFACE_MATERIAL_LARGE_SCREEN_MIN_WIDTH,
 	SURFACE_MATERIAL_STORAGE_KEY,
 	applySurfaceMaterial,
+	getDefaultSurfaceMaterialMode,
 	getSurfaceMaterial,
 	initSurfaceMaterialContrastSync,
+	initSurfaceMaterialViewportSync,
 	isSurfaceMaterialHighContrast,
 	setSurfaceMaterial,
 	setSurfaceMaterialHighContrast,
 	subscribeSurfaceMaterial
 } from './surfaceMaterial';
 
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const IPADOS_DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+const IPHONE_UA =
+	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const ANDROID_PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const ANDROID_TABLET_UA = 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const origInnerWidth = window.innerWidth;
+const origMatchMedia = window.matchMedia;
+const origUserAgent = navigator.userAgent;
+const origPlatform = navigator.platform;
+const origMaxTouchPoints = navigator.maxTouchPoints;
+
+function setEnv(opts: { width?: number; userAgent?: string; platform?: string; maxTouchPoints?: number }) {
+	if (typeof opts.width === 'number') {
+		Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: opts.width });
+	}
+	if (typeof opts.userAgent === 'string') {
+		Object.defineProperty(navigator, 'userAgent', { configurable: true, value: opts.userAgent });
+	}
+	if (typeof opts.platform === 'string') {
+		Object.defineProperty(navigator, 'platform', { configurable: true, value: opts.platform });
+	}
+	if (typeof opts.maxTouchPoints === 'number') {
+		Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: opts.maxTouchPoints });
+	}
+}
+
 describe('surfaceMaterial', () => {
 	beforeEach(() => {
+		setEnv({ width: 1440, userAgent: DESKTOP_UA, platform: 'Win32', maxTouchPoints: 0 });
+		Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined });
 		localStorage.clear();
 		const root = document.documentElement;
 		root.removeAttribute('data-mz-material');
@@ -24,16 +58,157 @@ describe('surfaceMaterial', () => {
 		setSurfaceMaterialHighContrast(false);
 	});
 
-	it('returns default standard settings when storage is empty or corrupt', () => {
-		expect(getSurfaceMaterial()).toEqual(DEFAULT_SURFACE_MATERIAL);
+	afterEach(() => {
+		Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: origInnerWidth });
+		Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: origMatchMedia });
+		Object.defineProperty(navigator, 'userAgent', { configurable: true, value: origUserAgent });
+		Object.defineProperty(navigator, 'platform', { configurable: true, value: origPlatform });
+		Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: origMaxTouchPoints });
+	});
+
+	it('defaults to liquid-glass on desktop/iPad large screens and standard on mobile/small screens', () => {
+		expect(SURFACE_MATERIAL_LARGE_SCREEN_MIN_WIDTH).toBe(768);
+		expect(getDefaultSurfaceMaterialMode()).toBe('liquid-glass');
+
+		setEnv({ width: 768, userAgent: IPAD_UA, platform: 'iPad', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('liquid-glass');
+
+		setEnv({ width: 820, userAgent: IPADOS_DESKTOP_UA, platform: 'MacIntel', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('liquid-glass');
+
+		setEnv({ width: 800, userAgent: ANDROID_TABLET_UA, platform: 'Linux armv8l', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('liquid-glass');
+
+		setEnv({ width: 767, userAgent: DESKTOP_UA, platform: 'Win32', maxTouchPoints: 0 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('standard');
+
+		setEnv({ width: 390, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('standard');
+
+		setEnv({ width: 932, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('standard');
+
+		setEnv({ width: 915, userAgent: ANDROID_PHONE_UA, platform: 'Linux armv8l', maxTouchPoints: 5 });
+		expect(getDefaultSurfaceMaterialMode()).toBe('standard');
+	});
+
+	it('returns responsive defaults when storage is empty or corrupt without writing to storage', () => {
+		const desktopDefault = { ...DEFAULT_SURFACE_MATERIAL, mode: 'liquid-glass' as const };
+		expect(getSurfaceMaterial()).toEqual(desktopDefault);
+		expect(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY)).toBeNull();
 		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, '{not-json');
-		expect(getSurfaceMaterial()).toEqual(DEFAULT_SURFACE_MATERIAL);
-		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ mode: 'unknown', intensity: 'mega', lensRefraction: 'yes', transparency: 'nope' }));
-		expect(getSurfaceMaterial()).toEqual(DEFAULT_SURFACE_MATERIAL);
+		expect(getSurfaceMaterial()).toEqual(desktopDefault);
+		localStorage.setItem(
+			SURFACE_MATERIAL_STORAGE_KEY,
+			JSON.stringify({ mode: 'unknown', intensity: 'mega', lensRefraction: 'yes', transparency: 'nope' })
+		);
+		expect(getSurfaceMaterial()).toEqual(desktopDefault);
 		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ mode: 'liquid-glass', transparency: -20 }));
 		expect(getSurfaceMaterial().transparency).toBe(0);
 		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ mode: 'liquid-glass', transparency: 140 }));
 		expect(getSurfaceMaterial().transparency).toBe(100);
+
+		localStorage.clear();
+		setEnv({ width: 390, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
+		expect(getSurfaceMaterial()).toEqual({ ...DEFAULT_SURFACE_MATERIAL, mode: 'standard' });
+		expect(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY)).toBeNull();
+	});
+
+	it('preserves explicit user toggle across desktop and mobile reloads', () => {
+		setSurfaceMaterial({ mode: 'standard' });
+		expect(JSON.parse(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY) || '{}').mode).toBe('standard');
+		expect(getSurfaceMaterial().mode).toBe('standard');
+		expect(applySurfaceMaterial().mode).toBe('standard');
+		expect(document.documentElement.hasAttribute('data-mz-material')).toBe(false);
+
+		localStorage.clear();
+		setEnv({ width: 390, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
+		expect(getSurfaceMaterial().mode).toBe('standard');
+		setSurfaceMaterial({ mode: 'liquid-glass' });
+		expect(JSON.parse(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY) || '{}').mode).toBe('liquid-glass');
+		expect(getSurfaceMaterial().mode).toBe('liquid-glass');
+		expect(applySurfaceMaterial().mode).toBe('liquid-glass');
+		expect(document.documentElement.getAttribute('data-mz-material')).toBe('liquid-glass');
+
+		localStorage.clear();
+		setEnv({ width: 1440, userAgent: DESKTOP_UA, platform: 'Win32', maxTouchPoints: 0 });
+		const listener = jest.fn();
+		const unsub = subscribeSurfaceMaterial(listener);
+		setSurfaceMaterial({ mode: 'liquid-glass' });
+		expect(JSON.parse(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY) || '{}').mode).toBe('liquid-glass');
+		expect(listener).not.toHaveBeenCalled();
+		unsub();
+	});
+
+	it('syncs default mode on viewport resize only when user has no saved mode', () => {
+		let isLarge = true;
+		let viewportListener: (() => void) | null = null;
+		Object.defineProperty(window, 'matchMedia', {
+			configurable: true,
+			writable: true,
+			value: (query: string) => ({
+				matches: query === `(min-width: ${SURFACE_MATERIAL_LARGE_SCREEN_MIN_WIDTH}px)` ? isLarge : false,
+				addEventListener: (_: string, fn: () => void) => {
+					viewportListener = fn;
+				},
+				removeEventListener: () => {
+					viewportListener = null;
+				}
+			})
+		});
+
+		const root = document.documentElement;
+		const listener = jest.fn();
+		const unsub = subscribeSurfaceMaterial(listener);
+		applySurfaceMaterial();
+		expect(root.getAttribute('data-mz-material')).toBe('liquid-glass');
+
+		const stop = initSurfaceMaterialViewportSync();
+		isLarge = false;
+		setEnv({ width: 390 });
+		viewportListener?.();
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+		expect(listener).toHaveBeenCalledTimes(1);
+
+		isLarge = true;
+		setEnv({ width: 1440 });
+		viewportListener?.();
+		expect(root.getAttribute('data-mz-material')).toBe('liquid-glass');
+		expect(listener).toHaveBeenCalledTimes(2);
+
+		setSurfaceMaterial({ mode: 'standard' });
+		listener.mockClear();
+		isLarge = false;
+		setEnv({ width: 390 });
+		viewportListener?.();
+		isLarge = true;
+		setEnv({ width: 1440 });
+		viewportListener?.();
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+		expect(listener).not.toHaveBeenCalled();
+
+		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ transparency: 70 }));
+		applySurfaceMaterial();
+		expect(root.getAttribute('data-mz-material')).toBe('liquid-glass');
+		isLarge = false;
+		setEnv({ width: 390 });
+		viewportListener?.();
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+		expect(getSurfaceMaterial().transparency).toBe(70);
+
+		localStorage.clear();
+		isLarge = false;
+		setEnv({ width: 390, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
+		applySurfaceMaterial();
+		listener.mockClear();
+		isLarge = true;
+		setEnv({ width: 932 });
+		viewportListener?.();
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+		expect(listener).not.toHaveBeenCalled();
+
+		stop();
+		unsub();
 	});
 
 	it('persists partial updates and toggles html attributes cleanly', () => {
@@ -83,12 +258,11 @@ describe('surfaceMaterial', () => {
 		expect(root.hasAttribute('data-mz-glass-suppressed')).toBe(false);
 
 		let mediaListener: ((e: { matches: boolean }) => void) | null = null;
-		const origMatchMedia = window.matchMedia;
 		Object.defineProperty(window, 'matchMedia', {
 			configurable: true,
 			writable: true,
-			value: () => ({
-				matches: true,
+			value: (query: string) => ({
+				matches: query.includes('prefers-contrast'),
 				addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => {
 					mediaListener = fn;
 				},
@@ -97,25 +271,18 @@ describe('surfaceMaterial', () => {
 				}
 			})
 		});
-		try {
-			setSurfaceMaterial({ mode: 'liquid-glass' });
-			const stop = initSurfaceMaterialContrastSync();
-			expect(isSurfaceMaterialHighContrast()).toBe(true);
-			expect(root.getAttribute('data-mz-glass-suppressed')).toBe('hc');
-			mediaListener?.({ matches: false });
-			expect(isSurfaceMaterialHighContrast()).toBe(false);
-			expect(root.hasAttribute('data-mz-glass-suppressed')).toBe(false);
-			stop();
-		} finally {
-			Object.defineProperty(window, 'matchMedia', {
-				configurable: true,
-				writable: true,
-				value: origMatchMedia
-			});
-		}
+		setSurfaceMaterial({ mode: 'liquid-glass' });
+		const stop = initSurfaceMaterialContrastSync();
+		expect(isSurfaceMaterialHighContrast()).toBe(true);
+		expect(root.getAttribute('data-mz-glass-suppressed')).toBe('hc');
+		mediaListener?.({ matches: false });
+		expect(isSurfaceMaterialHighContrast()).toBe(false);
+		expect(root.hasAttribute('data-mz-glass-suppressed')).toBe(false);
+		stop();
 	});
 
 	it('keeps in-memory state and notifies listeners when localStorage.setItem throws', () => {
+		setEnv({ width: 390, userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 });
 		const listener = jest.fn();
 		const unsub = subscribeSurfaceMaterial(listener);
 		const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
