@@ -152,7 +152,7 @@ export default function MeetPage() {
 				)}
 
 				{error && (
-					<div className="w-full max-w-md mt-4 p-4 bg-red-500/15 border border-red-500/30 rounded-xl text-red-700 dark:text-red-200 text-sm text-center">
+					<div className="w-full max-w-md mt-4 p-4 bg-red-500/15 border border-red-500/30 rounded-xl text-red-200 text-sm text-center">
 						{error}
 					</div>
 				)}

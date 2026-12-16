@@ -1076,8 +1076,6 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow) !important;
-	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
-	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav:not(.rounded-full) {
@@ -1088,6 +1086,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-a
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-surface-material-card,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-icon-motion-card {
 	border-color: var(--mz-glass-ring-base) !important;
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav .bg-theme-setting-primary:not(.mz-glass-value-pill),
@@ -1627,7 +1627,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		backdrop-filter: none !important;
 		border: 1px solid var(--border-primary) !important;
 	}
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-card,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-surface-material-card,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-icon-motion-card {
 		background: var(--theme-setting-nav) !important;
 		-webkit-backdrop-filter: none !important;
 		backdrop-filter: none !important;
