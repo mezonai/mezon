@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import ToggleItem from '../../components/ToggleItem';
 import { APP_TYPES } from '../../constants/constants';
+import { consumeCreatedAppToken } from '../../utils/appTokenBridge';
 import DeleteAppPopup from '../applications/DeleteAppPopup';
 
 const fieldClassName =
@@ -141,10 +142,13 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const [isShowDeletePopup, setIsShowDeletePopup] = useState(false);
 	const [openSaveChange, setOpenSaveChange] = useState(false);
 	const [isUrlValid, setIsUrlValid] = useState(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
-	const [visibleToken, setVisibleToken] = useState<string | null>(null);
+	const [visibleToken, setVisibleToken] = useState<{ appId: string; token: string } | null>(null);
 	const [tokenCopied, setTokenCopied] = useState(false);
 	const [idCopied, setIdCopied] = useState(false);
 	const dispatch = useAppDispatch();
+	const currentAppIdRef = useRef(appId);
+	currentAppIdRef.current = appId;
+	const visibleTokenValue = visibleToken?.appId === appId ? visibleToken.token : null;
 
 	const [nameChanged, setNameChanged] = useState(false);
 	const [urlChanged, setUrlChanged] = useState(false);
@@ -171,11 +175,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	}, [appLogoUrl, appDetail.applogo]);
 
 	useEffect(() => {
-		const savedToken = localStorage.getItem(`app_token_${appId}`);
-		if (savedToken) {
-			setVisibleToken(savedToken);
-			localStorage.removeItem(`app_token_${appId}`);
-		}
+		const savedToken = consumeCreatedAppToken(appId);
+		setVisibleToken((current) => (savedToken ? { appId, token: savedToken } : current?.appId === appId ? current : null));
 	}, [appId]);
 
 	useEffect(() => {
@@ -281,8 +282,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 
 		const response = await dispatch(editApplication({ request: updateRequest, appId })).unwrap();
 
-		if (response?.token) {
-			setVisibleToken(response.token);
+		if (response?.token && currentAppIdRef.current === appId) {
+			setVisibleToken({ appId, token: response.token });
 		}
 
 		setNameChanged(false);
@@ -295,7 +296,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 
 	const handleCopyUrl = (url: string) => {
 		navigator.clipboard.writeText(url);
-		if (url === visibleToken) {
+		if (url === visibleTokenValue) {
 			setTokenCopied(true);
 			setTimeout(() => setTokenCopied(false), 1000);
 		}
@@ -312,8 +313,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 			const updateRequest: MezonUpdateAppBody = { token: 'reset' };
 			const response = await dispatch(editApplication({ request: updateRequest, appId })).unwrap();
 
-			if (response?.token) {
-				setVisibleToken(response.token);
+			if (response?.token && currentAppIdRef.current === appId) {
+				setVisibleToken({ appId, token: response.token });
 			}
 		} catch (error) {
 			console.error(t('generalInformation.errors.resetTokenFailed'), error);
@@ -371,19 +372,19 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 
 			<div className="text-[12px] font-semibold flex flex-col gap-2">
 				<div className="uppercase">{t('generalInformation.form.appToken', { type: setAppOrBot })}</div>
-				{visibleToken ? (
+				{visibleTokenValue ? (
 					<div className="text-gray-500  rounded-sm mt-1">
 						<span className="text-sm text-red-500">{t('generalInformation.token.newTokenWarning')}</span>
-						<div className="mt-2 font-mono break-all">{visibleToken}</div>
+						<div className="mt-2 font-mono break-all">{visibleTokenValue}</div>
 					</div>
 				) : (
 					<div className=" mt-1">
 						<span className="text-sm text-gray-500">{t('generalInformation.token.securityInfo')}</span>
 					</div>
 				)}{' '}
-				{visibleToken && (
+				{visibleTokenValue && (
 					<div
-						onClick={() => handleCopyUrl(visibleToken)}
+						onClick={() => handleCopyUrl(visibleTokenValue)}
 						className={`mt-2 py-[7px] px-[16px] ${
 							tokenCopied ? 'bg-gray-500' : 'bg-green-600 hover:bg-green-800'
 						} flex items-center justify-center cursor-pointer w-fit text-[15px] text-white rounded-xl ${
