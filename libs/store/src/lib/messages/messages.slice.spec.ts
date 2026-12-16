@@ -47,6 +47,7 @@ import type * as AttachmentDraft from './references.slice';
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
+	...jest.requireActual('../../../../utils/src/lib/utils/bankTransfer'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
 	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
@@ -1695,6 +1696,61 @@ describe('image QR flag', () => {
 		await new Promise(setImmediate);
 		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({ is_qr: 'true' });
 		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+
+	it('attaches bk synchronously on outgoing text messages containing bank account info', async () => {
+		const { store, client } = setup();
+		await store
+			.dispatch(
+				sendMessage({
+					...payload,
+					attachments: undefined,
+					content: { t: 'tcb 1028984042' }
+				})
+			)
+			.unwrap();
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		expect(client.writeChatMessage.mock.calls[0][5]).toMatchObject({
+			t: 'tcb 1028984042',
+			bk: { bin: '970407', acc: '1028984042' }
+		});
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+	});
+
+	it('attaches bk alongside is_qr in presign_finish or late hidden edit without blocking send', async () => {
+		const vietQrBk = { bin: '970407', acc: '19035883770012', name: 'DANG QUOC VIET' };
+		jest.mocked(scanImageQr).mockReturnValueOnce({
+			...scanWith(Promise.resolve(true), true),
+			getBankTransfer: () => vietQrBk
+		});
+		const first = setup();
+		await first.store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(JSON.parse(first.client.updateChannelMessage.mock.calls[0][6])).toMatchObject({
+			presign_finish: ['photo'],
+			is_qr: 'true',
+			bk: vietQrBk
+		});
+
+		const lateScan = deferred<boolean>();
+		const scanHolder: { bk?: typeof vietQrBk } = {};
+		jest.mocked(scanImageQr).mockReturnValueOnce({
+			...scanWith(lateScan.promise, false),
+			getBankTransfer: () => scanHolder.bk
+		});
+		const second = setup();
+		await second.store.dispatch(sendMessage(payload)).unwrap();
+		await new Promise(setImmediate);
+		expect(JSON.parse(second.client.updateChannelMessage.mock.calls[0][6])).not.toHaveProperty('bk');
+		scanHolder.bk = vietQrBk;
+		lateScan.resolve(true);
+		await new Promise(setImmediate);
+		expect(second.client.updateChannelMessage).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(second.client.updateChannelMessage.mock.calls[1][6])).toMatchObject({
+			presign_finish: ['photo'],
+			is_qr: 'true',
+			bk: vietQrBk
+		});
 	});
 });
 

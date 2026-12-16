@@ -20,11 +20,14 @@ import { useMezon } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
 import {
 	TypeMessage,
+	applyTextBankTransfer,
+	extractBankTransfer,
 	getMessageCreateTimeSeconds,
 	hasImageQrFlag,
 	isDMStreamMode,
 	isDmOrGroupChannelType,
 	isRealClanId,
+	withBankTransfer,
 	withCreateTimeSecondsInUpdateContent,
 	withImageQrFlag
 } from '@mezon/utils';
@@ -288,10 +291,19 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				t: content.t?.trim()
 			};
 			addChannelLinkDetails(trimContent);
+			if (!isAttachmentFieldUpdate || attachments.length === 0) {
+				trimContent = applyTextBankTransfer(trimContent, mentions);
+			}
 			if (hasExistingAttachments && !isAttachmentFieldUpdate) {
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
 				if (hasImageQrFlag(existingMessage?.content)) {
 					trimContent = withImageQrFlag(trimContent);
+					if (!trimContent.e2ee && !trimContent.bk) {
+						const existingBk = extractBankTransfer(existingMessage?.content);
+						if (existingBk) {
+							trimContent = withBankTransfer(trimContent, existingBk);
+						}
+					}
 				}
 			}
 			const updateAttachments = isAttachmentFieldUpdate ? attachments : undefined;

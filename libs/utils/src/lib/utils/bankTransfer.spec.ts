@@ -1,0 +1,194 @@
+import {
+	VIETNAM_BANKS,
+	applyTextBankTransfer,
+	crc16Ccitt,
+	detectBankTransferInPayload,
+	detectBankTransferInText,
+	extractBankTransfer,
+	parseVietQr
+} from './bankTransfer';
+import { scanQrCode } from './imageQrDetector';
+
+function buildTestVietQr(params: { bin: string; acc: string; svc?: 'QRIBFTTA' | 'QRIBFTTC'; am?: string; name?: string; tn?: string }): string {
+	const tlv = (id: string, val: string) => `${id}${String(val.length).padStart(2, '0')}${val}`;
+	const beneficiary = tlv('00', params.bin) + tlv('01', params.acc);
+	const tag38 = tlv('38', tlv('00', 'A000000727') + tlv('01', beneficiary) + tlv('02', params.svc ?? 'QRIBFTTA'));
+	const dynamic = Boolean(params.am || params.tn);
+	let body = tlv('00', '01') + tlv('01', dynamic ? '12' : '11') + tag38 + tlv('53', '704');
+	if (params.am) body += tlv('54', params.am);
+	body += tlv('58', 'VN');
+	if (params.name) body += tlv('59', params.name);
+	if (params.tn) body += tlv('62', tlv('08', params.tn));
+	const header = `${body}6304`;
+	return header + crc16Ccitt(header);
+}
+
+describe('bankTransfer utilities', () => {
+	it('registers all 38 Vietnamese banks with unique 6-digit BINs', () => {
+		expect(VIETNAM_BANKS).toHaveLength(38);
+		const bins = new Set(VIETNAM_BANKS.map((b) => b.bin));
+		expect(bins.size).toBe(38);
+		VIETNAM_BANKS.forEach((b) => expect(b.bin).toMatch(/^\d{6}$/));
+	});
+
+	it('parses static and dynamic NAPAS EMVCo VietQR strings and rejects bad CRCs', () => {
+		const staticQr = buildTestVietQr({ bin: '970407', acc: '1028984042' });
+		expect(parseVietQr(staticQr)).toEqual({
+			bin: '970407',
+			acc: '1028984042'
+		});
+
+		const dynamicCardQr = buildTestVietQr({
+			bin: '970436',
+			acc: '9704361234567890',
+			svc: 'QRIBFTTC',
+			am: '180000',
+			name: 'NGUYEN VAN A',
+			tn: 'thanh toan tien com'
+		});
+		expect(parseVietQr(dynamicCardQr)).toEqual({
+			bin: '970436',
+			acc: '9704361234567890',
+			svc: 'QRIBFTTC',
+			am: '180000',
+			name: 'NGUYEN VAN A',
+			tn: 'thanh toan tien com'
+		});
+
+		const tampered = `${staticQr.slice(0, -1)}${staticQr.endsWith('A') ? 'B' : 'A'}`;
+		expect(parseVietQr(tampered)).toBeUndefined();
+		expect(parseVietQr('https://mezon.ai/invite/123456')).toBeUndefined();
+	});
+
+	it('detects bank aliases and account/card numbers in Vietnamese chat messages', () => {
+		expect(detectBankTransferInText('tcb 1028984042')).toEqual({
+			bin: '970407',
+			acc: '1028984042'
+		});
+		expect(detectBankTransferInText('Chuyển vào VCB: 1028 984 042 giúp mình nhé')).toEqual({
+			bin: '970436',
+			acc: '1028984042'
+		});
+		expect(detectBankTransferInText('Ngân hàng Quân đội\n0987654321')).toEqual({
+			bin: '970422',
+			acc: '0987654321'
+		});
+		expect(detectBankTransferInText('tcb 9704071234567890')).toEqual({
+			bin: '970407',
+			acc: '9704071234567890',
+			svc: 'QRIBFTTC'
+		});
+		expect(detectBankTransferInText('mb bank stk: NGUYENVANA1')).toEqual({
+			bin: '970422',
+			acc: 'NGUYENVANA1'
+		});
+	});
+
+	it('guards against false positives (MB units, currency, dates, phones, ambiguous short aliases, code/links/E2EE)', () => {
+		expect(detectBankTransferInText('file nặng 50MB mã 12345678')).toBeUndefined();
+		expect(detectBankTransferInText('tốc độ mạng 100mb/s id 12345678')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 1.500.000')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 500000đ')).toBeUndefined();
+		expect(detectBankTransferInText('vcb 2026-12-16')).toBeUndefined();
+		expect(detectBankTransferInText('tcb sđt: 0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('mua bánh cake đơn 123456')).toBeUndefined();
+		expect(detectBankTransferInText('cake stk 0987654321')).toEqual({
+			bin: '546034',
+			acc: '0987654321'
+		});
+
+		const codeText = 'tcb 1028984042';
+		expect(
+			detectBankTransferInPayload({
+				t: codeText,
+				mk: [{ type: 'c' as never, s: 0, e: codeText.length }]
+			})
+		).toBeUndefined();
+
+		expect(
+			detectBankTransferInPayload({
+				t: 'tcb 1028984042',
+				e2ee: 1
+			})
+		).toBeUndefined();
+	});
+
+	it('updates and clears bk cleanly when editing message payloads', () => {
+		const added = applyTextBankTransfer({ t: 'vcb 1028984042' });
+		expect(added.bk).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(extractBankTransfer(JSON.stringify(added))).toEqual({ bin: '970436', acc: '1028984042' });
+
+		const cleared = applyTextBankTransfer({ ...added, t: 'đã nhận được tiền rồi nhé' });
+		expect(cleared.bk).toBeUndefined();
+	});
+
+	it('decodes QR matrix payload with Reed-Solomon recovery in scanQrCode', () => {
+		// 33x33 Version 4-M matrix (INVITE_QR fixture)
+		const inviteRows = [
+			'#######.#.####.#.......##.#######',
+			'#.....#...##.##...##....#.#.....#',
+			'#.###.#..#.#..#..##..#..#.#.###.#',
+			'#.###.#.####...###.#.##...#.###.#',
+			'#.###.#.#..#.#..#..#.##...#.###.#',
+			'#.....#.#..###.#....#####.#.....#',
+			'#######.#.#.#.#.#.#.#.#.#.#######',
+			'........#.##..#..#.####.#........',
+			'#...#.#######.####..##########..#',
+			'##.....#.#.....#.##..#.#.#...##..',
+			'#..##.####...####.#....###...#...',
+			'#.#..#.###.#.#.##..##.#.###....##',
+			'#.#####.#.##.#..#..#..########.##',
+			'##.###........#...###...#.....#..',
+			'..#..##.#.#..#.#.##.####.#####.#.',
+			'...#....####.######..#..######...',
+			'#...####.#..###.####.##.#.#.##.#.',
+			'.##.#..#....#.##..#....#.#...##..',
+			'....######.#.#.###...###...#.#...',
+			'##.##...##....##.#####...#.#...#.',
+			'#.#...#.##.##.....#.#..#.#####..#',
+			'#.#......#......##.#.####.....##.',
+			'..##..###..##...#.##.#######.###.',
+			'.....#...###.....#####...#..##.##',
+			'###..##..#####.####.##..######.#.',
+			'........##.##..#.#...#.##...#.#..',
+			'#######.###.##.##.#.#...#.#.##...',
+			'#.....#.....#..##.....#.#...#..#.',
+			'#.###.#.##..##.##.....#.######.##',
+			'#.###.#..#..###...####.##.###.##.',
+			'#.###.#........#.#..#.....###.#..',
+			'#.....#..###.######..#..#.#..#...',
+			'#######.##.#.#..#######.#.#..#..#'
+		];
+		const moduleSize = 4;
+		const quiet = 4;
+		const width = (inviteRows.length + quiet * 2) * moduleSize;
+		const luma = new Uint8Array(width * width).fill(255);
+		for (let r = 0; r < inviteRows.length; r++) {
+			for (let c = 0; c < inviteRows[r].length; c++) {
+				if (inviteRows[r][c] !== '#') continue;
+				for (let dy = 0; dy < moduleSize; dy++) {
+					for (let dx = 0; dx < moduleSize; dx++) {
+						luma[((r + quiet) * moduleSize + dy) * width + (c + quiet) * moduleSize + dx] = 0;
+					}
+				}
+			}
+		}
+		const clean = scanQrCode(luma, width, width);
+		expect(clean.found).toBe(true);
+		expect(clean.payload).toBeTruthy();
+
+		// Corrupt a 3x3 module block in the center (simulating a center logo) and verify RS recovers identical payload
+		for (let r = 15; r <= 17; r++) {
+			for (let c = 15; c <= 17; c++) {
+				for (let dy = 0; dy < moduleSize; dy++) {
+					for (let dx = 0; dx < moduleSize; dx++) {
+						luma[((r + quiet) * moduleSize + dy) * width + (c + quiet) * moduleSize + dx] = 255;
+					}
+				}
+			}
+		}
+		const recovered = scanQrCode(luma, width, width);
+		expect(recovered.found).toBe(true);
+		expect(recovered.payload).toBe(clean.payload);
+	});
+});

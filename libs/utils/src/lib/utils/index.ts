@@ -47,6 +47,7 @@ import { isFromAllowedDomain, isMezonCdnUrl, isMezonMediaUrl, isTenorUrl } from 
 export * from './animateScroll';
 export * from './audio';
 export * from './avatarFrames';
+export * from './bankTransfer';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
 export * from './call';

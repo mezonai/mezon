@@ -1,6 +1,8 @@
 import type { ApiMessageAttachment } from 'mezon-js';
+import type { IBankTransferOnMessage } from '../types';
 import { getPreSendSourceFile } from './file';
-import { IMAGE_QR_MAX_DECODE_EDGE, bitmapHasQrCode } from './imageQrBitmap';
+import type { ImageQrBitmapResult } from './imageQrBitmap';
+import { IMAGE_QR_MAX_DECODE_EDGE, scanBitmapForQrAndBank } from './imageQrBitmap';
 
 export const IMAGE_QR_CONTENT_VALUE = 'true';
 export const IMAGE_QR_WAIT_MS = 2000;
@@ -11,7 +13,12 @@ let imageQrWorkerFailed = false;
 
 type ImageSize = { width: number; height: number };
 
-export type ImageQrScan = { result: Promise<boolean>; cancel: () => void; hasFound: () => boolean };
+export type ImageQrScan = {
+	result: Promise<boolean>;
+	cancel: () => void;
+	hasFound: () => boolean;
+	getBankTransfer?: () => IBankTransferOnMessage | undefined;
+};
 
 export function withImageQrFlag<T extends object>(content: T): T & { is_qr: string } {
 	return { ...content, is_qr: IMAGE_QR_CONTENT_VALUE };
@@ -87,7 +94,7 @@ function canUseImageQrWorker(): boolean {
 	return !imageQrWorkerFailed && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
 }
 
-async function bitmapHasQrCodeInWorker(bitmap: ImageBitmap): Promise<boolean> {
+async function scanBitmapInWorker(bitmap: ImageBitmap): Promise<ImageQrBitmapResult> {
 	const { scanBitmapInImageQrWorker } = await import('./imageQrWorkerClient');
 	return scanBitmapInImageQrWorker(bitmap);
 }
@@ -103,52 +110,73 @@ function yieldToMainThread(): Promise<void> {
 	});
 }
 
-async function blobHasQrCodeOnMainThread(blob: Blob, signal: AbortSignal): Promise<boolean> {
+async function scanBlobOnMainThread(blob: Blob, signal: AbortSignal): Promise<ImageQrBitmapResult> {
 	const bitmap = await decodeImageQrBitmap(blob);
 	try {
-		if (signal.aborted) return false;
-		return bitmapHasQrCode(bitmap);
+		if (signal.aborted) return { found: false };
+		return await scanBitmapForQrAndBank(bitmap);
 	} finally {
 		bitmap.close();
 	}
 }
 
-async function blobHasQrCode(blob: Blob, signal: AbortSignal): Promise<boolean> {
+async function scanBlobForQrAndBank(blob: Blob, signal: AbortSignal): Promise<ImageQrBitmapResult> {
 	if (canUseImageQrWorker()) {
 		const bitmap = await decodeImageQrBitmap(blob);
 		if (signal.aborted) {
 			bitmap.close();
-			return false;
+			return { found: false };
 		}
-		const found = await bitmapHasQrCodeInWorker(bitmap).catch(() => undefined);
+		const workerResult = await scanBitmapInWorker(bitmap).catch(() => undefined);
 		bitmap.close();
-		if (found !== undefined) return found;
+		if (workerResult !== undefined) return workerResult;
 		imageQrWorkerFailed = true;
 	}
-	return blobHasQrCodeOnMainThread(blob, signal);
+	return scanBlobOnMainThread(blob, signal);
 }
 
-async function attachmentsHaveQrCode(attachments: ApiMessageAttachment[], signal: AbortSignal): Promise<boolean> {
+async function scanAttachmentsForQrAndBank(attachments: ApiMessageAttachment[], signal: AbortSignal): Promise<ImageQrBitmapResult> {
+	let anyFound = false;
 	for (const attachment of attachments) {
-		if (signal.aborted) return false;
+		if (signal.aborted) return { found: false };
 		const blob = await imageQrSource(attachment).catch(() => undefined);
-		if (blob && !signal.aborted && (await blobHasQrCode(blob, signal).catch(() => false))) return true;
+		if (blob && !signal.aborted) {
+			const res = await scanBlobForQrAndBank(blob, signal).catch((): ImageQrBitmapResult => ({ found: false }));
+			if (res.found) {
+				anyFound = true;
+				if (res.bk) return { found: true, bk: res.bk };
+			}
+		}
 		await yieldToMainThread();
 	}
-	return false;
+	return { found: anyFound };
 }
 
 export function scanImageQr(attachments?: ApiMessageAttachment[]): ImageQrScan {
-	if (!attachments?.length || !canScanImageQr()) return { result: Promise.resolve(false), cancel: () => undefined, hasFound: () => false };
+	if (!attachments?.length || !canScanImageQr()) {
+		return {
+			result: Promise.resolve(false),
+			cancel: () => undefined,
+			hasFound: () => false,
+			getBankTransfer: () => undefined
+		};
+	}
 	const controller = new AbortController();
 	let found = false;
-	const result = attachmentsHaveQrCode(attachments, controller.signal)
-		.catch(() => false)
+	let bankTransfer: IBankTransferOnMessage | undefined;
+	const result = scanAttachmentsForQrAndBank(attachments, controller.signal)
+		.catch((): ImageQrBitmapResult => ({ found: false }))
 		.then((value) => {
-			found = value;
-			return value;
+			found = value.found;
+			bankTransfer = value.bk;
+			return value.found;
 		});
-	return { result, cancel: () => controller.abort(), hasFound: () => found };
+	return {
+		result,
+		cancel: () => controller.abort(),
+		hasFound: () => found,
+		getBankTransfer: () => bankTransfer
+	};
 }
 
 export function waitForImageQr(scan: ImageQrScan | undefined, timeoutMs = IMAGE_QR_WAIT_MS): Promise<boolean> {
