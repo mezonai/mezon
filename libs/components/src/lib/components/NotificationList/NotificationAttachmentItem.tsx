@@ -10,7 +10,7 @@ import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { RenderAttachmentThumbnail } from '../ThumbnailAttachmentRender';
 import { isNotificationVisualAttachment } from './notificationAttachment';
 
-const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
+const PDFViewerModal = lazy(() => import('../PDFViewer/PDFViewerModal').then((module) => ({ default: module.PDFViewerModal })));
 
 function formatFileSize(bytes?: number) {
 	if (!bytes || typeof bytes !== 'number' || isNaN(bytes) || bytes <= 0) return '';
