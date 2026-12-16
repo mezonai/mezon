@@ -17,4 +17,19 @@ applyIconMotion();
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
-void i18nReady.then(() => root.render(<App />));
+let mounted = false;
+const mountApp = () => {
+	if (mounted) return;
+	mounted = true;
+	root.render(<App />);
+};
+const bootTimer = window.setTimeout(mountApp, 4000);
+
+void i18nReady
+	.catch((error) => {
+		console.error('Failed to initialize translations:', error);
+	})
+	.finally(() => {
+		window.clearTimeout(bootTimer);
+		mountApp();
+	});

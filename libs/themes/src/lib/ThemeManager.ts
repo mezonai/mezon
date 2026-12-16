@@ -211,7 +211,11 @@ export class ThemeManager {
 				return this.getAppearanceType(this.getCurrentTheme());
 			}
 
-			localStorage.setItem('current-theme', themeName);
+			try {
+				localStorage.setItem('current-theme', themeName);
+			} catch {
+				void 0;
+			}
 			const existingThemeLinks = document.querySelectorAll('link[id^="theme-"]');
 			existingThemeLinks.forEach((existingLink) => {
 				if (existingLink !== link) existingLink.remove();
@@ -240,9 +244,13 @@ export class ThemeManager {
 	}
 
 	static getCurrentTheme(): ThemeName {
-		const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('current-theme') : null;
-		if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
-			return stored as ThemeName;
+		try {
+			const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('current-theme') : null;
+			if (stored && AVAILABLE_THEMES.find((t) => t.name === stored)) {
+				return stored as ThemeName;
+			}
+		} catch {
+			return DEFAULT_THEME;
 		}
 		return DEFAULT_THEME;
 	}

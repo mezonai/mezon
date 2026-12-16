@@ -14,6 +14,7 @@ let mockRedirectUrl: string | null = null;
 let mockCode: string | null = 'auth-code';
 let mockState: string | null = 'valid-oauth-state';
 const mockNavigate = jest.fn();
+const mockOpenFailLoginModal = jest.fn();
 const mockSetRedirectUrl = jest.fn((value: string | null) => ({ type: 'auth/setRedirectUrl', payload: value }));
 const mockAuthAction = {
 	type: 'auth/authenticateMezon/fulfilled',
@@ -56,7 +57,7 @@ jest.mock(
 jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (key: string) => key })
 }));
-jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn()] }), { virtual: true });
+jest.mock('react-modal-hook', () => ({ useModal: () => [mockOpenFailLoginModal] }), { virtual: true });
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({
 	useSearchParams: () => [{ get: (key: string) => (key === 'code' ? mockCode : key === 'state' ? mockState : null) }]
@@ -74,6 +75,7 @@ beforeEach(() => {
 	mockCode = 'auth-code';
 	mockState = 'valid-oauth-state';
 	mockNavigate.mockClear();
+	mockOpenFailLoginModal.mockClear();
 	mockSetRedirectUrl.mockClear();
 	mockDispatch.mockClear();
 	replaceMock = jest.fn();
@@ -265,7 +267,8 @@ describe('LoginCallback', () => {
 		});
 
 		expect(mockDispatch).not.toHaveBeenCalled();
-		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOpenFailLoginModal).toHaveBeenCalledTimes(1);
 		expect(sessionStore.has('oauth_state')).toBe(false);
 		renderer.unmount();
 	});
@@ -280,7 +283,8 @@ describe('LoginCallback', () => {
 		});
 
 		expect(mockDispatch).not.toHaveBeenCalled();
-		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOpenFailLoginModal).toHaveBeenCalledTimes(1);
 		expect(sessionStore.has('oauth_state')).toBe(false);
 		renderer.unmount();
 	});
@@ -295,7 +299,28 @@ describe('LoginCallback', () => {
 		});
 
 		expect(mockDispatch).not.toHaveBeenCalled();
-		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOpenFailLoginModal).toHaveBeenCalledTimes(1);
+		renderer.unmount();
+	});
+
+	it('opens the login failed modal without redirecting when sessionStorage is blocked', async () => {
+		Object.defineProperty(globalThis, 'sessionStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<LoginCallback />);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOpenFailLoginModal).toHaveBeenCalledTimes(1);
 		renderer.unmount();
 	});
 
@@ -311,6 +336,7 @@ describe('LoginCallback', () => {
 
 		mockDispatch.mockClear();
 		mockNavigate.mockClear();
+		mockOpenFailLoginModal.mockClear();
 
 		let replay!: TestRenderer;
 		await act(async () => {
@@ -318,7 +344,8 @@ describe('LoginCallback', () => {
 			await Promise.resolve();
 		});
 		expect(mockDispatch).not.toHaveBeenCalled();
-		expect(mockNavigate).toHaveBeenCalledWith('/login');
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOpenFailLoginModal).toHaveBeenCalledTimes(1);
 		replay.unmount();
 	});
 });
