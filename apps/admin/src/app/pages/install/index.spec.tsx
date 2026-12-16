@@ -1,28 +1,43 @@
-import { configureStore } from '@reduxjs/toolkit';
-import type { ReactElement } from 'react';
-import { Provider } from 'react-redux';
-
-type TestRenderer = { unmount: () => void };
-
-const { act, create } = jest.requireActual<{
-	act: (callback: () => Promise<void>) => Promise<void>;
-	create: (element: ReactElement) => TestRenderer;
-}>('react-test-renderer');
+import { fireEvent, render, screen } from '@testing-library/react';
 
 let mockApplicationId = '123';
+let mockModalType = 'bot';
 
 jest.mock('@mezon/assets', () => ({}), { virtual: true });
+jest.mock('@mezon/core', () => ({}), { virtual: true });
+jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: {} }), { virtual: true });
+jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
+jest.mock(
+	'@mezon/store',
+	() => {
+		const dispatch = jest.fn();
+		return {
+			useAppDispatch: () => dispatch,
+			useAppSelector: (selector: () => unknown) => selector(),
+			getApplicationDetail: jest.fn(),
+			fetchClans: jest.fn(),
+			categoriesActions: { fetchCategories: jest.fn() },
+			selectAppDetail: () => ({ appname: 'Team Calendar' }),
+			selectAllAccount: () => ({ user: { username: 'mezon-user' } }),
+			selectAllClans: () => [{ id: '1', clan_name: 'My Clan' }],
+			selectAllCategories: () => [{ id: '2', category_name: 'General' }],
+			selectChannelsByClanId: () => []
+		};
+	},
+	{ virtual: true }
+);
 jest.mock(
 	'react-router-dom',
 	() => ({
-		useParams: () => ({ applicationId: mockApplicationId, modalType: 'bot' }),
+		useParams: () => ({ applicationId: mockApplicationId, modalType: mockModalType }),
 		useLoaderData: () => ({ isLogin: true })
 	}),
 	{ virtual: true }
 );
 
-const openedLink = async (applicationId: string): Promise<string> => {
+const renderInstall = async (applicationId: string, modalType = 'bot') => {
 	mockApplicationId = applicationId;
+	mockModalType = modalType;
 	Object.defineProperty(window, 'location', { value: { origin: 'https://mezon.ai', href: '' }, configurable: true });
 	Object.defineProperty(window, 'matchMedia', {
 		value: () => ({ matches: false, addEventListener: jest.fn(), addListener: jest.fn() }),
@@ -32,34 +47,47 @@ const openedLink = async (applicationId: string): Promise<string> => {
 	const { TextDecoder, TextEncoder } = jest.requireActual('node:util');
 	Object.assign(globalThis, { TextDecoder, TextEncoder });
 
-	const { adminApplicationReducer, authReducer } = await import('@mezon/store');
 	const { AppearanceProvider } = await import('../../context/AppearanceContext');
 	const { default: Install } = await import('./index');
-	const store = configureStore({ reducer: { auth: authReducer, adminApplication: adminApplicationReducer } });
-
-	let renderer!: TestRenderer;
-	await act(async () => {
-		renderer = create(
-			<Provider store={store}>
-				<AppearanceProvider>
-					<Install />
-				</AppearanceProvider>
-			</Provider>
-		);
-	});
-	const { href } = window.location;
-	await act(async () => renderer.unmount());
-	return href;
+	render(
+		<AppearanceProvider>
+			<Install />
+		</AppearanceProvider>
+	);
 };
 
 describe('Install', () => {
 	jest.setTimeout(60000);
 
 	it('opens the app with a numeric application id unchanged', async () => {
-		expect(await openedLink('123')).toBe('mezon.ai://bot/install/123');
+		await renderInstall('123');
+		expect(window.location.href).toBe('mezon.ai://bot/install/123');
 	});
 
 	it('keeps reserved characters inside the application id', async () => {
-		expect(await openedLink('1/../login/2?x#y')).toBe('mezon.ai://bot/install/1%2F..%2Flogin%2F2%3Fx%23y');
+		await renderInstall('1/../login/2?x#y');
+		expect(window.location.href).toBe('mezon.ai://bot/install/1%2F..%2Flogin%2F2%3Fx%23y');
+	});
+
+	it('shows one app name and only asks for a clan when adding a bot', async () => {
+		await renderInstall('123');
+		fireEvent.click(screen.getByRole('button', { name: 'Add to clan' }));
+		expect(screen.getByText('Team Calendar').tagName).toBe('H1');
+		expect(screen.getByRole('combobox', { name: 'Clan' })).toBeTruthy();
+		expect(screen.queryByRole('textbox')).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Authorize' }));
+		expect(screen.getByRole('alert').textContent).toBe('Please select a clan.');
+		fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+		expect(screen.getByRole('button', { name: 'Add to clan' })).toBeTruthy();
+	});
+
+	it('reveals the category after selecting a clan for an app', async () => {
+		await renderInstall('123', 'app');
+		fireEvent.click(screen.getByRole('button', { name: 'Add to clan' }));
+		expect(screen.getByRole('textbox', { name: 'Channel name' }).getAttribute('placeholder')).toBe('Team Calendar');
+		expect(screen.queryByRole('combobox', { name: 'Category' })).toBeNull();
+		fireEvent.keyDown(screen.getByRole('combobox', { name: 'Clan' }), { key: 'ArrowDown' });
+		fireEvent.click(screen.getByRole('option', { name: 'My Clan' }));
+		expect(screen.getByRole('combobox', { name: 'Category' })).toBeTruthy();
 	});
 });

@@ -13,6 +13,9 @@ import ToggleItem from '../../components/ToggleItem';
 import { APP_TYPES } from '../../constants/constants';
 import DeleteAppPopup from '../applications/DeleteAppPopup';
 
+const fieldClassName =
+	'w-full rounded-sm border bg-bgLightModeThird p-[10px] outline-primary dark:rounded-md dark:border-white/10 dark:bg-bgModifierHover dark:placeholder:text-textSecondary dark:focus:border-borderDividerLight dark:focus:outline-none';
+
 const GeneralInformation = () => {
 	const { t } = useTranslation('adminApplication');
 	const appId = useParams().applicationId as string;
@@ -97,13 +100,13 @@ const GeneralInformation = () => {
 								/>
 							) : (
 								<div
-									className="select-none aspect-square w-full flex justify-center items-center bg-bgLightModeThird dark:bg-[#141416] hover:bg-[#c6ccd2]"
+									className="select-none aspect-square w-full flex justify-center items-center bg-bgLightModeThird hover:bg-[#c6ccd2] dark:bg-bgModifierHover dark:hover:bg-buttonSecondary"
 									style={{ borderRadius: '25px' }}
 								>
 									{appDetail.appname && appDetail.appname.charAt(0).toUpperCase()}
 								</div>
 							)}
-							<div className="absolute right-[-5px] top-[-5px] p-[8px] bg-[#e3e5e8] rounded-full z-10 shadow-xl border">
+							<div className="absolute right-[-5px] top-[-5px] p-[8px] bg-[#e3e5e8] rounded-full z-10 shadow-xl border dark:bg-buttonSecondary dark:border-white/10">
 								<MezonIcon icon={MzIcons24.mzImageAdd} />
 							</div>
 						</div>
@@ -323,23 +326,13 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		<div className="flex-1 flex flex-col gap-7">
 			<div className="w-full flex flex-col gap-2">
 				<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.name')}</div>
-				<input
-					value={changeName}
-					className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] p-[10px] outline-primary dark:bg-[#1e1f22]"
-					type="text"
-					onChange={handleOpenSaveChangeForName}
-				/>
+				<input value={changeName} className={fieldClassName} type="text" onChange={handleOpenSaveChangeForName} />
 			</div>
 
 			{appDetail.app_url ? (
 				<div className="w-full flex flex-col gap-2">
 					<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.url')}</div>
-					<input
-						value={changeUrl}
-						className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] p-[10px] outline-primary dark:bg-[#1e1f22]"
-						type="text"
-						onChange={handleOpenSaveChangeForUrl}
-					/>
+					<input value={changeUrl} className={fieldClassName} type="text" onChange={handleOpenSaveChangeForUrl} />
 					{!isUrlValid && <div className="text-red-500 text-sm">{t('generalInformation.errors.invalidUrl')}</div>}
 				</div>
 			) : (
@@ -356,7 +349,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 				<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.description.label')}</div>
 				<div className="text-[14px]">{t('generalInformation.form.description.subtitle', { type: setAppOrBot })}</div>
 				<textarea
-					className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] min-h-[120px] max-h-[120px] p-[10px] outline-primary dark:bg-[#1e1f22]"
+					className={`${fieldClassName} min-h-[120px] max-h-[120px]`}
 					placeholder={t('generalInformation.form.description.placeholder', { type: setAppOrBot })}
 					onChange={handleOpenSaveChangeAboutApp}
 					value={changeAboutApp}

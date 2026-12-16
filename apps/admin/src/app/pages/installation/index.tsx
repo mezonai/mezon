@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 
+const installFieldClassName =
+	'w-full rounded bg-bgLightTertiary p-2 text-base dark:h-10 dark:rounded-md dark:border dark:border-white/10 dark:bg-bgModifierHover dark:pl-3 dark:text-white dark:focus:border-borderDividerLight dark:focus:outline-none';
+
 const Installation = () => {
 	const { t } = useTranslation('adminApplication');
 	const dispatch = useAppDispatch();
@@ -57,19 +60,11 @@ const Installation = () => {
 					<h4 className="font-medium mb-1">{t('installation.installLink.title')}</h4>
 					<p className="text-base">{t('installation.installLink.description')}</p>
 				</div>
-				<select
-					name="link"
-					className="block w-full mt-1 dark:bg-black bg-bgLightTertiary rounded p-2 font-normal text-base tracking-wide outline-none"
-				>
+				<select name="link" className={`${installFieldClassName} block mt-1 font-normal tracking-wide dark:[color-scheme:dark]`}>
 					<option>{t('installation.installLink.option')}</option>
 				</select>
 				<div className="relative">
-					<input
-						type="text"
-						className="w-full p-2 dark:bg-black bg-bgLightTertiary rounded text-base cursor-not-allowed"
-						readOnly
-						value={linkInstall}
-					/>
+					<input type="text" className={`${installFieldClassName} pr-20 cursor-not-allowed`} readOnly value={linkInstall} />
 					<button
 						onClick={handleCopyToClipboard}
 						className={`absolute right-0 bottom-0 ${
