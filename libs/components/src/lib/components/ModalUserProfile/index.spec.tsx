@@ -63,6 +63,7 @@ jest.mock(
 		selectCurrentClanId: () => mockClanId,
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
 		selectIsProUser: () => false,
+		selectProfileBannerByUserId: () => undefined,
 		selectStatusInVoice: () => undefined,
 		selectUserDecorationShowProBadge: () => undefined,
 		useAppDispatch: () => jest.fn(),
@@ -80,6 +81,7 @@ jest.mock(
 		return {
 			...clanChannel,
 			EUserStatus: { ONLINE: 'online' },
+			createImgproxyUrl: (url: string) => url,
 			generateE2eId: (id: string) => id
 		};
 	},

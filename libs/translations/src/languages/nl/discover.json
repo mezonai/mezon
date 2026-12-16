@@ -44,6 +44,7 @@
 	"copied": "Gekopieerd!",
 	"copy": "Kopiëren",
 	"joinModal": {
+		"loadFailed": "De uitnodigingslink kan momenteel niet worden geladen. Probeer het later opnieuw.",
 		"subtitle": "Kies hoe je aan deze clan wilt deelnemen",
 		"scanQr": "QR-code scannen",
 		"scanHint": "Gebruik de camera van je telefoon om te scannen en deel te nemen",

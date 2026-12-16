@@ -1,6 +1,6 @@
 'use client';
 import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
-import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, useAppDispatch } from '@mezon/store';
+import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, isRateLimitedError, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail } from '@mezon/utils';
@@ -85,7 +85,15 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 			submittingRef.current = true;
 			setIsSubmitting(true);
 			try {
-				const captchaToken = await acquireCaptchaToken('link_email');
+				let captchaToken: string | null = null;
+				try {
+					captchaToken = await acquireCaptchaToken('link_email');
+				} catch (error) {
+					if (error instanceof CaptchaFailedError) {
+						toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
+					}
+					return;
+				}
 				const response = await dispatch(
 					accountActions.linkEmail({
 						data: {
@@ -102,9 +110,7 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 					toast.error(t('emailSetting.updateEmail.failed'));
 				}
 			} catch (error) {
-				if (error instanceof CaptchaFailedError) {
-					toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
-				} else if (isLinkConflictError(error)) {
+				if (isLinkConflictError(error)) {
 					toast.error(
 						t(
 							isLinkedToAnotherAccountError(error)
@@ -112,6 +118,8 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 								: 'emailSetting.updateEmail.failed'
 						)
 					);
+				} else {
+					toast.error(t(isRateLimitedError(error) ? 'captcha.rateLimited' : 'emailSetting.updateEmail.failed'));
 				}
 			} finally {
 				submittingRef.current = false;

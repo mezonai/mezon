@@ -222,6 +222,7 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 					onClick={handleClick}
 					className={`channel-link mz-hover block  rounded-lg mt-[0.2rem] text-theme-primary-hover  ${classes[state]} ${isActive ? 'bg-item-theme text-theme-primary-active' : 'text-theme-primary'} ${(numberNotification || isUnReadChannel) && notVoiceOrAppOrStreamChannel ? 'text-theme-primary-active' : ''} ${isStreamChannel && isShowSettingChannel ? 'group-hover:pr-8' : ''}`}
 					draggable="false"
+					title={channel.channel_label && channel.channel_label.length > 20 ? channel.channel_label : undefined}
 				>
 					<span
 						ref={channelLinkRef}
@@ -279,7 +280,6 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 						{events[0] && <EventSchedule event={events[0]} className="ml-1.5 mt-0.5 shrink-0" />}
 						<p
 							className={`ml-2 w-full pointer-events-none text-base focus:bg-bgModifierHover ${isStreamChannel ? 'truncate' : ''} ${isChannelMuted ? 'opacity-70' : ''}`}
-							title={channel.channel_label && channel?.channel_label.length > 20 ? channel?.channel_label : undefined}
 							data-e2e={generateE2eId('clan_page.channel_list.item.name')}
 						>
 							{channel.channel_label && channel?.channel_label.length > 20

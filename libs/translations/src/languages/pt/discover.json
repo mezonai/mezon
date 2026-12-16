@@ -44,6 +44,7 @@
 	"copied": "Copiado!",
 	"copy": "Copiar",
 	"joinModal": {
+		"loadFailed": "Não foi possível carregar o link de convite. Tente novamente mais tarde.",
 		"subtitle": "Escolha como você quer entrar neste clã",
 		"scanQr": "Escanear código QR",
 		"scanHint": "Use a câmera do celular para escanear e entrar",

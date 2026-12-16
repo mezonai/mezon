@@ -24,6 +24,7 @@ import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { RootState } from '../store';
 import { walletActions } from '../wallet/wallet.slice';
+import { profileBannerUpdated } from './profileBanner.actions';
 export const ACCOUNT_FEATURE_KEY = 'account';
 export interface IAccount {
 	email: string;
@@ -89,6 +90,7 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 	async (arg, thunkAPI) => {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		const noCache = arg?.noCache ?? false;
+		const profileAtStart = (thunkAPI.getState() as RootState).account.userProfile;
 
 		const response = await fetchUserProfileCached(thunkAPI.getState as () => RootState, mezon, Boolean(noCache));
 		if (response?.user?.id && response?.user?.status) {
@@ -120,6 +122,15 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 		}
 
 		const { fromCache, time, ...profileData } = response;
+		const currentProfile = (thunkAPI.getState() as RootState).account.userProfile;
+		if (
+			currentProfile?.user?.id === profileData.user?.id &&
+			(currentProfile?.banner ?? currentProfile?.user?.banner) !== (profileAtStart?.banner ?? profileAtStart?.user?.banner)
+		) {
+			// A cover saved/received while this request was in flight is newer than its snapshot.
+			profileData.banner = currentProfile?.banner ?? currentProfile?.user?.banner;
+			profileData.user = { ...profileData.user, banner: profileData.banner };
+		}
 		if (response?.user?.id) {
 			thunkAPI.dispatch(walletActions.fetchWalletDetail({ userId: response?.user?.id }));
 		}
@@ -157,6 +168,14 @@ export const isLinkConflictError = (error: unknown): boolean => {
 export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
 	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
 
+const GRPC_RESOURCE_EXHAUSTED = 8;
+const HTTP_TOO_MANY_REQUESTS = 429;
+
+export const isRateLimitedError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_RESOURCE_EXHAUSTED || code === HTTP_TOO_MANY_REQUESTS || status === HTTP_TOO_MANY_REQUESTS;
+};
+
 export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: ApiLinkAccountMezon; isMobile?: boolean }, ThunkConfigWithError>(
 	'account/addPhoneNumber',
 	async ({ data, isMobile = false }, thunkAPI) => {
@@ -183,7 +202,7 @@ export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { d
 					{ error: { toast: false } }
 				);
 			} else {
-				return thunkAPI.rejectWithValue(error, {});
+				return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 			}
 		}
 	}
@@ -212,7 +231,7 @@ export const linkEmail = createAsyncThunk<ApiLinkAccountConfirmRequest, { data: 
 				const email = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.email;
 				return thunkAPI.rejectWithValue({ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !email?.trim() }, { error: { toast: false } });
 			} else {
-				return thunkAPI.rejectWithValue(error, {});
+				return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 			}
 		}
 	}
@@ -448,6 +467,13 @@ export const accountSlice = createSlice({
 	},
 	extraReducers: (builder) => {
 		builder
+			.addCase(profileBannerUpdated, (state, action) => {
+				const { userId, banner } = action.payload;
+				if (banner && state.userProfile?.user?.id === userId) {
+					state.userProfile.banner = banner;
+					state.userProfile.user.banner = banner;
+				}
+			})
 			.addCase(getUserProfile.pending, (state: AccountState) => {
 				state.loadingStatus = 'loading';
 			})
@@ -486,6 +512,7 @@ export const accountActions = {
 	verifyPhone,
 	updateAccountStatus,
 	linkEmail,
+	profileBannerUpdated,
 	confirmLinkMezonOTP,
 	updateAccountUsername
 };
@@ -524,6 +551,31 @@ export const selectLogoCustom = createSelector(getAccountState, (state) => state
 export const selectAvatarVersion = createSelector(getAccountState, (state) => state.avatarVersion);
 
 export const selectCurrentUsername = createSelector(getAccountState, (state: AccountState) => state.userProfile?.user?.username || '');
+
+export const selectProfileBannerByUserId = createSelector(
+	[
+		selectAllAccount,
+		(state: RootState) => state.usersClan?.profileBanners,
+		(state: RootState) => state.usersClan?.byClans,
+		(state: RootState) => state.friends?.entities,
+		(state: RootState) => state.clans?.currentClanId,
+		(_: RootState, userId: string) => userId,
+		(_: RootState, __: string, profileUser?: { id?: string; banner?: string }) => profileUser
+	],
+	(account, profileBanners, clans, friends, currentClanId, userId, profileUser) => {
+		if (!userId || userId === '0') return undefined;
+		if (account?.user?.id === userId) return account.banner ?? account.user.banner;
+		if (profileBanners?.[userId] !== undefined) return profileBanners[userId];
+		const currentClanBanner = currentClanId ? clans?.[currentClanId]?.entities.entities[userId]?.user?.banner : undefined;
+		if (currentClanBanner !== undefined) return currentClanBanner;
+		for (const clan of Object.values(clans ?? {})) {
+			const banner = clan.entities.entities[userId]?.user?.banner;
+			if (banner !== undefined) return banner;
+		}
+		const suppliedBanner = profileUser?.id === userId ? profileUser.banner : undefined;
+		return suppliedBanner || friends?.[userId]?.user?.banner;
+	}
+);
 
 export const selectAccountProPlan = createSelector(getAccountState, (state: AccountState) =>
 	Boolean(

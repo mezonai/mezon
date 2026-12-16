@@ -4,6 +4,13 @@ export type ChatInvitePayload = {
 	avatar: string;
 };
 
+export function buildProfileQrUrl(origin: string, username: string, { id, name, avatar }: ChatInvitePayload): string {
+	// Mobile scanners read the full profile from data and require a name.
+	const payload = { id, name: name || username, avatar };
+	const data = btoa(encodeURIComponent(JSON.stringify(payload)));
+	return `${origin}/chat/${encodeURIComponent(username)}?data=${encodeURIComponent(data)}`;
+}
+
 export function normalizeChatInviteBase64(raw: string): string {
 	let value = raw.trim();
 	if (value.includes('%')) {

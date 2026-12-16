@@ -40,6 +40,7 @@ jest.mock(
 		useAppDispatch: () => mockDispatch,
 		isLinkConflictError: () => false,
 		isLinkedToAnotherAccountError: () => false,
+		isRateLimitedError: () => false,
 		accountActions: {
 			linkEmail: (payload: unknown) => ({ type: 'account/linkEmail', payload }),
 			confirmLinkMezonOTP: (payload: unknown) => ({ type: 'account/confirmLinkMezonOTP', payload }),

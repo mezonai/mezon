@@ -8,6 +8,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { DISCOVER_LAYOUT, FEATURED_CLAN_ID, PAGINATION, type DiscoverSort } from '../constants/constants';
 import { clanMatchesId, isSameClan, type DiscoverClan } from '../pages/dicoverpage/communityUtils';
+import { createInviteChecker } from '../services/clanInvite';
 
 interface DiscoverContextType {
 	clans: DiscoverClan[];
@@ -32,6 +33,7 @@ interface DiscoverContextType {
 	clearFilters: () => void;
 	retry: () => void;
 	fetchSingleClan: (clanId: string) => Promise<ApiClanDiscover | null>;
+	inviteChecker: ReturnType<typeof createInviteChecker>;
 	featuredClan: DiscoverClan | null;
 }
 
@@ -105,7 +107,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		[searchParams, setSearchParams]
 	);
 
-	const getClient = () => {
+	const getClient = useCallback(() => {
 		if (!clientRef.current) {
 			const client = new Client(
 				process.env.NX_CHAT_APP_API_KEY as string,
@@ -177,23 +179,28 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 			clientRef.current = client;
 		}
 		return clientRef.current;
-	};
-
-	const listClanDiscover = useCallback((request: ApiClanDiscoverRequest) => {
-		const key = requestKey(request);
-		const pending = inflightDiscover.get(key);
-		if (pending) return pending;
-		const task = getClient()
-			.listClanDiscover(request)
-			.catch((err) => {
-				throw err;
-			})
-			.finally(() => {
-				inflightDiscover.delete(key);
-			});
-		inflightDiscover.set(key, task);
-		return task;
 	}, []);
+
+	const inviteChecker = useMemo(() => createInviteChecker((inviteId) => getClient().getLinkInvite(inviteId)), [getClient]);
+
+	const listClanDiscover = useCallback(
+		(request: ApiClanDiscoverRequest) => {
+			const key = requestKey(request);
+			const pending = inflightDiscover.get(key);
+			if (pending) return pending;
+			const task = getClient()
+				.listClanDiscover(request)
+				.catch((err) => {
+					throw err;
+				})
+				.finally(() => {
+					inflightDiscover.delete(key);
+				});
+			inflightDiscover.set(key, task);
+			return task;
+		},
+		[getClient]
+	);
 
 	const singleClanIdsRef = useRef<Set<string>>(new Set());
 
@@ -409,7 +416,8 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 			goToPage,
 			clearFilters,
 			retry,
-			fetchSingleClan
+			fetchSingleClan,
+			inviteChecker
 		}),
 		[
 			clans,
@@ -434,7 +442,8 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 			goToPage,
 			clearFilters,
 			retry,
-			fetchSingleClan
+			fetchSingleClan,
+			inviteChecker
 		]
 	);
 

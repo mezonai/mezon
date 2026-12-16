@@ -18,10 +18,11 @@ import {
 	settingClanStickerSlice,
 	soundEffectActions,
 	toastActions,
-	useAppDispatch
+	useAppDispatch,
+	walletActions
 } from '@mezon/store';
 import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
-import { CLAN_PRO_PLAN_MIN_PRICE, EPermission, generateE2eId } from '@mezon/utils';
+import { CLAN_PRO_PLAN_MIN_PRICE, EPermission, USER_PRO_PLAN_MIN_PRICE, USER_PRO_PLAN_PRICE, generateE2eId } from '@mezon/utils';
 import type { ApiCreateCategoryDescRequest } from 'mezon-js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,10 +52,11 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	const dispatch = useAppDispatch();
 	const params = useParams();
 	const currentClanId = useSelector(selectCurrentClanId);
+	const isClanContext = Boolean(currentClanId && currentClanId !== '0');
 	const currentClan = useSelector(selectCurrentClan);
 	const currentClanName = useSelector(selectCurrentClanName);
 	const isClanPro = useSelector(selectCurrentClanProPlan);
-	const { t, i18n } = useTranslation(['clan', 'clanMenu']);
+	const { t, i18n } = useTranslation(['clan', 'clanMenu', 'userProfile']);
 	const [isClanOwner, canManageClan, adminClan] = usePermissionChecker([EPermission.clanOwner, EPermission.manageClan, EPermission.administrator]);
 	const { removeMemberClan } = useChannelMembersActions();
 	const { userProfile } = useAuth();
@@ -71,6 +73,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	const toOnboard = useSelector(selectToOnboard);
 	const [openCreateCate, setOpenCreateCate] = useState(false);
 	const [isBuyingClanPro, setIsBuyingClanPro] = useState(false);
+	const [isBuyingUserPro, setIsBuyingUserPro] = useState(false);
 	const [isShowModalPanelClan, setIsShowModalPanelClan] = useState<boolean>(false);
 	const hasChildModal = useSelector(hasGrandchildModal);
 	const hasChildModalRef = useRef(false);
@@ -157,7 +160,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 					senderUsername: userProfile?.user?.username || ''
 				})
 			);
-			if (clansActions.buyClanProPlan.fulfilled.match(result)) {
+			if (clansActions.buyClanProPlan.fulfilled.match(result) && result.payload?.ok) {
 				dispatch(toastActions.addToast({ message: t('clanMenu:proPlanConfirm.purchaseSubmitted'), type: 'success' }));
 				return true;
 			}
@@ -176,6 +179,32 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		userProfile?.user?.id,
 		userProfile?.user?.username
 	]);
+	const handleBuyUserProPlan = useCallback(async (): Promise<boolean> => {
+		const senderUserId = userProfile?.user?.id;
+		if (!senderUserId || isUserPro || isBuyingUserPro) return false;
+		if (!proPlanRecipientUserId || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
+			dispatch(toastActions.addToast({ message: t('userProfile:statusProfile.userProPlan.purchaseUnavailable'), type: 'error' }));
+			return false;
+		}
+
+		setIsBuyingUserPro(true);
+		try {
+			const result = await dispatch(
+				walletActions.buyUserProPlan({
+					senderUserId,
+					senderUsername: userProfile?.user?.username || '',
+					recipientUserId: proPlanRecipientUserId
+				})
+			);
+			if (walletActions.buyUserProPlan.fulfilled.match(result) && result.payload?.ok) {
+				dispatch(toastActions.addToast({ message: t('userProfile:statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
+				return true;
+			}
+			return false;
+		} finally {
+			setIsBuyingUserPro(false);
+		}
+	}, [dispatch, isBuyingUserPro, isUserPro, proPlanRecipientUserId, t, userProfile?.user?.id, userProfile?.user?.username]);
 	const handleApplyBenefitCoupon = useCallback(
 		async (plan: BenefitPlanId, couponCode: string): Promise<CouponValidationResult> => {
 			try {
@@ -201,12 +230,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 
 				return {
 					success: true,
-					message: t('clanMenu:proPlanConfirm.couponApplied')
+					message: t(plan === 'user' ? 'userProfile:statusProfile.userProPlan.couponApplied' : 'clanMenu:proPlanConfirm.couponApplied')
 				};
 			} catch (error) {
 				return {
 					success: false,
-					message: t(`clanMenu:proPlanConfirm.${getCouponFailureKey(error)}`)
+					message: t(
+						plan === 'user'
+							? `userProfile:statusProfile.userProPlan.${getCouponFailureKey(error)}`
+							: `clanMenu:proPlanConfirm.${getCouponFailureKey(error)}`
+					)
 				};
 			}
 		},
@@ -217,31 +250,47 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			<BenefitModal
 				open
 				onClose={closeClanBenefitModal}
-				availablePlans={['clan']}
+				centerPlan={isClanContext ? 'clan' : 'user'}
+				availablePlans={['clan', 'user']}
 				activePlans={{ clan: isClanPro, user: isUserPro }}
 				couponPlans={['clan', 'user']}
-				onConfirmPlan={handleBuyClanProPlan}
+				onConfirmPlan={(plan) => (plan === 'clan' ? handleBuyClanProPlan() : handleBuyUserProPlan())}
 				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(plan, action) => {
-					const isUserCoupon = action === 'coupon' && plan === 'user';
-					const titleKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.title'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponTitle'
-								: 'clanMenu:proPlanConfirm.couponTitle';
-					const messageKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.message'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponMessage'
-								: 'clanMenu:proPlanConfirm.couponMessage';
-					const buttonKey =
-						action !== 'coupon'
-							? 'clanMenu:proPlanConfirm.confirmButton'
-							: isUserCoupon
-								? 'clanMenu:proPlanConfirm.userCouponConfirmButton'
-								: 'clanMenu:proPlanConfirm.couponConfirmButton';
+					if (plan === 'user') {
+						const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
+						return {
+							title: t(
+								action === 'coupon'
+									? 'userProfile:statusProfile.userProPlan.couponTitle'
+									: 'userProfile:statusProfile.userProPlan.confirmTitle'
+							),
+							message: t(
+								action === 'coupon'
+									? 'userProfile:statusProfile.userProPlan.couponMessage'
+									: 'userProfile:statusProfile.userProPlan.confirmMessage',
+								{
+									price,
+									userName: userProfile?.user?.username || t('userProfile:statusProfile.userProPlan.yourAccount')
+								}
+							),
+							highlightTerms: action === 'purchase' ? [price] : undefined,
+							buttonName: t(
+								action === 'coupon'
+									? 'userProfile:statusProfile.userProPlan.couponConfirmButton'
+									: 'userProfile:statusProfile.userProPlan.confirmButton'
+							),
+							processingButtonName: t(
+								action === 'coupon'
+									? 'userProfile:statusProfile.userProPlan.couponProcessing'
+									: 'userProfile:statusProfile.userProPlan.processing'
+							),
+							buttonColor: 'bg-indigo-600 hover:bg-indigo-700'
+						};
+					}
+					const titleKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.title' : 'clanMenu:proPlanConfirm.couponTitle';
+					const messageKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.message' : 'clanMenu:proPlanConfirm.couponMessage';
+					const buttonKey = action !== 'coupon' ? 'clanMenu:proPlanConfirm.confirmButton' : 'clanMenu:proPlanConfirm.couponConfirmButton';
 					const clanName = currentClanName || t('clanMenu:proPlanConfirm.yourClan');
 					const price = new Intl.NumberFormat(i18n.language).format(clanProPlanPrice);
 					return {
@@ -266,7 +315,9 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			currentClanName,
 			handleApplyBenefitCoupon,
 			handleBuyClanProPlan,
+			handleBuyUserProPlan,
 			i18n.language,
+			isClanContext,
 			isClanPro,
 			isUserPro,
 			t,
