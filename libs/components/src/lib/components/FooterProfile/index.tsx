@@ -362,7 +362,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			  transition
 			 w-full group focus-visible:outline-none footer-profile  `}
 			>
-				<div className={`footer-profile h-10 flex-1 flex pl-2 items-center  text-theme-primary bg-item-hover rounded-md`}>
+				<div className={`footer-profile h-10 flex-1 min-w-0 flex pl-2 items-center  text-theme-primary bg-item-hover rounded-md`}>
 					<div
 						ref={modalControlRef}
 						className="cursor-pointer flex items-center gap-3 relative flex-1 min-w-0"
@@ -387,7 +387,9 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 								<p className="text-sm font-medium truncate text-theme-secondary" data-e2e={generateE2eId('footer_profile.name')}>
 									{name}
 								</p>
-								{isVerified && <VerifiedBadge className="w-3.5 h-3.5 ml-1" label={tUserProfile('verifiedAccount')} />}
+								{isVerified && (
+									<VerifiedBadge className="w-3.5 h-3.5 ml-1" label={tUserProfile('verifiedAccount')} focusable={false} />
+								)}
 								<ProNameBadge userId={resolvedUserId} className="ml-1" />
 							</div>
 							<div
