@@ -44,6 +44,7 @@
 	"copied": "Kopiert!",
 	"copy": "Kopieren",
 	"joinModal": {
+		"loadFailed": "Der Einladungslink kann gerade nicht geladen werden. Bitte versuche es später erneut.",
 		"subtitle": "Wähle, wie du diesem Clan beitreten möchtest",
 		"scanQr": "QR-Code scannen",
 		"scanHint": "Scanne mit deiner Handykamera und tritt bei",

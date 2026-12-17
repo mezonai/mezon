@@ -38,6 +38,13 @@ export function isSameSessionAccount<T extends SessionCredentials>(current: T | 
 	return !!current.token && current.token === expected.token && current.refresh_token === expected.refresh_token;
 }
 
+export function isDifferentSessionAccount(current: SessionCredentials | null | undefined, next: SessionCredentials): boolean {
+	if (!current) return false;
+	const currentUser = getSessionUserId(current);
+	const nextUser = getSessionUserId(next);
+	return !!currentUser && !!nextUser && currentUser !== nextUser;
+}
+
 export function readStoredSession(): ApiSession | null {
 	try {
 		const raw = localStorage.getItem('persist:auth');

@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import type { AppType } from '../../../constants/constants';
 import { APP_TYPES } from '../../../constants/constants';
+import { storeCreatedAppToken } from '../../../utils/appTokenBridge';
 
 interface ICreateAppPopup {
 	togglePopup: () => void;
@@ -82,7 +83,7 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 
 			if (response?.payload?.id) {
 				if (response?.payload?.token) {
-					localStorage.setItem(`app_token_${response.payload.id}`, response.payload.token);
+					storeCreatedAppToken(response.payload.id, response.payload.token);
 				}
 				navigate(`/developers/applications/${response?.payload?.id}/information`);
 				togglePopup();

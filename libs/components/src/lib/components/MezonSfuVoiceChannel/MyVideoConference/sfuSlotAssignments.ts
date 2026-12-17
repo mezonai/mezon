@@ -155,9 +155,14 @@ export class SfuSlotAssignments {
 		return true;
 	}
 
-	seedMembers(peers: SfuPeer[]) {
+	getPoolSlotPeerId(kind: SfuMediaKind, slot: number): string | undefined {
+		return this.poolSlots.get(`${kind}:${slot}`)?.assignment?.peerId;
+	}
+
+	seedMembers(peers: SfuPeer[]): Array<{ kind: SfuMediaKind; slot: number; peerId: string }> {
+		const assignedPoolSlots: Array<{ kind: SfuMediaKind; slot: number; peerId: string }> = [];
 		for (const peer of peers) {
-			this.seedPoolSlots(peer);
+			assignedPoolSlots.push(...this.seedPoolSlots(peer));
 			const slot = peer.slot ?? peer.remote_slot;
 			const generation = generationNumber(peer.assignment_generation);
 			if (!slotNumber(slot) || generation === undefined) continue;
@@ -172,9 +177,12 @@ export class SfuSlotAssignments {
 				active: [true, peer.camera_active === true, peer.screen_active === true]
 			});
 		}
+		return assignedPoolSlots;
 	}
 
-	private seedPoolSlots(peer: SfuPeer) {
+	private seedPoolSlots(peer: SfuPeer): Array<{ kind: SfuMediaKind; slot: number; peerId: string }> {
+		const assigned: Array<{ kind: SfuMediaKind; slot: number; peerId: string }> = [];
+		const peerId = String(peer.peer_id);
 		for (const kind of MEDIA_KINDS) {
 			const granted = peer.media_slots?.[kind];
 			const generation = generationNumber(granted?.generation);
@@ -183,8 +191,11 @@ export class SfuSlotAssignments {
 			if (mid === undefined || String(granted.mid) !== mid) continue;
 			const previous = this.poolSlots.get(`${kind}:${granted.slot}`);
 			if (previous && previous.generation >= generation) continue;
-			this.assignPool(granted.slot, { generation, peerId: String(peer.peer_id), userId: peer.user_id, kind, mid, active: true });
+			if (this.assignPool(granted.slot, { generation, peerId, userId: peer.user_id, kind, mid, active: true })) {
+				assigned.push({ kind, slot: granted.slot, peerId });
+			}
 		}
+		return assigned;
 	}
 
 	removePeer(message: SfuSignalMessage) {

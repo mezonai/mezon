@@ -10,8 +10,9 @@ import {
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import type { VoiceReactionSend } from 'mezon-js';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
+	MAX_STREAM_COMMENT_LENGTH,
 	canAcceptLiveCommentSender,
 	findMemberInAnyLoadedClan,
 	formatStreamCommentToken,
@@ -22,8 +23,11 @@ import {
 import { useLiveCommentQueue } from './useLiveCommentQueue';
 import { subscribeVoiceReaction } from './voiceReactionFanout';
 
+const EMOJI_THROTTLE_MS = 150;
+
 export const useStreamComments = (channelId: string, clanId?: string) => {
 	const { clientRef, sessionRef } = useMezon();
+	const lastEmojiSentRef = useRef(0);
 	const { comments, hidden, hasUnseen, add, hide, show, toggle, reset } = useLiveCommentQueue();
 
 	useEffect(() => {
@@ -78,7 +82,7 @@ export const useStreamComments = (channelId: string, clanId?: string) => {
 
 	const sendComment = useCallback(
 		async (rawText: string): Promise<boolean> => {
-			const token = formatStreamCommentToken(rawText);
+			const token = formatStreamCommentToken(rawText, MAX_STREAM_COMMENT_LENGTH);
 			const client = clientRef.current;
 			const session = sessionRef.current;
 			if (!token || !channelId || channelId === '0' || !client || !session) return false;
@@ -93,6 +97,26 @@ export const useStreamComments = (channelId: string, clanId?: string) => {
 		[channelId, clientRef, sessionRef]
 	);
 
+	const sendEmoji = useCallback(
+		async (emojiId: string): Promise<boolean> => {
+			const trimmedEmojiId = emojiId.trim();
+			const client = clientRef.current;
+			const session = sessionRef.current;
+			if (!trimmedEmojiId || !channelId || channelId === '0' || !client || !session) return false;
+			const now = Date.now();
+			if (now - lastEmojiSentRef.current < EMOJI_THROTTLE_MS) return false;
+			lastEmojiSentRef.current = now;
+			try {
+				await client.writeVoiceReaction(session, [trimmedEmojiId], channelId);
+				return true;
+			} catch (error) {
+				console.error('Failed to send stream emoji:', error);
+				return false;
+			}
+		},
+		[channelId, clientRef, sessionRef]
+	);
+
 	return {
 		comments,
 		hidden,
@@ -101,6 +125,7 @@ export const useStreamComments = (channelId: string, clanId?: string) => {
 		show,
 		toggle,
 		reset,
-		sendComment
+		sendComment,
+		sendEmoji
 	};
 };

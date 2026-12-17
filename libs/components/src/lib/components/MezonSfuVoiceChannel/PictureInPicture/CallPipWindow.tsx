@@ -1,6 +1,6 @@
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -189,5 +189,5 @@ export const CallPipWindow = ({
 			</footer>
 		</div>,
 		pipWindow.document.body
-	);
+	) as ReactNode;
 };
