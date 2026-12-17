@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { ModalErrorTypeUpload, ModalOverData, ModalSaveChanges } from '../../components';
+import ButtonCopy from '../ButtonSwitchCustom/CopyButtonComponent';
 import EnableComunity from '../EnableComunityClan';
 import { ELimitSize } from '../ModalValidateFile';
 
@@ -679,11 +680,18 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg">
-										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1">
+									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-full md:max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											<span className="truncate max-w-full md:max-w-[300px] min-w-0 block">
+												mezon.ai/clans/clan/{vanityUrl}
+											</span>
 										</p>
+										<ButtonCopy
+											copyText={`https://mezon.ai/clans/clan/${vanityUrl}`}
+											ariaLabel={t('contextMenu:copyLink')}
+											className="shrink-0"
+										/>
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>
@@ -874,11 +882,16 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-3  border border-blue-200 rounded-lg">
-										<p className="text-sm text-blue-700 flex items-center gap-1">
+									<div className="mt-2 p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-sm text-blue-700 flex items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											<span className="truncate max-w-[300px] min-w-0 block">mezon.ai/clans/clan/{vanityUrl}</span>
 										</p>
+										<ButtonCopy
+											copyText={`https://mezon.ai/clans/clan/${vanityUrl}`}
+											ariaLabel={t('contextMenu:copyLink')}
+											className="shrink-0"
+										/>
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>
