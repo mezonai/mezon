@@ -1,6 +1,6 @@
 import { useCdnUrlSigner } from '@mezon/core';
 import { Button, MezonIcon, MzIcons20 } from '@mezon/ui';
-import { handleOpenLink } from '@mezon/utils';
+import { handleOpenLink, sanitizeUrlSecure } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
 import { Suspense, lazy, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +71,8 @@ export const NotificationAttachmentItem = ({
 
 	const handleDownload = async (event: React.MouseEvent) => {
 		event.stopPropagation();
-		const url = attachment?.url;
+		const rawUrl = attachment?.url;
+		const url = sanitizeUrlSecure(rawUrl, { allowedProtocols: ['http:', 'https:', 'blob:'] });
 		if (!url) return;
 
 		try {

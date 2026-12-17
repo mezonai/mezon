@@ -67,12 +67,25 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 	}, [sendTokenEvent]);
 
 	const appUrl = buildAppUrl(appChannel);
+	const sandbox = (() => {
+		const permissions = 'allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox';
+		if (!appUrl) return permissions;
+		try {
+			return typeof window !== 'undefined' && new URL(appUrl).origin === window.location.origin
+				? permissions
+				: `${permissions} allow-same-origin`;
+		} catch {
+			return permissions;
+		}
+	})();
 
 	return appUrl ? (
 		<div className="relative w-full h-full rounded-b-lg">
 			<div className="w-full h-full">
 				<iframe
 					allow="clipboard-read; clipboard-write; camera"
+					sandbox={sandbox}
+					referrerPolicy="no-referrer"
 					title={appChannel?.app_url}
 					src={appUrl}
 					className="w-full h-full rounded-b-lg"

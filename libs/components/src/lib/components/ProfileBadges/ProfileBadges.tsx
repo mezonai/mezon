@@ -121,7 +121,9 @@ const WornClanBadge = memo(({ badge, className }: { badge: string; className?: s
 	const clanId = parsed?.clanId;
 	const badgeId = parsed?.badgeId;
 	const clanIds = useMemo(() => (clanId ? [clanId] : EMPTY_CLAN_IDS), [clanId]);
-	const clanBadge = useAppSelector((state) => (clanId && badgeId ? selectClanBadgesByClan(state)[clanId]?.find((item) => item.id === badgeId) : undefined));
+	const clanBadge = useAppSelector((state) =>
+		clanId && badgeId ? selectClanBadgesByClan(state)[clanId]?.find((item) => item.id === badgeId) : undefined
+	);
 	useClanBadgesInView(clanIds);
 
 	return <ClanBadgeChip badge={clanBadge} className={className} />;
