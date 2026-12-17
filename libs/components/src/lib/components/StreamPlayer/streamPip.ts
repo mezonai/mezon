@@ -25,9 +25,26 @@ export const resumeStreamVideo = () => {
 		.catch(() => undefined);
 };
 
+let pausedFromPip = false;
+
+export const isPausedFromPip = () => pausedFromPip;
+
+const pauseFromPip = () => {
+	const video = getStreamVideo();
+	pausedFromPip = true;
+	video.addEventListener(
+		'play',
+		() => {
+			pausedFromPip = false;
+		},
+		{ once: true }
+	);
+	video.pause();
+};
+
 export const showPipPlayPause = () => {
 	navigator.mediaSession?.setActionHandler('play', resumeStreamVideo);
-	navigator.mediaSession?.setActionHandler('pause', () => getStreamVideo().pause());
+	navigator.mediaSession?.setActionHandler('pause', pauseFromPip);
 };
 
 export const hidePipPlayPause = () => {

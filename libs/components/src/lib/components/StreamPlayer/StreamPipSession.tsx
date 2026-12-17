@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { isDocumentPipOpen } from '../MezonSfuVoiceChannel/PictureInPicture/documentPip';
 import { getStreamVideo } from './StreamVideoSlot';
-import { closeStreamPip, hidePipPlayPause, isStreamPipOpen, resumeStreamVideo, showPipPlayPause } from './streamPip';
+import { closeStreamPip, hidePipPlayPause, isPausedFromPip, isStreamPipOpen, resumeStreamVideo, showPipPlayPause } from './streamPip';
 
 const PIP_CLOSE_SETTLE_MS = 200;
 
@@ -40,9 +40,9 @@ export function StreamPipSession() {
 			hidePipPlayPause();
 			clearTimeout(settleTimer);
 			settleTimer = setTimeout(() => {
-				const dismissed = video.paused;
-				if (dismissed) resumeStreamVideo();
-				else if (!isReplacedByAnotherPip()) returnToStream();
+				const dismissed = video.paused && !isPausedFromPip();
+				if (video.paused) resumeStreamVideo();
+				if (!dismissed && !isReplacedByAnotherPip()) returnToStream();
 			}, PIP_CLOSE_SETTLE_MS);
 		};
 
