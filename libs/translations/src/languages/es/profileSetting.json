@@ -73,6 +73,16 @@
 		"createClan": "Crear un clan",
 		"joinClan": "Unirse a un clan"
 	},
+	"coverPhoto": {
+		"label": "FOTO DE PORTADA",
+		"change": "Cambiar portada",
+		"remove": "Eliminar portada",
+		"saving": "Guardando…",
+		"invalidType": "Elige una imagen JPG, PNG, GIF o WebP.",
+		"tooLarge": "Las fotos de portada deben tener un tamaño máximo de 10 MB.",
+		"invalidImage": "No se pudo abrir esta imagen. Elige otra imagen.",
+		"uploadFailed": "No se pudo subir la foto de portada. Inténtalo de nuevo."
+	},
 	"proAvatarFrame": {
 		"title": "Marco de avatar Pro",
 		"description": "Elige un marco decorativo Pro para mostrar alrededor de tu avatar.",
@@ -88,7 +98,28 @@
 			"tet": "Año Nuevo Lunar",
 			"xmas": "Navidad",
 			"legend": "Legendario",
-			"it": "Equipo tech"
+			"it": "Equipo tech",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Cumpleaños",
+			"zodiac": "Zodiaco vietnamita"
 		}
+	},
+	"clanBadges": {
+		"title": "Insignias",
+		"description": "Elige la insignia junto a tu nombre y las insignias de clan de tu perfil.",
+		"nameBadgeTitle": "Insignia junto a tu nombre",
+		"nameBadgeDescription": "Todos ven una insignia junto a tu nombre: PRO o una insignia de clan.",
+		"proOnly": "La insignia PRO está disponible para usuarios de Mezon Pro.",
+		"profileBadgesTitle": "Insignias de clan en tu perfil",
+		"profileBadgesDescription": "Muestra hasta 5 insignias de clan en tu perfil en el orden en que las selecciones.",
+		"none": "Ninguna",
+		"searchPlaceholder": "Buscar insignias o clanes...",
+		"maxReached": "Puedes mostrar hasta 5 insignias de clan en tu perfil.",
+		"noEligibleClans": "Únete a un clan Pro que tenga insignias para llevar una.",
+		"saved": "Insignias guardadas.",
+		"rateLimited": "Espera unos segundos antes de volver a cambiar tus insignias.",
+		"notEligible": "Una insignia o un marco que elegiste ya no está disponible para ti. No se guardó nada.",
+		"saveFailed": "No se pudieron guardar tus insignias. Inténtalo de nuevo."
 	}
 }

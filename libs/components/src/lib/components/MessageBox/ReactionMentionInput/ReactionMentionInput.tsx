@@ -1,9 +1,10 @@
-import { useEmojiSuggestionContext, useGifsStickersEmoji, useReference } from '@mezon/core';
+import { useEmojiSuggestionContext, useReference } from '@mezon/core';
 import type { ChannelsEntity } from '@mezon/store';
 import {
 	channelMembersActions,
 	emojiSuggestionActions,
 	getStore,
+	gifsStickerEmojiActions,
 	quickMenuActions,
 	referencesActions,
 	selectAddEmojiState,
@@ -295,7 +296,12 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 		isTopic: props.isTopic
 	});
 
-	const { setSubPanelActive } = useGifsStickersEmoji();
+	const setSubPanelActive = useCallback(
+		(panel: SubPanelName) => {
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(panel));
+		},
+		[dispatch]
+	);
 
 	useFocusManager({
 		editorRef: editorElementRef as RefObject<HTMLDivElement>,
@@ -591,12 +597,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					})
 				);
 
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 
 				setMentionUpdated([]);
 				setDisplayPlaintext('');
@@ -737,12 +738,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					return;
 				}
 				setMentionEveryone(false);
-				dispatch(
-					referencesActions.setAtachmentAfterUpload({
-						channelId: props.currentChannelId ?? '',
-						files: []
-					})
-				);
+				dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 				updateDraft?.({
 					valueTextInput: '',
 					content: '',
@@ -826,12 +822,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 					isReset: true
 				})
 			);
-			dispatch(
-				referencesActions.setAtachmentAfterUpload({
-					channelId: props.currentChannelId ?? '',
-					files: []
-				})
-			);
+			dispatch(referencesActions.clearAttachmentDraftAfterSend(props.currentChannelId ?? ''));
 			setMentionUpdated([]);
 			setDisplayPlaintext('');
 			setIsPasteMulti(false);

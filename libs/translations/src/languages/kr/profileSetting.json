@@ -73,6 +73,16 @@
 		"createClan": "클랜 만들기",
 		"joinClan": "클랜 참가"
 	},
+	"coverPhoto": {
+		"label": "커버 사진",
+		"change": "커버 사진 변경",
+		"remove": "커버 사진 삭제",
+		"saving": "저장 중…",
+		"invalidType": "JPG, PNG, GIF 또는 WebP 이미지를 선택하세요.",
+		"tooLarge": "커버 사진은 10 MB 이하여야 합니다.",
+		"invalidImage": "이 이미지를 열 수 없습니다. 다른 이미지를 선택하세요.",
+		"uploadFailed": "커버 사진을 업로드하지 못했습니다. 다시 시도해 주세요."
+	},
 	"proAvatarFrame": {
 		"title": "Pro 아바타 프레임",
 		"description": "아바타 주위에 표시할 Pro 장식 프레임을 선택하세요.",
@@ -88,7 +98,28 @@
 			"tet": "설날",
 			"xmas": "크리스마스",
 			"legend": "전설",
-			"it": "IT 팀"
+			"it": "IT 팀",
+			"cosmos": "우주",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "생일",
+			"zodiac": "베트남 12간지"
 		}
+	},
+	"clanBadges": {
+		"title": "배지",
+		"description": "이름 옆 배지와 프로필에 표시할 클랜 배지를 선택하세요.",
+		"nameBadgeTitle": "이름 옆 배지",
+		"nameBadgeDescription": "이름 옆에는 배지가 하나만 표시됩니다. PRO 또는 클랜 배지 하나입니다.",
+		"proOnly": "PRO 배지는 Mezon Pro 사용자에게 제공됩니다.",
+		"profileBadgesTitle": "프로필의 클랜 배지",
+		"profileBadgesDescription": "선택한 순서대로 프로필에 최대 5개의 클랜 배지를 표시합니다.",
+		"none": "없음",
+		"searchPlaceholder": "배지 또는 클랜 검색...",
+		"maxReached": "프로필에는 최대 5개의 클랜 배지만 표시할 수 있습니다.",
+		"noEligibleClans": "클랜 배지를 달려면 배지가 있는 Pro 클랜에 가입하세요.",
+		"saved": "배지를 저장했습니다.",
+		"rateLimited": "몇 초 후에 배지를 다시 변경해 주세요.",
+		"notEligible": "선택한 배지나 프레임을 더 이상 사용할 수 없습니다. 아무것도 저장되지 않았습니다.",
+		"saveFailed": "배지를 저장하지 못했습니다. 다시 시도해 주세요."
 	}
 }

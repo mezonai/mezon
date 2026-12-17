@@ -1,13 +1,22 @@
 import { getShowName, useColorsRoleById } from '@mezon/core';
-import { selectMemberClanByUserId, useAppSelector } from '@mezon/store';
+import {
+	selectAllAccount,
+	selectDirectById,
+	selectMemberByIdAndClanId,
+	selectMemberClanByUserId,
+	selectMemberGroupByUserId,
+	useAppSelector
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import {
 	DEFAULT_MESSAGE_CREATOR_NAME_DISPLAY_COLOR,
+	TypeMessage,
 	convertTimeStringI18n,
 	convertUnixSecondsToTimeString,
 	createImgproxyUrl,
-	generateE2eId
+	generateE2eId,
+	isRealClanId
 } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +31,29 @@ type IMessageHeadProps = {
 	isSearchMessage?: boolean;
 };
 
+const EphemeralSenderName = ({ message, isDM }: Pick<IMessageHeadProps, 'message' | 'isDM'>) => {
+	const { sender_id: senderId, clan_id: clanId, channel_id: channelId } = message;
+	return useAppSelector((state) => {
+		if (!isDM) {
+			const member = isRealClanId(clanId) ? selectMemberByIdAndClanId(state, clanId, senderId) : selectMemberClanByUserId(state, senderId);
+			return getShowName(
+				member?.clan_nick || message.clan_nick || '',
+				member?.user?.display_name || message.display_name || '',
+				member?.user?.username || message.username || '',
+				senderId
+			);
+		}
+
+		const account = selectAllAccount(state)?.user;
+		const user = account?.id === senderId ? account : selectMemberGroupByUserId(state, channelId, senderId)?.user;
+		if (user?.display_name) return user.display_name;
+
+		const direct = selectDirectById(state, channelId);
+		const index = direct?.user_ids?.indexOf(senderId) ?? -1;
+		return direct?.display_names?.[index] || message.display_name || user?.username || message.username || null;
+	});
+};
+
 const BaseMessageHead = ({
 	message,
 	mode,
@@ -29,7 +61,7 @@ const BaseMessageHead = ({
 	isDM,
 	userRolesClan,
 	clanNickFromStore
-}: IMessageHeadProps & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
+}: Omit<IMessageHeadProps, 'isSearchMessage'> & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const messageTime = message?.create_time_seconds
 		? convertUnixSecondsToTimeString(message.create_time_seconds, t, i18n.language)
@@ -58,11 +90,13 @@ const BaseMessageHead = ({
 
 	const priorityName = message.display_name ? message.display_name : message.username;
 	const isAnonymous = message.sender_id === process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const senderName = mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD ? nameShowed : priorityName;
+	const shouldResolveEphemeralName = message.code === TypeMessage.Ephemeral && message.sender_id && !message.isAnonymous;
 
 	return (
 		<>
 			<div
-				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer hover:underline' : ''}`}
+				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
 				onClick={onClick}
 				role={onClick ? 'button' : undefined}
 				style={{
@@ -74,7 +108,7 @@ const BaseMessageHead = ({
 				}}
 				data-e2e={generateE2eId('base_profile.display_name')}
 			>
-				{mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD ? nameShowed : priorityName}
+				{shouldResolveEphemeralName ? <EphemeralSenderName message={message} isDM={isDM} /> : senderName}
 				{isAnonymous && !message.isSending ? (
 					<div className="rounded-full flex items-center justify-center ml-1">
 						<MezonIcon icon={MzIcons16.mzAnonymous} className="text-[var(--mz-icon)]" />

@@ -1,16 +1,19 @@
 import { fetchDownloadBlob } from '../utils/hlsDownload';
 
-async function copyBlobToClipboard(pngBlob: Blob | null): Promise<boolean> {
-	if (!pngBlob || !(window.navigator.clipboard && window.ClipboardItem)) {
+export async function writePngToClipboard(makePng: () => Promise<Blob | null>): Promise<boolean> {
+	if (typeof window.navigator.clipboard?.write !== 'function' || !window.ClipboardItem) {
 		return false;
 	}
 
 	try {
-		await window.navigator.clipboard.write?.([
-			new ClipboardItem({
-				[pngBlob.type]: pngBlob
-			})
-		]);
+		const png = new Promise<Blob | null>((resolve) => resolve(makePng())).then((blob) => {
+			if (!blob) {
+				throw new Error('No image to copy');
+			}
+			return blob;
+		});
+		png.catch(() => undefined);
+		await window.navigator.clipboard.write([new window.ClipboardItem({ 'image/png': png })]);
 		return true;
 	} catch (error) {
 		console.error(error);
@@ -18,40 +21,23 @@ async function copyBlobToClipboard(pngBlob: Blob | null): Promise<boolean> {
 	}
 }
 
-export const copyImageToClipboard = (imageUrl?: string): Promise<boolean> => {
+const loadPngBlob = (imageUrl: string): Promise<Blob | null> => {
 	return new Promise((resolve, reject) => {
-		if (!imageUrl) {
-			resolve(false);
-			return;
-		}
-
 		const canvas = document.createElement('canvas');
 		const ctx = canvas.getContext('2d');
 		const imageEl = new Image();
 		imageEl.crossOrigin = 'anonymous';
 
-		imageEl.onload = async (e: Event) => {
-			if (ctx && e.currentTarget) {
-				const img = e.currentTarget as HTMLImageElement;
-				canvas.width = img.width;
-				canvas.height = img.height;
-				ctx.drawImage(img, 0, 0, img.width, img.height);
-
-				canvas.toBlob(
-					async (blob) => {
-						try {
-							const success = await copyBlobToClipboard(blob);
-							resolve(success);
-						} catch (error) {
-							reject(error);
-						}
-					},
-					'image/png',
-					1
-				);
-			} else {
-				resolve(false);
+		imageEl.onload = (e: Event) => {
+			if (!ctx || !e.currentTarget) {
+				resolve(null);
+				return;
 			}
+			const img = e.currentTarget as HTMLImageElement;
+			canvas.width = img.width;
+			canvas.height = img.height;
+			ctx.drawImage(img, 0, 0, img.width, img.height);
+			canvas.toBlob(resolve, 'image/png', 1);
 		};
 
 		imageEl.onerror = () => {
@@ -60,6 +46,13 @@ export const copyImageToClipboard = (imageUrl?: string): Promise<boolean> => {
 
 		imageEl.src = imageUrl;
 	});
+};
+
+export const copyImageToClipboard = (imageUrl?: string): Promise<boolean> => {
+	if (!imageUrl) {
+		return Promise.resolve(false);
+	}
+	return writePngToClipboard(() => loadPngBlob(imageUrl));
 };
 
 export const handleCopyImage = async (urlData: string, onSuccess?: () => void): Promise<boolean> => {

@@ -424,3 +424,108 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });
+
+type MockNotificationInstance = {
+	close: jest.Mock;
+	onclick: ((event: { preventDefault: () => void }) => void) | null;
+};
+
+type GlobalWithBrowser = {
+	window?: unknown;
+	Notification?: unknown;
+	WebSocket?: unknown;
+	localStorage?: unknown;
+};
+
+describe('MezonNotificationService pushNotification fallback', () => {
+	const globalObj = globalThis as unknown as GlobalWithBrowser;
+	let originalWindow: unknown;
+	let originalNotification: unknown;
+	let originalLocalStorage: unknown;
+	let createdNotifications: MockNotificationInstance[];
+	let mockWindow: {
+		Notification: unknown;
+		focus: jest.Mock;
+		open: jest.Mock;
+		location: { origin: string; href: string };
+	};
+
+	beforeEach(() => {
+		originalWindow = globalObj.window;
+		originalNotification = globalObj.Notification;
+		originalLocalStorage = globalObj.localStorage;
+		createdNotifications = [];
+
+		class MockNotification {
+			close = jest.fn();
+			onclick: ((event: { preventDefault: () => void }) => void) | null = null;
+			constructor(_title: string, _options?: unknown) {
+				createdNotifications.push(this);
+			}
+		}
+
+		mockWindow = {
+			Notification: MockNotification,
+			focus: jest.fn(),
+			open: jest.fn(() => null),
+			location: {
+				origin: 'https://mezon.ai',
+				href: 'https://mezon.ai/'
+			}
+		};
+
+		globalObj.window = mockWindow;
+		globalObj.Notification = MockNotification;
+		globalObj.localStorage = {
+			getItem: () => null
+		};
+	});
+
+	afterEach(() => {
+		if (originalWindow === undefined) {
+			delete globalObj.window;
+		} else {
+			globalObj.window = originalWindow;
+		}
+		if (originalNotification === undefined) {
+			delete globalObj.Notification;
+		} else {
+			globalObj.Notification = originalNotification;
+		}
+		if (originalLocalStorage === undefined) {
+			delete globalObj.localStorage;
+		} else {
+			globalObj.localStorage = originalLocalStorage;
+		}
+	});
+
+	const triggerFallbackClick = (link: string) => {
+		const service = new MezonNotificationService();
+		service.pushNotification('Title', 'Body', '', link);
+		expect(createdNotifications).toHaveLength(1);
+		const event = { preventDefault: jest.fn() };
+		createdNotifications[0].onclick?.(event);
+		expect(event.preventDefault).toHaveBeenCalled();
+		expect(mockWindow.open).toHaveBeenCalledWith('', '_self');
+	};
+
+	it('navigates on current origin with path, search, and hash for cross-origin links', () => {
+		triggerFallbackClick('https://evil.example/chat/clans/1?tab=2#msg-9');
+		expect(mockWindow.location.href).toBe('https://mezon.ai/chat/clans/1?tab=2#msg-9');
+	});
+
+	it('preserves same-origin URL when navigating in fallback', () => {
+		triggerFallbackClick('https://mezon.ai/chat/direct/42?a=1#b');
+		expect(mockWindow.location.href).toBe('https://mezon.ai/chat/direct/42?a=1#b');
+	});
+
+	it('keeps current origin when link has a protocol-relative path', () => {
+		triggerFallbackClick('https://evil.example//other.example/path');
+		expect(mockWindow.location.href).toBe('https://mezon.ai//other.example/path');
+	});
+
+	it.each([['javascript', 'alert(1)'].join(':'), 'not-a-url'])('ignores unsafe or invalid link %p', (link) => {
+		triggerFallbackClick(link);
+		expect(mockWindow.location.href).toBe('https://mezon.ai/');
+	});
+});

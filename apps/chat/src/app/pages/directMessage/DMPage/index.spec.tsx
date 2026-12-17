@@ -27,6 +27,7 @@ const mockNavigate = jest.fn();
 jest.mock(
 	'@mezon/components',
 	() => ({
+		ContactLinkReminderBar: () => null,
 		DirectMessageBox: () => null,
 		DirectMessageContextMenuProvider: ({ children }: { children: unknown }) => children,
 		DMCT_GROUP_CHAT_ID: 'dmct-group',

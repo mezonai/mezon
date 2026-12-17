@@ -83,8 +83,8 @@ export default function CustomCookieConsent() {
 								className={`peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
                   bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
                   after:bg-slate-500 after:transition-all
-                  checked:bg-[#5265EC] checked:after:left-4 checked:after:bg-white
-                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#4654C0] checked:after:hover:bg-white
+                  checked:bg-[#4338CA] checked:after:left-4 checked:after:bg-white
+                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#3730A3] checked:after:hover:bg-white
                   focus:outline-none focus-visible:outline-none
                 `}
 							/>
@@ -106,8 +106,8 @@ export default function CustomCookieConsent() {
 								className={`peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
                   bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
                   after:bg-slate-500 after:transition-all
-                  checked:bg-[#5265EC] checked:after:left-4 checked:after:bg-white
-                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#4654C0] checked:after:hover:bg-white
+                  checked:bg-[#4338CA] checked:after:left-4 checked:after:bg-white
+                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#3730A3] checked:after:hover:bg-white
                   focus:outline-none focus-visible:outline-none
                 `}
 							/>

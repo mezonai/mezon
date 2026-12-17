@@ -15,10 +15,14 @@ const isStoredLanguage = (value: string | null): value is SupportedLanguage =>
 const timezoneDetector = {
 	name: 'timezone',
 	lookup() {
-		const storedLang = localStorage.getItem('i18nextLng');
+		try {
+			const storedLang = localStorage.getItem('i18nextLng');
 
-		if (isStoredLanguage(storedLang)) {
-			return undefined;
+			if (isStoredLanguage(storedLang)) {
+				return undefined;
+			}
+		} catch {
+			void 0;
 		}
 
 		const browserLanguage = navigator.language || (navigator as Navigator & { userLanguage?: string }).userLanguage;
@@ -78,7 +82,11 @@ const timezoneDetector = {
 	},
 	cacheUserLanguage(lng: string) {
 		if (isStoredLanguage(lng)) {
-			localStorage.setItem('i18nextLng', lng);
+			try {
+				localStorage.setItem('i18nextLng', lng);
+			} catch {
+				void 0;
+			}
 		}
 	}
 };
@@ -139,12 +147,18 @@ const loadLanguageBundle = (language: string): Promise<LanguageBundle> => {
 			default:
 				return {} as LanguageBundle;
 		}
-	})().then((bundle) => registerLanguageBundle(language, bundle));
+	})()
+		.then((bundle) => registerLanguageBundle(language, bundle))
+		.catch((error) => {
+			bundleCache.delete(language);
+			throw error;
+		});
 	bundleCache.set(language, cached);
 	return cached;
 };
 
-i18n.use(languageDetector)
+export const i18nReady = i18n
+	.use(languageDetector)
 	.use(initReactI18next)
 	.use(
 		resourcesToBackend(async (language: string, namespace: string) => {

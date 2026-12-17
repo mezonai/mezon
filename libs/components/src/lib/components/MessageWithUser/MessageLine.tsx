@@ -90,6 +90,34 @@ export function extractIdsFromUrl(url: string) {
 	return { clanId, channelId, canvasId };
 }
 
+function findFirstElementAtOrAfter(elements: ElementToken[], start: number): number {
+	let lo = 0;
+	let hi = elements.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if ((elements[mid].s ?? 0) < start) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo;
+}
+
+function hasElementCoveringPosition(elements: ElementToken[], prefixMaxEnd: number[], pos: number): boolean {
+	let lo = 0;
+	let hi = elements.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if ((elements[mid].s ?? 0) <= pos) {
+			lo = mid + 1;
+		} else {
+			hi = mid;
+		}
+	}
+	return lo > 0 && prefixMaxEnd[lo - 1] > pos;
+}
+
 const HEADING_SIZES = ['', 'text-4xl', 'text-3xl', 'text-2xl', 'text-xl', 'text-lg', 'text-base'];
 
 const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode[] => {
@@ -127,8 +155,6 @@ const formatMarkdownHeadings = (text: string, isReply: boolean): React.ReactNode
 const FormattedPlainText: React.FC<{ text: string; isSearchMessage?: boolean; messageId?: string; keyPrefix: string; isReply: boolean }> = ({
 	text,
 	isSearchMessage,
-	messageId,
-	keyPrefix,
 	isReply
 }) => {
 	const formattedContent = formatMarkdownHeadings(text, isReply);
@@ -316,6 +342,10 @@ const isNonStyleMarkdownToken = (type?: EBacktickType) =>
 	type === EBacktickType.LINKTIKTOK ||
 	type === EBacktickType.OGP_PREVIEW;
 
+const markClippedTable = (element: HTMLDivElement | null) => {
+	element?.toggleAttribute('data-clipped', element.scrollHeight > element.clientHeight);
+};
+
 const isLinkMarkdownType = (type?: EBacktickType) =>
 	type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
 
@@ -324,10 +354,8 @@ const MessageLineComponent = ({
 	mode,
 	isSearchMessage,
 	isJumMessageEnabled,
-	parentWidth,
 	isOnlyContainEmoji,
 	isTokenClickAble,
-	isHideLinkOneImage,
 	isEditted,
 	isInPinMsg,
 	code,
@@ -349,7 +377,7 @@ const MessageLineComponent = ({
 	const { t, mentions, hg, ej, mk, lk, vk, lky } = content || {};
 	const [revealedSpoilers, setRevealedSpoilers] = useState<number[]>([]);
 
-	const { styleTokens, mkm, elements } = useMemo(() => {
+	const { styleTokens, mkm, elements, prefixMaxEnd } = useMemo(() => {
 		const nextStyleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
 		const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
 		const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
@@ -382,7 +410,14 @@ const MessageLineComponent = ({
 				const prevEnd = prevElement.e ?? 0;
 				return currentStart >= prevEnd;
 			});
-		return { styleTokens: nextStyleTokens, mkm: nextMkm, elements: nextElements };
+		const nextPrefixMaxEnd: number[] = new Array(nextElements.length);
+		let maxEnd = -Infinity;
+		for (let i = 0; i < nextElements.length; i++) {
+			const end = nextElements[i].e ?? 0;
+			if (end > maxEnd) maxEnd = end;
+			nextPrefixMaxEnd[i] = maxEnd;
+		}
+		return { styleTokens: nextStyleTokens, mkm: nextMkm, elements: nextElements, prefixMaxEnd: nextPrefixMaxEnd };
 	}, [mk, hg, ej, lk, lky, vk, mentions, isAnonymous, t]);
 
 	const isDeletedMessage = code === TypeMessage.ChatRemove || t === 'Original message was deleted';
@@ -492,12 +527,17 @@ const MessageLineComponent = ({
 			});
 		};
 
-		elements.forEach((element, index) => {
+		const startIdx = findFirstElementAtOrAfter(elements, start);
+		for (let index = startIdx; index < elements.length; index++) {
+			const element = elements[index];
 			const s = element.s ?? 0;
+			if (!includeTrailing && s >= end) {
+				break;
+			}
 			const e = element.e ?? 0;
 			const inRange = (s >= start && e <= end && s < end) || (includeTrailing && s >= start && e > end);
 			if (!inRange || s < rangeLastIndex) {
-				return;
+				continue;
 			}
 
 			const contentInElement = t?.substring(s, e);
@@ -615,7 +655,7 @@ const MessageLineComponent = ({
 						</span>
 					);
 					rangeLastIndex = namedLink.close + 1;
-					return;
+					continue;
 				}
 
 				const linkGapEnd = Math.min(s, end);
@@ -640,7 +680,7 @@ const MessageLineComponent = ({
 				);
 				rangeNodes.push(wrapWithStyle(linkNode, styleAt(styleTokens, s, e), `${keyPrefix}link-${s}-${messageId}`));
 				rangeLastIndex = e;
-				return;
+				continue;
 			}
 
 			const gapEnd = Math.min(s, end);
@@ -755,7 +795,7 @@ const MessageLineComponent = ({
 						)
 					);
 				} else if (element.type === EBacktickType.OGP_PREVIEW) {
-					if (!isSending) {
+					if (!isSending && !isReply) {
 						const url = element.url || '';
 						const isInviteLink = checkInviteLinkValid(url);
 						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
@@ -819,7 +859,7 @@ const MessageLineComponent = ({
 			}
 
 			rangeLastIndex = e;
-		});
+		}
 
 		if (t && rangeLastIndex < end) {
 			pushPlainRange(rangeLastIndex, end, 'end');
@@ -845,7 +885,7 @@ const MessageLineComponent = ({
 		const quickReactionAnchor = quickReaction ? (
 			<span
 				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5 top-1'}`}
+				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5'}`}
 			>
 				{quickReaction}
 			</span>
@@ -912,7 +952,7 @@ const MessageLineComponent = ({
 									);
 									let from = cell.s;
 									for (let i = cell.s; i < cell.e; i++) {
-										if (t[i] === '\\' && t[i + 1] === '|' && !elements.some((el) => (el.s ?? 0) <= i && i < (el.e ?? 0))) {
+										if (t[i] === '\\' && t[i + 1] === '|' && !hasElementCoveringPosition(elements, prefixMaxEnd, i)) {
 											cellNodes.push(
 												...renderRange(from, i, `${cellKey}${from}-`),
 												<span key={`${cellKey}esc-${i}`} className="hidden">
@@ -944,13 +984,35 @@ const MessageLineComponent = ({
 							})}
 						</tr>
 					);
+					const table = (
+						<table className="border-collapse">
+							<thead>{rows.slice(0, 1).map(renderRow)}</thead>
+							<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
+						</table>
+					);
 					formattedContent.push(
 						<div key={`table-${block.lineStart}-${messageId}`} className="flex items-end py-1">
 							<div className="min-w-0 overflow-x-auto overflow-y-hidden">
-								<table className="border-collapse">
-									<thead>{rows.slice(0, 1).map(renderRow)}</thead>
-									<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
-								</table>
+								{isSearchMessage ? (
+									<>
+										<div
+											ref={markClippedTable}
+											className="peer w-fit [[data-search-item]_&]:max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
+										>
+											{table}
+										</div>
+										<button
+											type="button"
+											data-search-jump
+											className="hidden peer-data-[clipped]:flex sticky left-0 items-center gap-1 mt-1 text-xs text-theme-primary hover:underline"
+										>
+											<MezonIcon icon={MzIcons16.mzChevronDown} />
+											{translate('searchMessageChannel:jump')}
+										</button>
+									</>
+								) : (
+									table
+								)}
 							</div>
 							{blockQuickReaction && <span className="pb-4">{blockQuickReaction}</span>}
 						</div>
@@ -1121,8 +1183,6 @@ export const MentionContent = ({
 	isTokenClickAble,
 	isJumMessageEnabled,
 	mode,
-	index,
-	s,
 	onCloseTooltip
 }: MentionContentProps) => {
 	return (
@@ -1148,7 +1208,7 @@ interface RoleMentionContentProps {
 	s: number;
 }
 
-export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode, index, s }: RoleMentionContentProps) => {
+export const RoleMentionContent = ({ element, contentInElement, isTokenClickAble, isJumMessageEnabled, mode }: RoleMentionContentProps) => {
 	return (
 		<MentionUser
 			isTokenClickAble={isTokenClickAble}

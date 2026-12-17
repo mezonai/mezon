@@ -42,22 +42,22 @@ export function generateOAuthState(): string {
 
 export function createOAuthState(): string {
 	const state = generateOAuthState();
-	if (typeof sessionStorage !== 'undefined') {
-		try {
+	try {
+		if (typeof sessionStorage !== 'undefined') {
 			sessionStorage.setItem(OAUTH_STATE_STORAGE_KEY, state);
-		} catch {
-			return state;
 		}
+	} catch {
+		return state;
 	}
 	return state;
 }
 
 export function consumeAndVerifyOAuthState(receivedState: string | null | undefined): boolean {
-	if (typeof sessionStorage === 'undefined') {
-		return false;
-	}
 	let expectedState: string | null = null;
 	try {
+		if (typeof sessionStorage === 'undefined') {
+			return false;
+		}
 		expectedState = sessionStorage.getItem(OAUTH_STATE_STORAGE_KEY);
 		sessionStorage.removeItem(OAUTH_STATE_STORAGE_KEY);
 	} catch {

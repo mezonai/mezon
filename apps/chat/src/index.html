@@ -10,6 +10,16 @@
 		<link rel="mask-icon" href="%BASE_URL%assets/safari-pinned-tab.svg?v=20261112" color="#5C0F97" />
 		<link rel="manifest" href="%BASE_URL%assets/site.webmanifest?v=20261112" />
 		<meta name="theme-color" content="#882BDA" />
+		<meta name="apple-itunes-app" content="app-id=6502750046" />
+		<script>
+			(function () {
+				var meta = document.querySelector('meta[name="apple-itunes-app"]');
+				var path = location.pathname.replace(/^\/+|\/+$/g, '');
+				if (meta && /^chat\/clans\/[1-9]\d*\/channels\/[1-9]\d*$/.test(path)) {
+					meta.setAttribute('content', 'app-id=6502750046, app-argument=mezon.ai://' + path);
+				}
+			})();
+		</script>
 		<meta name="msapplication-config" content="%BASE_URL%assets/browserconfig.xml?v=20261112" />
 		<link rel="canonical" href="https://mezon.ai/chat/" />
 		<meta
@@ -41,8 +51,6 @@
 		/>
 		<meta name="twitter:image" content="https://mezon.ai/chat/assets/images/preview.png?v=20261201" />
 		<meta name="twitter:image:alt" content="Mezon – The Live, Work, and Play Platform." />
-		<meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin" />
-		<meta http-equiv="Cross-Origin-Embedder-Policy" content="credentialless" />
 		<link rel="stylesheet" href="./bootstrap/splash.css" />
 		<script>
 			(function () {
@@ -112,6 +120,18 @@
 						var target = event.target;
 						if (target && target.tagName === 'SCRIPT' && target.type === 'module' && target.src.indexOf(location.origin + '/') === 0) {
 							recover();
+							return;
+						}
+						var splash = document.getElementById('splash-screen');
+						if (
+							(!target || target === window) &&
+							splash &&
+							splash.style.display !== 'none' &&
+							event.filename &&
+							event.filename.indexOf(location.origin + '/') === 0 &&
+							!/ResizeObserver loop/i.test(event.message || '')
+						) {
+							showReloadMessage();
 						}
 					},
 					true
@@ -120,19 +140,6 @@
 			})();
 		</script>
 		<script src="%BASE_URL%assets/theme-early.js?v=20261202"></script>
-		<!-- Google MediaPipe Selfie Segmentation -->
-		<script
-			defer
-			src="https://cdn.komu.vn/npm/mediapipe/camera_utils/camera_utils.js?v=0.3.1675466862"
-			integrity="sha384-q1KhAZhJcJXr3zfC3Tz07pBqQSabwFIZhXlmlUAB8s0zk4ETWERkIKGBCFQ5Jc3e"
-			crossorigin="anonymous"
-		></script>
-		<script
-			defer
-			src="https://cdn.komu.vn/npm/mediapipe/selfie_segmentation/selfie_segmentation.js?v=0.1.1675465747"
-			integrity="sha384-J/3LshwuX+2viPOY3En4QiZvdvlffDhZYH5MsMuLGdwcoGcYSA7EV1jXFsys0gIb"
-			crossorigin="anonymous"
-		></script>
 	</head>
 
 	<body>

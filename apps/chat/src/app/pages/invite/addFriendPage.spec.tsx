@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { ProfileQrCard } from '@mezon/components';
+import { decodeChatInviteData } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import AddFriendPage from './addFriendPage';
 
 type TestInstance = {
 	type: unknown;
 	props: Record<string, unknown>;
-	children: unknown[];
-	findAllByType: (type: string) => TestInstance[];
+	findAllByType: (type: unknown) => TestInstance[];
 };
 
 type TestRenderer = {
@@ -30,14 +31,13 @@ const mockOpenAppDeeplink = jest.fn();
 let mockIsMobile = false;
 
 jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon-icon.png' }), { virtual: true });
-jest.mock(
-	'@mezon/components',
-	() => ({
-		ProNameBadge: () => null,
-		UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
-	}),
-	{ virtual: true }
-);
+jest.mock('@mezon/components', () => jest.requireActual('../../../../../../libs/components/src/lib/components/SettingAccount/ProfileQrCard'), {
+	virtual: true
+});
+jest.mock('../../../../../../libs/components/src/lib/components/ProfileBadges', () => ({
+	ProNameBadge: () => null,
+	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
+}));
 jest.mock(
 	'@mezon/core',
 	() => ({
@@ -78,16 +78,13 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/chatInviteData'),
+		generateE2eId: (id: string) => id,
 		createImgproxyUrl: (url: string) => url
 	}),
 	{ virtual: true }
 );
 jest.mock('mezon-js', () => ({ safeJSONParse: (s: string) => JSON.parse(s) }), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('react-qr-code', () => ({
-	__esModule: true,
-	default: (props: Record<string, unknown>) => <div data-testid="qr-code" data-value={props.value} />
-}));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock(
 	'react-router-dom',
@@ -121,7 +118,7 @@ describe('AddFriendPage', () => {
 		});
 	});
 
-	it('decodes unencoded base64 where + became space, uses normalized data in QR and deeplink, and does not render Chat Now', async () => {
+	it('restores legacy base64 with a + in both the app link and the profile QR', async () => {
 		mockIsMobile = true;
 		const payload = {
 			id: '1840678901234567890',
@@ -141,13 +138,111 @@ describe('AddFriendPage', () => {
 		expect(heading.props.children).toBe('Bot~~~');
 
 		const expectedOrigin = process.env.NX_CHAT_APP_REDIRECT_URI || 'https://mezon.ai';
-		const qrNode = renderer.root.findAllByType('div').find((node) => node.props['data-testid'] === 'qr-code');
-		expect(qrNode).toBeDefined();
-		expect(qrNode?.props['data-value']).toBe(`${expectedOrigin}/chat/1840678901234567890?data=${rawBase64}`);
-		expect(mockOpenAppDeeplink).toHaveBeenCalledWith(`invite/chat/1840678901234567890?data=${rawBase64}`);
+		const [card] = renderer.root.findAllByType(ProfileQrCard);
+		expect(card.findAllByType('img').map((img) => img.props.src)).toEqual([payload.avatar, 'mezon-icon.png']);
+		const [qr] = card.findAllByType('svg');
+		const url = new URL(card.props.value as string);
+		expect(url.origin).toBe(expectedOrigin);
+		expect(url.pathname).toBe('/chat/1840678901234567890');
+		expect(url.searchParams.get('data')).toBe(rawBase64);
+		expect(qr.findAllByType('path')[0].props.strokeLinecap).toBe('round');
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith(`invite/chat/1840678901234567890?data=${encodeURIComponent(rawBase64)}`);
 
 		const buttons = renderer.root.findAllByType('button');
 		expect(buttons).toHaveLength(0);
+		renderer.unmount();
+	});
+
+	it('keeps the full profile in the QR and app link and sends the friend request by username', async () => {
+		mockUsername = 'anh.minhnguyen';
+		mockIsFollower = false;
+		mockIsMobile = true;
+		const payload = {
+			id: '1840678901234567890',
+			name: 'Nguyễn Minh Anh',
+			avatar: 'https://profile.mezon.ai/1234567890123456/avatar.jpg'
+		};
+		mockSearchParams = new URLSearchParams({ data: btoa(encodeURIComponent(JSON.stringify(payload))) });
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+		const [card] = renderer.root.findAllByType(ProfileQrCard);
+		expect(card.props).toMatchObject({ displayName: payload.name, userId: payload.id, avatarUrl: payload.avatar });
+		const qrUrl = new URL(card.props.value as string);
+		expect(decodeChatInviteData(qrUrl.searchParams.get('data'))).toEqual(payload);
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'invite/checkMutableRelationship', payload: { userId: payload.id } });
+		const [deeplink] = mockOpenAppDeeplink.mock.calls[0];
+		const appUrl = new URL(`mezon.ai://${deeplink}`);
+		expect(appUrl.pathname).toBe(`/chat/${mockUsername}`);
+		expect(appUrl.search).toBe(qrUrl.search);
+		const [addFriend] = renderer.root.findAllByType('button');
+		await act(async () => {
+			await (addFriend.props.onClick as () => Promise<void>)();
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'invite/sendRequestAddFriend', payload: { usernames: mockUsername } });
+		renderer.unmount();
+	});
+
+	it('encodes username containing /, ? and # and omits ?data= when data is absent', async () => {
+		mockIsMobile = true;
+		mockUsername = '1/../login/2?x#y';
+		mockSearchParams = new URLSearchParams();
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		const [card] = renderer.root.findAllByType(ProfileQrCard);
+		expect(card.props.value).toMatch(/\/chat\/1%2F\.\.%2Flogin%2F2%3Fx%23y$/);
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith('invite/chat/1%2F..%2Flogin%2F2%3Fx%23y');
+		renderer.unmount();
+	});
+
+	it('encodes data containing +, / and = so it survives a URLSearchParams round trip', async () => {
+		mockIsMobile = true;
+		mockUsername = '1840678901234567890';
+		mockSearchParams = new URLSearchParams([['data', 'abc+def/ghi==']]);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		expect(mockOpenAppDeeplink).toHaveBeenCalledWith('invite/chat/1840678901234567890?data=abc%2Bdef%2Fghi%3D%3D');
+		const pathArg = mockOpenAppDeeplink.mock.calls[0][0] as string;
+		const query = pathArg.split('?')[1];
+		expect(new URLSearchParams(query).get('data')).toBe('abc+def/ghi==');
+		renderer.unmount();
+	});
+
+	it('keeps a crafted username and data inside the profile QR link', async () => {
+		mockUsername = 'a/b?login_id=999&x=';
+		mockSearchParams = new URLSearchParams([['data', 'x&login_id=999']]);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		const [card] = renderer.root.findAllByType(ProfileQrCard);
+		expect(card.props.value).toMatch(/\/chat\/a%2Fb%3Flogin_id%3D999%26x%3D\?data=x%26login_id%3D999$/);
+		renderer.unmount();
+	});
+
+	it('does not open deeplink when username is undefined', async () => {
+		mockIsMobile = true;
+		mockUsername = undefined;
+		mockSearchParams = new URLSearchParams();
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<AddFriendPage />);
+		});
+
+		expect(mockOpenAppDeeplink).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
 });

@@ -73,6 +73,16 @@
 		"createClan": "Create a clan",
 		"joinClan": "Join a clan"
 	},
+	"coverPhoto": {
+		"label": "COVER PHOTO",
+		"change": "Change cover",
+		"remove": "Remove cover",
+		"saving": "Saving…",
+		"invalidType": "Choose a JPG, PNG, GIF or WebP image.",
+		"tooLarge": "Cover photos must be 10 MB or smaller.",
+		"invalidImage": "This image could not be opened. Choose another image.",
+		"uploadFailed": "Could not upload the cover photo. Please try again."
+	},
 	"proAvatarFrame": {
 		"title": "Pro Avatar Frame",
 		"description": "Choose a Pro decoration frame to display around your avatar.",
@@ -88,7 +98,28 @@
 			"tet": "Lunar New Year",
 			"xmas": "Christmas",
 			"legend": "Legendary",
-			"it": "Tech crew"
+			"it": "Tech crew",
+			"cosmos": "Cosmos",
+			"avengers_doomsday": "Avengers: Doomsday",
+			"birthday": "Birthday",
+			"zodiac": "Vietnamese zodiac"
 		}
+	},
+	"clanBadges": {
+		"title": "Badges",
+		"description": "Choose the badge next to your name and the clan badges on your profile.",
+		"nameBadgeTitle": "Badge next to your name",
+		"nameBadgeDescription": "Everyone sees one badge next to your name: PRO or one clan badge.",
+		"proOnly": "The PRO badge is available for Mezon Pro users.",
+		"profileBadgesTitle": "Clan badges on your profile",
+		"profileBadgesDescription": "Display up to 5 clan badges on your profile in the order you select them.",
+		"none": "None",
+		"searchPlaceholder": "Search badges or clans...",
+		"maxReached": "You can display up to 5 clan badges on your profile.",
+		"noEligibleClans": "Join a Pro clan that has badges to wear one.",
+		"saved": "Badges saved.",
+		"rateLimited": "Please wait a few seconds before changing your badges again.",
+		"notEligible": "A badge or frame you chose is no longer available to you. Nothing was saved.",
+		"saveFailed": "Could not save your badges. Please try again."
 	}
 }

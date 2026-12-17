@@ -6,11 +6,15 @@ import { createAction, createAsyncThunk, createEntityAdapter, createSelector, cr
 import type { ApiMentionUser, ChannelUserListChannelUser, ClanUserListClanUser } from 'mezon-js';
 import { batch } from 'react-redux';
 import { ACCOUNT_FEATURE_KEY, selectAllAccount, selectCurrentUserId, type AccountState } from '../account/account.slice';
+import { profileBannerUpdated } from '../account/profileBanner.actions';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 import {
+	NAME_BADGE_PRO,
 	fetchClanUserDecorations,
+	selectUserDecorationMessageClanBadge,
 	selectUserDecorationPro,
+	selectUserDecorationShowProBadge,
 	type DECORATIONS_FEATURE_KEY,
 	type DecorationsState
 } from '../decorations/decorations.slice';
@@ -45,7 +49,9 @@ export const buildPeerClanProfileUpdate = (event: {
 
 export const CLAN_USERS_LIST_LIMIT = 1000;
 
-export const initClanMembersAction = createAction<{ users: UsersClanEntity[]; clanId: string }>('UsersClan/initClanMembers');
+type ClanRoster = { users: UsersClanEntity[]; clanId: string; skipCacheStamp?: boolean };
+
+export const initClanMembersAction = createAction<ClanRoster>('UsersClan/initClanMembers');
 
 /*
  * Update these interfaces according to your requirements.
@@ -57,6 +63,7 @@ export const mapUsersClanToEntity = (UsersClanRes: ClanUserListClanUser) => {
 };
 
 export interface UsersClanState {
+	profileBanners: Record<string, string>;
 	byClans: Record<
 		string,
 		{
@@ -137,6 +144,46 @@ export const fetchUsersClan = createAsyncThunk('UsersClan/fetchUsersClan', async
 		return thunkAPI.rejectWithValue(error);
 	}
 });
+
+export const selectClanMemberInLoadedClans = (state: RootState, userId?: string): UsersClanEntity | undefined => {
+	if (!userId) return undefined;
+	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
+	if (!byClans) return undefined;
+	const currentClanId = state.clans?.currentClanId;
+	const currentMember = currentClanId ? byClans[currentClanId]?.entities?.entities?.[userId] : undefined;
+	if (currentMember) return currentMember;
+	for (const clanId of Object.keys(byClans)) {
+		const member = byClans[clanId]?.entities?.entities?.[userId];
+		if (member) return member;
+	}
+	return undefined;
+};
+
+export const fetchClanMemberAcrossClans = createAsyncThunk(
+	'UsersClan/fetchClanMemberAcrossClans',
+	async ({ userId }: { userId: string }, thunkAPI) => {
+		const getState = thunkAPI.getState as () => RootState;
+		if (!userId || selectClanMemberInLoadedClans(getState(), userId)) return;
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const clanIds = (getState().clans?.ids ?? []) as string[];
+			for (const clanId of clanIds) {
+				if (!clanId || clanId === '0' || getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.entities?.ids?.length) continue;
+				try {
+					const response = await fetchUsersClanCached(getState, mezon, clanId);
+					if (!response.fromCache && response.users.length) {
+						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId, skipCacheStamp: true }));
+					}
+				} catch (error) {
+					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+				}
+				if (selectClanMemberInLoadedClans(getState(), userId)) return;
+			}
+		} catch (error) {
+			captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
+		}
+	}
+);
 
 // Finds members of a clan (or of a private channel, a thread under one included) by name on the server, for clans the
 // store only holds part of. Needs mezon-api with SearchMentionUsers: an older socket server answers 404.
@@ -332,10 +379,25 @@ const getInitialClanState = () => {
 };
 
 export const initialUsersClanState: UsersClanState = {
+	profileBanners: {},
 	byClans: {},
 	loadingStatus: 'not loaded',
 	error: null
 };
+
+function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStamp }: ClanRoster) {
+	const entities: Record<string, UsersClanEntity> = {};
+	for (const user of users) {
+		entities[user.id] = user;
+		// A fresh roster supersedes socket updates, including when a cover was removed.
+		delete state.profileBanners[user.id];
+	}
+	state.byClans[clanId] = {
+		entities: { ids: users.map((user) => user.id), entities },
+		...(!skipCacheStamp && { cache: createCacheMetadata() }),
+		rosterCapped: users.length >= CLAN_USERS_LIST_LIMIT
+	};
+}
 
 export const UsersClanSlice = createSlice({
 	name: USERS_CLANS_FEATURE_KEY,
@@ -567,20 +629,16 @@ export const UsersClanSlice = createSlice({
 		},
 		removeBannedUser: (state, action: PayloadAction<{ clanId: string; channelId: string; userIds: string[] }>) => {
 			const { clanId, channelId, userIds } = action.payload;
-			const banList: Update<UsersClanEntity, string>[] = userIds.map((id) => {
-				const oldBanList = state.byClans?.[clanId]?.entities?.entities[id].ban_list || {};
-				const newBanList = { ...oldBanList };
+			const clanEntities = state.byClans?.[clanId]?.entities;
+			if (!clanEntities || !userIds?.length) return;
+			const banList: Update<UsersClanEntity, string>[] = userIds.flatMap((id) => {
+				const member = clanEntities.entities[id];
+				if (!member) return [];
+				const newBanList = { ...(member.ban_list || {}) };
 				delete newBanList[channelId];
-				return {
-					id,
-					changes: {
-						ban_list: newBanList
-					}
-				};
+				return [{ id, changes: { ban_list: newBanList } }];
 			});
-			if (state.byClans[clanId]?.entities) {
-				UsersClanAdapter.updateMany(state.byClans[clanId]?.entities, banList);
-			}
+			UsersClanAdapter.updateMany(clanEntities, banList);
 		},
 		upsertBanFromChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; users: ChannelUserListChannelUser[] }>) => {
 			const { clanId, channelId, users } = action.payload;
@@ -613,57 +671,26 @@ export const UsersClanSlice = createSlice({
 	},
 	extraReducers: (builder) => {
 		builder
-			.addCase(initClanMembersAction, (state, action) => {
-				const { users, clanId } = action.payload;
-				if (!state.byClans[clanId]) {
-					state.byClans[clanId] = getInitialClanState();
+			.addCase(profileBannerUpdated, (state, action) => {
+				const { userId, banner } = action.payload;
+				if (!userId || !banner) return;
+
+				state.profileBanners[userId] = banner;
+				for (const clan of Object.values(state.byClans)) {
+					const user = clan.entities.entities[userId]?.user;
+					if (user) user.banner = banner;
 				}
-				const newEntities = users.reduce(
-					(acc, user) => {
-						acc[user.id] = user;
-						return acc;
-					},
-					{} as Record<string, UsersClanEntity>
-				);
-				state.byClans[clanId].entities = {
-					ids: users.map((u) => u.id),
-					entities: newEntities
-				};
-				state.byClans[clanId].cache = createCacheMetadata();
-				state.byClans[clanId].rosterCapped = users.length >= CLAN_USERS_LIST_LIMIT;
+			})
+			.addCase(initClanMembersAction, (state, action) => {
+				replaceClanRoster(state, action.payload);
 			})
 			.addCase(fetchUsersClan.pending, (state: UsersClanState) => {
 				state.loadingStatus = 'loading';
 			})
-			.addCase(
-				fetchUsersClan.fulfilled,
-				(state: UsersClanState, action: PayloadAction<{ users: UsersClanEntity[]; fromCache: boolean; clanId: string }>) => {
-					const { users, fromCache, clanId } = action.payload;
-
-					state.loadingStatus = 'loaded';
-
-					if (!fromCache) {
-						if (!state.byClans[clanId]) {
-							state.byClans[clanId] = getInitialClanState();
-						}
-						const newEntities = users.reduce(
-							(acc, category) => {
-								acc[category.id] = category;
-								return acc;
-							},
-							{} as Record<string, UsersClanEntity>
-						);
-
-						state.byClans[clanId].entities = {
-							ids: users.map((c) => c.id),
-							entities: newEntities
-						};
-
-						state.byClans[clanId].cache = createCacheMetadata();
-						state.byClans[clanId].rosterCapped = users.length >= CLAN_USERS_LIST_LIMIT;
-					}
-				}
-			)
+			.addCase(fetchUsersClan.fulfilled, (state, action) => {
+				state.loadingStatus = 'loaded';
+				if (!action.payload.fromCache) replaceClanRoster(state, action.payload);
+			})
 			.addCase(fetchUsersClan.rejected, (state: UsersClanState, action) => {
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
@@ -714,7 +741,7 @@ export const UsersClanSlice = createSlice({
  * Export reducer for store configuration.
  */
 export const usersClanReducer = UsersClanSlice.reducer;
-export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers };
+export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers, fetchClanMemberAcrossClans };
 
 const { selectAll, selectById, selectEntities } = UsersClanAdapter.getSelectors();
 
@@ -914,4 +941,10 @@ export const selectIsProUser = (state: ProUserRootState, userId?: string): boole
 		}
 	}
 	return selectProUserIdSet(state).has(userId);
+};
+
+export const selectNameBadge = (state: ProUserRootState, userId?: string): string => {
+	const clanBadge = selectUserDecorationMessageClanBadge(state, userId);
+	if (clanBadge) return clanBadge;
+	return selectUserDecorationShowProBadge(state, userId) && selectIsProUser(state, userId) ? NAME_BADGE_PRO : '';
 };

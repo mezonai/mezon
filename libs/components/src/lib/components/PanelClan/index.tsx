@@ -11,7 +11,9 @@ import {
 	clansActions,
 	defaultNotificationActions,
 	selectDefaultNotificationClanByClanId,
+	selectIsClanRailItemPinned,
 	selectLogoCustom,
+	settingActions,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -47,6 +49,8 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 	const [positionTop, setPositionTop] = useState(false);
 	const isOwnerOfContextClan = useIsClanOwner(clan?.clan_id || clan?.id || '');
 	const dispatch = useAppDispatch();
+	const clanId = clan?.id || clan?.clan_id || '';
+	const isPinned = useAppSelector((state) => selectIsClanRailItemPinned(state, 'clan', clanId));
 
 	const defaultNotificationClan = useAppSelector((state) => selectDefaultNotificationClanByClanId(state, clan?.clan_id || ''));
 	useEffect(() => {
@@ -184,6 +188,18 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 							{statusMarkAsReadClan === 'pending' ? t('processing') : t('markAsRead')}
 						</ItemPanel>
 					</GroupPanels>
+					{clanId && (
+						<GroupPanels>
+							<ItemPanel
+								onClick={() => {
+									dispatch(settingActions.toggleClanPin({ type: 'clan', id: clanId }));
+									handClosePannel();
+								}}
+							>
+								{isPinned ? t('unpinClan', 'Unpin Clan') : t('pinClan', 'Pin Clan')}
+							</ItemPanel>
+						</GroupPanels>
+					)}
 					<GroupPanels>
 						<Menu
 							menu={menuNoti}

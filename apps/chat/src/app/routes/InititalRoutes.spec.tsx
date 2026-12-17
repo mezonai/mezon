@@ -14,6 +14,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockIsLogin = false;
+let mockLocationState: unknown = null;
 
 jest.mock('@mezon/store', () => ({ selectIsLogin: () => mockIsLogin }), { virtual: true });
 jest.mock(
@@ -31,7 +32,8 @@ jest.mock('react-redux', () => ({
 	useSelector: (selector: (state: unknown) => unknown) => selector({})
 }));
 jest.mock('react-router-dom', () => ({
-	Navigate: ({ to }: { to: string }) => <div data-navigate={to} />
+	Navigate: ({ to }: { to: string }) => <div data-navigate={to} />,
+	useLocation: () => ({ state: mockLocationState })
 }));
 jest.mock('../layouts/OpenInDesktopAppPrompt', () => ({
 	OpenInDesktopAppPage: () => <div data-desktop-prompt="true" />,
@@ -64,6 +66,7 @@ const setLocation = (search: string, withOpener = false) => {
 
 beforeEach(() => {
 	mockIsLogin = false;
+	mockLocationState = null;
 	replaceMock = jest.fn();
 	closeMock = jest.fn();
 	openerPostMessageMock = jest.fn();
@@ -201,6 +204,30 @@ describe('InitialRoutes', () => {
 		expect(openerPostMessageMock).not.toHaveBeenCalled();
 		expect(closeMock).not.toHaveBeenCalled();
 		expect(replaceMock).toHaveBeenCalledWith('/clans?openChat=1');
+		renderer.unmount();
+	});
+
+	it('shows desktop prompt when logged out on a desktop invite landing', () => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(renderer.root.findAllByProps({ 'data-desktop-prompt': 'true' })).toHaveLength(1);
+		expect(replaceMock).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('skips desktop prompt and redirects to OAuth2 when navigated with skipDesktopApp state', () => {
+		mockLocationState = { skipDesktopApp: true };
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(renderer.root.findAllByProps({ 'data-desktop-prompt': 'true' })).toHaveLength(0);
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
 		renderer.unmount();
 	});
 

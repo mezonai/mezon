@@ -3,9 +3,11 @@
 		"communityOverview": "Community Overview",
 		"deleteClan": "Delete Clan",
 		"sectionTitles": {
+			"general": "General",
 			"apps": "Apps",
 			"moderation": "Moderation",
-			"emotions": "Emotions"
+			"emotions": "Emotions",
+			"community": "Community"
 		},
 		"items": {
 			"overview": "Overview",
@@ -113,7 +115,37 @@
 		"noFrame": "No frame",
 		"notPro": "Upgrade this clan to Clan Pro to choose a frame.",
 		"saved": "Clan frame saved.",
-		"saveFailed": "Failed to save clan frame. Please try again."
+		"saveFailed": "Failed to save clan frame. Please try again.",
+		"badge": {
+			"title": "Clan badges",
+			"description": "Create up to 3 badges. Every member can wear one next to their name.",
+			"add": "Add badge",
+			"newBadge": "New badge",
+			"nameLabel": "Badge name",
+			"namePlaceholder": "e.g. Mezoner",
+			"nameHint": "2–16 characters: letters, numbers, spaces and hyphens.",
+			"colorLabel": "Badge colour",
+			"colors": {
+				"neutral": "Default",
+				"blackRed": "Black & Red",
+				"red": "Red",
+				"black": "Black",
+				"blue": "Blue",
+				"green": "Green",
+				"purple": "Purple",
+				"yellow": "Yellow"
+			},
+			"iconLabel": "Badge icon",
+			"noIcon": "No icon",
+			"previewLabel": "Preview",
+			"sampleName": "Member Name",
+			"remove": "Remove badge",
+			"saved": "Clan badges saved.",
+			"saveFailed": "Failed to save clan badges. Please try again.",
+			"invalidName": "Name must be 2–16 letters, numbers, spaces or hyphens and not a reserved word.",
+			"needsPro": "This clan needs Clan Pro to set badges.",
+			"changedByOther": "Someone else updated the badges. The latest list has been loaded."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Select a member to transfer ownership of this clan to."
 	}
 }

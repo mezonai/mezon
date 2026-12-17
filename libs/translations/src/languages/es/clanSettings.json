@@ -3,9 +3,11 @@
 		"communityOverview": "Resumen de la Comunidad",
 		"deleteClan": "Eliminar Clan",
 		"sectionTitles": {
+			"general": "General",
 			"apps": "Apps",
 			"moderation": "Moderación",
-			"emotions": "Emociones"
+			"emotions": "Emociones",
+			"community": "Comunidad"
 		},
 		"items": {
 			"overview": "Resumen",
@@ -113,7 +115,37 @@
 		"noFrame": "Sin marco",
 		"notPro": "Mejora este clan a Clan Pro para elegir un marco.",
 		"saved": "Marco del clan guardado.",
-		"saveFailed": "No se pudo guardar el marco del clan. Inténtalo de nuevo."
+		"saveFailed": "No se pudo guardar el marco del clan. Inténtalo de nuevo.",
+		"badge": {
+			"title": "Insignias del clan",
+			"description": "Crea hasta 3 insignias. Cada miembro puede llevar una junto a su nombre.",
+			"add": "Añadir insignia",
+			"newBadge": "Nueva insignia",
+			"nameLabel": "Nombre de la insignia",
+			"namePlaceholder": "ej. Mezoner",
+			"nameHint": "2–16 caracteres: letras, números, espacios y guiones.",
+			"colorLabel": "Color de la insignia",
+			"colors": {
+				"neutral": "Predeterminado",
+				"blackRed": "Negro y rojo",
+				"red": "Rojo",
+				"black": "Negro",
+				"blue": "Azul",
+				"green": "Verde",
+				"purple": "Morado",
+				"yellow": "Amarillo"
+			},
+			"iconLabel": "Icono de la insignia",
+			"noIcon": "Sin icono",
+			"previewLabel": "Vista previa",
+			"sampleName": "Nombre del miembro",
+			"remove": "Eliminar insignia",
+			"saved": "Insignias del clan guardadas.",
+			"saveFailed": "No se pudieron guardar las insignias del clan. Inténtalo de nuevo.",
+			"invalidName": "El nombre debe tener entre 2 y 16 letras, números, espacios o guiones y no ser una palabra reservada.",
+			"needsPro": "Este clan necesita Clan Pro para establecer insignias.",
+			"changedByOther": "Otra persona actualizó las insignias. Se cargó la lista más reciente."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "Acceso directo a voz",
 		"directVoiceAccessDesc": "Permite que los miembros del clan se unan a canales de voz directamente sin esperar. Cuando está desactivado, quienes se unan a un canal activo deben esperar a que un participante los admita. La primera persona entra de inmediato.",
 		"updateError": "No se pudo actualizar la configuración de acceso directo a voz."
+	},
+	"transferOwnership": {
+		"description": "Selecciona un miembro al que transferir la propiedad de este clan."
 	}
 }

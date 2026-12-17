@@ -3,9 +3,11 @@
 		"communityOverview": "Gemenskaps översikt",
 		"deleteClan": "Ta bort clan",
 		"sectionTitles": {
+			"general": "Allmänt",
 			"apps": "Applikationer",
 			"moderation": "Moderering",
-			"emotions": "Känslor"
+			"emotions": "Känslor",
+			"community": "Gemenskap"
 		},
 		"items": {
 			"overview": "Översikt",
@@ -113,7 +115,37 @@
 		"noFrame": "Ingen ram",
 		"notPro": "Uppgradera den här klanen till Clan Pro för att välja en ram.",
 		"saved": "Klanramen har sparats.",
-		"saveFailed": "Det gick inte att spara klanramen. Försök igen."
+		"saveFailed": "Det gick inte att spara klanramen. Försök igen.",
+		"badge": {
+			"title": "Klanmärken",
+			"description": "Skapa upp till 3 märken. Varje medlem kan bära ett bredvid sitt namn.",
+			"add": "Lägg till märke",
+			"newBadge": "Nytt märke",
+			"nameLabel": "Märkesnamn",
+			"namePlaceholder": "t.ex. Mezoner",
+			"nameHint": "2–16 tecken: bokstäver, siffror, mellanslag och bindestreck.",
+			"colorLabel": "Märkesfärg",
+			"colors": {
+				"neutral": "Standard",
+				"blackRed": "Svart & Röd",
+				"red": "Röd",
+				"black": "Svart",
+				"blue": "Blå",
+				"green": "Grön",
+				"purple": "Lila",
+				"yellow": "Gul"
+			},
+			"iconLabel": "Märkesikon",
+			"noIcon": "Ingen ikon",
+			"previewLabel": "Förhandsgranskning",
+			"sampleName": "Medlemsnamn",
+			"remove": "Ta bort märke",
+			"saved": "Klanmärken har sparats.",
+			"saveFailed": "Det gick inte att spara klanmärken. Försök igen.",
+			"invalidName": "Namnet måste bestå av 2–16 bokstäver, siffror, mellanslag eller bindestreck och får inte vara ett reserverat ord.",
+			"needsPro": "Den här klanen behöver Clan Pro för att ställa in märken.",
+			"changedByOther": "Någon annan ändrade märkena. Den senaste listan har laddats."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "Direkt röståtkomst",
 		"directVoiceAccessDesc": "Tillåt klanmedlemmar att gå med i röstkanaler direkt utan att vänta. När detta är avstängt måste användare vänta tills en deltagare släpper in dem. Den första personen kommer in direkt.",
 		"updateError": "Kunde inte uppdatera inställningen för direkt röståtkomst."
+	},
+	"transferOwnership": {
+		"description": "Välj en medlem att överföra ägandet av denna klan till."
 	}
 }

@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { DEFAULT_THEME, THEME_NAMES, type ThemeName } from '@mezon/themes';
 import type { LoadingStatus } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
@@ -17,6 +18,35 @@ import { usersStreamActions } from '../stream/usersStream.slice';
 import { voiceActions } from '../voice/voice.slice';
 
 export const APP_FEATURE_KEY = 'app';
+
+const getInitialTheme = (): ThemeName => {
+	try {
+		if (typeof localStorage === 'undefined') return DEFAULT_THEME;
+		const currentTheme = localStorage.getItem('current-theme');
+		if (currentTheme && THEME_NAMES.includes(currentTheme as ThemeName)) return currentTheme as ThemeName;
+
+		if (!currentTheme) {
+			const appState = JSON.parse(localStorage.getItem('persist:apps') || '{}');
+			const serializedTheme = appState?.themeApp ?? appState?.theme;
+			let legacyTheme = serializedTheme;
+			if (typeof serializedTheme === 'string') {
+				try {
+					legacyTheme = JSON.parse(serializedTheme);
+				} catch {
+					legacyTheme = serializedTheme;
+				}
+			}
+			if (typeof legacyTheme === 'string' && THEME_NAMES.includes(legacyTheme as ThemeName)) {
+				localStorage.setItem('current-theme', legacyTheme);
+				return legacyTheme as ThemeName;
+			}
+		}
+	} catch {
+		// Ignore invalid persisted state and use the default theme.
+	}
+
+	return DEFAULT_THEME;
+};
 
 const REFRESH_APP_CONFIG = {
 	maxAttempts: 5,
@@ -87,8 +117,10 @@ export interface showSettingFooterProps {
 	isUserProfile?: boolean;
 }
 
+export type VoiceCallPipAutoOpen = 'never' | 'always';
+
 export interface AppState {
-	themeApp: 'light' | 'dark' | 'sunrise' | 'purple_haze' | 'redDark' | 'abyss_dark';
+	themeApp: ThemeName;
 	currentLanguage: 'en' | 'vi';
 	loadingStatus: LoadingStatus;
 	error?: string | null;
@@ -121,13 +153,18 @@ export interface AppState {
 	quickReactionEmoji: { id: string; shortname: string } | null;
 	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
+	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
 }
 
 const getInitialLanguage = (): 'en' | 'vi' => {
 	if (typeof window !== 'undefined') {
-		const storedLang = localStorage.getItem('i18nextLng');
-		if (storedLang === 'vi' || storedLang === 'en') {
-			return storedLang;
+		try {
+			const storedLang = localStorage.getItem('i18nextLng');
+			if (storedLang === 'vi' || storedLang === 'en') {
+				return storedLang;
+			}
+		} catch {
+			void 0;
 		}
 		const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (timezone === 'Asia/Ho_Chi_Minh' || timezone === 'Asia/Saigon') {
@@ -144,7 +181,7 @@ const getInitialLanguage = (): 'en' | 'vi' => {
 
 export const initialAppState: AppState = {
 	loadingStatus: 'not loaded',
-	themeApp: 'sunrise',
+	themeApp: getInitialTheme(),
 	currentLanguage: getInitialLanguage(),
 	isShowMemberList: true,
 	isShowChatStream: false,
@@ -174,7 +211,8 @@ export const initialAppState: AppState = {
 	isQuickReply: false,
 	quickReactionEmoji: null,
 	isQuickReactionEnabled: true,
-	voiceUserVolumes: {}
+	voiceUserVolumes: {},
+	voiceCallPipAutoOpen: 'never'
 };
 
 export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI) => {
@@ -351,6 +389,9 @@ export const appSlice = createSlice({
 		setTheme: (state, action) => {
 			state.themeApp = action.payload;
 		},
+		setVoiceCallPipAutoOpen: (state, action: PayloadAction<VoiceCallPipAutoOpen>) => {
+			state.voiceCallPipAutoOpen = action.payload;
+		},
 		setLanguage: (state, action) => {
 			state.currentLanguage = action.payload;
 		},
@@ -503,6 +544,8 @@ export const selectAllApp = createSelector(getAppState, (state: AppState) => sta
 export const selectTheme = createSelector(getAppState, (state: AppState) => state.themeApp);
 
 export const selectCurrentLanguage = createSelector(getAppState, (state: AppState) => state.currentLanguage || 'en');
+
+export const selectVoiceCallPipAutoOpen = createSelector(getAppState, (state: AppState) => state.voiceCallPipAutoOpen ?? 'never');
 
 export const selectIsShowMemberList = createSelector(getAppState, (state: AppState) => state.isShowMemberList);
 

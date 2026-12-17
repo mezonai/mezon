@@ -52,6 +52,7 @@ export type BenefitModalProps = {
 	availablePlans?: BenefitPlanId[];
 	activePlans?: Partial<Record<BenefitPlanId, boolean>>;
 	couponPlans?: BenefitPlanId[];
+	centerPlan?: BenefitPlanId;
 };
 
 const plans: Plan[] = [
@@ -320,7 +321,8 @@ export default function BenefitModal({
 	onApplyCoupon,
 	availablePlans,
 	activePlans,
-	couponPlans
+	couponPlans,
+	centerPlan
 }: BenefitModalProps) {
 	const { t } = useTranslation('benefitModal');
 	const [confirmPlan, setConfirmPlan] = useState<BenefitPlanId | null>(null);
@@ -336,8 +338,9 @@ export default function BenefitModal({
 		clan: null
 	});
 	const [confirmAction, setConfirmAction] = useState<BenefitConfirmationAction>('purchase');
-	const centeredPlan: BenefitPlanId = availablePlans?.length === 1 && availablePlans[0] === 'clan' ? 'clan' : 'user';
-	const displayPlans = centeredPlan === 'clan' ? [plans[0], plans[2], plans[1]] : plans;
+	const centeredPlan = centerPlan ?? availablePlans?.[0] ?? plans[1].variant;
+	const centeredPlanIndex = plans.findIndex((plan) => plan.variant === centeredPlan);
+	const displayPlans = centeredPlanIndex === 2 ? [plans[0], plans[2], plans[1]] : plans;
 	const enabledCouponPlans = couponPlans ?? availablePlans;
 	const confirmation = confirmPlan ? getConfirmation?.(confirmPlan, confirmAction) : undefined;
 

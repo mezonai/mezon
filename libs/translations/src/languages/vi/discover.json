@@ -44,6 +44,7 @@
 	"copied": "Đã copy!",
 	"copy": "Copy",
 	"joinModal": {
+		"loadFailed": "Hiện không thể tải liên kết mời. Vui lòng thử lại sau.",
 		"subtitle": "Chọn cách bạn muốn tham gia clan này",
 		"scanQr": "Quét mã QR",
 		"scanHint": "Dùng camera điện thoại để quét và tham gia",

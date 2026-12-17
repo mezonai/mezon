@@ -101,7 +101,7 @@ export const BaseMemberProfile = ({
 				</div>
 
 				<div className="flex flex-col font-medium min-w-0 flex-1">
-					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} />
 					<p
 						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[150px] ${typeof userStatus === 'string' ? 'opacity-60' : ''}`}
 						data-e2e={generateE2eId('clan_page.secondary_side_bar.member.user_status')}
@@ -114,7 +114,7 @@ export const BaseMemberProfile = ({
 	);
 };
 
-export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; userId: string; isOwner: boolean; isPro: boolean }) {
+export function ClanUserName({ name, userId, isOwner }: { name: string; userId: string; isOwner: boolean }) {
 	const userRolesClan = useColorsRoleById(userId || '');
 
 	return (
@@ -126,10 +126,10 @@ export function ClanUserName({ name, userId, isOwner, isPro }: { name: string; u
 			>
 				{name}
 			</span>
-			<ProNameBadge isPro={isPro} />
+			<ProNameBadge userId={userId} />
 
 			{isOwner && (
-				<button className="w-[14px] text-center h-[14px] pt-[4px]" data-e2e={generateE2eId('icon.owner')}>
+				<button className="flex items-center justify-center w-4 h-4" data-e2e={generateE2eId('icon.owner')}>
 					<MezonIcon icon={MzIcons16.mzOwner} className="text-[#F0B132]" />
 				</button>
 			)}

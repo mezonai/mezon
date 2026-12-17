@@ -18,7 +18,7 @@ import { useSelector } from 'react-redux';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { OpenInDesktopAppPage, landingDesktopAppLink } from '../layouts/OpenInDesktopAppPrompt';
 
 function completeQuickChatPopupAuth(): boolean {
@@ -43,6 +43,7 @@ function completeQuickChatPopupAuth(): boolean {
 const InitialRoutes = () => {
 	const { t } = useTranslation('common');
 	const isLogin = useSelector(selectIsLogin);
+	const { state: locationState } = useLocation();
 	const { redirectTarget, quickChatReturn, quickChatPopup } = useMemo(() => {
 		if (typeof window === 'undefined') {
 			return { redirectTarget: null, quickChatReturn: null, quickChatPopup: false };
@@ -91,7 +92,7 @@ const InitialRoutes = () => {
 		}
 	}, [isLogin, isExternalRedirect, isQuickChatPopupRedirect, redirectTarget, quickChatReturn, quickChatFallbackHref]);
 
-	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !isExternalRedirect && !quickChatPopup) {
+	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !locationState?.skipDesktopApp && !isExternalRedirect && !quickChatPopup) {
 		return <OpenInDesktopAppPage link={landingDesktopAppLink} onContinueInBrowser={() => setContinueInBrowser(true)} />;
 	}
 	if (!isLogin) {

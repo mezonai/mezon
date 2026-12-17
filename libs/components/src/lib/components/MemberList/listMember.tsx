@@ -91,7 +91,7 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 					</div>
 				</div>
 				<div className="flex flex-col font-medium min-w-0 flex-1">
-					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} />
 					<p
 						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[100px] ${typeof secondaryLine === 'string' ? 'opacity-60' : ''}`}
 					>

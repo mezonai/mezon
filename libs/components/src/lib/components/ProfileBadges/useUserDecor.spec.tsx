@@ -204,7 +204,7 @@ describe('UserAvatarFrame', () => {
 		);
 		const imgs = renderer.root.findAllByType('img');
 		expect(imgs).toHaveLength(1);
-		expect(imgs[0].props.src).toBe('/assets/images/avatar-frames/fest_1.png');
+		expect(imgs[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/fest_1.png');
 		renderer.unmount();
 	});
 

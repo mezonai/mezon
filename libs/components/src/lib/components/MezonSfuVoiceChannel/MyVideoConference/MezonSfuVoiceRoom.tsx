@@ -59,6 +59,8 @@ import { NotificationTooltip } from '../../NotificationList/NotificationTooltip'
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
+import { useRaisingHand } from '../ControlBar/useRaisingHand';
+import { CallInPipNotice, CallPipWindow, CallSettingsModal, capturesFullDisplay, useCallPip } from '../PictureInPicture';
 import { RecordingIndicator } from '../Recording/RecordingIndicator';
 import type { RecordingAudioSource, RecordingSceneTile } from '../Recording/types';
 import { useRecordingBroadcast } from '../Recording/useRecordingBroadcast';
@@ -103,6 +105,13 @@ import {
 } from './screenShareQuality';
 import { isSelfMuteShortcut, runSelfMuteShortcut } from './selfMuteShortcut';
 
+import {
+	AUDIO_SLOT_RELEASE_DRAIN_MS,
+	AudioSlotReleaseQueue,
+	HOLD_TO_TALK_RELEASE_TAIL_MS,
+	PTT_RELEASE_TAIL_MS,
+	PushToTalkAckTracker
+} from './pttReleaseTail';
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
 import { SFU_MEDIA_POOL_VERSION, SfuSlotAssignments } from './sfuSlotAssignments';
@@ -209,7 +218,12 @@ type SpeakingInfo = {
 	lastSpokeAt: number;
 };
 
-const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefined, localAudioEnabled: boolean, remoteParticipants: RemoteMedia[]) => {
+const useParticipantsSpeakingMap = (
+	localAudioTrack: MediaStreamTrack | undefined,
+	localAudioEnabled: boolean,
+	remoteParticipants: RemoteMedia[],
+	pipWindow: Window | null
+) => {
 	const [speakingMap, setSpeakingMap] = useState<Map<string, SpeakingInfo>>(() => new Map());
 
 	const targetMap = useMemo(() => {
@@ -235,6 +249,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 	}, [targetMap]);
 
 	useEffect(() => {
+		// A hidden tab gets no animation frames; the PiP window still does.
+		const frameWindow = pipWindow ?? window;
 		let frameId = 0;
 		let audioContext: AudioContext | null = null;
 		try {
@@ -322,13 +338,13 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 				});
 			}
 
-			frameId = requestAnimationFrame(tick);
+			frameId = frameWindow.requestAnimationFrame(tick);
 		};
 
 		tick();
 
 		return () => {
-			cancelAnimationFrame(frameId);
+			frameWindow.cancelAnimationFrame(frameId);
 			window.removeEventListener('pointerdown', resumeAudioContext);
 			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
@@ -342,7 +358,7 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 			}
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [tracksKey]);
+	}, [pipWindow, tracksKey]);
 
 	return speakingMap;
 };
@@ -503,6 +519,7 @@ export interface MezonSfuVoiceRoomProps {
 	isChatOpen: boolean;
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
+	isCallInView?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
 	onSfuFailover?: (failedServerUrl: string) => Promise<{ token?: string; url?: string } | undefined>;
 	onLeaveRoom: () => void;
@@ -534,6 +551,7 @@ export function MezonSfuVoiceRoom({
 	isChatOpen,
 	isFullScreen,
 	isExternalCalling,
+	isCallInView = true,
 	onRefreshToken,
 	onSfuFailover,
 	onLeaveRoom,
@@ -666,6 +684,7 @@ export function MezonSfuVoiceRoom({
 	const connectionEpochRef = useRef(0);
 	const restartSessionRef = useRef<() => void>(() => undefined);
 	const stopScreenShareRef = useRef<() => Promise<void>>(() => Promise.resolve());
+	const sendVisibilityRef = useRef<() => void>(() => undefined);
 	const pendingForcedMuteRef = useRef<number>();
 	const refreshingTokenRef = useRef(false);
 
@@ -751,6 +770,49 @@ export function MezonSfuVoiceRoom({
 		}
 	}, []);
 	const holdToTalkRef = useRef(false);
+	const pushToTalkActiveRef = useRef(false);
+	pushToTalkActiveRef.current = pushToTalkActive;
+	const pushToTalkDrainingRef = useRef(false);
+	const pushToTalkReleaseTimerRef = useRef<number | undefined>(undefined);
+	const holdToTalkReleaseTimerRef = useRef<number | undefined>(undefined);
+	const audioSlotReleaseQueueRef = useRef(new AudioSlotReleaseQueue());
+	const pttAckTrackerRef = useRef(new PushToTalkAckTracker());
+	const sendPushToTalk = useCallback((ws: WebSocket, active: boolean) => {
+		pttAckTrackerRef.current.recordSent(active);
+		ws.send(JSON.stringify({ type: 'push_to_talk', active }));
+	}, []);
+	const clearPushToTalkReleaseTimer = useCallback(() => {
+		if (pushToTalkReleaseTimerRef.current !== undefined) {
+			window.clearTimeout(pushToTalkReleaseTimerRef.current);
+			pushToTalkReleaseTimerRef.current = undefined;
+		}
+		pushToTalkDrainingRef.current = false;
+	}, []);
+	const clearHoldToTalkReleaseTimer = useCallback(() => {
+		if (holdToTalkReleaseTimerRef.current !== undefined) {
+			window.clearTimeout(holdToTalkReleaseTimerRef.current);
+			holdToTalkReleaseTimerRef.current = undefined;
+		}
+	}, []);
+	const finalizePushToTalkRelease = useCallback(
+		async (epoch: number) => {
+			clearPushToTalkReleaseTimer();
+			if (connectionEpochRef.current !== epoch || pushToTalkRequestedRef.current) return;
+			const audioTrack = localStreamRef.current?.getAudioTracks()[0];
+			if (audioTrack) setAudioTrackEnabled(audioTrack, false);
+			pushToTalkActiveRef.current = false;
+			setPushToTalkActive(false);
+			if (wsRef.current?.readyState === WebSocket.OPEN) {
+				sendPushToTalk(wsRef.current, false);
+				sendMute(reportedMute(true, isScreenAudioActive()));
+			}
+			const audioTransceiver = pcRef.current?.getTransceivers().find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
+			if (audioTransceiver?.sender.track) {
+				await audioTransceiver.sender.replaceTrack(null).catch(() => undefined);
+			}
+		},
+		[clearPushToTalkReleaseTimer, isScreenAudioActive, sendMute, sendPushToTalk, setAudioTrackEnabled]
+	);
 	const microphoneEnabledRef = useRef(microphoneEnabled);
 	microphoneEnabledRef.current = microphoneEnabled;
 	const microphonePermissionStateRef = useRef(microphonePermissionState);
@@ -826,6 +888,39 @@ export function MezonSfuVoiceRoom({
 	onLeaveRoomRef.current = onLeaveRoom;
 	tRef.current = t;
 	noiseSuppressionEnabledRef.current = noiseSuppressionEnabled;
+
+	const localScreenTrack = screenSharing ? screenStreamRef.current?.getVideoTracks()[0] : undefined;
+	const sharesFullDisplay = capturesFullDisplay(localScreenTrack);
+	const callPip = useCallPip({
+		connected: connectionState === 'connected',
+		failed: connectionState === 'failed',
+		sharing: screenSharing,
+		sharesFullDisplay,
+		callInView: isCallInView
+	});
+	const { open: openCallPip, close: closeCallPip } = callPip;
+	const callPipOpenRef = useRef(false);
+	callPipOpenRef.current = callPip.pipWindow !== null;
+	useEffect(() => sendVisibilityRef.current(), [callPip.pipWindow]);
+	const raisingHand = useRaisingHand();
+	const [showCallSettings, setShowCallSettings] = useState(false);
+	const closeCallSettings = useCallback(() => setShowCallSettings(false), []);
+
+	const toggleCallPip = useCallback(() => {
+		if (callPipOpenRef.current) {
+			closeCallPip();
+			return;
+		}
+		openCallPip('user').catch((cause) => {
+			console.error('PiP error:', cause);
+			dispatch(toastActions.addToast({ message: 'Unable to open picture-in-picture.', type: 'error', autoClose: 3000 }));
+		});
+	}, [closeCallPip, dispatch, openCallPip]);
+
+	useEffect(() => {
+		if (callPip.pipWindow && isFullScreen) onFullScreen();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [callPip.pipWindow]);
 
 	const closePopout = useCallback(async () => {
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -1039,7 +1134,12 @@ export function MezonSfuVoiceRoom({
 				peerStateByIdRef.current.set(peerId, updated);
 				return updated;
 			});
-			slotAssignmentsRef.current.seedMembers(peers);
+			const assignedPoolSlots = slotAssignmentsRef.current.seedMembers(peers);
+			for (const { kind, slot, peerId } of assignedPoolSlots) {
+				if (kind === 'audio') {
+					audioSlotReleaseQueueRef.current.observeAssigned(slot, peerId);
+				}
+			}
 			if (slotAssignmentsRef.current.enabled) {
 				if (pcRef.current) syncRemoteMedia(pcRef.current);
 				return;
@@ -1526,7 +1626,7 @@ export function MezonSfuVoiceRoom({
 				if (kind === 'audioinput') {
 					const isAudioActive =
 						joinRole === 'audience'
-							? Boolean(pushToTalkActive || pushToTalkRequestedRef.current || holdToTalkRef.current)
+							? Boolean(pushToTalkActive || pushToTalkRequestedRef.current || pushToTalkDrainingRef.current || holdToTalkRef.current)
 							: microphoneEnabled;
 
 					if (joinRole === 'audience' && !isAudioActive) {
@@ -1646,6 +1746,8 @@ export function MezonSfuVoiceRoom({
 	}, [token]);
 	useEffect(() => {
 		let disposed = false;
+		const audioSlotReleaseQueue = audioSlotReleaseQueueRef.current;
+		const pttAckTracker = pttAckTrackerRef.current;
 		localMediaPreparedRef.current = false;
 		setLocalMediaPrepared(false);
 		let reconnectAllowed = true;
@@ -1683,7 +1785,9 @@ export function MezonSfuVoiceRoom({
 				if (monitorMediaRecovery && joinedRef.current && pc.connectionState === 'connected') {
 					const sender = pc.getSenders().find((item) => item.track?.kind === 'audio')?.track;
 					const micExpected =
-						currentSfuRoleRef.current === 'speaker' ? desiredMediaRef.current.microphoneEnabled : pushToTalkRequestedRef.current;
+						currentSfuRoleRef.current === 'speaker'
+							? desiredMediaRef.current.microphoneEnabled
+							: pushToTalkRequestedRef.current || pushToTalkDrainingRef.current;
 					const reason = mediaHealth.check(
 						report,
 						{
@@ -1876,11 +1980,15 @@ export function MezonSfuVoiceRoom({
 			removeVisibilityListener();
 			if (pendingForcedMuteRef.current !== undefined) window.clearTimeout(pendingForcedMuteRef.current);
 			pendingForcedMuteRef.current = undefined;
+			clearPushToTalkReleaseTimer();
+			audioSlotReleaseQueueRef.current.clear();
+			pttAckTrackerRef.current.reset();
 			muteSyncRef.current = new SfuMuteSync();
 			currentSfuRoleRef.current = joinRole;
 			joinedRef.current = false;
 			const audio = localStreamRef.current?.getAudioTracks()[0];
 			if (audio) setAudioTrackEnabled(audio, false);
+			pushToTalkActiveRef.current = false;
 			setPushToTalkActive(false);
 			screenKeyframeRecovery.reset();
 			clearTransportDeadlineTimer();
@@ -2007,7 +2115,7 @@ export function MezonSfuVoiceRoom({
 					if (audioTransceiver) {
 						const audioEnabled =
 							joinRole === 'audience'
-								? currentSfuRoleRef.current === 'speaker' && pushToTalkRequestedRef.current
+								? currentSfuRoleRef.current === 'speaker' && (pushToTalkRequestedRef.current || pushToTalkDrainingRef.current)
 								: desiredMediaRef.current.microphoneEnabled;
 						if (audioTrack) setAudioTrackEnabled(audioTrack, audioEnabled);
 						await audioTransceiver.sender.replaceTrack(
@@ -2069,7 +2177,7 @@ export function MezonSfuVoiceRoom({
 						.find((item) => item.mid === '1')
 						?.sender.replaceTrack(null);
 				}
-				if (joinRole === 'audience' && !pushToTalkRequestedRef.current) {
+				if (joinRole === 'audience' && !pushToTalkRequestedRef.current && !pushToTalkDrainingRef.current) {
 					await pc
 						.getTransceivers()
 						.find((item) => item.mid === '0')
@@ -2097,21 +2205,30 @@ export function MezonSfuVoiceRoom({
 			currentSfuRoleRef.current = role;
 			const audioTrack = localStreamRef.current?.getAudioTracks()[0];
 			const audioTransceiver = pcRef.current?.getTransceivers().find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
-			if (role === 'speaker' && (joinRole !== 'audience' || pushToTalkRequestedRef.current)) {
+			if (role === 'speaker' && (joinRole !== 'audience' || pushToTalkRequestedRef.current || pushToTalkDrainingRef.current)) {
 				if (audioTrack) setAudioTrackEnabled(audioTrack, true);
 				if (audioTransceiver && audioTrack) {
 					await audioTransceiver.sender.replaceTrack(getOutgoingAudioTrack(audioTrack));
 					audioTransceiver.direction = 'sendonly';
 				}
-				setPushToTalkActive(true);
+				if (joinRole !== 'audience' || pushToTalkRequestedRef.current || pushToTalkDrainingRef.current) {
+					pushToTalkActiveRef.current = true;
+					setPushToTalkActive(true);
+				}
 				return;
 			}
 
+			clearPushToTalkReleaseTimer();
+			if (role === 'audience') {
+				clearHoldToTalkReleaseTimer();
+				holdToTalkRef.current = false;
+			}
 			if (audioTrack) setAudioTrackEnabled(audioTrack, false);
 			if (audioTransceiver) {
 				await audioTransceiver.sender.replaceTrack(null);
 				audioTransceiver.direction = 'inactive';
 			}
+			pushToTalkActiveRef.current = false;
 			setPushToTalkActive(false);
 		};
 
@@ -2167,6 +2284,8 @@ export function MezonSfuVoiceRoom({
 			navigator.onLine !== false &&
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
+		const isCallVisible = () => document.visibilityState === 'visible' || document.pictureInPictureElement != null || callPipOpenRef.current;
+
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {
 				return;
@@ -2205,16 +2324,18 @@ export function MezonSfuVoiceRoom({
 						ws.send(
 							JSON.stringify({
 								type: 'visibility',
-								visible: document.visibilityState === 'visible' || document.pictureInPictureElement != null
+								visible: isCallVisible()
 							})
 						);
 					}
 				};
 				removeVisibilityListener();
+				sendVisibilityRef.current = sendVisibility;
 				document.addEventListener('visibilitychange', sendVisibility);
 				document.addEventListener('enterpictureinpicture', sendVisibility, true);
 				document.addEventListener('leavepictureinpicture', sendVisibility, true);
 				removeVisibilityListener = () => {
+					sendVisibilityRef.current = () => undefined;
 					document.removeEventListener('visibilitychange', sendVisibility);
 					document.removeEventListener('enterpictureinpicture', sendVisibility, true);
 					document.removeEventListener('leavepictureinpicture', sendVisibility, true);
@@ -2231,6 +2352,23 @@ export function MezonSfuVoiceRoom({
 					return;
 				}
 				if (message.type === 'slot_assigned' || message.type === 'slot_released') {
+					if (message.type === 'slot_released' && message.kind === 'audio' && typeof message.slot === 'number') {
+						const slot = message.slot;
+						const releasePeerId =
+							message.peer_id != null ? String(message.peer_id) : slotAssignmentsRef.current.getPoolSlotPeerId('audio', slot);
+						audioSlotReleaseQueueRef.current.scheduleRelease(
+							slot,
+							() => {
+								if (disposed || wsRef.current !== ws) return;
+								if (slotAssignmentsRef.current.handle(message) && pcRef.current) {
+									syncRemoteMedia(pcRef.current);
+								}
+							},
+							AUDIO_SLOT_RELEASE_DRAIN_MS,
+							releasePeerId
+						);
+						return;
+					}
 					if (slotAssignmentsRef.current.handle(message)) {
 						if (message.type === 'slot_assigned' && message.peer_id != null) {
 							const peerId = String(message.peer_id);
@@ -2239,6 +2377,10 @@ export function MezonSfuVoiceRoom({
 								peer_id: message.peer_id,
 								user_id: message.user_id ?? peerStateByIdRef.current.get(peerId)?.user_id
 							});
+						}
+						if (message.type === 'slot_assigned' && message.kind === 'audio' && typeof message.slot === 'number') {
+							const assignedPeerId = message.peer_id != null && String(message.peer_id) !== '0' ? String(message.peer_id) : undefined;
+							audioSlotReleaseQueueRef.current.observeAssigned(message.slot, assignedPeerId);
 						}
 						if (pcRef.current) syncRemoteMedia(pcRef.current);
 					}
@@ -2252,7 +2394,10 @@ export function MezonSfuVoiceRoom({
 					selfPeerIdRef.current = String(ownPeerId);
 					setSelfPeerId(String(ownPeerId));
 				}
-				if (message.type === 'room_snapshot' && message.members) applySfuPeers(message.members);
+				if (message.type === 'room_snapshot') {
+					audioSlotReleaseQueueRef.current.observeSnapshotPeers(message.members ?? []);
+					if (message.members) applySfuPeers(message.members);
+				}
 				if (message.type === 'mute_changed' && typeof message.is_mute === 'boolean') {
 					muteSyncRef.current.acknowledge(message.is_mute);
 				}
@@ -2313,7 +2458,7 @@ export function MezonSfuVoiceRoom({
 					const resumePushToTalk = joinRole === 'audience' && pushToTalkRequestedRef.current;
 					if (!reportedMute(!desiredMediaRef.current.microphoneEnabled, isScreenAudioActive()) || resumePushToTalk) sendMute(false);
 					if (resumePushToTalk) {
-						ws.send(JSON.stringify({ type: 'push_to_talk', active: true }));
+						sendPushToTalk(ws, true);
 					}
 					if (joinRole === 'speaker') {
 						ws.send(JSON.stringify({ type: 'camera', active: desiredMediaRef.current.cameraEnabled }));
@@ -2326,21 +2471,32 @@ export function MezonSfuVoiceRoom({
 					ws.send(
 						JSON.stringify({
 							type: 'visibility',
-							visible: document.visibilityState === 'visible' || document.pictureInPictureElement != null
+							visible: isCallVisible()
 						})
 					);
 					screenKeyframeRecovery.wake();
 				}
 				if (message.type === 'push_to_talk_changed' && typeof message.active === 'boolean') {
-					const granted = message.active && pushToTalkRequestedRef.current;
-					const audioTrack = localStreamRef.current?.getAudioTracks()[0];
-					if (audioTrack) setAudioTrackEnabled(audioTrack, granted);
-					const audioSender = pcRef.current?.getTransceivers().find((item) => item.mid === '0')?.sender;
-					const outgoing = granted ? getOutgoingAudioTrack(audioTrack) : null;
-					if (audioSender && audioSender.track !== outgoing && (outgoing || !granted)) {
-						void audioSender.replaceTrack(outgoing).catch(() => undefined);
+					const action = pttAckTrackerRef.current.observeChanged(message.active, {
+						requested: pushToTalkRequestedRef.current,
+						draining: pushToTalkDrainingRef.current
+					});
+					if (action.kind !== 'ignore') {
+						if (action.cancelReleaseTimer) clearPushToTalkReleaseTimer();
+						const audioTrack = localStreamRef.current?.getAudioTracks()[0];
+						if (audioTrack) setAudioTrackEnabled(audioTrack, action.allowAudio);
+						const audioSender = pcRef.current?.getTransceivers().find((item) => item.mid === '0')?.sender;
+						const outgoing = action.allowAudio ? getOutgoingAudioTrack(audioTrack) : null;
+						if (audioSender && audioSender.track !== outgoing && (outgoing || !action.allowAudio)) {
+							void audioSender.replaceTrack(outgoing).catch(() => undefined);
+						}
+						pushToTalkActiveRef.current = action.allowAudio;
+						setPushToTalkActive(action.allowAudio);
+						if (action.sendRelease && ws.readyState === WebSocket.OPEN) {
+							sendPushToTalk(ws, false);
+							sendMute(reportedMute(true, isScreenAudioActive()));
+						}
 					}
-					setPushToTalkActive(granted);
 				}
 				if (message.type === 'role_changed' && message.role) {
 					void handleRoleChanged(message.role).catch((cause) => {
@@ -2352,7 +2508,10 @@ export function MezonSfuVoiceRoom({
 				}
 				if (message.type === 'peer_left') {
 					const leavingPeerId = message.peer_id != null ? String(message.peer_id) : undefined;
-					if (leavingPeerId) peerStateByIdRef.current.delete(leavingPeerId);
+					if (leavingPeerId) {
+						peerStateByIdRef.current.delete(leavingPeerId);
+						audioSlotReleaseQueueRef.current.cancelPeer(leavingPeerId);
+					}
 					if (slotAssignmentsRef.current.enabled) {
 						slotAssignmentsRef.current.removePeer(message);
 						if (pcRef.current) syncRemoteMedia(pcRef.current);
@@ -2413,10 +2572,14 @@ export function MezonSfuVoiceRoom({
 					const errorMsg = message.message || 'SFU signaling error';
 					if (screenKeyframeRecovery.isRecentRequestError(errorMsg)) return;
 					if (errorMsg === 'invalid_push_to_talk' || errorMsg === 'push_to_talk_rejected') {
+						if (!pttAckTrackerRef.current.observeError()) return;
+						clearPushToTalkReleaseTimer();
+						pushToTalkRequestedRef.current = false;
 						const audioTrack = localStreamRef.current?.getAudioTracks()[0];
 						if (audioTrack) setAudioTrackEnabled(audioTrack, false);
 						const audioSender = pcRef.current?.getTransceivers().find((item) => item.mid === '0')?.sender;
 						void audioSender?.replaceTrack(null).catch(() => undefined);
+						pushToTalkActiveRef.current = false;
 						setPushToTalkActive(false);
 						return;
 					}
@@ -2633,6 +2796,10 @@ export function MezonSfuVoiceRoom({
 				window.clearTimeout(pendingForcedMuteRef.current);
 				pendingForcedMuteRef.current = undefined;
 			}
+			clearPushToTalkReleaseTimer();
+			clearHoldToTalkReleaseTimer();
+			audioSlotReleaseQueue.clear();
+			pttAckTracker.reset();
 			removeVisibilityListener();
 			removeNetworkListeners();
 			clearIceRecoveryTimer();
@@ -2672,6 +2839,8 @@ export function MezonSfuVoiceRoom({
 		applyScreenEncodingParams,
 		applySfuPeers,
 		claimRemoteMid,
+		clearHoldToTalkReleaseTimer,
+		clearPushToTalkReleaseTimer,
 		currentUserId,
 		dispatch,
 		findUplinkVideoSender,
@@ -2684,6 +2853,7 @@ export function MezonSfuVoiceRoom({
 		routeOutgoingAudio,
 		setAudioTrackEnabled,
 		sendMute,
+		sendPushToTalk,
 		isExternalCalling,
 		joinRole,
 		roomId,
@@ -2804,6 +2974,7 @@ export function MezonSfuVoiceRoom({
 			}
 			screenStreamRef.current = stream;
 			dispatch(voiceActions.setShowScreen(true));
+			callPip.onShareStarted(capturesFullDisplay(track));
 			if (wsRef.current?.readyState === WebSocket.OPEN) {
 				wsRef.current.send(JSON.stringify({ type: 'share_screen', active: true }));
 			}
@@ -2826,13 +2997,44 @@ export function MezonSfuVoiceRoom({
 				pushToTalkRequestedRef.current = false;
 				return;
 			}
+			const wasDraining = pushToTalkDrainingRef.current;
+			if (active) {
+				clearPushToTalkReleaseTimer();
+			}
 			pushToTalkRequestedRef.current = active;
+			if (!active) {
+				if (wasDraining || pushToTalkReleaseTimerRef.current !== undefined) return;
+				if (!pushToTalkActiveRef.current) return;
+				pushToTalkDrainingRef.current = true;
+				const releaseEpoch = connectionEpochRef.current;
+				pushToTalkReleaseTimerRef.current = window.setTimeout(() => {
+					pushToTalkReleaseTimerRef.current = undefined;
+					void finalizePushToTalkRelease(releaseEpoch);
+				}, PTT_RELEASE_TAIL_MS);
+				return;
+			}
 			const epoch = connectionEpochRef.current;
 			const isCurrent = () =>
 				localMediaPreparedRef.current && connectionEpochRef.current === epoch && pushToTalkRequestedRef.current === active;
-			if (pushToTalkActive === active) return;
 			let audioTrack = localStreamRef.current?.getAudioTracks()[0];
-			if (active && (microphonePermissionRevokedRef.current || audioTrack?.readyState !== 'live' || audioTrack.muted)) {
+			const existingAudioTransceiver = pcRef.current
+				?.getTransceivers()
+				.find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
+			if (
+				wasDraining &&
+				!microphonePermissionRevokedRef.current &&
+				audioTrack?.readyState === 'live' &&
+				!audioTrack.muted &&
+				existingAudioTransceiver?.sender.track &&
+				wsRef.current?.readyState === WebSocket.OPEN
+			) {
+				setAudioTrackEnabled(audioTrack, true);
+				pushToTalkActiveRef.current = true;
+				setPushToTalkActive(true);
+				return;
+			}
+			if (!wasDraining && pushToTalkActiveRef.current) return;
+			if (microphonePermissionRevokedRef.current || audioTrack?.readyState !== 'live' || audioTrack.muted) {
 				try {
 					const usingMezonNsCapture = noiseSuppressionEnabledRef.current && !mezonNsUnavailableRef.current;
 					const stream = await openPreferredMicrophone(getMicrophoneCaptureOptions(), false);
@@ -2863,7 +3065,7 @@ export function MezonSfuVoiceRoom({
 				}
 			}
 			const audioTransceiver = pcRef.current?.getTransceivers().find((item) => item.mid === '0' || item.receiver.track.kind === 'audio');
-			if (active && audioTrack) {
+			if (audioTrack) {
 				if (!audioTransceiver) {
 					setError('Audio sender is not negotiated');
 					return;
@@ -2872,41 +3074,50 @@ export function MezonSfuVoiceRoom({
 				if (audioTransceiver.direction !== 'sendonly' && audioTransceiver.direction !== 'sendrecv') {
 					audioTransceiver.direction = 'sendonly';
 				}
-			} else if (!active && audioTransceiver?.sender.track) {
-				await audioTransceiver.sender.replaceTrack(null);
 			}
 			if (!isCurrent()) return;
-			if (audioTrack) setAudioTrackEnabled(audioTrack, active);
-			setPushToTalkActive(active);
+			if (audioTrack) setAudioTrackEnabled(audioTrack, true);
+			pushToTalkActiveRef.current = true;
+			setPushToTalkActive(true);
 			if (wsRef.current?.readyState === WebSocket.OPEN) {
-				if (active) {
-					sendMute(reportedMute(false, isScreenAudioActive()));
-					wsRef.current.send(JSON.stringify({ type: 'push_to_talk', active: true }));
-				} else {
-					wsRef.current.send(JSON.stringify({ type: 'push_to_talk', active: false }));
-					sendMute(reportedMute(true, isScreenAudioActive()));
-				}
+				sendMute(reportedMute(false, isScreenAudioActive()));
+				sendPushToTalk(wsRef.current, true);
 			}
 		},
 		[
-			dispatch,
+			clearPushToTalkReleaseTimer,
+			finalizePushToTalkRelease,
 			getMicrophoneCaptureOptions,
 			getOutgoingAudioTrack,
 			isScreenAudioActive,
 			joinRole,
 			openPreferredMicrophone,
-			pushToTalkActive,
 			setAudioTrackEnabled,
 			sendMute,
+			sendPushToTalk,
 			syncSelectedMicrophone
 		]
 	);
 
-	const releaseHoldToTalk = useCallback(() => {
-		if (!holdToTalkRef.current) return;
-		holdToTalkRef.current = false;
-		dispatch(voiceActions.setShowMicrophone(false));
-	}, [dispatch]);
+	const releaseHoldToTalk = useCallback(
+		(immediate = false) => {
+			if (immediate) {
+				clearHoldToTalkReleaseTimer();
+				if (!holdToTalkRef.current) return;
+				holdToTalkRef.current = false;
+				dispatch(voiceActions.setShowMicrophone(false));
+				return;
+			}
+			if (!holdToTalkRef.current || holdToTalkReleaseTimerRef.current !== undefined) return;
+			holdToTalkReleaseTimerRef.current = window.setTimeout(() => {
+				holdToTalkReleaseTimerRef.current = undefined;
+				if (!holdToTalkRef.current) return;
+				holdToTalkRef.current = false;
+				dispatch(voiceActions.setShowMicrophone(false));
+			}, HOLD_TO_TALK_RELEASE_TAIL_MS);
+		},
+		[clearHoldToTalkReleaseTimer, dispatch]
+	);
 
 	const setPushToTalkRef = useRef(setPushToTalk);
 	setPushToTalkRef.current = setPushToTalk;
@@ -2922,6 +3133,7 @@ export function MezonSfuVoiceRoom({
 				if (isTyping(event.target) || isTyping(document.activeElement)) return;
 				if (event.repeat || joinRole === 'audience') return;
 				event.preventDefault();
+				clearHoldToTalkReleaseTimer();
 				holdToTalkRef.current = false;
 				runSelfMuteShortcut(
 					microphoneEnabledRef.current,
@@ -2938,6 +3150,7 @@ export function MezonSfuVoiceRoom({
 				void setPushToTalkRef.current(true);
 				return;
 			}
+			clearHoldToTalkReleaseTimer();
 			if (holdToTalkRef.current || microphoneEnabledRef.current) return;
 			if (microphonePermissionStateRef.current !== 'granted') {
 				void ensureMediaPermission('microphone');
@@ -2969,16 +3182,19 @@ export function MezonSfuVoiceRoom({
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			window.removeEventListener('blur', onBlur);
-			releaseHoldToTalk();
+			releaseHoldToTalk(true);
 		};
-	}, [dispatch, handleRequestMicrophonePermission, joinRole, releaseHoldToTalk]);
+	}, [clearHoldToTalkReleaseTimer, dispatch, handleRequestMicrophonePermission, joinRole, releaseHoldToTalk]);
 
 	useEffect(() => {
 		if (joinRole === 'audience' && hasMicrophoneAccess === false) {
 			microphonePermissionRevokedRef.current = true;
-			if (pushToTalkActive) void setPushToTalk(false);
+			pushToTalkRequestedRef.current = false;
+			if (pushToTalkActiveRef.current || pushToTalkDrainingRef.current) {
+				void finalizePushToTalkRelease(connectionEpochRef.current);
+			}
 		}
-	}, [hasMicrophoneAccess, joinRole, pushToTalkActive, setPushToTalk]);
+	}, [finalizePushToTalkRelease, hasMicrophoneAccess, joinRole]);
 
 	useEffect(() => {
 		if (joinRole !== 'audience') return;
@@ -3194,7 +3410,7 @@ export function MezonSfuVoiceRoom({
 
 	const isLocalAudioEnabled = joinRole === 'audience' ? pushToTalkActive : microphoneEnabled;
 	const outgoingLocalAudioTrack = getOutgoingAudioTrack(localAudioTrack) || undefined;
-	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants);
+	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants, callPip.pipWindow);
 	const speakingMapRef = useRef(speakingMap);
 	speakingMapRef.current = speakingMap;
 	const localSpeaking = isLocalAudioEnabled ? (speakingMap.get('local')?.speaking ?? false) : false;
@@ -3204,6 +3420,8 @@ export function MezonSfuVoiceRoom({
 		contextMenuUserId?: string;
 		isScreen: boolean;
 		hasVideo: boolean;
+		displayName: string;
+		avatar?: string;
 		content: ReactNode;
 	}> = [];
 	conferenceTiles.push({
@@ -3211,6 +3429,8 @@ export function MezonSfuVoiceRoom({
 		participantId: 'local',
 		isScreen: false,
 		hasVideo: Boolean(joinRole === 'speaker' && localPreview && cameraEnabled),
+		displayName: localDisplayName,
+		avatar: localAvatar,
 		content: (
 			<div className={getParticipantTileFrameClass(localSpeaking)}>
 				{joinRole === 'speaker' && localPreview && cameraEnabled ? (
@@ -3247,6 +3467,8 @@ export function MezonSfuVoiceRoom({
 			participantId: 'local',
 			isScreen: true,
 			hasVideo: true,
+			displayName: localDisplayName,
+			avatar: localAvatar,
 			content: (
 				<div className="relative aspect-video overflow-hidden rounded-xl border-2 border-transparent bg-[#5d5f66]">
 					<SfuVideo stream={screenStreamRef.current} muted fit="contain" />
@@ -3261,17 +3483,22 @@ export function MezonSfuVoiceRoom({
 	participants.forEach((participant) => {
 		const profile = getParticipantProfile(participant);
 		const participantSpeaking = speakingMap.get(participant.id)?.speaking ?? false;
+		const isAgent = participant.userId === process.env.NX_VOICE_AGENT_ID;
+		const displayName = isAgent ? AGENT_DISPLAY_NAME : profile.displayName;
+		const avatar = isAgent ? AGENT_AVATAR : profile.avatar || participant?.avatar;
 		conferenceTiles.push({
 			id: `${participant.id}-camera`,
 			participantId: participant.id,
 			contextMenuUserId: participant.userId,
 			isScreen: false,
 			hasVideo: participant.video?.readyState === 'live' && !participant.video.muted && participant.cameraActive !== false,
+			displayName,
+			avatar,
 			content: (
 				<SfuParticipantTile
 					participant={participant}
-					displayName={participant.userId === process.env.NX_VOICE_AGENT_ID ? AGENT_DISPLAY_NAME : profile.displayName}
-					avatar={participant.userId === process.env.NX_VOICE_AGENT_ID ? AGENT_AVATAR : profile.avatar || participant?.avatar}
+					displayName={displayName}
+					avatar={avatar}
 					speaking={participantSpeaking}
 					locallyMuted={participant.userId ? mutedParticipantIds.has(participant.userId) : false}
 				/>
@@ -3284,6 +3511,8 @@ export function MezonSfuVoiceRoom({
 				contextMenuUserId: participant.userId,
 				isScreen: true,
 				hasVideo: true,
+				displayName: profile.displayName,
+				avatar: profile.avatar,
 				content: <SfuScreenShareTile participant={participant} displayName={profile.displayName} recovery={screenKeyframeRecovery} />
 			});
 		}
@@ -3446,7 +3675,8 @@ export function MezonSfuVoiceRoom({
 	}, [isLocalAudioEnabled, outgoingLocalAudioTrack, participants]);
 	useSfuCallRecorder({ tiles: recordingTiles, audioSources: recordingAudioSources });
 	useRecordingBroadcast();
-	const gridLayout = useSfuGridLayout(gridElRef, conferenceTiles.length, isGridView);
+	const isCallInPip = callPip.pipWindow !== null && conferenceTiles.some((tile) => tile.isScreen);
+	const gridLayout = useSfuGridLayout(gridElRef, conferenceTiles.length, isGridView && !isCallInPip);
 
 	if (isGridView && activeSpeakerId && gridLayout.maxTiles > 0) {
 		const activeSpeakerIndex = gridTileOrderRef.current.findIndex((id) => tilesById.get(id)?.participantId === activeSpeakerId);
@@ -3468,7 +3698,7 @@ export function MezonSfuVoiceRoom({
 	const gridPagination = useSfuPagination(gridLayout.maxTiles, orderedConferenceTiles);
 
 	useEffect(() => {
-		if (isGridView || !activeSpeakerId) return;
+		if (isGridView || isCallInPip || !activeSpeakerId) return;
 		if (pinnedTile?.participantId === activeSpeakerId) return;
 		if (!showFocusThumbnails) {
 			if (!hasPinnedTrack && activeSpeakerTileId) setAutoFocusedTrackId(activeSpeakerTileId);
@@ -3504,11 +3734,22 @@ export function MezonSfuVoiceRoom({
 			focusTileOrderRef.current[replacementIndex]
 		];
 		renderFocusTileOrder((version) => version + 1);
-	}, [activeSpeakerId, activeSpeakerTileId, hasPinnedTrack, isGridView, pinnedTile?.participantId, showFocusThumbnails]);
+	}, [activeSpeakerId, activeSpeakerTileId, hasPinnedTrack, isCallInPip, isGridView, pinnedTile?.participantId, showFocusThumbnails]);
 
 	useEffect(() => {
 		if (!isPopoutTrackAvailable) void closePopout();
 	}, [closePopout, isPopoutTrackAvailable]);
+
+	const toggleMicrophone = () => {
+		clearHoldToTalkReleaseTimer();
+		holdToTalkRef.current = false;
+		dispatch(voiceActions.setShowMicrophone(!microphoneEnabled));
+	};
+	const toggleCamera = () => dispatch(voiceActions.setShowCamera(!cameraEnabled));
+	const showPopout = callPip.supported
+		? callPip.pipWindow !== null || connectionState === 'connected'
+		: !isExternalCalling && (isPopoutOpen || conferenceTiles.some((tile) => tile.hasVideo));
+	const chosenScreenId = !isGridView && pinnedTrackId && tilesById.get(pinnedTrackId)?.isScreen ? pinnedTrackId : undefined;
 
 	const handleWriteChatExternal = (message: string) => {
 		wsRef.current?.send(JSON.stringify({ type: 'send_message', message }));
@@ -3581,18 +3822,18 @@ export function MezonSfuVoiceRoom({
 					onPlaybackFailure={handleAudioPlaybackFailure}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
-				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
-					<div className="flex items-center gap-2 text-[var(--mz-icon)]">
+				<header className="relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
+					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
-						<strong className="text-base">{channelLabel || roomId}</strong>
+						<strong className="truncate text-base">{channelLabel || roomId}</strong>
 						<span
-							className={
+							className={`shrink-0 whitespace-nowrap ${
 								connectionState === 'failed'
 									? 'text-red-400'
 									: connectionState === 'connected' && !weakNetwork
 										? 'text-green-400'
 										: 'text-yellow-300'
-							}
+							}`}
 						>
 							· {connectionLabel}
 						</span>
@@ -3625,10 +3866,12 @@ export function MezonSfuVoiceRoom({
 					</div>
 				</header>
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
+				<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
 
-				<div className="relative flex min-h-0 flex-1 flex-col">
-					<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
-					{isGridView ? (
+				<div className="relative isolate flex min-h-0 flex-1 flex-col">
+					{isCallInPip ? (
+						<CallInPipNotice onBringBack={closeCallPip} />
+					) : isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}
 							onWheel={(e) => {
@@ -3794,11 +4037,10 @@ export function MezonSfuVoiceRoom({
 					microphoneEnabled={microphoneEnabled}
 					cameraEnabled={cameraEnabled}
 					screenSharing={screenSharing}
-					hasVideoTile={conferenceTiles.some((tile) => tile.hasVideo)}
 					screenShareMode={screenShareMode}
 					changingScreenShareMode={changingScreenShareMode}
 					onScreenShareModeChange={changeScreenShareMode}
-					screenDrawMode={screenDraw.mode}
+					screenDrawMode={isCallInPip && !screenDraw.active ? null : screenDraw.mode}
 					screenDrawActive={screenDraw.active}
 					onScreenDrawToggle={screenDraw.toggle}
 					isGridView={isGridView}
@@ -3810,7 +4052,12 @@ export function MezonSfuVoiceRoom({
 					selectedMicrophone={selectedMicrophone}
 					selectedCamera={selectedCamera}
 					selectedSpeaker={selectedSpeaker}
-					isPopoutOpen={isPopoutOpen}
+					isPopoutOpen={callPip.supported ? callPip.pipWindow !== null : isPopoutOpen}
+					showPopout={showPopout}
+					popoutLabel={callPip.supported ? t('pip.title') : undefined}
+					showFullScreen={callPip.pipWindow === null}
+					onOpenCallSettings={callPip.supported ? () => setShowCallSettings(true) : undefined}
+					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
 					onEmojiPanelChange={setShowEmojiPanel}
@@ -3824,11 +4071,8 @@ export function MezonSfuVoiceRoom({
 					agentHintDismissed={agentHintDismissed}
 					onDismissAgentHint={dismissAgentHint}
 					weakNetwork={connectionState === 'connected' && weakNetwork}
-					onMicrophoneToggle={() => {
-						holdToTalkRef.current = false;
-						dispatch(voiceActions.setShowMicrophone(!microphoneEnabled));
-					}}
-					onCameraToggle={() => dispatch(voiceActions.setShowCamera(!cameraEnabled))}
+					onMicrophoneToggle={toggleMicrophone}
+					onCameraToggle={toggleCamera}
 					onScreenShareToggle={() => void toggleScreenShare()}
 					onMicrophoneSelect={(deviceId) => void changeInputDevice('audioinput', deviceId)}
 					onCameraSelect={(deviceId) => {
@@ -3842,7 +4086,7 @@ export function MezonSfuVoiceRoom({
 					}}
 					onSpeakerSelect={changeOutputDevice}
 					onLeaveRoom={onLeaveRoom}
-					onTogglePopout={() => void togglePopout(activePinnedTrackId)}
+					onTogglePopout={callPip.supported ? toggleCallPip : () => void togglePopout(activePinnedTrackId)}
 					onFullScreen={onFullScreen}
 					showBreakoutModal={showBreakoutModal}
 					onToggleBreakoutModal={() => setShowBreakoutModal((prev) => !prev)}
@@ -3851,6 +4095,33 @@ export function MezonSfuVoiceRoom({
 					hasUnseenComments={hasUnseenComments}
 					onToggleComment={handleToggleComment}
 				/>
+				{callPip.pipWindow && (
+					<CallPipWindow
+						pipWindow={callPip.pipWindow}
+						tiles={conferenceTiles}
+						speakers={speakingMap}
+						chosenScreenId={chosenScreenId}
+						isAudience={joinRole === 'audience'}
+						microphoneEnabled={microphoneEnabled}
+						cameraEnabled={cameraEnabled}
+						showCaptureWarning={sharesFullDisplay}
+						raisingHand={isExternalCalling ? undefined : raisingHand}
+						onMicrophoneToggle={() => {
+							if (!microphoneEnabled && microphonePermissionState !== 'granted') {
+								window.focus();
+								void handleRequestMicrophonePermission();
+							} else toggleMicrophone();
+						}}
+						onCameraToggle={() => {
+							if (!cameraEnabled && cameraPermissionState !== 'granted') {
+								window.focus();
+								void handleRequestCameraPermission();
+							} else toggleCamera();
+						}}
+						onLeave={onLeaveRoom}
+					/>
+				)}
+				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}

@@ -335,8 +335,9 @@ export default function ClanDetailPage() {
 					<div className="flex-1">{joinButton}</div>
 					<div className="flex-1">{shareButton}</div>
 				</div>
+				{!canJoin ? <p className="mt-2 text-center text-xs text-white/70">{t('detail.noInvite')}</p> : null}
 			</div>
-			<JoinClanModal open={joinOpen} inviteUrl={inviteUrl} clanId={clan.clan_id} onClose={() => setJoinOpen(false)} />
+			<JoinClanModal open={joinOpen} clan={clan} onClose={() => setJoinOpen(false)} />
 			<ShareClanModal
 				open={shareOpen}
 				inviteUrl={inviteUrl || window.location.href}

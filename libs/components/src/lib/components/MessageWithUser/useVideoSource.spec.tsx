@@ -669,7 +669,14 @@ describe('a video sent through the file ingest', () => {
 			await advance(3000);
 
 			expect(video.src).toBe(`${DEV_INDEX}?probe=${n + 2}`);
+			expect(video.currentTime).toBe(0);
+			expect(video.play).not.toHaveBeenCalled();
+			video.duration = 60;
+			act(() => video.emit('loadedmetadata'));
 			expect(video.currentTime).toBe(12.5);
+			video.currentTime = 15;
+			act(() => video.emit('loadedmetadata'));
+			expect(video.currentTime).toBe(15);
 			expect(video.play).toHaveBeenCalledTimes(1);
 			await advance(30000);
 			expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
@@ -688,8 +695,40 @@ describe('a video sent through the file ingest', () => {
 			await advance(3000);
 
 			expect(video.src).toBe(`${DEV_INDEX}?probe=${n + 1}`);
+			expect(video.currentTime).toBe(0);
+			video.duration = 60;
+			act(() => video.emit('loadedmetadata'));
 			expect(video.currentTime).toBe(30);
 			expect(video.play).not.toHaveBeenCalled();
+		});
+
+		it.each(['unmount', 'deactivate', 'fallback'])('cancels the pending seek on %s', async (reason) => {
+			render(<Player url={DEV_CLIP} ingest />);
+			await advance(0);
+			video.duration = Infinity;
+			video.currentTime = 30;
+			video.paused = false;
+			ended = true;
+			await advance(3000);
+			if (reason === 'unmount') act(() => renderer.unmount());
+			else if (reason === 'deactivate') act(() => renderer.update(<Player url={DEV_CLIP} ingest enabled={false} />));
+			else mediaError();
+			video.duration = 60;
+			act(() => video.emit('loadedmetadata'));
+			expect(video.currentTime).toBe(0);
+			expect(video.play).not.toHaveBeenCalled();
+		});
+
+		it('clamps the restored position to the final duration', async () => {
+			render(<Player url={DEV_CLIP} ingest />);
+			await advance(0);
+			video.duration = Infinity;
+			video.currentTime = 30;
+			ended = true;
+			await advance(3000);
+			video.duration = 29.8;
+			act(() => video.emit('loadedmetadata'));
+			expect(video.currentTime).toBe(29.8);
 		});
 
 		it('asks nothing more once the player knows the duration, or after falling back to the original', async () => {
