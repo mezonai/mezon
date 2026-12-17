@@ -23,7 +23,6 @@ import {
 	selectIsProUser,
 	selectProfileBannerByUserId,
 	selectStatusInVoice,
-	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -39,7 +38,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
-import { ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
@@ -121,10 +120,7 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
-	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, effectiveUserId) === true : false));
-	const shouldFetchDecoration = Boolean(
-		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
-	);
+	const shouldFetchDecoration = Boolean(effectiveUserId && !isUserRemoved && !checkAnonymous);
 	const dispatch = useAppDispatch();
 	useEffect(() => {
 		if (effectiveUserId && shouldFetchDecoration) {
@@ -417,7 +413,7 @@ const ModalUserProfile = ({
 												usernameShow}
 							</p>
 							{showVerified && <VerifiedBadge className="w-[18px] h-[18px]" label={t('verifiedAccount')} />}
-							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
+							<ProNameBadge userId={effectiveUserId} anonymous={Boolean(isUserRemoved || checkAnonymous)} large />
 						</div>
 						<p
 							className="text-base font-semibold tracking-wide text-theme-primary my-0 truncate"
@@ -425,6 +421,7 @@ const ModalUserProfile = ({
 						>
 							{isUserRemoved ? t('labels.unknownUser') : usernameShow || currentUserId?.username || ''}
 						</p>
+						{!isUserRemoved && !checkAnonymous && <UserProfileClanBadges userId={effectiveUserId} className="mt-1.5" />}
 					</div>
 
 					{checkAddFriend === EStateFriend.MY_PENDING && !showPopupLeft && <PendingFriend user={userById as ChannelMembersEntity} />}

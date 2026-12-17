@@ -61,7 +61,7 @@ const BaseMessageHead = ({
 	isDM,
 	userRolesClan,
 	clanNickFromStore
-}: IMessageHeadProps & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
+}: Omit<IMessageHeadProps, 'isSearchMessage'> & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const messageTime = message?.create_time_seconds
 		? convertUnixSecondsToTimeString(message.create_time_seconds, t, i18n.language)
