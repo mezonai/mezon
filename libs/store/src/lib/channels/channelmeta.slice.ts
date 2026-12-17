@@ -217,21 +217,29 @@ export const channelMetaSlice = createSlice({
 		},
 		setDirectLastSeenTimestamp: (
 			state,
-			action: PayloadAction<{ channelId: string; timestamp: number; messageId?: string; unreadCount?: number; lastSentTimestamp?: number }>
+			action: PayloadAction<{
+				channelId: string;
+				timestamp: number;
+				messageId?: string;
+				unreadCount?: number;
+				lastSentTimestamp?: number;
+				isMarkUnread?: boolean;
+			}>
 		) => {
-			const { channelId, timestamp, messageId, unreadCount, lastSentTimestamp } = action.payload;
+			const { channelId, timestamp, messageId, unreadCount, lastSentTimestamp, isMarkUnread = false } = action.payload;
 			const lastSeenMessage = Math.floor(timestamp);
 			const existing = state.dmEntities?.entities[channelId];
 			const flooredLastSent = lastSentTimestamp !== undefined ? Math.floor(lastSentTimestamp) : 0;
 			const effectiveLastSent = Math.max(existing?.lastSentTimestamp ?? 0, flooredLastSent);
-			const isRewind = effectiveLastSent > 0 && lastSeenMessage < effectiveLastSent;
+			const isRewind = isMarkUnread && effectiveLastSent > 0 && lastSeenMessage < effectiveLastSent;
+			const nextLastSeen = isMarkUnread ? lastSeenMessage : Math.max(lastSeenMessage, effectiveLastSent);
 			const nextUnreadCount = isRewind ? (unreadCount !== undefined ? unreadCount : Math.max(existing?.count_mess_unread ?? 0, 1)) : 0;
 
 			if (existing) {
 				dmMetaAdapter.updateOne(state.dmEntities, {
 					id: channelId,
 					changes: {
-						lastSeenTimestamp: lastSeenMessage,
+						lastSeenTimestamp: nextLastSeen,
 						count_mess_unread: nextUnreadCount,
 						...(messageId !== undefined && { lastSeenMessageId: messageId }),
 						...(effectiveLastSent > (existing.lastSentTimestamp ?? 0) && { lastSentTimestamp: effectiveLastSent })
@@ -245,7 +253,7 @@ export const channelMetaSlice = createSlice({
 					senderId: '0',
 					lastSeenMessageId: messageId,
 					lastSentTimestamp: effectiveLastSent,
-					lastSeenTimestamp: lastSeenMessage,
+					lastSeenTimestamp: nextLastSeen,
 					count_mess_unread: nextUnreadCount
 				});
 			}

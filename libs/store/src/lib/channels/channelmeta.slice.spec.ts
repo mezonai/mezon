@@ -174,7 +174,8 @@ describe('channelmeta.slice synthetic negative clan_id handling', () => {
 				timestamp: 100,
 				messageId: 'msg-1',
 				unreadCount: 2,
-				lastSentTimestamp: 200
+				lastSentTimestamp: 200,
+				isMarkUnread: true
 			})
 		);
 
@@ -195,6 +196,40 @@ describe('channelmeta.slice synthetic negative clan_id handling', () => {
 		state = store.getState() as unknown as RootStateArg;
 		expect(store.getState().channelmeta.dmEntities.entities['dm-1']?.count_mess_unread).toBe(0);
 		expect(selectIsUnreadDMById(state, 'dm-1')).toBe(false);
+	});
+
+	it('clears DM unread and clamps lastSeenTimestamp on normal read when client clock lags behind server', () => {
+		const store = createStore();
+		type RootStateArg = Parameters<typeof selectIsUnreadDMById>[0];
+
+		store.dispatch(
+			channelMetaActions.updateBulkChannelMetadata({
+				clanId: '0',
+				data: [
+					{
+						channel_id: 'dm-lag',
+						clan_id: '0',
+						type: ChannelType.CHANNEL_TYPE_DM,
+						count_mess_unread: 2,
+						last_sent_message: { id: 'msg-2', timestamp_seconds: 200, sender_id: 'u1' },
+						last_seen_message: { id: 'msg-1', timestamp_seconds: 100 }
+					} as never
+				]
+			})
+		);
+
+		store.dispatch(
+			channelMetaActions.setDirectLastSeenTimestamp({
+				channelId: 'dm-lag',
+				timestamp: 199,
+				messageId: 'msg-2'
+			})
+		);
+
+		const state = store.getState() as unknown as RootStateArg;
+		expect(store.getState().channelmeta.dmEntities.entities['dm-lag']?.count_mess_unread).toBe(0);
+		expect(store.getState().channelmeta.dmEntities.entities['dm-lag']?.lastSeenTimestamp).toBe(200);
+		expect(selectIsUnreadDMById(state, 'dm-lag')).toBe(false);
 	});
 
 	it('selectAnyUnreadChannel handles lastSeenTimestamp 0, own messages marked unread, and muted channels', () => {

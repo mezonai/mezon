@@ -1124,7 +1124,7 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 			lastSentTimestamp
 		});
 	} else {
-		badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp);
+		badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp, isMarkUnread);
 	}
 
 	if (!isDM && isRealClanId(clanId)) {

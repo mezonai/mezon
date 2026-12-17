@@ -1,8 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { ChannelStreamMode } from 'mezon-js';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
-import { channelMetaActions, channelMetaReducer, selectChannelMetaById, selectIsUnreadChannelById } from '../channels/channelmeta.slice';
-import { directReducer } from '../direct/direct.slice';
+import {
+	channelMetaActions,
+	channelMetaReducer,
+	selectChannelMetaById,
+	selectIsUnreadChannelById,
+	selectIsUnreadDMById
+} from '../channels/channelmeta.slice';
+import { directMetaActions, directReducer } from '../direct/direct.slice';
 import { messagesActions, messagesReducer, processQueuedLastSeenMessages, updateLastSeenMessage } from './messages.slice';
 
 const mockWriteLastSeenMessage = jest.fn(async () => undefined);
@@ -144,6 +150,7 @@ describe('updateLastSeenMessage mark unread', () => {
 
 	afterEach(() => {
 		badgeService.destroy();
+		jest.restoreAllMocks();
 	});
 
 	it('allows isMarkUnread with messageId 0 and updates channelmeta and socket RPC', async () => {
@@ -309,5 +316,85 @@ describe('updateLastSeenMessage mark unread', () => {
 		expect(mockWriteLastSeenMessage).toHaveBeenCalledWith(mezon.session, clanId, channelId, ChannelStreamMode.STREAM_MODE_CHANNEL, '0', 0, 0);
 		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenMessageId).toBe('0');
 		expect(selectIsUnreadChannelById(store.getState() as unknown as MetaRoot, channelId)).toBe(true);
+	});
+
+	it('rewinds DM only on isMarkUnread and clears unread on normal read even if client clock lags server', async () => {
+		const { store } = createTestStore();
+		const dmId = 'dm-clock-skew';
+		type MetaRoot = Parameters<typeof selectIsUnreadDMById>[0];
+
+		store.dispatch(
+			directMetaActions.upsertOne({
+				id: dmId,
+				channel_id: dmId,
+				type: ChannelType.CHANNEL_TYPE_DM,
+				count_mess_unread: 0,
+				last_sent_message: { id: '200', timestamp_seconds: 200 },
+				last_seen_message: { id: '200', timestamp_seconds: 200 }
+			} as Parameters<typeof directMetaActions.upsertOne>[0])
+		);
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '100',
+				channel_id: dmId,
+				clan_id: '0',
+				code: 0,
+				content: { t: 'older' },
+				create_time_seconds: 100
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '200',
+				channel_id: dmId,
+				clan_id: '0',
+				code: 0,
+				content: { t: 'latest' },
+				create_time_seconds: 200
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId: '0',
+					channelId: dmId,
+					messageId: '100',
+					mode: ChannelStreamMode.STREAM_MODE_DM,
+					badge_count: 0,
+					message_time: 100,
+					isMarkUnread: true,
+					unreadCount: 2,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(2);
+		expect(store.getState().direct.entities[dmId]?.count_mess_unread).toBe(2);
+		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(true);
+
+		const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(199_000);
+		try {
+			await store
+				.dispatch(
+					updateLastSeenMessage({
+						clanId: '0',
+						channelId: dmId,
+						messageId: '200',
+						mode: ChannelStreamMode.STREAM_MODE_DM,
+						badge_count: 0
+					})
+				)
+				.unwrap();
+		} finally {
+			dateNowSpy.mockRestore();
+		}
+
+		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(0);
+		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.lastSeenTimestamp).toBe(200);
+		expect(store.getState().direct.entities[dmId]?.count_mess_unread).toBe(0);
+		expect(store.getState().direct.entities[dmId]?.last_seen_message?.timestamp_seconds).toBe(200);
+		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(false);
 	});
 });

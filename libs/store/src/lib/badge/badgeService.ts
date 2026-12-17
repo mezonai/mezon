@@ -55,6 +55,7 @@ type DmResetEvent = {
 	messageId?: string;
 	unreadCount?: number;
 	lastSentTimestamp?: number;
+	isMarkUnread?: boolean;
 };
 
 type DmIncrementEvent = {
@@ -264,8 +265,8 @@ class BadgeService extends EventEmitter {
 		this.events$.next({ type: 'CHANNEL_DECREMENT', clanId, channelId, count });
 	}
 
-	resetDm(channelId: string, timestamp?: number, messageId?: string, unreadCount?: number, lastSentTimestamp?: number) {
-		this.events$.next({ type: 'DM_RESET', channelId, timestamp, messageId, unreadCount, lastSentTimestamp });
+	resetDm(channelId: string, timestamp?: number, messageId?: string, unreadCount?: number, lastSentTimestamp?: number, isMarkUnread?: boolean) {
+		this.events$.next({ type: 'DM_RESET', channelId, timestamp, messageId, unreadCount, lastSentTimestamp, isMarkUnread });
 	}
 
 	incrementDm(channelId: string, count = 1, isMention = false) {
@@ -509,7 +510,8 @@ class BadgeService extends EventEmitter {
 				timestamp: now,
 				messageId: effectiveMessageId,
 				unreadCount: event.unreadCount,
-				lastSentTimestamp: event.lastSentTimestamp
+				lastSentTimestamp: event.lastSentTimestamp,
+				isMarkUnread: event.isMarkUnread
 			})
 		);
 		if (effectiveMessageId !== undefined) {
@@ -519,7 +521,8 @@ class BadgeService extends EventEmitter {
 					messageId: effectiveMessageId,
 					timestamp: now,
 					unreadCount: event.unreadCount,
-					lastSentTimestamp: event.lastSentTimestamp ?? state.channelmeta?.dmEntities?.entities?.[channelId]?.lastSentTimestamp
+					lastSentTimestamp: event.lastSentTimestamp ?? state.channelmeta?.dmEntities?.entities?.[channelId]?.lastSentTimestamp,
+					isMarkUnread: event.isMarkUnread
 				})
 			);
 		}

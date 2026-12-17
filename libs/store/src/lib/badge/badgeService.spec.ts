@@ -201,7 +201,7 @@ describe('badgeService mark unread', () => {
 			} as Parameters<typeof directMetaActions.upsertOne>[0])
 		);
 
-		badgeService.resetDm(dmId, 100, 'msg-1', 2, 200);
+		badgeService.resetDm(dmId, 100, 'msg-1', 2, 200, true);
 
 		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(2);
 		expect(store.getState().direct.entities[dmId]?.count_mess_unread).toBe(2);
@@ -209,7 +209,7 @@ describe('badgeService mark unread', () => {
 		expect(store.getState().direct.entities[dmId]?.last_seen_message?.timestamp_seconds).toBe(100);
 		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(true);
 
-		badgeService.resetDm(dmId, 0, '0', 3, 200);
+		badgeService.resetDm(dmId, 0, '0', 3, 200, true);
 		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.lastSeenTimestamp).toBe(0);
 		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.lastSeenMessageId).toBe('0');
 		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(3);
@@ -219,6 +219,46 @@ describe('badgeService mark unread', () => {
 		badgeService.resetDm(dmId, 200, 'msg-2');
 		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(0);
 		expect(store.getState().direct.entities[dmId]?.count_mess_unread).toBe(0);
+		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(false);
+	});
+
+	it('clears unread and clamps timestamps on normal DM read when client timestamp lags behind server', () => {
+		const { store } = createBadgeTestStore();
+		const dmId = 'dm-lag';
+		type MetaRoot = Parameters<typeof selectIsUnreadDMById>[0];
+
+		store.dispatch(
+			channelMetaActions.updateBulkChannelMetadata({
+				clanId: '0',
+				data: [
+					{
+						channel_id: dmId,
+						clan_id: '0',
+						type: ChannelType.CHANNEL_TYPE_DM,
+						count_mess_unread: 2,
+						last_sent_message: { id: 'msg-2', timestamp_seconds: 200 },
+						last_seen_message: { id: 'msg-1', timestamp_seconds: 100 }
+					} as never
+				]
+			})
+		);
+		store.dispatch(
+			directMetaActions.upsertOne({
+				id: dmId,
+				channel_id: dmId,
+				type: ChannelType.CHANNEL_TYPE_DM,
+				count_mess_unread: 2,
+				last_sent_message: { id: 'msg-2', timestamp_seconds: 200 },
+				last_seen_message: { id: 'msg-1', timestamp_seconds: 100 }
+			} as Parameters<typeof directMetaActions.upsertOne>[0])
+		);
+
+		badgeService.resetDm(dmId, 199, 'msg-2');
+
+		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.count_mess_unread).toBe(0);
+		expect(store.getState().channelmeta.dmEntities.entities[dmId]?.lastSeenTimestamp).toBe(200);
+		expect(store.getState().direct.entities[dmId]?.count_mess_unread).toBe(0);
+		expect(store.getState().direct.entities[dmId]?.last_seen_message?.timestamp_seconds).toBe(200);
 		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(false);
 	});
 
