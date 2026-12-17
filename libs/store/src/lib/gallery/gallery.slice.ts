@@ -46,7 +46,15 @@ type fetchGalleryAttachmentsPayload = {
 const GALLERY_CACHED_TIME = 1000 * 60 * 60;
 const EMPTY_GALLERY_ATTACHMENTS: AttachmentEntity[] = [];
 // listChannelAttachments filters filetype exactly, while the voice recorder stores its MIME type.
-const AUDIO_GALLERY_FILE_TYPES = ['audio', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
+const AUDIO_GALLERY_FILE_TYPES = [
+	'audio',
+	'audio/mp3',
+	'audio/mpeg',
+	'audio/mp4;codecs=mp4a.40.2',
+	'audio/mp4',
+	'audio/webm;codecs=opus',
+	'audio/ogg;codecs=opus'
+];
 const DEFAULT_GALLERY_PAGINATION = {
 	hasMoreBefore: true,
 	hasMoreAfter: true,
@@ -400,7 +408,7 @@ export const gallerySlice = createSlice({
 					}
 					const channelGallery = state.galleryByChannel[channelId];
 
-					if (direction === 'initial' && !fromCache && !partial) {
+					if (direction === 'initial' && !fromCache) {
 						// A fresh initial fetch starts a new view (open, media tab, date range); merging it into the old list
 						// would leave a gap that load-more then skips over.
 						channelGallery.attachments = [...attachments].sort(compareAttachmentsDescending);
