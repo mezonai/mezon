@@ -83,6 +83,7 @@ import {
 	selectEntitiesChannelsByUser,
 	selectEstablishedCall,
 	selectFriendById,
+	selectIsChannelManuallyUnread,
 	selectIsInCall,
 	selectIsLiveActive,
 	selectIsProUser,
@@ -250,6 +251,7 @@ import {
 	waitForNetworkProbeSlot
 } from '../utils/socketReconnectBudget';
 import { createClanEventsRefresher } from './clanEventsRefresh';
+import { resolveLastSeenEventTimestamp } from './lastSeenEvent';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
 import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
@@ -646,7 +648,13 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					const isFriendPageView = path.includes('/chat/direct/friends');
 					const isFocus = !isBackgroundModeActive();
 
-					isNotCurrentDirect = isFriendPageView || isClanView || !currentDirectId || !isSameDirect || !isFocus;
+					isNotCurrentDirect =
+						isFriendPageView ||
+						isClanView ||
+						!currentDirectId ||
+						!isSameDirect ||
+						!isFocus ||
+						selectIsChannelManuallyUnread(store.getState(), message.channel_id);
 
 					if (isNotCurrentDirect) {
 						if (message.sender_id !== userId && message.code !== TypeMessage.ChatUpdate && message.code !== TypeMessage.ChatRemove) {
@@ -655,6 +663,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 
 					if (mess.isMe && !isContentMutation) {
+						dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: message.channel_id, messageId: null }));
 						const directReceiver = selectDirectById(store.getState(), mess?.channel_id);
 						if (
 							directReceiver &&
@@ -672,12 +681,18 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 				} else {
 					if (mess.isMe) {
-						badgeService.resetChannel({
-							clanId: message.clan_id || '0',
-							channelId: message.channel_id,
-							timestamp,
-							messageId: message.id
-						});
+						const isContentMutation = message.code === TypeMessage.ChatUpdate || message.code === TypeMessage.ChatRemove;
+						if (!isContentMutation) {
+							dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: message.channel_id, messageId: null }));
+						}
+						if (!isContentMutation || !selectIsChannelManuallyUnread(store.getState(), message.channel_id)) {
+							badgeService.resetChannel({
+								clanId: message.clan_id || '0',
+								channelId: message.channel_id,
+								timestamp,
+								messageId: message.id
+							});
+						}
 					} else {
 						if (isRealClanId(message.clan_id)) {
 							dispatch(clansActions.setHasUnreadMessage({ clanId: message.clan_id, hasUnread: true }));
@@ -698,7 +713,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 										isClanView: selectClanView(state),
 										isFocused
 									})
-								: mess.isCurrentChannel && isFocused;
+								: mess.isCurrentChannel && isFocused && !selectIsChannelManuallyUnread(state, message.channel_id);
 							const topicId = isTopicMessage ? (message.topic_id ?? message.channel_id) : '';
 
 							const checkChannelId = isTopicMessage ? topicId : message.channel_id;
@@ -1094,6 +1109,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 		const handleLastSeenUpdated = async (event: LastSeenMessageEvent, retryCount = 0) => {
 			const { clan_id, channel_id, message_id } = event;
+			const eventTimestamp = resolveLastSeenEventTimestamp(event as LastSeenMessageEvent & { timestamp_seconds?: number });
 			let badge_count = event.badge_count;
 
 			const store = getStore();
@@ -1118,13 +1134,14 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					clanId: clan_id,
 					channelId: channel_id,
 					badgeCount: badge_count,
+					timestamp: eventTimestamp,
 					messageId: message_id
 				});
 				if (needsServerSync) {
 					badgeService.syncClanFromServer(clan_id);
 				}
 			} else {
-				badgeService.resetDm(channel_id, undefined, message_id);
+				badgeService.resetDm(channel_id, eventTimestamp, message_id);
 			}
 		};
 

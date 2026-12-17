@@ -982,25 +982,24 @@ type UpdateMessageArgs = {
 	updateLast?: boolean;
 	isTopic?: boolean;
 	parentChannelId?: string;
+	isMarkUnread?: boolean;
+	unreadCount?: number;
+	lastSentTimestamp?: number;
 };
 
 const lastSeenSocketWriteChainByKey = new Map<string, Promise<void>>();
 const lastSeenSocketWriteGenByKey = new Map<string, number>();
 
-function lastSeenPairKey(channelId: string, messageId: string): string {
-	return `${channelId}\0${messageId}`;
-}
-
 function dedupeLastSeenQueuePayloads(items: readonly UpdateMessageArgs[]): UpdateMessageArgs[] {
 	const lastByKey = new Map<string, UpdateMessageArgs>();
 	for (const item of items) {
-		lastByKey.set(lastSeenPairKey(item.channelId, item.messageId), item);
+		lastByKey.set(item.channelId, item);
 	}
 	return [...lastByKey.values()];
 }
 
-function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string, run: () => Promise<void>): Promise<void> {
-	const key = lastSeenPairKey(channelId, messageId);
+function enqueueSerializedLastSeenSocketRpc(channelId: string, run: () => Promise<void>): Promise<void> {
+	const key = channelId;
 	const generation = (lastSeenSocketWriteGenByKey.get(key) ?? 0) + 1;
 	lastSeenSocketWriteGenByKey.set(key, generation);
 
@@ -1025,7 +1024,7 @@ function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string
 	return merged;
 }
 
-const lastSeenSocketRpcFingerprintByPairKey = new Map<string, string>();
+const lastSeenSocketRpcFingerprintByChannelId = new Map<string, string>();
 
 async function performDedupedSerializedLastSeenSocketRpc(params: {
 	mezon: MezonValueContext;
@@ -1037,26 +1036,39 @@ async function performDedupedSerializedLastSeenSocketRpc(params: {
 	badgeCount: number;
 }): Promise<void> {
 	const { mezon, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount } = params;
-	const pairKey = lastSeenPairKey(channelId, messageId);
 	const fingerprint = `${clanId}|${mode}|${badgeCount}|${messageTimeSeconds}|${messageId}`;
 
-	await enqueueSerializedLastSeenSocketRpc(channelId, messageId, async () => {
-		if (lastSeenSocketRpcFingerprintByPairKey.get(pairKey) === fingerprint) {
+	await enqueueSerializedLastSeenSocketRpc(channelId, async () => {
+		if (lastSeenSocketRpcFingerprintByChannelId.get(channelId) === fingerprint) {
 			return;
 		}
 		const client = mezon.clientRef.current;
 		if (!client) return;
 		await client.writeLastSeenMessage(mezon.session, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount);
-		if (lastSeenSocketRpcFingerprintByPairKey.size >= 500) {
-			lastSeenSocketRpcFingerprintByPairKey.clear();
+		if (lastSeenSocketRpcFingerprintByChannelId.size >= 500) {
+			lastSeenSocketRpcFingerprintByChannelId.clear();
 		}
-		lastSeenSocketRpcFingerprintByPairKey.set(pairKey, fingerprint);
+		lastSeenSocketRpcFingerprintByChannelId.set(channelId, fingerprint);
 	});
 }
 
 async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAPI: GetThunkAPI<unknown>): Promise<void> {
-	const { clanId, channelId, messageId, mode, badge_count, message_time, updateLast = false, isTopic = false, parentChannelId } = args;
+	const {
+		clanId,
+		channelId,
+		messageId,
+		mode,
+		badge_count,
+		message_time,
+		updateLast = false,
+		isTopic = false,
+		parentChannelId,
+		isMarkUnread = false,
+		unreadCount,
+		lastSentTimestamp
+	} = args;
 	const now = Math.floor(Date.now() / 1000);
+	const effectiveTime = message_time !== undefined ? message_time : now;
 	const state = thunkAPI.getState() as RootState;
 	const isDM = isDMStreamMode(mode) || !isRealClanId(clanId);
 
@@ -1076,13 +1088,27 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 	const channelsLoadingStatus = selectLoadingStatus(state);
 	const clansLoadingStatus = selectClansLoadingStatus(state);
 	if (!isDM && (channelsLoadingStatus === 'loading' || clansLoadingStatus === 'loading')) {
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 		return;
 	}
 
 	let badgeCount = badge_count;
 
-	if (!isDM) {
+	if (!isDM && !isMarkUnread) {
 		const currentChannelBadge = getCurrentChannelBadgeCount({ getState: () => thunkAPI.getState() as RootState }, clanId, channelId);
 		badgeCount = currentChannelBadge;
 	}
@@ -1092,33 +1118,51 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 			clanId,
 			channelId,
 			badgeCount,
-			timestamp: message_time ?? now,
+			timestamp: effectiveTime,
 			messageId,
-			isTopic
+			isTopic,
+			lastSentTimestamp
 		});
 	} else {
-		badgeService.resetDm(channelId, message_time ?? now, messageId);
+		badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp);
 	}
 
 	if (!isDM && isRealClanId(clanId)) {
-		const latestState = thunkAPI.getState() as RootState;
-		const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
-		if (hasUnread) {
-			requestIdleCallback(() => {
-				thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
-			});
+		if (isMarkUnread) {
+			thunkAPI.dispatch(clansActions.setHasUnreadMessage({ clanId, hasUnread: true }));
+		} else {
+			const latestState = thunkAPI.getState() as RootState;
+			const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
+			if (hasUnread) {
+				requestIdleCallback(() => {
+					thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
+				});
+			}
 		}
 	}
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!isMezonClientSocketOpen(mezon)) {
-			thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+			thunkAPI.dispatch(
+				messagesActions.queueLastSeenMessage({
+					clanId,
+					channelId,
+					messageId,
+					mode,
+					badge_count: badgeCount,
+					message_time,
+					isTopic,
+					parentChannelId,
+					isMarkUnread,
+					unreadCount,
+					lastSentTimestamp
+				})
+			);
 			return;
 		}
 		const queuedMessages = (thunkAPI.getState() as RootState).messages?.queuedLastSeenMessages;
-		const outboundPairKey = lastSeenPairKey(channelId, messageId);
-		const queuedAlsoTargetsThisSeen = queuedMessages.some((q) => lastSeenPairKey(q.channelId, q.messageId) === outboundPairKey);
+		const queuedAlsoTargetsThisSeen = queuedMessages.some((q) => q.channelId === channelId && q.messageId === messageId);
 
 		if (queuedMessages.length > 0) {
 			await thunkAPI.dispatch(processQueuedLastSeenMessages()).unwrap();
@@ -1131,7 +1175,7 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 				channelId,
 				mode,
 				messageId,
-				messageTimeSeconds: message_time ?? now,
+				messageTimeSeconds: effectiveTime,
 				badgeCount
 			});
 		}
@@ -1140,7 +1184,21 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 		if ((e as { error?: { message?: string } })?.error?.message === 'permission denied') {
 			return;
 		}
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count: badgeCount,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 	}
 }
 
@@ -1150,7 +1208,10 @@ export const updateLastSeenMessage = createAsyncThunk(
 		await executeUpdateLastSeenMessageBody(args, thunkAPI);
 	},
 	{
-		condition: ({ channelId, messageId }, { getState }) => {
+		condition: ({ channelId, messageId, isMarkUnread }, { getState }) => {
+			if (isMarkUnread) {
+				return true;
+			}
 			const state = getState() as MessagesRootState;
 			const message = selectMessageEntityById(state, channelId, messageId);
 			if (!message) {
@@ -1177,7 +1238,9 @@ export const processQueuedLastSeenMessages = createAsyncThunk('messages/processQ
 	const uniqueQueued = dedupeLastSeenQueuePayloads(queuedMessages);
 	for (const queuedMessage of uniqueQueued) {
 		const channelEntity = state.channelmeta?.entities?.[queuedMessage.channelId];
-		const actualBadgeCount = channelEntity?.count_mess_unread || queuedMessage.badge_count;
+		const actualBadgeCount = queuedMessage.isMarkUnread
+			? queuedMessage.badge_count
+			: channelEntity?.count_mess_unread || queuedMessage.badge_count;
 		await executeUpdateLastSeenMessageBody({ ...queuedMessage, badge_count: actualBadgeCount }, thunkAPI);
 	}
 });

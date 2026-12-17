@@ -22,6 +22,7 @@ import {
 	selectLastMessageByChannelId,
 	selectLastSentMessageStateByChannelId,
 	selectLatestMessageId,
+	selectManualUnreadMessageId,
 	selectMemberClanByUserId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIsLoadingByChannelId,
@@ -1116,6 +1117,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
 
 		const { showMessageContextMenu, selectedMessageId } = useMessageContextMenu();
+		const manualUnreadMessageId = useAppSelector((state) => selectManualUnreadMessageId(state, effectiveChannelId));
 
 		const renderedMessages = useMemo(() => {
 			const baseUnreadMessageId = lastSeenAtBottomRef.current || lastMessageUnreadId;
@@ -1127,7 +1129,9 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 				const previousMessageId = messageIds[index - 1];
 				const isPreviousMessageLastSeen =
 					baseUnreadMessageId && Boolean(previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId);
-				const shouldShowUnreadBreak = isPreviousMessageLastSeen && entities[messageId]?.sender_id !== user?.user?.id;
+				const shouldShowUnreadBreak = manualUnreadMessageId
+					? messageId === manualUnreadMessageId
+					: isPreviousMessageLastSeen && entities[messageId]?.sender_id !== user?.user?.id;
 
 				return (
 					<MemorizedChannelMessage
@@ -1170,6 +1174,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			isTopic,
 			lastMessageId,
 			lastMessageUnreadId,
+			manualUnreadMessageId,
 			mode,
 			username,
 			selectedMessageId,
