@@ -295,6 +295,8 @@ const CONTEXT_REQUIRED_ALIASES = new Set([
 
 const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
 const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'so tk', 'stk', 'tk'];
+const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
+const LETTER_OR_NUMBER_REGEX = /[\p{L}\p{N}]/u;
 const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'cu', 'usd', '$'];
 
 const MASKED_MARKDOWN_TYPES = new Set(['pre', 'c', 'code', 'lk', 'lk_yt', 'lk_fb', 'lk_tt', 'link', 'vk', 'lk_ogp']);
@@ -774,10 +776,23 @@ function lastWholePhraseEnd(text: string, phrase: string): number {
 	return -1;
 }
 
-function hasAccountLabelBefore(folded: string, start: number): boolean {
-	const recent = folded.slice(Math.max(0, start - ACCOUNT_LABEL_WINDOW), start);
+function isLabeledAccount(folded: string, start: number, digits: string, bankMatches: readonly BankMatch[]): boolean {
+	const windowStart = Math.max(0, start - ACCOUNT_LABEL_WINDOW);
+	const recent = folded.slice(windowStart, start);
 	const labelEnd = Math.max(...EXPLICIT_ACCOUNT_LABELS.map((label) => lastWholePhraseEnd(recent, label)));
-	return labelEnd !== -1 && !/\d/.test(recent.slice(labelEnd));
+	if (labelEnd === -1) return false;
+
+	const gap = recent.slice(labelEnd);
+	if (!LETTER_OR_NUMBER_REGEX.test(gap)) return true;
+
+	const gapStart = windowStart + labelEnd;
+	const gapChars = gap.split('');
+	for (const { start: bankStart, end: bankEnd } of bankMatches) {
+		if (bankStart >= gapStart && bankEnd <= start) gapChars.fill(' ', bankStart - gapStart, bankEnd - gapStart);
+	}
+	const gapWithoutBankNames = gapChars.join('').replace(GENERIC_BANK_WORDS_REGEX, ' ');
+	const isRoundAmount = digits.endsWith('000');
+	return !isRoundAmount && !LETTER_OR_NUMBER_REGEX.test(gapWithoutBankNames);
 }
 
 interface AccountCandidate {
@@ -786,7 +801,7 @@ interface AccountCandidate {
 	end: number;
 }
 
-function findAccountCandidates(folded: string): AccountCandidate[] {
+function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]): AccountCandidate[] {
 	const candidates: AccountCandidate[] = [];
 
 	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
@@ -803,7 +818,7 @@ function findAccountCandidates(folded: string): AccountCandidate[] {
 		if (isCurrencyAmount(folded, end, rawSlice)) continue;
 		if (isDateOrTime(folded, start, end, rawSlice)) continue;
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
-		if (!isNapasCardNumber(digits) && !hasAccountLabelBefore(folded, start)) continue;
+		if (!isNapasCardNumber(digits) && !isLabeledAccount(folded, start, digits, bankMatches)) continue;
 
 		candidates.push({ normalizedAccount: digits, start, end });
 	}
@@ -836,7 +851,7 @@ export function detectBankTransferInText(text?: string | null, options?: BankTra
 	const bankMatches = findBankMatches(folded);
 	if (!bankMatches.length) return undefined;
 
-	const accountMatches = findAccountCandidates(folded);
+	const accountMatches = findAccountCandidates(folded, bankMatches);
 	if (!accountMatches.length) return undefined;
 
 	let bestBank: BankMatch | undefined;

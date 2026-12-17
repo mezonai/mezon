@@ -2171,6 +2171,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					await new Promise((resolve) => setTimeout(resolve, 1000));
 					const imageQrInPatch = imageQrScan.hasFound();
 					const imageBkInPatch = imageQrInPatch && !checkEnableE2EE ? imageQrScan.getBankTransfer?.() : undefined;
+					// This patch is what stops every receiver showing "uploading". It used
+					// to be dispatched once and never checked: one failed request and the
+					// row stayed stuck for everyone until a reload.
 					void thunkAPI
 						.dispatch(
 							patchPendingUpload({

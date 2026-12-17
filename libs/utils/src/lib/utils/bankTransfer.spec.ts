@@ -124,6 +124,14 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('stk: 1028984042, ck 25000000 qua tcb')).toEqual({ bin: '970407', acc: '1028984042' });
 	});
 
+	it('allows only bank names between the account label and the number, and never a round amount after them', () => {
+		expect(detectBankTransferInText('tk vcb còn 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển vào tài khoản vcb 300000 nhé')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk nguyen van a 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk ngân hàng vcb: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('vcb stk: 1028984000')).toEqual({ bin: '970436', acc: '1028984000' });
+	});
+
 	it('needs bank context for aliases that are everyday words', () => {
 		expect(detectBankTransferInText('MB pro M3 giá 45000000')).toBeUndefined();
 		expect(detectBankTransferInText('MB pro M3 trả góp thẻ 9704221234567890')).toBeUndefined();
@@ -133,7 +141,6 @@ describe('bankTransfer utilities', () => {
 
 	it('needs a digit in an alphanumeric account after stk/tk', () => {
 		expect(detectBankTransferInText('xin stk chuyen khoan vcb')).toBeUndefined();
-		expect(detectBankTransferInText('vcb stk nguyen van a 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 	});
 
 	it('restores on edit only a bk that came from the image, not one the old text produced', () => {
