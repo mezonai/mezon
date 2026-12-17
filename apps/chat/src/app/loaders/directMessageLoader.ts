@@ -1,13 +1,22 @@
-import { channelsActions, directActions, fetchUserChannels } from '@mezon/store';
+import { channelsActions, directActions, fetchUserChannels, messagesActions } from '@mezon/store';
 import { notificationService } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
-export const directMessageLoader: CustomLoaderFunction = async ({ params, dispatch }) => {
+let linkJumpOnlyDirectId = '';
+
+export const directMessageLoader: CustomLoaderFunction = async ({ params, request, dispatch }) => {
 	const { directId, type } = params;
 	if (!directId) {
 		throw new Error('DirectMessage ID null');
+	}
+	const messageId = new URL(request.url).searchParams.get('messageId') || '';
+	const isLinkJumpOnly = linkJumpOnlyDirectId === directId;
+	linkJumpOnlyDirectId = '';
+	if (isLinkJumpOnly && messageId) {
+		dispatch(messagesActions.jumpToMessage({ clanId: '0', channelId: directId, messageId, mode: Number(type) }));
+		return null;
 	}
 	if (directId && type && Number(type) === ChannelType.CHANNEL_TYPE_GROUP) {
 		dispatch(
@@ -21,7 +30,8 @@ export const directMessageLoader: CustomLoaderFunction = async ({ params, dispat
 		directActions.joinDirectMessage({
 			directMessageId: directId,
 			channelName: '',
-			type: Number(type)
+			type: Number(type),
+			messageId
 		})
 	);
 	dispatch(channelsActions.setPreviousChannels({ clanId: '0', channelId: directId }));
@@ -32,9 +42,17 @@ export const directMessageLoader: CustomLoaderFunction = async ({ params, dispat
 };
 
 export const shouldRevalidateDirect: ShouldRevalidateFunction = (ctx) => {
-	const { currentParams, nextParams } = ctx;
+	const { currentParams, nextParams, currentUrl, nextUrl } = ctx;
 	const { directId: currentChannelId } = currentParams;
 	const { directId: nextChannelId } = nextParams;
 
-	return currentChannelId !== nextChannelId;
+	if (currentChannelId !== nextChannelId) {
+		return true;
+	}
+	const nextMessageId = nextUrl.searchParams.get('messageId');
+	if (nextMessageId && nextMessageId !== currentUrl.searchParams.get('messageId')) {
+		linkJumpOnlyDirectId = nextChannelId || '';
+		return true;
+	}
+	return false;
 };

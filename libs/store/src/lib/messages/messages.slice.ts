@@ -960,6 +960,7 @@ export const jumpToMessage = createAsyncThunk(
 						})
 					);
 			}
+			return found;
 		} catch (e) {
 			captureSentryError(e, 'messages/jumpToMessage');
 			thunkAPI.dispatch(messagesActions.setIdMessageToJump(null));

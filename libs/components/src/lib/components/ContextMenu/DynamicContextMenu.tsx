@@ -1,17 +1,15 @@
-import { useAppParams, useAuth, useChatReaction, useEmojiConverted } from '@mezon/core';
+import { useEmojiConverted } from '@mezon/core';
 import {
 	getActiveMode,
 	getStore,
 	quickMenuActions,
 	selectAllAccount,
-	selectClanView,
 	selectClickedOnTopicStatus,
 	selectCurrentChannelClanId,
 	selectCurrentChannelParentId,
 	selectCurrentChannelPrivate,
 	selectCurrentTopicId,
 	selectMemberClanByUserId,
-	selectMessageByMessageId,
 	selectQuickMenusByChannelId,
 	useAppDispatch,
 	useAppSelector
@@ -19,13 +17,11 @@ import {
 import { Menu as Dropdown, MezonIcon, MzIcons16, SpinningIcon } from '@mezon/ui';
 import type { ContextMenuItem, IEmoji, IMessageWithUser } from '@mezon/utils';
 import { QUICK_MENU_TYPE, SHOW_POSITION, TypeMessage, generateE2eId, isPublicChannel } from '@mezon/utils';
-import type { ReactElement } from 'react';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Item, Menu, Separator, Submenu } from 'react-contexify';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useMessageContextMenu } from './MessageContextMenuContext';
-import ReactionItem from './ReactionItem';
 import ReactionPart from './ReactionPart';
 import { SearchableCommandList } from './SearchableCommandList';
 
@@ -58,6 +54,35 @@ type Props = {
 
 const HIDDEN_CALL_LOG_MENU_ITEM_IDS = new Set(['reply', 'forwardMessage', 'forwardAll', 'copyText', 'translateMessage', 'addToInbox']);
 
+const MENU_GROUP_BY_ID: Record<string, number> = {
+	resendMessage: 0,
+	addReaction: 0,
+	giveAcoffee: 0,
+	editMessage: 1,
+	reply: 1,
+	forwardMessage: 1,
+	forwardAll: 1,
+	createThread: 1,
+	topicDiscussion: 1,
+	copyText: 2,
+	copyWithFormatting: 2,
+	copyMessageLink: 2,
+	copyTopicLink: 2,
+	copyLink: 2,
+	copyImage: 2,
+	openLink: 2,
+	saveImage: 2,
+	translateMessage: 3,
+	pinMessage: 3,
+	unPinMessage: 3,
+	endPollNow: 3,
+	markUnread: 3,
+	addToInbox: 3,
+	quickMenus: 3,
+	reportMessage: 4,
+	deleteMessage: 4
+};
+
 const contextSubmenuAlign = {
 	points: ['tl', 'tr'] as [string, string],
 	offset: [8, 0] as [number, number],
@@ -68,47 +93,18 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 	const emojiConverted = useEmojiConverted();
 	const { t } = useTranslation('contextMenu');
 
-	const { directId } = useAppParams();
-
-	const { reactionMessageDispatch } = useChatReaction();
-	const userId = useAuth();
 	const isFocusTopicBox = useSelector(selectClickedOnTopicStatus);
 	const currenTopicId = useSelector(selectCurrentTopicId);
 	const currentChannelPrivate = useSelector(selectCurrentChannelPrivate);
 	const currentChannelParentId = useSelector(selectCurrentChannelParentId);
 	const currentChannelClanId = useSelector(selectCurrentChannelClanId);
 
-	const isClanView = useSelector(selectClanView);
-	const currentMessage = useAppSelector((state) =>
-		selectMessageByMessageId(state, isFocusTopicBox ? currenTopicId : currentChannelId, messageId || '')
-	);
-
-	const handleClickEmoji = useCallback(
-		async (emojiId: string, emojiShortCode: string) => {
-			await reactionMessageDispatch({
-				id: emojiId,
-				messageId,
-				emoji_id: emojiId,
-				emoji: emojiShortCode,
-				count: 1,
-				message_sender_id: userId.userId ?? '',
-				action_delete: false,
-				is_public: isPublicChannel({ parent_id: currentChannelParentId, channel_private: currentChannelPrivate }),
-				clanId: currentChannelClanId ?? '',
-				channelId: isTopic ? currentChannelId || '' : (message?.channel_id ?? ''),
-				isFocusTopicBox,
-				channelIdOnMessage: currentMessage?.channel_id
-			});
-		},
-		[messageId, directId, isClanView, reactionMessageDispatch, userId, isFocusTopicBox, currentMessage?.channel_id]
-	);
-
 	const firstFourElements = useMemo(() => {
 		return emojiConverted.slice(0, 4);
 	}, [emojiConverted]) as IEmoji[];
 
 	const [warningStatus, setWarningStatus] = useState<string>('var(--bg-item-hover)');
-	const [isQuickMenu, setIsLoadingCommands] = useState(false);
+	const [isQuickMenu] = useState(false);
 	const dispatch = useAppDispatch();
 
 	const className = useMemo(
@@ -177,7 +173,23 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 				onQuickMenuExecute(quickMenu);
 			}
 		},
-		[onQuickMenuExecute, dispatch, currentChannelId, messageId, message, isFocusTopicBox, currenTopicId]
+		[
+			onQuickMenuExecute,
+			currentChannelId,
+			currentChannelClanId,
+			currentChannelParentId,
+			currentChannelPrivate,
+			dispatch,
+			message.content,
+			message?.mentions,
+			message?.attachments,
+			message?.references,
+			message.id,
+			message.sender_id,
+			isFocusTopicBox,
+			currenTopicId,
+			messageId
+		]
 	);
 
 	const quickMenuItems = useAppSelector((state) => selectQuickMenusByChannelId(state, currentChannelId || ''));
@@ -216,56 +228,6 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 
 	const isCallLogMessage = !!message?.content?.callLog?.callLogType;
 
-	const dropdownReact = useMemo(() => {
-		const reactItems: ReactElement[] = [];
-		const addReactionFunction = items.find((item) => item.id === 'addReaction');
-		firstFourElements.map((item, index) =>
-			reactItems.push(
-				<div className="w-[320px] " key={index}>
-					<Item
-						className="flex justify-between items-center w-full px-2 py-1"
-						key={index}
-						onClick={() => handleClickEmoji(item.id || '', item.shortname || '')}
-					>
-						<div
-							className={`flex truncate justify-between items-center w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium text-theme-primary text-theme-primary-hover p-1`}
-						>
-							{item.shortname}
-						</div>
-						<div className="p-1">
-							<ReactionItem
-								emojiShortCode={item.shortname || ''}
-								emojiId={item.id || ''}
-								messageId={messageId}
-								isOption={false}
-								isAddReactionPanel
-								message={message}
-								isTopic={!!isTopic}
-							/>
-						</div>
-					</Item>
-				</div>
-			)
-		);
-
-		reactItems.push(<hr key="separator-hr" className="border-b-theme-primary" />);
-		reactItems.push(
-			<Item key="view-more" className="w-full px-2 py-1">
-				<div
-					className={`mz-hover flex justify-between items-center w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium text-theme-primary text-theme-primary-hover p-1`}
-					onClick={() => {
-						if (addReactionFunction) {
-							addReactionFunction.handleItemClick?.();
-						}
-					}}
-				>
-					<span>{t('viewMore')}</span>
-				</div>
-			</Item>
-		);
-		return <>{reactItems}</>;
-	}, [firstFourElements, handleClickEmoji, isTopic, items, message, messageId, t]);
-
 	const dropdownQuickMenus = useMemo(() => {
 		if (isQuickMenu) {
 			return (
@@ -302,6 +264,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 
 	const children = useMemo(() => {
 		const elements: React.ReactNode[] = [];
+		let lastGroup: number | undefined;
 		for (let index = 0; index < items.length; index++) {
 			const item = items[index];
 
@@ -311,21 +274,22 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 			if (isCallLogMessage && item.id && HIDDEN_CALL_LOG_MENU_ITEM_IDS.has(item.id)) {
 				continue;
 			}
-			const hasEdit = items.some((i) => i.label === t('editMessage'));
 			const lableItemWarning =
 				item.label === t('deleteMessage') ||
 				item.label === t('reportMessage') ||
 				item.label === t('removeReactions') ||
 				item.label === t('removeAllReactions');
-			if (item.label === t('deleteMessage') && checkPos) elements.push(<Separator key={`separator-${index}`} />);
-			if (item.label === t('editMessage') && checkPos) elements.push(<Separator key={`separator-${index}`} />);
-			if (item.label === t('reply') && !hasEdit && checkPos) elements.push(<Separator key={`separator-${index}`} />);
-			if (item.label === t('copyText') && checkPos) elements.push(<Separator key={`separator-${index}`} />);
-			if (item.label === t('copyLink') && checkPos) elements.push(<Separator key={`separator-${index}`} />);
-			if (item.label === t('copyImage')) elements.push(<Separator key={`separator-${index}`} />);
 			const labelAddReaction = item.label === t('addReaction');
 			const labelQuickMenus = item.label === t('quickMenus');
-			if (labelQuickMenus && shouldShowQuickMenu) {
+			if (labelQuickMenus && !shouldShowQuickMenu) {
+				continue;
+			}
+			const group = MENU_GROUP_BY_ID[item.id ?? ''] ?? lastGroup;
+			if (elements.length > 0 && group !== lastGroup) {
+				elements.push(<Separator key={`separator-${index}`} />);
+			}
+			lastGroup = group;
+			if (labelQuickMenus) {
 				elements.push(
 					<Dropdown
 						align={contextSubmenuAlign}
@@ -339,7 +303,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 							<Item key={index} onClick={item.handleItemClick} disabled={item.disabled}>
 								<div
 									data-e2e={generateE2eId('chat.message_action_modal.button.base')}
-									className={`mz-hover flex justify-between items-center w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium p-1 text-theme-primary text-theme-primary-hover group/mzi`}
+									className={`mz-hover flex justify-between items-center gap-4 w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium px-1 text-theme-primary text-theme-primary-hover group/mzi`}
 								>
 									<span>{t('quickMenus')}</span>
 									<span>
@@ -359,7 +323,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 						<Item key={index} onClick={item.handleItemClick} disabled={item.disabled}>
 							<div
 								data-e2e={generateE2eId('chat.message_action_modal.button.base')}
-								className={`mz-hover flex justify-between items-center w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium p-1 ${lableItemWarning ? ' text-[#E13542] hover:text-[#FFFFFF] ' : 'text-theme-primary text-theme-primary-hover'} group/mzi`}
+								className={`mz-hover flex justify-between items-center gap-4 w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium px-1 ${lableItemWarning ? ' text-[#E13542] hover:text-[#FFFFFF] ' : 'text-theme-primary text-theme-primary-hover'} group/mzi`}
 							>
 								<span>{t('addReaction')}</span>
 								<span>{item.icon}</span>
@@ -391,7 +355,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 					>
 						<div
 							data-e2e={generateE2eId('chat.message_action_modal.button.base')}
-							className={`mz-hover flex justify-between items-center w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium p-1 ${lableItemWarning ? ' text-[#E13542]  ' : 'text-theme-primary text-theme-primary-hover'} ${threadIconHoverClass} group/mzi`}
+							className={`mz-hover flex justify-between items-center gap-4 w-full font-['gg_sans','Noto_Sans',sans-serif] text-sm font-medium px-1 ${lableItemWarning ? ' text-[#E13542]  ' : 'text-theme-primary text-theme-primary-hover'} ${threadIconHoverClass} group/mzi`}
 						>
 							<span>{item.label}</span>
 							<span>
@@ -414,23 +378,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 				);
 		}
 		return elements;
-	}, [
-		items,
-		checkPos,
-		firstFourElements,
-		messageId,
-		handleClickEmoji,
-		quickMenuOptions,
-		isQuickMenu,
-		handleQuickMenuSelect,
-		isTopic,
-		message,
-		shouldShowQuickMenu,
-		dropdownReact,
-		dropdownQuickMenus,
-		isCallLogMessage,
-		t
-	]);
+	}, [items, isTopic, message, shouldShowQuickMenu, dropdownQuickMenus, isCallLogMessage, t]);
 
 	return (
 		<>

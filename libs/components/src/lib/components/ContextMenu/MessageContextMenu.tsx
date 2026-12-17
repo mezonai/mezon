@@ -81,11 +81,13 @@ import {
 	TOKEN_TO_AMOUNT,
 	TypeMessage,
 	addMention,
+	convertMessageToHtml,
 	formatMoney,
 	handleCopyImage,
 	handleCopyLink,
 	handleOpenLink,
 	handleSaveImage,
+	isMarkdownBlockLine,
 	isPublicChannel,
 	showSimpleToast
 } from '@mezon/utils';
@@ -94,6 +96,7 @@ import { ChannelStreamMode, ChannelType, safeJSONParse } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
 
@@ -547,6 +550,82 @@ function MessageContextMenu({
 		}
 	}, [dispatch, message?.channel_id, message?.id, t]);
 
+	const linkTopicId = isTopic ? currentTopicId || message?.topic_id || '' : '';
+
+	const linkBase = useMemo(() => {
+		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
+		if (isClanView) {
+			return `${origin}/chat/clans/${message?.clan_id || currentClanId}/channels/${message?.channel_id || currentChannelId}`;
+		}
+		const dmType = type || (activeMode === ChannelStreamMode.STREAM_MODE_GROUP ? ChannelType.CHANNEL_TYPE_GROUP : ChannelType.CHANNEL_TYPE_DM);
+		return `${origin}/chat/direct/message/${currentDmId}/${dmType}`;
+	}, [isClanView, message?.clan_id, message?.channel_id, currentClanId, currentChannelId, type, activeMode, currentDmId]);
+
+	const handleCopyMessageLink = useCallback(async () => {
+		if (!message?.id) return;
+		const params = new URLSearchParams();
+		if (linkTopicId && linkTopicId !== '0') params.set('topicId', linkTopicId);
+		params.set('messageId', message.id);
+		try {
+			await navigator.clipboard.writeText(`${linkBase}?${params.toString()}`);
+			showSimpleToast(t('linkCopied'));
+		} catch (error) {
+			console.error(t('errors.failedToCopyLink'), error);
+		}
+	}, [message?.id, linkTopicId, linkBase, t]);
+
+	const attachedTopicId = message?.content?.tp && message.content.tp !== '0' ? message.content.tp : '';
+
+	const handleCopyTopicLink = useCallback(async () => {
+		if (!attachedTopicId) return;
+		try {
+			await navigator.clipboard.writeText(`${linkBase}?${new URLSearchParams({ topicId: attachedTopicId }).toString()}`);
+			showSimpleToast(t('linkCopied'));
+		} catch (error) {
+			console.error(t('errors.failedToCopyLink'), error);
+		}
+	}, [attachedTopicId, linkBase, t]);
+
+	const hasFormatting = useMemo(() => {
+		const content = message?.content;
+		if (!content?.t?.trim()) return false;
+		return Boolean(
+			content.mk?.length || content.hg?.length || message?.mentions?.length || content.t.split('\n').some((line) => isMarkdownBlockLine(line))
+		);
+	}, [message?.content, message?.mentions]);
+
+	const handleCopyWithFormatting = useCallback(async () => {
+		if (!message?.content?.t) return;
+		const html = convertMessageToHtml({
+			t: message.content.t,
+			mentions: message.mentions || [],
+			hg: message.content.hg || [],
+			ej: message.content.ej || [],
+			mk: message.content.mk || []
+		});
+		const holder = document.createElement('div');
+		holder.innerHTML = html;
+		holder.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+		const markdown = (holder.textContent || '').replace(/\u00a0/g, ' ');
+		rememberComposerCopy(markdown);
+		try {
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					'text/plain': new Blob([markdown], { type: 'text/plain' }),
+					'text/html': new Blob([html], { type: 'text/html' })
+				})
+			]);
+		} catch {
+			try {
+				await navigator.clipboard.writeText(markdown);
+			} catch (error) {
+				console.error(t('errors.failedToCopyText'), error);
+				return;
+			}
+		}
+		showSimpleToast(t('copiedToClipboard'));
+	}, [message?.content, message?.mentions, t]);
+
 	const checkPos = useMemo(() => {
 		if (posShowMenu === SHOW_POSITION.NONE || posShowMenu === SHOW_POSITION.IN_STICKER || posShowMenu === SHOW_POSITION.IN_EMOJI) {
 			return true;
@@ -869,15 +948,6 @@ function MessageContextMenu({
 				);
 			});
 		}
-
-		builder.when(!isTopic && pinMessageStatus === false, (builder) => {
-			builder.addMenuItem(
-				'unPinMessage',
-				t('unpinMessage'),
-				() => handleUnPinMessage(),
-				<MezonIcon icon={MzIcons16.mzPin} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-			);
-		});
 		builder.when(
 			checkPos &&
 				(canSendMessage || activeMode === ChannelStreamMode.STREAM_MODE_DM || activeMode === ChannelStreamMode.STREAM_MODE_GROUP || isTopic),
@@ -915,14 +985,33 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzThread} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
+		message?.code !== TypeMessage.Topic &&
+			!attachedTopicId &&
+			!isPollMessage &&
+			notAllowedType &&
+			!isTopic &&
+			canSendMessage &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_APP &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING &&
+			builder.when(checkPos && hasPermissionCreateTopic, (builder) => {
+				builder.addMenuItem(
+					'topicDiscussion',
+					t('topicDiscussion'),
+					handleCreateTopic,
+					<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				);
+			});
 
-		builder.when(checkPos && !isPollMessage, (builder) => {
+		builder.when(checkPos && !isPollMessage && (hasSelectedText || Boolean(message?.content?.t?.trim())), (builder) => {
 			builder.addMenuItem(
 				'copyText',
-				t('copyText'),
+				hasSelectedText ? t('copyTextSelected') : t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(activeTranslatedText ?? message?.content?.t ?? '');
+						const selectedText = hasSelectedText ? window.getSelection?.()?.toString() || '' : '';
+						await handleCopyLink(selectedText || activeTranslatedText || message?.content?.t || '');
+						showSimpleToast(t('copiedToClipboard'));
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
 					}
@@ -930,21 +1019,98 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(checkPos && !isPollMessage && hasSelectedText, (builder) => {
+		builder.when(checkPos && !isPollMessage && hasFormatting, (builder) => {
 			builder.addMenuItem(
-				'copyTextSelected',
-				t('copyTextSelected'),
-				async () => {
-					try {
-						const selectedText = window.getSelection?.()?.toString() || '';
-						await handleCopyLink(selectedText || message?.content?.t || '');
-					} catch (error) {
-						console.error(t('errors.failedToCopyText'), error);
-					}
-				},
-				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				'copyWithFormatting',
+				t('copyWithFormatting'),
+				handleCopyWithFormatting,
+				<MezonIcon icon={MzIcons16.mzParagraph} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
+		builder.when(checkPos, (builder) => {
+			builder.addMenuItem(
+				'copyMessageLink',
+				t('copyMessageLink'),
+				handleCopyMessageLink,
+				<MezonIcon icon={MzIcons16.mzLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(checkPos && !!attachedTopicId, (builder) => {
+			builder.addMenuItem(
+				'copyTopicLink',
+				t('copyTopicLink'),
+				handleCopyTopicLink,
+				<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableCopyLinkItem, (builder) => {
+			builder.addMenuItem(
+				'copyLink',
+				checkElementIsImage || isClickedEmoji ? t('copyImageLink') : t('copyLinkAddress'),
+				async () => {
+					try {
+						const contentToCopy =
+							isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
+						await handleCopyLink(contentToCopy);
+						showSimpleToast(t('linkCopied'));
+					} catch (error) {
+						console.error(t('errors.failedToCopyLink'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableCopyImageItem, (builder) => {
+			builder.addMenuItem(
+				'copyImage',
+				t('copyImage'),
+				async () => {
+					try {
+						const success = await handleCopyImage(signCdnUrl(urlImage), () => {
+							showSimpleToast(t('imageCopiedToClipboard'));
+						});
+						if (!success) {
+							toast.error(t('errors.failedToCopyImage'));
+						}
+					} catch (error) {
+						console.error(t('errors.failedToCopyImage'), error);
+						toast.error(t('errors.failedToCopyImage'));
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzImage} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableOpenLinkItem, (builder) => {
+			builder.addMenuItem(
+				'openLink',
+				t('openLink'),
+				async () => {
+					try {
+						const contentToOpen =
+							isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
+						await handleOpenLink(contentToOpen);
+					} catch (error) {
+						console.error(t('errors.failedToCopyImage'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzExternalLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableSaveImageItem, (builder) => {
+			builder.addMenuItem(
+				'saveImage',
+				t('saveImage'),
+				async () => {
+					try {
+						handleSaveImage(signCdnUrl(urlImage));
+					} catch (error) {
+						console.error(t('errors.failedToSaveImage'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzDownload} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+
 		builder.when(canTranslateMessage, (builder) => {
 			builder.addMenuItem(
 				'translateMessage',
@@ -961,7 +1127,14 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzPin} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-
+		builder.when(!isTopic && pinMessageStatus === false, (builder) => {
+			builder.addMenuItem(
+				'unPinMessage',
+				t('unpinMessage'),
+				() => handleUnPinMessage(),
+				<MezonIcon icon={MzIcons16.mzPinOff} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
 		builder.when(
 			message?.code === TypeMessage.Poll && pollData && !pollData.is_closed && message?.sender_id === userId && checkPos,
 			(builder) => {
@@ -973,23 +1146,6 @@ function MessageContextMenu({
 				);
 			}
 		);
-
-		message?.code !== TypeMessage.Topic &&
-			!isPollMessage &&
-			notAllowedType &&
-			!isTopic &&
-			canSendMessage &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_APP &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING &&
-			builder.when(checkPos && hasPermissionCreateTopic, (builder) => {
-				builder.addMenuItem(
-					'topicDiscussion',
-					t('topicDiscussion'),
-					handleCreateTopic,
-					<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-				);
-			});
 		builder.when(checkPos, (builder) => {
 			builder.addMenuItem(
 				'markUnread',
@@ -1014,29 +1170,7 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzBolt} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(enableCopyLinkItem, (builder) => {
-			builder.addMenuItem('copyLink', t('copyLink'), async () => {
-				try {
-					const contentToCopy =
-						isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
-					await handleCopyLink(contentToCopy);
-				} catch (error) {
-					console.error(t('errors.failedToCopyLink'), error);
-				}
-			});
-		});
 
-		builder.when(enableOpenLinkItem, (builder) => {
-			builder.addMenuItem('openLink', t('openLink'), async () => {
-				try {
-					const contentToOpen =
-						isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
-					await handleOpenLink(contentToOpen);
-				} catch (error) {
-					console.error(t('errors.failedToCopyImage'), error);
-				}
-			});
-		});
 		builder.when(enableReportMessageItem, (builder) => {
 			builder.addMenuItem(
 				'reportMessage',
@@ -1046,32 +1180,6 @@ function MessageContextMenu({
 				},
 				<MezonIcon icon={MzIcons16.mzFlag} />
 			);
-		});
-
-		builder.when(enableCopyImageItem, (builder) => {
-			builder.addMenuItem('copyImage', t('copyImage'), async () => {
-				try {
-					const success = await handleCopyImage(signCdnUrl(urlImage), () => {
-						showSimpleToast(t('imageCopiedToClipboard'));
-					});
-					if (!success) {
-						toast.error(t('errors.failedToCopyImage'));
-					}
-				} catch (error) {
-					console.error(t('errors.failedToCopyImage'), error);
-					toast.error(t('errors.failedToCopyImage'));
-				}
-			});
-		});
-
-		builder.when(enableSaveImageItem, (builder) => {
-			builder.addMenuItem('saveImage', t('saveImage'), async () => {
-				try {
-					handleSaveImage(signCdnUrl(urlImage));
-				} catch (error) {
-					console.error(t('errors.failedToSaveImage'), error);
-				}
-			});
 		});
 		builder.when(enableDelMessageItem, (builder) => {
 			builder.addMenuItem('deleteMessage', t('deleteMessage'), openDeleteMessageModal, <MezonIcon icon={MzIcons16.mzTrash} />);
@@ -1117,6 +1225,13 @@ function MessageContextMenu({
 		activeTranslatedText,
 		translateMenuLabel,
 		handleTranslateMessage,
+		handleCopyWithFormatting,
+		handleCopyMessageLink,
+		handleCopyTopicLink,
+		attachedTopicId,
+		hasFormatting,
+		isClickedEmoji,
+		checkElementIsImage,
 		t
 	]);
 	/* eslint-disable no-console */

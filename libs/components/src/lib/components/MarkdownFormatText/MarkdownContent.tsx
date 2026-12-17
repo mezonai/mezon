@@ -269,7 +269,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 					const urlInvite = new URL(content);
 					dispatch(inviteActions.setIsClickInvite(true));
 
-					navigate(urlInvite.pathname);
+					navigate(urlInvite.pathname + urlInvite.search);
 
 					const params = extractChannelParams(content);
 
