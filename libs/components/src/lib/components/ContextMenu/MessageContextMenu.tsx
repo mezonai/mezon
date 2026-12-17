@@ -65,9 +65,11 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ContextMenuItem, IMentionOnMessage, IMessageWithUser } from '@mezon/utils';
 import {
+	EBacktickType,
 	EEventAction,
 	EMOJI_GIVE_COFFEE,
 	EOverriddenPermission,
@@ -87,6 +89,7 @@ import {
 	handleCopyLink,
 	handleOpenLink,
 	handleSaveImage,
+	isInlineStyleType,
 	isMarkdownBlockLine,
 	isPublicChannel,
 	showSimpleToast
@@ -99,6 +102,29 @@ import { toast } from 'react-toastify';
 import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
+
+const mzCopyFormatted: IconData = {
+	id: 'copy',
+	anim: 'hop',
+	size: 16,
+	parts: [
+		[
+			's',
+			'M7.25 6.25h5.5a1.25 1.25 0 0 1 1.5 1v5.5a1.5 1.5 0 0 1-1.5 1.5H7.25a1.25 1.25 0 0 1-1-1.5V7.25a1 1 0 0 1 1-1zm-4 4a1.25 1.25 0 0 1-1-1.5V3.25a1 1 0 0 1 1-1h5.5a1.25 1.25 0 0 1 1.5 1'
+		],
+		['s', 'M8.75 8.75h3m-1.5 0v3.25']
+	]
+};
+
+const mzTopicLink: IconData = {
+	id: 'topic',
+	anim: 'hop',
+	size: 16,
+	parts: [
+		['s', 'M5.25 13.25l-3 1l.5-3a6 6 0 1 1 11.3-4.55M5.25 6.75h5.5m-5.5 2.5h3.5'],
+		['s', 'M11.5 10.5l.75-.75a1.41 1.41 0 0 1 2 2l-.75.75m-1 1l-.75.75a1.41 1.41 0 0 1-2-2l.75-.75m.75 1.25l1.5-1.5']
+	]
+};
 
 type MessageContextMenuProps = {
 	id: string;
@@ -555,11 +581,11 @@ function MessageContextMenu({
 	const linkBase = useMemo(() => {
 		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
 		if (isClanView) {
-			return `${origin}/chat/clans/${message?.clan_id || currentClanId}/channels/${message?.channel_id || currentChannelId}`;
+			return `${origin}/chat/clans/${message?.clan_id || currentClanId}/channels/${(isTopic ? currentChannelId : message?.channel_id) || currentChannelId}`;
 		}
 		const dmType = type || (activeMode === ChannelStreamMode.STREAM_MODE_GROUP ? ChannelType.CHANNEL_TYPE_GROUP : ChannelType.CHANNEL_TYPE_DM);
 		return `${origin}/chat/direct/message/${currentDmId}/${dmType}`;
-	}, [isClanView, message?.clan_id, message?.channel_id, currentClanId, currentChannelId, type, activeMode, currentDmId]);
+	}, [isClanView, isTopic, message?.clan_id, message?.channel_id, currentClanId, currentChannelId, type, activeMode, currentDmId]);
 
 	const handleCopyMessageLink = useCallback(async () => {
 		if (!message?.id) return;
@@ -590,7 +616,10 @@ function MessageContextMenu({
 		const content = message?.content;
 		if (!content?.t?.trim()) return false;
 		return Boolean(
-			content.mk?.length || content.hg?.length || message?.mentions?.length || content.t.split('\n').some((line) => isMarkdownBlockLine(line))
+			content.mk?.some((mark) => isInlineStyleType(mark.type) || mark.type === EBacktickType.PRE || mark.type === EBacktickType.CODE) ||
+				content.hg?.length ||
+				message?.mentions?.length ||
+				content.t.split('\n').some((line) => isMarkdownBlockLine(line))
 		);
 	}, [message?.content, message?.mentions]);
 
@@ -607,7 +636,6 @@ function MessageContextMenu({
 		holder.innerHTML = html;
 		holder.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
 		const markdown = (holder.textContent || '').replace(/\u00a0/g, ' ');
-		rememberComposerCopy(markdown);
 		try {
 			await navigator.clipboard.write([
 				new ClipboardItem({
@@ -623,6 +651,7 @@ function MessageContextMenu({
 				return;
 			}
 		}
+		rememberComposerCopy(markdown);
 		showSimpleToast(t('copiedToClipboard'));
 	}, [message?.content, message?.mentions, t]);
 
@@ -637,9 +666,10 @@ function MessageContextMenu({
 		return posShowMenu === SHOW_POSITION.IN_STICKER;
 	}, [posShowMenu]);
 
-	const isClickedEmoji = useMemo(() => {
-		return posShowMenu === SHOW_POSITION.IN_EMOJI;
-	}, [posShowMenu]);
+	const emojiImageSrc =
+		elementTarget instanceof HTMLImageElement && elementTarget.dataset.entityType === 'MessageEntityCustomEmoji' ? elementTarget.src : '';
+
+	const isClickedEmoji = posShowMenu === SHOW_POSITION.IN_EMOJI || !!emojiImageSrc;
 
 	const isPollMessage = useMemo(() => {
 		return message?.code === TypeMessage.Poll;
@@ -786,6 +816,9 @@ function MessageContextMenu({
 	const checkElementIsLink = elementTarget instanceof HTMLAnchorElement;
 
 	const urlImage = useMemo(() => {
+		if (emojiImageSrc) {
+			return emojiImageSrc;
+		}
 		if (message?.content?.embed && Array.isArray(message.content.embed)) {
 			for (const embed of message.content.embed) {
 				if (embed?.image?.url) {
@@ -797,7 +830,7 @@ function MessageContextMenu({
 			return imageSrc;
 		}
 		return '';
-	}, [imageSrc, message?.content?.embed]);
+	}, [emojiImageSrc, imageSrc, message?.content?.embed]);
 	const { signCdnUrl } = useCdnUrlSigner([urlImage], message?.channel_id);
 
 	useMemo(() => {
@@ -854,7 +887,11 @@ function MessageContextMenu({
 
 	const quickMenuItems = useAppSelector((state) => selectQuickMenuByChannelId(state, currentChannelId || ''));
 	const isForwardedMessage = Boolean(message?.content?.fwd);
-	const hasSelectedText = !!window.getSelection?.()?.toString().length;
+	const selection = window.getSelection?.();
+	const selectionRange = selection && !selection.isCollapsed && selection.rangeCount ? selection.getRangeAt(0) : null;
+	const messageElement = elementTarget instanceof HTMLElement ? elementTarget.closest('[id^="msg-"]') : null;
+	const selectedText = selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer) ? selection?.toString().trim() || '' : '';
+	const hasSelectedText = !!selectedText;
 	const items = useMemo<ContextMenuItem[]>(() => {
 		const builder = new MenuBuilder();
 
@@ -1003,13 +1040,23 @@ function MessageContextMenu({
 				);
 			});
 
+		builder.when(
+			message?.code === TypeMessage.Poll && pollData && !pollData.is_closed && message?.sender_id === userId && checkPos,
+			(builder) => {
+				builder.addMenuItem(
+					'endPollNow',
+					t('endPollNow'),
+					handleClosePoll,
+					<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				);
+			}
+		);
 		builder.when(checkPos && !isPollMessage && (hasSelectedText || Boolean(message?.content?.t?.trim())), (builder) => {
 			builder.addMenuItem(
 				'copyText',
 				hasSelectedText ? t('copyTextSelected') : t('copyText'),
 				async () => {
 					try {
-						const selectedText = hasSelectedText ? window.getSelection?.()?.toString() || '' : '';
 						await handleCopyLink(selectedText || activeTranslatedText || message?.content?.t || '');
 						showSimpleToast(t('copiedToClipboard'));
 					} catch (error) {
@@ -1024,7 +1071,7 @@ function MessageContextMenu({
 				'copyWithFormatting',
 				t('copyWithFormatting'),
 				handleCopyWithFormatting,
-				<MezonIcon icon={MzIcons16.mzParagraph} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				<MezonIcon icon={mzCopyFormatted} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
 		builder.when(checkPos, (builder) => {
@@ -1040,7 +1087,7 @@ function MessageContextMenu({
 				'copyTopicLink',
 				t('copyTopicLink'),
 				handleCopyTopicLink,
-				<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				<MezonIcon icon={mzTopicLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
 		builder.when(enableCopyLinkItem, (builder) => {
@@ -1050,7 +1097,11 @@ function MessageContextMenu({
 				async () => {
 					try {
 						const contentToCopy =
-							isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
+							isLinkContent && linkContent
+								? linkContent
+								: checkElementIsImage || isClickedEmoji
+									? signCdnUrl(urlImage)
+									: (message?.content?.t ?? '');
 						await handleCopyLink(contentToCopy);
 						showSimpleToast(t('linkCopied'));
 					} catch (error) {
@@ -1135,17 +1186,6 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzPinOff} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(
-			message?.code === TypeMessage.Poll && pollData && !pollData.is_closed && message?.sender_id === userId && checkPos,
-			(builder) => {
-				builder.addMenuItem(
-					'endPollNow',
-					t('endPollNow'),
-					handleClosePoll,
-					<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-				);
-			}
-		);
 		builder.when(checkPos, (builder) => {
 			builder.addMenuItem(
 				'markUnread',
@@ -1220,7 +1260,7 @@ function MessageContextMenu({
 		isErrorMessage,
 		handleResendMessage,
 		handleDeleteErrorMessage,
-		hasSelectedText,
+		selectedText,
 		canTranslateMessage,
 		activeTranslatedText,
 		translateMenuLabel,

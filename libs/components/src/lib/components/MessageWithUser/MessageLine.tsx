@@ -576,7 +576,7 @@ const MessageLineComponent = ({
 								isJumMessageEnabled={isJumMessageEnabled}
 							/>
 						);
-					} else if (!isCanvas && contentHasChannelLink) {
+					} else if (!isCanvas && contentHasChannelLink && !/[?&](messageId|topicId)=/.test(contentInElement || '')) {
 						const isSentForThisLink =
 							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
 						componentToRender = (

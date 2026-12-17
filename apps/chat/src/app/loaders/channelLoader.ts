@@ -109,7 +109,9 @@ export const shouldRevalidateChannel: ShouldRevalidateFunction = (ctx) => {
 	}
 	const current = getLinkTarget(currentUrl);
 	const next = getLinkTarget(nextUrl);
-	const hasNewLinkTarget = Boolean(next.messageId || next.topicId) && (next.messageId !== current.messageId || next.topicId !== current.topicId);
+	const isSameUrl = currentUrl.pathname + currentUrl.search === nextUrl.pathname + nextUrl.search;
+	const hasNewLinkTarget =
+		Boolean(next.messageId || next.topicId) && (isSameUrl || next.messageId !== current.messageId || next.topicId !== current.topicId);
 	if (hasNewLinkTarget) {
 		linkJumpOnlyChannelId = nextChannelId || '';
 	}

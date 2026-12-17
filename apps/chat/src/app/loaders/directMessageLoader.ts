@@ -50,7 +50,8 @@ export const shouldRevalidateDirect: ShouldRevalidateFunction = (ctx) => {
 		return true;
 	}
 	const nextMessageId = nextUrl.searchParams.get('messageId');
-	if (nextMessageId && nextMessageId !== currentUrl.searchParams.get('messageId')) {
+	const isSameUrl = currentUrl.pathname + currentUrl.search === nextUrl.pathname + nextUrl.search;
+	if (nextMessageId && (isSameUrl || nextMessageId !== currentUrl.searchParams.get('messageId'))) {
 		linkJumpOnlyDirectId = nextChannelId || '';
 		return true;
 	}
