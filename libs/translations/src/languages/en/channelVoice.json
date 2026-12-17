@@ -257,5 +257,26 @@
 		"placeholder": "Write a comment…",
 		"hide": "Hide floating comments",
 		"show": "Show floating comments"
+	},
+	"pip": {
+		"title": "Picture-in-Picture",
+		"settings": "Settings",
+		"closeSettings": "Close settings",
+		"presenter": "{{name}} is presenting",
+		"pin": "Pin {{name}}",
+		"showMembers": "Show participants",
+		"hideMembers": "Hide participants",
+		"captureWarning": "This pop-out may appear in your screen share.",
+		"notice": {
+			"title": "Your call is in another window",
+			"description": "Picture-in-picture lets you stay in the call while you do other things",
+			"bringBack": "Bring the call back here"
+		},
+		"autoOpen": {
+			"title": "Automatic picture-in-picture",
+			"description": "Choose when to automatically show picture-in-picture.",
+			"never": "Never show automatically",
+			"always": "Always show automatically"
+		}
 	}
 }

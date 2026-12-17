@@ -257,5 +257,26 @@
 		"placeholder": "Viết bình luận…",
 		"hide": "Ẩn bình luận nổi",
 		"show": "Hiện bình luận nổi"
+	},
+	"pip": {
+		"title": "Hình trong hình",
+		"settings": "Cài đặt",
+		"closeSettings": "Đóng cài đặt",
+		"presenter": "{{name}} đang trình chiếu",
+		"pin": "Ghim {{name}}",
+		"showMembers": "Hiện thành viên",
+		"hideMembers": "Ẩn thành viên",
+		"captureWarning": "Cửa sổ này có thể bị lộ trong phần chia sẻ màn hình của bạn.",
+		"notice": {
+			"title": "Cuộc gọi của bạn đang ở cửa sổ khác",
+			"description": "Chế độ hình trong hình giúp bạn vẫn ở trong cuộc gọi khi làm việc khác",
+			"bringBack": "Đưa cuộc gọi về đây"
+		},
+		"autoOpen": {
+			"title": "Chế độ hình trong hình tự động",
+			"description": "Chọn thời điểm bạn muốn tự động hiển thị chế độ hình trong hình.",
+			"never": "Không bao giờ tự động hiển thị",
+			"always": "Luôn tự động hiển thị"
+		}
 	}
 }

@@ -13,8 +13,10 @@ import { generateE2eId } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { LiveCommentInput, LiveCommentStack, useStreamComments } from '../LiveComments';
+import { LiveCommentInput, LiveCommentStack, MAX_STREAM_COMMENT_LENGTH, useStreamComments } from '../LiveComments';
+import { EmojiReactionControl } from '../MezonSfuVoiceChannel/ControlBar/EmojiReactionControl';
 import { SFU_CONTROL_BUTTON_CLASS } from '../MezonSfuVoiceChannel/ControlBar/controlStyles';
+import { ReactionCallHandler } from '../MezonSfuVoiceChannel/MyVideoConference/Reaction/ReactionCallHandler';
 import { ProNameBadge } from '../ProfileBadges';
 import { StreamMenu } from './StreamMenu';
 import { StreamOutputDeviceMenu } from './StreamOutputDeviceMenu';
@@ -52,7 +54,8 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 		hasUnseen: hasUnseenComments,
 		hide: hideComments,
 		show: showComments,
-		sendComment
+		sendComment,
+		sendEmoji
 	} = useStreamComments(channelId, resolvedClanId);
 	const publisher = useStreamPublisher(channelId);
 	const stageRef = useRef<HTMLDivElement>(null);
@@ -62,11 +65,13 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [showCommentInput, setShowCommentInput] = useState(false);
-	const controlsVisible = !idle || controlsHovered || menuOpen || showCommentInput;
+	const [showEmojiPanel, setShowEmojiPanel] = useState(false);
+	const controlsVisible = !idle || controlsHovered || menuOpen || showCommentInput || showEmojiPanel;
 	const silent = muted || volume === 0;
 
 	useEffect(() => {
 		setShowCommentInput(false);
+		setShowEmojiPanel(false);
 	}, [channelId]);
 
 	const commentStackLabels = useMemo(() => ({ hide: t('channelVoice:comment.hide') }), [t]);
@@ -90,6 +95,24 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 	}, [commentsHidden, showComments]);
 
 	const handleSendComment = useCallback((text: string) => sendComment(text), [sendComment]);
+
+	const handleSelectEmoji = useCallback(
+		(emojiId: string) => {
+			void sendEmoji(emojiId);
+		},
+		[sendEmoji]
+	);
+
+	const getEmojiPopupContainer = useCallback((): HTMLElement => {
+		const fullscreenEl = document.fullscreenElement;
+		const stageEl = stageRef.current;
+		if (fullscreenEl instanceof HTMLElement && stageEl && (fullscreenEl === stageEl || stageEl.contains(fullscreenEl))) {
+			return fullscreenEl;
+		}
+		return document.body;
+	}, []);
+
+	const emojiControlClassName = `${CONTROL_BUTTON_CLASS} [--mz-icon:rgba(255,255,255,0.8)] [--mz-icon-selected:#ffffff] [&>div]:flex [&>div]:h-full [&>div]:w-full [&>div]:items-center [&>div]:justify-center ${showEmojiPanel ? 'bg-white/15 text-white [--mz-icon:#ffffff]' : ''}`;
 
 	const qualityOptions = useMemo(() => STREAM_QUALITIES.map((id) => ({ id, label: t(STREAM_QUALITY_LABEL_KEYS[id]) })), [t]);
 
@@ -150,6 +173,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 				<StreamVideoSlot poster={poster} />
 			</div>
 			<StreamVideoBuffering />
+			<ReactionCallHandler channelId={channelId} emojiOnly />
 			<div
 				className={`pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3 text-white transition-opacity duration-200 ${controlsVisible ? 'opacity-100' : 'opacity-0'}`}
 			>
@@ -184,6 +208,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 							onSend={handleSendComment}
 							placeholder={commentPlaceholder}
 							sendLabel={commentSendLabel}
+							maxLength={MAX_STREAM_COMMENT_LENGTH}
 							autoFocus
 							className="w-full"
 						/>
@@ -232,6 +257,16 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 						<MezonIcon icon={MzIcons20.mzMessageAdd} />
 						{showCommentDot && <span className="btn-primary absolute right-1.5 top-1.5 size-2 rounded-full" />}
 					</button>
+					<div className="max-md:hidden">
+						<div className={emojiControlClassName}>
+							<EmojiReactionControl
+								showEmojiPanel={showEmojiPanel}
+								onVisibleChange={setShowEmojiPanel}
+								onEmojiSelect={handleSelectEmoji}
+								getPopupContainer={getEmojiPopupContainer}
+							/>
+						</div>
+					</div>
 				</div>
 				<button
 					type="button"

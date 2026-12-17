@@ -12,6 +12,7 @@ import { channelMembersReducer } from './channelmembers/channel.members';
 import type { ChannelsState } from './channels/channels.slice';
 import { channelsReducer } from './channels/channels.slice';
 import { RECENT_CHANNELS_FEATURE_KEY, recentChannelsReducer } from './channels/recentChannels.slice';
+import { CLAN_BADGES_FEATURE_KEY, clanBadgesReducer } from './clanBadges/clanBadges.slice';
 import { usersClanReducer } from './clanMembers/clan.members';
 import { userClanProfileReducer } from './clanProfile/clanProfile.slice';
 import { clansReducer } from './clans/clans.slice';
@@ -362,6 +363,7 @@ const reducer = {
 	app: persistedAppReducer,
 	dashboard: dashboardReducer,
 	[DECORATIONS_FEATURE_KEY]: persistedDecorationsReducer,
+	[CLAN_BADGES_FEATURE_KEY]: clanBadgesReducer,
 	account: persistedAccountReducer,
 	auth: persistedReducer,
 	attachments: attachmentReducer,

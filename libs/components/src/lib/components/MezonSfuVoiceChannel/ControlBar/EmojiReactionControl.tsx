@@ -12,9 +12,10 @@ interface EmojiReactionControlProps {
 	showEmojiPanel: boolean;
 	onVisibleChange: (visible: boolean) => void;
 	onEmojiSelect: (emojiId: string, emoji: string) => void;
+	getPopupContainer?: () => HTMLElement;
 }
 
-export const EmojiReactionControl = memo(({ showEmojiPanel, onVisibleChange, onEmojiSelect }: EmojiReactionControlProps) => {
+export const EmojiReactionControl = memo(({ showEmojiPanel, onVisibleChange, onEmojiSelect, getPopupContainer }: EmojiReactionControlProps) => {
 	const handleEmojiSelect = useCallback(
 		(emojiId: string, emoji: string) => {
 			onEmojiSelect(emojiId, emoji);
@@ -32,6 +33,7 @@ export const EmojiReactionControl = memo(({ showEmojiPanel, onVisibleChange, onE
 			overlayClassName="w-auto"
 			visible={showEmojiPanel}
 			onVisibleChange={onVisibleChange}
+			getTooltipContainer={getPopupContainer}
 			overlay={
 				<EmojiSuggestionProvider>
 					<GifStickerEmojiPopup

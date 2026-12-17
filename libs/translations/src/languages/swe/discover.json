@@ -44,6 +44,7 @@
 	"copied": "Kopierad!",
 	"copy": "Kopiera",
 	"joinModal": {
+		"loadFailed": "Det går inte att ladda inbjudningslänken just nu. Försök igen senare.",
 		"subtitle": "Välj hur du vill gå med i den här klanen",
 		"scanQr": "Skanna QR-kod",
 		"scanHint": "Använd telefonens kamera för att skanna och gå med",

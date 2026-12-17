@@ -1,7 +1,7 @@
 import type { DirectEntity, FriendsEntity } from '@mezon/store';
 import { ChannelType } from 'mezon-js';
 
-export type FriendSortOrder = 'recent' | 'least' | 'name' | 'name-desc';
+export type FriendSortOrder = 'recent' | 'name' | 'name-desc';
 
 export type FriendListRow = { type: 'header'; key: 'recent' | 'others' } | { type: 'friend'; friend: FriendsEntity };
 
@@ -45,11 +45,8 @@ export const buildFriendRows = ({ friends, sortOrder, dmFriendIds, recentFriendI
 		return friend && dmFriendSet.has(friend) ? [friend] : [];
 	});
 
-	let orderedFriends = [...dmFriends, ...friendsWithoutDm];
+	const orderedFriends = [...dmFriends, ...friendsWithoutDm];
 	switch (sortOrder) {
-		case 'least':
-			orderedFriends = [...friendsWithoutDm, ...[...interactionOrderedFriends].reverse()];
-			break;
 		case 'name':
 			orderedFriends.sort(compareFriendNames);
 			break;
@@ -58,7 +55,7 @@ export const buildFriendRows = ({ friends, sortOrder, dmFriendIds, recentFriendI
 			break;
 	}
 
-	if (!withRecentLayer || sortOrder === 'least') {
+	if (!withRecentLayer) {
 		const flatFriends = sortOrder === 'recent' ? [...interactionOrderedFriends, ...friendsWithoutDm] : orderedFriends;
 		return flatFriends.map((friend): FriendListRow => ({ type: 'friend', friend }));
 	}

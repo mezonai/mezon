@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import { createElement } from 'react';
-import { LIVE_COMMENT_TTL_MS, MAX_LIVE_COMMENTS, useLiveCommentQueue } from './useLiveCommentQueue';
+import { LIVE_COMMENT_EXIT_MS, LIVE_COMMENT_TTL_MS, MAX_LIVE_COMMENTS, useLiveCommentQueue } from './useLiveCommentQueue';
 
 type Act = {
 	(callback: () => Promise<unknown>): Promise<void>;
@@ -66,20 +66,40 @@ describe('useLiveCommentQueue', () => {
 		act(() => {
 			jest.advanceTimersByTime(LIVE_COMMENT_TTL_MS - 3001);
 		});
-		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-2', 'c-1'].reverse());
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-1', 'c-2']);
+		expect(latestQueue.comments.map((item) => Boolean(item.leaving))).toEqual([false, false]);
+
+		act(() => {
+			jest.advanceTimersByTime(1);
+		});
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-1', 'c-2']);
+		expect(latestQueue.comments.map((item) => Boolean(item.leaving))).toEqual([true, false]);
+
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_EXIT_MS - 1);
+		});
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-1', 'c-2']);
 
 		act(() => {
 			jest.advanceTimersByTime(1);
 		});
 		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-2']);
+		expect(latestQueue.comments[0].leaving).toBeUndefined();
 
 		act(() => {
-			jest.advanceTimersByTime(2999);
+			jest.advanceTimersByTime(3000 - LIVE_COMMENT_EXIT_MS - 1);
 		});
 		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-2']);
+		expect(latestQueue.comments[0].leaving).toBeUndefined();
 
 		act(() => {
 			jest.advanceTimersByTime(1);
+		});
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-2']);
+		expect(latestQueue.comments[0].leaving).toBe(true);
+
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_EXIT_MS);
 		});
 		expect(latestQueue.comments).toEqual([]);
 	});
@@ -204,6 +224,83 @@ describe('useLiveCommentQueue', () => {
 
 		act(() => renderer?.unmount());
 		renderer = undefined;
+		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('marks a visible comment leaving at TTL and removes it after LIVE_COMMENT_EXIT_MS', () => {
+		act(() => {
+			latestQueue.add(makeComment(1, { id: 'c-1' }));
+		});
+		expect(latestQueue.comments).toHaveLength(1);
+		expect(latestQueue.comments[0].leaving).toBeUndefined();
+
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_TTL_MS);
+		});
+		expect(latestQueue.comments).toHaveLength(1);
+		expect(latestQueue.comments[0].leaving).toBe(true);
+
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_EXIT_MS - 1);
+		});
+		expect(latestQueue.comments).toHaveLength(1);
+
+		act(() => {
+			jest.advanceTimersByTime(1);
+		});
+		expect(latestQueue.comments).toEqual([]);
+	});
+
+	it('clears leaving items and exit timers on reset', () => {
+		act(() => {
+			latestQueue.add(makeComment(1, { id: 'c-1' }));
+		});
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_TTL_MS);
+		});
+		expect(latestQueue.comments[0].leaving).toBe(true);
+		expect(jest.getTimerCount()).toBe(1);
+
+		act(() => {
+			latestQueue.reset();
+		});
+		expect(latestQueue.comments).toEqual([]);
+		expect(jest.getTimerCount()).toBe(0);
+
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_EXIT_MS);
+		});
+		expect(latestQueue.comments).toEqual([]);
+	});
+
+	it('removes leaving items and clears exit timers on hide while keeping active timers', () => {
+		act(() => {
+			latestQueue.add(makeComment(1, { id: 'c-1' }));
+		});
+		act(() => {
+			jest.advanceTimersByTime(1000);
+		});
+		act(() => {
+			latestQueue.add(makeComment(2, { id: 'c-2' }));
+		});
+		act(() => {
+			jest.advanceTimersByTime(LIVE_COMMENT_TTL_MS - 1000);
+		});
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-1', 'c-2']);
+		expect(latestQueue.comments[0].leaving).toBe(true);
+		expect(jest.getTimerCount()).toBe(2);
+
+		act(() => {
+			latestQueue.hide();
+		});
+		expect(latestQueue.hidden).toBe(true);
+		expect(latestQueue.comments.map((item) => item.id)).toEqual(['c-2']);
+		expect(jest.getTimerCount()).toBe(1);
+
+		act(() => {
+			jest.advanceTimersByTime(1000);
+		});
+		expect(latestQueue.comments).toEqual([]);
 		expect(jest.getTimerCount()).toBe(0);
 	});
 });

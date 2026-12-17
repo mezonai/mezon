@@ -167,7 +167,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 					<div className="flex items-center gap-4 min-w-0 pr-24">
 						<div className="font-medium inline-flex items-center min-w-0">
 							<span className="truncate">{nameToShow}</span>
-							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1 shrink-0" />
+							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
 						</div>
 						<div className="text-[10px] whitespace-nowrap shrink-0">{messageTime}</div>
 					</div>

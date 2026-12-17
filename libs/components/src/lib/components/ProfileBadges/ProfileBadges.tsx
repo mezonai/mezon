@@ -1,15 +1,19 @@
+import { NAME_BADGE_PRO, parseClanBadgeRef, selectClanBadgesByClan, selectNameBadge, useAppSelector } from '@mezon/store';
 import Tooltip from 'rc-tooltip';
 import type { CSSProperties } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ProPalette, ProfileBadgeItem } from './proPalette';
+import { ClanBadgeChip } from './ClanBadgeChip';
+import type { ProPalette } from './proPalette';
 import { hexToRgba } from './proPalette';
+import { useClanBadgesInView } from './useClanBadgesInView';
 import { useProPalette } from './useProPalette';
-import { useShowsProBadge } from './useUserDecor';
+import { resolveEffectiveUserId } from './useUserDecor';
 
 const TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover', 'focus'];
 const HOVER_ONLY_TOOLTIP_TRIGGER: ('hover' | 'focus')[] = ['hover'];
 const OVERLAY_INNER_STYLE: CSSProperties = { minHeight: 'auto', padding: 0, background: 'transparent' };
+const EMPTY_CLAN_IDS: readonly string[] = [];
 
 type ProBadgeTileProps = {
 	label: string;
@@ -72,34 +76,6 @@ const ProBadgeTile = memo(({ label, palette, focusable = true, cursorClassName =
 	);
 });
 
-export type ProfileBadgesProps = {
-	isPro?: boolean;
-	badges?: ProfileBadgeItem[];
-	palette: ProPalette;
-	className?: string;
-};
-
-const ProfileBadgesBase = ({ isPro, badges, palette, className }: ProfileBadgesProps) => {
-	const { t } = useTranslation('userProfile');
-	const proLabel = t('badges.mezonPro');
-
-	const visibleBadges = useMemo(() => (badges ?? (isPro ? [{ kind: 'pro' as const }] : [])).filter((item) => item.kind === 'pro'), [badges, isPro]);
-
-	if (visibleBadges.length === 0) {
-		return null;
-	}
-
-	return (
-		<span className={`inline-flex items-center gap-1 shrink-0 ${className ?? ''}`}>
-			{visibleBadges.map((item, idx) => (
-				<ProBadgeTile key={`${item.kind}-${idx}`} label={proLabel} palette={palette} />
-			))}
-		</span>
-	);
-};
-
-export const ProfileBadges = memo(ProfileBadgesBase);
-
 export type ClanProBadgeProps = {
 	className?: string;
 };
@@ -121,41 +97,51 @@ export const ClanProBadge = memo(ClanProBadgeBase);
 export type ProNameBadgeProps = {
 	userId?: string;
 	anonymous?: boolean;
-	isPro?: boolean;
+	badge?: string;
+	large?: boolean;
 	className?: string;
 };
 
-const ProNameBadgeInner = memo(({ className }: Pick<ProNameBadgeProps, 'className'>) => {
+type BadgeProps = Pick<ProNameBadgeProps, 'large' | 'className'>;
+
+const ProBadge = memo(({ large, className }: BadgeProps) => {
 	const { t } = useTranslation('userProfile');
 	const palette = useProPalette();
 	const proLabel = t('badges.mezonPro');
 
 	return (
 		<span className={className ? `inline-flex items-center shrink-0 ${className}` : 'inline-flex items-center shrink-0'}>
-			<ProBadgeTile label={proLabel} palette={palette} compact focusable={false} />
+			<ProBadgeTile label={proLabel} palette={palette} compact={!large} focusable={Boolean(large)} />
 		</span>
 	);
 });
 
-const ProNameBadgeFromStore = memo(({ userId, anonymous, className }: Omit<ProNameBadgeProps, 'isPro'>) => {
-	const showsProBadge = useShowsProBadge(userId, { anonymous });
+const WornClanBadge = memo(({ badge, className }: { badge: string; className?: string }) => {
+	const parsed = useMemo(() => parseClanBadgeRef(badge), [badge]);
+	const clanId = parsed?.clanId;
+	const badgeId = parsed?.badgeId;
+	const clanIds = useMemo(() => (clanId ? [clanId] : EMPTY_CLAN_IDS), [clanId]);
+	const clanBadge = useAppSelector((state) => (clanId && badgeId ? selectClanBadgesByClan(state)[clanId]?.find((item) => item.id === badgeId) : undefined));
+	useClanBadgesInView(clanIds);
 
-	if (!showsProBadge) {
-		return null;
-	}
-
-	return <ProNameBadgeInner className={className} />;
+	return <ClanBadgeChip badge={clanBadge} className={className} />;
 });
 
-const ProNameBadgeBase = ({ userId, anonymous, isPro, className }: ProNameBadgeProps) => {
-	if (isPro !== undefined) {
-		if (!isPro || anonymous) {
-			return null;
-		}
-		return <ProNameBadgeInner className={className} />;
+const NameBadge = ({ badge, ...props }: BadgeProps & { badge: string }) => {
+	if (badge === NAME_BADGE_PRO) {
+		return <ProBadge {...props} />;
 	}
-
-	return <ProNameBadgeFromStore userId={userId} anonymous={anonymous} className={className} />;
+	return badge ? <WornClanBadge badge={badge} className={props.className} /> : null;
 };
+
+const UserNameBadge = ({ userId, anonymous, ...props }: Omit<ProNameBadgeProps, 'badge'>) => {
+	const effectiveUserId = resolveEffectiveUserId(userId, { anonymous });
+	const badge = useAppSelector((state) => selectNameBadge(state, effectiveUserId));
+
+	return <NameBadge badge={badge} {...props} />;
+};
+
+const ProNameBadgeBase = ({ badge, userId, anonymous, ...props }: ProNameBadgeProps) =>
+	badge === undefined ? <UserNameBadge userId={userId} anonymous={anonymous} {...props} /> : <NameBadge badge={badge} {...props} />;
 
 export const ProNameBadge = memo(ProNameBadgeBase);

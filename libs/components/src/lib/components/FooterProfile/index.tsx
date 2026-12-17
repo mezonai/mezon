@@ -41,6 +41,8 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
+import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import { UserStatusIconDM } from '../MemberProfile';
 import { SfuVoiceInfo } from '../MezonSfuVoiceChannel';
 import { NoiseSuppressionStatus } from '../MezonSfuVoiceChannel/NoiseSuppressionStatus';
@@ -98,6 +100,8 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 				return tUserProfile('statusProfile.statusOptions.online');
 		}
 	}, [userStatus, tUserProfile]);
+
+	const isVerified = isContactVerified(myProfile.userProfile?.email, myProfile.userProfile?.user?.phone_number);
 
 	const footerStatusLine = useMemo(() => {
 		const custom = userCustomStatus?.trim();
@@ -358,7 +362,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 			  transition
 			 w-full group focus-visible:outline-none footer-profile  `}
 			>
-				<div className={`footer-profile h-10 flex-1 flex pl-2 items-center  text-theme-primary bg-item-hover rounded-md`}>
+				<div className={`footer-profile h-10 flex-1 min-w-0 flex pl-2 items-center  text-theme-primary bg-item-hover rounded-md`}>
 					<div
 						ref={modalControlRef}
 						className="cursor-pointer flex items-center gap-3 relative flex-1 min-w-0"
@@ -379,10 +383,13 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 							<UserStatusIconDM status={userStatus as EUserStatus} />
 						</div>
 						<div className="flex flex-col overflow-hidden flex-1">
-							<div className="flex items-center max-w-[150px] max-sbm:max-w-[100px]">
+							<div className="flex items-center min-w-0">
 								<p className="text-sm font-medium truncate text-theme-secondary" data-e2e={generateE2eId('footer_profile.name')}>
 									{name}
 								</p>
+								{isVerified && (
+									<VerifiedBadge className="w-3.5 h-3.5 ml-1" label={tUserProfile('verifiedAccount')} focusable={false} />
+								)}
 								<ProNameBadge userId={resolvedUserId} className="ml-1" />
 							</div>
 							<div
