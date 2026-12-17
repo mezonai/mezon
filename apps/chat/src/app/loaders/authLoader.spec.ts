@@ -24,6 +24,7 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		accountActions: { getUserProfile: mockGetUserProfile },
+		quickReactionActions: { fetchQuickReactionSetting: jest.fn(() => ({ type: 'quickReaction/fetch' })) },
 		stickerSettingActions: { fetchStickerByUserId: mockFetchStickerByUserId },
 		listChannelsByUserActions: { fetchListChannelsByUser: mockFetchListChannelsByUser },
 		clansActions: { fetchClans: mockFetchClans, listClanBadgeCount: mockListClanBadgeCount },
