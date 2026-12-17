@@ -45,6 +45,7 @@
 		"addFriend": "Додати друга",
 		"removeFriend": "Видалити друга",
 		"banChat": "Заблокувати",
+		"cannotBanClanOwner": "Не можна заборонити власнику клану писати в чаті.",
 		"unBanChat": "Розблокувати",
 		"kick": "Викинути",
 		"removeFromThread": "Видалити {{username}} з треду",
