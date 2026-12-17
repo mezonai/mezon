@@ -257,5 +257,26 @@
 		"placeholder": "Escribe un comentario…",
 		"hide": "Ocultar comentarios flotantes",
 		"show": "Mostrar comentarios flotantes"
+	},
+	"pip": {
+		"title": "Imagen en imagen",
+		"settings": "Configuración",
+		"closeSettings": "Cerrar configuración",
+		"presenter": "{{name}} está presentando",
+		"pin": "Fijar a {{name}}",
+		"showMembers": "Mostrar participantes",
+		"hideMembers": "Ocultar participantes",
+		"captureWarning": "Esta ventana emergente puede aparecer en tu pantalla compartida.",
+		"notice": {
+			"title": "Tu llamada está en otra ventana",
+			"description": "El modo imagen en imagen te permite seguir en la llamada mientras haces otras cosas",
+			"bringBack": "Traer la llamada aquí"
+		},
+		"autoOpen": {
+			"title": "Ventana emergente automática de la reunión",
+			"description": "Elige cuándo se abre automáticamente la ventana flotante de la llamada.",
+			"never": "Nunca",
+			"always": "Mostrar siempre automáticamente"
+		}
 	}
 }

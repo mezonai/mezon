@@ -257,5 +257,26 @@
 		"placeholder": "Schrijf een reactie…",
 		"hide": "Zwevende reacties verbergen",
 		"show": "Zwevende reacties weergeven"
+	},
+	"pip": {
+		"title": "Beeld-in-beeld",
+		"settings": "Instellingen",
+		"closeSettings": "Instellingen sluiten",
+		"presenter": "{{name}} presenteert",
+		"pin": "{{name}} vastzetten",
+		"showMembers": "Deelnemers tonen",
+		"hideMembers": "Deelnemers verbergen",
+		"captureWarning": "Dit pop-outvenster kan zichtbaar zijn in je schermdeling.",
+		"notice": {
+			"title": "Je gesprek staat in een ander venster",
+			"description": "Met beeld-in-beeld blijf je in het gesprek terwijl je andere dingen doet",
+			"bringBack": "Gesprek hierheen terughalen"
+		},
+		"autoOpen": {
+			"title": "Automatisch pop-outvenster voor vergadering",
+			"description": "Kies wanneer het zwevende gespreksvenster automatisch opent.",
+			"never": "Nooit",
+			"always": "Altijd automatisch tonen"
+		}
 	}
 }

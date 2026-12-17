@@ -59,6 +59,8 @@ import { NotificationTooltip } from '../../NotificationList/NotificationTooltip'
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
+import { useRaisingHand } from '../ControlBar/useRaisingHand';
+import { CallInPipNotice, CallPipWindow, CallSettingsModal, capturesFullDisplay, useCallPip } from '../PictureInPicture';
 import { RecordingIndicator } from '../Recording/RecordingIndicator';
 import type { RecordingAudioSource, RecordingSceneTile } from '../Recording/types';
 import { useRecordingBroadcast } from '../Recording/useRecordingBroadcast';
@@ -216,7 +218,12 @@ type SpeakingInfo = {
 	lastSpokeAt: number;
 };
 
-const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefined, localAudioEnabled: boolean, remoteParticipants: RemoteMedia[]) => {
+const useParticipantsSpeakingMap = (
+	localAudioTrack: MediaStreamTrack | undefined,
+	localAudioEnabled: boolean,
+	remoteParticipants: RemoteMedia[],
+	pipWindow: Window | null
+) => {
 	const [speakingMap, setSpeakingMap] = useState<Map<string, SpeakingInfo>>(() => new Map());
 
 	const targetMap = useMemo(() => {
@@ -242,6 +249,8 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 	}, [targetMap]);
 
 	useEffect(() => {
+		// A hidden tab gets no animation frames; the PiP window still does.
+		const frameWindow = pipWindow ?? window;
 		let frameId = 0;
 		let audioContext: AudioContext | null = null;
 		try {
@@ -329,13 +338,13 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 				});
 			}
 
-			frameId = requestAnimationFrame(tick);
+			frameId = frameWindow.requestAnimationFrame(tick);
 		};
 
 		tick();
 
 		return () => {
-			cancelAnimationFrame(frameId);
+			frameWindow.cancelAnimationFrame(frameId);
 			window.removeEventListener('pointerdown', resumeAudioContext);
 			window.removeEventListener('keydown', resumeAudioContext);
 			nodeMap.forEach((node) => {
@@ -349,7 +358,7 @@ const useParticipantsSpeakingMap = (localAudioTrack: MediaStreamTrack | undefine
 			}
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [tracksKey]);
+	}, [pipWindow, tracksKey]);
 
 	return speakingMap;
 };
@@ -510,6 +519,7 @@ export interface MezonSfuVoiceRoomProps {
 	isChatOpen: boolean;
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
+	isCallInView?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
 	onSfuFailover?: (failedServerUrl: string) => Promise<{ token?: string; url?: string } | undefined>;
 	onLeaveRoom: () => void;
@@ -541,6 +551,7 @@ export function MezonSfuVoiceRoom({
 	isChatOpen,
 	isFullScreen,
 	isExternalCalling,
+	isCallInView = true,
 	onRefreshToken,
 	onSfuFailover,
 	onLeaveRoom,
@@ -673,6 +684,7 @@ export function MezonSfuVoiceRoom({
 	const connectionEpochRef = useRef(0);
 	const restartSessionRef = useRef<() => void>(() => undefined);
 	const stopScreenShareRef = useRef<() => Promise<void>>(() => Promise.resolve());
+	const sendVisibilityRef = useRef<() => void>(() => undefined);
 	const pendingForcedMuteRef = useRef<number>();
 	const refreshingTokenRef = useRef(false);
 
@@ -876,6 +888,39 @@ export function MezonSfuVoiceRoom({
 	onLeaveRoomRef.current = onLeaveRoom;
 	tRef.current = t;
 	noiseSuppressionEnabledRef.current = noiseSuppressionEnabled;
+
+	const localScreenTrack = screenSharing ? screenStreamRef.current?.getVideoTracks()[0] : undefined;
+	const sharesFullDisplay = capturesFullDisplay(localScreenTrack);
+	const callPip = useCallPip({
+		connected: connectionState === 'connected',
+		failed: connectionState === 'failed',
+		sharing: screenSharing,
+		sharesFullDisplay,
+		callInView: isCallInView
+	});
+	const { open: openCallPip, close: closeCallPip } = callPip;
+	const callPipOpenRef = useRef(false);
+	callPipOpenRef.current = callPip.pipWindow !== null;
+	useEffect(() => sendVisibilityRef.current(), [callPip.pipWindow]);
+	const raisingHand = useRaisingHand();
+	const [showCallSettings, setShowCallSettings] = useState(false);
+	const closeCallSettings = useCallback(() => setShowCallSettings(false), []);
+
+	const toggleCallPip = useCallback(() => {
+		if (callPipOpenRef.current) {
+			closeCallPip();
+			return;
+		}
+		openCallPip('user').catch((cause) => {
+			console.error('PiP error:', cause);
+			dispatch(toastActions.addToast({ message: 'Unable to open picture-in-picture.', type: 'error', autoClose: 3000 }));
+		});
+	}, [closeCallPip, dispatch, openCallPip]);
+
+	useEffect(() => {
+		if (callPip.pipWindow && isFullScreen) onFullScreen();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [callPip.pipWindow]);
 
 	const closePopout = useCallback(async () => {
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -2239,6 +2284,8 @@ export function MezonSfuVoiceRoom({
 			navigator.onLine !== false &&
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
+		const isCallVisible = () => document.visibilityState === 'visible' || document.pictureInPictureElement != null || callPipOpenRef.current;
+
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {
 				return;
@@ -2277,16 +2324,18 @@ export function MezonSfuVoiceRoom({
 						ws.send(
 							JSON.stringify({
 								type: 'visibility',
-								visible: document.visibilityState === 'visible' || document.pictureInPictureElement != null
+								visible: isCallVisible()
 							})
 						);
 					}
 				};
 				removeVisibilityListener();
+				sendVisibilityRef.current = sendVisibility;
 				document.addEventListener('visibilitychange', sendVisibility);
 				document.addEventListener('enterpictureinpicture', sendVisibility, true);
 				document.addEventListener('leavepictureinpicture', sendVisibility, true);
 				removeVisibilityListener = () => {
+					sendVisibilityRef.current = () => undefined;
 					document.removeEventListener('visibilitychange', sendVisibility);
 					document.removeEventListener('enterpictureinpicture', sendVisibility, true);
 					document.removeEventListener('leavepictureinpicture', sendVisibility, true);
@@ -2422,7 +2471,7 @@ export function MezonSfuVoiceRoom({
 					ws.send(
 						JSON.stringify({
 							type: 'visibility',
-							visible: document.visibilityState === 'visible' || document.pictureInPictureElement != null
+							visible: isCallVisible()
 						})
 					);
 					screenKeyframeRecovery.wake();
@@ -2925,6 +2974,7 @@ export function MezonSfuVoiceRoom({
 			}
 			screenStreamRef.current = stream;
 			dispatch(voiceActions.setShowScreen(true));
+			callPip.onShareStarted(capturesFullDisplay(track));
 			if (wsRef.current?.readyState === WebSocket.OPEN) {
 				wsRef.current.send(JSON.stringify({ type: 'share_screen', active: true }));
 			}
@@ -3360,7 +3410,7 @@ export function MezonSfuVoiceRoom({
 
 	const isLocalAudioEnabled = joinRole === 'audience' ? pushToTalkActive : microphoneEnabled;
 	const outgoingLocalAudioTrack = getOutgoingAudioTrack(localAudioTrack) || undefined;
-	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants);
+	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants, callPip.pipWindow);
 	const speakingMapRef = useRef(speakingMap);
 	speakingMapRef.current = speakingMap;
 	const localSpeaking = isLocalAudioEnabled ? (speakingMap.get('local')?.speaking ?? false) : false;
@@ -3370,6 +3420,8 @@ export function MezonSfuVoiceRoom({
 		contextMenuUserId?: string;
 		isScreen: boolean;
 		hasVideo: boolean;
+		displayName: string;
+		avatar?: string;
 		content: ReactNode;
 	}> = [];
 	conferenceTiles.push({
@@ -3377,6 +3429,8 @@ export function MezonSfuVoiceRoom({
 		participantId: 'local',
 		isScreen: false,
 		hasVideo: Boolean(joinRole === 'speaker' && localPreview && cameraEnabled),
+		displayName: localDisplayName,
+		avatar: localAvatar,
 		content: (
 			<div className={getParticipantTileFrameClass(localSpeaking)}>
 				{joinRole === 'speaker' && localPreview && cameraEnabled ? (
@@ -3413,6 +3467,8 @@ export function MezonSfuVoiceRoom({
 			participantId: 'local',
 			isScreen: true,
 			hasVideo: true,
+			displayName: localDisplayName,
+			avatar: localAvatar,
 			content: (
 				<div className="relative aspect-video overflow-hidden rounded-xl border-2 border-transparent bg-[#5d5f66]">
 					<SfuVideo stream={screenStreamRef.current} muted fit="contain" />
@@ -3427,17 +3483,22 @@ export function MezonSfuVoiceRoom({
 	participants.forEach((participant) => {
 		const profile = getParticipantProfile(participant);
 		const participantSpeaking = speakingMap.get(participant.id)?.speaking ?? false;
+		const isAgent = participant.userId === process.env.NX_VOICE_AGENT_ID;
+		const displayName = isAgent ? AGENT_DISPLAY_NAME : profile.displayName;
+		const avatar = isAgent ? AGENT_AVATAR : profile.avatar || participant?.avatar;
 		conferenceTiles.push({
 			id: `${participant.id}-camera`,
 			participantId: participant.id,
 			contextMenuUserId: participant.userId,
 			isScreen: false,
 			hasVideo: participant.video?.readyState === 'live' && !participant.video.muted && participant.cameraActive !== false,
+			displayName,
+			avatar,
 			content: (
 				<SfuParticipantTile
 					participant={participant}
-					displayName={participant.userId === process.env.NX_VOICE_AGENT_ID ? AGENT_DISPLAY_NAME : profile.displayName}
-					avatar={participant.userId === process.env.NX_VOICE_AGENT_ID ? AGENT_AVATAR : profile.avatar || participant?.avatar}
+					displayName={displayName}
+					avatar={avatar}
 					speaking={participantSpeaking}
 					locallyMuted={participant.userId ? mutedParticipantIds.has(participant.userId) : false}
 				/>
@@ -3450,6 +3511,8 @@ export function MezonSfuVoiceRoom({
 				contextMenuUserId: participant.userId,
 				isScreen: true,
 				hasVideo: true,
+				displayName: profile.displayName,
+				avatar: profile.avatar,
 				content: <SfuScreenShareTile participant={participant} displayName={profile.displayName} recovery={screenKeyframeRecovery} />
 			});
 		}
@@ -3612,7 +3675,8 @@ export function MezonSfuVoiceRoom({
 	}, [isLocalAudioEnabled, outgoingLocalAudioTrack, participants]);
 	useSfuCallRecorder({ tiles: recordingTiles, audioSources: recordingAudioSources });
 	useRecordingBroadcast();
-	const gridLayout = useSfuGridLayout(gridElRef, conferenceTiles.length, isGridView);
+	const isCallInPip = callPip.pipWindow !== null && conferenceTiles.some((tile) => tile.isScreen);
+	const gridLayout = useSfuGridLayout(gridElRef, conferenceTiles.length, isGridView && !isCallInPip);
 
 	if (isGridView && activeSpeakerId && gridLayout.maxTiles > 0) {
 		const activeSpeakerIndex = gridTileOrderRef.current.findIndex((id) => tilesById.get(id)?.participantId === activeSpeakerId);
@@ -3634,7 +3698,7 @@ export function MezonSfuVoiceRoom({
 	const gridPagination = useSfuPagination(gridLayout.maxTiles, orderedConferenceTiles);
 
 	useEffect(() => {
-		if (isGridView || !activeSpeakerId) return;
+		if (isGridView || isCallInPip || !activeSpeakerId) return;
 		if (pinnedTile?.participantId === activeSpeakerId) return;
 		if (!showFocusThumbnails) {
 			if (!hasPinnedTrack && activeSpeakerTileId) setAutoFocusedTrackId(activeSpeakerTileId);
@@ -3670,11 +3734,22 @@ export function MezonSfuVoiceRoom({
 			focusTileOrderRef.current[replacementIndex]
 		];
 		renderFocusTileOrder((version) => version + 1);
-	}, [activeSpeakerId, activeSpeakerTileId, hasPinnedTrack, isGridView, pinnedTile?.participantId, showFocusThumbnails]);
+	}, [activeSpeakerId, activeSpeakerTileId, hasPinnedTrack, isCallInPip, isGridView, pinnedTile?.participantId, showFocusThumbnails]);
 
 	useEffect(() => {
 		if (!isPopoutTrackAvailable) void closePopout();
 	}, [closePopout, isPopoutTrackAvailable]);
+
+	const toggleMicrophone = () => {
+		clearHoldToTalkReleaseTimer();
+		holdToTalkRef.current = false;
+		dispatch(voiceActions.setShowMicrophone(!microphoneEnabled));
+	};
+	const toggleCamera = () => dispatch(voiceActions.setShowCamera(!cameraEnabled));
+	const showPopout = callPip.supported
+		? callPip.pipWindow !== null || connectionState === 'connected'
+		: !isExternalCalling && (isPopoutOpen || conferenceTiles.some((tile) => tile.hasVideo));
+	const chosenScreenId = !isGridView && pinnedTrackId && tilesById.get(pinnedTrackId)?.isScreen ? pinnedTrackId : undefined;
 
 	const handleWriteChatExternal = (message: string) => {
 		wsRef.current?.send(JSON.stringify({ type: 'send_message', message }));
@@ -3794,7 +3869,9 @@ export function MezonSfuVoiceRoom({
 				<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
 
 				<div className="relative isolate flex min-h-0 flex-1 flex-col">
-					{isGridView ? (
+					{isCallInPip ? (
+						<CallInPipNotice onBringBack={closeCallPip} />
+					) : isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}
 							onWheel={(e) => {
@@ -3960,11 +4037,10 @@ export function MezonSfuVoiceRoom({
 					microphoneEnabled={microphoneEnabled}
 					cameraEnabled={cameraEnabled}
 					screenSharing={screenSharing}
-					hasVideoTile={conferenceTiles.some((tile) => tile.hasVideo)}
 					screenShareMode={screenShareMode}
 					changingScreenShareMode={changingScreenShareMode}
 					onScreenShareModeChange={changeScreenShareMode}
-					screenDrawMode={screenDraw.mode}
+					screenDrawMode={isCallInPip && !screenDraw.active ? null : screenDraw.mode}
 					screenDrawActive={screenDraw.active}
 					onScreenDrawToggle={screenDraw.toggle}
 					isGridView={isGridView}
@@ -3976,7 +4052,12 @@ export function MezonSfuVoiceRoom({
 					selectedMicrophone={selectedMicrophone}
 					selectedCamera={selectedCamera}
 					selectedSpeaker={selectedSpeaker}
-					isPopoutOpen={isPopoutOpen}
+					isPopoutOpen={callPip.supported ? callPip.pipWindow !== null : isPopoutOpen}
+					showPopout={showPopout}
+					popoutLabel={callPip.supported ? t('pip.title') : undefined}
+					showFullScreen={callPip.pipWindow === null}
+					onOpenCallSettings={callPip.supported ? () => setShowCallSettings(true) : undefined}
+					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
 					onEmojiPanelChange={setShowEmojiPanel}
@@ -3990,12 +4071,8 @@ export function MezonSfuVoiceRoom({
 					agentHintDismissed={agentHintDismissed}
 					onDismissAgentHint={dismissAgentHint}
 					weakNetwork={connectionState === 'connected' && weakNetwork}
-					onMicrophoneToggle={() => {
-						clearHoldToTalkReleaseTimer();
-						holdToTalkRef.current = false;
-						dispatch(voiceActions.setShowMicrophone(!microphoneEnabled));
-					}}
-					onCameraToggle={() => dispatch(voiceActions.setShowCamera(!cameraEnabled))}
+					onMicrophoneToggle={toggleMicrophone}
+					onCameraToggle={toggleCamera}
 					onScreenShareToggle={() => void toggleScreenShare()}
 					onMicrophoneSelect={(deviceId) => void changeInputDevice('audioinput', deviceId)}
 					onCameraSelect={(deviceId) => {
@@ -4009,7 +4086,7 @@ export function MezonSfuVoiceRoom({
 					}}
 					onSpeakerSelect={changeOutputDevice}
 					onLeaveRoom={onLeaveRoom}
-					onTogglePopout={() => void togglePopout(activePinnedTrackId)}
+					onTogglePopout={callPip.supported ? toggleCallPip : () => void togglePopout(activePinnedTrackId)}
 					onFullScreen={onFullScreen}
 					showBreakoutModal={showBreakoutModal}
 					onToggleBreakoutModal={() => setShowBreakoutModal((prev) => !prev)}
@@ -4018,6 +4095,33 @@ export function MezonSfuVoiceRoom({
 					hasUnseenComments={hasUnseenComments}
 					onToggleComment={handleToggleComment}
 				/>
+				{callPip.pipWindow && (
+					<CallPipWindow
+						pipWindow={callPip.pipWindow}
+						tiles={conferenceTiles}
+						speakers={speakingMap}
+						chosenScreenId={chosenScreenId}
+						isAudience={joinRole === 'audience'}
+						microphoneEnabled={microphoneEnabled}
+						cameraEnabled={cameraEnabled}
+						showCaptureWarning={sharesFullDisplay}
+						raisingHand={isExternalCalling ? undefined : raisingHand}
+						onMicrophoneToggle={() => {
+							if (!microphoneEnabled && microphonePermissionState !== 'granted') {
+								window.focus();
+								void handleRequestMicrophonePermission();
+							} else toggleMicrophone();
+						}}
+						onCameraToggle={() => {
+							if (!cameraEnabled && cameraPermissionState !== 'granted') {
+								window.focus();
+								void handleRequestCameraPermission();
+							} else toggleCamera();
+						}}
+						onLeave={onLeaveRoom}
+					/>
+				)}
+				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}

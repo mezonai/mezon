@@ -257,5 +257,26 @@
 		"placeholder": "댓글 작성…",
 		"hide": "플로팅 댓글 숨기기",
 		"show": "플로팅 댓글 표시"
+	},
+	"pip": {
+		"title": "PIP 모드",
+		"settings": "설정",
+		"closeSettings": "설정 닫기",
+		"presenter": "{{name}} 님이 발표 중",
+		"pin": "{{name}} 고정",
+		"showMembers": "참가자 표시",
+		"hideMembers": "참가자 숨기기",
+		"captureWarning": "이 팝업 창이 공유 화면에 보일 수 있습니다.",
+		"notice": {
+			"title": "통화가 다른 창에 있습니다",
+			"description": "PIP 모드로 다른 작업을 하면서도 통화를 계속할 수 있습니다",
+			"bringBack": "통화를 여기로 다시 가져오기"
+		},
+		"autoOpen": {
+			"title": "자동 회의 팝업",
+			"description": "통화 플로팅 창이 자동으로 열리는 시점을 선택하세요.",
+			"never": "사용 안 함",
+			"always": "항상 자동으로 표시"
+		}
 	}
 }

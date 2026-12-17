@@ -5,6 +5,7 @@ import type { ScreenShareMode } from '../MyVideoConference/screenShareQuality';
 import { RecordingControl } from '../Recording/RecordingControl';
 import { SfuAgentControl } from './AgentControl';
 import { BreakoutControl } from './BreakoutControl';
+import { CallSettingsControl } from './CallSettingsControl';
 import { CameraControl } from './CameraControl';
 import { CommentControl } from './CommentControl';
 import { EmojiReactionControl } from './EmojiReactionControl';
@@ -38,7 +39,6 @@ interface SfuControlBarProps {
 	microphoneEnabled: boolean;
 	cameraEnabled: boolean;
 	screenSharing: boolean;
-	hasVideoTile: boolean;
 	screenShareMode: ScreenShareMode;
 	changingScreenShareMode: boolean;
 	onScreenShareModeChange: (mode: ScreenShareMode) => void;
@@ -55,6 +55,9 @@ interface SfuControlBarProps {
 	selectedCamera: string;
 	selectedSpeaker?: string;
 	isPopoutOpen: boolean;
+	showPopout: boolean;
+	popoutLabel?: string;
+	showFullScreen: boolean;
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
 	channelLabel: string;
@@ -72,6 +75,8 @@ interface SfuControlBarProps {
 	onLeaveRoom: () => void;
 	onTogglePopout: () => void;
 	onFullScreen: () => void;
+	onOpenCallSettings?: () => void;
+	raisingHand: { active: boolean; onToggle: () => void };
 	roomId?: string;
 	showBreakoutModal?: boolean;
 	onToggleBreakoutModal?: () => void;
@@ -99,7 +104,6 @@ export const SfuControlBar = ({
 	microphoneEnabled,
 	cameraEnabled,
 	screenSharing,
-	hasVideoTile,
 	screenShareMode,
 	changingScreenShareMode,
 	onScreenShareModeChange,
@@ -116,6 +120,9 @@ export const SfuControlBar = ({
 	selectedCamera,
 	selectedSpeaker,
 	isPopoutOpen,
+	showPopout,
+	popoutLabel,
+	showFullScreen,
 	isFullScreen,
 	isExternalCalling,
 	channelLabel,
@@ -133,6 +140,8 @@ export const SfuControlBar = ({
 	onLeaveRoom,
 	onTogglePopout,
 	onFullScreen,
+	onOpenCallSettings,
+	raisingHand,
 	roomId,
 	showBreakoutModal = false,
 	onToggleBreakoutModal,
@@ -266,7 +275,7 @@ export const SfuControlBar = ({
 					showHint={showAgentHint}
 					onDismissHint={onDismissAgentHint}
 				/>
-				{!isExternalCalling && <SfuRaisingHandControl />}
+				{!isExternalCalling && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
 				{!isExternalCalling && onToggleBreakoutModal && (
 					<BreakoutControl isExternalCalling={isExternalCalling} isOpen={showBreakoutModal} onToggleModal={onToggleBreakoutModal} />
 				)}
@@ -276,8 +285,9 @@ export const SfuControlBar = ({
 				{screenDrawMode && onScreenDrawToggle && (
 					<ScreenDrawControl mode={screenDrawMode} active={screenDrawActive} onToggle={onScreenDrawToggle} />
 				)}
-				{!isExternalCalling && (hasVideoTile || isPopoutOpen) && <PopoutControl active={isPopoutOpen} onToggle={onTogglePopout} />}
-				<FullscreenControl active={isFullScreen} onToggle={onFullScreen} />
+				{onOpenCallSettings && <CallSettingsControl onOpen={onOpenCallSettings} />}
+				{showPopout && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
+				{showFullScreen && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
 			</div>
 		</footer>
 	);
