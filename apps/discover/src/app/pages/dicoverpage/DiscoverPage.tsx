@@ -38,7 +38,7 @@ export default function DiscoverPage() {
 	} = useDiscover();
 	const [sideBarIsOpen, setSideBarIsOpen] = useState(false);
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const isBrowsing = committedQuery.trim().length < 2 && selectedHashtags.length === 0 && !verifiedOnly;
+	const isBrowsing = committedQuery.trim().length < 2 && selectedHashtags.length === 0;
 
 	const filteredClans = useMemo(() => {
 		const next = clans.filter((clan) => {
@@ -61,17 +61,18 @@ export default function DiscoverPage() {
 	}, [clans, pinnedClan, stageClans]);
 	const orbitClans = useMemo(() => {
 		if (!isBrowsing) return [];
-		const pool = (stageClans.length ? stageClans : clans).filter(Boolean);
-		if (!featuredClan) return pool.slice(0, 12);
-		const rest = pool.filter((clan) => !isSameClan(clan, featuredClan));
-		return [featuredClan, ...rest].slice(0, 12);
-	}, [clans, featuredClan, isBrowsing, stageClans]);
+		const pool = (stageClans.length ? stageClans : clans).filter((clan) => Boolean(clan) && (!verifiedOnly || Boolean(clan.verified)));
+		const lead = featuredClan && (!verifiedOnly || featuredClan.verified) ? featuredClan : undefined;
+		if (!lead) return pool.slice(0, 12);
+		const rest = pool.filter((clan) => !isSameClan(clan, lead));
+		return [lead, ...rest].slice(0, 12);
+	}, [clans, featuredClan, isBrowsing, stageClans, verifiedOnly]);
 
 	const listedClans = useMemo(() => {
-		if (!isBrowsing || currentPage !== 1 || !featuredClan) return filteredClans;
+		if (!isBrowsing || currentPage !== 1 || !featuredClan || (verifiedOnly && !featuredClan.verified)) return filteredClans;
 		const rest = filteredClans.filter((clan) => !isSameClan(clan, featuredClan));
 		return [featuredClan, ...rest];
-	}, [currentPage, featuredClan, filteredClans, isBrowsing]);
+	}, [currentPage, featuredClan, filteredClans, isBrowsing, verifiedOnly]);
 
 	const exploreHeading = useMemo(() => {
 		if (committedQuery.trim().length >= 2) {
@@ -107,7 +108,7 @@ export default function DiscoverPage() {
 	}, [committedQuery, filteredClans.length]);
 
 	useEffect(() => {
-		const shouldNoIndex = committedQuery.trim().length >= 2 || selectedHashtags.length > 0 || verifiedOnly;
+		const shouldNoIndex = committedQuery.trim().length >= 2 || selectedHashtags.length > 0 || !verifiedOnly;
 		let robots = document.querySelector('meta[name="robots"]');
 		const created = !robots;
 		const prevContent = robots?.getAttribute('content') ?? null;
@@ -224,14 +225,19 @@ export default function DiscoverPage() {
 							<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
 						</div>
 					) : (
-						<EmptyDiscoverState
-							query={committedQuery}
-							hasFilters={Boolean(selectedHashtags.length > 0 || verifiedOnly)}
-							onClearSearch={() => handleSearch('')}
-							onClearFilters={clearFilters}
-							selectedHashtags={selectedHashtags}
-							onHashtagSelect={onHashtagSelect}
-						/>
+						<div>
+							<EmptyDiscoverState
+								query={committedQuery}
+								hasFilters={Boolean(selectedHashtags.length > 0 || verifiedOnly)}
+								onClearSearch={() => handleSearch('')}
+								onClearFilters={() => clearFilters({ preserveSearch: committedQuery.trim().length >= 2 })}
+								selectedHashtags={selectedHashtags}
+								onHashtagSelect={onHashtagSelect}
+							/>
+							{currentPage > 1 ? (
+								<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
+							) : null}
+						</div>
 					)}
 				</section>
 
@@ -252,7 +258,7 @@ export default function DiscoverPage() {
 				verifiedOnly={verifiedOnly}
 				onHashtagToggle={onHashtagSelect}
 				onVerifiedOnly={handleVerifiedOnly}
-				onReset={clearFilters}
+				onReset={() => clearFilters()}
 				resultCount={filteredClans.length}
 			/>
 			<Footer />

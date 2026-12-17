@@ -30,7 +30,7 @@ interface DiscoverContextType {
 	handleVerifiedOnly: (value: boolean) => void;
 	handleLoadMore: () => void;
 	goToPage: (page: number) => void;
-	clearFilters: () => void;
+	clearFilters: (options?: { preserveSearch?: boolean }) => void;
 	retry: () => void;
 	fetchSingleClan: (clanId: string) => Promise<ApiClanDiscover | null>;
 	inviteChecker: ReturnType<typeof createInviteChecker>;
@@ -42,6 +42,12 @@ const DiscoverContext = createContext<DiscoverContextType | undefined>(undefined
 const parseSort = (value: string | null): DiscoverSort => {
 	if (value === 'largest' || value === 'newest' || value === 'recommended') return value;
 	return 'recommended';
+};
+
+export const parseVerifiedOnly = (value: string | null): boolean => {
+	const normalized = value?.trim().toLowerCase();
+	if (normalized === '0' || normalized === 'false') return false;
+	return true;
 };
 
 const requestKey = (request: ApiClanDiscoverRequest) =>
@@ -90,7 +96,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		return parseHashtags(hashtagsParam);
 	}, [hashtagsParam]);
 	const sort = parseSort(searchParams.get('sort'));
-	const verifiedOnly = searchParams.get('verified') === '1';
+	const verifiedOnly = parseVerifiedOnly(searchParams.get('verified'));
 	const pageFromUrl = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
 
 	const isDiscoverIndex = location.pathname === '/clans' || location.pathname === '/clans/';
@@ -364,7 +370,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 	const handleVerifiedOnly = useCallback(
 		(value: boolean) => {
-			updateParams({ verified: value ? '1' : null, page: null }, false);
+			updateParams({ verified: value ? null : '0', page: null }, false);
 		},
 		[updateParams]
 	);
@@ -381,10 +387,25 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		goToPage(pageFromUrl + 1);
 	}, [goToPage, pageFromUrl]);
 
-	const clearFilters = useCallback(() => {
-		setSearchInput('');
-		setSearchParams({}, { replace: true });
-	}, [setSearchParams]);
+	const clearFilters = useCallback(
+		(options?: { preserveSearch?: boolean }) => {
+			if (!options?.preserveSearch) {
+				setSearchInput('');
+			}
+			updateParams(
+				{
+					...(options?.preserveSearch ? {} : { q: null }),
+					hashtags: null,
+					category: null,
+					sort: null,
+					page: null,
+					verified: '0'
+				},
+				true
+			);
+		},
+		[updateParams]
+	);
 
 	const retry = useCallback(() => {
 		loadedPageRef.current = null;
