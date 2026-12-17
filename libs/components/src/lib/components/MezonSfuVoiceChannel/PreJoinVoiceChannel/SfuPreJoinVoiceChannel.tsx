@@ -138,7 +138,7 @@ export const SfuPreJoinVoiceChannel: React.FC<PreJoinVoiceChannelProps> = ({
 									<MezonIcon icon={MzIcons16.mzChevronDown} className="text-white" />
 								</button>
 								{showJoinOptions && (
-									<div className="mz-glass-popover absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-color-primary bg-theme-setting-nav py-1 text-left shadow-xl">
+									<div className="mz-glass-elevated absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-color-primary bg-theme-setting-nav py-1 text-left shadow-xl">
 										{(['speaker', 'audience'] as const).map((role) => (
 											<button
 												key={role}

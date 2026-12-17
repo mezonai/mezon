@@ -1333,10 +1333,22 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :wher
 	.bg-item-theme-hover:hover,
 	.bg-item-theme-hover-important:hover,
 	.bg-item-hover-chat:hover,
-	.bg-button-hover:hover:not(:disabled),
+	.bg-button-hover:hover:not(:disabled)
+):not(
+	[class*='hover:bg-red-'],
+	[class*='hover:bg-rose-'],
+	[class*='hover:bg-colorDanger'],
+	[class*='hover:bg-[#f67e882a]'],
+	[class*='bg-red-'],
+	.bg-colorDanger,
+	.bg-danger-readable,
+	.mz-btn-danger-glass,
+	.text-\[\#E13542\]
+),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :where(
 	.custom-contexify-menu .contexify_item:not(.contexify_item-disabled):hover > .contexify_itemContent,
 	.contexify .contexify_item:not(.contexify_item-disabled):hover > .contexify_itemContent
-) {
+):not(:has(.text-\[\#E13542\], .text-colorDanger, .text-red-500, .text-red-600)) {
 	background: var(--mz-glass-hover-bg) !important;
 	box-shadow: inset 0 1px 0 var(--mz-glass-hover-rim);
 }
@@ -1819,7 +1831,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :wher
 	div.cursor-pointer.bg-theme-input,
 	div.cursor-pointer.bg-buttonMore,
 	div.cursor-pointer.bg-bgTertiary
-):where(:active:not([role='switch']):not(:disabled):not([aria-disabled='true'])) {
+):where(:active:not([role='switch']):not(:disabled):not([aria-disabled='true']):not([class*='rotate-']):not([class*='translate-'])) {
 	transform: translateY(0.5px);
 }
 
@@ -2459,8 +2471,21 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		overflow: visible;
 	}
 
-	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock:not(:has(.mz-glass-composer, .mz-composer-notice)) {
+	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock:not(:has(.mz-glass-composer, .mz-composer-notice, .mz-onboarding-guide, .mz-composer-app-actions, .mz-channel-typing:not(:empty))) {
 		display: none !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock:not(:has(.mz-glass-composer)) .mz-onboarding-guide {
+		top: 0;
+		left: 0;
+		width: 100%;
+		min-height: var(--mz-dock-row-h);
+		height: auto;
+		padding: 8px 16px;
+		border-radius: var(--mz-island-radius);
+		border: 1px solid var(--mz-island-border);
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock > * {
@@ -2708,12 +2733,12 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-chat-panel {
-		background: var(--mz-island-side-bg) !important;
+		background: var(--mz-side) !important;
 		border-left-color: var(--mz-glass-rim-outer) !important;
 	}
 
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-voice-chat-panel .mz-chat-stream-header {
-		background: color-mix(in srgb, var(--mz-side) 52%, transparent) !important;
+		background: var(--mz-side) !important;
 		border-bottom-color: var(--mz-glass-rim-outer) !important;
 	}
 
@@ -2760,6 +2785,14 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass'] .mz-topbar-float[data-side-panel='stream'] {
 		right: calc(var(--mz-island-pad) + 500px + var(--mz-island-gap) + 12px) !important;
 	}
+
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-chat-panel {
+		background: var(--mz-island-side-bg) !important;
+	}
+
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-voice-chat-panel .mz-chat-stream-header {
+		background: color-mix(in srgb, var(--mz-side) 52%, transparent) !important;
+	}
 }
 
 @media (min-width: 768px) and (max-width: 1180px) {
@@ -2804,7 +2837,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 }
 
-@media (min-width: 768px) and (max-width: 1279px) {
+@media (min-width: 768px) and (max-width: 1279.98px) {
 	html[data-mz-material='liquid-glass'] .mz-app-shell:has(> .mz-side-island) > .mz-chat-stage-wrap {
 		display: none !important;
 	}

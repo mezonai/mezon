@@ -51,7 +51,6 @@ import {
 	usersClanActions
 } from '@mezon/store';
 import { MezonIcon, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
-import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
 import {
 	DONE_ONBOARDING_STATUS,
 	EOverriddenPermission,
@@ -76,6 +75,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
+import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
 import { ChannelMedia } from './ChannelMedia';
 import { ChannelMessageBox } from './ChannelMessageBox';
 import { ChannelTyping } from './ChannelTyping';
@@ -513,7 +513,7 @@ const OnboardingGuide = ({
 		<>
 			{(missionDone || 0) < missionSum && currentMission ? (
 				<div
-					className="relative rounded-t-md w-[calc(100%_-_32px)] h-14 left-4 bu bg-theme-contexify top-2 flex pt-2 px-4 pb-4 items-center gap-3"
+					className="mz-onboarding-guide relative rounded-t-md w-[calc(100%_-_32px)] h-14 left-4 bu bg-theme-contexify top-2 flex pt-2 px-4 pb-4 items-center gap-3"
 					onClick={handleDoNextMission}
 				>
 					<MezonIcon icon={MzIcons20.mzChannel} className="text-[var(--mz-icon)]" />
