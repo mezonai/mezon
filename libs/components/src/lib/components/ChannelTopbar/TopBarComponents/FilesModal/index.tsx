@@ -1,19 +1,23 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import {
+	appActions,
 	attachmentActions,
 	getStore,
+	messagesActions,
 	selectAllListDocumentByChannel,
 	selectAttachmentPaginationByChannel,
 	selectCurrentDM,
 	selectCurrentUserId,
 	selectCurrentUsername,
+	selectIsShowCanvas,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	type AttachmentEntity
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { AttachmentTypeUpload, isRealClanId } from '@mezon/utils';
 import type { RefObject, UIEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGalleryTarget } from '../../GalleryModal';
 import EmptyFile from './EmptyFile';
@@ -39,6 +43,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 	const pagination = useAppSelector((state) => selectAttachmentPaginationByChannel(state, channelId, AttachmentTypeUpload.doc));
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const currentUsername = useAppSelector(selectCurrentUsername);
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const currentDm = useAppSelector(selectCurrentDM);
 	const modalRef = useRef<HTMLDivElement>(null);
 
@@ -90,6 +95,23 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		}
 	};
 
+	const handleJumpToMessage = useCallback(
+		(attachment: AttachmentEntity) => {
+			if (!attachment.message_id || !channelId) return;
+			if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
+
+			dispatch(
+				messagesActions.jumpToMessage({
+					clanId: clanId || '0',
+					messageId: attachment.message_id,
+					channelId
+				})
+			);
+			onClose();
+		},
+		[channelId, clanId, dispatch, isShowCanvas, onClose]
+	);
+
 	const filteredAttachments = allAttachments.filter(
 		(attachment) => attachment.filename && attachment.filename.toLowerCase().includes(keywordSearch.toLowerCase())
 	);
@@ -124,6 +146,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 							channelId={channelId}
 							isDirect={isDirect}
 							fallbackUsername={fallbackUsernames[attachment.uploader ?? '']}
+							onJumpToMessage={handleJumpToMessage}
 						/>
 					))}
 
