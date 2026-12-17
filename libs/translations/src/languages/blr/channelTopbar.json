@@ -93,7 +93,8 @@
 		"filters": {
 			"all": "Усе",
 			"images": "Выявы",
-			"videos": "Відэа"
+			"videos": "Відэа",
+			"audio": "Аўдыё"
 		},
 		"dateRange": {
 			"from": "З {{date}}",
@@ -113,7 +114,8 @@
 			"noMediaFiles": "Медыяфайлы не знойдзены",
 			"noMediaFilesDateRange": "Медыяфайлы за абраны перыяд не знойдзены",
 			"noImages": "Выявы не знойдзены",
-			"noVideos": "Відэа не знойдзена"
+			"noVideos": "Відэа не знойдзена",
+			"noAudio": "Аўдыёфайлы не знойдзены"
 		},
 		"loading": {
 			"olderImages": "Загрузка старэйшых выяў...",
@@ -121,7 +123,12 @@
 			"filterChange": "Загрузка медыя..."
 		},
 		"filesCount": "{{count}} файлаў",
-		"imageError": "Памылка"
+		"imageError": "Памылка",
+		"audioFile": "Аўдыёфайл",
+		"audioControls": {
+			"play": "Прайграць аўдыё",
+			"pause": "Прыпыніць аўдыё"
+		}
 	},
 	"modals": {
 		"threads": {
