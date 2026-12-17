@@ -59,6 +59,7 @@ function mockStoreModule() {
 		selectCurrentStreamInfo: () => undefined,
 		buildPeerClanProfileUpdate: (event: unknown) => event,
 		friendsActions: actions('friends', 'upsertFriendRequest'),
+		accountActions: actions('account', 'profileBannerUpdated'),
 		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
 		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId'),
 		clanBadgesActions: actions('clanBadges', 'receiveClanBadgesUpdated'),
