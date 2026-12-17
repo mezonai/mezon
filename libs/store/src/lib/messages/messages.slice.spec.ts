@@ -45,7 +45,9 @@ import {
 	selectPresignUploadStatus,
 	sendMessage
 } from './messages.slice';
+import { fetchOgpPreview } from './ogpPreview';
 import type * as AttachmentDraft from './references.slice';
+import { selectOgpPreview } from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
@@ -59,7 +61,7 @@ jest.mock('@mezon/utils', () => ({
 	LIMIT_MESSAGE: 50,
 	MAX_FILE_ATTACHMENTS: 50,
 	AttachmentTypeUpload: {},
-	EBacktickType: {},
+	EBacktickType: { LINK: 'lk', OGP_PREVIEW: 'lk_ogp' },
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
@@ -130,7 +132,7 @@ jest.mock('../helpers', () => ({
 }));
 jest.mock('./references.slice', () => ({
 	selectOgpData: () => undefined,
-	selectOgpPreview: () => undefined,
+	selectOgpPreview: jest.fn(() => undefined),
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
 
@@ -153,6 +155,27 @@ function deferred<T>() {
 const attachment = { filename: 'photo.png', filetype: 'image/png', url: 'blob:original', size: 20, width: 200, height: 150 };
 const prepared = { ...attachment, url: 'https://cdn.example/photo.png', uploadPath: 'https://upload.example/photo', uploadName: 'photo.png' };
 const payload = { clanId: 'clan', channelId: 'channel', senderId: 'user', mode: 2, isPublic: true, content: {}, attachments: [attachment] };
+
+it('attaches a late OGP when the preview URL has a normalized trailing slash', async () => {
+	const { store, client } = setup();
+	const url = 'https://mezon.ai';
+	jest.mocked(selectOgpPreview).mockReturnValue({ url: `${url}/`, index: 0, channel_id: 'channel' } as never);
+	jest.mocked(fetchOgpPreview).mockResolvedValue({ url: `${url}/`, index: 0, title: 'Mezon' } as never);
+	try {
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content: { t: url, mk: [{ type: 'lk', s: 0, e: url.length }] } })).unwrap();
+		for (let attempt = 0; attempt < 20 && !client.updateChannelMessage.mock.calls.length; attempt++) {
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+		expect(fetchOgpPreview).toHaveBeenCalled();
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6]).mk).toEqual(
+			expect.arrayContaining([expect.objectContaining({ type: 'lk_ogp', url: `${url}/` })])
+		);
+	} finally {
+		jest.mocked(selectOgpPreview).mockReset();
+		jest.mocked(fetchOgpPreview).mockReset();
+	}
+});
 
 function setup() {
 	const client = {

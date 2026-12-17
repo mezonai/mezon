@@ -143,18 +143,6 @@ const hasNormalizedLinkMarkdownForUrl = (content: IMessageSendPayload, url: stri
 	);
 };
 
-const hasLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
-	const text = content.t ?? '';
-	const index = text.indexOf(url);
-	if (index < 0) return false;
-	return Boolean(
-		content.mk?.some(
-			(item) =>
-				item.type === EBacktickType.LINK && typeof item.s === 'number' && typeof item.e === 'number' && item.s <= index && index < item.e
-		)
-	);
-};
-
 const fetchLateOgpPreview = (target: LateOgpTarget): Promise<OgpEntity | null> =>
 	fetchOgpPreview(
 		{ url: target.url, index: target.index, channel_id: target.channelId },
@@ -1990,8 +1978,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const ogpPreviewMatchesMessage = Boolean(
 			ogpPreview &&
 				ogpChannelIds.includes(ogpPreview.channel_id) &&
-				content.t?.includes(ogpPreview.url) &&
-				hasLinkMarkdownForUrl(content, ogpPreview.url) &&
+				hasNormalizedLinkMarkdownForUrl(content, ogpPreview.url) &&
 				!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
 				!isYouTubeLink(ogpPreview.url) &&
 				!isTikTokLink(ogpPreview.url)
@@ -2076,7 +2063,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						!hasMessageBeenEdited(message as MessagesEntity) &&
 						messageContent &&
 						messageContent?.t === lateOgpText &&
-						hasLinkMarkdownForUrl(messageContent, preview.url) &&
+						hasNormalizedLinkMarkdownForUrl(messageContent, preview.url) &&
 						!messageContent.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)
 				);
 			};
