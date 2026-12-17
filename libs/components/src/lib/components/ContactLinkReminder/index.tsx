@@ -6,18 +6,13 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import SetEmail from '../SettingAccount/SettingEmail';
 import SettingPhone from '../SettingAccount/SettingPhone';
-
-type MissingContact = 'email' | 'phone';
+import VerifiedSeal from './VerifiedSeal';
+import type { MissingContact } from './contactLink';
+import { resolveMissingContact } from './contactLink';
 
 const CONTACT_LINK_REMINDER_KEY = 'mezon_contact_link_reminder';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SNOOZE_DAYS = [1, 1, 3];
-
-const resolveMissingContact = (email?: string, phoneNumber?: string): MissingContact | null => {
-	if (!email?.trim()) return 'email';
-	if (!phoneNumber?.trim()) return 'phone';
-	return null;
-};
 
 const closedCountKey = (userId: string, contact: MissingContact) => `${userId}_${contact}_closed`;
 const nextAtKey = (userId: string, contact: MissingContact) => `${userId}_${contact}_next_at`;
@@ -99,8 +94,9 @@ const ContactLinkReminderBar = () => {
 					<div className="text-sm font-bold text-theme-primary-active truncate leading-tight">
 						{t(isEmail ? 'contactLinkReminder.email.title' : 'contactLinkReminder.phone.title')}
 					</div>
-					<div className="text-[13px] text-theme-primary truncate leading-tight mt-0.5">
-						{t(isEmail ? 'contactLinkReminder.email.message' : 'contactLinkReminder.phone.message')}
+					<div className="flex items-center gap-1 min-w-0 mt-0.5">
+						<div className="text-[13px] text-theme-primary truncate leading-tight">{t('contactLinkReminder.verifyMessage')}</div>
+						<VerifiedSeal className="w-3.5 h-3.5 shrink-0" />
 					</div>
 				</div>
 			</button>

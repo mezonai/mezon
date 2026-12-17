@@ -167,13 +167,12 @@
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Voeg je e-mail toe",
-			"message": "Klik om een e-mail aan je account toe te voegen"
+			"title": "Voeg je e-mail toe"
 		},
 		"phone": {
-			"title": "Voeg je telefoonnummer toe",
-			"message": "Klik om een telefoonnummer aan je account toe te voegen"
-		}
+			"title": "Voeg je telefoonnummer toe"
+		},
+		"verifyMessage": "Help je account veilig en geverifieerd te houden"
 	},
 	"captcha": {
 		"rateLimited": "Te veel verificatiepogingen. Probeer het later opnieuw.",
