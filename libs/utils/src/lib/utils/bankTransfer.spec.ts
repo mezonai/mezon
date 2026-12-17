@@ -5,6 +5,7 @@ import {
 	detectBankTransferInPayload,
 	detectBankTransferInText,
 	extractBankTransfer,
+	extractImageBankTransfer,
 	parseVietQr
 } from './bankTransfer';
 import { scanQrCode } from './imageQrDetector';
@@ -61,15 +62,15 @@ describe('bankTransfer utilities', () => {
 	});
 
 	it('detects bank aliases and account/card numbers in Vietnamese chat messages', () => {
-		expect(detectBankTransferInText('tcb 1028984042')).toEqual({
+		expect(detectBankTransferInText('tcb stk 1028984042')).toEqual({
 			bin: '970407',
 			acc: '1028984042'
 		});
-		expect(detectBankTransferInText('Chuyển vào VCB: 1028 984 042 giúp mình nhé')).toEqual({
+		expect(detectBankTransferInText('Chuyển vào VCB, số tài khoản: 1028 984 042 giúp mình nhé')).toEqual({
 			bin: '970436',
 			acc: '1028984042'
 		});
-		expect(detectBankTransferInText('Ngân hàng Quân đội\n0987654321')).toEqual({
+		expect(detectBankTransferInText('Ngân hàng Quân đội\nSTK: 0987654321')).toEqual({
 			bin: '970422',
 			acc: '0987654321'
 		});
@@ -97,7 +98,7 @@ describe('bankTransfer utilities', () => {
 			acc: '0987654321'
 		});
 
-		const codeText = 'tcb 1028984042';
+		const codeText = 'tcb stk 1028984042';
 		expect(
 			detectBankTransferInPayload({
 				t: codeText,
@@ -107,14 +108,43 @@ describe('bankTransfer utilities', () => {
 
 		expect(
 			detectBankTransferInPayload({
-				t: 'tcb 1028984042',
+				t: 'tcb stk 1028984042',
 				e2ee: 1
 			})
 		).toBeUndefined();
 	});
 
+	it('reads a number as an account only after an account label, except NAPAS card numbers', () => {
+		expect(detectBankTransferInText('ck 200000 qua tcb')).toBeUndefined();
+		expect(detectBankTransferInText('OTP 482913 Vietcombank')).toBeUndefined();
+		expect(detectBankTransferInText('VCB 16.12.2026')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('acb stk 482913')).toEqual({ bin: '970416', acc: '482913' });
+		expect(detectBankTransferInText('stk: 1028984042, ck 25000000 qua tcb')).toEqual({ bin: '970407', acc: '1028984042' });
+	});
+
+	it('needs bank context for aliases that are everyday words', () => {
+		expect(detectBankTransferInText('MB pro M3 giá 45000000')).toBeUndefined();
+		expect(detectBankTransferInText('MB pro M3 trả góp thẻ 9704221234567890')).toBeUndefined();
+		expect(detectBankTransferInText('mb 9704221234567890')).toEqual({ bin: '970422', acc: '9704221234567890', svc: 'QRIBFTTC' });
+		expect(detectBankTransferInText('Quân đội stk 0987654321')).toEqual({ bin: '970422', acc: '0987654321' });
+	});
+
+	it('needs a digit in an alphanumeric account after stk/tk', () => {
+		expect(detectBankTransferInText('xin stk chuyen khoan vcb')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk nguyen van a 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+	});
+
+	it('restores on edit only a bk that came from the image, not one the old text produced', () => {
+		expect(extractImageBankTransfer({ t: 'vcb stk 1028984042', is_qr: 'true', bk: { bin: '970436', acc: '1028984042' } })).toBeUndefined();
+		const imageBk = { bin: '970407', acc: '19035883770012', name: 'DANG QUOC VIET' };
+		expect(extractImageBankTransfer(JSON.stringify({ t: 'vcb stk 1028984042', is_qr: 'true', bk: imageBk }))).toEqual(imageBk);
+		expect(extractImageBankTransfer({ t: 'quét mã này nhé', is_qr: 'true', bk: imageBk })).toEqual(imageBk);
+	});
+
 	it('updates and clears bk cleanly when editing message payloads', () => {
-		const added = applyTextBankTransfer({ t: 'vcb 1028984042' });
+		const added = applyTextBankTransfer({ t: 'vcb stk 1028984042' });
 		expect(added.bk).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(extractBankTransfer(JSON.stringify(added))).toEqual({ bin: '970436', acc: '1028984042' });
 
@@ -123,7 +153,6 @@ describe('bankTransfer utilities', () => {
 	});
 
 	it('decodes QR matrix payload with Reed-Solomon recovery in scanQrCode', () => {
-		// 33x33 Version 4-M matrix (INVITE_QR fixture)
 		const inviteRows = [
 			'#######.#.####.#.......##.#######',
 			'#.....#...##.##...##....#.#.....#',
@@ -177,7 +206,6 @@ describe('bankTransfer utilities', () => {
 		expect(clean.found).toBe(true);
 		expect(clean.payload).toBeTruthy();
 
-		// Corrupt a 3x3 module block in the center (simulating a center logo) and verify RS recovers identical payload
 		for (let r = 15; r <= 17; r++) {
 			for (let c = 15; c <= 17; c++) {
 				for (let dy = 0; dy < moduleSize; dy++) {

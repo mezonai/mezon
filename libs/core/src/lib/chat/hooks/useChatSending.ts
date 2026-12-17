@@ -21,7 +21,7 @@ import type { IMessageSendPayload } from '@mezon/utils';
 import {
 	TypeMessage,
 	applyTextBankTransfer,
-	extractBankTransfer,
+	extractImageBankTransfer,
 	getMessageCreateTimeSeconds,
 	hasImageQrFlag,
 	isDMStreamMode,
@@ -301,11 +301,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
 				if (hasImageQrFlag(existingMessage?.content)) {
 					trimContent = withImageQrFlag(trimContent);
-					if (!trimContent.e2ee && !trimContent.bk) {
-						const existingBk = extractBankTransfer(existingMessage?.content);
-						if (existingBk) {
-							trimContent = withBankTransfer(trimContent, existingBk);
-						}
+					const imageBk = trimContent.e2ee ? undefined : extractImageBankTransfer(existingMessage?.content, existingMessage?.mentions);
+					if (imageBk) {
+						trimContent = withBankTransfer(trimContent, imageBk);
 					}
 				}
 			}

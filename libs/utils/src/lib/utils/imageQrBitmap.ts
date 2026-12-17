@@ -1,6 +1,6 @@
 import type { IBankTransferOnMessage } from '../types';
 import { parseVietQr } from './bankTransfer';
-import { hasQrCode, scanQrCode } from './imageQrDetector';
+import { scanQrCode } from './imageQrDetector';
 
 export const IMAGE_QR_MAX_DECODE_EDGE = 1600;
 
@@ -44,12 +44,6 @@ function extractBitmapLuma(bitmap: ImageBitmap): { luma: Uint8Array; width: numb
 		luma[index] = (rgba[offset] * 77 + rgba[offset + 1] * 150 + rgba[offset + 2] * 29) >> 8;
 	}
 	return { luma, width, height };
-}
-
-export function bitmapHasQrCode(bitmap: ImageBitmap): boolean {
-	const extracted = extractBitmapLuma(bitmap);
-	if (!extracted) return false;
-	return hasQrCode(extracted.luma, extracted.width, extracted.height);
 }
 
 async function detectVietQrWithNativeBarcodeDetector(bitmap: ImageBitmap): Promise<IBankTransferOnMessage | undefined> {

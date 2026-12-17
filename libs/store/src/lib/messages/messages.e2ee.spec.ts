@@ -213,7 +213,7 @@ describe('messages slice E2EE integration', () => {
 				senderId: 'bob',
 				mode: ChannelStreamMode.STREAM_MODE_DM,
 				isPublic: false,
-				content: { t: 'tcb 1028984042' }
+				content: { t: 'tcb stk 1028984042' }
 			})
 		);
 

@@ -135,15 +135,20 @@ async function scanBlobForQrAndBank(blob: Blob, signal: AbortSignal): Promise<Im
 	return scanBlobOnMainThread(blob, signal);
 }
 
-async function scanAttachmentsForQrAndBank(attachments: ApiMessageAttachment[], signal: AbortSignal): Promise<ImageQrBitmapResult> {
+async function scanAttachmentsForQrAndBank(
+	attachments: ApiMessageAttachment[],
+	signal: AbortSignal,
+	onQrFound: () => void
+): Promise<ImageQrBitmapResult> {
 	let anyFound = false;
 	for (const attachment of attachments) {
-		if (signal.aborted) return { found: false };
+		if (signal.aborted) break;
 		const blob = await imageQrSource(attachment).catch(() => undefined);
 		if (blob && !signal.aborted) {
 			const res = await scanBlobForQrAndBank(blob, signal).catch((): ImageQrBitmapResult => ({ found: false }));
 			if (res.found) {
 				anyFound = true;
+				onQrFound();
 				if (res.bk) return { found: true, bk: res.bk };
 			}
 		}
@@ -164,12 +169,14 @@ export function scanImageQr(attachments?: ApiMessageAttachment[]): ImageQrScan {
 	const controller = new AbortController();
 	let found = false;
 	let bankTransfer: IBankTransferOnMessage | undefined;
-	const result = scanAttachmentsForQrAndBank(attachments, controller.signal)
+	const result = scanAttachmentsForQrAndBank(attachments, controller.signal, () => {
+		found = true;
+	})
 		.catch((): ImageQrBitmapResult => ({ found: false }))
 		.then((value) => {
-			found = value.found;
+			found = found || value.found;
 			bankTransfer = value.bk;
-			return value.found;
+			return found;
 		});
 	return {
 		result,
@@ -185,7 +192,7 @@ export function waitForImageQr(scan: ImageQrScan | undefined, timeoutMs = IMAGE_
 	const timeout = new Promise<boolean>((resolve) => {
 		timer = setTimeout(() => {
 			scan.cancel();
-			resolve(false);
+			resolve(scan.hasFound());
 		}, timeoutMs);
 	});
 	return Promise.race([scan.result, timeout]).finally(() => clearTimeout(timer));

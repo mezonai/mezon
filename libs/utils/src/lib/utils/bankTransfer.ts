@@ -17,6 +17,7 @@ const MAX_ACCOUNT_LENGTH = 19;
 const MAX_AMOUNT_LENGTH = 13;
 const MAX_INSPECTABLE_UTF8_BYTES = 1200;
 const MAX_PAIR_CHAR_DISTANCE = 90;
+const ACCOUNT_LABEL_WINDOW = 40;
 
 export const VIETNAM_BANKS: readonly VietnamBankEntry[] = [
 	{
@@ -272,6 +273,26 @@ const BANK_CONTEXT_WORDS = [
 	'chuyen tien'
 ];
 
+const CONTEXT_REQUIRED_ALIASES = new Set([
+	'mb',
+	'ngoai thuong',
+	'ky thuong',
+	'quan doi',
+	'dau tu va phat trien',
+	'cong thuong',
+	'a chau',
+	'viet nam thinh vuong',
+	'tien phong',
+	'nong nghiep',
+	'sai gon ha noi',
+	'phuong dong',
+	'hang hai',
+	'lien viet',
+	'an binh',
+	'ban viet',
+	'quoc dan'
+]);
+
 const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
 const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'so tk', 'stk', 'tk'];
 const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'cu', 'usd', '$'];
@@ -364,7 +385,6 @@ export function buildBankTransferMetadata(input: {
 	return result;
 }
 
-/** ISO/IEC 13239 CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF). */
 export function crc16Ccitt(input: string): string {
 	let crc = 0xffff;
 	const bytes = utf8Bytes(input);
@@ -393,7 +413,6 @@ function parseTlv(input: string): Map<string, string> | undefined {
 	return result;
 }
 
-/** Parses an EMVCo / NAPAS247 VietQR payload string into `bk` metadata. */
 export function parseVietQr(raw: string): IBankTransferOnMessage | undefined {
 	const trimmed = raw.trim();
 	if (trimmed.length < 24 || !trimmed.startsWith('000201')) return undefined;
@@ -479,7 +498,7 @@ function toUpperAsciiCode(code: number): number | undefined {
 }
 
 function isAllowedAccountSeparator(code: number): boolean {
-	return code === 0x20 || code === 0x2e || code === 0x2d; // space, '.', '-'
+	return code === 0x20 || code === 0x2e || code === 0x2d;
 }
 
 export function findAccountUtf16Range(text: string, account: string): { start: number; end: number } | undefined {
@@ -673,12 +692,9 @@ function findBankMatches(folded: string): BankMatch[] {
 				continue;
 			}
 
-			if (
-				entry.bank.requiresBankContextForShortAlias &&
-				entry.tokenCount === 1 &&
-				!hasBankContext &&
-				!hasAdjacentLongDigits(folded, idx, end)
-			) {
+			const needsBankContext =
+				CONTEXT_REQUIRED_ALIASES.has(entry.alias) || (entry.bank.requiresBankContextForShortAlias && entry.tokenCount === 1);
+			if (needsBankContext && !hasBankContext && !hasAdjacentLongDigits(folded, idx, end)) {
 				continue;
 			}
 
@@ -717,8 +733,8 @@ function isCurrencyAmount(folded: string, end: number, rawSlice: string): boolea
 function isDateOrTime(folded: string, start: number, end: number, rawSlice: string): boolean {
 	if (start > 0 && (folded[start - 1] === '/' || folded[start - 1] === ':')) return true;
 	if (end < folded.length && (folded[end] === '/' || folded[end] === ':')) return true;
-	if (rawSlice.includes('-')) {
-		const parts = rawSlice.split('-');
+	if (/[-.]/.test(rawSlice)) {
+		const parts = rawSlice.split(/[-.]/);
 		if (
 			parts.length === 3 &&
 			((parts[0].length === 4 && parts[1].length <= 2 && parts[2].length <= 2) ||
@@ -745,6 +761,25 @@ function isExplicitlyLabeledPhone(folded: string, beforeIndex: number): boolean 
 	return false;
 }
 
+function isNapasCardNumber(digits: string): boolean {
+	return digits.length >= 16 && digits.length <= 19 && digits.startsWith('9704') && /^\d+$/.test(digits);
+}
+
+function lastWholePhraseEnd(text: string, phrase: string): number {
+	let idx = text.lastIndexOf(phrase);
+	while (idx !== -1) {
+		if (isWordBoundary(text, idx, idx + phrase.length)) return idx + phrase.length;
+		idx = idx > 0 ? text.lastIndexOf(phrase, idx - 1) : -1;
+	}
+	return -1;
+}
+
+function hasAccountLabelBefore(folded: string, start: number): boolean {
+	const recent = folded.slice(Math.max(0, start - ACCOUNT_LABEL_WINDOW), start);
+	const labelEnd = Math.max(...EXPLICIT_ACCOUNT_LABELS.map((label) => lastWholePhraseEnd(recent, label)));
+	return labelEnd !== -1 && !/\d/.test(recent.slice(labelEnd));
+}
+
 interface AccountCandidate {
 	normalizedAccount: string;
 	start: number;
@@ -768,6 +803,7 @@ function findAccountCandidates(folded: string): AccountCandidate[] {
 		if (isCurrencyAmount(folded, end, rawSlice)) continue;
 		if (isDateOrTime(folded, start, end, rawSlice)) continue;
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
+		if (!isNapasCardNumber(digits) && !hasAccountLabelBefore(folded, start)) continue;
 
 		candidates.push({ normalizedAccount: digits, start, end });
 	}
@@ -775,7 +811,7 @@ function findAccountCandidates(folded: string): AccountCandidate[] {
 	LABELED_ALPHANUMERIC_ACCOUNT_REGEX.lastIndex = 0;
 	while ((match = LABELED_ALPHANUMERIC_ACCOUNT_REGEX.exec(folded)) !== null) {
 		const rawValue = (match[1] ?? '').toUpperCase();
-		if (rawValue.length < 6 || rawValue.length > MAX_ACCOUNT_LENGTH || !/[A-Z]/.test(rawValue)) continue;
+		if (rawValue.length < 6 || rawValue.length > MAX_ACCOUNT_LENGTH || !/[A-Z]/.test(rawValue) || !/\d/.test(rawValue)) continue;
 		const valueOffset = match[0].length - match[1].length;
 		const start = match.index + valueOffset;
 		const end = start + rawValue.length;
@@ -786,7 +822,6 @@ function findAccountCandidates(folded: string): AccountCandidate[] {
 	return candidates;
 }
 
-/** Fast send-time bank transfer detection on outgoing/edited chat text. */
 export function detectBankTransferInText(text?: string | null, options?: BankTransferDetectOptions): IBankTransferOnMessage | undefined {
 	if (!text) return undefined;
 	const byteLength = utf8Bytes(text).length;
@@ -834,11 +869,10 @@ export function detectBankTransferInText(text?: string | null, options?: BankTra
 	const acc = bestAccount.normalizedAccount;
 	if (!findAccountUtf16Range(text, acc)) return undefined;
 
-	const isNapasCard = acc.length >= 16 && acc.length <= 19 && acc.startsWith('9704') && /^\d+$/.test(acc);
 	return buildBankTransferMetadata({
 		bin: bestBank.bank.bin,
 		acc,
-		serviceCode: isNapasCard ? 'QRIBFTTC' : 'QRIBFTTA'
+		serviceCode: isNapasCardNumber(acc) ? 'QRIBFTTC' : 'QRIBFTTA'
 	});
 }
 
@@ -902,7 +936,21 @@ export function extractBankTransfer(content: unknown): IBankTransferOnMessage | 
 	return parseBankTransferItem(rawBk);
 }
 
-/** Recomputes `bk` from a text/edit payload, removing stale `bk` when no bank account remains or E2EE is active. */
+function isSameBankTransfer(a: IBankTransferOnMessage, b: IBankTransferOnMessage): boolean {
+	return a.bin === b.bin && a.acc === b.acc && a.svc === b.svc && a.name === b.name && a.am === b.am && a.tn === b.tn;
+}
+
+export function extractImageBankTransfer(
+	content: unknown,
+	mentions?: ReadonlyArray<Pick<ApiMessageMention, 's' | 'e'>>
+): IBankTransferOnMessage | undefined {
+	const parsed = typeof content === 'string' ? safeJSONParse(content) : content;
+	const bk = extractBankTransfer(parsed);
+	if (!bk) return undefined;
+	const textBk = detectBankTransferInPayload(parsed as IMessageSendPayload, mentions);
+	return textBk && isSameBankTransfer(textBk, bk) ? undefined : bk;
+}
+
 export function applyTextBankTransfer(
 	content: IMessageSendPayload,
 	mentions?: ReadonlyArray<Pick<ApiMessageMention, 's' | 'e'>>

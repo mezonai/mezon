@@ -33,6 +33,7 @@ import {
 	getPublicKeys,
 	getStoredIngestKeys,
 	getWebUploadedAttachments,
+	hasImageQrFlag,
 	holdPendingUploadLock,
 	isDMStreamMode,
 	isRealClanId,
@@ -1535,7 +1536,7 @@ const patchPendingUpload = createAsyncThunk(
 				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
 				const content: IMessageSendPayload = { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign };
 				let sent: IMessageSendPayload = imageQr ? withImageQrFlag(content) : content;
-				if (bankTransfer && !sent.e2ee && !sent.bk) {
+				if (bankTransfer && !sent.e2ee) {
 					sent = withBankTransfer(sent, bankTransfer);
 				}
 				await thunkAPI
@@ -1770,14 +1771,13 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 	const imageQrScan = scanImageQr(sourceAttachments);
 	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
 		if (!(await imageQrScan.result)) return;
+		const lateBk = !checkEnableE2EE && !sentContent.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
+		if (!lateBk && hasImageQrFlag(sentContent)) return;
 		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
 		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
-		let updatedContent: IMessageSendPayload = withImageQrFlag(sentContent);
-		const lateBk = !checkEnableE2EE && !updatedContent.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
-		if (lateBk && !updatedContent.bk) {
-			updatedContent = withBankTransfer(updatedContent, lateBk);
-		}
+		const flaggedContent: IMessageSendPayload = withImageQrFlag(sentContent);
+		const updatedContent = lateBk ? withBankTransfer(flaggedContent, lateBk) : flaggedContent;
 		await thunkAPI
 			.dispatch(
 				editMessageViaApi({
@@ -2071,7 +2071,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				if (anonymous && (await waitForImageQr(imageQrScan))) {
 					content = withImageQrFlag(content);
 					const anonBk = !checkEnableE2EE && !content.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
-					if (anonBk && !content.bk) {
+					if (anonBk) {
 						content = withBankTransfer(content, anonBk);
 					}
 					fakeMess = { ...fakeMess, content: content as MessagesEntity['content'] };
@@ -2171,9 +2171,6 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					await new Promise((resolve) => setTimeout(resolve, 1000));
 					const imageQrInPatch = imageQrScan.hasFound();
 					const imageBkInPatch = imageQrInPatch && !checkEnableE2EE ? imageQrScan.getBankTransfer?.() : undefined;
-					// This patch is what stops every receiver showing "uploading". It used
-					// to be dispatched once and never checked: one failed request and the
-					// row stayed stuck for everyone until a reload.
 					void thunkAPI
 						.dispatch(
 							patchPendingUpload({
@@ -2189,7 +2186,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
 								return;
 							}
-							if (!imageQrInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+							if (!imageQrInPatch || !imageBkInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
 						})
 						.catch(() => undefined)
 						.finally(() => {
