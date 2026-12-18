@@ -420,7 +420,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 				onVisibilityChange={onVisibilityChange}
 				id={menuId}
 				style={className}
-				className="z-50 rounded-lg text-theme-primary text-theme-primary-hover border-theme-primary thread-scroll"
+				className="rounded-lg text-theme-primary text-theme-primary-hover border-theme-primary thread-scroll"
 			>
 				{checkPos && !message?.isError && (
 					<div className="flex gap-1 mb-1">
