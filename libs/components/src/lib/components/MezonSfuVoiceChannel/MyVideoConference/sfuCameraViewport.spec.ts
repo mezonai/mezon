@@ -1,8 +1,9 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import type { SfuPeer } from '../types';
 import {
 	SFU_VIEWPORT_IGNORED_ERRORS,
 	SfuCameraViewportController,
+	applyCameraSenderEncodingParams,
 	collectRemoteCameraPeerIds,
 	collectVisibleScrollTileIds,
 	normalizeRequestedViewportPeers
@@ -152,5 +153,88 @@ describe('sfuCameraViewport', () => {
 		const visible = collectVisibleScrollTileIds(container);
 		expect(visible).toBeDefined();
 		expect(Array.from(visible ?? [])).toEqual(['left-partial', 'middle']);
+	});
+
+	it('applies L1T3 scalabilityMode to camera sender and falls back when rejected', async () => {
+		const applied: RTCRtpSendParameters[] = [];
+		let current: RTCRtpSendParameters = { encodings: [{}], transactionId: 'tx-1', codecs: [], headerExtensions: [], rtcp: {} };
+		const acceptingSender = {
+			getParameters: () => current,
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				current = params;
+				applied.push(structuredClone(params));
+			})
+		} as unknown as RTCRtpSender;
+
+		await applyCameraSenderEncodingParams(acceptingSender, {
+			active: true,
+			maxBitrate: 300_000,
+			maxFramerate: 20,
+			scalabilityMode: 'L1T3'
+		});
+		expect(applied).toHaveLength(1);
+		expect(applied[0].degradationPreference).toBe('maintain-framerate');
+		expect(applied[0].encodings[0]).toMatchObject({
+			active: true,
+			maxBitrate: 300_000,
+			maxFramerate: 20,
+			scaleResolutionDownBy: 1,
+			scalabilityMode: 'L1T3',
+			priority: 'high',
+			networkPriority: 'high'
+		});
+
+		const rejectingAttempts: RTCRtpSendParameters[] = [];
+		let callCount = 0;
+		const rejectingSender = {
+			getParameters: () => ({ encodings: [{ scalabilityMode: 'stale' }], transactionId: 'tx-2', codecs: [], headerExtensions: [], rtcp: {} }),
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				callCount += 1;
+				rejectingAttempts.push(structuredClone(params));
+				if (callCount === 1) {
+					throw new DOMException('Unsupported scalabilityMode', 'OperationError');
+				}
+			})
+		} as unknown as RTCRtpSender;
+
+		await applyCameraSenderEncodingParams(rejectingSender, {
+			active: false,
+			maxBitrate: 500_000,
+			maxFramerate: 24,
+			scalabilityMode: 'L1T3'
+		});
+		expect(rejectingAttempts).toHaveLength(2);
+		expect((rejectingAttempts[0].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBe('L1T3');
+		expect((rejectingAttempts[1].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBeUndefined();
+		expect(rejectingAttempts[1].encodings[0]).toMatchObject({
+			active: false,
+			maxBitrate: 500_000,
+			maxFramerate: 24,
+			scaleResolutionDownBy: 1,
+			priority: 'high',
+			networkPriority: 'high'
+		});
+	});
+
+	it('emits empty viewport when hidden and restores previous peers when shown again', () => {
+		const controller = new SfuCameraViewportController();
+		const peersById = new Map([peer(2, { camera_active: true }), peer(3, { camera_active: true })]);
+		controller.observeJoined({ media_pool_mode: 'decoupled', max_camera_slots: 6, camera_subscription_mode: 'viewport' });
+
+		controller.setRequestedPeers(['2', '3']);
+		const visibleMsg = controller.nextSyncMessage({ admitted: true, peersById, selfPeerId: '1' });
+		expect(visibleMsg).toEqual({ type: 'set_viewport', camera_peers: [2, 3] });
+		controller.markSent(visibleMsg?.camera_peers ?? []);
+
+		expect(controller.setRequestedPeers([])).toBe(true);
+		const hiddenMsg = controller.nextSyncMessage({ admitted: true, peersById, selfPeerId: '1' });
+		expect(hiddenMsg).toEqual({ type: 'set_viewport', camera_peers: [] });
+		controller.markSent(hiddenMsg?.camera_peers ?? []);
+
+		expect(controller.setRequestedPeers(['2', '3'])).toBe(true);
+		expect(controller.nextSyncMessage({ admitted: true, peersById, selfPeerId: '1' })).toEqual({
+			type: 'set_viewport',
+			camera_peers: [2, 3]
+		});
 	});
 });

@@ -115,6 +115,7 @@ import {
 import {
 	SFU_VIEWPORT_IGNORED_ERRORS,
 	SfuCameraViewportController,
+	applyCameraSenderEncodingParams,
 	collectRemoteCameraPeerIds,
 	collectVisibleScrollTileIds
 } from './sfuCameraViewport';
@@ -370,6 +371,7 @@ const useParticipantsSpeakingMap = (
 };
 
 const CAMERA_CODEC = 'VP8';
+const CAMERA_SCALABILITY_MODE = 'L1T3';
 const SCREEN_CODEC = 'VP9';
 
 const CAMERA_TIERS = [
@@ -498,20 +500,12 @@ const applyVideoEncodingParams = async (pc: RTCPeerConnection, cameraTierIndex: 
 
 	try {
 		const tier = cameraTierAt(cameraTierIndex);
-		const params = uplink.sender.getParameters();
-		if (!params.encodings?.length) {
-			params.encodings = [{}];
-		}
-		params.degradationPreference = 'maintain-framerate';
-		const encoding = params.encodings[0] as RTCRtpEncodingParameters & { scalabilityMode?: string };
-		delete encoding.scalabilityMode;
-		encoding.active = demandActive;
-		encoding.maxBitrate = tier.kbps * 1000;
-		encoding.maxFramerate = tier.uncapped ? UNCAPPED_CAMERA_FRAMERATE : tier.frameRate;
-		encoding.scaleResolutionDownBy = 1;
-		encoding.priority = 'high';
-		encoding.networkPriority = 'high';
-		await uplink.sender.setParameters(params);
+		await applyCameraSenderEncodingParams(uplink.sender, {
+			active: demandActive,
+			maxBitrate: tier.kbps * 1000,
+			maxFramerate: tier.uncapped ? UNCAPPED_CAMERA_FRAMERATE : tier.frameRate,
+			scalabilityMode: CAMERA_SCALABILITY_MODE
+		});
 	} catch (e) {
 		console.warn('applyVideoEncodingParams failed:', e);
 	}
@@ -698,6 +692,14 @@ export function MezonSfuVoiceRoom({
 	const prevCameraEnabledRef = useRef(cameraEnabled);
 	const viewportControllerRef = useRef(new SfuCameraViewportController());
 	const pipVisibleCameraPeerIdsRef = useRef<string[] | undefined>(undefined);
+	const [isDocumentHidden, setIsDocumentHidden] = useState(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
+
+	useEffect(() => {
+		if (typeof document === 'undefined') return;
+		const handleVisibilityChange = () => setIsDocumentHidden(document.visibilityState === 'hidden');
+		document.addEventListener('visibilitychange', handleVisibilityChange);
+		return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+	}, []);
 
 	const syncCameraViewport = useCallback(() => {
 		const ws = wsRef.current;
@@ -3775,7 +3777,7 @@ export function MezonSfuVoiceRoom({
 			pipVisibleCameraPeerIdsRef.current = undefined;
 		}
 		const computeMainRoomPeerIds = (): string[] | undefined => {
-			if (!isCallInView) {
+			if (isDocumentHidden || !isCallInView) {
 				return popoutCameraPeerId ? [popoutCameraPeerId] : [];
 			}
 			if (isCallInPip) return [];
@@ -3801,7 +3803,7 @@ export function MezonSfuVoiceRoom({
 		const mainPeerIds = computeMainRoomPeerIds();
 		if (!hasPipWindow) return mainPeerIds;
 		const pipPeerIds = pipVisibleCameraPeerIdsRef.current;
-		if (pipPeerIds === undefined) return !isCallInView || isCallInPip ? undefined : mainPeerIds;
+		if (pipPeerIds === undefined) return isDocumentHidden || !isCallInView || isCallInPip ? undefined : mainPeerIds;
 		if (mainPeerIds === undefined) return pipPeerIds;
 		const merged = [...mainPeerIds];
 		for (const id of pipPeerIds) {
@@ -3816,6 +3818,7 @@ export function MezonSfuVoiceRoom({
 		gridPagination.pageItems,
 		isCallInPip,
 		isCallInView,
+		isDocumentHidden,
 		isGridView,
 		pinnedTile,
 		popoutCameraPeerId,

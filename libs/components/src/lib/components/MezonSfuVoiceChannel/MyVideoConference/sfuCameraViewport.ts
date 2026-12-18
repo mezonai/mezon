@@ -130,3 +130,49 @@ export class SfuCameraViewportController {
 		this.sentPeers = [...peers];
 	}
 }
+
+export interface CameraSenderEncodingOptions {
+	active: boolean;
+	maxBitrate: number;
+	maxFramerate: number;
+	scalabilityMode?: string;
+}
+
+type RtpEncodingWithScalability = RTCRtpEncodingParameters & { scalabilityMode?: string };
+
+const assignCameraEncodingFields = (encoding: RtpEncodingWithScalability, options: CameraSenderEncodingOptions, includeScalability: boolean) => {
+	if (includeScalability && options.scalabilityMode) {
+		encoding.scalabilityMode = options.scalabilityMode;
+	} else {
+		delete encoding.scalabilityMode;
+	}
+	encoding.active = options.active;
+	encoding.maxBitrate = options.maxBitrate;
+	encoding.maxFramerate = options.maxFramerate;
+	encoding.scaleResolutionDownBy = 1;
+	encoding.priority = 'high';
+	encoding.networkPriority = 'high';
+};
+
+export const applyCameraSenderEncodingParams = async (sender: RTCRtpSender, options: CameraSenderEncodingOptions): Promise<void> => {
+	const params = sender.getParameters();
+	if (!params.encodings?.length) {
+		params.encodings = [{}];
+	}
+	params.degradationPreference = 'maintain-framerate';
+	assignCameraEncodingFields(params.encodings[0] as RtpEncodingWithScalability, options, Boolean(options.scalabilityMode));
+	try {
+		await sender.setParameters(params);
+	} catch (error) {
+		if (!options.scalabilityMode) {
+			throw error;
+		}
+		const retryParams = sender.getParameters();
+		if (!retryParams.encodings?.length) {
+			retryParams.encodings = [{}];
+		}
+		retryParams.degradationPreference = 'maintain-framerate';
+		assignCameraEncodingFields(retryParams.encodings[0] as RtpEncodingWithScalability, options, false);
+		await sender.setParameters(retryParams);
+	}
+};
