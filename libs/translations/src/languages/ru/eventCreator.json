@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Отменить событие?",
 		"confirmCancelEvent": "Подтвердите, что хотите отменить это событие",
 		"back": "Назад",
-		"cancel": "Отменить"
+		"cancel": "Отменить",
+		"createQuickEvent": "Создать быстрое событие",
+		"quickEventTitle": "Быстрое событие"
 	},
 	"tabs": {
 		"location": "Локация",

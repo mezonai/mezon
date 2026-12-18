@@ -1,10 +1,13 @@
-import { useEscapeKeyClose, useEventManagementQuantity } from '@mezon/core';
-import { selectShowModelDetailEvent } from '@mezon/store';
-import { MezonIcon, MzIcons24, MzIcons48 } from '@mezon/ui';
-import { generateE2eId } from '@mezon/utils';
-import { useEffect, useRef } from 'react';
+import { autoUpdate, flip, FloatingPortal, offset, shift, useClick, useDismiss, useFloating, useInteractions } from '@floating-ui/react';
+import { useEscapeKeyClose, useEventManagement, useEventManagementQuantity } from '@mezon/core';
+import { selectCreatingLoaded, selectCurrentClanId, selectShowModelDetailEvent } from '@mezon/store';
+import { MezonIcon, MzIcons16, MzIcons24, MzIcons48 } from '@mezon/ui';
+import { ERepeatType, generateE2eId } from '@mezon/utils';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import ItemPanel from '../../../PanelChannel/ItemPanel';
+import { getDefaultCreateEventTimes } from '../timeFomatEvent';
 import ListEventManagement from './ListEventManagement';
 
 type StartEventModalProps = {
@@ -19,7 +22,40 @@ export const StartEventModal = (props: StartEventModalProps) => {
 	const { t } = useTranslation(['eventCreator']);
 	const modalRef = useRef<HTMLDivElement>(null);
 	const showModalDetailEvent = useSelector(selectShowModelDetailEvent);
+	const currentClanId = useSelector(selectCurrentClanId);
+	const createStatus = useSelector(selectCreatingLoaded);
+	const { createEventManagement } = useEventManagement();
+	const [openCreateMenu, setOpenCreateMenu] = useState(false);
 	useEscapeKeyClose(modalRef, onClose);
+
+	const { refs, floatingStyles, context } = useFloating({
+		open: openCreateMenu,
+		onOpenChange: setOpenCreateMenu,
+		placement: 'bottom-start',
+		strategy: 'fixed',
+		middleware: [offset(4), flip(), shift({ padding: 8 })],
+		whileElementsMounted: autoUpdate
+	});
+	const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context)]);
+
+	const handleCreateQuickEvent = useCallback(async () => {
+		setOpenCreateMenu(false);
+		if (!currentClanId || createStatus === 'loading') return;
+		const times = getDefaultCreateEventTimes();
+		await createEventManagement(
+			currentClanId,
+			'',
+			'',
+			t('actions.quickEventTitle'),
+			times.selectedDateStart + times.timeStart,
+			times.selectedDateEnd + times.timeEnd,
+			'',
+			'',
+			'0',
+			ERepeatType.DOES_NOT_REPEAT,
+			true
+		);
+	}, [currentClanId, createStatus, createEventManagement, t]);
 
 	useEffect(() => {
 		if (!showModalDetailEvent && modalRef.current) {
@@ -43,13 +79,35 @@ export const StartEventModal = (props: StartEventModalProps) => {
 						</h4>
 					</div>
 					<div className="w-[0.1px] h-4 bg-gray-400"></div>
-					<div
-						className="btn-primary btn-primary-hover  px-2 py-1 rounded-lg text-white font-medium cursor-pointer"
-						onClick={onOpenCreate}
-						data-e2e={generateE2eId('clan_page.modal.create_event.button_create')}
-					>
-						{t('actions.create')}
+					<div className="flex items-stretch rounded-lg overflow-hidden text-white font-medium">
+						<div
+							className="btn-primary btn-primary-hover px-2 py-1 cursor-pointer"
+							onClick={onOpenCreate}
+							data-e2e={generateE2eId('clan_page.modal.create_event.button_create')}
+						>
+							{t('actions.create')}
+						</div>
+						<button
+							ref={refs.setReference}
+							{...getReferenceProps()}
+							type="button"
+							disabled={createStatus === 'loading'}
+							className="btn-primary btn-primary-hover px-1 flex items-center border-l border-white/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+							aria-label={t('actions.createQuickEvent')}
+							data-e2e={generateE2eId('clan_page.modal.create_event.button_create_dropdown')}
+						>
+							<MezonIcon icon={MzIcons16.mzChevronDown} className={`transition-transform ${openCreateMenu ? 'rotate-180' : ''}`} />
+						</button>
 					</div>
+					{openCreateMenu && (
+						<FloatingPortal>
+							<div ref={refs.setFloating} style={floatingStyles} className="z-[110]" {...getFloatingProps()}>
+								<div className="bg-option-theme rounded-md shadow-lg min-w-[200px] p-[10px]">
+									<ItemPanel children={t('actions.createQuickEvent')} onClick={handleCreateQuickEvent} />
+								</div>
+							</div>
+						</FloatingPortal>
+					)}
 				</div>
 				<span
 					className="text-5xl leading-3 text-theme-primary-hover cursor-pointer"
