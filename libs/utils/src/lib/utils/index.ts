@@ -16,7 +16,7 @@ import type { ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ApiRole, C
 import { ChannelStreamMode, ChannelType, safeJSONParse } from 'mezon-js';
 import type React from 'react';
 import Resizer from 'react-image-file-resizer';
-import { CURRENCY, ID_MENTION_HERE, INVITE_URL_REGEX } from '../constant';
+import { CURRENCY, ID_MENTION_HERE } from '../constant';
 import { reportMediaAccessGranted } from '../hooks/mediaPermissions';
 import type {
 	ChannelMembersEntity,
@@ -38,6 +38,7 @@ import type {
 	UsersClanEntity
 } from '../types';
 import { EBacktickType, EMimeTypes, EUserStatus, TypeSearch } from '../types';
+import { parseMezonInviteUrl } from './chatInviteData';
 import { getDateLocale } from './dateI18n';
 import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
@@ -217,7 +218,15 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
-export { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
+export {
+	buildClanQrShareUrl,
+	buildProfileQrUrl,
+	decodeChatInviteData,
+	normalizeChatInviteBase64,
+	parseMezonInviteUrl,
+	type ChatInvitePayload,
+	type MezonInviteLink
+} from './chatInviteData';
 export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
@@ -1373,9 +1382,4 @@ export const generateAttachmentId = (attachment: ApiMessageAttachment, messageId
 	return `${messageId}_${attachment.url}`;
 };
 
-export const checkInviteLinkValid = (url: string): boolean => {
-	const inviteMatch = url.startsWith(INVITE_URL_REGEX);
-	const inviteId = url?.slice(-19);
-	const valid = inviteId?.length === 19 && [...inviteId].every((c) => c >= '0' && c <= '9');
-	return inviteMatch && valid;
-};
+export const checkInviteLinkValid = (url: string): boolean => parseMezonInviteUrl(url)?.kind === 'clan';

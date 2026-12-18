@@ -275,7 +275,10 @@ export const handleSendTopic = createAsyncThunk('topics/sendTopicMessage', async
 			s: topicContent.t?.length || 0,
 			e: (topicContent.t?.length || 0) + 1,
 			type: EBacktickType.OGP_PREVIEW,
-			index: ogpData.index
+			index: ogpData.index,
+			url: ogpData.url,
+			clanId: ogpData.clan_id,
+			member_count: ogpData.member_count
 		});
 		topicContent = {
 			...topicContent,
