@@ -2387,7 +2387,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 
 	html[data-mz-material='liquid-glass'] .mz-banner-below-topbar:not(:empty) {
 		position: relative;
-		z-index: 15;
+		z-index: 1;
 		padding-top: 68px;
 	}
 
