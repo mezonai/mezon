@@ -52,6 +52,22 @@ export const collectRemoteCameraPeerIds = (tiles: Iterable<ViewportTileCandidate
 	return ids;
 };
 
+export const collectVisibleScrollTileIds = (container: HTMLElement | null): Set<string> | undefined => {
+	if (!container) return undefined;
+	const containerRect = container.getBoundingClientRect();
+	if (containerRect.width <= 0) return undefined;
+	const visibleIds = new Set<string>();
+	for (const el of Array.from(container.querySelectorAll<HTMLElement>('[data-tile-id]'))) {
+		const id = el.dataset.tileId;
+		if (!id) continue;
+		const rect = el.getBoundingClientRect();
+		if (rect.width > 0 && rect.right > containerRect.left + 1 && rect.left < containerRect.right - 1) {
+			visibleIds.add(id);
+		}
+	}
+	return visibleIds;
+};
+
 export class SfuCameraViewportController {
 	enabled = false;
 	maxCameraSlots = 0;

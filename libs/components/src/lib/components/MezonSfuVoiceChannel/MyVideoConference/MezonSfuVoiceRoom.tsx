@@ -112,7 +112,12 @@ import {
 	PTT_RELEASE_TAIL_MS,
 	PushToTalkAckTracker
 } from './pttReleaseTail';
-import { SFU_VIEWPORT_IGNORED_ERRORS, SfuCameraViewportController, collectRemoteCameraPeerIds } from './sfuCameraViewport';
+import {
+	SFU_VIEWPORT_IGNORED_ERRORS,
+	SfuCameraViewportController,
+	collectRemoteCameraPeerIds,
+	collectVisibleScrollTileIds
+} from './sfuCameraViewport';
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
 import { SFU_MEDIA_POOL_VERSION, SfuSlotAssignments } from './sfuSlotAssignments';
@@ -690,7 +695,9 @@ export function MezonSfuVoiceRoom({
 	const pendingForcedMuteRef = useRef<number>();
 	const refreshingTokenRef = useRef(false);
 	const cameraDemandActiveRef = useRef(true);
+	const prevCameraEnabledRef = useRef(cameraEnabled);
 	const viewportControllerRef = useRef(new SfuCameraViewportController());
+	const pipVisibleCameraPeerIdsRef = useRef<string[] | undefined>(undefined);
 
 	const syncCameraViewport = useCallback(() => {
 		const ws = wsRef.current;
@@ -1313,7 +1320,9 @@ export function MezonSfuVoiceRoom({
 		const cancelled = false;
 		const ws = wsRef.current;
 		const pc = pcRef.current;
-		if (cameraEnabled) {
+		const wasCameraEnabled = prevCameraEnabledRef.current;
+		prevCameraEnabledRef.current = cameraEnabled;
+		if (cameraEnabled && !wasCameraEnabled) {
 			cameraDemandActiveRef.current = true;
 		}
 
@@ -1412,7 +1421,14 @@ export function MezonSfuVoiceRoom({
 			setLocalPreview(new MediaStream(localStream.getTracks()));
 			const videoSender = findUplinkVideoSender();
 			if (videoSender && cameraEnabled && videoSender.track !== customVideoTrack) {
-				void videoSender.replaceTrack(customVideoTrack);
+				const activePc = pcRef.current;
+				void videoSender
+					.replaceTrack(customVideoTrack)
+					.then(() =>
+						activePc && pcRef.current === activePc
+							? applyVideoEncodingParams(activePc, cameraQualityTierRef.current, cameraDemandActiveRef.current)
+							: undefined
+					);
 			}
 		}
 	}, [customVideoTrack, cameraEnabled, findUplinkVideoSender, localMediaPrepared]);
@@ -1698,6 +1714,9 @@ export function MezonSfuVoiceRoom({
 					nextTrack.enabled = cameraEnabled;
 					cameraTrackRef.current = nextTrack;
 					await findUplinkVideoSender()?.replaceTrack(nextTrack);
+					if (pcRef.current) {
+						await applyVideoEncodingParams(pcRef.current, cameraQualityTierRef.current, cameraDemandActiveRef.current);
+					}
 					if (previousTrack) {
 						localStream.removeTrack(previousTrack);
 						previousTrack.stop();
@@ -3747,38 +3766,51 @@ export function MezonSfuVoiceRoom({
 	const isPopoutTrackAvailable = !popoutTrackId || conferenceTiles.some((tile) => tile.id === popoutTrackId);
 	const activeSpeakerTileId = focusConferenceTiles.find((tile) => tile.participantId === activeSpeakerId)?.id;
 	const gridPagination = useSfuPagination(gridLayout.maxTiles, orderedConferenceTiles);
+	const popoutTile = isPopoutOpen && popoutTrackId ? tilesById.get(popoutTrackId) : undefined;
+	const popoutCameraPeerId = popoutTile && !popoutTile.isScreen ? popoutTile.peerId : undefined;
 
 	const getVisibleViewportPeerIds = useCallback((): string[] | undefined => {
-		if (!isCallInView || isCallInPip) return [];
-		if (isGridView) {
-			if (gridLayout.maxTiles === 0) return undefined;
-			return collectRemoteCameraPeerIds(gridPagination.pageItems);
+		const hasPipWindow = callPip.pipWindow !== null;
+		if (!hasPipWindow) {
+			pipVisibleCameraPeerIdsRef.current = undefined;
 		}
-
-		const visibleTiles: Array<{ id: string; peerId?: string; isScreen: boolean }> = [];
-		if (pinnedTile) visibleTiles.push(pinnedTile);
-		if (showFocusThumbnails) {
-			const stripTiles = focusConferenceTiles.filter((tile) => tile.id !== activePinnedTrackId);
-			const container = focusThumbnailsRef.current;
-			const containerRect = container?.getBoundingClientRect();
-			if (container && containerRect && containerRect.width > 0) {
-				const visibleIds = new Set(
-					Array.from(container.querySelectorAll<HTMLElement>('[data-tile-id]'))
-						.filter((el) => {
-							const rect = el.getBoundingClientRect();
-							return rect.width > 0 && rect.right > containerRect.left + 1 && rect.left < containerRect.right - 1;
-						})
-						.map((el) => el.dataset.tileId)
-						.filter((id): id is string => Boolean(id))
-				);
-				visibleTiles.push(...stripTiles.filter((tile) => visibleIds.has(tile.id)));
-			} else {
-				visibleTiles.push(...stripTiles);
+		const computeMainRoomPeerIds = (): string[] | undefined => {
+			if (!isCallInView) {
+				return popoutCameraPeerId ? [popoutCameraPeerId] : [];
 			}
+			if (isCallInPip) return [];
+			if (isGridView) {
+				if (gridLayout.maxTiles === 0) return undefined;
+				return collectRemoteCameraPeerIds(gridPagination.pageItems);
+			}
+
+			const visibleTiles: Array<{ id: string; peerId?: string; isScreen: boolean }> = [];
+			if (pinnedTile) visibleTiles.push(pinnedTile);
+			if (showFocusThumbnails) {
+				const stripTiles = focusConferenceTiles.filter((tile) => tile.id !== activePinnedTrackId);
+				const visibleIds = collectVisibleScrollTileIds(focusThumbnailsRef.current);
+				if (visibleIds) {
+					visibleTiles.push(...stripTiles.filter((tile) => visibleIds.has(tile.id)));
+				} else {
+					visibleTiles.push(...stripTiles);
+				}
+			}
+			return collectRemoteCameraPeerIds(visibleTiles);
+		};
+
+		const mainPeerIds = computeMainRoomPeerIds();
+		if (!hasPipWindow) return mainPeerIds;
+		const pipPeerIds = pipVisibleCameraPeerIdsRef.current;
+		if (pipPeerIds === undefined) return !isCallInView || isCallInPip ? undefined : mainPeerIds;
+		if (mainPeerIds === undefined) return pipPeerIds;
+		const merged = [...mainPeerIds];
+		for (const id of pipPeerIds) {
+			if (!merged.includes(id)) merged.push(id);
 		}
-		return collectRemoteCameraPeerIds(visibleTiles);
+		return merged;
 	}, [
 		activePinnedTrackId,
+		callPip.pipWindow,
 		focusConferenceTiles,
 		gridLayout.maxTiles,
 		gridPagination.pageItems,
@@ -3786,6 +3818,7 @@ export function MezonSfuVoiceRoom({
 		isCallInView,
 		isGridView,
 		pinnedTile,
+		popoutCameraPeerId,
 		showFocusThumbnails
 	]);
 
@@ -3796,6 +3829,14 @@ export function MezonSfuVoiceRoom({
 			syncCameraViewport();
 		}
 	}, [getVisibleViewportPeerIds, syncCameraViewport]);
+
+	const handlePipVisibleCameraPeerIdsChange = useCallback(
+		(peerIds: string[]) => {
+			pipVisibleCameraPeerIdsRef.current = peerIds;
+			updateRequestedViewport();
+		},
+		[updateRequestedViewport]
+	);
 
 	useEffect(() => {
 		updateRequestedViewport();
@@ -4233,6 +4274,7 @@ export function MezonSfuVoiceRoom({
 							} else toggleCamera();
 						}}
 						onLeave={onLeaveRoom}
+						onVisibleCameraPeerIdsChange={handlePipVisibleCameraPeerIdsChange}
 					/>
 				)}
 				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}

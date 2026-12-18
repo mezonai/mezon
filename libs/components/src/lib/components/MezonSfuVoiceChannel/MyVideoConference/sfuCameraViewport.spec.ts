@@ -4,6 +4,7 @@ import {
 	SFU_VIEWPORT_IGNORED_ERRORS,
 	SfuCameraViewportController,
 	collectRemoteCameraPeerIds,
+	collectVisibleScrollTileIds,
 	normalizeRequestedViewportPeers
 } from './sfuCameraViewport';
 
@@ -130,5 +131,26 @@ describe('sfuCameraViewport', () => {
 			type: 'set_viewport',
 			camera_peers: [2]
 		});
+	});
+
+	it('collectVisibleScrollTileIds filters horizontally intersecting tiles', () => {
+		const fakeEl = (id: string, left: number, right: number) =>
+			({
+				dataset: { tileId: id },
+				getBoundingClientRect: () => ({ left, right, width: Math.max(0, right - left) })
+			}) as unknown as HTMLElement;
+		const container = {
+			getBoundingClientRect: () => ({ left: 100, right: 300, width: 200 }),
+			querySelectorAll: () => [
+				fakeEl('off-left', 0, 99),
+				fakeEl('left-partial', 80, 140),
+				fakeEl('middle', 150, 250),
+				fakeEl('off-right', 300, 400)
+			]
+		} as unknown as HTMLElement;
+
+		const visible = collectVisibleScrollTileIds(container);
+		expect(visible).toBeDefined();
+		expect(Array.from(visible ?? [])).toEqual(['left-partial', 'middle']);
 	});
 });
