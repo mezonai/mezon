@@ -29,9 +29,10 @@ export type ModalParam = {
 	isInviteExternalCalling?: boolean;
 	privateRoomLink?: string;
 	privateChannelTarget?: InvitePeopleTarget;
+	preparedInvite?: InviteLoadState;
 };
 
-type InviteLoadState = {
+export type InviteLoadState = {
 	clanId: string;
 	targetChannelId: string | null;
 	shareUrl?: string;
@@ -40,24 +41,17 @@ type InviteLoadState = {
 	error?: string;
 };
 
-const ModalInvite = (props: ModalParam) => {
-	const { t, i18n } = useTranslation('invitation');
-	const [modalQR, setModalQR] = useState(false);
-	const [isCopied, setIsCopied] = useState(false);
-	const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFetch = false) {
+	const { t } = useTranslation('invitation');
+	const [revision, setRevision] = useState(0);
 	const [inviteState, setInviteState] = useState<InviteLoadState | null>(null);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const { createLinkInviteUser } = useInvite();
-	const { onClose, setShowClanListMenuContext, isInviteExternalCalling = false, privateChannelTarget } = props;
 	const dispatch = useAppDispatch();
 
-	const clan = useSelector(selectCurrentClan);
-	const membersCount = useSelector(selectMembersClanCount);
-	const isPrivateChannelInvite = !isInviteExternalCalling && Boolean(privateChannelTarget);
+	const isPrivateChannelInvite = Boolean(privateChannelTarget);
 	const privateTargetClanId = privateChannelTarget?.clanId?.trim() || '';
 	const privateTargetChannelId = privateChannelTarget?.channelId?.trim() || '';
-	const privateTargetName = privateChannelTarget?.name?.trim() || '';
 	const expectedTargetChannelId = isPrivateChannelInvite ? privateTargetChannelId : null;
 	const isInvalidPrivateTarget =
 		isPrivateChannelInvite &&
@@ -68,20 +62,14 @@ const ModalInvite = (props: ModalParam) => {
 			: null;
 	const inviteError = isInvalidPrivateTarget ? t('errors.createInviteLink') : (matchedState?.error ?? '');
 	const activeInvite = !isInvalidPrivateTarget && matchedState && !matchedState.error ? matchedState : null;
-	const urlInvite = activeInvite?.shareUrl ?? '';
-	const inviteExpiryTimeSeconds = isPrivateChannelInvite ? activeInvite?.expiryTimeSeconds : undefined;
-	const formattedExpiryTime = formatInviteExpiryTime(inviteExpiryTimeSeconds, i18n.language);
-	const displayUrl = isInviteExternalCalling ? (props.privateRoomLink ?? '') : urlInvite;
-	const modalTitleTarget = isInviteExternalCalling
-		? t('modal.privateEvent')
-		: isPrivateChannelInvite && privateTargetName
-			? `#${privateTargetName}`
-			: clan?.clan_name;
+	const refresh = useCallback(() => {
+		if (!matchedState || isInvalidPrivateTarget) return;
+		setInviteState(null);
+		setRevision((value) => value + 1);
+	}, [matchedState, isInvalidPrivateTarget]);
 
 	useEffect(() => {
-		setModalQR(false);
-		setIsCopied(false);
-		if (isInviteExternalCalling || !currentClanId || isInvalidPrivateTarget) return;
+		if (skipFetch || !currentClanId || isInvalidPrivateTarget) return;
 
 		let active = true;
 		const setError = () =>
@@ -171,8 +159,9 @@ const ModalInvite = (props: ModalParam) => {
 			active = false;
 		};
 	}, [
+		revision,
 		currentClanId,
-		isInviteExternalCalling,
+		skipFetch,
 		isPrivateChannelInvite,
 		isInvalidPrivateTarget,
 		privateTargetChannelId,
@@ -181,6 +170,40 @@ const ModalInvite = (props: ModalParam) => {
 		dispatch,
 		t
 	]);
+
+	return { activeInvite, inviteError, refresh };
+}
+
+const ModalInvite = (props: ModalParam) => {
+	const { t, i18n } = useTranslation('invitation');
+	const [modalQR, setModalQR] = useState(false);
+	const [isCopied, setIsCopied] = useState(false);
+	const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const { onClose, setShowClanListMenuContext, isInviteExternalCalling = false, privateChannelTarget, preparedInvite } = props;
+	const clan = useSelector(selectCurrentClan);
+	const currentClanId = useSelector(selectCurrentClanId);
+	const membersCount = useSelector(selectMembersClanCount);
+	const isPrivateChannelInvite = !isInviteExternalCalling && Boolean(privateChannelTarget);
+	const privateTargetName = privateChannelTarget?.name?.trim() || '';
+	const { activeInvite: fetchedInvite, inviteError } = useInviteLink(privateChannelTarget, isInviteExternalCalling || Boolean(preparedInvite));
+	const activeInvite =
+		preparedInvite && preparedInvite.clanId === currentClanId && preparedInvite.targetChannelId === privateChannelTarget?.channelId
+			? preparedInvite
+			: fetchedInvite;
+	const urlInvite = activeInvite?.shareUrl ?? '';
+	const inviteExpiryTimeSeconds = isPrivateChannelInvite ? activeInvite?.expiryTimeSeconds : undefined;
+	const formattedExpiryTime = formatInviteExpiryTime(inviteExpiryTimeSeconds, i18n.language);
+	const displayUrl = isInviteExternalCalling ? (props.privateRoomLink ?? '') : urlInvite;
+	const modalTitleTarget = isInviteExternalCalling
+		? t('modal.privateEvent')
+		: isPrivateChannelInvite && privateTargetName
+			? `#${privateTargetName}`
+			: clan?.clan_name;
+
+	useEffect(() => {
+		setModalQR(false);
+		setIsCopied(false);
+	}, [displayUrl]);
 
 	useEffect(() => {
 		return () => {

@@ -155,12 +155,6 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const isChannelCreator = !!currentUserId && channel.creator_id === currentUserId;
 	const hasArchiveChannelPermission = hasClanOwnerPermission || hasAdminPermission || canManageClan || canManageChannel || isChannelCreator;
 	const hasManageThreadPermission = (canManageThread && isChannelCreator) || hasClanOwnerPermission || hasAdminPermission;
-	const canInvitePrivateChannel =
-		Boolean(currentClanId && currentClanId !== '0' && channelId && channelId !== '0') &&
-		channel?.clan_id === currentClanId &&
-		channel?.channel_private === 1 &&
-		!isThread &&
-		(hasClanOwnerPermission || hasAdminPermission || canManageClan || canManageChannel || isChannelCreator);
 	const currentCategory = useAppSelector((state) => selectCategoryById(state, channel?.category_id as string));
 	const favoriteChannel = useSelector(selectAllChannelsFavorite);
 	const [isFavorite, setIsFavorite] = useState<boolean>(false);
@@ -455,21 +449,6 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 		menuOpenMute.current = false;
 	}, []);
 
-	const handleInvitePrivateChannel = useCallback(() => {
-		if (!canInvitePrivateChannel || !currentClanId) return;
-		dispatch(
-			clansActions.toggleInvitePeople({
-				status: true,
-				target: {
-					clanId: currentClanId,
-					channelId,
-					name: channel?.channel_label || ''
-				}
-			})
-		);
-		handleClosePanel();
-	}, [canInvitePrivateChannel, currentClanId, dispatch, channelId, channel?.channel_label, handleClosePanel]);
-
 	const isFavoriteCategory = channel?.category_id === FAVORITE_CATEGORY_ID;
 
 	const isHideArchive =
@@ -496,7 +475,6 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 				</GroupPanels>
 			)}
 			<GroupPanels>
-				{canInvitePrivateChannel && <ItemPanel children={t('menu.inviteMenu.invite')} onClick={handleInvitePrivateChannel} />}
 				<ItemPanel
 					children={t('menu.inviteMenu.copyLink')}
 					onClick={() => {

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import InvitesChannel from '../ChannelSetting/Component/InvitesChannel';
 import ModalInvite from './modalInvite';
 
 type MockInviteResponse = {
@@ -81,8 +82,9 @@ jest.mock('../ProfileBadges', () => ({
 	UserAvatarFrame: ({ children }: { children: ReactNode }) => children,
 	ProNameBadge: () => <span>PRO</span>
 }));
+const mockQr = jest.fn(({ value, label }: { value: string; label: string }) => <svg aria-label={label} data-value={value} />);
 jest.mock('../SettingAccount/DottedQrCode', () => ({
-	DottedQrCode: ({ value, label }: { value: string; label: string }) => <svg aria-label={label} data-value={value} />
+	DottedQrCode: (props: { value: string; label: string }) => mockQr(props)
 }));
 
 describe('Clan invite QR', () => {
@@ -234,5 +236,60 @@ describe('Clan invite QR', () => {
 		await screen.findByDisplayValue(url);
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', '0', 10);
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
+	});
+});
+
+describe('Private channel invite settings', () => {
+	const target = { clanId: '123', channelId: '42', name: 'design' };
+	afterEach(() => {
+		cleanup();
+		mockCreateInvite.mockClear();
+	});
+	it('opens the QR and share panels with the same URL, and only reloads on explicit refresh', async () => {
+		const expiry = Math.floor(Date.now() / 1000) + 86400;
+		const short = 'https://s.mezon.ai/t1';
+		mockCreateInvite.mockResolvedValueOnce({ invite_link: '111', short_url: short, expiry_time_seconds: expiry });
+		render(<InvitesChannel target={target} />);
+		await screen.findByDisplayValue(short);
+		expect(mockCreateInvite).toHaveBeenCalledWith('123', '42', 10);
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe(short);
+		expect(screen.queryByRole('combobox')).toBeNull();
+		fireEvent.click(screen.getByText('invitation:buttons.copyQR'));
+		expect(screen.getAllByText(/invitation:modal.expiresAt/)).toHaveLength(2);
+		fireEvent.click(screen.getByLabelText('qrProfile.close'));
+		fireEvent.click(screen.getByText('invitation:buttons.invite'));
+		expect(mockListMemberInviteProps?.url).toBe(short);
+		expect(mockCreateInvite).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByText('×'));
+		let resolveRefresh: ((value: MockInviteResponse) => void) | undefined;
+		mockCreateInvite.mockImplementationOnce(
+			() =>
+				new Promise<MockInviteResponse>((resolve) => {
+					resolveRefresh = resolve;
+				})
+		);
+		const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'common:refresh' });
+		fireEvent.click(refresh);
+		fireEvent.click(refresh);
+		expect(refresh.disabled).toBe(true);
+		expect(mockCreateInvite).toHaveBeenCalledTimes(2);
+		expect(screen.queryByDisplayValue(short)).toBeNull();
+		resolveRefresh?.({ invite_link: '222', short_url: 'https://s.mezon.ai/t2', expiry_time_seconds: expiry + 600 });
+		await screen.findByDisplayValue('https://s.mezon.ai/t2');
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://s.mezon.ai/t2');
+	});
+	it('does not expose an expired or denied link and allows retry', async () => {
+		mockQr.mockClear();
+		mockCreateInvite.mockResolvedValueOnce({ invite_link: 'old', expiry_time_seconds: Math.floor(Date.now() / 1000) - 10 });
+		render(<InvitesChannel target={target} />);
+		await screen.findByText('common:timeFormat.timeAgo.expired');
+		expect(mockQr).not.toHaveBeenCalled();
+		expect(screen.queryByRole('textbox')).toBeNull();
+		mockCreateInvite.mockRejectedValueOnce(new Error('denied'));
+		fireEvent.click(screen.getByText('common:refresh'));
+		await screen.findByRole('alert');
+		expect(screen.queryByRole('textbox')).toBeNull();
+		fireEvent.click(screen.getByText('common:refresh'));
+		await screen.findByDisplayValue(`${window.location.origin}/invite/abc-123`);
 	});
 });
