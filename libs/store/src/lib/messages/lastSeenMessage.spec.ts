@@ -397,4 +397,181 @@ describe('updateLastSeenMessage mark unread', () => {
 		expect(store.getState().direct.entities[dmId]?.last_seen_message?.timestamp_seconds).toBe(200);
 		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(false);
 	});
+
+	it('sends live mark 100 after offline queued marks 100 then 200 and preserves unread state at 100', async () => {
+		const { store, mezon } = createTestStore();
+		const clanId = '1840654629384729600';
+		const channelId = 'ch-queued-live-override';
+		type MetaRoot = Parameters<typeof selectIsUnreadChannelById>[0];
+
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '100',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'older' },
+				create_time_seconds: 100
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '200',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'latest' },
+				create_time_seconds: 200
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+
+		mockIsSocketOpen.mockReturnValue(false);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '100',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 100,
+					isMarkUnread: true,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '200',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 200,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		expect(store.getState().messages.queuedLastSeenMessages).toHaveLength(2);
+		expect(mockWriteLastSeenMessage).not.toHaveBeenCalled();
+
+		mockIsSocketOpen.mockReturnValue(true);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '100',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 100,
+					isMarkUnread: true,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		expect(mockWriteLastSeenMessage).toHaveBeenCalledTimes(2);
+		expect(mockWriteLastSeenMessage).toHaveBeenNthCalledWith(
+			1,
+			mezon.session,
+			clanId,
+			channelId,
+			ChannelStreamMode.STREAM_MODE_CHANNEL,
+			'200',
+			200,
+			0
+		);
+		expect(mockWriteLastSeenMessage).toHaveBeenNthCalledWith(
+			2,
+			mezon.session,
+			clanId,
+			channelId,
+			ChannelStreamMode.STREAM_MODE_CHANNEL,
+			'100',
+			100,
+			0
+		);
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenMessageId).toBe('100');
+		expect(selectIsUnreadChannelById(store.getState() as unknown as MetaRoot, channelId)).toBe(true);
+	});
+
+	it('dedupes live mark when it matches the last queued mark per channel (100 then 200, live 200)', async () => {
+		const { store, mezon } = createTestStore();
+		const clanId = '1840654629384729600';
+		const channelId = 'ch-queued-live-same-last';
+		type MetaRoot = Parameters<typeof selectIsUnreadChannelById>[0];
+
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '100',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'older' },
+				create_time_seconds: 100
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '200',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'latest' },
+				create_time_seconds: 200
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+
+		mockIsSocketOpen.mockReturnValue(false);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '100',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 100,
+					isMarkUnread: true,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '200',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 200,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		mockIsSocketOpen.mockReturnValue(true);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '200',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 200,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		expect(mockWriteLastSeenMessage).toHaveBeenCalledTimes(1);
+		expect(mockWriteLastSeenMessage).toHaveBeenCalledWith(mezon.session, clanId, channelId, ChannelStreamMode.STREAM_MODE_CHANNEL, '200', 200, 0);
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenMessageId).toBe('200');
+		expect(selectIsUnreadChannelById(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
+	});
 });

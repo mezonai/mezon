@@ -251,7 +251,7 @@ import {
 	waitForNetworkProbeSlot
 } from '../utils/socketReconnectBudget';
 import { createClanEventsRefresher } from './clanEventsRefresh';
-import { resolveLastSeenEventTimestamp } from './lastSeenEvent';
+import { isMatchingDmRewindEcho, resolveLastSeenEventTimestamp } from './lastSeenEvent';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
 import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
@@ -1140,7 +1140,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (needsServerSync) {
 					badgeService.syncClanFromServer(clan_id);
 				}
-			} else {
+			} else if (!isMatchingDmRewindEcho(state, event as LastSeenMessageEvent & { timestamp_seconds?: number })) {
 				badgeService.resetDm(channel_id, eventTimestamp, message_id);
 			}
 		};
