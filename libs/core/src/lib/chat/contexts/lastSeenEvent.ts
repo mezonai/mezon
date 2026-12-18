@@ -52,7 +52,7 @@ export function isMatchingDmRewindEcho(
 	if (lastSentTs <= 0) return false;
 
 	const lastSeenTs = dmMeta?.lastSeenTimestamp !== undefined ? dmMeta.lastSeenTimestamp : directEntity?.last_seen_message?.timestamp_seconds;
-	if (lastSeenTs === undefined || !(lastSeenTs < lastSentTs)) return false;
+	if (lastSeenTs === undefined || !(Math.floor(lastSeenTs) < Math.floor(lastSentTs))) return false;
 
 	const currentSeenMsgId = normalizeLastSeenMessageId(dmMeta?.lastSeenMessageId ?? directEntity?.last_seen_message?.id);
 	const eventMsgId = normalizeLastSeenMessageId(event.message_id);

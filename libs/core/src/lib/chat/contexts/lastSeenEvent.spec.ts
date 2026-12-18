@@ -77,6 +77,7 @@ describe('isMatchingDmRewindEcho', () => {
 
 	it('does not match catch-up read on a newer message or newer timestamp', () => {
 		expect(isMatchingDmRewindEcho(baseRewoundState, { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 200 })).toBe(false);
+		expect(isMatchingDmRewindEcho(baseRewoundState, { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 199 })).toBe(false);
 		expect(isMatchingDmRewindEcho(baseRewoundState, { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 0 })).toBe(false);
 		expect(isMatchingDmRewindEcho(baseRewoundState, { channel_id: 'dm-1', message_id: '100', timestamp_seconds: 150 })).toBe(false);
 	});
