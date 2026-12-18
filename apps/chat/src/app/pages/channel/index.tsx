@@ -14,6 +14,7 @@ import {
 	ETypeMission,
 	appActions,
 	channelAppActions,
+	channelMetaActions,
 	channelsActions,
 	getStore,
 	gifsStickerEmojiActions,
@@ -28,6 +29,7 @@ import {
 	selectCurrentChannelId,
 	selectCurrentClanId,
 	selectCurrentClanIsOnboarding,
+	selectIsChannelManuallyUnread,
 	selectIsSearchMessage,
 	selectIsShowCanvas,
 	selectIsShowCreateThread,
@@ -86,6 +88,7 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 	const lastMessageViewport = useAppSelector((state) => selectLastMessageViewportByChannelId(state, channelId));
 	const lastMessageChannel = useAppSelector((state) => selectLastSentMessageStateByChannelId(state, channelId));
 	const lastSeenMessageId = useAppSelector((state) => selectLastSeenMessageId(state, channelId));
+	const isManuallyUnread = useAppSelector((state) => selectIsChannelManuallyUnread(state, channelId));
 	const { markAsReadSeen } = useSeenMessagePool();
 
 	const isMounted = useRef(false);
@@ -97,6 +100,7 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 			: ChannelStreamMode.STREAM_MODE_THREAD;
 
 	const markMessageAsRead = useCallback(() => {
+		if (isManuallyUnread) return;
 		if (!lastMessageViewport || !lastMessageChannel || lastMessageViewport?.isSending) return;
 		if (lastSeenMessageId && lastMessageViewport?.id) {
 			try {
@@ -115,7 +119,7 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 		if (isLastMessage || lastSeenMessageId === undefined) {
 			markAsReadSeen(lastMessageViewport, mode, currentChannel?.count_mess_unread || 0);
 		}
-	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, markAsReadSeen, currentChannel, mode]);
+	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, isManuallyUnread, markAsReadSeen, currentChannel, mode]);
 
 	const updateChannelSeenState = useCallback(
 		(_channelId: string) => {
@@ -141,10 +145,18 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 	}, [dispatch, channelId, isVoiceChatPanel]);
 
 	useEffect(() => {
-		if (lastMessageViewport && isWindowFocused) {
+		if (lastMessageViewport && isWindowFocused && !isManuallyUnread) {
 			markMessageAsRead();
 		}
-	}, [lastMessageViewport, isWindowFocused, markMessageAsRead, channelId]);
+	}, [lastMessageViewport, isWindowFocused, isManuallyUnread, markMessageAsRead, channelId]);
+
+	useEffect(() => {
+		return () => {
+			if (channelId) {
+				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
+			}
+		};
+	}, [channelId, dispatch]);
 
 	useEffect(() => {
 		if (isMounted.current || !lastMessageViewport) return;

@@ -55,6 +55,7 @@ export function useMenuHandlers({ userProfile, hasKeyE2ee, directId }: UseMenuHa
 			const timestamp = Date.now() / 1000;
 			const store = getStore();
 			const messageId = store ? selectLatestMessageId(store.getState(), directId) : undefined;
+			dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: directId, messageId: null }));
 			dispatch(channelMetaActions.setDirectLastSeenTimestamp({ channelId: directId, timestamp, messageId }));
 			handleMarkAsReadDM(directId);
 		},

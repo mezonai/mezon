@@ -21,6 +21,7 @@ type ChannelResetEvent = {
 	badgeCount?: number;
 	timestamp?: number;
 	messageId?: string;
+	lastSentTimestamp?: number;
 };
 
 type TopicResetEvent = {
@@ -52,6 +53,9 @@ type DmResetEvent = {
 	channelId: string;
 	timestamp?: number;
 	messageId?: string;
+	unreadCount?: number;
+	lastSentTimestamp?: number;
+	isMarkUnread?: boolean;
 };
 
 type DmIncrementEvent = {
@@ -122,7 +126,7 @@ class BadgeService extends EventEmitter {
 	private subscription: Subscription | null = null;
 	private dispatch: AppDispatch | null = null;
 	private getState: (() => RootState) | null = null;
-	private processedResets = new Map<string, number>();
+	private processedResets = new Map<string, { messageId: string; timestamp?: number; at: number }>();
 	private lastResetAt = new Map<string, number>();
 	private processedBadgeMessageIds = new Set<string>();
 	private topicBadgesByParent = new Map<string, number>();
@@ -159,7 +163,15 @@ class BadgeService extends EventEmitter {
 		this.notifyClearedTopics(this.clearTopicBadges());
 	}
 
-	resetChannel(params: { clanId: string; channelId: string; badgeCount?: number; timestamp?: number; messageId?: string; isTopic?: boolean }) {
+	resetChannel(params: {
+		clanId: string;
+		channelId: string;
+		badgeCount?: number;
+		timestamp?: number;
+		messageId?: string;
+		isTopic?: boolean;
+		lastSentTimestamp?: number;
+	}) {
 		this.lastResetAt.set(params.channelId, Date.now());
 		const { isTopic, ...rest } = params;
 		if (isTopic) {
@@ -253,8 +265,8 @@ class BadgeService extends EventEmitter {
 		this.events$.next({ type: 'CHANNEL_DECREMENT', clanId, channelId, count });
 	}
 
-	resetDm(channelId: string, timestamp?: number, messageId?: string) {
-		this.events$.next({ type: 'DM_RESET', channelId, timestamp, messageId });
+	resetDm(channelId: string, timestamp?: number, messageId?: string, unreadCount?: number, lastSentTimestamp?: number, isMarkUnread?: boolean) {
+		this.events$.next({ type: 'DM_RESET', channelId, timestamp, messageId, unreadCount, lastSentTimestamp, isMarkUnread });
 	}
 
 	incrementDm(channelId: string, count = 1, isMention = false) {
@@ -381,7 +393,7 @@ class BadgeService extends EventEmitter {
 		if (!dispatch || !state) return;
 
 		const { clanId, channelId, messageId, timestamp } = event;
-		const now = timestamp || Date.now() / 1000;
+		const now = timestamp !== undefined ? timestamp : Date.now() / 1000;
 		const currentChannelBadge = this.getChannelBadgeCount(state, clanId, channelId);
 		const currentClanBadge = state.clans?.clanUnreadStates?.entities?.[clanId]?.badge ?? 0;
 		const topicBadgeCount = this.topicBadgesByParent.get(channelId) ?? 0;
@@ -409,9 +421,21 @@ class BadgeService extends EventEmitter {
 			}
 		}
 
-		dispatch(channelMetaActions.setChannelLastSeenTimestamp({ channelId, timestamp: now, messageId, clanId }));
-		dispatch(listChannelsByUserActions.updateLastSeenTime({ channelId }));
-		this.markResetProcessed(channelId, messageId);
+		dispatch(
+			channelMetaActions.setChannelLastSeenTimestamp({
+				channelId,
+				timestamp: now,
+				messageId,
+				clanId,
+				lastSentTimestamp: event.lastSentTimestamp
+			})
+		);
+		dispatch(listChannelsByUserActions.updateLastSeenTime({ channelId, timestamp: now }));
+		const effectiveLastSent = Math.max(state.channelmeta?.entities?.[channelId]?.lastSentTimestamp ?? 0, event.lastSentTimestamp ?? 0);
+		if (effectiveLastSent > Math.floor(now) && isRealClanId(clanId)) {
+			dispatch(clansActions.setHasUnreadMessage({ clanId, hasUnread: true }));
+		}
+		this.markResetProcessed(channelId, messageId, now);
 	}
 
 	private executeTopicReset(event: TopicResetEvent) {
@@ -420,7 +444,7 @@ class BadgeService extends EventEmitter {
 		if (!dispatch || !state) return;
 
 		const { clanId, channelId: topicId, messageId, timestamp } = event;
-		const now = timestamp || Date.now() / 1000;
+		const now = timestamp !== undefined ? timestamp : Date.now() / 1000;
 
 		const topicParent = this.topicParentMap.get(topicId);
 		if (topicParent) {
@@ -435,8 +459,8 @@ class BadgeService extends EventEmitter {
 
 		dispatch(topicsActions.markTopicRead({ topicId }));
 		dispatch(channelMetaActions.setChannelLastSeenTimestamp({ channelId: topicId, timestamp: now, messageId, clanId }));
-		dispatch(listChannelsByUserActions.updateLastSeenTime({ channelId: topicId }));
-		this.markResetProcessed(topicId, messageId);
+		dispatch(listChannelsByUserActions.updateLastSeenTime({ channelId: topicId, timestamp: now }));
+		this.markResetProcessed(topicId, messageId, now);
 		if (topicParent) this.notifyClearedTopics([[topicId, topicParent]]);
 	}
 
@@ -475,11 +499,33 @@ class BadgeService extends EventEmitter {
 		if (!dispatch || !state) return;
 
 		const { channelId, timestamp } = event;
-		const now = timestamp || Date.now() / 1000;
+		const now = timestamp !== undefined ? timestamp : Date.now() / 1000;
 
 		dispatch(listChannelsByUserActions.resetBadgeCount({ channelId }));
 		const latestMessageId = selectLatestMessageId(state, channelId);
-		dispatch(channelMetaActions.setDirectLastSeenTimestamp({ channelId, timestamp: now, messageId: event.messageId || latestMessageId }));
+		const effectiveMessageId = event.messageId !== undefined ? event.messageId : latestMessageId;
+		dispatch(
+			channelMetaActions.setDirectLastSeenTimestamp({
+				channelId,
+				timestamp: now,
+				messageId: effectiveMessageId,
+				unreadCount: event.unreadCount,
+				lastSentTimestamp: event.lastSentTimestamp,
+				isMarkUnread: event.isMarkUnread
+			})
+		);
+		if (effectiveMessageId !== undefined) {
+			dispatch(
+				directMetaActions.setDirectLastSeenMessage({
+					channelId,
+					messageId: effectiveMessageId,
+					timestamp: now,
+					unreadCount: event.unreadCount,
+					lastSentTimestamp: event.lastSentTimestamp ?? state.channelmeta?.dmEntities?.entities?.[channelId]?.lastSentTimestamp,
+					isMarkUnread: event.isMarkUnread
+				})
+			);
+		}
 	}
 
 	private executeDmIncrement(event: DmIncrementEvent) {
@@ -507,6 +553,9 @@ class BadgeService extends EventEmitter {
 			this.lastResetAt.set(topicId, Date.now());
 		}
 
+		for (const id of channelIds) {
+			dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: id, messageId: null }));
+		}
 		dispatch(channelMetaActions.setChannelsLastSeenTimestamp([...event.channelUpdates, ...topicUpdates]));
 		dispatch(channelMetaActions.resetChannelsCount({ channelIds: [...channelIds] }));
 		dispatch(listChannelsByUserActions.markAsReadChannel([...channelIds]));
@@ -613,22 +662,33 @@ class BadgeService extends EventEmitter {
 
 		if (currentBadge > 0) return false;
 
-		const key = event.channelId + (event.messageId || '');
-		const lastProcessed = this.processedResets.get(key);
+		const last = this.processedResets.get(event.channelId);
+		if (!last || Date.now() - last.at >= DEDUP_WINDOW) return false;
 
-		if (!lastProcessed) return false;
+		const msgId = event.messageId ?? '';
+		const eventTs = event.timestamp !== undefined ? Math.floor(event.timestamp) : undefined;
+		if (last.messageId !== msgId) return false;
+		if (eventTs !== undefined && last.timestamp !== eventTs) return false;
 
-		return Date.now() - lastProcessed < DEDUP_WINDOW;
+		const ch = state.channelmeta?.entities?.[event.channelId];
+		if (ch) {
+			if (eventTs !== undefined && ch.lastSeenTimestamp !== eventTs) return false;
+			if (event.messageId !== undefined && ch.lastSeenMessageId !== event.messageId) return false;
+		}
+
+		return true;
 	}
 
-	private markResetProcessed(channelId: string, messageId?: string) {
-		const key = channelId + (messageId || '');
-
-		this.processedResets.set(key, Date.now());
+	private markResetProcessed(channelId: string, messageId?: string, timestamp?: number) {
+		this.processedResets.set(channelId, {
+			messageId: messageId ?? '',
+			timestamp: timestamp !== undefined ? Math.floor(timestamp) : undefined,
+			at: Date.now()
+		});
 
 		if (this.processedResets.size > MAX_CACHE_SIZE) {
 			const entries = Array.from(this.processedResets.entries());
-			entries.sort((a, b) => a[1] - b[1]);
+			entries.sort((a, b) => a[1].at - b[1].at);
 			const toRemove = entries.slice(0, entries.length - MAX_CACHE_SIZE / 2);
 			for (const [k] of toRemove) {
 				this.processedResets.delete(k);

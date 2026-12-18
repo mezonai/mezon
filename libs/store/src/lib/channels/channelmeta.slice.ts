@@ -52,6 +52,7 @@ export interface ChannelMetaState extends EntityState<ChannelMetaEntity, string>
 	error?: string | null;
 	lastSentChannelId?: string;
 	dmEntities: EntityState<ChannelMetaEntity, string>;
+	manuallyUnreadChannelIds?: Record<string, string>;
 }
 
 const channelMetaAdapter = createEntityAdapter({
@@ -64,7 +65,8 @@ const dmMetaAdapter = createEntityAdapter<ChannelMetaEntity>({
 export const initialChannelMetaState: ChannelMetaState = channelMetaAdapter.getInitialState({
 	loadingStatus: 'not loaded',
 	error: null,
-	dmEntities: dmMetaAdapter.getInitialState({})
+	dmEntities: dmMetaAdapter.getInitialState({}),
+	manuallyUnreadChannelIds: {}
 });
 
 export const channelMetaSlice = createSlice({
@@ -73,6 +75,17 @@ export const channelMetaSlice = createSlice({
 	reducers: {
 		add: channelMetaAdapter.addOne,
 		upsertOne: channelMetaAdapter.upsertOne,
+		setChannelManuallyUnread: (state, action: PayloadAction<{ channelId: string; messageId?: string | null }>) => {
+			if (!state.manuallyUnreadChannelIds) {
+				state.manuallyUnreadChannelIds = {};
+			}
+			const { channelId, messageId } = action.payload;
+			if (messageId) {
+				state.manuallyUnreadChannelIds[channelId] = messageId;
+			} else {
+				delete state.manuallyUnreadChannelIds[channelId];
+			}
+		},
 		setChannelLastSentTimestamp: (state, action: PayloadAction<{ channelId: string; timestamp: number; senderId: string; clanId: string }>) => {
 			if (!isRealClanId(action.payload.clanId)) {
 				dmMetaAdapter.updateOne(state.dmEntities, {
@@ -90,15 +103,21 @@ export const channelMetaSlice = createSlice({
 				}
 			});
 		},
-		setChannelLastSeenTimestamp: (state, action: PayloadAction<{ channelId: string; timestamp: number; messageId?: string; clanId: string }>) => {
-			const { channelId, timestamp, messageId, clanId } = action.payload;
+		setChannelLastSeenTimestamp: (
+			state,
+			action: PayloadAction<{ channelId: string; timestamp: number; messageId?: string; clanId: string; lastSentTimestamp?: number }>
+		) => {
+			const { channelId, timestamp, messageId, clanId, lastSentTimestamp } = action.payload;
 			const channel = state?.entities[channelId];
+			const flooredLastSent = lastSentTimestamp !== undefined ? Math.floor(lastSentTimestamp) : undefined;
 			if (channel) {
 				channelMetaAdapter.updateOne(state, {
 					id: channelId,
 					changes: {
 						lastSeenTimestamp: Math.floor(timestamp),
-						...(messageId && { lastSeenMessageId: messageId })
+						...(messageId !== undefined && { lastSeenMessageId: messageId }),
+						...(flooredLastSent !== undefined &&
+							flooredLastSent > (channel.lastSentTimestamp ?? 0) && { lastSentTimestamp: flooredLastSent })
 					}
 				});
 			} else {
@@ -108,7 +127,7 @@ export const channelMetaSlice = createSlice({
 					isMute: false,
 					lastSeenMessageId: messageId,
 					senderId: '0',
-					lastSentTimestamp: 0,
+					lastSentTimestamp: flooredLastSent ?? 0,
 					lastSeenTimestamp: Math.floor(timestamp)
 				});
 			}
@@ -196,18 +215,48 @@ export const channelMetaSlice = createSlice({
 				channelMetaAdapter.updateMany(state, updates);
 			}
 		},
-		setDirectLastSeenTimestamp: (state, action: PayloadAction<{ channelId: string; timestamp: number; messageId?: string }>) => {
-			const { channelId, timestamp, messageId } = action.payload;
+		setDirectLastSeenTimestamp: (
+			state,
+			action: PayloadAction<{
+				channelId: string;
+				timestamp: number;
+				messageId?: string;
+				unreadCount?: number;
+				lastSentTimestamp?: number;
+				isMarkUnread?: boolean;
+			}>
+		) => {
+			const { channelId, timestamp, messageId, unreadCount, lastSentTimestamp, isMarkUnread = false } = action.payload;
 			const lastSeenMessage = Math.floor(timestamp);
+			const existing = state.dmEntities?.entities[channelId];
+			const flooredLastSent = lastSentTimestamp !== undefined ? Math.floor(lastSentTimestamp) : 0;
+			const effectiveLastSent = Math.max(existing?.lastSentTimestamp ?? 0, flooredLastSent);
+			const isRewind = isMarkUnread && effectiveLastSent > 0 && lastSeenMessage < effectiveLastSent;
+			const nextLastSeen = isMarkUnread ? lastSeenMessage : Math.max(lastSeenMessage, effectiveLastSent);
+			const nextUnreadCount = isRewind ? (unreadCount !== undefined ? unreadCount : Math.max(existing?.count_mess_unread ?? 0, 1)) : 0;
 
-			dmMetaAdapter.updateOne(state.dmEntities, {
-				id: channelId,
-				changes: {
-					lastSeenTimestamp: lastSeenMessage,
-					count_mess_unread: 0,
-					lastSeenMessageId: messageId
-				}
-			});
+			if (existing) {
+				dmMetaAdapter.updateOne(state.dmEntities, {
+					id: channelId,
+					changes: {
+						lastSeenTimestamp: nextLastSeen,
+						count_mess_unread: nextUnreadCount,
+						...(messageId !== undefined && { lastSeenMessageId: messageId }),
+						...(effectiveLastSent > (existing.lastSentTimestamp ?? 0) && { lastSentTimestamp: effectiveLastSent })
+					}
+				});
+			} else {
+				dmMetaAdapter.upsertOne(state.dmEntities, {
+					id: channelId,
+					clanId: '0',
+					isMute: false,
+					senderId: '0',
+					lastSeenMessageId: messageId,
+					lastSentTimestamp: effectiveLastSent,
+					lastSeenTimestamp: nextLastSeen,
+					count_mess_unread: nextUnreadCount
+				});
+			}
 		},
 		setDirectLastSentTimestamp: (state, action: PayloadAction<{ channelId: string; timestamp: number }>) => {
 			const { channelId, timestamp } = action.payload;
@@ -342,14 +391,31 @@ export const selectLastSeenMessageId = createSelector([selectChannelMetaEntities
 	return channel?.lastSeenMessageId;
 });
 
+export const selectManualUnreadMessageId = createSelector(
+	[getChannelMetaState, (_state, channelId: string) => channelId],
+	(state, channelId) => state?.manuallyUnreadChannelIds?.[channelId]
+);
+
+export const selectIsChannelManuallyUnread = createSelector([selectManualUnreadMessageId], (messageId) => Boolean(messageId));
+
+const isMetaUnreadForUser = (channel: ChannelMetaEntity | undefined, currentUserId?: string): boolean => {
+	if (!channel || Number.isNaN(channel.lastSeenTimestamp) || !(channel.lastSeenTimestamp < channel.lastSentTimestamp)) {
+		return false;
+	}
+	if (channel.senderId !== currentUserId) {
+		return true;
+	}
+	return (
+		channel.lastSeenTimestamp === 0 ||
+		Boolean(channel.lastSeenMessageId !== undefined && channel.lastSeenMessageId !== channel.last_sent_message?.id)
+	);
+};
+
 export const selectAnyUnreadChannel = createSelector([getChannelMetaState, selectChannelMetaEntities, selectAllAccount], (state, settings, user) => {
+	const currentUserId = user?.user?.id;
 	if (state.lastSentChannelId && settings?.[state.lastSentChannelId]?.isMute !== true) {
 		const lastSentChannel = state?.entities?.[state.lastSentChannelId];
-		if (
-			lastSentChannel?.lastSeenTimestamp &&
-			lastSentChannel?.lastSeenTimestamp < lastSentChannel?.lastSentTimestamp &&
-			lastSentChannel.senderId !== user?.user?.id
-		) {
+		if (isMetaUnreadForUser(lastSentChannel, currentUserId)) {
 			return true;
 		}
 	}
@@ -357,7 +423,7 @@ export const selectAnyUnreadChannel = createSelector([getChannelMetaState, selec
 	for (let index = 0; index < state?.ids?.length; index++) {
 		const channel = state?.entities?.[state?.ids[index]];
 		if (settings?.[channel?.id]?.isMute === true) continue;
-		if (channel?.lastSeenTimestamp && channel?.lastSeenTimestamp < channel?.lastSentTimestamp && channel.senderId !== user?.user?.id) {
+		if (isMetaUnreadForUser(channel, currentUserId)) {
 			return true;
 		}
 	}

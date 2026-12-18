@@ -22,6 +22,7 @@ import {
 } from '@mezon/core';
 import type { DirectEntity } from '@mezon/store';
 import {
+	channelMetaActions,
 	directActions,
 	directMetaActions,
 	e2eeActions,
@@ -38,6 +39,7 @@ import {
 	selectDmGroupCurrentId,
 	selectFriendById,
 	selectHasKeyE2ee,
+	selectIsChannelManuallyUnread,
 	selectIsSearchMessage,
 	selectIsShowCreateThread,
 	selectIsShowMemberListDM,
@@ -70,12 +72,14 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	const lastMessageViewport = useAppSelector((state) => selectLastMessageViewportByChannelId(state, channelId));
 	const lastMessageChannel = useAppSelector((state) => selectLastSentMessageStateByChannelId(state, channelId));
 	const lastSeenMessageId = useAppSelector((state) => selectLastSeenMessageIdDM(state, channelId));
+	const isManuallyUnread = useAppSelector((state) => selectIsChannelManuallyUnread(state, channelId));
 	const { markAsReadSeen } = useSeenMessagePool();
 
 	const isMounted = useRef(false);
 	const isWindowFocused = !isBackgroundModeActive();
 
 	const markMessageAsRead = useCallback(() => {
+		if (isManuallyUnread) return;
 		if (!lastMessageViewport || !lastMessageChannel || lastMessageViewport?.isSending) return;
 		const store = getStore();
 		const state = store.getState();
@@ -100,7 +104,7 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 			dispatch(directMetaActions.updateLastSeenTime(lastMessageViewport));
 			markAsReadSeen(lastMessageViewport, mode, 0);
 		}
-	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, markAsReadSeen, dispatch, channelId]);
+	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, isManuallyUnread, markAsReadSeen, dispatch, channelId]);
 
 	const updateChannelSeenState = useCallback(
 		(channelId: string) => {
@@ -114,10 +118,18 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	}, [dispatch, channelId]);
 
 	useEffect(() => {
-		if (lastMessageViewport && isWindowFocused) {
+		if (lastMessageViewport && isWindowFocused && !isManuallyUnread) {
 			markMessageAsRead();
 		}
-	}, [lastMessageViewport, isWindowFocused, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+	}, [lastMessageViewport, isWindowFocused, isManuallyUnread, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+
+	useEffect(() => {
+		return () => {
+			if (channelId) {
+				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
+			}
+		};
+	}, [channelId, dispatch]);
 
 	useEffect(() => {
 		if (isMounted.current || !lastMessageViewport) return;

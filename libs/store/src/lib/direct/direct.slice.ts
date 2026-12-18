@@ -1085,6 +1085,42 @@ export const directSlice = createSlice({
 				}
 			});
 		},
+		setDirectLastSeenMessage: (
+			state,
+			action: PayloadAction<{
+				channelId: string;
+				messageId: string;
+				timestamp: number;
+				unreadCount?: number;
+				lastSentTimestamp?: number;
+				isMarkUnread?: boolean;
+			}>
+		) => {
+			const { channelId, messageId, timestamp, unreadCount, lastSentTimestamp, isMarkUnread = false } = action.payload;
+			const entity = state.entities[channelId];
+			if (!entity) return;
+
+			const flooredTimestamp = Math.floor(timestamp);
+			const existingLastSent = Number(entity.last_sent_message?.timestamp_seconds ?? 0);
+			const effectiveLastSent = Math.max(
+				Number.isFinite(existingLastSent) ? existingLastSent : 0,
+				lastSentTimestamp !== undefined ? Math.floor(lastSentTimestamp) : 0
+			);
+			const isRewind = isMarkUnread && effectiveLastSent > 0 && flooredTimestamp < effectiveLastSent;
+			const nextTimestamp = isMarkUnread ? flooredTimestamp : Math.max(flooredTimestamp, effectiveLastSent);
+			const nextUnreadCount = isRewind ? (unreadCount !== undefined ? unreadCount : Math.max(entity.count_mess_unread ?? 0, 1)) : 0;
+			directAdapter.updateOne(state, {
+				id: channelId,
+				changes: {
+					last_seen_message: {
+						...entity.last_seen_message,
+						id: messageId,
+						timestamp_seconds: nextTimestamp
+					} as ApiChannelMessageHeader,
+					count_mess_unread: nextUnreadCount
+				}
+			});
+		},
 		setDirectMetaEntities: (state, action: PayloadAction<IChannel[]>) => {
 			const channels = action.payload;
 			if (channels) {
