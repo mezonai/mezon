@@ -448,7 +448,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 									className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer mz-hover"
 								>
 									<div className="w-5 h-5 flex items-center justify-center shrink-0">
-										<MezonIcon icon={MzIcons16.mzCamera} className="text-indigo-400" />
+										<MezonIcon icon={MzIcons16.mzCamera} className="text-[var(--mz-icon)]" />
 									</div>
 									<span className="truncate">{t('qrProfile.chooseFromDevice')}</span>
 								</button>
@@ -533,7 +533,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						{isDownloading ? (
 							<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzDownload} className="text-cyan-400" />
+							<MezonIcon icon={MzIcons20.mzDownload} className="text-[var(--mz-icon)]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">{t('qrProfile.download')}</span>
 					</button>
@@ -548,7 +548,11 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						}`}
 						title={t('qrProfile.copyLink')}
 					>
-						{isCopiedLink ? <MezonIcon icon={MzIcons20.mzCheck} /> : <MezonIcon icon={MzIcons20.mzLink} className="text-indigo-400" />}
+						{isCopiedLink ? (
+							<MezonIcon icon={MzIcons20.mzCheck} />
+						) : (
+							<MezonIcon icon={MzIcons20.mzLink} className="text-[var(--mz-icon)]" />
+						)}
 						<span className="text-[11px] font-medium tracking-wide">
 							{isCopiedLink ? t('qrProfile.copiedLink') : t('qrProfile.copyLink')}
 						</span>
