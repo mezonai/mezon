@@ -19,7 +19,6 @@ type ProfileQrCardProps = {
 	subtitle?: string;
 	qrLabel?: string;
 	avatarUrl: string;
-	centerLogo?: string | null;
 	qrRef?: Ref<HTMLDivElement>;
 };
 
@@ -31,7 +30,6 @@ export function ProfileQrCard({
 	subtitle = username && `@${username}`,
 	qrLabel,
 	avatarUrl,
-	centerLogo = mezonAppIcon,
 	qrRef
 }: ProfileQrCardProps) {
 	const { t } = useTranslation('profile');
@@ -74,17 +72,7 @@ export function ProfileQrCard({
 			<div ref={qrRef} className="relative mt-7 grid aspect-square w-full place-items-center" style={{ maxWidth: QR_SIZE }}>
 				<DottedQrCode value={value} size={QR_SIZE} label={qrLabel || t('qr_profile')} />
 				<div className="absolute overflow-hidden rounded-lg border-2 border-white bg-white" style={{ width: LOGO_SIZE, height: LOGO_SIZE }}>
-					{centerLogo ? (
-						<img src={centerLogo} alt={centerLogo === mezonAppIcon ? 'Mezon' : ''} className="size-full object-cover" />
-					) : (
-						<AvatarImage
-							alt={displayName}
-							username={username}
-							src={avatarUrl}
-							srcImgProxy={avatarProxy}
-							className="!size-full !rounded-none"
-						/>
-					)}
+					<img src={mezonAppIcon} alt="Mezon" className="size-full object-cover" />
 				</div>
 			</div>
 		</div>

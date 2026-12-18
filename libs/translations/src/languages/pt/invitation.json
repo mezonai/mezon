@@ -7,9 +7,6 @@
 		"sendLinkText": "Ou, envie o link de {{type}} para eles",
 		"expiresIn": "Seu link de convite expira em {{time}}"
 	},
-	"qrClan": {
-		"useClanLogo": "Usar o logotipo do clã"
-	},
 	"expiration": {
 		"30minutes": "30 minutos",
 		"1hour": "1 hora",

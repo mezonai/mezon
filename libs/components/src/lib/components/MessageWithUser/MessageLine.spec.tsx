@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@mezon/utils';
-import { EBacktickType } from '@mezon/utils';
+import { EBacktickType, buildClanQrShareUrl, buildProfileQrUrl } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
 import OgpEmbed from './OgpEmbed';
@@ -42,6 +42,7 @@ jest.mock(
 		selectCanvasIdsByChannelId: () => [],
 		selectClanById: () => () => undefined,
 		selectClanExists: () => false,
+		selectCurrentUserId: () => 'self',
 		selectTheme: () => 'dark',
 		useAppDispatch: () => jest.fn()
 	}),
@@ -74,7 +75,7 @@ jest.mock(
 			NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
 			TITLE_MENTION_HERE: '@here',
 			TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
-			checkInviteLinkValid: () => false,
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/chatInviteData'),
 			convertMarkdown: (markdown: string) => markdown,
 			createImgproxyUrl: (url: string) => url,
 			generateE2eId: (id: string) => id,
@@ -110,7 +111,12 @@ jest.mock('./lite-embeds', () => ({}), { virtual: true });
 jest.mock('../MarkdownFormatText/highlight-github-dark.scss', () => ({}), { virtual: true });
 jest.mock('../ContextMenu', () => ({ useMessageContextMenu: () => ({ showMessageContextMenu: jest.fn() }) }));
 jest.mock('../InviteAcceptModal', () => ({ __esModule: true, default: () => null }));
-jest.mock('./OgpEmbed', () => ({ __esModule: true, default: () => null }));
+jest.mock('@mezon/transport', () => ({}), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon.png' }), { virtual: true });
+jest.mock('../ProfileBadges', () => ({
+	UserAvatarFrame: ({ children }: { children: ReactElement }) => children,
+	ProNameBadge: () => null
+}));
 jest.mock('../../components', () => {
 	const actualMarkdown = jest.requireActual<{ MarkdownContent: unknown }>('../MarkdownFormatText/MarkdownContent');
 	const actualPlain = jest.requireActual<{ PlainText: unknown }>('../MarkdownFormatText/PlainText');
@@ -132,6 +138,51 @@ function collectText(node: JsonNode | JsonNode[]): string {
 	if (Array.isArray(node)) return node.map(collectText).join('');
 	return (node.children ?? []).map(collectText).join('');
 }
+
+describe('QR links in sent messages', () => {
+	const renderLink = (url: string) =>
+		create(
+			<MessageLine
+				content={{
+					t: url,
+					mk: [
+						{ type: EBacktickType.LINK, s: 0, e: url.length },
+						{
+							type: EBacktickType.OGP_PREVIEW,
+							s: url.length,
+							e: url.length + 1,
+							url,
+							title: 'Mezon',
+							image: 'preview.png',
+							member_count: 15
+						}
+					]
+				}}
+				isTokenClickAble
+				isJumMessageEnabled={false}
+				isEditted={false}
+			/>
+		);
+
+	it('replaces an old website preview with the profile QR from the link', () => {
+		const url = buildProfileQrUrl('https://mezon.ai', 'minh.anh', { id: '123', name: 'Minh Anh', avatar: 'https://cdn.mezon.ai/anh.png' });
+		const renderer = renderLink(url);
+		expect(collectText(renderer.toJSON())).toContain('Minh Anh@minh.anh');
+		expect(renderer.root.findAllByType('img').map(({ props }) => props.src)).toEqual(['https://cdn.mezon.ai/anh.png', 'mezon.png']);
+		expect(renderer.root.findAllByType('svg')).toHaveLength(1);
+		renderer.unmount();
+	});
+
+	it('keeps the join action on both invitation types and only renders a QR for the QR share link', () => {
+		const url = 'https://mezon.ai/invite/1234567890123456789';
+		for (const link of [url, buildClanQrShareUrl(url)]) {
+			const renderer = renderLink(link);
+			expect(renderer.root.findAllByType('svg')).toHaveLength(link === url ? 0 : 1);
+			expect(collectText(renderer.toJSON())).toContain('join');
+			renderer.unmount();
+		}
+	});
+});
 
 describe('MessageLine markdown blocks and named links', () => {
 	it('keeps plain messages without block markers or named links inline with exact textContent', () => {

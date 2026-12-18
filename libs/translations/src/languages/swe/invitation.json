@@ -7,9 +7,6 @@
 		"sendLinkText": "Eller, skicka {{type}} länk till dem",
 		"expiresIn": "Din inbjudanslänk utgår om {{time}}"
 	},
-	"qrClan": {
-		"useClanLogo": "Använd klanens logotyp"
-	},
 	"expiration": {
 		"30minutes": "30 minuter",
 		"1hour": "1 timme",

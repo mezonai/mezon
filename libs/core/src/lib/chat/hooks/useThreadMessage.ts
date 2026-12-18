@@ -75,7 +75,10 @@ export function useThreadMessage({ channelId, username }: UseThreadMessage) {
 					s: threadContent.t?.length || 0,
 					e: (threadContent.t?.length || 0) + 1,
 					type: EBacktickType.OGP_PREVIEW,
-					index: ogpData.index
+					index: ogpData.index,
+					url: ogpData.url,
+					clanId: ogpData.clan_id,
+					member_count: ogpData.member_count
 				});
 				threadContent = {
 					...threadContent,
