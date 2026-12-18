@@ -13,7 +13,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { clanFrameId, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { clanFrameId, createImgproxyUrl, generateE2eId, meetingShareUrl } from '@mezon/utils';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -223,11 +223,10 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 					}
 
 					if (isPrivateEvent) {
-						const externalLink = event?.meet_room?.external_link;
+						const externalLink = meetingShareUrl(event?.meet_room);
 						const openPrivateRoomInNewTab = () => {
 							if (externalLink) {
-								const fullLink = `${window.location.origin}${externalLink}`;
-								window.open(fullLink, '_blank', 'noopener,noreferrer');
+								window.open(externalLink, '_blank', 'noopener,noreferrer');
 								onClose();
 								if (onCloseAll) {
 									onCloseAll();

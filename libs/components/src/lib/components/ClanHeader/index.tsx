@@ -12,6 +12,7 @@ import {
 	selectCurrentClanProPlan,
 	selectCurrentVoiceChannelId,
 	selectInvitePeopleStatus,
+	selectInvitePeopleTarget,
 	selectIsShowEmptyCategory,
 	selectToOnboard,
 	settingClanStickerActions,
@@ -447,26 +448,32 @@ export default React.memo(ClanHeader, (prevProps, nextProps) => {
 
 const InviteClanModal: React.FC = () => {
 	const dispatch = useDispatch();
+	const currentClanId = useSelector(selectCurrentClanId);
 	const invitePeopleStatus = useSelector(selectInvitePeopleStatus);
+	const inviteTarget = useSelector(selectInvitePeopleTarget);
+	const hasTargetClanMismatch = Boolean(inviteTarget && (!currentClanId || inviteTarget.clanId !== currentClanId));
+
+	const handleCloseInviteModal = useCallback(() => {
+		dispatch(clansActions.toggleInvitePeople({ status: false }));
+	}, [dispatch]);
+
 	const [openInviteClanModal, closeInviteClanModal] = useModal(
-		() => (
-			<ModalInvite
-				onClose={() => {
-					dispatch(clansActions.toggleInvitePeople({ status: false }));
-				}}
-				open={true}
-			/>
-		),
-		[]
+		() => <ModalInvite onClose={handleCloseInviteModal} open={true} privateChannelTarget={inviteTarget ?? undefined} />,
+		[handleCloseInviteModal, inviteTarget]
 	);
 
 	useEffect(() => {
-		if (invitePeopleStatus) {
-			openInviteClanModal();
-		} else {
+		if (!invitePeopleStatus) {
 			closeInviteClanModal();
+			return;
 		}
-	}, [invitePeopleStatus, openInviteClanModal, closeInviteClanModal]);
+		if (hasTargetClanMismatch) {
+			closeInviteClanModal();
+			dispatch(clansActions.toggleInvitePeople({ status: false }));
+			return;
+		}
+		openInviteClanModal();
+	}, [invitePeopleStatus, hasTargetClanMismatch, dispatch, openInviteClanModal, closeInviteClanModal]);
 
 	return null;
 };

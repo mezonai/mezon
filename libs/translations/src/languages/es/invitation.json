@@ -5,6 +5,7 @@
 		"privateRoom": "Sala de Reunión",
 		"clanInvite": "invitación al clan",
 		"sendLinkText": "O, envía un enlace de {{type}} a un amigo",
+		"expiresAt": "Caduca el {{time}}",
 		"expiresIn": "Tu enlace de invitación caduca en {{time}}"
 	},
 	"qrClan": {

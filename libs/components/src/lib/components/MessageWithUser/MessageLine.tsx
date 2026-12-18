@@ -8,6 +8,7 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
+	acceptedInvitePath,
 	checkInviteLinkValid,
 	convertMarkdown,
 	createImgproxyUrl,
@@ -15,6 +16,7 @@ import {
 	findMarkdownBlockLines,
 	findNamedLinks,
 	generateE2eId,
+	isChannelInvite,
 	isInlineStyleType,
 	styleAt,
 	styleSegments
@@ -189,14 +191,19 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 
 	const handleJoinOrGoTo = async (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
-		if (isJoined && element?.clanId) {
-			navigate(`/chat/clans/${element?.clanId}/member-safety`);
-			return;
-		}
-		if (joinPending) return;
+		if (joining || (joinPending && !isJoined)) return;
 		try {
 			setJoining(true);
 			setError('');
+			const invite = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+			if (!invite.clan_id || invite.clan_id !== element.clanId) {
+				navigate(`/invite/${inviteId}`);
+				return;
+			}
+			if (isJoined || invite.user_joined) {
+				navigate(isChannelInvite(invite) ? `/invite/${inviteId}` : `/chat/clans/${invite.clan_id}/member-safety`);
+				return;
+			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
 			if (res?.join_pending) {
 				setJoinPending(true);
@@ -204,7 +211,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 			}
 			if (res?.clan_id) {
 				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(`/chat/clans/${res.clan_id}/member-safety`);
+				navigate(acceptedInvitePath(invite, res));
 			}
 		} catch {
 			setError(t('failedToJoin'));

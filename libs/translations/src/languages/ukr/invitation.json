@@ -5,6 +5,7 @@
 		"privateRoom": "Приватна кімната",
 		"clanInvite": "запрошення в клан",
 		"sendLinkText": "Або надішліть {{type}} посилання їм",
+		"expiresAt": "Дійсне до {{time}}",
 		"expiresIn": "Ваше запрошення дійсне протягом {{time}}"
 	},
 	"qrClan": {

@@ -88,6 +88,12 @@ function extractClanMeta(clan: ClansEntity): ClanMeta {
 	};
 }
 
+export type InvitePeopleTarget = {
+	clanId: string;
+	channelId: string;
+	name?: string;
+};
+
 export interface ClansState extends EntityState<ClansEntity, string> {
 	loadingStatus: LoadingStatus;
 	error?: string | null;
@@ -95,6 +101,7 @@ export interface ClansState extends EntityState<ClansEntity, string> {
 	clanMetadata: EntityState<ClanMeta, string>;
 	clanUnreadStates: EntityState<ClanUnreadState, string>; // Normalized unread state
 	invitePeople: boolean;
+	inviteTarget?: InvitePeopleTarget | null;
 
 	cache?: CacheMetadata;
 	checkJoinList: Record<string, true>;
@@ -821,6 +828,7 @@ export const initialClansState: ClansState = clansAdapter.getInitialState({
 	clanMetadata: clanMetaAdapter.getInitialState(),
 	clanUnreadStates: clanUnreadAdapter.getInitialState(),
 	invitePeople: false,
+	inviteTarget: null,
 	inviteChannelId: undefined,
 	inviteClanId: undefined,
 	checkJoinList: {}
@@ -858,8 +866,9 @@ export const clansSlice = createSlice({
 			});
 		},
 
-		toggleInvitePeople: (state, action: PayloadAction<{ status: boolean }>) => {
+		toggleInvitePeople: (state, action: PayloadAction<{ status: boolean; target?: InvitePeopleTarget | null }>) => {
 			state.invitePeople = action.payload.status;
+			state.inviteTarget = action.payload.status ? (action.payload.target ?? null) : null;
 		},
 		updateBulkClanMetadata: (state, action: PayloadAction<ClanMeta[]>) => {
 			state.clanMetadata = clanMetaAdapter.upsertMany(state.clanMetadata, action.payload);
@@ -1238,6 +1247,7 @@ export const selectBadgeCountAllClan = createSelector(getClansState, (state) => 
 });
 
 export const selectInvitePeopleStatus = createSelector(getClansState, (state) => state.invitePeople);
+export const selectInvitePeopleTarget = createSelector(getClansState, (state) => state.inviteTarget ?? null);
 export const selectWelcomeChannelByClanId = createSelector([getClansState, (state, clanId: string) => clanId], (state, clanId) => {
 	return selectById(state, clanId)?.welcome_channel_id || null;
 });

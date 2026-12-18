@@ -15,7 +15,21 @@ type ShareQrModalProps = {
 	value: string;
 	displayName: string;
 	avatarUrl: string;
-} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number });
+} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number; expiryTimeSeconds?: number });
+
+export const formatInviteExpiryTime = (expiryTimeSeconds?: number, locale?: string): string => {
+	if (typeof expiryTimeSeconds !== 'number' || !Number.isFinite(expiryTimeSeconds) || expiryTimeSeconds <= 0) {
+		return '';
+	}
+	return new Date(expiryTimeSeconds * 1000).toLocaleString(locale || undefined, {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit'
+	});
+};
 
 const drawRoundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
 	ctx.beginPath();
@@ -161,7 +175,7 @@ const loadAvatarImage = async (url: string): Promise<HTMLImageElement | null> =>
 export const ShareQrModal = (props: ShareQrModalProps) => {
 	const { value, displayName, avatarUrl, onClose } = props;
 	const { currentTheme } = useTheme();
-	const { t } = useTranslation(['accountSetting', 'invitation']);
+	const { t, i18n } = useTranslation(['accountSetting', 'invitation']);
 	const isClan = props.kind === 'clan';
 	const username = isClan ? '' : props.username;
 	const downloadName = isClan ? `mezon-clan-qr-${displayName}.png` : `mezon-qr-${username || 'profile'}.png`;
@@ -170,6 +184,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 			? t('invitation:acceptModal.memberCount', { count: props.memberCount })
 			: t('invitation:modal.clanInvite')
 		: username && `@${username}`;
+	const formattedExpiryTime = formatInviteExpiryTime(isClan ? props.expiryTimeSeconds : undefined, i18n?.language);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const modalCardRef = useRef<HTMLDivElement | null>(null);
@@ -481,6 +496,12 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						qrRef={containerRef}
 					/>
 				</div>
+
+				{formattedExpiryTime && (
+					<p className="w-full px-6 pt-3 text-center text-xs text-theme-secondary">
+						{t('invitation:modal.expiresAt', { time: formattedExpiryTime })}
+					</p>
+				)}
 
 				<div className="grid grid-cols-3 gap-3 w-full px-6 pb-5 pt-3.5">
 					<button
