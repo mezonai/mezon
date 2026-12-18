@@ -339,7 +339,7 @@ const PhotoImage = React.memo(
 		}, [url]);
 
 		const imgSrc = useMemo(() => {
-			return createImgproxyUrl(url, { width, height, resizeType });
+			return createImgproxyUrl(url, { width: Math.round(width), height: Math.round(height), resizeType });
 		}, [url, width, height, resizeType]);
 
 		const handleContextMenu = useCallback(
