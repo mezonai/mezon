@@ -37,6 +37,12 @@ const HashtagSection = ({
 	error?: boolean;
 }) => {
 	const { t } = useTranslation('onBoardingClan');
+	const tags = [
+		...COMMUNITY_HASHTAGS.map((tag) => ({ id: tag.id as string, label: t(tag.translationKey, tag.fallbackLabel) })),
+		...selectedHashtags
+			.filter((tag) => !COMMUNITY_HASHTAGS.some((item) => item.id.toLowerCase() === tag.toLowerCase()))
+			.map((tag) => ({ id: tag, label: tag }))
+	];
 
 	return (
 		<div className="space-y-3">
@@ -78,11 +84,10 @@ const HashtagSection = ({
 				}`}
 			>
 				<div className="flex flex-wrap gap-2">
-					{COMMUNITY_HASHTAGS.map((tag) => {
+					{tags.map((tag) => {
 						const isSelected = selectedHashtags.some((t) => t.toLowerCase() === tag.id.toLowerCase());
 						const isOnlyOne = isSelected && selectedHashtags.length <= 1;
 						const isMaxReached = selectedHashtags.length >= max && !isSelected;
-						const label = t(tag.translationKey, tag.fallbackLabel);
 
 						return (
 							<button
@@ -110,7 +115,7 @@ const HashtagSection = ({
 								}`}
 							>
 								<span className="text-sm font-bold text-blue-500 opacity-90">#</span>
-								<span>{label}</span>
+								<span>{tag.label}</span>
 								{isSelected && (
 									<span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm">
 										✓
@@ -862,7 +867,7 @@ const SettingComunity = ({
 									className={`flex items-center border md:border-2 rounded-lg md:rounded-xl bg-theme-input focus-within:border-blue-400 dark:focus-within:border-blue-500 focus-within:ring-2 md:focus-within:ring-4 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30 transition-all duration-200 ${vanityUrlError ? 'border-red-500' : 'border-gray-200 dark:border-gray-600'}`}
 								>
 									<span className="px-2 py-2 text-xs md:px-4 md:py-3 md:text-base text-theme-primary opacity-75 border-r border-gray-300 bg-item-theme rounded-l-lg md:rounded-l-xl whitespace-nowrap">
-										mezon.ai/clans/clan/
+										{process.env.NX_DOMAIN_URL}/clans/clan/
 									</span>
 									<input
 										type="text"
@@ -877,7 +882,20 @@ const SettingComunity = ({
 									<div className="mt-2 p-3  border border-blue-200 rounded-lg">
 										<p className="text-sm text-blue-700 flex items-center gap-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											{vanityUrl === initialVanityUrl ? (
+												<a
+													href={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(vanityUrl)}`}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="truncate max-w-[300px] block hover:underline"
+												>
+													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
+												</a>
+											) : (
+												<span className="truncate max-w-[300px] block">
+													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
+												</span>
+											)}
 										</p>
 									</div>
 								)}
