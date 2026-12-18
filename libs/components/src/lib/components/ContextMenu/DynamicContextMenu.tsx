@@ -402,7 +402,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 					@media (min-width: 501px) {
 						.contexify {
 							width: auto !important;
-							max-height: 85vh !important;
+							max-height: calc(100vh - 96px) !important;
 							overflow-y: auto !important;
 						}
 					}
@@ -420,7 +420,7 @@ export default function DynamicContextMenu({ menuId, items, messageId, message, 
 				onVisibilityChange={onVisibilityChange}
 				id={menuId}
 				style={className}
-				className="rounded-lg text-theme-primary text-theme-primary-hover border-theme-primary thread-scroll"
+				className="custom-contexify-menu rounded-lg text-theme-primary text-theme-primary-hover border-theme-primary thread-scroll"
 			>
 				{checkPos && !message?.isError && (
 					<div className="flex gap-1 mb-1">

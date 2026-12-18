@@ -231,7 +231,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								<span className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-opacity-50 hoverIconBlackImportant ml-1 shrink-0">
 									<Tooltip
 										overlay={
-											<div className="rounded p-1 flex flex-col items-start">
+											<div className="mz-glass-elevated rounded-lg p-1 flex flex-col items-start">
 												{userRolesClan.sortedRoles.slice(1).map((userRole) => (
 													<div className="my-0.5" key={userRole.id}>
 														<RoleNameCard
@@ -256,7 +256,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 						<Tooltip
 							overlay={
 								<div
-									className="rounded-lg p-1 bg-theme-contexify border-theme-primary max-h-52 overflow-y-auto overflow-x-hidden scrollbar-hide"
+									className="mz-glass-elevated rounded-xl p-1 bg-theme-contexify border-theme-primary max-h-52 overflow-y-auto overflow-x-hidden scrollbar-hide"
 									onClick={(e) => {
 										e.stopPropagation();
 										e.preventDefault();
@@ -268,7 +268,8 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								</div>
 							}
 							trigger={['click']}
-							placement="left-start"
+							placement="leftTop"
+							align={{ offset: [-8, 0] }}
 							overlayClassName="z-50"
 						>
 							<span
@@ -387,7 +388,7 @@ const ListOptionRole = ({
 						<input
 							checked={!!userRolesClan.usersRole[key]}
 							type="checkbox"
-							className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded-md focus:outline-none`}
+							className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[color-mix(in_srgb,var(--text-theme-primary)_45%,transparent)] checked:bg-[var(--button-theme-primary,#5265ec)] checked:border-transparent rounded-md focus:outline-none`}
 							onChange={(e) => {
 								e.stopPropagation();
 								handleAddRoleMemberList(rolesClanEntity[key]);
@@ -401,7 +402,7 @@ const ListOptionRole = ({
 						/>
 						<MezonIcon
 							icon={MzIcons16.mzCheck}
-							className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none"
+							className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none text-white"
 						/>
 					</div>
 				</div>

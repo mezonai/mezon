@@ -124,7 +124,7 @@ const ServerSettingMainRoles = (props: ModalOpenEdit) => {
 							/>
 						</div>
 						<ButtonLoading
-							className="text-[15px] bg-indigo-500 hover:bg-indigo-600 text-white py-[5px] rounded-lg px-2 text-nowrap font-medium inline-flex items-center justify-center h-[32.5px]"
+							className="text-[15px] bg-indigo-600 hover:bg-indigo-700 text-white py-[5px] rounded-lg px-2 text-nowrap font-medium inline-flex items-center justify-center h-[32.5px]"
 							onClick={handleCreateNewRole}
 							label={t('mainRoles.createRole')}
 						/>

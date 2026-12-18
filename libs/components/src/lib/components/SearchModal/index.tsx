@@ -495,7 +495,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 			{/* Pinned to the top a full list would be centered at: centering made the input
 			    jump up and down under the caret every time the result count changed. */}
 			<div
-				className="relative z-10 mx-4 md:!w-[640px] self-start mt-[max(1rem,calc(50vh-200px))] px-6 py-4 rounded-[6px] shadow-shadowBorder bg-modal-theme-search"
+				className="mz-glass-elevated relative z-10 mx-4 md:!w-[640px] self-start mt-[max(1rem,calc(50vh-200px))] px-6 py-4 rounded-xl shadow-shadowBorder bg-modal-theme-search"
 				data-e2e={generateE2eId('modal.search')}
 			>
 				<div className="flex flex-col" data-e2e={generateE2eId('modal.search.input')}>

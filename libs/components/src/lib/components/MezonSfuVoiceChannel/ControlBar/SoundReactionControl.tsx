@@ -29,11 +29,16 @@ export const SoundReactionControl = memo(({ showSoundPanel, onVisibleChange, onS
 	return (
 		<Tooltip
 			placement="topLeft"
+			align={{ offset: [0, -28] }}
 			trigger={['click']}
 			overlayClassName="w-auto text-theme-primary"
 			visible={showSoundPanel}
 			onVisibleChange={onVisibleChange}
-			overlay={<SoundSquare mode={ChannelStreamMode.STREAM_MODE_CHANNEL} onClose={handleClose} onSoundSelect={handleSoundSelect} />}
+			overlay={
+				<div className="mz-glass-elevated rounded-lg overflow-hidden shadow-xl">
+					<SoundSquare mode={ChannelStreamMode.STREAM_MODE_CHANNEL} onClose={handleClose} onSoundSelect={handleSoundSelect} />
+				</div>
+			}
 			destroyTooltipOnHide
 		>
 			<div>

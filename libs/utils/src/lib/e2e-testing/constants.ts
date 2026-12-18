@@ -1081,8 +1081,8 @@ export const DATA_E2E_IDENTIFIER = {
 					change_cover: '',
 					remove_cover: ''
 				},
-				switch: {
-					show_pro_badge: ''
+				select: {
+					name_badge: ''
 				},
 				text: {
 					about_me_length: ''

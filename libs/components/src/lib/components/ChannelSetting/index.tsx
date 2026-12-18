@@ -134,7 +134,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="flex fixed inset-0  w-screen z-[70] cursor-default"
+			className="mz-glass-settings-shell flex fixed inset-0  w-screen z-50 cursor-default"
 			onMouseDown={(event) => event.stopPropagation()}
 			role="button"
 		>
@@ -172,7 +172,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 					<div
 						className={`${
 							!isSidebarOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-						} w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 480 ? 'hidden' : ''}`}
+						} mz-glass-settings-nav w-1/6 xl:w-1/4 min-w-56 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 480 ? 'hidden' : ''}`}
 					>
 						<ChannelSettingItem
 							onItemClick={handleSettingItemClick}
@@ -184,7 +184,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 							getTabTranslation={getTabTranslation}
 						/>
 					</div>
-					<div className="flex-1 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
+					<div className="mz-glass-settings-content flex-1 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
 						<div className="flex flex-row flex-1 justify-start h-full">
 							<div className="w-full max-w-[740px] pl-4 pr-4 sbm:w-auto sbm:max-w-none sbm:pl-0 sbm:pr-0">
 								<div className="relative max-h-full text-theme-primary pt-[70px] sbm:pt-0">
@@ -204,7 +204,7 @@ const SettingChannel = (props: ModalSettingProps) => {
 									{currentSetting === EChannelSettingTab.CATEGORY && <SettingCategoryChannel channel={channel} />}
 									{currentSetting === EChannelSettingTab.STREAMING && <StreamThumbnailChannel channel={channel} />}
 									{currentSetting === EChannelSettingTab.QUICK_MENU && (
-										<div className="overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-full lg:pt-[94px] sbm:pb-7 pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
+										<div className="mz-glass-settings-content overflow-y-auto flex flex-col flex-1 shrink bg-theme-setting-primary w-full lg:pt-[94px] sbm:pb-7 pr-[10px] sbm:pr-[10px] pl-[10px] sbm:pl-[40px] overflow-x-hidden min-w-full sbm:min-w-[700px] 2xl:min-w-[900px] max-w-[740px] hide-scrollbar">
 											<QuickMenuAccessManager channelId={channel.channel_id || '0'} clanId={channel.clan_id || '0'} />
 										</div>
 									)}

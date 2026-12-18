@@ -105,13 +105,21 @@
 			"zodiac": "Zodiaco vietnamita"
 		}
 	},
-	"proBadge": {
-		"title": "Mostrar insignia Pro",
-		"description": "Muestra la insignia PRO junto a tu nombre y en tu perfil.",
-		"notPro": "La insignia PRO está disponible para usuarios de Mezon Pro.",
-		"saved": "Configuración de insignia Pro guardada.",
-		"saveFailed": "Error al guardar la configuración de la insignia Pro. Inténtalo de nuevo.",
-		"rateLimited": "Espera unos segundos antes de volver a cambiar la configuración de la insignia Pro.",
-		"unsupported": "La configuración de la insignia Pro no está disponible temporalmente. Inténtalo más tarde."
+	"clanBadges": {
+		"title": "Insignias",
+		"description": "Elige la insignia junto a tu nombre y las insignias de clan de tu perfil.",
+		"nameBadgeTitle": "Insignia junto a tu nombre",
+		"nameBadgeDescription": "Todos ven una insignia junto a tu nombre: PRO o una insignia de clan.",
+		"proOnly": "La insignia PRO está disponible para usuarios de Mezon Pro.",
+		"profileBadgesTitle": "Insignias de clan en tu perfil",
+		"profileBadgesDescription": "Muestra hasta 5 insignias de clan en tu perfil en el orden en que las selecciones.",
+		"none": "Ninguna",
+		"searchPlaceholder": "Buscar insignias o clanes...",
+		"maxReached": "Puedes mostrar hasta 5 insignias de clan en tu perfil.",
+		"noEligibleClans": "Únete a un clan Pro que tenga insignias para llevar una.",
+		"saved": "Insignias guardadas.",
+		"rateLimited": "Espera unos segundos antes de volver a cambiar tus insignias.",
+		"notEligible": "Una insignia o un marco que elegiste ya no está disponible para ti. No se guardó nada.",
+		"saveFailed": "No se pudieron guardar tus insignias. Inténtalo de nuevo."
 	}
 }
