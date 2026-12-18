@@ -37,7 +37,10 @@ export const hexToRgba = (hex: string, alpha: number): string => {
 	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
-export const proCardStyle = (palette: ProPalette): CSSProperties => ({
-	border: `1px solid ${hexToRgba(palette.accent, 0.55)}`,
-	boxShadow: `-6px -6px 28px ${hexToRgba(palette.start, 0.45)}, 6px 6px 28px ${hexToRgba(palette.end, 0.45)}`
-});
+export const proCardStyle = (palette: ProPalette): CSSProperties =>
+	({
+		border: `1px solid ${hexToRgba(palette.accent, 0.55)}`,
+		boxShadow: `-6px -6px 28px ${hexToRgba(palette.start, 0.45)}, 6px 6px 28px ${hexToRgba(palette.end, 0.45)}`,
+		'--mz-pro-glow-start': hexToRgba(palette.start, 0.3),
+		'--mz-pro-glow-end': hexToRgba(palette.end, 0.3)
+	}) as CSSProperties;
