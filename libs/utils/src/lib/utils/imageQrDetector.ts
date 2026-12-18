@@ -1,3 +1,5 @@
+import { decodeQrFromTriple } from './imageQrDecoder';
+
 const REGION_SIZE = 8;
 const MIN_DYNAMIC_RANGE = 24;
 const MIN_IMAGE_EDGE = 5 * REGION_SIZE;
@@ -11,7 +13,9 @@ const VERSION_SEARCH_RADIUS = 2;
 const MIN_TIMING_SAMPLES = 5;
 const MIN_TIMING_MATCH = 0.8;
 
-type FinderCenter = { x: number; y: number; moduleSize: number; count: number };
+export type FinderCenter = { x: number; y: number; moduleSize: number; count: number };
+export type QrTripleMatch = { corner: FinderCenter; first: FinderCenter; second: FinderCenter; versions: number[] };
+export type QrScanOutput = { found: boolean; payload?: string };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -232,7 +236,7 @@ function timingMatches(
 	return samples >= MIN_TIMING_SAMPLES && matches >= samples * MIN_TIMING_MATCH;
 }
 
-function hasTimingPattern(
+function matchingTimingVersions(
 	dark: Uint8Array,
 	width: number,
 	height: number,
@@ -240,21 +244,34 @@ function hasTimingPattern(
 	along: FinderCenter,
 	across: FinderCenter,
 	rowModuleSize: number
-): boolean {
+): number[] {
 	const length = distance(corner, along);
 	let angle = Math.abs(Math.atan2(along.y - corner.y, along.x - corner.x)) % (Math.PI / 2);
 	if (angle > Math.PI / 4) angle = Math.PI / 2 - angle;
 	const moduleSize = rowModuleSize * Math.cos(angle);
 	const estimate = Math.round((length / moduleSize - 10) / 4);
-	for (let version = estimate - VERSION_SEARCH_RADIUS; version <= estimate + VERSION_SEARCH_RADIUS; version++) {
-		if (version >= 1 && version <= 40 && timingMatches(dark, width, height, corner, along, across, version)) return true;
+	const versions: number[] = [];
+	for (let delta = 0; delta <= VERSION_SEARCH_RADIUS; delta++) {
+		const candidates = delta === 0 ? [estimate] : [estimate - delta, estimate + delta];
+		for (const version of candidates) {
+			if (version >= 1 && version <= 40 && timingMatches(dark, width, height, corner, along, across, version)) {
+				versions.push(version);
+			}
+		}
 	}
-	return false;
+	return versions;
 }
 
-function isQrTriple(dark: Uint8Array, width: number, height: number, a: FinderCenter, b: FinderCenter, c: FinderCenter): boolean {
+function matchQrTriple(
+	dark: Uint8Array,
+	width: number,
+	height: number,
+	a: FinderCenter,
+	b: FinderCenter,
+	c: FinderCenter
+): QrTripleMatch | undefined {
 	const sizes = [a.moduleSize, b.moduleSize, c.moduleSize];
-	if (Math.max(...sizes) > Math.min(...sizes) * MAX_MODULE_SIZE_RATIO) return false;
+	if (Math.max(...sizes) > Math.min(...sizes) * MAX_MODULE_SIZE_RATIO) return undefined;
 	const ab = distance(a, b);
 	const bc = distance(b, c);
 	const ca = distance(c, a);
@@ -262,14 +279,39 @@ function isQrTriple(dark: Uint8Array, width: number, height: number, a: FinderCe
 		bc >= ab && bc >= ca ? [a, b, c, bc] : ca >= ab && ca >= bc ? [b, c, a, ca] : [c, a, b, ab];
 	const legA = distance(corner, first);
 	const legB = distance(corner, second);
-	if (Math.max(legA, legB) > Math.min(legA, legB) * MAX_LEG_RATIO) return false;
+	if (Math.max(legA, legB) > Math.min(legA, legB) * MAX_LEG_RATIO) return undefined;
 	const expected = Math.hypot(legA, legB);
-	if (Math.abs(hypotenuse - expected) > expected * HYPOTENUSE_TOLERANCE) return false;
+	if (Math.abs(hypotenuse - expected) > expected * HYPOTENUSE_TOLERANCE) return undefined;
 	const moduleSize = (a.moduleSize + b.moduleSize + c.moduleSize) / 3;
-	return (
-		hasTimingPattern(dark, width, height, corner, first, second, moduleSize) &&
-		hasTimingPattern(dark, width, height, corner, second, first, moduleSize)
-	);
+	const versionsA = matchingTimingVersions(dark, width, height, corner, first, second, moduleSize);
+	if (!versionsA.length) return undefined;
+	const versionsB = matchingTimingVersions(dark, width, height, corner, second, first, moduleSize);
+	if (!versionsB.length) return undefined;
+	const shared = versionsA.filter((v) => versionsB.includes(v));
+	const versions = shared.length > 0 ? shared : [...new Set([...versionsA, ...versionsB])];
+	return { corner, first, second, versions };
+}
+
+export function scanQrCode(luma: ArrayLike<number>, width: number, height: number): QrScanOutput {
+	if (width < MIN_IMAGE_EDGE || height < MIN_IMAGE_EDGE) return { found: false };
+	const dark = binarize(luma, width, height);
+	const candidates = findFinderCenters(dark, width, height)
+		.filter((center) => center.count >= MIN_CENTER_HITS)
+		.sort((left, right) => right.count - left.count)
+		.slice(0, MAX_CANDIDATES);
+	let found = false;
+	for (let i = 0; i < candidates.length; i++) {
+		for (let j = i + 1; j < candidates.length; j++) {
+			for (let k = j + 1; k < candidates.length; k++) {
+				const match = matchQrTriple(dark, width, height, candidates[i], candidates[j], candidates[k]);
+				if (!match) continue;
+				found = true;
+				const payload = decodeQrFromTriple(dark, width, height, match);
+				if (payload !== undefined) return { found: true, payload };
+			}
+		}
+	}
+	return { found };
 }
 
 export function hasQrCode(luma: ArrayLike<number>, width: number, height: number): boolean {
@@ -282,7 +324,7 @@ export function hasQrCode(luma: ArrayLike<number>, width: number, height: number
 	for (let i = 0; i < candidates.length; i++) {
 		for (let j = i + 1; j < candidates.length; j++) {
 			for (let k = j + 1; k < candidates.length; k++) {
-				if (isQrTriple(dark, width, height, candidates[i], candidates[j], candidates[k])) return true;
+				if (matchQrTriple(dark, width, height, candidates[i], candidates[j], candidates[k])) return true;
 			}
 		}
 	}

@@ -1,6 +1,7 @@
 import type { ImageQrWorkerReply, ImageQrWorkerRequest } from './imageQr.worker';
+import type { ImageQrBitmapResult } from './imageQrBitmap';
 
-type PendingImageQrScan = { resolve: (found: boolean) => void; reject: (error: Error) => void };
+type PendingImageQrScan = { resolve: (result: ImageQrBitmapResult) => void; reject: (error: Error) => void };
 
 let worker: Worker | undefined;
 let nextScanId = 0;
@@ -11,7 +12,7 @@ function settleScan(reply: ImageQrWorkerReply) {
 	if (!pending) return;
 	pendingScans.delete(reply.id);
 	if ('error' in reply) pending.reject(new Error(reply.error));
-	else pending.resolve(reply.found);
+	else pending.resolve(reply.bk ? { found: reply.found, bk: reply.bk } : { found: reply.found });
 }
 
 function disposeWorker(error: Error) {
@@ -31,7 +32,7 @@ function imageQrWorker(): Worker {
 	return worker;
 }
 
-export function scanBitmapInImageQrWorker(bitmap: ImageBitmap): Promise<boolean> {
+export function scanBitmapInImageQrWorker(bitmap: ImageBitmap): Promise<ImageQrBitmapResult> {
 	return new Promise((resolve, reject) => {
 		const target = imageQrWorker();
 		const id = ++nextScanId;
