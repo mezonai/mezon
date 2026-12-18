@@ -462,7 +462,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 			ref={panelRef}
 			tabIndex={-1}
 			style={{ left: coords.mouseX, bottom: positionTop ? '12px' : 'auto', top: positionTop ? 'auto' : coords.mouseY }}
-			className="outline-none fixed top-full bg-theme-contexify border-theme-primary rounded-lg shadow z-30 w-[200px] py-[10px] px-[10px]"
+			className="mz-glass-elevated outline-none fixed top-full bg-theme-contexify border-theme-primary rounded-xl shadow z-30 w-[200px] py-[10px] px-[10px]"
 		>
 			{!isFavoriteCategory && (
 				<GroupPanels>
@@ -496,7 +496,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 								align={{
 									points: ['bl', 'br']
 								}}
-								className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+								className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 								onVisibleChange={handleOpenMenuMute}
 							>
 								<div>
@@ -515,7 +515,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 									points: ['bl', 'br']
 								}}
 								onVisibleChange={handleOpenMenuNoti}
-								className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+								className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 							>
 								<div>
 									<ItemPanel
@@ -575,7 +575,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 								align={{
 									points: ['bl', 'br']
 								}}
-								className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+								className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 								onVisibleChange={handleOpenMenuMute}
 							>
 								<div>
@@ -594,7 +594,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 									points: ['bl', 'br']
 								}}
 								onVisibleChange={handleOpenMenuNoti}
-								className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+								className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 							>
 								<div>
 									<ItemPanel

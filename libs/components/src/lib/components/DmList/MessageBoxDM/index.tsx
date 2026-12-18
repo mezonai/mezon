@@ -53,7 +53,7 @@ export function DirectMessageBox({ mode, direct }: DirectIdProps) {
 	const handleTypingDebounced = useThrottledCallback(handleTyping, 1000);
 
 	return (
-		<div className="mx-3 relative" ref={chatboxRef}>
+		<div className="mz-composer-box-wrap mx-3 relative" ref={chatboxRef}>
 			<MessageBox
 				onSend={handleSend}
 				currentChannelId={directParamId}

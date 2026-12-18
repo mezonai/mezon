@@ -664,5 +664,22 @@
 		"title": "Connecté à Mezon",
 		"description": "Vous pouvez fermer cette fenêtre et continuer à discuter.",
 		"continue": "Continuer"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Îlots flottants)",
+		"desc": "Active des contrôles flottants translucides et des îlots de travail séparés inspirés de votre thème actif.",
+		"intensityLabel": "Intensité du verre",
+		"subtle": "Subtile",
+		"balanced": "Équilibrée",
+		"vivid": "Vive",
+		"refractionTitle": "Réfraction des bords",
+		"refractionDesc": "Utilise une subtile réfraction optique Chromium le long du contour des contrôles flottants.",
+		"refractionSafariDesc": "Utilise automatiquement un flou fluide et des reflets lumineux dans Safari.",
+		"highContrastNotice": "La transparence est mise en pause avec un thème à contraste élevé afin de préserver la lisibilité AAA.",
+		"transparencyLabel": "Transparence du verre",
+		"transparencyDesc": "Ajustez la transparence des îlots flottants, panneaux et fenêtres.",
+		"transparencyReset": "Réinitialiser",
+		"transparencyOpaque": "Opaque",
+		"transparencyClear": "Clair"
 	}
 }

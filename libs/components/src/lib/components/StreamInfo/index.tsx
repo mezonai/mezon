@@ -109,7 +109,7 @@ const StreamInfo = ({ type }: StreamInfoProps) => {
 
 	return (
 		<div
-			className={`border-b dark:border-borderDefault border-gray-300 px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition
+			className={`mz-footer-dock-section border-b dark:border-borderDefault border-gray-300 px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition
 			bg-item-theme w-full group`}
 		>
 			<div className="flex justify-between items-center">

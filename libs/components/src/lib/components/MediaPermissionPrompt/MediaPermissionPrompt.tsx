@@ -41,7 +41,7 @@ const RequestCard = ({ device, requesting }: { device: MediaDevice; requesting: 
 	};
 
 	return (
-		<div className="relative w-[400px] max-w-full rounded-xl border border-theme-primary bg-theme-setting-primary px-7 pt-8 pb-6 shadow-2xl">
+		<div className="mz-glass-modal relative w-[400px] max-w-full rounded-xl border border-theme-primary bg-theme-setting-primary px-7 pt-8 pb-6 shadow-2xl">
 			<div className="flex flex-col items-center gap-4 text-center">
 				<div className="btn-primary flex h-16 w-16 items-center justify-center rounded-full">
 					{device === 'camera' ? (
@@ -123,7 +123,7 @@ const BlockedCard = ({ device, bySystem }: { device: MediaDevice; bySystem: bool
 	const { title, glyph, steps } = useBlockedGuide(device, bySystem);
 
 	return (
-		<div className="relative flex w-[760px] max-w-full items-center gap-8 rounded-3xl border border-theme-primary bg-theme-setting-primary p-10 shadow-2xl max-md:flex-col max-md:gap-6 max-md:p-6 max-md:pt-12">
+		<div className="mz-glass-modal relative flex w-[760px] max-w-full items-center gap-8 rounded-3xl border border-theme-primary bg-theme-setting-primary p-10 shadow-2xl max-md:flex-col max-md:gap-6 max-md:p-6 max-md:pt-12">
 			<div className="w-[320px] max-w-full shrink-0 rounded-2xl bg-white p-3">
 				<BlockedIllustration device={device} glyph={glyph} />
 			</div>
@@ -165,7 +165,7 @@ export const MediaPermissionPrompt = memo(() => {
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="media-permission-title"
-			className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4"
+			className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 bg-modal-overlay p-4"
 			onMouseDown={(event) => {
 				if (event.target === event.currentTarget) dismissMediaPermissionPrompt();
 			}}

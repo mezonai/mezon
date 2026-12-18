@@ -88,7 +88,7 @@ const KeyboardShortcutsModal = ({ onClose }: { onClose: () => void }) => {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="keyboard-shortcuts-title"
-				className="relative z-10 w-full max-w-[560px] max-h-[85vh] flex flex-col rounded-lg shadow-shadowBorder bg-theme-setting-primary text-theme-primary"
+				className="mz-glass-elevated relative z-10 w-full max-w-[560px] max-h-[85vh] flex flex-col rounded-xl border border-theme-primary shadow-shadowBorder bg-theme-setting-primary text-theme-primary"
 			>
 				<div className="relative flex items-center justify-center px-12 py-4 border-b border-theme-primary">
 					<h2 id="keyboard-shortcuts-title" className="text-xl font-bold text-theme-primary-active">

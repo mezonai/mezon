@@ -66,7 +66,7 @@ const MemberClan = () => {
 		return <div className="flex flex-col gap-0.5 p-1">{menuItems}</div>;
 	}, []);
 	return (
-		<div className="flex flex-col flex-1 shrink min-w-0 w-full bg-theme-chat text-theme-primary h-[100%] z-0 p-4 thread-scroll">
+		<div className="mz-subpage-below-topbar flex flex-col flex-1 shrink min-w-0 w-full bg-theme-chat text-theme-primary h-[100%] z-0 p-4 thread-scroll">
 			<div className="flex flex-col flex-1 min-h-0 rounded-lg">
 				<MemberTopBar />
 
