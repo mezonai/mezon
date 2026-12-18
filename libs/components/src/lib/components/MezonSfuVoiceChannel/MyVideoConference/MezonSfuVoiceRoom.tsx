@@ -500,12 +500,15 @@ const applyVideoEncodingParams = async (pc: RTCPeerConnection, cameraTierIndex: 
 
 	try {
 		const tier = cameraTierAt(cameraTierIndex);
-		await applyCameraSenderEncodingParams(uplink.sender, {
+		const result = await applyCameraSenderEncodingParams(uplink.sender, {
 			active: demandActive,
 			maxBitrate: tier.kbps * 1000,
 			maxFramerate: tier.uncapped ? UNCAPPED_CAMERA_FRAMERATE : tier.frameRate,
 			scalabilityMode: CAMERA_SCALABILITY_MODE
 		});
+		if (result === 'ignored') {
+			console.warn('Camera scalabilityMode ignored by browser; continuing without temporal layers:', CAMERA_SCALABILITY_MODE);
+		}
 	} catch (e) {
 		console.warn('applyVideoEncodingParams failed:', e);
 	}

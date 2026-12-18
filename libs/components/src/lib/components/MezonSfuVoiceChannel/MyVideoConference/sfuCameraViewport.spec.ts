@@ -166,12 +166,14 @@ describe('sfuCameraViewport', () => {
 			})
 		} as unknown as RTCRtpSender;
 
-		await applyCameraSenderEncodingParams(acceptingSender, {
-			active: true,
-			maxBitrate: 300_000,
-			maxFramerate: 20,
-			scalabilityMode: 'L1T3'
-		});
+		expect(
+			await applyCameraSenderEncodingParams(acceptingSender, {
+				active: true,
+				maxBitrate: 300_000,
+				maxFramerate: 20,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('applied');
 		expect(applied).toHaveLength(1);
 		expect(applied[0].degradationPreference).toBe('maintain-framerate');
 		expect(applied[0].encodings[0]).toMatchObject({
@@ -197,12 +199,14 @@ describe('sfuCameraViewport', () => {
 			})
 		} as unknown as RTCRtpSender;
 
-		await applyCameraSenderEncodingParams(rejectingSender, {
-			active: false,
-			maxBitrate: 500_000,
-			maxFramerate: 24,
-			scalabilityMode: 'L1T3'
-		});
+		expect(
+			await applyCameraSenderEncodingParams(rejectingSender, {
+				active: false,
+				maxBitrate: 500_000,
+				maxFramerate: 24,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('fallback');
 		expect(rejectingAttempts).toHaveLength(2);
 		expect((rejectingAttempts[0].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBe('L1T3');
 		expect((rejectingAttempts[1].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBeUndefined();
@@ -214,6 +218,49 @@ describe('sfuCameraViewport', () => {
 			priority: 'high',
 			networkPriority: 'high'
 		});
+
+		expect(
+			await applyCameraSenderEncodingParams(rejectingSender, {
+				active: true,
+				maxBitrate: 1_000_000,
+				maxFramerate: 30,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('fallback');
+		expect(rejectingAttempts).toHaveLength(3);
+		expect((rejectingAttempts[2].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBeUndefined();
+	});
+
+	it('caches silently ignored scalabilityMode per sender and skips retrying it', async () => {
+		const attempts: RTCRtpSendParameters[] = [];
+		const ignoringSender = {
+			getParameters: () => ({ encodings: [{}], transactionId: 'tx-3', codecs: [], headerExtensions: [], rtcp: {} }),
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				attempts.push(structuredClone(params));
+			})
+		} as unknown as RTCRtpSender;
+
+		expect(
+			await applyCameraSenderEncodingParams(ignoringSender, {
+				active: true,
+				maxBitrate: 300_000,
+				maxFramerate: 20,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('ignored');
+		expect(attempts).toHaveLength(1);
+		expect((attempts[0].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBe('L1T3');
+
+		expect(
+			await applyCameraSenderEncodingParams(ignoringSender, {
+				active: true,
+				maxBitrate: 500_000,
+				maxFramerate: 24,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('fallback');
+		expect(attempts).toHaveLength(2);
+		expect((attempts[1].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBeUndefined();
 	});
 
 	it('emits empty viewport when hidden and restores previous peers when shown again', () => {

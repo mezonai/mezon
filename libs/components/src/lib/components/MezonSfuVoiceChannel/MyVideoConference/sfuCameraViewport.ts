@@ -138,7 +138,22 @@ export interface CameraSenderEncodingOptions {
 	scalabilityMode?: string;
 }
 
+export type CameraSenderEncodingResult = 'applied' | 'fallback' | 'ignored';
+
 type RtpEncodingWithScalability = RTCRtpEncodingParameters & { scalabilityMode?: string };
+
+const unsupportedScalabilityModesBySender = new WeakMap<RTCRtpSender, Set<string>>();
+
+const isScalabilityModeUnsupported = (sender: RTCRtpSender, mode: string) => unsupportedScalabilityModesBySender.get(sender)?.has(mode) ?? false;
+
+const markScalabilityModeUnsupported = (sender: RTCRtpSender, mode: string) => {
+	let modes = unsupportedScalabilityModesBySender.get(sender);
+	if (!modes) {
+		modes = new Set();
+		unsupportedScalabilityModesBySender.set(sender, modes);
+	}
+	modes.add(mode);
+};
 
 const assignCameraEncodingFields = (encoding: RtpEncodingWithScalability, options: CameraSenderEncodingOptions, includeScalability: boolean) => {
 	if (includeScalability && options.scalabilityMode) {
@@ -154,19 +169,37 @@ const assignCameraEncodingFields = (encoding: RtpEncodingWithScalability, option
 	encoding.networkPriority = 'high';
 };
 
-export const applyCameraSenderEncodingParams = async (sender: RTCRtpSender, options: CameraSenderEncodingOptions): Promise<void> => {
+export const applyCameraSenderEncodingParams = async (
+	sender: RTCRtpSender,
+	options: CameraSenderEncodingOptions
+): Promise<CameraSenderEncodingResult> => {
+	const requestedMode = options.scalabilityMode;
 	const params = sender.getParameters();
 	if (!params.encodings?.length) {
 		params.encodings = [{}];
 	}
 	params.degradationPreference = 'maintain-framerate';
-	assignCameraEncodingFields(params.encodings[0] as RtpEncodingWithScalability, options, Boolean(options.scalabilityMode));
+	if (requestedMode && isScalabilityModeUnsupported(sender, requestedMode)) {
+		assignCameraEncodingFields(params.encodings[0] as RtpEncodingWithScalability, options, false);
+		await sender.setParameters(params);
+		return 'fallback';
+	}
+	assignCameraEncodingFields(params.encodings[0] as RtpEncodingWithScalability, options, Boolean(requestedMode));
 	try {
 		await sender.setParameters(params);
+		if (requestedMode) {
+			const appliedMode = (sender.getParameters().encodings?.[0] as RtpEncodingWithScalability | undefined)?.scalabilityMode;
+			if (appliedMode !== requestedMode) {
+				markScalabilityModeUnsupported(sender, requestedMode);
+				return 'ignored';
+			}
+		}
+		return 'applied';
 	} catch (error) {
-		if (!options.scalabilityMode) {
+		if (!requestedMode) {
 			throw error;
 		}
+		markScalabilityModeUnsupported(sender, requestedMode);
 		const retryParams = sender.getParameters();
 		if (!retryParams.encodings?.length) {
 			retryParams.encodings = [{}];
@@ -174,5 +207,6 @@ export const applyCameraSenderEncodingParams = async (sender: RTCRtpSender, opti
 		retryParams.degradationPreference = 'maintain-framerate';
 		assignCameraEncodingFields(retryParams.encodings[0] as RtpEncodingWithScalability, options, false);
 		await sender.setParameters(retryParams);
+		return 'fallback';
 	}
 };
