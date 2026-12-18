@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { ApiClanDiscover, ApiClanDiscoverRequest, ApiListClanDiscover } from 'mezon-js';
+import type { ApiClanDiscover, ApiListClanDiscover } from 'mezon-js';
 import type * as ReactType from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useEffect } from 'react';
-import { DiscoverProvider, parseVerifiedOnly, useDiscover } from '../../context/DiscoverContext';
+import { DiscoverProvider, parseVerifiedOnly, requestKey, useDiscover, type DiscoverClanRequest } from '../../context/DiscoverContext';
 import DiscoverPage from './DiscoverPage';
 
 type TestInstance = {
@@ -29,7 +29,9 @@ let mockPathname = '/clans';
 let mockSearch = '';
 const mockSetSearchParamsSpy = jest.fn();
 const mockRouterListeners = new Set<() => void>();
-const mockListClanDiscover = jest.fn<(req: ApiClanDiscoverRequest) => Promise<ApiListClanDiscover>>();
+const mockListClanDiscover = jest.fn<(req: DiscoverClanRequest) => Promise<ApiListClanDiscover>>();
+const mockDecodeListClanDiscover = jest.fn<(bytes: Uint8Array) => ApiListClanDiscover>();
+let latestMockTransport: Record<string, unknown> | null = null;
 const mockScrollIntoView = jest.fn();
 const mockToastError = jest.fn();
 
@@ -134,10 +136,22 @@ jest.mock('../../constants/constants', () => ({
 jest.mock(
 	'mezon-js',
 	() => ({
-		Client: jest.fn().mockImplementation(() => ({
-			transport: {},
-			listClanDiscover: (request: ApiClanDiscoverRequest) => mockListClanDiscover(request)
-		}))
+		Client: jest.fn().mockImplementation(() => {
+			const transport: Record<string, unknown> = {
+				basePath: 'https://gw.example.test',
+				buildFullUrl: (base: string, path: string, params: Map<string, unknown>) => {
+					const qs = Array.from(params.entries())
+						.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+						.join('&');
+					return qs ? `${base}${path}?${qs}` : `${base}${path}`;
+				}
+			};
+			latestMockTransport = transport;
+			return {
+				transport,
+				listClanDiscover: (request: DiscoverClanRequest) => mockListClanDiscover(request)
+			};
+		})
 	}),
 	{ virtual: true }
 );
@@ -146,7 +160,7 @@ jest.mock(
 	'mezon-js-protobuf',
 	() => ({
 		ListClanDiscover: {
-			decode: jest.fn()
+			decode: (bytes: Uint8Array) => mockDecodeListClanDiscover(bytes)
 		}
 	}),
 	{ virtual: true }
@@ -164,6 +178,7 @@ interface FakeElement {
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
 const originalDocumentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
 const originalLocalStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+const originalFetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
 
 let fakeRobotsMeta: FakeElement | null = null;
 const activeRenderers: TestRenderer[] = [];
@@ -185,8 +200,9 @@ const getTextContent = (node: TestInstance | string): string => {
 };
 
 const flushMicrotasks = async () => {
-	await Promise.resolve();
-	await Promise.resolve();
+	for (let i = 0; i < 6; i += 1) {
+		await Promise.resolve();
+	}
 };
 
 const mount = async (element: ReactElement): Promise<TestRenderer> => {
@@ -205,6 +221,8 @@ beforeEach(() => {
 	mockSetSearchParamsSpy.mockClear();
 	mockRouterListeners.clear();
 	mockListClanDiscover.mockReset();
+	mockDecodeListClanDiscover.mockReset();
+	latestMockTransport = null;
 	mockScrollIntoView.mockClear();
 	mockToastError.mockClear();
 	fakeRobotsMeta = null;
@@ -283,7 +301,7 @@ afterEach(() => {
 		});
 	}
 
-	const restoreGlobal = (key: 'window' | 'document' | 'localStorage', descriptor: PropertyDescriptor | undefined) => {
+	const restoreGlobal = (key: 'window' | 'document' | 'localStorage' | 'fetch', descriptor: PropertyDescriptor | undefined) => {
 		if (descriptor) {
 			Object.defineProperty(globalThis, key, descriptor);
 		} else {
@@ -294,6 +312,7 @@ afterEach(() => {
 	restoreGlobal('window', originalWindowDescriptor);
 	restoreGlobal('document', originalDocumentDescriptor);
 	restoreGlobal('localStorage', originalLocalStorageDescriptor);
+	restoreGlobal('fetch', originalFetchDescriptor);
 });
 
 describe('parseVerifiedOnly', () => {
@@ -333,6 +352,12 @@ describe('DiscoverProvider verifiedOnly state', () => {
 		);
 
 		expect(contextRef.current?.verifiedOnly).toBe(true);
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 2,
+			item_per_page: 24,
+			hashtags: 'gaming',
+			verified: true
+		});
 
 		await act(async () => {
 			contextRef.current?.handleVerifiedOnly(false);
@@ -340,6 +365,12 @@ describe('DiscoverProvider verifiedOnly state', () => {
 		});
 		expect(contextRef.current?.verifiedOnly).toBe(false);
 		expect(mockSearch).toBe('q=alpha&hashtags=gaming&openChat=1&verified=0');
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: 'gaming',
+			verified: false
+		});
 
 		await act(async () => {
 			contextRef.current?.handleVerifiedOnly(true);
@@ -347,6 +378,12 @@ describe('DiscoverProvider verifiedOnly state', () => {
 		});
 		expect(contextRef.current?.verifiedOnly).toBe(true);
 		expect(mockSearch).toBe('q=alpha&hashtags=gaming&openChat=1');
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: 'gaming',
+			verified: true
+		});
 
 		await act(async () => {
 			contextRef.current?.handleSortChange('largest');
@@ -599,5 +636,280 @@ describe('DiscoverPage verifiedOnly default behavior', () => {
 		const pager = renderer.root.findByProps({ 'aria-label': 'Pagination' });
 		expect(clearButton).toBeTruthy();
 		expect(pager).toBeTruthy();
+	});
+
+	it('includes verified in requestKey and treats undefined as false', () => {
+		const verifiedKey = requestKey({ page_number: 1, item_per_page: 24, hashtags: 'gaming', verified: true });
+		const unfilteredKey = requestKey({ page_number: 1, item_per_page: 24, hashtags: 'gaming', verified: false });
+		const omittedKey = requestKey({ page_number: 1, item_per_page: 24, hashtags: 'gaming' });
+
+		expect(verifiedKey).not.toBe(unfilteredKey);
+		expect(unfilteredKey).toBe(omittedKey);
+	});
+
+	it('does not deduplicate concurrent verified=true and verified=false requests and ignores stale responses', async () => {
+		let resolveVerifiedTrue!: (value: ApiListClanDiscover) => void;
+		const verifiedTruePromise = new Promise<ApiListClanDiscover>((resolve) => {
+			resolveVerifiedTrue = resolve;
+		});
+
+		const verifiedClan = makeClan({ clan_id: 'clan-v', clan_name: 'Verified Late', short_url: 'verified-late', verified: true });
+		const unverifiedClan = makeClan({ clan_id: 'clan-u', clan_name: 'Unverified Fresh', short_url: 'unverified-fresh', verified: false });
+
+		mockListClanDiscover
+			.mockImplementationOnce(() => verifiedTruePromise)
+			.mockResolvedValueOnce({ clan_discover: [unverifiedClan], page_count: 1 });
+
+		const contextRef: { current: ReturnType<typeof useDiscover> | null } = { current: null };
+		const Harness = () => {
+			const ctx = useDiscover();
+			useEffect(() => {
+				contextRef.current = ctx;
+			});
+			return null;
+		};
+
+		await mount(
+			<DiscoverProvider>
+				<Harness />
+			</DiscoverProvider>
+		);
+
+		expect(mockListClanDiscover).toHaveBeenCalledTimes(1);
+		expect(mockListClanDiscover).toHaveBeenNthCalledWith(1, {
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: undefined,
+			verified: true
+		});
+
+		await act(async () => {
+			contextRef.current?.handleVerifiedOnly(false);
+			await flushMicrotasks();
+		});
+
+		expect(mockListClanDiscover).toHaveBeenCalledTimes(2);
+		expect(mockListClanDiscover).toHaveBeenNthCalledWith(2, {
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: undefined,
+			verified: false
+		});
+		expect(contextRef.current?.clans.map((clan) => clan.clan_id)).toEqual(['clan-u']);
+
+		await act(async () => {
+			resolveVerifiedTrue({ clan_discover: [verifiedClan], page_count: 1 });
+			await flushMicrotasks();
+		});
+
+		expect(contextRef.current?.clans.map((clan) => clan.clan_id)).toEqual(['clan-u']);
+	});
+
+	it('forwards verified in query params and POST body in patched transport.clanDiscover while omitting it for single-clan lookups', async () => {
+		mockListClanDiscover.mockResolvedValue({ clan_discover: [], page_count: 1 });
+
+		const Harness = () => {
+			useDiscover();
+			return null;
+		};
+
+		await mount(
+			<DiscoverProvider>
+				<Harness />
+			</DiscoverProvider>
+		);
+
+		const fetchMock = jest.fn(async () => ({
+			ok: true,
+			arrayBuffer: async () => new ArrayBuffer(0)
+		}));
+		Object.defineProperty(globalThis, 'fetch', {
+			configurable: true,
+			writable: true,
+			value: fetchMock
+		});
+		mockDecodeListClanDiscover.mockReturnValue({ clan_discover: [], page_count: 1 });
+
+		const transport = latestMockTransport as {
+			clanDiscover: (serverKey: string, pass: string, body: Record<string, unknown>) => Promise<ApiListClanDiscover>;
+		};
+
+		await transport.clanDiscover('', '', { page_number: 1, item_per_page: 24, verified: true });
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			'https://gw.example.test/v2/clan/discover?page_number=1&item_per_page=24&verified=true',
+			expect.objectContaining({
+				method: 'POST',
+				body: JSON.stringify({ page_number: 1, item_per_page: 24, verified: true })
+			})
+		);
+
+		await transport.clanDiscover('', '', { page_number: 1, item_per_page: 24, verified: false });
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			'https://gw.example.test/v2/clan/discover?page_number=1&item_per_page=24&verified=false',
+			expect.objectContaining({
+				method: 'POST',
+				body: JSON.stringify({ page_number: 1, item_per_page: 24, verified: false })
+			})
+		);
+
+		await transport.clanDiscover('', '', { clan_id: 'clan-1' });
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			'https://gw.example.test/v2/clan/discover?clan_id=clan-1',
+			expect.objectContaining({
+				method: 'POST',
+				body: JSON.stringify({ clan_id: 'clan-1' })
+			})
+		);
+	});
+
+	it('keeps ClanPager on an empty first page so matches on later pages stay reachable after clearing filters', async () => {
+		mockSearch = 'q=later';
+		mockListClanDiscover.mockImplementation(async (req) => {
+			if (req.page_number === 2) {
+				return {
+					clan_discover: [
+						makeClan({ clan_id: 'clan-p2', clan_name: 'Later Unverified Match', short_url: 'later-unverified', verified: false })
+					],
+					page_count: 3
+				};
+			}
+			return {
+				clan_discover: [
+					makeClan({
+						clan_id: 'clan-p1',
+						clan_name: 'Alpha Clan',
+						short_url: 'alpha-clan',
+						verified: req.verified ? true : false
+					})
+				],
+				page_count: 3
+			};
+		});
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: undefined,
+			verified: true
+		});
+		const clearFiltersButton = renderer.root.findAllByType('button').find((btn) => getTextContent(btn) === 'empty.clearFilters');
+		expect(clearFiltersButton).toBeTruthy();
+		expect(renderer.root.findByProps({ 'aria-label': 'Pagination' })).toBeTruthy();
+
+		await act(async () => {
+			(clearFiltersButton?.props.onClick as () => void)();
+			await flushMicrotasks();
+		});
+
+		expect(mockSearch).toBe('q=later&verified=0');
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 1,
+			item_per_page: 24,
+			hashtags: undefined,
+			verified: false
+		});
+
+		const pagerAfterClear = renderer.root.findByProps({ 'aria-label': 'Pagination' });
+		const pageTwoButton = pagerAfterClear.findAllByType('button').find((btn) => getTextContent(btn) === '02');
+		expect(pageTwoButton).toBeTruthy();
+
+		await act(async () => {
+			(pageTwoButton?.props.onClick as () => void)();
+			await flushMicrotasks();
+		});
+
+		expect(mockSearch).toBe('q=later&verified=0&page=2');
+		expect(mockListClanDiscover).toHaveBeenLastCalledWith({
+			page_number: 2,
+			item_per_page: 24,
+			hashtags: undefined,
+			verified: false
+		});
+		const exploreSection = renderer.root.findByProps({ id: 'explore-communities' });
+		expect(exploreSection.findAllByType('h3').map((node) => getTextContent(node))).toEqual(['Later Unverified Match']);
+	});
+
+	it('only pins the featured clan for recommended sort and not for newest or largest', async () => {
+		const newest = makeClan({
+			clan_id: 'clan-newest',
+			clan_name: 'Newest Clan',
+			short_url: 'newest-clan',
+			verified: true,
+			total_members: 50,
+			create_time_seconds: 3000
+		});
+		const largest = makeClan({
+			clan_id: 'clan-largest',
+			clan_name: 'Largest Clan',
+			short_url: 'largest-clan',
+			verified: true,
+			total_members: 500,
+			create_time_seconds: 2000
+		});
+		const featured = makeClan({
+			clan_id: 'clan-featured-unverified',
+			clan_name: 'Featured Old Clan',
+			short_url: 'featured-old',
+			verified: true,
+			total_members: 200,
+			create_time_seconds: 1000
+		});
+
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [newest, largest, featured],
+			page_count: 1
+		});
+
+		const recommendedRenderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		expect(
+			recommendedRenderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Featured Old Clan', 'Newest Clan', 'Largest Clan']);
+
+		mockSearch = 'sort=newest';
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [featured, largest, newest],
+			page_count: 1
+		});
+		const newestRenderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		expect(
+			newestRenderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Newest Clan', 'Largest Clan', 'Featured Old Clan']);
+
+		mockSearch = 'sort=largest';
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [featured, newest, largest],
+			page_count: 1
+		});
+		const largestRenderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		expect(
+			largestRenderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Largest Clan', 'Featured Old Clan', 'Newest Clan']);
 	});
 });

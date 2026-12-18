@@ -50,12 +50,17 @@ export const parseVerifiedOnly = (value: string | null): boolean => {
 	return true;
 };
 
-const requestKey = (request: ApiClanDiscoverRequest) =>
+export type DiscoverClanRequest = ApiClanDiscoverRequest & {
+	verified?: boolean;
+};
+
+export const requestKey = (request: DiscoverClanRequest) =>
 	JSON.stringify({
 		clan_id: request.clan_id || '',
 		page_number: request.page_number || 0,
 		item_per_page: request.item_per_page || 0,
-		hashtags: request.hashtags || ''
+		hashtags: request.hashtags || '',
+		verified: Boolean(request.verified)
 	});
 
 const inflightDiscover = new Map<string, Promise<ApiListClanDiscover | null>>();
@@ -84,6 +89,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const featuredClanRef = useRef<DiscoverClan | null>(null);
 	const loadedPageRef = useRef<number | null>(null);
 	const loadedHashtagsRef = useRef<string | null>(null);
+	const loadedVerifiedRef = useRef<boolean | null>(null);
 	const tRef = useRef(t);
 	clansRef.current = clans;
 	stageClansRef.current = stageClans;
@@ -137,6 +143,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 					if (body.page_number !== undefined && body.page_number !== null) queryMap.set('page_number', Number(body.page_number));
 					if (body.item_per_page !== undefined && body.item_per_page !== null) queryMap.set('item_per_page', Number(body.item_per_page));
 					if (body.clan_id) queryMap.set('clan_id', String(body.clan_id));
+					if (body.verified !== undefined && body.verified !== null) queryMap.set('verified', Boolean(body.verified));
 
 					const self = this as unknown as {
 						basePath: string;
@@ -155,6 +162,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 						headers.Authorization = `Basic ${btoa(`${serverKey}:${pass || ''}`)}`;
 					}
 
+					let timeoutId: ReturnType<typeof setTimeout> | undefined;
 					return Promise.race([
 						fetch(fullUrl, { method: 'POST', headers, body: s }).then(async (res) => {
 							if (!res.ok) {
@@ -177,8 +185,12 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 								return JSON.parse(new TextDecoder().decode(buffer));
 							}
 						}),
-						new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out.')), self.timeoutMs || 30000))
-					]);
+						new Promise((_, reject) => {
+							timeoutId = setTimeout(() => reject(new Error('Request timed out.')), self.timeoutMs || 30000);
+						})
+					]).finally(() => {
+						if (timeoutId !== undefined) clearTimeout(timeoutId);
+					});
 				};
 			}
 
@@ -190,7 +202,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const inviteChecker = useMemo(() => createInviteChecker((inviteId) => getClient().getLinkInvite(inviteId)), [getClient]);
 
 	const listClanDiscover = useCallback(
-		(request: ApiClanDiscoverRequest) => {
+		(request: DiscoverClanRequest) => {
 			const key = requestKey(request);
 			const pending = inflightDiscover.get(key);
 			if (pending) return pending;
@@ -235,10 +247,11 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				}
 
 				const hashtagsFormatted = selectedHashtags.length > 0 ? selectedHashtags.join(',') : undefined;
-				const request: ApiClanDiscoverRequest = {
+				const request: DiscoverClanRequest = {
 					page_number: page,
 					item_per_page: PAGINATION.ITEMS_PER_PAGE,
-					hashtags: hashtagsFormatted
+					hashtags: hashtagsFormatted,
+					verified: verifiedOnly
 				};
 				const response = await listClanDiscover(request);
 				if (requestId !== requestIdRef.current) return;
@@ -262,12 +275,14 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				});
 				loadedPageRef.current = page;
 				loadedHashtagsRef.current = hashtagsParam;
+				loadedVerifiedRef.current = verifiedOnly;
 				const nextPageCount = Math.max(1, response.page_count || 1);
 				setPageCount(nextPageCount);
 				setHasMore(page < nextPageCount && newClans.length > 0);
 			} catch (err) {
 				if (requestId !== requestIdRef.current) return;
 				loadedPageRef.current = null;
+				loadedVerifiedRef.current = null;
 				setError(err instanceof Error ? err.message : 'An error occurred');
 				if (!append) toast.error(tRef.current('cannotFetchClans'));
 			} finally {
@@ -277,7 +292,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				}
 			}
 		},
-		[hashtagsParam, isDiscoverIndex, listClanDiscover, resolveFeaturedFrom, selectedHashtags]
+		[hashtagsParam, isDiscoverIndex, listClanDiscover, resolveFeaturedFrom, selectedHashtags, verifiedOnly]
 	);
 
 	const fetchSingleClan = useCallback(
@@ -319,9 +334,16 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 	useEffect(() => {
 		if (!isDiscoverIndex) return;
-		if (loadedPageRef.current === pageFromUrl && loadedHashtagsRef.current === hashtagsParam && clansRef.current.length > 0) return;
+		if (
+			loadedPageRef.current === pageFromUrl &&
+			loadedHashtagsRef.current === hashtagsParam &&
+			loadedVerifiedRef.current === verifiedOnly &&
+			clansRef.current.length > 0
+		) {
+			return;
+		}
 		fetchClansDiscover(pageFromUrl, false);
-	}, [isDiscoverIndex, fetchClansDiscover, pageFromUrl, hashtagsParam]);
+	}, [isDiscoverIndex, fetchClansDiscover, pageFromUrl, hashtagsParam, verifiedOnly]);
 
 	useEffect(() => {
 		setSearchInput(searchTerm);
@@ -410,6 +432,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const retry = useCallback(() => {
 		loadedPageRef.current = null;
 		loadedHashtagsRef.current = null;
+		loadedVerifiedRef.current = null;
 		fetchClansDiscover(1, false);
 	}, [fetchClansDiscover]);
 

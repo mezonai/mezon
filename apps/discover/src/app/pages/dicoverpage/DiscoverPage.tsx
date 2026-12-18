@@ -69,10 +69,12 @@ export default function DiscoverPage() {
 	}, [clans, featuredClan, isBrowsing, stageClans, verifiedOnly]);
 
 	const listedClans = useMemo(() => {
-		if (!isBrowsing || currentPage !== 1 || !featuredClan || (verifiedOnly && !featuredClan.verified)) return filteredClans;
+		if (!isBrowsing || sort !== 'recommended' || currentPage !== 1 || !featuredClan || (verifiedOnly && !featuredClan.verified)) {
+			return filteredClans;
+		}
 		const rest = filteredClans.filter((clan) => !isSameClan(clan, featuredClan));
 		return [featuredClan, ...rest];
-	}, [currentPage, featuredClan, filteredClans, isBrowsing, verifiedOnly]);
+	}, [currentPage, featuredClan, filteredClans, isBrowsing, sort, verifiedOnly]);
 
 	const exploreHeading = useMemo(() => {
 		if (committedQuery.trim().length >= 2) {
@@ -234,9 +236,7 @@ export default function DiscoverPage() {
 								selectedHashtags={selectedHashtags}
 								onHashtagSelect={onHashtagSelect}
 							/>
-							{currentPage > 1 ? (
-								<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
-							) : null}
+							<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
 						</div>
 					)}
 				</section>
