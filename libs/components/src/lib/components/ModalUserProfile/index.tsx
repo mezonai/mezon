@@ -468,7 +468,7 @@ const ModalUserProfile = ({
 					) : null}
 					{!isFooterProfile && checkUser && (
 						<button
-							className="rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
+							className="mz-profile-action rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
 							onClick={openSetting}
 							data-e2e={generateE2eId('short_profile.button.edit_profile')}
 						>
