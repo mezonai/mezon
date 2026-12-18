@@ -15,6 +15,8 @@ const getDocumentPip = () =>
 
 export const isDocumentPipSupported = () => Boolean(getDocumentPip());
 
+export const isDocumentPipOpen = () => Boolean(getDocumentPip()?.window);
+
 const copyAppearance = (pipWindow: Window) => {
 	const target = pipWindow.document;
 	target.documentElement.className = document.documentElement.className;
