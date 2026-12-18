@@ -1,3 +1,4 @@
+import { fcmActions, useAppDispatch } from '@mezon/store';
 import { generateE2eId } from '@mezon/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +8,25 @@ type SettingNotificationsProps = {
 };
 
 const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
-	const { t } = useTranslation('common');
+	const { t } = useTranslation(['common', 'notification']);
+	const dispatch = useAppDispatch();
+	const [permission, setPermission] = useState<NotificationPermission | 'requesting' | undefined>(() => window.Notification?.permission);
 	const [hideNotifications, setHideNotifications] = useState(() => localStorage.getItem('hideNotificationContent') === 'true');
+
+	const enableNotifications = async () => {
+		if (permission !== 'default' || navigator.userActivation?.isActive === false) return;
+		let current = window.Notification?.permission;
+		if (current === 'default') {
+			setPermission('requesting');
+			try {
+				current = await Notification.requestPermission();
+			} catch {
+				current = window.Notification?.permission;
+			}
+		}
+		setPermission(current);
+		if (current === 'granted') void dispatch(fcmActions.connectNotificationService());
+	};
 
 	const handleToggle = (checked: boolean) => {
 		setHideNotifications(checked);
@@ -20,6 +38,17 @@ const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
 			className={`overflow-y-auto flex flex-col flex-1 shrink w-1/2 pt-[94px] pb-7 pr-[10px] sbm:pl-[40px] pl-[10px] overflow-x-hidden ${menuIsOpen ? 'min-w-[700px]' : ''} 2xl:min-w-[900px] max-w-[740px] hide-scrollbar text-theme-primary text-sm`}
 		>
 			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('notifications')}</h1>
+
+			{(permission === 'default' || permission === 'requesting') && (
+				<button
+					type="button"
+					onClick={enableNotifications}
+					disabled={permission === 'requesting'}
+					className="mb-4 self-start rounded px-4 py-2 bg-[#5865f2] text-white disabled:opacity-50"
+				>
+					{t('notification:enablePushNotifications')}
+				</button>
+			)}
 
 			<div className="rounded-lg bg-theme-setting-nav p-4">
 				<div className="flex items-center justify-between mb-2">

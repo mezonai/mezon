@@ -1,7 +1,6 @@
 import { useIdleRender, useQuickReactionEmoji } from '@mezon/core';
-import { selectBanMeInChannel, selectEmojiSrcById, selectIsQuickReactionEnabled, selectMessageByMessageId, useAppSelector } from '@mezon/store';
+import { selectBanMeInChannel, selectIsQuickReactionEnabled, selectMessageByMessageId, useAppSelector } from '@mezon/store';
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
-import { getSrcEmoji } from '@mezon/utils';
 import type { CSSProperties, MutableRefObject } from 'react';
 import React, { useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
@@ -27,11 +26,11 @@ export const QuickReaction = ({
 	isBurstingRef
 }: MessageReactionProps & { className: string; isBurstingRef: MutableRefObject<boolean> }) => {
 	const quickReaction = useQuickReactionEmoji();
-	const emojiSrc = useAppSelector((state) => selectEmojiSrcById(state, quickReaction?.id || ''));
 	const isBanned = useAppSelector((state) => selectBanMeInChannel(state, message.channel_id));
 	const isEnabled = useAppSelector(selectIsQuickReactionEnabled);
 	const popRef = useRef<HTMLSpanElement>(null);
-	const [burstKey, setBurstKey] = useState(0);
+	const imageRef = useRef<HTMLImageElement>(null);
+	const [burst, setBurst] = useState<{ key: number; src: string } | null>(null);
 
 	if (!quickReaction?.id || isBanned || !isEnabled) {
 		return null;
@@ -41,19 +40,22 @@ export const QuickReaction = ({
 		event.stopPropagation();
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		popRef.current?.animate(REACTION_POP_KEYFRAMES, { duration: 420, easing: 'ease-out' });
+		const image = imageRef.current;
+		if (!image?.naturalWidth) return;
 		isBurstingRef.current = true;
-		setBurstKey(Date.now());
+		setBurst({ key: Date.now(), src: image.currentSrc || image.src });
 	};
 
 	const handleBurstEnd = () => {
 		isBurstingRef.current = false;
-		setBurstKey(0);
+		setBurst(null);
 	};
 
 	return (
 		<span className={`absolute invisible group-hover:visible select-none ${className}`} onClick={handleClick}>
 			<span ref={popRef} className="flex">
 				<ReactionItem
+					imageRef={imageRef}
 					emojiShortCode={quickReaction.shortname || ''}
 					emojiId={quickReaction.id}
 					messageId={message.id}
@@ -61,15 +63,15 @@ export const QuickReaction = ({
 					message={message}
 					isTopic={isTopic}
 					openSettingOnLongPress
-					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>img]:w-4 [&>img]:h-4"
+					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>*]:w-4 [&>*]:h-4"
 				/>
 			</span>
-			{burstKey > 0 && (
-				<span key={burstKey} className="pointer-events-none absolute left-1/2 top-1/2 visible">
+			{burst && (
+				<span key={burst.key} className="pointer-events-none absolute left-1/2 top-1/2 visible">
 					{QUICK_REACTION_BURST.map(({ x, y }, index) => (
 						<img
 							key={index}
-							src={getSrcEmoji(quickReaction.id || '', emojiSrc)}
+							src={burst.src}
 							alt=""
 							className="absolute z-[100] left-0 top-0 w-3.5 h-3.5 max-w-none object-scale-down animate-reaction_burst"
 							style={{ '--reaction-burst-x': `${x}px`, '--reaction-burst-y': `${y}px` } as CSSProperties}

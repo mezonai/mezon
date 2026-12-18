@@ -256,23 +256,8 @@ export class MezonNotificationService {
 	};
 
 	private async checkNotificationPermission() {
-		if (!('Notification' in window)) {
-			console.warn('This browser does not support desktop notification');
-			return;
-		}
-
-		switch (Notification.permission) {
-			case NotificationPermissionStatus.GRANTED:
-				return true;
-			case NotificationPermissionStatus.DENIED:
-				return false;
-			case NotificationPermissionStatus.DEFAULT: {
-				const permission = await Notification.requestPermission();
-				return permission === NotificationPermissionStatus.GRANTED;
-			}
-			default:
-				return false;
-		}
+		// Connecting after login or reconnecting must never prompt for browser permission.
+		return typeof window !== 'undefined' && 'Notification' in window && Notification.permission === NotificationPermissionStatus.GRANTED;
 	}
 
 	public pushNotification(
