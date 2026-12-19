@@ -495,12 +495,6 @@ function MessageWithUser({
 										richContent={translationRichContent}
 									/>
 								)}
-								{isEphemeralMessage && (
-									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
-										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />
-										<span>{t('onlyVisibleToRecipient')}</span>
-									</div>
-								)}
 							</>
 						)}
 						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && location && (
@@ -580,6 +574,12 @@ function MessageWithUser({
 									/>
 								</div>
 							))}
+						{isEphemeralMessage && (
+							<div className="flex items-center gap-1 mt-1 mb-1 w-full text-xs italic text-theme-primary opacity-60">
+								<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />
+								<span>{t('onlyVisibleToRecipient')}</span>
+							</div>
+						)}
 					</div>
 					{!isEphemeralMessage && !isSearchMessage && <MessageReaction message={message} isTopic={!!isTopic} />}
 
