@@ -40,7 +40,17 @@ import {
 	setPreferredOutputDeviceId,
 	useMediaPermissions
 } from '@mezon/utils';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	type MouseEvent as ReactMouseEvent,
+	type ReactNode,
+	type RefObject
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -73,6 +83,7 @@ import { SfuGridLayoutContainer } from './GridLayout/SfuGridLayoutContainer';
 import { useSfuGridLayout, useSfuPagination } from './GridLayout/useSfuGridLayout';
 import { SfuRoomAudioRenderer } from './Media/SfuRoomAudioRenderer';
 import { SfuVideo } from './Media/SfuVideo';
+import { isIosWebKit, unlockAudioPlayback } from './Media/audioPlayback';
 import { MezonNsAudioPipeline, MezonNsUnsupportedError } from './Media/mezonNs/MezonNsAudioPipeline';
 import { ScreenAudioMixer, reportedMute } from './Media/screenAudioMixer';
 import { SfuParticipantTile, getParticipantTileFrameClass } from './ParticipantTile/SfuParticipantTile';
@@ -222,7 +233,8 @@ const useParticipantsSpeakingMap = (
 	localAudioTrack: MediaStreamTrack | undefined,
 	localAudioEnabled: boolean,
 	remoteParticipants: RemoteMedia[],
-	pipWindow: Window | null
+	pipWindow: Window | null,
+	peerConnectionRef: RefObject<RTCPeerConnection | null>
 ) => {
 	const [speakingMap, setSpeakingMap] = useState<Map<string, SpeakingInfo>>(() => new Map());
 
@@ -249,6 +261,126 @@ const useParticipantsSpeakingMap = (
 	}, [targetMap]);
 
 	useEffect(() => {
+		const lastSpeakingMap = new Map<string, boolean>();
+		const lastLoudAtMap = new Map<string, number>();
+
+		const applySpeakingStates = (now: number) => {
+			let changed = false;
+			targetMap.forEach((item, id) => {
+				const isSpeaking = item.enabled && isStillSpeaking(lastLoudAtMap.get(id), now);
+				const prevSpeaking = lastSpeakingMap.get(id);
+				if (prevSpeaking === undefined || prevSpeaking !== isSpeaking) {
+					lastSpeakingMap.set(id, isSpeaking);
+					changed = true;
+				}
+			});
+			if (!changed) return;
+
+			setSpeakingMap((prev) => {
+				const next = new Map(prev);
+				targetMap.forEach((item, id) => {
+					const isSpeaking = item.enabled ? (lastSpeakingMap.get(id) ?? false) : false;
+					const prevEntry = next.get(id);
+					if (isSpeaking) {
+						next.set(id, {
+							speaking: true,
+							recentlySpokeUntil: now + 2500,
+							lastSpokeAt: prevEntry?.speaking ? prevEntry.lastSpokeAt || now : now
+						});
+					} else {
+						next.set(id, {
+							speaking: false,
+							recentlySpokeUntil: prevEntry?.recentlySpokeUntil || 0,
+							lastSpokeAt: prevEntry?.lastSpokeAt || 0
+						});
+					}
+				});
+				return next;
+			});
+		};
+
+		const hasEnabledTrack = [...targetMap.values()].some((item) => item.enabled);
+		if (!hasEnabledTrack) {
+			setSpeakingMap((prev) => {
+				let changed = false;
+				const next = new Map(prev);
+				targetMap.forEach((_, id) => {
+					const prevEntry = next.get(id);
+					if (prevEntry?.speaking) {
+						changed = true;
+						next.set(id, { ...prevEntry, speaking: false });
+					}
+				});
+				return changed ? next : prev;
+			});
+			return;
+		}
+
+		// Feeding remote WebRTC tracks into an AudioContext on iOS/iPadOS WebKit can silence
+		// <audio> element playout; inspect WebRTC stats audioLevel instead.
+		if (isIosWebKit()) {
+			let disposed = false;
+			let inFlight = false;
+			const statsPoll = async () => {
+				if (disposed || inFlight) return;
+				const pc = peerConnectionRef.current;
+				if (!pc) return;
+				inFlight = true;
+				try {
+					const report = await pc.getStats();
+					if (disposed || peerConnectionRef.current !== pc) return;
+					const participantByTrackId = new Map<string, string>();
+					const participantByMid = new Map<string, string>();
+					targetMap.forEach((item, id) => {
+						if (id !== 'local' && item.enabled) {
+							participantByTrackId.set(item.track.id, id);
+						}
+					});
+					for (const transceiver of pc.getTransceivers()) {
+						const mid = transceiver.mid;
+						const track = transceiver.receiver?.track;
+						if (!mid || !track) continue;
+						const participantId = participantByTrackId.get(track.id);
+						if (participantId) participantByMid.set(mid, participantId);
+					}
+					const now = Date.now();
+					report.forEach((stat: Record<string, unknown>) => {
+						const type = stat.type;
+						if (type !== 'media-source' && type !== 'inbound-rtp') return;
+						const kind = stat.kind || stat.mediaType;
+						if (kind !== 'audio') return;
+						const audioLevel = stat.audioLevel;
+						if (typeof audioLevel !== 'number' || audioLevel <= 0.02) return;
+						if (type === 'media-source') {
+							if (targetMap.get('local')?.enabled) {
+								lastLoudAtMap.set('local', now);
+							}
+							return;
+						}
+						const trackIdentifier = typeof stat.trackIdentifier === 'string' ? stat.trackIdentifier : undefined;
+						const mid = typeof stat.mid === 'string' ? stat.mid : undefined;
+						const participantId = (trackIdentifier && participantByTrackId.get(trackIdentifier)) || (mid && participantByMid.get(mid));
+						if (participantId) {
+							lastLoudAtMap.set(participantId, now);
+						}
+					});
+					applySpeakingStates(now);
+				} catch {
+					// Ignore transient stats errors on closing connections.
+				} finally {
+					inFlight = false;
+				}
+			};
+			void statsPoll();
+			const timer = window.setInterval(() => {
+				void statsPoll();
+			}, 300);
+			return () => {
+				disposed = true;
+				window.clearInterval(timer);
+			};
+		}
+
 		// A hidden tab gets no animation frames; the PiP window still does.
 		const frameWindow = pipWindow ?? window;
 		let frameId = 0;
@@ -260,18 +392,18 @@ const useParticipantsSpeakingMap = (
 		}
 
 		const nodeMap = new Map<string, { source: MediaStreamAudioSourceNode; analyser: AnalyserNode }>();
-		const lastSpeakingMap = new Map<string, boolean>();
-		const lastLoudAtMap = new Map<string, number>();
 
 		const ctx = audioContext;
+		const resumeEvents = ['touchend', 'click', 'keydown'] as const;
 		const resumeAudioContext = () => {
-			if (ctx.state === 'suspended') {
+			if (ctx.state !== 'running' && ctx.state !== 'closed') {
 				void ctx.resume().catch(() => undefined);
 			}
 		};
 		resumeAudioContext();
-		window.addEventListener('pointerdown', resumeAudioContext);
-		window.addEventListener('keydown', resumeAudioContext);
+		for (const eventName of resumeEvents) {
+			window.addEventListener(eventName, resumeAudioContext);
+		}
 		targetMap.forEach((item, id) => {
 			if (!item.enabled) return;
 			try {
@@ -286,13 +418,10 @@ const useParticipantsSpeakingMap = (
 		const timeDomainData = new Uint8Array(256);
 
 		const tick = () => {
-			let changed = false;
 			const now = Date.now();
 
 			targetMap.forEach((item, id) => {
 				const node = nodeMap.get(id);
-				let isSpeaking = false;
-
 				if (item.enabled && node) {
 					node.analyser.getByteTimeDomainData(timeDomainData);
 					let sumSquares = 0;
@@ -304,39 +433,10 @@ const useParticipantsSpeakingMap = (
 					if (rms > 0.04) {
 						lastLoudAtMap.set(id, now);
 					}
-					isSpeaking = isStillSpeaking(lastLoudAtMap.get(id), now);
-				}
-
-				const prevSpeaking = lastSpeakingMap.get(id);
-				if (prevSpeaking === undefined || prevSpeaking !== isSpeaking) {
-					lastSpeakingMap.set(id, isSpeaking);
-					changed = true;
 				}
 			});
 
-			if (changed) {
-				setSpeakingMap((prev) => {
-					const next = new Map(prev);
-					targetMap.forEach((item, id) => {
-						const isSpeaking = item.enabled ? (lastSpeakingMap.get(id) ?? false) : false;
-						const prevEntry = next.get(id);
-						if (isSpeaking) {
-							next.set(id, {
-								speaking: true,
-								recentlySpokeUntil: now + 2500,
-								lastSpokeAt: prevEntry?.speaking ? prevEntry.lastSpokeAt || now : now
-							});
-						} else {
-							next.set(id, {
-								speaking: false,
-								recentlySpokeUntil: prevEntry?.recentlySpokeUntil || 0,
-								lastSpokeAt: prevEntry?.lastSpokeAt || 0
-							});
-						}
-					});
-					return next;
-				});
-			}
+			applySpeakingStates(now);
 
 			frameId = frameWindow.requestAnimationFrame(tick);
 		};
@@ -345,8 +445,9 @@ const useParticipantsSpeakingMap = (
 
 		return () => {
 			frameWindow.cancelAnimationFrame(frameId);
-			window.removeEventListener('pointerdown', resumeAudioContext);
-			window.removeEventListener('keydown', resumeAudioContext);
+			for (const eventName of resumeEvents) {
+				window.removeEventListener(eventName, resumeAudioContext);
+			}
 			nodeMap.forEach((node) => {
 				try {
 					node.source.disconnect();
@@ -675,6 +776,13 @@ export function MezonSfuVoiceRoom({
 	const handleAudioPlaybackFailure = useCallback((track: MediaStreamTrack) => {
 		const pc = pcRef.current;
 		if (pc?.getReceivers().some((receiver) => receiver.track === track)) requestManualRejoinRef.current();
+	}, []);
+	const blockedAudioTracksRef = useRef(new Set<string>());
+	const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
+	const handleAudioPlaybackBlockedChange = useCallback((track: MediaStreamTrack, blocked: boolean) => {
+		if (blocked) blockedAudioTracksRef.current.add(track.id);
+		else blockedAudioTracksRef.current.delete(track.id);
+		setAudioPlaybackBlocked(blockedAudioTracksRef.current.size > 0);
 	}, []);
 	const onRefreshTokenRef = useRef(onRefreshToken);
 	const onSfuFailoverRef = useRef(onSfuFailover);
@@ -2007,6 +2115,8 @@ export function MezonSfuVoiceRoom({
 			rolesByMid.clear();
 			peerStateByIdRef.current.clear();
 			slotAssignmentsRef.current.reset();
+			blockedAudioTracksRef.current.clear();
+			setAudioPlaybackBlocked(false);
 			setRemoteMedia(new Map());
 		};
 
@@ -3410,7 +3520,7 @@ export function MezonSfuVoiceRoom({
 
 	const isLocalAudioEnabled = joinRole === 'audience' ? pushToTalkActive : microphoneEnabled;
 	const outgoingLocalAudioTrack = getOutgoingAudioTrack(localAudioTrack) || undefined;
-	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants, callPip.pipWindow);
+	const speakingMap = useParticipantsSpeakingMap(outgoingLocalAudioTrack, isLocalAudioEnabled, participants, callPip.pipWindow, pcRef);
 	const speakingMapRef = useRef(speakingMap);
 	speakingMapRef.current = speakingMap;
 	const localSpeaking = isLocalAudioEnabled ? (speakingMap.get('local')?.speaking ?? false) : false;
@@ -3820,8 +3930,20 @@ export function MezonSfuVoiceRoom({
 					mutedParticipantIds={mutedParticipantIds}
 					sinkId={selectedSpeaker}
 					onPlaybackFailure={handleAudioPlaybackFailure}
+					onPlaybackBlockedChange={handleAudioPlaybackBlockedChange}
 					onSinkIdFailure={handleSinkIdFailure}
 				/>
+				{audioPlaybackBlocked && (
+					<div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center px-4">
+						<button
+							type="button"
+							onClick={() => unlockAudioPlayback()}
+							className="pointer-events-auto rounded-full bg-amber-500 px-4 py-2 text-sm font-semibold text-black shadow-lg transition hover:bg-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+						>
+							{t('enableAudio', { defaultValue: 'Tap to enable audio' })}
+						</button>
+					</div>
+				)}
 				<header className="mz-sfu-header mz-glass-surface mz-glass-bar relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
 					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}

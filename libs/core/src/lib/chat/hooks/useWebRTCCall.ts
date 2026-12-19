@@ -165,6 +165,7 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 	const currentInputDevice = findDevice(audioInputDevicesList, currentInputDeviceId);
 	const currentOutputDevice = findDevice(audioOutputDevicesList, currentOutputDeviceId);
 	const outputDeviceIdRef = useRef('');
+	const remotePlaybackCleanupRef = useRef<(() => void) | null>(null);
 	const [isConnected, setIsConnected] = useState<boolean | null>(null);
 	const hasSyncRemoteMediaRef = useRef<boolean>(false);
 	const channelIdRef = useRef<string>('');
@@ -193,6 +194,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 				clearTimeout(callTimeout.current);
 				callTimeout.current = null;
 			}
+			remotePlaybackCleanupRef.current?.();
+			remotePlaybackCleanupRef.current = null;
 			localIceResendTimersRef.current.forEach((timer) => clearTimeout(timer));
 			localIceResendTimersRef.current = [];
 		};
@@ -348,6 +351,53 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 		setCallState((prev) => ({ ...prev, localStream: stream }));
 	};
 
+	const ensureRemoteMediaPlaying = (media: HTMLMediaElement, track?: MediaStreamTrack) => {
+		remotePlaybackCleanupRef.current?.();
+		remotePlaybackCleanupRef.current = null;
+		let disposed = false;
+		const gestureEvents = ['touchend', 'click', 'keydown'] as const;
+		const tracks = media.srcObject instanceof MediaStream ? [...media.srcObject.getTracks()] : [];
+		if (track && !tracks.includes(track)) {
+			tracks.push(track);
+		}
+		const retryPlay = () => {
+			if (disposed || !media.srcObject || !media.paused) return;
+			void media.play().catch(() => undefined);
+		};
+		const onVisibilityChange = () => {
+			if (document.visibilityState === 'visible') {
+				retryPlay();
+			}
+		};
+		const cleanup = () => {
+			if (disposed) return;
+			disposed = true;
+			media.removeEventListener('pause', retryPlay);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			for (const tracked of tracks) {
+				tracked.removeEventListener('unmute', retryPlay);
+			}
+			for (const eventName of gestureEvents) {
+				document.removeEventListener(eventName, retryPlay, { capture: true });
+			}
+			if (remotePlaybackCleanupRef.current === cleanup) {
+				remotePlaybackCleanupRef.current = null;
+			}
+		};
+		media.addEventListener('pause', retryPlay);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		for (const tracked of tracks) {
+			tracked.addEventListener('unmute', retryPlay);
+		}
+		for (const eventName of gestureEvents) {
+			document.addEventListener(eventName, retryPlay, { capture: true });
+		}
+		remotePlaybackCleanupRef.current = cleanup;
+		void media.play().catch((error) => {
+			console.warn('remote call media playback deferred:', error);
+		});
+	};
+
 	const applyOutputDevice = async () => {
 		const remoteMedia = remoteVideoRef.current;
 		const deviceId = outputDeviceIdRef.current;
@@ -376,26 +426,21 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 
 		pc.ontrack = (event) => {
 			if (peerConnection.current !== pc) return;
-			const remoteStream = event.streams[0];
-			remoteStream.getVideoTracks().forEach((track) => {
-				if (remoteVideoRef.current) {
+			const existing = remoteVideoRef.current?.srcObject;
+			const remoteStream = event.streams[0] || (existing instanceof MediaStream ? existing : new MediaStream());
+			if (!remoteStream.getTracks().includes(event.track)) {
+				remoteStream.addTrack(event.track);
+			}
+			if (remoteVideoRef.current) {
+				if (remoteVideoRef.current.srcObject !== remoteStream) {
 					remoteVideoRef.current.srcObject = remoteStream;
-					setCallState((prev) => ({
-						...prev,
-						remoteStream
-					}));
 				}
-			});
-
-			remoteStream.getAudioTracks().forEach((track) => {
-				if (remoteVideoRef.current) {
-					remoteVideoRef.current.srcObject = remoteStream;
-					setCallState((prev) => ({
-						...prev,
-						remoteStream
-					}));
-				}
-			});
+				setCallState((prev) => ({
+					...prev,
+					remoteStream
+				}));
+				ensureRemoteMediaPlaying(remoteVideoRef.current, event.track);
+			}
 			void applyOutputDevice();
 		};
 
@@ -897,6 +942,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 			if (remoteVideoRef.current) {
 				remoteVideoRef.current.srcObject = null;
 			}
+			remotePlaybackCleanupRef.current?.();
+			remotePlaybackCleanupRef.current = null;
 
 			dispatch(DMCallActions.setIsInCall(false));
 			if (!isPlayBusyTone) {
@@ -1118,8 +1165,11 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 
 	const changeAudioOutputDevice = async (deviceId: string) => {
 		try {
-			if (remoteVideoRef.current) {
-				await remoteVideoRef.current.setSinkId(deviceId);
+			const remoteMedia = remoteVideoRef.current;
+			if (remoteMedia) {
+				if (typeof remoteMedia.setSinkId === 'function') {
+					await remoteMedia.setSinkId(deviceId);
+				}
 				outputDeviceIdRef.current = deviceId;
 				setCurrentOutputDeviceId(deviceId);
 			}

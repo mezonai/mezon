@@ -416,7 +416,9 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 	return (
 		<div
 			className={`${
-				(!isInChannelCalled && !isPlayDialTone) || dmGroupId !== directId || isPlayBusyTone ? '-z-50 opacity-0 hidden' : ''
+				(!isInChannelCalled && !isPlayDialTone) || dmGroupId !== directId || isPlayBusyTone
+					? '-z-50 opacity-0 pointer-events-none sr-only'
+					: ''
 			} flex flex-col group fixed top-0 left-0 right-0 sbm:left-auto sbm:right-0 sbm:w-widthThumnailAttachment w-full ${!isShowMeetDM && !isRemoteVideo ? 'h-[200px] min-h-[200px] sbm:h-[240px] sbm:min-h-[240px]' : 'h-[380px] sbm:h-[510px] max-h-[510px]'} z-50 sbm:z-10 p-2 sbm:p-3 min-w-0 items-center  shadow border-b-[1px] border-theme-primary bg-theme-setting-primary flex-shrink`}
 		>
 			<div className="sbm:justify-start justify-between items-center gap-1 flex w-full">
@@ -428,7 +430,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 			</div>
 
 			<div
-				className={`relative w-full flex-1 min-h-0 ${activeVideo ? '' : 'pb-14 sbm:pb-16 lg:pb-[72px]'} ${!isShowMeetDM && !isRemoteVideo ? 'hidden' : ''}`}
+				className={`relative w-full flex-1 min-h-0 ${activeVideo ? '' : 'pb-14 sbm:pb-16 lg:pb-[72px]'} ${!isShowMeetDM && !isRemoteVideo ? 'sr-only pointer-events-none' : ''}`}
 			>
 				<div className={activeVideo ? 'relative h-full w-full' : 'flex h-full w-full items-center justify-center gap-3 max-sbm:flex-col'}>
 					{renderVideoTile({
