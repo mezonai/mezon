@@ -373,9 +373,7 @@ const CreateMessageGroup = ({ onClose, classNames, currentDM, rootRef }: CreateM
 						disabled={selectedFriends.length === 0 || isCreating}
 						onClick={handleCreateDM}
 						className={`h-[38px] w-full text-xs md:text-sm rounded-lg font-medium transition-opacity ${
-							selectedFriends.length === 0 || isCreating
-								? 'btn-primary opacity-50 cursor-not-allowed'
-								: 'btn-primary btn-primary-hover'
+							selectedFriends.length === 0 || isCreating ? 'btn-primary opacity-50 cursor-not-allowed' : 'btn-primary btn-primary-hover'
 						}`}
 						data-e2e={generateE2eId(`chat.direct_message.button.create_group`)}
 					>

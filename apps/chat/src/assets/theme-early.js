@@ -15,7 +15,9 @@ try {
 		// Leave validation to ThemeManager so this bootstrap cannot reject a newly added theme.
 		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
-} catch {}
+} catch {
+	/* empty */
+}
 
 try {
 	let surfaceRaw = null;
@@ -102,4 +104,6 @@ try {
 			root.style.removeProperty(opacityKeys[i]);
 		}
 	}
-} catch {}
+} catch {
+	/* empty */
+}

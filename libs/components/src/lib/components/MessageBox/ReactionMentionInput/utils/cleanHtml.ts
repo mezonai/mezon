@@ -13,8 +13,8 @@ const normalizeClipboardText = (text: string) =>
 		.replace(/[^\S\n]/g, ' ')
 		.trim();
 
-export function rememberComposerCopy() {
-	lastComposerCopy = normalizeClipboardText(window.getSelection()?.toString() || '');
+export function rememberComposerCopy(text?: unknown) {
+	lastComposerCopy = normalizeClipboardText(typeof text === 'string' ? text : window.getSelection()?.toString() || '');
 }
 
 export function forgetComposerCopy() {

@@ -62,7 +62,11 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 	useEscapeKeyClose(modalRef, closeSetting);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="mz-glass-settings-shell z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary">
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			className="mz-glass-settings-shell z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary"
+		>
 			<div className="flex w-screen h-full min-h-0 relative">
 				{menuIsOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setMenuIsOpen(false)} />}
 				<div

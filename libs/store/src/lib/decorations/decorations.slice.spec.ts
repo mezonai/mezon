@@ -1501,9 +1501,7 @@ describe('decorations.slice', () => {
 		expect(selectUserDecorationProfileClanBadges(store.getState(), 'self-1')).toEqual([]);
 
 		mockUpdateUserDecoration.mockResolvedValueOnce({ user_id: 'self-1', frame: 12, pro_plan: true, show_pro_badge: true });
-		const proAndProfile = await store.dispatch(
-			updateUserDecoration({ frame: 12, nameBadge: NAME_BADGE_PRO, profileClanBadges: ['c-1:b-1'] })
-		);
+		const proAndProfile = await store.dispatch(updateUserDecoration({ frame: 12, nameBadge: NAME_BADGE_PRO, profileClanBadges: ['c-1:b-1'] }));
 		expect(updateUserDecoration.rejected.match(proAndProfile)).toBe(true);
 		expect(classifyDecorationSaveError(proAndProfile.payload)).toBe('unsupported');
 		expect(selectUserDecorationFrame(store.getState(), 'self-1')).toBe(12);

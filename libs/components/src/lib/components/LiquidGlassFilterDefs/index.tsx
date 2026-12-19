@@ -99,11 +99,27 @@ export const LiquidGlassFilterDefs = () => {
 	return (
 		<svg width={0} height={0} style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
 			<defs>
-				<filter id="mz-lg-refract-pill" filterUnits="objectBoundingBox" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+				<filter
+					id="mz-lg-refract-pill"
+					filterUnits="objectBoundingBox"
+					x="0%"
+					y="0%"
+					width="100%"
+					height="100%"
+					colorInterpolationFilters="sRGB"
+				>
 					<feImage href={maps.pill} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
 					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={14} xChannelSelector="R" yChannelSelector="G" />
 				</filter>
-				<filter id="mz-lg-refract-bar" filterUnits="objectBoundingBox" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+				<filter
+					id="mz-lg-refract-bar"
+					filterUnits="objectBoundingBox"
+					x="0%"
+					y="0%"
+					width="100%"
+					height="100%"
+					colorInterpolationFilters="sRGB"
+				>
 					<feImage href={maps.bar} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
 					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={12} xChannelSelector="R" yChannelSelector="G" />
 				</filter>
