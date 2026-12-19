@@ -23,6 +23,7 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
+	isChannelInvite,
 	isHttpOrHttpsUrl,
 	sanitizeHref,
 	type ObserveFn
@@ -243,7 +244,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 							if (result) {
 								if (result.clan_id) {
 									const clanExist = selectClanExists(store.getState(), result.clan_id);
-									if (clanExist) {
+									if (clanExist && !isChannelInvite(result)) {
 										navigate(toMembersPage(result.clan_id));
 										closeLoadingModal();
 										setIsLoadingInvite(false);

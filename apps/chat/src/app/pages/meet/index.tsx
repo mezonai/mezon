@@ -40,9 +40,7 @@ export default function MeetPage() {
 			const result = await dispatch(createExternalMezonMeet()).unwrap();
 
 			if (result) {
-				const link = result as string;
-				const fullLink = link.startsWith('http') ? link : `${process.env.NX_CHAT_APP_REDIRECT_URI || ''}${link}`;
-				setExternalLink(fullLink);
+				setExternalLink(result);
 			} else {
 				setError('Failed to create meeting. Please try again.');
 			}

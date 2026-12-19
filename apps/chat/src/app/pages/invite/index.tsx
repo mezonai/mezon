@@ -11,7 +11,7 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { acceptedInvitePath, createImgproxyUrl, generateE2eId, isChannelInvite } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -36,17 +36,16 @@ export default function InvitePage() {
 	const [joinPending, setJoinPending] = useState(Boolean(selectInvite?.join_pending));
 
 	useEffect(() => {
-		if (selectInvite?.join_pending) {
-			setJoinPending(true);
-		}
-	}, [selectInvite?.join_pending]);
+		setJoinPending(Boolean(selectInvite?.join_pending));
+		setError(null);
+	}, [inviteIdParam, selectInvite?.join_pending]);
 
 	const clanId = useMemo(() => {
 		return selectInvite?.clan_id || '0';
 	}, [selectInvite]);
 
 	const userJoined = useMemo(() => {
-		return selectInvite?.user_joined;
+		return selectInvite?.user_joined && !isChannelInvite(selectInvite);
 	}, [selectInvite]);
 
 	const joinChannel = async () => {
@@ -59,13 +58,14 @@ export default function InvitePage() {
 					setJoinPending(true);
 					return true;
 				}
-				if (res?.channel_id && res?.clan_id) {
+				if (res?.clan_id) {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
-					navigate(`/chat/clans/${res.clan_id}/member-safety`);
+					navigate(acceptedInvitePath(selectInvite, res));
 				}
 				return true;
 			} catch (err) {
 				setError(t('invite.failedToJoin'));
+				return true;
 			} finally {
 				setLoading(false);
 			}

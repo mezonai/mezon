@@ -1,3 +1,19 @@
+import type { ApiInviteUserRes } from 'mezon-js';
+
+type InviteTarget = Pick<ApiInviteUserRes, 'clan_id' | 'channel_id' | 'channel_label'>;
+
+export function isChannelInvite(invite?: InviteTarget | null): boolean {
+	return Boolean(invite?.channel_id && invite.channel_id !== '0' && !invite.channel_label);
+}
+
+export function acceptedInvitePath(invite: InviteTarget | undefined | null, accepted: InviteTarget): string {
+	const clan = `/chat/clans/${accepted.clan_id}`;
+	if (isChannelInvite(invite) && invite?.clan_id === accepted.clan_id && invite?.channel_id === accepted.channel_id) {
+		return `${clan}/channels/${accepted.channel_id}`;
+	}
+	return `${clan}/member-safety`;
+}
+
 export type ChatInvitePayload = {
 	id: string;
 	name: string;
