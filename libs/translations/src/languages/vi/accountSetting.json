@@ -167,13 +167,12 @@
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Thêm email",
-			"message": "Bấm để thêm email cho tài khoản nhé"
+			"title": "Thêm email"
 		},
 		"phone": {
-			"title": "Thêm số điện thoại",
-			"message": "Bấm để thêm số điện thoại cho tài khoản nhé"
-		}
+			"title": "Thêm số điện thoại"
+		},
+		"verifyMessage": "Giúp bảo vệ và xác thực tài khoản của bạn"
 	},
 	"captcha": {
 		"rateLimited": "Bạn đã thử xác minh quá nhiều lần. Vui lòng thử lại sau.",

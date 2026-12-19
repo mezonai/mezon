@@ -1,7 +1,19 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, sanitizeHref, toCssUrl } from './urlSanitization';
+import { isHttpOrHttpsUrl, meetingShareUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
+	it('shares the returned URL and keeps the meeting origin only for legacy paths', () => {
+		const origin = 'https://mezon.ai';
+		const room = { short_url: 'https://shorten-dev.nccsoft.vn/abc', external_link: '/meeting/long' };
+		expect(meetingShareUrl(room, origin)).toBe(room.short_url);
+		expect(meetingShareUrl({ ...room, short_url: '  ' }, origin)).toBe(origin + room.external_link);
+		expect(meetingShareUrl({ external_link: origin + room.external_link }, origin)).toBe(origin + room.external_link);
+		expect(meetingShareUrl({ external_link: '//other.test' }, origin)).toBe('');
+		expect(safeShareUrl('https://user@host/path')).toBe('');
+		expect(safeShareUrl('https://s.mezon.ai/a\nb')).toBe('');
+		expect(safeShareUrl(' https://s.mezon.ai/Ab ')).toBe('https://s.mezon.ai/Ab');
+	});
+
 	describe('isHttpOrHttpsUrl', () => {
 		it('accepts http and https URLs with non-empty host', () => {
 			expect(isHttpOrHttpsUrl('https://app.example.com/path?a=1')).toBe(true);

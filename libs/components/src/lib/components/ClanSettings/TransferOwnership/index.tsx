@@ -43,7 +43,7 @@ const TransferOwnershipRow = memo(({ member, buttonLabel, onSelectMember }: Tran
 				<div className="flex flex-col min-w-0">
 					<div className="flex items-center min-w-0">
 						<span className="text-sm font-medium text-theme-primary-active truncate">{displayName}</span>
-						<ProNameBadge userId={memberId} className="ml-1 shrink-0" />
+						<ProNameBadge userId={memberId} className="ml-1" />
 					</div>
 					{username && <span className="text-xs text-theme-primary opacity-75 truncate">{username}</span>}
 				</div>

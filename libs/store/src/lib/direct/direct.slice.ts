@@ -153,7 +153,7 @@ const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state
 	const ownId = selectAllAccount(state)?.user?.id;
 	const peerIds = (direct.user_ids ?? []).filter((id) => id && id !== ownId);
 	if (peerIds.length) {
-		dispatch(fetchUnknownUserDecorations(peerIds));
+		dispatch(fetchUnknownUserDecorations(ownId ? [...peerIds, ownId] : peerIds));
 	}
 };
 

@@ -1,12 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { GIFS_STICKERS_EMOJIS_FEATURE_KEY, gifsStickerEmojiActions, gifsStickerEmojiReducer } from '@mezon/store';
 import { configureStore } from '@reduxjs/toolkit';
 import React from 'react';
 import { Provider } from 'react-redux';
-import {
-	GIFS_STICKERS_EMOJIS_FEATURE_KEY,
-	gifsStickerEmojiActions,
-	gifsStickerEmojiReducer
-} from '../../../../../store/src/lib/giftStickerEmojiPanel/gifsStickerEmoji.slice';
 import { GifStickerEmojiPopup } from '../GifsStickersEmojis/GifsStickersEmojis';
 import StickerSquare from '../GifsStickersEmojis/StickerSquare';
 import { InputSearch } from '../GifsStickersEmojis/inputSearch';

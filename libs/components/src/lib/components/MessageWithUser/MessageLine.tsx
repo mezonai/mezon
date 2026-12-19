@@ -8,6 +8,7 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
+	acceptedInvitePath,
 	checkInviteLinkValid,
 	convertMarkdown,
 	createImgproxyUrl,
@@ -15,6 +16,7 @@ import {
 	findMarkdownBlockLines,
 	findNamedLinks,
 	generateE2eId,
+	isChannelInvite,
 	isInlineStyleType,
 	styleAt,
 	styleSegments
@@ -189,14 +191,19 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 
 	const handleJoinOrGoTo = async (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
-		if (isJoined && element?.clanId) {
-			navigate(`/chat/clans/${element?.clanId}/member-safety`);
-			return;
-		}
-		if (joinPending) return;
+		if (joining || (joinPending && !isJoined)) return;
 		try {
 			setJoining(true);
 			setError('');
+			const invite = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+			if (!invite.clan_id || invite.clan_id !== element.clanId) {
+				navigate(`/invite/${inviteId}`);
+				return;
+			}
+			if (isJoined || invite.user_joined) {
+				navigate(isChannelInvite(invite) ? `/invite/${inviteId}` : `/chat/clans/${invite.clan_id}/member-safety`);
+				return;
+			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
 			if (res?.join_pending) {
 				setJoinPending(true);
@@ -204,7 +211,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 			}
 			if (res?.clan_id) {
 				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(`/chat/clans/${res.clan_id}/member-safety`);
+				navigate(acceptedInvitePath(invite, res));
 			}
 		} catch {
 			setError(t('failedToJoin'));
@@ -223,7 +230,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
 			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-				<div className="rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
+				<div className="mz-glass-surface relative rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
 					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
 				</div>
 				{quickReaction}
@@ -233,7 +240,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 
 	return (
 		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-			<div className="relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
+			<div className="mz-glass-surface relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
 				<div className="h-[76px] relative overflow-hidden bg-theme-setting-nav bg-theme-chat">
 					{element.banner ? (
 						<img
@@ -279,7 +286,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 					{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
 					<button
 						className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
-							joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a9f59] hover:bg-[#0b8a4f]'
+							joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
 						}`}
 						onClick={handleJoinOrGoTo}
 						disabled={joining || (joinPending && !isJoined)}
@@ -341,6 +348,10 @@ const isNonStyleMarkdownToken = (type?: EBacktickType) =>
 	type === EBacktickType.LINKFACEBOOK ||
 	type === EBacktickType.LINKTIKTOK ||
 	type === EBacktickType.OGP_PREVIEW;
+
+const markClippedTable = (element: HTMLDivElement | null) => {
+	element?.toggleAttribute('data-clipped', element.scrollHeight > element.clientHeight);
+};
 
 const isLinkMarkdownType = (type?: EBacktickType) =>
 	type === EBacktickType.LINK || type === EBacktickType.LINKYOUTUBE || type === EBacktickType.LINKFACEBOOK || type === EBacktickType.LINKTIKTOK;
@@ -980,13 +991,35 @@ const MessageLineComponent = ({
 							})}
 						</tr>
 					);
+					const table = (
+						<table className="border-collapse">
+							<thead>{rows.slice(0, 1).map(renderRow)}</thead>
+							<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
+						</table>
+					);
 					formattedContent.push(
 						<div key={`table-${block.lineStart}-${messageId}`} className="flex items-end py-1">
 							<div className="min-w-0 overflow-x-auto overflow-y-hidden">
-								<table className="border-collapse">
-									<thead>{rows.slice(0, 1).map(renderRow)}</thead>
-									<tbody>{rows.slice(1).map((row, idx) => renderRow(row, idx + 1))}</tbody>
-								</table>
+								{isSearchMessage ? (
+									<>
+										<div
+											ref={markClippedTable}
+											className="peer w-fit [[data-search-item]_&]:max-h-48 overflow-hidden data-[clipped]:[mask-image:linear-gradient(to_bottom,#000_50%,transparent)]"
+										>
+											{table}
+										</div>
+										<button
+											type="button"
+											data-search-jump
+											className="hidden peer-data-[clipped]:flex sticky left-0 items-center gap-1 mt-1 text-xs text-theme-primary hover:underline"
+										>
+											<MezonIcon icon={MzIcons16.mzChevronDown} />
+											{translate('searchMessageChannel:jump')}
+										</button>
+									</>
+								) : (
+									table
+								)}
 							</div>
 							{blockQuickReaction && <span className="pb-4">{blockQuickReaction}</span>}
 						</div>

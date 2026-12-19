@@ -5,7 +5,11 @@
 		"privateRoom": "Mötesrum",
 		"clanInvite": "clan inbjudan",
 		"sendLinkText": "Eller, skicka {{type}} länk till dem",
+		"expiresAt": "Giltig till {{time}}",
 		"expiresIn": "Din inbjudanslänk utgår om {{time}}"
+	},
+	"qrClan": {
+		"useClanLogo": "Använd klanens logotyp"
 	},
 	"expiration": {
 		"30minutes": "30 minuter",

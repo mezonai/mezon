@@ -52,6 +52,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
+import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarPopoverBus';
 
 const DatePickerWrapper = lazy(() => import('../ChannelList/EventChannelModal/ModalCreate/DatePickerWrapper'));
 
@@ -121,6 +122,15 @@ export function GalleryButton() {
 	}, [currentClanId, currentChannelId]);
 
 	useEffect(() => {
+		return subscribeTopbarPopoverOpen((activeId) => {
+			if (activeId !== 'gallery') {
+				openRequestIdRef.current += 1;
+				setIsShowGallery(false);
+			}
+		});
+	}, []);
+
+	useEffect(() => {
 		return () => {
 			openRequestIdRef.current += 1;
 		};
@@ -133,6 +143,7 @@ export function GalleryButton() {
 			return;
 		}
 		if (!currentChannelId) return;
+		announceTopbarPopoverOpen('gallery');
 		const requestId = ++openRequestIdRef.current;
 		await dispatch(
 			galleryActions.fetchGalleryAttachments({
@@ -577,10 +588,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sm:fixed top-8 max-sm:top-14 max-sm:w-full right-0 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
+			className="absolute max-sm:fixed top-10 max-sm:top-14 max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="flex bg-theme-setting-primary flex-col rounded-md min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
 				<div className="bg-theme-setting-nav flex flex-col p-[16px] shrink-0">
 					<div className="flex flex-row items-center justify-between mb-3">
 						<div className="flex flex-row items-center gap-4">
@@ -636,7 +647,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 											ref={refs.setFloating}
 											style={floatingStyles}
 											{...getFloatingProps()}
-											className="bg-theme-surface rounded-lg shadow-lg z-[10000] p-4 border border-theme-border min-w-[300px]"
+											className="mz-glass-elevated bg-theme-surface rounded-lg shadow-lg z-[10000] p-4 border border-theme-border min-w-[300px]"
 											data-floating-dropdown="true"
 										>
 											<div className="space-y-4">
@@ -866,7 +877,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer" onClick={onClick}>
+			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
 				{isLoading && !isVideoFailed && (
 					<div className="absolute inset-0 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
 						<MezonIcon icon={MzIcons32.mzImage} className="text-gray-400 dark:text-gray-500" />
@@ -887,7 +898,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 						{isInView ? (
 							<video
 								ref={videoRef}
-								className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className}`}
+								className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className ?? ''}`}
 								onLoadedData={handleLoad}
 								onError={handleVideoError}
 								preload="metadata"
@@ -908,7 +919,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 					<img
 						src={src}
 						alt={alt}
-						className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className}`}
+						className={`w-full h-full object-cover ${isLoading ? 'opacity-0' : 'opacity-100'} ${className ?? ''}`}
 						onLoad={handleLoad}
 						onError={handleError}
 						data-e2e={generateE2eId('clan_page.modal.gallery.image')}

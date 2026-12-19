@@ -73,6 +73,16 @@
 		"createClan": "Clan erstellen",
 		"joinClan": "Clan beitreten"
 	},
+	"coverPhoto": {
+		"label": "TITELBILD",
+		"change": "Titelbild ändern",
+		"remove": "Titelbild entfernen",
+		"saving": "Speichern…",
+		"invalidType": "Wähle ein Bild im Format JPG, PNG, GIF oder WebP.",
+		"tooLarge": "Titelbilder dürfen höchstens 10 MB groß sein.",
+		"invalidImage": "Dieses Bild konnte nicht geöffnet werden. Wähle ein anderes Bild.",
+		"uploadFailed": "Das Titelbild konnte nicht hochgeladen werden. Bitte versuche es erneut."
+	},
 	"proAvatarFrame": {
 		"title": "Pro-Avatar-Rahmen",
 		"description": "Wähle einen Pro-Dekorationsrahmen für deinen Avatar.",
@@ -95,13 +105,21 @@
 			"zodiac": "Vietnamesischer Tierkreis"
 		}
 	},
-	"proBadge": {
-		"title": "Pro-Abzeichen anzeigen",
-		"description": "Zeige das PRO-Abzeichen neben deinem Namen und in deinem Profil an.",
-		"notPro": "Das PRO-Abzeichen ist für Mezon-Pro-Nutzer verfügbar.",
-		"saved": "Pro-Abzeichen-Einstellung gespeichert.",
-		"saveFailed": "Pro-Abzeichen-Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut.",
-		"rateLimited": "Bitte warte einige Sekunden, bevor du die Pro-Abzeichen-Einstellung erneut änderst.",
-		"unsupported": "Pro-Abzeichen-Einstellungen sind vorübergehend nicht verfügbar. Bitte versuche es später erneut."
+	"clanBadges": {
+		"title": "Abzeichen",
+		"description": "Wähle das Abzeichen neben deinem Namen und die Clan-Abzeichen in deinem Profil.",
+		"nameBadgeTitle": "Abzeichen neben deinem Namen",
+		"nameBadgeDescription": "Alle sehen ein Abzeichen neben deinem Namen: PRO oder ein Clan-Abzeichen.",
+		"proOnly": "Das PRO-Abzeichen ist für Mezon-Pro-Nutzer verfügbar.",
+		"profileBadgesTitle": "Clan-Abzeichen in deinem Profil",
+		"profileBadgesDescription": "Zeige bis zu 5 Clan-Abzeichen in deinem Profil in der gewählten Reihenfolge an.",
+		"none": "Keines",
+		"searchPlaceholder": "Abzeichen oder Clans suchen...",
+		"maxReached": "Du kannst bis zu 5 Clan-Abzeichen in deinem Profil anzeigen.",
+		"noEligibleClans": "Tritt einem Pro-Clan mit Abzeichen bei, um eines zu tragen.",
+		"saved": "Abzeichen gespeichert.",
+		"rateLimited": "Bitte warte einige Sekunden, bevor du deine Abzeichen erneut änderst.",
+		"notEligible": "Ein ausgewähltes Abzeichen oder ein Rahmen ist für dich nicht mehr verfügbar. Es wurde nichts gespeichert.",
+		"saveFailed": "Deine Abzeichen konnten nicht gespeichert werden. Bitte versuche es erneut."
 	}
 }

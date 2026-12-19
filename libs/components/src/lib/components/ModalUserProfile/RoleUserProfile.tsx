@@ -215,7 +215,7 @@ const AddRolesComp = ({
 	};
 
 	return (
-		<div className="w-[300px] max-h-60 bg-theme-setting-primary rounded-lg text-theme-primary flex flex-col gap-3">
+		<div className="mz-glass-elevated w-[300px] max-h-60 bg-theme-setting-primary rounded-lg text-theme-primary flex flex-col gap-3">
 			<div className="relative w-full h-9">
 				<input
 					type="text"

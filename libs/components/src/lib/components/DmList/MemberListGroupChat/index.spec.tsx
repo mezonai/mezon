@@ -99,8 +99,9 @@ jest.mock(
 		selectTheme: () => 'dark',
 		selectUserDecorationFrame: (state: MockStoreState, userId?: string) => (userId ? state.decorations?.frames?.[userId] : undefined),
 		selectUserDecorationPro: (state: MockStoreState, userId?: string) => Boolean(userId && state.decorations?.pro?.[userId]),
-		selectUserDecorationShowProBadge: (state: MockStoreState, userId?: string) =>
-			userId ? (state.decorations as { showProBadge?: Record<string, boolean> } | undefined)?.showProBadge?.[userId] : undefined,
+		NAME_BADGE_PRO: 'pro',
+		selectNameBadge: (state: MockStoreState, userId = '') =>
+			(state.decorations as { showProBadge?: Record<string, boolean> } | undefined)?.showProBadge?.[userId] ? 'pro' : '',
 		useAppSelector: (selector: (state: MockStoreState) => unknown) => selector(mockStoreState)
 	}),
 	{ virtual: true }

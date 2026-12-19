@@ -1,6 +1,6 @@
 'use client';
 import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
-import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, useAppDispatch } from '@mezon/store';
+import { accountActions, authActions, isLinkConflictError, isLinkedToAnotherAccountError, isRateLimitedError, useAppDispatch } from '@mezon/store';
 import { Button, ButtonLoading, Input } from '@mezon/ui';
 import type { LoadingStatus } from '@mezon/utils';
 import { validateEmail } from '@mezon/utils';
@@ -85,7 +85,15 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 			submittingRef.current = true;
 			setIsSubmitting(true);
 			try {
-				const captchaToken = await acquireCaptchaToken('link_email');
+				let captchaToken: string | null = null;
+				try {
+					captchaToken = await acquireCaptchaToken('link_email');
+				} catch (error) {
+					if (error instanceof CaptchaFailedError) {
+						toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
+					}
+					return;
+				}
 				const response = await dispatch(
 					accountActions.linkEmail({
 						data: {
@@ -102,12 +110,16 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 					toast.error(t('emailSetting.updateEmail.failed'));
 				}
 			} catch (error) {
-				if (error instanceof CaptchaFailedError) {
-					toast.error(t(error.isRateLimited ? 'captcha.rateLimited' : 'captcha.failed'));
-				} else if (isLinkConflictError(error)) {
+				if (isLinkConflictError(error)) {
 					toast.error(
-						t(isLinkedToAnotherAccountError(error) ? 'emailSetting.updateEmail.alreadyLinkedToAnother' : 'emailSetting.updateEmail.failed')
+						t(
+							isLinkedToAnotherAccountError(error)
+								? 'emailSetting.updateEmail.alreadyLinkedToAnother'
+								: 'emailSetting.updateEmail.failed'
+						)
 					);
+				} else {
+					toast.error(t(isRateLimitedError(error) ? 'captcha.rateLimited' : 'emailSetting.updateEmail.failed'));
 				}
 			} finally {
 				submittingRef.current = false;
@@ -147,8 +159,8 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 		onClose?.();
 	};
 	return (
-		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-full max-w-md rounded-lg shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
+		<div data-mz-portal-modal="true" className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay z-50">
+			<div className="mz-glass-modal w-[90%] sm:w-full max-w-md rounded-xl shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
 				<button
 					onClick={onClose}
 					title={t('setPasswordModal.close')}

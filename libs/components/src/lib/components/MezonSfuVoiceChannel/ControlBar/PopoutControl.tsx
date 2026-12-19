@@ -1,13 +1,13 @@
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 
-export const PopoutControl = ({ active, onToggle }: { active: boolean; onToggle: () => void }) => (
+export const PopoutControl = ({ active, label, onToggle }: { active: boolean; label?: string; onToggle: () => void }) => (
 	<button
 		type="button"
-		title={active ? 'Close popout' : 'Popout selected video'}
-		aria-label={active ? 'Close popout' : 'Popout selected video'}
-		className={`cursor-pointer p-2 text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${active ? 'text-[var(--mz-icon-selected)]' : ''}`}
+		title={label ?? (active ? 'Close popout' : 'Popout selected video')}
+		aria-label={label ?? (active ? 'Close popout' : 'Popout selected video')}
+		className={`cursor-pointer p-2 ${active ? 'text-[#5865f2]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}`}
 		onClick={onToggle}
 	>
-		<MezonIcon icon={MzIcons20.mzExternalLink} className={`${active ? 'rotate-180' : ''}`} />
+		<MezonIcon icon={MzIcons20.mzExternalLink} />
 	</button>
 );

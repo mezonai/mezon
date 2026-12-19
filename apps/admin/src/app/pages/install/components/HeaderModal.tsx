@@ -1,30 +1,38 @@
+import { createImgproxyUrl } from '@mezon/utils';
 import { memo } from 'react';
 
 type HeaderModalProps = {
 	name?: string;
+	logo?: string;
+	description: string;
 	username?: string;
 };
 
-const HeaderModal = memo(({ name, username }: HeaderModalProps) => {
+const HeaderModal = memo(({ name, logo, description, username }: HeaderModalProps) => {
 	return (
-		<div className="p-0 bg-transparent text-slate-800 dark:text-slate-200 flex flex-col w-full">
-			<p className="text-[10px] font-extrabold uppercase tracking-widest dark:text-slate-400 text-slate-500">An external application</p>
-
-			<h3 className="font-extrabold text-lg sm:text-xl dark:text-amber-400 text-amber-500 mt-0.5 tracking-tight truncate max-w-full">{name}</h3>
-
-			<p className="text-xs font-medium dark:text-slate-300 text-slate-600 mt-0.5 leading-tight">wants to access your Mezon account</p>
-
-			<div className="mt-2.5 px-3 py-2 rounded-xl dark:bg-[#161826]/60 bg-slate-50/80 border dark:border-white/[0.04] border-slate-100 flex items-center justify-between text-xs font-medium shadow-inner">
-				<span className="dark:text-slate-400 text-slate-500 truncate max-w-[75%]">
-					Signed in as <span className="font-bold dark:text-emerald-400 text-emerald-600">{username}</span>
-				</span>
-				<a href="#" className="text-violet-600 dark:text-violet-400 font-bold hover:underline shrink-0 ml-2 transition">
-					Not you?
-				</a>
+		<header className="text-center">
+			<div
+				className="mx-auto flex size-16 items-center justify-center overflow-hidden rounded-full bg-bgLightSecondary text-2xl font-semibold uppercase dark:bg-bgTertiary"
+				aria-hidden="true"
+			>
+				{logo ? (
+					<img
+						src={createImgproxyUrl(logo, { width: 128, height: 128, resizeType: 'fill-down' })}
+						alt=""
+						className="size-full object-cover"
+					/>
+				) : (
+					name?.[0]
+				)}
 			</div>
-
-			<div className="w-full h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-[#22263a]/80 to-transparent my-2.5" />
-		</div>
+			<h1 className="mt-3 break-words text-xl font-semibold">{name}</h1>
+			<p className="mt-1 text-balance text-sm text-textSecondary800 dark:text-textSecondary">{description}</p>
+			{username && (
+				<p className="mt-1 break-words text-sm text-textSecondary800 dark:text-textSecondary">
+					Signed in as <span className="font-medium text-textPrimaryLight dark:text-white">{username}</span>
+				</p>
+			)}
+		</header>
 	);
 });
 

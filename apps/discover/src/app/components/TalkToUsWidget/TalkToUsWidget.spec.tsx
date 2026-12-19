@@ -26,6 +26,7 @@ type TestInstance = {
 type TestRenderer = {
 	toJSON: () => unknown;
 	root: TestInstance;
+	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
@@ -46,6 +47,8 @@ const mockWriteChatMessage = jest.fn();
 const mockFetchHealthyEndpoint = jest.fn(async () => ({ status: 200, payload: null }));
 const mockFetchSessionRefresh = jest.fn(async () => ({ status: 200, tokens: null }));
 const mockIsJwtExpired = jest.fn(() => false);
+const mockPersistSessionTokens = jest.fn();
+const mockReadStoredSession = jest.fn<() => unknown>(() => null);
 let latestClientInstance: {
 	onchannelmessage?: (msg: ChannelMessage) => void;
 	ondisconnect?: () => void;
@@ -134,9 +137,9 @@ jest.mock(
 		isAllowedWsUrl: () => true,
 		isJwtExpired: (...args: unknown[]) => mockIsJwtExpired(...args),
 		isRefreshRefused: (status: number) => status === 401 || status === 403,
-		isSameSessionAccount: () => true,
-		persistSessionTokens: jest.fn(),
-		readStoredSession: () => null,
+		isSameSessionAccount: (current: unknown) => Boolean(current),
+		persistSessionTokens: (...args: unknown[]) => mockPersistSessionTokens(...args),
+		readStoredSession: () => mockReadStoredSession(),
 		resolveSessionWsUrl: (session: { ws_url?: string }) => session.ws_url || 'dev-sock.nccsoft.vn',
 		withSessionRecoveryLock: <T,>(work: () => Promise<T>) => work()
 	}),
@@ -163,6 +166,7 @@ let openMock: jest.Mock;
 let popupWindowMock: { closed: boolean; close: jest.Mock; focus: jest.Mock };
 let replaceStateMock: jest.Mock;
 let messageListeners: Array<(event: MessageEvent) => void>;
+let storageListeners: Array<(event: StorageEvent) => void>;
 let onlineListeners: Array<() => void>;
 let intervalCallbacks: Array<() => void>;
 
@@ -173,6 +177,7 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 	openMock = jest.fn(() => popupWindowMock);
 	replaceStateMock = jest.fn();
 	messageListeners = [];
+	storageListeners = [];
 	onlineListeners = [];
 	intervalCallbacks = [];
 	Object.defineProperty(globalThis, 'window', {
@@ -204,6 +209,8 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 			addEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
 				if (event === 'message') {
 					messageListeners.push(cb);
+				} else if (event === 'storage') {
+					storageListeners.push(cb as unknown as (ev: StorageEvent) => void);
 				} else if (event === 'online') {
 					onlineListeners.push(cb as unknown as () => void);
 				}
@@ -211,6 +218,8 @@ function setupBrowserEnv(width: number, pathname = '/', search = '', hash = '') 
 			removeEventListener: jest.fn((event: string, cb: (ev: MessageEvent) => void) => {
 				if (event === 'message') {
 					messageListeners = messageListeners.filter((item) => item !== cb);
+				} else if (event === 'storage') {
+					storageListeners = storageListeners.filter((item) => item !== (cb as unknown as (ev: StorageEvent) => void));
 				} else if (event === 'online') {
 					onlineListeners = onlineListeners.filter((item) => item !== (cb as unknown as () => void));
 				}
@@ -240,6 +249,7 @@ beforeEach(() => {
 	mockConnect.mockResolvedValue(undefined);
 	mockIsOpen.mockReturnValue(true);
 	mockIsJwtExpired.mockReturnValue(false);
+	mockReadStoredSession.mockImplementation(() => readPersistedQuickChatSession(localStorage).session);
 	mockFetchHealthyEndpoint.mockResolvedValue({ status: 200, payload: null });
 	mockFetchSessionRefresh.mockResolvedValue({ status: 200, tokens: null });
 	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
@@ -1302,6 +1312,500 @@ describe('TalkToUsWidget', () => {
 		const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
 		expect(input.props.disabled).toBe(true);
 		expect(input.props.placeholder).toBe('Unable to connect');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('closes the old socket and clears messages when the persisted account changes while open', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const tokenB = createFakeJwt({ uid: '222', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+		mockListChannelMessages.mockResolvedValueOnce({
+			messages: [
+				{
+					id: 'msg-a',
+					channel_id: 'dm-100',
+					channel_label: '',
+					code: 0,
+					content: JSON.stringify({ t: 'History for user A' }),
+					sender_id: '1783755414765047808',
+					display_name: 'Huy Support',
+					create_time_seconds: 1700000001
+				}
+			]
+		});
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		const oldClient = latestClientInstance;
+		expect(collectText(renderer.toJSON())).toContain('History for user A');
+
+		writeAuth(tokenB, 'sid-b');
+		await act(async () => {
+			for (const listener of storageListeners) {
+				listener({ key: 'persist:auth' } as StorageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).toHaveBeenCalled();
+		expect(mockConnect).toHaveBeenCalledTimes(2);
+		expect(mockConnect).toHaveBeenNthCalledWith(2, 'sid-b', 'dev-sock.nccsoft.vn', true);
+		expect(collectText(renderer.toJSON())).not.toContain('History for user A');
+
+		await act(async () => {
+			oldClient?.onchannelmessage?.({
+				id: 'msg-a-late',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Late message from old socket' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000002
+			});
+		});
+		expect(collectText(renderer.toJSON())).not.toContain('Late message from old socket');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('drops an in-flight send from the previous user after the account changes', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const tokenB = createFakeJwt({ uid: '222', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+		let resolveSend!: (value: { message_id: string }) => void;
+		mockWriteChatMessage.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSend = resolve;
+				})
+		);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Pending message from A' } });
+		});
+		await act(async () => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onKeyDown as (e: { key: string; shiftKey: boolean; preventDefault: () => void }) => void)({
+				key: 'Enter',
+				shiftKey: false,
+				preventDefault: jest.fn()
+			});
+			await Promise.resolve();
+		});
+		expect(collectText(renderer.toJSON())).toContain('Pending message from A');
+
+		writeAuth(tokenB, 'sid-b');
+		await act(async () => {
+			for (const listener of storageListeners) {
+				listener({ key: 'persist:auth' } as StorageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(renderer.toJSON())).not.toContain('Pending message from A');
+
+		await act(async () => {
+			resolveSend({ message_id: 'msg-from-a' });
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(renderer.toJSON())).not.toContain('Pending message from A');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('clears unread and discards old messages when the account changes while the panel is closed', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const tokenB = createFakeJwt({ uid: '222', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		act(() => {
+			(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+		});
+		await act(async () => {
+			latestClientInstance?.onchannelmessage?.({
+				id: 'msg-closed-a',
+				channel_id: 'dm-100',
+				channel_label: '',
+				code: 0,
+				content: JSON.stringify({ t: 'Message for closed user A' }),
+				sender_id: '1783755414765047808',
+				display_name: 'Huy Support',
+				create_time_seconds: 1700000005
+			});
+		});
+		expect(collectText(renderer.root.findByProps({ 'data-testid': 'talk-to-us-unread' }))).toContain('1');
+
+		writeAuth(tokenB, 'sid-b');
+		await act(async () => {
+			for (const listener of storageListeners) {
+				listener({ key: 'persist:auth' } as StorageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).toHaveBeenCalled();
+		expect(renderer.root.findAllByProps({ 'data-testid': 'talk-to-us-unread' })).toHaveLength(0);
+		await act(async () => {
+			(renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' }).props.onClick as () => void)();
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(renderer.toJSON())).not.toContain('Message for closed user A');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('keeps the socket and messages when the same user refreshes tokens or gets a new session id', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const refreshedTokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		writeAuth(refreshedTokenA, 'sid-a-refreshed');
+		await act(async () => {
+			for (const listener of storageListeners) {
+				listener({ key: 'persist:auth' } as StorageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).not.toHaveBeenCalled();
+		expect(mockConnect).toHaveBeenCalledTimes(1);
+		expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it.each([
+		{ name: 'stores refreshed tokens while the account is still signed in', logout: false, persisted: 1 },
+		{ name: 'does not store refreshed tokens after a logout', logout: true, persisted: 0 }
+	])('$name', async ({ logout, persisted }) => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const session = { token: createFakeJwt({ uid: '111' }), refresh_token: 'refresh-a', session_id: 'sid-a', ws_url: 'dev-sock.nccsoft.vn' };
+		localStore.set('persist:auth', JSON.stringify({ isLogin: 'true', session: JSON.stringify(session) }));
+		mockIsJwtExpired.mockReturnValue(true);
+		let answer!: (value: unknown) => void;
+		mockFetchSessionRefresh.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)) as never);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(1);
+		if (logout) localStore.clear();
+		await act(async () => {
+			answer({ status: 200, tokens: { token: createFakeJwt({ uid: '111', iat: 2 }), refresh_token: 'refresh-a2' } });
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockPersistSessionTokens).toHaveBeenCalledTimes(persisted);
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('closes the old socket and clears messages when peerId changes', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const token = createFakeJwt({ uid: '111', exp: 9999999999 });
+		localStore.set(
+			'persist:auth',
+			JSON.stringify({
+				isLogin: 'true',
+				session: JSON.stringify({
+					token,
+					refresh_token: 'refresh-tok',
+					session_id: 'sid-a',
+					ws_url: 'dev-sock.nccsoft.vn'
+				})
+			})
+		);
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(collectText(renderer.toJSON())).toContain('Welcome to Mezon support!');
+
+		mockCreateChannelDesc.mockResolvedValueOnce({
+			channel_id: 'dm-other',
+			user_ids: ['555'],
+			display_names: ['Other Support']
+		});
+		mockListChannelMessages.mockResolvedValueOnce({
+			messages: [
+				{
+					id: 'msg-other',
+					channel_id: 'dm-other',
+					channel_label: '',
+					code: 0,
+					content: JSON.stringify({ t: 'History for the other peer' }),
+					sender_id: '555',
+					display_name: 'Other Support',
+					create_time_seconds: 1700000010
+				}
+			]
+		});
+
+		await act(async () => {
+			renderer.update(<TalkToUsWidget peerId="555" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).toHaveBeenCalled();
+		expect(mockConnect).toHaveBeenCalledTimes(2);
+		expect(mockCreateChannelDesc).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ user_ids: ['555'] }));
+		const rendered = collectText(renderer.toJSON());
+		expect(rendered).not.toContain('Welcome to Mezon support!');
+		expect(rendered).toContain('History for the other peer');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('discards an in-flight bootstrap for the previous user when the account changes before history resolves', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const tokenB = createFakeJwt({ uid: '222', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+
+		let resolveHistoryA!: (value: { messages: ChannelMessage[] }) => void;
+		mockListChannelMessages
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveHistoryA = resolve;
+					})
+			)
+			.mockResolvedValueOnce({
+				messages: [
+					{
+						id: 'msg-b-1',
+						channel_id: 'dm-100',
+						channel_label: '',
+						code: 0,
+						content: JSON.stringify({ t: 'History for user B' }),
+						sender_id: '1783755414765047808',
+						display_name: 'Huy Support',
+						create_time_seconds: 1700000010
+					}
+				]
+			});
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		writeAuth(tokenB, 'sid-b');
+		await act(async () => {
+			for (const listener of storageListeners) {
+				listener({ key: 'persist:auth' } as StorageEvent);
+			}
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		await act(async () => {
+			resolveHistoryA({
+				messages: [
+					{
+						id: 'msg-a-late',
+						channel_id: 'dm-100',
+						channel_label: '',
+						code: 0,
+						content: JSON.stringify({ t: 'Stale history for user A' }),
+						sender_id: '1783755414765047808',
+						display_name: 'Huy Support',
+						create_time_seconds: 1700000001
+					}
+				]
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).toHaveBeenCalled();
+		const rendered = collectText(renderer.toJSON());
+		expect(rendered).not.toContain('Stale history for user A');
+		expect(rendered).toContain('History for user B');
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('refuses to send on the old socket and disconnects if persist:auth changed without a storage event', async () => {
+		setupBrowserEnv(900, '/', '?openChat=1', '');
+		const tokenA = createFakeJwt({ uid: '111', exp: 9999999999 });
+		const tokenB = createFakeJwt({ uid: '222', exp: 9999999999 });
+		const writeAuth = (token: string, sessionId: string) =>
+			localStore.set(
+				'persist:auth',
+				JSON.stringify({
+					isLogin: 'true',
+					session: JSON.stringify({
+						token,
+						refresh_token: 'refresh-tok',
+						session_id: sessionId,
+						ws_url: 'dev-sock.nccsoft.vn'
+					})
+				})
+			);
+		writeAuth(tokenA, 'sid-a');
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(<TalkToUsWidget peerId="1783755414765047808" />);
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Must not send as A' } });
+		});
+
+		writeAuth(tokenB, 'sid-b');
+		await act(async () => {
+			const input = renderer.root.findByProps({ 'data-testid': 'talk-to-us-input' });
+			(input.props.onKeyDown as (e: { key: string; shiftKey: boolean; preventDefault: () => void }) => void)({
+				key: 'Enter',
+				shiftKey: false,
+				preventDefault: jest.fn()
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDisconnect).toHaveBeenCalled();
+		expect(mockWriteChatMessage).not.toHaveBeenCalled();
+		expect(mockConnect).toHaveBeenCalledTimes(2);
+		expect(mockConnect).toHaveBeenNthCalledWith(2, 'sid-b', 'dev-sock.nccsoft.vn', true);
 		act(() => {
 			renderer.unmount();
 		});

@@ -35,11 +35,10 @@ import ItemStatusUpdate from './ItemStatusUpdate';
 
 type StatusProfileProps = {
 	userById: ChannelMembersEntity | null;
-	isDM?: boolean;
 	modalRef: React.MutableRefObject<boolean>;
 	onClose: () => void;
 };
-const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfileProps) => {
+const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 	const { t, i18n } = useTranslation(['userProfile', 'message']);
 	const dispatch = useAppDispatch();
 	const { isMobile } = useAppLayout();
@@ -83,7 +82,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 					recipientUserId: proPlanRecipientUserId
 				})
 			);
-			if (walletActions.buyUserProPlan.fulfilled.match(result)) {
+			if (walletActions.buyUserProPlan.fulfilled.match(result) && result.payload?.ok) {
 				dispatch(toastActions.addToast({ message: t('statusProfile.userProPlan.purchaseSubmitted'), type: 'success' }));
 				return true;
 			}
@@ -92,16 +91,23 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 			setIsBuyingUserPro(false);
 		}
 	}, [dispatch, isBuyingUserPro, isUserPro, proPlanRecipientUserId, t, userProfile?.user?.id, userProfile?.user?.username]);
-	const handleApplyUserProCoupon = useCallback(
+	const handleApplyBenefitCoupon = useCallback(
 		async (_plan: BenefitPlanId, couponCode: string): Promise<CouponValidationResult> => {
-			const result = await dispatch(clansActions.applyCouponPro({ clanId: undefined, code: couponCode }));
-			const success = clansActions.applyCouponPro.fulfilled.match(result);
-			if (success) dispatch(accountActions.setUserProPlan(true));
-			const messageKey = success ? 'couponApplied' : getCouponFailureKey(result.payload ?? result.error);
-			return {
-				success,
-				message: t(`statusProfile.userProPlan.${messageKey}`)
-			};
+			try {
+				await dispatch(clansActions.applyCouponPro({ clanId: undefined, code: couponCode })).unwrap();
+				dispatch(accountActions.setUserProPlan(true));
+
+				return {
+					success: true,
+					message: t('statusProfile.userProPlan.couponApplied')
+				};
+			} catch (error) {
+				const failureKey = getCouponFailureKey(error);
+				return {
+					success: false,
+					message: t(`statusProfile.userProPlan.${failureKey}`)
+				};
+			}
 		},
 		[dispatch, t]
 	);
@@ -110,11 +116,12 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 			<BenefitModal
 				open
 				onClose={closeUserBenefitModal}
+				centerPlan="user"
 				availablePlans={['user']}
 				activePlans={{ user: isUserPro }}
 				couponPlans={['user']}
 				onConfirmPlan={handleBuyUserProPlan}
-				onApplyCoupon={handleApplyUserProCoupon}
+				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(_plan, action) => {
 					const price = new Intl.NumberFormat(i18n.language).format(USER_PRO_PLAN_PRICE);
 					return {
@@ -135,7 +142,7 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 				}}
 			/>
 		),
-		[handleApplyUserProCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
+		[handleApplyBenefitCoupon, handleBuyUserProPlan, i18n.language, isUserPro, t, userProfile?.user?.username]
 	);
 
 	const handleSendToken = () => {
@@ -148,7 +155,6 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 	const handleCloseHistoryModal = () => {
 		setIsShowModalHistory(false);
 	};
-
 	const statusIcon = (status: string): ReactNode => {
 		switch (status) {
 			case EUserStatus.ONLINE:
@@ -276,11 +282,11 @@ const StatusProfile = ({ userById, isDM: _isDM, modalRef, onClose }: StatusProfi
 									points: ['tc', 'bc']
 								}
 							: {
-									offset: [0, 10],
-									points: ['br']
+									offset: [28, 0],
+									points: ['bl', 'br']
 								}
 					}
-					className=" bg-theme-contexify text-theme-primary ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto "
+					className="mz-glass-elevated bg-theme-contexify text-theme-primary rounded-xl ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto "
 				>
 					<div className="capitalize ml-[1px] text-theme-primary" data-e2e={generateE2eId('short_profile.action.button.base')}>
 						<ItemStatus
