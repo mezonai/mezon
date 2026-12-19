@@ -33,7 +33,7 @@ try {
 	}
 	const hasExplicitMode = Boolean(surface && typeof surface === 'object' && (surface.mode === 'standard' || surface.mode === 'liquid-glass'));
 	let mode = hasExplicitMode ? (surface?.mode as string) : 'standard';
-	if (!hasExplicitMode && typeof window !== 'undefined') {
+	if (!hasExplicitMode && typeof window !== 'undefined' && document.documentElement.dataset.mzGlassDefault === 'true') {
 		let hasLargeViewport = false;
 		if (typeof window.matchMedia === 'function') {
 			try {

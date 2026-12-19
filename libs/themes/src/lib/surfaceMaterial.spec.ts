@@ -59,6 +59,7 @@ describe('surfaceMaterial', () => {
 	});
 
 	afterEach(() => {
+		delete document.documentElement.dataset.mzGlassDefault;
 		Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: origInnerWidth });
 		Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: origMatchMedia });
 		Object.defineProperty(navigator, 'userAgent', { configurable: true, value: origUserAgent });
@@ -66,7 +67,25 @@ describe('surfaceMaterial', () => {
 		Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: origMaxTouchPoints });
 	});
 
-	it('defaults to liquid-glass on desktop/iPad large screens and standard on mobile/small screens', () => {
+	it('keeps glass opt-in on the web without overriding a saved choice', () => {
+		const root = document.documentElement;
+		root.dataset.mzGlassDefault = 'false';
+		expect(applySurfaceMaterial().mode).toBe('standard');
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+		expect(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY)).toBeNull();
+
+		setEnv({ width: 820, userAgent: IPADOS_DESKTOP_UA, platform: 'MacIntel', maxTouchPoints: 5 });
+		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ transparency: 70 }));
+		expect(getSurfaceMaterial()).toEqual({ ...DEFAULT_SURFACE_MATERIAL, transparency: 70 });
+		localStorage.setItem(SURFACE_MATERIAL_STORAGE_KEY, JSON.stringify({ mode: 'liquid-glass' }));
+		expect(applySurfaceMaterial().mode).toBe('liquid-glass');
+		expect(root.getAttribute('data-mz-material')).toBe('liquid-glass');
+		setSurfaceMaterial({ mode: 'standard' });
+		expect(root.hasAttribute('data-mz-material')).toBe(false);
+	});
+
+	it('defaults to liquid-glass on large screens only when responsive defaults are enabled', () => {
+		document.documentElement.dataset.mzGlassDefault = 'true';
 		expect(SURFACE_MATERIAL_LARGE_SCREEN_MIN_WIDTH).toBe(768);
 		expect(getDefaultSurfaceMaterialMode()).toBe('liquid-glass');
 
@@ -93,6 +112,7 @@ describe('surfaceMaterial', () => {
 	});
 
 	it('returns responsive defaults when storage is empty or corrupt without writing to storage', () => {
+		document.documentElement.dataset.mzGlassDefault = 'true';
 		const desktopDefault = { ...DEFAULT_SURFACE_MATERIAL, mode: 'liquid-glass' as const };
 		expect(getSurfaceMaterial()).toEqual(desktopDefault);
 		expect(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY)).toBeNull();
@@ -136,11 +156,12 @@ describe('surfaceMaterial', () => {
 		const unsub = subscribeSurfaceMaterial(listener);
 		setSurfaceMaterial({ mode: 'liquid-glass' });
 		expect(JSON.parse(localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY) || '{}').mode).toBe('liquid-glass');
-		expect(listener).not.toHaveBeenCalled();
+		expect(listener).toHaveBeenCalledTimes(1);
 		unsub();
 	});
 
 	it('syncs default mode on viewport resize only when user has no saved mode', () => {
+		document.documentElement.dataset.mzGlassDefault = 'true';
 		let isLarge = true;
 		let viewportListener: (() => void) | null = null;
 		Object.defineProperty(window, 'matchMedia', {

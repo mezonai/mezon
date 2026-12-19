@@ -46,8 +46,12 @@ let cachedDefaultMode: SurfaceMaterialMode | null = null;
 let hasUnpersistedSettings = false;
 const listeners = new Set<() => void>();
 
+function usesResponsiveGlassDefault(): boolean {
+	return typeof document !== 'undefined' && document.documentElement.dataset.mzGlassDefault === 'true';
+}
+
 export function getDefaultSurfaceMaterialMode(): SurfaceMaterialMode {
-	if (typeof window === 'undefined') {
+	if (!usesResponsiveGlassDefault() || typeof window === 'undefined') {
 		return 'standard';
 	}
 	let hasLargeViewport = false;
@@ -352,7 +356,7 @@ export function initSurfaceMaterialContrastSync(): () => void {
 }
 
 export function initSurfaceMaterialViewportSync(): () => void {
-	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+	if (!usesResponsiveGlassDefault() || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
 		return () => undefined;
 	}
 	const mq = window.matchMedia(`(min-width: ${SURFACE_MATERIAL_LARGE_SCREEN_MIN_WIDTH}px)`);
