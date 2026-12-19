@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { SfuJoinRole } from '../types';
 import { VoiceChannelUsers } from './VoiceChannelUsers/VoiceChannelUsers';
 
-const AUDIENCE_BY_DEFAULT_PARTICIPANT_THRESHOLD = 20;
+const AUDIENCE_BY_DEFAULT_PARTICIPANT_THRESHOLD = 50;
 
 const defaultJoinRole = (participantCount: number): SfuJoinRole =>
 	participantCount >= AUDIENCE_BY_DEFAULT_PARTICIPANT_THRESHOLD ? 'audience' : 'speaker';
