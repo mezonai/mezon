@@ -6,6 +6,8 @@ import {
 	applyCameraSenderEncodingParams,
 	collectRemoteCameraPeerIds,
 	collectVisibleScrollTileIds,
+	countRoomActiveCameras,
+	hasRemotePeerInState,
 	normalizeRequestedViewportPeers
 } from './sfuCameraViewport';
 
@@ -283,5 +285,219 @@ describe('sfuCameraViewport', () => {
 			type: 'set_viewport',
 			camera_peers: [2, 3]
 		});
+	});
+
+	it('serializes concurrent applyCameraSenderEncodingParams per sender and coalesces queued updates to latest-wins', async () => {
+		let current: RTCRtpSendParameters = { encodings: [{}], transactionId: 'tx-queue', codecs: [], headerExtensions: [], rtcp: {} };
+		let inFlight = false;
+		let concurrentViolation = false;
+		let releaseFirst!: () => void;
+		const firstStarted = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let resolveFirstCall!: () => void;
+		const firstPending = new Promise<void>((resolve) => {
+			resolveFirstCall = resolve;
+		});
+		const applied: RTCRtpSendParameters[] = [];
+		let callIndex = 0;
+
+		const sender = {
+			getParameters: () => current,
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				if (inFlight) {
+					concurrentViolation = true;
+				}
+				inFlight = true;
+				try {
+					callIndex += 1;
+					if (callIndex === 1) {
+						releaseFirst();
+						await firstPending;
+					}
+					current = params;
+					applied.push(structuredClone(params));
+				} finally {
+					inFlight = false;
+				}
+			})
+		} as unknown as RTCRtpSender;
+
+		const p1 = applyCameraSenderEncodingParams(sender, {
+			active: false,
+			maxBitrate: 200_000,
+			maxFramerate: 15,
+			scalabilityMode: 'L1T3'
+		});
+		await firstStarted;
+
+		const p2 = applyCameraSenderEncodingParams(sender, {
+			active: false,
+			maxBitrate: 300_000,
+			maxFramerate: 20,
+			scalabilityMode: 'L1T3'
+		});
+		const p3 = applyCameraSenderEncodingParams(sender, {
+			active: true,
+			maxBitrate: 1_000_000,
+			maxFramerate: 30,
+			scalabilityMode: 'L1T3'
+		});
+
+		expect(applied).toHaveLength(0);
+		resolveFirstCall();
+		await expect(Promise.all([p1, p2, p3])).resolves.toEqual(['applied', 'applied', 'applied']);
+		expect(concurrentViolation).toBe(false);
+		expect(applied).toHaveLength(2);
+		expect(applied[0].encodings[0]).toMatchObject({ active: false, maxBitrate: 200_000, scalabilityMode: 'L1T3' });
+		expect(applied[1].encodings[0]).toMatchObject({ active: true, maxBitrate: 1_000_000, maxFramerate: 30, scalabilityMode: 'L1T3' });
+	});
+
+	it('does not poison L1T3 support cache on transient setParameters failures', async () => {
+		let current: RTCRtpSendParameters = { encodings: [{}], transactionId: 'tx-transient', codecs: [], headerExtensions: [], rtcp: {} };
+		let failCount = 0;
+		const applied: RTCRtpSendParameters[] = [];
+
+		const sender = {
+			getParameters: () => current,
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				if (failCount < 2) {
+					failCount += 1;
+					throw new DOMException('Transient negotiation error', 'InvalidStateError');
+				}
+				current = params;
+				applied.push(structuredClone(params));
+			})
+		} as unknown as RTCRtpSender;
+
+		await expect(
+			applyCameraSenderEncodingParams(sender, {
+				active: true,
+				maxBitrate: 300_000,
+				maxFramerate: 20,
+				scalabilityMode: 'L1T3'
+			})
+		).rejects.toThrow('Transient negotiation error');
+
+		expect(
+			await applyCameraSenderEncodingParams(sender, {
+				active: true,
+				maxBitrate: 500_000,
+				maxFramerate: 24,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('applied');
+		expect(applied).toHaveLength(1);
+		expect(applied[0].encodings[0]).toMatchObject({ maxBitrate: 500_000, scalabilityMode: 'L1T3' });
+	});
+
+	it('skips L1T3 probing when sender track is null without poisoning future track attachment', async () => {
+		let current: RTCRtpSendParameters = { encodings: [{}], transactionId: 'tx-trackless', codecs: [], headerExtensions: [], rtcp: {} };
+		const applied: RTCRtpSendParameters[] = [];
+		const sender = {
+			track: null as MediaStreamTrack | null,
+			getParameters: () => current,
+			setParameters: jest.fn(async (params: RTCRtpSendParameters) => {
+				current = params;
+				applied.push(structuredClone(params));
+			})
+		};
+
+		expect(
+			await applyCameraSenderEncodingParams(sender as unknown as RTCRtpSender, {
+				active: true,
+				maxBitrate: 300_000,
+				maxFramerate: 20,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('fallback');
+		expect((applied[0].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBeUndefined();
+
+		sender.track = { kind: 'video', readyState: 'live' } as MediaStreamTrack;
+		expect(
+			await applyCameraSenderEncodingParams(sender as unknown as RTCRtpSender, {
+				active: true,
+				maxBitrate: 500_000,
+				maxFramerate: 24,
+				scalabilityMode: 'L1T3'
+			})
+		).toBe('applied');
+		expect((applied[1].encodings[0] as { scalabilityMode?: string }).scalabilityMode).toBe('L1T3');
+	});
+
+	it('drops stale non-empty requested peers when snapshot peers change completely while keeping empty hidden viewport', () => {
+		const controller = new SfuCameraViewportController();
+		controller.observeJoined({ media_pool_mode: 'decoupled', max_camera_slots: 6, camera_subscription_mode: 'viewport' });
+
+		// Preserves explicit empty viewport (hidden tab).
+		controller.setRequestedPeers([]);
+		expect(controller.dropStaleRequestedPeers(new Map([peer(2, { camera_active: true })]), '1')).toBe(false);
+		expect(controller.nextSyncMessage({ admitted: true, peersById: new Map([peer(2, { camera_active: true })]), selfPeerId: '1' })).toEqual({
+			type: 'set_viewport',
+			camera_peers: []
+		});
+
+		// Preserves requested peers when at least one requested remote peer matches snapshot.
+		controller.setRequestedPeers(['2', '3']);
+		expect(controller.dropStaleRequestedPeers(new Map([peer(3, { camera_active: true }), peer(4, { camera_active: true })]), '1')).toBe(false);
+		expect(
+			controller.nextSyncMessage({
+				admitted: true,
+				peersById: new Map([peer(3, { camera_active: true }), peer(4, { camera_active: true })]),
+				selfPeerId: '1'
+			})
+		).toEqual({
+			type: 'set_viewport',
+			camera_peers: [3]
+		});
+
+		// Clears stale non-empty requested peers when new snapshot has completely different remote peers.
+		expect(controller.dropStaleRequestedPeers(new Map([peer(8, { camera_active: true })]), '1')).toBe(true);
+		expect(
+			controller.nextSyncMessage({ admitted: true, peersById: new Map([peer(8, { camera_active: true })]), selfPeerId: '1' })
+		).toBeUndefined();
+	});
+
+	it('detects remote peers in state and counts room-wide active cameras in viewport mode', () => {
+		const selfOnly = new Map([peer(1, { camera_active: true })]);
+		expect(hasRemotePeerInState(selfOnly, '1')).toBe(false);
+
+		const peersById = new Map([
+			peer(1, { camera_active: true }),
+			peer(2, { camera_active: true }),
+			peer(3, { camera_requested: true }),
+			peer(4, { camera_active: false, camera_requested: false })
+		]);
+		expect(hasRemotePeerInState(peersById, '1')).toBe(true);
+
+		expect(
+			countRoomActiveCameras({
+				viewportEnabled: false,
+				peersById,
+				selfPeerId: '1',
+				subscribedRemoteCameraCount: 1,
+				localCameraEnabled: true
+			})
+		).toBe(2);
+
+		expect(
+			countRoomActiveCameras({
+				viewportEnabled: true,
+				peersById,
+				selfPeerId: '1',
+				subscribedRemoteCameraCount: 0,
+				localCameraEnabled: true
+			})
+		).toBe(3);
+
+		expect(
+			countRoomActiveCameras({
+				viewportEnabled: true,
+				peersById: new Map(),
+				selfPeerId: '1',
+				subscribedRemoteCameraCount: 4,
+				localCameraEnabled: false
+			})
+		).toBe(4);
 	});
 });

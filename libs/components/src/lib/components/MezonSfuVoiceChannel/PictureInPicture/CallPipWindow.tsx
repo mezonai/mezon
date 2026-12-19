@@ -8,7 +8,7 @@ import { LeaveButton } from '../ControlBar/LeaveButton';
 import { SfuRaisingHandControl } from '../ControlBar/RaisingHandControl';
 import { SFU_CONTROL_BUTTON_CLASS } from '../ControlBar/controlStyles';
 import { ScreenShareFocusContext, ScreenShareInPipContext } from '../MyVideoConference/ParticipantTile/SfuScreenShareTile';
-import { collectRemoteCameraPeerIds, collectVisibleScrollTileIds } from '../MyVideoConference/sfuCameraViewport';
+import { SFU_VIEWPORT_SCROLL_DEBOUNCE_MS, collectRemoteCameraPeerIds, collectVisibleScrollTileIds } from '../MyVideoConference/sfuCameraViewport';
 import { initialPipFocus, pinPipTile, sortPipTiles, stablePipOrder, syncPipFocus, type PipSpeaker, type PipTile } from './pipTiles';
 
 const STRIP_TILE_WIDTH = 149;
@@ -102,9 +102,43 @@ export const CallPipWindow = ({
 		onVisibleCameraPeerIdsChange(next);
 	}, [onVisibleCameraPeerIdsChange, pinnedTile, stripTiles, stripVisible, visibleCount]);
 
+	const reportVisibleCamerasRef = useRef(reportVisibleCameras);
+	reportVisibleCamerasRef.current = reportVisibleCameras;
+	const scrollReportTimerRef = useRef<number | undefined>(undefined);
+
+	const clearScrollReportTimer = useCallback(() => {
+		if (scrollReportTimerRef.current !== undefined) {
+			window.clearTimeout(scrollReportTimerRef.current);
+			scrollReportTimerRef.current = undefined;
+		}
+	}, []);
+
+	const scheduleScrollReport = useCallback(() => {
+		clearScrollReportTimer();
+		scrollReportTimerRef.current = window.setTimeout(() => {
+			scrollReportTimerRef.current = undefined;
+			reportVisibleCamerasRef.current();
+		}, SFU_VIEWPORT_SCROLL_DEBOUNCE_MS);
+	}, [clearScrollReportTimer]);
+
+	useEffect(() => clearScrollReportTimer, [clearScrollReportTimer]);
+
 	useEffect(() => {
+		clearScrollReportTimer();
 		reportVisibleCameras();
-	}, [reportVisibleCameras]);
+	}, [clearScrollReportTimer, reportVisibleCameras]);
+
+	useEffect(() => {
+		if (!onVisibleCameraPeerIdsChange || !stripVisible) return;
+		const container = stripRef.current;
+		const ObserverCtor =
+			(pipWindow as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver ??
+			(typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+		if (!container || !ObserverCtor) return;
+		const observer = new ObserverCtor(() => reportVisibleCamerasRef.current());
+		observer.observe(container);
+		return () => observer.disconnect();
+	}, [onVisibleCameraPeerIdsChange, pipWindow, stripVisible]);
 	const microphoneLabel = t(microphoneEnabled ? 'turnOffMicrophone' : 'turnOnMicrophone');
 	const cameraLabel = t(cameraEnabled ? 'turnOffCamera' : 'turnOnCamera');
 	const membersLabel = t(showMembers ? 'pip.hideMembers' : 'pip.showMembers');
@@ -138,7 +172,7 @@ export const CallPipWindow = ({
 					{stripVisible && (
 						<div
 							ref={stripRef}
-							onScroll={reportVisibleCameras}
+							onScroll={scheduleScrollReport}
 							className="flex shrink-0 gap-2 overflow-x-auto px-2 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77]"
 							onWheel={(event) => {
 								event.currentTarget.scrollLeft += event.deltaY;

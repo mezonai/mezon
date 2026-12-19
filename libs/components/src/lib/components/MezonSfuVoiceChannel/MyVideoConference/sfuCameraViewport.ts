@@ -1,6 +1,7 @@
 import type { SfuPeer, SfuSignalMessage } from '../types';
 
 export const SFU_VIEWPORT_IGNORED_ERRORS = new Set(['viewport_not_supported', 'invalid_viewport']);
+export const SFU_VIEWPORT_SCROLL_DEBOUNCE_MS = 180;
 
 export type ViewportTileCandidate = {
 	id: string;
@@ -39,6 +40,36 @@ export const sameViewportPeers = (a?: readonly number[], b?: readonly number[]):
 		if (a[i] !== b[i]) return false;
 	}
 	return true;
+};
+
+export const hasRemotePeerInState = (peersById: ReadonlyMap<string, SfuPeer>, selfPeerId?: string): boolean => {
+	const selfNumeric = parsePositivePeerId(selfPeerId);
+	for (const [key, peer] of peersById) {
+		const peerId = parsePositivePeerId(peer.peer_id ?? key);
+		if (peerId !== undefined && peerId !== selfNumeric) return true;
+	}
+	return false;
+};
+
+export const countRoomActiveCameras = (params: {
+	viewportEnabled: boolean;
+	peersById: ReadonlyMap<string, SfuPeer>;
+	selfPeerId?: string;
+	subscribedRemoteCameraCount: number;
+	localCameraEnabled: boolean;
+}): number => {
+	const localCount = params.localCameraEnabled ? 1 : 0;
+	if (!params.viewportEnabled) {
+		return params.subscribedRemoteCameraCount + localCount;
+	}
+	const selfNumeric = parsePositivePeerId(params.selfPeerId);
+	let remoteCount = 0;
+	for (const [key, peer] of params.peersById) {
+		const peerId = parsePositivePeerId(peer.peer_id ?? key);
+		if (peerId === undefined || peerId === selfNumeric) continue;
+		if (peer.camera_active || peer.camera_requested) remoteCount += 1;
+	}
+	return Math.max(remoteCount, params.subscribedRemoteCameraCount) + localCount;
 };
 
 export const collectRemoteCameraPeerIds = (tiles: Iterable<ViewportTileCandidate>): string[] => {
@@ -95,6 +126,17 @@ export class SfuCameraViewportController {
 		const next = normalizeRequestedViewportPeers(peerIds);
 		if (sameViewportPeers(this.requestedPeers, next)) return false;
 		this.requestedPeers = next;
+		return true;
+	}
+
+	dropStaleRequestedPeers(peersById: ReadonlyMap<string, SfuPeer>, selfPeerId?: string): boolean {
+		if (!this.requestedPeers?.length) return false;
+		const selfNumeric = parsePositivePeerId(selfPeerId);
+		for (const peerId of this.requestedPeers) {
+			if (peerId !== selfNumeric && peersById.has(String(peerId))) return false;
+		}
+		if (!hasRemotePeerInState(peersById, selfPeerId)) return false;
+		this.requestedPeers = undefined;
 		return true;
 	}
 
@@ -169,17 +211,28 @@ const assignCameraEncodingFields = (encoding: RtpEncodingWithScalability, option
 	encoding.networkPriority = 'high';
 };
 
-export const applyCameraSenderEncodingParams = async (
-	sender: RTCRtpSender,
-	options: CameraSenderEncodingOptions
-): Promise<CameraSenderEncodingResult> => {
+type SenderEncodingRequest = {
+	options: CameraSenderEncodingOptions;
+	resolve: (value: CameraSenderEncodingResult) => void;
+	reject: (error: unknown) => void;
+};
+
+type SenderEncodingQueueState = {
+	running: boolean;
+	pending: SenderEncodingRequest[];
+};
+
+const senderEncodingQueues = new WeakMap<RTCRtpSender, SenderEncodingQueueState>();
+
+const applyCameraSenderEncodingOnce = async (sender: RTCRtpSender, options: CameraSenderEncodingOptions): Promise<CameraSenderEncodingResult> => {
 	const requestedMode = options.scalabilityMode;
+	const trackless = sender.track === null;
 	const params = sender.getParameters();
 	if (!params.encodings?.length) {
 		params.encodings = [{}];
 	}
 	params.degradationPreference = 'maintain-framerate';
-	if (requestedMode && isScalabilityModeUnsupported(sender, requestedMode)) {
+	if (requestedMode && (trackless || isScalabilityModeUnsupported(sender, requestedMode))) {
 		assignCameraEncodingFields(params.encodings[0] as RtpEncodingWithScalability, options, false);
 		await sender.setParameters(params);
 		return 'fallback';
@@ -199,7 +252,6 @@ export const applyCameraSenderEncodingParams = async (
 		if (!requestedMode) {
 			throw error;
 		}
-		markScalabilityModeUnsupported(sender, requestedMode);
 		const retryParams = sender.getParameters();
 		if (!retryParams.encodings?.length) {
 			retryParams.encodings = [{}];
@@ -207,6 +259,38 @@ export const applyCameraSenderEncodingParams = async (
 		retryParams.degradationPreference = 'maintain-framerate';
 		assignCameraEncodingFields(retryParams.encodings[0] as RtpEncodingWithScalability, options, false);
 		await sender.setParameters(retryParams);
+		markScalabilityModeUnsupported(sender, requestedMode);
 		return 'fallback';
 	}
 };
+
+const drainSenderEncodingQueue = async (sender: RTCRtpSender, state: SenderEncodingQueueState) => {
+	state.running = true;
+	try {
+		while (state.pending.length > 0) {
+			const batch = state.pending.splice(0, state.pending.length);
+			const latest = batch[batch.length - 1];
+			try {
+				const result = await applyCameraSenderEncodingOnce(sender, latest.options);
+				for (const request of batch) request.resolve(result);
+			} catch (error) {
+				for (const request of batch) request.reject(error);
+			}
+		}
+	} finally {
+		state.running = false;
+	}
+};
+
+export const applyCameraSenderEncodingParams = (sender: RTCRtpSender, options: CameraSenderEncodingOptions): Promise<CameraSenderEncodingResult> =>
+	new Promise((resolve, reject) => {
+		let state = senderEncodingQueues.get(sender);
+		if (!state) {
+			state = { running: false, pending: [] };
+			senderEncodingQueues.set(sender, state);
+		}
+		state.pending.push({ options, resolve, reject });
+		if (!state.running) {
+			void drainSenderEncodingQueue(sender, state);
+		}
+	});

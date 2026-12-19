@@ -16,6 +16,7 @@ import {
 	selectShowScreen,
 	selectVoiceChannelMembersByChannelId,
 	selectVoiceInfo,
+	selectVoiceRecording,
 	toastActions,
 	useAppDispatch,
 	voiceActions
@@ -62,6 +63,7 @@ import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { useRaisingHand } from '../ControlBar/useRaisingHand';
 import { CallInPipNotice, CallPipWindow, CallSettingsModal, capturesFullDisplay, useCallPip } from '../PictureInPicture';
 import { RecordingIndicator } from '../Recording/RecordingIndicator';
+import { selectRecordingTiles } from '../Recording/callRecorder';
 import type { RecordingAudioSource, RecordingSceneTile } from '../Recording/types';
 import { useRecordingBroadcast } from '../Recording/useRecordingBroadcast';
 import { useSfuCallRecorder } from '../Recording/useSfuCallRecorder';
@@ -114,10 +116,13 @@ import {
 } from './pttReleaseTail';
 import {
 	SFU_VIEWPORT_IGNORED_ERRORS,
+	SFU_VIEWPORT_SCROLL_DEBOUNCE_MS,
 	SfuCameraViewportController,
 	applyCameraSenderEncodingParams,
 	collectRemoteCameraPeerIds,
-	collectVisibleScrollTileIds
+	collectVisibleScrollTileIds,
+	countRoomActiveCameras,
+	hasRemotePeerInState
 } from './sfuCameraViewport';
 import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfuMediaHealth';
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
@@ -495,8 +500,8 @@ const mungeVideoBitrates = (sdp: string | undefined, cameraTierIndex: number) =>
 const applyVideoEncodingParams = async (pc: RTCPeerConnection, cameraTierIndex: number, demandActive = true) => {
 	const uplink =
 		pc.getTransceivers().find((t) => t.mid === '1') ||
-		pc.getTransceivers().find((t) => t.sender && t.sender.track && t.sender.track.kind === 'video');
-	if (!uplink?.sender) return;
+		pc.getTransceivers().find((t) => t.mid !== '2' && t.sender && t.sender.track && t.sender.track.kind === 'video');
+	if (!uplink?.sender || !uplink.sender.track || pc.signalingState !== 'stable') return;
 
 	try {
 		const tier = cameraTierAt(cameraTierIndex);
@@ -580,6 +585,8 @@ export function MezonSfuVoiceRoom({
 	const microphoneEnabled = useSelector(selectShowMicrophone);
 	const cameraEnabled = useSelector(selectShowCamera);
 	const screenSharing = useSelector(selectShowScreen);
+	const voiceRecording = useSelector(selectVoiceRecording);
+	const isLocalRecording = voiceRecording.status === 'starting' || voiceRecording.status === 'recording';
 	const noiseSuppressionEnabled = useSelector(selectNoiseSuppressionEnabled);
 	const noiseSuppressionEnabledRef = useRef(noiseSuppressionEnabled);
 	const { hasMicrophoneAccess, hasCameraAccess, microphonePermissionState, cameraPermissionState } = useMediaPermissions();
@@ -695,6 +702,7 @@ export function MezonSfuVoiceRoom({
 	const prevCameraEnabledRef = useRef(cameraEnabled);
 	const viewportControllerRef = useRef(new SfuCameraViewportController());
 	const pipVisibleCameraPeerIdsRef = useRef<string[] | undefined>(undefined);
+	const [isSessionAdmitted, setIsSessionAdmitted] = useState(false);
 	const [isDocumentHidden, setIsDocumentHidden] = useState(() => typeof document !== 'undefined' && document.visibilityState === 'hidden');
 
 	useEffect(() => {
@@ -935,6 +943,9 @@ export function MezonSfuVoiceRoom({
 	const callPipOpenRef = useRef(false);
 	callPipOpenRef.current = callPip.pipWindow !== null;
 	useEffect(() => sendVisibilityRef.current(), [callPip.pipWindow]);
+	const isLocalRecordingRef = useRef(isLocalRecording);
+	isLocalRecordingRef.current = isLocalRecording;
+	useEffect(() => sendVisibilityRef.current(), [isLocalRecording]);
 	const raisingHand = useRaisingHand();
 	const [showCallSettings, setShowCallSettings] = useState(false);
 	const closeCallSettings = useCallback(() => setShowCallSettings(false), []);
@@ -1433,7 +1444,8 @@ export function MezonSfuVoiceRoom({
 						activePc && pcRef.current === activePc
 							? applyVideoEncodingParams(activePc, cameraQualityTierRef.current, cameraDemandActiveRef.current)
 							: undefined
-					);
+					)
+					.catch(() => undefined);
 			}
 		}
 	}, [customVideoTrack, cameraEnabled, findUplinkVideoSender, localMediaPrepared]);
@@ -2056,6 +2068,7 @@ export function MezonSfuVoiceRoom({
 			peerStateByIdRef.current.clear();
 			slotAssignmentsRef.current.reset();
 			viewportControllerRef.current.resetSession();
+			setIsSessionAdmitted(false);
 			cameraDemandActiveRef.current = true;
 			setRemoteMedia(new Map());
 		};
@@ -2179,7 +2192,6 @@ export function MezonSfuVoiceRoom({
 					if (joinRole === 'speaker' && videoTransceiver) {
 						await videoTransceiver.sender.replaceTrack(videoTrack);
 						videoTransceiver.direction = 'sendonly';
-						await applyVideoEncodingParams(pc, cameraQualityTierRef.current, cameraDemandActiveRef.current);
 						if (disposed || pcRef.current !== pc || wsRef.current !== ws) return;
 					}
 					const screenTrack = getScreenSendTrack();
@@ -2226,6 +2238,10 @@ export function MezonSfuVoiceRoom({
 						.getTransceivers()
 						.find((item) => item.mid === '1')
 						?.sender.replaceTrack(null);
+				}
+				if (joinRole === 'speaker' && desiredMediaRef.current.cameraEnabled) {
+					await applyVideoEncodingParams(pc, cameraQualityTierRef.current, cameraDemandActiveRef.current);
+					if (disposed || pcRef.current !== pc || wsRef.current !== ws) return;
 				}
 				if (joinRole === 'audience' && !pushToTalkRequestedRef.current && !pushToTalkDrainingRef.current) {
 					await pc
@@ -2334,7 +2350,11 @@ export function MezonSfuVoiceRoom({
 			navigator.onLine !== false &&
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
-		const isCallVisible = () => document.visibilityState === 'visible' || document.pictureInPictureElement != null || callPipOpenRef.current;
+		const isCallVisible = () =>
+			document.visibilityState === 'visible' ||
+			document.pictureInPictureElement != null ||
+			callPipOpenRef.current ||
+			isLocalRecordingRef.current;
 
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {
@@ -2503,6 +2523,7 @@ export function MezonSfuVoiceRoom({
 				}
 				if (message.type === 'room_snapshot' && !joinedRef.current) {
 					joinedRef.current = true;
+					setIsSessionAdmitted(true);
 
 					if (pcRef.current?.connectionState === 'connected') markMediaConnected(pcRef.current);
 					everJoined = true;
@@ -2529,6 +2550,7 @@ export function MezonSfuVoiceRoom({
 					screenKeyframeRecovery.wake();
 				}
 				if (message.type === 'room_snapshot') {
+					viewportControllerRef.current.dropStaleRequestedPeers(peerStateByIdRef.current, selfPeerIdRef.current);
 					syncCameraViewport();
 				}
 				if (message.type === 'push_to_talk_changed' && typeof message.active === 'boolean') {
@@ -2900,6 +2922,7 @@ export function MezonSfuVoiceRoom({
 			peerStateById.clear();
 			slotAssignmentsRef.current.reset();
 			viewportControllerRef.current.resetSession();
+			setIsSessionAdmitted(false);
 			cameraDemandActiveRef.current = true;
 			userIdsByMid.clear();
 			retiredMidsRef.current.clear();
@@ -3294,8 +3317,14 @@ export function MezonSfuVoiceRoom({
 		const remoteCameras = participants.filter(
 			(participant) => participant.cameraActive !== false && participant.video?.readyState === 'live' && !participant.video.muted
 		).length;
-		return remoteCameras + (cameraEnabled ? 1 : 0);
-	}, [cameraEnabled, participants]);
+		return countRoomActiveCameras({
+			viewportEnabled: viewportControllerRef.current.enabled,
+			peersById: peerStateByIdRef.current,
+			selfPeerId,
+			subscribedRemoteCameraCount: remoteCameras,
+			localCameraEnabled: cameraEnabled
+		});
+	}, [cameraEnabled, participants, selfPeerId]);
 
 	useEffect(() => {
 		const currentTier = cameraQualityTierRef.current;
@@ -3736,6 +3765,20 @@ export function MezonSfuVoiceRoom({
 		speakingMap,
 		t
 	]);
+	const recordingCameraPeerIds = useMemo(() => {
+		if (!isLocalRecording) return [] as string[];
+		const peerIdByParticipantId = new Map<string, string>();
+		for (const participant of participants) {
+			if (participant.peerId) peerIdByParticipantId.set(participant.id, participant.peerId);
+		}
+		return collectRemoteCameraPeerIds(
+			selectRecordingTiles(recordingTiles).map((tile) => ({
+				id: tile.key,
+				peerId: peerIdByParticipantId.get(tile.participantId),
+				isScreen: tile.isScreenShare
+			}))
+		);
+	}, [isLocalRecording, participants, recordingTiles]);
 	const recordingAudioSources = useMemo<RecordingAudioSource[]>(() => {
 		const sources: RecordingAudioSource[] = [];
 		if (isLocalAudioEnabled && outgoingLocalAudioTrack?.readyState === 'live') {
@@ -3779,13 +3822,18 @@ export function MezonSfuVoiceRoom({
 		if (!hasPipWindow) {
 			pipVisibleCameraPeerIdsRef.current = undefined;
 		}
+		const isRoomHidden = isDocumentHidden || !isCallInView;
+		const hasPendingSnapshotPeers =
+			!isSessionAdmitted || (participants.length === 0 && hasRemotePeerInState(peerStateByIdRef.current, selfPeerIdRef.current));
+
 		const computeMainRoomPeerIds = (): string[] | undefined => {
-			if (isDocumentHidden || !isCallInView) {
-				return popoutCameraPeerId ? [popoutCameraPeerId] : [];
+			if (isRoomHidden) {
+				return isLocalRecording && hasPendingSnapshotPeers ? undefined : [];
 			}
 			if (isCallInPip) return [];
+			if (hasPendingSnapshotPeers) return undefined;
 			if (isGridView) {
-				if (gridLayout.maxTiles === 0) return undefined;
+				if (gridLayout.maxTiles === 0 || gridLayout.measuredItems !== conferenceTiles.length) return undefined;
 				return collectRemoteCameraPeerIds(gridPagination.pageItems);
 			}
 
@@ -3804,27 +3852,47 @@ export function MezonSfuVoiceRoom({
 		};
 
 		const mainPeerIds = computeMainRoomPeerIds();
-		if (!hasPipWindow) return mainPeerIds;
-		const pipPeerIds = pipVisibleCameraPeerIdsRef.current;
-		if (pipPeerIds === undefined) return isDocumentHidden || !isCallInView || isCallInPip ? undefined : mainPeerIds;
-		if (mainPeerIds === undefined) return pipPeerIds;
-		const merged = [...mainPeerIds];
-		for (const id of pipPeerIds) {
-			if (!merged.includes(id)) merged.push(id);
+		const pipPeerIds = hasPipWindow ? pipVisibleCameraPeerIdsRef.current : undefined;
+		if (hasPipWindow && pipPeerIds === undefined && (isRoomHidden || isCallInPip)) return undefined;
+		if (
+			mainPeerIds === undefined &&
+			(!hasPipWindow || pipPeerIds === undefined || (hasPendingSnapshotPeers && pipPeerIds.length === 0)) &&
+			recordingCameraPeerIds.length === 0 &&
+			!popoutCameraPeerId
+		) {
+			return undefined;
 		}
+
+		const merged: string[] = [];
+		const pushUnique = (ids: readonly string[] | undefined) => {
+			if (!ids) return;
+			for (const id of ids) {
+				if (!merged.includes(id)) merged.push(id);
+			}
+		};
+		if (popoutCameraPeerId) pushUnique([popoutCameraPeerId]);
+		pushUnique(mainPeerIds);
+		pushUnique(pipPeerIds);
+		pushUnique(recordingCameraPeerIds);
 		return merged;
 	}, [
 		activePinnedTrackId,
 		callPip.pipWindow,
+		conferenceTiles.length,
 		focusConferenceTiles,
 		gridLayout.maxTiles,
+		gridLayout.measuredItems,
 		gridPagination.pageItems,
 		isCallInPip,
 		isCallInView,
 		isDocumentHidden,
 		isGridView,
+		isLocalRecording,
+		isSessionAdmitted,
+		participants.length,
 		pinnedTile,
 		popoutCameraPeerId,
+		recordingCameraPeerIds,
 		showFocusThumbnails
 	]);
 
@@ -3836,6 +3904,27 @@ export function MezonSfuVoiceRoom({
 		}
 	}, [getVisibleViewportPeerIds, syncCameraViewport]);
 
+	const updateRequestedViewportRef = useRef(updateRequestedViewport);
+	updateRequestedViewportRef.current = updateRequestedViewport;
+	const focusScrollViewportTimerRef = useRef<number | undefined>(undefined);
+
+	const clearFocusScrollViewportTimer = useCallback(() => {
+		if (focusScrollViewportTimerRef.current !== undefined) {
+			window.clearTimeout(focusScrollViewportTimerRef.current);
+			focusScrollViewportTimerRef.current = undefined;
+		}
+	}, []);
+
+	const scheduleFocusScrollViewportUpdate = useCallback(() => {
+		clearFocusScrollViewportTimer();
+		focusScrollViewportTimerRef.current = window.setTimeout(() => {
+			focusScrollViewportTimerRef.current = undefined;
+			updateRequestedViewportRef.current();
+		}, SFU_VIEWPORT_SCROLL_DEBOUNCE_MS);
+	}, [clearFocusScrollViewportTimer]);
+
+	useEffect(() => clearFocusScrollViewportTimer, [clearFocusScrollViewportTimer]);
+
 	const handlePipVisibleCameraPeerIdsChange = useCallback(
 		(peerIds: string[]) => {
 			pipVisibleCameraPeerIdsRef.current = peerIds;
@@ -3845,17 +3934,18 @@ export function MezonSfuVoiceRoom({
 	);
 
 	useEffect(() => {
+		clearFocusScrollViewportTimer();
 		updateRequestedViewport();
-	}, [updateRequestedViewport]);
+	}, [clearFocusScrollViewportTimer, updateRequestedViewport]);
 
 	useEffect(() => {
 		if (!isCallInView || isCallInPip || isGridView || !showFocusThumbnails) return;
 		const container = focusThumbnailsRef.current;
 		if (!container || typeof ResizeObserver === 'undefined') return;
-		const observer = new ResizeObserver(() => updateRequestedViewport());
+		const observer = new ResizeObserver(() => updateRequestedViewportRef.current());
 		observer.observe(container);
 		return () => observer.disconnect();
-	}, [isCallInPip, isCallInView, isGridView, showFocusThumbnails, updateRequestedViewport]);
+	}, [isCallInPip, isCallInView, isGridView, showFocusThumbnails]);
 
 	useEffect(() => {
 		if (isGridView || isCallInPip || !activeSpeakerId) return;
@@ -4130,7 +4220,7 @@ export function MezonSfuVoiceRoom({
 									</button>
 									<div
 										ref={focusThumbnailsRef}
-										onScroll={updateRequestedViewport}
+										onScroll={scheduleFocusScrollViewportUpdate}
 										className={`${
 											showFocusThumbnails ? 'flex' : 'hidden'
 										} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
