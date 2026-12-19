@@ -318,6 +318,7 @@ export const logOut = createAsyncThunk(
 			'hideNotificationContent',
 			'i18nextLng',
 			'mezon-icon-motion',
+			'mezon:surface-material:v1',
 			'voice-call-pip-size'
 		];
 		if (sessionState) {

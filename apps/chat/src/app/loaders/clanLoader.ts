@@ -1,6 +1,6 @@
 import { channelsActions, clansActions, threadsActions, topicsActions } from '@mezon/store';
 import { ModeResponsive } from '@mezon/utils';
-import type { ShouldRevalidateFunction } from 'react-router-dom';
+import { redirect, type ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
 export type ClanLoaderData = {
@@ -11,6 +11,9 @@ export const clanLoader: CustomLoaderFunction = async ({ params, dispatch }) => 
 	const { clanId } = params;
 	if (!clanId) {
 		throw new Error('Clan ID null');
+	}
+	if (clanId === 'discover') {
+		return redirect('/chat/direct/friends');
 	}
 
 	dispatch(clansActions.joinClan({ clanId }));

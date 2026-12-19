@@ -22,7 +22,7 @@ function GuideMain() {
 	const currentClanCreatorId = useAppSelector(selectCurrentClanCreatorId);
 	const clanOwner = useAppSelector((state) => selectMemberClanByUserId(state, currentClanCreatorId as string));
 	return (
-		<div className="w-full h-full overflow-x-hidden p-8 overflow-y-scroll text-theme-primary scrollbar-hide flex flex-col items-center">
+		<div className="mz-subpage-below-topbar w-full h-full overflow-x-hidden p-8 overflow-y-scroll text-theme-primary scrollbar-hide flex flex-col items-center">
 			<div className="flex flex-col w-[104%]">
 				<div
 					className={`h-36 w-full object-cover ${currentClanBanner ? '' : 'bg-private-theme'} rounded-xl flex items-center justify-center`}

@@ -171,9 +171,9 @@ export const CreateNewChannelModal = () => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="fixed inset-0 h-dvh w-screen text-theme-primary overflow-hidden z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center sm:p-4"
+			className="fixed inset-0 h-dvh w-screen text-theme-primary overflow-hidden z-50 bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center sm:p-4"
 		>
-			<div className="z-60 w-full h-full sm:h-auto sm:max-h-[630px] sm:w-4/5 md:w-[684px] bg-theme-setting-primary rounded-2xl flex flex-col justify-between relative shadow-lg overflow-hidden">
+			<div className="mz-glass-modal z-60 w-full h-full sm:h-auto sm:max-h-[630px] sm:w-4/5 md:w-[684px] bg-theme-setting-primary rounded-2xl flex flex-col justify-between relative shadow-lg overflow-hidden">
 				<div className="flex-shrink-0 self-stretch px-5 pt-5 pb-1 flex flex-col justify-start items-start gap-3">
 					<div className="self-stretch h-14 flex-col justify-center items-start gap-1 flex">
 						<div className="flex flex-col items-start gap-x-2 sm:flex-row sm:items-center w-full relative pr-8">

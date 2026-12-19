@@ -664,5 +664,22 @@
 		"title": "Inloggad i Mezon",
 		"description": "Du kan stänga det här fönstret och fortsätta chatta.",
 		"continue": "Fortsätt"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Svävande öar)",
+		"desc": "Aktivera halvgenomskinliga svävande reglage och separerade arbetsyteöar baserade på ditt aktiva tema.",
+		"intensityLabel": "Glasintensitet",
+		"subtle": "Subtil",
+		"balanced": "Balanserad",
+		"vivid": "Tydlig",
+		"refractionTitle": "Kantbrytning",
+		"refractionDesc": "Använder subtil linsbrytning i Chromium längs kanten på svävande reglage.",
+		"refractionSafariDesc": "Använder automatiskt mjuk oskärpa och ljusreflexer i Safari.",
+		"highContrastNotice": "Transparens pausas när ett högkontrasttema används för att bevara AAA-läsbarhet.",
+		"transparencyLabel": "Glastransparens",
+		"transparencyDesc": "Justera hur genomskinliga svävande öar, paneler och modaler visas.",
+		"transparencyReset": "Återställ",
+		"transparencyOpaque": "Opak",
+		"transparencyClear": "Klar"
 	}
 }

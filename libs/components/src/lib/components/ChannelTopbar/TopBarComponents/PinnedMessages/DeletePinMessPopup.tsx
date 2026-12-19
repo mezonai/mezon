@@ -45,9 +45,9 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 	return (
 		<div
 			ref={modalref}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center"
 		>
-			<div className="w-fit h-fit bg-theme-setting-primary text-theme-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden max-w-[440px]">
+			<div className="mz-glass-modal w-fit h-fit bg-theme-setting-primary text-theme-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden max-w-[440px]">
 				<div className="px-4 py-4">
 					<h3 className="font-semibold pb-1 text-xl">{t('pinnedMessages.unpinMessage')}</h3>
 					<p>{t('pinnedMessages.unpinConfirmation')}</p>
@@ -98,7 +98,7 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 						</div>
 					</div>
 				</div>
-				<div className="w-full bg-theme-setting-primary p-4 flex justify-end gap-x-4">
+				<div className="w-full p-4 flex justify-end gap-x-4">
 					<button
 						onClick={closeModal}
 						data-e2e={generateE2eId('modal.unpin_message.button.cancel')}
@@ -112,7 +112,7 @@ export const ModalDeletePinMess = (props: ModalDeletePinMessProps) => {
 							closeModal();
 						}}
 						data-e2e={generateE2eId('modal.unpin_message.button.unpin')}
-						className="px-4 py-2 hover:bg-opacity-85 rounded bg-[#DA363C] text-white font-medium"
+						className="mz-btn-danger-glass px-4 py-2 hover:bg-opacity-85 rounded bg-[#DA363C] text-white font-medium"
 					>
 						{t('pinnedMessages.unpinIt')}
 					</button>

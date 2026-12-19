@@ -83,11 +83,11 @@ const ContactLinkReminderBar = () => {
 	const isEmail = missingContact === 'email';
 
 	return (
-		<div className="flex items-stretch w-full h-14 shrink-0 bg-theme-chat border-b-theme-primary">
+		<div className="mz-contact-reminder-bar mz-glass-surface relative flex items-stretch w-full h-14 shrink-0 bg-theme-chat border-b-theme-primary">
 			<button
 				type="button"
 				onClick={handleOpen}
-				className="mz-hover flex items-center gap-3 flex-1 min-w-0 pl-4 pr-2 text-left cursor-pointer bg-item-theme-hover transition-colors"
+				className="mz-hover relative z-[2] flex items-center gap-3 flex-1 min-w-0 pl-4 pr-2 text-left cursor-pointer bg-item-theme-hover transition-colors"
 			>
 				<MezonIcon icon={isEmail ? MzIcons20.mzMail : MzIcons20.mzCall} className="shrink-0 text-[var(--button-theme-primary)]" />
 				<div className="flex flex-col justify-center min-w-0 flex-1">
@@ -105,7 +105,7 @@ const ContactLinkReminderBar = () => {
 				onClick={handleClose}
 				title={t('common:close')}
 				aria-label={t('common:close')}
-				className="mz-hover group/mzi flex items-center justify-center w-12 shrink-0 text-theme-primary bg-item-theme-hover transition-colors cursor-pointer"
+				className="mz-hover relative z-[2] group/mzi flex items-center justify-center w-12 shrink-0 text-theme-primary bg-item-theme-hover transition-colors cursor-pointer"
 			>
 				<MezonIcon icon={MzIcons20.mzClose} className="shrink-0 text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			</button>

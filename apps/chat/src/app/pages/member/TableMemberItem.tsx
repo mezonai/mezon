@@ -245,7 +245,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								<span className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-opacity-50 hoverIconBlackImportant ml-1 shrink-0">
 									<Tooltip
 										overlay={
-											<div className="rounded p-1 flex flex-col items-start">
+											<div className="mz-glass-elevated rounded-lg p-1 flex flex-col items-start">
 												{userRolesClan.sortedRoles.slice(1).map((userRole) => (
 													<div className="my-0.5" key={userRole.id}>
 														<RoleNameCard
@@ -271,7 +271,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 							destroyTooltipOnHide
 							overlay={
 								<div
-									className="rounded-lg p-1 bg-theme-contexify border-theme-primary overflow-hidden"
+									className="mz-glass-elevated rounded-xl p-1 bg-theme-contexify border-theme-primary overflow-hidden"
 									onClick={stopEventPropagation}
 								>
 									<div className="flex flex-col gap-1 max-w-72">
@@ -280,7 +280,8 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								</div>
 							}
 							trigger={['click']}
-							placement="left-start"
+							placement="leftTop"
+							align={{ offset: [-8, 0] }}
 							overlayClassName="z-50"
 						>
 							<span
@@ -444,13 +445,13 @@ const ListOptionRole = ({
 									checked={!!userRolesClan.usersRole[role.id]}
 									type="checkbox"
 									value={role.id}
-									className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded-md focus:outline-none`}
+									className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[color-mix(in_srgb,var(--text-theme-primary)_45%,transparent)] checked:bg-[var(--button-theme-primary,#5265ec)] checked:border-transparent rounded-md focus:outline-none`}
 									onChange={handleRoleToggle}
 									data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.choose_role')}
 								/>
 								<MezonIcon
 									icon={MzIcons16.mzCheck}
-									className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none"
+									className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none text-white"
 								/>
 							</div>
 						</label>

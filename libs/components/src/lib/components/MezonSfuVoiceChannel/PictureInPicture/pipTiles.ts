@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 export interface PipTile {
 	id: string;
 	participantId: string;
+	peerId?: string;
 	isScreen: boolean;
 	hasVideo: boolean;
 	displayName: string;
