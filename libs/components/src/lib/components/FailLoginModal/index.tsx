@@ -1,10 +1,11 @@
 import { MezonIcon, MzIcons48 } from '@mezon/ui';
+import { getLoginRetryPath } from '@mezon/utils';
 import { useNavigate } from 'react-router-dom';
 
 function FailLoginModal() {
 	const navigate = useNavigate();
 	const retryLogin = async () => {
-		navigate('/login');
+		navigate(getLoginRetryPath());
 	};
 
 	return (

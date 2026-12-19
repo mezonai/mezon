@@ -144,7 +144,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 					</nav>
 					<div className="flex items-center justify-end gap-1.5 lg:gap-2 xl:gap-3 2xl:gap-4 flex-shrink-0 min-w-fit 2xl:min-w-[260px] ml-auto">
 						<a
-							href={isLogin ? `${process.env.NX_CHAT_APP_REDIRECT_URI}/meet` : `${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
+							href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/meet`}
 							className="hidden lg:flex items-center px-3 xl:px-4 2xl:px-[20px] py-[8px] 2xl:py-[10px] bg-white/10 border border-white/20 backdrop-blur-sm rounded-xl text-white text-[13px] lg:text-[14px] 2xl:text-[16px] font-bold whitespace-nowrap hover:bg-[#3F2A70] hover:border-[#3F2A70] hover:scale-105 active:scale-95 transition-all duration-300 shadow-sm"
 						>
 							<span className="xl:inline">Mezon Meet</span>

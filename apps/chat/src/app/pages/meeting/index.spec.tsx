@@ -22,6 +22,7 @@ const { act, create } = jest.requireActual<{
 
 let mockExternalToken: string | null = null;
 let mockLandingMeetingLink: string | null = 'mezonapp://meeting/room-123';
+let mockIsLogin = true;
 let mockDisplayName = 'alice';
 const mockRequestNotification = jest.fn();
 const mockStopMicTest = jest.fn();
@@ -95,6 +96,7 @@ jest.mock(
 					avatar_url: 'https://cdn.example/avatar.png'
 				}
 			}),
+			selectIsLogin: () => mockIsLogin,
 			selectExternalToken: () => mockExternalToken,
 			selectGuestAccessToken: () => null,
 			selectJoinCallExtStatus: () => null,
@@ -118,6 +120,7 @@ jest.mock('@mezon/transport', () => ({ grpcCodeFromEnvelopeStatus: (code: number
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/developerPortalRedirect'),
 		GUEST_NAME: 'Guest',
 		ensureMediaPermission: (device: string, action?: () => void) => mockEnsureMediaPermission(device, action),
 		getPreferredInputDeviceId: () => 'default',
@@ -135,7 +138,12 @@ jest.mock(
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useParams: () => ({ code: 'room-123' }) }));
+jest.mock('react-router-dom', () => ({
+	...jest.requireActual<object>('react-router-dom'),
+	Link: ({ to }: { to: string }) => <a href={to}>Login</a>,
+	useLocation: () => ({ pathname: '/meeting/room-123', search: '?role=speaker&ref=x%26y', hash: '#join' }),
+	useParams: () => ({ code: 'room-123' })
+}));
 jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }), { virtual: true });
 jest.mock('../../layouts/OpenInDesktopAppPrompt', () => ({
 	OpenInDesktopAppModal: ({ link, onContinueInBrowser }: { link: string; onContinueInBrowser: () => void }) => (
@@ -152,6 +160,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 	beforeEach(() => {
 		mockExternalToken = null;
 		mockLandingMeetingLink = 'mezonapp://meeting/room-123';
+		mockIsLogin = true;
 		mockDisplayName = 'alice';
 		mockRequestNotification.mockClear();
 		mockStopMicTest.mockClear();
@@ -172,6 +181,27 @@ describe('PreJoinCalling (external meeting page)', () => {
 			configurable: true,
 			writable: true
 		});
+	});
+
+	it('offers login back to the same meeting alongside guest join only when logged out', () => {
+		mockIsLogin = false;
+		mockDisplayName = '';
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+
+		const href = `/mezon?redirect=${encodeURIComponent('/meeting/room-123?role=speaker&ref=x%26y#join')}`;
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(1);
+		expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+		renderer.unmount();
+
+		mockIsLogin = true;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(0);
+		renderer.unmount();
 	});
 
 	it('shows the desktop app popup on external meeting landing and closes it on Continue in browser', () => {
