@@ -12,7 +12,7 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
 import { NotificationCategory, generateE2eId, isRealClanId, sortNotificationsByDate } from '@mezon/utils';
 import type { ApiSdTopic } from 'mezon-js';
@@ -185,13 +185,23 @@ export function NotificationTooltipContent({ onCloseTooltip }: NotificationToolt
 	};
 
 	return (
-		<div className="flex flex-col bg-theme-setting-primary text-[14px] text-theme-primary rounded-lg w-[480px] max-w-[600px] max-h-[80vh] z-50 overflow-hidden">
+		<div className="mz-glass-elevated flex flex-col bg-theme-setting-primary border border-theme-primary text-[14px] text-theme-primary rounded-xl w-[480px] max-w-[calc(100vw-24px)] max-h-[80vh] z-50 overflow-hidden [box-shadow:var(--mz-shadow-card,0_16px_40px_rgba(0,0,0,0.36))]">
 			<div className="py-2 px-3 ">
 				<div className="flex flex-row items-center justify-between gap-2 font-bold text-[16px]">
 					<div className="flex flex-row items-center gap-2 justify-start">
 						<InboxButton />
 						<div>{t('inbox')}</div>
 					</div>
+					{onCloseTooltip && (
+						<button
+							type="button"
+							onClick={onCloseTooltip}
+							aria-label={t('common:close')}
+							className="text-theme-primary text-theme-primary-hover group/mzi shrink-0"
+						>
+							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+						</button>
+					)}
 				</div>
 				<div className="flex flex-row border-b-theme-primary">
 					<div className="flex flex-row gap-4 py-3 w-full">

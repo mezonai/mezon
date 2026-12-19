@@ -134,9 +134,9 @@ const CanvasModal = ({ onClose, rootRef }: CanvasProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0 rounded-md dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-10 right-0 max-[900px]:fixed max-[900px]:top-[74px] max-[900px]:left-4 max-[900px]:right-auto max-[900px]:max-w-[calc(100vw-2rem)] rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
 		>
-			<div className="flex flex-col bg-theme-setting-primary rounded-md h-[400px] md:w-[480px] max-h-[80vh] lg:w-[540px] justify-between shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex flex-col bg-theme-setting-primary rounded-xl h-[400px] md:w-[480px] max-w-full max-h-[80vh] lg:w-[540px] justify-between shadow-sm overflow-hidden">
 				<div className="flex flex-row items-center bg-theme-setting-nav border-b-theme-primary justify-between p-[16px] h-12 ">
 					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
 						<MezonIcon icon={MzIcons20.mzCanvas} className="shrink-0 text-[var(--mz-icon)]" />

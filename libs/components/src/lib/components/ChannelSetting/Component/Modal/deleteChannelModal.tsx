@@ -81,9 +81,9 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 	useEscapeKeyClose(modalRef, onClose);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-50 dark:text-white text-black">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<div className="bg-theme-setting-primary relative z-10  p-6 rounded-[5px] text-center">
+		<div ref={modalRef} tabIndex={-1} className="fixed  inset-0 flex items-center justify-center z-[60] dark:text-white text-black">
+			<div className="fixed inset-0 bg-modal-overlay"></div>
+			<div className="mz-glass-modal bg-theme-setting-primary relative z-10  p-6 rounded-[5px] text-center">
 				<h2 className="text-theme-primary-active text-[30px] font-semibold mb-4">
 					{isThread ? t('confirm.deleteThread.title') : t('confirm.deleteChannel.title')}
 				</h2>
@@ -103,7 +103,7 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({ onClose, onCloseModal,
 					<button
 						color="blue"
 						onClick={() => handleDeleteChannel(channelId)}
-						className="px-4 py-2 bg-colorDanger dark:bg-colorDanger text-white rounded hover:bg-blue-500 focus:outline-none focus:ring focus:border-blue-300"
+						className="mz-btn-danger-glass px-4 py-2 bg-colorDanger dark:bg-colorDanger text-white rounded hover:bg-colorDangerHover focus:outline-none focus:ring focus:border-blue-300"
 					>
 						{isThread ? t('confirm.deleteThread.confirmText') : t('confirm.deleteChannel.confirmText')}
 					</button>

@@ -405,7 +405,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
+				className="mz-glass-modal relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
 				style={{
 					width: 380
 				}}

@@ -83,7 +83,7 @@ const GifStickerEmojiButtons = memo(
 		const cursorPointer = isTopic || hasPermissionEdit;
 
 		return (
-			<div className="flex flex-row absolute h-11 items-center gap-2 top-0 right-3 z-20">
+			<div className="mz-composer-actions flex flex-row absolute h-11 items-center gap-2 top-0 right-3 z-20">
 				{!isTopic && !isThreadbox && (
 					<div
 						{...voiceLongPress}

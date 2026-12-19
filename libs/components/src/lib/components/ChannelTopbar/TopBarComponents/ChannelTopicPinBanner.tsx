@@ -1091,10 +1091,10 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 				className="absolute top-2 inset-x-0 z-20 px-4 pointer-events-none"
 				data-e2e={generateE2eId('chat.channel_message.topic_pin_banner.container')}
 			>
-				<div className="flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-lg overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
+				<div className="mz-glass-surface mz-glass-bar relative flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-2xl overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
 					{latestTopic && (
 						<div
-							className={`mz-hover flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-3.5 pr-2.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToTopic}
@@ -1128,11 +1128,11 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 						</div>
 					)}
 
-					{hasBoth && <div className="w-[1px] my-2 border-r border-theme-primary shrink-0" />}
+					{hasBoth && <div className="relative z-[2] w-[1px] my-2 border-r border-theme-primary shrink-0" />}
 
 					{latestPin && (
 						<div
-							className={`mz-hover flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-2.5 pr-3.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToPin}
@@ -1174,11 +1174,11 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 						</div>
 					)}
 
-					<div className="w-[1px] my-2 border-r border-theme-primary shrink-0" />
+					<div className="relative z-[2] w-[1px] my-2 border-r border-theme-primary shrink-0" />
 
 					<button
 						type="button"
-						className="flex items-center justify-center px-2.5 text-theme-primary text-theme-primary-hover hover:bg-item-theme-hover transition-colors cursor-pointer shrink-0"
+						className="relative z-[2] flex items-center justify-center px-2.5 text-theme-primary text-theme-primary-hover hover:bg-item-theme-hover transition-colors cursor-pointer shrink-0"
 						onClick={handleOpenDismissModal}
 						title={t('topicPinBanner.dismissButton')}
 						aria-label={t('topicPinBanner.dismissButton')}

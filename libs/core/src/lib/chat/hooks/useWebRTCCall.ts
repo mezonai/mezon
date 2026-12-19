@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { forwardCallSetup } from '../utils/forwardCallSetup';
+import { attachRemoteCallMediaPlayback, mergeRemoteCallTrack, type RemoteCallMediaPlaybackController } from './remoteCallMedia';
 
 const expandedTurnUrls = (base: string): string[] => {
 	const trimmed = base.trim();
@@ -165,6 +166,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 	const currentInputDevice = findDevice(audioInputDevicesList, currentInputDeviceId);
 	const currentOutputDevice = findDevice(audioOutputDevicesList, currentOutputDeviceId);
 	const outputDeviceIdRef = useRef('');
+	const remotePlaybackControllerRef = useRef<RemoteCallMediaPlaybackController | null>(null);
+	const [isRemoteAudioBlocked, setIsRemoteAudioBlocked] = useState(false);
 	const [isConnected, setIsConnected] = useState<boolean | null>(null);
 	const hasSyncRemoteMediaRef = useRef<boolean>(false);
 	const channelIdRef = useRef<string>('');
@@ -193,6 +196,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 				clearTimeout(callTimeout.current);
 				callTimeout.current = null;
 			}
+			remotePlaybackControllerRef.current?.cleanup();
+			remotePlaybackControllerRef.current = null;
 			localIceResendTimersRef.current.forEach((timer) => clearTimeout(timer));
 			localIceResendTimersRef.current = [];
 		};
@@ -348,6 +353,18 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 		setCallState((prev) => ({ ...prev, localStream: stream }));
 	};
 
+	const ensureRemoteMediaPlaying = (media: HTMLMediaElement, track?: MediaStreamTrack) => {
+		remotePlaybackControllerRef.current?.cleanup();
+		remotePlaybackControllerRef.current = attachRemoteCallMediaPlayback(media, {
+			track,
+			onBlockedChange: setIsRemoteAudioBlocked
+		});
+	};
+
+	const unlockRemoteAudio = () => {
+		remotePlaybackControllerRef.current?.unlock();
+	};
+
 	const applyOutputDevice = async () => {
 		const remoteMedia = remoteVideoRef.current;
 		const deviceId = outputDeviceIdRef.current;
@@ -376,26 +393,17 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 
 		pc.ontrack = (event) => {
 			if (peerConnection.current !== pc) return;
-			const remoteStream = event.streams[0];
-			remoteStream.getVideoTracks().forEach((track) => {
-				if (remoteVideoRef.current) {
+			const remoteStream = mergeRemoteCallTrack(remoteVideoRef.current?.srcObject, event.track, event.streams[0]);
+			if (remoteVideoRef.current) {
+				if (remoteVideoRef.current.srcObject !== remoteStream) {
 					remoteVideoRef.current.srcObject = remoteStream;
-					setCallState((prev) => ({
-						...prev,
-						remoteStream
-					}));
 				}
-			});
-
-			remoteStream.getAudioTracks().forEach((track) => {
-				if (remoteVideoRef.current) {
-					remoteVideoRef.current.srcObject = remoteStream;
-					setCallState((prev) => ({
-						...prev,
-						remoteStream
-					}));
-				}
-			});
+				setCallState((prev) => ({
+					...prev,
+					remoteStream
+				}));
+				ensureRemoteMediaPlaying(remoteVideoRef.current, event.track);
+			}
 			void applyOutputDevice();
 		};
 
@@ -897,6 +905,9 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 			if (remoteVideoRef.current) {
 				remoteVideoRef.current.srcObject = null;
 			}
+			remotePlaybackControllerRef.current?.cleanup();
+			remotePlaybackControllerRef.current = null;
+			setIsRemoteAudioBlocked(false);
 
 			dispatch(DMCallActions.setIsInCall(false));
 			if (!isPlayBusyTone) {
@@ -1118,8 +1129,11 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 
 	const changeAudioOutputDevice = async (deviceId: string) => {
 		try {
-			if (remoteVideoRef.current) {
-				await remoteVideoRef.current.setSinkId(deviceId);
+			const remoteMedia = remoteVideoRef.current;
+			if (remoteMedia) {
+				if (typeof remoteMedia.setSinkId === 'function') {
+					await remoteMedia.setSinkId(deviceId);
+				}
 				outputDeviceIdRef.current = deviceId;
 				setCurrentOutputDeviceId(deviceId);
 			}
@@ -1195,6 +1209,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 		currentInputDevice,
 		currentOutputDevice,
 		audioInputDevicesList,
-		audioOutputDevicesList
+		audioOutputDevicesList,
+		isRemoteAudioBlocked,
+		unlockRemoteAudio
 	};
 }

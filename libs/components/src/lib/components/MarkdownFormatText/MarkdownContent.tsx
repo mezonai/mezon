@@ -195,8 +195,8 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 		if (!isLoadingInvite && !inviteError) return null;
 
 		return (
-			<div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-80">
-				<div className="bg-theme-setting-primary text-theme-primary rounded-md p-6 w-full max-w-[400px] flex flex-col items-center">
+			<div className="fixed inset-0 flex items-center justify-center z-50 bg-modal-overlay">
+				<div className="mz-glass-modal bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[400px] flex flex-col items-center">
 					{isLoadingInvite && (
 						<>
 							<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-4"></div>
@@ -379,7 +379,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 			onClick={handleClickLink}
 			onContextMenu={handleContextMenu}
 			rel="noopener noreferrer"
-			className="text-blue-500 cursor-pointer break-words underline tagLink"
+			className="text-[var(--color-theme-link)] cursor-pointer break-words underline tagLink"
 			target="_blank"
 		>
 			{linkLabel ?? (isGoogleMaps ? <span>{t('locationSharedMessage')}</span> : content)}

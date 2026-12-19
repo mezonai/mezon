@@ -1,7 +1,8 @@
-import { ToastController } from '@mezon/components';
+import { LiquidGlassFilterDefs, ToastController } from '@mezon/components';
 import { useCustomNavigate, useMezonNavigateEvent } from '@mezon/core';
 import { selectIsLogin } from '@mezon/store';
 import { MezonUiProvider } from '@mezon/ui';
+import { IS_SAFARI } from '@mezon/utils';
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Outlet, useLoaderData } from 'react-router-dom';
@@ -17,8 +18,17 @@ const AppLayout = () => {
 
 	useMezonNavigateEvent();
 
+	useEffect(() => {
+		if (!IS_SAFARI || typeof document === 'undefined') return;
+		document.documentElement.setAttribute('data-mz-safari', 'true');
+		return () => {
+			document.documentElement.removeAttribute('data-mz-safari');
+		};
+	}, []);
+
 	return (
 		<MezonUiProvider>
+			<LiquidGlassFilterDefs />
 			<RedirectHandler />
 			<ToastController />
 			<OpenInDesktopAppPrompt />

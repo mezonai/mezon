@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { configureStore } from '@reduxjs/toolkit';
-import { Profiler, type ReactElement } from 'react';
+import { Profiler, type ReactElement, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { ProNameBadge } from './ProfileBadges';
+import { ClanProBadge, ProNameBadge } from './ProfileBadges';
 import { UserProfileClanBadges } from './UserProfileClanBadges';
 
 const { act, create } = jest.requireActual<{
@@ -37,8 +37,7 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('rc-tooltip', () => ({ __esModule: true, default: () => 'PRO' }));
-jest.mock('./useProPalette', () => ({ useProPalette: () => ({ start: '#000000', end: '#000000', accent: '#000000' }) }));
+jest.mock('rc-tooltip', () => ({ __esModule: true, default: ({ children }: { children?: ReactNode }) => children ?? null }));
 jest.mock('./ClanBadgeChip', () => ({ ClanBadgeChip: ({ badge }: { badge?: { name: string } }) => badge?.name ?? null }));
 jest.mock('./useUserDecor', () => ({
 	resolveEffectiveUserId: (userId?: string, options?: { anonymous?: boolean }) => (options?.anonymous ? undefined : userId)
@@ -129,6 +128,19 @@ describe('ProNameBadge', () => {
 			expect(text(rendered)).toContain(shown || 'null');
 			rendered.unmount();
 		}
+	});
+
+	it.each([
+		{ size: 'compact', badge: <ProNameBadge userId="pro" /> },
+		{ size: 'large', badge: <ProNameBadge userId="pro" large /> },
+		{ size: 'clan', badge: <ClanProBadge /> }
+	])('uses the mobile PRO colors for the $size badge', async ({ badge }) => {
+		const rendered = await render(createStore(), badge);
+		const tile = text(rendered);
+		expect(tile).toContain('PRO');
+		expect(tile).toContain('bg-[#7c3aed]');
+		expect(tile).toContain('text-white');
+		rendered.unmount();
 	});
 
 	it('renders nothing and triggers no badge fetch for invalid badge strings', async () => {

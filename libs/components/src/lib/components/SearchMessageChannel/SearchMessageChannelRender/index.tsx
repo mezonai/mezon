@@ -119,7 +119,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 		return (
 			<>
 				<div className="w-1 h-full bg-theme-primary"></div>
-				<div className="flex flex-col w-[420px] h-full">
+				<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
 					<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 						<h3 className="select-none">{t('searching')}</h3>
 					</div>
@@ -134,7 +134,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	return (
 		<SearchHighlightContext.Provider value={highlightTerms}>
 			<div className="w-1 h-full bg-theme-primary"></div>
-			<div className="flex flex-col w-[420px] h-full">
+			<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
 				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 					<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 				</div>
@@ -157,6 +157,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 												{group.messages.map((searchMessage) => (
 													<SearchedItem
 														key={searchMessage.message_id}
+														channelId={channelId}
 														searchChannel={searchChannel}
 														searchMessage={searchMessage}
 														user={currentClanUser}
@@ -188,13 +189,14 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 };
 
 interface ISearchedItemProps {
+	channelId: string;
 	searchMessage: SearchMessageEntity;
 	searchChannel: ChannelsEntity;
 	user: UsersClanEntity;
 	isDm?: boolean;
 }
 
-const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedItemProps) => {
+const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: ISearchedItemProps) => {
 	const { t } = useTranslation('searchMessageChannel');
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -259,6 +261,22 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 
 	const handleClickJump = () => {
 		if (!searchMessage) return;
+		const mainCol = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('.mz-chat-island .mz-chat-main-col') : null;
+		const isChatHiddenBySearch =
+			(mainCol && typeof getComputedStyle === 'function' && getComputedStyle(mainCol).display === 'none') ||
+			(typeof document !== 'undefined' &&
+				document.documentElement.getAttribute('data-mz-material') === 'liquid-glass' &&
+				typeof window !== 'undefined' &&
+				window.innerWidth >= 768 &&
+				window.innerWidth < 1280);
+		if (isChatHiddenBySearch) {
+			if (channelId) {
+				dispatch(searchMessagesActions.setIsSearchMessage({ channelId, isSearchMessage: false }));
+			}
+			if (searchMessage.channel_id && searchMessage.channel_id !== channelId) {
+				dispatch(searchMessagesActions.setIsSearchMessage({ channelId: searchMessage.channel_id, isSearchMessage: false }));
+			}
+		}
 		dispatch(
 			messagesActions.jumpToMessage({
 				clanId: searchMessage?.clan_id || '0',
