@@ -278,6 +278,11 @@ const useParticipantsSpeakingMap = (
 
 			setSpeakingMap((prev) => {
 				const next = new Map(prev);
+				prev.forEach((prevEntry, id) => {
+					if (!targetMap.has(id) && prevEntry.speaking) {
+						next.set(id, { ...prevEntry, speaking: false });
+					}
+				});
 				targetMap.forEach((item, id) => {
 					const isSpeaking = item.enabled ? (lastSpeakingMap.get(id) ?? false) : false;
 					const prevEntry = next.get(id);
@@ -304,9 +309,8 @@ const useParticipantsSpeakingMap = (
 			setSpeakingMap((prev) => {
 				let changed = false;
 				const next = new Map(prev);
-				targetMap.forEach((_, id) => {
-					const prevEntry = next.get(id);
-					if (prevEntry?.speaking) {
+				prev.forEach((prevEntry, id) => {
+					if (prevEntry.speaking) {
 						changed = true;
 						next.set(id, { ...prevEntry, speaking: false });
 					}
@@ -327,7 +331,7 @@ const useParticipantsSpeakingMap = (
 				if (!pc) return;
 				inFlight = true;
 				try {
-					const report = await pc.getStats();
+					const report = await withSfuTimeout(pc.getStats(), 2000);
 					if (disposed || peerConnectionRef.current !== pc) return;
 					const participantByTrackId = new Map<string, string>();
 					const participantByMid = new Map<string, string>();
@@ -2890,6 +2894,7 @@ export function MezonSfuVoiceRoom({
 
 		const peerStateById = peerStateByIdRef.current;
 		const userIdsByMid = userIdsByMidRef.current;
+		const blockedAudioTracks = blockedAudioTracksRef.current;
 
 		return () => {
 			disposed = true;
@@ -2940,6 +2945,8 @@ export function MezonSfuVoiceRoom({
 			rolesByMid.clear();
 			peerStateById.clear();
 			slotAssignmentsRef.current.reset();
+			blockedAudioTracks.clear();
+			setAudioPlaybackBlocked(false);
 			userIdsByMid.clear();
 			retiredMidsRef.current.clear();
 			setRemoteMedia(new Map());

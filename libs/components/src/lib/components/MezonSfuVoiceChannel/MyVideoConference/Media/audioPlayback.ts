@@ -11,6 +11,13 @@ export const isIosWebKit = (): boolean => {
 
 const activePlaybackUnlockers = new Set<() => void>();
 
+const getErrorName = (cause: unknown): string => {
+	const name = (cause as { name?: unknown } | null)?.name;
+	return typeof name === 'string' && name ? name : 'PlaybackError';
+};
+
+const isDocumentHidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
 export const unlockAudioPlayback = (): void => {
 	activePlaybackUnlockers.forEach((unlock) => unlock());
 };
@@ -54,10 +61,10 @@ export const attachAudioPlayback = (
 		if (retryTimer !== undefined) clearTimeout(retryTimer);
 		retryTimer = undefined;
 	};
-	const play = (fromGesture = false) => {
+	const play = (fromGesture = false, allowWhenBlocked = false) => {
 		if (disposed || element.srcObject !== stream || track.readyState === 'ended') return;
 		if (inFlight && (!fromGesture || inFlightFromGesture)) return;
-		if (!fromGesture && (blocked || failures >= 4)) return;
+		if (!fromGesture && ((blocked && !allowWhenBlocked) || failures >= 4)) return;
 		const gen = ++playGen;
 		inFlight = true;
 		inFlightFromGesture = fromGesture;
@@ -72,7 +79,7 @@ export const attachAudioPlayback = (
 			})
 			.catch((cause: unknown) => {
 				if (disposed || gen !== playGen || element.srcObject !== stream) return;
-				const name = cause instanceof Error ? cause.name : 'PlaybackError';
+				const name = getErrorName(cause);
 				// eslint-disable-next-line no-console
 				console.warn('[MezonSFU] remote audio playback failed', { trackId: track.id, name });
 				if (name === 'NotAllowedError') {
@@ -101,7 +108,7 @@ export const attachAudioPlayback = (
 			});
 	};
 	const resume = () => {
-		if (inFlight || retryTimer !== undefined || (!element.paused && !blocked)) return;
+		if (isDocumentHidden() || inFlight || retryTimer !== undefined || (!element.paused && !blocked)) return;
 		clearRetry();
 		play();
 	};
@@ -112,8 +119,9 @@ export const attachAudioPlayback = (
 		play(true);
 	};
 	const visibilityChange = () => {
-		if (document.visibilityState === 'visible' && element.paused && !blocked) {
-			resume();
+		if (document.visibilityState === 'visible' && element.paused) {
+			clearRetry();
+			play(false, true);
 		}
 	};
 	const playing = () => {

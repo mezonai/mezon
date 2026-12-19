@@ -25,7 +25,7 @@ import { Menu, MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32 } from '@me
 import { IMessageTypeCallLog, createImgproxyUrl, ensureMediaPermission, useMediaPermissions } from '@mezon/utils';
 import { WebrtcSignalingType } from 'mezon-js';
 import type { RefObject } from 'react';
-import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
@@ -101,7 +101,9 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		currentInputDevice,
 		currentOutputDevice,
 		audioInputDevicesList,
-		audioOutputDevicesList
+		audioOutputDevicesList,
+		isRemoteAudioBlocked,
+		unlockRemoteAudio
 	} = useWebRTCCall({
 		dmUserId,
 		channelId: dmGroupId as string,
@@ -324,6 +326,21 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		changeAudioOutputDevice
 	]);
 
+	const bannerContainerRef = useRef<HTMLDivElement>(null);
+	const videoAreaRef = useRef<HTMLDivElement>(null);
+	const isCallBannerHidden = (!isInChannelCalled && !isPlayDialTone) || dmGroupId !== directId || isPlayBusyTone;
+	const isVideoAreaHidden = !isShowMeetDM && !isRemoteVideo;
+
+	useEffect(() => {
+		const el = bannerContainerRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+		if (el) el.inert = isCallBannerHidden;
+	}, [isCallBannerHidden, isInCall, isInChannelCalled]);
+
+	useEffect(() => {
+		const el = videoAreaRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+		if (el) el.inert = isVideoAreaHidden;
+	}, [isVideoAreaHidden, isInCall, isInChannelCalled]);
+
 	const localDisplayName = userProfile?.user?.display_name || userProfile?.user?.username || '';
 	const remoteDisplayName = currentDmGroup?.channel_label || nameImages[0] || '';
 
@@ -361,7 +378,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		return (
 			<div
 				role="button"
-				tabIndex={0}
+				tabIndex={isCallBannerHidden || isVideoAreaHidden ? -1 : 0}
 				aria-label={actionLabel}
 				title={actionLabel}
 				onClick={() => handleTileClick(tile)}
@@ -415,12 +432,25 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 
 	return (
 		<div
-			className={`${
-				(!isInChannelCalled && !isPlayDialTone) || dmGroupId !== directId || isPlayBusyTone
-					? '-z-50 opacity-0 pointer-events-none sr-only'
-					: ''
-			} flex flex-col group fixed top-0 left-0 right-0 sbm:left-auto sbm:right-0 sbm:w-widthThumnailAttachment w-full ${!isShowMeetDM && !isRemoteVideo ? 'h-[200px] min-h-[200px] sbm:h-[240px] sbm:min-h-[240px]' : 'h-[380px] sbm:h-[510px] max-h-[510px]'} z-50 sbm:z-10 p-2 sbm:p-3 min-w-0 items-center  shadow border-b-[1px] border-theme-primary bg-theme-setting-primary flex-shrink`}
+			ref={bannerContainerRef}
+			aria-hidden={isCallBannerHidden || undefined}
+			className={
+				isCallBannerHidden
+					? 'fixed left-0 top-0 -z-50 h-px w-px overflow-hidden opacity-0 pointer-events-none'
+					: `flex flex-col group fixed top-0 left-0 right-0 sbm:left-auto sbm:right-0 sbm:w-widthThumnailAttachment w-full ${isVideoAreaHidden ? 'h-[200px] min-h-[200px] sbm:h-[240px] sbm:min-h-[240px]' : 'h-[380px] sbm:h-[510px] max-h-[510px]'} z-50 sbm:z-10 p-2 sbm:p-3 min-w-0 items-center shadow border-b-[1px] border-theme-primary bg-theme-setting-primary flex-shrink`
+			}
 		>
+			{!isCallBannerHidden && isInCall && isRemoteAudioBlocked && (
+				<div className="pointer-events-none absolute inset-x-0 top-2 z-50 flex justify-center px-2">
+					<button
+						type="button"
+						onClick={() => unlockRemoteAudio()}
+						className="pointer-events-auto rounded-full bg-amber-500 px-3 py-1.5 text-xs font-semibold text-black shadow-lg transition hover:bg-amber-400"
+					>
+						{t('enableAudio', { defaultValue: 'Tap to enable audio' })}
+					</button>
+				</div>
+			)}
 			<div className="sbm:justify-start justify-between items-center gap-1 flex w-full">
 				<div className="flex flex-row gap-1 items-center flex-1">
 					<div onClick={() => setStatusMenu(true)} className={`mx-6 ${closeMenu && !statusMenu ? '' : 'hidden'}`} role="button">
@@ -430,7 +460,13 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 			</div>
 
 			<div
-				className={`relative w-full flex-1 min-h-0 ${activeVideo ? '' : 'pb-14 sbm:pb-16 lg:pb-[72px]'} ${!isShowMeetDM && !isRemoteVideo ? 'sr-only pointer-events-none' : ''}`}
+				ref={videoAreaRef}
+				aria-hidden={isVideoAreaHidden || undefined}
+				className={
+					isVideoAreaHidden
+						? 'absolute left-0 top-0 h-px w-px overflow-hidden opacity-0 pointer-events-none'
+						: `relative w-full flex-1 min-h-0 ${activeVideo ? '' : 'pb-14 sbm:pb-16 lg:pb-[72px]'}`
+				}
 			>
 				<div className={activeVideo ? 'relative h-full w-full' : 'flex h-full w-full items-center justify-center gap-3 max-sbm:flex-col'}>
 					{renderVideoTile({

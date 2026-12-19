@@ -1,7 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { createElement, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { SfuAudioTrack } from './SfuAudioTrack';
+import { SfuRoomAudioRenderer } from './SfuRoomAudioRenderer';
 import { attachAudioPlayback, isIosWebKit, unlockAudioPlayback } from './audioPlayback';
+
+jest.mock('react-dom', () => {
+	const actual = jest.requireActual<Record<string, unknown>>('react-dom');
+	return {
+		...actual,
+		createPortal: jest.fn((children: unknown) => children)
+	};
+});
+
+jest.mock(
+	'@mezon/store',
+	() => ({
+		selectVoiceUserVolumes: () => ({}),
+		useAppSelector: (selector: () => unknown) => selector()
+	}),
+	{ virtual: true }
+);
 
 jest.mock(
 	'@mezon/utils',
@@ -257,6 +276,98 @@ describe('attachAudioPlayback', () => {
 
 		warnSpy.mockRestore();
 	});
+
+	it('skips pause retry while document is hidden and resumes automatically when returning to visible', async () => {
+		const track = createTrack();
+		const onBlockedChange = jest.fn();
+		Object.defineProperty(document, 'visibilityState', { configurable: true, writable: true, value: 'visible' });
+		const element = createElement(() => {
+			(element as { paused: boolean }).paused = false;
+			return Promise.resolve();
+		});
+
+		const cleanup = attachAudioPlayback(element, track, undefined, onBlockedChange);
+		cleanups.push(cleanup);
+		await flushMicrotasks();
+		expect(element.play).toHaveBeenCalledTimes(1);
+
+		Object.defineProperty(document, 'visibilityState', { configurable: true, writable: true, value: 'hidden' });
+		(element as { paused: boolean }).paused = true;
+		element.dispatchEvent(new Event('pause'));
+		await flushMicrotasks();
+		expect(element.play).toHaveBeenCalledTimes(1);
+		expect(onBlockedChange).not.toHaveBeenCalled();
+
+		Object.defineProperty(document, 'visibilityState', { configurable: true, writable: true, value: 'visible' });
+		document.dispatchEvent(new Event('visibilitychange'));
+		await flushMicrotasks();
+		expect(element.play).toHaveBeenCalledTimes(2);
+		expect(onBlockedChange).not.toHaveBeenCalled();
+	});
+
+	it('attempts non-gesture recovery on visibilitychange even when blocked and lets a tap override it', async () => {
+		const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const track = createTrack();
+		const onBlockedChange = jest.fn();
+		const pendingResolvers: Array<{ resolve: () => void; reject: (reason?: unknown) => void }> = [];
+		const element = createElement(
+			() =>
+				new Promise<void>((resolve, reject) => {
+					pendingResolvers.push({ resolve, reject });
+				})
+		);
+
+		const cleanup = attachAudioPlayback(element, track, undefined, onBlockedChange);
+		cleanups.push(cleanup);
+		pendingResolvers[0].reject(createNotAllowedError());
+		await flushMicrotasks();
+		expect(onBlockedChange).toHaveBeenLastCalledWith(track, true);
+
+		Object.defineProperty(document, 'visibilityState', { configurable: true, writable: true, value: 'visible' });
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(element.play).toHaveBeenCalledTimes(2);
+
+		// A user tap while visibilitychange play is still pending must not be deduplicated.
+		document.dispatchEvent(new Event('touchend'));
+		expect(element.play).toHaveBeenCalledTimes(3);
+
+		pendingResolvers[2].resolve();
+		await flushMicrotasks();
+		expect(onBlockedChange).toHaveBeenLastCalledWith(track, false);
+
+		// When visibilitychange recovery itself resolves cleanly, blocked clears.
+		(element as { paused: boolean }).paused = true;
+		element.dispatchEvent(new Event('pause'));
+		pendingResolvers[3].reject(createNotAllowedError());
+		await flushMicrotasks();
+		expect(onBlockedChange).toHaveBeenLastCalledWith(track, true);
+
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(element.play).toHaveBeenCalledTimes(5);
+		pendingResolvers[4].resolve();
+		await flushMicrotasks();
+		expect(onBlockedChange).toHaveBeenLastCalledWith(track, false);
+
+		warnSpy.mockRestore();
+	});
+
+	it('treats plain { name: "NotAllowedError" } rejection objects as blocked without calling onFailure', async () => {
+		const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const track = createTrack();
+		const onFailure = jest.fn();
+		const onBlockedChange = jest.fn();
+		const element = createElement(() => Promise.reject({ name: 'NotAllowedError' }));
+
+		const cleanup = attachAudioPlayback(element, track, onFailure, onBlockedChange);
+		cleanups.push(cleanup);
+		await flushMicrotasks();
+
+		expect(onBlockedChange).toHaveBeenCalledWith(track, true);
+		jest.advanceTimersByTime(20_000);
+		expect(onFailure).not.toHaveBeenCalled();
+
+		warnSpy.mockRestore();
+	});
 });
 
 describe('SfuAudioTrack playback attachment', () => {
@@ -279,5 +390,42 @@ describe('SfuAudioTrack playback attachment', () => {
 
 		expect(audio.play).toHaveBeenCalledTimes(1);
 		expect(audio.srcObject).toBeInstanceOf(FakeMediaStream);
+	});
+});
+
+describe('SfuRoomAudioRenderer portaling', () => {
+	it('portals audio container into document.body when available and renders inline otherwise', () => {
+		const fakeBody = { nodeType: 1 } as unknown as HTMLElement;
+		const portalMock = createPortal as unknown as ReturnType<typeof jest.fn>;
+		portalMock.mockClear();
+		const track = createTrack();
+		const createMockAudio = () =>
+			Object.assign(new EventTarget(), {
+				muted: false,
+				volume: 1,
+				paused: false,
+				srcObject: null as MediaStream | null,
+				play: jest.fn(() => Promise.resolve()),
+				pause: jest.fn()
+			});
+		const props = {
+			participants: [{ id: 'p-1', peerId: '1', userId: 'u-1', audio: track }],
+			mutedParticipantIds: new Set<string>()
+		};
+
+		Object.defineProperty(document, 'body', { configurable: true, writable: true, value: undefined });
+		act(() => {
+			renderer = create(createElement(SfuRoomAudioRenderer, props), { createNodeMock: createMockAudio });
+		});
+		expect(portalMock).not.toHaveBeenCalled();
+		act(() => renderer?.unmount());
+		renderer = undefined;
+
+		Object.defineProperty(document, 'body', { configurable: true, writable: true, value: fakeBody });
+		act(() => {
+			renderer = create(createElement(SfuRoomAudioRenderer, props), { createNodeMock: createMockAudio });
+		});
+		expect(portalMock).toHaveBeenCalledTimes(1);
+		expect(portalMock.mock.calls[0]?.[1]).toBe(fakeBody);
 	});
 });

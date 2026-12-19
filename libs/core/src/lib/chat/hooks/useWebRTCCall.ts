@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { forwardCallSetup } from '../utils/forwardCallSetup';
+import { attachRemoteCallMediaPlayback, mergeRemoteCallTrack, type RemoteCallMediaPlaybackController } from './remoteCallMedia';
 
 const expandedTurnUrls = (base: string): string[] => {
 	const trimmed = base.trim();
@@ -165,7 +166,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 	const currentInputDevice = findDevice(audioInputDevicesList, currentInputDeviceId);
 	const currentOutputDevice = findDevice(audioOutputDevicesList, currentOutputDeviceId);
 	const outputDeviceIdRef = useRef('');
-	const remotePlaybackCleanupRef = useRef<(() => void) | null>(null);
+	const remotePlaybackControllerRef = useRef<RemoteCallMediaPlaybackController | null>(null);
+	const [isRemoteAudioBlocked, setIsRemoteAudioBlocked] = useState(false);
 	const [isConnected, setIsConnected] = useState<boolean | null>(null);
 	const hasSyncRemoteMediaRef = useRef<boolean>(false);
 	const channelIdRef = useRef<string>('');
@@ -194,8 +196,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 				clearTimeout(callTimeout.current);
 				callTimeout.current = null;
 			}
-			remotePlaybackCleanupRef.current?.();
-			remotePlaybackCleanupRef.current = null;
+			remotePlaybackControllerRef.current?.cleanup();
+			remotePlaybackControllerRef.current = null;
 			localIceResendTimersRef.current.forEach((timer) => clearTimeout(timer));
 			localIceResendTimersRef.current = [];
 		};
@@ -352,50 +354,15 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 	};
 
 	const ensureRemoteMediaPlaying = (media: HTMLMediaElement, track?: MediaStreamTrack) => {
-		remotePlaybackCleanupRef.current?.();
-		remotePlaybackCleanupRef.current = null;
-		let disposed = false;
-		const gestureEvents = ['touchend', 'click', 'keydown'] as const;
-		const tracks = media.srcObject instanceof MediaStream ? [...media.srcObject.getTracks()] : [];
-		if (track && !tracks.includes(track)) {
-			tracks.push(track);
-		}
-		const retryPlay = () => {
-			if (disposed || !media.srcObject || !media.paused) return;
-			void media.play().catch(() => undefined);
-		};
-		const onVisibilityChange = () => {
-			if (document.visibilityState === 'visible') {
-				retryPlay();
-			}
-		};
-		const cleanup = () => {
-			if (disposed) return;
-			disposed = true;
-			media.removeEventListener('pause', retryPlay);
-			document.removeEventListener('visibilitychange', onVisibilityChange);
-			for (const tracked of tracks) {
-				tracked.removeEventListener('unmute', retryPlay);
-			}
-			for (const eventName of gestureEvents) {
-				document.removeEventListener(eventName, retryPlay, { capture: true });
-			}
-			if (remotePlaybackCleanupRef.current === cleanup) {
-				remotePlaybackCleanupRef.current = null;
-			}
-		};
-		media.addEventListener('pause', retryPlay);
-		document.addEventListener('visibilitychange', onVisibilityChange);
-		for (const tracked of tracks) {
-			tracked.addEventListener('unmute', retryPlay);
-		}
-		for (const eventName of gestureEvents) {
-			document.addEventListener(eventName, retryPlay, { capture: true });
-		}
-		remotePlaybackCleanupRef.current = cleanup;
-		void media.play().catch((error) => {
-			console.warn('remote call media playback deferred:', error);
+		remotePlaybackControllerRef.current?.cleanup();
+		remotePlaybackControllerRef.current = attachRemoteCallMediaPlayback(media, {
+			track,
+			onBlockedChange: setIsRemoteAudioBlocked
 		});
+	};
+
+	const unlockRemoteAudio = () => {
+		remotePlaybackControllerRef.current?.unlock();
 	};
 
 	const applyOutputDevice = async () => {
@@ -426,11 +393,7 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 
 		pc.ontrack = (event) => {
 			if (peerConnection.current !== pc) return;
-			const existing = remoteVideoRef.current?.srcObject;
-			const remoteStream = event.streams[0] || (existing instanceof MediaStream ? existing : new MediaStream());
-			if (!remoteStream.getTracks().includes(event.track)) {
-				remoteStream.addTrack(event.track);
-			}
+			const remoteStream = mergeRemoteCallTrack(remoteVideoRef.current?.srcObject, event.track, event.streams[0]);
 			if (remoteVideoRef.current) {
 				if (remoteVideoRef.current.srcObject !== remoteStream) {
 					remoteVideoRef.current.srcObject = remoteStream;
@@ -942,8 +905,9 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 			if (remoteVideoRef.current) {
 				remoteVideoRef.current.srcObject = null;
 			}
-			remotePlaybackCleanupRef.current?.();
-			remotePlaybackCleanupRef.current = null;
+			remotePlaybackControllerRef.current?.cleanup();
+			remotePlaybackControllerRef.current = null;
+			setIsRemoteAudioBlocked(false);
 
 			dispatch(DMCallActions.setIsInCall(false));
 			if (!isPlayBusyTone) {
@@ -1245,6 +1209,8 @@ export function useWebRTCCall({ dmUserId, channelId, userId, callerName, callerA
 		currentInputDevice,
 		currentOutputDevice,
 		audioInputDevicesList,
-		audioOutputDevicesList
+		audioOutputDevicesList,
+		isRemoteAudioBlocked,
+		unlockRemoteAudio
 	};
 }

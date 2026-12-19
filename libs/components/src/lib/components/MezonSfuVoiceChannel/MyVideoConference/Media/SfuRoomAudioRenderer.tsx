@@ -1,4 +1,6 @@
 import { selectVoiceUserVolumes, useAppSelector } from '@mezon/store';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { SfuRemoteMedia } from '../../types';
 import { SfuAudioTrack } from './SfuAudioTrack';
 import type { AudioPlaybackBlockedChange, AudioPlaybackFailure } from './audioPlayback';
@@ -19,7 +21,7 @@ export const SfuRoomAudioRenderer = ({
 	onSinkIdFailure?: (sinkId?: string) => void;
 }) => {
 	const volumes = useAppSelector(selectVoiceUserVolumes);
-	return (
+	const content = (
 		<div className="sr-only" aria-hidden="true">
 			{participants.map((participant) =>
 				participant.audio ? (
@@ -37,4 +39,5 @@ export const SfuRoomAudioRenderer = ({
 			)}
 		</div>
 	);
+	return typeof document !== 'undefined' && document.body ? (createPortal(content, document.body) as ReactNode) : content;
 };
