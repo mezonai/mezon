@@ -21,6 +21,7 @@ import {
 	selectAllAccount,
 	selectExternalToken,
 	selectGuestAccessToken,
+	selectIsLogin,
 	selectJoinCallExtStatus,
 	selectShowCamera,
 	selectVoiceFullScreen,
@@ -30,6 +31,7 @@ import {
 import { grpcCodeFromEnvelopeStatus } from '@mezon/transport';
 import {
 	GUEST_NAME,
+	buildLoginPath,
 	ensureMediaPermission,
 	getPreferredInputDeviceId,
 	reportMediaAccessError,
@@ -39,7 +41,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { OpenInDesktopAppModal, readLandingMeetingDesktopAppLink } from '../../layouts/OpenInDesktopAppPrompt';
 import { OpenInMobileAppModal, meetingMobileAppLinkFor } from '../../layouts/OpenInMobileAppPrompt';
@@ -54,6 +56,8 @@ export default function PreJoinCalling() {
 	const { t } = useTranslation('common');
 	const { t: errorExternal } = useTranslation('errors');
 
+	const { pathname, search, hash } = useLocation();
+	const isLogin = useSelector(selectIsLogin);
 	const account = useSelector(selectAllAccount);
 	const getDisplayName = account?.user?.display_name || account?.user?.username;
 	const getAvatar = account?.user?.avatar_url;
@@ -405,6 +409,7 @@ export default function PreJoinCalling() {
 	);
 
 	const isUser = !!(getDisplayName && getAvatar);
+	const loginPath = isLogin ? null : buildLoginPath(`${pathname}${search}${hash}`);
 
 	const executeJoin = useCallback(
 		async (role: SfuJoinRole = 'speaker') => {
@@ -660,6 +665,11 @@ export default function PreJoinCalling() {
 
 							{/* Join Form */}
 							<div className="w-full mt-2">
+								{loginPath && (
+									<Link to={loginPath} className="block mb-3 text-center text-sm text-theme-primary-active underline">
+										{t('login.loginToMezon')}
+									</Link>
+								)}
 								<JoinForm loadingStatus={getJoinCallExtStatus} username={username} setUsername={setUsername} onJoin={joinMeeting} />
 							</div>
 

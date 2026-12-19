@@ -1,11 +1,13 @@
 import { ModalInvite } from '@mezon/components';
-import { createExternalMezonMeet, useAppDispatch } from '@mezon/store';
+import { createExternalMezonMeet, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { socketState, useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons32 } from '@mezon/ui';
+import { buildLoginPath } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { connectSocketWithBackoff } from '../../loaders/socketUtils';
 
@@ -18,11 +20,13 @@ export default function MeetPage() {
 	const [isConnecting, setIsConnecting] = useState(false);
 	const { sessionRef, connectSocket } = useMezon();
 	const navigate = useNavigate();
+	const { pathname, search, hash } = useLocation();
+	const isLogin = useSelector(selectIsLogin);
 	const mountedRef = useRef(false);
 
 	const createMeeting = useCallback(async () => {
 		if (isCreating || externalLink || !sessionRef.current) {
-			navigate('/mezon');
+			navigate(isLogin ? '/mezon' : buildLoginPath(`${pathname}${search}${hash}`));
 			return;
 		}
 
@@ -50,7 +54,7 @@ export default function MeetPage() {
 		} finally {
 			setIsCreating(false);
 		}
-	}, [isCreating, externalLink, sessionRef, navigate, connectSocket, dispatch]);
+	}, [isCreating, externalLink, sessionRef, navigate, isLogin, pathname, search, hash, connectSocket, dispatch]);
 
 	useEffect(() => {
 		mountedRef.current = true;
