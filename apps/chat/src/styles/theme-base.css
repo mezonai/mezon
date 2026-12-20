@@ -2983,7 +2983,19 @@ html:has(#theme-sunset)[data-mz-material='liquid-glass'] {
 }
 
 html[data-mz-material='liquid-glass'] {
-	--mz-profile-glass-tint: color-mix(in srgb, var(--mz-glass-tint-elevated) 44%, transparent);
+	--mz-profile-glass-tint: color-mix(
+		in srgb,
+		var(--mz-glass-crystal)
+			clamp(
+				8%,
+				max(
+					calc(var(--mz-glass-elevated-pct-light, 74%) * 3.1 - 211.4%),
+					calc(var(--mz-glass-elevated-pct-light, 74%) * 0.455 - 15.6%)
+				),
+				88%
+			),
+		transparent
+	);
 	--mz-profile-glass-tint-modal: var(--mz-glass-tint-modal);
 	--mz-profile-glass-filter: blur(calc(var(--mz-glass-blur) + 12px)) saturate(var(--mz-glass-sat)) saturate(1.35)
 		brightness(var(--mz-glass-bright)) contrast(var(--mz-glass-contrast));
@@ -3022,8 +3034,25 @@ html[data-mz-material='liquid-glass'] {
 }
 
 html.dark[data-mz-material='liquid-glass'] {
-	--mz-profile-glass-tint: color-mix(in srgb, var(--mz-raised) 40%, rgba(4, 6, 12, 0.18));
-	--mz-profile-glass-tint-modal: color-mix(in srgb, var(--mz-raised) 62%, rgba(4, 6, 12, 0.24));
+	--mz-profile-glass-tint: color-mix(
+		in srgb,
+		color-mix(in srgb, var(--mz-raised) 80%, #04060c)
+			clamp(
+				22%,
+				max(
+					calc(var(--mz-glass-elevated-pct-dark, 69%) * 1.6 - 62.4%),
+					calc(var(--mz-glass-elevated-pct-dark, 69%) * 0.96 - 18.2%)
+				),
+				90%
+			),
+		transparent
+	);
+	--mz-profile-glass-tint-modal: color-mix(
+		in srgb,
+		color-mix(in srgb, var(--mz-raised) 80%, #04060c)
+			clamp(36%, calc(var(--mz-glass-modal-pct-dark, 72%) * 1.2 - 20%), 90%),
+		transparent
+	);
 	--mz-profile-glass-filter: blur(calc(var(--mz-glass-blur) + 12px)) saturate(var(--mz-glass-sat)) saturate(1.15) brightness(0.86)
 		contrast(1.02);
 	--mz-profile-glass-filter-modal: var(--mz-profile-glass-filter);
