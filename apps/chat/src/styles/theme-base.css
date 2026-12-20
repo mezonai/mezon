@@ -2397,7 +2397,25 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-chat-stage-card .mz-chat-scroll-stage .messages-wrap {
-		padding-bottom: 20px;
+		padding-bottom: 0;
+	}
+
+	html[data-mz-material='liquid-glass']
+		.mz-chat-island
+		.mz-chat-stage-card
+		.mz-chat-scroll-stage
+		.messages-wrap
+		.mz-messages-bottom-spacer {
+		height: 10px;
+	}
+
+	html[data-mz-material='liquid-glass']
+		.mz-chat-island
+		.mz-chat-main-col:has(.mz-composer-dock .mz-channel-typing:not(:empty))
+		.mz-chat-stage-card
+		.mz-chat-scroll-stage
+		.messages-wrap {
+		padding-bottom: 28px;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-banner-below-topbar:not(:empty) + .mz-chat-scroll-stage .messages-wrap {
@@ -2625,7 +2643,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock .mz-channel-typing:not(:empty) {
 		position: absolute;
 		left: 12px;
-		bottom: calc(100% + var(--mz-island-gap) + 8px);
+		bottom: calc(100% + var(--mz-island-gap) + 6px);
 		z-index: 25;
 		width: auto !important;
 		max-width: calc(100% - 64px) !important;
