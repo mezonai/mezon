@@ -358,10 +358,12 @@ export const DATA_E2E_IDENTIFIER = {
 				all: '',
 				image: '',
 				video: '',
+				audio: '',
 				tab: {
 					all: '',
 					image: '',
-					video: ''
+					video: '',
+					audio: ''
 				}
 			}
 		},
