@@ -36,8 +36,8 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
+import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
@@ -348,12 +348,13 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
+			className={`mz-profile-card outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
 			style={cardStyle}
+			data-mz-pro={showProCardGlow ? 'true' : undefined}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
-				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} flex justify-end gap-x-2 p-2 `}
+				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} ${!color && !banner ? 'mz-profile-cover-fallback ' : ''}flex justify-end gap-x-2 p-2 `}
 				color={color}
 				banner={banner}
 			>
@@ -385,7 +386,7 @@ const ModalUserProfile = ({
 				isPro={showProAvatar}
 			/>
 			<div className="px-[16px]">
-				<div className=" w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">
+				<div className="mz-profile-info-card w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">
 					{!hasProfileDetails && (
 						<p
 							className="py-3 text-center text-sm text-theme-primary opacity-70"
@@ -447,7 +448,7 @@ const ModalUserProfile = ({
 							<div className="w-full items-center mt-2">
 								<input
 									type="text"
-									className={`w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
+									className={`mz-profile-input w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
 									placeholder={t('placeholders.messageUser', {
 										username: messagePlaceholderName
 									})}
@@ -467,7 +468,7 @@ const ModalUserProfile = ({
 					) : null}
 					{!isFooterProfile && checkUser && (
 						<button
-							className="rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
+							className="mz-profile-action rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
 							onClick={openSetting}
 							data-e2e={generateE2eId('short_profile.button.edit_profile')}
 						>
