@@ -45,6 +45,7 @@
 		"addFriend": "Vriend toevoegen",
 		"removeFriend": "Vriend verwijderen",
 		"banChat": "Uitsluiten",
+		"cannotBanClanOwner": "Je kunt de claneigenaar niet van de chat uitsluiten.",
 		"unBanChat": "Uitsluiting opheffen",
 		"kick": "Verwijderen",
 		"removeFromThread": "{{username}} van topic verwijderen",

@@ -45,6 +45,7 @@
 		"addFriend": "友達を追加",
 		"removeFriend": "友達を削除",
 		"banChat": "ブロック",
+		"cannotBanClanOwner": "クランオーナーのチャットを禁止することはできません。",
 		"unBanChat": "ブロックを解除",
 		"kick": "キック",
 		"removeFromThread": "{{username}}をスレッドから削除",

@@ -45,6 +45,7 @@
 		"addFriend": "Дадаць сябра",
 		"removeFriend": "Выдаліць сябра",
 		"banChat": "Заблакаваць",
+		"cannotBanClanOwner": "Нельга забараніць уладальніку клана пісаць у чаце.",
 		"unBanChat": "Разблакаваць",
 		"kick": "Выкінуць",
 		"removeFromThread": "Выдаліць {{username}} з трэда",

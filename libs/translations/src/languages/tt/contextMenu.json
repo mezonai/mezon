@@ -43,6 +43,7 @@
 		"addFriend": "Дус итеп өстәү",
 		"removeFriend": "Дустан бетерү",
 		"banChat": "Банлау",
+		"cannotBanClanOwner": "Клан хуҗасына чатта язуны тыеп булмый.",
 		"unBanChat": "Баннан алу",
 		"kick": "Куып чыгару",
 		"removeFromThread": "{{username}} ботакламадан бетерү",
