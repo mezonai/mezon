@@ -1,7 +1,22 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, meetingShareUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
+import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
+	it('only allows QR images on known media and profile origins', () => {
+		for (const url of ['https://cdn.mezon.ai/a.png', 'https://profile.mezon.ai/avatar.jpg', 'https://cdn.komu.vn/a.png']) {
+			expect(safeQrAvatarUrl(url)).toBe(url);
+		}
+		for (const url of [
+			'https://profile.mezon.ai.external.test/a',
+			'https://user@cdn.mezon.ai/a',
+			'https://outside.test/a',
+			'data:image/png,b',
+			'/a'
+		]) {
+			expect(safeQrAvatarUrl(url)).toBe('');
+		}
+	});
+
 	it('shares the returned URL and keeps the meeting origin only for legacy paths', () => {
 		const origin = 'https://mezon.ai';
 		const room = { short_url: 'https://shorten-dev.nccsoft.vn/abc', external_link: '/meeting/long' };

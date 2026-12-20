@@ -44,7 +44,7 @@ import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { isFromAllowedDomain, isMezonCdnUrl, isMezonMediaUrl, isTenorUrl } from './urlSanitization';
+import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
 export * from './avatarFrames';
@@ -237,6 +237,7 @@ export {
 	isSecureAttachmentUrl,
 	isTenorUrl,
 	meetingShareUrl,
+	safeQrAvatarUrl,
 	safeShareUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
@@ -947,9 +948,7 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	// presign gate does not recognise lets imgproxy cache a not-found for an
 	// upload that has not finished. Still https-only, as before.
 	const isProxyableCdn = sourceImageUrl.startsWith('https://') && isMezonCdnUrl(sourceImageUrl);
-	const profileImgUrl = process.env.NX_PROFILE_IMG_URL;
-	const isProfileImg = isFromAllowedDomain(sourceImageUrl, ['https://profile.mezon.ai', ...(profileImgUrl ? [profileImgUrl] : [])]);
-	if (!isProxyableCdn && !isProfileImg) {
+	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
 	const { width, height, resizeType } = options;

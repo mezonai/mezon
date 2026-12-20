@@ -5,9 +5,10 @@ import type {
 	ILinkVoiceRoomOnMessage,
 	IMarkdownOnMessage,
 	IMentionOnMessage,
+	IMessageSendPayload,
 	INewPosMarkdown
 } from '../types';
-import { EBacktickType } from '../types';
+import { EBacktickType } from '../types/messageLine';
 export const processSingleBacktick = (inputString: string, excludeRange: { start: number; end: number }) => {
 	const result: IMarkdownOnMessage[] = [];
 	let i = 0;
@@ -131,6 +132,24 @@ const processLinks = (inputString: string, markdowns: IMarkdownOnMessage[]) => {
 	}
 	return { links, voiceRooms };
 };
+
+// The draft preview can outlive an edit. Only a link token in the outgoing text can supply its position.
+export function findPreviewLinkIndex(content: IMessageSendPayload, url: string): number | undefined {
+	const { t, mk } = content;
+	if (!url || !t) return undefined;
+	return mk?.find(({ type, s, e }) => {
+		if (type !== EBacktickType.LINK || s == null || e == null || s < 0 || e <= s || e > t.length) return false;
+		const text = t.slice(s, e);
+		if (text === url) return true;
+		try {
+			// The composer reads anchor.href, which normalizes e.g. a trailing slash or Unicode path.
+			const base = text.startsWith('//') && typeof window !== 'undefined' ? window.location.href : undefined;
+			return new URL(text, base).href === url;
+		} catch {
+			return false;
+		}
+	})?.s;
+}
 
 export const processText = (inputString: string) => {
 	if (!inputString) return { links: [], voiceRooms: [], markdowns: [] };

@@ -7,9 +7,11 @@ import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import { DottedQrCode } from './DottedQrCode';
 
 export const QR_SIZE = 216;
-export const LOGO_SIZE = 32;
+export const LOGO_SIZE = 38;
 export const AVATAR_SIZE = 64;
 export const CARD_WIDTH = 312;
+
+const LOGO_PERCENT = `${(LOGO_SIZE / QR_SIZE) * 100}%`;
 
 type ProfileQrCardProps = {
 	value: string;
@@ -71,7 +73,10 @@ export function ProfileQrCard({
 
 			<div ref={qrRef} className="relative mt-7 grid aspect-square w-full place-items-center" style={{ maxWidth: QR_SIZE }}>
 				<DottedQrCode value={value} size={QR_SIZE} label={qrLabel || t('qr_profile')} />
-				<div className="absolute overflow-hidden rounded-lg border-2 border-white bg-white" style={{ width: LOGO_SIZE, height: LOGO_SIZE }}>
+				<div
+					className="absolute overflow-hidden rounded-lg border-2 border-white bg-white"
+					style={{ width: LOGO_PERCENT, height: LOGO_PERCENT }}
+				>
 					<img src={mezonAppIcon} alt="Mezon" className="size-full object-cover" />
 				</div>
 			</div>

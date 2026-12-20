@@ -1,6 +1,8 @@
+import { selectInviteProfile, type RootState } from '@mezon/store';
 import type { MezonInviteLink } from '@mezon/utils';
-import { isHttpOrHttpsUrl } from '@mezon/utils';
+import { safeQrAvatarUrl } from '@mezon/utils';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
 import { ProfileQrCard } from './ProfileQrCard';
 
 type QrLinkPreviewProps = {
@@ -12,19 +14,20 @@ type QrLinkPreviewProps = {
 
 export function QrLinkPreview({ invite, title, image, memberCount }: QrLinkPreviewProps) {
 	const { t } = useTranslation('invitation');
-	if (!invite.qrValue) return null;
 	const isClan = invite.kind === 'clan';
-	const avatar = isClan ? image : invite.profile.avatar;
+	const user = useSelector((state: RootState) => (isClan ? undefined : selectInviteProfile(state, invite.username, invite.profile.id)));
+	if (!invite.qrValue) return null;
+	const avatar = isClan ? image : user ? user.avatar_url : invite.profile.avatar;
 	const clanLabel = t('modal.clanInvite');
 
 	return (
 		<a href={invite.qrValue} target="_blank" rel="noopener noreferrer" className="flex w-full justify-center">
 			<ProfileQrCard
 				value={invite.qrValue}
-				userId={isClan ? undefined : invite.profile.id}
-				displayName={isClan ? title || clanLabel : invite.profile.name || invite.username}
+				userId={user?.id}
+				displayName={isClan ? title || clanLabel : (user ? user.display_name : invite.profile.name) || invite.username}
 				username={isClan ? undefined : invite.username}
-				avatarUrl={isHttpOrHttpsUrl(avatar) ? avatar : ''}
+				avatarUrl={safeQrAvatarUrl(avatar)}
 				subtitle={isClan ? (memberCount ? t('acceptModal.memberCount', { count: memberCount }) : clanLabel) : undefined}
 				qrLabel={isClan ? clanLabel : undefined}
 			/>

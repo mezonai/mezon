@@ -10,7 +10,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IInvite } from '@mezon/utils';
-import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
+import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl, safeQrAvatarUrl } from '@mezon/utils';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -57,7 +57,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 
 		if (inviteLink?.kind === 'profile') {
 			const { username, profile } = inviteLink;
-			const preview = { title: profile.name || username, description: `@${username}`, image: profile.avatar, type: 'profile' };
+			const preview = { title: profile.name || username, description: `@${username}`, image: safeQrAvatarUrl(profile.avatar), type: 'profile' };
 			setData(preview);
 			dispatch(referencesActions.setOgpData({ ...ogpLink, ...preview }));
 			return;
@@ -95,7 +95,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 					previewData = {
 						title: invite?.clan_name || t('unknownClan'),
 						description: t('memberCount', { count: Number(invite?.member_count || 0) }),
-						image: invite?.clan_logo || '',
+						image: inviteLink.qrValue ? safeQrAvatarUrl(invite.clan_logo) : invite.clan_logo || '',
 						banner: resolvedBanner,
 						is_community: Boolean((invite as InviteBannerData)?.is_community),
 						type: 'invite',

@@ -1,6 +1,7 @@
 import type * as FileUtils from '@mezon/utils';
 import {
 	Direction_Mode,
+	EBacktickType,
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
@@ -45,6 +46,7 @@ import {
 	sendMessage
 } from './messages.slice';
 import type * as AttachmentDraft from './references.slice';
+import { selectOgpData } from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -57,7 +59,9 @@ jest.mock('@mezon/utils', () => ({
 	LIMIT_MESSAGE: 50,
 	MAX_FILE_ATTACHMENTS: 50,
 	AttachmentTypeUpload: {},
-	EBacktickType: {},
+	CREATING_TOPIC: 'CREATING_TOPIC',
+	EBacktickType: jest.requireActual('../../../../utils/src/lib/types/messageLine').EBacktickType,
+	findPreviewLinkIndex: jest.requireActual('../../../../utils/src/lib/utils/detectTokenMessage').findPreviewLinkIndex,
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
@@ -127,7 +131,7 @@ jest.mock('../helpers', () => ({
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
 jest.mock('./references.slice', () => ({
-	selectOgpData: () => undefined,
+	selectOgpData: jest.fn(),
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
 
@@ -331,6 +335,46 @@ it('does not assume an existing topic with uncached history has no older replies
 	const { store } = setup();
 	await store.dispatch(handleSendTopic({ ...payload, topicId: 'existing-topic' })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'existing-topic')).toBe(true);
+});
+
+describe('outgoing preview scope', () => {
+	const url = 'https://mezon.ai/invite/1234567890123456789?qr=1';
+	const link = (text: string) => ({ t: `see ${text}`, mk: [{ type: EBacktickType.LINK, s: 4, e: 4 + text.length }] });
+	const formatted = { t: 'hello', mk: [{ type: EBacktickType.BOLD, s: 0, e: 5 }] };
+	const draft = (channel_id: string) => ({ url, channel_id, index: 0, image: '', title: 'QR' });
+
+	it.each([
+		{ scope: 'channel', content: formatted },
+		{ scope: 'channel', content: link(url) },
+		{ scope: 'CREATING_TOPIC', content: link(url) },
+		{ scope: 'topic', content: formatted },
+		{ scope: 'topic', content: link(`${url}&other=1`) }
+	])('does not attach unrelated $scope previews to an existing topic (case $#)', async ({ scope, content }) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValueOnce(draft(scope));
+		await store.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(content.mk);
+	});
+
+	it.each(['CREATING_TOPIC', 'topic'])('attaches the matching %s link at its current position once', async (scope) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValueOnce(draft(scope));
+		const content = link(url);
+		await store
+			.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic', isFirstTopicMessage: scope === 'CREATING_TOPIC' }))
+			.unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual([
+			...content.mk,
+			expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url, index: 4 })
+		]);
+	});
+
+	it('does not attach a stale QR to a formatted message in the same channel', async () => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValueOnce(draft('channel'));
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content: formatted })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(formatted.mk);
+	});
 });
 
 it('keeps the caller message code on a topic send so a buzz reaches the topic', async () => {

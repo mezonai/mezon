@@ -21,6 +21,7 @@ import {
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
+	findPreviewLinkIndex,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
 	getPendingUpload,
@@ -1914,9 +1915,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 		const ogpData = selectOgpData(rootState);
 
-		const isSocialMediaLink = ogpData?.url && (isYouTubeLink(ogpData.url) || isTikTokLink(ogpData.url));
+		const linkIndex = !topicId && ogpData?.channel_id === channelId ? findPreviewLinkIndex(content, ogpData.url) : undefined;
 
-		if (!topicId && ogpData && ogpData?.channel_id === channelId && content?.mk && content?.mk?.length > 0 && !isSocialMediaLink) {
+		if (ogpData && linkIndex !== undefined && !isYouTubeLink(ogpData.url) && !isTikTokLink(ogpData.url)) {
 			const mk = [...(content.mk ?? [])];
 
 			mk.push({
@@ -1926,7 +1927,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				s: content.t?.length || 0,
 				e: (content.t?.length || 0) + 1,
 				type: EBacktickType.OGP_PREVIEW,
-				index: ogpData.index,
+				index: linkIndex,
 				clanId: ogpData.clan_id,
 				url: ogpData.url,
 				member_count: ogpData.member_count,

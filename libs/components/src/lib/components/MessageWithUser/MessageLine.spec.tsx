@@ -43,6 +43,7 @@ jest.mock(
 		selectClanById: () => () => undefined,
 		selectClanExists: () => false,
 		selectCurrentUserId: () => 'self',
+		selectInviteProfile: () => undefined,
 		selectTheme: () => 'dark',
 		useAppDispatch: () => jest.fn()
 	}),
@@ -170,6 +171,13 @@ describe('QR links in sent messages', () => {
 		expect(collectText(renderer.toJSON())).toContain('Minh Anh@minh.anh');
 		expect(renderer.root.findAllByType('img').map(({ props }) => props.src)).toEqual(['https://cdn.mezon.ai/anh.png', 'mezon.png']);
 		expect(renderer.root.findAllByType('svg')).toHaveLength(1);
+		renderer.unmount();
+	});
+
+	it('never renders an external avatar from a received profile link', () => {
+		const url = buildProfileQrUrl('https://mezon.ai', 'alice', { id: '123', name: 'Alice', avatar: 'https://outside.test/avatar' });
+		const renderer = renderLink(url);
+		expect(renderer.root.findAllByType('img').map(({ props }) => props.src)).toEqual(['mezon.png']);
 		renderer.unmount();
 	});
 

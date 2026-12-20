@@ -1,6 +1,6 @@
 import { captureSentryError } from '@mezon/logger';
 import type { IMessageSendPayload, IMessageWithUser, LoadingStatus } from '@mezon/utils';
-import { CREATING_TOPIC, EBacktickType, isRealClanId, isTikTokLink, isYouTubeLink } from '@mezon/utils';
+import { CREATING_TOPIC, EBacktickType, findPreviewLinkIndex, isRealClanId, isTikTokLink, isYouTubeLink } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import type {
@@ -253,20 +253,15 @@ type SendTopicPayload = {
 };
 
 export const handleSendTopic = createAsyncThunk('topics/sendTopicMessage', async (payload: SendTopicPayload, thunkAPI) => {
-	const { channelId, content, mentions, topicId } = payload;
+	const { content, mentions, topicId, isFirstTopicMessage } = payload;
 
 	let topicContent = content;
 	const state = thunkAPI.getState() as RootState;
 	const ogpData = selectOgpData(state);
-	const isSocialMediaLink = ogpData?.url && (isYouTubeLink(ogpData.url) || isTikTokLink(ogpData.url));
-	const isOgpFromTopicBox =
-		ogpData &&
-		(ogpData.channel_id === topicId || ogpData.channel_id === CREATING_TOPIC || ogpData.channel_id === channelId) &&
-		topicContent?.mk &&
-		topicContent?.mk?.length > 0 &&
-		!isSocialMediaLink;
+	const fromTopic = ogpData && (ogpData.channel_id === topicId || (isFirstTopicMessage && ogpData.channel_id === CREATING_TOPIC));
+	const linkIndex = fromTopic ? findPreviewLinkIndex(content, ogpData.url) : undefined;
 
-	if (isOgpFromTopicBox) {
+	if (ogpData && linkIndex !== undefined && !isYouTubeLink(ogpData.url) && !isTikTokLink(ogpData.url)) {
 		const mk = [...(topicContent.mk ?? [])];
 		mk.push({
 			description: ogpData?.description || '',
@@ -275,7 +270,7 @@ export const handleSendTopic = createAsyncThunk('topics/sendTopicMessage', async
 			s: topicContent.t?.length || 0,
 			e: (topicContent.t?.length || 0) + 1,
 			type: EBacktickType.OGP_PREVIEW,
-			index: ogpData.index,
+			index: linkIndex,
 			url: ogpData.url,
 			clanId: ogpData.clan_id,
 			member_count: ogpData.member_count

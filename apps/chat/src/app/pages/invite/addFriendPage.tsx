@@ -1,9 +1,16 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { ProfileQrCard } from '@mezon/components';
 import { useAuth } from '@mezon/core';
-import { checkMutableRelationship, selectAddFriendRequestLoading, sendRequestAddFriend, useAppDispatch } from '@mezon/store';
+import {
+	checkMutableRelationship,
+	selectAddFriendRequestLoading,
+	selectInviteProfile,
+	sendRequestAddFriend,
+	useAppDispatch,
+	type RootState
+} from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
-import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from '@mezon/utils';
+import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, safeQrAvatarUrl } from '@mezon/utils';
 import type { ApiIsFollowerResponse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +33,7 @@ export default function AddFriendPage() {
 	const [error, setError] = useState<ErrorTypeMutable | null>(null);
 	const [loading, setLoading] = useState(true);
 	const profile = useMemo(() => decodeChatInviteData(data), [data]);
+	const user = useSelector((state: RootState) => selectInviteProfile(state, username, profile?.id));
 
 	const profilePath = useMemo(() => {
 		const appData = data && normalizeChatInviteBase64(data);
@@ -85,8 +93,8 @@ export default function AddFriendPage() {
 		navigate('/chat/direct/friends');
 	};
 
-	const displayName = profile?.name || username || '';
-	const avatarUrl = profile?.avatar || '';
+	const displayName = (user ? user.display_name : profile?.name) || username || '';
+	const avatarUrl = safeQrAvatarUrl(user ? user.avatar_url : profile?.avatar);
 
 	return (
 		<div className="bg-theme-primary text-theme-primary h-screen w-screen overflow-hidden flex items-center justify-center relative select-none">
@@ -102,7 +110,7 @@ export default function AddFriendPage() {
 						<div className="flex w-full justify-center px-6 pt-6">
 							<ProfileQrCard
 								value={qrValue}
-								userId={profile?.id}
+								userId={user?.id}
 								displayName={displayName}
 								username={profile?.name ? username : undefined}
 								avatarUrl={avatarUrl}

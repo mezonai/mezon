@@ -1,6 +1,22 @@
-import { processText } from './detectTokenMessage';
+import { EBacktickType } from '../types/messageLine';
+import { findPreviewLinkIndex, processText } from './detectTokenMessage';
 
 jest.mock('../types', () => jest.requireActual('../types/messageLine'));
+
+describe('findPreviewLinkIndex', () => {
+	it('matches the entire link including its query string and handles URL normalization at index zero', () => {
+		const t = 'https://example.org';
+		const mk = [{ type: EBacktickType.LINK, s: 0, e: t.length }];
+		expect(findPreviewLinkIndex({ t, mk }, `${t}/`)).toBe(0);
+		expect(findPreviewLinkIndex({ t, mk }, `${t}/?qr=1`)).toBeUndefined();
+	});
+
+	it('does not treat formatted text or a malformed range as a preview link', () => {
+		const t = 'https://example.org/invite/1234567890123456789';
+		expect(findPreviewLinkIndex({ t, mk: [{ type: EBacktickType.BOLD, s: 0, e: t.length }] }, t)).toBeUndefined();
+		expect(findPreviewLinkIndex({ t, mk: [{ type: EBacktickType.LINK, s: 0, e: t.length + 1 }] }, t)).toBeUndefined();
+	});
+});
 
 describe('processText links', () => {
 	it('leaves out the close paren that wraps a link', () => {

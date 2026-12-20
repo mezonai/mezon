@@ -12,6 +12,7 @@ const mockGetInvite = jest.fn((_args: { inviteId: string }) => ({
 	payload: { clan_id: 'clan', clan_name: 'New Clan', member_count: 12, clan_logo: 'https://cdn.mezon.ai/clan.png' }
 }));
 const mockSetData = jest.fn();
+const mockInviteProfile = jest.fn<(...args: unknown[]) => { id: string; display_name: string; avatar_url: string } | undefined>();
 const mockDispatch = (action: unknown) => action;
 const mockFetchBanner = jest.fn();
 const mockTranslate = (key: string, opts?: { count: number }) => (opts?.count ? `${opts.count} members` : key);
@@ -21,6 +22,7 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		selectOgpPreview: () => mockLink,
+		selectInviteProfile: (...args: unknown[]) => mockInviteProfile(...args),
 		selectCurrentChannelId: () => mockLink.channel_id,
 		selectCurrentDmId: () => '',
 		useAppDispatch: () => mockDispatch,
@@ -43,7 +45,7 @@ jest.mock(
 );
 jest.mock('@mezon/assets', () => ({ mezonAppIcon: '/mezon.png' }), { virtual: true });
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons20: {} }), { virtual: true });
-jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
+jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
 jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: mockTranslate })
@@ -51,8 +53,8 @@ jest.mock('react-i18next', () => ({
 jest.mock('react-toastify', () => ({ toast: { info: jest.fn() } }));
 jest.mock('../../hooks', () => ({ useFetchClanBanner: () => ({ fetchClanBannerById: mockFetchBanner }) }));
 jest.mock('../ProfileBadges', () => ({
-	UserAvatarFrame: ({ children }: { children: ReactNode }) => children,
-	ProNameBadge: () => null
+	UserAvatarFrame: ({ children, userId }: { children: ReactNode; userId?: string }) => <div data-frame={userId}>{children}</div>,
+	ProNameBadge: ({ userId }: { userId: string }) => <span>badge-{userId}</span>
 }));
 jest.mock('../SettingAccount/DottedQrCode', () => ({
 	DottedQrCode: ({ value, label }: { value: string; label: string }) => <svg aria-label={label} data-value={value} />
@@ -61,6 +63,7 @@ jest.mock('../SettingAccount/DottedQrCode', () => ({
 describe('QR previews in the message composer', () => {
 	afterEach(() => {
 		cleanup();
+		mockInviteProfile.mockReset();
 		jest.clearAllMocks();
 	});
 
@@ -77,6 +80,25 @@ describe('QR previews in the message composer', () => {
 			description: '@minh.anh',
 			type: 'profile'
 		});
+	});
+
+	it('does not load or send an external avatar or render an unverified badge or frame', () => {
+		mockLink.url = buildProfileQrUrl('https://mezon.ai', 'alice', { id: 'other', name: 'Alice', avatar: 'https://external.test/pixel' });
+		render(<PreviewOgp />);
+		expect(mockInviteProfile).toHaveBeenCalledWith(expect.anything(), 'alice', 'other');
+		expect(screen.queryByText('badge-other')).toBeNull();
+		expect(document.querySelector('[data-frame]')).toBeNull();
+		expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual(['/mezon.png']);
+		expect(mockSetData).toHaveBeenCalledWith(expect.objectContaining({ image: '' }));
+	});
+
+	it('uses the matching stored profile for the name, avatar, badge and frame', () => {
+		mockLink.url = buildProfileQrUrl('https://mezon.ai', 'alice', { id: '42', name: 'Old name', avatar: '' });
+		mockInviteProfile.mockReturnValue({ id: '42', display_name: 'Alice', avatar_url: 'https://profile.mezon.ai/alice.png' });
+		render(<PreviewOgp />);
+		expect(screen.getByText('badge-42')).toBeTruthy();
+		expect(document.querySelector('[data-frame="42"]')).toBeTruthy();
+		expect(screen.getByAltText('Alice').getAttribute('src')).toBe('https://profile.mezon.ai/alice.png');
 	});
 
 	it('uses the original clan link in the QR and the bare invite ID for lookup and join', async () => {
