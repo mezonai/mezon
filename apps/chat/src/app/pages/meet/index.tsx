@@ -26,7 +26,7 @@ export default function MeetPage() {
 
 	const createMeeting = useCallback(async () => {
 		if (isCreating || externalLink || !sessionRef.current) {
-			navigate(isLogin ? '/mezon' : buildLoginPath(`${pathname}${search}${hash}`));
+			navigate(isLogin ? '/mezon' : buildLoginPath(`${pathname}${search}${hash}`), { replace: true });
 			return;
 		}
 

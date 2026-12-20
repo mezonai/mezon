@@ -65,7 +65,7 @@ describe('MeetPage', () => {
 		const renderer = await renderPage();
 
 		expect(mockNavigate).toHaveBeenCalledTimes(1);
-		expect(mockNavigate).toHaveBeenCalledWith('/mezon?redirect=%2Fmeet%3Fsource%3Ddiscover');
+		expect(mockNavigate).toHaveBeenCalledWith('/mezon?redirect=%2Fmeet%3Fsource%3Ddiscover', { replace: true });
 		expect(mockCreateMeeting).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
@@ -74,7 +74,7 @@ describe('MeetPage', () => {
 		mockIsLogin = true;
 		const renderer = await renderPage();
 
-		expect(mockNavigate).toHaveBeenCalledWith('/mezon');
+		expect(mockNavigate).toHaveBeenCalledWith('/mezon', { replace: true });
 		renderer.unmount();
 	});
 
