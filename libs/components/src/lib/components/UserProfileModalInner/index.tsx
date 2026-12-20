@@ -203,14 +203,15 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 				ref={userProfileRef}
 				role="dialog"
 				aria-modal="true"
-				className="mz-glass-modal relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
+				className="mz-glass-modal mz-profile-panel relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
 				style={cardStyle}
+				data-mz-pro={isPro ? 'true' : undefined}
 			>
 				<ProfileCover
 					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
 						color || banner
 							? ''
-							: 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
+							: 'mz-profile-cover-fallback bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
 					}`}
 					color={color}
 					banner={banner}
@@ -239,7 +240,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
 				</div>
 
-				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
+				<div className="mz-profile-avatar-ring absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
 					<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId} animated>
 						<AvatarImage
 							alt={resolvedUsername}

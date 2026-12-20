@@ -580,11 +580,13 @@ const ScrollDownButton = memo(
 				dispatch(messagesActions.jumToPresent({ channelId }));
 
 				isScrollTopJustUpdatedRef.current = true;
+				const wrap = messagesContainer.querySelector<HTMLElement>('.messages-wrap');
+				const wrapPadBottom = wrap ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
 				animateScroll({
 					container: messagesContainer,
 					element: lastMessageElement,
 					position: 'end',
-					margin: BOTTOM_FOCUS_MARGIN
+					margin: BOTTOM_FOCUS_MARGIN + wrapPadBottom
 				});
 				if (jumpToPresentTimeoutRef.current) {
 					clearSafeTimeout(jumpToPresentTimeoutRef.current);
@@ -1227,7 +1229,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 						{withHistoryTriggers && <div ref={forwardsTriggerRef} key="forwards-trigger" className="forwards-trigger" />}
 
 						<div ref={fabTriggerRef} key="fab-trigger" className="fab-trigger"></div>
-						<div className="h-[20px] w-[1px] pointer-events-none"></div>
+						<div className="mz-messages-bottom-spacer h-[20px] w-[1px] pointer-events-none"></div>
 					</div>
 				</div>
 			</div>
