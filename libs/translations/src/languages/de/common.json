@@ -664,5 +664,22 @@
 		"title": "Bei Mezon angemeldet",
 		"description": "Du kannst dieses Fenster schließen und weiterchatten.",
 		"continue": "Weiter"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Schwebende Inseln)",
+		"desc": "Aktiviert durchscheinende schwebende Leisten und getrennte Arbeitsinseln passend zum aktiven Design.",
+		"intensityLabel": "Glasintensität",
+		"subtle": "Dezent",
+		"balanced": "Ausgewogen",
+		"vivid": "Kräftig",
+		"refractionTitle": "Kantenbrechung",
+		"refractionDesc": "Nutzt eine dezente Chromium-Linsenbrechung entlang der Ränder schwebender Bedienelemente.",
+		"refractionSafariDesc": "Verwendet in Safari automatisch weiche Unschärfe und Glanzlichter.",
+		"highContrastNotice": "Die Transparenz wird bei Designs mit hohem Kontrast pausiert, um die AAA-Lesbarkeit zu erhalten.",
+		"transparencyLabel": "Glastransparenz",
+		"transparencyDesc": "Passen Sie die Durchsichtigkeit schwebender Inseln, Leisten und Dialoge an.",
+		"transparencyReset": "Zurücksetzen",
+		"transparencyOpaque": "Deckend",
+		"transparencyClear": "Klar"
 	}
 }

@@ -5,6 +5,7 @@
 		"privateRoom": "Прыватны пакой",
 		"clanInvite": "запрашэнне ў клан",
 		"sendLinkText": "Або дашліце {{type}} спасылку ім",
+		"expiresAt": "Дзейнічае да {{time}}",
 		"expiresIn": "Ваша запрашэнне сапраўднае на працягу {{time}}"
 	},
 	"expiration": {

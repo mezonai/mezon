@@ -84,7 +84,7 @@ const ItemStatusUpdate = ({ children, statusValue, dropdown, startIcon, onClick,
 			trigger="click"
 			visible={visible}
 			onVisibleChange={setVisible}
-			className=" bg-theme-contexify text-theme-primary border ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto border-theme-primary "
+			className="mz-glass-elevated bg-theme-contexify text-theme-primary border rounded-xl ml-2 py-[6px] px-[8px] w-[200px] max-md:!mx-auto border-theme-primary "
 			placement={isMobile ? 'bottom' : 'bottomRight'}
 			align={
 				isMobile

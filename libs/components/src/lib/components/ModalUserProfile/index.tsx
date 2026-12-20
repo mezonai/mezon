@@ -36,6 +36,8 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
+import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
@@ -258,6 +260,8 @@ const ModalUserProfile = ({
 		return infoFriend?.state;
 	}, [infoFriend]);
 	const checkUser = useMemo(() => userProfile?.user?.id === userID, [userID, userProfile?.user?.id]);
+	const showVerified =
+		(isFooterProfile || checkUser) && !checkAnonymous && !isUserRemoved && isContactVerified(userProfile?.email, userProfile?.user?.phone_number);
 	const isBlockUser = useMemo(() => {
 		return infoFriend?.state === EStateFriend.BLOCK;
 	}, [userById?.user?.id, infoFriend]);
@@ -408,6 +412,7 @@ const ModalUserProfile = ({
 												currentUserId?.display_name ||
 												usernameShow}
 							</p>
+							{showVerified && <VerifiedBadge className="w-[18px] h-[18px]" label={t('verifiedAccount')} />}
 							<ProNameBadge userId={effectiveUserId} anonymous={Boolean(isUserRemoved || checkAnonymous)} large />
 						</div>
 						<p

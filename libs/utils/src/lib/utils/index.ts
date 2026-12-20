@@ -219,9 +219,11 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 };
 
 export {
+	acceptedInvitePath,
 	buildClanQrShareUrl,
 	buildProfileQrUrl,
 	decodeChatInviteData,
+	isChannelInvite,
 	normalizeChatInviteBase64,
 	parseMezonInviteUrl,
 	type ChatInvitePayload,
@@ -234,6 +236,8 @@ export {
 	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
+	meetingShareUrl,
+	safeShareUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,

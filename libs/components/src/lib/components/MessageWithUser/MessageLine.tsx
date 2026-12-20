@@ -8,12 +8,14 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
+	acceptedInvitePath,
 	convertMarkdown,
 	createImgproxyUrl,
 	findBlockEscapes,
 	findMarkdownBlockLines,
 	findNamedLinks,
 	generateE2eId,
+	isChannelInvite,
 	isInlineStyleType,
 	parseMezonInviteUrl,
 	styleAt,
@@ -191,14 +193,19 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 
 	const handleJoinOrGoTo = async (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
-		if (isJoined && element?.clanId) {
-			navigate(`/chat/clans/${element?.clanId}/member-safety`);
-			return;
-		}
-		if (joinPending) return;
+		if (joining || (joinPending && !isJoined)) return;
 		try {
 			setJoining(true);
 			setError('');
+			const invite = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+			if (!invite.clan_id || invite.clan_id !== element.clanId) {
+				navigate(`/invite/${inviteId}`);
+				return;
+			}
+			if (isJoined || invite.user_joined) {
+				navigate(isChannelInvite(invite) ? `/invite/${inviteId}` : `/chat/clans/${invite.clan_id}/member-safety`);
+				return;
+			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
 			if (res?.join_pending) {
 				setJoinPending(true);
@@ -206,7 +213,7 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 			}
 			if (res?.clan_id) {
 				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(`/chat/clans/${res.clan_id}/member-safety`);
+				navigate(acceptedInvitePath(invite, res));
 			}
 		} catch {
 			setError(t('failedToJoin'));
@@ -225,7 +232,7 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
 			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-				<div className="rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
+				<div className="mz-glass-surface relative rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
 					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
 				</div>
 				{quickReaction}
@@ -239,7 +246,7 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 			{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
 			<button
 				className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
-					joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a9f59] hover:bg-[#0b8a4f]'
+					joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
 				}`}
 				onClick={handleJoinOrGoTo}
 				disabled={joining || (joinPending && !isJoined)}
@@ -262,7 +269,7 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 
 	return (
 		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-			<div className="relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
+			<div className="mz-glass-surface relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
 				<div className="h-[76px] relative overflow-hidden bg-theme-setting-nav bg-theme-chat">
 					{element.banner ? (
 						<img

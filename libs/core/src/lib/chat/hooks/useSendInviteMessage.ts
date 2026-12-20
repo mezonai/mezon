@@ -5,13 +5,26 @@ import { EBacktickType, EOgpType, processText, sleep } from '@mezon/utils';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+export type SendInviteOgpPreview = {
+	url: string;
+	image?: string;
+	index?: number;
+	title?: string;
+	description?: string;
+	type?: string;
+	clan_id?: string;
+	member_count?: number;
+	banner?: string;
+	is_community?: boolean;
+};
+
 export function useSendInviteMessage() {
 	const { t } = useTranslation('linkMessageInvite');
 	const { clientRef, sessionRef } = useMezon();
 	const client = clientRef.current;
 
 	const sendInviteMessage = React.useCallback(
-		async (url: string, channel_id: string, channelMode: number, code?: number) => {
+		async (url: string, channel_id: string, channelMode: number, code?: number, explicitOgpData?: SendInviteOgpPreview | null) => {
 			const { links, markdowns } = processText(url);
 			const linkInMk: { type: EBacktickType; e?: number; s?: number }[] = [];
 
@@ -26,17 +39,20 @@ export function useSendInviteMessage() {
 
 			const mk = [...markdowns, ...linkInMk];
 			const store = getStore();
-			const ogpData = selectOgpData(store.getState());
+			const globalOgpData = selectOgpData(store.getState());
+			const matchingGlobalOgp =
+				explicitOgpData === undefined && globalOgpData?.url && globalOgpData.url.trim() === url.trim() ? globalOgpData : null;
+			const ogpData = explicitOgpData ?? matchingGlobalOgp;
 
 			if (ogpData) {
 				mk.push({
 					description: ogpData?.description?.slice(0, 200) || '',
 					image: ogpData?.image || '',
 					title: ogpData.type !== EOgpType.image ? ogpData?.title || '' : '',
-					s: ogpData.url.length || 0,
-					e: (ogpData.url.length || 0) + 1,
+					s: url.length || 0,
+					e: (url.length || 0) + 1,
 					type: EBacktickType.OGP_PREVIEW,
-					index: ogpData.index,
+					index: ogpData.index ?? 0,
 					clanId: ogpData.clan_id,
 					url: ogpData.url,
 					member_count: ogpData.member_count,
@@ -54,7 +70,6 @@ export function useSendInviteMessage() {
 			const client = clientRef.current;
 
 			if (!client || !session || !channel_id) {
-				console.error(client, session, channel_id);
 				throw new Error('Client is not initialized');
 			}
 

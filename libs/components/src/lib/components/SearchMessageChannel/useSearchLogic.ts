@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
+import { announceTopbarPopoverOpen, useTopbarPopoverExclusive } from '../ChannelTopbar/topbarPopoverBus';
 import { hasKeySearch, searchFieldName } from './constant';
 
 const SEARCH_MENTION_MARKUP = /[>~&]\[[^\]]*\]\([^)]*\)/g;
@@ -77,6 +78,7 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 	);
 
 	const handleInputClick = useCallback(() => {
+		announceTopbarPopoverOpen('search');
 		setIsShowMemberListBefore(isActive);
 		setIsShowMemberListDMBefore(isShowMemberListDM);
 		setIsUseProfileDMBefore(isUseProfileDM);
@@ -85,6 +87,15 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 			setIsShowSearchMessageModal(true);
 		}
 	}, [isActive, isShowMemberListDM, isUseProfileDM, valueInputSearch]);
+
+	const closeSearchModal = useCallback(() => {
+		setIsShowSearchMessageModal(false);
+		if (!valueInputSearch) {
+			setExpanded(false);
+		}
+	}, [valueInputSearch]);
+
+	useTopbarPopoverExclusive('search', isShowSearchMessageModal, closeSearchModal);
 
 	const handleOutsideClick = useCallback(
 		(event: MouseEvent) => {

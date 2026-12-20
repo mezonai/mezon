@@ -1,7 +1,7 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { useTheme } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { buildClanQrShareUrl, createImgproxyUrl, writePngToClipboard } from '@mezon/utils';
+import { buildClanQrShareUrl, createImgproxyUrl, parseMezonInviteUrl, writePngToClipboard } from '@mezon/utils';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -13,7 +13,21 @@ type ShareQrModalProps = {
 	value: string;
 	displayName: string;
 	avatarUrl: string;
-} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number });
+} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number; expiryTimeSeconds?: number });
+
+export const formatInviteExpiryTime = (expiryTimeSeconds?: number, locale?: string): string => {
+	if (typeof expiryTimeSeconds !== 'number' || !Number.isFinite(expiryTimeSeconds) || expiryTimeSeconds <= 0) {
+		return '';
+	}
+	return new Date(expiryTimeSeconds * 1000).toLocaleString(locale || undefined, {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit'
+	});
+};
 
 const drawRoundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
 	ctx.beginPath();
@@ -159,7 +173,7 @@ const loadAvatarImage = async (url: string): Promise<HTMLImageElement | null> =>
 export const ShareQrModal = (props: ShareQrModalProps) => {
 	const { value, displayName, avatarUrl, onClose } = props;
 	const { currentTheme } = useTheme();
-	const { t } = useTranslation(['accountSetting', 'invitation']);
+	const { t, i18n } = useTranslation(['accountSetting', 'invitation']);
 	const isClan = props.kind === 'clan';
 	const username = isClan ? '' : props.username;
 	const downloadName = isClan ? `mezon-clan-qr-${displayName}.png` : `mezon-qr-${username || 'profile'}.png`;
@@ -168,6 +182,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 			? t('invitation:acceptModal.memberCount', { count: props.memberCount })
 			: t('invitation:modal.clanInvite')
 		: username && `@${username}`;
+	const formattedExpiryTime = formatInviteExpiryTime(isClan ? props.expiryTimeSeconds : undefined, i18n?.language);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const modalCardRef = useRef<HTMLDivElement | null>(null);
@@ -290,7 +305,9 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 	const handleCopyLink = useCallback(async () => {
 		if (isCopiedLink) return;
 		try {
-			await navigator.clipboard.writeText(isClan ? buildClanQrShareUrl(value) : value);
+			// Preserve server-issued short links. Only full clan invite URLs support the QR preview flag.
+			const link = isClan && parseMezonInviteUrl(value)?.kind === 'clan' ? buildClanQrShareUrl(value) : value;
+			await navigator.clipboard.writeText(link);
 			toast.success(isClan ? t('qrProfile.copiedLink') : t('qrProfile.profileLinkCopied'));
 			setIsCopiedLink(true);
 			setTimeout(() => setIsCopiedLink(false), 2000);
@@ -327,7 +344,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
+				className="mz-glass-modal relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
 				style={{
 					width: 380
 				}}
@@ -355,6 +372,12 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						qrRef={containerRef}
 					/>
 				</div>
+
+				{formattedExpiryTime && (
+					<p className="w-full px-6 pt-3 text-center text-xs text-theme-secondary">
+						{t('invitation:modal.expiresAt', { time: formattedExpiryTime })}
+					</p>
+				)}
 
 				<div className="grid grid-cols-3 gap-3 w-full px-6 pb-5 pt-3.5">
 					<button
@@ -386,7 +409,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						{isDownloading ? (
 							<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzDownload} className="text-cyan-400" />
+							<MezonIcon icon={MzIcons20.mzDownload} className="text-[var(--mz-icon)]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">{t('qrProfile.download')}</span>
 					</button>
@@ -401,7 +424,11 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						}`}
 						title={t('qrProfile.copyLink')}
 					>
-						{isCopiedLink ? <MezonIcon icon={MzIcons20.mzCheck} /> : <MezonIcon icon={MzIcons20.mzLink} className="text-indigo-400" />}
+						{isCopiedLink ? (
+							<MezonIcon icon={MzIcons20.mzCheck} />
+						) : (
+							<MezonIcon icon={MzIcons20.mzLink} className="text-[var(--mz-icon)]" />
+						)}
 						<span className="text-[11px] font-medium tracking-wide">
 							{isCopiedLink ? t('qrProfile.copiedLink') : t('qrProfile.copyLink')}
 						</span>

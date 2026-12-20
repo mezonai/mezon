@@ -1,5 +1,6 @@
 import { Icons } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
+import { createPortal } from 'react-dom';
 import { ModalLayout } from '../../components';
 
 export enum ELimitSize {
@@ -21,7 +22,7 @@ const ModalValidateFile = ({ title, content, onClose, open = true }: ModalValida
 	if (!open) {
 		return null;
 	}
-	return (
+	const modal = (
 		<ModalLayout onClose={onClose}>
 			<div className="bg-red-500 rounded-lg relative p-3" data-e2e={generateE2eId('modal.validate_file')}>
 				<div className="space-y-6 h-52 border-dashed border-2 flex text-center justify-center flex-col p-6">
@@ -36,6 +37,7 @@ const ModalValidateFile = ({ title, content, onClose, open = true }: ModalValida
 			</div>
 		</ModalLayout>
 	);
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 
 export default ModalValidateFile;

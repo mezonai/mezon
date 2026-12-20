@@ -74,7 +74,11 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 	);
 
 	return (
-		<div ref={menuRef} className="bg-theme-contexify p-2 w-[150px] text-[14px] font-medium absolute z-50" style={menuStyle}>
+		<div
+			ref={menuRef}
+			className="mz-glass-elevated bg-theme-contexify border border-theme-primary rounded-xl p-2 w-[150px] text-[14px] font-medium absolute z-50"
+			style={menuStyle}
+		>
 			<div className="flex flex-col gap-1">
 				<button className="text-theme-primary bg-item-hover p-2 rounded-[5px] w-full flex" onClick={() => handleCallFriend(true)}>
 					{t('friendMenu.startVideoCall')}
@@ -204,10 +208,13 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 	const handleMenuClick = (event: React.MouseEvent) => {
 		const widthMenu = 150;
 		event.stopPropagation();
-		const mouseX = event.clientX - widthMenu;
-		const mouseY = event.clientY;
+		const isKeyboardOrigin = event.clientX === 0 && event.clientY === 0;
+		const rect = isKeyboardOrigin ? event.currentTarget.getBoundingClientRect() : null;
+		const rawX = rect ? rect.right - widthMenu : event.clientX - widthMenu;
+		const mouseX = Math.max(8, Math.min(rawX, window.innerWidth - widthMenu - 8));
+		const mouseY = rect ? rect.bottom : event.clientY;
 		const windowHeight = window.innerHeight;
-		const distanceToBottom = windowHeight - event.clientY;
+		const distanceToBottom = windowHeight - mouseY;
 		coords.current = { mouseX, mouseY, distanceToBottom };
 		openFriendMenu();
 	};

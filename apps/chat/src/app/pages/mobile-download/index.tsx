@@ -38,21 +38,25 @@ export default function MobileDownload() {
 	}, []);
 
 	return (
-		<main className="flex min-h-screen items-center justify-center bg-[#0B0E2D] px-4 py-12 text-white">
-			<div className="w-full max-w-xl text-center">
-				<h1 className="text-3xl font-bold">{t('mobileDownload.title')}</h1>
-				<p className="mt-3 text-gray-300">{t('mobileDownload.description')}</p>
+		<main className="relative overflow-hidden flex min-h-screen items-center justify-center bg-theme-primary px-4 py-12 text-theme-primary">
+			<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
+			<div className="relative z-10 w-full max-w-xl text-center">
+				<h1 className="text-3xl font-bold text-theme-primary-active">{t('mobileDownload.title')}</h1>
+				<p className="mt-3 text-theme-muted">{t('mobileDownload.description')}</p>
 				<div className="mt-8 grid gap-6 sm:grid-cols-2">
 					{STORES.map((store) => (
-						<section key={store.name} className="flex flex-col items-center rounded-2xl border border-white/20 bg-white/5 p-6">
-							<h2 className="text-xl font-semibold">{store.name}</h2>
-							<p className="mt-1 text-sm text-gray-300">{t(store.devicesKey)}</p>
-							<div className="my-6 rounded-lg bg-white p-4">
+						<section
+							key={store.name}
+							className="mz-glass-modal flex flex-col items-center rounded-2xl border border-theme-primary bg-theme-setting-primary p-6 shadow-xl"
+						>
+							<h2 className="text-xl font-semibold text-theme-primary-active">{store.name}</h2>
+							<p className="mt-1 text-sm text-theme-muted">{t(store.devicesKey)}</p>
+							<div className="my-6 rounded-xl bg-white p-4">
 								<QRCode value={store.url} size={160} title={t('mobileDownload.qrCodeTitle', { store: store.name })} />
 							</div>
 							<a
 								href={store.url}
-								className="w-full rounded-lg bg-purple-600 px-4 py-3 font-medium hover:bg-purple-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+								className="btn-primary btn-primary-hover w-full rounded-xl px-4 py-3 font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--mz-orbit,white)]"
 							>
 								{t('mobileDownload.openStore', { store: store.name })}
 							</a>

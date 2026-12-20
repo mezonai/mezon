@@ -16,7 +16,7 @@ const ExitSetting = (props: ModalExitProps) => {
 				<div className="w-fit flex flex-col items-center gap-2 group">
 					<div
 						onClick={handleClose}
-						className="rounded-full p-[10px] border-2 border-theme-primary text-theme-primary cursor-pointer text-theme-primary-hover group/mzi"
+						className="mz-glass-pill-btn rounded-full p-[10px] border-2 border-theme-primary text-theme-primary cursor-pointer text-theme-primary-hover group/mzi"
 						data-e2e={generateE2eId('clan_page.settings.button.exit')}
 					>
 						<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
