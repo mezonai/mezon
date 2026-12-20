@@ -1866,6 +1866,26 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-r
 	border-bottom-color: var(--mz-glass-rim-outer);
 }
 
+html[data-mz-material='liquid-glass'] .mz-composer-dock .mz-onboarding-guide {
+	top: 0;
+	left: 0;
+	width: calc(100% - 24px);
+	box-sizing: border-box;
+	height: auto;
+	min-height: 48px;
+	margin: 0 12px 8px;
+	padding: 8px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--mz-glass-rim-outer);
+	background: var(--mz-glass-sheen), var(--mz-glass-tint-elevated) !important;
+	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow);
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
+		contrast(var(--mz-glass-contrast));
+	cursor: pointer;
+}
+
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu,
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .contexify {
 	--contexify-menu-bgColor: transparent;
@@ -2002,6 +2022,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .custom-contexify-menu,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .contexify,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .Toastify__toast,
+html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-composer-dock .mz-onboarding-guide,
 html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-chat-island .mz-composer-dock .mz-channel-typing:not(:empty) {
 	background: var(--mz-glass-tint-fallback) !important;
 	-webkit-backdrop-filter: none !important;
@@ -2062,6 +2083,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .custom-contexify-menu,
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .contexify,
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toastify__toast,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-composer-dock .mz-onboarding-guide,
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-chat-island .mz-composer-dock .mz-channel-typing:not(:empty) {
 		background: var(--mz-glass-tint-fallback) !important;
 		-webkit-backdrop-filter: none !important;
@@ -2493,17 +2515,29 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		display: none !important;
 	}
 
-	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock:not(:has(.mz-glass-composer)) .mz-onboarding-guide {
+	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock .mz-onboarding-guide {
 		top: 0;
 		left: 0;
 		width: 100%;
+		box-sizing: border-box;
 		min-height: var(--mz-dock-row-h);
 		height: auto;
+		margin: 0;
 		padding: 8px 16px;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
-		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		background: var(--mz-glass-island-sheen), var(--mz-island-side-bg) !important;
 		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+		cursor: pointer;
+	}
+
+	html[data-mz-material='liquid-glass']
+		.mz-chat-island
+		.mz-composer-dock
+		.mz-onboarding-guide:has(~ .mz-composer-box-wrap, ~ .mz-composer-app-actions) {
+		margin-bottom: var(--mz-island-gap);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock > * {
