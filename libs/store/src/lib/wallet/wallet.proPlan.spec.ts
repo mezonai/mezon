@@ -173,7 +173,7 @@ describe('wallet Pro Plan and sendTransactionByAddress with real MmnClient', () 
 		expect(txMsg.recipient).toBe(recipientAddress);
 	});
 
-	it('rejects invalid recipient address cleanly before making RPC requests when isSendByAddress=true', async () => {
+	it('returns an error for an invalid recipient address before making RPC requests when isSendByAddress=true', async () => {
 		const { store, rpcCalls } = setupRealMmnWallet();
 
 		const result = await store.dispatch(
@@ -185,8 +185,8 @@ describe('wallet Pro Plan and sendTransactionByAddress with real MmnClient', () 
 			})
 		);
 
-		expect(result.meta.requestStatus).toBe('rejected');
-		expect(result.payload).toBe('Invalid recipient address');
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(result.payload).toEqual({ ok: false, error: 'Invalid recipient address' });
 		expect(rpcCalls).toHaveLength(0);
 	});
 

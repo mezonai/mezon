@@ -279,6 +279,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			const finalTopicId = topic_id || (isTopic ? currentTopicId || '0' : '0');
 			const messageLookupChannelId = finalTopicId !== '0' ? finalTopicId : (channelIdOrDirectId ?? '');
 			const existingMessage = selectMessageByMessageId(getStore().getState(), messageLookupChannelId, messageId);
+			if (TypeMessage.SendToken !== undefined && existingMessage?.code === TypeMessage.SendToken) {
+				return false;
+			}
 			const isAttachmentFieldUpdate = attachments !== undefined;
 			const hasExistingAttachments = (existingMessage?.attachments?.length ?? 0) > 0;
 			const messageCreateTimeSeconds = getMessageCreateTimeSeconds(existingMessage ?? {});

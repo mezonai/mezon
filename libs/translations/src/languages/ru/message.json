@@ -171,7 +171,8 @@
 	"mapView": {
 		"yourLocation": "Ваша локация",
 		"sender": "Отправитель",
-		"locationOf": "Локация {{name}}"
+		"locationOf": "Локация {{name}}",
+		"mapCredit": "© OpenStreetMap contributors"
 	},
 	"sharedBy": "{{username}} поделился",
 	"deleteMessageModal": {
@@ -271,6 +272,9 @@
 	"unknown": "неизвестно",
 	"turnOffAnonymousToCreateTopic": "Отключите анонимный режим перед созданием темы",
 	"failAttachment": "Не удалось загрузить файл",
+	"retryUpload": "Повторить",
+	"retryingUpload": "Загрузка…",
+	"retryUploadFailed": "Не удалось загрузить файл. Попробуйте ещё раз.",
 	"translation": {
 		"translating": "Перевод...",
 		"translatedTo": "Переведено на",

@@ -1,4 +1,8 @@
 {
+	"sidebar": {
+		"pinned": "Angepinnt",
+		"pinnedHint": "Zum Sortieren ziehen. Zum Abpinnen rechtsklicken."
+	},
 	"title": "Dein Clan anpassen",
 	"subTitle": "Verleihe deinem neuen Clan mit einem Namen und einem Icon einen eigenen Stil. Du kannst dies später jederzeit ändern.",
 	"clanName": "Clan-Name",

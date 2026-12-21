@@ -123,7 +123,7 @@ it('fetches the peer decoration when a 1:1 DM opens and not when a group opens',
 	await store.dispatch(joinDirectMessage({ directMessageId: 'dm-1', type: 3 }));
 
 	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
-	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1']);
+	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1', 'self-1']);
 
 	await store.dispatch(joinDirectMessage({ directMessageId: 'grp-1', type: 2 }));
 
@@ -145,7 +145,7 @@ it('fetches the open DM peer once the DM list arrives after the DM was opened', 
 
 	expect(result.meta.requestStatus).toBe('fulfilled');
 	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
-	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1']);
+	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1', 'self-1']);
 });
 
 it('fetches the open DM peer when the DM is loaded on its own past the first page', async () => {
@@ -157,7 +157,7 @@ it('fetches the open DM peer when the DM is loaded on its own past the first pag
 
 	expect(result.meta.requestStatus).toBe('fulfilled');
 	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
-	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-9']);
+	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-9', 'self-1']);
 });
 
 it('does not refetch the open DM peer when the DM list reloads with the peer already known', async () => {
@@ -184,5 +184,5 @@ it('fetches the open DM peer on a DM list reload when the open DM only knew the 
 
 	expect(result.meta.requestStatus).toBe('fulfilled');
 	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
-	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1']);
+	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-1', 'self-1']);
 });

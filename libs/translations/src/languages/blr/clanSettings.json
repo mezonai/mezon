@@ -3,9 +3,11 @@
 		"communityOverview": "Агляд супольнасці",
 		"deleteClan": "Выдаліць клан",
 		"sectionTitles": {
+			"general": "Агульныя",
 			"apps": "Дадаткі",
 			"moderation": "Мадэрацыя",
-			"emotions": "Эмоцыі"
+			"emotions": "Эмоцыі",
+			"community": "Супольнасць"
 		},
 		"items": {
 			"overview": "Агляд",
@@ -113,7 +115,37 @@
 		"noFrame": "Без рамкі",
 		"notPro": "Абнавіце гэты клан да Clan Pro, каб выбраць рамку.",
 		"saved": "Рамка клана захавана.",
-		"saveFailed": "Не атрымалася захаваць рамку клана. Калі ласка, паспрабуйце яшчэ раз."
+		"saveFailed": "Не атрымалася захаваць рамку клана. Калі ласка, паспрабуйце яшчэ раз.",
+		"badge": {
+			"title": "Значкі клана",
+			"description": "Стварыце да 3 значкоў. Кожны ўдзельнік можа насіць адзін побач са сваім імем.",
+			"add": "Дадаць значок",
+			"newBadge": "Новы значок",
+			"nameLabel": "Назва значка",
+			"namePlaceholder": "напр. Mezoner",
+			"nameHint": "2–16 сімвалаў: літары, лічбы, прабелы і злучкі.",
+			"colorLabel": "Колер значка",
+			"colors": {
+				"neutral": "Па змаўчанні",
+				"blackRed": "Чорна-чырвоны",
+				"red": "Чырвоны",
+				"black": "Чорны",
+				"blue": "Сіні",
+				"green": "Зялёны",
+				"purple": "Фіялетавы",
+				"yellow": "Жоўты"
+			},
+			"iconLabel": "Іконка значка",
+			"noIcon": "Без іконкі",
+			"previewLabel": "Папярэдні прагляд",
+			"sampleName": "Імя ўдзельніка",
+			"remove": "Выдаліць значок",
+			"saved": "Значкі клана захаваны.",
+			"saveFailed": "Не атрымалася захаваць значкі клана. Калі ласка, паспрабуйце яшчэ раз.",
+			"invalidName": "Назва павінна складацца з 2–16 літар, лічбаў, прабелаў або злучкоў і не быць зарэзерваваным словам.",
+			"needsPro": "Гэтаму клану патрэбны Clan Pro, каб усталяваць значкі.",
+			"changedByOther": "Хтосьці іншы змяніў значкі. Апошні спіс загружаны."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Выберыце ўдзельніка, якому вы хочаце перадаць уласнасць на гэты клан."
 	}
 }

@@ -106,7 +106,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 				aria-labelledby={`${id}-title`}
 				onKeyDown={trapFocus}
 				tabIndex={-1}
-				className="relative flex flex-col w-[440px] max-w-full max-h-[calc(100vh-32px)] p-6 rounded-[5px] bg-theme-setting-primary text-theme-primary"
+				className="mz-glass-modal relative flex flex-col w-[440px] max-w-full max-h-[calc(100vh-32px)] p-6 rounded-[5px] bg-theme-setting-primary text-theme-primary"
 				data-e2e={generateE2eId('channel_setting_page.permissions.exclusions.modal')}
 			>
 				<h2 id={`${id}-title`} className="text-2xl font-semibold text-center text-theme-primary-active">

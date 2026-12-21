@@ -36,7 +36,6 @@ import {
 	setPreferredInputDeviceId,
 	useMediaPermissions
 } from '@mezon/utils';
-import { isNumber } from '@tiptap/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -141,7 +140,7 @@ export default function PreJoinCalling() {
 	}, [getGuestAccessToken, dispatch, t]);
 
 	useEffect(() => {
-		if (isNumber(getJoinCallExtStatus) && getJoinCallExtStatus) {
+		if (typeof getJoinCallExtStatus === 'number' && getJoinCallExtStatus) {
 			const errorCode = grpcCodeFromEnvelopeStatus(getJoinCallExtStatus);
 			setError(errorExternal(errorCode === 16 ? 'invalid_meeting_link' : `error_${errorCode}`));
 		}
@@ -583,16 +582,15 @@ export default function PreJoinCalling() {
 					/>
 				</div>
 			) : (
-				<div className="flex flex-col items-center justify-center min-h-screen bg-black text-white flex-1 p-4 overflow-y-auto">
-					<div className="w-full max-w-xl flex flex-col items-center">
-						{/* Header */}
+				<div className="relative overflow-hidden flex flex-col items-center justify-center min-h-screen bg-theme-primary text-theme-primary flex-1 p-4 overflow-y-auto">
+					<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
+					<div className="relative z-10 w-full max-w-xl flex flex-col items-center">
 						<div className="text-center mb-6">
-							<p className="text-gray-400 text-sm mb-1">Choose your audio and video settings for</p>
-							<h1 className="text-2xl font-bold">Meeting now</h1>
+							<p className="text-theme-muted text-sm mb-1">Choose your audio and video settings for</p>
+							<h1 className="text-2xl font-bold text-theme-primary-active">Meeting now</h1>
 						</div>
 
-						{/* Video Preview Card */}
-						<div className="w-full bg-zinc-800/90 border border-zinc-700/60 rounded-xl p-5 shadow-2xl backdrop-blur flex flex-col items-center">
+						<div className="mz-glass-modal w-full bg-theme-setting-primary border border-theme-primary rounded-2xl p-5 shadow-2xl flex flex-col items-center">
 							<VideoPreview
 								avatarExist={getAvatar}
 								cameraOn={cameraOn}
@@ -634,19 +632,18 @@ export default function PreJoinCalling() {
 								<button
 									type="button"
 									onClick={micTesting ? stopMicTest : startMicTest}
-									className={`shrink-0 px-3 py-1.5 rounded-md ${micTesting ? 'bg-red-700 hover:bg-red-600' : 'bg-zinc-700 hover:bg-zinc-600'} text-sm font-medium text-white transition-colors`}
+									className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${micTesting ? 'mz-btn-danger-glass bg-[var(--mz-danger-solid,#da373c)] hover:bg-[var(--mz-danger-solid-hover,#a1282c)] text-white' : 'border border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active'}`}
 								>
 									{micTesting ? 'Stop test' : 'Test mic'}
 								</button>
-								<div className="flex-1 h-2 rounded-full bg-zinc-700 overflow-hidden" title="Microphone level">
+								<div className="flex-1 h-2 rounded-full bg-theme-setting-nav overflow-hidden" title="Microphone level">
 									<div ref={micLevelRef} className="h-full w-0 bg-emerald-500 transition-[width] duration-100" />
 								</div>
 								<audio ref={monitorAudioRef} className="hidden" />
 							</div>
 
-							{/* 5 Selectable Backgrounds - Toggled from camera view button */}
 							{showBgSelector && (
-								<div className="w-full mb-3 p-3 bg-zinc-900/95 border border-zinc-700/80 rounded-xl shadow-xl transition-all relative">
+								<div className="w-full mb-3 p-3 bg-theme-setting-nav border border-theme-primary rounded-xl shadow-xl transition-all relative">
 									<div className="flex justify-end mb-1">
 										<button
 											type="button"

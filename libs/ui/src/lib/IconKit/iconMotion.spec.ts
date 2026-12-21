@@ -43,4 +43,28 @@ describe('iconMotion', () => {
 		applyIconMotion(undefined, root);
 		expect(classes.has('mz-motion-off')).toBe(true);
 	});
+
+	it('falls back safely when localStorage access throws', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+		try {
+			const { classes, root } = makeRoot();
+			expect(getIconMotion()).toBe(true);
+			expect(() => applyIconMotion(undefined, root)).not.toThrow();
+			expect(classes.has('mz-motion-off')).toBe(false);
+			expect(() => setIconMotion(false, undefined, root)).not.toThrow();
+			expect(classes.has('mz-motion-off')).toBe(true);
+		} finally {
+			if (original) {
+				Object.defineProperty(globalThis, 'localStorage', original);
+			} else {
+				delete (globalThis as { localStorage?: unknown }).localStorage;
+			}
+		}
+	});
 });

@@ -1,6 +1,14 @@
-import { useChatSending, useCurrentInbox, useEscapeKeyClose, useGifs, useGifsStickersEmoji } from '@mezon/core';
+import { useChatSending, useCurrentInbox, useEscapeKeyClose, useGifs } from '@mezon/core';
 import type { GifEntity } from '@mezon/store';
-import { gifsActions, referencesActions, selectDataReferences, useAppDispatch, useAppSelector } from '@mezon/store';
+import {
+	gifsActions,
+	gifsStickerEmojiActions,
+	referencesActions,
+	selectDataReferences,
+	selectValueInputSearch,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import type { IGifCategory } from '@mezon/utils';
 import { EMimeTypes, SubPanelName, blankReferenceObj, generateE2eId } from '@mezon/utils';
@@ -35,9 +43,8 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 		fetchGifTrending
 	} = useGifs();
 
-	const { valueInputToCheckHandleSearch } = useGifsStickersEmoji();
+	const valueInputToCheckHandleSearch = useAppSelector(selectValueInputSearch);
 	const [dataToRenderGifs, setDataToRenderGifs] = useState<GifEntity[]>();
-	const { setSubPanelActive } = useGifsStickersEmoji();
 
 	const ontrendingClickingStatus = () => {
 		fetchGifTrending();
@@ -75,7 +82,7 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 		} else {
 			sendMessage({ t: '' }, [], [{ url: giftUrl, filetype: EMimeTypes.sticker }], [], undefined);
 		}
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 	};
 
 	const renderGifCategories = () => {
@@ -121,7 +128,7 @@ function TenorGifCategories({ channelOrDirect, mode, onClose, isTopic = false }:
 									role="button"
 									data-e2e={generateE2eId('mention.popover.gifs.item')}
 								>
-									<img src={gifUrl} alt={gifUrl} className="w-full h-full object-cover max-h-full" />
+									<img src={gifUrl} alt={gifUrl} loading="lazy" className="w-full h-full object-cover max-h-full" />
 								</div>
 							);
 						})}

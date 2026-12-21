@@ -27,7 +27,8 @@ import {
 	convertDateStringI18n,
 	convertTimeHour,
 	convertTimestampToTimeRemainingI18n,
-	generateE2eId
+	generateE2eId,
+	parseLocationFromMessage
 } from '@mezon/utils';
 import classNames from 'classnames';
 import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
@@ -45,6 +46,7 @@ import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
 import MessageHead from './MessageHead';
 import MessageInput from './MessageInput';
+import MessageLocationCard from './MessageLocationCard';
 import MessageReaction, { QuickReaction } from './MessageReaction/MessageReaction';
 import MessageReply from './MessageReply/MessageReply';
 import MessageTranslation from './MessageTranslation';
@@ -266,11 +268,14 @@ function MessageWithUser({
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
 
+	const location = useMemo(() => parseLocationFromMessage(message?.code, message?.content?.t), [message?.code, message?.content?.t]);
+
 	const quickReactionTarget = (() => {
 		if (!popup || isEphemeralMessage || isSearchMessage || message?.isError) return undefined;
 		if (message?.code === TypeMessage.Poll) return 'poll';
 		if (message?.content?.callLog?.callLogType) return 'callLog';
 		if (message?.code === TypeMessage.SendToken) return 'token';
+		if (location) return 'location';
 		if (!isTopic && message?.code === TypeMessage.Topic) return 'topic';
 		if (message?.content?.embed?.length) return 'embed';
 		if (message?.attachments?.length) return 'attachment';
@@ -329,7 +334,7 @@ function MessageWithUser({
 	const [openProfileItem, closeProfileItem] = useModal(() => {
 		return (
 			<div
-				className={`fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-lg flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
+				className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
 				style={{
 					top: `${positionShortUser.current?.top}px`,
 					left: `${positionShortUser.current?.left}px`
@@ -465,7 +470,7 @@ function MessageWithUser({
 								isTopic={!!isTopic}
 							/>
 						)}
-						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && (
+						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && !location && (
 							<>
 								<MessageContent
 									message={message}
@@ -497,6 +502,14 @@ function MessageWithUser({
 									</div>
 								)}
 							</>
+						)}
+						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && location && (
+							<MessageLocationCard
+								message={message}
+								isMe={message.sender_id === userId}
+								onContextMenu={onContextMenu}
+								quickReaction={renderQuickReaction('location', '-right-3 -bottom-3 z-[2]')}
+							/>
 						)}
 						{(message?.attachments?.length as number) > 0 && (
 							<MessageAttachment
@@ -655,9 +668,10 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 	return (
 		<div
 			className={classNames(
-				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
+				'message-list-item relative message-container transition-colors duration-150',
 				{
-					'w-full min-w-0': isSearchMessage
+					'w-full min-w-0': isSearchMessage,
+					'bg-item-hover': !isSearchMessage
 				},
 				className
 			)}

@@ -1,16 +1,26 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { useAccount, useAuth } from '@mezon/core';
+import type { ClanBadge, RootState } from '@mezon/store';
 import {
+	NAME_BADGE_PRO,
 	accountActions,
 	clansActions,
 	classifyDecorationSaveError,
 	decorationsActions,
 	directActions,
+	formatClanBadgeRef,
+	parseClanBadgeRef,
 	selectAccountProPlan,
+	selectAllClans,
+	selectClanBadgesByClan,
 	selectCurrentClanId,
+	selectCurrentUserId,
 	selectLogoCustom,
+	selectNameBadge,
 	selectTheme,
+	selectUserDecorationClanBadgesLoaded,
 	selectUserDecorationFrame,
+	selectUserDecorationProfileClanBadges,
 	toastActions,
 	useAppDispatch,
 	useAppSelector,
@@ -34,22 +44,24 @@ import {
 	isSupportedUserFrameValue,
 	userFrameId
 } from '@mezon/utils';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
+import Select from 'react-select';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { Coords } from '../../ChannelLink';
 import { ELimitSize } from '../../ModalValidateFile';
 import { ModalErrorTypeUpload, ModalOverData } from '../../ModalValidateFile/ModalOverData';
 import PanelClan from '../../PanelClan';
-import { ProAvatarFrame } from '../../ProfileBadges';
+import { ClanBadgeChip, ProAvatarFrame, ProNameBadge, useClanBadgesInView } from '../../ProfileBadges';
 import ImageEditor from '../ImageEditor/ImageEditor';
 import type { Profilesform } from '../SettingUserClanProfileCard';
 import PreviewSetting from '../SettingUserClanProfileCard';
 import { processImage } from '../helper';
+import { useProfileCoverDraft } from './useProfileCoverDraft';
 
 type UserFrameAvatarProps = {
 	size: 'md' | 'lg';
@@ -167,6 +179,170 @@ const UserFrameGroupSection = memo(({ title, frames, selectedFrame, disabled, av
 	</div>
 ));
 
+const MAX_PROFILE_CLAN_BADGES = 5;
+
+type EligibleClanBadgeEntry = {
+	ref: string;
+	clanId: string;
+	clanName: string;
+	logo?: string;
+	badge: ClanBadge;
+};
+
+type EligibleClanGroup = {
+	clanId: string;
+	clanName: string;
+	logo?: string;
+	badges: EligibleClanBadgeEntry[];
+};
+
+type NameBadgeOption = {
+	value: string;
+	label: string;
+	entry?: EligibleClanBadgeEntry;
+};
+
+const NAME_BADGE_SELECT_STYLES = {
+	control: (provided: Record<string, unknown>) => ({
+		...provided,
+		backgroundColor: 'var(--bg-input-secondary)',
+		borderColor: 'var(--border-theme-primary)',
+		borderRadius: '8px',
+		minHeight: '40px'
+	}),
+	menu: (provided: Record<string, unknown>) => ({
+		...provided,
+		backgroundColor: 'var(--bg-option-theme)',
+		zIndex: 30
+	}),
+	option: (provided: Record<string, unknown>, state: { isFocused: boolean }) => ({
+		...provided,
+		backgroundColor: state.isFocused ? 'var(--bg-option-active)' : '',
+		color: 'var(--text-secondary)',
+		cursor: 'pointer'
+	}),
+	input: (provided: Record<string, unknown>) => ({
+		...provided,
+		color: 'var(--text-secondary)'
+	}),
+	singleValue: (provided: Record<string, unknown>) => ({
+		...provided,
+		color: 'var(--text-secondary)'
+	}),
+	placeholder: (provided: Record<string, unknown>) => ({
+		...provided,
+		color: 'var(--text-theme-primary)'
+	})
+};
+
+const ClanOptionAvatar = ({ logo, clanName }: { logo?: string; clanName: string }) => {
+	if (logo) {
+		return (
+			<img
+				src={createImgproxyUrl(logo, { width: 40, height: 40, resizeType: 'fill-down' }) || logo}
+				alt=""
+				className="w-5 h-5 rounded-full object-cover shrink-0"
+			/>
+		);
+	}
+	return (
+		<span className="w-5 h-5 rounded-full bg-item-theme text-theme-primary text-[10px] font-semibold flex items-center justify-center shrink-0 select-none">
+			{(clanName || '').trim().charAt(0).toUpperCase()}
+		</span>
+	);
+};
+
+type ProfileClanBadgeToggleProps = {
+	entry: EligibleClanBadgeEntry;
+	selected: boolean;
+	disabled: boolean;
+	onToggle: (badgeRef: string, selected: boolean) => void;
+};
+
+const ProfileClanBadgeToggle = memo(({ entry, selected, disabled, onToggle }: ProfileClanBadgeToggleProps) => {
+	const handleClick = useCallback(() => {
+		onToggle(entry.ref, !selected);
+	}, [entry.ref, onToggle, selected]);
+
+	const stateClasses = selected
+		? 'ring-2 ring-[var(--bg-button-primary,#5865f2)] bg-theme-setting-nav'
+		: 'border border-theme-primary bg-theme-setting-nav';
+	const interactionClasses = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer bg-item-theme-hover';
+
+	return (
+		<button
+			type="button"
+			id={`profile-clan-badge-${entry.ref}`}
+			data-testid={`profile-clan-badge-${entry.ref}`}
+			aria-pressed={selected}
+			aria-label={`${entry.badge.name} - ${entry.clanName}`}
+			disabled={disabled}
+			onClick={disabled ? undefined : handleClick}
+			className={`min-h-[28px] px-2 py-1 rounded-md inline-flex items-center gap-1.5 transition-colors ${stateClasses} ${interactionClasses}`}
+		>
+			<ClanBadgeChip badge={entry.badge} />
+			{selected && (
+				<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5 shrink-0 text-[var(--bg-button-primary,#5865f2)]">
+					<path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+				</svg>
+			)}
+		</button>
+	);
+});
+
+type ProfileClanBadgesRowProps = {
+	group: EligibleClanGroup;
+	selectedRefs: readonly string[];
+	isSaving: boolean;
+	isMaxed: boolean;
+	onToggle: (badgeRef: string, selected: boolean) => void;
+};
+
+const ProfileClanBadgesRow = memo(({ group, selectedRefs, isSaving, isMaxed, onToggle }: ProfileClanBadgesRowProps) => (
+	<div
+		data-testid={`profile-clan-badges-row-${group.clanId}`}
+		className="flex flex-col gap-2.5 rounded-lg border-theme-primary bg-item-theme px-3 py-2.5"
+	>
+		<div className="flex items-center gap-2 min-w-0">
+			<ClanOptionAvatar logo={group.logo} clanName={group.clanName} />
+			<span className="text-sm font-medium text-theme-primary-active truncate">{group.clanName}</span>
+		</div>
+		<div className="flex flex-wrap items-center gap-2">
+			{group.badges.map((entry) => {
+				const selected = selectedRefs.includes(entry.ref);
+				const disabled = isSaving || (!selected && isMaxed);
+				return <ProfileClanBadgeToggle key={entry.ref} entry={entry} selected={selected} disabled={disabled} onToggle={onToggle} />;
+			})}
+		</div>
+	</div>
+));
+
+const OWN_BADGES_RETRY_MS = 11_000;
+
+const BADGE_SAVE_ERROR_KEYS = {
+	notPro: 'clanBadges.notEligible',
+	rateLimited: 'clanBadges.rateLimited',
+	unsupported: 'clanBadges.saveFailed',
+	failed: 'clanBadges.saveFailed'
+} as const;
+
+const FRAME_SAVE_ERROR_KEYS = {
+	notPro: 'proAvatarFrame.notPro',
+	rateLimited: 'proAvatarFrame.rateLimited',
+	unsupported: 'proAvatarFrame.unsupported',
+	failed: 'proAvatarFrame.saveFailed'
+} as const;
+
+const useFollowSavedValue = <T,>(saved: T, setDraft: Dispatch<SetStateAction<T>>) => {
+	const savedKey = String(saved);
+	const previousRef = useRef(savedKey);
+	useEffect(() => {
+		const previousKey = previousRef.current;
+		previousRef.current = savedKey;
+		setDraft((draft) => (String(draft) === previousKey ? saved : draft));
+	}, [savedKey]);
+};
+
 const SettingRightUser = ({
 	onClanProfileClick,
 	name,
@@ -192,6 +368,12 @@ const SettingRightUser = ({
 	const [editAboutUser, setEditAboutUser] = useState(aboutMe);
 	const { sessionRef, clientRef } = useMezon();
 	const { userProfile } = useAuth();
+	const currentUserId = userProfile?.user?.id || '';
+	const store = useStore<RootState>();
+	const cover = useProfileCoverDraft(userProfile?.banner ?? userProfile?.user?.banner ?? '');
+	const coverInputRef = useRef<HTMLInputElement>(null);
+	const [isSaving, setIsSaving] = useState(false);
+	const savingRef = useRef(false);
 	const [urlImage, setUrlImage] = useState(avatar);
 	const { updateUser } = useAccount();
 	const [flags, setFlags] = useState(true);
@@ -206,9 +388,28 @@ const SettingRightUser = ({
 	const [valueDisplayName, setValueDisplayName] = useState<string>(currentDisplayName || '');
 
 	const handleUpdateUser = async () => {
-		if (name || urlImage || valueDisplayName || editAboutUser || dob) {
-			const result = await updateUser(name, urlImage, valueDisplayName.trim(), editAboutUser, dob, userProfile?.logo || '');
-			if (result === true) handleSaveClose();
+		if (savingRef.current || cover.isPreparing || isLoading) return;
+		savingRef.current = true;
+		setIsSaving(true);
+		try {
+			const coverChange = await cover.uploadForSave();
+			if (!coverChange || selectCurrentUserId(store.getState()) !== currentUserId) return;
+			const result = await updateUser(
+				name,
+				urlImage,
+				valueDisplayName.trim(),
+				editAboutUser,
+				dob,
+				userProfile?.logo || '',
+				undefined,
+				coverChange.banner
+			);
+			if (result !== true) {
+				// The global error listener handles saves without a banner change.
+				if (coverChange.banner !== undefined) toast.error(t('updateProfileError'));
+				return;
+			}
+			handleSaveClose();
 			if (currentClanId && userProfile?.user?.id) {
 				await dispatch(
 					usersClanActions.updateUserDisplayName({
@@ -235,6 +436,11 @@ const SettingRightUser = ({
 					})
 				);
 			}
+		} catch {
+			toast.error(t('updateProfileError'));
+		} finally {
+			savingRef.current = false;
+			setIsSaving(false);
 		}
 	};
 
@@ -270,14 +476,13 @@ const SettingRightUser = ({
 	const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (!file) return;
+		e.target.value = '';
 		if (!fileTypeImage.includes(file.type)) {
 			setOpenModalType(true);
-			e.target.value = '';
 			return;
 		}
 		if (file.size > MAX_FILE_SIZE_10MB) {
 			sizeWarning.current = ELimitSize.MB_10;
-			e.target.value = '';
 			setOpenModal(true);
 			return;
 		}
@@ -287,11 +492,16 @@ const SettingRightUser = ({
 				return;
 			}
 			setIsLoading(true);
-
-			const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
-			setUrlImage(attachment?.url || '');
-			setFlags(true);
-			setIsLoading(false);
+			try {
+				const attachment = await handleUploadPublicFile(clientRef.current, sessionRef.current, file.name, file);
+				if (!attachment?.url) throw new Error('Missing avatar URL');
+				setUrlImage(attachment.url);
+				setFlags(true);
+			} catch {
+				toast.error(t('updateProfileError'));
+			} finally {
+				setIsLoading(false);
+			}
 		} else {
 			const newImageObject: ImageSourceObject = {
 				filename: file.name,
@@ -303,11 +513,11 @@ const SettingRightUser = ({
 			setImageObject(newImageObject);
 			openModalEditor();
 		}
-
-		e.target.value = '';
 	};
 
 	const handleClose = () => {
+		if (savingRef.current) return;
+		cover.reset();
 		setValueDisplayName(currentDisplayName);
 		setEditAboutUser(aboutMe);
 		setUrlImage(avatar);
@@ -315,11 +525,14 @@ const SettingRightUser = ({
 		setFlagsRemoveAvartar(false);
 	};
 	const handleSaveClose = () => {
+		cover.reset();
 		setFlags(false);
+		setFlagsRemoveAvartar(false);
 	};
 	const editProfile: Profilesform = {
 		displayName: valueDisplayName || '',
-		urlImage: urlImage === MEZON_AVATAR_URL ? mezonAppIcon : urlImage || ''
+		urlImage: urlImage === MEZON_AVATAR_URL ? mezonAppIcon : urlImage || '',
+		banner: cover.banner
 	};
 	const handleDisplayName = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (!e.target.value.startsWith(' ')) {
@@ -339,25 +552,171 @@ const SettingRightUser = ({
 	};
 	const appearanceTheme = useSelector(selectTheme);
 	const isPro = useSelector(selectAccountProPlan);
-	const currentUserId = userProfile?.user?.id || '';
 	const savedFrameRaw = useAppSelector((state) => selectUserDecorationFrame(state, currentUserId));
+	const savedNameBadgeRaw = useAppSelector((state) => selectNameBadge(state, currentUserId));
+	const savedProfileBadgeRefsRaw = useAppSelector((state) => selectUserDecorationProfileClanBadges(state, currentUserId));
+	const areOwnClanBadgesLoaded = useAppSelector((state) => selectUserDecorationClanBadgesLoaded(state, currentUserId));
+	const allClans = useSelector(selectAllClans);
+	const clanBadgesByClan = useAppSelector(selectClanBadgesByClan);
 	const savedFrame = savedFrameRaw ?? USER_FRAME_AUTO;
 	const [draftFrame, setDraftFrame] = useState<number>(savedFrame);
 	const [isSavingFrame, setIsSavingFrame] = useState<boolean>(false);
 
-	useEffect(() => {
-		if (currentUserId) {
-			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
+	const joinedProClans = useMemo(() => {
+		return (allClans ?? []).filter((clan) => {
+			const clanId = clan?.clan_id || clan?.id;
+			return Boolean(clan?.pro_plan && clanId && clanId !== '0');
+		});
+	}, [allClans]);
+
+	const joinedProClanIds = useMemo(() => joinedProClans.map((clan) => (clan.clan_id || clan.id) as string), [joinedProClans]);
+
+	useClanBadgesInView(joinedProClanIds);
+
+	const eligibleClanGroups = useMemo<EligibleClanGroup[]>(() => {
+		const groups: EligibleClanGroup[] = [];
+		for (const clan of joinedProClans) {
+			const clanId = clan.clan_id || clan.id;
+			if (!clanId || clanId === '0') {
+				continue;
+			}
+			const badges = clanBadgesByClan[clanId];
+			if (!Array.isArray(badges) || badges.length === 0) {
+				continue;
+			}
+			const clanName = clan.clan_name || clanId;
+			const groupBadges: EligibleClanBadgeEntry[] = [];
+			for (const badge of badges) {
+				const ref = formatClanBadgeRef({ clanId, badgeId: badge.id });
+				if (ref && badge.name) {
+					groupBadges.push({
+						ref,
+						clanId,
+						clanName,
+						logo: clan.logo,
+						badge
+					});
+				}
+			}
+			if (groupBadges.length > 0) {
+				groups.push({
+					clanId,
+					clanName,
+					logo: clan.logo,
+					badges: groupBadges
+				});
+			}
 		}
-	}, [dispatch, currentUserId]);
+		return groups;
+	}, [joinedProClans, clanBadgesByClan]);
+
+	const eligibleBadgeEntries = useMemo(() => eligibleClanGroups.flatMap((group) => group.badges), [eligibleClanGroups]);
+
+	const eligibleBadgeMap = useMemo(() => {
+		const map = new Map<string, EligibleClanBadgeEntry>();
+		for (const entry of eligibleBadgeEntries) {
+			map.set(entry.ref, entry);
+		}
+		return map;
+	}, [eligibleBadgeEntries]);
+
+	const isWearableRef = useCallback(
+		(ref: string) => {
+			const clanId = parseClanBadgeRef(ref)?.clanId ?? '';
+			return eligibleBadgeMap.has(ref) || (joinedProClanIds.includes(clanId) && clanBadgesByClan[clanId] === undefined);
+		},
+		[eligibleBadgeMap, joinedProClanIds, clanBadgesByClan]
+	);
+
+	const wearableNameBadge = (badge: string) => ((badge === NAME_BADGE_PRO ? isPro : isWearableRef(badge)) ? badge : '');
+	const savedNameBadge = wearableNameBadge(savedNameBadgeRaw);
+	const savedProfileBadgeRefs = useMemo(() => savedProfileBadgeRefsRaw.filter(isWearableRef), [savedProfileBadgeRefsRaw, isWearableRef]);
+
+	const [draftNameBadgeRaw, setDraftNameBadge] = useState<string>(savedNameBadge);
+	const [draftProfileBadgeRefs, setDraftProfileBadgeRefs] = useState<string[]>(savedProfileBadgeRefs);
 
 	useEffect(() => {
-		setDraftFrame(savedFrame);
-	}, [savedFrame]);
+		if (!currentUserId || areOwnClanBadgesLoaded) {
+			return;
+		}
+		const readOwnBadges = () => {
+			dispatch(decorationsActions.markUnconfirmedUserStale(currentUserId));
+			dispatch(decorationsActions.fetchUserDecorations([currentUserId]));
+		};
+		readOwnBadges();
+		const retry = setInterval(readOwnBadges, OWN_BADGES_RETRY_MS);
+		return () => clearInterval(retry);
+	}, [dispatch, currentUserId, areOwnClanBadgesLoaded]);
+
+	useFollowSavedValue(savedFrame, setDraftFrame);
+	useFollowSavedValue(savedNameBadge, setDraftNameBadge);
+	useFollowSavedValue(savedProfileBadgeRefs, setDraftProfileBadgeRefs);
+
+	const draftNameBadge = wearableNameBadge(draftNameBadgeRaw);
+	const effectiveDraftProfileBadgeRefs = useMemo(() => draftProfileBadgeRefs.filter(isWearableRef), [draftProfileBadgeRefs, isWearableRef]);
 
 	const hasFrameChanges = draftFrame !== savedFrame;
+	const hasNameBadgeChanges = areOwnClanBadgesLoaded && draftNameBadge !== savedNameBadge;
+	const hasProfileBadgeChanges =
+		areOwnClanBadgesLoaded &&
+		(effectiveDraftProfileBadgeRefs.length !== savedProfileBadgeRefs.length ||
+			effectiveDraftProfileBadgeRefs.some((ref, idx) => ref !== savedProfileBadgeRefs[idx]));
+	const hasBadgeChanges = hasNameBadgeChanges || hasProfileBadgeChanges;
+	const hasDecorationChanges = hasFrameChanges || hasBadgeChanges;
+	const isSavingChanges = isSaving || isSavingFrame;
+	const isProfileBadgesMaxed = effectiveDraftProfileBadgeRefs.length >= MAX_PROFILE_CLAN_BADGES;
+	const previewProfileClanBadges = useMemo(
+		() => effectiveDraftProfileBadgeRefs.map((ref) => eligibleBadgeMap.get(ref)?.badge).filter((badge): badge is ClanBadge => Boolean(badge)),
+		[effectiveDraftProfileBadgeRefs, eligibleBadgeMap]
+	);
+	const nameBadgeOptions = useMemo<NameBadgeOption[]>(
+		() => [
+			{ value: '', label: t('clanBadges.none') },
+			...(isPro ? [{ value: NAME_BADGE_PRO, label: 'Mezon Pro' }] : []),
+			...eligibleBadgeEntries.map((entry) => ({
+				value: entry.ref,
+				label: `${entry.badge.name} ${entry.clanName}`,
+				entry
+			}))
+		],
+		[eligibleBadgeEntries, isPro, t]
+	);
+	const selectedNameBadgeOption = useMemo(
+		() => nameBadgeOptions.find((option) => option.value === draftNameBadge) ?? nameBadgeOptions[0],
+		[nameBadgeOptions, draftNameBadge]
+	);
+	const formatNameBadgeOptionLabel = useCallback((option: NameBadgeOption) => {
+		if (!option.entry) {
+			return (
+				<div className="flex items-center gap-2 min-w-0">
+					<ProNameBadge badge={option.value} />
+					<span className="text-sm text-theme-primary truncate">{option.label}</span>
+				</div>
+			);
+		}
+		return (
+			<div className="flex items-center gap-2 min-w-0">
+				<ClanOptionAvatar logo={option.entry.logo} clanName={option.entry.clanName} />
+				<ClanBadgeChip badge={option.entry.badge} />
+				<span className="text-sm text-theme-primary-active truncate">{option.entry.clanName}</span>
+			</div>
+		);
+	}, []);
+	const filterNameBadgeOption = useCallback((option: { label: string; value: string; data: NameBadgeOption }, rawInput: string) => {
+		const query = rawInput.normalize('NFC').trim().toLowerCase();
+		if (!query) {
+			return true;
+		}
+		const entry = option.data.entry;
+		if (!entry) {
+			return option.label.normalize('NFC').toLowerCase().includes(query);
+		}
+		return entry.badge.name.normalize('NFC').toLowerCase().includes(query) || entry.clanName.normalize('NFC').toLowerCase().includes(query);
+	}, []);
 	const hasProfileChanges =
-		flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar !== false || editAboutUser !== aboutMe);
+		cover.hasChanges ||
+		cover.isPreparing ||
+		(flags && (urlImage !== avatar || valueDisplayName !== currentDisplayName || flagsRemoveAvartar || editAboutUser !== aboutMe));
 	const canSelectFallback = isPro || savedFrame > 0;
 	const isAutomaticSelected = showsAutomaticFrame(draftFrame);
 	const autoFrameId = useMemo(() => (currentUserId ? defaultAvatarFrameForUser(currentUserId) : undefined), [currentUserId]);
@@ -378,33 +737,50 @@ const SettingRightUser = ({
 		setDraftFrame(frame);
 	}, []);
 
-	const handleResetFrame = useCallback(() => {
-		setDraftFrame(savedFrame);
-	}, [savedFrame]);
+	const handleSelectNameBadge = useCallback((option: NameBadgeOption | null) => {
+		setDraftNameBadge(option?.value ?? '');
+	}, []);
 
-	const handleSaveFrame = useCallback(async () => {
-		if (isSavingFrame || !hasFrameChanges) {
+	const handleToggleProfileClanBadge = useCallback(
+		(badgeRef: string, selected: boolean) => {
+			setDraftProfileBadgeRefs((prev) => {
+				const others = prev.filter((ref) => ref !== badgeRef && isWearableRef(ref));
+				if (!selected) {
+					return others;
+				}
+				return others.length >= MAX_PROFILE_CLAN_BADGES ? prev : [...others, badgeRef];
+			});
+		},
+		[isWearableRef]
+	);
+
+	const handleResetDecoration = useCallback(() => {
+		setDraftFrame(savedFrame);
+		setDraftNameBadge(savedNameBadge);
+		setDraftProfileBadgeRefs(savedProfileBadgeRefs);
+	}, [savedFrame, savedNameBadge, savedProfileBadgeRefs]);
+
+	const handleSaveDecoration = async () => {
+		if (isSavingFrame || !hasDecorationChanges) {
 			return;
 		}
 		setIsSavingFrame(true);
 		try {
-			await dispatch(decorationsActions.updateUserDecoration(draftFrame)).unwrap();
-			dispatch(toastActions.addToast({ message: t('proAvatarFrame.saved'), type: 'success' }));
+			await dispatch(
+				decorationsActions.updateUserDecoration({
+					frame: draftFrame,
+					...(hasNameBadgeChanges ? { nameBadge: draftNameBadge } : {}),
+					...(hasProfileBadgeChanges ? { profileClanBadges: effectiveDraftProfileBadgeRefs } : {})
+				})
+			).unwrap();
+			dispatch(toastActions.addToast({ message: t(hasBadgeChanges ? 'clanBadges.saved' : 'proAvatarFrame.saved'), type: 'success' }));
 		} catch (error) {
-			const reason = classifyDecorationSaveError(error);
-			const messageKey =
-				reason === 'notPro'
-					? 'proAvatarFrame.notPro'
-					: reason === 'rateLimited'
-						? 'proAvatarFrame.rateLimited'
-						: reason === 'unsupported'
-							? 'proAvatarFrame.unsupported'
-							: 'proAvatarFrame.saveFailed';
+			const messageKey = (hasBadgeChanges ? BADGE_SAVE_ERROR_KEYS : FRAME_SAVE_ERROR_KEYS)[classifyDecorationSaveError(error)];
 			dispatch(toastActions.addToast({ message: t(messageKey), type: 'error' }));
 		} finally {
 			setIsSavingFrame(false);
 		}
-	}, [isSavingFrame, hasFrameChanges, dispatch, draftFrame, t]);
+	};
 
 	const handleChangeLogo = (e: ChangeEvent<HTMLInputElement>) => {
 		if (!e.target.files || e.target.files.length === 0) {
@@ -527,7 +903,44 @@ const SettingRightUser = ({
 		<>
 			<div className="flex-1 flex flex-col min-w-0 z-0">
 				<div className="flex gap-8 sbm:flex-row flex-col">
-					<div className="flex-1 ">
+					<fieldset disabled={isSaving} className="flex-1 min-w-0">
+						<div className="mb-8">
+							<p className="font-semibold tracking-wide text-sm">{t('coverPhoto.label')}</p>
+							<div className="grid grid-cols-2 mt-[10px] gap-x-5">
+								<button
+									type="button"
+									className="font-medium bg-[var(--button-theme-primary)] hover:bg-[var(--bg-button-primary-hover)] text-white rounded-lg p-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+									onClick={() => coverInputRef.current?.click()}
+									disabled={isSaving || cover.isPreparing}
+									data-e2e={generateE2eId('user_setting.profile.user_profile.button.change_cover')}
+								>
+									{t('coverPhoto.change')}
+								</button>
+								<button
+									type="button"
+									className="bg-[var(--bg-tertiary)] text-theme-primary-hover bg-secondary-button-hover border-theme-primary font-medium rounded-lg p-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+									onClick={cover.remove}
+									disabled={isSaving || cover.isPreparing || !cover.banner}
+									data-e2e={generateE2eId('user_setting.profile.user_profile.button.remove_cover')}
+								>
+									{t('coverPhoto.remove')}
+								</button>
+							</div>
+							<input
+								ref={coverInputRef}
+								type="file"
+								accept="image/jpeg,image/png,image/gif,image/webp"
+								className="hidden"
+								aria-label={t('coverPhoto.change')}
+								disabled={isSaving || cover.isPreparing}
+								onChange={(event) => {
+									const file = event.target.files?.[0];
+									event.target.value = '';
+									if (file && !savingRef.current) return cover.selectFile(file);
+								}}
+								data-e2e={generateE2eId('user_setting.profile.user_profile.upload.cover_photo')}
+							/>
+						</div>
 						<div data-e2e={generateE2eId(`user_setting.profile.user_profile.input.display_name`)}>
 							<label htmlFor="inputField" className="font-semibold tracking-wide text-sm">
 								{t('displayName')}
@@ -616,10 +1029,68 @@ const SettingRightUser = ({
 								</label>
 							</div>
 						</div>
-					</div>
-					<div className="flex-1 flex flex-col gap-2 relative">
+					</fieldset>
+					<div className="flex-1 min-w-0 flex flex-col gap-2 relative">
 						<p className="font-semibold tracking-wide text-sm">{t('preview')}</p>
-						<PreviewSetting isLoading={isLoading} profiles={editProfile} draftFrame={draftFrame} />
+						<PreviewSetting
+							isLoading={isLoading}
+							profiles={editProfile}
+							draftFrame={draftFrame}
+							draftNameBadge={draftNameBadge}
+							draftProfileClanBadges={previewProfileClanBadges}
+						/>
+					</div>
+				</div>
+				<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
+					<h3 className="text-base font-semibold text-theme-primary-active mb-1">{t('clanBadges.title')}</h3>
+					<p className="text-sm text-theme-primary mb-4">{t('clanBadges.description')}</p>
+					<div className="flex flex-col gap-6">
+						<div data-e2e={generateE2eId('user_setting.profile.user_profile.select.name_badge')}>
+							<label id="name-badge-label" className="block text-sm font-semibold text-theme-primary-active mb-1">
+								{t('clanBadges.nameBadgeTitle')}
+							</label>
+							<p className="text-xs text-theme-primary mb-2">{t('clanBadges.nameBadgeDescription')}</p>
+							<Select<NameBadgeOption, false>
+								inputId="name-badge-select"
+								aria-labelledby="name-badge-label"
+								isSearchable={true}
+								isClearable={false}
+								isDisabled={isSavingFrame || !areOwnClanBadgesLoaded}
+								options={nameBadgeOptions}
+								value={selectedNameBadgeOption}
+								onChange={handleSelectNameBadge}
+								formatOptionLabel={formatNameBadgeOptionLabel}
+								filterOption={filterNameBadgeOption}
+								placeholder={t('clanBadges.searchPlaceholder')}
+								styles={NAME_BADGE_SELECT_STYLES}
+								className="text-theme-primary-active bg-input-secondary rounded-lg"
+								classNamePrefix="select"
+							/>
+							{!isPro && <p className="mt-2 text-xs text-theme-primary">{t('clanBadges.proOnly')}</p>}
+						</div>
+						{eligibleClanGroups.length === 0 ? (
+							<p className="rounded-lg border-theme-primary bg-item-theme px-4 py-3 text-sm text-theme-primary">
+								{t('clanBadges.noEligibleClans')}
+							</p>
+						) : (
+							<div>
+								<p className="text-sm font-semibold text-theme-primary-active mb-1">{t('clanBadges.profileBadgesTitle')}</p>
+								<p className="text-xs text-theme-primary mb-3">{t('clanBadges.profileBadgesDescription')}</p>
+								<div className="flex flex-col gap-2">
+									{eligibleClanGroups.map((group) => (
+										<ProfileClanBadgesRow
+											key={group.clanId}
+											group={group}
+											selectedRefs={effectiveDraftProfileBadgeRefs}
+											isSaving={isSavingFrame || !areOwnClanBadgesLoaded}
+											isMaxed={isProfileBadgesMaxed}
+											onToggle={handleToggleProfileClanBadge}
+										/>
+									))}
+								</div>
+								{isProfileBadgesMaxed && <p className="mt-2 text-xs text-theme-primary">{t('clanBadges.maxReached')}</p>}
+							</div>
+						)}
 					</div>
 				</div>
 				<div className="mt-8 rounded-lg border-theme-primary bg-theme-input p-4">
@@ -676,26 +1147,27 @@ const SettingRightUser = ({
 				<div className="mt-8">
 					<div className="flex mt-[10px] gap-x-5">
 						<button
-							className="bg-[#ee4545] text-white hover:opacity-85 font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
+							className="bg-danger-readable bg-danger-readable-hover text-white font-medium rounded-lg p-[8px] pr-[10px] pl-[10px] text-nowrap text-[14px]"
 							onClick={handleOpenModalDeleteAcc}
+							disabled={isSaving}
 						>
 							{tAccount('deleteAccount')}
 						</button>
 					</div>
 				</div>
 			</div>
-			{hasProfileChanges || hasFrameChanges ? (
+			{hasProfileChanges || hasDecorationChanges ? (
 				<div className="flex flex-col sm:flex-row gap-2 border-theme-primary shadow-sm bg-modal-theme absolute max-w-[815px] w-[calc(100%-1rem)] sm:w-full left-2 sm:left-1/2 sm:translate-x-[-50%] bottom-4 min-w-0 sm:min-w-96 h-fit p-3 rounded-lg transform z-10">
 					<div className="flex-1 flex items-center min-w-0">
 						<p className="text-theme-message text-sm sm:text-base">{t('unsavedChangesWarning')}</p>
 					</div>
 					<div className="flex flex-row justify-end gap-3 shrink-0">
 						<button
-							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50"
-							disabled={isSavingFrame}
+							className="rounded-[4px] px-2 hover:underline text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+							disabled={isSavingChanges}
 							onClick={() => {
 								if (hasProfileChanges) handleClose();
-								if (hasFrameChanges) handleResetFrame();
+								if (hasDecorationChanges) handleResetDecoration();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.reset`)}
 						>
@@ -703,15 +1175,15 @@ const SettingRightUser = ({
 						</button>
 
 						<button
-							className=" btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50"
-							disabled={isSavingFrame}
+							className="btn-primary btn-primary-hover rounded-lg px-2 text-nowrap py-1 text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
+							disabled={isSavingChanges || cover.isPreparing || isLoading}
 							onClick={() => {
 								if (hasProfileChanges) handleUpdateUser();
-								if (hasFrameChanges) handleSaveFrame();
+								if (hasDecorationChanges) handleSaveDecoration();
 							}}
 							data-e2e={generateE2eId(`user_setting.profile.user_profile.button.save_changes`)}
 						>
-							{t('saveChanges')}
+							{t(isSavingChanges ? 'coverPhoto.saving' : 'saveChanges')}
 						</button>
 					</div>
 				</div>

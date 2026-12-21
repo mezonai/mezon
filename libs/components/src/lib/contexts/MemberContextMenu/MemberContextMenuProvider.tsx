@@ -165,9 +165,11 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 
 	const isCreator = userProfile?.user?.id === currentChannelCreatorId;
 
-	const memberIsClanOwner = currentUser?.user?.id === currentClanCreatorId;
+	const memberId = currentUser?.user?.id;
+	const memberIsClanOwner = memberId === currentClanCreatorId;
 
-	const isSelf = userProfile?.user?.id === currentUser?.user?.id;
+	const isSelf = userProfile?.user?.id === memberId;
+	const canManageChannelBans = hasAdminPermission && !isSelf;
 
 	const shouldShowKickOption = !isSelf && (hasClanOwnerPermission || (hasAdminPermission && !memberIsClanOwner));
 
@@ -209,7 +211,9 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 			case 'markAsRead':
 				return !!currentUser;
 			case 'banChat':
-				return hasAdminPermission && !isSelf;
+				return canManageChannelBans && !!memberId && !!currentClanCreatorId;
+			case 'unBanChat':
+				return canManageChannelBans;
 			default:
 				return true;
 		}
@@ -258,6 +262,10 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 		},
 		[dispatch, currentClanId, currentChannelId, isThread]
 	);
+
+	const showBanOwnerWarning = () => {
+		dispatch(toastActions.addToast({ message: t('member.cannotBanClanOwner'), type: 'warning' }));
+	};
 
 	const handleBanChatUser = useCallback(
 		async (userId: string, banTime: number) => {
@@ -446,15 +454,16 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 		if (!currentHandlers) {
 			return <></>;
 		}
-		const menuItems = [
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_15_MINUTES_SEC)}>{t('muteFor15Minutes')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_1_HOUR_SEC)}>{t('muteFor1Hour')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_3_HOURS_SEC)}>{t('muteFor3Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_8_HOURS_SEC)}>{t('muteFor8Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_24_HOURS_SEC)}>{t('muteFor24Hours')}</ItemPanel>,
-			<ItemPanel onClick={() => currentHandlers.handleBanChat(false, Infinity)}>{t('muteUntilTurnedBack')}</ItemPanel>
-		];
-		return <>{menuItems}</>;
+		return (
+			<>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_15_MINUTES_SEC)}>{t('muteFor15Minutes')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_1_HOUR_SEC)}>{t('muteFor1Hour')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_3_HOURS_SEC)}>{t('muteFor3Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_8_HOURS_SEC)}>{t('muteFor8Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, FOR_24_HOURS_SEC)}>{t('muteFor24Hours')}</ItemPanel>
+				<ItemPanel onClick={() => currentHandlers.handleBanChat(false, Infinity)}>{t('muteUntilTurnedBack')}</ItemPanel>
+			</>
+		);
 	}, [t, currentHandlers]);
 	return (
 		<MemberContextMenuContext.Provider value={contextValue}>
@@ -503,22 +512,31 @@ export const MemberContextMenuProvider: FC<MemberContextMenuProps> = ({ children
 								setWarningStatus={setWarningStatus}
 							/>
 						)}
-						{shouldShow('banChat') && !isBan && (
-							<MenuDropdown
-								trigger="hover"
-								menu={menuBan}
-								align={{
-									points: ['bl', 'br']
-								}}
-								className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
-							>
-								<div>
-									<MemberMenuItem label={t('member.banChat')} isWarning={true} setWarningStatus={setWarningStatus} />
-								</div>
-							</MenuDropdown>
-						)}
+						{shouldShow('banChat') &&
+							!isBan &&
+							(memberIsClanOwner ? (
+								<MemberMenuItem
+									label={t('member.banChat')}
+									onClick={showBanOwnerWarning}
+									isWarning={true}
+									setWarningStatus={setWarningStatus}
+								/>
+							) : (
+								<MenuDropdown
+									trigger="hover"
+									menu={menuBan}
+									align={{
+										points: ['bl', 'br']
+									}}
+									className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+								>
+									<div>
+										<MemberMenuItem label={t('member.banChat')} isWarning={true} setWarningStatus={setWarningStatus} />
+									</div>
+								</MenuDropdown>
+							))}
 
-						{shouldShow('banChat') && isBan && (
+						{shouldShow('unBanChat') && isBan && (
 							<MemberMenuItem
 								label={t('member.unBanChat')}
 								onClick={() => currentHandlers.handleBanChat(true)}

@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
 import { clansActions, inviteActions, selectClanById, selectInviteById, useAppDispatch } from '@mezon/store';
 import { Modal } from '@mezon/ui';
-import { createImgproxyUrl } from '@mezon/utils';
+import { acceptedInvitePath, createImgproxyUrl, isChannelInvite } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -26,6 +26,7 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 
 	useEffect(() => {
 		setJoinPending(Boolean(selectInvite?.join_pending));
+		setError(null);
 	}, [inviteId, selectInvite?.join_pending, showModal]);
 
 	const clanId = selectInvite?.clan_id || '0';
@@ -37,32 +38,29 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 		if (inviteId) {
 			setLoading(true);
 			setError(null);
-			let isPending = false;
 			try {
 				const res = await inviteUser(inviteId);
 				if (res?.join_pending) {
-					isPending = true;
 					setJoinPending(true);
 					return;
 				}
-				if (res?.channel_id && res?.clan_id) {
+				if (res?.clan_id) {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
-					navigate(`/chat/clans/${res?.clan_id}/member-safety`);
+					navigate(acceptedInvitePath(selectInvite, res));
 					dispatch(clansActions.fetchClans({ noCache: true }));
 					onClose();
 				}
+			} catch {
+				setError(t('common:invite.failedToJoin'));
 			} finally {
 				setLoading(false);
-				if (!isPending) {
-					onClose();
-				}
 			}
 		}
 	};
 
 	const handleJoinChannel = () => {
 		dispatch(inviteActions.setIsClickInvite(false));
-		if (userJoined || !!clan) {
+		if ((userJoined || !!clan) && !isChannelInvite(selectInvite)) {
 			toast.info(t('acceptModal.toast.alreadyMember'));
 			navigate(`/chat/clans/${clanId}/member-safety`);
 			onClose();
@@ -78,7 +76,7 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 
 	return (
 		<Modal showModal={showModal} onClose={handleClose} isInviteModal={true} title={t('acceptModal.title')}>
-			<div className="bg-theme-setting-primary text-theme-primary rounded-md p-6 w-full max-w-[440px] flex flex-col items-center">
+			<div className="bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[440px] flex flex-col items-center">
 				<div className="flex items-center justify-center mb-3">
 					<div className="relative w-12 h-12 flex items-center justify-center">
 						{selectInvite?.clan_logo ? (

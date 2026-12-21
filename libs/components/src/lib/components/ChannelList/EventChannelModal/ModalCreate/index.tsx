@@ -354,7 +354,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 	const isDisabled = option === '' || errorOption || !isEventChanged || errorTopic || locationTooLong;
 
 	return (
-		<div className="bg-theme-setting-primary rounded-lg text-sm p-4 text-theme-primary">
+		<div className="mz-glass-modal bg-theme-setting-primary rounded-2xl text-sm p-4 text-theme-primary">
 			<div className="flex gap-x-4 mb-4">
 				<HeaderEventCreate tabs={tabs} currentModal={currentModal} onHandleTab={(num: number) => handleCurrentModal(num)} />
 			</div>
@@ -392,7 +392,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 			)}
 			<div className="flex justify-between mt-4 w-full ">
 				<button
-					className={`px-4 py-2 text-[#84ADFF] font-bold whitespace-nowrap ${(currentModal === Tabs_Option.LOCATION || errorTime) && 'hidden'}`}
+					className={`px-4 py-2 text-theme-link font-bold whitespace-nowrap ${(currentModal === Tabs_Option.LOCATION || errorTime) && 'hidden'}`}
 					onClick={() => handleBack(currentModal)}
 				>
 					{t('actions.back', 'Back')}

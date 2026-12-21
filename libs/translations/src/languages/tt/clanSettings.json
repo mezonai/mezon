@@ -3,9 +3,11 @@
 		"communityOverview": "Җәмгыять күзәтүе",
 		"deleteClan": "Кланны бетерү",
 		"sectionTitles": {
+			"general": "Гомуми",
 			"apps": "Кушымталар",
 			"moderation": "Модерация",
-			"emotions": "Эмоцияләр"
+			"emotions": "Эмоцияләр",
+			"community": "Җәмгыять"
 		},
 		"items": {
 			"overview": "Күзәтү",
@@ -113,7 +115,37 @@
 		"noFrame": "Рамкасыз",
 		"notPro": "Рамка сайлау өчен бу кланны Clan Pro дәрәҗәсенә күтәрегез.",
 		"saved": "Клан рамкасы сакланды.",
-		"saveFailed": "Клан рамкасын саклап булмады. Зинһар, яңадан тырышып карагыз."
+		"saveFailed": "Клан рамкасын саклап булмады. Зинһар, яңадан тырышып карагыз.",
+		"badge": {
+			"title": "Клан билгеләре",
+			"description": "3 кә кадәр билге ясагыз. Һәр әгъза исеме янында берсен йөртә ала.",
+			"add": "Билге өстәү",
+			"newBadge": "Яңа билге",
+			"nameLabel": "Билге исеме",
+			"namePlaceholder": "мәс. Mezoner",
+			"nameHint": "2–16 символ: хәрефләр, саннар, буш урыннар һәм сызыкчалар.",
+			"colorLabel": "Билге төсе",
+			"colors": {
+				"neutral": "Гадәти",
+				"blackRed": "Кара-кызыл",
+				"red": "Кызыл",
+				"black": "Кара",
+				"blue": "Зәңгәр",
+				"green": "Яшел",
+				"purple": "Шәмәхә",
+				"yellow": "Сары"
+			},
+			"iconLabel": "Билге иконасы",
+			"noIcon": "Иконасыз",
+			"previewLabel": "Алдан карау",
+			"sampleName": "Әгъза исеме",
+			"remove": "Билгене бетерү",
+			"saved": "Клан билгеләре сакланды.",
+			"saveFailed": "Клан билгеләрен саклап булмады. Зинһар, яңадан тырышып карагыз.",
+			"invalidName": "Исем 2–16 хәреф, сан, буш урын яки сызыкчадан торырга һәм тыелган сүз булмаска тиеш.",
+			"needsPro": "Билгеләр кую өчен бу кланга Clan Pro кирәк.",
+			"changedByOther": "Башка берәү билгеләрне үзгәрткән. Соңгы исемлек йөкләнде."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "Direct Voice Access",
 		"directVoiceAccessDesc": "Allow clan members to join voice channels directly without waiting. When turned off, users joining an active voice channel must wait until a participant admits them. The first person to join enters immediately.",
 		"updateError": "Failed to update Direct Voice Access setting."
+	},
+	"transferOwnership": {
+		"description": "Бу кланның хуҗа хокукларын тапшыру өчен катнашучыны сайлагыз."
 	}
 }

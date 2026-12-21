@@ -95,6 +95,26 @@ const Photo = <T,>({
 	const ref = useRef<HTMLDivElement>(null);
 
 	const isIntersecting = useIsIntersecting(ref, observeIntersection);
+	const photoIdentity = id ?? photo?.url?.split('?')[0];
+	const trackedIdentityRef = useRef(photoIdentity);
+	const sawPresignPendingRef = useRef(isPresignPending);
+	const hasEnteredViewportRef = useRef(isIntersecting);
+
+	if (trackedIdentityRef.current !== photoIdentity) {
+		trackedIdentityRef.current = photoIdentity;
+		sawPresignPendingRef.current = isPresignPending;
+		hasEnteredViewportRef.current = isIntersecting;
+	} else {
+		if (isPresignPending) {
+			sawPresignPendingRef.current = true;
+		}
+		if (isIntersecting) {
+			hasEnteredViewportRef.current = true;
+		}
+	}
+
+	const hasUnpended = sawPresignPendingRef.current && !isPresignPending;
+	const hasEnteredViewport = isIntersecting || hasEnteredViewportRef.current;
 
 	const isRecentlySent = !!(photo?.url && photo.url === lastSentUrl);
 	const isUploading = isSending || isPresignPending;
@@ -116,7 +136,7 @@ const Photo = <T,>({
 		!isPresignPending &&
 		!isAwaitingSignature &&
 		!showLocalPreview &&
-		(isSending || isIntersecting || isRecentlySent || loadWhenUnpending);
+		(isSending || hasEnteredViewport || isRecentlySent || (loadWhenUnpending && hasUnpended));
 
 	if (isSending && photo?.url) {
 		lastSentUrl = photo.url;
@@ -387,6 +407,7 @@ const PhotoImage = React.memo(
 				<img
 					onContextMenu={handleContextMenu}
 					src={imgSrc}
+					loading="lazy"
 					className={`max-w-full max-h-full w-auto h-auto object-contain rounded select-none cursor-pointer transition-opacity duration-150 ${
 						imagePainted ? 'block opacity-100' : 'opacity-0 absolute top-0 left-0 pointer-events-none'
 					}`}
@@ -406,6 +427,7 @@ const PhotoImage = React.memo(
 			<img
 				onContextMenu={handleContextMenu}
 				src={imgSrc}
+				loading="lazy"
 				className={`max-w-full max-h-full w-full h-full block ${isGif || isInSearchMessage ? 'object-contain' : 'object-cover'} absolute bottom-0 left-0 z-[1] rounded overflow-hidden cursor-pointer`}
 				alt=""
 				style={{ width: displayWidth }}

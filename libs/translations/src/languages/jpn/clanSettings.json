@@ -3,9 +3,11 @@
 		"communityOverview": "コミュニティ概要",
 		"deleteClan": "クランを削除",
 		"sectionTitles": {
+			"general": "一般",
 			"apps": "アプリ",
 			"moderation": "モデレーション",
-			"emotions": "感情"
+			"emotions": "感情",
+			"community": "コミュニティ"
 		},
 		"items": {
 			"overview": "概要",
@@ -113,7 +115,37 @@
 		"noFrame": "フレームなし",
 		"notPro": "フレームを選択するには、このクランをClan Proにアップグレードしてください。",
 		"saved": "クランフレームを保存しました。",
-		"saveFailed": "クランフレームの保存に失敗しました。もう一度お試しください。"
+		"saveFailed": "クランフレームの保存に失敗しました。もう一度お試しください。",
+		"badge": {
+			"title": "クランバッジ",
+			"description": "最大3つのバッジを作成できます。すべてのメンバーが名前の横に1つ表示できます。",
+			"add": "バッジを追加",
+			"newBadge": "新しいバッジ",
+			"nameLabel": "バッジ名",
+			"namePlaceholder": "例: Mezoner",
+			"nameHint": "2〜16文字（英字・かな・漢字などの文字、数字、スペース、ハイフン）。",
+			"colorLabel": "バッジの色",
+			"colors": {
+				"neutral": "デフォルト",
+				"blackRed": "黒と赤",
+				"red": "赤",
+				"black": "黒",
+				"blue": "青",
+				"green": "緑",
+				"purple": "紫",
+				"yellow": "黄"
+			},
+			"iconLabel": "バッジアイコン",
+			"noIcon": "アイコンなし",
+			"previewLabel": "プレビュー",
+			"sampleName": "メンバー名",
+			"remove": "バッジを削除",
+			"saved": "クランバッジを保存しました。",
+			"saveFailed": "クランバッジの保存に失敗しました。もう一度お試しください。",
+			"invalidName": "名前は文字・数字・スペース・ハイフンの2〜16文字で、予約語以外にしてください。",
+			"needsPro": "バッジを設定するにはこのクランにClan Proが必要です。",
+			"changedByOther": "他の人がバッジを変更しました。最新の一覧を読み込みました。"
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",
@@ -143,5 +175,8 @@
 		"directVoiceAccessTitle": "ダイレクトボイスアクセス",
 		"directVoiceAccessDesc": "クランメンバーが待機なしで直接ボイスチャンネルに参加できるようにします。オフにすると、参加者がいるチャンネルに入る際に既存の参加者からの承認が必要になります。最初の参加者はすぐに入室できます。",
 		"updateError": "ダイレクトボイスアクセス設定の更新に失敗しました。"
+	},
+	"transferOwnership": {
+		"description": "このクランの所有権を譲渡するメンバーを選択してください。"
 	}
 }

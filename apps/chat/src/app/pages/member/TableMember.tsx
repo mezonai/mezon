@@ -19,7 +19,7 @@ const TableMember: React.FC<ITableMemberProps> = ({ currentPage, pageSize, dataM
 	return (
 		<div className="flex flex-col gap-2 flex-1 min-h-[48px]">
 			<TableMemberHeader />
-			<div className="flex flex-col overflow-y-auto px-4 py-2 border-b-theme-primary">
+			<div className="flex flex-col flex-1 min-h-0 thread-scroll px-4 py-2 border-b-theme-primary">
 				{displayUsersClan.map((user) => {
 					const accountCreatedSeconds = Number(user.user?.create_time_seconds ?? user.create_time_seconds ?? 0);
 					const memberSinceSeconds = Number(user.user?.join_time_seconds ?? user.join_time_seconds ?? 0);

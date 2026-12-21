@@ -28,6 +28,7 @@ const PILL_CLASS =
 
 type ClanRailUnreadFloatButtonProps = {
 	scrollContainerRef: React.RefObject<HTMLElement | null>;
+	bottomReservePx?: number;
 };
 
 const getStickyHeaderBottom = (container: HTMLElement) => {
@@ -38,10 +39,10 @@ const getStickyHeaderBottom = (container: HTMLElement) => {
 	return sticky.getBoundingClientRect().bottom;
 };
 
-const getVisibleBand = (container: HTMLElement) => {
+const getVisibleBand = (container: HTMLElement, bottomReservePx = BOTTOM_FLOAT_RESERVE) => {
 	const containerRect = container.getBoundingClientRect();
 	const visibleTop = getStickyHeaderBottom(container) + TOP_FLOAT_RESERVE;
-	const visibleBottom = containerRect.bottom - BOTTOM_FLOAT_RESERVE;
+	const visibleBottom = containerRect.bottom - bottomReservePx;
 	return { visibleTop, visibleBottom };
 };
 
@@ -54,8 +55,8 @@ const getVisiblePx = (visibleTop: number, visibleBottom: number, elementRect: DO
 const clanHasBadgeCount = (clanUnreadStates: ReturnType<typeof selectClanUnreadStates>, clanId: string) =>
 	(clanUnreadStates.entities[clanId]?.badge ?? 0) > 0;
 
-const isClanInsufficientlyVisibleAbove = (container: HTMLElement, element: HTMLElement) => {
-	const { visibleTop, visibleBottom } = getVisibleBand(container);
+const isClanInsufficientlyVisibleAbove = (container: HTMLElement, element: HTMLElement, bottomReservePx: number) => {
+	const { visibleTop, visibleBottom } = getVisibleBand(container, bottomReservePx);
 	if (visibleBottom <= visibleTop) return false;
 
 	const elementRect = element.getBoundingClientRect();
@@ -65,8 +66,8 @@ const isClanInsufficientlyVisibleAbove = (container: HTMLElement, element: HTMLE
 	return elementRect.bottom < visibleTop + CLAN_ICON_HEIGHT * 0.5;
 };
 
-const isClanInsufficientlyVisibleBelow = (container: HTMLElement, element: HTMLElement) => {
-	const { visibleTop, visibleBottom } = getVisibleBand(container);
+const isClanInsufficientlyVisibleBelow = (container: HTMLElement, element: HTMLElement, bottomReservePx: number) => {
+	const { visibleTop, visibleBottom } = getVisibleBand(container, bottomReservePx);
 	if (visibleBottom <= visibleTop) return false;
 
 	const elementRect = element.getBoundingClientRect();
@@ -76,8 +77,8 @@ const isClanInsufficientlyVisibleBelow = (container: HTMLElement, element: HTMLE
 	return elementRect.top >= visibleTop && elementRect.bottom > visibleBottom - CLAN_ICON_HEIGHT * 0.5;
 };
 
-const scrollClanIntoView = (container: HTMLElement, element: HTMLElement) => {
-	const { visibleTop, visibleBottom } = getVisibleBand(container);
+const scrollClanIntoView = (container: HTMLElement, element: HTMLElement, bottomReservePx: number) => {
+	const { visibleTop, visibleBottom } = getVisibleBand(container, bottomReservePx);
 	const elementRect = element.getBoundingClientRect();
 	const bandCenter = visibleTop + (visibleBottom - visibleTop) / 2;
 	const targetTop = bandCenter - elementRect.height / 2;
@@ -87,7 +88,7 @@ const scrollClanIntoView = (container: HTMLElement, element: HTMLElement) => {
 
 const targetsKey = (targets: RailScrollTargets) => `${targets.above?.selector ?? ''}|${targets.below?.selector ?? ''}`;
 
-export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailUnreadFloatButtonProps) => {
+export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef, bottomReservePx = BOTTOM_FLOAT_RESERVE }: ClanRailUnreadFloatButtonProps) => {
 	const { t } = useTranslation('common');
 	const allClans = useSelector(selectAllClans);
 
@@ -101,7 +102,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 			if (item.type === 'clan' && item.clan) {
 				targets.push({
 					clanIds: [item.clan.id],
-					selector: `[data-id="${item.clan.id}"]`
+					selector: `[data-clan-rail-item="clan:${item.clan.id}"]`
 				});
 			} else if (item.type === 'group' && 'group' in item && item.group) {
 				const group = item.group;
@@ -109,7 +110,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 					for (const clanId of group.clanIds) {
 						targets.push({
 							clanIds: [clanId],
-							selector: `[data-id="${clanId}"]`
+							selector: `[data-clan-rail-item="group:${group.id}"] [data-id="${clanId}"]`
 						});
 					}
 				} else {
@@ -127,6 +128,8 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 	railTargetsRef.current = railTargets;
 	const clanUnreadStatesRef = useRef(clanUnreadStates);
 	clanUnreadStatesRef.current = clanUnreadStates;
+	const bottomReservePxRef = useRef(bottomReservePx);
+	bottomReservePxRef.current = bottomReservePx;
 
 	const [scrollTargets, setScrollTargets] = useState<RailScrollTargets>({ above: null, below: null });
 	const scrollTargetsRef = useRef<RailScrollTargets>({ above: null, below: null });
@@ -153,10 +156,10 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 			const element = container.querySelector(target.selector);
 			if (!(element instanceof HTMLElement)) continue;
 
-			if (!above && isClanInsufficientlyVisibleAbove(container, element)) {
+			if (!above && isClanInsufficientlyVisibleAbove(container, element, bottomReservePxRef.current)) {
 				above = target;
 			}
-			if (!below && isClanInsufficientlyVisibleBelow(container, element)) {
+			if (!below && isClanInsufficientlyVisibleBelow(container, element, bottomReservePxRef.current)) {
 				below = target;
 			}
 			if (above && below) break;
@@ -178,7 +181,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 
 	useEffect(() => {
 		scheduleUpdate();
-	}, [clanUnreadStates, railTargets, scheduleUpdate]);
+	}, [clanUnreadStates, railTargets, bottomReservePx, scheduleUpdate]);
 
 	useEffect(() => {
 		const container = scrollContainerRef.current;
@@ -212,7 +215,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 
 			const element = container.querySelector(target.selector);
 			if (element instanceof HTMLElement) {
-				scrollClanIntoView(container, element);
+				scrollClanIntoView(container, element, bottomReservePxRef.current);
 			}
 		},
 		[scrollContainerRef]
@@ -230,7 +233,7 @@ export const ClanRailUnreadFloatButton = memo(({ scrollContainerRef }: ClanRailU
 				</div>
 			)}
 			{scrollTargets.below && (
-				<div className="absolute bottom-[92px] left-0 right-0 flex justify-center px-0.5">
+				<div className="absolute left-0 right-0 flex justify-center px-0.5" style={{ bottom: bottomReservePx }}>
 					<FloatButton content={label} onClick={() => scrollToTarget(scrollTargetsRef.current.below)} className={PILL_CLASS} />
 				</div>
 			)}

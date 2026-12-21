@@ -5,6 +5,7 @@ import { createAsyncThunk, createListenerMiddleware, createSelector, createSlice
 import { safeJSONParse } from 'mezon-js';
 import type { ClaimRedEnvelopeQRResponse, ExtraInfo, IEphemeralKeyPair, IZkProof, MmnClient } from 'mmn-client-js';
 import { ETransferType } from 'mmn-client-js';
+import { toast } from 'react-toastify';
 import { selectAllAccount } from '../account/account.slice';
 import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx } from '../helpers';
@@ -155,8 +156,7 @@ const sendTransaction = createAsyncThunk(
 			amount,
 			textData,
 			extraInfo,
-			isSendByAddress,
-			isMobile = false
+			isSendByAddress
 		}: {
 			sender?: string;
 			recipient?: string;
@@ -164,14 +164,16 @@ const sendTransaction = createAsyncThunk(
 			textData?: string;
 			extraInfo?: ExtraInfo;
 			isSendByAddress?: boolean;
-			isMobile?: boolean;
 		},
 		thunkAPI
 	) => {
-		const notifyError = (message: string) => {
-			if (!isMobile) {
-				thunkAPI.dispatch(toastActions.addToast({ message, type: 'error' }));
+		const failTransaction = (message: string, errType?: EErrorType) => {
+			if (errType) {
+				thunkAPI.dispatch(toastActions.addToastError({ message, errType }));
+			} else {
+				toast.error(message);
 			}
+			return { ok: false, error: message };
 		};
 
 		let zkProofs = selectZkProofs(thunkAPI.getState() as any);
@@ -188,56 +190,61 @@ const sendTransaction = createAsyncThunk(
 
 		if (!sender || !zkProofs || !ephemeralKeyPair) {
 			const errMsg = i18n.t('message:wallet.notAvailable');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue({ message: i18n.t('message:wallet.notAvailable'), errType: EErrorType.WALLET });
+			return failTransaction(errMsg, EErrorType.WALLET);
 		}
 
 		if (!recipient) {
 			const errMsg = i18n.t('token:toast.error.mustSelectUser');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
 		if (amount === undefined || amount === null || amount === '') {
 			const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		let mezon: Awaited<ReturnType<typeof ensureSession>>;
+		try {
+			mezon = await ensureSession(getMezonCtx(thunkAPI));
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
+			return failTransaction(errMsg);
+		}
 		if (!mezon.mmnClient) {
-			return thunkAPI.rejectWithValue('MmnClient not initialized');
+			return failTransaction('MmnClient not initialized');
 		}
 
 		let scaledAmount: string;
 		try {
 			if (BigInt(amount) <= 0n) {
 				const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-				notifyError(errMsg);
-				return thunkAPI.rejectWithValue(errMsg);
+				return failTransaction(errMsg);
 			}
 			scaledAmount = mezon.mmnClient.scaleAmountToDecimals(amount);
 		} catch {
 			const errMsg = i18n.t('token:toast.error.amountMustThanZero');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
 		if (compareBigInt(walletDetail?.balance || '', scaledAmount) < 0) {
 			const errMsg = i18n.t('token:toast.error.exceedWallet');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
-		const senderAddress = isSendByAddress
-			? isValidMmnAddress(mezon.mmnClient, sender)
-				? sender
-				: mezon.mmnClient.getAddressFromUserId(sender)
-			: undefined;
+		let senderAddress: string | undefined;
+		try {
+			senderAddress = isSendByAddress
+				? isValidMmnAddress(mezon.mmnClient, sender)
+					? sender
+					: mezon.mmnClient.getAddressFromUserId(sender)
+				: undefined;
+		} catch (error) {
+			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
+			return failTransaction(errMsg);
+		}
 
 		if (isSendByAddress && !isValidMmnAddress(mezon.mmnClient, recipient)) {
 			const errMsg = 'Invalid recipient address';
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		}
 
 		const previousSend = sendTransactionLock;
@@ -254,8 +261,7 @@ const sendTransaction = createAsyncThunk(
 
 			if (currentNonce?.error) {
 				const errMsg = safeJSONParse(currentNonce.error)?.message || currentNonce.error;
-				notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
-				return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+				return failTransaction(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
 			}
 
 			const response = senderAddress
@@ -286,15 +292,13 @@ const sendTransaction = createAsyncThunk(
 
 			if (!response?.ok) {
 				const errMsg = safeJSONParse(response.error)?.message || response.error;
-				notifyError(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
-				return thunkAPI.rejectWithValue(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
+				return failTransaction(errMsg || i18n.t('token:toast.error.anErrorOccurred'));
 			}
 
 			return response;
 		} catch (error) {
 			const errMsg = error instanceof Error ? error.message : i18n.t('token:toast.error.anErrorOccurred');
-			notifyError(errMsg);
-			return thunkAPI.rejectWithValue(errMsg);
+			return failTransaction(errMsg);
 		} finally {
 			releaseSendLock();
 		}
@@ -307,34 +311,49 @@ const buyUserProPlan = createAsyncThunk(
 		{ senderUserId, senderUsername, recipientUserId }: { senderUserId: string; senderUsername: string; recipientUserId: string },
 		thunkAPI
 	) => {
-		const normalizedRecipientUserId = (recipientUserId || '').trim();
-		if (!senderUserId || !normalizedRecipientUserId) {
-			return thunkAPI.rejectWithValue('User Pro purchase details are incomplete');
-		}
+		try {
+			const normalizedRecipientUserId = (recipientUserId || '').trim();
+			if (!senderUserId || !normalizedRecipientUserId) {
+				const message = 'User Pro purchase details are incomplete';
+				toast.error(message);
+				return null;
+			}
 
-		if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
-			return thunkAPI.rejectWithValue('User Pro price is invalid');
-		}
+			if (!Number.isSafeInteger(USER_PRO_PLAN_PRICE) || USER_PRO_PLAN_PRICE < USER_PRO_PLAN_MIN_PRICE) {
+				const message = 'User Pro price is invalid';
+				toast.error(message);
+				return null;
+			}
 
-		return thunkAPI
-			.dispatch(
-				sendTransaction({
-					sender: senderUserId,
-					recipient: normalizedRecipientUserId,
-					isSendByAddress: true,
-					amount: USER_PRO_PLAN_PRICE,
-					textData: 'unlock item',
-					extraInfo: {
-						type: ETransferType.UnlockItem,
-						ItemId: String(senderUserId),
-						ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
-						UserReceiverId: normalizedRecipientUserId,
-						UserSenderId: String(senderUserId),
-						UserSenderUsername: senderUsername
-					}
-				})
-			)
-			.unwrap();
+			return await thunkAPI
+				.dispatch(
+					sendTransaction({
+						sender: senderUserId,
+						recipient: normalizedRecipientUserId,
+						isSendByAddress: true,
+						amount: USER_PRO_PLAN_PRICE,
+						textData: 'unlock item',
+						extraInfo: {
+							type: ETransferType.UnlockItem,
+							ItemId: String(senderUserId),
+							ItemType: USER_PRO_PLAN_ITEM_TYPE.toString(),
+							UserReceiverId: normalizedRecipientUserId,
+							UserSenderId: String(senderUserId),
+							UserSenderUsername: senderUsername
+						}
+					})
+				)
+				.unwrap();
+		} catch (error) {
+			const message =
+				error instanceof Error
+					? error.message
+					: typeof error === 'string'
+						? error
+						: (error as { message?: string })?.message || 'User Pro purchase failed';
+			toast.error(message);
+			return null;
+		}
 	}
 );
 

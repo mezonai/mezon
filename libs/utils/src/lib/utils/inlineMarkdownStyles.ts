@@ -90,9 +90,10 @@ export function escapeInlineStyles(text: string): string {
 		.map((part, index) =>
 			index % 2
 				? part
-				: part.replace(/(?<![|\\])\|\|(?!\|)|[*_~]/g, (ch: string, pos: number) => {
+				: part.replace(/\|\|(?!\|)|[*_~]/g, (ch: string, pos: number) => {
 						const prev = part[pos - 1] ?? '';
 						const next = part[pos + ch.length] ?? '';
+						if (ch === '||' && (prev === '|' || prev === '\\')) return ch;
 						if (/\s/.test(prev) && /\s/.test(next)) return ch;
 						if (ch === '_' && ALPHANUMERIC_END_RE.test(prev) && ALPHANUMERIC_START_RE.test(next)) return ch;
 						if (ch === '~' && prev !== '~' && next !== '~' && prev !== '\\') return ch;

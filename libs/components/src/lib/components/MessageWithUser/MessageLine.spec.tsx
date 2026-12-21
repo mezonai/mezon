@@ -3,6 +3,7 @@ import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@
 import { EBacktickType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
+import OgpEmbed from './OgpEmbed';
 import './lite-embeds';
 
 type JsonNode = string | { type: string; props: Record<string, unknown>; children: JsonNode[] | null } | null;
@@ -332,6 +333,27 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(replyRenderer.root.findAllByType('div').length).toBeLessThanOrEqual(2);
 		replyRenderer.unmount();
 
+		const ogpUrl = 'https://github.com/mezonai/mezon/pull/1';
+		const ogpText = `check ${ogpUrl}`;
+		const ogpContent = {
+			t: ogpText,
+			mk: [
+				{ type: EBacktickType.LINK, s: 6, e: ogpText.length },
+				{ type: EBacktickType.OGP_PREVIEW, s: ogpText.length, e: ogpText.length + 1, url: ogpUrl, title: 'PR' }
+			]
+		};
+		const ogpReplyRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={false} isJumMessageEnabled={true} isEditted={false} messageId="m5o" isReply={true} />
+		);
+		expect(collectText(ogpReplyRenderer.toJSON())).toBe(ogpText);
+		expect(ogpReplyRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(0);
+		ogpReplyRenderer.unmount();
+		const ogpMessageRenderer = create(
+			<MessageLine content={ogpContent} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="m5o" />
+		);
+		expect(ogpMessageRenderer.root.findAllByType(OgpEmbed as unknown as string)).toHaveLength(1);
+		ogpMessageRenderer.unmount();
+
 		const chanUrl = 'https://mezon.ai/chat/clans/1111111111111111111/channels/2222222222222222222';
 		const chanText = `go [general](${chanUrl})`;
 		const cs = chanText.indexOf(chanUrl);
@@ -420,5 +442,111 @@ describe('MessageLine memoization', () => {
 		expect(findNamedLinksSpy).toHaveBeenCalledTimes(1);
 
 		renderer.unmount();
+	});
+});
+
+describe('MessageLine range scan performance (ASTRA-F2-09)', () => {
+	it('avoids rescanning every token per list line on a 150-line bullet list with inline emojis', () => {
+		const lines: string[] = [];
+		const ej: Array<{ emojiid: string; s: number; e: number }> = [];
+		let offset = 0;
+		for (let i = 0; i < 150; i++) {
+			const prefix = `- item ${i} `;
+			const token = ':smile:';
+			const line = `${prefix}${token}`;
+			lines.push(line);
+			ej.push({ emojiid: `e-${i}`, s: offset + prefix.length, e: offset + line.length });
+			offset += line.length + 1;
+		}
+		const t = lines.join('\n');
+
+		let tokenArrayForEachCalls = 0;
+		let tokenArrayForEachIterations = 0;
+		const origForEach = Array.prototype.forEach;
+		const forEachSpy = jest.spyOn(Array.prototype, 'forEach').mockImplementation(function (
+			this: unknown[],
+			callback: (value: unknown, index: number, array: unknown[]) => void,
+			thisArg?: unknown
+		) {
+			if (this.length === 150 && (this[0] as { kindOf?: string } | undefined)?.kindOf === 'ej') {
+				tokenArrayForEachCalls += 1;
+				return origForEach.call(
+					this,
+					function (this: unknown, value: unknown, index: number, array: unknown[]) {
+						tokenArrayForEachIterations += 1;
+						return callback.call(this, value, index, array);
+					},
+					thisArg
+				);
+			}
+			return origForEach.call(this, callback, thisArg);
+		});
+
+		try {
+			const renderer = create(
+				<MessageLine content={{ t, ej }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="perf-list" />
+			);
+			expect(tokenArrayForEachCalls).toBe(0);
+			expect(tokenArrayForEachIterations).toBe(0);
+			const expectedListText = lines.map((_, i) => `• item ${i} :smile:`).join('\n');
+			expect(collectText(renderer.toJSON())).toBe(expectedListText);
+			renderer.unmount();
+		} finally {
+			forEachSpy.mockRestore();
+		}
+	});
+
+	it('avoids linear token scans in table escaped-pipe checks and preserves quotes and trailing OGP previews', () => {
+		const header = '| col1 | col2 | col3 | col4 |';
+		const sep = '|---|---|---|---|';
+		const rows: string[] = [header, sep];
+		const ej: Array<{ emojiid: string; s: number; e: number }> = [];
+		const mk: Array<{ type: EBacktickType; s: number; e: number; url?: string }> = [];
+
+		let offset = header.length + 1 + sep.length + 1;
+		for (let r = 0; r < 29; r++) {
+			const c1 = 'a\\|b';
+			const c2 = ':ok:';
+			const c3 = '`x\\|y`';
+			const c4 = `v${r}`;
+			const row = `| ${c1} | ${c2} | ${c3} | ${c4} |`;
+			const c2Start = offset + `| ${c1} | `.length;
+			ej.push({ emojiid: `e-${r}`, s: c2Start, e: c2Start + c2.length });
+			const c3Start = c2Start + c2.length + ' | '.length;
+			mk.push({ type: EBacktickType.SINGLE, s: c3Start, e: c3Start + c3.length });
+			rows.push(row);
+			offset += row.length + 1;
+		}
+		const quote = '> quoted tail';
+		const quoteEmojiStart = offset + '> quoted '.length;
+		const t = `${rows.join('\n')}\n${quote}`;
+		ej.push({ emojiid: 'e-quote', s: quoteEmojiStart, e: offset + quote.length });
+		mk.push({ type: EBacktickType.OGP_PREVIEW, s: t.length, e: t.length + 20, url: 'https://example.com' });
+
+		let tokenArraySomeCalls = 0;
+		const origSome = Array.prototype.some;
+		const someSpy = jest.spyOn(Array.prototype, 'some').mockImplementation(function (
+			this: unknown[],
+			predicate: (value: unknown, index: number, array: unknown[]) => unknown,
+			thisArg?: unknown
+		) {
+			if (this.length === ej.length + mk.length && (this[0] as { kindOf?: string } | undefined)?.kindOf !== undefined) {
+				tokenArraySomeCalls += 1;
+			}
+			return origSome.call(this, predicate as never, thisArg);
+		});
+
+		try {
+			const renderer = create(
+				<MessageLine content={{ t, ej, mk }} isTokenClickAble={true} isJumMessageEnabled={false} isEditted={false} messageId="perf-table" />
+			);
+			expect(tokenArraySomeCalls).toBe(0);
+			expect(renderer.root.findAllByType('table')).toHaveLength(1);
+			expect(renderer.root.findAll((node) => node.type === OgpEmbed)).toHaveLength(1);
+			expect(collectText(renderer.toJSON())).toBe(t);
+			renderer.unmount();
+		} finally {
+			someSpy.mockRestore();
+		}
 	});
 });

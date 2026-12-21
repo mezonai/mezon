@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import { createElement } from 'react';
 import { LiveCommentInput } from './LiveCommentInput';
+import { MAX_LIVE_COMMENT_LENGTH, MAX_STREAM_COMMENT_LENGTH } from './liveCommentSender';
 
 jest.mock(
 	'@mezon/ui',
@@ -28,6 +29,7 @@ type Act = {
 
 type InputProps = {
 	value: string;
+	maxLength?: number;
 	onChange: (event: { target: { value: string } }) => void;
 	onKeyDown: (event: { key: string; shiftKey: boolean; nativeEvent: { isComposing: boolean }; preventDefault: () => void }) => void;
 };
@@ -55,13 +57,14 @@ let renderer: TestRenderer | undefined;
 
 const flushAsync = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-const renderInput = (onSend: (text: string) => boolean | Promise<boolean>) => {
+const renderInput = (onSend: (text: string) => boolean | Promise<boolean>, maxLength?: number) => {
 	act(() => {
 		renderer = create(
 			createElement(LiveCommentInput, {
 				onSend,
 				placeholder: 'Write a comment',
-				sendLabel: 'Send'
+				sendLabel: 'Send',
+				maxLength
 			})
 		);
 	});
@@ -155,5 +158,15 @@ describe('LiveCommentInput', () => {
 		});
 
 		expect(instance.root.findByType('input').props.value).toBe('a');
+	});
+
+	it('passes maxLength prop to the input and defaults to 500', () => {
+		const defaultInstance = renderInput(() => true);
+		expect(defaultInstance.root.findByType('input').props.maxLength).toBe(MAX_LIVE_COMMENT_LENGTH);
+		act(() => renderer?.unmount());
+		renderer = undefined;
+
+		const streamInstance = renderInput(() => true, MAX_STREAM_COMMENT_LENGTH);
+		expect(streamInstance.root.findByType('input').props.maxLength).toBe(110);
 	});
 });

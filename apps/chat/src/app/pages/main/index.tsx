@@ -7,6 +7,7 @@ import {
 	FooterProfile,
 	ForwardMessageModal,
 	InternetStatusPopover,
+	KeyboardShortcutsModal,
 	MessageContextMenuProvider,
 	MessageModalImage,
 	ModalCreateClan,
@@ -47,15 +48,20 @@ import {
 	selectDirectMessageIds,
 	selectDirectsUnreadlist,
 	selectHasKeyE2ee,
+	selectIsInCall,
+	selectIsJoin,
+	selectIsLiveActive,
 	selectIsShowChatStream,
 	selectIsShowPopupQuickMess,
 	selectOnboardingMode,
 	selectOpenModalAttachment,
 	selectOpenModalE2ee,
 	selectOrderedClansWithGroups,
+	selectPinnedClanItems,
 	selectStatusMenu,
 	selectTheme,
 	selectToastErrors,
+	selectVoiceJoined,
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
@@ -66,14 +72,17 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
+import { useFooterDockHeight, useIsLiquidGlassDesktop } from '../../hooks/useFooterDockHeight';
 import ChannelStream from '../channel/ChannelStream';
 import { OpenChannelInAppButton } from '../channel/OpenChannelInAppButton';
+import { ClanRailSections } from './ClanRailSections';
 import { MainContent } from './MainContent';
 import PopupQuickMess from './PopupQuickMess';
 import DirectUnread from './directUnreads';
 
 function MyApp() {
 	const dispatch = useAppDispatch();
+	useFooterDockHeight();
 	const currentClanId = useSelector(selectCurrentClanId);
 	const [openCreateClanModal, closeCreateClanModal] = useModal(() => <ModalCreateClan open={true} onClose={closeCreateClanModal} />);
 	const isSearchModalOpenRef = useRef(false);
@@ -84,6 +93,9 @@ function MyApp() {
 		closeSearchModalBase();
 	}, [closeSearchModalBase]);
 	closeSearchModalRef.current = closeSearchModal;
+	const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+	const openShortcutsModal = useCallback(() => setIsShortcutsModalOpen(true), []);
+	const closeShortcutsModal = useCallback(() => setIsShortcutsModalOpen(false), []);
 	const openModalAttachment = useSelector(selectOpenModalAttachment);
 	const closeMenu = useSelector(selectCloseMenu);
 	const statusMenu = useSelector(selectStatusMenu);
@@ -114,6 +126,10 @@ function MyApp() {
 				event.preventDefault();
 				handleOpenSearchModal();
 			}
+			if (event.key === 'F1' || (event[prefixKey] && event.key === '/')) {
+				event.preventDefault();
+				if (!event.repeat) setIsShortcutsModalOpen((open) => !open);
+			}
 			if (event[prefixKey] && event.shiftKey && event.key === 'Enter' && !directId) {
 				const store = getStore();
 				const currentClan = selectCurrentClan(store.getState());
@@ -140,11 +156,13 @@ function MyApp() {
 	useEffect(() => {
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+		window.addEventListener('open-shortcuts-modal', openShortcutsModal);
 		return () => {
 			window.removeEventListener('keydown', handleKeyDown);
 			window.removeEventListener('open-search-modal', handleOpenSearchModal as EventListener);
+			window.removeEventListener('open-shortcuts-modal', openShortcutsModal);
 		};
-	}, [handleKeyDown, handleOpenSearchModal]);
+	}, [handleKeyDown, handleOpenSearchModal, openShortcutsModal]);
 
 	const openPopupForward = useSelector(getIsShowPopupForward);
 
@@ -180,8 +198,14 @@ function MyApp() {
 	const isShowPopupQuickMess = useSelector(selectIsShowPopupQuickMess);
 
 	const streamStyle = isShowChatStream
-		? { width: `calc(100vw - ${chatStreamWidth}px - 344px)`, right: `${chatStreamWidth}px` }
-		: { width: closeMenu ? undefined : `calc(100vw - 344px)`, right: '0' };
+		? {
+				width: `calc(100vw - ${chatStreamWidth}px - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 3)`,
+				left: `calc(344px + var(--mz-island-pad, 0px) + var(--mz-island-gap, 0px) * 2)`
+			}
+		: {
+				width: closeMenu ? undefined : `calc(100vw - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 2)`,
+				right: `var(--mz-island-pad, 0px)`
+			};
 
 	const previewMode = useSelector(selectOnboardingMode);
 
@@ -197,7 +221,7 @@ function MyApp() {
 			<MemoizedErrorModals />
 
 			<div
-				className={`flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-gray-100 relative  `}
+				className={`mz-app-shell flex h-dvh min-[480px]:pl-[72px] ${closeMenu ? (statusMenu ? 'pl-[72px]' : '') : ''} overflow-hidden text-gray-100 relative  `}
 				onClick={handleClick}
 			>
 				{previewMode?.open && previewMode.clanId === currentClanId && <PreviewOnboardingMode />}
@@ -216,7 +240,7 @@ function MyApp() {
 					isDM={!isRealClanId(currentClanId)}
 				/>
 				<div
-					className={`fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
+					className={`mz-stream-stage-island fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
 					style={streamStyle}
 				>
 					{currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? (
@@ -232,6 +256,7 @@ function MyApp() {
 			</div>
 
 			<InternetStatusPopover />
+			{isShortcutsModalOpen && <KeyboardShortcutsModal onClose={closeShortcutsModal} />}
 		</div>
 	);
 }
@@ -294,6 +319,12 @@ const SidebarMenu = memo(
 		const { setCloseMenu, setStatusMenu } = useMenu();
 		const [isAtTop, setIsAtTop] = useState(true);
 		const clanRailScrollRef = useRef<HTMLDivElement>(null);
+		const isVoiceJoined = useSelector(selectVoiceJoined);
+		const isInCall = useSelector(selectIsInCall);
+		const isJoin = useSelector(selectIsJoin);
+		const isLiveActive = useSelector(selectIsLiveActive);
+		const isFooterExpanded = Boolean(isVoiceJoined || isInCall || isJoin || isLiveActive);
+		const isLiquidGlassDesktop = useIsLiquidGlassDesktop();
 
 		useEffect(() => {
 			const handleSizeWidth = () => {
@@ -351,7 +382,7 @@ const SidebarMenu = memo(
 				<div className="relative h-full w-full overflow-hidden">
 					<div
 						ref={clanRailScrollRef}
-						className={`top-0 left-0 right-0 flex flex-col items-center pt-0 pb-[68px] overflow-y-auto hide-scrollbar h-[calc(100dvh_-_10px_-_80px)] `}
+						className={`mz-clan-rail-scroll top-0 left-0 right-0 flex flex-col items-center pt-0 ${isFooterExpanded ? 'pb-[196px]' : 'pb-[92px]'} overflow-y-auto hide-scrollbar h-full `}
 						onScroll={(e) => setIsAtTop(e.currentTarget.scrollTop === 0)}
 					>
 						<div className={`flex flex-col items-center sticky top-0 z-50 bg-theme-primary w-full ${isAtTop ? 'pt-3' : 'py-3'}`}>
@@ -360,7 +391,7 @@ const SidebarMenu = memo(
 							{isAtTop && <div className="w-10 border-b border-color-theme mx-auto mt-3" />}
 						</div>
 
-						<div className="pb-12">
+						<div className="mz-clan-rail-list pb-12">
 							<ClansList />
 							<div>
 								<NavLinkComponent>
@@ -391,7 +422,10 @@ const SidebarMenu = memo(
 							</div>
 						</div>
 					</div>
-					<ClanRailUnreadFloatButton scrollContainerRef={clanRailScrollRef} />
+					<ClanRailUnreadFloatButton
+						scrollContainerRef={clanRailScrollRef}
+						bottomReservePx={isLiquidGlassDesktop ? 12 : isFooterExpanded ? 196 : 92}
+					/>
 				</div>
 			</div>
 		);
@@ -407,6 +441,10 @@ const ClansList = memo(() => {
 	const isClanView = useSelector(selectClanView);
 	const allClansEntities = useSelector(selectClansEntities);
 	const allClanIds = useSelector(selectClansIds);
+	const pinnedItems = useSelector(selectPinnedClanItems);
+	const pinnedKeys = new Set(pinnedItems.map((item) => `${item.type}:${item.id}`));
+	const visibleItems = orderedClansWithGroups.filter((item): item is NonNullable<typeof item> => item != null);
+	const pinnedCount = visibleItems.filter((item) => pinnedKeys.has(`${item.type}:${item.id}`)).length;
 
 	const [items, setItems] = useState<ClanGroupItem[]>([]);
 	const { draggingState, handleMouseDown, handleMouseEnter } = useClanGroupDragAndDrop(items, setItems, allClanIds);
@@ -445,10 +483,10 @@ const ClansList = memo(() => {
 	};
 
 	return (
-		<div className="flex flex-col pb-3 gap-1 relative">
-			{orderedClansWithGroups
-				.filter((item): item is NonNullable<typeof item> => item != null)
-				.map((item, index) => {
+		<div className="flex flex-col pb-3 relative">
+			<ClanRailSections
+				pinnedCount={pinnedCount}
+				items={visibleItems.map((item, index) => {
 					const draggingThis = isDragging && draggedItem === item.id;
 					const isOverThis = isDragging && overItem === item.id;
 					const isGroupIntentTarget = groupIntent?.targetId === item.id;
@@ -489,7 +527,7 @@ const ClansList = memo(() => {
 						<div key={item.id}>
 							{index === 0 && (
 								<div
-									className={`h-3 w-full relative transition-all duration-200 ${isOverGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
+									className={`${pinnedCount > 0 ? 'h-2' : 'h-3'} w-full relative transition-all duration-200 ${isOverGap ? 'bg-blue-100 dark:bg-blue-900/30' : ''}`}
 									onMouseEnter={(e) => {
 										if (isDragging) {
 											const rect = e.currentTarget.getBoundingClientRect();
@@ -513,9 +551,10 @@ const ClansList = memo(() => {
 
 							<div
 								className={`${item.type === 'group' && item.group.isExpanded ? '' : 'px-2'} relative transition-all duration-200 ${draggedFromGroupStyling}`}
+								data-clan-rail-item={item.type === 'clan' ? `clan:${item.id}` : undefined}
 								onMouseEnter={(e) => handleItemMouseEnter(e, item.id)}
 								onMouseMove={(e) => handleItemMouseEnter(e, item.id)}
-								onMouseDown={(e) => handleMouseDown(e, item.id)}
+								onMouseDown={item.type === 'clan' ? (e) => handleMouseDown(e, item.id) : undefined}
 							>
 								{item.type === 'clan' && item.clan ? (
 									<SidebarClanItem
@@ -583,6 +622,7 @@ const ClansList = memo(() => {
 						</div>
 					);
 				})}
+			/>
 
 			{isDragging && draggedItem && dragPosition && (
 				<div

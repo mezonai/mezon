@@ -222,6 +222,53 @@
 		"unreadChannels": "Unread channels",
 		"noResults": "Can't seem to find what you're looking for?"
 	},
+	"shortcuts": {
+		"title": "Keyboard shortcuts",
+		"hint": "Press {{f1}} or {{combo}} anytime to open this list.",
+		"or": "or",
+		"groups": {
+			"general": "General",
+			"navigation": "Search & navigation",
+			"messaging": "Messages",
+			"voice": "Voice calls",
+			"media": "Images, videos & PDF"
+		},
+		"items": {
+			"openShortcuts": "Open keyboard shortcuts",
+			"closeDialog": "Close the open dialog or window",
+			"focusComposer": "Go back to the message box",
+			"quickSwitcher": "Jump to another channel or conversation",
+			"searchMessages": "Search messages in this channel",
+			"moveSelection": "Move up or down the results",
+			"openSelection": "Open the selected result",
+			"send": "Send message",
+			"newLine": "New line",
+			"editLast": "Edit your last message (when the message box is empty)",
+			"cancelEdit": "Cancel editing",
+			"cancelReply": "Cancel reply",
+			"clearAttachments": "Remove unsent attachments",
+			"pickSuggestion": "Pick a suggestion (@mention, emoji or command)",
+			"closeSuggestion": "Hide suggestions",
+			"bold": "Bold",
+			"undo": "Undo",
+			"redo": "Redo",
+			"pastePlain": "Paste without formatting",
+			"buzz": "Send a Buzz",
+			"anonymous": "Turn anonymous mode on or off (clan channels only)",
+			"toggleMute": "Mute or unmute your mic",
+			"pushToTalk": "Hold to talk while muted",
+			"drawUndo": "Undo drawing on your shared screen",
+			"drawRedo": "Redo drawing on your shared screen",
+			"drawPointer": "Switch to the Select and move tool",
+			"previous": "Previous image or video",
+			"next": "Next image or video",
+			"playPause": "Play or pause the video",
+			"pdfPage": "Turn PDF pages",
+			"zoomIn": "Zoom in on the PDF",
+			"zoomOut": "Zoom out of the PDF",
+			"zoomReset": "Reset PDF zoom"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "About Me",
 		"activity": "Activity",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Edit Clan Profile",
 		"editMainProfile": "Edit Main Profile",
 		"memberSince": "Member Since",
+		"conversationSince": "Conversation Since",
 		"note": "Note",
 		"addNotePlaceholder": "Click to add a note"
 	},
@@ -578,6 +626,21 @@
 		"dontHaveApp": "Don't have the app?",
 		"download": "Download Mezon"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon is better in the app",
+		"modalDescription": "Get instant notifications, smoother voice and video, and quick access to your clans and messages.",
+		"openMezon": "Open Mezon",
+		"close": "Close",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Open in the Mezon app",
+		"bannerOpen": "Open",
+		"gateTitle": "See more in the Mezon app",
+		"gateMessage": "Continue in the app to keep chatting with your clans and friends.",
+		"gateCta": "Open Mezon App",
+		"opening": "Opening app...",
+		"notInstalled": "Couldn't open the Mezon app. Get it from the store to continue.",
+		"getApp": "Get the app"
+	},
 	"mobileDownload": {
 		"title": "Download Mezon for mobile",
 		"description": "Scan a QR code with your phone or choose your app store below.",
@@ -602,5 +665,22 @@
 		"title": "Signed in to Mezon",
 		"description": "You can close this window and continue chatting.",
 		"continue": "Continue"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Floating Islands)",
+		"desc": "Enable translucent floating chrome and separated workspace islands derived from your active theme.",
+		"intensityLabel": "Glass intensity",
+		"subtle": "Subtle",
+		"balanced": "Balanced",
+		"vivid": "Vivid",
+		"refractionTitle": "Edge refraction",
+		"refractionDesc": "Use subtle Chromium lens refraction along the rim of floating controls.",
+		"refractionSafariDesc": "Automatically uses smooth blur and specular highlights in Safari.",
+		"highContrastNotice": "Transparency is paused while using a High Contrast theme to preserve AAA readability.",
+		"transparencyLabel": "Glass transparency",
+		"transparencyDesc": "Adjust how see-through floating islands, panels, and modals appear.",
+		"transparencyReset": "Reset",
+		"transparencyOpaque": "Opaque",
+		"transparencyClear": "Clear"
 	}
 }

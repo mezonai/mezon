@@ -1,7 +1,8 @@
 import { captureSentryError } from '@mezon/logger';
 import { publishSessionUpdate, subscribeSessionUpdate } from '@mezon/transport';
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, createSlice } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
+import { persistReducer, persistStore } from 'redux-persist';
 import { ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import {
 	AUTH_FEATURE_KEY,
@@ -22,6 +23,7 @@ jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock(
 	'@mezon/transport',
 	() => ({
+		...jest.requireActual('../../../../transport/src/lib/sessionRecovery'),
 		grpcCodeFromEnvelopeStatus: (status: number) => {
 			switch (status) {
 				case 400:
@@ -49,6 +51,7 @@ jest.mock(
 jest.mock('@mezon/utils', () => ({ clearPendingUploads: jest.fn(async () => undefined) }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('../badge/badgeService', () => ({ badgeService: { onReconnect: jest.fn() } }));
 jest.mock('../cache-metadata', () => ({ clearApiCallTracker: jest.fn() }));
 jest.mock('../cdnSignature/cdnSignature.slice', () => ({
 	cdnSignatureActions: { removeAll: jest.fn(() => ({ type: 'cdnSignature/removeAll' })) }
@@ -58,6 +61,12 @@ jest.mock('../channels/channelUser.slice', () => ({
 }));
 jest.mock('../fcm/fcm.slice', () => ({
 	fcmActions: { clearGotifyToken: jest.fn(() => ({ type: 'fcm/clearGotifyToken' })) }
+}));
+jest.mock('../gallery/gallery.slice', () => ({
+	galleryActions: { removeAll: jest.fn(() => ({ type: 'gallery/removeAll' })) }
+}));
+jest.mock('../messages/messages.slice', () => ({
+	messagesActions: { removeAll: jest.fn(() => ({ type: 'messages/removeAll' })) }
 }));
 jest.mock('../helpers', () => ({
 	ensureClientAsync: jest.fn(),
@@ -217,6 +226,235 @@ describe('setupSessionSyncListener', () => {
 		const state = store.getState();
 		expect(state.auth.session).toEqual(s2);
 		expect(state.auth.isLogin).toBe(true);
+	});
+});
+
+describe('setupSessionSyncListener cross-tab account changes', () => {
+	const token = (uid: string, version: string) => `header.${Buffer.from(JSON.stringify({ uid, jti: version })).toString('base64url')}.signature`;
+	const sessionA = {
+		...sessionWithoutIdToken,
+		token: token('user-a', 'access-1'),
+		refresh_token: token('user-a', 'refresh-1')
+	};
+	const sessionARefreshed = {
+		...sessionA,
+		token: token('user-a', 'access-2'),
+		session_id: 'session-456'
+	};
+	const sessionB = {
+		...sessionWithoutIdToken,
+		token: token('user-b', 'access-1'),
+		refresh_token: token('user-b', 'refresh-1')
+	};
+
+	let listener: Parameters<typeof subscribeSessionUpdate>[0];
+	let store: ReturnType<typeof createStore>;
+	let reload: jest.Mock;
+
+	beforeEach(() => {
+		reload = jest.fn();
+		Object.defineProperty(globalThis, 'window', {
+			value: { location: { reload } },
+			configurable: true,
+			writable: true
+		});
+		jest.mocked(subscribeSessionUpdate).mockReset();
+		jest.mocked(subscribeSessionUpdate).mockImplementation((l) => {
+			listener = l;
+			return () => undefined;
+		});
+		store = createStore();
+		setupSessionSyncListener(store);
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(globalThis, 'window');
+	});
+
+	it('reloads instead of replacing the session when another tab signs in as a different account', () => {
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: sessionB, source: 'cross-tab', sequence: 1 });
+
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(store.getState().auth.session).toEqual(sessionA);
+		expect(store.getState().auth.isLogin).toBe(true);
+	});
+
+	it('reloads instead of clearing the session when another tab logs out', () => {
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: null, source: 'cross-tab', sequence: 1 });
+
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(store.getState().auth.session).toEqual(sessionA);
+		expect(store.getState().auth.isLogin).toBe(true);
+	});
+
+	it('keeps applying same-account token refreshes without reloading', () => {
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: sessionARefreshed, source: 'cross-tab', sequence: 1 });
+
+		expect(reload).not.toHaveBeenCalled();
+		expect(store.getState().auth.session).toEqual(sessionARefreshed);
+		expect(store.getState().auth.isLogin).toBe(true);
+	});
+
+	it('still adopts a login from another tab without reloading when this tab has no session', () => {
+		listener({ session: sessionB, source: 'cross-tab', sequence: 1 });
+
+		expect(reload).not.toHaveBeenCalled();
+		expect(store.getState().auth.session).toEqual(sessionB);
+		expect(store.getState().auth.isLogin).toBe(true);
+	});
+
+	it('reloads once on a rapid logout then different-account login without writing either into the store', () => {
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: null, source: 'cross-tab', sequence: 1 });
+		listener({ session: sessionB, source: 'cross-tab', sequence: 2 });
+
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(store.getState().auth.session).toEqual(sessionA);
+	});
+
+	it('ignores subsequent cross-tab and refresh updates after a reload has started', () => {
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: null, source: 'cross-tab', sequence: 1 });
+		listener({ session: sessionARefreshed, source: 'cross-tab', sequence: 2 });
+		listener({ session: sessionARefreshed, source: 'refresh', sequence: 3 });
+
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(store.getState().auth.session).toEqual(sessionA);
+		expect(store.getState().auth.isLogin).toBe(true);
+	});
+
+	it('falls back to the existing store update when window is unavailable', () => {
+		Reflect.deleteProperty(globalThis, 'window');
+		store.dispatch(authActions.setSession(sessionA));
+
+		listener({ session: null, source: 'cross-tab', sequence: 1 });
+
+		expect(store.getState().auth.session).toBeNull();
+		expect(store.getState().auth.isLogin).toBe(false);
+	});
+
+	describe('with real redux-persist storage', () => {
+		const accountSlice = createSlice({
+			name: 'account',
+			initialState: { profile: '' },
+			reducers: {
+				setProfile(state, action: { payload: string }) {
+					state.profile = action.payload;
+				}
+			}
+		});
+
+		const createPersistedTestStore = async () => {
+			const data = new Map<string, string>();
+			const storage = {
+				getItem: jest.fn(async (key: string) => data.get(key) ?? null),
+				setItem: jest.fn(async (key: string, value: string) => {
+					data.set(key, value);
+				}),
+				removeItem: jest.fn(async (key: string) => {
+					data.delete(key);
+				})
+			};
+			const persistedStore = configureStore({
+				reducer: {
+					[AUTH_FEATURE_KEY]: persistReducer({ key: 'auth', storage, timeout: 0 }, authReducer),
+					account: persistReducer({ key: 'account', storage, timeout: 0 }, accountSlice.reducer)
+				},
+				middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false })
+			});
+			const persistor = await new Promise<ReturnType<typeof persistStore>>((resolve) => {
+				const p = persistStore(persistedStore, undefined, () => resolve(p));
+			});
+			setupSessionSyncListener(persistedStore);
+			return { persistedStore, persistor, data, storage };
+		};
+
+		it('stops all persisted slice writes once a cross-tab account switch triggers reload', async () => {
+			const { persistedStore, persistor, data, storage } = await createPersistedTestStore();
+			try {
+				persistedStore.dispatch(authActions.setSession(sessionA));
+				persistedStore.dispatch(accountSlice.actions.setProfile('user-a'));
+				await persistor.flush();
+
+				expect(JSON.parse(data.get('persist:auth') ?? '{}').session).toBe(JSON.stringify(sessionA));
+				expect(JSON.parse(data.get('persist:account') ?? '{}').profile).toBe(JSON.stringify('user-a'));
+
+				data.clear();
+				const storedAuthB = JSON.stringify({ session: JSON.stringify(sessionB), isLogin: 'true' });
+				const storedAccountB = JSON.stringify({ profile: JSON.stringify('user-b') });
+				data.set('persist:auth', storedAuthB);
+				data.set('persist:account', storedAccountB);
+				storage.setItem.mockClear();
+
+				listener({ session: sessionB, source: 'cross-tab', sequence: 1 });
+
+				expect(reload).toHaveBeenCalledTimes(1);
+
+				persistedStore.dispatch(accountSlice.actions.setProfile('user-a-late'));
+				persistedStore.dispatch(authActions.setRedirectUrl('/stale-a'));
+				await persistor.flush();
+
+				expect(storage.setItem).not.toHaveBeenCalled();
+				expect(data.get('persist:account')).toBe(storedAccountB);
+				expect(data.get('persist:auth')).toBe(storedAuthB);
+			} finally {
+				persistor.pause();
+			}
+		});
+
+		it('stops all persisted slice writes once a cross-tab logout triggers reload', async () => {
+			const { persistedStore, persistor, data, storage } = await createPersistedTestStore();
+			try {
+				persistedStore.dispatch(authActions.setSession(sessionA));
+				persistedStore.dispatch(accountSlice.actions.setProfile('user-a'));
+				await persistor.flush();
+
+				data.clear();
+				storage.setItem.mockClear();
+
+				listener({ session: null, source: 'cross-tab', sequence: 1 });
+
+				expect(reload).toHaveBeenCalledTimes(1);
+
+				persistedStore.dispatch(accountSlice.actions.setProfile('user-a-late'));
+				persistedStore.dispatch(authActions.setRedirectUrl('/stale-a'));
+				await persistor.flush();
+
+				expect(storage.setItem).not.toHaveBeenCalled();
+				expect(data.size).toBe(0);
+			} finally {
+				persistor.pause();
+			}
+		});
+
+		it('keeps persisting when window is unavailable and fallback runs', async () => {
+			Reflect.deleteProperty(globalThis, 'window');
+			const { persistedStore, persistor, data, storage } = await createPersistedTestStore();
+			try {
+				persistedStore.dispatch(authActions.setSession(sessionA));
+				persistedStore.dispatch(accountSlice.actions.setProfile('user-a'));
+				await persistor.flush();
+				storage.setItem.mockClear();
+
+				listener({ session: null, source: 'cross-tab', sequence: 1 });
+				persistedStore.dispatch(accountSlice.actions.setProfile('updated-after-logout'));
+				await persistor.flush();
+
+				expect(storage.setItem).toHaveBeenCalled();
+				expect(JSON.parse(data.get('persist:auth') ?? '{}').session).toBe('null');
+				expect(JSON.parse(data.get('persist:account') ?? '{}').profile).toBe(JSON.stringify('updated-after-logout'));
+			} finally {
+				persistor.pause();
+			}
+		});
 	});
 });
 
@@ -628,6 +866,7 @@ describe('logOut clean-up order', () => {
 		await pending;
 
 		expect(calls).toEqual(['logOutMezon:start', 'logOutMezon:end', 'publish:null:logout', 'clearStorage']);
+		expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:surface-material:v1']));
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
 	});

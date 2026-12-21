@@ -74,6 +74,7 @@
 			"name": "Tên",
 			"url": "URL",
 			"botShadow": "Bot Ẩn",
+			"botShadowConfirmMessage": "Khi bật chế độ này, tài khoản Mezon của bạn chính là bot. Bot có thể nhận mọi tin nhắn gửi đến bạn nhưng không thể gửi tin nhắn.",
 			"description": {
 				"label": "Mô tả (tối đa 400 ký tự)",
 				"subtitle": "Mô tả của bạn sẽ xuất hiện trong phần Giới thiệu về Bot ",

@@ -1,7 +1,8 @@
 import { ChannelList, ClanHeader } from '@mezon/components';
-import { useApp, useGifsStickersEmoji } from '@mezon/core';
+import { useApp } from '@mezon/core';
 import {
 	appActions,
+	gifsStickerEmojiActions,
 	onboardingActions,
 	selectAllAccount,
 	selectCloseMenu,
@@ -108,14 +109,13 @@ const ClanLayout = () => {
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
 	const chatStreamRef = useRef<HTMLDivElement | null>(null);
 	const dispatch = useAppDispatch();
-	const { setSubPanelActive } = useGifsStickersEmoji();
 	const onMouseDownTopicBox = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(true));
 		dispatch(threadsActions.setFocusThreadBox(false));
 	};
 	const onMouseDownThreadBox = () => {
-		setSubPanelActive(SubPanelName.NONE);
+		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		dispatch(topicsActions.setFocusTopicBox(false));
 		dispatch(threadsActions.setFocusThreadBox(true));
 	};
@@ -134,16 +134,16 @@ const ClanLayout = () => {
 	return (
 		<>
 			<div
-				className={`select-none h-dvh flex-col flex max-w-[272px] bg-theme-direct-message  relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px]  ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
+				className={`mz-sidebar-island select-none h-dvh flex-col flex max-w-[272px] bg-theme-direct-message  relative overflow-hidden min-w-widthMenuMobile sbm:min-w-[272px]  ${closeMenu ? (statusMenu ? 'flex' : 'hidden') : ''}`}
 			>
 				<ClanHeader name={currentClanName} type="CHANNEL" bannerImage={currentClanBanner} />
 				<ChannelList />
 			</div>
 			<div
-				className={`flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${isVoiceFullScreen ? 'z-20' : ''} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'bg-theme-secondary' : ''}`}
+				className={`mz-chat-stage-wrap flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${isVoiceFullScreen ? 'z-20' : ''} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'bg-theme-secondary' : ''}`}
 			>
 				<div
-					className={`flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible }`}
+					className={`mz-chat-island flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible }`}
 				>
 					{(currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING || memberPath === currentURL) && <Outlet />}
 				</div>
@@ -151,7 +151,7 @@ const ClanLayout = () => {
 				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL && (
 					<div
 						ref={chatStreamRef}
-						className="z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0"
+						className="mz-side-island z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0"
 					>
 						<ChatStream />
 					</div>
@@ -159,13 +159,13 @@ const ClanLayout = () => {
 			</div>
 
 			{isThreadPanelOpen && (
-				<div onMouseDown={onMouseDownThreadBox} className="w-[510px] rounded-l-lg">
+				<div onMouseDown={onMouseDownThreadBox} className="mz-side-island w-[510px] rounded-l-lg">
 					<ThreadsMain />
 				</div>
 			)}
 
 			{isTopicPanelOpen && (
-				<div onMouseDown={onMouseDownTopicBox} className="w-[500px] rounded-l-lg">
+				<div onMouseDown={onMouseDownTopicBox} className="mz-side-island w-[500px] rounded-l-lg">
 					<TopicDiscussionMain />
 				</div>
 			)}

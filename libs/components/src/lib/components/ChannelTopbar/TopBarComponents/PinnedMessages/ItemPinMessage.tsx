@@ -148,7 +148,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 	return (
 		<div
 			key={pinMessage.id}
-			className="relative flex flex-row justify-between  py-3 px-3 mx-2 w-widthPinMess cursor-default rounded overflow-hidden border-theme-primary bg-item-theme group/item-pinMess"
+			className="mz-hover relative flex flex-row justify-between py-3 px-3 mx-2 w-widthPinMess cursor-default rounded-xl overflow-hidden border-theme-primary bg-item-theme bg-item-hover transition-colors group/item-pinMess"
 			data-e2e={generateE2eId('common.pin_message')}
 		>
 			<div className="flex items-start gap-2 w-full ">
@@ -163,13 +163,13 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 					/>
 				</div>
 
-				<div className="relative flex flex-col gap-1 text-left w-[85%] enableSelectText cursor-text">
-					<div className="flex items-center gap-4">
-						<div className="font-medium inline-flex items-center">
-							{nameToShow}
+				<div className="relative flex flex-col gap-1 text-left w-[85%] min-w-0 enableSelectText cursor-text">
+					<div className="flex items-center gap-4 min-w-0 pr-24">
+						<div className="font-medium inline-flex items-center min-w-0">
+							<span className="truncate">{nameToShow}</span>
 							<ProNameBadge userId={senderId} anonymous={checkAnonymous} className="ml-1" />
 						</div>
-						<div className=" text-[10px]">{messageTime}</div>
+						<div className="text-[10px] whitespace-nowrap shrink-0">{messageTime}</div>
 					</div>
 					<div className="leading-6">
 						{isShareContact && shareContactEmbed ? (
@@ -250,13 +250,13 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 			<div className="absolute h-fit flex gap-x-2 items-center opacity-0 right-2 top-2 group-hover/item-pinMess:opacity-100">
 				<button
 					onClick={handleJumpMess}
-					className="text-xs border-theme-primary rounded-lg p-1 h-fit text-theme-primary-hover"
+					className="text-xs whitespace-nowrap border-theme-primary bg-button-secondary bg-secondary-button-hover rounded-lg px-2 py-1 h-fit text-theme-primary text-theme-primary-hover cursor-pointer"
 					data-e2e={generateE2eId('common.pin_message.button.jump')}
 				>
 					{t('tooltips.jump')}
 				</button>
 				<button
-					className=" mr-1 bg-theme-input bg-secondary-button-hover text-theme-primary-hover rounded-full w-6 h-6 items-center justify-center text-[10px] px-3 py-2 flex"
+					className="mr-1 bg-button-secondary bg-secondary-button-hover text-theme-primary-hover rounded-full w-6 h-6 items-center justify-center text-[10px] px-3 py-2 flex cursor-pointer"
 					onClick={handleUnpinConfirm}
 					data-e2e={generateE2eId('common.pin_message.button.remove_pin')}
 				>

@@ -82,8 +82,9 @@ export function sanitizePostLoginRedirect(path?: string | null): string | null {
 
 export function savePostLoginRedirect(path?: string | null): void {
 	const safe = sanitizePostLoginRedirect(path);
-	if (!safe || typeof sessionStorage === 'undefined') return;
+	if (!safe) return;
 	try {
+		if (typeof sessionStorage === 'undefined') return;
 		sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, safe);
 	} catch {
 		return;
@@ -91,8 +92,8 @@ export function savePostLoginRedirect(path?: string | null): void {
 }
 
 export function consumePostLoginRedirect(): string | null {
-	if (typeof sessionStorage === 'undefined') return null;
 	try {
+		if (typeof sessionStorage === 'undefined') return null;
 		const raw = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
 		sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
 		return sanitizePostLoginRedirect(raw);
@@ -102,10 +103,10 @@ export function consumePostLoginRedirect(): string | null {
 }
 
 export function saveQuickChatAuthFlow(returnPath?: string | null, popup = false): void {
-	if (typeof sessionStorage === 'undefined') return;
 	const safe = returnPath && isDiscoverQuickChatPath(returnPath) ? stripQuickChatPopupParam(returnPath.trim()) : null;
 	if (!safe && !popup) return;
 	try {
+		if (typeof sessionStorage === 'undefined') return;
 		if (safe) {
 			sessionStorage.setItem(QUICK_CHAT_RETURN_STORAGE_KEY, safe);
 		}
@@ -120,10 +121,10 @@ export function saveQuickChatAuthFlow(returnPath?: string | null, popup = false)
 }
 
 export function consumeQuickChatAuthFlow(): { returnPath: string | null; popup: boolean } {
-	if (typeof sessionStorage === 'undefined') {
-		return { returnPath: null, popup: false };
-	}
 	try {
+		if (typeof sessionStorage === 'undefined') {
+			return { returnPath: null, popup: false };
+		}
 		const rawReturn = sessionStorage.getItem(QUICK_CHAT_RETURN_STORAGE_KEY);
 		const rawPopup = sessionStorage.getItem(QUICK_CHAT_POPUP_STORAGE_KEY);
 		sessionStorage.removeItem(QUICK_CHAT_RETURN_STORAGE_KEY);

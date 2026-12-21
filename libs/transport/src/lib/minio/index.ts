@@ -61,6 +61,9 @@ const mimeTypeMap: Record<string, string> = {
 };
 
 function getFileType(mimeType: string): string {
+	if (mimeType.split(';', 1)[0].trim().toLowerCase().startsWith('audio/')) {
+		return 'audio';
+	}
 	return mimeTypeMap[mimeType] || mimeType;
 }
 
@@ -258,13 +261,20 @@ export async function handleUploadFile(
 				});
 
 				const finish = await client.multipartUploadAttachmentFileFinish(session, {
-					filename,
+					filename: start.filename,
 					parts: uploadMultipartFiles,
 					upload_id: start.upload_id
 				});
 
+				// The SDK currently returns an acknowledgement from finish; start owns the stored key and CDN.
+				const storedFilename = finish?.filename || start.filename;
+				const typeCdn = finish?.type_cdn ?? start.type_cdn;
+				if (!storedFilename) throw new Error('Multipart upload is missing its stored filename');
+				const cdn = typeCdn === 1 ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL;
+				if (!cdn || !isValidUrl(cdn)) throw new Error('Multipart upload CDN URL is not configured');
 				resolve({
-					url: filePath,
+					url: `${cdn.replace(/\/+$/, '')}/${storedFilename.replace(/^\/+/, '')}`,
+					filetype: shortFileType,
 					size: file.size,
 					filename,
 					height: file.height,
@@ -294,7 +304,15 @@ export async function handleUploadFile(
 	});
 }
 
-export async function handleUploadPublicFile(client: Client, session: ApiSession, filename: string, file: CustomFile): Promise<ApiMessageAttachment> {
+type PublicUploadOptions = { preserveContentType?: boolean };
+
+export async function handleUploadPublicFile(
+	client: Client,
+	session: ApiSession,
+	filename: string,
+	file: CustomFile,
+	options?: PublicUploadOptions
+): Promise<ApiMessageAttachment> {
 	const { filePath, originalFilename } = createUploadFilePath(filename);
 	return uploadPublicFile(
 		client,
@@ -305,7 +323,8 @@ export async function handleUploadPublicFile(client: Client, session: ApiSession
 		file,
 		originalFilename,
 		file.width,
-		file.height
+		file.height,
+		options
 	);
 }
 
@@ -321,9 +340,11 @@ export function createUploadFilePath(filename: string, index?: number): { filePa
 	return { filePath, originalFilename };
 }
 
-function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: number) => void): Promise<Response> {
+function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<Response> {
 	return new Promise<Response>((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
+		const abort = () => xhr.abort();
+		const cleanup = () => signal?.removeEventListener('abort', abort);
 		let lastPercent = -1;
 		xhr.open('PUT', url);
 		xhr.upload.onprogress = (event) => {
@@ -338,6 +359,7 @@ function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: num
 			}
 		};
 		xhr.onload = () => {
+			cleanup();
 			if (xhr.status < 200 || xhr.status > 599) {
 				reject(new Error(`Upload failed with status ${xhr.status}`));
 				return;
@@ -348,16 +370,29 @@ function putBlobWithProgress(url: string, body: Blob, onProgress: (fraction: num
 			}
 			resolve(new Response(null, { status: xhr.status }));
 		};
-		xhr.onerror = () => reject(new Error('Upload network error'));
-		xhr.onabort = () => reject(new Error('Upload aborted'));
-		xhr.ontimeout = () => reject(new Error('Upload timed out'));
-		xhr.send(minioPresignedPutBody(body));
+		const fail = (message: string) => {
+			cleanup();
+			reject(new Error(message));
+		};
+		xhr.onerror = () => fail('Upload network error');
+		xhr.onabort = () => fail('Upload aborted');
+		xhr.ontimeout = () => fail('Upload timed out');
+		if (signal?.aborted) return fail('Upload aborted');
+		signal?.addEventListener('abort', abort, { once: true });
+		try {
+			xhr.send(minioPresignedPutBody(body));
+		} catch (error) {
+			cleanup();
+			reject(error);
+		}
 	});
 }
 
-export async function uploadFileToPath(uploadPath: string, file: Blob, size: number, onProgress?: (fraction: number) => void) {
+export async function uploadFileToPath(uploadPath: string, file: Blob, _size: number, onProgress?: (fraction: number) => void, signal?: AbortSignal) {
 	try {
-		const res = onProgress ? await putBlobWithProgress(uploadPath, file, onProgress) : await uploadImageToMinIO(uploadPath, file, size);
+		const res = onProgress
+			? await putBlobWithProgress(uploadPath, file, onProgress, signal)
+			: await fetch(uploadPath, { method: 'PUT', body: minioPresignedPutBody(file), signal });
 		// fetch only rejects on a network-level failure — an expired presign (403)
 		// or a bucket 5xx resolves like a success. The caller publishes the object
 		// key on the strength of this return value, so a non-2xx has to read as a
@@ -420,7 +455,8 @@ export async function uploadPublicFile(
 	buf: Blob,
 	originalFilename?: string,
 	width?: number,
-	height?: number
+	height?: number,
+	options?: PublicUploadOptions
 ): Promise<ApiMessageAttachment> {
 	try {
 		const data = await client.uploadOauthFile(session, {
@@ -430,25 +466,43 @@ export async function uploadPublicFile(
 			width,
 			height
 		});
-		await putFileToPresignedUrl(data, buf, size);
+		await putFileToPresignedUrl(data, buf, size, options?.preserveContentType ? type : undefined);
+		const profileBase = options?.preserveContentType ? coverProfileReadBase(data.url) : process.env.NX_PROFILE_IMG_URL;
 		return {
 			filename: originalFilename,
-			url: `${process.env.NX_PROFILE_IMG_URL}/${data.filename}`,
+			url: `${profileBase}/${data.filename}`,
 			filetype: type,
 			size,
 			width,
 			height
 		};
 	} catch (error) {
+		if (options?.preserveContentType) throw error;
 		throw new Error(`${error}`);
 	}
 }
 
-async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf: Blob, size: number) {
+function coverProfileReadBase(uploadUrl?: string) {
+	try {
+		switch (new URL(uploadUrl || '').hostname) {
+			case 'cdn-api.mezon.ai':
+				return 'https://profile.mezon.ai';
+			case 'cdn-api-dev.nccsoft.vn':
+				return 'https://cdn-dev-profile.nccsoft.vn';
+		}
+	} catch {
+		// Fall back to the configured profile host for a relative upload URL.
+	}
+	return process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+}
+
+async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf: Blob, size: number, contentType?: string) {
 	if (!data?.url) {
 		throw new Error('Failed to upload file. URL not available.');
 	}
-	const res = await uploadImageToMinIO(data.url, buf, size);
+	const res = contentType
+		? await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf, credentials: 'omit' })
+		: await uploadImageToMinIO(data.url, buf, size);
 	if (res.status !== 200) {
 		throw new Error('Failed to upload file to MinIO.');
 	}

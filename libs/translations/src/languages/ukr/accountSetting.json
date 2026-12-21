@@ -136,7 +136,8 @@
 			"nextButton": "Далі",
 			"failed": "Помилка оновлення email",
 			"invalidEmail": "Недійсний email",
-			"emailAlreadyLinked": "Цей email ви вже використовуєте"
+			"emailAlreadyLinked": "Цей email ви вже використовуєте",
+			"alreadyLinkedToAnother": "Цей email вже прив'язаний до іншого акаунту"
 		},
 		"verifyEmail": {
 			"description": "Введіть 6-значний код, який ми надіслали",
@@ -163,5 +164,18 @@
 		"qrCopiedSuccess": "Зображення QR скопійовано",
 		"profileLinkCopied": "Посилання на профіль скопійовано",
 		"qrDownloaded": "Зображення QR завантажено"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Додайте email"
+		},
+		"phone": {
+			"title": "Додайте номер телефону"
+		},
+		"verifyMessage": "Допоможіть захистити та підтвердити ваш акаунт"
+	},
+	"captcha": {
+		"rateLimited": "Забагато спроб перевірки. Спробуйте пізніше.",
+		"failed": "Перевірку не пройдено. Спробуйте ще раз."
 	}
 }

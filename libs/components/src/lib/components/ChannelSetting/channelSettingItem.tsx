@@ -1,8 +1,8 @@
-import { useChannels, usePermissionChecker } from '@mezon/core';
-import { selectChannelById, selectWelcomeChannelByClanId, useAppSelector } from '@mezon/store';
+import { useChannels } from '@mezon/core';
+import { selectWelcomeChannelByClanId } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
-import { EPermission, generateE2eId } from '@mezon/utils';
+import { generateE2eId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,27 +18,30 @@ export type ChannelSettingItemProps = {
 	onCloseModal: () => void;
 	displayChannelLabel?: string;
 	getTabTranslation?: (tabKey: string) => string;
+	canInvitePrivateChannel: boolean;
+	hasManageChannelPermission: boolean;
+	selectedTab: string;
 };
 
 const ChannelSettingItem = (props: ChannelSettingItemProps) => {
-	const { onItemClick, channel, stateMenu, stateClose, displayChannelLabel, getTabTranslation } = props;
+	const {
+		onItemClick,
+		channel,
+		stateMenu,
+		stateClose,
+		displayChannelLabel,
+		getTabTranslation,
+		canInvitePrivateChannel,
+		hasManageChannelPermission,
+		selectedTab
+	} = props;
 	const { t } = useTranslation('channelSetting');
+
+	const [showModal, setShowModal] = useState(false);
+
 	const isPrivate = channel.channel_private;
 	const isAgeRestrictedChannel = channel?.age_restricted === 1;
-	const [selectedButton, setSelectedButton] = useState<string | null>('Overview');
-	const [showModal, setShowModal] = useState(false);
-	const [hasManageChannelPermission] = usePermissionChecker([EPermission.manageChannel, EPermission.manageClan], channel.channel_id ?? '');
-
-	const channelId = (channel?.channel_id || ('id' in channel ? (channel as { id?: string })?.id : '') || '') as string;
-	const channelFromStore = useAppSelector((state) => selectChannelById(state, channelId));
-	const currentChannel = (channelFromStore || channel) as IChannel;
-
 	const isThread = channel.type === ChannelType.CHANNEL_TYPE_THREAD;
-
-	const handleButtonClick = (buttonName: string) => {
-		setSelectedButton(buttonName);
-		onItemClick && onItemClick(buttonName);
-	};
 
 	const { handleConfirmDeleteChannel } = useChannels();
 	const handleCloseModalShow = () => {
@@ -93,25 +96,25 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 				<div className="flex justify-start max-w-[170px]">
 					{renderIcon()} &nbsp;
 					<p
-						className="text-[#84ADFF] font-bold text-sm tracking-wider max-w-[160px] overflow-x-hidden text-ellipsis uppercase one-line"
+						className="text-theme-link font-bold text-sm tracking-wider max-w-[160px] overflow-x-hidden text-ellipsis uppercase one-line"
 						data-e2e={generateE2eId('channel_setting_page.side_bar.channel_label')}
 					>
-						{displayChannelLabel ?? currentChannel?.channel_label ?? 'Unknown Channel'}
+						{displayChannelLabel ?? channel?.channel_label ?? 'Unknown Channel'}
 					</p>
 				</div>
 
 				<ChannelSettingItemButton
 					tabName={EChannelSettingTab.OVERVIEW}
-					handleOnClick={handleButtonClick}
-					selectedButton={selectedButton}
+					handleOnClick={onItemClick}
+					selectedButton={selectedTab}
 					getTabTranslation={getTabTranslation}
 				/>
 				{!isThread && (
 					<>
 						<ChannelSettingItemButton
 							tabName={EChannelSettingTab.CATEGORY}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
+							handleOnClick={onItemClick}
+							selectedButton={selectedTab}
 							getTabTranslation={getTabTranslation}
 						/>
 						{channel.type !== ChannelType.CHANNEL_TYPE_STREAMING &&
@@ -119,11 +122,19 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 							hasManageChannelPermission && (
 								<ChannelSettingItemButton
 									tabName={EChannelSettingTab.PREMISSIONS}
-									handleOnClick={handleButtonClick}
-									selectedButton={selectedButton}
+									handleOnClick={onItemClick}
+									selectedButton={selectedTab}
 									getTabTranslation={getTabTranslation}
 								/>
 							)}
+						{canInvitePrivateChannel && (
+							<ChannelSettingItemButton
+								tabName={EChannelSettingTab.INVITES}
+								handleOnClick={onItemClick}
+								selectedButton={selectedTab}
+								getTabTranslation={getTabTranslation}
+							/>
+						)}
 					</>
 				)}
 				{hasManageChannelPermission &&
@@ -131,8 +142,8 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 					channel.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE && (
 						<ChannelSettingItemButton
 							tabName={EChannelSettingTab.INTEGRATIONS}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
+							handleOnClick={onItemClick}
+							selectedButton={selectedTab}
 							getTabTranslation={getTabTranslation}
 						/>
 					)}
@@ -142,16 +153,16 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 					channel.type !== ChannelType.CHANNEL_TYPE_APP && (
 						<ChannelSettingItemButton
 							tabName={EChannelSettingTab.QUICK_MENU}
-							handleOnClick={handleButtonClick}
-							selectedButton={selectedButton}
+							handleOnClick={onItemClick}
+							selectedButton={selectedTab}
 							getTabTranslation={getTabTranslation}
 						/>
 					)}
 				{hasManageChannelPermission && channel.type === ChannelType.CHANNEL_TYPE_STREAMING && (
 					<ChannelSettingItemButton
 						tabName={EChannelSettingTab.STREAMING}
-						handleOnClick={handleButtonClick}
-						selectedButton={selectedButton}
+						handleOnClick={onItemClick}
+						selectedButton={selectedTab}
 						getTabTranslation={getTabTranslation}
 					/>
 				)}
@@ -160,7 +171,7 @@ const ChannelSettingItem = (props: ChannelSettingItemProps) => {
 					className={`p-2 text-[16px] font-medium pl-2 ml-[-8px] w-[170px] text-left rounded-[5px] ${
 						channel.id === welcomeChannelId
 							? 'dark:text-gray-500 text-gray-400 cursor-not-allowed opacity-50'
-							: `dark:text-red-600 text-red-600 hover:bg-bgModifierHoverLight dark:hover:bg-bgModalLight ${selectedButton === 'Delete' ? 'dark:bg-[#232E3B] bg-bgLightModeButton  ' : ''}`
+							: `dark:text-red-600 text-red-600 hover:bg-bgModifierHoverLight dark:hover:bg-bgModalLight ${selectedTab === 'Delete' ? 'dark:bg-[#232E3B] bg-bgLightModeButton  ' : ''}`
 					}`}
 					onClick={() => {
 						if (channel.id !== welcomeChannelId) {

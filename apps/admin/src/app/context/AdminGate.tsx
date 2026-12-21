@@ -58,7 +58,7 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
 	if (status === 'error') {
 		return (
 			<div className="flex flex-col items-center justify-center min-h-screen gap-4 p-4">
-				<div>Unable to verify your session. Please try again.</div>
+				<div className="text-white">Unable to verify your session. Please try again.</div>
 				<button
 					className="px-4 py-2 rounded bg-buttonPrimary text-white cursor-pointer"
 					onClick={() => {

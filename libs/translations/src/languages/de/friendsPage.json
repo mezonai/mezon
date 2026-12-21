@@ -87,7 +87,6 @@
 	"sort": {
 		"label": "Sortieren",
 		"recent": "Freunde mit kürzlicher Interaktion",
-		"least": "Freunde mit der geringsten Interaktion",
 		"name": "Name (A–Z)",
 		"nameDescending": "Name (Z–A)"
 	},

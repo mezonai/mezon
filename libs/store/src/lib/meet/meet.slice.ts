@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { meetingShareUrl } from '@mezon/utils';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import type { ApiGenerateMeetTokenRequest } from 'mezon-js';
 import type { MezonValueContext } from '../helpers';
@@ -80,7 +81,7 @@ export const createExternalMezonMeet = createAsyncThunk('meet/createExternalMezo
 		if (!response) {
 			return;
 		}
-		return response.external_link;
+		return meetingShareUrl(response, process.env.NX_CHAT_APP_REDIRECT_URI);
 	} catch (error) {
 		captureSentryError(error, 'meet/createExternalMezonMeet');
 		return thunkAPI.rejectWithValue(error);

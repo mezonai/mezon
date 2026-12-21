@@ -1,13 +1,4 @@
-import {
-	toChannelPage,
-	useAppParams,
-	useChatSending,
-	useCustomNavigate,
-	useGifsStickersEmoji,
-	useMemberStatus,
-	useMenu,
-	usePathMatch
-} from '@mezon/core';
+import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMemberStatus, useMenu, usePathMatch } from '@mezon/core';
 import type { DirectEntity, RootState } from '@mezon/store';
 import {
 	EInvoice,
@@ -17,9 +8,9 @@ import {
 	canvasAPIActions,
 	channelsActions,
 	directActions,
-	galleryActions,
 	getStore,
 	getStoreAsync,
+	gifsStickerEmojiActions,
 	pinMessageActions,
 	searchMessagesActions,
 	selectAllAccount,
@@ -84,13 +75,14 @@ import ModalEditGroup from '../ModalEditGroup';
 import { NotificationTooltip } from '../NotificationList';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import SearchMessageChannel from '../SearchMessageChannel';
-import { GalleryModal, useGalleryTarget } from './GalleryModal';
+import { GalleryButton } from './GalleryModal';
 import CanvasModal from './TopBarComponents/Canvas/CanvasModal';
 import FileModal from './TopBarComponents/FilesModal';
 import NotificationSetting from './TopBarComponents/NotificationSetting';
 import PinnedMessages from './TopBarComponents/PinnedMessages';
 
 import ThreadModal from './TopBarComponents/Threads/ThreadModal';
+import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen, useTopbarPopoverExclusive } from './topbarPopoverBus';
 
 export type ChannelTopbarProps = {
 	isChannelVoice?: boolean;
@@ -99,29 +91,31 @@ export type ChannelTopbarProps = {
 	isChannelPath?: boolean;
 };
 
-const ChannelTopbar = memo(({ children }: { children?: ReactNode }) => {
-	const closeMenu = useSelector(selectCloseMenu);
-	const statusMenu = useSelector(selectStatusMenu);
-	const { setSubPanelActive } = useGifsStickersEmoji();
+const ChannelTopbar = memo(
+	({ children, isSidePanelOpen = false, isCompact = false }: { children?: ReactNode; isSidePanelOpen?: boolean; isCompact?: boolean }) => {
+		const closeMenu = useSelector(selectCloseMenu);
+		const statusMenu = useSelector(selectStatusMenu);
 
-	const dispatch = useDispatch();
-	const onMouseDownTopbar = () => {
-		setSubPanelActive(SubPanelName.NONE);
-		dispatch(topicsActions.setFocusTopicBox(false));
-		dispatch(threadsActions.setFocusThreadBox(false));
-	};
-	return (
-		<div
-			onMouseDown={onMouseDownTopbar}
-			className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
-		>
-			<TopBarChannelText />
-			{children}
-		</div>
-	);
-});
+		const dispatch = useDispatch();
+		const onMouseDownTopbar = () => {
+			dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
+			dispatch(topicsActions.setFocusTopicBox(false));
+			dispatch(threadsActions.setFocusThreadBox(false));
+		};
+		return (
+			<div
+				onMouseDown={onMouseDownTopbar}
+				className={`h-heightTopBar max-sbm:z-20 flex min-w-0 w-full items-center justify-between flex-shrink ${closeMenu && 'fixed top-0 w-screen'} ${closeMenu && statusMenu ? 'left-[100vw]' : 'left-0'}`}
+			>
+				<TopBarChannelText isSidePanelOpen={isSidePanelOpen} isCompact={isCompact} />
+				{children}
+			</div>
+		);
+	}
+);
 
-const TopBarChannelText = memo(() => {
+const TopBarChannelText = memo(({ isSidePanelOpen = false, isCompact = false }: { isSidePanelOpen?: boolean; isCompact?: boolean }) => {
+	const effectiveCompact = isCompact || isSidePanelOpen;
 	const { t } = useTranslation('channelTopbar');
 	const channelParentId = useSelector(selectCurrentChannelParentId);
 	const channelLabel = useSelector(selectCurrentChannelLabel);
@@ -227,7 +221,7 @@ const TopBarChannelText = memo(() => {
 
 	return (
 		<>
-			<div className="flex relative flex-1 min-w-0 items-center gap-2 text-theme-primary mr-5">
+			<div className={`flex relative flex-1 min-w-0 items-center gap-2 text-theme-primary ${effectiveCompact ? 'mr-2' : 'mr-5'}`}>
 				<div className="flex w-10 sbm:hidden pl-3 px-2 text-[var(--mz-icon)]" onClick={openMenu} role="button">
 					<MezonIcon icon={MzIcons20.mzMenu} />
 				</div>
@@ -254,6 +248,7 @@ const TopBarChannelText = memo(() => {
 								label={channelLabel || ''}
 								type={channelType || ChannelType.CHANNEL_TYPE_CHANNEL}
 								onClick={handleCloseCanvas}
+								compact={effectiveCompact}
 							/>
 						</>
 					)
@@ -324,7 +319,7 @@ const TopBarChannelText = memo(() => {
 					</div>
 				)}
 			</div>
-			<div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+			<div className={`flex items-center flex-shrink-0 ${effectiveCompact ? 'gap-1.5' : 'gap-2 sm:gap-4'}`}>
 				{!pagePathTitle &&
 					(channelType ? (
 						<ChannelTopbarTools
@@ -333,6 +328,7 @@ const TopBarChannelText = memo(() => {
 							isVoice={channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE}
 							isApp={channelType === ChannelType.CHANNEL_TYPE_APP}
 							isThread={!!(channelParentId !== '0' && channelParentId)}
+							compact={effectiveCompact}
 						/>
 					) : (
 						<DmTopbarTools />
@@ -366,13 +362,15 @@ const ChannelTopbarLabel = memo(
 		label,
 		isPrivate,
 		isAgeRestricted = false,
-		onClick
+		onClick,
+		compact = false
 	}: {
 		type: ChannelType;
 		label: string;
 		isPrivate: boolean;
 		isAgeRestricted?: boolean;
 		onClick?: () => void;
+		compact?: boolean;
 	}) => {
 		const { setStatusMenu } = useMenu();
 
@@ -421,7 +419,7 @@ const ChannelTopbarLabel = memo(
 		};
 
 		return (
-			<div className="flex items-center text-lg gap-3 min-w-0" onClick={onClick}>
+			<div className={`flex items-center text-lg ${compact ? 'gap-1.5' : 'gap-3'} min-w-0 shrink`} onClick={onClick}>
 				<div className="flex flex-shrink-0 items-center justify-center text-theme-message">{renderIcon()}</div>
 				<p className="flex-1 min-w-0 text-base font-semibold leading-5 truncate text-theme-message">{label}</p>
 			</div>
@@ -435,13 +433,15 @@ const ChannelTopbarTools = memo(
 		isThread,
 		isApp,
 		isVoice,
-		isStream
+		isStream,
+		compact = false
 	}: {
 		isVoice: boolean;
 		isPagePath: boolean;
 		isThread: boolean;
 		isApp: boolean;
 		isStream: boolean;
+		compact?: boolean;
 	}) => {
 		const dispatch = useAppDispatch();
 		const isTimelineView = useAppSelector(selectTimelineViewMode);
@@ -489,8 +489,12 @@ const ChannelTopbarTools = memo(
 			<div className={`items-center h-full flex`}>
 				{!isStream ? (
 					<div className="items-center gap-2 flex">
-						<div className="relative items-center gap-4 hidden sbm:flex sbm:flex-row-reverse">
-							<div className="relative leading-5 h-5 border-left-theme-primary pl-4">
+						<div
+							className={`relative items-center ${compact ? 'gap-1.5 2xl:gap-2.5' : 'gap-2 lg:gap-3 xl:gap-4'} hidden sbm:flex sbm:flex-row-reverse`}
+						>
+							<div
+								className={`relative leading-5 h-5 border-left-theme-primary ${compact ? 'pl-1.5 2xl:pl-2.5' : 'pl-2 lg:pl-3 xl:pl-4'}`}
+							>
 								<InboxButton />
 							</div>
 							<FileButton />
@@ -755,12 +759,16 @@ function FileButton() {
 	const fileRef = useRef<HTMLDivElement | null>(null);
 
 	const handleShowFile = () => {
-		setIsShowFile(!isShowFile);
+		const next = !isShowFile;
+		if (next) announceTopbarPopoverOpen('file');
+		setIsShowFile(next);
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowFile(false);
 	}, []);
+
+	useTopbarPopoverExclusive('file', isShowFile, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={fileRef} data-e2e={generateE2eId('chat.channel_message.header.button.file')}>
@@ -784,13 +792,17 @@ function CanvasButton({ onClick }: { onClick?: () => void }) {
 	const [isShowCanvas, setIsShowCanvas] = useState<boolean>(false);
 	const canvasRef = useRef<HTMLDivElement | null>(null);
 	const handleShowCanvas = async () => {
-		setIsShowCanvas(!isShowCanvas);
+		const next = !isShowCanvas;
+		if (next) announceTopbarPopoverOpen('canvas');
+		setIsShowCanvas(next);
 		onClick?.();
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowCanvas(false);
 	}, []);
+
+	useTopbarPopoverExclusive('canvas', isShowCanvas, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={canvasRef} data-e2e={generateE2eId('chat.channel_message.header.button.canvas')}>
@@ -843,8 +855,15 @@ function ThreadButton() {
 	const dispatch = useDispatch();
 
 	const handleToggleThreads = () => {
+		if (!isShowThread) announceTopbarPopoverOpen('thread');
 		dispatch(threadsActions.toggleThreadModal());
 	};
+
+	const handleCloseThreads = useCallback(() => {
+		dispatch(threadsActions.hideThreadModal());
+	}, [dispatch]);
+
+	useTopbarPopoverExclusive('thread', Boolean(isShowThread), handleCloseThreads);
 
 	return (
 		<div className="relative leading-5 h-5 group" ref={threadRef} data-e2e={generateE2eId('chat.channel_message.header.button.thread')}>
@@ -901,12 +920,16 @@ function MuteButton() {
 	const notiRef = useRef<HTMLDivElement | null>(null);
 
 	const handleShowNotificationSetting = () => {
-		setIsShowNotificationSetting(!isShowNotificationSetting);
+		const next = !isShowNotificationSetting;
+		if (next) announceTopbarPopoverOpen('mute');
+		setIsShowNotificationSetting(next);
 	};
 
 	const handleClose = useCallback(() => {
 		setIsShowNotificationSetting(false);
 	}, []);
+
+	useTopbarPopoverExclusive('mute', isShowNotificationSetting, handleClose);
 
 	return (
 		<div className="relative leading-5 h-5" ref={notiRef} data-e2e={generateE2eId('chat.channel_message.header.button.mute')}>
@@ -939,6 +962,30 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 	const isShowPinBadgeFinal = isDMView ? isShowPinDMBadge : isShowPinBadge;
 
 	const pinRef = useRef<HTMLDivElement | null>(null);
+	const openRequestIdRef = useRef(0);
+	const isPinOpenRef = useRef(shouldShowPinMessage);
+	isPinOpenRef.current = shouldShowPinMessage;
+
+	useEffect(() => {
+		openRequestIdRef.current += 1;
+	}, [activeChannelId, currentChannelId]);
+
+	useEffect(() => {
+		return () => {
+			openRequestIdRef.current += 1;
+		};
+	}, []);
+
+	useEffect(() => {
+		return subscribeTopbarPopoverOpen((activeId) => {
+			if (activeId !== 'pin') {
+				openRequestIdRef.current += 1;
+				if (isPinOpenRef.current) {
+					dispatch(pinMessageActions.closePinModal());
+				}
+			}
+		});
+	}, [dispatch]);
 
 	const handleClosePinMessage = useCallback(() => {
 		if (isShowPinBadge) dispatch(pinMessageActions.setIsShowPinBadge(false));
@@ -947,6 +994,11 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 	}, [dispatch, isShowPinBadge, isShowPinDMBadge]);
 
 	const handleTogglePinMessage = useCallback(async () => {
+		if (shouldShowPinMessage) {
+			openRequestIdRef.current += 1;
+			handleClosePinMessage();
+			return;
+		}
 		const store = getStore();
 		const state = store.getState();
 		const currentClanId = selectCurrentClanId(state) as string;
@@ -955,8 +1007,13 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 		if (!currentDmGroup?.id && !currentChannelId) {
 			return;
 		}
+		announceTopbarPopoverOpen('pin');
+		const requestId = ++openRequestIdRef.current;
 		const channelId = currentChannelId || currentDmGroup.id;
 		await dispatch(pinMessageActions.fetchChannelPinMessages({ channelId, clanId: currentClanId }));
+		if (openRequestIdRef.current !== requestId) {
+			return;
+		}
 		dispatch(pinMessageActions.togglePinModal({ channelId, isDM: isDMView }));
 
 		if (isDMView && currentDmGroup?.id && isShowPinDMBadge) {
@@ -965,7 +1022,7 @@ function PinButton({ styleCss, mode, isDMView = false }: { styleCss: string; mod
 		if (!isDMView && currentChannelId && isShowPinBadge) {
 			dispatch(channelsActions.setShowPinBadgeOfChannel({ clanId: currentClanId, channelId: currentChannelId, isShow: false }));
 		}
-	}, [currentChannelId, dispatch, isDMView, isShowPinBadge, isShowPinDMBadge]);
+	}, [currentChannelId, dispatch, handleClosePinMessage, isDMView, isShowPinBadge, isShowPinDMBadge, shouldShowPinMessage]);
 
 	return (
 		<div className="relative leading-5 h-5" ref={pinRef} data-e2e={generateE2eId('chat.channel_message.header.button.pin')}>
@@ -1080,8 +1137,14 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 	const { t } = useTranslation('channelTopbar');
 	const [openAddToGroup, setOpenAddToGroup] = useState<boolean>(false);
 	const handleOpenAddToGroupModal = () => {
-		setOpenAddToGroup(!openAddToGroup);
+		const next = !openAddToGroup;
+		if (next) announceTopbarPopoverOpen('add-member');
+		setOpenAddToGroup(next);
 	};
+	const handleCloseAddToGroupModal = useCallback(() => {
+		setOpenAddToGroup(false);
+	}, []);
+	useTopbarPopoverExclusive('add-member', openAddToGroup, handleCloseAddToGroupModal);
 	const rootRef = useRef<HTMLDivElement>(null);
 	return (
 		<div
@@ -1095,7 +1158,7 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 					<CreateMessageGroup
 						currentDM={currentDmGroup}
 						isOpen={openAddToGroup}
-						onClose={handleOpenAddToGroupModal}
+						onClose={handleCloseAddToGroupModal}
 						classNames="right-0 left-auto"
 						rootRef={rootRef}
 					/>
@@ -1111,50 +1174,6 @@ const AddMemberToGroupDm = memo(({ currentDmGroup }: { currentDmGroup: DirectEnt
 		</div>
 	);
 });
-
-function GalleryButton() {
-	const { t } = useTranslation('channelTopbar');
-	const [isShowGallery, setIsShowGallery] = useState<boolean>(false);
-	const dispatch = useAppDispatch();
-	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
-	const galleryRef = useRef<HTMLDivElement | null>(null);
-
-	const handleShowGallery = async () => {
-		if (!isShowGallery) {
-			if (!currentChannelId) return;
-			await dispatch(
-				galleryActions.fetchGalleryAttachments({
-					clanId: currentClanId,
-					channelId: currentChannelId,
-					limit: 50,
-					direction: 'initial',
-					noCache: true
-				})
-			);
-		}
-		setIsShowGallery(!isShowGallery);
-	};
-
-	const handleClose = useCallback(() => {
-		setIsShowGallery(false);
-	}, []);
-
-	return (
-		<div className="relative leading-5 h-5" ref={galleryRef} data-e2e={generateE2eId('chat.channel_message.header.button.gallery')}>
-			<button
-				title={t('tooltips.gallery')}
-				className={`group focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
-					isShowGallery ? 'text-[var(--mz-icon-selected)]' : ''
-				}`}
-				onClick={handleShowGallery}
-				onContextMenu={(e) => e.preventDefault()}
-			>
-				<MezonIcon icon={MzIcons20.mzFileImage} />
-			</button>
-			{isShowGallery && <GalleryModal onClose={handleClose} rootRef={galleryRef} />}
-		</div>
-	);
-}
 
 function MemberGroup({ channelId }: { channelId: string }) {
 	const { t } = useTranslation('common');

@@ -222,6 +222,53 @@
 		"noResults": "Es wurden keine Ergebnisse gefunden.",
 		"search": "Kanäle suchen"
 	},
+	"shortcuts": {
+		"title": "Tastenkürzel",
+		"hint": "Drücke jederzeit {{f1}} oder {{combo}}, um diese Liste zu öffnen.",
+		"or": "oder",
+		"groups": {
+			"general": "Allgemein",
+			"navigation": "Suche & Navigation",
+			"messaging": "Nachrichten",
+			"voice": "Sprachanrufe",
+			"media": "Bilder, Videos & PDF"
+		},
+		"items": {
+			"openShortcuts": "Tastenkürzel anzeigen",
+			"closeDialog": "Offenen Dialog oder offenes Fenster schließen",
+			"focusComposer": "Zurück zum Nachrichtenfeld",
+			"quickSwitcher": "Schnell zu einem anderen Kanal oder Chat wechseln",
+			"searchMessages": "Nachrichten in diesem Kanal suchen",
+			"moveSelection": "In den Ergebnissen nach oben oder unten gehen",
+			"openSelection": "Ausgewähltes Ergebnis öffnen",
+			"send": "Nachricht senden",
+			"newLine": "Neue Zeile",
+			"editLast": "Deine letzte Nachricht bearbeiten (bei leerem Nachrichtenfeld)",
+			"cancelEdit": "Bearbeiten abbrechen",
+			"cancelReply": "Antwort abbrechen",
+			"clearAttachments": "Nicht gesendete Anhänge entfernen",
+			"pickSuggestion": "Vorschlag auswählen (@Erwähnung, Emoji oder Befehl)",
+			"closeSuggestion": "Vorschläge ausblenden",
+			"bold": "Fett",
+			"undo": "Rückgängig",
+			"redo": "Wiederholen",
+			"pastePlain": "Ohne Formatierung einfügen",
+			"buzz": "Buzz senden",
+			"anonymous": "Anonymen Modus ein- oder ausschalten (nur in Clan-Kanälen)",
+			"toggleMute": "Mikrofon stummschalten oder wieder einschalten",
+			"pushToTalk": "Gedrückt halten, um bei stummgeschaltetem Mikrofon zu sprechen",
+			"drawUndo": "Zeichnen auf deinem geteilten Bildschirm rückgängig machen",
+			"drawRedo": "Zeichnen auf deinem geteilten Bildschirm wiederholen",
+			"drawPointer": "Zum Werkzeug „Auswählen und verschieben“ wechseln",
+			"previous": "Vorheriges Bild oder Video",
+			"next": "Nächstes Bild oder Video",
+			"playPause": "Video abspielen oder pausieren",
+			"pdfPage": "Im PDF blättern",
+			"zoomIn": "PDF vergrößern",
+			"zoomOut": "PDF verkleinern",
+			"zoomReset": "PDF-Zoom zurücksetzen"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Info",
 		"activity": "Aktivität",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Clan-Profil bearbeiten",
 		"editMainProfile": "Hauptprofil bearbeiten",
 		"memberSince": "Mitglied seit",
+		"conversationSince": "Unterhaltung seit",
 		"note": "Notiz",
 		"addNotePlaceholder": "Klicken, um eine Notiz hinzuzufügen"
 	},
@@ -578,6 +626,21 @@
 		"dontHaveApp": "Du hast die App noch nicht?",
 		"download": "Mezon herunterladen"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon ist in der App besser",
+		"modalDescription": "Erhalte sofortige Benachrichtigungen, flüssigere Sprach- und Videoanrufe und schnellen Zugriff auf deine Clans und Nachrichten.",
+		"openMezon": "Mezon öffnen",
+		"close": "Schließen",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "In der Mezon-App öffnen",
+		"bannerOpen": "Öffnen",
+		"gateTitle": "Mehr in der Mezon-App",
+		"gateMessage": "Mach in der App weiter, um mit deinen Clans und Freunden zu chatten.",
+		"gateCta": "Mezon-App öffnen",
+		"opening": "App wird geöffnet...",
+		"notInstalled": "Die Mezon-App konnte nicht geöffnet werden. Lade sie aus dem Store, um fortzufahren.",
+		"getApp": "App herunterladen"
+	},
 	"mobileDownload": {
 		"title": "Mezon für Mobilgeräte herunterladen",
 		"description": "Scanne mit deinem Smartphone einen QR-Code oder wähle unten deinen App-Store aus.",
@@ -602,5 +665,22 @@
 		"title": "Bei Mezon angemeldet",
 		"description": "Du kannst dieses Fenster schließen und weiterchatten.",
 		"continue": "Weiter"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Schwebende Inseln)",
+		"desc": "Aktiviert durchscheinende schwebende Leisten und getrennte Arbeitsinseln passend zum aktiven Design.",
+		"intensityLabel": "Glasintensität",
+		"subtle": "Dezent",
+		"balanced": "Ausgewogen",
+		"vivid": "Kräftig",
+		"refractionTitle": "Kantenbrechung",
+		"refractionDesc": "Nutzt eine dezente Chromium-Linsenbrechung entlang der Ränder schwebender Bedienelemente.",
+		"refractionSafariDesc": "Verwendet in Safari automatisch weiche Unschärfe und Glanzlichter.",
+		"highContrastNotice": "Die Transparenz wird bei Designs mit hohem Kontrast pausiert, um die AAA-Lesbarkeit zu erhalten.",
+		"transparencyLabel": "Glastransparenz",
+		"transparencyDesc": "Passen Sie die Durchsichtigkeit schwebender Inseln, Leisten und Dialoge an.",
+		"transparencyReset": "Zurücksetzen",
+		"transparencyOpaque": "Deckend",
+		"transparencyClear": "Klar"
 	}
 }

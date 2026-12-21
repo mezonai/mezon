@@ -30,7 +30,11 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 		if (inputValue.startsWith(url) && inputValue.length === url.length + lengthInviteCode) {
 			const idInvite = inputValue.split('/').pop();
 			if (idInvite && idInvite.length === lengthInviteCode && idInvite.match('\\d+')) {
-				const res = await inviteUser(idInvite);
+				const res = await inviteUser(idInvite).catch(() => null);
+				if (!res) {
+					setError(true);
+					return;
+				}
 				if (res?.join_pending) {
 					setJoinPending(true);
 					return;

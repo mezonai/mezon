@@ -66,6 +66,9 @@ export type SfuSignalMessage = {
 	max_audio_slots?: number;
 	max_camera_slots?: number;
 	max_screen_slots?: number;
+	camera_subscription_mode?: string;
+	mode?: string;
+	camera_slots_used?: number;
 };
 
 export type SfuRemoteMedia = {

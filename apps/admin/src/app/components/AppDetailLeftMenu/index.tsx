@@ -110,7 +110,7 @@ const AppDetailLeftMenu = ({ tabs, currentAppId }: ISideBarProps) => {
 					placement="bottomRight"
 					className={`dark:bg-[#2b2d31] bg-white border-none py-[6px] px-[8px]  z-20 rounded-lg shadow-lg`}
 				>
-					<div className="w-full h-[40px] rounded-md dark:bg-[#1e1f22] bg-bgLightModeThird flex px-3 justify-between items-center">
+					<div className="w-full h-[40px] rounded-md dark:bg-bgModifierHover dark:border dark:border-white/10 bg-bgLightModeThird flex px-3 justify-between items-center">
 						<p className="truncate max-w-[90%]">{dropdownValue}</p>
 						<MezonIcon icon={MzIcons20.mzCaretDown} className="text-[var(--mz-icon)]" />
 					</div>

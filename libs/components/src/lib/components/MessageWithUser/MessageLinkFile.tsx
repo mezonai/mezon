@@ -2,7 +2,7 @@ import type { RootState } from '@mezon/store';
 import { getStore, selectBanMeInChannel, selectCurrentUserId } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
-import { EFailAttachment, EMimeTypes } from '@mezon/utils';
+import { EFailAttachment, EMimeTypes, downloadBlob } from '@mezon/utils';
 import type { ApiMessageAttachment, ChannelStreamMode } from 'mezon-js';
 import type { ReactNode } from 'react';
 import { Suspense, lazy, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { ModalDeleteMess, RenderAttachmentThumbnail } from '../../components';
 import { usePopup } from '../DraggablePopup';
 import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { AttachmentSendingIndicator } from './AttachmentSendingIndicator';
-const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
+const PDFViewerModal = lazy(() => import('../PDFViewer/PDFViewerModal').then((module) => ({ default: module.PDFViewerModal })));
 
 export type MessageImage = {
 	readonly attachmentData: ApiMessageAttachment;
@@ -89,13 +89,7 @@ function MessageLinkFile({ attachmentData, mode, message, isPresignPending = fal
 			}
 
 			const blob = await response.blob();
-			const dataUrl = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = dataUrl;
-			a.download = filename;
-			a.click();
-
-			URL.revokeObjectURL(dataUrl);
+			downloadBlob(blob, filename);
 		} catch (error) {
 			console.error('Error during download:', error);
 		} finally {
@@ -196,7 +190,7 @@ function MessageLinkFile({ attachmentData, mode, message, isPresignPending = fal
 							onClick={isUploading ? undefined : handleDownload}
 							onKeyDown={isUploading ? undefined : handleDownload}
 						>
-							<p className="text-blue-500 hover:underline">{attachmentData.filename}</p>
+							<p className="text-theme-link hover:underline">{attachmentData.filename}</p>
 							<p className="text-theme-primary">
 								{isUploading ? t('attachment.uploading') : `size: ${formatFileSize(attachmentData.size || 0)}`}
 							</p>

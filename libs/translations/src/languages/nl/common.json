@@ -222,6 +222,53 @@
 		"noResults": "Het lijkt erop dat je niet vindt wat je zoekt?",
 		"search": "Kanalen zoeken"
 	},
+	"shortcuts": {
+		"title": "Sneltoetsen",
+		"hint": "Druk op elk moment op {{f1}} of {{combo}} om deze lijst te openen.",
+		"or": "of",
+		"groups": {
+			"general": "Algemeen",
+			"navigation": "Zoeken en navigeren",
+			"messaging": "Berichten",
+			"voice": "Spraakgesprekken",
+			"media": "Afbeeldingen, video's en pdf"
+		},
+		"items": {
+			"openShortcuts": "Sneltoetsen tonen",
+			"closeDialog": "Het geopende dialoogvenster of venster sluiten",
+			"focusComposer": "Terug naar het berichtveld",
+			"quickSwitcher": "Snel naar een ander kanaal of gesprek gaan",
+			"searchMessages": "Berichten zoeken in dit kanaal",
+			"moveSelection": "Omhoog of omlaag door de resultaten gaan",
+			"openSelection": "Het geselecteerde resultaat openen",
+			"send": "Bericht verzenden",
+			"newLine": "Nieuwe regel",
+			"editLast": "Je laatste bericht bewerken (als het berichtveld leeg is)",
+			"cancelEdit": "Bewerken annuleren",
+			"cancelReply": "Antwoord annuleren",
+			"clearAttachments": "Niet-verzonden bijlagen verwijderen",
+			"pickSuggestion": "Een suggestie kiezen (@vermelding, emoji of opdracht)",
+			"closeSuggestion": "Suggesties verbergen",
+			"bold": "Vet",
+			"undo": "Ongedaan maken",
+			"redo": "Opnieuw",
+			"pastePlain": "Plakken zonder opmaak",
+			"buzz": "Buzz verzenden",
+			"anonymous": "Anonieme modus aan- of uitzetten (alleen in clankanalen)",
+			"toggleMute": "Microfoon dempen of weer aanzetten",
+			"pushToTalk": "Ingedrukt houden om te praten terwijl je microfoon gedempt is",
+			"drawUndo": "Tekenen op je gedeelde scherm ongedaan maken",
+			"drawRedo": "Tekenen op je gedeelde scherm opnieuw doen",
+			"drawPointer": "Overschakelen naar Selecteren en verplaatsen",
+			"previous": "Vorige afbeelding of video",
+			"next": "Volgende afbeelding of video",
+			"playPause": "Video afspelen of pauzeren",
+			"pdfPage": "Door de pdf bladeren",
+			"zoomIn": "Inzoomen op de pdf",
+			"zoomOut": "Uitzoomen op de pdf",
+			"zoomReset": "Zoom van de pdf herstellen"
+		}
+	},
 	"userProfile": {
 		"aboutMe": "Over mij",
 		"activity": "Activiteit",
@@ -231,6 +278,7 @@
 		"editClanProfile": "Clanprofiel bewerken",
 		"editMainProfile": "Hoofdpijfer bewerken",
 		"memberSince": "Lid sinds",
+		"conversationSince": "Gesprek sinds",
 		"note": "Opmerking",
 		"addNotePlaceholder": "Klik om een opmerking toe te voegen"
 	},
@@ -578,6 +626,21 @@
 		"dontHaveApp": "Heb je de app niet?",
 		"download": "Mezon downloaden"
 	},
+	"mobileOpenApp": {
+		"modalTitle": "Mezon is beter in de app",
+		"modalDescription": "Ontvang direct meldingen, soepelere spraak- en videogesprekken en snelle toegang tot je clans en berichten.",
+		"openMezon": "Mezon openen",
+		"close": "Sluiten",
+		"bannerTitle": "Mezon",
+		"bannerSubtitle": "Openen in de Mezon-app",
+		"bannerOpen": "Openen",
+		"gateTitle": "Meer zien in de Mezon-app",
+		"gateMessage": "Ga verder in de app om met je clans en vrienden te chatten.",
+		"gateCta": "Mezon-app openen",
+		"opening": "App wordt geopend...",
+		"notInstalled": "Kon de Mezon-app niet openen. Download hem uit de store om verder te gaan.",
+		"getApp": "App downloaden"
+	},
 	"mobileDownload": {
 		"title": "Download Mezon voor mobiel",
 		"description": "Scan een QR-code met je telefoon of kies hieronder je appwinkel.",
@@ -602,5 +665,22 @@
 		"title": "Ingelogd bij Mezon",
 		"description": "Je kunt dit venster sluiten en verder chatten.",
 		"continue": "Doorgaan"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Zwevende eilanden)",
+		"desc": "Schakel doorschijnende zwevende bedieningselementen en gescheiden werkeilanden in op basis van je actieve thema.",
+		"intensityLabel": "Glasintensiteit",
+		"subtle": "Subtiel",
+		"balanced": "Gebalanceerd",
+		"vivid": "Levendig",
+		"refractionTitle": "Randbreking",
+		"refractionDesc": "Gebruikt subtiele Chromium-lensbreking langs de rand van zwevende bedieningselementen.",
+		"refractionSafariDesc": "Gebruikt in Safari automatisch vloeiende vervaging en lichtaccenten.",
+		"highContrastNotice": "Transparantie wordt gepauzeerd bij een thema met hoog contrast om AAA-leesbaarheid te behouden.",
+		"transparencyLabel": "Glastransparantie",
+		"transparencyDesc": "Pas aan hoe doorzichtig zwevende eilanden, panelen en vensters worden weergegeven.",
+		"transparencyReset": "Herstellen",
+		"transparencyOpaque": "Ondoorzichtig",
+		"transparencyClear": "Helder"
 	}
 }

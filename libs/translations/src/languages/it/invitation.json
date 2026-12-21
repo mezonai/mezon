@@ -5,7 +5,11 @@
 		"privateRoom": "Stanza riunioni",
 		"clanInvite": "invito clan",
 		"sendLinkText": "Oppure, invia loro il link {{type}}",
+		"expiresAt": "Scade il {{time}}",
 		"expiresIn": "Il tuo link d'invito scadrà tra {{time}}"
+	},
+	"qrClan": {
+		"useClanLogo": "Usa il logo del clan"
 	},
 	"expiration": {
 		"30minutes": "30 minuti",

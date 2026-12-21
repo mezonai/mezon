@@ -73,6 +73,16 @@
 		"createClan": "Utwórz clan",
 		"joinClan": "Dołącz do clanu"
 	},
+	"coverPhoto": {
+		"label": "ZDJĘCIE W TLE",
+		"change": "Zmień zdjęcie w tle",
+		"remove": "Usuń zdjęcie w tle",
+		"saving": "Zapisywanie…",
+		"invalidType": "Wybierz obraz w formacie JPG, PNG, GIF lub WebP.",
+		"tooLarge": "Zdjęcia w tle nie mogą przekraczać 10 MB.",
+		"invalidImage": "Nie można otworzyć tego obrazu. Wybierz inny obraz.",
+		"uploadFailed": "Nie udało się przesłać zdjęcia w tle. Spróbuj ponownie."
+	},
 	"proAvatarFrame": {
 		"title": "Ramka awatara Pro",
 		"description": "Wybierz dekoracyjną ramkę Pro wyświetlaną wokół awatara.",
@@ -94,5 +104,22 @@
 			"birthday": "Urodziny",
 			"zodiac": "Wietnamski zodiak"
 		}
+	},
+	"clanBadges": {
+		"title": "Odznaki",
+		"description": "Wybierz odznakę obok swojej nazwy i odznaki klanów na swoim profilu.",
+		"nameBadgeTitle": "Odznaka obok Twojej nazwy",
+		"nameBadgeDescription": "Wszyscy widzą jedną odznakę obok Twojej nazwy: PRO albo jedną odznakę klanu.",
+		"proOnly": "Odznaka PRO jest dostępna dla użytkowników Mezon Pro.",
+		"profileBadgesTitle": "Odznaki klanów na profilu",
+		"profileBadgesDescription": "Wyświetlaj maksymalnie 5 odznak klanów na swoim profilu w kolejności wyboru.",
+		"none": "Brak",
+		"searchPlaceholder": "Szukaj odznak lub klanów...",
+		"maxReached": "Możesz wyświetlać maksymalnie 5 odznak klanów na swoim profilu.",
+		"noEligibleClans": "Dołącz do klanu Pro, który ma odznaki, aby nosić jedną z nich.",
+		"saved": "Odznaki zapisane.",
+		"rateLimited": "Poczekaj kilka sekund, zanim ponownie zmienisz odznaki.",
+		"notEligible": "Wybrana odznaka lub ramka nie jest już dla Ciebie dostępna. Nic nie zostało zapisane.",
+		"saveFailed": "Nie udało się zapisać odznak. Spróbuj ponownie."
 	}
 }

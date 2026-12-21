@@ -136,7 +136,8 @@
 			"nextButton": "Далей",
 			"failed": "Памылка абнаўлення email",
 			"invalidEmail": "Несапраўдны email",
-			"emailAlreadyLinked": "Гэты email вы ўжо выкарыстоўваеце"
+			"emailAlreadyLinked": "Гэты email вы ўжо выкарыстоўваеце",
+			"alreadyLinkedToAnother": "Гэты email ужо прывязаны да іншага рахунку"
 		},
 		"verifyEmail": {
 			"description": "Увядзіце 6-значний код, які мы адправілі",
@@ -163,5 +164,18 @@
 		"qrCopiedSuccess": "Выява QR скапіявана",
 		"profileLinkCopied": "Спасылка на профіль скапіявана",
 		"qrDownloaded": "Выява QR спампавана"
+	},
+	"contactLinkReminder": {
+		"email": {
+			"title": "Дадайце email"
+		},
+		"phone": {
+			"title": "Дадайце нумар тэлефона"
+		},
+		"verifyMessage": "Дапамажыце захаваць ваш рахунак абароненым і пацверджаным"
+	},
+	"captcha": {
+		"rateLimited": "Занадта шмат спроб праверкі. Паспрабуйце пазней.",
+		"failed": "Праверка не прайшла. Паспрабуйце яшчэ раз."
 	}
 }

@@ -69,7 +69,6 @@ const SfuVoiceInfo = React.memo(() => {
 	}, []);
 
 	const setPushToTalk = useCallback((active: boolean) => {
-		setPushToTalkActive(active);
 		window.dispatchEvent(new CustomEvent('mezon-sfu-push-to-talk', { detail: { active } }));
 	}, []);
 
@@ -90,7 +89,7 @@ const SfuVoiceInfo = React.memo(() => {
 	}, [currentVoiceInfo]);
 	return (
 		<div
-			className={`flex flex-col gap-2 rounded-t-lg border-b-2 border-theme-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group`}
+			className="mz-footer-dock-section flex flex-col gap-2 rounded-t-lg border-b border-color-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group"
 			data-e2e={generateE2eId('modal.voice_management')}
 		>
 			<div className="flex justify-between items-center">
@@ -283,7 +282,9 @@ const ButtonNoiseControl = memo(() => {
 	return (
 		<Tooltip
 			placement="top"
-			overlay={preparing ? 'Applying noise suppression…' : 'Noise Suppression'}
+			overlay={
+				<span className="bg-[#2B2B2B] p-[6px] text-[14px] rounded">{preparing ? 'Applying noise suppression…' : 'Noise Suppression'}</span>
+			}
 			overlayInnerStyle={TOOLTIP_OVERLAY_STYLE}
 			overlayClassName="whitespace-nowrap z-50 !p-0 !pt-5"
 			destroyTooltipOnHide

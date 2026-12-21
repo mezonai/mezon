@@ -3,6 +3,7 @@ import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import {
 	calculateMediaDimensions,
 	createImgproxyUrl,
+	downloadBlob,
 	fetchDownloadBlob,
 	getPresignKeyFromAttachmentUrl,
 	useIsIntersecting,
@@ -70,14 +71,7 @@ function useDownloadVideo(url?: string, filename?: string) {
 			const blob = await fetchDownloadBlob(url, controller.signal, { mode: 'cors' });
 			if (!blob) return;
 			if (controller.signal.aborted) return;
-			const blobUrl = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = blobUrl;
-			a.download = filename || 'video';
-			document.body.appendChild(a);
-			a.click();
-			document.body.removeChild(a);
-			URL.revokeObjectURL(blobUrl);
+			downloadBlob(blob, filename || 'video');
 		} catch {
 			/* aborted or network error */
 		} finally {
@@ -124,19 +118,9 @@ function usePlayOnActivation(videoRef: React.RefObject<HTMLVideoElement | null>,
 }
 
 function useVideoCleanup(videoRef: React.RefObject<HTMLVideoElement | null>, isActive: boolean) {
-	const prevActiveRef = useRef(isActive);
-
 	useEffect(() => {
-		if (prevActiveRef.current && !isActive && videoRef.current) {
-			const video = videoRef.current;
-			video.pause();
-			video.removeAttribute('src');
-			video.load();
-		}
-		prevActiveRef.current = isActive;
-	}, [isActive, videoRef]);
-
-	useEffect(() => {
+		if (!isActive) return;
+		// The video mounts on activation. Keep that node even after React clears the ref.
 		const video = videoRef.current;
 		return () => {
 			if (video) {
@@ -145,7 +129,7 @@ function useVideoCleanup(videoRef: React.RefObject<HTMLVideoElement | null>, isA
 				video.load();
 			}
 		};
-	}, [videoRef]);
+	}, [isActive, videoRef]);
 }
 
 function VideoSkeleton({ style }: { style: React.CSSProperties }) {

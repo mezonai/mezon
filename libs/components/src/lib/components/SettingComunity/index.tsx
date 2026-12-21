@@ -226,20 +226,6 @@ const SettingComunity = ({
 		setAboutError(false);
 		if (isEnabled) setOpenSaveChange(true);
 	};
-	const handleBlurAbout = async () => {
-		if (isEnabled && aboutText !== initialAbout) {
-			setIsSaving(true);
-			try {
-				await dispatch(comunityActions.updateCommunityAbout({ clan_id: clanId, about: aboutText })).unwrap();
-				setInitialAbout(aboutText);
-				toast.success(t('communitySettings.messages.aboutUpdated'));
-			} catch {
-				toast.error(t('communitySettings.messages.aboutUpdateFailed'));
-			} finally {
-				setIsSaving(false);
-			}
-		}
-	};
 
 	const handleChangeDescription = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
 		setDescriptionText(e.target.value);
@@ -252,34 +238,6 @@ const SettingComunity = ({
 		setVanityUrl(value);
 		setVanityUrlError(false);
 		if (isEnabled) setOpenSaveChange(true);
-	};
-	const handleBlurDescription = async () => {
-		if (isEnabled && descriptionText !== initialDescription) {
-			setIsSaving(true);
-			try {
-				await dispatch(comunityActions.updateCommunityDescription({ clan_id: clanId, description: descriptionText })).unwrap();
-				setInitialDescription(descriptionText);
-				toast.success(t('communitySettings.messages.descriptionUpdated'));
-			} catch {
-				toast.error(t('communitySettings.messages.descriptionUpdateFailed'));
-			} finally {
-				setIsSaving(false);
-			}
-		}
-	};
-	const handleBlurVanityUrl = async () => {
-		if (isEnabled && vanityUrl !== initialVanityUrl) {
-			setIsSaving(true);
-			try {
-				await dispatch(comunityActions.updateCommunityShortUrl({ clan_id: clanId, short_url: vanityUrl })).unwrap();
-				setInitialVanityUrl(vanityUrl);
-				toast.success(t('communitySettings.messages.vanityUrlUpdated'));
-			} catch {
-				toast.error(t('communitySettings.messages.vanityUrlUpdateFailed'));
-			} finally {
-				setIsSaving(false);
-			}
-		}
 	};
 
 	const handleToggleHashtag = (tagId: string) => {
@@ -413,10 +371,6 @@ const SettingComunity = ({
 			setVanityUrlError(true);
 			hasError = true;
 		}
-		if (!bannerPreview) {
-			setBannerError(true);
-			hasError = true;
-		}
 		if (selectedHashtags.length === 0) {
 			setHashtagError(true);
 			hasError = true;
@@ -429,7 +383,7 @@ const SettingComunity = ({
 
 		setIsSaving(true);
 		try {
-			let bannerUrl = bannerPreview;
+			let bannerUrl = bannerPreview ?? '';
 			if (bannerFile) {
 				const client = clientRef.current;
 				const session = sessionRef.current;
@@ -438,7 +392,11 @@ const SettingComunity = ({
 				if (attachment && attachment.url) {
 					bannerUrl = attachment.url;
 					await dispatch(comunityActions.updateCommunityBanner({ clan_id: clanId, bannerUrl })).unwrap();
+				} else {
+					throw new Error('Upload banner failed: no url returned');
 				}
+			} else if (bannerUrl !== (initialBanner ?? '')) {
+				await dispatch(comunityActions.updateCommunityBanner({ clan_id: clanId, bannerUrl })).unwrap();
 			}
 			if (aboutText !== initialAbout) {
 				await dispatch(comunityActions.updateCommunityAbout({ clan_id: clanId, about: aboutText })).unwrap();
@@ -457,6 +415,7 @@ const SettingComunity = ({
 				setInitialHashtags(selectedHashtags);
 			}
 			setInitialBanner(bannerUrl);
+			setBannerPreview(bannerUrl);
 			setOpenSaveChange(false);
 			setBannerFile(null);
 			toast.success(t('communitySettings.messages.changesSaved'));
@@ -493,15 +452,11 @@ const SettingComunity = ({
 		}
 	};
 
-	const handleRemoveBanner = async () => {
+	const handleRemoveBanner = () => {
 		setBannerFile(null);
 		setBannerPreview(null);
+		setBannerError(false);
 		setOpenSaveChange(true);
-		if (isEnabled) {
-			await dispatch(comunityActions.updateCommunityBanner({ clan_id: clanId, bannerUrl: '' })).unwrap();
-			setInitialBanner('');
-			toast.success(t('communitySettings.messages.bannerRemoved'));
-		}
 	};
 
 	useEffect(() => {
@@ -553,8 +508,8 @@ const SettingComunity = ({
 
 	if (!isEnabled && isInitialEditing) {
 		return (
-			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-				<div className="relative w-full max-w-lg bg-gradient-to-br from-white to-gray-50 dark:from-theme-setting-primary dark:to-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden max-h-[90vh] flex flex-col mt-14 md:mt-0">
+			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm bg-modal-overlay flex items-center justify-center z-50 p-4">
+				<div className="mz-glass-modal relative w-full max-w-lg bg-gradient-to-br from-white to-gray-50 dark:from-theme-setting-primary dark:to-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden max-h-[90vh] flex flex-col mt-14 md:mt-0">
 					<div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
 						<Button
 							className="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-all duration-200"
@@ -640,7 +595,6 @@ const SettingComunity = ({
 									rows={5}
 									value={descriptionText}
 									onChange={handleChangeDescription}
-									onBlur={handleBlurDescription}
 									placeholder={t('communitySettings.description.placeholder')}
 									maxLength={300}
 								/>
@@ -676,7 +630,6 @@ const SettingComunity = ({
 									rows={5}
 									value={aboutText}
 									onChange={handleChangeAbout}
-									onBlur={handleBlurAbout}
 									placeholder={t('communitySettings.about.placeholder')}
 									maxLength={3000}
 								/>
@@ -721,7 +674,6 @@ const SettingComunity = ({
 										value={vanityUrl}
 										onChange={handleChangeVanityUrl}
 										placeholder={t('communitySettings.vanityUrl.placeholder')}
-										onBlur={handleBlurVanityUrl}
 										maxLength={32}
 										data-e2e={generateE2eId('clan_page.settings.community.vanity_url')}
 									/>
