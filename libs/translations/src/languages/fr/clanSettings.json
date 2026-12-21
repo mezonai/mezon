@@ -115,7 +115,37 @@
 		"noFrame": "Sans cadre",
 		"notPro": "Passez ce clan à Clan Pro pour choisir un cadre.",
 		"saved": "Cadre du clan enregistré.",
-		"saveFailed": "Échec de l'enregistrement du cadre du clan. Veuillez réessayer."
+		"saveFailed": "Échec de l'enregistrement du cadre du clan. Veuillez réessayer.",
+		"badge": {
+			"title": "Badges du clan",
+			"description": "Créez jusqu'à 3 badges. Chaque membre peut en porter un à côté de son nom.",
+			"add": "Ajouter un badge",
+			"newBadge": "Nouveau badge",
+			"nameLabel": "Nom du badge",
+			"namePlaceholder": "ex. Mezoner",
+			"nameHint": "2–16 caractères : lettres, chiffres, espaces et tirets.",
+			"colorLabel": "Couleur du badge",
+			"colors": {
+				"neutral": "Par défaut",
+				"blackRed": "Noir et rouge",
+				"red": "Rouge",
+				"black": "Noir",
+				"blue": "Bleu",
+				"green": "Vert",
+				"purple": "Violet",
+				"yellow": "Jaune"
+			},
+			"iconLabel": "Icône du badge",
+			"noIcon": "Aucune icône",
+			"previewLabel": "Aperçu",
+			"sampleName": "Nom du membre",
+			"remove": "Supprimer le badge",
+			"saved": "Badges du clan enregistrés.",
+			"saveFailed": "Échec de l'enregistrement des badges du clan. Veuillez réessayer.",
+			"invalidName": "Le nom doit contenir 2 à 16 lettres, chiffres, espaces ou tirets et ne pas être un mot réservé.",
+			"needsPro": "Ce clan a besoin de Clan Pro pour définir des badges.",
+			"changedByOther": "Quelqu'un d'autre a modifié les badges. La liste la plus récente a été chargée."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

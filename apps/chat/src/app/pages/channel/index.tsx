@@ -75,6 +75,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
+import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
 import { ChannelMedia } from './ChannelMedia';
 import { ChannelMessageBox } from './ChannelMessageBox';
 import { ChannelTyping } from './ChannelTyping';
@@ -214,7 +215,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	if (!canSendMessage) {
 		return (
 			<div
-				className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+				className="mz-glass-surface mz-composer-notice h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
 				data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 			>
 				{canSendMessage === false && t('noPermissionToSendMessage')}
@@ -261,7 +262,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 			{showPreviewMode && <OnboardingGuide currentMission={currentMission} missionSum={missionSum} missionDone={missionDone} />}
 			{!isSpecialViewMode && currentChannel && <ChannelMessageBox clanId={currentChannel?.clan_id} channel={currentChannel} mode={mode} />}
 			{!isSpecialViewMode && isAppChannel && (
-				<div className="flex gap-2 px-3 pt-2 text-theme-primary">
+				<div className="mz-composer-app-actions flex gap-2 px-3 pt-2 text-theme-primary">
 					<div
 						onClick={handleLaunchApp}
 						className="mz-hover group/mzi w-[calc(50%_-_4px)] border-theme-primary flex gap-1 items-center justify-center bg-item-theme py-2 px-2 rounded-md cursor-pointer font-medium text-theme-primary-hover"
@@ -278,7 +279,7 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 			{!isSpecialViewMode && currentChannel && currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE ? (
 				<ChannelTyping channelId={currentChannel?.id} mode={mode} isPublic={currentChannel ? !currentChannel?.channel_private : false} />
 			) : (
-				<div className="h-4"></div>
+				<div className="mz-composer-typing-spacer h-4"></div>
 			)}
 		</div>
 	);
@@ -291,6 +292,7 @@ type ChannelMainContentProps = {
 
 const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentProps) => {
 	const dispatch = useAppDispatch();
+	const { setMainColRef, setComposerDockRef } = useComposerDockHeight();
 	const currentChannel = useAppSelector((state) => selectChannelById(state, channelId)) || {};
 	const { draggingState, setDraggingState } = useDragAndDrop();
 	const isSearchMessage = useAppSelector((state) => selectIsSearchMessage(state, channelId));
@@ -380,33 +382,38 @@ const ChannelMainContent = ({ channelId, isVoiceChatPanel }: ChannelMainContentP
 				<div className="flex flex-row h-full max-h-full w-full">
 					{!isShowCanvas && !isShowAgeRestricted && (isVoiceChatPanel || currentChannel?.type !== ChannelType.CHANNEL_TYPE_MEZON_VOICE) && (
 						<div
-							className={`flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
+							ref={setMainColRef}
+							className={`mz-chat-main-col flex flex-col flex-1 min-w-60 h-full max-h-full overflow-hidden ${isShowMemberList && !isSpecialView ? 'w-widthMessageViewChat' : isShowCreateThread ? 'w-widthMessageViewChatThread' : isSearchMessage ? 'w-widthSearchMessage' : 'w-widthThumnailAttachment'} ${closeMenu && !statusMenu && isShowMemberList && !isChannelStream && 'hidden'} z-10`}
 						>
-							{!isVoiceChatPanel && <ContactLinkReminderBar />}
-							<ChannelTopicPinBanner channelId={channelId} />
-							<div className="relative overflow-y-auto flex-1 min-h-0">
-								<ChannelMedia currentChannel={currentChannel} />
+							<div className="mz-chat-stage-card flex min-h-0 flex-1 flex-col overflow-hidden">
+								<div className="mz-banner-below-topbar flex-shrink-0">
+									{!isVoiceChatPanel && <ContactLinkReminderBar />}
+									<ChannelTopicPinBanner channelId={channelId} />
+								</div>
+								<div className="mz-chat-scroll-stage relative overflow-y-auto flex-1 min-h-0">
+									<ChannelMedia currentChannel={currentChannel} />
+								</div>
 							</div>
-							<div className="flex-shrink-0">
+							<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0">
 								<ChannelMainContentText canSendMessage={canSendMessage} channelId={channelId} />
 							</div>
 						</div>
 					)}
 					{isShowCanvas && !isShowAgeRestricted && !isChannelMezonVoice && !isChannelStream && (
-						<div className={`flex flex-1 justify-center thread-scroll overflow-x-hidden scroll-big`}>
+						<div className={`mz-right-subpanel flex flex-1 justify-center thread-scroll overflow-x-hidden scroll-big`}>
 							<Canvas />
 						</div>
 					)}
 
 					{!isShowCanvas && isShowAgeRestricted && !isChannelMezonVoice && !isChannelStream && (
-						<div className={`flex flex-1 justify-center overflow-x-hidden`}>
+						<div className={`mz-right-subpanel flex flex-1 justify-center overflow-x-hidden`}>
 							<AgeRestricted closeAgeRestricted={closeAgeRestricted} />
 						</div>
 					)}
 					{isShowMemberList && !isChannelMezonVoice && !isChannelStream && !isSpecialView && (
 						<div
 							onContextMenu={(event) => event.preventDefault()}
-							className={`border-l border-solid border-color-primary text-theme-primary relative overflow-y-scroll hide-scrollbar flex} ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
+							className={`mz-right-subpanel border-l border-solid border-color-primary text-theme-primary relative overflow-y-scroll hide-scrollbar flex} ${closeMenu && !statusMenu && isShowMemberList ? 'w-full' : 'w-widthMemberList'}`}
 							id="memberList"
 							data-e2e={generateE2eId('clan_page.secondary_side_bar')}
 						>
@@ -506,7 +513,7 @@ const OnboardingGuide = ({
 		<>
 			{(missionDone || 0) < missionSum && currentMission ? (
 				<div
-					className="relative rounded-t-md w-[calc(100%_-_32px)] h-14 left-4 bu bg-theme-contexify top-2 flex pt-2 px-4 pb-4 items-center gap-3"
+					className="mz-onboarding-guide relative rounded-t-md w-[calc(100%_-_32px)] h-14 left-4 bu bg-theme-contexify top-2 flex pt-2 px-4 pb-4 items-center gap-3"
 					onClick={handleDoNextMission}
 				>
 					<MezonIcon icon={MzIcons20.mzChannel} className="text-[var(--mz-icon)]" />
@@ -585,7 +592,7 @@ export const BanCountDown = ({ banTime, clanId, channelId, userId }: { banTime: 
 
 	return (
 		<div
-			className="flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
+			className="mz-glass-surface mz-composer-notice relative flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
 			data-e2e={generateE2eId('mention.banned')}
 		>
 			<MezonIcon icon={MzIcons32.mzClock} className="text-[#e03c47]" />

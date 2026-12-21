@@ -74,6 +74,7 @@
 			"name": "Namn",
 			"url": "URL",
 			"botShadow": "Skugga Bot",
+			"botShadowConfirmMessage": "I det här läget fungerar ditt Mezon-konto som boten. Boten kan ta emot alla meddelanden som skickas till dig, men kan inte skicka meddelanden.",
 			"description": {
 				"label": "Beskrivning (max 400 tecken)",
 				"subtitle": "Din beskrivning visas i About Bot",

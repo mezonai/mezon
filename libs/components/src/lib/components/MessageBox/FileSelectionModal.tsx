@@ -1,4 +1,4 @@
-import { useEscapeKeyClose } from '@mezon/core';
+import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import { useRef, useState } from 'react';
@@ -12,13 +12,12 @@ export type FileSelectionModalProps = {
 	buttonRef?: React.RefObject<HTMLDivElement>;
 };
 
-function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, buttonRef: _buttonRef }: FileSelectionModalProps) {
+function FileSelectionModalContent({ onClose, onUploadFile, onCreatePoll, buttonRef }: Omit<FileSelectionModalProps, 'isOpen'>) {
 	const { t } = useTranslation('message');
 	const modalRef = useRef<HTMLDivElement>(null);
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-	useEscapeKeyClose(modalRef, onClose, isOpen);
-
-	if (!isOpen) return null;
+	useEscapeKeyClose(modalRef, onClose);
+	useOnClickOutside(modalRef, onClose, buttonRef);
 
 	const menuItems = [
 		{
@@ -44,35 +43,37 @@ function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, butto
 	];
 
 	return (
-		<>
-			<div className="fixed inset-0 z-40" onClick={onClose} />
-
-			<div
-				ref={modalRef}
-				tabIndex={-1}
-				className="absolute bottom-full mb-2 left-0 z-50 bg-theme-setting-primary rounded-lg shadow-xl min-w-[200px] outline-none focus:outline-none"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<div className="p-2 bg-theme-primary rounded-lg">
-					{menuItems.map((item, index) => (
-						<button
-							key={index}
-							onClick={item.onClick}
-							onMouseEnter={() => setHoveredIndex(index)}
-							onMouseLeave={() => setHoveredIndex(null)}
-							className={`mz-hover w-full px-4 py-3 flex items-center gap-3 transition-colors text-left rounded-md ${
-								hoveredIndex === index ? 'bg-theme-input text-theme-primary-active' : 'text-theme-primary'
-							}`}
-							data-e2e={generateE2eId('poll.button.option')}
-						>
-							<span className={hoveredIndex === index ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}>{item.icon}</span>
-							<span className="font-medium text-[15px]">{item.label}</span>
-						</button>
-					))}
-				</div>
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			className="mz-glass-elevated absolute bottom-full mb-2 left-0 z-50 bg-theme-setting-primary rounded-xl shadow-xl min-w-[200px] outline-none focus:outline-none"
+			onClick={(e) => e.stopPropagation()}
+		>
+			<div className="p-2 rounded-xl">
+				{menuItems.map((item, index) => (
+					<button
+						key={index}
+						onClick={item.onClick}
+						onMouseEnter={() => setHoveredIndex(index)}
+						onMouseLeave={() => setHoveredIndex(null)}
+						className={`mz-hover w-full px-4 py-3 flex items-center gap-3 transition-colors text-left rounded-md ${
+							hoveredIndex === index ? 'bg-theme-input text-theme-primary-active' : 'text-theme-primary'
+						}`}
+						data-e2e={generateE2eId('poll.button.option')}
+					>
+						<span className={hoveredIndex === index ? 'text-[var(--mz-icon-selected)]' : 'text-[var(--mz-icon)]'}>{item.icon}</span>
+						<span className="font-medium text-[15px]">{item.label}</span>
+					</button>
+				))}
 			</div>
-		</>
+		</div>
 	);
+}
+
+function FileSelectionModal({ isOpen, onClose, onUploadFile, onCreatePoll, buttonRef }: FileSelectionModalProps) {
+	if (!isOpen) return null;
+
+	return <FileSelectionModalContent onClose={onClose} onUploadFile={onUploadFile} onCreatePoll={onCreatePoll} buttonRef={buttonRef} />;
 }
 
 export default FileSelectionModal;

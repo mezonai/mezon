@@ -63,9 +63,11 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 		setShowClanListMenuContext?.();
 	}, []);
 
+	const [isShowLeaveClanPopup, setIsShowLeaveClanPopup] = useState(false);
+
 	useEscapeKeyClose(panelRef, handClosePannel);
 	useOnClickOutside(panelRef, () => {
-		if (!checkMenuOpen.current) {
+		if (!checkMenuOpen.current && !isShowLeaveClanPopup) {
 			handClosePannel();
 		}
 	});
@@ -125,7 +127,6 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 		handClosePannel();
 	};
 
-	const [isShowLeaveClanPopup, setIsShowLeaveClanPopup] = useState(false);
 	const navigate = useNavigate();
 	const toggleLeaveClanPopup = () => {
 		setIsShowLeaveClanPopup(!isShowLeaveClanPopup);
@@ -133,7 +134,8 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 	const { removeMemberClan } = useChannelMembersActions();
 	const handleLeaveClan = async () => {
 		const currentClanId = await removeMemberClan({ channelId: '', clanId: clan?.clan_id as string, userIds: [] });
-		toggleLeaveClanPopup();
+		setIsShowLeaveClanPopup(false);
+		handClosePannel();
 		if (currentClanId === clan?.clan_id) {
 			navigate('/chat/direct/friends');
 		}
@@ -170,7 +172,7 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 			tabIndex={-1}
 			role={'button'}
 			style={{ left: coords.mouseX, bottom: positionTop ? '12px' : 'auto', top: positionTop ? 'auto' : coords.mouseY }}
-			className="outline-none fixed top-full  rounded-sm z-50 w-[200px] py-[10px] px-[10px] shadow-md bg-theme-contexify"
+			className="mz-glass-elevated outline-none fixed top-full rounded-xl z-50 w-[200px] py-[10px] px-[10px] shadow-md bg-theme-contexify"
 		>
 			{userProfile ? (
 				logoCustom && (
@@ -208,7 +210,7 @@ const PanelClan: React.FC<IPanelClanProps> = ({ coords, clan, setShowClanListMen
 								offset: [-10, -20],
 								points: ['tr']
 							}}
-							className=" bg-theme-contexify text-theme-primary border-none ml-[3px] py-[6px] px-[8px] w-[200px]"
+							className="mz-glass-elevated bg-theme-contexify text-theme-primary border-none rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 							onVisibleChange={handleCheckMenu}
 						>
 							<div>

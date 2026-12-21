@@ -56,8 +56,8 @@ function LeaveGroupModal({ groupWillBeLeave, onClose, navigateToFriends }: Leave
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center z-50">
-			<div className="fixed inset-0 bg-black opacity-80"></div>
-			<form className="relative z-10 bg-theme-setting-primary rounded-[5px] w-[500px]">
+			<div className="fixed inset-0 bg-black opacity-80 bg-modal-overlay"></div>
+			<form className="mz-glass-modal relative z-10 bg-theme-setting-primary rounded-xl overflow-hidden w-[500px]">
 				<div className="top-block p-[16px]  text-theme-primary-active flex flex-col gap-[15px]">
 					<div className="text-xl font-semibold break-words whitespace-normal overflow-wrap-break-word">
 						{t('title', { groupName: groupWillBeLeave?.channel_label })}

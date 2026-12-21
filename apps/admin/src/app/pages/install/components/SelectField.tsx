@@ -1,87 +1,65 @@
-import { Menu, MezonIcon, MzIcons16 } from '@mezon/ui';
-import { useCallback, useMemo, useState } from 'react';
+import { MezonIcon, MzIcons16 } from '@mezon/ui';
+import { useId } from 'react';
+import Select from 'react-select';
 
-export type SelectFieldConfig<T> = {
+export type SelectFieldConfig = {
 	label: string;
+	placeholder: string;
 	value: string;
 	onChange: (value: string) => void;
 	errorMessage?: string;
-	options?: any[];
-	className?: string;
-	uppercase?: boolean;
+	options: { label?: string; value: string }[];
 };
 
-const SelectField = <T,>({ label, options, value, onChange, errorMessage, className, uppercase }: SelectFieldConfig<T>) => {
-	const [visible, setVisible] = useState(false);
-	const uppercaseClass = uppercase ? 'uppercase' : '';
-	const selectedOption = useMemo(() => {
-		return options?.find((option) => option.value === value)?.label || '-- Select --';
-	}, [options, value]);
-
-	const handleOptionClick = useCallback(
-		(optionValue: string) => {
-			onChange(optionValue);
-			setVisible(false);
-		},
-		[onChange]
-	);
-
-	const handleVisibleChange = useCallback((isVisible: boolean) => {
-		setVisible(isVisible);
-	}, []);
-
-	const menu = useMemo(
-		() => (
-			<div
-				className={`border dark:border-white/[0.08] border-slate-200/80 py-1.5 px-2 max-h-[200px] overflow-y-auto thread-scroll z-30 bg-white/95 dark:bg-[#151726]/95 backdrop-blur-xl rounded-xl shadow-xl min-w-[180px]`}
-			>
-				{options?.map((option, index) => (
-					<Menu.Item
-						key={index}
-						onClick={() => handleOptionClick(option.value)}
-						className={`truncate px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer transition-all duration-200 text-xs font-semibold ${uppercaseClass} ${
-							value === option.value
-								? 'bg-violet-500/10 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 font-bold'
-								: 'text-slate-700 dark:text-slate-300'
-						}`}
-					>
-						{option.label}
-					</Menu.Item>
-				))}
-			</div>
-		),
-		[options, value, handleOptionClick, className, uppercaseClass]
-	);
-
+const SelectField = ({ label, placeholder, options, value, onChange, errorMessage }: SelectFieldConfig) => {
+	const id = useId();
 	return (
-		<div className="flex flex-col gap-1 p-0 bg-transparent w-full">
-			<label className="block text-left text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-0.5">
+		<div>
+			<label htmlFor={id} className="mb-1.5 block text-sm font-medium">
 				{label}
 			</label>
-
-			<Menu
-				trigger="click"
-				menu={menu}
-				placement="bottomLeft"
-				visible={visible}
-				onVisibleChange={handleVisibleChange}
-				className="border-none p-0 z-20 rounded-lg"
-			>
-				<div className="w-full h-9 rounded-lg flex flex-row px-3.5 justify-between items-center cursor-pointer bg-slate-50 dark:bg-[#171a2a] text-slate-900 dark:text-slate-100 border dark:border-white/[0.04] border-slate-200 transition-all duration-300 hover:border-violet-500/40 dark:hover:border-violet-500/30 focus-within:ring-2 focus-within:ring-violet-500/20 shadow-sm">
-					<p className={`text-xs font-semibold truncate ${uppercaseClass}`}>{selectedOption}</p>
-					<div className="text-slate-400 dark:text-slate-500 shrink-0 ml-2">
-						<MezonIcon
-							icon={MzIcons16.mzCaretDown}
-							className={`transform transition-transform duration-200 ${visible ? 'rotate-180' : ''}`}
-						/>
-					</div>
-				</div>
-			</Menu>
-
+			<Select
+				inputId={id}
+				unstyled
+				isSearchable={false}
+				placeholder={placeholder}
+				options={options}
+				value={options.find((option) => option.value === value) ?? null}
+				onChange={(option) => option && onChange(option.value)}
+				aria-invalid={!!errorMessage}
+				aria-errormessage={errorMessage ? `${id}-error` : undefined}
+				menuPlacement="auto"
+				maxMenuHeight={224}
+				components={{ IndicatorSeparator: null }}
+				className="text-sm"
+				classNames={{
+					control: ({ isFocused }) =>
+						`h-10 !cursor-pointer rounded-md border bg-white px-3 dark:bg-bgModifierHover ${
+							errorMessage
+								? 'border-colorDanger dark:border-colorTextError'
+								: isFocused
+									? 'border-gray-500 dark:border-borderDividerLight'
+									: 'border-borderLightTabs dark:border-white/10'
+						}`,
+					placeholder: () => 'text-gray-500 dark:text-textSecondary',
+					dropdownIndicator: () => 'text-textSecondary800 dark:text-textSecondary [&_svg]:size-4',
+					menu: () => 'my-1 rounded-md border border-borderLightTabs bg-white shadow-md dark:border-borderClan dark:bg-bgSecondary',
+					menuList: () => 'p-1 [scrollbar-width:thin] [scrollbar-color:#b5bac1_transparent] dark:[scrollbar-color:#60636b_transparent]',
+					option: ({ isFocused }) =>
+						`!cursor-pointer rounded px-2 py-2 ${isFocused ? 'bg-bgLightSecondary dark:bg-bgModifierHover' : 'dark:text-textPrimary'}`,
+					noOptionsMessage: () => 'p-2 text-gray-500 dark:text-textSecondary'
+				}}
+				formatOptionLabel={(option, { context }) => (
+					<span className="flex items-center justify-between gap-2">
+						<span className="truncate">{option.label}</span>
+						{context === 'menu' && option.value === value && <MezonIcon icon={MzIcons16.mzCheck} className="shrink-0" />}
+					</span>
+				)}
+			/>
 			{errorMessage && (
-				<span className="text-red-500 text-[10px] font-medium text-left mt-0.5 pl-1 flex items-center gap-1 animate-fade-in">
+				<p id={`${id}-error`} role="alert" className="mt-1 text-sm text-colorDanger dark:text-colorTextError">
 					{errorMessage}
-				</span>
+				</p>
 			)}
 		</div>
 	);

@@ -5,7 +5,11 @@
 		"privateRoom": "Phòng họp",
 		"clanInvite": "lời mời clan",
 		"sendLinkText": "Hoặc, gửi link {{type}} cho họ",
+		"expiresAt": "Hết hạn lúc {{time}}",
 		"expiresIn": "Link mời của bạn hết hạn sau {{time}}"
+	},
+	"qrClan": {
+		"useClanLogo": "Dùng logo clan"
 	},
 	"expiration": {
 		"30minutes": "30 phút",

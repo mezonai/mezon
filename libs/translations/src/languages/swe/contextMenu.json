@@ -45,6 +45,7 @@
 		"addFriend": "Lägg till vän",
 		"removeFriend": "Ta bort vän",
 		"banChat": "Bannlys",
+		"cannotBanClanOwner": "Du kan inte stänga av klanägaren från chatten.",
 		"unBanChat": "Avbannlys",
 		"kick": "Sparka",
 		"removeFromThread": "Ta bort {{username}} från tråd",

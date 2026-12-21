@@ -1,3 +1,4 @@
+import type { SendInviteOgpPreview } from '@mezon/core';
 import { useDMInvite } from '@mezon/core';
 import type { DirectEntity, FriendsEntity } from '@mezon/store';
 import { selectAllDirectMessages, selectAllFriends, selectAllMembersInClan, selectBlockedUsers, useAppSelector } from '@mezon/store';
@@ -12,12 +13,14 @@ import { processUserData } from './dataHelper';
 export type ModalParam = {
 	url: string;
 	channelID?: string;
+	includeClanMembers?: boolean;
 	isInviteExternalCalling?: boolean;
+	inviteOgp?: SendInviteOgpPreview | null;
 };
 const ListMemberInvite = (props: ModalParam) => {
 	const { t } = useTranslation('invitation');
 	const { isInviteExternalCalling = false } = props;
-	const { listDMInvite } = useDMInvite(props.channelID);
+	const { listDMInvite } = useDMInvite(props.channelID, props.includeClanMembers);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [sendIds, setSendIds] = useState<Record<string, boolean>>({});
 	const blockedUsers = useSelector(selectBlockedUsers);
@@ -65,6 +68,10 @@ const ListMemberInvite = (props: ModalParam) => {
 		});
 	};
 
+	useEffect(() => {
+		setSendIds({});
+	}, [props.url]);
+
 	const dmGroupChatListRef = useRef(useAppSelector(selectAllDirectMessages));
 	///
 	const membersClan = useSelector(selectAllMembersInClan);
@@ -108,6 +115,7 @@ const ListMemberInvite = (props: ModalParam) => {
 									user={user as UsersClanEntity}
 									key={`${index}${user.id}`}
 									url={props.url}
+									inviteOgp={props.inviteOgp}
 									onSend={handleSend}
 									isSent={!!sendIds[user.id as string]}
 									isExternalCalling={true}
@@ -125,6 +133,7 @@ const ListMemberInvite = (props: ModalParam) => {
 								dmGroup={dmGroup}
 								key={dmGroup.id}
 								url={props.url}
+								inviteOgp={props.inviteOgp}
 								onSend={handleSend}
 								isSent={!!sendIds[dmGroup.id]}
 							/>

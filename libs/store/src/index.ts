@@ -27,6 +27,7 @@ export * from './lib/channels/channels.slice';
 export * from './lib/channels/listChannelRender';
 export * from './lib/channels/recentChannels.slice';
 export * from './lib/channels/updateChannelActions.slice';
+export * from './lib/clanBadges/clanBadges.slice';
 export * from './lib/clanMembers/clan.members';
 export * from './lib/clanProfile/clanProfile.slice';
 export * from './lib/clanWebhook/clanWebhook.slice';

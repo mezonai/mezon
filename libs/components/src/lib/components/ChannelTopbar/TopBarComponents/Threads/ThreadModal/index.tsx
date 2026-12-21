@@ -123,17 +123,17 @@ const ThreadModal = ({ onClose, rootRef }: ThreadsProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-8 right-0  rounded-md shadow-shadowInbox z-30 origin-top-right bg-theme-setting-primary text-theme-message"
+			className="absolute top-10 right-0  rounded-xl shadow-shadowInbox z-30 origin-top-right text-theme-message"
 		>
-			<div className="flex flex-col rounded-md min-h-[400px] md:w-[480px] lg:w-[540px] shadow-shadowBorder max-h-[calc(100vh_-_180px)] overflow-hidden">
+			<div className="mz-glass-elevated flex flex-col rounded-xl min-h-[400px] md:w-[480px] lg:w-[540px] shadow-shadowBorder bg-theme-setting-primary max-h-[calc(100vh_-_180px)] overflow-hidden">
 				<div className="bg-theme-setting-nav flex flex-row items-center justify-between border-b-theme-primary p-[16px] h-12">
 					<div className="flex flex-row items-center border-r-[1px] border-color-theme pr-[16px] gap-4">
 						<MezonIcon icon={MzIcons20.mzThread} className="text-[var(--mz-icon)]" />
 						<span className="text-base font-semibold cursor-default ">{t('modals.threads.title')}</span>
 					</div>
 					<SearchThread channelId={currentChannelId} />
-					{canManageThread && (
-						<div className="flex flex-row items-center gap-4">
+					<div className="flex flex-row items-center gap-4">
+						{canManageThread && (
 							<button
 								onClick={handleCreateThread}
 								className=" px-3  text-center text-sm font-medium h-6 rounded-lg btn-primary btn-primary-hover"
@@ -141,11 +141,11 @@ const ThreadModal = ({ onClose, rootRef }: ThreadsProps) => {
 							>
 								{t('modals.threads.create')}
 							</button>
-							<button onClick={onClose}>
-								<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
-							</button>
-						</div>
-					)}
+						)}
+						<button type="button" onClick={onClose}>
+							<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
+						</button>
+					</div>
 				</div>
 				{showThreadSearch && (
 					<ul className="pb-4 pr-4 pl-4 h-[500px] overflow-y-auto overflow-x-hidden app-scroll">

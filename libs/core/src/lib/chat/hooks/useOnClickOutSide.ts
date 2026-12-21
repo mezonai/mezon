@@ -10,14 +10,20 @@ export const useOnClickOutside = <T extends HTMLElement = HTMLElement>(
 	useEffect(() => {
 		const el = ref?.current;
 		const listener = (event: Event) => {
-			if (!el || el.contains((event?.target as Node) || null)) {
+			const target = (event?.target as Node | null) ?? null;
+			if (!el || (target && el.contains(target))) {
 				return;
 			}
-			if (rootElement?.current?.contains(event?.target as Node)) {
+			if (target && rootElement?.current?.contains(target)) {
+				return;
+			}
+			const targetElement = target instanceof Element ? target : target?.parentElement;
+			const targetPortalModal = targetElement?.closest('[data-mz-portal-modal="true"]');
+			if (targetPortalModal && !targetPortalModal.contains(el)) {
 				return;
 			}
 
-			handler(event); // Call the handler only if the click is outside of the element passed.
+			handler(event);
 		};
 
 		if (el) {
@@ -29,5 +35,5 @@ export const useOnClickOutside = <T extends HTMLElement = HTMLElement>(
 			document.removeEventListener('mousedown', listener);
 			document.removeEventListener('touchstart', listener);
 		};
-	}, [ref, handler]); // Reload only if ref, handler, or rootElement changes
+	}, [ref, handler, rootElement]);
 };

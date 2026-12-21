@@ -73,6 +73,16 @@
 		"createClan": "Tạo clan",
 		"joinClan": "Tham gia clan"
 	},
+	"coverPhoto": {
+		"label": "ẢNH BÌA",
+		"change": "Đổi ảnh bìa",
+		"remove": "Xóa ảnh bìa",
+		"saving": "Đang lưu…",
+		"invalidType": "Chọn ảnh JPG, PNG, GIF hoặc WebP.",
+		"tooLarge": "Ảnh bìa phải có dung lượng tối đa 10 MB.",
+		"invalidImage": "Không thể mở ảnh này. Vui lòng chọn ảnh khác.",
+		"uploadFailed": "Không thể tải ảnh bìa lên. Vui lòng thử lại."
+	},
 	"proAvatarFrame": {
 		"title": "Khung ảnh đại diện Pro",
 		"description": "Chọn khung trang trí Pro để hiển thị quanh ảnh đại diện của bạn.",
@@ -95,13 +105,21 @@
 			"zodiac": "12 con giáp"
 		}
 	},
-	"proBadge": {
-		"title": "Hiển thị huy hiệu Pro",
-		"description": "Hiển thị huy hiệu PRO bên cạnh tên và trên hồ sơ của bạn.",
-		"notPro": "Huy hiệu PRO chỉ dành cho người dùng Mezon Pro.",
-		"saved": "Đã lưu cài đặt huy hiệu Pro.",
-		"saveFailed": "Không thể lưu cài đặt huy hiệu Pro. Vui lòng thử lại.",
-		"rateLimited": "Vui lòng đợi vài giây trước khi đổi cài đặt huy hiệu Pro lần nữa.",
-		"unsupported": "Cài đặt huy hiệu Pro tạm thời không khả dụng. Vui lòng thử lại sau."
+	"clanBadges": {
+		"title": "Huy hiệu",
+		"description": "Chọn huy hiệu cạnh tên và các huy hiệu clan trên hồ sơ của bạn.",
+		"nameBadgeTitle": "Huy hiệu cạnh tên bạn",
+		"nameBadgeDescription": "Mọi người thấy một huy hiệu cạnh tên bạn: PRO hoặc một huy hiệu clan.",
+		"proOnly": "Huy hiệu PRO chỉ dành cho người dùng Mezon Pro.",
+		"profileBadgesTitle": "Huy hiệu clan trên hồ sơ",
+		"profileBadgesDescription": "Hiển thị tối đa 5 huy hiệu clan trên hồ sơ theo thứ tự bạn chọn.",
+		"none": "Không có",
+		"searchPlaceholder": "Tìm huy hiệu hoặc clan...",
+		"maxReached": "Bạn chỉ có thể hiển thị tối đa 5 huy hiệu clan trên hồ sơ.",
+		"noEligibleClans": "Hãy tham gia một clan Pro có huy hiệu để đeo huy hiệu clan.",
+		"saved": "Đã lưu huy hiệu.",
+		"rateLimited": "Vui lòng đợi vài giây trước khi đổi huy hiệu lần nữa.",
+		"notEligible": "Huy hiệu hoặc khung bạn chọn không còn dùng được. Chưa có gì được lưu.",
+		"saveFailed": "Không thể lưu huy hiệu. Vui lòng thử lại."
 	}
 }

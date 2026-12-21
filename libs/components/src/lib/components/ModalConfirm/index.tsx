@@ -3,6 +3,7 @@ import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 interface ModalConfirmProps {
@@ -80,10 +81,27 @@ const ModalConfirm = ({
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, handleCancel);
+	const isDangerButton = /\bbg-red-|\bbg-colorDanger|\bbg-danger/.test(buttonColor);
+	const isPrimaryButton =
+		!isDangerButton &&
+		/\bbg-indigo-|\bbg-blue-|\bbg-primary\b|\bbtn-primary|\bbg-button-primary|\bbg-buttonPrimary|\bbg-\[#5865f2\]|\bbg-\[#5265ec\]/i.test(
+			buttonColor
+		);
+	const confirmGlassClass = isDangerButton ? 'mz-btn-danger-glass ' : isPrimaryButton ? 'mz-btn-primary-glass ' : '';
 
-	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50" onClick={handleCancel}>
-			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-black opacity-80'}`} />
+	const modal = (
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			data-mz-portal-modal="true"
+			className="fixed inset-0 flex items-center justify-center z-[150]"
+			onMouseDown={(e) => e.stopPropagation()}
+			onClick={(e) => {
+				e.stopPropagation();
+				handleCancel();
+			}}
+		>
+			<div className={`fixed inset-0 ${variant === 'premium' ? 'bg-[#08050d]/75 backdrop-blur-sm' : 'bg-modal-overlay'}`} />
 			<div
 				className={`relative z-10 w-[440px] max-w-full px-4 md:px-0 ${variant === 'premium' ? 'sm:w-[480px]' : ''}`}
 				onClick={(e) => e.stopPropagation()}
@@ -126,8 +144,8 @@ const ModalConfirm = ({
 						</div>
 					</div>
 				) : (
-					<>
-						<div className="bg-theme-setting-primary rounded-t-md px-[16px] pt-[16px]">
+					<div className="mz-glass-modal bg-theme-setting-primary rounded-xl overflow-hidden">
+						<div className="px-[16px] pt-[16px]">
 							<div className="break-words pb-[16px] text-[20px] font-semibold text-theme-primary-active">
 								<span className="mr-1 capitalize">{defaultTitle}</span>
 								{customModalName ? customModalName : modalName}
@@ -136,7 +154,7 @@ const ModalConfirm = ({
 								{customTitle !== '' ? <span>{customTitle}</span> : <span>{defaultMessage && ` ${defaultMessage}`}</span>}
 							</div>
 						</div>
-						<div className="flex items-center justify-end gap-4 rounded-b-md bg-theme-setting-nav p-[16px] text-[14px] font-medium">
+						<div className="flex items-center justify-end gap-4 rounded-b-xl bg-theme-setting-nav p-[16px] text-[14px] font-medium">
 							<div
 								onClick={handleCancel}
 								className="cursor-pointer rounded-lg px-4 text-theme-primary text-theme-primary-hover hover:underline"
@@ -145,18 +163,19 @@ const ModalConfirm = ({
 								{t('cancel')}
 							</div>
 							<div
-								className={`${buttonColor} cursor-pointer rounded-lg px-[25px] py-[8px] text-white`}
+								className={`${confirmGlassClass}${buttonColor} cursor-pointer rounded-lg px-[25px] py-[8px] text-white`}
 								onClick={handleConfirm}
 								data-e2e={generateE2eId('modal.confirm_modal.button.confirm')}
 							>
 								{defaultButtonName}
 							</div>
 						</div>
-					</>
+					</div>
 				)}
 			</div>
 		</div>
 	);
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 
 export default ModalConfirm;

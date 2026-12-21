@@ -13,7 +13,7 @@ import { ModalDeleteMess, RenderAttachmentThumbnail } from '../../components';
 import { usePopup } from '../DraggablePopup';
 import { PDFFooter, PDFHeader } from '../PDFViewer';
 import { AttachmentSendingIndicator } from './AttachmentSendingIndicator';
-const PDFViewerModal = lazy(() => import('../PDFViewer').then((module) => ({ default: module.PDFViewerModal })));
+const PDFViewerModal = lazy(() => import('../PDFViewer/PDFViewerModal').then((module) => ({ default: module.PDFViewerModal })));
 
 export type MessageImage = {
 	readonly attachmentData: ApiMessageAttachment;
