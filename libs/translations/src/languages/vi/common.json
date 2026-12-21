@@ -662,7 +662,8 @@
 		"meetingSubtitle": "Người tổ chức cuộc họp cần chấp nhận để bạn có thể tham gia.",
 		"meetingWantsToJoin": "Muốn tham gia cuộc họp này",
 		"meetingDeclined": "Yêu cầu tham gia cuộc họp của bạn đã bị từ chối.",
-		"meetingExpired": "Chưa có ai chấp nhận yêu cầu của bạn kịp thời. Vui lòng thử lại."
+		"meetingExpired": "Chưa có ai chấp nhận yêu cầu của bạn kịp thời. Vui lòng thử lại.",
+		"meetingFull": "Cuộc họp đã đủ người. Vui lòng thử lại sau ít phút."
 	},
 	"quickChatAuthPopup": {
 		"title": "Đã đăng nhập vào Mezon",

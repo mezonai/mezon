@@ -662,7 +662,8 @@
 		"meetingSubtitle": "El anfitrión de la reunión debe admitirte antes de que puedas unirte.",
 		"meetingWantsToJoin": "Quiere unirse a esta reunión",
 		"meetingDeclined": "Tu solicitud para unirte a la reunión fue rechazada.",
-		"meetingExpired": "Nadie te admitió a tiempo. Inténtalo de nuevo."
+		"meetingExpired": "Nadie te admitió a tiempo. Inténtalo de nuevo.",
+		"meetingFull": "Esta reunión está llena. Inténtalo de nuevo en un momento."
 	},
 	"quickChatAuthPopup": {
 		"title": "Sesión iniciada en Mezon",

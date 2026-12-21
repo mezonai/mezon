@@ -27,7 +27,8 @@ import {
 	selectShowCamera,
 	selectVoiceFullScreen,
 	useAppDispatch,
-	voiceActions
+	voiceActions,
+	type MeetJoinRejection
 } from '@mezon/store';
 import { grpcCodeFromEnvelopeStatus } from '@mezon/transport';
 import {
@@ -96,6 +97,7 @@ export default function PreJoinCalling() {
 	const [error, setError] = useState<string | null>(null);
 	const [waitingGuestId, setWaitingGuestId] = useState<string | null>(null);
 	const [approvedGuestId, setApprovedGuestId] = useState<string | null>(null);
+	const knownGuestRef = useRef<{ code: string; guestId: string } | null>(null);
 	const [desktopAppLink, setDesktopAppLink] = useState<string | null>(() => readLandingMeetingDesktopAppLink());
 
 	const rawStreamRef = useRef<MediaStream | null>(null);
@@ -168,6 +170,15 @@ export default function PreJoinCalling() {
 		}
 	}, [getJoinCallExtStatus]);
 
+	const meetJoinFailureMessage = useCallback(
+		(rejection: MeetJoinRejection | undefined) => {
+			if (rejection?.meetingFull) return t('voiceWaiting.meetingFull');
+			if (rejection?.status && JOIN_LINK_REJECTED_STATUSES.includes(rejection.status)) return errorExternal('invalid_meeting_link');
+			return errorExternal(`error_${grpcCodeFromEnvelopeStatus(rejection?.status ?? 0)}`);
+		},
+		[t, errorExternal]
+	);
+
 	useEffect(() => {
 		if (!waitingGuestId) return;
 		const startedAt = Date.now();
@@ -202,9 +213,9 @@ export default function PreJoinCalling() {
 				}
 				delay = Math.min(delay + 1_000, JOIN_STATUS_MAX_DELAY_MS);
 			} else {
-				const status = (result.payload as { status?: number } | undefined)?.status;
-				if (status && JOIN_LINK_REJECTED_STATUSES.includes(status)) {
-					stopWaiting(errorExternal('invalid_meeting_link'));
+				const rejection = result.payload as MeetJoinRejection | undefined;
+				if (rejection?.meetingFull || (rejection?.status && JOIN_LINK_REJECTED_STATUSES.includes(rejection.status))) {
+					stopWaiting(meetJoinFailureMessage(rejection));
 					return;
 				}
 				delay = Math.min(delay * 2, JOIN_STATUS_MAX_RETRY_DELAY_MS);
@@ -220,7 +231,7 @@ export default function PreJoinCalling() {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [waitingGuestId, code, dispatch]);
+	}, [waitingGuestId, code, dispatch, t, meetJoinFailureMessage]);
 
 	useEffect(() => {
 		if (!waitingGuestId) return;
@@ -520,6 +531,30 @@ export default function PreJoinCalling() {
 				dispatch(voiceActions.setShowCamera(cameraAllowed));
 				dispatch(voiceActions.setShowMicrophone(role === 'speaker' && micOn));
 
+				const knownGuest = knownGuestRef.current;
+				const knownGuestId = knownGuest && knownGuest.code === code ? knownGuest.guestId : null;
+				if (knownGuestId) {
+					const known = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: knownGuestId }));
+					const knownStatus = getMeetJoinStatus.fulfilled.match(known) ? known.payload : null;
+					if (knownStatus?.status === MeetJoinStatus.APPROVED && knownStatus.token) {
+						setApprovedGuestId(knownGuestId);
+						dispatch(voiceActions.setExternalToken(knownStatus.token));
+						return;
+					}
+					if (!knownStatus || knownStatus.status === MeetJoinStatus.WAITING) {
+						if (cameraOn && !keepManagedProcessor) {
+							void startCamera(selectedCamera, false);
+						}
+						if (!isMountedRef.current) return;
+						if (knownStatus) {
+							setWaitingGuestId(knownGuestId);
+						} else {
+							setError(meetJoinFailureMessage(known.payload as MeetJoinRejection | undefined));
+						}
+						return;
+					}
+				}
+
 				const metadata = trimmed || avatar || getAvatar ? `${trimmed};${avatar || getAvatar || ''}` : '';
 				const result = await dispatch(
 					generateMeetTokenExternal({
@@ -532,8 +567,14 @@ export default function PreJoinCalling() {
 				if ((!generateMeetTokenExternal.fulfilled.match(result) || !result.payload?.token) && cameraOn && !keepManagedProcessor) {
 					void startCamera(selectedCamera, false);
 				}
-				if (isMountedRef.current && generateMeetTokenExternal.fulfilled.match(result) && !result.payload?.token) {
-					setWaitingGuestId(result.payload?.guest_user_id || null);
+				if (!isMountedRef.current) return;
+				if (generateMeetTokenExternal.rejected.match(result) && (result.payload as MeetJoinRejection | undefined)?.meetingFull) {
+					setError(t('voiceWaiting.meetingFull'));
+				}
+				if (generateMeetTokenExternal.fulfilled.match(result) && !result.payload?.token) {
+					const guestId = result.payload?.guest_user_id || null;
+					knownGuestRef.current = guestId ? { code: code as string, guestId } : null;
+					setWaitingGuestId(guestId);
 				}
 			} finally {
 				isJoiningRef.current = false;
@@ -552,7 +593,9 @@ export default function PreJoinCalling() {
 			releaseCamera,
 			startCamera,
 			selectedCamera,
-			account?.user?.username
+			account?.user?.username,
+			t,
+			meetJoinFailureMessage
 		]
 	);
 

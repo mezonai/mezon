@@ -662,7 +662,8 @@
 		"meetingSubtitle": "L'hôte de la réunion doit vous admettre avant que vous puissiez la rejoindre.",
 		"meetingWantsToJoin": "Souhaite rejoindre cette réunion",
 		"meetingDeclined": "Votre demande pour rejoindre la réunion a été refusée.",
-		"meetingExpired": "Personne ne vous a admis à temps. Veuillez réessayer."
+		"meetingExpired": "Personne ne vous a admis à temps. Veuillez réessayer.",
+		"meetingFull": "Cette réunion est complète. Veuillez réessayer dans un instant."
 	},
 	"quickChatAuthPopup": {
 		"title": "Connecté à Mezon",

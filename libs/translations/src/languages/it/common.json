@@ -662,7 +662,8 @@
 		"meetingSubtitle": "L'organizzatore della riunione deve ammetterti prima che tu possa partecipare.",
 		"meetingWantsToJoin": "Vuole partecipare a questa riunione",
 		"meetingDeclined": "La tua richiesta di partecipare alla riunione è stata rifiutata.",
-		"meetingExpired": "Nessuno ti ha ammesso in tempo. Riprova."
+		"meetingExpired": "Nessuno ti ha ammesso in tempo. Riprova.",
+		"meetingFull": "Questa riunione è piena. Riprova tra un momento."
 	},
 	"quickChatAuthPopup": {
 		"title": "Accesso effettuato su Mezon",

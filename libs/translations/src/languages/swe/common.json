@@ -662,7 +662,8 @@
 		"meetingSubtitle": "Mötesvärden måste släppa in dig innan du kan gå med.",
 		"meetingWantsToJoin": "Vill gå med i det här mötet",
 		"meetingDeclined": "Din begäran om att gå med i mötet avslogs.",
-		"meetingExpired": "Ingen släppte in dig i tid. Försök igen."
+		"meetingExpired": "Ingen släppte in dig i tid. Försök igen.",
+		"meetingFull": "Mötet är fullt. Försök igen om en stund."
 	},
 	"quickChatAuthPopup": {
 		"title": "Inloggad i Mezon",

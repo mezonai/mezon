@@ -662,7 +662,8 @@
 		"meetingSubtitle": "De host van de vergadering moet je toelaten voordat je kunt deelnemen.",
 		"meetingWantsToJoin": "Wil deelnemen aan deze vergadering",
 		"meetingDeclined": "Je verzoek om deel te nemen aan de vergadering is afgewezen.",
-		"meetingExpired": "Niemand heeft je op tijd toegelaten. Probeer het opnieuw."
+		"meetingExpired": "Niemand heeft je op tijd toegelaten. Probeer het opnieuw.",
+		"meetingFull": "Deze vergadering is vol. Probeer het zo meteen opnieuw."
 	},
 	"quickChatAuthPopup": {
 		"title": "Ingelogd bij Mezon",

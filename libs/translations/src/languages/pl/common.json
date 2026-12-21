@@ -662,7 +662,8 @@
 		"meetingSubtitle": "Gospodarz spotkania musi Cię wpuścić, zanim dołączysz.",
 		"meetingWantsToJoin": "Chce dołączyć do tego spotkania",
 		"meetingDeclined": "Twoja prośba o dołączenie do spotkania została odrzucona.",
-		"meetingExpired": "Nikt nie wpuścił Cię na czas. Spróbuj ponownie."
+		"meetingExpired": "Nikt nie wpuścił Cię na czas. Spróbuj ponownie.",
+		"meetingFull": "To spotkanie jest pełne. Spróbuj ponownie za chwilę."
 	},
 	"quickChatAuthPopup": {
 		"title": "Zalogowano w Mezon",

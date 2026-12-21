@@ -662,7 +662,8 @@
 		"meetingSubtitle": "The meeting host needs to admit you before you can join.",
 		"meetingWantsToJoin": "Wants to join this meeting",
 		"meetingDeclined": "Your request to join the meeting was declined.",
-		"meetingExpired": "No one admitted you in time. Please try again."
+		"meetingExpired": "No one admitted you in time. Please try again.",
+		"meetingFull": "This meeting is full. Please try again in a moment."
 	},
 	"quickChatAuthPopup": {
 		"title": "Signed in to Mezon",

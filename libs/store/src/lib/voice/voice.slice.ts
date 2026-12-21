@@ -292,6 +292,23 @@ export const sendRecordingState = createAsyncThunk(
 	}
 );
 
+export type MeetJoinRejection = { status?: number; meetingFull: boolean };
+
+const GRPC_PERMISSION_DENIED = 7;
+
+const meetJoinRejection = async (error: unknown): Promise<MeetJoinRejection> => {
+	if (typeof Response === 'undefined' || !(error instanceof Response)) return { meetingFull: false };
+	if (error.status !== 403) return { status: error.status, meetingFull: false };
+	try {
+		const body = new Uint8Array(await error.clone().arrayBuffer());
+		const isProtoStatus = body[0] === 0x08 && body[1] === GRPC_PERMISSION_DENIED;
+		const isJsonStatus = new RegExp(`"code"\\s*:\\s*${GRPC_PERMISSION_DENIED}\\b`).test(new TextDecoder().decode(body));
+		return { status: error.status, meetingFull: isProtoStatus || isJsonStatus };
+	} catch {
+		return { status: error.status, meetingFull: false };
+	}
+};
+
 export const generateMeetTokenExternal = createAsyncThunk(
 	'meet/generateMeetTokenExternal',
 	async ({ token, username, metadata, isGuest }: { token: string; username?: string; metadata?: string; isGuest?: boolean }, thunkAPI) => {
@@ -301,7 +318,7 @@ export const generateMeetTokenExternal = createAsyncThunk(
 			return response;
 		} catch (error) {
 			captureSentryError(error, 'meet/generateMeetTokenExternal');
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
 		}
 	}
 );
@@ -313,7 +330,7 @@ export const getMeetJoinStatus = createAsyncThunk(
 			const mezon = await ensureClientAsync(getMezonCtx(thunkAPI));
 			return await mezon.client.getMeetJoinStatus(token, guestUserId);
 		} catch (error) {
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
 		}
 	}
 );
@@ -1282,7 +1299,12 @@ export const voiceSlice = createSlice({
 				state.joinCallExtStatus = 0;
 			})
 			.addCase(generateMeetTokenExternal.rejected, (state: VoiceState, action) => {
-				state.joinCallExtStatus = (action.payload as { status: number }).status || 2;
+				const rejection = action.payload as MeetJoinRejection | undefined;
+				if (rejection?.meetingFull) {
+					state.joinCallExtStatus = null;
+					return;
+				}
+				state.joinCallExtStatus = rejection?.status || 2;
 				state.error = action.error.message;
 			});
 		builder

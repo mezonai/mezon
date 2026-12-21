@@ -6,6 +6,7 @@ import {
 	VOICE_FEATURE_KEY,
 	VOICE_JOIN_WAITING_TIMEOUT_MS,
 	generateMeetTokenExternal,
+	getMeetJoinStatus,
 	initialVoiceState,
 	isVoiceJoinNotFoundError,
 	selectVoiceWaitingUsersByChannelId,
@@ -263,6 +264,28 @@ describe('voice slice waiting room lifecycle', () => {
 		expect(state.externalToken).toBe('in-room');
 		expect(state.guestUserId).toBe('900');
 		expect(state.joinCallExtStatus).toBeNull();
+	});
+
+	it('tells a full meeting apart from a refused link', async () => {
+		const fullBody = new Uint8Array([0x08, 0x07, 0x12, 0x15, ...new TextEncoder().encode('Voice channel is full')]);
+		const refusals: [Response, { status?: number; meetingFull: boolean }][] = [
+			[new Response(fullBody, { status: 403 }), { status: 403, meetingFull: true }],
+			[new Response('{"code":7,"message":"Voice channel is full"}', { status: 403 }), { status: 403, meetingFull: true }],
+			[new Response('<html>Forbidden</html>', { status: 403 }), { status: 403, meetingFull: false }],
+			[new Response(new Uint8Array([0x08, 0x10]), { status: 401 }), { status: 401, meetingFull: false }]
+		];
+		for (const [response, expected] of refusals) {
+			const status = jest.fn().mockRejectedValue(response);
+			const generate = jest.fn().mockRejectedValue(response.clone());
+			(ensureClientAsync as jest.Mock).mockResolvedValue({ client: { getMeetJoinStatus: status, generateMeetTokenExternal: generate } });
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+
+			const polled = await store.dispatch(getMeetJoinStatus({ token: 'link', guestUserId: '900' }));
+			expect(polled.payload).toEqual(expected);
+
+			await store.dispatch(generateMeetTokenExternal({ token: 'link', username: 'alice' }));
+			expect(store.getState()[VOICE_FEATURE_KEY].joinCallExtStatus).toBe(expected.meetingFull ? null : expected.status);
+		}
 	});
 
 	it('lists the guests waiting for a meeting and reads again when an event lands in between', async () => {

@@ -29,6 +29,7 @@ const mockStopMicTest = jest.fn();
 const mockEnsureMediaPermission = jest.fn<(device: string, action?: () => void) => Promise<boolean>>();
 let mockJoinPayload: { token?: string; guest_user_id?: string } = { token: 'sfu-token' };
 let mockJoinStatusResults: { type: string; payload?: unknown }[] = [];
+let mockJoinRejection: unknown = null;
 let mockCode = 'room-123';
 let mockVoiceRoomProps: Record<string, unknown> = {};
 const mockHostWaitingRoom = jest.fn<(meetingId?: string) => void>();
@@ -40,6 +41,9 @@ const mockSetExternalToken = jest.fn((token: string) => {
 });
 const mockDispatch = jest.fn((action: { type?: string }) => {
 	if (action?.type === 'meet/generateMeetTokenExternal') {
+		if (mockJoinRejection) {
+			return Promise.resolve({ type: 'meet/generateMeetTokenExternal/rejected', payload: mockJoinRejection });
+		}
 		return Promise.resolve({ type: 'meet/generateMeetTokenExternal/fulfilled', payload: mockJoinPayload });
 	}
 	if (action?.type === 'meet/getMeetJoinStatus') {
@@ -99,6 +103,9 @@ jest.mock(
 		const generateMeetTokenExternal = Object.assign((payload: unknown) => mockGenerateMeetTokenExternal(payload), {
 			fulfilled: {
 				match: (action: { type?: string }) => action?.type === 'meet/generateMeetTokenExternal/fulfilled'
+			},
+			rejected: {
+				match: (action: { type?: string }) => action?.type === 'meet/generateMeetTokenExternal/rejected'
 			}
 		});
 		const getMeetJoinStatus = Object.assign((payload: unknown) => mockGetMeetJoinStatus(payload), {
@@ -385,6 +392,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 			Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true, writable: true });
 			mockEnsureMediaPermission.mockResolvedValue(true);
 			mockJoinPayload = { token: '', guest_user_id: '900' };
+			mockJoinRejection = null;
 		});
 
 		afterEach(() => {
@@ -442,7 +450,8 @@ describe('PreJoinCalling (external meeting page)', () => {
 		it.each([
 			[{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }, 'voiceWaiting.meetingDeclined'],
 			[{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 3, token: '' } }, 'voiceWaiting.meetingExpired'],
-			[{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 401 } }, 'invalid_meeting_link']
+			[{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 401, meetingFull: false } }, 'invalid_meeting_link'],
+			[{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 403, meetingFull: true } }, 'voiceWaiting.meetingFull']
 		])('returns to the join form with the reason %#', async (result, message) => {
 			mockJoinStatusResults = [result];
 			const renderer = await joinAndWait();
@@ -465,6 +474,60 @@ describe('PreJoinCalling (external meeting page)', () => {
 
 			expect(mockGetMeetJoinStatus).not.toHaveBeenCalled();
 			expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		const clickJoin = (renderer: TestRenderer) =>
+			act(async () => {
+				await (renderer.root.findByProps({ 'data-join-speaker': 'true' }).props.onClick as () => Promise<void>)();
+			});
+
+		it('keeps the same place in the queue when the guest cancels and joins again', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 0, token: '' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(1);
+			expect(mockGetMeetJoinStatus).toHaveBeenCalledWith({ token: mockCode, guestUserId: '900' });
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		it('goes straight in when the guest was admitted while away', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'approved-token' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(1);
+			expect(mockSetExternalToken).toHaveBeenCalledWith('approved-token');
+			renderer.unmount();
+		});
+
+		it('asks the host again after a declined request', async () => {
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }];
+			const renderer = await joinAndWait();
+			await advance(2_000);
+			mockJoinPayload = { token: '', guest_user_id: '901' };
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(2);
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		it('says the meeting is full instead of calling the link invalid', async () => {
+			mockJoinRejection = { status: 403, meetingFull: true };
+			const renderer = await joinAndWait();
+
+			expect(renderer.root.findAllByProps({ children: 'voiceWaiting.meetingFull' }).length).toBeGreaterThan(0);
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(0);
 			renderer.unmount();
 		});
 
