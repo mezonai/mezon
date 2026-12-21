@@ -325,6 +325,10 @@ button.bg-item-theme {
 	color: var(--text-theme-primary);
 }
 
+.text-channel-read {
+	color: color-mix(in srgb, var(--text-theme-primary) var(--channel-read-mix, 75%), var(--theme-setting-nav));
+}
+
 .text-theme-message {
 	color: var(--text-theme-message);
 }

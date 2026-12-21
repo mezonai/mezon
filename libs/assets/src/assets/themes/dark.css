@@ -25,6 +25,7 @@
 	--private-theme: #2c4957;
 
 	--text-theme-primary: oklab(0.694091 0.00173712 -0.0100561);
+	--channel-read-mix: 100%;
 	--text-theme-primary-hover: rgb(255 255 255 / 1);
 
 	--text-theme-message: oklab(0.906424 -0.000235766 -0.0028885);
