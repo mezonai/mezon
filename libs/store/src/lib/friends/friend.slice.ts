@@ -1,8 +1,8 @@
 import i18n from '@mezon/translations';
-import { EUserStatus, type IUserProfileActivity, type LoadingStatus } from '@mezon/utils';
+import { EUserStatus, isCtrlkSearchTooShort, type IUserProfileActivity, type LoadingStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { AddFriend, ApiFriend, FriendStateUpdated } from 'mezon-js';
+import type { AddFriend, ApiFriend, ApiUser, FriendStateUpdated } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { selectAllAccount, selectCurrentUserId } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
@@ -301,6 +301,23 @@ export const applyFriendStateUpdated = createAsyncThunk(
 	}
 );
 
+export const findFriendCandidate = createAsyncThunk<ApiUser | undefined, { text: string; signal?: AbortSignal }>(
+	'friends/findFriendCandidate',
+	async ({ text, signal }, thunkAPI) => {
+		const trimmed = text.trim();
+		if (isCtrlkSearchTooShort(trimmed)) {
+			return undefined;
+		}
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.searchCtrlK(mezon.session, { text: trimmed, type: 3 }, { signal });
+			return response?.users?.[0];
+		} catch {
+			return undefined;
+		}
+	}
+);
+
 export const initialFriendsState: FriendsState = friendsAdapter.getInitialState({
 	loadingStatus: 'not loaded',
 	addFriendRequestLoading: false,
@@ -488,7 +505,8 @@ export const friendsActions = {
 	sendRequestBlockFriend,
 	sendRequestUnblockFriend,
 	upsertFriendRequest,
-	applyFriendStateUpdated
+	applyFriendStateUpdated,
+	findFriendCandidate
 };
 
 const { selectAll, selectById, selectEntities } = friendsAdapter.getSelectors();
