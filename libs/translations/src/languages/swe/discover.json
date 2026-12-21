@@ -52,7 +52,12 @@
 		"openHint": "Öppna i ny flik"
 	},
 	"shareModal": {
-		"subtitle": "Dela den här klanen med dina vänner"
+		"copyQr": "Kopiera QR-kod",
+		"downloadQr": "Ladda ner QR-kod",
+		"copyLink": "Kopiera länk",
+		"qrCopied": "QR-koden har kopierats",
+		"qrCopyFailed": "Det gick inte att kopiera QR-koden",
+		"qrDownloadFailed": "Det gick inte att ladda ner QR-koden"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

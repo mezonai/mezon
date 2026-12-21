@@ -52,7 +52,12 @@
 		"openHint": "Яңа өлештә ачу"
 	},
 	"shareModal": {
-		"subtitle": "Бу кланны дусларыгыз белән уртаклашыгыз"
+		"copyQr": "QR-кодны күчерү",
+		"downloadQr": "QR-кодны йөкләү",
+		"copyLink": "Сылтаманы күчерү",
+		"qrCopied": "QR-код күчерелде",
+		"qrCopyFailed": "QR-кодны күчереп булмады",
+		"qrDownloadFailed": "QR-кодны йөкләп булмады"
 	},
 	"online": "челтәрдә",
 	"onlineCount": "{{count}} челтәрдә",

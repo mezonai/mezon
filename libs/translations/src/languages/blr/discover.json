@@ -52,7 +52,12 @@
 		"openHint": "Адкрыць у новай укладцы"
 	},
 	"shareModal": {
-		"subtitle": "Падзяліцеся гэтым кланам з сябрамі"
+		"copyQr": "Скапіяваць QR-код",
+		"downloadQr": "Спампаваць QR-код",
+		"copyLink": "Скапіяваць спасылку",
+		"qrCopied": "QR-код скапіраваны",
+		"qrCopyFailed": "Не ўдалося скапіяваць QR-код",
+		"qrDownloadFailed": "Не ўдалося спампаваць QR-код"
 	},
 	"online": "у сетцы",
 	"onlineCount": "{{count}} у сетцы",

@@ -52,7 +52,12 @@
 		"openHint": "新しいタブで開く"
 	},
 	"shareModal": {
-		"subtitle": "このクランを友達と共有"
+		"copyQr": "QRコードをコピー",
+		"downloadQr": "QRコードをダウンロード",
+		"copyLink": "リンクをコピー",
+		"qrCopied": "QRコードをコピーしました",
+		"qrCopyFailed": "QRコードをコピーできませんでした",
+		"qrDownloadFailed": "QRコードをダウンロードできませんでした"
 	},
 	"online": "オンライン",
 	"onlineCount": "{{count}}人がオンライン",

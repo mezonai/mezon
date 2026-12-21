@@ -52,7 +52,12 @@
 		"openHint": "Otwórz w nowej karcie"
 	},
 	"shareModal": {
-		"subtitle": "Udostępnij ten klan znajomym"
+		"copyQr": "Kopiuj kod QR",
+		"downloadQr": "Pobierz kod QR",
+		"copyLink": "Kopiuj link",
+		"qrCopied": "Skopiowano kod QR",
+		"qrCopyFailed": "Nie udało się skopiować kodu QR",
+		"qrDownloadFailed": "Nie udało się pobrać kodu QR"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

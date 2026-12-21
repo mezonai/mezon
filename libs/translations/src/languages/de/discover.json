@@ -52,7 +52,12 @@
 		"openHint": "In neuem Tab öffnen"
 	},
 	"shareModal": {
-		"subtitle": "Teile diesen Clan mit deinen Freunden"
+		"copyQr": "QR-Code kopieren",
+		"downloadQr": "QR-Code herunterladen",
+		"copyLink": "Link kopieren",
+		"qrCopied": "QR-Code kopiert",
+		"qrCopyFailed": "QR-Code konnte nicht kopiert werden",
+		"qrDownloadFailed": "QR-Code konnte nicht heruntergeladen werden"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

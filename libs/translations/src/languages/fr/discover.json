@@ -52,7 +52,12 @@
 		"openHint": "Ouvrir dans un nouvel onglet"
 	},
 	"shareModal": {
-		"subtitle": "Partagez ce clan avec vos amis"
+		"copyQr": "Copier le code QR",
+		"downloadQr": "Télécharger le code QR",
+		"copyLink": "Copier le lien",
+		"qrCopied": "Code QR copié",
+		"qrCopyFailed": "Impossible de copier le code QR",
+		"qrDownloadFailed": "Impossible de télécharger le code QR"
 	},
 	"online": "en ligne",
 	"onlineCount": "{{count}} en ligne",

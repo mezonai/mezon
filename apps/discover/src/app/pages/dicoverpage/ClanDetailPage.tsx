@@ -187,8 +187,7 @@ export default function ClanDetailPage() {
 	const clanName = clan.clan_name || t('detail.unnamed');
 	const createdAtMs = getCreatedAtMs(clan);
 	const createdAt = createdAtMs ? format(createdAtMs, 'MMMM d, yyyy') : null;
-	const inviteUrl = getInviteUrl(clan);
-	const canJoin = Boolean(inviteUrl);
+	const canJoin = Boolean(getInviteUrl(clan));
 
 	const joinButton = (
 		<button
@@ -338,13 +337,7 @@ export default function ClanDetailPage() {
 				{!canJoin ? <p className="mt-2 text-center text-xs text-white/70">{t('detail.noInvite')}</p> : null}
 			</div>
 			<JoinClanModal open={joinOpen} clan={clan} onClose={() => setJoinOpen(false)} />
-			<ShareClanModal
-				open={shareOpen}
-				inviteUrl={inviteUrl || window.location.href}
-				clanName={clanName}
-				clanId={clan.clan_id}
-				onClose={() => setShareOpen(false)}
-			/>
+			<ShareClanModal open={shareOpen} clan={clan} onClose={() => setShareOpen(false)} />
 			<Footer />
 			<div className="lg:hidden h-[72px] bg-[#131221]" aria-hidden />
 		</div>

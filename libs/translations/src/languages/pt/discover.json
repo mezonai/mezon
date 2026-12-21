@@ -52,7 +52,12 @@
 		"openHint": "Abrir em nova aba"
 	},
 	"shareModal": {
-		"subtitle": "Compartilhe este clã com seus amigos"
+		"copyQr": "Copiar código QR",
+		"downloadQr": "Baixar código QR",
+		"copyLink": "Copiar link",
+		"qrCopied": "Código QR copiado",
+		"qrCopyFailed": "Não foi possível copiar o código QR",
+		"qrDownloadFailed": "Não foi possível baixar o código QR"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

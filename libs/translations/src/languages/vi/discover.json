@@ -52,7 +52,12 @@
 		"openHint": "Mở trong tab mới"
 	},
 	"shareModal": {
-		"subtitle": "Chia sẻ clan này với bạn bè"
+		"copyQr": "Sao chép mã QR",
+		"downloadQr": "Tải mã QR",
+		"copyLink": "Sao chép liên kết",
+		"qrCopied": "Đã sao chép mã QR",
+		"qrCopyFailed": "Không thể sao chép mã QR",
+		"qrDownloadFailed": "Không thể tải mã QR"
 	},
 	"online": "đang hoạt động",
 	"onlineCount": "{{count}} đang hoạt động",
