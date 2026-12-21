@@ -2,9 +2,9 @@ import { Button } from '@mezon/ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
+import SubpageNavigation from '../mezonpage/SubpageNavigation';
 import { ContactUs } from '../mezonpage/components/ContactUs';
 import Footer from '../mezonpage/footer';
-import HeaderMezon from '../mezonpage/header';
 
 const ContactUsPage = () => {
 	const { downloadUrl } = useDesktopDownload();
@@ -16,15 +16,7 @@ const ContactUsPage = () => {
 
 	return (
 		<div className="min-h-screen bg-white">
-			<HeaderMezon
-				sideBarIsOpen={false}
-				toggleSideBar={() => {
-					('');
-				}}
-				scrollToSection={() => {
-					('');
-				}}
-			/>
+			<SubpageNavigation />
 
 			<div className="pt-[80px] pb-16" style={{ fontFamily: 'SVN-Avo, sans-serif' }}>
 				<div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

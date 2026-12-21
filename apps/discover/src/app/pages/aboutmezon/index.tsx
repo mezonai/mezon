@@ -3,8 +3,8 @@ import { Platform, getPlatform } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
+import SubpageNavigation from '../mezonpage/SubpageNavigation';
 import Footer from '../mezonpage/footer';
-import HeaderMezon from '../mezonpage/header';
 
 type AnimatedSectionProps = {
 	className?: string;
@@ -117,15 +117,7 @@ const AboutMezon = () => {
 
 	return (
 		<div className="min-h-screen bg-white">
-			<HeaderMezon
-				sideBarIsOpen={false}
-				toggleSideBar={() => {
-					('');
-				}}
-				scrollToSection={() => {
-					('');
-				}}
-			/>
+			<SubpageNavigation />
 			<AnimatedSection className="py-[90px] px-[32px] max-md:px-[16px] bg-white pt-[120px]">
 				<div className="max-w-[1000px] mx-auto flex flex-col gap-[32px] text-left">
 					<div className="space-y-[16px]">
