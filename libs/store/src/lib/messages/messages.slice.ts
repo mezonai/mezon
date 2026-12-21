@@ -23,6 +23,7 @@ import {
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
+	findPreviewLinkIndex,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
 	getPendingUpload,
@@ -83,6 +84,7 @@ import { overriddenPoliciesActions } from '../policies/overriddenPolicies.slice'
 import type { ReactionEntity } from '../reactionMessage/reactionMessage.slice';
 import type { AppDispatch, RootState } from '../store';
 import { toastActions } from '../toasts/toasts.slice';
+import type { OgpPreviewTarget } from './ogpPreview';
 import { fetchOgpPreview } from './ogpPreview';
 import type { OgpEntity } from './references.slice';
 import { referencesActions, selectOgpData, selectOgpPreview } from './references.slice';
@@ -114,43 +116,11 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 
-type LateOgpTarget = {
-	url: string;
-	index: number;
-	channelId: string;
-};
-
-const normalizeUrlForComparison = (url: string): string => {
-	try {
-		return new URL(url.trim()).href;
-	} catch {
-		return url.trim();
-	}
-};
-
-const hasNormalizedLinkMarkdownForUrl = (content: IMessageSendPayload, url: string): boolean => {
-	const text = content.t ?? '';
-	const normalizedUrl = normalizeUrlForComparison(url);
-	return Boolean(
-		content.mk?.some((item) => {
-			if (item.type !== EBacktickType.LINK || typeof item.s !== 'number' || typeof item.e !== 'number') return false;
-			const linkUrl = text
-				.slice(item.s, item.e)
-				.trim()
-				.replace(/[.,!?;:]+$/, '');
-			return normalizeUrlForComparison(linkUrl) === normalizedUrl;
-		})
-	);
-};
-
-const fetchLateOgpPreview = (target: LateOgpTarget): Promise<OgpEntity | null> =>
-	fetchOgpPreview(
-		{ url: target.url, index: target.index, channel_id: target.channelId },
-		{
-			unknownClanName: t('linkMessageInvite:unknownClan'),
-			formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
-		}
-	);
+const fetchLateOgpPreview = (target: OgpPreviewTarget): Promise<OgpEntity | null> =>
+	fetchOgpPreview(target, {
+		unknownClanName: t('linkMessageInvite:unknownClan'),
+		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
+	});
 
 export const MESSAGES_FEATURE_KEY = 'messages';
 
@@ -1975,45 +1945,37 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 		const ogpData = selectOgpData(rootState);
 		const ogpPreview = selectOgpPreview(rootState);
-		const ogpChannelIds = [topicId, CREATING_THREAD, CREATING_TOPIC, channelId].filter(Boolean);
-		const ogpPreviewMatchesMessage = Boolean(
-			ogpPreview &&
-				ogpChannelIds.includes(ogpPreview.channel_id) &&
-				hasNormalizedLinkMarkdownForUrl(content, ogpPreview.url) &&
-				!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
-				!isYouTubeLink(ogpPreview.url) &&
-				!isTikTokLink(ogpPreview.url)
-		);
-		const matchingOgpData =
-			ogpData &&
-			ogpChannelIds.includes(ogpData.channel_id) &&
-			hasNormalizedLinkMarkdownForUrl(content, ogpData.url) &&
-			!content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW) &&
-			!isYouTubeLink(ogpData.url) &&
-			!isTikTokLink(ogpData.url)
-				? ogpData
-				: null;
-		const lateOgpTarget: LateOgpTarget | null =
-			ogpPreviewMatchesMessage && !matchingOgpData && !anonymous && !checkEnableE2EE && ogpPreview
-				? { url: ogpPreview.url, index: ogpPreview.index, channelId }
-				: null;
+		const ogpChannelIds = [storeChannelId];
+		if (topicId && payload.isFirstTopicMessage) ogpChannelIds.push(CREATING_TOPIC);
+		if (!topicId && mode === ChannelStreamMode.STREAM_MODE_THREAD) ogpChannelIds.push(CREATING_THREAD);
 
-		if (matchingOgpData && content?.mk && content?.mk?.length > 0) {
+		const matchingLinkIndex = (target: OgpPreviewTarget | null) => {
+			if (!target || !ogpChannelIds.includes(target.channel_id) || content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)) {
+				return undefined;
+			}
+			if (isYouTubeLink(target.url) || isTikTokLink(target.url)) return undefined;
+			return findPreviewLinkIndex(content, target.url);
+		};
+		const linkIndex = matchingLinkIndex(ogpData);
+		const lateLinkIndex = linkIndex === undefined && !anonymous && !checkEnableE2EE ? matchingLinkIndex(ogpPreview) : undefined;
+		const lateOgpTarget = lateLinkIndex !== undefined ? ogpPreview : null;
+
+		if (ogpData && linkIndex !== undefined) {
 			const mk = [...(content.mk ?? [])];
 
 			mk.push({
-				description: matchingOgpData.description?.slice(0, 200) || '',
-				image: matchingOgpData.image || '',
-				title: matchingOgpData.type !== EOgpType.image ? matchingOgpData.title || '' : '',
+				description: ogpData.description?.slice(0, 200) || '',
+				image: ogpData.image || '',
+				title: ogpData.type !== EOgpType.image ? ogpData.title || '' : '',
 				s: content.t?.length || 0,
 				e: (content.t?.length || 0) + 1,
 				type: EBacktickType.OGP_PREVIEW,
-				index: matchingOgpData.index,
-				clanId: matchingOgpData.clan_id,
-				url: matchingOgpData.url,
-				member_count: matchingOgpData.member_count,
-				banner: matchingOgpData.banner,
-				is_community: matchingOgpData.is_community
+				index: linkIndex,
+				clanId: ogpData.clan_id,
+				url: ogpData.url,
+				member_count: ogpData.member_count,
+				banner: ogpData.banner,
+				is_community: ogpData.is_community
 			});
 			content = {
 				...content,
@@ -2051,7 +2013,11 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[storeChannelId];
 
 		const attachLateOgpEmbed = async (messageId: string, preview: OgpEntity | null, contentAfterPriorUpdate?: IMessageSendPayload) => {
-			if (!preview || (!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())) {
+			if (
+				lateLinkIndex === undefined ||
+				!preview ||
+				(!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())
+			) {
 				return;
 			}
 
@@ -2064,7 +2030,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						!hasMessageBeenEdited(message as MessagesEntity) &&
 						messageContent &&
 						messageContent?.t === lateOgpText &&
-						hasNormalizedLinkMarkdownForUrl(messageContent, preview.url) &&
+						findPreviewLinkIndex(messageContent, preview.url) === lateLinkIndex &&
 						!messageContent.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)
 				);
 			};
@@ -2092,7 +2058,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 							s: lateOgpText.length,
 							e: lateOgpText.length + 1,
 							type: EBacktickType.OGP_PREVIEW,
-							index: preview.index,
+							index: lateLinkIndex,
 							clanId: preview.clan_id,
 							url: preview.url,
 							member_count: preview.member_count,

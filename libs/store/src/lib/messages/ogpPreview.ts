@@ -1,4 +1,5 @@
-import { checkInviteLinkValid } from '@mezon/utils';
+import type { MezonInviteLink } from '@mezon/utils';
+import { parseMezonInviteUrl, safeQrAvatarUrl } from '@mezon/utils';
 import { fetchLinkInviteById } from '../invite/linkInviteApi';
 import type { OgpEntity } from './references.slice';
 
@@ -11,17 +12,26 @@ export type OgpPreviewOptions = {
 
 const inFlightPreviews = new Map<string, Promise<OgpEntity | null>>();
 
-const loadOgpPreview = async (target: OgpPreviewTarget, options: OgpPreviewOptions): Promise<OgpEntity | null> => {
-	if (checkInviteLinkValid(target.url)) {
-		const inviteId = target.url.slice(-19);
+export const getProfileOgpPreview = (target: OgpPreviewTarget, { username, profile }: Extract<MezonInviteLink, { kind: 'profile' }>): OgpEntity => ({
+	...target,
+	title: profile.name || username,
+	description: `@${username}`,
+	image: safeQrAvatarUrl(profile.avatar),
+	type: 'profile'
+});
 
+const loadOgpPreview = async (target: OgpPreviewTarget, options: OgpPreviewOptions): Promise<OgpEntity | null> => {
+	const inviteLink = parseMezonInviteUrl(target.url);
+	if (inviteLink?.kind === 'profile') return getProfileOgpPreview(target, inviteLink);
+
+	if (inviteLink?.kind === 'clan') {
 		try {
-			const invite = await fetchLinkInviteById(inviteId);
+			const invite = await fetchLinkInviteById(inviteLink.inviteId);
 			if (!invite) return null;
 			const memberCount = Number(invite.member_count || 0);
 			return {
 				...target,
-				image: invite.clan_logo || '',
+				image: inviteLink.qrValue ? safeQrAvatarUrl(invite.clan_logo) : invite.clan_logo || '',
 				title: invite.clan_name || options.unknownClanName || '',
 				description: options.formatMemberCount?.(memberCount) ?? String(memberCount),
 				type: 'invite',

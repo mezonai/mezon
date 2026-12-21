@@ -167,7 +167,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 	const extractInviteId = useCallback(
 		(url: string) => {
 			if (url.startsWith(origin)) {
-				return url.replace(origin, '');
+				return url.slice(origin.length).split(/[?#]/, 1)[0];
 			}
 			return null;
 		},
@@ -232,7 +232,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 				const store = getStore();
 
 				if (content.startsWith(origin)) {
-					const inviteId = content.replace(origin, '');
+					const inviteId = extractInviteId(content);
 					if (inviteId) {
 						try {
 							setIsLoadingInvite(true);
@@ -341,6 +341,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 			isTokenClickAble,
 			content,
 			origin,
+			extractInviteId,
 			originClan,
 			originDirect,
 			dispatch,

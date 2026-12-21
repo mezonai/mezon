@@ -3,7 +3,6 @@ import { useMezon } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
 import { EBacktickType, EOgpType, processText, sleep } from '@mezon/utils';
 import React, { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 
 export type SendInviteOgpPreview = {
 	url: string;
@@ -19,7 +18,6 @@ export type SendInviteOgpPreview = {
 };
 
 export function useSendInviteMessage() {
-	const { t } = useTranslation('linkMessageInvite');
 	const { clientRef, sessionRef } = useMezon();
 	const client = clientRef.current;
 
@@ -39,10 +37,15 @@ export function useSendInviteMessage() {
 
 			const mk = [...markdowns, ...linkInMk];
 			const store = getStore();
-			const globalOgpData = selectOgpData(store.getState());
-			const matchingGlobalOgp =
-				explicitOgpData === undefined && globalOgpData?.url && globalOgpData.url.trim() === url.trim() ? globalOgpData : null;
-			const ogpData = explicitOgpData ?? matchingGlobalOgp;
+			// An explicit invite card can use a canonical URL while its message contains a short link.
+			let ogpData = explicitOgpData;
+			if (ogpData === undefined) {
+				const draft = selectOgpData(store.getState());
+				const draftUrl = draft?.url.trim();
+				if (draftUrl && draft?.channel_id === channel_id && draftUrl === url.trim()) {
+					ogpData = draft;
+				}
+			}
 
 			if (ogpData) {
 				mk.push({
@@ -94,7 +97,7 @@ export function useSendInviteMessage() {
 				code
 			);
 		},
-		[sessionRef, clientRef, t]
+		[sessionRef, clientRef]
 	);
 
 	return useMemo(

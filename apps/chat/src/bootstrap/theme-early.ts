@@ -15,7 +15,7 @@ try {
 		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
 } catch {
-	/* empty */
+	// Keep the default theme if the saved preference cannot be read.
 }
 
 try {
@@ -104,5 +104,5 @@ try {
 		}
 	}
 } catch {
-	/* empty */
+	// Surface effects are optional and must not block startup.
 }

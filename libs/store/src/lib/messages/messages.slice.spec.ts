@@ -1,6 +1,7 @@
 import type * as FileUtils from '@mezon/utils';
 import {
 	Direction_Mode,
+	EBacktickType,
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
@@ -47,7 +48,7 @@ import {
 } from './messages.slice';
 import { fetchOgpPreview } from './ogpPreview';
 import type * as AttachmentDraft from './references.slice';
-import { selectOgpPreview } from './references.slice';
+import { selectOgpData, selectOgpPreview } from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
@@ -61,7 +62,10 @@ jest.mock('@mezon/utils', () => ({
 	LIMIT_MESSAGE: 50,
 	MAX_FILE_ATTACHMENTS: 50,
 	AttachmentTypeUpload: {},
-	EBacktickType: { LINK: 'lk', OGP_PREVIEW: 'lk_ogp' },
+	CREATING_THREAD: 'CREATING_THREAD',
+	CREATING_TOPIC: 'CREATING_TOPIC',
+	EBacktickType: jest.requireActual('../../../../utils/src/lib/types/messageLine').EBacktickType,
+	findPreviewLinkIndex: jest.requireActual('../../../../utils/src/lib/utils/detectTokenMessage').findPreviewLinkIndex,
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
@@ -131,8 +135,8 @@ jest.mock('../helpers', () => ({
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
 jest.mock('./references.slice', () => ({
-	selectOgpData: () => undefined,
-	selectOgpPreview: jest.fn(() => undefined),
+	selectOgpData: jest.fn(),
+	selectOgpPreview: jest.fn(),
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
 
@@ -156,20 +160,23 @@ const attachment = { filename: 'photo.png', filetype: 'image/png', url: 'blob:or
 const prepared = { ...attachment, url: 'https://cdn.example/photo.png', uploadPath: 'https://upload.example/photo', uploadName: 'photo.png' };
 const payload = { clanId: 'clan', channelId: 'channel', senderId: 'user', mode: 2, isPublic: true, content: {}, attachments: [attachment] };
 
-it('attaches a late OGP when the preview URL has a normalized trailing slash', async () => {
+it.each(['', 'see '])('attaches a late OGP at the current position of a normalized link (case %#)', async (prefix) => {
 	const { store, client } = setup();
 	const url = 'https://mezon.ai';
-	jest.mocked(selectOgpPreview).mockReturnValue({ url: `${url}/`, index: 0, channel_id: 'channel' } as never);
-	jest.mocked(fetchOgpPreview).mockResolvedValue({ url: `${url}/`, index: 0, title: 'Mezon' } as never);
+	const target = { url: `${url}/`, index: 0, channel_id: 'channel' };
+	const t = prefix + url;
+	const content = { t, mk: [{ type: EBacktickType.LINK, s: prefix.length, e: t.length }] };
+	jest.mocked(selectOgpPreview).mockReturnValue(target);
+	jest.mocked(fetchOgpPreview).mockResolvedValue({ ...target, image: '', title: 'Mezon' });
 	try {
-		await store.dispatch(sendMessage({ ...payload, attachments: [], content: { t: url, mk: [{ type: 'lk', s: 0, e: url.length }] } })).unwrap();
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content })).unwrap();
 		for (let attempt = 0; attempt < 20 && !client.updateChannelMessage.mock.calls.length; attempt++) {
 			await new Promise((resolve) => setImmediate(resolve));
 		}
 		expect(fetchOgpPreview).toHaveBeenCalled();
 		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6]).mk).toEqual(
-			expect.arrayContaining([expect.objectContaining({ type: 'lk_ogp', url: `${url}/` })])
+			expect.arrayContaining([expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url: target.url, index: prefix.length })])
 		);
 	} finally {
 		jest.mocked(selectOgpPreview).mockReset();
@@ -363,6 +370,68 @@ it('does not assume an existing topic with uncached history has no older replies
 	const { store } = setup();
 	await store.dispatch(handleSendTopic({ ...payload, topicId: 'existing-topic' })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'existing-topic')).toBe(true);
+});
+
+describe('outgoing preview scope', () => {
+	const url = 'https://mezon.ai/invite/1234567890123456789?qr=1';
+	const link = (text: string) => ({ t: `see ${text}`, mk: [{ type: EBacktickType.LINK, s: 4, e: 4 + text.length }] });
+	const formatted = { t: 'hello', mk: [{ type: EBacktickType.BOLD, s: 0, e: 5 }] };
+	const draft = (channel_id: string) => ({ url, channel_id, index: 0, image: '', title: 'QR' });
+
+	afterEach(() => {
+		jest.mocked(selectOgpData).mockReset();
+		jest.mocked(selectOgpPreview).mockReset();
+	});
+
+	it.each([
+		{ scope: 'channel', content: formatted },
+		{ scope: 'channel', content: link(url) },
+		{ scope: 'CREATING_TOPIC', content: link(url) },
+		{ scope: 'topic', content: formatted },
+		{ scope: 'topic', content: link(`${url}&other=1`) }
+	])('does not attach unrelated $scope previews to an existing topic (case $#)', async ({ scope, content }) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft(scope));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft(scope));
+		await store.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(content.mk);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it.each(['CREATING_TOPIC', 'topic'])('attaches the matching %s link at its current position once', async (scope) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft(scope));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft(scope));
+		const content = link(url);
+		await store
+			.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic', isFirstTopicMessage: scope === 'CREATING_TOPIC' }))
+			.unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual([
+			...content.mk,
+			expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url, index: 4 })
+		]);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it('uses the current link position without fetching a second preview in the same channel', async () => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft('channel'));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft('channel'));
+		const content = link(url);
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual([
+			...content.mk,
+			expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url, index: 4 })
+		]);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it('does not attach a stale QR to a formatted message in the same channel', async () => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValueOnce(draft('channel'));
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content: formatted })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(formatted.mk);
+	});
 });
 
 it('keeps the caller message code on a topic send so a buzz reaches the topic', async () => {

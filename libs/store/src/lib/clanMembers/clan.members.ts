@@ -159,6 +159,14 @@ export const selectClanMemberInLoadedClans = (state: RootState, userId?: string)
 	return undefined;
 };
 
+// A shared QR supplies an untrusted ID. The username in the path is the actual friend request target.
+export const selectInviteProfile = (state: RootState, username?: string, userId?: string) => {
+	if (!username || !userId || userId === '0') return undefined;
+	const self = state.account?.userProfile?.user;
+	const user = self?.id === userId ? self : (state.friends?.entities[userId]?.user ?? selectClanMemberInLoadedClans(state, userId)?.user);
+	return user?.id === userId && user.username === username ? user : undefined;
+};
+
 export const fetchClanMemberAcrossClans = createAsyncThunk(
 	'UsersClan/fetchClanMemberAcrossClans',
 	async ({ userId }: { userId: string }, thunkAPI) => {
