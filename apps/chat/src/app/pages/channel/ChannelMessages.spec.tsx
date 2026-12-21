@@ -8,6 +8,7 @@ const mockDispatch = jest.fn();
 const mockScroll = jest.fn();
 const mockViewport = { parent: ['101'], first: ['201'], second: ['301'] };
 let mockScrollUpdateRef: RefObject<boolean>;
+let mockWrapPaddingBottom = '0px';
 
 jest.mock('@mezon/chat-scroll', () => ({}));
 jest.mock('@mezon/core', () => ({}));
@@ -20,7 +21,9 @@ jest.mock('@mezon/components', () => ({
 		mockScrollUpdateRef = children.props.isScrollTopJustUpdatedRef;
 		return (
 			<div ref={children.props.chatRef}>
-				<div className="message-list-item" />
+				<div className="messages-wrap" style={{ paddingBottom: mockWrapPaddingBottom }}>
+					<div className="message-list-item" />
+				</div>
 			</div>
 		);
 	}
@@ -69,6 +72,7 @@ const view = (topicId?: string) => (
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockWrapPaddingBottom = '0px';
 });
 afterEach(() => {
 	jest.useRealTimers();
@@ -133,4 +137,18 @@ it('resumes tracking scroll in the new topic when the outgoing scroll timeout is
 	expect(mockScrollUpdateRef.current).toBe(true);
 	rerender(view('second'));
 	expect(mockScrollUpdateRef.current).toBe(false);
+});
+
+it.each([
+	['0px', 20],
+	['28px', 48]
+])('adds messages-wrap paddingBottom (%s) to animateScroll margin (%s)', (padBottom, expectedMargin) => {
+	jest.useFakeTimers();
+	mockWrapPaddingBottom = padBottom;
+	render(view('first'));
+	fireEvent.click(screen.getByRole('button'));
+	act(() => {
+		jest.advanceTimersByTime(20);
+	});
+	expect(mockScroll).toHaveBeenCalledWith(expect.objectContaining({ margin: expectedMargin }));
 });

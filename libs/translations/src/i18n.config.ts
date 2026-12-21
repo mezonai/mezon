@@ -15,10 +15,14 @@ const isStoredLanguage = (value: string | null): value is SupportedLanguage =>
 const timezoneDetector = {
 	name: 'timezone',
 	lookup() {
-		const storedLang = localStorage.getItem('i18nextLng');
+		try {
+			const storedLang = localStorage.getItem('i18nextLng');
 
-		if (isStoredLanguage(storedLang)) {
-			return undefined;
+			if (isStoredLanguage(storedLang)) {
+				return undefined;
+			}
+		} catch {
+			void 0;
 		}
 
 		const browserLanguage = navigator.language || (navigator as Navigator & { userLanguage?: string }).userLanguage;
@@ -78,7 +82,11 @@ const timezoneDetector = {
 	},
 	cacheUserLanguage(lng: string) {
 		if (isStoredLanguage(lng)) {
-			localStorage.setItem('i18nextLng', lng);
+			try {
+				localStorage.setItem('i18nextLng', lng);
+			} catch {
+				void 0;
+			}
 		}
 	}
 };

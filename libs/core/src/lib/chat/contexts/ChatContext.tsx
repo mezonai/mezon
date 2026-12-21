@@ -21,6 +21,7 @@ import {
 	channelSettingActions,
 	channelsActions,
 	channelsSlice,
+	clanBadgesActions,
 	clansActions,
 	clansSlice,
 	collectShownDecorationUserIds,
@@ -63,6 +64,7 @@ import {
 	selectChannelMetaEntities,
 	selectChannelThreads,
 	selectChannelsByClanId,
+	selectClanBadges,
 	selectClanMemberByClanId,
 	selectClanView,
 	selectClansEntities,
@@ -190,6 +192,7 @@ import type {
 	ChannelDeletedEvent,
 	ChannelMessage,
 	ChannelUpdatedEvent,
+	ClanBadgesUpdatedEvent,
 	ClanDeletedEvent,
 	ClanProfileUpdatedEvent,
 	ClanUpdatedEvent,
@@ -589,11 +592,12 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					if (store.getState().gallery?.galleryByChannel?.[message.channel_id]) {
 						const createTimeSeconds = message.create_time_seconds ?? Math.floor(Date.now() / 1000);
 						const galleryAttachments = attachmentList
-							.filter(
-								(attachment) =>
-									attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX) ||
-									attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX)
-							)
+							.filter((attachment) => {
+								const isImage = attachment.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX);
+								const isVideo = attachment.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX);
+								const isAudio = attachment.filetype?.startsWith('audio');
+								return isImage || isVideo || isAudio;
+							})
 							.map((attachment) => ({
 								...attachment,
 								channelId: message.channel_id,
@@ -1319,6 +1323,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				dispatch(usersClanActions.remove({ userId: id, clanId: user.clan_id }));
 				dispatch(rolesClanActions.updateRemoveUserRole({ userId: id, clanId: user.clan_id }));
 			});
+			if (user.clan_id) {
+				dispatch(decorationsActions.removeClanBadgesForUsers({ clanId: user.clan_id, userIds: user.user_ids }));
+			}
 		},
 		[dispatch, navigate, userId]
 	);
@@ -2018,6 +2025,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(messagesActions.clearChannelMessages({ clanId: clanDelete.clan_id, channelIds }));
 			dispatch(galleryActions.clearGalleryChannel({ channelIds }));
 			dispatch(topicsActions.removeClanTopics(clanDelete?.clan_id));
+			dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: clanDelete.clan_id, badges: [] }));
 			if (clanDelete.deletor !== userId && currentClanId === clanDelete.clan_id) {
 				navigate(`/chat/direct/friends`);
 			}
@@ -2154,7 +2162,24 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					userId: event.user_id,
 					frame: event.frame,
 					pro_plan: event.pro_plan,
-					show_pro_badge: event.show_pro_badge
+					show_pro_badge: event.show_pro_badge,
+					clan_badge: event.clan_badge,
+					profile_clan_badges: event.profile_clan_badges
+				})
+			);
+		},
+		[dispatch]
+	);
+
+	const onclanbadgesupdated = useCallback(
+		(event: ClanBadgesUpdatedEvent) => {
+			if (!event?.clan_id || event.clan_id === '0') {
+				return;
+			}
+			dispatch(
+				clanBadgesActions.receiveClanBadgesUpdated({
+					clanId: event.clan_id,
+					badges: event.badges ?? []
 				})
 			);
 		},
@@ -2810,6 +2835,16 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onclanupdated = useCallback(
 		(clanUpdatedEvent: ClanUpdatedEvent) => {
+			if (clanUpdatedEvent?.clan_id && typeof clanUpdatedEvent.pro_plan === 'boolean') {
+				const state = getStore().getState() as unknown as RootState;
+				const existingClan = selectClansEntities(state)?.[clanUpdatedEvent.clan_id];
+				const existingBadges = selectClanBadges(state, clanUpdatedEvent.clan_id);
+				const prevProPlan =
+					existingClan?.pro_plan !== undefined ? Boolean(existingClan.pro_plan) : Boolean(existingBadges && existingBadges.length > 0);
+				if (prevProPlan !== clanUpdatedEvent.pro_plan) {
+					dispatch(clanBadgesActions.handleClanProChanged({ clanId: clanUpdatedEvent.clan_id, proPlan: clanUpdatedEvent.pro_plan }));
+				}
+			}
 			dispatch(clansActions.applyClanUpdatedEvent(clanUpdatedEvent));
 		},
 		[dispatch]
@@ -3131,6 +3166,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				onchannelarchive,
 				onuserprofileupdate,
 				onuserdecorationupdated,
+				onclanbadgesupdated,
 				ondeleteaccount,
 				onpermissionset,
 				onpermissionchanged,
@@ -3171,6 +3207,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onchannelarchive,
 			onuserprofileupdate,
 			onuserdecorationupdated,
+			onclanbadgesupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,

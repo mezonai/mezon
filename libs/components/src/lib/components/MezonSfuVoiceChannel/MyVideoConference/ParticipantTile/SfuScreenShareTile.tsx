@@ -7,6 +7,7 @@ import type { ScreenKeyframeRecovery } from '../screenKeyframeRecovery';
 import type { SfuParticipantTileProps } from './SfuParticipantTile';
 
 export const ScreenShareFocusContext = createContext(false);
+export const ScreenShareInPipContext = createContext(false);
 
 export const SfuScreenShareTile = ({
 	participant,
@@ -14,6 +15,7 @@ export const SfuScreenShareTile = ({
 	recovery
 }: Pick<SfuParticipantTileProps, 'participant' | 'displayName'> & { recovery: ScreenKeyframeRecovery }) => {
 	const focused = useContext(ScreenShareFocusContext);
+	const inPip = useContext(ScreenShareInPipContext);
 	const focusedRef = useRef(focused);
 	focusedRef.current = focused;
 	const tileRef = useRef<HTMLDivElement>(null);
@@ -45,6 +47,7 @@ export const SfuScreenShareTile = ({
 		const source = Symbol('screen-renderer');
 		sourceRef.current = source;
 		recovery.register(source, participant.peerId, track, focusedRef.current);
+		if (inPip) recovery.setPictureInPicture(source, true);
 		let observer: IntersectionObserver | undefined;
 		let resizeObserver: ResizeObserver | undefined;
 		const checkVisibility = () => {
@@ -79,7 +82,7 @@ export const SfuScreenShareTile = ({
 			recovery.unregister(source);
 			if (sourceRef.current === source) sourceRef.current = undefined;
 		};
-	}, [participant.peerId, recovery, sharing, track]);
+	}, [inPip, participant.peerId, recovery, sharing, track]);
 
 	useEffect(() => {
 		// A cached frame can be reported by the video effect before this renderer is registered.

@@ -102,9 +102,9 @@ export const OpenInMobileAppModal = ({ link }: { link: string }) => {
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="open-mobile-app-title"
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+			className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 bg-modal-overlay p-4"
 		>
-			<div className="bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-2xl">
+			<div className="mz-glass-modal bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-2xl p-6 w-full max-w-[440px] flex flex-col items-center shadow-2xl">
 				<div className="flex items-center justify-center mb-4 w-12 h-12 rounded-md bg-gray-700">
 					<img src={mezonMarkOnDark} alt="Mezon" className="w-7 h-7" />
 				</div>

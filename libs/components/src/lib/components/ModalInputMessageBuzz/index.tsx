@@ -94,8 +94,8 @@ const ModalInputMessageBuzz = ({ currentChannel, mode, fromTopic = false, closeB
 	if (isAnonymousSend) return null;
 
 	return (
-		<div className="w-[100vw] h-[100dvh] fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex justify-center items-center text-theme-primary">
-			<div ref={panelRef} className="bg-theme-setting-primary p-4 rounded-lg w-[400px]">
+		<div className="w-[100vw] h-[100dvh] fixed top-0 left-0 z-50 bg-black bg-opacity-80 bg-modal-overlay flex justify-center items-center text-theme-primary">
+			<div ref={panelRef} className="mz-glass-modal bg-theme-setting-primary p-4 rounded-xl w-[400px]">
 				<div className="flex justify-between mb-4">
 					<h3 className="text-lg font-bold" data-e2e={generateE2eId('chat.direct_message.message_buzz.header')}>
 						{t('enterMessage')}

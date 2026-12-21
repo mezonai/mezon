@@ -188,9 +188,14 @@ const ClanSetting = (props: ModalSettingProps) => {
 		navigate('/mezon');
 	};
 	return (
-		<div ref={modalRef} tabIndex={-1} className="  flex fixed inset-0  w-screen z-30" data-e2e={generateE2eId('clan_page.settings')}>
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			className="mz-glass-settings-shell flex fixed inset-0 w-screen z-30"
+			data-e2e={generateE2eId('clan_page.settings')}
+		>
 			<div className="flex flex-col w-screen h-full">
-				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
+				<div className="mz-glass-settings-mobile-bar flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
 					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />
 					<div className="relative z-10">
 						{!isSidebarOpen ? (
@@ -224,7 +229,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 					<div
 						className={`${
 							!isSidebarOpen ? 'hidden sbm:flex' : 'flex fixed sbm:relative left-0 top-0 h-full z-50 sbm:z-auto'
-						} w-1/6 xl:w-1/4 min-w-60 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 768 ? 'hidden' : ''}`}
+						} mz-glass-settings-nav w-1/6 xl:w-1/4 min-w-60 relative bg-theme-setting-nav text-theme-primary ${closeMenu && !menu && window.innerWidth >= 768 ? 'hidden' : ''}`}
 					>
 						<div className="overflow-y-auto sbm:h-auto sbm:flex-1 h-full thread-scroll">
 							<SettingSidebar
@@ -236,7 +241,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 						</div>
 					</div>
 
-					<div className="flex-3 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
+					<div className="mz-glass-settings-content flex-3 bg-theme-setting-primary text-theme-primary overflow-y-auto hide-scrollbar">
 						<div className="flex flex-row flex-1 justify-start h-full">
 							<div className="w-full max-w-[740px] pl-4 pr-4 sbm:pl-10 sbm:pr-7">
 								<div className="relative max-h-full sbm:min-h-heightRolesEdit min-h-heightRolesEditMobile text-theme-primary pt-[70px] sbm:pt-0">

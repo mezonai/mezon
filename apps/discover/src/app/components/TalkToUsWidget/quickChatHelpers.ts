@@ -39,12 +39,12 @@ export function shouldUsePopupQuickChatLogin(width: number): boolean {
 }
 
 export function readPersistedQuickChatSession(storage?: Pick<Storage, 'getItem'> | null): QuickChatAuthState {
-	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-	if (!targetStorage) {
-		return { isLoggedIn: false, session: null, userId: null };
-	}
-
 	try {
+		const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+		if (!targetStorage) {
+			return { isLoggedIn: false, session: null, userId: null };
+		}
+
 		const raw = targetStorage.getItem(QUICK_CHAT_AUTH_STORAGE_KEY);
 		if (!raw) {
 			return { isLoggedIn: false, session: null, userId: null };
@@ -131,9 +131,9 @@ export function buildQuickChatLoginUrl(
 }
 
 export function clearPersistedQuickChatSession(storage?: Pick<Storage, 'getItem' | 'setItem'> | null): void {
-	const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
-	if (!targetStorage) return;
 	try {
+		const targetStorage = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+		if (!targetStorage) return;
 		const raw = targetStorage.getItem(QUICK_CHAT_AUTH_STORAGE_KEY);
 		if (!raw) return;
 		const firstParse = JSON.parse(raw);

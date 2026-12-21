@@ -232,7 +232,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	if (isInviteLink) {
 		return (
 			<div className="px-3 pb-2 pt-2 bg-theme-input text-theme-primary relative">
-				<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
+				<div className="mz-glass-surface relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
 					<div className="h-[72px] relative overflow-hidden" style={{ background: 'var(--bg-primary)' }}>
 						{data.banner ? (
 							<img
@@ -278,7 +278,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 							onClick={handleJoinInvite}
 							disabled={joiningInvite || joinPending}
 							className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base transition-colors ${
-								joiningInvite || joinPending ? 'bg-gray-500 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500'
+								joiningInvite || joinPending ? 'bg-gray-500 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
 							}`}
 						>
 							{joiningInvite ? t('joining') : joinPending ? t('requestSent') : t('join')}

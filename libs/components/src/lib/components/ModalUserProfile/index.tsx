@@ -23,7 +23,6 @@ import {
 	selectIsProUser,
 	selectProfileBannerByUserId,
 	selectStatusInVoice,
-	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -37,7 +36,9 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
+import { isContactVerified } from '../ContactLinkReminder/contactLink';
+import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
@@ -119,10 +120,7 @@ const ModalUserProfile = ({
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
-	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, effectiveUserId) === true : false));
-	const shouldFetchDecoration = Boolean(
-		effectiveUserId && !isUserRemoved && !checkAnonymous && (isProFromStore || effectiveUserId !== userProfile?.user?.id)
-	);
+	const shouldFetchDecoration = Boolean(effectiveUserId && !isUserRemoved && !checkAnonymous);
 	const dispatch = useAppDispatch();
 	useEffect(() => {
 		if (effectiveUserId && shouldFetchDecoration) {
@@ -262,6 +260,8 @@ const ModalUserProfile = ({
 		return infoFriend?.state;
 	}, [infoFriend]);
 	const checkUser = useMemo(() => userProfile?.user?.id === userID, [userID, userProfile?.user?.id]);
+	const showVerified =
+		(isFooterProfile || checkUser) && !checkAnonymous && !isUserRemoved && isContactVerified(userProfile?.email, userProfile?.user?.phone_number);
 	const isBlockUser = useMemo(() => {
 		return infoFriend?.state === EStateFriend.BLOCK;
 	}, [userById?.user?.id, infoFriend]);
@@ -348,12 +348,13 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
+			className={`mz-profile-card outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
 			style={cardStyle}
+			data-mz-pro={showProCardGlow ? 'true' : undefined}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
-				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} flex justify-end gap-x-2 p-2 `}
+				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} ${!color && !banner ? 'mz-profile-cover-fallback ' : ''}flex justify-end gap-x-2 p-2 `}
 				color={color}
 				banner={banner}
 			>
@@ -385,7 +386,7 @@ const ModalUserProfile = ({
 				isPro={showProAvatar}
 			/>
 			<div className="px-[16px]">
-				<div className=" w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">
+				<div className="mz-profile-info-card w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">
 					{!hasProfileDetails && (
 						<p
 							className="py-3 text-center text-sm text-theme-primary opacity-70"
@@ -412,7 +413,8 @@ const ModalUserProfile = ({
 												currentUserId?.display_name ||
 												usernameShow}
 							</p>
-							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
+							{showVerified && <VerifiedBadge className="w-[18px] h-[18px]" label={t('verifiedAccount')} />}
+							<ProNameBadge userId={effectiveUserId} anonymous={Boolean(isUserRemoved || checkAnonymous)} large />
 						</div>
 						<p
 							className="text-base font-semibold tracking-wide text-theme-primary my-0 truncate"
@@ -420,6 +422,7 @@ const ModalUserProfile = ({
 						>
 							{isUserRemoved ? t('labels.unknownUser') : usernameShow || currentUserId?.username || ''}
 						</p>
+						{!isUserRemoved && !checkAnonymous && <UserProfileClanBadges userId={effectiveUserId} className="mt-1.5" />}
 					</div>
 
 					{checkAddFriend === EStateFriend.MY_PENDING && !showPopupLeft && <PendingFriend user={userById as ChannelMembersEntity} />}
@@ -445,7 +448,7 @@ const ModalUserProfile = ({
 							<div className="w-full items-center mt-2">
 								<input
 									type="text"
-									className={`w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
+									className={`mz-profile-input w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
 									placeholder={t('placeholders.messageUser', {
 										username: messagePlaceholderName
 									})}
@@ -465,7 +468,7 @@ const ModalUserProfile = ({
 					) : null}
 					{!isFooterProfile && checkUser && (
 						<button
-							className="rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
+							className="mz-profile-action rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
 							onClick={openSetting}
 							data-e2e={generateE2eId('short_profile.button.edit_profile')}
 						>

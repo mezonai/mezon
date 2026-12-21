@@ -88,7 +88,7 @@ export function ChannelMessageBox({ channel, clanId, mode }: Readonly<ChannelMes
 	const handleTypingDebounced = useThrottledCallback(handleTyping, 1000);
 
 	return (
-		<div className="mx-3 relative" ref={chatboxRef}>
+		<div className="mz-composer-box-wrap mx-3 relative" ref={chatboxRef}>
 			<MessageBox
 				listMentions={UserMentionList({
 					channelID: mode === ChannelStreamMode.STREAM_MODE_THREAD ? (channel.parent_id ?? '') : (channelId ?? ''),

@@ -125,7 +125,7 @@ function GuideBody() {
 											description={rule.content}
 											icon={<MezonIcon icon={MzIcons20.mzRules} className="text-[var(--mz-icon)]" />}
 											background=""
-											className="shadow-sm bg-item-theme"
+											className="mz-glass-card shadow-sm bg-item-theme"
 											action={
 												<div className="w-[72px] aspect-square  rounded-lg flex overflow-hidden">
 													{rule.image_url && (
@@ -149,7 +149,7 @@ function GuideBody() {
 										description={rule.content}
 										icon={<MezonIcon icon={MzIcons20.mzRules} className="text-[var(--mz-icon)]" />}
 										background=""
-										className="shadow-sm dark:shadow-none text-theme-primary bg-theme-setting-nav"
+										className="mz-glass-card shadow-sm dark:shadow-none text-theme-primary bg-theme-setting-nav"
 										action={<div className="w-[72px] aspect-square  rounded-lg"></div>}
 									/>
 								))}
@@ -188,7 +188,7 @@ function GuideBody() {
 						</p>
 					)}
 				</div>
-				<div className="mt-8 flex flex-col gap-2 h-20 p-4 w-[300px] bg-item-theme text-base justify-between  rounded-lg shadow-sm ">
+				<div className="mz-glass-card mt-8 flex flex-col gap-2 h-20 p-4 w-[300px] bg-item-theme text-base justify-between  rounded-lg shadow-sm ">
 					<div className="font-bold ">{t('guide.about')}</div>
 					<div className=" text-xs">{t('guide.membersOnline')}</div>
 				</div>
@@ -209,7 +209,7 @@ const GuideItemMission = ({ mission, onClick, tick }: TypeItemMission) => {
 		<GuideItemLayout
 			key={mission.id}
 			title={mission.title}
-			className="mz-hover cursor-pointer shadow-sm dark:shadow-none text-theme-primary bg-item-theme"
+			className="mz-glass-card mz-hover cursor-pointer shadow-sm dark:shadow-none text-theme-primary bg-item-theme"
 			hightLightIcon={true}
 			icon={<MezonIcon icon={MzIcons24.mzTarget} className="text-[var(--mz-icon)]" />}
 			onClick={onClick}
@@ -257,7 +257,7 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 		);
 	};
 	return (
-		<div className="w-full p-4 flex flex-col gap-2 bg-white dark:bg-transparent">
+		<div className="mz-glass-card w-full p-4 flex flex-col gap-2 bg-white dark:bg-transparent">
 			<p className="text-theme-primary-active font-semibold" data-e2e={generateE2eId('onboarding.clan_guide_page.question')}>
 				{question.title}
 			</p>
@@ -278,8 +278,8 @@ const QuestionItems = ({ question }: { question: ApiOnboardingItem }) => {
 								noNeedHover
 								className={`w-fit h-fit rounded-xl justify-center items-center px-4 py-2 border-2 cursor-pointer font-medium flex gap-2 transition-colors ${
 									isActive
-										? 'bg-item-theme text-theme-primary-active border-theme-primary'
-										: 'bg-white dark:bg-transparent text-theme-primary border-gray-200 dark:border-gray-700'
+										? 'mz-selected-glass bg-item-theme text-theme-primary-active border-theme-primary'
+										: 'mz-glass-card bg-white dark:bg-transparent text-theme-primary border-gray-200 dark:border-gray-700'
 								}`}
 							/>
 						);

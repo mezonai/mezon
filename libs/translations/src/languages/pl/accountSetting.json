@@ -167,13 +167,12 @@
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Dodaj swój email",
-			"message": "Kliknij, aby dodać email do swojego konta"
+			"title": "Dodaj swój email"
 		},
 		"phone": {
-			"title": "Dodaj swój numer telefonu",
-			"message": "Kliknij, aby dodać numer telefonu do swojego konta"
-		}
+			"title": "Dodaj swój numer telefonu"
+		},
+		"verifyMessage": "Pomóż chronić i zweryfikować swoje konto"
 	},
 	"captcha": {
 		"rateLimited": "Zbyt wiele prób weryfikacji. Spróbuj ponownie później.",

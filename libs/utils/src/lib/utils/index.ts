@@ -53,6 +53,7 @@ export * from './call';
 export * from './callbacks';
 export * from './canvasLink';
 export * from './cdnSignature';
+export * from './clanBadgeIcons';
 export * from './clanChannel';
 export * from './convertMessageToHtml';
 export * from './dateI18n';
@@ -216,7 +217,14 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
-export { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
+export {
+	acceptedInvitePath,
+	buildProfileQrUrl,
+	decodeChatInviteData,
+	isChannelInvite,
+	normalizeChatInviteBase64,
+	type ChatInvitePayload
+} from './chatInviteData';
 export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
@@ -224,6 +232,8 @@ export {
 	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
+	meetingShareUrl,
+	safeShareUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,

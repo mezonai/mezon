@@ -59,7 +59,7 @@ const ShareContactModal = ({ contactUser, onClose }: ShareContactModalProps) => 
 
 	return (
 		<ModalLayout onClose={handleCloseModal}>
-			<div className="bg-theme-setting-primary w-[550px] text-theme-primary pt-4 rounded" data-e2e={generateE2eId('modal.share_contact')}>
+			<div className="mz-glass-elevated bg-theme-setting-primary border border-theme-primary w-[550px] text-theme-primary pt-4 rounded-xl" data-e2e={generateE2eId('modal.share_contact')}>
 				<div>
 					<h1 className="text-xl font-semibold text-center">{t('modal.title')}</h1>
 				</div>

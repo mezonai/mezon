@@ -262,10 +262,10 @@ function parsePersistedField(value: unknown): unknown {
 }
 
 export function captureAndScrubLegacyWalletStorage(): boolean {
-	if (typeof localStorage === 'undefined') {
-		return false;
-	}
 	try {
+		if (typeof localStorage === 'undefined') {
+			return false;
+		}
 		const raw = localStorage.getItem(LEGACY_PERSIST_WALLET_KEY);
 		if (!raw) {
 			return false;
@@ -296,10 +296,10 @@ export function captureAndScrubLegacyWalletStorage(): boolean {
 
 export function scrubLegacyWalletStorage(): void {
 	pendingLegacyCredentials = null;
-	if (typeof localStorage === 'undefined') {
-		return;
-	}
 	try {
+		if (typeof localStorage === 'undefined') {
+			return;
+		}
 		const raw = localStorage.getItem(LEGACY_PERSIST_WALLET_KEY);
 		if (!raw) {
 			return;

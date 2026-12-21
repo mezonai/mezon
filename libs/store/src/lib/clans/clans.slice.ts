@@ -88,6 +88,12 @@ function extractClanMeta(clan: ClansEntity): ClanMeta {
 	};
 }
 
+export type InvitePeopleTarget = {
+	clanId: string;
+	channelId: string;
+	name?: string;
+};
+
 export interface ClansState extends EntityState<ClansEntity, string> {
 	loadingStatus: LoadingStatus;
 	error?: string | null;

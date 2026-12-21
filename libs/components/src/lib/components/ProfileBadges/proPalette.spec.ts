@@ -24,7 +24,9 @@ describe('proPalette', () => {
 		const style = proCardStyle({ start: '#8b5cf6', end: '#ec4899', accent: '#ec4899' });
 		expect(style).toEqual({
 			border: '1px solid rgba(236, 72, 153, 0.55)',
-			boxShadow: '-6px -6px 28px rgba(139, 92, 246, 0.45), 6px 6px 28px rgba(236, 72, 153, 0.45)'
+			boxShadow: '-6px -6px 28px rgba(139, 92, 246, 0.45), 6px 6px 28px rgba(236, 72, 153, 0.45)',
+			'--mz-pro-glow-start': 'rgba(139, 92, 246, 0.3)',
+			'--mz-pro-glow-end': 'rgba(236, 72, 153, 0.3)'
 		});
 	});
 });

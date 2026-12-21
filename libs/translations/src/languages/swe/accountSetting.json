@@ -167,13 +167,12 @@
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Lägg till din e-post",
-			"message": "Klicka för att lägga till en e-post till ditt konto"
+			"title": "Lägg till din e-post"
 		},
 		"phone": {
-			"title": "Lägg till ditt telefonnummer",
-			"message": "Klicka för att lägga till ett telefonnummer till ditt konto"
-		}
+			"title": "Lägg till ditt telefonnummer"
+		},
+		"verifyMessage": "Hjälp till att hålla ditt konto säkert och verifierat"
 	},
 	"captcha": {
 		"rateLimited": "För många verifieringsförsök. Försök igen senare.",

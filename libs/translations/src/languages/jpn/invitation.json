@@ -5,6 +5,7 @@
 		"privateRoom": "会議室",
 		"clanInvite": "クラン招待",
 		"sendLinkText": "または、{{type}}リンクを彼らに送信",
+		"expiresAt": "有効期限 {{time}}",
 		"expiresIn": "招待リンクは{{time}}後に期限切れになります"
 	},
 	"qrClan": {

@@ -59,8 +59,11 @@ function mockStoreModule() {
 		selectCurrentStreamInfo: () => undefined,
 		buildPeerClanProfileUpdate: (event: unknown) => event,
 		friendsActions: actions('friends', 'upsertFriendRequest'),
+		accountActions: actions('account', 'profileBannerUpdated'),
 		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
 		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId'),
+		clanBadgesActions: actions('clanBadges', 'receiveClanBadgesUpdated'),
+		decorationsActions: actions('decorations', 'removeClanBadgesForUsers'),
 		clansSlice: { actions: actions('clans', 'removeByClanID') },
 		channelsSlice: { actions: actions('channels', 'removeByChannelID') },
 		directSlice: { actions: actions('direct', 'removeByDirectID') },
@@ -157,6 +160,20 @@ it('removes a deleted clan even when viewing another clan and navigates only for
 	onclandeleted({ clan_id: '10', deletor: 'peer' });
 	expect(dispatched('clans/removeByClanID')).toEqual(['20', '10', '10']);
 	expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/friends');
+});
+
+it('applies a clan badge event and drops the badges of a deleted clan and of removed members', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const { onclanbadgesupdated, onclandeleted, onuserclanremoved } = mockClientRef.current;
+	const badges = [{ id: '1', name: 'KOMU', icon: 1, color: 1 }];
+	onclanbadgesupdated({ clan_id: '20', badges });
+	onclandeleted({ clan_id: '20', deletor: 'peer' });
+	expect(dispatched('clanBadges/receiveClanBadgesUpdated')).toEqual([
+		{ clanId: '20', badges },
+		{ clanId: '20', badges: [] }
+	]);
+	await onuserclanremoved({ clan_id: '30', user_ids: ['peer'] });
+	expect(dispatched('decorations/removeClanBadgesForUsers')).toEqual([{ clanId: '30', userIds: ['peer'] }]);
 });
 
 it('updates the DM group once for a peer profile with a channel', () => {

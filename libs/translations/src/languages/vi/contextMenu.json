@@ -45,6 +45,7 @@
 		"addFriend": "Thêm bạn",
 		"removeFriend": "Xóa bạn",
 		"banChat": "Chặn",
+		"cannotBanClanOwner": "Không thể cấm chat chủ clan.",
 		"unBanChat": "Bỏ chặn",
 		"kick": "Đuổi",
 		"removeFromThread": "Xóa {{username}} khỏi chủ đề",

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-mz-glass-default="false">
 	<head>
 		<meta charset="utf-8" class="" />
 		<title>Mezon – The Live, Work, and Play Platform.</title>
@@ -122,6 +122,18 @@
 						var target = event.target;
 						if (target && target.tagName === 'SCRIPT' && target.type === 'module' && target.src.indexOf(location.origin + '/') === 0) {
 							recover();
+							return;
+						}
+						var splash = document.getElementById('splash-screen');
+						if (
+							(!target || target === window) &&
+							splash &&
+							splash.style.display !== 'none' &&
+							event.filename &&
+							event.filename.indexOf(location.origin + '/') === 0 &&
+							!/ResizeObserver loop/i.test(event.message || '')
+						) {
+							showReloadMessage();
 						}
 					},
 					true
@@ -129,7 +141,7 @@
 				window.addEventListener(VITE_PRELOAD_ERROR_EVENT, recover);
 			})();
 		</script>
-		<script src="%BASE_URL%assets/theme-early.js?v=20261202"></script>
+		<script src="%BASE_URL%assets/theme-early.js?v=20261219"></script>
 	</head>
 
 	<body>

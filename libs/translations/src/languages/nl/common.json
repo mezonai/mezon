@@ -664,5 +664,22 @@
 		"title": "Ingelogd bij Mezon",
 		"description": "Je kunt dit venster sluiten en verder chatten.",
 		"continue": "Doorgaan"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Zwevende eilanden)",
+		"desc": "Schakel doorschijnende zwevende bedieningselementen en gescheiden werkeilanden in op basis van je actieve thema.",
+		"intensityLabel": "Glasintensiteit",
+		"subtle": "Subtiel",
+		"balanced": "Gebalanceerd",
+		"vivid": "Levendig",
+		"refractionTitle": "Randbreking",
+		"refractionDesc": "Gebruikt subtiele Chromium-lensbreking langs de rand van zwevende bedieningselementen.",
+		"refractionSafariDesc": "Gebruikt in Safari automatisch vloeiende vervaging en lichtaccenten.",
+		"highContrastNotice": "Transparantie wordt gepauzeerd bij een thema met hoog contrast om AAA-leesbaarheid te behouden.",
+		"transparencyLabel": "Glastransparantie",
+		"transparencyDesc": "Pas aan hoe doorzichtig zwevende eilanden, panelen en vensters worden weergegeven.",
+		"transparencyReset": "Herstellen",
+		"transparencyOpaque": "Ondoorzichtig",
+		"transparencyClear": "Helder"
 	}
 }

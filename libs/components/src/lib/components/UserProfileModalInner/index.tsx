@@ -11,7 +11,6 @@ import {
 	selectModeResponsive,
 	selectProfileBannerByUserId,
 	selectUserDecorationFrame,
-	selectUserDecorationShowProBadge,
 	useAppDispatch,
 	useAppSelector,
 	usersClanActions
@@ -27,7 +26,7 @@ import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProAvatarFrame, ProfileBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
@@ -70,10 +69,9 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
-	const showProBadge = useAppSelector((state) => (isPro ? selectUserDecorationShowProBadge(state, userId) === true : false));
 	const storedFrame = useAppSelector((state) => selectUserDecorationFrame(state, userId || ''));
 	const frameId = userFrameId(isPro, storedFrame, userId || '');
-	const shouldFetchDecoration = Boolean(userId && (isPro || !isSelf));
+	const shouldFetchDecoration = Boolean(userId);
 	const dispatch = useAppDispatch();
 	useEffect(() => {
 		if (userId && shouldFetchDecoration) {
@@ -199,15 +197,22 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center text-theme-primary"
+			className="outline-none w-[100vw] h-[100vh] fixed top-0 left-0 z-50 bg-modal-overlay flex flex-row justify-center items-center text-theme-primary"
 		>
 			<div
 				ref={userProfileRef}
-				className="relative w-[600px] h-[640px] max-h-full flex flex-col rounded-lg border-theme-primary bg-modal-theme shadow-lg"
+				role="dialog"
+				aria-modal="true"
+				className="mz-glass-modal mz-profile-panel relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
 				style={cardStyle}
+				data-mz-pro={isPro ? 'true' : undefined}
 			>
 				<ProfileCover
-					className={`relative w-full h-[180px] shrink-0 rounded-t-lg ${color ? '' : 'bg-theme-chat'}`}
+					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
+						color || banner
+							? ''
+							: 'mz-profile-cover-fallback bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
+					}`}
 					color={color}
 					banner={banner}
 					imageWidth={600}
@@ -223,18 +228,19 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					</div>
 				</ProfileCover>
 
-				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-lg flex flex-col gap-4 bg-theme-primary">
+				<div className="flex-1 min-h-0 pt-[72px] px-5 pb-4 rounded-b-2xl flex flex-col gap-4 bg-transparent">
 					<div className="w-full min-w-0">
 						<div className="flex items-center gap-1.5 min-w-0">
 							<h3 className="text-2xl font-semibold text-theme-primary truncate">{displayName}</h3>
-							{showProBadge && <ProfileBadges isPro palette={proPalette} />}
+							<ProNameBadge userId={userId} large />
 						</div>
 						<p className="text-sm text-theme-primary truncate">{resolvedUsername}</p>
+						<UserProfileClanBadges userId={userId} className="mt-1.5" />
 					</div>
 					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
 				</div>
 
-				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-modal-theme">
+				<div className="mz-profile-avatar-ring absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
 					<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId} animated>
 						<AvatarImage
 							alt={resolvedUsername}

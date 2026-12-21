@@ -18,7 +18,7 @@
 			"subtitleVoice": "When it's time, visit the voice channel to start the event!"
 		},
 		"channelSelection": {
-			"title": "Who are audiences?",
+			"title": "Who is the audience?",
 			"description": "Choose members in the specified channel.",
 			"channel": "The audience consists of members from {{channel}}: "
 		},

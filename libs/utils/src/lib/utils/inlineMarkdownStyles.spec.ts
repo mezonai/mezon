@@ -340,6 +340,7 @@ describe('style escapes', () => {
 		expect(escapeInlineStyles('__init__ ||x|| a || b | c ||| d https://x.com/a||b')).toBe(
 			'\\_\\_init\\_\\_ \\|\\|x\\|\\| a || b | c ||| d https://x.com/a||b'
 		);
+		expect(escapeInlineStyles('\\||x|| ||||y||||')).toBe('\\||x\\|\\| ||||y||||');
 	});
 
 	it('treats \\| as an escape only next to another pipe, and keeps it on table rows where the renderer splits cells', () => {

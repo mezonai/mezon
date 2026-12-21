@@ -24,10 +24,18 @@ import {
 } from '@mezon/store';
 import { HighlightMatchBold, MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity } from '@mezon/utils';
-import { DEFAULT_ROLE_COLOR, EPermission, EVERYONE_ROLE_TITLE, createImgproxyUrl, generateE2eId, getDateLocale } from '@mezon/utils';
+import {
+	DEFAULT_ROLE_COLOR,
+	EPermission,
+	EVERYONE_ROLE_TITLE,
+	createImgproxyUrl,
+	generateE2eId,
+	getDateLocale,
+	normalizeSearchString
+} from '@mezon/utils';
 import { format } from 'date-fns';
 import Tooltip from 'rc-tooltip';
-import type { MouseEvent } from 'react';
+import type { ChangeEvent, MouseEvent } from 'react';
 import { memo, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -43,6 +51,12 @@ type TableMemberItemProps = {
 	mezonJoinTime?: string;
 	displayName: string;
 };
+
+const stopEventPropagation = (e: MouseEvent<HTMLElement>) => {
+	e.stopPropagation();
+};
+
+const normalizeRoleSearchText = (value: string) => normalizeSearchString(value).replace(/Đ/g, 'D');
 
 const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime, displayName }: TableMemberItemProps) => {
 	const { t, i18n } = useTranslation(['common', 'memberTable']);
@@ -231,7 +245,7 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								<span className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-opacity-50 hoverIconBlackImportant ml-1 shrink-0">
 									<Tooltip
 										overlay={
-											<div className="rounded p-1 flex flex-col items-start">
+											<div className="mz-glass-elevated rounded-lg p-1 flex flex-col items-start">
 												{userRolesClan.sortedRoles.slice(1).map((userRole) => (
 													<div className="my-0.5" key={userRole.id}>
 														<RoleNameCard
@@ -254,13 +268,11 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 					)}
 					{hasClanPermission && (
 						<Tooltip
+							destroyTooltipOnHide
 							overlay={
 								<div
-									className="rounded-lg p-1 bg-theme-contexify border-theme-primary max-h-52 overflow-y-auto overflow-x-hidden scrollbar-hide"
-									onClick={(e) => {
-										e.stopPropagation();
-										e.preventDefault();
-									}}
+									className="mz-glass-elevated rounded-xl p-1 bg-theme-contexify border-theme-primary overflow-hidden"
+									onClick={stopEventPropagation}
 								>
 									<div className="flex flex-col gap-1 max-w-72">
 										<ListOptionRole userId={userId} userRolesClan={userRolesClan} />
@@ -268,7 +280,8 @@ const TableMemberItem = ({ userId, username, avatar, clanJoinTime, mezonJoinTime
 								</div>
 							}
 							trigger={['click']}
-							placement="left-start"
+							placement="leftTop"
+							align={{ offset: [-8, 0] }}
 							overlayClassName="z-50"
 						>
 							<span
@@ -300,13 +313,14 @@ const ListOptionRole = ({
 	};
 	userId: string;
 }) => {
-	const { t } = useTranslation('common');
+	const { t } = useTranslation(['common', 'clanRoles']);
 	const dispatch = useAppDispatch();
 	const { updateRole } = useRoles();
 	const rolesClanEntity = useSelector(selectRolesClanEntities);
 	const maxPermissionLevel = useSelector(selectUserMaxPermissionLevel);
 	const [isClanOwner] = usePermissionChecker([EPermission.clanOwner]);
 	const currentClanId = useSelector(selectCurrentClanId);
+	const [searchQuery, setSearchQuery] = useState('');
 
 	const updateRoleUsersList = (role: RolesClanEntity, action: 'add' | 'remove') => {
 		const updatedRoleUsers =
@@ -357,58 +371,96 @@ const ListOptionRole = ({
 		updateRoleUsersList(role, 'add');
 	};
 
-	const roleElements = [];
-	for (const key in rolesClanEntity) {
-		if (
-			rolesClanEntity[key]?.title !== EVERYONE_ROLE_TITLE &&
-			(isClanOwner || Number(maxPermissionLevel) > Number(rolesClanEntity[key]?.max_level_permission || -1))
-		) {
-			roleElements.push(
-				<div
-					className="flex gap-2 items-center h-6 justify-between px-2 rounded-lg bg-item-hover cursor-pointer"
-					key={key}
-					onClick={(e) => {
-						e.stopPropagation();
-						e.preventDefault();
-						handleAddRoleMemberList(rolesClanEntity[key]);
-					}}
-				>
-					<div
-						className="text-transparent size-3 rounded-full"
-						style={{ backgroundColor: rolesClanEntity[key].color || DEFAULT_ROLE_COLOR }}
-					/>
-					<span
-						className="text-xs font-medium px-1 truncate flex-1 text-theme-primary leading-[15px]"
-						data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.role_name')}
-					>
-						{rolesClanEntity[key].title}
-					</span>
-					<div className="relative flex flex-row justify-center">
-						<input
-							checked={!!userRolesClan.usersRole[key]}
-							type="checkbox"
-							className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border-theme-primary rounded-md focus:outline-none`}
-							onChange={(e) => {
-								e.stopPropagation();
-								handleAddRoleMemberList(rolesClanEntity[key]);
-							}}
-							key={key}
-							onClick={(e) => {
-								e.stopPropagation();
-								e.preventDefault();
-							}}
-							data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.choose_role')}
-						/>
-						<MezonIcon
-							icon={MzIcons16.mzCheck}
-							className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none"
-						/>
-					</div>
-				</div>
-			);
+	const handleSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
+		setSearchQuery(e.target.value);
+	};
+
+	const handleRoleToggle = (e: ChangeEvent<HTMLInputElement>) => {
+		const role = rolesClanEntity[e.currentTarget.value];
+		if (role) {
+			handleAddRoleMemberList(role);
 		}
+	};
+
+	const orderedRoles = useMemo(() => {
+		const assigned: Array<{ role: RolesClanEntity; normalizedTitle: string }> = [];
+		const unassigned: Array<{ role: RolesClanEntity; normalizedTitle: string }> = [];
+		for (const key in rolesClanEntity) {
+			const role = rolesClanEntity[key];
+			if (role && role.title !== EVERYONE_ROLE_TITLE && (isClanOwner || Number(maxPermissionLevel) > Number(role.max_level_permission || -1))) {
+				const item = { role, normalizedTitle: normalizeRoleSearchText(role.title || '') };
+				if (userRolesClan.usersRole[role.id]) {
+					assigned.push(item);
+				} else {
+					unassigned.push(item);
+				}
+			}
+		}
+		return [...assigned, ...unassigned];
+	}, [rolesClanEntity, isClanOwner, maxPermissionLevel, userRolesClan.usersRole]);
+
+	const filteredRoles = useMemo(() => {
+		const normalizedQuery = normalizeRoleSearchText(searchQuery.trim());
+		if (!normalizedQuery) return orderedRoles;
+		return orderedRoles.filter((item) => item.normalizedTitle.includes(normalizedQuery));
+	}, [orderedRoles, searchQuery]);
+
+	if (!orderedRoles.length) {
+		return <span className="text-gray-500">{t('noRolesAvailable')}</span>;
 	}
 
-	return roleElements.length ? roleElements : <span className="text-gray-500">{t('noRolesAvailable')}</span>;
+	const searchRolesPlaceholder = t('mainRoles.searchRoles', { ns: 'clanRoles' });
+
+	return (
+		<div className="flex flex-col gap-1 min-w-44">
+			<div className="shrink-0 px-1 pt-0.5">
+				<input
+					type="text"
+					value={searchQuery}
+					onChange={handleSearchChange}
+					placeholder={searchRolesPlaceholder}
+					aria-label={searchRolesPlaceholder}
+					className="w-full h-7 px-2 text-xs rounded border-theme-primary bg-theme-input text-theme-primary focus:outline-none"
+				/>
+			</div>
+			<div className="flex flex-col gap-1 max-h-44 overflow-y-auto overflow-x-hidden scrollbar-hide">
+				{filteredRoles.length ? (
+					filteredRoles.map(({ role }) => (
+						<label
+							className="flex gap-2 items-center h-6 shrink-0 justify-between px-2 rounded-lg bg-item-hover cursor-pointer"
+							key={role.id}
+						>
+							<div
+								className="text-transparent size-3 rounded-full shrink-0"
+								style={{ backgroundColor: role.color || DEFAULT_ROLE_COLOR }}
+							/>
+							<span
+								className="text-xs font-medium px-1 truncate flex-1 text-theme-primary leading-[15px]"
+								data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.role_name')}
+							>
+								{role.title}
+							</span>
+							<div className="relative flex flex-row justify-center">
+								<input
+									checked={!!userRolesClan.usersRole[role.id]}
+									type="checkbox"
+									value={role.id}
+									className={`peer appearance-none cursor-pointer forced-colors:appearance-auto relative w-4 h-4 border border-[color-mix(in_srgb,var(--text-theme-primary)_45%,transparent)] checked:bg-[var(--button-theme-primary,#5265ec)] checked:border-transparent rounded-md focus:outline-none`}
+									onChange={handleRoleToggle}
+									data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.choose_role')}
+								/>
+								<MezonIcon
+									icon={MzIcons16.mzCheck}
+									className="absolute invisible peer-checked:visible forced-colors:hidden pointer-events-none text-white"
+								/>
+							</div>
+						</label>
+					))
+				) : (
+					<span className="text-xs text-gray-500 px-2 py-1">{t('noRolesAvailable')}</span>
+				)}
+			</div>
+		</div>
+	);
 };
 export default memo(TableMemberItem);
