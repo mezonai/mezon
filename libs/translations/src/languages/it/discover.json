@@ -52,8 +52,11 @@
 		"openHint": "Apri in una nuova scheda"
 	},
 	"shareModal": {
+		"scanHint": "Scansiona il codice QR per entrare nel clan",
 		"copyQr": "Copia codice QR",
 		"downloadQr": "Scarica codice QR",
+		"showLink": "Mostra link",
+		"hideLink": "Nascondi link",
 		"copyLink": "Copia link",
 		"qrCopied": "Codice QR copiato",
 		"qrCopyFailed": "Impossibile copiare il codice QR",

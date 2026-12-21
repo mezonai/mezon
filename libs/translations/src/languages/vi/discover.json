@@ -52,8 +52,11 @@
 		"openHint": "Mở trong tab mới"
 	},
 	"shareModal": {
+		"scanHint": "Quét mã QR để tham gia Clan",
 		"copyQr": "Sao chép mã QR",
 		"downloadQr": "Tải mã QR",
+		"showLink": "Hiện liên kết",
+		"hideLink": "Ẩn liên kết",
 		"copyLink": "Sao chép liên kết",
 		"qrCopied": "Đã sao chép mã QR",
 		"qrCopyFailed": "Không thể sao chép mã QR",

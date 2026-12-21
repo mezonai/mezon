@@ -52,8 +52,11 @@
 		"openHint": "In neuem Tab öffnen"
 	},
 	"shareModal": {
+		"scanHint": "Scanne den QR-Code, um beizutreten",
 		"copyQr": "QR-Code kopieren",
 		"downloadQr": "QR-Code herunterladen",
+		"showLink": "Link anzeigen",
+		"hideLink": "Link ausblenden",
 		"copyLink": "Link kopieren",
 		"qrCopied": "QR-Code kopiert",
 		"qrCopyFailed": "QR-Code konnte nicht kopiert werden",

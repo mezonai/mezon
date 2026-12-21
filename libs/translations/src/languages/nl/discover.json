@@ -52,8 +52,11 @@
 		"openHint": "Openen in nieuw tabblad"
 	},
 	"shareModal": {
+		"scanHint": "Scan de QR-code om lid te worden",
 		"copyQr": "QR-code kopiëren",
 		"downloadQr": "QR-code downloaden",
+		"showLink": "Link tonen",
+		"hideLink": "Link verbergen",
 		"copyLink": "Link kopiëren",
 		"qrCopied": "QR-code gekopieerd",
 		"qrCopyFailed": "Kan QR-code niet kopiëren",

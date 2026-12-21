@@ -52,8 +52,11 @@
 		"openHint": "新しいタブで開く"
 	},
 	"shareModal": {
+		"scanHint": "QRコードを読み取ってクランに参加",
 		"copyQr": "QRコードをコピー",
 		"downloadQr": "QRコードをダウンロード",
+		"showLink": "リンクを表示",
+		"hideLink": "リンクを非表示",
 		"copyLink": "リンクをコピー",
 		"qrCopied": "QRコードをコピーしました",
 		"qrCopyFailed": "QRコードをコピーできませんでした",

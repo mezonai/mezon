@@ -52,8 +52,11 @@
 		"openHint": "Abrir em nova aba"
 	},
 	"shareModal": {
+		"scanHint": "Escaneie o código QR para entrar no clã",
 		"copyQr": "Copiar código QR",
 		"downloadQr": "Baixar código QR",
+		"showLink": "Mostrar link",
+		"hideLink": "Ocultar link",
 		"copyLink": "Copiar link",
 		"qrCopied": "Código QR copiado",
 		"qrCopyFailed": "Não foi possível copiar o código QR",

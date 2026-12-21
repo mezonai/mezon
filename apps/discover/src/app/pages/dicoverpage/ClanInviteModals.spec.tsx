@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { copyImageToClipboard, downloadBlob, loadPngBlob } from '@mezon/utils';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Ref } from 'react';
@@ -8,7 +8,7 @@ import { DiscoverProvider } from '../../context/DiscoverContext';
 import { JoinClanModal, ShareClanModal } from './ClanInviteModals';
 import * as communityUtils from './communityUtils';
 
-type Invite = { clan_id?: string; expiry_time_seconds?: number };
+type Invite = { clan_id?: string; expiry_time_seconds?: number; short_url?: string };
 const mockGetLinkInvite = jest.fn<(inviteId: string) => Promise<Invite>>();
 
 jest.mock(
@@ -29,7 +29,16 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, SpinningIcon: () => null, MzIcons16: {}, MzIcons20: {}, MzIcons24: {} }), { virtual: true });
-jest.mock('@mezon/utils', () => ({ copyImageToClipboard: jest.fn(), loadPngBlob: jest.fn(), downloadBlob: jest.fn() }), { virtual: true });
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/urlSanitization'),
+		copyImageToClipboard: jest.fn(),
+		loadPngBlob: jest.fn(),
+		downloadBlob: jest.fn()
+	}),
+	{ virtual: true }
+);
 jest.mock('../../constants/constants', () => ({ NAVIGATION_LINKS: { HOME: { url: 'https://mezon.ai' } } }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('react-router-dom', () => ({
@@ -61,56 +70,138 @@ afterEach(() => {
 
 describe('ShareClanModal', () => {
 	const clan = { clan_id: 'clan-1', clan_name: 'Mezon Clan', short_url: 'mezon-clan', invite_id: 'invite-1' };
-	const url = 'https://mezon.ai/clans/mezon-clan';
-
-	it('shows the clan QR code and short URL without social sharing links', () => {
-		render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
-		expect(screen.getByRole('img').getAttribute('data-url')).toBe(url);
+	const shortUrl = 'https://s.mezon.ai/AbC';
+	const inviteUrl = 'https://mezon.ai/invite/invite-1';
+	const shareModal = (target: communityUtils.DiscoverClan = clan, open = true) => (
+		<DiscoverProvider>
+			<ShareClanModal open={open} clan={target} onClose={jest.fn()} />
+		</DiscoverProvider>
+	);
+	const revealShareUrl = async (url: string) => {
+		expect((await screen.findByRole('img')).getAttribute('data-url')).toBe(url);
+		expect(screen.queryByText(url)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'shareModal.copyLink' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'shareModal.showLink' }));
 		expect(screen.getByText(url)).toBeTruthy();
-		for (const name of ['shareModal.copyQr', 'shareModal.downloadQr', 'shareModal.copyLink']) {
+	};
+
+	beforeEach(() => {
+		mockGetLinkInvite.mockResolvedValue({ clan_id: clan.clan_id, short_url: shortUrl });
+	});
+
+	it('loads the short invite URL on open and shows the scan hint and QR actions first', async () => {
+		const { rerender } = render(shareModal(clan, false));
+		expect(mockGetLinkInvite).not.toHaveBeenCalled();
+		rerender(shareModal());
+		expect(mockGetLinkInvite).toHaveBeenCalledWith(clan.invite_id);
+		expect(screen.queryByRole('img')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'shareModal.copyLink' })).toBeNull();
+		await screen.findByText('shareModal.scanHint');
+		for (const name of ['shareModal.copyQr', 'shareModal.downloadQr']) {
 			const button = screen.getByRole('button', { name });
 			expect(button.getAttribute('title')).toBe(name);
 			expect(button.textContent).toBe('');
 		}
 		expect(screen.queryByRole('link')).toBeNull();
+		await revealShareUrl(shortUrl);
 	});
 
-	it('updates both the QR and the link when switching to a clan without a short URL or invite', () => {
-		const { rerender } = render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
-		rerender(<ShareClanModal open clan={{ clan_id: 'clan-2' }} onClose={jest.fn()} />);
-		expect(screen.getByText('https://mezon.ai/clans/clan-2')).toBeTruthy();
-		expect(screen.getByRole('img').getAttribute('data-url')).toBe('https://mezon.ai/clans/clan-2');
+	it('reveals the link without copying it, hides it again and resets on reopen', async () => {
+		const copyText = jest.spyOn(communityUtils, 'copyText').mockResolvedValue(true);
+		const { rerender } = render(shareModal());
+		const toggle = await screen.findByRole('button', { name: 'shareModal.showLink' });
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		await revealShareUrl(shortUrl);
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(screen.getByRole('button', { name: 'shareModal.copyLink' })).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'shareModal.hideLink' }));
+		await revealShareUrl(shortUrl);
+		expect(copyText).not.toHaveBeenCalled();
+		rerender(shareModal(clan, false));
+		rerender(shareModal());
+		expect(screen.getByRole('img').getAttribute('data-url')).toBe(shortUrl);
+		expect(screen.queryByText(shortUrl)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'shareModal.copyLink' })).toBeNull();
+		expect(mockGetLinkInvite).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		{ clan_id: clan.clan_id },
+		{ clan_id: clan.clan_id, short_url: 'mezon-clan' },
+		{ clan_id: clan.clan_id, short_url: 'https://user@s.mezon.ai/AbC' },
+		{ clan_id: 'another-clan', short_url: shortUrl },
+		{ clan_id: clan.clan_id, short_url: shortUrl, expiry_time_seconds: 1 }
+	])('falls back to the invite ID when the short URL is missing or unusable: %j', async (invite) => {
+		mockGetLinkInvite.mockResolvedValueOnce(invite);
+		render(shareModal());
+		await revealShareUrl(inviteUrl);
+	});
+
+	it('copies the regular invite link when the lookup fails and retries on reopen', async () => {
+		mockGetLinkInvite.mockRejectedValueOnce({ status: 500 });
+		const copyText = jest.spyOn(communityUtils, 'copyText').mockResolvedValueOnce(true);
+		const { rerender } = render(shareModal());
+		await revealShareUrl(inviteUrl);
+		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyLink' }));
+		expect(copyText).toHaveBeenCalledWith(inviteUrl);
+		rerender(shareModal(clan, false));
+		rerender(shareModal());
+		await revealShareUrl(shortUrl);
+		expect(mockGetLinkInvite).toHaveBeenCalledTimes(2);
+	});
+
+	it('uses the clan page without a lookup only when there is no invite ID', async () => {
+		const { rerender } = render(shareModal({ ...clan, invite_id: '0' }));
+		await revealShareUrl('https://mezon.ai/clans/mezon-clan');
+		rerender(shareModal({ clan_id: 'clan-2' }));
+		await revealShareUrl('https://mezon.ai/clans/clan-2');
+		expect(mockGetLinkInvite).not.toHaveBeenCalled();
+	});
+
+	it('reuses the short URL from Join Clan and clears it when the invite changes', async () => {
+		const { rerender } = render(modal());
+		expect((await screen.findByRole('img')).getAttribute('data-url')).toBe(inviteUrl);
+		rerender(shareModal());
+		await revealShareUrl(shortUrl);
+		expect(mockGetLinkInvite).toHaveBeenCalledTimes(1);
+
+		mockGetLinkInvite.mockResolvedValueOnce({ clan_id: clan.clan_id, short_url: 'https://s.mezon.ai/new' });
+		rerender(shareModal({ ...clan, invite_id: 'invite-2' }));
+		expect(screen.queryByRole('img')).toBeNull();
+		await revealShareUrl('https://s.mezon.ai/new');
+		expect(mockGetLinkInvite).toHaveBeenLastCalledWith('invite-2');
 	});
 
 	it('copies the displayed QR as an image and the clan link as text with separate success messages', async () => {
 		jest.mocked(copyImageToClipboard).mockResolvedValueOnce(true);
 		const copyText = jest.spyOn(communityUtils, 'copyText').mockResolvedValueOnce(true);
-		render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
+		render(shareModal());
 
-		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyQr' }));
-		expect(copyImageToClipboard).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(url)));
+		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.copyQr' }));
+		expect(copyImageToClipboard).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(shortUrl)));
 		await waitFor(() => expect(toast.success).toHaveBeenCalledWith('shareModal.qrCopied'));
+		await revealShareUrl(shortUrl);
 		expect(copyText).not.toHaveBeenCalled();
 
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyLink' }));
-		expect(copyText).toHaveBeenCalledWith(url);
+		expect(copyText).toHaveBeenCalledWith(shortUrl);
 		await waitFor(() => expect(toast.success).toHaveBeenCalledWith('linkCopied'));
 	});
 
 	it('downloads the same QR as a PNG without needing clipboard access', async () => {
 		const png = new Blob(['qr'], { type: 'image/png' });
 		jest.mocked(loadPngBlob).mockResolvedValueOnce(png);
-		render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
-		fireEvent.click(screen.getByRole('button', { name: 'shareModal.downloadQr' }));
-		expect(loadPngBlob).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(url)));
+		render(shareModal());
+		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.downloadQr' }));
+		expect(loadPngBlob).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(shortUrl)));
 		await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(png, 'mezon-mezon-clan-qr.png'));
 		expect(copyImageToClipboard).not.toHaveBeenCalled();
 	});
 
 	it('reports PNG conversion failures without starting a download', async () => {
 		jest.mocked(loadPngBlob).mockResolvedValueOnce(null);
-		render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
-		fireEvent.click(screen.getByRole('button', { name: 'shareModal.downloadQr' }));
+		render(shareModal());
+		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.downloadQr' }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('shareModal.qrDownloadFailed'));
 		expect(downloadBlob).not.toHaveBeenCalled();
 	});
@@ -118,10 +209,11 @@ describe('ShareClanModal', () => {
 	it('reports clipboard failures without showing a success message', async () => {
 		jest.mocked(copyImageToClipboard).mockResolvedValueOnce(false);
 		jest.spyOn(communityUtils, 'copyText').mockResolvedValueOnce(false);
-		render(<ShareClanModal open clan={clan} onClose={jest.fn()} />);
+		render(shareModal());
 
-		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyQr' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.copyQr' }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('shareModal.qrCopyFailed'));
+		await revealShareUrl(shortUrl);
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyLink' }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('copyFailed'));
 		expect(toast.success).not.toHaveBeenCalled();

@@ -52,8 +52,11 @@
 		"openHint": "Öppna i ny flik"
 	},
 	"shareModal": {
+		"scanHint": "Skanna QR-koden för att gå med i klanen",
 		"copyQr": "Kopiera QR-kod",
 		"downloadQr": "Ladda ner QR-kod",
+		"showLink": "Visa länk",
+		"hideLink": "Dölj länk",
 		"copyLink": "Kopiera länk",
 		"qrCopied": "QR-koden har kopierats",
 		"qrCopyFailed": "Det gick inte att kopiera QR-koden",
