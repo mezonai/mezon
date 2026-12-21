@@ -68,7 +68,16 @@ export const DATA_E2E_IDENTIFIER = {
 					cancel: '',
 					save: ''
 				}
+			},
+			personal_reminder: {
+				button: {
+					delete: '',
+					close: ''
+				}
 			}
+		},
+		personal_reminders: {
+			item: ''
 		},
 		role: {
 			button: {
@@ -1007,7 +1016,8 @@ export const DATA_E2E_IDENTIFIER = {
 			}
 		},
 		button: {
-			wave_to_say_hi: ''
+			wave_to_say_hi: '',
+			calendar_event: ''
 		},
 		search_message: {
 			button: {

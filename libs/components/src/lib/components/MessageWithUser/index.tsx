@@ -41,6 +41,7 @@ import { EmbedMessageWrap } from '../EmbedMessage/EmbedMessageWrap';
 import { MessageActionsPanel } from '../MessageActionsPanel';
 import ModalUserProfile from '../ModalUserProfile';
 import TokenTransactionMessage from '../TokenTransactionMsg/TokenTransactionMsg';
+import CalendarEventButton from './CalendarEventButton';
 import MessageAttachment from './MessageAttachment';
 import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
@@ -263,7 +264,9 @@ function MessageWithUser({
 		return includesUser || includesRole;
 	})();
 
-	const checkMessageHasReply = !!message?.references?.length && (message?.code === TypeMessage.Chat || message?.code === TypeMessage.Topic);
+	const checkMessageHasReply =
+		!!message?.references?.length &&
+		(message?.code === TypeMessage.Chat || message?.code === TypeMessage.CalendarEvent || message?.code === TypeMessage.Topic);
 	const isEphemeralMessage = message?.code === TypeMessage.Ephemeral;
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
@@ -495,6 +498,7 @@ function MessageWithUser({
 										richContent={translationRichContent}
 									/>
 								)}
+								{!isPreview && message?.code !== TypeMessage.Poll && <CalendarEventButton message={message} isDM={isDM} />}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />

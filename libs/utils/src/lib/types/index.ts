@@ -440,9 +440,19 @@ export enum EPollType {
 	MULTIPLE = 1
 }
 
+export interface ICalendarEventMetadata {
+	title: string;
+	start: number;
+	end?: number;
+	repeat?: number;
+	s?: number;
+	e?: number;
+}
+
 export interface IMessageSendPayload {
 	t?: string;
 	e2ee?: number;
+	cal?: ICalendarEventMetadata;
 	hg?: IHashtagOnMessage[];
 	ej?: IEmojiOnMessage[];
 	lk?: ILinkOnMessage[];
@@ -1274,7 +1284,8 @@ export enum TypeMessage {
 	ShareContact = 16,
 	Location = 17,
 	Poll = 18,
-	DeleteThread = 19
+	DeleteThread = 19,
+	CalendarEvent = 20
 }
 
 export enum ServerSettingsMenuValue {
