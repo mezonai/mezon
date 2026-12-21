@@ -176,6 +176,10 @@
 			"title": "Don't receive messages from strangers",
 			"description": "When on, only people who are your friends can start a conversation with you.",
 			"denied": "You can't send a message to this user."
+		},
+		"allowFriendSearch": {
+			"title": "Let people find me to add me as a friend",
+			"description": "When on, anyone who enters your exact username or phone number sees your name and avatar and can send you a friend request."
 		}
 	}
 }

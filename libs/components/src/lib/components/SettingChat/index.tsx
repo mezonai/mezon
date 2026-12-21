@@ -2,6 +2,7 @@ import { EmojiSuggestionProvider, useQuickReactionEmoji } from '@mezon/core';
 import {
 	appActions,
 	fetchDMSetting,
+	selectAllowFriendSearch,
 	selectIsQuickReactionEnabled,
 	selectIsQuickReply,
 	selectOnlyFriendsDM,
@@ -22,6 +23,7 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 	const { t } = useTranslation('setting');
 	const isQuickReply = useSelector(selectIsQuickReply);
 	const onlyFriendsDM = useSelector(selectOnlyFriendsDM);
+	const allowFriendSearch = useSelector(selectAllowFriendSearch);
 	const quickReaction = useQuickReactionEmoji();
 	const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
 	const [isQuickReactionPickerOpen, setIsQuickReactionPickerOpen] = useState(false);
@@ -50,6 +52,13 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 			description: t('chat.onlyFriendsDm.description'),
 			checked: onlyFriendsDM,
 			onChange: () => dispatch(updateDMSetting({ only_friends_dm: !onlyFriendsDM }))
+		},
+		{
+			id: 'allow_friend_search_switch',
+			title: t('chat.allowFriendSearch.title'),
+			description: t('chat.allowFriendSearch.description'),
+			checked: allowFriendSearch,
+			onChange: () => dispatch(updateDMSetting({ only_friends_dm: onlyFriendsDM, allow_friend_search: !allowFriendSearch }))
 		}
 	] as const;
 
