@@ -45,6 +45,7 @@
 		"addFriend": "친구 추가",
 		"removeFriend": "친구 제거",
 		"banChat": "차단",
+		"cannotBanClanOwner": "클랜 소유자의 채팅을 제한할 수 없습니다.",
 		"unBanChat": "차단 해제",
 		"kick": "킥",
 		"removeFromThread": "{{username}} 을(를) 스레드에서 제거",

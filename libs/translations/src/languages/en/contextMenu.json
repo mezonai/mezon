@@ -45,6 +45,7 @@
 		"addFriend": "Add Friend",
 		"removeFriend": "Remove Friend",
 		"banChat": "Ban",
+		"cannotBanClanOwner": "You can't ban the clan owner.",
 		"unBanChat": "Unban",
 		"kick": "Kick",
 		"removeFromThread": "Remove {{username}} from thread",

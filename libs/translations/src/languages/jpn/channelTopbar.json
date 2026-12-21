@@ -95,7 +95,8 @@
 		"filters": {
 			"all": "すべて",
 			"images": "画像",
-			"videos": "ビデオ"
+			"videos": "ビデオ",
+			"audio": "オーディオ"
 		},
 		"dateRange": {
 			"from": "{{date}}から",
@@ -115,7 +116,8 @@
 			"noMediaFiles": "メディアファイルが見つかりません",
 			"noMediaFilesDateRange": "選択した日付範囲でメディアファイルが見つかりません",
 			"noImages": "画像が見つかりません",
-			"noVideos": "ビデオが見つかりません"
+			"noVideos": "ビデオが見つかりません",
+			"noAudio": "音声ファイルが見つかりません"
 		},
 		"loading": {
 			"olderImages": "古い画像を読み込んでいます...",
@@ -123,7 +125,12 @@
 			"filterChange": "メディアを読み込んでいます..."
 		},
 		"filesCount": "{{count}} ファイル",
-		"imageError": "エラー"
+		"imageError": "エラー",
+		"audioFile": "音声ファイル",
+		"audioControls": {
+			"play": "音声を再生",
+			"pause": "音声を一時停止"
+		}
 	},
 	"modals": {
 		"threads": {

@@ -61,6 +61,9 @@ const mimeTypeMap: Record<string, string> = {
 };
 
 function getFileType(mimeType: string): string {
+	if (mimeType.split(';', 1)[0].trim().toLowerCase().startsWith('audio/')) {
+		return 'audio';
+	}
 	return mimeTypeMap[mimeType] || mimeType;
 }
 

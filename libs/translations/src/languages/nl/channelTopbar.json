@@ -93,7 +93,8 @@
 		"filters": {
 			"all": "Alle",
 			"images": "Afbeeldingen",
-			"videos": "Video's"
+			"videos": "Video's",
+			"audio": "Audio"
 		},
 		"dateRange": {
 			"from": "Van {{date}}",
@@ -113,7 +114,8 @@
 			"noMediaFiles": "Geen mediabestanden gevonden",
 			"noMediaFilesDateRange": "Geen mediabestanden gevonden voor geselecteerde datumbereik",
 			"noImages": "Geen afbeeldingen gevonden",
-			"noVideos": "Geen video's gevonden"
+			"noVideos": "Geen video's gevonden",
+			"noAudio": "Geen audiobestanden gevonden"
 		},
 		"loading": {
 			"olderImages": "Oudere afbeeldingen laden...",
@@ -121,7 +123,12 @@
 			"filterChange": "Media laden..."
 		},
 		"filesCount": "{{count}} bestanden",
-		"imageError": "Fout"
+		"imageError": "Fout",
+		"audioFile": "Audiobestand",
+		"audioControls": {
+			"play": "Audio afspelen",
+			"pause": "Audio pauzeren"
+		}
 	},
 	"modals": {
 		"threads": {
