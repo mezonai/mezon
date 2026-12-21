@@ -1,7 +1,8 @@
 import { useInvite } from '@mezon/core';
 import {
 	clansActions,
-	inviteActions,
+	fetchOgpPreview,
+	getProfileOgpPreview,
 	referencesActions,
 	selectCurrentChannelId,
 	selectCurrentDmId,
@@ -9,16 +10,14 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import type { IInvite } from '@mezon/utils';
-import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl, safeQrAvatarUrl } from '@mezon/utils';
+import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { useFetchClanBanner } from '../../hooks';
 import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
-import type { InviteBannerData, PreviewData } from './types';
+import type { PreviewData } from './types';
 
 type PreviewOgpProps = {
 	contextId?: string;
@@ -39,12 +38,6 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const [joinPending, setJoinPending] = useState(false);
 
 	const [data, setData] = useState<PreviewData | null>(null);
-	const { fetchClanBannerById } = useFetchClanBanner();
-
-	const resolveInviteBanner = useCallback((invite: InviteBannerData | IInvite | null | undefined): string => {
-		const b = invite && typeof invite === 'object' ? (invite as InviteBannerData) : null;
-		return b?.banner || b?.clan_banner || '';
-	}, []);
 
 	useEffect(() => {
 		setJoinPending(false);
@@ -56,10 +49,9 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 		}
 
 		if (inviteLink?.kind === 'profile') {
-			const { username, profile } = inviteLink;
-			const preview = { title: profile.name || username, description: `@${username}`, image: safeQrAvatarUrl(profile.avatar), type: 'profile' };
+			const preview = getProfileOgpPreview(ogpLink, inviteLink);
 			setData(preview);
-			dispatch(referencesActions.setOgpData({ ...ogpLink, ...preview }));
+			dispatch(referencesActions.setOgpData(preview));
 			return;
 		}
 
@@ -73,84 +65,38 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 
 		setData(null);
 		dispatch(referencesActions.setOgpData(null));
-		const controller = new AbortController();
-		const { signal } = controller;
+		let cancelled = false;
 
 		const previewDelay = inviteLink?.qrValue ? 0 : 300;
 		const timeoutId = setTimeout(async () => {
 			try {
-				let previewData: PreviewData;
-
-				if (inviteLink?.kind === 'clan') {
-					const resultAction = await dispatch(inviteActions.getLinkInvite({ inviteId: inviteLink.inviteId }));
-					if (signal.aborted || !resultAction?.payload || resultAction.meta.requestStatus === 'rejected') {
-						setLoading(false);
-						return;
+				const previewData = await fetchOgpPreview(
+					{ url: ogpLink.url, index: ogpLink.index, channel_id: ogpLink.channel_id },
+					{
+						unknownClanName: t('unknownClan'),
+						formatMemberCount: (count) => t('memberCount', { count })
 					}
-					const invite = resultAction.payload as IInvite;
-					let resolvedBanner = resolveInviteBanner(invite);
-					if (!inviteLink.qrValue && !resolvedBanner && invite?.clan_id) {
-						resolvedBanner = await fetchClanBannerById(invite.clan_id);
-					}
-					previewData = {
-						title: invite?.clan_name || t('unknownClan'),
-						description: t('memberCount', { count: Number(invite?.member_count || 0) }),
-						image: inviteLink.qrValue ? safeQrAvatarUrl(invite.clan_logo) : invite.clan_logo || '',
-						banner: resolvedBanner,
-						is_community: Boolean((invite as InviteBannerData)?.is_community),
-						type: 'invite',
-						clan_id: invite?.clan_id,
-						member_count: invite?.member_count
-					};
-				} else {
-					const res = await fetch(`${process.env.NX_OGP_URL}`, {
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json'
-						},
-						body: JSON.stringify({
-							url: ogpLink.url
-						}),
-						signal
-					});
-
-					if (!res.ok) {
-						setLoading(false);
-						return;
-					}
-					previewData = await res.json();
-				}
-				if (signal.aborted) return;
-				setData(previewData);
-				setLoading(false);
-				dispatch(
-					referencesActions.setOgpData({
-						...ogpLink,
-						image: previewData?.image || '',
-						title: previewData?.title || '',
-						description: previewData?.description || '',
-						type: previewData?.type || '',
-						member_count: previewData?.member_count,
-						clan_id: previewData?.clan_id,
-						banner: previewData?.banner,
-						is_community: previewData?.is_community
-					})
 				);
-			} catch (error: unknown) {
-				if (error instanceof Error && error.name === 'AbortError') {
-					console.warn('Fetch OGP aborted');
+				if (cancelled) return;
+				if (!previewData) {
+					setLoading(false);
 					return;
 				}
+				setData(previewData);
+				setLoading(false);
+				dispatch(referencesActions.setOgpData(previewData));
+			} catch (error: unknown) {
+				if (cancelled) return;
 				console.error('Fetch OGP failed:', error);
 				setLoading(false);
 			}
 		}, previewDelay);
 
 		return () => {
+			cancelled = true;
 			clearTimeout(timeoutId);
-			controller.abort();
 		};
-	}, [dispatch, fetchClanBannerById, inviteLink, ogpLink, resolveInviteBanner, t]);
+	}, [dispatch, inviteLink, ogpLink, t]);
 
 	const clearOgpData = useCallback(() => {
 		dispatch(referencesActions.clearOgpData());

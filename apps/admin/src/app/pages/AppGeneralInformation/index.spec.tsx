@@ -102,6 +102,75 @@ beforeEach(() => {
 	});
 });
 
+describe('AppGeneralInformation Shadow Bot', () => {
+	function renderBot(isShadow = false) {
+		mockAppDetail = { ...makeAppDetail(mockAppId), app_url: '', is_shadow: isShadow };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<GeneralInformation />);
+		});
+
+		const checkbox = () => renderer.root.findAll((node) => node.type === 'input' && node.props.type === 'checkbox')[0];
+		const toggle = () => {
+			const { checked, onChange } = checkbox().props;
+			act(() => {
+				(onChange as (event: { target: { checked: boolean } }) => void)({ target: { checked: !checked } });
+			});
+		};
+		const clickButton = (label: string) => {
+			const button = renderer.root.findAll((node) => node.type === 'button' && textOf(node.children) === label)[0];
+			act(() => {
+				(button.props.onClick as () => void)();
+			});
+		};
+		const saveBar = () => renderer.root.findAll((node) => typeof node.props.onSave === 'function')[0];
+		return { renderer, checkbox, toggle, clickButton, saveBar };
+	}
+
+	it('waits for confirmation and leaves the bot unchanged on cancel', () => {
+		const { renderer, checkbox, toggle, clickButton, saveBar } = renderBot();
+		toggle();
+		expect(textOf(renderer.toJSON())).toContain('generalInformation.form.botShadowConfirmMessage');
+		expect(checkbox().props.checked).toBe(false);
+		expect(saveBar()).toBeUndefined();
+
+		clickButton('createPopup.buttons.cancel');
+		expect(textOf(renderer.toJSON())).not.toContain('createPopup.shadowConfirm.title');
+		expect(checkbox().props.checked).toBe(false);
+		expect(saveBar()).toBeUndefined();
+		expect(mockDispatch).not.toHaveBeenCalled();
+		act(() => renderer.unmount());
+	});
+
+	it('only saves the confirmed change when the user saves the form', async () => {
+		const { renderer, checkbox, toggle, clickButton, saveBar } = renderBot();
+		toggle();
+		clickButton('createPopup.buttons.confirm');
+		expect(checkbox().props.checked).toBe(true);
+		expect(mockDispatch).not.toHaveBeenCalled();
+
+		await act(async () => {
+			await (saveBar().props.onSave as () => Promise<void>)();
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({ appId: mockAppId, request: { is_shadow: 'true' } });
+		act(() => renderer.unmount());
+	});
+
+	it('turns off without confirmation and clears the pending change when the original value is restored', () => {
+		const { renderer, checkbox, toggle, clickButton, saveBar } = renderBot(true);
+		toggle();
+		expect(checkbox().props.checked).toBe(false);
+		expect(textOf(renderer.toJSON())).not.toContain('createPopup.shadowConfirm.title');
+		expect(saveBar()).toBeDefined();
+
+		toggle();
+		clickButton('createPopup.buttons.confirm');
+		expect(checkbox().props.checked).toBe(true);
+		expect(saveBar()).toBeUndefined();
+		act(() => renderer.unmount());
+	});
+});
+
 describe('AppGeneralInformation token handling', () => {
 	it('shows a freshly created token once under StrictMode and not after remounting the page', () => {
 		storeCreatedAppToken('created-app', 'created-secret');

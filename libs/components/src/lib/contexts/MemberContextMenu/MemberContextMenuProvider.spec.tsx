@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { channelMembersActions } from '@mezon/store';
+import { channelMembersActions, toastActions } from '@mezon/store';
 import type * as ReactNamespace from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { MemberContextMenuProvider, useMemberContextMenu } from './MemberContextMenuProvider';
@@ -192,7 +192,7 @@ describe('MemberContextMenuProvider', () => {
 		act(() => renderer.unmount());
 	});
 
-	it('hides Ban for the clan owner and lets an admin ban another member', async () => {
+	it('warns an admin who clicks Ban on the clan owner and still lets them ban another member', async () => {
 		mockHasAdminPermission = true;
 		let menu!: ReturnType<typeof useMemberContextMenu>;
 		function Consumer() {
@@ -213,11 +213,16 @@ describe('MemberContextMenuProvider', () => {
 		const openMenuFor = (id: string) => act(() => menu.showContextMenu(event, 'channel-1', { id, user: { id } }));
 
 		await openMenuFor('clan-creator-1');
-		expect(renderer.root.findAllByProps({ label: 'member.banChat' })).toHaveLength(0);
+		expect(renderer.root.findAllByProps({ children: 'muteFor15Minutes' })).toHaveLength(0);
+		expect(toastActions.addToast).not.toHaveBeenCalled();
+		act(() => renderer.root.findByProps({ label: 'member.banChat' }).props.onClick());
+		expect(toastActions.addToast).toHaveBeenCalledWith({ message: 'member.cannotBanClanOwner', type: 'warning' });
+		expect(channelMembersActions.banUserChannel).not.toHaveBeenCalled();
 
 		await openMenuFor('member-1');
 		expect(renderer.root.findAllByProps({ label: 'member.banChat' })).toHaveLength(1);
 		act(() => renderer.root.findByProps({ children: 'muteFor15Minutes' }).props.onClick());
+		expect(toastActions.addToast).toHaveBeenCalledTimes(1);
 		expect(channelMembersActions.banUserChannel).toHaveBeenCalledWith({
 			clanId: 'clan-1',
 			channelId: 'channel-1',

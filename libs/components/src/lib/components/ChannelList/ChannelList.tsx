@@ -470,7 +470,7 @@ const RowVirtualizerDynamic = memo(
 					}}
 				>
 					{firstChannelWithBadgeCount && isChannelRefOutOfViewport && (
-						<div className={'sticky top-0 z-10 w-full flex justify-center'}>
+						<div className={'sticky top-0 z-10 w-full flex justify-center pointer-events-none'}>
 							<MentionFloatButton onClick={handleScrollChannelIntoView} />
 						</div>
 					)}

@@ -88,7 +88,8 @@ export const LiquidGlassFilterDefs = () => {
 		}
 		return {
 			pill: buildBezelMapDataUri(160, 160, 0.46, 0.26, true),
-			bar: buildBezelMapDataUri(64, 96, 0.32, 0.24, false)
+			bar: buildBezelMapDataUri(64, 96, 0.32, 0.24, false),
+			panel: buildBezelMapDataUri(200, 280, 0.08, 0.12, true)
 		};
 	}, [enabled]);
 
@@ -122,6 +123,18 @@ export const LiquidGlassFilterDefs = () => {
 				>
 					<feImage href={maps.bar} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
 					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={12} xChannelSelector="R" yChannelSelector="G" />
+				</filter>
+				<filter
+					id="mz-lg-refract-panel"
+					filterUnits="objectBoundingBox"
+					x="0%"
+					y="0%"
+					width="100%"
+					height="100%"
+					colorInterpolationFilters="sRGB"
+				>
+					<feImage href={maps.panel} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
+					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={22} xChannelSelector="R" yChannelSelector="G" />
 				</filter>
 			</defs>
 		</svg>

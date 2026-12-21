@@ -138,13 +138,16 @@ export function findPreviewLinkIndex(content: IMessageSendPayload, url: string):
 	const { t, mk } = content;
 	if (!url || !t) return undefined;
 	return mk?.find(({ type, s, e }) => {
-		if (type !== EBacktickType.LINK || s == null || e == null || s < 0 || e <= s || e > t.length) return false;
-		const text = t.slice(s, e);
+		if (type !== EBacktickType.LINK || typeof s !== 'number' || typeof e !== 'number' || s < 0 || e <= s || e > t.length) return false;
+		const text = t.slice(s, e).trim();
 		if (text === url) return true;
 		try {
 			// The composer reads anchor.href, which normalizes e.g. a trailing slash or Unicode path.
 			const base = text.startsWith('//') && typeof window !== 'undefined' ? window.location.href : undefined;
-			return new URL(text, base).href === url;
+			const normalizedUrl = new URL(url).href;
+			if (new URL(text, base).href === normalizedUrl) return true;
+			const withoutPunctuation = text.replace(/[.,!?;:]+$/, '');
+			return withoutPunctuation !== text && new URL(withoutPunctuation, base).href === normalizedUrl;
 		} catch {
 			return false;
 		}

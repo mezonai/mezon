@@ -7,26 +7,30 @@ import PreviewOgp from './PreviewOgp';
 
 const mockLink = { url: '', index: 0, channel_id: 'channel' };
 const mockJoin = jest.fn(async (_id: string) => ({ join_pending: true }));
-const mockGetInvite = jest.fn((_args: { inviteId: string }) => ({
-	meta: { requestStatus: 'fulfilled' },
-	payload: { clan_id: 'clan', clan_name: 'New Clan', member_count: 12, clan_logo: 'https://cdn.mezon.ai/clan.png' }
+const mockGetInvite = jest.fn(async (_inviteId: string) => ({
+	clan_id: 'clan',
+	clan_name: 'New Clan',
+	member_count: 12,
+	clan_logo: 'https://cdn.mezon.ai/clan.png'
 }));
 const mockSetData = jest.fn();
 const mockInviteProfile = jest.fn<(...args: unknown[]) => { id: string; display_name: string; avatar_url: string } | undefined>();
 const mockDispatch = (action: unknown) => action;
-const mockFetchBanner = jest.fn();
 const mockTranslate = (key: string, opts?: { count: number }) => (opts?.count ? `${opts.count} members` : key);
 
 jest.mock('@mezon/core', () => ({ useInvite: () => ({ inviteUser: mockJoin }) }), { virtual: true });
+jest.mock('../../../../../store/src/lib/invite/linkInviteApi', () => ({
+	fetchLinkInviteById: (inviteId: string) => mockGetInvite(inviteId)
+}));
 jest.mock(
 	'@mezon/store',
 	() => ({
+		...jest.requireActual<object>('../../../../../store/src/lib/messages/ogpPreview'),
 		selectOgpPreview: () => mockLink,
 		selectInviteProfile: (...args: unknown[]) => mockInviteProfile(...args),
 		selectCurrentChannelId: () => mockLink.channel_id,
 		selectCurrentDmId: () => '',
 		useAppDispatch: () => mockDispatch,
-		inviteActions: { getLinkInvite: (args: { inviteId: string }) => mockGetInvite(args) },
 		referencesActions: { setOgpData: (data: unknown) => mockSetData(data), clearOgpData: jest.fn() }
 	}),
 	{ virtual: true }
@@ -51,7 +55,6 @@ jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: mockTranslate })
 }));
 jest.mock('react-toastify', () => ({ toast: { info: jest.fn() } }));
-jest.mock('../../hooks', () => ({ useFetchClanBanner: () => ({ fetchClanBannerById: mockFetchBanner }) }));
 jest.mock('../ProfileBadges', () => ({
 	UserAvatarFrame: ({ children, userId }: { children: ReactNode; userId?: string }) => <div data-frame={userId}>{children}</div>,
 	ProNameBadge: ({ userId }: { userId: string }) => <span>badge-{userId}</span>
@@ -109,7 +112,7 @@ describe('QR previews in the message composer', () => {
 		expect((await screen.findByLabelText('modal.clanInvite')).getAttribute('data-value')).toBe(url);
 		expect(screen.getByText('New Clan')).toBeTruthy();
 		expect(screen.getByText('12 members')).toBeTruthy();
-		expect(mockGetInvite).toHaveBeenCalledWith({ inviteId });
+		expect(mockGetInvite).toHaveBeenCalledWith(inviteId);
 		expect(mockSetData).toHaveBeenCalledWith(expect.objectContaining({ url: mockLink.url, clan_id: 'clan', member_count: 12 }));
 		fireEvent.click(screen.getByText('join'));
 		expect(await screen.findByText('requestSent')).toBeTruthy();

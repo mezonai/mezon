@@ -11,6 +11,12 @@ describe('findPreviewLinkIndex', () => {
 		expect(findPreviewLinkIndex({ t, mk }, `${t}/?qr=1`)).toBeUndefined();
 	});
 
+	it('matches a normalized link followed by sentence punctuation at its current position', () => {
+		const t = 'see https://example.org/,';
+		const mk = [{ type: EBacktickType.LINK, s: 4, e: t.length }];
+		expect(findPreviewLinkIndex({ t, mk }, 'https://example.org')).toBe(4);
+	});
+
 	it('does not treat formatted text or a malformed range as a preview link', () => {
 		const t = 'https://example.org/invite/1234567890123456789';
 		expect(findPreviewLinkIndex({ t, mk: [{ type: EBacktickType.BOLD, s: 0, e: t.length }] }, t)).toBeUndefined();

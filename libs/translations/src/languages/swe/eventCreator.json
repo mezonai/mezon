@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Avbryt händelse?",
 		"confirmCancelEvent": "Är du säker på att du vill avbryta denna händelse?",
 		"back": "Tillbaka",
-		"cancel": "Avbryt"
+		"cancel": "Avbryt",
+		"createQuickEvent": "Skapa snabb händelse",
+		"quickEventTitle": "Snabb händelse"
 	},
 	"tabs": {
 		"location": "Plats",
