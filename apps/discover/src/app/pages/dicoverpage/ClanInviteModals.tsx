@@ -202,10 +202,11 @@ const ClanInviteContent = ({ clan, mode }: { clan: DiscoverClan; mode: ClanModal
 const ShareClanContent = ({ clan, url }: { clan: DiscoverClan; url: string }) => {
 	const { t } = useTranslation('discover');
 	const { clan_id: clanId } = clan;
-	const { href: shareUrl, origin } = new URL(url, NAVIGATION_LINKS.HOME.url);
+	const shareUrl = new URL(url, NAVIGATION_LINKS.HOME.url).href;
 
 	const [isLinkVisible, setIsLinkVisible] = useState(false);
 	const linkId = useId();
+	const linkLabel = isLinkVisible ? t('shareModal.hideLink') : t('shareModal.showLink');
 	const qrRef = useRef<SVGSVGElement>(null);
 
 	const getQrSrc = () => {
@@ -268,34 +269,41 @@ const ShareClanContent = ({ clan, url }: { clan: DiscoverClan; url: string }) =>
 					<MezonIcon icon={MzIcons24.mzDownload} />
 				</button>
 			</div>
-			<button
-				type="button"
-				onClick={() => setIsLinkVisible((visible) => !visible)}
-				aria-expanded={isLinkVisible}
-				aria-controls={isLinkVisible ? linkId : undefined}
-				className="mx-auto mt-2 flex min-h-9 items-center justify-center gap-1 rounded-lg px-3 text-[13px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-800"
+			<div
+				className={`mt-2 flex h-11 items-center justify-center gap-1 overflow-hidden rounded-xl p-1 text-gray-500 transition-colors ${isLinkVisible ? 'bg-gray-50' : ''}`}
 			>
-				{isLinkVisible ? t('shareModal.hideLink') : t('shareModal.showLink')}
-				<MezonIcon icon={isLinkVisible ? MzIcons16.mzChevronUp : MzIcons16.mzChevronDown} />
-			</button>
-			{isLinkVisible && (
-				<div id={linkId} className="mt-1 flex items-center justify-between gap-1 rounded-lg bg-gray-50 p-1 pl-3 text-gray-500">
-					<span className="min-w-0 select-all text-balance break-words text-left text-[13px] leading-5">
-						{origin}
-						<wbr />
-						{shareUrl.slice(origin.length)}
-					</span>
-					<button
-						type="button"
-						onClick={handleCopyLink}
-						aria-label={t('shareModal.copyLink')}
-						title={t('shareModal.copyLink')}
-						className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-gray-100 hover:text-gray-800"
-					>
-						<MezonIcon icon={MzIcons20.mzCopy} />
-					</button>
-				</div>
-			)}
+				<button
+					type="button"
+					onClick={() => setIsLinkVisible((visible) => !visible)}
+					aria-expanded={isLinkVisible}
+					aria-controls={isLinkVisible ? linkId : undefined}
+					aria-label={linkLabel}
+					title={isLinkVisible ? linkLabel : undefined}
+					className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gray-50 px-3 text-[13px] font-medium transition-colors hover:bg-gray-100 hover:text-gray-800 aria-expanded:w-9 aria-expanded:px-0"
+				>
+					<MezonIcon icon={isLinkVisible ? MzIcons20.mzEyeOff : MzIcons16.mzLink} />
+					{!isLinkVisible && linkLabel}
+				</button>
+				{isLinkVisible && (
+					<div id={linkId} className="flex min-w-0 flex-1 items-center gap-1 motion-safe:animate-fly_in">
+						<span
+							className="line-clamp-2 min-w-0 flex-1 select-all text-balance break-all text-left text-[13px] leading-4"
+							title={shareUrl}
+						>
+							{shareUrl}
+						</span>
+						<button
+							type="button"
+							onClick={handleCopyLink}
+							aria-label={t('shareModal.copyLink')}
+							title={t('shareModal.copyLink')}
+							className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-brand-primary-hover)] transition-colors hover:bg-indigo-100"
+						>
+							<MezonIcon icon={MzIcons20.mzCopy} />
+						</button>
+					</div>
+				)}
+			</div>
 		</>
 	);
 };
