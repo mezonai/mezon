@@ -3569,9 +3569,17 @@ const updateReferenceMessage = ({ state, channelId, deletedMessageId }: { state:
 };
 
 const handleAddOneMessage = ({ state, channelId, adapterPayload }: { state: MessagesState; channelId: string; adapterPayload: MessagesEntity }) => {
-	if (state.channelMessages[channelId]) {
-		state.channelMessages[channelId] = channelMessagesAdapter.addOne(state.channelMessages[channelId], adapterPayload);
+	const channel = state.channelMessages[channelId];
+	if (!channel) return;
+	const existing = channel.entities[adapterPayload.id];
+	if (existing && adapterPayload.create_time_seconds && existing.create_time_seconds !== adapterPayload.create_time_seconds) {
+		state.channelMessages[channelId] = channelMessagesAdapter.updateOne(channel, {
+			id: adapterPayload.id,
+			changes: { create_time_seconds: adapterPayload.create_time_seconds, creationTime: adapterPayload.creationTime }
+		});
+		return;
 	}
+	state.channelMessages[channelId] = channelMessagesAdapter.addOne(channel, adapterPayload);
 };
 
 const resolveMessageStoreChannelId = (

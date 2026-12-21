@@ -212,6 +212,29 @@ it('keeps an ephemeral reply below the own command sent in the same second', () 
 	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
 });
 
+it('takes the server time from the own echo so a fast client clock keeps the ephemeral reply below the command', () => {
+	const fakeId = (BigInt(1796883669069) << BigInt(22)).toString();
+	const command = { ...serverReply(2), channel_id: 'channel', content: { t: '*command' }, create_time_seconds: 4.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const actions = [
+		messagesActions.addOneMessage({ ...serverReply(1), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...serverReply(3), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...command, id: fakeId, isSending: true } as any),
+		messagesActions.confirmSentMessage({ channelId: 'channel', fakeId, message: command as any }),
+		messagesActions.newMessage({ ...command, create_time_seconds: 2 } as any),
+		messagesActions.newMessage(ephemeral as any)
+	];
+	const state = actions.reduce((current, action) => messagesReducer(current, action), messagesReducer(undefined, { type: 'init' }));
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+	expect(state.channelMessages.channel.entities[command.id]?.create_time_seconds).toBe(2);
+});
+
 it('keeps a failed row below an ephemeral row that is newer than it', () => {
 	const failed = { id: (BigInt(1796883669069) << BigInt(22)).toString(), code: 0, content: { t: 'Failed' }, create_time_seconds: 2, isError: true };
 	const ephemeral = {
