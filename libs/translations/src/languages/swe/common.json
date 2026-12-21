@@ -658,7 +658,11 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Mötesvärden måste släppa in dig innan du kan gå med.",
+		"meetingWantsToJoin": "Vill gå med i det här mötet",
+		"meetingDeclined": "Din begäran om att gå med i mötet avslogs.",
+		"meetingExpired": "Ingen släppte in dig i tid. Försök igen."
 	},
 	"quickChatAuthPopup": {
 		"title": "Inloggad i Mezon",

@@ -16,8 +16,10 @@ import {
 	type SfuJoinRole
 } from '@mezon/components';
 import {
+	VOICE_JOIN_WAITING_TIMEOUT_MS,
 	authActions,
 	generateMeetTokenExternal,
+	getMeetJoinStatus,
 	selectAllAccount,
 	selectExternalToken,
 	selectGuestAccessToken,
@@ -36,6 +38,7 @@ import {
 	setPreferredInputDeviceId,
 	useMediaPermissions
 } from '@mezon/utils';
+import { MeetJoinStatus } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -43,6 +46,21 @@ import { useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { OpenInDesktopAppModal, readLandingMeetingDesktopAppLink } from '../../layouts/OpenInDesktopAppPrompt';
 import { OpenInMobileAppModal, meetingMobileAppLinkFor } from '../../layouts/OpenInMobileAppPrompt';
+import { useMeetingHostWaitingRoom } from './useMeetingHostWaitingRoom';
+
+const JOIN_STATUS_FIRST_DELAY_MS = 2_000;
+const JOIN_STATUS_MAX_DELAY_MS = 5_000;
+const JOIN_STATUS_MAX_RETRY_DELAY_MS = 15_000;
+const JOIN_LINK_REJECTED_STATUSES = [401, 403, 404];
+
+const meetingIdFromCode = (code: string | undefined): string | undefined => {
+	try {
+		const payload = atob((code ?? '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'));
+		return /^\d+:(\d+)$/.exec(payload)?.[1];
+	} catch {
+		return undefined;
+	}
+};
 
 const sanitizeUsername = (val: string) =>
 	val
@@ -76,6 +94,8 @@ export default function PreJoinCalling() {
 	const [joinRole, setJoinRole] = useState<SfuJoinRole>('speaker');
 	const [avatar, setAvatar] = useState('');
 	const [error, setError] = useState<string | null>(null);
+	const [waitingGuestId, setWaitingGuestId] = useState<string | null>(null);
+	const [approvedGuestId, setApprovedGuestId] = useState<string | null>(null);
 	const [desktopAppLink, setDesktopAppLink] = useState<string | null>(() => readLandingMeetingDesktopAppLink());
 
 	const rawStreamRef = useRef<MediaStream | null>(null);
@@ -90,10 +110,12 @@ export default function PreJoinCalling() {
 	const dispatch = useAppDispatch();
 	const { code } = useParams<{ code: string }>();
 	const mobileAppLink = useMemo(() => meetingMobileAppLinkFor(code), [code]);
+	const meetingId = useMemo(() => meetingIdFromCode(code), [code]);
 
 	const getExternalToken = useSelector(selectExternalToken);
 	const getJoinCallExtStatus = useSelector(selectJoinCallExtStatus);
 	const getGuestAccessToken = useSelector(selectGuestAccessToken);
+	useMeetingHostWaitingRoom(getExternalToken && !waitingGuestId && !approvedGuestId ? meetingId : undefined);
 	const isVoiceFullScreen = useSelector(selectVoiceFullScreen);
 	const roomCameraOn = useSelector(selectShowCamera);
 	const cameraEnabled = getExternalToken ? joinRole === 'speaker' && roomCameraOn : cameraOn;
@@ -145,6 +167,66 @@ export default function PreJoinCalling() {
 			setError(errorExternal(errorCode === 16 ? 'invalid_meeting_link' : `error_${errorCode}`));
 		}
 	}, [getJoinCallExtStatus]);
+
+	useEffect(() => {
+		if (!waitingGuestId) return;
+		const startedAt = Date.now();
+		let delay = JOIN_STATUS_FIRST_DELAY_MS;
+		let cancelled = false;
+		let timer = window.setTimeout(checkJoinStatus, delay);
+
+		function stopWaiting(message: string) {
+			setWaitingGuestId(null);
+			dispatch(voiceActions.resetExternalCall());
+			setError(message);
+		}
+
+		async function checkJoinStatus() {
+			const result = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: waitingGuestId as string }));
+			if (cancelled) return;
+			if (getMeetJoinStatus.fulfilled.match(result)) {
+				const { status, token } = result.payload;
+				if (status === MeetJoinStatus.APPROVED && token) {
+					setApprovedGuestId(waitingGuestId);
+					setWaitingGuestId(null);
+					dispatch(voiceActions.setExternalToken(token));
+					return;
+				}
+				if (status === MeetJoinStatus.DECLINED) {
+					stopWaiting(t('voiceWaiting.meetingDeclined'));
+					return;
+				}
+				if (status === MeetJoinStatus.EXPIRED) {
+					stopWaiting(t('voiceWaiting.meetingExpired'));
+					return;
+				}
+				delay = Math.min(delay + 1_000, JOIN_STATUS_MAX_DELAY_MS);
+			} else {
+				const status = (result.payload as { status?: number } | undefined)?.status;
+				if (status && JOIN_LINK_REJECTED_STATUSES.includes(status)) {
+					stopWaiting(errorExternal('invalid_meeting_link'));
+					return;
+				}
+				delay = Math.min(delay * 2, JOIN_STATUS_MAX_RETRY_DELAY_MS);
+			}
+			if (Date.now() - startedAt >= VOICE_JOIN_WAITING_TIMEOUT_MS) {
+				stopWaiting(t('voiceWaiting.meetingExpired'));
+				return;
+			}
+			timer = window.setTimeout(checkJoinStatus, delay);
+		}
+
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [waitingGuestId, code, dispatch]);
+
+	useEffect(() => {
+		if (!waitingGuestId) return;
+		dispatch(voiceActions.setShowCamera(joinRole === 'speaker' && cameraOn));
+		dispatch(voiceActions.setShowMicrophone(joinRole === 'speaker' && micOn));
+	}, [waitingGuestId, joinRole, cameraOn, micOn, dispatch]);
 
 	const serverUrl = process.env.NX_CHAT_APP_SFU_WS_URL || process.env.NX_CHAT_APP_MEET_WS_URL || '';
 
@@ -425,6 +507,7 @@ export default function PreJoinCalling() {
 				requestExternalChatNotificationPermission();
 
 				setError(null);
+				setApprovedGuestId(null);
 				setAvatar(avatar as string);
 				setJoinRole(role);
 				stopMicTest();
@@ -448,6 +531,9 @@ export default function PreJoinCalling() {
 				);
 				if ((!generateMeetTokenExternal.fulfilled.match(result) || !result.payload?.token) && cameraOn && !keepManagedProcessor) {
 					void startCamera(selectedCamera, false);
+				}
+				if (isMountedRef.current && generateMeetTokenExternal.fulfilled.match(result) && !result.payload?.token) {
+					setWaitingGuestId(result.payload?.guest_user_id || null);
 				}
 			} finally {
 				isJoiningRef.current = false;
@@ -511,6 +597,10 @@ export default function PreJoinCalling() {
 
 	const handleRefreshToken = useCallback(async () => {
 		try {
+			if (approvedGuestId) {
+				const joinStatus = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: approvedGuestId })).unwrap();
+				return joinStatus.token || undefined;
+			}
 			const refreshMetadata = username || avatar || getAvatar ? `${username};${avatar || getAvatar || ''}` : '';
 			const res = await dispatch(
 				generateMeetTokenExternal({
@@ -525,7 +615,7 @@ export default function PreJoinCalling() {
 			console.error('Error refreshing external meet token:', err);
 			return undefined;
 		}
-	}, [dispatch, code, username, avatar, getAvatar, isUser]);
+	}, [dispatch, code, username, avatar, getAvatar, isUser, approvedGuestId]);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -544,7 +634,13 @@ export default function PreJoinCalling() {
 		}
 	}, [dispatch]);
 
+	const handleCancelWaiting = useCallback(() => {
+		setWaitingGuestId(null);
+		dispatch(voiceActions.resetExternalCall());
+	}, [dispatch]);
+
 	const handleLeaveRoom = useCallback(async () => {
+		setApprovedGuestId(null);
 		dispatch(voiceActions.resetExternalCall());
 	}, [dispatch]);
 
@@ -560,6 +656,7 @@ export default function PreJoinCalling() {
 						token={getExternalToken}
 						joinRole={joinRole}
 						roomId={code as string}
+						meetingId={meetingId}
 						serverUrl={serverUrl}
 						channelLabel={'Meeting Room'}
 						isChatOpen={false}
@@ -660,7 +757,30 @@ export default function PreJoinCalling() {
 
 							{/* Join Form */}
 							<div className="w-full mt-2">
-								<JoinForm loadingStatus={getJoinCallExtStatus} username={username} setUsername={setUsername} onJoin={joinMeeting} />
+								{waitingGuestId ? (
+									<div className="flex flex-col items-center gap-3 px-4 mb-3 text-center" data-meeting-waiting="true">
+										<div className="flex items-center gap-2 text-base font-semibold text-theme-primary-active">
+											<span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
+											<span>{t('voiceWaiting.title')}</span>
+										</div>
+										<p className="text-sm text-theme-primary">{t('voiceWaiting.meetingSubtitle')}</p>
+										<button
+											type="button"
+											onClick={handleCancelWaiting}
+											data-meeting-cancel-waiting="true"
+											className="mt-1 rounded-lg border border-theme-primary bg-button-secondary bg-secondary-button-hover px-6 py-2 text-sm font-medium text-theme-primary-active transition-colors"
+										>
+											{t('voiceWaiting.cancel')}
+										</button>
+									</div>
+								) : (
+									<JoinForm
+										loadingStatus={getJoinCallExtStatus}
+										username={username}
+										setUsername={setUsername}
+										onJoin={joinMeeting}
+									/>
+								)}
 							</div>
 
 							{/* Error message */}

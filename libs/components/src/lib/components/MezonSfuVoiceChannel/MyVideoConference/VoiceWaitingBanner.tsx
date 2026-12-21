@@ -16,9 +16,10 @@ import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 interface VoiceWaitingBannerProps {
 	channelId: string;
 	enabled: boolean;
+	isMeeting?: boolean;
 }
 
-export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerProps) => {
+export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: VoiceWaitingBannerProps) => {
 	const dispatch = useAppDispatch();
 	const { t } = useTranslation('common');
 	const waitingUsers = useAppSelector((state) => selectVoiceWaitingUsersByChannelId(state, channelId));
@@ -108,7 +109,9 @@ export const VoiceWaitingBanner = ({ channelId, enabled }: VoiceWaitingBannerPro
 									<ProNameBadge userId={user.user_id} className="ml-1" />
 								</div>
 								<div className="truncate text-xs text-zinc-300">
-									{t('voiceWaiting.wantsToJoin', 'Wants to join this voice channel')}
+									{isMeeting
+										? t('voiceWaiting.meetingWantsToJoin', 'Wants to join this meeting')
+										: t('voiceWaiting.wantsToJoin', 'Wants to join this voice channel')}
 								</div>
 							</div>
 						</div>
