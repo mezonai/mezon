@@ -101,9 +101,7 @@ jest.mock('../ProfileBadges', () => ({
 	ProNameBadge: ({ userId, anonymous }: { userId?: string; anonymous?: boolean }) => (
 		<div data-testid="name-badge" data-userid={anonymous ? '' : userId} />
 	),
-	UserProfileClanBadges: ({ userId }: { userId?: string }) => <div data-testid="profile-clan-badges" data-userid={userId} />,
-	proCardStyle: () => undefined,
-	useProPalette: () => ({})
+	UserProfileClanBadges: ({ userId }: { userId?: string }) => <div data-testid="profile-clan-badges" data-userid={userId} />
 }));
 jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: async () => '' }));
 jest.mock('./AvatarProfile', () => () => null);
