@@ -2441,8 +2441,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 
 	html[data-mz-material='liquid-glass'] .mz-banner-below-topbar:not(:empty) {
 		position: relative;
-		z-index: 15;
-		padding-top: 68px;
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		margin-top: 68px;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-scroll-stage .messages-wrap {
@@ -2483,7 +2485,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 
 	html[data-mz-material='liquid-glass'] .mz-voice-chat-panel .mz-banner-below-topbar:not(:empty),
 	html[data-mz-material='liquid-glass'] .mz-side-island .mz-banner-below-topbar:not(:empty) {
-		padding-top: 0;
+		margin-top: 0;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-right-subpanel {
