@@ -63,6 +63,31 @@ const meetingIdFromCode = (code: string | undefined): string | undefined => {
 	}
 };
 
+const KNOWN_GUEST_STORAGE_PREFIX = 'mezon.meeting.guest.';
+
+type KnownGuest = { guestId: string; name: string };
+
+const readKnownGuest = (code: string): KnownGuest | null => {
+	try {
+		const stored = JSON.parse(window.sessionStorage.getItem(KNOWN_GUEST_STORAGE_PREFIX + code) ?? 'null');
+		return typeof stored?.guestId === 'string' && typeof stored?.name === 'string' ? stored : null;
+	} catch {
+		return null;
+	}
+};
+
+const rememberKnownGuest = (code: string, guest: KnownGuest | null) => {
+	try {
+		if (guest) {
+			window.sessionStorage.setItem(KNOWN_GUEST_STORAGE_PREFIX + code, JSON.stringify(guest));
+		} else {
+			window.sessionStorage.removeItem(KNOWN_GUEST_STORAGE_PREFIX + code);
+		}
+	} catch {
+		return;
+	}
+};
+
 const sanitizeUsername = (val: string) =>
 	val
 		.toLowerCase()
@@ -97,7 +122,6 @@ export default function PreJoinCalling() {
 	const [error, setError] = useState<string | null>(null);
 	const [waitingGuestId, setWaitingGuestId] = useState<string | null>(null);
 	const [approvedGuestId, setApprovedGuestId] = useState<string | null>(null);
-	const knownGuestRef = useRef<{ code: string; guestId: string } | null>(null);
 	const [desktopAppLink, setDesktopAppLink] = useState<string | null>(() => readLandingMeetingDesktopAppLink());
 
 	const rawStreamRef = useRef<MediaStream | null>(null);
@@ -170,6 +194,21 @@ export default function PreJoinCalling() {
 		}
 	}, [getJoinCallExtStatus]);
 
+	// Same mic test as Settings > Voice; the meter is drawn on the DOM so the page does not re-render every frame
+	const {
+		isTesting: micTesting,
+		testError: micTestError,
+		playbackAudioRef: monitorAudioRef,
+		startTest: startMicTest,
+		stopTest: stopMicTest
+	} = useMicTest({
+		inputDeviceId: selectedMic,
+		outputDeviceId: selectedSpeaker,
+		onLevel: (level) => {
+			if (micLevelRef.current) micLevelRef.current.style.width = `${level * 100}%`;
+		}
+	});
+
 	const meetJoinFailureMessage = useCallback(
 		(rejection: MeetJoinRejection | undefined) => {
 			if (rejection?.meetingFull) return t('voiceWaiting.meetingFull');
@@ -198,6 +237,7 @@ export default function PreJoinCalling() {
 			if (getMeetJoinStatus.fulfilled.match(result)) {
 				const { status, token } = result.payload;
 				if (status === MeetJoinStatus.APPROVED && token) {
+					stopMicTest();
 					setApprovedGuestId(waitingGuestId);
 					setWaitingGuestId(null);
 					dispatch(voiceActions.setExternalToken(token));
@@ -231,7 +271,7 @@ export default function PreJoinCalling() {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [waitingGuestId, code, dispatch, t, meetJoinFailureMessage]);
+	}, [waitingGuestId, code, dispatch, t, meetJoinFailureMessage, stopMicTest]);
 
 	useEffect(() => {
 		if (!waitingGuestId) return;
@@ -448,21 +488,6 @@ export default function PreJoinCalling() {
 		setPreferredInputDeviceId(deviceId);
 	}, []);
 
-	// Same mic test as Settings > Voice; the meter is drawn on the DOM so the page does not re-render every frame
-	const {
-		isTesting: micTesting,
-		testError: micTestError,
-		playbackAudioRef: monitorAudioRef,
-		startTest: startMicTest,
-		stopTest: stopMicTest
-	} = useMicTest({
-		inputDeviceId: selectedMic,
-		outputDeviceId: selectedSpeaker,
-		onLevel: (level) => {
-			if (micLevelRef.current) micLevelRef.current.style.width = `${level * 100}%`;
-		}
-	});
-
 	// Stop the test when the device changes or the page unmounts
 	useEffect(() => stopMicTest, [selectedMic, selectedSpeaker, stopMicTest]);
 
@@ -531,8 +556,11 @@ export default function PreJoinCalling() {
 				dispatch(voiceActions.setShowCamera(cameraAllowed));
 				dispatch(voiceActions.setShowMicrophone(role === 'speaker' && micOn));
 
-				const knownGuest = knownGuestRef.current;
-				const knownGuestId = knownGuest && knownGuest.code === code ? knownGuest.guestId : null;
+				const joinUsername = sanitizeUsername(account?.user?.username || trimmed);
+				const metadata = trimmed || avatar || getAvatar ? `${trimmed};${avatar || getAvatar || ''}` : '';
+				const joinName = `${joinUsername};${metadata}`;
+				const knownGuest = readKnownGuest(code as string);
+				const knownGuestId = knownGuest && knownGuest.name === joinName ? knownGuest.guestId : null;
 				if (knownGuestId) {
 					const known = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: knownGuestId }));
 					const knownStatus = getMeetJoinStatus.fulfilled.match(known) ? known.payload : null;
@@ -555,11 +583,10 @@ export default function PreJoinCalling() {
 					}
 				}
 
-				const metadata = trimmed || avatar || getAvatar ? `${trimmed};${avatar || getAvatar || ''}` : '';
 				const result = await dispatch(
 					generateMeetTokenExternal({
 						token: code as string,
-						username: sanitizeUsername(account?.user?.username || trimmed),
+						username: joinUsername,
 						metadata,
 						isGuest: !isUser as boolean
 					})
@@ -573,7 +600,7 @@ export default function PreJoinCalling() {
 				}
 				if (generateMeetTokenExternal.fulfilled.match(result) && !result.payload?.token) {
 					const guestId = result.payload?.guest_user_id || null;
-					knownGuestRef.current = guestId ? { code: code as string, guestId } : null;
+					rememberKnownGuest(code as string, guestId ? { guestId, name: joinName } : null);
 					setWaitingGuestId(guestId);
 				}
 			} finally {

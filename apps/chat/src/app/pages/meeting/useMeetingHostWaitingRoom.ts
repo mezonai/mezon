@@ -54,6 +54,7 @@ export function useMeetingHostWaitingRoom(meetingId: string | undefined) {
 
 		const handleConnected = () => {
 			window.clearTimeout(reconnectTimer);
+			reconnectDelay = RECONNECT_FIRST_DELAY_MS;
 			void dispatch(voiceActions.fetchVoiceJoinWaiting({ channelId: meetingId }));
 		};
 

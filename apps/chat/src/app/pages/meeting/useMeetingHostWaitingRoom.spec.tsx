@@ -144,6 +144,16 @@ describe('useMeetingHostWaitingRoom', () => {
 			await jest.advanceTimersByTimeAsync(60_000);
 		});
 		expect(mockReconnectSocket).toHaveBeenCalledTimes(2);
+
+		mockReconnectSocket.mockImplementationOnce(async () => {
+			mockSocketState.isConnected = true;
+		});
+		mockSocketState.isConnected = false;
+		mockListeners.forEach((listener) => listener('disconnected'));
+		await act(async () => {
+			await jest.advanceTimersByTimeAsync(2_000);
+		});
+		expect(mockReconnectSocket).toHaveBeenCalledTimes(3);
 		act(() => renderer.unmount());
 	});
 });
