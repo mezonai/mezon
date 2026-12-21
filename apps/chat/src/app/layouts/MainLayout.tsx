@@ -13,7 +13,7 @@ import {
 	appActions,
 	e2eeActions,
 	gifsStickerEmojiActions,
-	quickReactionActions,
+	invalidateQuickReactionSetting,
 	selectAllAccount,
 	selectBadgeCountAllClan,
 	useAppDispatch
@@ -55,7 +55,7 @@ const GlobalEventListener = () => {
 		() =>
 			throttle(() => {
 				dispatch(appActions.refreshApp());
-				dispatch(quickReactionActions.fetchQuickReactionSetting());
+				invalidateQuickReactionSetting();
 			}, 2000),
 		[dispatch]
 	);

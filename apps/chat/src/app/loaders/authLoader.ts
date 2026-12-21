@@ -8,7 +8,6 @@ import {
 	fcmActions,
 	friendsActions,
 	messagesActions,
-	quickReactionActions,
 	stickerSettingActions
 } from '@mezon/store';
 import { isOnline, socketState, waitForOnline } from '@mezon/transport';
@@ -37,7 +36,6 @@ const loadSignedInData = async (dispatch: AppDispatch) => {
 	dispatch(friendsActions.fetchListFriends({}));
 	dispatch(directActions.joinDirectMessageSpace({ restart: true }));
 	dispatch(emojiRecentActions.fetchEmojiRecent({}));
-	dispatch(quickReactionActions.fetchQuickReactionSetting());
 	dispatch(emojiSuggestionActions.fetchEmoji({ clanId: '0' }));
 	dispatch(messagesActions.resumePendingUploads());
 

@@ -1,9 +1,17 @@
 import { useIdleRender, useQuickReactionEmoji } from '@mezon/core';
-import { selectBanMeInChannel, selectEmojiSrcById, selectIsQuickReactionEnabled, selectMessageByMessageId, useAppSelector } from '@mezon/store';
+import {
+	quickReactionActions,
+	selectBanMeInChannel,
+	selectEmojiSrcById,
+	selectIsQuickReactionEnabled,
+	selectMessageByMessageId,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
 import { getSrcEmoji } from '@mezon/utils';
 import type { CSSProperties, MutableRefObject } from 'react';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
 import ItemEmojiSkeleton from './ItemEmojiSkeleton';
@@ -32,6 +40,11 @@ export const QuickReaction = ({
 	const isEnabled = useAppSelector(selectIsQuickReactionEnabled);
 	const popRef = useRef<HTMLSpanElement>(null);
 	const [burstKey, setBurstKey] = useState(0);
+	const dispatch = useAppDispatch();
+
+	useEffect(() => {
+		dispatch(quickReactionActions.fetchQuickReactionSetting());
+	}, [dispatch]);
 
 	if (!quickReaction?.id || isBanned || !isEnabled) {
 		return null;
