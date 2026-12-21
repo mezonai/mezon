@@ -1,22 +1,29 @@
+import { DottedQrCode } from '@mezon/components';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, SpinningIcon } from '@mezon/ui';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { copyImageToClipboard, downloadBlob, loadPngBlob, safeShareUrl } from '@mezon/utils';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import QRCode from 'react-qr-code';
 import { toast } from 'react-toastify';
+import { NAVIGATION_LINKS } from '../../constants/constants';
 import { useDiscover } from '../../context/DiscoverContext';
-import { copyText, getInviteUrl, trackDiscoverEvent, type DiscoverClan } from './communityUtils';
+import type { VerifiedInvite } from '../../services/clanInvite';
+import { copyText, getClanHref, getClanInitials, getInviteUrl, trackDiscoverEvent, type DiscoverClan } from './communityUtils';
 
-interface DiscoverDialogProps {
+interface ClanModalProps {
 	open: boolean;
-	title: string;
+	clan: DiscoverClan;
 	onClose: () => void;
-	children: ReactNode;
 }
 
-const DiscoverDialog = ({ open, title, onClose, children }: DiscoverDialogProps) => {
+type ClanModalMode = 'join' | 'share';
+
+export const JoinClanModal = (props: ClanModalProps) => <ClanDialog {...props} mode="join" />;
+export const ShareClanModal = (props: ClanModalProps) => <ClanDialog {...props} mode="share" />;
+
+const ClanDialog = ({ open, clan, mode, onClose }: ClanModalProps & { mode: ClanModalMode }) => {
 	const { t } = useTranslation('discover');
 	const titleId = useId();
-	const panelRef = useRef<HTMLDivElement>(null);
+	const clanName = clan.clan_name || t('detail.unnamed');
 
 	useEffect(() => {
 		if (!open) return;
@@ -38,68 +45,120 @@ const DiscoverDialog = ({ open, title, onClose, children }: DiscoverDialogProps)
 		<div className="fixed inset-0 z-[220] flex items-center justify-center p-4">
 			<button type="button" className="absolute inset-0 bg-black/50" aria-label={t('detail.back')} onClick={onClose} />
 			<div
-				ref={panelRef}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
-				className="relative w-full max-w-md bg-white text-[#111827] rounded-lg p-6 shadow-lg max-h-[min(92svh,640px)] overflow-y-auto"
+				className="relative w-full max-w-[390px] rounded-2xl bg-white p-5 text-[#111827] shadow-lg max-h-[min(92svh,640px)] overflow-y-auto sm:px-6"
 			>
-				<button
-					type="button"
-					onClick={onClose}
-					className="absolute top-4 right-4 w-8 h-8 inline-flex items-center justify-center text-gray-500 hover:text-gray-700"
-					aria-label={t('detail.back')}
-				>
-					<MezonIcon icon={MzIcons24.mzClose} />
-				</button>
-				<h2 id={titleId} className="text-xl font-bold leading-7 pr-8 mb-2 text-left">
-					{title}
-				</h2>
-				{children}
+				<div className="mb-2 flex items-center gap-2 min-[360px]:gap-3">
+					<div
+						aria-hidden
+						className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-50 text-sm font-bold text-indigo-700"
+					>
+						{getClanInitials(clanName)}
+						{clan.clan_logo && (
+							<img
+								key={clan.clan_logo}
+								src={clan.clan_logo}
+								alt=""
+								className="absolute inset-0 h-full w-full bg-white object-cover"
+								onError={(event) => (event.currentTarget.hidden = true)}
+							/>
+						)}
+					</div>
+					<div className="min-w-0 flex-1 text-left">
+						<h2 id={titleId} className="text-xl font-bold leading-7">
+							{mode === 'join' ? t('joinClan') : t('shareClan')}
+						</h2>
+						<div className="flex items-center gap-1 text-sm font-medium leading-5 text-[var(--text-secondary)]">
+							<span className="truncate max-[359px]:text-[13px]" title={clanName}>
+								{clanName}
+							</span>
+							{clan.verified && <MezonIcon icon={MzIcons16.mzVerified} className="shrink-0 text-[var(--color-brand-primary)]" />}
+						</div>
+					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+						aria-label={t('detail.back')}
+					>
+						<MezonIcon icon={MzIcons24.mzClose} />
+					</button>
+				</div>
+				<ClanInviteContent key={`${clan.clan_id}:${clan.invite_id}`} clan={clan} mode={mode} />
 			</div>
 		</div>
 	);
 };
 
-interface JoinClanModalProps {
-	open: boolean;
+interface ClanQrCodeProps {
+	value: string;
 	clan: DiscoverClan;
-	onClose: () => void;
+	hint: string;
+	svgRef?: Ref<SVGSVGElement>;
 }
 
-export const JoinClanModal = ({ open, clan, onClose }: JoinClanModalProps) => {
+const ClanQrCode = ({ value, clan, hint, svgRef }: ClanQrCodeProps) => {
 	const { t } = useTranslation('discover');
 
 	return (
-		<DiscoverDialog open={open} title={t('joinClan')} onClose={onClose}>
-			<JoinClanContent key={`${clan.clan_id}:${clan.invite_id}`} clan={clan} />
-		</DiscoverDialog>
+		<>
+			<div className="mx-auto w-full max-w-[clamp(12rem,92svh-15rem,20rem)]">
+				<DottedQrCode
+					svgRef={svgRef}
+					value={value}
+					size={960}
+					level="M"
+					margin={4}
+					label={`${t('joinModal.scanQr')} – ${clan.clan_name || t('detail.unnamed')}`}
+				/>
+			</div>
+			<p className="text-balance text-center text-sm leading-5 text-[var(--text-secondary)]">
+				<MezonIcon icon={MzIcons20.mzQrScan} className="mr-2 inline-block align-middle" />
+				{hint}
+			</p>
+		</>
 	);
 };
 
-const JoinClanContent = ({ clan }: { clan: DiscoverClan }) => {
+const ClanInviteContent = ({ clan, mode }: { clan: DiscoverClan; mode: ClanModalMode }) => {
 	const { t } = useTranslation(['discover', 'common']);
 	const { inviteChecker } = useDiscover();
 	const { clan_id: clanId, invite_id: inviteId } = clan;
 	const inviteUrl = getInviteUrl(clan);
-	const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(() =>
-		inviteId && inviteChecker.isVerified(inviteId, clanId) ? 'ready' : 'loading'
+	const [invite, setInvite] = useState<VerifiedInvite | 'loading' | null>(() =>
+		inviteId && inviteUrl ? (inviteChecker.getVerified(inviteId, clanId) ?? 'loading') : null
 	);
 
 	useEffect(() => {
-		if (!inviteId || !inviteUrl || status !== 'loading') return;
+		if (!inviteId || invite !== 'loading') return;
 		let cancelled = false;
-		inviteChecker.check(inviteId, clanId).then((valid) => {
+		inviteChecker.check(inviteId, clanId).then((result) => {
 			if (cancelled) return;
-			setStatus(valid ? 'ready' : 'error');
-			if (!valid) trackDiscoverEvent('clan_join_failure', { clan_id: clanId, reason: 'invite_load_failed' });
+			setInvite(result);
+			if (!result && mode === 'join') trackDiscoverEvent('clan_join_failure', { clan_id: clanId, reason: 'invite_load_failed' });
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [inviteChecker, clanId, inviteId, inviteUrl, status]);
+	}, [inviteChecker, clanId, inviteId, invite, mode]);
 
-	if (!inviteUrl || status === 'error') {
+	if (invite === 'loading') {
+		return (
+			<div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-gray-600">
+				<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--color-brand-primary)]" />
+				{t('common:loadingInvite')}
+			</div>
+		);
+	}
+
+	if (mode === 'share') {
+		const url = safeShareUrl(invite?.shortUrl) || inviteUrl || getClanHref(clan);
+		return <ShareClanContent clan={clan} url={url} />;
+	}
+
+	if (!inviteUrl || !invite) {
 		return (
 			<>
 				<div role="alert" className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm leading-5 text-red-800">
@@ -109,22 +168,13 @@ const JoinClanContent = ({ clan }: { clan: DiscoverClan }) => {
 				{inviteUrl && (
 					<button
 						type="button"
-						onClick={() => setStatus('loading')}
-						className="mt-4 w-full rounded-md bg-[#5865f2] px-6 py-3 font-semibold text-white hover:bg-[#4752c4]"
+						onClick={() => setInvite('loading')}
+						className="mt-4 w-full rounded-xl bg-[var(--color-brand-primary)] px-6 py-3 font-semibold text-white hover:bg-[var(--color-brand-primary-hover)]"
 					>
 						{t('error.retry')}
 					</button>
 				)}
 			</>
-		);
-	}
-
-	if (status === 'loading') {
-		return (
-			<div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-gray-600">
-				<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[#5865f2]" />
-				{t('common:loadingInvite')}
-			</div>
 		);
 	}
 
@@ -135,141 +185,117 @@ const JoinClanContent = ({ clan }: { clan: DiscoverClan }) => {
 
 	return (
 		<>
-			<p className="text-gray-600 text-sm leading-5 mb-6 text-left">{t('joinModal.subtitle')}</p>
-			<div className="space-y-4">
-				<div className="text-center p-4 border-2 border-gray-200 rounded-lg">
-					<p className="text-gray-700 mb-3 font-medium leading-5">{t('joinModal.scanQr')}</p>
-					<div className="flex justify-center mb-3">
-						<div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">
-							<QRCode
-								value={inviteUrl}
-								size={120}
-								fgColor="#000000"
-								bgColor="#FFFFFF"
-								style={{ height: 'auto', maxWidth: '100%', width: '120px' }}
-							/>
-						</div>
-					</div>
-					<p className="text-xs text-gray-500 leading-4">{t('joinModal.scanHint')}</p>
-				</div>
-
-				<div className="text-center p-4 border-2 border-gray-200 rounded-lg">
-					<p className="text-gray-700 mb-3 font-medium leading-5">{t('joinModal.openLink')}</p>
-					<button
-						type="button"
-						onClick={handleJoinNow}
-						className="bg-[#5865f2] text-white px-6 py-3 rounded-md font-semibold hover:bg-[#4752c4] transition-colors w-full"
-					>
-						{t('joinNow')}
-					</button>
-					<p className="text-xs text-gray-500 mt-2 leading-4">{t('joinModal.openHint')}</p>
-				</div>
-			</div>
+			<ClanQrCode value={inviteUrl} clan={clan} hint={t('joinModal.scanHint')} />
+			<button
+				type="button"
+				onClick={handleJoinNow}
+				title={t('joinModal.openHint')}
+				className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-6 py-3 font-semibold text-white transition-colors hover:bg-[var(--color-brand-primary-hover)]"
+			>
+				{t('joinNow')}
+				<MezonIcon icon={MzIcons20.mzArrowUpRight} />
+			</button>
 		</>
 	);
 };
 
-interface ShareClanModalProps {
-	open: boolean;
-	inviteUrl: string;
-	clanName: string;
-	clanId?: string;
-	onClose: () => void;
-}
-
-const FacebookIcon = () => (
-	<svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-		<path d="M22 12.07C22 6.5 17.52 2 12 2S2 6.5 2 12.07c0 5.02 3.66 9.18 8.44 9.93v-7.02H7.9v-2.91h2.54V9.84c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.87h2.78l-.44 2.91h-2.34V22c4.78-.75 8.43-4.91 8.43-9.93z" />
-	</svg>
-);
-
-const RedditIcon = () => (
-	<svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-		<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm6.25 10.52c.01.24.02.48.02.73 0 2.68-3.13 4.86-7 4.86s-7-2.18-7-4.86c0-.25.01-.49.03-.73A1.57 1.57 0 014.7 10.1c0-.87.7-1.57 1.57-1.57.43 0 .82.17 1.1.45 1.09-.72 2.57-1.18 4.2-1.24L12.5 3.9a.4.4 0 01.47-.31l2.82.67a1.18 1.18 0 11-.23.84l-2.38-.56-.82 3.85c1.58.07 3.01.53 4.08 1.24.28-.27.66-.44 1.09-.44.87 0 1.57.7 1.57 1.57 0 .66-.41 1.22-.85 1.46zM8.7 12.2a.79.79 0 100 1.58.79.79 0 000-1.58zm6.6 2.92c-.86.79-2.24.83-2.24.83s-1.38-.04-2.24-.83a.43.43 0 00-.6.61s1.09 1.05 2.84 1.05 2.84-1.05 2.84-1.05a.43.43 0 00-.6-.61zm-.36-2.13a.79.79 0 100 1.58.79.79 0 000-1.58z" />
-	</svg>
-);
-
-const TwitterIcon = () => (
-	<svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-		<path d="M22.46 6c-.77.35-1.6.58-2.46.69a4.27 4.27 0 001.88-2.36 8.54 8.54 0 01-2.7 1.03 4.26 4.26 0 00-7.26 3.88A12.1 12.1 0 013 4.9a4.26 4.26 0 001.32 5.68 4.22 4.22 0 01-1.93-.53v.05a4.26 4.26 0 003.42 4.18 4.27 4.27 0 01-1.92.07 4.27 4.27 0 003.98 2.96A8.55 8.55 0 012 19.54a12.06 12.06 0 006.54 1.92c7.85 0 12.14-6.5 12.14-12.14 0-.18 0-.37-.01-.55A8.67 8.67 0 0022.46 6z" />
-	</svg>
-);
-
-export const ShareClanModal = ({ open, inviteUrl, clanName, clanId, onClose }: ShareClanModalProps) => {
+const ShareClanContent = ({ clan, url }: { clan: DiscoverClan; url: string }) => {
 	const { t } = useTranslation('discover');
-	const [copied, setCopied] = useState(false);
-	const encoded = encodeURIComponent(inviteUrl);
-	const encodedName = encodeURIComponent(clanName);
+	const { clan_id: clanId } = clan;
+	const { href: shareUrl, origin } = new URL(url, NAVIGATION_LINKS.HOME.url);
 
-	useEffect(() => {
-		if (!open) setCopied(false);
-	}, [open]);
+	const [isLinkVisible, setIsLinkVisible] = useState(false);
+	const linkId = useId();
+	const qrRef = useRef<SVGSVGElement>(null);
 
-	const handleCopy = async () => {
-		const ok = await copyText(inviteUrl);
-		if (!ok) {
+	const getQrSrc = () => {
+		if (!qrRef.current) return '';
+		const svg = new XMLSerializer().serializeToString(qrRef.current);
+		return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+	};
+
+	const handleCopyQr = async () => {
+		const copied = await copyImageToClipboard(getQrSrc());
+		if (!copied) {
+			toast.error(t('shareModal.qrCopyFailed'));
+			return;
+		}
+		toast.success(t('shareModal.qrCopied'));
+		trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'copy_qr' });
+	};
+
+	const handleDownloadQr = async () => {
+		try {
+			const png = await loadPngBlob(getQrSrc());
+			if (!png) throw new Error('Could not render QR code');
+			downloadBlob(png, `mezon-${clan.short_url || clanId || 'clan'}-qr.png`);
+			trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'download_qr' });
+		} catch {
+			toast.error(t('shareModal.qrDownloadFailed'));
+		}
+	};
+
+	const handleCopyLink = async () => {
+		const copied = await copyText(shareUrl);
+		if (!copied) {
 			toast.error(t('copyFailed'));
 			return;
 		}
-		setCopied(true);
+		toast.success(t('linkCopied'));
 		trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'copy' });
-		window.setTimeout(() => setCopied(false), 2000);
 	};
 
 	return (
-		<DiscoverDialog open={open} title={t('shareClan')} onClose={onClose}>
-			<p className="text-gray-600 text-sm leading-5 mb-4 text-left">{t('shareModal.subtitle')}</p>
-			<div className="flex items-center gap-2 bg-gray-50 p-3 rounded-lg">
-				<input
-					type="text"
-					value={inviteUrl}
-					readOnly
-					className="flex-1 min-w-0 bg-transparent outline-none text-sm text-gray-700"
-					onFocus={(event) => event.currentTarget.select()}
-				/>
+		<>
+			<ClanQrCode value={shareUrl} clan={clan} hint={t('shareModal.scanHint')} svgRef={qrRef} />
+			<div className="mt-4 flex items-center justify-center gap-2 min-[360px]:gap-3">
 				<button
 					type="button"
-					onClick={handleCopy}
-					className={`flex items-center justify-center gap-1 px-3 py-1.5 rounded-md w-[88px] shrink-0 text-sm transition-colors ${
-						copied ? 'bg-gray-200 text-gray-600' : 'bg-[#5865f2] text-white hover:bg-[#4752c4]'
-					}`}
+					onClick={handleCopyQr}
+					aria-label={t('shareModal.copyQr')}
+					title={t('shareModal.copyQr')}
+					className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--color-brand-primary)] text-white transition-colors hover:bg-[var(--color-brand-primary-hover)]"
 				>
-					<MezonIcon icon={MzIcons16.mzCopy} />
-					{copied ? t('copied') : t('copy')}
+					<MezonIcon icon={MzIcons24.mzCopy} />
+				</button>
+				<button
+					type="button"
+					onClick={handleDownloadQr}
+					aria-label={t('shareModal.downloadQr')}
+					title={t('shareModal.downloadQr')}
+					className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-indigo-50 text-[var(--color-brand-primary-hover)] transition-colors hover:bg-indigo-100"
+				>
+					<MezonIcon icon={MzIcons24.mzDownload} />
 				</button>
 			</div>
-			<div className="mt-6 flex justify-center gap-4 text-gray-400">
-				<a
-					href={`https://www.facebook.com/sharer/sharer.php?u=${encoded}`}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="hover:text-[#5865f2] transition-colors"
-					aria-label="Facebook"
-					onClick={() => trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'facebook' })}
-				>
-					<FacebookIcon />
-				</a>
-				<a
-					href={`https://www.reddit.com/submit?url=${encoded}&title=${encodedName}`}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="hover:text-[#5865f2] transition-colors"
-					aria-label="Reddit"
-					onClick={() => trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'reddit' })}
-				>
-					<RedditIcon />
-				</a>
-				<a
-					href={`https://twitter.com/intent/tweet?url=${encoded}&text=${encodedName}`}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="hover:text-[#5865f2] transition-colors"
-					aria-label="Twitter"
-					onClick={() => trackDiscoverEvent('clan_share_click', { clan_id: clanId, method: 'twitter' })}
-				>
-					<TwitterIcon />
-				</a>
-			</div>
-		</DiscoverDialog>
+			<button
+				type="button"
+				onClick={() => setIsLinkVisible((visible) => !visible)}
+				aria-expanded={isLinkVisible}
+				aria-controls={isLinkVisible ? linkId : undefined}
+				className="mx-auto mt-2 flex min-h-9 items-center justify-center gap-1 rounded-lg px-3 text-[13px] font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-800"
+			>
+				{isLinkVisible ? t('shareModal.hideLink') : t('shareModal.showLink')}
+				<MezonIcon icon={isLinkVisible ? MzIcons16.mzChevronUp : MzIcons16.mzChevronDown} />
+			</button>
+			{isLinkVisible && (
+				<div id={linkId} className="mt-1 flex items-center justify-between gap-1 rounded-lg bg-gray-50 p-1 pl-3 text-gray-500">
+					<span className="min-w-0 select-all text-balance break-words text-left text-[13px] leading-5">
+						{origin}
+						<wbr />
+						{shareUrl.slice(origin.length)}
+					</span>
+					<button
+						type="button"
+						onClick={handleCopyLink}
+						aria-label={t('shareModal.copyLink')}
+						title={t('shareModal.copyLink')}
+						className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-gray-100 hover:text-gray-800"
+					>
+						<MezonIcon icon={MzIcons20.mzCopy} />
+					</button>
+				</div>
+			)}
+		</>
 	);
 };
