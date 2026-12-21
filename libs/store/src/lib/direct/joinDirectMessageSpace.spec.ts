@@ -210,6 +210,20 @@ it('saves each DM setting independently without changing the other', async () =>
 	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(false);
 });
 
+it('shows friend search as on until the server says it is off', async () => {
+	const { slice, store } = load();
+	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(true);
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+
+	mockUpdateDMSetting.mockRejectedValueOnce(new Error('fail-search'));
+	await store.dispatch(slice.updateDMSetting({ allow_friend_search: false }));
+	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(true);
+
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: false, allow_friend_search: false });
+	await store.dispatch(slice.fetchDMSetting());
+	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(false);
+});
+
 it('rolls back only the setting whose save fails', async () => {
 	const { slice, store } = load();
 	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: true, allow_friend_search: false });
@@ -228,6 +242,8 @@ it('rolls back only the setting whose save fails', async () => {
 
 it('rolls back A while keeping B when A and B are saved together and A fails', async () => {
 	const { slice, store } = load();
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: false, allow_friend_search: false });
+	await store.dispatch(slice.fetchDMSetting());
 	const saveA = deferred();
 	mockUpdateDMSetting
 		.mockImplementationOnce(async () => {
@@ -253,7 +269,7 @@ it('ignores a DM setting read started before a save and skips reads during a sea
 	const save = deferred();
 	mockGetDMSetting.mockImplementationOnce(async () => {
 		await read.promise;
-		return { only_friends_dm: true, allow_friend_search: false };
+		return { only_friends_dm: true, allow_friend_search: true };
 	});
 	mockUpdateDMSetting.mockImplementationOnce(async () => {
 		await save.promise;
@@ -262,17 +278,17 @@ it('ignores a DM setting read started before a save and skips reads during a sea
 
 	const readReq = store.dispatch(slice.fetchDMSetting());
 	await Promise.resolve();
-	const saveReq = store.dispatch(slice.updateDMSetting({ allow_friend_search: true }));
+	const saveReq = store.dispatch(slice.updateDMSetting({ allow_friend_search: false }));
 	await store.dispatch(slice.fetchDMSetting());
 	expect(mockGetDMSetting).toHaveBeenCalledTimes(1);
 
 	read.resolve();
 	await readReq;
 	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
-	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(false);
 
 	save.resolve();
 	await saveReq;
 	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
-	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFriendSearch(store.getState() as never)).toBe(false);
 });

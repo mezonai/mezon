@@ -57,8 +57,8 @@ interface DMSettingState {
 const initialDMSettingState: DMSettingState = {
 	onlyFriendsDM: false,
 	confirmedOnlyFriendsDM: false,
-	allowFriendSearch: false,
-	confirmedAllowFriendSearch: false,
+	allowFriendSearch: true,
+	confirmedAllowFriendSearch: true,
 	saveGeneration: 0,
 	resetGeneration: 0
 };
