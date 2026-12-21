@@ -14,7 +14,9 @@ try {
 	if (typeof theme === 'string') {
 		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
-} catch {}
+} catch {
+	/* empty */
+}
 
 try {
 	let surfaceRaw: string | null = null;
@@ -101,4 +103,6 @@ try {
 			root.style.removeProperty(opacityKeys[i]);
 		}
 	}
-} catch {}
+} catch {
+	/* empty */
+}

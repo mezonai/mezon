@@ -1375,7 +1375,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :wher
 	.bg-colorDanger,
 	.bg-danger-readable,
 	.mz-btn-danger-glass,
-	.text-\[\#E13542\]
+	.text-\[\#E13542\],
+	.contexify_itemContent > *
 ),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :where(
 	.custom-contexify-menu .contexify_item:not(.contexify_item-disabled):hover > .contexify_itemContent,

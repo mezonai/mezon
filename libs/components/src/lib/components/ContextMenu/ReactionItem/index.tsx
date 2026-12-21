@@ -117,7 +117,7 @@ const ReactionItem: React.FC<IReactionItem> = ({
 					: `${isAddReactionPanel ? 'w-5' : 'w-10 h-10 rounded-full flex justify-center items-center  '} cursor-pointer`)
 			}
 		>
-			<img src={getUrl} draggable="false" className="w-5 h-5 flex-shrink-0" alt="emoji" />
+			<img src={getUrl} draggable="false" className="w-5 h-5 flex-shrink-0 object-contain" alt="emoji" />
 		</div>
 	);
 };

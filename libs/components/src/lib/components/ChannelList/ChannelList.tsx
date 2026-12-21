@@ -561,7 +561,12 @@ const RowVirtualizerDynamic = memo(
 									);
 								} else {
 									return (
-										<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement} className="flow-root">
+										<div
+											key={virtualRow.key}
+											data-index={virtualRow.index}
+											ref={virtualizer.measureElement}
+											className="flow-root"
+										>
 											<ThreadLinkWrapper
 												key={item.id}
 												isActive={currentChannelId === item.id}

@@ -161,7 +161,10 @@ export const SfuAudioDeviceMenu = ({
 												}}
 											>
 												{active ? (
-													<MezonIcon icon={MzIcons20.mzCheck} className="shrink-0 text-[var(--button-theme-primary,#5265ec)]" />
+													<MezonIcon
+														icon={MzIcons20.mzCheck}
+														className="shrink-0 text-[var(--button-theme-primary,#5265ec)]"
+													/>
 												) : (
 													<span className="w-4 h-4 shrink-0" />
 												)}
@@ -229,7 +232,10 @@ export const SfuAudioDeviceMenu = ({
 													}}
 												>
 													{active ? (
-														<MezonIcon icon={MzIcons20.mzCheck} className="shrink-0 text-[var(--button-theme-primary,#5265ec)]" />
+														<MezonIcon
+															icon={MzIcons20.mzCheck}
+															className="shrink-0 text-[var(--button-theme-primary,#5265ec)]"
+														/>
 													) : (
 														<span className="w-4 h-4 shrink-0" />
 													)}

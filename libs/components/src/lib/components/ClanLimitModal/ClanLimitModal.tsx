@@ -48,7 +48,10 @@ const ClanLimitModalContent = ({ type, clanCount, onClose }: ClanLimitModalProps
 	return (
 		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50" onClick={handleOverlayClick}>
 			<div className="fixed inset-0 bg-black opacity-80 bg-modal-overlay" />
-			<div className="mz-glass-modal relative z-10 w-[440px] max-w-[90vw] bg-theme-setting-primary rounded-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+			<div
+				className="mz-glass-modal relative z-10 w-[440px] max-w-[90vw] bg-theme-setting-primary rounded-xl overflow-hidden"
+				onClick={(e) => e.stopPropagation()}
+			>
 				<div className="pt-[16px] px-[16px]">
 					<div
 						className="text-theme-primary-active text-[20px] font-semibold pb-[16px]"
