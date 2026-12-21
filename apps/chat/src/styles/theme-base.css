@@ -1085,8 +1085,40 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content > div > .bg-theme-setting-primary,
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .max-w-\[740px\].bg-theme-setting-primary {
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .max-w-\[740px\].bg-theme-setting-primary,
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-panel {
 	background: transparent !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content :has(> .mz-role-edit-panel) > h2 {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-divider {
+	border-left-color: var(--mz-glass-rim-outer) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-panel .border-b.border-gray-200 {
+	border-bottom-color: var(--mz-glass-divider) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-panel .border-t-\[1px\] {
+	border-top-color: var(--mz-glass-divider) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-panel button.bg-item-theme {
+	background: var(--mz-glass-nav-active-bg) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
+	border-radius: 10px;
+	box-shadow:
+		inset 0 1px 0 var(--mz-glass-rim-top),
+		0 3px 10px rgba(0, 0, 0, 0.08);
+	color: var(--mz-t1) !important;
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .mz-role-edit-panel [role='button'] {
+	color: var(--mz-t1) !important;
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav:not(button) {
