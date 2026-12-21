@@ -248,5 +248,6 @@
 	"badges": {
 		"mezonPro": "Mezon Pro",
 		"clanPro": "Clan Pro"
-	}
+	},
+	"verifiedAccount": "인증된 계정"
 }

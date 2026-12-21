@@ -164,8 +164,8 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 	};
 	const disabled = count > 0 || !!errors.phone || isLoading === 'loading' || !phone || isSendingOtp;
 	return (
-		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-[90%] md:w-full max-w-md bg-theme-setting-primary rounded-lg shadow-lg relative text-theme-primary-active">
+		<div data-mz-portal-modal="true" className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay z-50">
+			<div className="mz-glass-modal w-[90%] md:w-full max-w-md bg-theme-setting-primary rounded-xl shadow-lg relative text-theme-primary-active overflow-hidden">
 				<button
 					onClick={onClose}
 					title={t('setPhoneModal.close')}

@@ -138,6 +138,21 @@ export function isHttpOrHttpsUrl(url: string | URL | undefined): boolean {
 	return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 }
 
+export function safeShareUrl(value?: string): string {
+	if (!isHttpOrHttpsUrl(value) || /[\r\n\t]/.test(value)) return '';
+	const url = new URL(value);
+	return url.username || url.password ? '' : value.trim();
+}
+
+export function meetingShareUrl(room?: { short_url?: string; external_link?: string } | null, origin?: string): string {
+	const shortUrl = safeShareUrl(room?.short_url);
+	if (shortUrl) return shortUrl;
+	const link = room?.external_link?.trim();
+	if (!link) return '';
+	if (/^\/?meeting\/[^/]/.test(link)) return safeShareUrl(`${(origin || window.location.origin).replace(/\/$/, '')}/${link.replace(/^\//, '')}`);
+	return safeShareUrl(link);
+}
+
 export function toCssUrl(url: string | undefined): string {
 	if (!isHttpOrHttpsUrl(url)) {
 		return 'none';

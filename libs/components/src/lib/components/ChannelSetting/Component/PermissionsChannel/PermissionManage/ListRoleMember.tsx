@@ -331,7 +331,7 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 				<>
 					<div className="fixed inset-0 z-40 cursor-default" onClick={closePopup} />
 					<div
-						className="absolute top-9 right-0 w-64 rounded-lg overflow-hidden bg-theme-setting-primary border-theme-primary shadow-lg z-50 cursor-default"
+						className="mz-glass-elevated absolute top-9 right-0 w-64 rounded-lg overflow-hidden bg-theme-setting-primary border-theme-primary shadow-lg z-50 cursor-default"
 						onClick={(e) => e.stopPropagation()}
 					>
 						<div className="flex items-center gap-2 p-2 text-sm bg-theme-setting-nav">

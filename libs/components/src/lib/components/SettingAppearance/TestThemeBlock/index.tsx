@@ -15,8 +15,8 @@ const TestThemeBlock = () => {
 	return (
 		<div>
 			<div className="font-semibold text-xl mb-10 text-theme-primary-active">{t('appearance')}</div>
-			<div className={`test-container border-theme-primary bg-theme-primary pb-5 overflow-y-hidden h-[150px] rounded-lg`}>
-				<div className="test-item flex px-5 mt-[-15px]">
+			<div className={`test-container relative border-theme-primary bg-theme-primary py-4 overflow-y-hidden min-h-[150px] rounded-lg`}>
+				<div className="test-item flex px-5">
 					<div className="test-left">
 						<AvatarImage
 							className="aspect-square w-[45px] h-[45px] rounded-full object-cover"

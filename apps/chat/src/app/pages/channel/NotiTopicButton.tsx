@@ -33,7 +33,7 @@ export const NotiTopicButton = memo(({ channelId }: { channelId: string }) => {
 	if (!badge || badge.totalCount <= 0) return null;
 	return (
 		<div
-			className="mz-hover cursor-pointer absolute left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 py-2 px-4 rounded-full bg-theme-contexify bottom-3"
+			className="mz-noti-topic-fab mz-glass-surface mz-glass-pill mz-hover cursor-pointer absolute left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 py-2 px-4 rounded-full bg-theme-contexify bottom-3"
 			onClick={handleOpenTopic}
 		>
 			<div>

@@ -8,7 +8,7 @@ import { SfuVideo } from '../Media/SfuVideo';
 import { useActiveSoundReaction } from '../Reaction';
 
 const participantTileFrameBaseClass =
-	'relative aspect-video overflow-hidden rounded-xl border-2 bg-theme-setting-primary transition-[border-color,box-shadow] duration-200';
+	'mz-sfu-tile relative aspect-video overflow-hidden rounded-xl border-2 bg-theme-setting-primary transition-[border-color,box-shadow] duration-200';
 
 export const SFU_SPEAKING_BORDER_COLOR = '#23a559';
 
@@ -46,7 +46,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 			)}
 			{!showVideo && (
 				<div
-					className="flex h-full items-center justify-center bg-[#5d5f66]"
+					className="mz-sfu-tile-inner flex h-full items-center justify-center bg-[#5d5f66]"
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.open_context')}
 				>
 					<UserAvatarFrame userId={participant.userId}>

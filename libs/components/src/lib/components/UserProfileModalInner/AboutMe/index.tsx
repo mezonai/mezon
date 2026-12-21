@@ -20,7 +20,7 @@ const AboutMe = ({ aboutMe, createTime, isConversation }: AboutMeProps) => {
 	const sinceText = formatCreateTime(createTime);
 
 	return (
-		<div className="flex-1 min-h-0 overflow-y-auto thread-scroll rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
+		<div className="mz-glass-card flex-1 min-h-0 overflow-y-auto thread-scroll rounded-lg bg-theme-chat shadow-sm p-4 text-theme-primary">
 			<p className="pb-2 border-b border-[var(--border-primary)] text-sm">{t('userProfile.aboutMe')}</p>
 			{aboutMe && (
 				<p className="mt-4 text-sm break-words whitespace-pre-wrap" data-e2e={generateE2eId('full_profile.about_me')}>

@@ -269,6 +269,14 @@ export const Routes = memo(() => {
 														element: <ClanIndex />
 													},
 													{
+														path: 'discover',
+														element: <Navigate to="/chat/direct/friends" replace />
+													},
+													{
+														path: 'discover/*',
+														element: <Navigate to="/chat/direct/friends" replace />
+													},
+													{
 														path: ':clanId',
 														loader: loaderWithStore(clanLoader),
 														shouldRevalidate: shouldRevalidateServer,
