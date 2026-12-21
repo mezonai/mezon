@@ -7,6 +7,7 @@ import {
 	directActions,
 	listChannelsByUserActions,
 	messagesActions,
+	selectAllAccount,
 	selectAllChannelsInAllClans,
 	selectAllCtrlK,
 	selectAllDirectMessages,
@@ -37,6 +38,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ModalLayout } from '../../components';
 import { ListGroupSearchModal } from './ListGroupSeacrhModal';
+import { dedupeSearchItems, resolveDmUserId } from './searchModalUtils';
 
 export type SearchModalProps = {
 	onClose: () => void;
@@ -64,20 +66,6 @@ const withChannelMetaUnread = (lastSent: number, lastSeen: number, countUnread: 
 		lastSeenTimeStamp: meta.lastSeenTimestamp ?? 0,
 		count_messsage_unread: meta.count_mess_unread ?? undefined
 	};
-};
-
-const dedupeById = (items: SearchItemProps[]) => {
-	const seenIds = new Set<string>();
-	return items.filter((item) => {
-		if (!item.id) {
-			return true;
-		}
-		if (seenIds.has(item.id)) {
-			return false;
-		}
-		seenIds.add(item.id);
-		return true;
-	});
 };
 
 const SEARCH_DEBOUNCE_MS = 500;
@@ -118,6 +106,7 @@ const useHeldWhile = <T,>(value: T, isHeld: boolean): T => {
 function SearchModal({ onClose }: SearchModalProps) {
 	const { t } = useTranslation('common');
 	const dispatch = useAppDispatch();
+	const currentUser = useAppSelector(selectAllAccount)?.user;
 	const allClanUsersEntities = useAppSelector(selectEntitesUserClans);
 	const dmGroupChatList = useAppSelector(selectAllDirectMessages);
 	const dmMetaEntities = useAppSelector(selectDmMetaEntities);
@@ -140,46 +129,69 @@ function SearchModal({ onClose }: SearchModalProps) {
 
 	const debouncedSetSearchText = useMemo(() => debounce((value) => setSearchText(value), SEARCH_DEBOUNCE_MS), []);
 	const searchAbortRef = useRef<AbortController | null>(null);
-	const checkListDM = useRef(new Set<string>());
-	const listDirectSearch = useMemo(() => {
+	const { listDirectSearch, directCoveredIds } = useMemo(() => {
 		const listDmSearchMap: SearchItemProps[] = [];
+		const coveredIds = new Set<string>();
 		if (dmGroupChatList.length) {
-			dmGroupChatList.map((itemDM: DirectEntity) => {
+			dmGroupChatList.forEach((itemDM: DirectEntity) => {
+				const dmChannelId = itemDM.channel_id || itemDM.id;
+				const dmUserId = itemDM.type === ChannelType.CHANNEL_TYPE_DM ? resolveDmUserId(itemDM, currentUser) : undefined;
+				const isSelfDm = Boolean(itemDM.type === ChannelType.CHANNEL_TYPE_DM && dmUserId && currentUser?.id && dmUserId === currentUser.id);
 				if (itemDM.active === 1) {
-					const clanNicks = (itemDM?.user_ids || []).map((uid) => allClanUsersEntities[uid]?.clan_nick).filter(Boolean);
+					const participantIds = itemDM?.user_ids?.length ? itemDM.user_ids : dmUserId ? [dmUserId] : [];
+					const clanNicks = participantIds.map((uid) => allClanUsersEntities[uid]?.clan_nick).filter(Boolean);
 					const dmMeta = withChannelMetaUnread(
 						Number(itemDM.last_sent_message?.timestamp_seconds || 0),
 						Number(itemDM?.last_seen_message?.timestamp_seconds || 0),
 						itemDM.count_mess_unread,
-						dmMetaEntities[itemDM.channel_id ?? '']
+						dmMetaEntities[dmChannelId ?? '']
 					);
 					listDmSearchMap.push({
-						id: itemDM.channel_id,
-						name: (itemDM?.usernames?.toString() || itemDM?.display_names?.toString() || itemDM?.channel_label?.toString()) ?? '',
+						id: dmChannelId,
+						name:
+							(itemDM?.usernames?.toString() ||
+								(isSelfDm ? currentUser?.username : '') ||
+								itemDM?.display_names?.toString() ||
+								itemDM?.channel_label?.toString()) ??
+							'',
 						displayName: itemDM.channel_label,
-						avatarUser: itemDM.type === ChannelType.CHANNEL_TYPE_DM ? (itemDM?.avatars?.[0] ?? '') : itemDM?.channel_avatar,
-						idDM: itemDM.type === ChannelType.CHANNEL_TYPE_DM ? itemDM?.user_ids?.[0] : itemDM.channel_id,
+						avatarUser:
+							itemDM.type === ChannelType.CHANNEL_TYPE_DM
+								? itemDM?.avatars?.[0] || (isSelfDm ? currentUser?.avatar_url : '') || ''
+								: itemDM?.channel_avatar,
+						idDM: itemDM.type === ChannelType.CHANNEL_TYPE_DM ? dmUserId : dmChannelId,
 						lastSentTimeStamp: dmMeta.lastSentTimeStamp,
 						typeChat: TypeSearch.Dm_Type,
 						type: itemDM.type,
 						count_messsage_unread: dmMeta?.count_messsage_unread,
 						lastSeenTimeStamp: dmMeta?.lastSeenTimeStamp,
-						searchName: [...(itemDM?.usernames || []), ...(itemDM?.display_names || []), ...clanNicks, itemDM?.channel_label]
+						searchName: [
+							...(itemDM?.usernames || []),
+							...(itemDM?.display_names || []),
+							...(isSelfDm ? [currentUser?.username, currentUser?.display_name] : []),
+							...clanNicks,
+							itemDM?.channel_label
+						]
 							.filter(Boolean)
 							.join('.'),
 						prioritizeName: itemDM.channel_label || itemDM?.display_names?.toString() || itemDM?.usernames?.toString() || ''
 					});
 				}
-				if (itemDM.active === 1 && itemDM.type === ChannelType.CHANNEL_TYPE_DM && itemDM?.user_ids?.[0]) {
-					checkListDM.current?.add(itemDM?.user_ids?.[0]);
+				if (itemDM.active === 1 && itemDM.type === ChannelType.CHANNEL_TYPE_DM) {
+					if (dmUserId) {
+						coveredIds.add(dmUserId);
+					}
+					if (dmChannelId) {
+						coveredIds.add(dmChannelId);
+					}
 				}
-				if (itemDM.type === ChannelType.CHANNEL_TYPE_GROUP) {
-					checkListDM.current?.add(itemDM?.id);
+				if (itemDM.type === ChannelType.CHANNEL_TYPE_GROUP && dmChannelId) {
+					coveredIds.add(dmChannelId);
 				}
 			});
 		}
-		return listDmSearchMap;
-	}, [dmGroupChatList, cltrKList, dmMetaEntities, allClanUsersEntities]);
+		return { listDirectSearch: listDmSearchMap, directCoveredIds: coveredIds };
+	}, [dmGroupChatList, dmMetaEntities, allClanUsersEntities, currentUser]);
 	const listChannelSearch = useMemo(() => {
 		const list: SearchItemProps[] = [];
 		if (cltrKList.length) {
@@ -187,7 +199,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 				if (!item.id) {
 					return;
 				}
-				if (checkListDM.current.has(item.id)) {
+				if (directCoveredIds.has(item.id) || (item.typeChat === TypeSearch.Dm_Type && item.idDM && directCoveredIds.has(item.idDM))) {
 					return;
 				}
 				if (item.typeChat === TypeSearch.Channel_Type) {
@@ -205,7 +217,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 			});
 		}
 		return list;
-	}, [cltrKList, resolveClanName]);
+	}, [cltrKList, resolveClanName, directCoveredIds]);
 	const listChannelClan = useMemo(() => {
 		const list: SearchItemProps[] = [];
 		const recentIds = new Set(previousChannels.map((item) => item.channelId));
@@ -280,13 +292,13 @@ function SearchModal({ onClose }: SearchModalProps) {
 
 	const listItemWithoutRecent = useMemo(() => {
 		if (normalizeSearchText.startsWith('@')) {
-			return dedupeById(totalListMembersSorted);
+			return dedupeSearchItems(totalListMembersSorted);
 		}
 		if (normalizeSearchText.startsWith('#')) {
-			return dedupeById(channelSearchSorted);
+			return dedupeSearchItems(channelSearchSorted);
 		}
 
-		return dedupeById(totalListsSorted);
+		return dedupeSearchItems(totalListsSorted);
 	}, [channelSearchSorted, normalizeSearchText, totalListMembersSorted, totalListsSorted]);
 
 	const classificationList = useMemo(() => {

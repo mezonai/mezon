@@ -1927,6 +1927,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(
 				directActions.upsertOne({
 					id: channelCreated.channel_id,
+					channel_id: channelCreated.channel_id,
+					creator_id: channelCreated.creator_id,
 					channel_label: channelCreated.channel_label,
 					type: channelCreated.channel_type,
 					active: 1
