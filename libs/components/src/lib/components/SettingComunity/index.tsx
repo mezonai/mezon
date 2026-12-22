@@ -693,6 +693,7 @@ const SettingComunity = ({
 											</span>
 										</p>
 										<ButtonCopy
+											key={initialVanityUrl}
 											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
 											disabled={!initialVanityUrl}
 											ariaLabel={t('contextMenu:copyLink')}
@@ -907,6 +908,7 @@ const SettingComunity = ({
 											)}
 										</p>
 										<ButtonCopy
+											key={initialVanityUrl}
 											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
 											disabled={!initialVanityUrl}
 											ariaLabel={t('contextMenu:copyLink')}
