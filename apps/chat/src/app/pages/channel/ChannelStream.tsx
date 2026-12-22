@@ -74,6 +74,7 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 	useEffect(() => {
 		if (!currentChannel || !currentClanId || !currentStreamInfo) return;
 		if (currentChannel.type !== ChannelType.CHANNEL_TYPE_STREAMING) return;
+		if (/[?&](messageId|topicId)=/.test(window.location.search)) return;
 		if (currentStreamInfo.streamId !== currentChannel.id || (!streamPlay && currentStreamInfo?.streamId === currentChannel.id)) {
 			dispatch(appActions.setIsShowChatStream(false));
 		}

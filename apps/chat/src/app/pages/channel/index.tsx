@@ -135,7 +135,8 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 	useEffect(() => {
 		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		const voiceInfo = selectVoiceInfo(getStore().getState());
-		if (!isVoiceChatPanel && voiceInfo?.channelId && channelId !== voiceInfo.channelId) {
+		const isLinkJump = /[?&](messageId|topicId)=/.test(window.location.search);
+		if (!isVoiceChatPanel && !isLinkJump && voiceInfo?.channelId && channelId !== voiceInfo.channelId) {
 			dispatch(appActions.setIsShowChatVoice(false));
 		}
 	}, [dispatch, channelId, isVoiceChatPanel]);

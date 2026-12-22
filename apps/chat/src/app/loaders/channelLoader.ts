@@ -6,12 +6,14 @@ import {
 	getStore,
 	messagesActions,
 	quickMenuActions,
+	selectChannelById,
 	selectCurrentTopicId,
 	selectIsShowCreateTopic,
 	threadsActions,
 	topicsActions
 } from '@mezon/store';
 import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
@@ -64,6 +66,15 @@ const openLinkedTopic = async (dispatch: AppDispatch, clanId: string, channelId:
 	dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
 };
 
+const openLinkedChatPanel = (dispatch: AppDispatch, channelId: string) => {
+	const channelType = selectChannelById(getStore().getState(), channelId)?.type;
+	if (channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE) {
+		dispatch(appActions.setIsShowChatVoice(true));
+	} else if (channelType === ChannelType.CHANNEL_TYPE_STREAMING) {
+		dispatch(appActions.setIsShowChatStream(true));
+	}
+};
+
 export const channelLoader: CustomLoaderFunction = async ({ params, request, dispatch }) => {
 	const { channelId, clanId, canvasId } = params;
 	const { messageId, topicId } = getLinkTarget(new URL(request.url));
@@ -74,6 +85,7 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 	const isLinkJumpOnly = linkJumpOnlyChannelId === channelId;
 	linkJumpOnlyChannelId = '';
 	if (isLinkJumpOnly) {
+		openLinkedChatPanel(dispatch, channelId);
 		if (topicId) {
 			openLinkedTopic(dispatch, clanId, channelId, topicId, messageId);
 		} else if (messageId) {
@@ -94,6 +106,9 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 	dispatch(topicsActions.setFocusTopicBox(false));
 	dispatch(threadsActions.setFocusThreadBox(false));
 	dispatch(threadsActions.hideThreadModal());
+	if (topicId || messageId) {
+		openLinkedChatPanel(dispatch, channelId);
+	}
 	if (topicId) {
 		openLinkedTopic(dispatch, clanId, channelId, topicId, messageId);
 	}

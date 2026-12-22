@@ -601,24 +601,42 @@ const MessageLineComponent = ({
 								isJumMessageEnabled={isJumMessageEnabled}
 							/>
 						);
-					} else if (!isCanvas && contentHasChannelLink && !/[?&](messageId|topicId)=/.test(contentInElement || '')) {
+					} else if (!isCanvas && contentHasChannelLink) {
+						const isJumpLink = /[?&](messageId|topicId)=/.test(contentInElement || '');
+						const linkChannelId = isJumpLink ? channelId.split(/[?#]/)[0] : channelId;
 						const isSentForThisLink =
-							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
+							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === linkChannelId);
 						componentToRender = (
 							<ChannelHashtag
 								key={`${keyPrefix}linkChannel${s}-${messageId}`}
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
-								channelHashtagId={channelId}
+								channelHashtagId={linkChannelId}
 								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
 								parentId={isSentForThisLink ? element.parentId : undefined}
-								channelId={channelId}
+								channelId={linkChannelId}
 								isLink={true}
+								jumpSearch={isJumpLink ? `?${contentInElement?.split('#')[0].split('?')[1] ?? ''}` : undefined}
 							/>
 						);
 					}
+				}
+
+				const directLink =
+					!ids && /[?&]messageId=/.test(contentInElement || '') ? contentInElement?.match(/\/chat\/direct\/message\/(\d+)\/(\d+)\?/) : null;
+				if (directLink) {
+					componentToRender = (
+						<ChannelHashtag
+							key={`${keyPrefix}linkDirect${s}-${messageId}`}
+							isTokenClickAble={isTokenClickAble}
+							isJumMessageEnabled={isJumMessageEnabled}
+							channelHashtagId={directLink[1]}
+							directType={Number(directLink[2])}
+							jumpSearch={`?${contentInElement?.split('#')[0].split('?')[1] ?? ''}`}
+						/>
+					);
 				}
 
 				const namedLink = !componentToRender ? namedLinks.get(s) : undefined;
