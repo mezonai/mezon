@@ -127,25 +127,16 @@ export function sanitizeUrl(url: string | undefined, options: SecureURLOptions =
 	}
 }
 
-export function isHttpOrHttpsUrl(url: string | undefined): url is string;
-export function isHttpOrHttpsUrl(url: URL): boolean;
-export function isHttpOrHttpsUrl(url: string | URL | undefined): boolean {
+export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	if (!url) return false;
-
-	let parsed: URL;
-	if (typeof url !== 'string') {
-		parsed = url;
-	} else {
-		const trimmed = url.trim();
-		if (!/^https?:\/\//i.test(trimmed)) return false;
-		try {
-			parsed = new URL(trimmed);
-		} catch {
-			return false;
-		}
+	const trimmed = url.trim();
+	if (!/^https?:\/\//i.test(trimmed)) return false;
+	try {
+		const parsed = new URL(trimmed);
+		return Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+	} catch {
+		return false;
 	}
-
-	return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 }
 
 export function safeShareUrl(value?: string): string {
