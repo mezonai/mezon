@@ -8,5 +8,5 @@ type MentionFloatButtonProps = {
 
 export const MentionFloatButton = React.memo<MentionFloatButtonProps>(({ onClick }) => {
 	const { t } = useTranslation('common');
-	return <FloatButton content={t('newMention')} onClick={onClick} className={'uppercase'} />;
+	return <FloatButton content={t('newMention')} onClick={onClick} className={'uppercase pointer-events-auto'} />;
 });

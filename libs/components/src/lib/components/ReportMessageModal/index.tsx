@@ -113,7 +113,11 @@ export const ReportMessageModal = (props: ReportMessageModalProps) => {
 
 	if (showActionModal) {
 		return (
-			<div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay p-4">
+			<div
+				ref={modalRef}
+				tabIndex={-1}
+				className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay p-4"
+			>
 				<div className="mz-glass-modal w-full max-w-[480px] flex flex-col overflow-hidden rounded-xl bg-theme-setting-primary shadow-2xl">
 					<div className="flex flex-col p-6">
 						<h3 className="mb-2 text-xl font-bold text-theme-primary-active">{t('reportMessageModal.actionModal.title')}</h3>

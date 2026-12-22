@@ -10,7 +10,7 @@ import { Link, useLocation } from 'react-router-dom';
 interface HeaderProps {
 	sideBarIsOpen: boolean;
 	toggleSideBar: () => void;
-	scrollToSection: (id: string, event: React.MouseEvent) => void;
+	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
 interface NavLinkProps {
@@ -55,7 +55,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	const handleHomeClick = useCallback(
 		(section: string, event: React.MouseEvent) => {
 			if (location.pathname === '/' || location.pathname === '') {
-				scrollToSection(section, event);
+				scrollToSection?.(section, event);
 			}
 		},
 		[location.pathname, scrollToSection]
@@ -160,7 +160,10 @@ const HeaderMezon = memo((props: HeaderProps) => {
 							{isLogin ? t('header.openMezon') : t('header.login')}
 						</a>
 
-						<div
+						<button
+							type="button"
+							aria-label="Menu"
+							aria-expanded={sideBarIsOpen}
 							onClick={toggleSideBar}
 							className="lg:hidden flex w-[40px] h-[40px] items-center justify-center cursor-pointer hover:bg-white/10 rounded-full transition-colors duration-200"
 						>
@@ -169,7 +172,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 							) : (
 								<MezonIcon icon={MzIcons20.mzMenu} className="text-white" />
 							)}
-						</div>
+						</button>
 					</div>
 				</div>
 			</div>

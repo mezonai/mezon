@@ -1,7 +1,8 @@
 import { useInvite } from '@mezon/core';
 import {
 	clansActions,
-	inviteActions,
+	fetchOgpPreview,
+	getProfileOgpPreview,
 	referencesActions,
 	selectCurrentChannelId,
 	selectCurrentDmId,
@@ -9,15 +10,14 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import type { IInvite } from '@mezon/utils';
-import { INVITE_URL_REGEX, checkInviteLinkValid, createImgproxyUrl, isTikTokLink, isYouTubeLink } from '@mezon/utils';
-import { memo, useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { useFetchClanBanner } from '../../hooks';
-import type { InviteBannerData, PreviewData } from './types';
+import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
+import type { PreviewData } from './types';
 
 type PreviewOgpProps = {
 	contextId?: string;
@@ -26,6 +26,7 @@ type PreviewOgpProps = {
 function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const { t } = useTranslation('linkMessageInvite');
 	const ogpLink = useSelector(selectOgpPreview);
+	const inviteLink = useMemo(() => parseMezonInviteUrl(ogpLink?.url), [ogpLink?.url]);
 	const currentChannelId = useSelector(selectCurrentChannelId);
 	const currentDmId = useSelector(selectCurrentDmId);
 	const dispatch = useAppDispatch();
@@ -37,12 +38,6 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const [joinPending, setJoinPending] = useState(false);
 
 	const [data, setData] = useState<PreviewData | null>(null);
-	const { fetchClanBannerById } = useFetchClanBanner();
-
-	const resolveInviteBanner = useCallback((invite: InviteBannerData | IInvite | null | undefined): string => {
-		const b = invite && typeof invite === 'object' ? (invite as InviteBannerData) : null;
-		return b?.banner || b?.clan_banner || '';
-	}, []);
 
 	useEffect(() => {
 		setJoinPending(false);
@@ -50,6 +45,13 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			setData(null);
 			dispatch(referencesActions.clearOgpData());
 			setLoading(false);
+			return;
+		}
+
+		if (inviteLink?.kind === 'profile') {
+			const preview = getProfileOgpPreview(ogpLink, inviteLink);
+			setData(preview);
+			dispatch(referencesActions.setOgpData(preview));
 			return;
 		}
 
@@ -61,83 +63,40 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			return;
 		}
 
-		const controller = new AbortController();
-		const { signal } = controller;
+		setData(null);
+		dispatch(referencesActions.setOgpData(null));
+		let cancelled = false;
 
+		const previewDelay = inviteLink?.qrValue ? 0 : 300;
 		const timeoutId = setTimeout(async () => {
 			try {
-				const isInviteLink = checkInviteLinkValid(ogpLink?.url || '');
-				let previewData: PreviewData;
-
-				if (isInviteLink) {
-					const resultAction = await dispatch(inviteActions.getLinkInvite({ inviteId: ogpLink?.url.slice(-19) }));
-					if (!resultAction?.payload) {
-						setLoading(false);
-						return;
+				const previewData = await fetchOgpPreview(
+					{ url: ogpLink.url, index: ogpLink.index, channel_id: ogpLink.channel_id },
+					{
+						unknownClanName: t('unknownClan'),
+						formatMemberCount: (count) => t('memberCount', { count })
 					}
-					const invite = resultAction.payload as IInvite;
-					let resolvedBanner = resolveInviteBanner(invite);
-					if (!resolvedBanner && invite?.clan_id) {
-						resolvedBanner = await fetchClanBannerById(invite.clan_id);
-					}
-					previewData = {
-						title: invite?.clan_name || t('unknownClan'),
-						description: t('memberCount', { count: Number(invite?.member_count || 0) }),
-						image: invite?.clan_logo || '',
-						banner: resolvedBanner,
-						is_community: Boolean((invite as InviteBannerData)?.is_community),
-						type: 'invite',
-						clan_id: invite?.clan_id,
-						member_count: invite?.member_count
-					};
-				} else {
-					const res = await fetch(`${process.env.NX_OGP_URL}`, {
-						method: 'POST',
-						headers: {
-							'Content-Type': 'application/json'
-						},
-						body: JSON.stringify({
-							url: ogpLink.url
-						}),
-						signal
-					});
-
-					if (!res.ok) {
-						setLoading(false);
-						return;
-					}
-					previewData = await res.json();
+				);
+				if (cancelled) return;
+				if (!previewData) {
+					setLoading(false);
+					return;
 				}
 				setData(previewData);
 				setLoading(false);
-				dispatch(
-					referencesActions.setOgpData({
-						...ogpLink,
-						image: previewData?.image || '',
-						title: previewData?.title || '',
-						description: previewData?.description || '',
-						type: previewData?.type || '',
-						member_count: previewData?.member_count,
-						clan_id: previewData?.clan_id,
-						banner: previewData?.banner,
-						is_community: previewData?.is_community
-					})
-				);
+				dispatch(referencesActions.setOgpData(previewData));
 			} catch (error: unknown) {
-				if (error instanceof Error && error.name === 'AbortError') {
-					console.warn('Fetch OGP aborted');
-					return;
-				}
+				if (cancelled) return;
 				console.error('Fetch OGP failed:', error);
 				setLoading(false);
 			}
-		}, 300);
+		}, previewDelay);
 
 		return () => {
+			cancelled = true;
 			clearTimeout(timeoutId);
-			controller.abort();
 		};
-	}, [ogpLink?.url]);
+	}, [dispatch, inviteLink, ogpLink, t]);
 
 	const clearOgpData = useCallback(() => {
 		dispatch(referencesActions.clearOgpData());
@@ -146,8 +105,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const handleJoinInvite = useCallback(async () => {
 		if (joiningRef.current) return;
 
-		const inviteMatch = ogpLink?.url?.match(INVITE_URL_REGEX);
-		const inviteId = inviteMatch?.[1];
+		const inviteId = inviteLink?.kind === 'clan' ? inviteLink.inviteId : undefined;
 
 		if (!inviteId) {
 			toast.error(t('invalidInviteLink'));
@@ -176,7 +134,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			joiningRef.current = false;
 			setJoiningInvite(false);
 		}
-	}, [clearOgpData, dispatch, inviteUser, navigate, ogpLink?.url, t]);
+	}, [clearOgpData, dispatch, inviteUser, navigate, inviteLink, t]);
 
 	const handleErrorImage = (_e: SyntheticEvent<HTMLImageElement, Event>) => {
 		if (!data?.title?.trim() && !data?.description?.trim()) {
@@ -185,9 +143,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	};
 
 	if (loading) {
-		const isInviteLink = checkInviteLinkValid(ogpLink?.url || '');
-
-		if (isInviteLink) {
+		if (inviteLink?.kind === 'clan') {
 			return (
 				<div className="px-3 pb-2 pt-2 bg-theme-input text-theme-primary relative animate-pulse">
 					<div className="relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
@@ -227,9 +183,42 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const memberCount = Number((data.description || '').match(/\d+/)?.[0] || 0);
 	const memberLabel = t('memberCount', { count: memberCount });
 	const isCommunityEnabled = Boolean(data?.is_community);
-	const isInviteLink = checkInviteLinkValid(ogpLink?.url || '');
 
-	if (isInviteLink) {
+	const joinControls = inviteLink?.kind === 'clan' && (
+		<>
+			{joinPending ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
+			<button
+				onClick={handleJoinInvite}
+				disabled={joiningInvite || joinPending}
+				className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base transition-colors ${
+					joiningInvite || joinPending ? 'bg-gray-500 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
+				}`}
+			>
+				{joiningInvite ? t('joining') : joinPending ? t('requestSent') : t('join')}
+			</button>
+		</>
+	);
+
+	if (inviteLink?.qrValue) {
+		return (
+			<div className="max-h-[50vh] overflow-y-auto bg-theme-input px-3 py-2 text-theme-primary">
+				<div className="relative w-full max-w-[320px]">
+					<QrLinkPreview invite={inviteLink} title={data.title} image={data.image} memberCount={data.member_count} />
+					{joinControls}
+					<button
+						type="button"
+						className="absolute right-0 top-0 rounded-full p-1 hover:bg-red-400"
+						onClick={clearOgpData}
+						aria-label={t('common:close')}
+					>
+						<MezonIcon icon={MzIcons20.mzClose} />
+					</button>
+				</div>
+			</div>
+		);
+	}
+
+	if (inviteLink?.kind === 'clan') {
 		return (
 			<div className="px-3 pb-2 pt-2 bg-theme-input text-theme-primary relative">
 				<div className="mz-glass-surface relative w-full max-w-[320px] rounded-2xl overflow-hidden border dark:border-borderDivider border-borderDividerLight bg-bgLightSecondary dark:bg-bgTertiary">
@@ -273,16 +262,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 								{memberLabel}
 							</span>
 						</div>
-						{joinPending ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
-						<button
-							onClick={handleJoinInvite}
-							disabled={joiningInvite || joinPending}
-							className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base transition-colors ${
-								joiningInvite || joinPending ? 'bg-gray-500 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
-							}`}
-						>
-							{joiningInvite ? t('joining') : joinPending ? t('requestSent') : t('join')}
-						</button>
+						{joinControls}
 					</div>
 					<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={clearOgpData}>
 						<MezonIcon icon={MzIcons20.mzClose} />

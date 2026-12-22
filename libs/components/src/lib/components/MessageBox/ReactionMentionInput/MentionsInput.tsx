@@ -1475,7 +1475,8 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				if (anchorRef) {
 					(anchorRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
 				}
-				const reference = node?.closest('.mz-glass-composer, .max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView') || node?.parentElement || null;
+				const reference =
+					node?.closest('.mz-glass-composer, .max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView') || node?.parentElement || null;
 				refs.setReference(reference);
 			},
 			[refs]

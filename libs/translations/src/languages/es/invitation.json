@@ -8,9 +8,6 @@
 		"expiresAt": "Caduca el {{time}}",
 		"expiresIn": "Tu enlace de invitación caduca en {{time}}"
 	},
-	"qrClan": {
-		"useClanLogo": "Usar el logo del clan"
-	},
 	"expiration": {
 		"30minutes": "30 minutos",
 		"1hour": "1 hora",

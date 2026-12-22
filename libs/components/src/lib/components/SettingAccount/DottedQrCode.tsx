@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import { memo } from 'react';
+import { memo, type Ref } from 'react';
 
 // Keep the same UTF-8 byte encoding as react-qr-code.
 qrcode.stringToBytes = (value) => Array.from(new TextEncoder().encode(value));
@@ -7,14 +7,24 @@ qrcode.stringToBytes = (value) => Array.from(new TextEncoder().encode(value));
 const INK = '#0f172a';
 const FINDER_SIZE = 7;
 
-export const DottedQrCode = memo(({ value, size, label }: { value: string; size: number; label: string }) => {
-	const code = qrcode(0, 'L');
+interface DottedQrCodeProps {
+	value: string;
+	size: number;
+	label: string;
+	margin?: number;
+	level?: 'L' | 'M' | 'Q' | 'H';
+	svgRef?: Ref<SVGSVGElement>;
+}
+
+export const DottedQrCode = memo(({ value, size, label, margin = 0, level = 'L', svgRef }: DottedQrCodeProps) => {
+	const code = qrcode(0, level);
 	for (const part of value.split(/(\d{10,})/)) {
 		if (part) code.addData(part, /^\d+$/.test(part) ? 'Numeric' : 'Byte');
 	}
 	code.make();
 
 	const count = code.getModuleCount();
+	const extent = count + 2 * margin;
 	const lastFinder = count - FINDER_SIZE;
 	const dots: string[] = [];
 	for (let row = 0; row < count; row++) {
@@ -30,15 +40,16 @@ export const DottedQrCode = memo(({ value, size, label }: { value: string; size:
 
 	return (
 		<svg
+			ref={svgRef}
 			xmlns="http://www.w3.org/2000/svg"
 			width={size}
 			height={size}
-			viewBox={`0 0 ${count} ${count}`}
+			viewBox={`${-margin} ${-margin} ${extent} ${extent}`}
 			className="h-auto w-full"
 			role="img"
 			aria-label={label}
 		>
-			<rect width={count} height={count} fill="#fff" />
+			<rect x={-margin} y={-margin} width={extent} height={extent} fill="#fff" />
 			<path d={dots.join('')} fill="none" stroke={INK} strokeWidth="1.05" strokeLinecap="round" />
 			{[
 				[0, 0],

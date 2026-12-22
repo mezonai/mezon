@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Hủy sự kiện?",
 		"confirmCancelEvent": "Bạn có chắc chắn muốn hủy sự kiện này không?",
 		"back": "Trở lại",
-		"cancel": "Hủy"
+		"cancel": "Hủy",
+		"createQuickEvent": "Tạo sự kiện nhanh",
+		"quickEventTitle": "Sự kiện nhanh"
 	},
 	"tabs": {
 		"location": "Vị trí",

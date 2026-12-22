@@ -44,6 +44,16 @@ export function isMezonMediaUrl(url: string | undefined): boolean {
 	return isMezonCdnUrl(url) || isFromAllowedDomain(url, MEZON_MEDIA_ORIGINS);
 }
 
+export function isProfileImageUrl(url: string): boolean {
+	const profileOrigin = process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+	return isFromAllowedDomain(url, ['https://profile.mezon.ai', ...(profileOrigin ? [profileOrigin] : [])]);
+}
+
+export function safeQrAvatarUrl(value?: string): string {
+	const url = safeShareUrl(value);
+	return url && (isMezonMediaUrl(url) || isProfileImageUrl(url)) ? url : '';
+}
+
 export function sanitizeUrl(url: string | undefined, options: SecureURLOptions = {}): string {
 	if (!url) return '';
 

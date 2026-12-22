@@ -1,17 +1,89 @@
-import { appActions, channelsActions, quickMenuActions, threadsActions, topicsActions } from '@mezon/store';
+import type { AppDispatch } from '@mezon/store';
+import {
+	appActions,
+	channelsActions,
+	getFirstMessageOfTopic,
+	getStore,
+	messagesActions,
+	quickMenuActions,
+	selectCurrentTopicId,
+	selectIsShowCreateTopic,
+	threadsActions,
+	topicsActions
+} from '@mezon/store';
 import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
+const TOPIC_FETCH_TIMEOUT = 15000;
+
+let linkJumpOnlyChannelId = '';
+
+const getLinkTarget = (url: URL) => ({
+	messageId: url.searchParams.get('messageId') || '',
+	topicId: url.searchParams.get('topicId') || ''
+});
+
+const waitForTopicFetch = (topicId: string) =>
+	new Promise<boolean>((resolve) => {
+		const store = getStore();
+		let started = false;
+		const isDone = () => {
+			const pending = store.getState().messages.loadingRequestsByChannel?.[topicId] || 0;
+			started = started || pending > 0;
+			return started && pending === 0;
+		};
+		const timer = setTimeout(() => {
+			unsubscribe();
+			resolve(false);
+		}, TOPIC_FETCH_TIMEOUT);
+		const unsubscribe = store.subscribe(() => {
+			if (!isDone()) return;
+			clearTimeout(timer);
+			unsubscribe();
+			resolve(true);
+		});
+		isDone();
+	});
+
+const openLinkedTopic = async (dispatch: AppDispatch, clanId: string, channelId: string, topicId: string, messageId: string) => {
+	const state = getStore().getState();
+	const isTopicOpen = selectIsShowCreateTopic(state) && selectCurrentTopicId(state) === topicId;
+	if (!isTopicOpen) {
+		dispatch(topicsActions.setIsShowCreateTopic(true));
+		dispatch(threadsActions.setIsShowCreateThread({ channelId, isShowCreateThread: false }));
+		dispatch(topicsActions.setCurrentTopicId(topicId));
+		dispatch(getFirstMessageOfTopic({ topicId })).then((action) => {
+			if (!getFirstMessageOfTopic.rejected.match(action) || selectCurrentTopicId(getStore().getState()) !== topicId) return;
+			dispatch(topicsActions.setIsShowCreateTopic(false));
+			dispatch(topicsActions.setCurrentTopicId(''));
+		});
+	}
+	if (!messageId || (!isTopicOpen && !(await waitForTopicFetch(topicId)))) return;
+	if (selectCurrentTopicId(getStore().getState()) !== topicId) return;
+	dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
+};
+
 export const channelLoader: CustomLoaderFunction = async ({ params, request, dispatch }) => {
 	const { channelId, clanId, canvasId } = params;
-	const messageId = new URL(request.url).searchParams.get('messageId');
+	const { messageId, topicId } = getLinkTarget(new URL(request.url));
 	if (!channelId || !clanId) {
 		throw new Error('Channel ID null');
 	}
 
+	const isLinkJumpOnly = linkJumpOnlyChannelId === channelId;
+	linkJumpOnlyChannelId = '';
+	if (isLinkJumpOnly) {
+		if (topicId) {
+			openLinkedTopic(dispatch, clanId, channelId, topicId, messageId);
+		} else if (messageId) {
+			dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId }));
+		}
+		return null;
+	}
+
 	dispatch(quickMenuActions.listQuickMenuAccess({ channelId, menuType: QUICK_MENU_TYPE.QUICK_MENU }));
-	dispatch(channelsActions.joinChannel({ clanId, channelId, noFetchMembers: false, messageId: messageId || '' }));
+	dispatch(channelsActions.joinChannel({ clanId, channelId, noFetchMembers: false, messageId: topicId ? '' : messageId }));
 	dispatch(channelsActions.setPreviousChannels({ clanId, channelId }));
 	notificationService.setCurrentChannelId(channelId);
 	dispatch(topicsActions.setIsShowCreateTopic(false));
@@ -22,12 +94,26 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 	dispatch(topicsActions.setFocusTopicBox(false));
 	dispatch(threadsActions.setFocusThreadBox(false));
 	dispatch(threadsActions.hideThreadModal());
+	if (topicId) {
+		openLinkedTopic(dispatch, clanId, channelId, topicId, messageId);
+	}
 	return null;
 };
 
 export const shouldRevalidateChannel: ShouldRevalidateFunction = (ctx) => {
-	const { currentParams, nextParams } = ctx;
+	const { currentParams, nextParams, currentUrl, nextUrl } = ctx;
 	const { channelId: currentChannelId } = currentParams;
 	const { channelId: nextChannelId } = nextParams;
-	return currentChannelId !== nextChannelId;
+	if (currentChannelId !== nextChannelId) {
+		return true;
+	}
+	const current = getLinkTarget(currentUrl);
+	const next = getLinkTarget(nextUrl);
+	const isSameUrl = currentUrl.pathname + currentUrl.search === nextUrl.pathname + nextUrl.search;
+	const hasNewLinkTarget =
+		Boolean(next.messageId || next.topicId) && (isSameUrl || next.messageId !== current.messageId || next.topicId !== current.topicId);
+	if (hasNewLinkTarget) {
+		linkJumpOnlyChannelId = nextChannelId || '';
+	}
+	return hasNewLinkTarget;
 };

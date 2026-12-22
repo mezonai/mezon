@@ -15,7 +15,9 @@ try {
 		// Leave validation to ThemeManager so this bootstrap cannot reject a newly added theme.
 		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
-} catch {}
+} catch {
+	// Keep the default theme if the saved preference cannot be read.
+}
 
 try {
 	let surfaceRaw = null;
@@ -102,4 +104,6 @@ try {
 			root.style.removeProperty(opacityKeys[i]);
 		}
 	}
-} catch {}
+} catch {
+	// Surface effects are optional and must not block startup.
+}
