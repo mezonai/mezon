@@ -674,18 +674,8 @@ html[data-mz-material='liquid-glass'] {
 		rgba(255, 255, 255, 0.24) 78%,
 		rgba(255, 255, 255, 0.74) 100%
 	);
-	--mz-island-bg: color-mix(
-		in srgb,
-		var(--mz-glass-crystal-chat)
-			clamp(16%, max(calc(var(--mz-glass-island-pct-light, 77%) * 2.9 - 187%), calc(var(--mz-glass-island-pct-light, 77%) * 1.05 - 44.5%)), 92%),
-		transparent
-	);
-	--mz-island-side-bg: color-mix(
-		in srgb,
-		var(--mz-glass-crystal-side)
-			clamp(12%, max(calc(var(--mz-glass-side-pct-light, 78%) * 3.2 - 219%), calc(var(--mz-glass-side-pct-light, 78%) * 1.05 - 51%)), 92%),
-		transparent
-	);
+	--mz-island-bg: color-mix(in srgb, var(--mz-chat) var(--mz-glass-island-pct-light, 77%), transparent);
+	--mz-island-side-bg: color-mix(in srgb, var(--mz-side) var(--mz-glass-side-pct-light, 78%), transparent);
 	--mz-island-border: rgba(15, 23, 42, 0.08);
 	--mz-island-bevel:
 		inset 0 1px 0 rgba(255, 255, 255, 0.94),
@@ -818,18 +808,8 @@ html.dark[data-mz-material='liquid-glass'] {
 		rgba(255, 255, 255, 0.06) 76%,
 		rgba(255, 255, 255, 0.24) 100%
 	);
-	--mz-island-bg: color-mix(
-		in srgb,
-		var(--mz-glass-crystal-chat)
-			clamp(14%, max(calc(var(--mz-glass-island-pct-dark, 71%) * 2.55 - 150%), calc(var(--mz-glass-island-pct-dark, 71%) * 0.74 - 21.5%)), 90%),
-		transparent
-	);
-	--mz-island-side-bg: color-mix(
-		in srgb,
-		var(--mz-glass-crystal-side)
-			clamp(10%, max(calc(var(--mz-glass-side-pct-dark, 72%) * 2.8 - 176%), calc(var(--mz-glass-side-pct-dark, 72%) * 0.7 - 25%)), 90%),
-		transparent
-	);
+	--mz-island-bg: color-mix(in srgb, var(--mz-chat) var(--mz-glass-island-pct-dark, 71%), transparent);
+	--mz-island-side-bg: color-mix(in srgb, var(--mz-side) var(--mz-glass-side-pct-dark, 72%), transparent);
 	--mz-island-border: rgba(255, 255, 255, 0.09);
 	--mz-island-bevel:
 		inset 0 1px 0 rgba(255, 255, 255, 0.16),
@@ -886,36 +866,25 @@ html.dark[data-mz-material='liquid-glass'][data-mz-glass-intensity='vivid'] {
 }
 
 html[data-mz-material='liquid-glass'] .mz-app-shell {
-	background:
-		radial-gradient(85% 75% at 12% 10%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 16%, transparent), transparent 58%),
-		radial-gradient(75% 70% at 88% 85%, color-mix(in srgb, var(--mz-raised) 32%, transparent), transparent 60%),
-		var(--bg-primary);
-}
-
-html:has(#theme-redDark)[data-mz-material='liquid-glass'] .mz-app-shell {
-	background:
-		radial-gradient(85% 75% at 14% 12%, rgba(225, 29, 72, 0.22), transparent 56%),
-		radial-gradient(78% 72% at 86% 24%, rgba(244, 63, 94, 0.14), transparent 58%),
-		radial-gradient(80% 70% at 78% 88%, rgba(136, 19, 55, 0.24), transparent 60%),
-		var(--bg-primary);
+	background: var(--bg-secondary);
 }
 
 html:has(#theme-dark)[data-mz-material='liquid-glass'] .mz-app-shell {
-	background:
-		radial-gradient(95% 80% at 10% 8%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 28%, transparent), transparent 56%),
-		radial-gradient(80% 72% at 88% 18%, rgba(56, 189, 248, 0.15), transparent 54%),
-		radial-gradient(88% 76% at 84% 92%, rgba(168, 85, 247, 0.18), transparent 58%),
-		radial-gradient(70% 65% at 20% 88%, rgba(45, 212, 191, 0.11), transparent 54%),
-		var(--bg-primary);
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--button-theme-primary, #5265ec) 14%, var(--bg-primary)) 0%,
+		var(--bg-primary) 50%,
+		color-mix(in srgb, var(--button-theme-primary, #5265ec) 9%, var(--bg-primary)) 100%
+	);
 }
 
 html:has(#theme-light)[data-mz-material='liquid-glass'] .mz-app-shell {
-	background:
-		radial-gradient(95% 80% at 10% 8%, color-mix(in srgb, var(--button-theme-primary, #5265ec) 24%, transparent), transparent 56%),
-		radial-gradient(80% 72% at 88% 18%, rgba(56, 189, 248, 0.24), transparent 54%),
-		radial-gradient(88% 76% at 84% 92%, rgba(244, 114, 182, 0.21), transparent 58%),
-		radial-gradient(70% 65% at 22% 86%, rgba(167, 139, 250, 0.21), transparent 54%),
-		var(--bg-primary);
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--button-theme-primary, #5265ec) 8%, var(--bg-primary)) 0%,
+		var(--bg-primary) 50%,
+		color-mix(in srgb, var(--button-theme-primary, #5265ec) 6%, var(--bg-primary)) 100%
+	);
 }
 
 html:has(#theme-sunrise)[data-mz-material='liquid-glass'] {
@@ -2424,15 +2393,16 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		flex-direction: column;
 		gap: var(--mz-island-gap);
 		overflow: visible !important;
+		border-radius: var(--mz-island-radius);
+		border: 1px solid var(--mz-island-border);
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-chat-stage-card {
 		flex: 1 1 0%;
 		min-height: 0;
 		border-radius: var(--mz-island-radius);
-		border: 1px solid var(--mz-island-border);
-		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
-		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
 		overflow: hidden;
 		position: relative;
 	}
@@ -2521,6 +2491,34 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		overflow: hidden;
 	}
 
+	html[data-mz-material='liquid-glass'] .mz-chat-island #mainChat > div:has(> #memberList) {
+		border-radius: var(--mz-island-radius);
+		border: 1px solid var(--mz-island-border);
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-chat-island #mainChat > div:has(> #memberList) > .mz-chat-main-col {
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-chat-island:has(.mz-chat-stage-card) #mainChat > div > #memberList {
+		margin-left: 0;
+		padding-top: 66px !important;
+		border: 0 !important;
+		border-left: 1px solid var(--mz-glass-divider) !important;
+		border-radius: 0 var(--mz-island-radius) var(--mz-island-radius) 0;
+		background: transparent !important;
+		box-shadow: none;
+	}
+
+	html[data-mz-material='liquid-glass']:has(.mz-chat-island #memberList) .mz-topbar-float[data-side-panel='none'] {
+		right: calc(var(--mz-island-pad) + 12px) !important;
+	}
+
 	html[data-mz-material='liquid-glass'] .mz-composer-dock {
 		position: absolute !important;
 		left: 0;
@@ -2548,6 +2546,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		z-index: 30;
 		pointer-events: auto;
 		overflow: visible;
+		padding: 0 var(--mz-island-gap) var(--mz-island-gap);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-island .mz-composer-dock:not(:has(.mz-glass-composer, .mz-composer-notice, .mz-onboarding-guide, .mz-composer-app-actions, .mz-channel-typing:not(:empty))) {
