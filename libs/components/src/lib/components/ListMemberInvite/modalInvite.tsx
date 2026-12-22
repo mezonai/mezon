@@ -153,12 +153,18 @@ const ModalInvite = (props: ModalParam) => {
 	const currentClanId = useSelector(selectCurrentClanId);
 	const membersCount = useSelector(selectMembersClanCount);
 	const isPrivateChannelInvite = !isInviteExternalCalling && Boolean(privateChannelTarget);
+	const privateTargetChannelId = privateChannelTarget?.channelId?.trim() || '';
+	const expectedTargetChannelId = isPrivateChannelInvite ? privateTargetChannelId : null;
 	const privateTargetName = privateChannelTarget?.name?.trim() || '';
-	const { activeInvite: fetchedInvite, inviteError } = useInviteLink(privateChannelTarget, isInviteExternalCalling || Boolean(preparedInvite));
-	const activeInvite =
-		preparedInvite && preparedInvite.clanId === currentClanId && preparedInvite.targetChannelId === privateChannelTarget?.channelId
-			? preparedInvite
-			: fetchedInvite;
+	const hasMatchingPreparedInvite = Boolean(
+		preparedInvite &&
+			currentClanId &&
+			preparedInvite.clanId === currentClanId &&
+			preparedInvite.targetChannelId === expectedTargetChannelId &&
+			(!isPrivateChannelInvite || (privateTargetChannelId && privateTargetChannelId !== '0'))
+	);
+	const { activeInvite: fetchedInvite, inviteError } = useInviteLink(privateChannelTarget, isInviteExternalCalling || hasMatchingPreparedInvite);
+	const activeInvite = hasMatchingPreparedInvite ? preparedInvite : fetchedInvite;
 	const urlInvite = activeInvite?.shareUrl ?? '';
 	const inviteExpiryTimeSeconds = isPrivateChannelInvite ? activeInvite?.expiryTimeSeconds : undefined;
 	const formattedExpiryTime = formatInviteExpiryTime(inviteExpiryTimeSeconds, i18n.language);

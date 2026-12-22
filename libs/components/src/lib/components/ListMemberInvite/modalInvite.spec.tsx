@@ -18,12 +18,12 @@ const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', t
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
 const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
-let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown } | null = null;
+let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean } | null = null;
 
 jest.mock(
 	'.',
 	() =>
-		function MockListMemberInvite(props: { url?: string; inviteOgp?: unknown }) {
+		function MockListMemberInvite(props: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean }) {
 			mockListMemberInviteProps = props;
 			return null;
 		}
@@ -237,9 +237,50 @@ describe('Profile and clan QR sharing', () => {
 		const url = `${window.location.origin}/invite/abc-123`;
 		await screen.findByDisplayValue(url);
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', '0', 10);
+		expect(mockListMemberInviteProps?.includeClanMembers).toBe(false);
 		expect(mockDispatch).toHaveBeenCalledTimes(1);
 		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ clan_id: '123', channel_id: '0' }));
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
+	});
+
+	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {
+		// Clan invite ignores a private-channel preparedInvite and still fetches channel 0.
+		mockCreateInvite.mockResolvedValueOnce({ invite_link: 'clan-only' });
+		const { rerender } = render(
+			<ModalInvite
+				open
+				onClose={jest.fn()}
+				preparedInvite={{ clanId: '123', targetChannelId: 'priv-99', shareUrl: 'https://mezon.ai/invite/priv-leak' }}
+			/>
+		);
+		await screen.findByDisplayValue(`${window.location.origin}/invite/clan-only`);
+		expect(mockCreateInvite).toHaveBeenCalledWith('123', '0', 10);
+		expect(mockListMemberInviteProps?.includeClanMembers).toBe(false);
+
+		// Private channel invite ignores a clan preparedInvite and fetches the private channel ID.
+		mockCreateInvite.mockClear();
+		mockCreateInvite.mockResolvedValueOnce({
+			invite_link: 'priv-only',
+			short_url: 'https://mezon.ai/s/priv-only',
+			expiry_time_seconds: 1766000123
+		});
+		rerender(
+			<ModalInvite
+				open
+				onClose={jest.fn()}
+				privateChannelTarget={{ clanId: '123', channelId: 'priv-99', name: 'secret-ops' }}
+				preparedInvite={{ clanId: '123', targetChannelId: null, shareUrl: 'https://mezon.ai/invite/clan-leak' }}
+			/>
+		);
+		await screen.findByDisplayValue('https://mezon.ai/s/priv-only');
+		expect(mockCreateInvite).toHaveBeenCalledWith('123', 'priv-99', 10);
+		expect(mockListMemberInviteProps?.includeClanMembers).toBe(true);
+
+		// Private channel invite with channelId '0' fails closed instead of falling back to clan invite.
+		mockCreateInvite.mockClear();
+		rerender(<ModalInvite open onClose={jest.fn()} privateChannelTarget={{ clanId: '123', channelId: '0', name: 'invalid' }} />);
+		expect(screen.getByRole('alert').textContent).toBe('errors.createInviteLink');
+		expect(mockCreateInvite).not.toHaveBeenCalled();
 	});
 });
 
