@@ -5,7 +5,6 @@ import {
 	rolesClanActions,
 	selectChannelById,
 	selectCloseMenu,
-	selectCurrentClan,
 	selectCurrentClanId,
 	selectCurrentUserId,
 	selectPermissionsUserClanId,
@@ -60,7 +59,6 @@ const SettingChannel = (props: ModalSettingProps) => {
 	const [menu, setMenu] = useState(true);
 	const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 	const [displayChannelLabel, setDisplayChannelLabel] = useState<string>(currentChannel?.channel_label || '');
-	const currentClan = useSelector(selectCurrentClan);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const currentUserId = useSelector(selectCurrentUserId);
 	const liveChannelId = channelFromStore?.channel_id || channelFromStore?.id;
@@ -71,9 +69,6 @@ const SettingChannel = (props: ModalSettingProps) => {
 	const isThread =
 		currentChannel?.type === ChannelType.CHANNEL_TYPE_THREAD || (Boolean(currentChannel?.parent_id) && currentChannel?.parent_id !== '0');
 	const isDmOrGroup = currentChannel?.type === ChannelType.CHANNEL_TYPE_DM || currentChannel?.type === ChannelType.CHANNEL_TYPE_GROUP;
-	const isWelcomeChannel = Boolean(
-		currentClan?.welcome_channel_id && currentClan.welcome_channel_id !== '0' && currentClan.welcome_channel_id === channelId
-	);
 	const inviteTarget: InvitePeopleTarget | null =
 		liveChannelId &&
 		liveChannelId === channelId &&
@@ -83,7 +78,6 @@ const SettingChannel = (props: ModalSettingProps) => {
 		liveClanId === currentClanId &&
 		liveClanId === channel.clan_id &&
 		currentChannel.channel_private === 1 &&
-		!isWelcomeChannel &&
 		!isThread &&
 		!isDmOrGroup &&
 		(isClanOwner || isChannelCreator || (permissionsClanId === liveClanId && canManageChannel))
