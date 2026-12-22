@@ -149,6 +149,9 @@
 	"recording": {
 		"start": "通話を録画",
 		"stop": "録画を停止",
+		"pause": "録画を一時停止",
+		"resume": "録画を再開",
+		"paused": "録画を一時停止中",
 		"badge": "REC",
 		"by": "{{name}} が通話を録画しています",
 		"byMany": "{{name}} ほか {{count}} 人が通話を録画しています",

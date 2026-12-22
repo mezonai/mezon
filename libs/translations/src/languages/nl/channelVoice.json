@@ -149,6 +149,9 @@
 	"recording": {
 		"start": "Gesprek opnemen",
 		"stop": "Opname stoppen",
+		"pause": "Opname pauzeren",
+		"resume": "Opname hervatten",
+		"paused": "Opname gepauzeerd",
 		"badge": "REC",
 		"by": "{{name}} neemt het gesprek op",
 		"byMany": "{{name}} en {{count}} anderen nemen het gesprek op",

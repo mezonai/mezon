@@ -149,6 +149,9 @@
 	"recording": {
 		"start": "Registra chiamata",
 		"stop": "Ferma registrazione",
+		"pause": "Metti in pausa la registrazione",
+		"resume": "Riprendi registrazione",
+		"paused": "Registrazione in pausa",
 		"badge": "REC",
 		"by": "{{name}} sta registrando la chiamata",
 		"byMany": "{{name}} e altri {{count}} stanno registrando la chiamata",

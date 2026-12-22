@@ -624,6 +624,7 @@ export const DATA_E2E_IDENTIFIER = {
 					kick: '',
 					mute_mic: '',
 					record: '',
+					pause_record: '',
 					open_context: ''
 				},
 				time_record: '',

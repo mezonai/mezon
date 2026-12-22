@@ -149,6 +149,9 @@
 	"recording": {
 		"start": "Anruf aufzeichnen",
 		"stop": "Aufzeichnung beenden",
+		"pause": "Aufzeichnung pausieren",
+		"resume": "Aufzeichnung fortsetzen",
+		"paused": "Aufzeichnung pausiert",
 		"badge": "REC",
 		"by": "{{name}} zeichnet den Anruf auf",
 		"byMany": "{{name}} und {{count}} weitere zeichnen den Anruf auf",

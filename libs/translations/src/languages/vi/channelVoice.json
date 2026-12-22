@@ -178,6 +178,9 @@
 	"recording": {
 		"start": "Ghi cuộc gọi",
 		"stop": "Dừng ghi",
+		"pause": "Tạm dừng ghi",
+		"resume": "Tiếp tục ghi",
+		"paused": "Đã tạm dừng ghi",
 		"badge": "REC",
 		"by": "{{name}} đang ghi cuộc gọi",
 		"byMany": "{{name}} và {{count}} người khác đang ghi cuộc gọi",

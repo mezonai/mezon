@@ -693,7 +693,7 @@ export function MezonSfuVoiceRoom({
 	const cameraEnabled = useSelector(selectShowCamera);
 	const screenSharing = useSelector(selectShowScreen);
 	const voiceRecording = useSelector(selectVoiceRecording);
-	const isLocalRecording = voiceRecording.status === 'starting' || voiceRecording.status === 'recording';
+	const isLocalRecording = voiceRecording.status === 'starting' || voiceRecording.status === 'recording' || voiceRecording.status === 'paused';
 	const noiseSuppressionEnabled = useSelector(selectNoiseSuppressionEnabled);
 	const noiseSuppressionEnabledRef = useRef(noiseSuppressionEnabled);
 	const { hasMicrophoneAccess, hasCameraAccess, microphonePermissionState, cameraPermissionState } = useMediaPermissions();
