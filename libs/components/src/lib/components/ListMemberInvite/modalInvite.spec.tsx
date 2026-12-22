@@ -150,6 +150,17 @@ describe('Profile and clan QR sharing', () => {
 		expect(mockCreateInvite).toHaveBeenCalledTimes(1);
 	});
 
+	it('uses mzln.ai for the clan QR and copies the original short link', async () => {
+		const shortUrl = 'https://s.mezon.ai/AbC';
+		mockCreateInvite.mockResolvedValueOnce({ invite_link: '123', short_url: shortUrl });
+		render(<ModalInvite open onClose={jest.fn()} />);
+		await screen.findByDisplayValue(shortUrl);
+		fireEvent.click(screen.getByRole('button', { name: 'buttons.copyQR' }));
+
+		expect(screen.getByLabelText('invitation:modal.clanInvite').getAttribute('data-value')).toBe('https://mzln.ai/AbC');
+		await copyLink(shortUrl);
+	});
+
 	it('keeps private room invitations separate from the clan QR', () => {
 		render(<ModalInvite open onClose={jest.fn()} isInviteExternalCalling privateRoomLink="private-room" />);
 		expect(screen.getByDisplayValue('private-room')).toBeTruthy();
@@ -272,14 +283,14 @@ describe('Private channel invite settings', () => {
 		cleanup();
 		mockCreateInvite.mockClear();
 	});
-	it('opens the QR and share panels with the same URL, and only reloads on explicit refresh', async () => {
+	it('uses the QR domain only for the code and reloads the invite on explicit refresh', async () => {
 		const expiry = Math.floor(Date.now() / 1000) + 86400;
 		const short = 'https://s.mezon.ai/t1';
 		mockCreateInvite.mockResolvedValueOnce({ invite_link: '111', short_url: short, expiry_time_seconds: expiry });
 		render(<InvitesChannel target={target} />);
 		await screen.findByDisplayValue(short);
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', '42', 10);
-		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe(short);
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://mzln.ai/t1');
 		expect(screen.queryByRole('combobox')).toBeNull();
 		fireEvent.click(screen.getByText('invitation:buttons.copyQR'));
 		expect(screen.getAllByText(/invitation:modal.expiresAt/)).toHaveLength(2);
@@ -303,7 +314,7 @@ describe('Private channel invite settings', () => {
 		expect(screen.queryByDisplayValue(short)).toBeNull();
 		resolveRefresh?.({ invite_link: '222', short_url: 'https://s.mezon.ai/t2', expiry_time_seconds: expiry + 600 });
 		await screen.findByDisplayValue('https://s.mezon.ai/t2');
-		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://s.mezon.ai/t2');
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://mzln.ai/t2');
 	});
 	it('does not expose an expired or denied link and allows retry', async () => {
 		mockQr.mockClear();

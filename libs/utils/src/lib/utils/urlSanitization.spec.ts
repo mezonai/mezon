@@ -1,7 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
+import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl, toQrUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
+	it('replaces only the Mezon short-link host for QR codes', () => {
+		const url = 'https://s.mezon.ai/Ab%2Fc?ref=s.mezon.ai/path#join';
+		expect(toQrUrl(url)).toBe('https://mzln.ai/Ab%2Fc?ref=s.mezon.ai/path#join');
+		expect(safeShareUrl(url)).toBe(url);
+		for (const other of ['https://s.mezon.ai.example.org/x', 'https://mezon.ai/s.mezon.ai/x', 'https://mzln.ai/x']) {
+			expect(toQrUrl(other)).toBe(other);
+		}
+	});
+
 	it('only allows QR images on known media and profile origins', () => {
 		for (const url of ['https://cdn.mezon.ai/a.png', 'https://profile.mezon.ai/avatar.jpg', 'https://cdn.komu.vn/a.png']) {
 			expect(safeQrAvatarUrl(url)).toBe(url);

@@ -71,14 +71,15 @@ afterEach(() => {
 describe('ShareClanModal', () => {
 	const clan = { clan_id: 'clan-1', clan_name: 'Mezon Clan', short_url: 'mezon-clan', invite_id: 'invite-1' };
 	const shortUrl = 'https://s.mezon.ai/AbC';
+	const qrUrl = 'https://mzln.ai/AbC';
 	const inviteUrl = 'https://mezon.ai/invite/invite-1';
 	const shareModal = (target: communityUtils.DiscoverClan = clan, open = true) => (
 		<DiscoverProvider>
 			<ShareClanModal open={open} clan={target} onClose={jest.fn()} />
 		</DiscoverProvider>
 	);
-	const revealShareUrl = async (url: string) => {
-		expect((await screen.findByRole('img')).getAttribute('data-url')).toBe(url);
+	const revealShareUrl = async (url: string, expectedQrUrl = url) => {
+		expect((await screen.findByRole('img')).getAttribute('data-url')).toBe(expectedQrUrl);
 		expect(screen.queryByText(url)).toBeNull();
 		expect(screen.queryByRole('button', { name: 'shareModal.copyLink' })).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.showLink' }));
@@ -103,7 +104,7 @@ describe('ShareClanModal', () => {
 			expect(button.textContent).toBe('');
 		}
 		expect(screen.queryByRole('link')).toBeNull();
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 	});
 
 	it('reveals the link without copying it, hides it again and resets on reopen', async () => {
@@ -111,15 +112,15 @@ describe('ShareClanModal', () => {
 		const { rerender } = render(shareModal());
 		const toggle = await screen.findByRole('button', { name: 'shareModal.showLink' });
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		expect(toggle.getAttribute('aria-expanded')).toBe('true');
 		expect(screen.getByRole('button', { name: 'shareModal.copyLink' })).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.hideLink' }));
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		expect(copyText).not.toHaveBeenCalled();
 		rerender(shareModal(clan, false));
 		rerender(shareModal());
-		expect(screen.getByRole('img').getAttribute('data-url')).toBe(shortUrl);
+		expect(screen.getByRole('img').getAttribute('data-url')).toBe(qrUrl);
 		expect(screen.queryByText(shortUrl)).toBeNull();
 		expect(screen.queryByRole('button', { name: 'shareModal.copyLink' })).toBeNull();
 		expect(mockGetLinkInvite).toHaveBeenCalledTimes(1);
@@ -146,7 +147,7 @@ describe('ShareClanModal', () => {
 		expect(copyText).toHaveBeenCalledWith(inviteUrl);
 		rerender(shareModal(clan, false));
 		rerender(shareModal());
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		expect(mockGetLinkInvite).toHaveBeenCalledTimes(2);
 	});
 
@@ -162,13 +163,13 @@ describe('ShareClanModal', () => {
 		const { rerender } = render(modal());
 		expect((await screen.findByRole('img')).getAttribute('data-url')).toBe(inviteUrl);
 		rerender(shareModal());
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		expect(mockGetLinkInvite).toHaveBeenCalledTimes(1);
 
 		mockGetLinkInvite.mockResolvedValueOnce({ clan_id: clan.clan_id, short_url: 'https://s.mezon.ai/new' });
 		rerender(shareModal({ ...clan, invite_id: 'invite-2' }));
 		expect(screen.queryByRole('img')).toBeNull();
-		await revealShareUrl('https://s.mezon.ai/new');
+		await revealShareUrl('https://s.mezon.ai/new', 'https://mzln.ai/new');
 		expect(mockGetLinkInvite).toHaveBeenLastCalledWith('invite-2');
 	});
 
@@ -178,9 +179,9 @@ describe('ShareClanModal', () => {
 		render(shareModal());
 
 		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.copyQr' }));
-		expect(copyImageToClipboard).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(shortUrl)));
+		expect(copyImageToClipboard).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(qrUrl)));
 		await waitFor(() => expect(toast.success).toHaveBeenCalledWith('shareModal.qrCopied'));
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		expect(copyText).not.toHaveBeenCalled();
 
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyLink' }));
@@ -193,7 +194,7 @@ describe('ShareClanModal', () => {
 		jest.mocked(loadPngBlob).mockResolvedValueOnce(png);
 		render(shareModal());
 		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.downloadQr' }));
-		expect(loadPngBlob).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(shortUrl)));
+		expect(loadPngBlob).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent(qrUrl)));
 		await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(png, 'mezon-mezon-clan-qr.png'));
 		expect(copyImageToClipboard).not.toHaveBeenCalled();
 	});
@@ -213,7 +214,7 @@ describe('ShareClanModal', () => {
 
 		fireEvent.click(await screen.findByRole('button', { name: 'shareModal.copyQr' }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('shareModal.qrCopyFailed'));
-		await revealShareUrl(shortUrl);
+		await revealShareUrl(shortUrl, qrUrl);
 		fireEvent.click(screen.getByRole('button', { name: 'shareModal.copyLink' }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('copyFailed'));
 		expect(toast.success).not.toHaveBeenCalled();

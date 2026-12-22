@@ -1,6 +1,6 @@
 import { DottedQrCode } from '@mezon/components';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, SpinningIcon } from '@mezon/ui';
-import { copyImageToClipboard, downloadBlob, loadPngBlob, safeShareUrl } from '@mezon/utils';
+import { copyImageToClipboard, downloadBlob, loadPngBlob, safeShareUrl, toQrUrl } from '@mezon/utils';
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -107,7 +107,7 @@ const ClanQrCode = ({ value, clan, hint, svgRef }: ClanQrCodeProps) => {
 			<div className="mx-auto w-full max-w-[clamp(12rem,92svh-15rem,20rem)]">
 				<DottedQrCode
 					svgRef={svgRef}
-					value={value}
+					value={toQrUrl(value)}
 					size={960}
 					level="M"
 					margin={4}

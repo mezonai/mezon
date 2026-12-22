@@ -112,6 +112,10 @@ export function safeShareUrl(value?: string): string {
 	return url.username || url.password ? '' : value.trim();
 }
 
+export function toQrUrl(url: string): string {
+	return url.replace(/^(https?:\/\/)s\.mezon\.ai(?=[/?#]|$)/i, '$1mzln.ai');
+}
+
 export function meetingShareUrl(room?: { short_url?: string; external_link?: string } | null, origin?: string): string {
 	const shortUrl = safeShareUrl(room?.short_url);
 	if (shortUrl) return shortUrl;
