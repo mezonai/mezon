@@ -1,4 +1,5 @@
 import { useEscapeKeyClose } from '@mezon/core';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 import ModalUserProfile from '../ModalUserProfile';
