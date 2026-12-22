@@ -67,7 +67,7 @@ import {
 	useLiveCommentQueue
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
-import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { useRaisingHand } from '../ControlBar/useRaisingHand';
@@ -249,6 +249,7 @@ const useParticipantsSpeakingMap = (
 	peerConnectionRef: RefObject<RTCPeerConnection | null>
 ) => {
 	const [speakingMap, setSpeakingMap] = useState<Map<string, SpeakingInfo>>(() => new Map());
+	const lastLoudAtRef = useRef(new Map<string, number>());
 
 	const targetMap = useMemo(() => {
 		const map = new Map<string, { track: MediaStreamTrack; enabled: boolean }>();
@@ -274,7 +275,10 @@ const useParticipantsSpeakingMap = (
 
 	useEffect(() => {
 		const lastSpeakingMap = new Map<string, boolean>();
-		const lastLoudAtMap = new Map<string, number>();
+		const lastLoudAtMap = lastLoudAtRef.current;
+		lastLoudAtMap.forEach((_, id) => {
+			if (!targetMap.get(id)?.enabled) lastLoudAtMap.delete(id);
+		});
 
 		const applySpeakingStates = (now: number) => {
 			let changed = false;
@@ -3653,7 +3657,7 @@ export function MezonSfuVoiceRoom({
 		displayName: localDisplayName,
 		avatar: localAvatar,
 		content: (
-			<div className={getParticipantTileFrameClass(localSpeaking)}>
+			<AvatarFrameArea speaking={localSpeaking} className={getParticipantTileFrameClass(localSpeaking)}>
 				{joinRole === 'speaker' && localPreview && cameraEnabled ? (
 					<SfuVideo stream={localPreview} muted mirrored />
 				) : (
@@ -3679,7 +3683,7 @@ export function MezonSfuVoiceRoom({
 				{joinRole === 'audience' && (
 					<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
 				)}
-			</div>
+			</AvatarFrameArea>
 		)
 	});
 	if (joinRole === 'speaker' && screenSharing && screenStreamRef.current) {
