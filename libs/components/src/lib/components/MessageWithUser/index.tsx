@@ -330,6 +330,7 @@ function MessageWithUser({
 	const isDM = mode === ChannelStreamMode.STREAM_MODE_GROUP || mode === ChannelStreamMode.STREAM_MODE_DM;
 
 	const [isAnonymousOnModal, setIsAnonymousOnModal] = useState<boolean>(false);
+	const [isNameHovered, setIsNameHovered] = useState(false);
 
 	const [openProfileItem, closeProfileItem] = useModal(() => {
 		return (
@@ -423,6 +424,7 @@ function MessageWithUser({
 									message={message}
 									isEditing={isEditing}
 									mode={mode}
+									frameHovered={isNameHovered}
 									onClick={
 										!allowDisplayShortProfile || checkAnonymous
 											? undefined
@@ -445,6 +447,7 @@ function MessageWithUser({
 												}
 									}
 									isDM={isDM}
+									onNameHoverChange={setIsNameHovered}
 								/>
 							</>
 						)}

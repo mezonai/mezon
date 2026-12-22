@@ -326,7 +326,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 					{canSendMessage === false && t('noPermissionToSendMessage')}
 				</div>
 			) : (
-				<div className={`flex-shrink flex flex-col bg-theme-chat h-auto relative`}>
+				<div className={`mz-composer-dock flex-shrink flex flex-col bg-theme-chat h-auto relative`}>
 					{isBanned ? (
 						<BanCountDown
 							banTime={isBanned.ban_time ? isBanned.ban_time - Date.now() : Infinity}
@@ -338,7 +338,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 						<>
 							{checkAttachment && (
 								<div
-									className={`${checkAttachment ? 'px-3  pb-1 pt-5  border-b-[1px] border-color-primary' : ''} bg-item-theme max-h-full`}
+									className={`mz-composer-attachment-tray ${checkAttachment ? 'px-3  pb-1 pt-5  border-b-[1px] border-color-primary' : ''} bg-item-theme max-h-full`}
 								>
 									<div className={`max-h-full flex gap-6 !overflow-y-hidden !overflow-x-auto thread-scroll `}>
 										{attachmentFilteredByChannelId?.files?.map((item: ApiMessageAttachment, index: number) => {
@@ -357,12 +357,12 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 								</div>
 							)}
 							<PreviewOgp contextId={currentInputChannelId} />
-							<div className="mx-3 relative">
+							<div className="mz-composer-box-wrap mx-3 relative">
 								{dataReferences.message_ref_id && (
 									<ReplyMessageBox channelId={currentTopicId ?? ''} dataReferences={dataReferences} />
 								)}
 								<div
-									className={`flex flex-inline items-start gap-2 box-content max-sm:mb-0
+									className={`mz-glass-composer mz-glass-surface mz-glass-bar flex flex-inline items-start gap-2 box-content max-sm:mb-0
 						bg-theme-surface rounded-lg relative shadow-md border-theme-primary ${checkAttachment || (dataReferences && dataReferences.message_ref_id) ? 'rounded-t-none' : 'rounded-t-lg'}
 						${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
 								>

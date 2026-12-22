@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Fler alternativ",
+	"soundboard": "Ljudtavla",
+	"reactions": "Reaktioner",
+	"fullScreen": "Helskärm",
+	"exitFullScreen": "Avsluta helskärm",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Röstrum",
 		"joinVoice": "Gå med i röst"

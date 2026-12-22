@@ -8,12 +8,14 @@ export type ProAvatarFrameProps = {
 	userId: string;
 	frameId?: AvatarFrameId;
 	animated?: boolean;
+	hovered?: boolean;
 	className?: string;
 	children: ReactNode;
 };
 
 type FrameProps = {
 	frameId: AvatarFrameId;
+	hovered?: boolean;
 	className?: string;
 	children: ReactNode;
 };
@@ -55,8 +57,10 @@ const AnimatedFrame = ({ frameId, className, children }: FrameProps) => {
 	);
 };
 
-const HoverFrame = ({ frameId, className, children }: FrameProps) => {
-	const [hovered, setHovered] = useState(false);
+const HoverFrame = ({ frameId, hovered: externalHovered, className, children }: FrameProps) => {
+	const [pointerHovered, setHovered] = useState(false);
+	const [externalReady, setExternalReady] = useState(false);
+	const hovered = pointerHovered || externalReady;
 	const [loadedAnimatedSrc, setLoadedAnimatedSrc] = useState<string | null>(null);
 	const intentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,7 +91,6 @@ const HoverFrame = ({ frameId, className, children }: FrameProps) => {
 	const handlePointerLeave = useCallback(() => {
 		clearIntent();
 		setHovered(false);
-		setLoadedAnimatedSrc(null);
 	}, [clearIntent]);
 
 	const handleAnimatedLoad = useCallback(() => {
@@ -95,6 +98,23 @@ const HoverFrame = ({ frameId, className, children }: FrameProps) => {
 	}, [animatedSrc]);
 
 	useEffect(() => clearIntent, [clearIntent]);
+
+	useEffect(() => {
+		if (!externalHovered || prefersReducedMotion()) {
+			return;
+		}
+		const timer = setTimeout(() => setExternalReady(true), HOVER_INTENT_MS);
+		return () => {
+			clearTimeout(timer);
+			setExternalReady(false);
+		};
+	}, [externalHovered]);
+
+	useEffect(() => {
+		if (!hovered) {
+			setLoadedAnimatedSrc(null);
+		}
+	}, [hovered]);
 
 	const showAnimated = hovered && loadedAnimatedSrc === animatedSrc;
 	const staticStyle = showAnimated ? FRAME_HIDDEN_STYLE : FRAME_OVERLAY_STYLE;
@@ -129,7 +149,7 @@ const HoverFrame = ({ frameId, className, children }: FrameProps) => {
 	);
 };
 
-const ProAvatarFrameBase = ({ isPro, userId, frameId, animated = false, className, children }: ProAvatarFrameProps) => {
+const ProAvatarFrameBase = ({ isPro, userId, frameId, animated = false, hovered, className, children }: ProAvatarFrameProps) => {
 	const resolvedFrameId = frameId ?? (userId ? defaultAvatarFrameForUser(userId) : undefined);
 
 	if (!isPro || !resolvedFrameId) {
@@ -139,7 +159,7 @@ const ProAvatarFrameBase = ({ isPro, userId, frameId, animated = false, classNam
 	const Frame = animated ? AnimatedFrame : HoverFrame;
 
 	return (
-		<Frame frameId={resolvedFrameId} className={className}>
+		<Frame frameId={resolvedFrameId} hovered={hovered} className={className}>
 			{children}
 		</Frame>
 	);

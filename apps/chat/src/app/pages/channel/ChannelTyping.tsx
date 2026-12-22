@@ -1,5 +1,4 @@
 import { useTypingUsersByChannel } from '@mezon/store';
-import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -41,19 +40,31 @@ export function ChannelTyping({ channelId }: ChannelTypingProps) {
 	}, [hasTyping, channelId]);
 
 	const typingLabel = useMemo(() => {
+		if (!typingUsers.length) {
+			return '';
+		}
+		const dots = (
+			<span className="mz-typing-dots" aria-hidden>
+				<span />
+				<span />
+				<span />
+			</span>
+		);
 		if (typingUsers.length === 1) {
 			return (
 				<>
-					<MezonIcon icon={MzIcons16.mzTyping} className="mz-on shrink-0 text-[var(--mz-icon)]" aria-hidden />
+					{dots}
 					<span className="min-w-0 text-theme-primary-active font-semibold mr-[2px] truncate">{typingUsers[0].typingName}</span>
-					<span className="shrink-0 text-theme-primary">{t('isTyping')}</span>
+					<span className="shrink-0 text-theme-primary">{t('isTyping').replace(/[.…]+\s*$/, '')}</span>
 				</>
 			);
 		}
-		if (typingUsers.length > 1) {
-			return t('severalPeopleTyping');
-		}
-		return '';
+		return (
+			<>
+				{dots}
+				<span className="min-w-0 truncate">{t('severalPeopleTyping').replace(/[.…]+\s*$/, '')}</span>
+			</>
+		);
 	}, [typingUsers, t]);
 
 	return (

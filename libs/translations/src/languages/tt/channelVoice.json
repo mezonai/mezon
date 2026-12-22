@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Башка көйләүләр",
+	"soundboard": "Тавыш тактасы",
+	"reactions": "Реакцияләр",
+	"fullScreen": "Тулы экран",
+	"exitFullScreen": "Тулы экраннан чыгу",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Тавыш бүлмәсе",
 		"joinVoice": "Шалтыратуга кушылу"

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Mais opções",
+	"soundboard": "Painel de sons",
+	"reactions": "Reações",
+	"fullScreen": "Tela cheia",
+	"exitFullScreen": "Sair da tela cheia",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Canal de voz",
 		"joinVoice": "Entrar na chamada de voz"

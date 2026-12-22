@@ -1,6 +1,6 @@
 import { appActions, selectVoiceCallPipAutoOpen, useAppDispatch, type VoiceCallPipAutoOpen } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { useEffect, type ChangeEvent } from 'react';
+import { Menu, MezonIcon, MzIcons20 } from '@mezon/ui';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
@@ -19,9 +19,23 @@ export const CallSettingsModal = ({ onClose }: { onClose: () => void }) => {
 		return () => document.removeEventListener('keydown', closeOnEscape);
 	}, [onClose]);
 
-	const handleAutoOpenChange = (event: ChangeEvent<HTMLSelectElement>) => {
-		dispatch(appActions.setVoiceCallPipAutoOpen(event.target.value as VoiceCallPipAutoOpen));
-	};
+	const autoOpenMenu = (
+		<div role="listbox" aria-label={t('pip.autoOpen.title')} className="mz-glass-elevated flex flex-col gap-0.5 rounded-lg p-1">
+			{PIP_AUTO_OPEN_MODES.map((mode) => (
+				<Menu.Item
+					key={mode}
+					onClick={() => dispatch(appActions.setVoiceCallPipAutoOpen(mode))}
+					className={`cursor-pointer px-3 py-2 text-sm ${
+						mode === autoOpen ? 'bg-item-theme text-theme-primary-active' : 'bg-item-theme-hover text-theme-primary'
+					}`}
+				>
+					<span role="option" aria-selected={mode === autoOpen}>
+						{t(`pip.autoOpen.${mode}`)}
+					</span>
+				</Menu.Item>
+			))}
+		</div>
+	);
 
 	return (
 		<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
@@ -52,22 +66,23 @@ export const CallSettingsModal = ({ onClose }: { onClose: () => void }) => {
 						</button>
 					</div>
 					<div className="px-6 pb-6">
-						<label htmlFor="voice-call-pip-auto-open" className="text-base font-medium text-theme-primary-active">
+						<p id="voice-call-pip-auto-open" className="text-base font-medium text-theme-primary-active">
 							{t('pip.autoOpen.title')}
-						</label>
+						</p>
 						<p className="mt-1 max-w-[360px] text-sm">{t('pip.autoOpen.description')}</p>
-						<select
-							id="voice-call-pip-auto-open"
-							value={autoOpen}
-							onChange={handleAutoOpenChange}
-							className="mt-3 w-full max-w-[440px] cursor-pointer rounded-md border border-theme-primary bg-theme-input px-3 py-2 text-sm text-theme-primary-active outline-none"
-						>
-							{PIP_AUTO_OPEN_MODES.map((mode) => (
-								<option key={mode} value={mode} className="bg-theme-setting-primary">
-									{t(`pip.autoOpen.${mode}`)}
-								</option>
-							))}
-						</select>
+						<div className="mt-3 w-full max-w-[440px]">
+							<Menu menu={autoOpenMenu} placement="bottomLeft" className="!bg-transparent">
+								<button
+									type="button"
+									aria-labelledby="voice-call-pip-auto-open"
+									aria-haspopup="listbox"
+									className="mz-call-settings-select flex w-full cursor-pointer items-center justify-between rounded-md border border-theme-primary bg-theme-input px-3 py-2 text-sm text-theme-primary-active outline-none"
+								>
+									<span className="truncate">{t(`pip.autoOpen.${autoOpen}`)}</span>
+									<MezonIcon icon={MzIcons20.mzCaretDown} className="shrink-0 text-[var(--mz-icon)]" />
+								</button>
+							</Menu>
+						</div>
 					</div>
 				</div>
 			</div>

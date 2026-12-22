@@ -4259,6 +4259,7 @@ export function MezonSfuVoiceRoom({
 					) : isGridView ? (
 						<SfuGridLayoutContainer
 							ref={gridElRef}
+							className={gridPagination.totalPageCount > 1 ? 'pb-12' : ''}
 							onWheel={(e) => {
 								if (gridPagination.totalPageCount <= 1) return;
 								const now = Date.now();
@@ -4299,7 +4300,7 @@ export function MezonSfuVoiceRoom({
 							</div>
 
 							{gridPagination.totalPageCount > 1 && (
-								<div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
+								<div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
 									{Array.from({ length: gridPagination.totalPageCount }).map((_, idx) => {
 										const pageNum = idx + 1;
 										const isActive = pageNum === gridPagination.currentPage;
@@ -4358,7 +4359,7 @@ export function MezonSfuVoiceRoom({
 										onScroll={scheduleFocusScrollViewportUpdate}
 										className={`${
 											showFocusThumbnails ? 'flex' : 'hidden'
-										} h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
+										} mt-1.5 h-36 shrink-0 gap-1 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77] [&::-webkit-scrollbar-track]:bg-transparent`}
 										onWheel={(e) => {
 											e.stopPropagation();
 											e.currentTarget.scrollLeft += e.deltaY;
@@ -4372,7 +4373,7 @@ export function MezonSfuVoiceRoom({
 													data-tile-id={tile.id}
 													data-participant-id={tile.participantId}
 													type="button"
-													className="w-56 shrink-0 overflow-hidden rounded-xl border-2 border-transparent text-left transition-colors"
+													className="h-full w-56 shrink-0 overflow-hidden rounded-xl border-2 border-transparent text-left transition-colors [&>div]:!h-full [&>div]:!w-full [&>div]:!aspect-auto"
 													onClick={() => setPinnedTrackId(tile.id)}
 													onContextMenu={(event) => handleParticipantContextMenu(event, tile.contextMenuUserId)}
 												>

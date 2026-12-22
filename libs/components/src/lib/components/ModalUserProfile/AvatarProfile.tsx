@@ -89,7 +89,7 @@ const AvatarProfile = ({
 					<AvatarImage
 						alt={username || ''}
 						username={username || ''}
-						className={`w-[90px] h-[90px] min-w-[90px] min-h-[90px] xl:w-[90px] xl:h-[90px] rounded-[50px]${avatarRingClass} object-cover my-0 ${styleAvatar} ${isUserLeft ? 'opacity-60' : ''}`}
+						className={`w-[90px] h-[90px] min-w-[90px] min-h-[90px] xl:w-[90px] xl:h-[90px] rounded-[50px]${avatarRingClass} bg-theme-setting-primary object-cover my-0 ${styleAvatar} ${isUserLeft ? 'opacity-60' : ''}`}
 						srcImgProxy={avatar ? createImgproxyUrl(avatar, { width: 300, height: 300, resizeType: 'fill-down' }) : undefined}
 						src={avatar || ''}
 						isAnonymous={isAnonymous}

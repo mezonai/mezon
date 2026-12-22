@@ -19,7 +19,7 @@ const TokenTransactionMessage = ({ message, quickReaction }: ITokenTransactionMe
 	});
 	return (
 		<div className="py-2 w-full min-w-0">
-			<div className="relative w-[360px] max-w-full border-theme-primary rounded-md text-theme-primary-dark bg-theme-setting-primary shadow-sm">
+			<div className="mz-msg-card relative w-[360px] max-w-full border-theme-primary rounded-md text-theme-primary-dark bg-theme-setting-primary shadow-sm">
 				<div className="px-3 py-3.5 flex items-start gap-2.5 w-full">
 					<MezonIcon icon={MzIcons48.mzTransaction} className="shrink-0 dark:text-green-600 text-green-700" />
 					<div className="flex min-w-0 flex-col gap-2 flex-1 truncate">

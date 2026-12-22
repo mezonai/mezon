@@ -15,63 +15,85 @@ interface SfuAgentControlProps {
 	active?: boolean;
 	showHint?: boolean;
 	onDismissHint?: () => void;
+	asMenuItem?: boolean;
 }
 
-export const SfuAgentControl = memo(({ isExternalCalling, roomId, active = false, showHint = false, onDismissHint }: SfuAgentControlProps) => {
-	const { t } = useTranslation('channelVoice');
-	const [hasChannelPermission] = usePermissionChecker([EPermission.manageChannel]);
-	const voiceInfo = useSelector(selectVoiceInfo);
-	const dispatch = useAppDispatch();
-	const [target, setTarget] = useState<boolean>();
-	const loading = target !== undefined && target !== active;
+export const SfuAgentControl = memo(
+	({ isExternalCalling, roomId, active = false, showHint = false, onDismissHint, asMenuItem = false }: SfuAgentControlProps) => {
+		const { t } = useTranslation('channelVoice');
+		const [hasChannelPermission] = usePermissionChecker([EPermission.manageChannel]);
+		const voiceInfo = useSelector(selectVoiceInfo);
+		const dispatch = useAppDispatch();
+		const [target, setTarget] = useState<boolean>();
+		const loading = target !== undefined && target !== active;
 
-	useEffect(() => {
-		if (target === undefined) return;
-		if (target === active) {
-			setTarget(undefined);
-			return;
+		useEffect(() => {
+			if (target === undefined) return;
+			if (target === active) {
+				setTarget(undefined);
+				return;
+			}
+			const timer = window.setTimeout(() => setTarget(undefined), AGENT_PENDING_TIMEOUT_MS);
+			return () => window.clearTimeout(timer);
+		}, [active, target]);
+
+		const handleToggle = useCallback(async () => {
+			const channelId = isExternalCalling ? roomId : voiceInfo?.channelId;
+
+			if (!channelId || loading) return;
+			const payload = {
+				channel_id: isExternalCalling ? '0' : channelId,
+				room_name: isExternalCalling ? channelId : '0'
+			};
+
+			setTarget(!active);
+
+			try {
+				await dispatch(active ? handleKickAgentFromVoice(payload) : handleAddAgentToVoice(payload)).unwrap();
+				if (!active) onDismissHint?.();
+			} catch {
+				setTarget(undefined);
+			}
+		}, [active, dispatch, isExternalCalling, loading, onDismissHint, roomId, voiceInfo?.channelId]);
+
+		if (!hasChannelPermission && !isExternalCalling) return null;
+
+		if (asMenuItem) {
+			return (
+				<button
+					type="button"
+					role="menuitem"
+					disabled={loading}
+					onClick={() => void handleToggle()}
+					className={`mz-sfu-more-item ${active ? 'mz-sfu-more-item-active' : ''}`}
+				>
+					{loading ? (
+						<SpinningIcon icon={MzIcons20.mzSpinner} className="size-4 [&>svg]:size-4" />
+					) : (
+						<MezonIcon icon={MzIcons20.mzBot} className="size-4" />
+					)}
+					<span className="truncate">{t(active ? 'removeAgent' : 'addAgent')}</span>
+				</button>
+			);
 		}
-		const timer = window.setTimeout(() => setTarget(undefined), AGENT_PENDING_TIMEOUT_MS);
-		return () => window.clearTimeout(timer);
-	}, [active, target]);
 
-	const handleToggle = useCallback(async () => {
-		const channelId = isExternalCalling ? roomId : voiceInfo?.channelId;
-
-		if (!channelId || loading) return;
-		const payload = {
-			channel_id: isExternalCalling ? '0' : channelId,
-			room_name: isExternalCalling ? channelId : '0'
-		};
-
-		setTarget(!active);
-
-		try {
-			await dispatch(active ? handleKickAgentFromVoice(payload) : handleAddAgentToVoice(payload)).unwrap();
-			if (!active) onDismissHint?.();
-		} catch {
-			setTarget(undefined);
-		}
-	}, [active, dispatch, isExternalCalling, loading, onDismissHint, roomId, voiceInfo?.channelId]);
-
-	if (!hasChannelPermission && !isExternalCalling) return null;
-
-	return (
-		<div className="relative">
-			<button
-				type="button"
-				disabled={loading}
-				onClick={() => void handleToggle()}
-				aria-label={t(active ? 'removeAgent' : 'addAgent')}
-				title={t(active ? 'removeAgent' : 'addAgent')}
-				className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}
-			>
-				{loading ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <AgentIcon />}
-			</button>
-			{showHint && !active && !loading && <AgentHint onDismiss={onDismissHint} />}
-		</div>
-	);
-});
+		return (
+			<div className="relative">
+				<button
+					type="button"
+					disabled={loading}
+					onClick={() => void handleToggle()}
+					aria-label={t(active ? 'removeAgent' : 'addAgent')}
+					title={t(active ? 'removeAgent' : 'addAgent')}
+					className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}
+				>
+					{loading ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <AgentIcon />}
+				</button>
+				{showHint && !active && !loading && <AgentHint onDismiss={onDismissHint} />}
+			</div>
+		);
+	}
+);
 
 const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 	const { t } = useTranslation('channelVoice');

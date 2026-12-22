@@ -1,11 +1,24 @@
-import { generateE2eId } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { EmojiSuggestionProvider, usePermissionChecker } from '@mezon/core';
+import type { RootState } from '@mezon/store';
+import { selectBreakoutRoom, selectHostedBreakoutByChannelId, selectVoiceInfo, selectVoiceRecording } from '@mezon/store';
+import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
+import { EPermission, EmojiPlaces, generateE2eId } from '@mezon/utils';
+import { ChannelStreamMode } from 'mezon-js';
+import Tooltip from 'rc-tooltip';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
+import { GifStickerEmojiPopup } from '../../GifsStickersEmojis';
+import SoundSquare from '../../GifsStickersEmojis/SoundSquare';
+import { ScreenDrawPenIcon } from '../MyVideoConference/ScreenAnnotation/screenDrawIcons';
 import type { ScreenDrawMode } from '../MyVideoConference/ScreenAnnotation/useScreenDraw';
 import type { ScreenShareMode } from '../MyVideoConference/screenShareQuality';
 import { RecordingControl } from '../Recording/RecordingControl';
+import { sfuCallRecorder } from '../Recording/callRecorder';
+import { detectRecorderCapabilities } from '../Recording/capabilities';
 import { SfuAgentControl } from './AgentControl';
 import { BreakoutControl } from './BreakoutControl';
-import { CallSettingsControl } from './CallSettingsControl';
 import { CameraControl } from './CameraControl';
 import { CommentControl } from './CommentControl';
 import { EmojiReactionControl } from './EmojiReactionControl';
@@ -19,7 +32,7 @@ import { PushToTalkHint } from './PushToTalkHint';
 import { SfuRaisingHandControl } from './RaisingHandControl';
 import { ScreenDrawControl } from './ScreenDrawControl';
 import { ScreenShareControl } from './ScreenShareControl';
-import { SoundReactionControl } from './SoundReactionControl';
+import { SFU_CONTROL_BUTTON_CLASS } from './controlStyles';
 
 interface SfuControlBarProps {
 	joinRole: 'speaker' | 'audience';
@@ -157,51 +170,155 @@ export const SfuControlBar = ({
 	const showNetworkWarning = weakNetwork && !networkWarningDismissed;
 	const dismissNetworkWarning = () => setNetworkWarningDismissed(true);
 	const [deviceMenuOpen, setDeviceMenuOpen] = useState(false);
+	const { t } = useTranslation('channelVoice');
+	const [moreOpen, setMoreOpen] = useState(false);
+	const [compact, setCompact] = useState(false);
+	const footerRef = useRef<HTMLElement>(null);
+	const breakoutRoom = useSelector(selectBreakoutRoom);
+	const voiceInfo = useSelector(selectVoiceInfo);
+	const inBreakoutRoom = Boolean(breakoutRoom && voiceInfo?.channelId === breakoutRoom.roomId);
+	const hostedBreakout = useSelector((state: RootState) => selectHostedBreakoutByChannelId(state, voiceInfo?.channelId || ''));
+	const [hasManageClanPermission] = usePermissionChecker([EPermission.manageClan]);
+	const recording = useSelector(selectVoiceRecording);
+	const canRecord = useMemo(() => detectRecorderCapabilities().supported, []);
+	useEffect(() => {
+		const footer = footerRef.current;
+		if (!footer || typeof ResizeObserver === 'undefined') return;
+		const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 720));
+		observer.observe(footer);
+		return () => observer.disconnect();
+	}, []);
+	useEffect(() => {
+		if (!moreOpen) return;
+		const handlePointerDown = (event: PointerEvent) => {
+			if (!footerRef.current?.contains(event.target as Node)) setMoreOpen(false);
+		};
+		document.addEventListener('pointerdown', handlePointerDown);
+		return () => document.removeEventListener('pointerdown', handlePointerDown);
+	}, [moreOpen]);
 	const showPushToTalkHint = joinRole === 'audience' && !pushToTalkHintDismissed && !deviceMenuOpen;
 	const showAgentHint = !agentHintDismissed && !showNetworkWarning && !deviceMenuOpen && !(joinRole === 'audience' && !pushToTalkHintDismissed);
+	const recordingActive = recording.status === 'recording' || recording.status === 'starting';
+	const recordingBusy = recording.status === 'starting' || recording.status === 'stopping';
+	const hostingBreakout = Boolean(hostedBreakout && hostedBreakout.roomIds.length > 0);
+	const showComment = !isExternalCalling && !isFullScreen && !!onToggleComment;
+	const menuItem = (key: string, icon: ReactNode, label: string, onSelect: () => void, className = '') => (
+		<button key={key} type="button" role="menuitem" className={`mz-sfu-more-item ${className}`} onClick={onSelect}>
+			{icon}
+			<span className="truncate">{label}</span>
+		</button>
+	);
+	const menuSections = [
+		[
+			compact &&
+				!isExternalCalling &&
+				menuItem(
+					'raise-hand',
+					<MezonIcon icon={MzIcons20.mzHandRaise} className="size-4" />,
+					t(raisingHand.active ? 'lowerHand' : 'raiseHand'),
+					raisingHand.onToggle,
+					raisingHand.active ? 'mz-sfu-more-item-active' : ''
+				),
+			compact && <SfuAgentControl key="agent" asMenuItem roomId={roomId} isExternalCalling={isExternalCalling} active={agentActive} />
+		],
+		[
+			compact &&
+				!isExternalCalling &&
+				menuItem('reactions', <MezonIcon icon={MzIcons20.mzEmoji} className="size-4" />, t('reactions'), () => onEmojiPanelChange(true)),
+			compact &&
+				showComment &&
+				menuItem('comment', <MezonIcon icon={MzIcons20.mzMessageAdd} className="size-4" />, t('comment.button'), () => onToggleComment?.()),
+			!isExternalCalling &&
+				menuItem('soundboard', <MezonIcon icon={MzIcons20.mzSoundboard} className="size-4" />, t('soundboard'), () =>
+					onSoundPanelChange(true)
+				)
+		],
+		[
+			canRecord &&
+				menuItem(
+					'record',
+					<MezonIcon icon={recordingActive ? MzIcons20.mzStop : MzIcons20.mzRecord} className="size-4" />,
+					recordingActive ? t('recording.stop') : t('recording.start'),
+					() => {
+						if (recordingBusy) return;
+						if (recordingActive) void sfuCallRecorder.stop();
+						else void sfuCallRecorder.start({ channelLabel });
+					},
+					recordingActive ? 'mz-sfu-more-item-danger' : ''
+				),
+			!isExternalCalling &&
+				!inBreakoutRoom &&
+				hasManageClanPermission &&
+				onToggleBreakoutModal &&
+				menuItem(
+					'breakout',
+					<MezonIcon icon={MzIcons20.mzBreakout} className="size-4" />,
+					hostingBreakout ? t('breakout.close') : t('breakout.title'),
+					onToggleBreakoutModal,
+					hostingBreakout || showBreakoutModal ? 'mz-sfu-more-item-active' : ''
+				)
+		],
+		[
+			compact &&
+				screenDrawMode &&
+				onScreenDrawToggle &&
+				menuItem(
+					'draw',
+					<ScreenDrawPenIcon className="size-4" />,
+					screenDrawActive ? t('screenDraw.stopAnnotating') : t('screenDraw.annotateScreen'),
+					onScreenDrawToggle,
+					screenDrawActive ? 'mz-sfu-more-item-active' : ''
+				),
+			compact &&
+				showPopout &&
+				menuItem(
+					'popout',
+					<MezonIcon icon={MzIcons20.mzExternalLink} className="size-4" />,
+					popoutLabel ?? (isPopoutOpen ? 'Close popout' : 'Popout selected video'),
+					onTogglePopout,
+					isPopoutOpen ? 'mz-sfu-more-item-active' : ''
+				),
+			compact &&
+				showFullScreen &&
+				menuItem(
+					'fullscreen',
+					<MezonIcon icon={isFullScreen ? MzIcons20.mzFullscreenExit : MzIcons20.mzFullscreen} className="size-4" />,
+					isFullScreen ? t('exitFullScreen') : t('fullScreen'),
+					onFullScreen
+				)
+		],
+		[
+			onOpenCallSettings &&
+				menuItem('settings', <MezonIcon icon={MzIcons20.mzSettings} className="size-4" />, t('pip.settings'), onOpenCallSettings)
+		]
+	]
+		.map((section) => section.filter(Boolean))
+		.filter((section) => section.length > 0);
 	return (
-		<footer className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-theme-setting-nav px-3 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
+		<footer
+			ref={footerRef}
+			className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-theme-setting-nav px-4 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2"
+		>
 			<div
 				aria-hidden="true"
 				className="mz-sfu-control-bar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
 			/>
-			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-2.5 2xl:gap-4 max-md:flex-none max-md:basis-auto max-md:justify-center max-md:gap-3">
-				{!isExternalCalling && (
-					<>
-						<div className="max-md:hidden">
-							<EmojiReactionControl
-								isGridView={isGridView}
-								showEmojiPanel={showEmojiPanel}
-								onVisibleChange={onEmojiPanelChange}
-								onEmojiSelect={onEmojiSelect}
-							/>
-						</div>
-						<div className="max-md:hidden">
-							<SoundReactionControl
-								isGridView={isGridView}
-								showSoundPanel={showSoundPanel}
-								onVisibleChange={onSoundPanelChange}
-								onSoundSelect={onSoundSelect}
-							/>
-						</div>
-						{!isFullScreen && onToggleComment && (
-							<div className="max-md:hidden">
-								<CommentControl
-									active={showCommentInput}
-									hidden={commentsHidden}
-									hasUnseen={hasUnseenComments}
-									onToggle={onToggleComment}
-								/>
-							</div>
-						)}
-					</>
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-3 max-md:hidden">
+				{!compact && !isExternalCalling && (
+					<EmojiReactionControl
+						isGridView={isGridView}
+						showEmojiPanel={showEmojiPanel}
+						onVisibleChange={onEmojiPanelChange}
+						onEmojiSelect={onEmojiSelect}
+					/>
 				)}
-				<div className="max-md:hidden">
-					<RecordingControl channelLabel={channelLabel} />
-				</div>
+				{!compact && showComment && (
+					<CommentControl active={showCommentInput} hidden={commentsHidden} hasUnseen={hasUnseenComments} onToggle={onToggleComment} />
+				)}
+				<RecordingControl channelLabel={channelLabel} showToggle={false} />
 			</div>
 			<div
-				className="flex shrink-0 items-center justify-center gap-1.5 2xl:gap-3 max-md:gap-2"
+				className="flex shrink-0 items-center justify-center gap-3 max-md:gap-2"
 				data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}
 			>
 				{joinRole === 'audience' && (
@@ -275,26 +392,94 @@ export const SfuControlBar = ({
 						/>
 					</div>
 				)}
-				<SfuAgentControl
-					roomId={roomId}
-					isExternalCalling={isExternalCalling}
-					active={agentActive}
-					showHint={showAgentHint}
-					onDismissHint={onDismissAgentHint}
-				/>
-				{!isExternalCalling && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
-				{!isExternalCalling && onToggleBreakoutModal && (
+				{!compact && (
+					<SfuAgentControl
+						roomId={roomId}
+						isExternalCalling={isExternalCalling}
+						active={agentActive}
+						showHint={showAgentHint}
+						onDismissHint={onDismissAgentHint}
+					/>
+				)}
+				{!compact && !isExternalCalling && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
+				{inBreakoutRoom && onToggleBreakoutModal && (
 					<BreakoutControl isExternalCalling={isExternalCalling} isOpen={showBreakoutModal} onToggleModal={onToggleBreakoutModal} />
 				)}
+				<div className="relative">
+					<Tooltip
+						placement="top"
+						align={{ offset: [0, -12] }}
+						trigger={['click']}
+						overlayClassName="w-auto text-theme-primary"
+						visible={showSoundPanel}
+						onVisibleChange={(visible) => !visible && onSoundPanelChange(false)}
+						overlay={
+							<div className="mz-glass-elevated rounded-lg overflow-hidden shadow-xl">
+								<SoundSquare
+									mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+									onClose={() => onSoundPanelChange(false)}
+									onSoundSelect={onSoundSelect}
+								/>
+							</div>
+						}
+						destroyTooltipOnHide
+					>
+						<div>
+							<Tooltip
+								placement="top"
+								align={{ offset: [0, -12] }}
+								trigger={['click']}
+								overlayClassName="w-auto"
+								visible={compact && showEmojiPanel}
+								onVisibleChange={(visible) => !visible && onEmojiPanelChange(false)}
+								overlay={
+									<EmojiSuggestionProvider>
+										<GifStickerEmojiPopup
+											showTabs={{ emojis: true }}
+											mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+											emojiAction={EmojiPlaces.EMOJI_REACTION}
+											onEmojiSelect={onEmojiSelect}
+										/>
+									</EmojiSuggestionProvider>
+								}
+								destroyTooltipOnHide
+							>
+								<button
+									type="button"
+									title={t('moreOptions')}
+									aria-label={t('moreOptions')}
+									aria-haspopup="menu"
+									aria-expanded={moreOpen}
+									className={`${SFU_CONTROL_BUTTON_CLASS} ${moreOpen ? '!bg-zinc-600' : ''}`}
+									onClick={() => setMoreOpen((open) => !open)}
+								>
+									<MezonIcon icon={MzIcons24.mzMore} className="text-white" />
+								</button>
+							</Tooltip>
+						</div>
+					</Tooltip>
+					{moreOpen && menuSections.length > 0 && (
+						<div
+							role="menu"
+							className="mz-sfu-more-panel"
+							onClick={(event) => (event.target as HTMLElement).closest('button') && setMoreOpen(false)}
+						>
+							{menuSections.map((section, index) => (
+								<div key={index} className="mz-sfu-more-section">
+									{section}
+								</div>
+							))}
+						</div>
+					)}
+				</div>
 				<LeaveButton onLeave={onLeaveRoom} />
 			</div>
-			<div className="flex flex-1 basis-0 min-w-max items-center justify-end gap-1.5 pr-0.5 max-md:hidden">
-				{screenDrawMode && onScreenDrawToggle && (
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-end gap-1 max-md:hidden">
+				{!compact && screenDrawMode && onScreenDrawToggle && (
 					<ScreenDrawControl mode={screenDrawMode} active={screenDrawActive} onToggle={onScreenDrawToggle} />
 				)}
-				{onOpenCallSettings && <CallSettingsControl onOpen={onOpenCallSettings} />}
-				{showPopout && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
-				{showFullScreen && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
+				{!compact && showPopout && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
+				{!compact && showFullScreen && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
 			</div>
 		</footer>
 	);

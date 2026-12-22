@@ -1,4 +1,9 @@
 {
+	"moreOptions": "추가 옵션",
+	"soundboard": "사운드보드",
+	"reactions": "반응",
+	"fullScreen": "전체 화면",
+	"exitFullScreen": "전체 화면 종료",
 	"joinChannelVoiceBS": {
 		"channelVoice": "음성 룸",
 		"joinVoice": "음성 참여"

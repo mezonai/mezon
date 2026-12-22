@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Meer opties",
+	"soundboard": "Soundboard",
+	"reactions": "Reacties",
+	"fullScreen": "Volledig scherm",
+	"exitFullScreen": "Volledig scherm afsluiten",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Stemkamer",
 		"joinVoice": "Bij stem betreden"

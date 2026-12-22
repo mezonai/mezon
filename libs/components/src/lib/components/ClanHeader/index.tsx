@@ -389,13 +389,13 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		<>
 			{type === 'direct' ? (
 				<div
-					className="contain-strict px-3 font-semibold  h-heightHeader flex items-center border-b-theme-primary "
+					className="contain-strict px-2 font-semibold h-heightHeader flex items-center border-b-theme-primary"
 					data-e2e={generateE2eId('chat.direct_message.button.search')}
 				>
 					<input
 						ref={inputRef}
 						placeholder={t('findOrStartConversation')}
-						className={`font-[500] px-[16px] rounded-lg outline-none text-[14px] w-full h-[36px] bg-theme-input color-text-secondary border-theme-primary`}
+						className={`font-[500] px-[16px] rounded-xl outline-none text-[14px] w-full h-[36px] bg-theme-input color-text-secondary border-theme-primary`}
 						type="text"
 						onFocus={handleInputFocus}
 					/>
