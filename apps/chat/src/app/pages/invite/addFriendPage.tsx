@@ -1,9 +1,16 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { ProfileQrCard } from '@mezon/components';
 import { useAuth } from '@mezon/core';
-import { checkMutableRelationship, selectAddFriendRequestLoading, sendRequestAddFriend, useAppDispatch } from '@mezon/store';
+import {
+	checkMutableRelationship,
+	selectAddFriendRequestLoading,
+	selectInviteProfile,
+	sendRequestAddFriend,
+	useAppDispatch,
+	type RootState
+} from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
-import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from '@mezon/utils';
+import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, safeQrAvatarUrl } from '@mezon/utils';
 import type { ApiIsFollowerResponse } from 'mezon-js';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +33,7 @@ export default function AddFriendPage() {
 	const [error, setError] = useState<ErrorTypeMutable | null>(null);
 	const [loading, setLoading] = useState(true);
 	const profile = useMemo(() => decodeChatInviteData(data), [data]);
+	const user = useSelector((state: RootState) => selectInviteProfile(state, username, profile?.id));
 
 	const profilePath = useMemo(() => {
 		const appData = data && normalizeChatInviteBase64(data);
@@ -85,24 +93,24 @@ export default function AddFriendPage() {
 		navigate('/chat/direct/friends');
 	};
 
-	const displayName = profile?.name || username || '';
-	const avatarUrl = profile?.avatar || '';
+	const displayName = (user ? user.display_name : profile?.name) || username || '';
+	const avatarUrl = safeQrAvatarUrl(user ? user.avatar_url : profile?.avatar);
 
 	return (
-		<div className="bg-[#0a0a0f] h-screen w-screen overflow-hidden flex items-center justify-center relative select-none">
-			<div className="absolute inset-0 bg-gradient-to-br from-indigo-950/20 via-transparent to-purple-950/20 pointer-events-none" />
+		<div className="bg-theme-primary text-theme-primary h-screen w-screen overflow-hidden flex items-center justify-center relative select-none">
+			<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--mz-accent,#5265ec)_22%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_right,color-mix(in_srgb,var(--mz-orbit,#8b5cf6)_18%,transparent),transparent_55%)]" />
 			<div
-				className="absolute inset-0 opacity-[0.03] pointer-events-none"
-				style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }}
+				className="absolute inset-0 opacity-[0.04] pointer-events-none"
+				style={{ backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)', backgroundSize: '32px 32px' }}
 			/>
 
 			<div className="relative z-10 w-full max-w-[380px] mx-4 flex flex-col items-center">
-				<div className="w-full bg-[#181920] border border-white/10 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden flex flex-col items-center">
+				<div className="mz-glass-modal w-full bg-theme-setting-primary border border-theme-primary rounded-2xl shadow-2xl overflow-hidden flex flex-col items-center">
 					{username && (
 						<div className="flex w-full justify-center px-6 pt-6">
 							<ProfileQrCard
 								value={qrValue}
-								userId={profile?.id}
+								userId={user?.id}
 								displayName={displayName}
 								username={profile?.name ? username : undefined}
 								avatarUrl={avatarUrl}
@@ -114,7 +122,7 @@ export default function AddFriendPage() {
 						{loading ? (
 							<div className="flex flex-col items-center gap-2.5 py-2">
 								<SpinningIcon icon={MzIcons20.mzSpinner} />
-								<p className="text-xs text-white/50">{t('invite.verifyWait')}</p>
+								<p className="text-xs text-theme-muted">{t('invite.verifyWait')}</p>
 							</div>
 						) : (
 							!!userProfile && (
@@ -123,7 +131,7 @@ export default function AddFriendPage() {
 										<button
 											onClick={handleAddFriend}
 											disabled={isAddingFriend}
-											className="w-full py-3 px-6 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white font-semibold rounded-2xl transition-all duration-200 shadow-lg shadow-indigo-500/25 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm"
+											className="w-full py-3 px-6 btn-primary btn-primary-hover text-white font-semibold rounded-2xl transition-all duration-200 shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm"
 										>
 											{t('invite.addFriend')}
 										</button>
@@ -134,9 +142,9 @@ export default function AddFriendPage() {
 					</div>
 				</div>
 
-				<div className="flex items-center justify-center gap-2 mt-6 opacity-40">
+				<div className="flex items-center justify-center gap-2 mt-6 opacity-60">
 					<img src={mezonAppIcon} alt="Mezon" className="w-4 h-4 object-contain rounded" />
-					<span className="text-xs text-white font-medium tracking-wider uppercase">mezon.ai</span>
+					<span className="text-xs text-theme-muted font-medium tracking-wider uppercase">mezon.ai</span>
 				</div>
 			</div>
 		</div>

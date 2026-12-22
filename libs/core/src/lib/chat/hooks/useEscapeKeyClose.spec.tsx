@@ -174,3 +174,23 @@ it('does not call onClose for non-Escape keys or when focus is outside the eleme
 		renderer.unmount();
 	});
 });
+
+it('restores focus to the previous active element when a nested overlay unmounts', () => {
+	const outerElement = createFakeElement();
+	const innerElement = createFakeElement();
+	fakeDocument.activeElement = outerElement;
+	const onClose = jest.fn();
+	let renderer!: ReturnType<typeof create>;
+	act(() => {
+		renderer = create(<HostWithoutFlag isVisible={true} onClose={onClose} />, {
+			createNodeMock: () => innerElement
+		});
+	});
+	expect(innerElement.focus).toHaveBeenCalledTimes(1);
+	expect(fakeDocument.activeElement).toBe(innerElement);
+	act(() => {
+		renderer.unmount();
+	});
+	expect(outerElement.focus).toHaveBeenCalledTimes(1);
+	expect(fakeDocument.activeElement).toBe(outerElement);
+});

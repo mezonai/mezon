@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
+import ShadowBotConfirmModal from '../../components/ShadowBotConfirmModal';
 import ToggleItem from '../../components/ToggleItem';
 import { APP_TYPES } from '../../constants/constants';
 import { consumeCreatedAppToken } from '../../utils/appTokenBridge';
@@ -138,7 +139,9 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const [changeName, setChangeName] = useState(appDetail.appname);
 	const [changeUrl, setChangeUrl] = useState(appDetail.app_url);
 	const [changeAboutApp, setChangeAboutApp] = useState(appDetail.about);
-	const [changeBotShadow, setChangeBotShadow] = useState<boolean>(false);
+	const savedBotShadow = appDetail.is_shadow === true;
+	const [changeBotShadow, setChangeBotShadow] = useState(savedBotShadow);
+	const [showShadowConfirmModal, setShowShadowConfirmModal] = useState(false);
 	const [isShowDeletePopup, setIsShowDeletePopup] = useState(false);
 	const [openSaveChange, setOpenSaveChange] = useState(false);
 	const [isUrlValid, setIsUrlValid] = useState(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
@@ -155,7 +158,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const [aboutChanged, setAboutChanged] = useState(false);
 	const [logoChanged, setLogoChanged] = useState(false);
 
-	const [shadowModified, setShadowModified] = useState(false);
+	const shadowModified = changeBotShadow !== savedBotShadow;
 
 	const updateSaveChangeState = useCallback(() => {
 		if (nameChanged || urlChanged || aboutChanged || logoChanged || shadowModified) {
@@ -184,18 +187,14 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setChangeUrl(appDetail.app_url);
 		setChangeAboutApp(appDetail.about);
 
-		let isShadow = false;
-		if (appDetail.is_shadow === true) {
-			isShadow = true;
-		}
-		setChangeBotShadow(isShadow);
+		setChangeBotShadow(savedBotShadow);
+		setShowShadowConfirmModal(false);
 
 		setNameChanged(false);
 		setUrlChanged(false);
 		setAboutChanged(false);
-		setShadowModified(false);
 		setIsUrlValid(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
-	}, [appDetail]);
+	}, [appDetail, savedBotShadow]);
 
 	const toggleDeletePopup = () => {
 		setIsShowDeletePopup(!isShowDeletePopup);
@@ -207,11 +206,17 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setNameChanged(isChanged);
 	};
 
-	const handleOpenSaveChangeForBotShadow = (value: string) => {
-		const checked = value === 'true';
-		setChangeBotShadow(checked);
-		setShadowModified(true);
-		setOpenSaveChange(true);
+	const handleToggleBotShadow = (value: string) => {
+		if (value === 'true') {
+			setShowShadowConfirmModal(true);
+			return;
+		}
+		setChangeBotShadow(false);
+	};
+
+	const confirmShadowBot = () => {
+		setShowShadowConfirmModal(false);
+		setChangeBotShadow(true);
 	};
 
 	const handleOpenSaveChangeForUrl = (e: ChangeEvent<HTMLInputElement>) => {
@@ -237,13 +242,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setChangeAboutApp(appDetail.about);
 		setAppLogoUrl(appDetail.applogo);
 
-		let isShadow = false;
-		if (appDetail.is_shadow === true) {
-			isShadow = true;
-		}
-		setChangeBotShadow(isShadow);
-
-		setShadowModified(false);
+		setChangeBotShadow(savedBotShadow);
 
 		setNameChanged(false);
 		setUrlChanged(false);
@@ -290,7 +289,6 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setUrlChanged(false);
 		setAboutChanged(false);
 		setLogoChanged(false);
-		setShadowModified(false);
 		setOpenSaveChange(false);
 	};
 
@@ -340,7 +338,15 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 				<ToggleItem
 					label={t('generalInformation.form.botShadow')}
 					value={changeBotShadow ? 'true' : 'false'}
-					handleToggle={handleOpenSaveChangeForBotShadow}
+					handleToggle={handleToggleBotShadow}
+				/>
+			)}
+
+			{showShadowConfirmModal && (
+				<ShadowBotConfirmModal
+					message={t('generalInformation.form.botShadowConfirmMessage')}
+					onCancel={() => setShowShadowConfirmModal(false)}
+					onConfirm={confirmShadowBot}
 				/>
 			)}
 

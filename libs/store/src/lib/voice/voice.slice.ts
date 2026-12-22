@@ -4,7 +4,14 @@ import { SfuBreakoutApiError, callSfuBreakoutMerge, callSfuBreakoutRoom } from '
 import { LENGHT_USER_ID, isRealClanId, type IvoiceInfo, type LoadingStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { ApiGenerateMeetTokenResponse, ApiVoiceChannelUser, VoiceJoinReviewedEvent, VoiceJoinWaitingEvent, VoiceLeavedEvent } from 'mezon-js';
+import type {
+	ApiGenerateMeetTokenResponse,
+	ApiVoiceChannelUser,
+	ApiVoiceJoinWaitingUser,
+	VoiceJoinReviewedEvent,
+	VoiceJoinWaitingEvent,
+	VoiceLeavedEvent
+} from 'mezon-js';
 import { ChannelType } from 'mezon-js';
 import type { SfuBreakoutParticipant } from 'mezon-js-protobuf';
 import type { ScreenShareEvent } from 'node_modules/mezon-js-protobuf/dist/rtapi/realtime';
@@ -285,19 +292,65 @@ export const sendRecordingState = createAsyncThunk(
 	}
 );
 
+export type MeetJoinRejection = { status?: number; meetingFull: boolean };
+
+const GRPC_PERMISSION_DENIED = 7;
+
+const meetJoinRejection = async (error: unknown): Promise<MeetJoinRejection> => {
+	if (typeof Response === 'undefined' || !(error instanceof Response)) return { meetingFull: false };
+	if (error.status !== 403) return { status: error.status, meetingFull: false };
+	try {
+		const body = new Uint8Array(await error.clone().arrayBuffer());
+		const isProtoStatus = body[0] === 0x08 && body[1] === GRPC_PERMISSION_DENIED;
+		const isJsonStatus = new RegExp(`"code"\\s*:\\s*${GRPC_PERMISSION_DENIED}\\b`).test(new TextDecoder().decode(body));
+		return { status: error.status, meetingFull: isProtoStatus || isJsonStatus };
+	} catch {
+		return { status: error.status, meetingFull: false };
+	}
+};
+
 export const generateMeetTokenExternal = createAsyncThunk(
 	'meet/generateMeetTokenExternal',
 	async ({ token, username, metadata, isGuest }: { token: string; username?: string; metadata?: string; isGuest?: boolean }, thunkAPI) => {
 		try {
 			const mezon = await ensureClientAsync(getMezonCtx(thunkAPI));
-			const response = await mezon.client.generateMeetTokenExternal(token, username, metadata, isGuest);
+			const response = await mezon.client.generateMeetTokenExternal(token, username, metadata, isGuest, mezon.session);
 			return response;
 		} catch (error) {
 			captureSentryError(error, 'meet/generateMeetTokenExternal');
-			return thunkAPI.rejectWithValue(error);
+			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
 		}
 	}
 );
+
+export const getMeetJoinStatus = createAsyncThunk(
+	'meet/getMeetJoinStatus',
+	async ({ token, guestUserId }: { token: string; guestUserId: string }, thunkAPI) => {
+		try {
+			const mezon = await ensureClientAsync(getMezonCtx(thunkAPI));
+			return await mezon.client.getMeetJoinStatus(token, guestUserId);
+		} catch (error) {
+			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
+		}
+	}
+);
+
+const VOICE_JOIN_WAITING_LIST_ATTEMPTS = 3;
+
+export const fetchVoiceJoinWaiting = createAsyncThunk('voice/fetchVoiceJoinWaiting', async ({ channelId }: { channelId: string }, thunkAPI) => {
+	try {
+		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		for (let attempt = 0; attempt < VOICE_JOIN_WAITING_LIST_ATTEMPTS; attempt++) {
+			const before = getVoiceState(thunkAPI.getState() as RootState).waitingUsersByChannel[channelId];
+			const response = await mezon.client.listVoiceJoinWaiting(mezon.session, { channel_id: channelId });
+			if (getVoiceState(thunkAPI.getState() as RootState).waitingUsersByChannel[channelId] !== before) continue;
+			thunkAPI.dispatch(voiceActions.setVoiceWaitingUsers({ channelId, users: response.users ?? [] }));
+			return;
+		}
+	} catch (error) {
+		return thunkAPI.rejectWithValue(error);
+	}
+});
 
 export const kickVoiceMember = createAsyncThunk('meet/kickVoiceMember', async ({ user_id }: { user_id?: string }, thunkAPI) => {
 	try {
@@ -925,6 +978,25 @@ export const voiceSlice = createSlice({
 				state.waitingUsersByChannel[channelId] = remaining;
 			}
 		},
+		setVoiceWaitingUsers: (state, action: PayloadAction<{ channelId: string; users: ApiVoiceJoinWaitingUser[] }>) => {
+			const { channelId, users } = action.payload;
+			if (users.length === 0) {
+				delete state.waitingUsersByChannel[channelId];
+				return;
+			}
+			const now = Date.now();
+			state.waitingUsersByChannel[channelId] = users.map((user) => ({
+				user_id: String(user.user_id),
+				username: user.username ?? '',
+				display_name: user.display_name ?? '',
+				avatar: user.avatar ?? '',
+				create_time_seconds: user.create_time_seconds ?? '',
+				receivedAt: Math.min(now, Number(user.create_time_seconds) * 1000 || now)
+			}));
+		},
+		setExternalToken: (state, action: PayloadAction<string>) => {
+			state.externalToken = action.payload;
+		},
 		receiveVoiceJoinWaitingEvent: (state, action: PayloadAction<VoiceJoinWaitingEvent>) => {
 			const evt = action.payload;
 			const channelId = evt.channel_id ? String(evt.channel_id) : '';
@@ -1217,13 +1289,22 @@ export const voiceSlice = createSlice({
 				state.joinCallExtStatus = 'loading';
 			})
 			.addCase(generateMeetTokenExternal.fulfilled, (state: VoiceState, action: PayloadAction<ApiGenerateMeetTokenResponseExtend>) => {
-				state.externalToken = action.payload.token;
 				state.guestAccessToken = action.payload.guest_access_token || undefined;
 				state.guestUserId = action.payload.guest_user_id;
+				if (!action.payload.token) {
+					state.joinCallExtStatus = null;
+					return;
+				}
+				state.externalToken = action.payload.token;
 				state.joinCallExtStatus = 0;
 			})
 			.addCase(generateMeetTokenExternal.rejected, (state: VoiceState, action) => {
-				state.joinCallExtStatus = (action.payload as { status: number }).status || 2;
+				const rejection = action.payload as MeetJoinRejection | undefined;
+				if (rejection?.meetingFull) {
+					state.joinCallExtStatus = null;
+					return;
+				}
+				state.joinCallExtStatus = rejection?.status || 2;
 				state.error = action.error.message;
 			});
 		builder
@@ -1341,7 +1422,8 @@ export const voiceActions = {
 	autoCloseHostedBreakout,
 	acceptBreakoutInvite,
 	returnToMainRoom,
-	reviewVoiceJoin
+	reviewVoiceJoin,
+	fetchVoiceJoinWaiting
 };
 
 export const getVoiceState = (rootState: { [VOICE_FEATURE_KEY]: VoiceState }): VoiceState => rootState[VOICE_FEATURE_KEY];

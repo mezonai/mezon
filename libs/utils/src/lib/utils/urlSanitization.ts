@@ -44,6 +44,16 @@ export function isMezonMediaUrl(url: string | undefined): boolean {
 	return isMezonCdnUrl(url) || isFromAllowedDomain(url, MEZON_MEDIA_ORIGINS);
 }
 
+export function isProfileImageUrl(url: string): boolean {
+	const profileOrigin = process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+	return isFromAllowedDomain(url, ['https://profile.mezon.ai', ...(profileOrigin ? [profileOrigin] : [])]);
+}
+
+export function safeQrAvatarUrl(value?: string): string {
+	const url = safeShareUrl(value);
+	return url && (isMezonMediaUrl(url) || isProfileImageUrl(url)) ? url : '';
+}
+
 export function sanitizeUrl(url: string | undefined, options: SecureURLOptions = {}): string {
 	if (!url) return '';
 
@@ -94,6 +104,21 @@ export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	} catch {
 		return false;
 	}
+}
+
+export function safeShareUrl(value?: string): string {
+	if (!isHttpOrHttpsUrl(value) || /[\r\n\t]/.test(value)) return '';
+	const url = new URL(value);
+	return url.username || url.password ? '' : value.trim();
+}
+
+export function meetingShareUrl(room?: { short_url?: string; external_link?: string } | null, origin?: string): string {
+	const shortUrl = safeShareUrl(room?.short_url);
+	if (shortUrl) return shortUrl;
+	const link = room?.external_link?.trim();
+	if (!link) return '';
+	if (/^\/?meeting\/[^/]/.test(link)) return safeShareUrl(`${(origin || window.location.origin).replace(/\/$/, '')}/${link.replace(/^\//, '')}`);
+	return safeShareUrl(link);
 }
 
 export function toCssUrl(url: string | undefined): string {

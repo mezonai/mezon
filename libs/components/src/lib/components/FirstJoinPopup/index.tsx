@@ -1,6 +1,7 @@
 import { useInvite } from '@mezon/core';
 import { clansActions, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
+import { parseMezonInviteUrl } from '@mezon/utils';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -24,25 +25,24 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	};
 
 	const handleJoinClan = async () => {
-		//mezon.ai
-		const url = `${process.env.NX_DOMAIN_URL}/invite/`;
-		const lengthInviteCode = 19;
-		if (inputValue.startsWith(url) && inputValue.length === url.length + lengthInviteCode) {
-			const idInvite = inputValue.split('/').pop();
-			if (idInvite && idInvite.length === lengthInviteCode && idInvite.match('\\d+')) {
-				const res = await inviteUser(idInvite);
-				if (res?.join_pending) {
-					setJoinPending(true);
-					return;
-				}
-				if (res?.channel_id && res?.clan_id) {
-					navigate(`/chat/clans/${res.clan_id}/channels/${res.channel_id}`);
-					handleClose();
-					dispatch(clansActions.fetchClans({ noCache: true }));
-				}
-			}
-		} else {
+		const invite = parseMezonInviteUrl(inputValue.trim());
+		if (invite?.kind !== 'clan') {
 			setError(true);
+			return;
+		}
+		const res = await inviteUser(invite.inviteId).catch(() => null);
+		if (!res) {
+			setError(true);
+			return;
+		}
+		if (res.join_pending) {
+			setJoinPending(true);
+			return;
+		}
+		if (res.channel_id && res.clan_id) {
+			navigate(`/chat/clans/${res.clan_id}/channels/${res.channel_id}`);
+			handleClose();
+			dispatch(clansActions.fetchClans({ noCache: true }));
 		}
 	};
 	const handleSetInputValue = useCallback(

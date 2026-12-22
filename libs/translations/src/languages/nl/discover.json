@@ -52,7 +52,15 @@
 		"openHint": "Openen in nieuw tabblad"
 	},
 	"shareModal": {
-		"subtitle": "Deel deze clan met je vrienden"
+		"scanHint": "Scan de QR-code om lid te worden",
+		"copyQr": "QR-code kopiëren",
+		"downloadQr": "QR-code downloaden",
+		"showLink": "Link tonen",
+		"hideLink": "Link verbergen",
+		"copyLink": "Link kopiëren",
+		"qrCopied": "QR-code gekopieerd",
+		"qrCopyFailed": "Kan QR-code niet kopiëren",
+		"qrDownloadFailed": "Kan QR-code niet downloaden"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

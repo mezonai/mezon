@@ -102,7 +102,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ emojiId, emojiName, count }) 
 	return (
 		<div>
 			<div className="flex flex-row items-center p-2 text-theme-primary border-b-theme-primary">
-				<img src={getSrcEmoji(emojiId ?? '', emojiSrc)} className="w-5 h-5 min-h-5 min-w-5" alt="" />
+				<img src={getSrcEmoji(emojiId ?? '', emojiSrc)} className="w-5 h-5 min-h-5 min-w-5 object-contain" alt="" />
 				<p className="text-sm ml-2">{count}</p>
 				<p title={emojiName} className="text-sm ml-2 truncate max-w-[200px] overflow-hidden">
 					{emojiName}

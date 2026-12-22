@@ -52,7 +52,15 @@
 		"openHint": "새 탭에서 열기"
 	},
 	"shareModal": {
-		"subtitle": "이 클랜을 친구들과 공유하세요"
+		"scanHint": "QR 코드를 스캔해 클랜에 가입하세요",
+		"copyQr": "QR 코드 복사",
+		"downloadQr": "QR 코드 다운로드",
+		"showLink": "링크 표시",
+		"hideLink": "링크 숨기기",
+		"copyLink": "링크 복사",
+		"qrCopied": "QR 코드를 복사했습니다",
+		"qrCopyFailed": "QR 코드를 복사할 수 없습니다",
+		"qrDownloadFailed": "QR 코드를 다운로드할 수 없습니다"
 	},
 	"online": "온라인",
 	"onlineCount": "{{count}}명 온라인",

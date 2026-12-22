@@ -68,19 +68,13 @@ const Photo = <T,>({
 	observeIntersection,
 	noAvatars,
 	canAutoLoad = true,
-	isInSelectMode,
-	isSelected,
-	uploadProgress,
 	forcedWidth,
 	size = 'inline',
 	dimensions,
 	asForwarded,
 	nonInteractive,
-	shouldAffectAppendix,
-	isDownloading,
 	isProtected,
 	isInWebPage,
-	clickArg,
 	className,
 	onClick,
 	onContextMenu,
@@ -151,18 +145,19 @@ const Photo = <T,>({
 
 	const { width, height, isSmall } = isSticker
 		? { width: maxStickerWidth, height: maxStickerHeight, isSmall: false }
-		: hasZeroDimension
-			? { width: 0, height: 150, isSmall: false }
-			: dimensions ||
-				calculateMediaDimensions({
-					media: photo,
-					isOwn,
-					asForwarded,
-					noAvatars,
-					isMobile,
-					messageText,
-					isInWebPage
-				});
+		: dimensions
+			? dimensions
+			: hasZeroDimension
+				? { width: 0, height: 150, isSmall: false }
+				: calculateMediaDimensions({
+						media: photo,
+						isOwn,
+						asForwarded,
+						noAvatars,
+						isMobile,
+						messageText,
+						isInWebPage
+					});
 
 	const resizeType = (() => {
 		if (isSticker) {
@@ -326,7 +321,6 @@ const PhotoImage = React.memo(
 		height,
 		resizeType,
 		displayWidth,
-		displayHeight,
 		isGif,
 		isProtected,
 		onContextMenu,
@@ -345,7 +339,7 @@ const PhotoImage = React.memo(
 		}, [url]);
 
 		const imgSrc = useMemo(() => {
-			return createImgproxyUrl(url, { width, height, resizeType });
+			return createImgproxyUrl(url, { width: Math.round(width), height: Math.round(height), resizeType });
 		}, [url, width, height, resizeType]);
 
 		const handleContextMenu = useCallback(

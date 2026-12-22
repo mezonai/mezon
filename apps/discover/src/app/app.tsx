@@ -1,7 +1,7 @@
 import i18n from '@mezon/translations';
 import { lazy, Suspense, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ScrollToTop from './components/common/ScrollToTop';
@@ -83,6 +83,7 @@ function AppWithStore() {
 					<Route path="/brand-center" element={<BrandCenterPage />} />
 					<Route path="/mezondong" element={<MezonDongPage />} />
 					<Route path="/aiagent" element={<AiAgentPage />} />
+					<Route path="*" element={<Navigate to="/" replace />} />
 				</Routes>
 			</Suspense>
 			<TalkToUsWidget />

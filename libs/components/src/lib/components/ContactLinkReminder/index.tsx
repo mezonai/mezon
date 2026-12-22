@@ -6,18 +6,13 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import SetEmail from '../SettingAccount/SettingEmail';
 import SettingPhone from '../SettingAccount/SettingPhone';
-
-type MissingContact = 'email' | 'phone';
+import VerifiedSeal from './VerifiedSeal';
+import type { MissingContact } from './contactLink';
+import { resolveMissingContact } from './contactLink';
 
 const CONTACT_LINK_REMINDER_KEY = 'mezon_contact_link_reminder';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SNOOZE_DAYS = [1, 1, 3];
-
-const resolveMissingContact = (email?: string, phoneNumber?: string): MissingContact | null => {
-	if (!email?.trim()) return 'email';
-	if (!phoneNumber?.trim()) return 'phone';
-	return null;
-};
 
 const closedCountKey = (userId: string, contact: MissingContact) => `${userId}_${contact}_closed`;
 const nextAtKey = (userId: string, contact: MissingContact) => `${userId}_${contact}_next_at`;
@@ -88,19 +83,20 @@ const ContactLinkReminderBar = () => {
 	const isEmail = missingContact === 'email';
 
 	return (
-		<div className="flex items-stretch w-full h-14 shrink-0 bg-theme-chat border-b-theme-primary">
+		<div className="mz-contact-reminder-bar mz-glass-surface relative flex items-stretch w-full h-14 shrink-0 bg-theme-chat border-b-theme-primary">
 			<button
 				type="button"
 				onClick={handleOpen}
-				className="mz-hover flex items-center gap-3 flex-1 min-w-0 pl-4 pr-2 text-left cursor-pointer bg-item-theme-hover transition-colors"
+				className="mz-hover relative z-[2] flex items-center gap-3 flex-1 min-w-0 pl-4 pr-2 text-left cursor-pointer bg-item-theme-hover transition-colors"
 			>
 				<MezonIcon icon={isEmail ? MzIcons20.mzMail : MzIcons20.mzCall} className="shrink-0 text-[var(--button-theme-primary)]" />
 				<div className="flex flex-col justify-center min-w-0 flex-1">
 					<div className="text-sm font-bold text-theme-primary-active truncate leading-tight">
 						{t(isEmail ? 'contactLinkReminder.email.title' : 'contactLinkReminder.phone.title')}
 					</div>
-					<div className="text-[13px] text-theme-primary truncate leading-tight mt-0.5">
-						{t(isEmail ? 'contactLinkReminder.email.message' : 'contactLinkReminder.phone.message')}
+					<div className="flex items-center gap-1 min-w-0 mt-0.5">
+						<div className="text-[13px] text-theme-primary truncate leading-tight">{t('contactLinkReminder.verifyMessage')}</div>
+						<VerifiedSeal className="w-3.5 h-3.5 shrink-0" />
 					</div>
 				</div>
 			</button>
@@ -109,7 +105,7 @@ const ContactLinkReminderBar = () => {
 				onClick={handleClose}
 				title={t('common:close')}
 				aria-label={t('common:close')}
-				className="mz-hover group/mzi flex items-center justify-center w-12 shrink-0 text-theme-primary bg-item-theme-hover transition-colors cursor-pointer"
+				className="mz-hover relative z-[2] group/mzi flex items-center justify-center w-12 shrink-0 text-theme-primary bg-item-theme-hover transition-colors cursor-pointer"
 			>
 				<MezonIcon icon={MzIcons20.mzClose} className="shrink-0 text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			</button>

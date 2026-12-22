@@ -89,6 +89,20 @@ describe('ClanBadgeChip', () => {
 		}
 	});
 
+	it.each([
+		['KOMU', 11, true],
+		['KOMUS', 11, false],
+		['MEZONS', 0, true],
+		['MEZONER', 0, false]
+	])('keeps a readable badge next to a long name: %s with icon %i never shrinks = %s', (name, icon, fixed) => {
+		const renderer = create(<ClanBadgeChip badge={{ name, icon, color: 1 }} />);
+		const classes = String(renderer.root.findAllByType('span')[0].props.className).split(' ');
+		expect(classes.includes('shrink-0')).toBe(fixed);
+		expect(classes.includes('min-w-[48px]')).toBe(!fixed);
+		expect(classes.includes('shrink-[1000000]')).toBe(!fixed);
+		renderer.unmount();
+	});
+
 	it('draws the black chips with white text and only their icon in color', () => {
 		for (const [color, icon] of [
 			[1, '#FF5C6C'],

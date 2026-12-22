@@ -1,21 +1,33 @@
 import { mezonAppIcon } from '@mezon/assets';
 import { useTheme } from '@mezon/themes';
 import { MezonIcon, MzIcons16, MzIcons20, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl, writePngToClipboard } from '@mezon/utils';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { buildClanQrShareUrl, createImgproxyUrl, parseMezonInviteUrl, writePngToClipboard } from '@mezon/utils';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import ModalLayout from '../Modal';
 import { AVATAR_SIZE, CARD_WIDTH, LOGO_SIZE, ProfileQrCard, QR_SIZE } from './ProfileQrCard';
-
-const DEFAULT_LOGO = mezonAppIcon;
 
 type ShareQrModalProps = {
 	onClose: () => void;
 	value: string;
 	displayName: string;
 	avatarUrl: string;
-} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number });
+} & ({ kind: 'profile'; userId: string; username: string } | { kind: 'clan'; memberCount: number; expiryTimeSeconds?: number });
+
+export const formatInviteExpiryTime = (expiryTimeSeconds?: number, locale?: string): string => {
+	if (typeof expiryTimeSeconds !== 'number' || !Number.isFinite(expiryTimeSeconds) || expiryTimeSeconds <= 0) {
+		return '';
+	}
+	return new Date(expiryTimeSeconds * 1000).toLocaleString(locale || undefined, {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit'
+	});
+};
 
 const drawRoundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
 	ctx.beginPath();
@@ -161,7 +173,7 @@ const loadAvatarImage = async (url: string): Promise<HTMLImageElement | null> =>
 export const ShareQrModal = (props: ShareQrModalProps) => {
 	const { value, displayName, avatarUrl, onClose } = props;
 	const { currentTheme } = useTheme();
-	const { t } = useTranslation(['accountSetting', 'invitation']);
+	const { t, i18n } = useTranslation(['accountSetting', 'invitation']);
 	const isClan = props.kind === 'clan';
 	const username = isClan ? '' : props.username;
 	const downloadName = isClan ? `mezon-clan-qr-${displayName}.png` : `mezon-qr-${username || 'profile'}.png`;
@@ -170,69 +182,14 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 			? t('invitation:acceptModal.memberCount', { count: props.memberCount })
 			: t('invitation:modal.clanInvite')
 		: username && `@${username}`;
+	const formattedExpiryTime = formatInviteExpiryTime(isClan ? props.expiryTimeSeconds : undefined, i18n?.language);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const modalCardRef = useRef<HTMLDivElement | null>(null);
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
-	const menuRef = useRef<HTMLDivElement | null>(null);
 
-	const [customCenterLogo, setCustomCenterLogo] = useState<string | null>(DEFAULT_LOGO);
-	const [isMenuOpen, setIsMenuOpen] = useState(false);
 	const [isCopiedImg, setIsCopiedImg] = useState(false);
 	const [isCopiedLink, setIsCopiedLink] = useState(false);
 	const [isDownloading, setIsDownloading] = useState(false);
-
-	useEffect(() => {
-		if (!isMenuOpen) return;
-		const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-				setIsMenuOpen(false);
-			}
-		};
-
-		document.addEventListener('mousedown', handleOutsideClick, true);
-		document.addEventListener('touchstart', handleOutsideClick, true);
-
-		return () => {
-			document.removeEventListener('mousedown', handleOutsideClick, true);
-			document.removeEventListener('touchstart', handleOutsideClick, true);
-		};
-	}, [isMenuOpen]);
-
-	const handleSelectLogo = useCallback(() => {
-		setIsMenuOpen(false);
-		fileInputRef.current?.click();
-	}, []);
-
-	const handleFileChange = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const file = e.target.files?.[0];
-			if (!file) return;
-			const reader = new FileReader();
-			reader.onload = (ev) => {
-				const result = ev.target?.result;
-				if (typeof result === 'string') {
-					setCustomCenterLogo(result);
-					toast.success(t('qrProfile.logoUpdatedSuccess'));
-				}
-			};
-			reader.readAsDataURL(file);
-			e.target.value = '';
-		},
-		[t]
-	);
-
-	const handleUseDefaultMezonLogo = useCallback(() => {
-		setIsMenuOpen(false);
-		setCustomCenterLogo(DEFAULT_LOGO);
-		toast.success(t('qrProfile.logoResetDefault'));
-	}, [t]);
-
-	const handleUseAvatar = useCallback(() => {
-		setIsMenuOpen(false);
-		setCustomCenterLogo(null);
-		toast.info(isClan ? t('qrProfile.logoUpdatedSuccess') : t('qrProfile.avatarAppliedSuccess'));
-	}, [isClan, t]);
 
 	const buildCanvas = useCallback(async (): Promise<HTMLCanvasElement | null> => {
 		if (!containerRef.current) return null;
@@ -243,11 +200,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		const svgString = serializer.serializeToString(svg);
 		const svgBase64 = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgString)))}`;
 
-		const [qrImg, centerLogoImg, avatarImg] = await Promise.all([
-			loadImage(svgBase64),
-			customCenterLogo ? loadImage(customCenterLogo) : null,
-			loadAvatarImage(avatarUrl)
-		]);
+		const [qrImg, logo, avatarImg] = await Promise.all([loadImage(svgBase64), loadImage(mezonAppIcon), loadAvatarImage(avatarUrl)]);
 
 		if (!qrImg) return null;
 
@@ -321,7 +274,6 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		}
 
 		ctx.drawImage(qrImg, centerX - QR_SIZE / 2, qrY, QR_SIZE, QR_SIZE);
-		const logo = customCenterLogo ? centerLogoImg : avatarImg;
 		if (logo) {
 			const x = centerX - LOGO_SIZE / 2;
 			const y = qrY + (QR_SIZE - LOGO_SIZE) / 2;
@@ -336,7 +288,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		}
 
 		return canvas;
-	}, [avatarUrl, customCenterLogo, currentTheme, displayName, username, subtitle]);
+	}, [avatarUrl, currentTheme, displayName, username, subtitle]);
 
 	const handleCopyQR = useCallback(async () => {
 		if (isCopiedImg || !containerRef.current?.querySelector('svg')) return;
@@ -353,7 +305,9 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 	const handleCopyLink = useCallback(async () => {
 		if (isCopiedLink) return;
 		try {
-			await navigator.clipboard.writeText(value);
+			// Preserve server-issued short links. Only full clan invite URLs support the QR preview flag.
+			const link = isClan && parseMezonInviteUrl(value)?.kind === 'clan' ? buildClanQrShareUrl(value) : value;
+			await navigator.clipboard.writeText(link);
 			toast.success(isClan ? t('qrProfile.copiedLink') : t('qrProfile.profileLinkCopied'));
 			setIsCopiedLink(true);
 			setTimeout(() => setIsCopiedLink(false), 2000);
@@ -390,12 +344,12 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 		<ModalLayout onClose={onClose}>
 			<div
 				ref={modalCardRef}
-				className="relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
+				className="mz-glass-modal relative flex flex-col items-center rounded-2xl overflow-hidden shadow-2xl select-none bg-theme-primary text-theme-primary border-theme-primary"
 				style={{
 					width: 380
 				}}
 			>
-				<div className="w-full flex items-center justify-between px-5 pt-5 pb-1 z-20">
+				<div className="w-full px-5 pt-5 pb-1">
 					<button
 						type="button"
 						onClick={onClose}
@@ -404,68 +358,6 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 					>
 						<MezonIcon icon={MzIcons16.mzClose} className="text-[var(--mz-icon)]" />
 					</button>
-
-					<div className="relative" ref={menuRef}>
-						<button
-							type="button"
-							onClick={() => setIsMenuOpen((prev) => !prev)}
-							className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer border-theme-primary ${
-								isMenuOpen ? 'bg-indigo-600 text-white shadow-md' : 'bg-theme-setting-nav bg-item-theme-hover text-theme-primary'
-							}`}
-							title={t('qrProfile.customizeLogo')}
-							aria-label={t('qrProfile.customizeLogo')}
-						>
-							<MezonIcon icon={MzIcons16.mzEdit} className={isMenuOpen ? '' : 'text-[var(--mz-icon)]'} />
-						</button>
-
-						{isMenuOpen && (
-							<div
-								className="absolute right-0 mt-2 w-56 rounded-xl bg-theme-setting-nav border-theme-primary shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-theme-primary"
-								style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
-							>
-								<div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-theme-secondary">
-									{t('qrProfile.centerLogo')}
-								</div>
-
-								<button
-									type="button"
-									onClick={handleSelectLogo}
-									className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer mz-hover"
-								>
-									<div className="w-5 h-5 flex items-center justify-center shrink-0">
-										<MezonIcon icon={MzIcons16.mzCamera} className="text-indigo-400" />
-									</div>
-									<span className="truncate">{t('qrProfile.chooseFromDevice')}</span>
-								</button>
-
-								{customCenterLogo !== DEFAULT_LOGO && (
-									<button
-										type="button"
-										onClick={handleUseDefaultMezonLogo}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer mz-hover"
-									>
-										<div className="w-5 h-5 flex items-center justify-center shrink-0">
-											<img src={DEFAULT_LOGO} className="w-4 h-4 object-contain rounded" alt="Mezon Logo" />
-										</div>
-										<span className="truncate">{t('qrProfile.resetDefaultLogo')}</span>
-									</button>
-								)}
-
-								{avatarUrl && customCenterLogo !== null && (
-									<button
-										type="button"
-										onClick={handleUseAvatar}
-										className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-theme-primary bg-item-theme-hover transition-colors text-left w-full cursor-pointer mz-hover"
-									>
-										<div className="w-5 h-5 flex items-center justify-center shrink-0">
-											<MezonIcon icon={MzIcons16.mzUserCircle} className="text-[var(--mz-icon)]" />
-										</div>
-										<span className="truncate">{isClan ? t('invitation:qrClan.useClanLogo') : t('qrProfile.useMyAvatar')}</span>
-									</button>
-								)}
-							</div>
-						)}
-					</div>
 				</div>
 
 				<div className="flex w-full justify-center px-6 pt-2">
@@ -477,10 +369,15 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						displayName={displayName}
 						username={username}
 						avatarUrl={avatarUrl}
-						centerLogo={customCenterLogo}
 						qrRef={containerRef}
 					/>
 				</div>
+
+				{formattedExpiryTime && (
+					<p className="w-full px-6 pt-3 text-center text-xs text-theme-secondary">
+						{t('invitation:modal.expiresAt', { time: formattedExpiryTime })}
+					</p>
+				)}
 
 				<div className="grid grid-cols-3 gap-3 w-full px-6 pb-5 pt-3.5">
 					<button
@@ -512,7 +409,7 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						{isDownloading ? (
 							<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
 						) : (
-							<MezonIcon icon={MzIcons20.mzDownload} className="text-cyan-400" />
+							<MezonIcon icon={MzIcons20.mzDownload} className="text-[var(--mz-icon)]" />
 						)}
 						<span className="text-[11px] font-medium tracking-wide">{t('qrProfile.download')}</span>
 					</button>
@@ -527,21 +424,16 @@ export const ShareQrModal = (props: ShareQrModalProps) => {
 						}`}
 						title={t('qrProfile.copyLink')}
 					>
-						{isCopiedLink ? <MezonIcon icon={MzIcons20.mzCheck} /> : <MezonIcon icon={MzIcons20.mzLink} className="text-indigo-400" />}
+						{isCopiedLink ? (
+							<MezonIcon icon={MzIcons20.mzCheck} />
+						) : (
+							<MezonIcon icon={MzIcons20.mzLink} className="text-[var(--mz-icon)]" />
+						)}
 						<span className="text-[11px] font-medium tracking-wide">
 							{isCopiedLink ? t('qrProfile.copiedLink') : t('qrProfile.copyLink')}
 						</span>
 					</button>
 				</div>
-
-				<input
-					ref={fileInputRef}
-					type="file"
-					accept="image/*"
-					className="hidden"
-					onChange={handleFileChange}
-					aria-label={t('qrProfile.chooseFromDevice')}
-				/>
 			</div>
 		</ModalLayout>
 	);

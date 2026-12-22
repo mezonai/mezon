@@ -28,7 +28,13 @@ const LogoutCallback = () => {
 		}
 	}, [isLogin, navigate]);
 
-	return <div className="bg-[#313338] text-white w-screen h-screen flex justify-center items-center">Processing logout...</div>;
+	return (
+		<div className="bg-theme-primary text-theme-primary w-screen h-screen flex justify-center items-center px-6">
+			<div className="mz-glass-modal bg-theme-setting-primary border-theme-primary rounded-2xl px-6 py-4 text-sm font-medium text-theme-primary-active shadow-xl">
+				Processing logout...
+			</div>
+		</div>
+	);
 };
 
 export default LogoutCallback;

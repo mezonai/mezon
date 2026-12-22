@@ -408,17 +408,25 @@ export const joinChannel = createAsyncThunk(
 				const unreadMsgId = channelMeta?.lastSeenMessageId;
 				const isSeenUpToDate = (channelMeta?.lastSeenTimestamp || 0) >= (channelMeta?.lastSentTimestamp || 0);
 				const lastSeenMessageId = isSeenUpToDate ? undefined : unreadMsgId;
-				thunkAPI.dispatch(
-					messagesActions.fetchMessages({
-						clanId,
-						channelId,
-						isClearMessage,
-						noCache,
-						messageId: lastSeenMessageId || undefined,
-						direction: lastSeenMessageId ? 2 : undefined,
-						isFetchingLatestMessages: !lastSeenMessageId
-					})
-				);
+				const fetchFromLastSeen = () =>
+					thunkAPI.dispatch(
+						messagesActions.fetchMessages({
+							clanId,
+							channelId,
+							isClearMessage,
+							noCache,
+							messageId: lastSeenMessageId || undefined,
+							direction: lastSeenMessageId ? 2 : undefined,
+							isFetchingLatestMessages: !lastSeenMessageId
+						})
+					);
+				if (messageId) {
+					thunkAPI.dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId })).then((action) => {
+						if (action.payload !== true) fetchFromLastSeen();
+					});
+				} else {
+					fetchFromLastSeen();
+				}
 			}
 
 			if (!noFetchMembers) {

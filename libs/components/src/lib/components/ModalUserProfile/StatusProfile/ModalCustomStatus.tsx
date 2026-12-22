@@ -126,7 +126,7 @@ const ModalCustomStatus = ({ name, status, onClose, time_reset = 0, no_clear = f
 	return (
 		<ModalLayout onClose={onClose}>
 			<div
-				className="bg-theme-setting-primary pt-4 rounded w-[90%] md:w-[440px] "
+				className="mz-glass-elevated bg-theme-setting-primary pt-4 rounded-xl border border-theme-primary w-[90%] md:w-[440px] "
 				data-e2e={generateE2eId('short_profile.modal.custom_status')}
 			>
 				<div>

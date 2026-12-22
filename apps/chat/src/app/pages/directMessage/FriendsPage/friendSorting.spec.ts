@@ -45,11 +45,13 @@ describe('getDmFriendIds', () => {
 describe('buildFriendRows', () => {
 	const friendRows = (friends: FriendsEntity[]) => friends.map((friend) => ({ type: 'friend', friend }));
 
-	it.each(['recent', 'name', 'name-desc'] as const)('refills Recent after unfriending without duplicates, sorted by %s', (sortOrder) => {
+	it('refills Recent after unfriending without duplicates', () => {
 		const friends = Array.from({ length: 7 }, (_, index) => makeFriend(`friend_${index}`));
 		const dmFriendIds = friends.map((friend) => friend.id);
 		const remainingFriends = friends.filter((friend) => friend.id !== friends[0].id);
-		expect(buildFriendRows({ friends: remainingFriends, sortOrder, dmFriendIds, recentFriendIds: dmFriendIds, withRecentLayer: true })).toEqual([
+		expect(
+			buildFriendRows({ friends: remainingFriends, sortOrder: 'recent', dmFriendIds, recentFriendIds: dmFriendIds, withRecentLayer: true })
+		).toEqual([
 			{ type: 'header', key: 'recent' },
 			...friendRows(friends.slice(1, 6)),
 			{ type: 'header', key: 'others' },
@@ -158,19 +160,17 @@ describe('buildFriendRows', () => {
 		).toEqual(friendRows(expected[sortOrder]));
 	});
 
-	it.each(['name', 'name-desc'] as const)('keeps Recent in interaction order and sorts only Others by %s', (sortOrder) => {
+	it.each(['name', 'name-desc'] as const)('sorts all friends together by %s without section headers', (sortOrder) => {
 		const recent = Array.from({ length: 5 }, (_, index) => makeFriend(`recent_${index}`));
 		const alpha = makeFriend('alpha');
 		const zulu = makeFriend('zulu');
 		const noDm = makeFriend('no-dm');
 		const dmFriendIds = [zulu.id, ...recent.map((friend) => friend.id), alpha.id];
 		const recentFriendIds = [...recent.map((friend) => friend.id).reverse(), zulu.id, alpha.id];
-		expect(buildFriendRows({ friends: [alpha, ...recent, zulu, noDm], sortOrder, dmFriendIds, recentFriendIds, withRecentLayer: true })).toEqual([
-			{ type: 'header', key: 'recent' },
-			...friendRows([...recent].reverse()),
-			{ type: 'header', key: 'others' },
-			...friendRows(sortOrder === 'name' ? [alpha, noDm, zulu] : [zulu, noDm, alpha])
-		]);
+		const ascending = [alpha, noDm, ...recent, zulu];
+		expect(buildFriendRows({ friends: [alpha, ...recent, zulu, noDm], sortOrder, dmFriendIds, recentFriendIds, withRecentLayer: true })).toEqual(
+			friendRows(sortOrder === 'name' ? ascending : [...ascending].reverse())
+		);
 	});
 
 	it('omits empty headers and deduplicates friends in both DM orders', () => {

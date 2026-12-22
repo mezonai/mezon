@@ -8,8 +8,8 @@ function FailLoginModal() {
 	};
 
 	return (
-		<div className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center">
-			<div className="w-fit h-fit bg-theme-setting-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden text-theme-primary ">
+		<div className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center">
+			<div className="mz-glass-modal w-fit h-fit bg-theme-setting-primary rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden text-theme-primary ">
 				<div className="">
 					<div className="p-4 relative w-[400px]">
 						<div className="flex flex-col items-center gap-y-3 ">

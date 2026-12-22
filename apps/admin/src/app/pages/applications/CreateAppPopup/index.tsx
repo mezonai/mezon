@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import ShadowBotConfirmModal from '../../../components/ShadowBotConfirmModal';
 import type { AppType } from '../../../constants/constants';
 import { APP_TYPES } from '../../../constants/constants';
 import { storeCreatedAppToken } from '../../../utils/appTokenBridge';
@@ -150,7 +151,7 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 	};
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
+			if (event.key === 'Escape' && !showShadowConfirmModal) {
 				togglePopup();
 			}
 		};
@@ -159,31 +160,12 @@ const CreateAppPopup = ({ togglePopup }: ICreateAppPopup) => {
 		return () => {
 			document.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [togglePopup]);
+	}, [togglePopup, showShadowConfirmModal]);
 
 	return (
 		<div className="fixed inset-0 flex items-center justify-center z-30 bg-[#000000c9]">
 			{showShadowConfirmModal && (
-				<div className="fixed inset-0 flex items-center justify-center z-[60] bg-[#000000e6]">
-					<div className="relative z-10 w-[480px] ">
-						<div className="dark:bg-[#313338] bg-white pt-[16px] px-[16px] flex flex-col gap-5 pb-5 rounded-t-md ">
-							<div className=" text-[20px] font-semibold">{t('createPopup.shadowConfirm.title')}</div>
-							<div className="text-[14px]">{t('createPopup.shadowConfirm.message')}</div>
-						</div>
-						<div className="bg-white dark:bg-[#313338] flex justify-end items-center gap-4 p-[16px] text-[14px] font-medium border-t dark:border-[#1e1f22] rounded-b-md">
-							<div className="hover:underline cursor-pointer text-zinc-800 dark:text-zinc-200" onClick={cancelShadowBot}>
-								{t('createPopup.buttons.cancel')}
-							</div>
-							<button
-								type="button"
-								onClick={confirmShadowBot}
-								className="rounded px-[20px] py-[9px] cursor-pointer text-white bg-blue-600 hover:bg-blue-800"
-							>
-								{t('createPopup.buttons.confirm')}
-							</button>
-						</div>
-					</div>
-				</div>
+				<ShadowBotConfirmModal message={t('createPopup.shadowConfirm.message')} onCancel={cancelShadowBot} onConfirm={confirmShadowBot} />
 			)}
 
 			<form className="relative z-10 w-[450px]" onSubmit={handleSubmit}>

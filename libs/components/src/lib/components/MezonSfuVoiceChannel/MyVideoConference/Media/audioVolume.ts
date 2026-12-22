@@ -9,10 +9,14 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 export const resolveAudioVolume = (
 	volume: number,
 	sinkId: string | undefined,
-	isContextSinkSupported: boolean
+	isContextSinkSupported: boolean,
+	allowBoost = true
 ): { elementVolume: number; boost: number | null } => {
 	if (volume <= 1) {
 		return { elementVolume: clamp(volume, 0, 1), boost: null };
+	}
+	if (!allowBoost) {
+		return { elementVolume: 1, boost: null };
 	}
 	const isDefaultSink = sinkId === undefined || sinkId === '' || sinkId === 'default';
 	if (isDefaultSink || isContextSinkSupported) {
@@ -23,6 +27,32 @@ export const resolveAudioVolume = (
 
 let boostContext: AudioContext | null = null;
 let boostRefCount = 0;
+let gestureListenersInstalled = false;
+
+const BOOST_RESUME_EVENTS = ['touchend', 'click', 'keydown'] as const;
+
+const resumeBoostContextOnGesture = (): void => {
+	if (!boostContext || boostContext.state === 'running' || boostContext.state === 'closed') {
+		return;
+	}
+	void Promise.resolve(boostContext.resume()).catch(() => undefined);
+};
+
+const installBoostGestureListeners = (): void => {
+	if (gestureListenersInstalled || typeof document === 'undefined') return;
+	gestureListenersInstalled = true;
+	for (const eventName of BOOST_RESUME_EVENTS) {
+		document.addEventListener(eventName, resumeBoostContextOnGesture, { capture: true });
+	}
+};
+
+const removeBoostGestureListeners = (): void => {
+	if (!gestureListenersInstalled || typeof document === 'undefined') return;
+	gestureListenersInstalled = false;
+	for (const eventName of BOOST_RESUME_EVENTS) {
+		document.removeEventListener(eventName, resumeBoostContextOnGesture, { capture: true });
+	}
+};
 
 export const contextSinkSupported = (): boolean =>
 	typeof AudioContext !== 'undefined' && typeof (AudioContext.prototype as AudioContextWithSink).setSinkId === 'function';
@@ -41,7 +71,8 @@ export const acquireBoostContext = (): AudioContext | null => {
 		}
 	}
 	boostRefCount += 1;
-	if (boostContext.state === 'suspended') {
+	installBoostGestureListeners();
+	if (boostContext.state !== 'running') {
 		void Promise.resolve(boostContext.resume()).catch(() => undefined);
 	}
 	return boostContext;
@@ -49,11 +80,15 @@ export const acquireBoostContext = (): AudioContext | null => {
 
 export const releaseBoostContext = (): void => {
 	if (boostRefCount <= 0) {
+		removeBoostGestureListeners();
 		return;
 	}
 	boostRefCount -= 1;
-	if (boostRefCount === 0 && boostContext && boostContext.state !== 'closed') {
-		void Promise.resolve(boostContext.suspend()).catch(() => undefined);
+	if (boostRefCount === 0) {
+		removeBoostGestureListeners();
+		if (boostContext && boostContext.state !== 'closed') {
+			void Promise.resolve(boostContext.suspend()).catch(() => undefined);
+		}
 	}
 };
 

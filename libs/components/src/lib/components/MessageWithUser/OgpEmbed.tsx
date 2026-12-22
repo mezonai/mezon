@@ -1,7 +1,7 @@
 import { getStore, selectCurrentChannel, selectCurrentDM, selectCurrentUserId, selectMessageByMessageId } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20, SpinningIcon } from '@mezon/ui';
-import type { IMessageSendPayload } from '@mezon/utils';
+import type { IMessageSendPayload, MezonInviteLink } from '@mezon/utils';
 import {
 	EBacktickType,
 	createImgproxyUrl,
@@ -15,8 +15,10 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
 
 interface OgpEmbedProps {
+	profileInvite?: Extract<MezonInviteLink, { kind: 'profile' }> | null;
 	url: string;
 	title?: string;
 	description?: string;
@@ -28,8 +30,29 @@ interface OgpEmbedProps {
 	quickReaction?: React.ReactNode;
 }
 
-const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, messageId, senderId, topicId, isSearchMessage, quickReaction }) => {
+const OgpEmbed: React.FC<OgpEmbedProps> = ({
+	url,
+	title,
+	description,
+	image,
+	messageId,
+	senderId,
+	topicId,
+	isSearchMessage,
+	quickReaction,
+	profileInvite
+}) => {
 	const userId = useSelector(selectCurrentUserId);
+	const deleteButton = senderId === userId && !isSearchMessage && <DeleteOgpButton messageId={messageId} topicId={topicId} url={url} />;
+	if (profileInvite) {
+		return (
+			<div className="relative w-full max-w-[350px] rounded-2xl bg-theme-setting-nav p-4">
+				<QrLinkPreview invite={profileInvite} />
+				{deleteButton}
+				{quickReaction}
+			</div>
+		);
+	}
 	return (
 		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
 			<div
@@ -68,7 +91,7 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, mes
 						}}
 					/>
 				</div>
-				{senderId === userId && !isSearchMessage && <DeleteOgpButton messageId={messageId} topicId={topicId} url={url} />}
+				{deleteButton}
 			</div>
 			{quickReaction}
 		</div>

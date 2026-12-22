@@ -174,7 +174,7 @@ const SearchActionAuditLogModal = ({
 	const filteredActions = actions.filter((action) => action.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
 	return (
-		<div className="absolute border sm:left-0 max-sm:right-0 max-sm:left-[unset] top-8 rounded border-solid border-theme-primary bg-theme-setting-nav z-[9999] shadow w-72 overflow-visible">
+		<div className="mz-glass-elevated absolute border sm:left-0 max-sm:right-0 max-sm:left-[unset] top-8 rounded-xl border-solid border-theme-primary bg-theme-setting-nav z-[9999] shadow w-72 overflow-visible">
 			<div className="bg-theme-setting-primary rounded-lg w-full max-w-xs pb-2">
 				<div className="relative m-2">
 					<input

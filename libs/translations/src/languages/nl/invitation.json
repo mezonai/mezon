@@ -5,10 +5,8 @@
 		"privateRoom": "Vergaderkamer",
 		"clanInvite": "clan uitnodiging",
 		"sendLinkText": "Of, stuur hun {{type}}-link",
+		"expiresAt": "Geldig tot {{time}}",
 		"expiresIn": "Je uitnodigingslink verloopt over {{time}}"
-	},
-	"qrClan": {
-		"useClanLogo": "Gebruik het clanlogo"
 	},
 	"expiration": {
 		"30minutes": "30 minuten",
