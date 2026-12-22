@@ -1,6 +1,7 @@
 import { isYouTubeLink } from '.';
 import type { IMarkdownOnMessage } from '../types';
 import { EBacktickType } from '../types';
+import { parseMezonInviteUrl } from './chatInviteData';
 import { parenBalance } from './detectTokenMessage';
 import { extractInlineStyles } from './inlineMarkdownStyles';
 import { sanitizeMessageHtml } from './sanitizeHtml';
@@ -402,7 +403,7 @@ export function parseHtmlAsFormattedText(html: string, withMarkdownLinks = true,
 			const urlValue = (entity as ApiMessageEntityTextUrl).url;
 			const isInternal = !!process.env.NX_DOMAIN_URL && urlValue.includes(process.env.NX_DOMAIN_URL);
 			const isInviteLink = /\/invite\/[A-Za-z0-9_-]+/i.test(urlValue);
-			if (!isInternal || isInviteLink) {
+			if (!isInternal || isInviteLink || parseMezonInviteUrl(urlValue)?.kind === 'profile') {
 				linkPreview.url = urlValue;
 				linkPreview.index = index;
 				linkPreviewEntityIndex = position;

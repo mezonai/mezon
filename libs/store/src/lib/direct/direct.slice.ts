@@ -565,10 +565,11 @@ interface JoinDirectMessagePayload {
 	noCache?: boolean;
 	isFetchingLatestMessages?: boolean;
 	isClearMessage?: boolean;
+	messageId?: string;
 }
 export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload>(
 	'direct/joinDirectMessage',
-	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false }, thunkAPI) => {
+	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false, messageId }, thunkAPI) => {
 		try {
 			if (directMessageId !== '') {
 				thunkAPI.dispatch(directActions.setDmGroupCurrentId(directMessageId));
@@ -576,14 +577,24 @@ export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload
 				const openedState = thunkAPI.getState() as RootState;
 				fetchOpenDmPeerDecoration(thunkAPI.dispatch, openedState, selectDirectById(openedState, directMessageId));
 				thunkAPI.dispatch(cdnSignatureActions.fetchCdnSignature({ channelId: directMessageId }));
-				thunkAPI.dispatch(
-					messagesActions.fetchMessages({
-						clanId: '0',
-						channelId: directMessageId,
-						isFetchingLatestMessages,
-						isClearMessage
-					})
-				);
+				const fetchLatest = () =>
+					thunkAPI.dispatch(
+						messagesActions.fetchMessages({
+							clanId: '0',
+							channelId: directMessageId,
+							isFetchingLatestMessages,
+							isClearMessage
+						})
+					);
+				if (messageId) {
+					thunkAPI
+						.dispatch(messagesActions.jumpToMessage({ clanId: '0', channelId: directMessageId, messageId, mode: type }))
+						.then((action) => {
+							if (action.payload !== true) fetchLatest();
+						});
+				} else {
+					fetchLatest();
+				}
 			}
 			thunkAPI.dispatch(
 				channelsActions.joinChat({
@@ -788,6 +799,10 @@ export const directSlice = createSlice({
 			const existingEntity = entities[action.payload.id];
 			const existingShowPinBadge = existingEntity?.showPinBadge;
 			const dataUpdate = { ...action.payload, clan_id: '0' };
+
+			if (!dataUpdate.channel_id) {
+				dataUpdate.channel_id = existingEntity?.channel_id || dataUpdate.id;
+			}
 
 			if ((dataUpdate.channel_label === undefined || dataUpdate.channel_label.trim()) && existingEntity?.channel_label?.trim()) {
 				dataUpdate.channel_label = existingEntity.channel_label;

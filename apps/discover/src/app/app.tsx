@@ -1,7 +1,7 @@
 import i18n from '@mezon/translations';
 import { lazy, Suspense, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ScrollToTop from './components/common/ScrollToTop';
@@ -44,18 +44,18 @@ function AppWithStore() {
 	useEffect(() => {
 		const trimmedPath = location.pathname.replace(/\/+$/, '');
 		const canonicalUrl = `${CANONICAL_ORIGIN}${trimmedPath || '/'}`;
-		const canonicalLink = document.querySelector('link[rel="canonical"]');
-		if (canonicalLink) {
-			canonicalLink.setAttribute('href', canonicalUrl);
-		}
-		const ogUrl = document.querySelector('meta[property="og:url"]');
-		if (ogUrl) {
-			ogUrl.setAttribute('content', canonicalUrl);
-		}
-		const twitterUrl = document.querySelector('meta[name="twitter:url"]');
-		if (twitterUrl) {
-			twitterUrl.setAttribute('content', canonicalUrl);
-		}
+		const setHeadTag = (tagName: 'link' | 'meta', keyAttr: 'rel' | 'property' | 'name', keyVal: string, valAttr: 'href' | 'content') => {
+			let el = document.querySelector(`${tagName}[${keyAttr}="${keyVal}"]`);
+			if (!el) {
+				el = document.createElement(tagName);
+				el.setAttribute(keyAttr, keyVal);
+				document.head.appendChild(el);
+			}
+			el.setAttribute(valAttr, canonicalUrl);
+		};
+		setHeadTag('link', 'rel', 'canonical', 'href');
+		setHeadTag('meta', 'property', 'og:url', 'content');
+		setHeadTag('meta', 'name', 'twitter:url', 'content');
 	}, [location.pathname]);
 
 	return (
@@ -83,6 +83,7 @@ function AppWithStore() {
 					<Route path="/brand-center" element={<BrandCenterPage />} />
 					<Route path="/mezondong" element={<MezonDongPage />} />
 					<Route path="/aiagent" element={<AiAgentPage />} />
+					<Route path="*" element={<Navigate to="/" replace />} />
 				</Routes>
 			</Suspense>
 			<TalkToUsWidget />

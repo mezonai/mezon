@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 interface SideBarProps {
 	sideBarIsOpen: boolean;
 	toggleSideBar: () => void;
-	scrollToSection: (id: string, event: React.MouseEvent) => void;
+	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
 export const SideBarMezon = memo((props: SideBarProps) => {
@@ -47,13 +47,16 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 
 		return () => {
 			window.removeEventListener('resize', updateBodyHeight);
+			updateBodyHeight.cancel();
 		};
 	}, [sideBarIsOpen]);
 
 	return (
-		<div
+		<nav
+			aria-label="Menu"
+			aria-hidden={!sideBarIsOpen}
 			className={`fixed top-[72px] left-0 right-0 z-40 w-full bg-[#0B0E2D] transform transition-all duration-300 ease-in-out max-lg:block hidden ${
-				sideBarIsOpen ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
+				sideBarIsOpen ? 'translate-y-0 opacity-100' : 'invisible -translate-y-full opacity-0 pointer-events-none'
 			}`}
 			style={{ maxHeight: 'calc(100vh - 72px)' }}
 		>
@@ -70,7 +73,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 					to="/"
 					onClick={(event) => {
 						if (location.pathname === '/' || location.pathname === '') {
-							scrollToSection('home', event);
+							scrollToSection?.('home', event);
 						} else {
 							toggleSideBar();
 						}
@@ -133,6 +136,6 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 					{isLogin ? t('header.openMezon') : t('header.login')}
 				</a>
 			</div>
-		</div>
+		</nav>
 	);
 });

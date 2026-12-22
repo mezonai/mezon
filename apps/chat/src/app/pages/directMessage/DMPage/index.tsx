@@ -61,9 +61,9 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 import ChannelMessages from '../../channel/ChannelMessages';
 import { ChannelTyping } from '../../channel/ChannelTyping';
-import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 
 const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	const dispatch = useAppDispatch();
@@ -335,7 +335,10 @@ const DirectMessage = () => {
 							<div className="mz-banner-below-topbar flex-shrink-0">
 								<ContactLinkReminderBar />
 							</div>
-							<div className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
+							<div
+								className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`}
+								ref={messagesContainerRef}
+							>
 								{
 									<ChannelMessages
 										clanId="0"
@@ -413,7 +416,9 @@ const DirectMessage = () => {
 					)}
 
 					{resolvedChannelType === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM && (
-						<div className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
+						<div
+							className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}
+						>
 							<ModalUserProfile
 								onClose={handleClose}
 								userID={Array.isArray(currentDmGroup?.user_ids) ? currentDmGroup?.user_ids[0] : currentDmGroup?.user_ids}

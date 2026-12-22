@@ -66,3 +66,42 @@ export function decodeChatInviteData(raw: string | null | undefined): ChatInvite
 		return null;
 	}
 }
+
+export type MezonInviteLink =
+	| { kind: 'profile'; username: string; profile: ChatInvitePayload; qrValue: string }
+	| { kind: 'clan'; inviteId: string; qrValue?: string };
+
+// Only links copied from the QR modal should replace the standard clan invitation card.
+export function buildClanQrShareUrl(inviteUrl: string): string {
+	const url = new URL(inviteUrl);
+	url.searchParams.set('qr', '1');
+	return url.href;
+}
+
+export function parseMezonInviteUrl(raw?: string): MezonInviteLink | null {
+	if (typeof raw !== 'string' || (!raw.includes('/chat/') && !raw.includes('/invite/'))) return null;
+
+	try {
+		const url = new URL(raw);
+		const origins = ['https://mezon.ai', process.env.NX_DOMAIN_URL, process.env.NX_CHAT_APP_REDIRECT_URI];
+		if (typeof window !== 'undefined') origins.push(window.location.origin);
+		if (!/^https?:$/.test(url.protocol) || url.username || url.password || !origins.includes(url.origin)) return null;
+
+		const inviteId = url.pathname.match(/^\/invite\/(\d{19})$/)?.[1];
+		if (inviteId) {
+			const qrValue = url.searchParams.get('qr') === '1' ? url.origin + url.pathname : undefined;
+			return { kind: 'clan', inviteId, qrValue };
+		}
+
+		const slug = url.pathname.match(/^\/chat\/([^/]+)$/)?.[1];
+		// Keep untrusted chat messages within the QR encoder's byte capacity.
+		if (!slug || url.href.length > 2048) return null;
+		const username = decodeURIComponent(slug);
+		if (!/^[\p{L}\p{N}+_.-]+$/u.test(username)) return null;
+		const profile = decodeChatInviteData(url.searchParams.get('data'));
+		if (!profile?.id) return null;
+		return { kind: 'profile', username, profile, qrValue: url.href };
+	} catch {
+		return null;
+	}
+}

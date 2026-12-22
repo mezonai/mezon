@@ -8,9 +8,6 @@
 		"expiresAt": "만료 시간 {{time}}",
 		"expiresIn": "초대 링크가 {{time}} 후에 만료됩니다"
 	},
-	"qrClan": {
-		"useClanLogo": "클랜 로고 사용"
-	},
 	"expiration": {
 		"30minutes": "30 분",
 		"1hour": "1 시간",

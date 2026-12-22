@@ -1,7 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { UsersClanEntity } from '@mezon/utils';
+import type { RootState } from '../store';
 import type { UsersClanState } from './clan.members';
-import { UsersClanAdapter, initialUsersClanState, usersClanActions, usersClanReducer } from './clan.members';
+import { UsersClanAdapter, initialUsersClanState, selectInviteProfile, usersClanActions, usersClanReducer } from './clan.members';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -32,6 +33,24 @@ const OTHER_CHANNEL = 'channel-2';
 const withMembers = (members: UsersClanEntity[]): UsersClanState => ({
 	...initialUsersClanState,
 	byClans: { [CLAN]: { entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), members) } }
+});
+
+describe('selectInviteProfile', () => {
+	const user = { id: '42', username: 'alice' };
+	const state = {
+		account: { userProfile: { user: { id: '1', username: 'self' } } },
+		friends: { entities: { '2': { user: { id: '2', username: 'bob' } } } },
+		usersClan: withMembers([{ id: user.id, user }])
+	} as unknown as RootState;
+
+	it('requires an exact match for both the path username and the claimed ID', () => {
+		expect(selectInviteProfile(state, 'alice', '42')).toEqual(user);
+		expect(selectInviteProfile(state, 'bob', '2')?.id).toBe('2');
+		expect(selectInviteProfile(state, 'self', '1')?.id).toBe('1');
+		expect(selectInviteProfile(state, 'alice', '2')).toBeUndefined();
+		expect(selectInviteProfile(state, 'bob', '42')).toBeUndefined();
+		expect(selectInviteProfile(state, 'unknown', '404')).toBeUndefined();
+	});
 });
 
 const bannedMember: UsersClanEntity = {

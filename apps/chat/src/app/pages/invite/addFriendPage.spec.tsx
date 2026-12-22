@@ -59,6 +59,7 @@ jest.mock(
 	() => ({
 		checkMutableRelationship: jest.fn((payload: unknown) => ({ type: 'invite/checkMutableRelationship', payload })),
 		selectAddFriendRequestLoading: () => false,
+		selectInviteProfile: () => undefined,
 		sendRequestAddFriend: jest.fn((payload: unknown) => ({ type: 'invite/sendRequestAddFriend', payload })),
 		useAppDispatch: () => mockDispatch
 	}),
@@ -78,6 +79,7 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/chatInviteData'),
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/urlSanitization'),
 		generateE2eId: (id: string) => id,
 		createImgproxyUrl: (url: string) => url
 	}),
@@ -169,7 +171,7 @@ describe('AddFriendPage', () => {
 			renderer = create(<AddFriendPage />);
 		});
 		const [card] = renderer.root.findAllByType(ProfileQrCard);
-		expect(card.props).toMatchObject({ displayName: payload.name, userId: payload.id, avatarUrl: payload.avatar });
+		expect(card.props).toMatchObject({ displayName: payload.name, userId: undefined, avatarUrl: payload.avatar });
 		const qrUrl = new URL(card.props.value as string);
 		expect(decodeChatInviteData(qrUrl.searchParams.get('data'))).toEqual(payload);
 		expect(mockDispatch).toHaveBeenCalledWith({ type: 'invite/checkMutableRelationship', payload: { userId: payload.id } });

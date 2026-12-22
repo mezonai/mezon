@@ -118,7 +118,10 @@ const InitialRoutes = () => {
 				<div className="mz-glass-modal bg-theme-setting-primary border-theme-primary rounded-2xl px-6 py-5 flex flex-col gap-3 items-center text-center shadow-xl max-w-[400px] w-full">
 					<p className="text-base font-semibold text-theme-primary-active">{t('quickChatAuthPopup.title')}</p>
 					<p className="text-sm text-theme-muted">{t('quickChatAuthPopup.description')}</p>
-					<a href={quickChatFallbackHref} className="mt-1 px-4 py-2 rounded-lg btn-primary btn-primary-hover text-white text-sm font-semibold">
+					<a
+						href={quickChatFallbackHref}
+						className="mt-1 px-4 py-2 rounded-lg btn-primary btn-primary-hover text-white text-sm font-semibold"
+					>
 						{t('quickChatAuthPopup.continue')}
 					</a>
 				</div>

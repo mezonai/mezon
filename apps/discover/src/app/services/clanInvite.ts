@@ -2,17 +2,24 @@ import type { Client } from 'mezon-js';
 
 const INVITE_CACHE_MS = 30_000;
 
+export interface VerifiedInvite {
+	clanId: string;
+	validUntil: number;
+	shortUrl?: string;
+}
+
 export function createInviteChecker(getLinkInvite: Client['getLinkInvite']) {
-	const verified = new Map<string, { clanId: string; validUntil: number }>();
+	const verified = new Map<string, VerifiedInvite>();
 	const pending = new Map<string, ReturnType<Client['getLinkInvite']>>();
 
-	const isVerified = (inviteId: string, clanId?: string) => {
+	const getVerified = (inviteId: string, clanId?: string) => {
 		const cached = verified.get(inviteId);
-		return Boolean(cached && cached.validUntil > Date.now() && (!clanId || cached.clanId === clanId));
+		if (cached && cached.validUntil > Date.now() && (!clanId || cached.clanId === clanId)) return cached;
 	};
 
-	const check = async (inviteId: string, clanId?: string) => {
-		if (isVerified(inviteId, clanId)) return true;
+	const check = async (inviteId: string, clanId?: string): Promise<VerifiedInvite | null> => {
+		const cached = getVerified(inviteId, clanId);
+		if (cached) return cached;
 
 		try {
 			let request = pending.get(inviteId);
@@ -22,21 +29,22 @@ export function createInviteChecker(getLinkInvite: Client['getLinkInvite']) {
 			}
 
 			const invite = await request;
-			if (!invite?.clan_id || invite.clan_id === '0' || (clanId && invite.clan_id !== clanId)) return false;
+			if (!invite?.clan_id || invite.clan_id === '0' || (clanId && invite.clan_id !== clanId)) return null;
 
 			const now = Date.now();
 			const expiresAt = invite.expiry_time_seconds ? invite.expiry_time_seconds * 1000 : Infinity;
-			if (expiresAt <= now) return false;
+			if (expiresAt <= now) return null;
 
 			for (const [id, entry] of verified) {
 				if (entry.validUntil <= now) verified.delete(id);
 			}
-			verified.set(inviteId, { clanId: invite.clan_id, validUntil: Math.min(now + INVITE_CACHE_MS, expiresAt) });
-			return true;
+			const entry = { clanId: invite.clan_id, validUntil: Math.min(now + INVITE_CACHE_MS, expiresAt), shortUrl: invite.short_url };
+			verified.set(inviteId, entry);
+			return entry;
 		} catch {
-			return false;
+			return null;
 		}
 	};
 
-	return { isVerified, check };
+	return { getVerified, check };
 }
