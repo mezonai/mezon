@@ -1,7 +1,7 @@
 import type { AvatarFrameId } from '@mezon/utils';
 import { avatarFrameUrl, defaultAvatarFrameForUser } from '@mezon/utils';
-import type { CSSProperties, PointerEvent, ReactElement, ReactNode } from 'react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, HTMLAttributes, PointerEvent, ReactElement, ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export type ProAvatarFrameProps = {
 	isPro: boolean;
@@ -11,6 +11,10 @@ export type ProAvatarFrameProps = {
 	hovered?: boolean;
 	className?: string;
 	children: ReactNode;
+};
+
+type AvatarFrameAreaProps = HTMLAttributes<HTMLDivElement> & {
+	speaking?: boolean;
 };
 
 type FrameProps = {
@@ -32,6 +36,8 @@ const FRAME_HIDDEN_STYLE: CSSProperties = { ...FRAME_OVERLAY_STYLE, visibility: 
 const FRAME_IMG_CLASS = 'absolute pointer-events-none select-none max-w-none';
 
 const HOVER_INTENT_MS = 150;
+
+const AreaPlayingContext = createContext<boolean | undefined>(undefined);
 
 const prefersReducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
@@ -57,15 +63,9 @@ const AnimatedFrame = ({ frameId, className, children }: FrameProps) => {
 	);
 };
 
-const HoverFrame = ({ frameId, hovered: externalHovered, className, children }: FrameProps) => {
-	const [pointerHovered, setHovered] = useState(false);
-	const [externalReady, setExternalReady] = useState(false);
-	const hovered = pointerHovered || externalReady;
-	const [loadedAnimatedSrc, setLoadedAnimatedSrc] = useState<string | null>(null);
+const useHoverIntent = (alreadyPlaying = false) => {
+	const [hovered, setHovered] = useState(false);
 	const intentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	const staticSrc = useMemo(() => avatarFrameUrl(frameId, false), [frameId]);
-	const animatedSrc = useMemo(() => avatarFrameUrl(frameId, true), [frameId]);
 
 	const clearIntent = useCallback(() => {
 		if (intentTimer.current) {
@@ -76,16 +76,13 @@ const HoverFrame = ({ frameId, hovered: externalHovered, className, children }: 
 
 	const handlePointerEnter = useCallback(
 		(event: PointerEvent<HTMLDivElement>) => {
-			if (event.pointerType !== 'mouse' || prefersReducedMotion()) {
+			if (intentTimer.current || event.pointerType !== 'mouse' || prefersReducedMotion()) {
 				return;
 			}
-			clearIntent();
-			intentTimer.current = setTimeout(() => {
-				intentTimer.current = null;
-				setHovered(true);
-			}, HOVER_INTENT_MS);
+			if (alreadyPlaying) return setHovered(true);
+			intentTimer.current = setTimeout(() => setHovered(true), HOVER_INTENT_MS);
 		},
-		[clearIntent]
+		[alreadyPlaying]
 	);
 
 	const handlePointerLeave = useCallback(() => {
@@ -93,39 +90,56 @@ const HoverFrame = ({ frameId, hovered: externalHovered, className, children }: 
 		setHovered(false);
 	}, [clearIntent]);
 
+	useEffect(() => clearIntent, [clearIntent]);
+
+	return { hovered, handlePointerEnter, handlePointerLeave };
+};
+
+export const AvatarFrameArea = ({ speaking = false, children, ...divProps }: AvatarFrameAreaProps) => {
+	const { hovered, handlePointerEnter, handlePointerLeave } = useHoverIntent(speaking);
+	const playing = hovered || (speaking && !prefersReducedMotion());
+
+	return (
+		<div {...divProps} onPointerOver={handlePointerEnter} onPointerLeave={handlePointerLeave}>
+			<AreaPlayingContext.Provider value={playing}>{children}</AreaPlayingContext.Provider>
+		</div>
+	);
+};
+
+const HoverFrame = ({ frameId, className, children }: FrameProps) => {
+	const { hovered, handlePointerEnter, handlePointerLeave } = useHoverIntent();
+	const [loadedAnimatedSrc, setLoadedAnimatedSrc] = useState<string | null>(null);
+	const areaPlaying = useContext(AreaPlayingContext);
+	const playing = areaPlaying ?? hovered;
+
+	const staticSrc = useMemo(() => avatarFrameUrl(frameId, false), [frameId]);
+	const animatedSrc = useMemo(() => avatarFrameUrl(frameId, true), [frameId]);
+
 	const handleAnimatedLoad = useCallback(() => {
 		setLoadedAnimatedSrc(animatedSrc);
 	}, [animatedSrc]);
 
-	useEffect(() => clearIntent, [clearIntent]);
-
 	useEffect(() => {
-		if (!externalHovered || prefersReducedMotion()) {
-			return;
-		}
-		const timer = setTimeout(() => setExternalReady(true), HOVER_INTENT_MS);
-		return () => {
-			clearTimeout(timer);
-			setExternalReady(false);
-		};
-	}, [externalHovered]);
-
-	useEffect(() => {
-		if (!hovered) {
+		if (!playing) {
 			setLoadedAnimatedSrc(null);
 		}
-	}, [hovered]);
+	}, [playing]);
 
-	const showAnimated = hovered && loadedAnimatedSrc === animatedSrc;
+	const showAnimated = playing && loadedAnimatedSrc === animatedSrc;
 	const staticStyle = showAnimated ? FRAME_HIDDEN_STYLE : FRAME_OVERLAY_STYLE;
-	const animatedOverlay = hovered ? (
+	const animatedOverlay = playing ? (
 		<img
+			key={animatedSrc}
 			src={animatedSrc}
 			alt=""
 			aria-hidden
 			draggable={false}
+			loading="lazy"
 			decoding="async"
 			onLoad={handleAnimatedLoad}
+			onError={(event) => {
+				event.currentTarget.style.display = 'none';
+			}}
 			className={FRAME_IMG_CLASS}
 			style={FRAME_OVERLAY_STYLE}
 		/>
