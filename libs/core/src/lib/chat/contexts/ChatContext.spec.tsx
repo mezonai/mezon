@@ -20,7 +20,17 @@ jest.mock('react-i18next', () => {
 	return { useTranslation: () => ({ t }) };
 });
 jest.mock('@mezon/logger', () => ({}), { virtual: true });
-jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }), { virtual: true });
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }),
+		WINDOW_EVENTS: {
+			mezonReconnectWaveReset: 'mezon:reconnect-wave-reset',
+			mezonSocketReconnect: 'mezon:socket-reconnect'
+		}
+	}),
+	{ virtual: true }
+);
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	useLastCallback: jest.requireActual('../../../../../utils/src/lib/hooks/useLastCallback').default,

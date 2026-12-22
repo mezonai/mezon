@@ -197,12 +197,9 @@ const ChannelLinkComponent = ({ clanId, channel, isPrivate, isUnReadChannel, num
 		);
 	}, [channel.channel_id, channel?.channel_label]);
 
-	const [openSettingModalInner, closeSettingModal] = useModal(() => {
+	const [openSettingModal, closeSettingModal] = useModal(() => {
 		return <SettingChannel onClose={closeSettingModal} channel={channel} />;
 	}, [channel]);
-	const openSettingModal = () => {
-		openSettingModalInner();
-	};
 
 	const isAgeRestrictedChannel = useMemo(() => {
 		return channel?.age_restricted === 1;
