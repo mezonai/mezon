@@ -23,7 +23,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
-import { selectLastSentMessageId } from '../channels/channelmeta.slice';
+import { selectDmLastSentMessage, selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { fetchUserDecorations } from '../decorations/decorations.slice';
 import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
@@ -113,7 +113,7 @@ jest.mock('../cache-metadata', () => ({
 }));
 jest.mock('../channels/channelmeta.slice', () => ({
 	channelMetaActions: { setChannelLastSeenTimestamp: (payload: unknown) => ({ type: 'test/lastSeen', payload }) },
-	selectDmLastSentMessage: () => undefined,
+	selectDmLastSentMessage: jest.fn(() => undefined),
 	selectLastSentMessageId: jest.fn(() => undefined)
 }));
 jest.mock('../channels/channels.slice', () => ({
@@ -214,6 +214,7 @@ beforeEach(() => {
 	});
 	jest.mocked(shouldForceApiCall).mockReturnValue(true);
 	jest.mocked(selectLastSentMessageId).mockReturnValue(undefined);
+	jest.mocked(selectDmLastSentMessage).mockReturnValue(undefined);
 	jest.mocked(generatePathAttachments).mockResolvedValue([prepared]);
 	jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
 });
@@ -2139,6 +2140,80 @@ describe('paging back down to messages that arrived while reading history', () =
 			expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1003).id);
 		}
 		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1003).id);
+	});
+
+	it('reaches the newest message in a DM although the DM list still holds an older last message', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(820) as any);
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...dm, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1000).id);
+	});
+
+	it.each([
+		['no last message', undefined],
+		['an older last message', 820]
+	])('reaches the newest message in a DM after the server list answers with %s', async (_kind, listed) => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		const last = listed ? msg(listed) : undefined;
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(last as any);
+		store.dispatch(messagesActions.setManyLastMessages([{ ...last, channel_id: 'channel' } as any]));
+		await store.dispatch(jumpToMessage({ ...dm, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1000).id);
+	});
+
+	it('takes a newer last message from the server list', () => {
+		const { store } = setup();
+		for (const n of [990, 1000]) {
+			store.dispatch(messagesActions.setManyLastMessages([msg(n) as any]));
+			expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(n).id);
+		}
+	});
+
+	it('keeps the live last message when reopening a DM from cache while the DM list holds an older one', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(shouldForceApiCall).mockReturnValue(false);
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(820) as any);
+
+		await store.dispatch(fetchMessages({ ...dm })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+	});
+
+	it('uses a newer DM list last message when reopening a DM from cache so missed messages are loaded', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		const server = { latest: 1000 };
+		serve(client, server);
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		server.latest = 1010;
+		jest.mocked(shouldForceApiCall).mockReturnValue(false);
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(1010) as any);
+
+		await store.dispatch(fetchMessages({ ...dm })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1010).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(true);
+		jest.mocked(shouldForceApiCall).mockReturnValue(true);
+		await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1010).id);
 	});
 
 	it('does not give a topic the parent channel last message', async () => {

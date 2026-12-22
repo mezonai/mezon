@@ -651,7 +651,11 @@ export const fetchMessages = createAsyncThunk(
 					? undefined
 					: selectLastSentMessageId(state, channelId);
 
-			let lastSentMessage = isClanChannel ? liveLastMessage || lastSentState : lastSentState || liveHeader;
+			let lastSentMessage = isClanChannel
+				? liveLastMessage || lastSentState
+				: isOlderMessageId(lastSentState?.id, liveHeader?.id)
+					? liveHeader
+					: lastSentState || liveHeader;
 
 			if (!fromCache) {
 				// The fallback page is the latest one, so its newest row also heals a tail the server no longer has.
@@ -2887,6 +2891,8 @@ export const messagesSlice = createSlice({
 		},
 		setManyLastMessages: (state, action: PayloadAction<ApiChannelMessageHeaderWithChannel[]>) => {
 			action.payload.forEach((message) => {
+				const knownId = state.lastMessageByChannel[message.channel_id]?.id;
+				if (knownId && (!message.id || isOlderMessageId(message.id, knownId))) return;
 				state.lastMessageByChannel[message.channel_id] = message;
 			});
 		},
