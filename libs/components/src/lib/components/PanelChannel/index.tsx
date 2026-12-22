@@ -5,6 +5,7 @@ import {
 	FAVORITE_CATEGORY_ID,
 	channelsActions,
 	clansActions,
+	getChannelMembersState,
 	notificationSettingActions,
 	searchMessagesActions,
 	selectAllChannelsFavorite,
@@ -135,6 +136,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const targetChannelId = selectedChannel || channelId;
 	const currentChannel = useAppSelector((state) => selectChannelById(state, targetChannelId)) || channel;
 	const channelMemberIds = useAppSelector((state) => selectMemberIdsByChannelId(state, targetChannelId));
+	const isMemberListLoaded = useAppSelector((state) => !!getChannelMembersState(state).memberChannels?.[targetChannelId]?.cache);
 	const getNotificationChannelSelected = useAppSelector((state) => selectNotifiSettingsEntitiesById(state, channelId));
 	const dispatch = useAppDispatch();
 	const currentChannelId = useSelector(selectCurrentChannelId);
@@ -155,7 +157,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const canLeaveThread =
 		!!currentUserId &&
 		currentUserId !== threadCreatorId &&
-		(channelMemberIds?.includes(currentUserId) || currentChannel.active === ThreadStatus.joined);
+		(isMemberListLoaded ? !!channelMemberIds?.includes(currentUserId) : currentChannel.active === ThreadStatus.joined);
 	const [hasClanOwnerPermission, hasAdminPermission, canManageClan, canManageThread, canManageChannel] = usePermissionChecker(
 		[EPermission.clanOwner, EPermission.administrator, EPermission.manageClan, EOverriddenPermission.manageThread, EPermission.manageChannel],
 		channelId
