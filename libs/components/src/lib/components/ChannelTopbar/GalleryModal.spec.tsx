@@ -18,6 +18,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockGalleryAttachments: AttachmentEntity[] = [];
+const mockDispatch = jest.fn();
 
 jest.mock(
 	'@floating-ui/react',
@@ -51,6 +52,8 @@ jest.mock(
 jest.mock(
 	'@mezon/store',
 	() => ({
+		appActions: { setIsShowCanvas: (isShow: boolean) => ({ type: 'canvas', isShow }) },
+		messagesActions: { jumpToMessage: (args: unknown) => ({ type: 'jump', args }) },
 		attachmentActions: {
 			setCurrentAttachment: jest.fn(),
 			setOpenModalAttachment: jest.fn(),
@@ -65,9 +68,10 @@ jest.mock(
 		selectCurrentDM: () => undefined,
 		selectGalleryAttachmentsByChannel: () => mockGalleryAttachments,
 		selectGalleryPaginationByChannel: () => ({ isLoading: false, limit: 50, hasMoreBefore: false, hasMoreAfter: false }),
+		selectIsShowCanvas: () => true,
 		selectMessageByMessageId: () => undefined,
 		selectMessageEntitiesByChannelId: () => ({}),
-		useAppDispatch: () => jest.fn(),
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
@@ -161,6 +165,38 @@ describe('GalleryModal video classification', () => {
 
 		expect(renderer.root.findAllByType('img')).toHaveLength(0);
 		expect(renderer.root.findAllByType('div').filter((node) => node.props.className === 'relative w-full h-full bg-gray-900')).toHaveLength(3);
+		renderer.unmount();
+	});
+});
+
+describe('GalleryModal jump to message', () => {
+	it('closes the canvas before jumping, because the message list is hidden while it is open', () => {
+		mockGalleryAttachments = [
+			{
+				id: '1',
+				url: 'https://cdn.mezon.ai/1/photo.png',
+				filetype: 'image/png',
+				filename: 'photo.png',
+				message_id: 'm1',
+				create_time: '2026-11-27T09:00:00.000Z'
+			}
+		] as AttachmentEntity[];
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<GalleryModal onClose={jest.fn()} />);
+		});
+		mockDispatch.mockClear();
+		const jumpButton = renderer.root
+			.findAllByType('button')
+			.find((button) => (button.props.children as { props?: { children?: string } })?.props?.children === 'jumpTo');
+		act(() => {
+			(jumpButton?.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
+		});
+
+		expect(mockDispatch.mock.calls.map(([action]) => action)).toEqual([
+			{ type: 'canvas', isShow: false },
+			{ type: 'jump', args: { clanId: 'clan', messageId: 'm1', channelId: 'c1' } }
+		]);
 		renderer.unmount();
 	});
 });

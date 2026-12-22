@@ -14,6 +14,7 @@ import {
 import { useCdnUrlSigner, useEscapeKeyClose } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import {
+	appActions,
 	attachmentActions,
 	galleryActions,
 	getStore,
@@ -24,6 +25,7 @@ import {
 	selectCurrentDM,
 	selectGalleryAttachmentsByChannel,
 	selectGalleryPaginationByChannel,
+	selectIsShowCanvas,
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	useAppDispatch,
@@ -193,6 +195,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const { t, i18n } = useTranslation('channelTopbar');
 	const { t: tCommon } = useTranslation('common');
 	const dispatch = useAppDispatch();
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
 	const attachments = useAppSelector((state) => selectGalleryAttachmentsByChannel(state, currentChannelId));
 	const paginationState = useAppSelector((state) => selectGalleryPaginationByChannel(state, currentChannelId));
@@ -599,6 +602,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const handleJumpToMessage = useCallback(
 		(attachment: AttachmentEntity) => {
 			if (!attachment.message_id || !currentChannelId) return;
+			if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
 
 			dispatch(
 				messagesActions.jumpToMessage({
@@ -609,7 +613,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			);
 			onClose();
 		},
-		[currentChannelId, currentClanId, dispatch, onClose]
+		[currentChannelId, currentClanId, dispatch, isShowCanvas, onClose]
 	);
 
 	return (
@@ -1054,7 +1058,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover group aspect-square relative cursor-pointer" onClick={onClick}>
+			<div ref={containerRef} className="mz-hover group aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
 				{!isVideo && onJump && (
 					<button
 						type="button"

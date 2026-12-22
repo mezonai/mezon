@@ -15,6 +15,7 @@ import {
 	selectCurrentChannelLabel,
 	selectCurrentClanId,
 	selectCurrentTopicId,
+	selectDirectById,
 	selectDmChannelLabelById,
 	selectIsShowCanvas,
 	selectMemberClanByUserId,
@@ -112,11 +113,16 @@ const MessageModalImage = () => {
 		const messageStoreChannelId = topicContextId || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
 		const messageFromStore = messageStoreChannelId ? selectMessageByMessageId(state, messageStoreChannelId, sourceMessageId) : undefined;
 		if (messageFromStore) return messageFromStore;
+		if (attachmentChannelIdForJump && !topicContextId) return undefined;
 		return fallbackChannelId && fallbackChannelId !== messageStoreChannelId
 			? selectMessageByMessageId(state, fallbackChannelId, sourceMessageId)
 			: undefined;
 	});
-	const topicIdToJump = sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : undefined;
+	const isSourceInTopicStore = useAppSelector((state) =>
+		Boolean(topicContextId && sourceMessageId && selectMessageByMessageId(state, topicContextId, sourceMessageId))
+	);
+	const topicIdToJump =
+		sourceMessage?.topic_id && sourceMessage.topic_id !== '0' ? sourceMessage.topic_id : isSourceInTopicStore ? topicContextId : undefined;
 	const topicParentChannelId = useAppSelector((state) => {
 		if (!topicIdToJump) return undefined;
 		const parentChannelId = selectChannelById(state, topicIdToJump)?.parent_id;
@@ -129,6 +135,7 @@ const MessageModalImage = () => {
 			fallbackChannelId
 		: sourceMessage?.channel_id || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
 	const messageIdToJump = sourceMessageId;
+	const directType = useAppSelector((state) => (channelIdToJump ? selectDirectById(state, channelIdToJump)?.type : undefined));
 	const navigate = useNavigate();
 	const { t: tCommon } = useTranslation('common');
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);
@@ -346,7 +353,8 @@ const MessageModalImage = () => {
 				messageId: messageIdToJump,
 				channelId: channelIdToJump,
 				topicId: topicIdToJump,
-				navigate
+				mode: directType,
+				navigate: channelIdToJump === directId ? undefined : navigate
 			})
 		);
 		closeModal();
