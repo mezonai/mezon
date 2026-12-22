@@ -274,4 +274,56 @@ describe('badgeService mark unread', () => {
 		badgeService.markAsReadChannel(clanId, channelId, [channelId], [{ channelId, messageId: 'msg-5' }], []);
 		expect(selectIsChannelManuallyUnread(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
 	});
+
+	it('updates last-seen state and dedup cache without resetting badges when preserveBadge is true', () => {
+		const { store, dispatched } = createBadgeTestStore();
+		const clanId = '1840654629384729600';
+		const channelId = 'ch-preserve-badge';
+		type MetaRoot = Parameters<typeof selectChannelMetaById>[0];
+
+		store.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId, count: 2 }));
+		dispatched.length = 0;
+
+		badgeService.resetChannel({
+			clanId,
+			channelId,
+			badgeCount: 2,
+			timestamp: 200,
+			messageId: 'msg-2',
+			preserveBadge: true
+		});
+
+		const meta = selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId);
+		expect(meta?.lastSeenTimestamp).toBe(200);
+		expect(meta?.lastSeenMessageId).toBe('msg-2');
+		expect(meta?.count_mess_unread).toBe(2);
+		expect(dispatched).toContainEqual({
+			type: 'listchannelsByUser/updateLastSeenTime',
+			payload: { channelId, timestamp: 200 }
+		});
+		expect(dispatched.some((a) => a.type === 'clans/updateClanBadgeCount')).toBe(false);
+		expect(dispatched.some((a) => a.type === 'channelmeta/updateChannelBadgeCount')).toBe(false);
+		expect(dispatched.some((a) => a.type === 'listchannelsByUser/resetBadgeCount')).toBe(false);
+
+		const dedupChannelId = 'ch-preserve-dedup';
+		badgeService.resetChannel({ clanId, channelId: dedupChannelId, timestamp: 100, messageId: 'msg-1' });
+		badgeService.resetChannel({
+			clanId,
+			channelId: dedupChannelId,
+			badgeCount: 2,
+			timestamp: 200,
+			messageId: 'msg-2',
+			preserveBadge: true
+		});
+		dispatched.length = 0;
+
+		badgeService.resetChannel({
+			clanId,
+			channelId: dedupChannelId,
+			badgeCount: 2,
+			timestamp: 200,
+			messageId: 'msg-2'
+		});
+		expect(dispatched).toHaveLength(0);
+	});
 });

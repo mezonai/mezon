@@ -251,7 +251,7 @@ import {
 	waitForNetworkProbeSlot
 } from '../utils/socketReconnectBudget';
 import { createClanEventsRefresher } from './clanEventsRefresh';
-import { isMatchingDmRewindEcho, resolveLastSeenEventTimestamp } from './lastSeenEvent';
+import { applyLastSeenUpdatedEvent } from './lastSeenEvent';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
 import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
@@ -1108,10 +1108,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const RETRY_DELAY_MS = 2000;
 
 		const handleLastSeenUpdated = async (event: LastSeenMessageEvent, retryCount = 0) => {
-			const { clan_id, channel_id, message_id } = event;
-			const eventTimestamp = resolveLastSeenEventTimestamp(event as LastSeenMessageEvent & { timestamp_seconds?: number });
-			let badge_count = event.badge_count;
-
 			const store = getStore();
 			const state = store.getState() as RootState;
 			const channelsLoadingStatus = selectLoadingStatus(state);
@@ -1124,25 +1120,27 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				return;
 			}
 
-			const isDM = isDMStreamMode(event.mode) || !isRealClanId(clan_id);
-			if (!isDM) {
-				const channel = selectChannelMetaById(state, channel_id);
-				badge_count = channel?.count_mess_unread || 0;
-				const needsServerSync =
-					selectBadgeClanById(state, clan_id) > (channel?.count_mess_unread || 0) && !badgeService.wasResetRecently(channel_id, 5000);
-				badgeService.resetChannel({
-					clanId: clan_id,
-					channelId: channel_id,
-					badgeCount: badge_count,
-					timestamp: eventTimestamp,
-					messageId: message_id
-				});
-				if (needsServerSync) {
-					badgeService.syncClanFromServer(clan_id);
+			const isDM = isDMStreamMode(event.mode) || !isRealClanId(event.clan_id);
+			applyLastSeenUpdatedEvent({
+				state,
+				event: event as LastSeenMessageEvent & { timestamp_seconds?: number },
+				isDM,
+				getChannelBadgeCount: (channelId) => selectChannelMetaById(state, channelId)?.count_mess_unread || 0,
+				needsClanServerSync: (clanId, channelId, channelBadge) =>
+					selectBadgeClanById(state, clanId) > channelBadge && !badgeService.wasResetRecently(channelId, 5000),
+				clearManuallyUnread: (channelId) => {
+					store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
+				},
+				resetChannel: (params) => {
+					badgeService.resetChannel(params);
+				},
+				syncClanFromServer: (clanId) => {
+					badgeService.syncClanFromServer(clanId);
+				},
+				resetDm: (channelId, timestamp, messageId) => {
+					badgeService.resetDm(channelId, timestamp, messageId);
 				}
-			} else if (!isMatchingDmRewindEcho(state, event as LastSeenMessageEvent & { timestamp_seconds?: number })) {
-				badgeService.resetDm(channel_id, eventTimestamp, message_id);
-			}
+			});
 		};
 
 		await handleLastSeenUpdated(lastSeenMess);

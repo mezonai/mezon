@@ -64,7 +64,15 @@ jest.mock('react-toastify', () => ({ toast: { error: jest.fn(), success: jest.fn
 jest.mock('../account/account.slice', () => ({ accountActions: {}, selectAllAccount: () => ({ user: { id: 'u-1' } }) }));
 jest.mock('../app/setting.slice', () => ({ settingActions: {} }));
 jest.mock('../avatarOverride/avatarOverride', () => ({ getUserAvatarOverride: jest.fn(), getUserClanAvatarOverride: jest.fn() }));
-jest.mock('../badge/badgeHelpers', () => ({ getCurrentChannelBadgeCount: jest.fn(() => 0) }));
+jest.mock('../badge/badgeHelpers', () => ({
+	getCurrentChannelBadgeCount: jest.fn(
+		(
+			storeArg?: { getState?: () => { channelmeta?: { entities?: Record<string, { count_mess_unread?: number }> } } },
+			_clanId?: string,
+			channelId?: string
+		) => (channelId ? storeArg?.getState?.()?.channelmeta?.entities?.[channelId]?.count_mess_unread : 0) ?? 0
+	)
+}));
 jest.mock('../cache-metadata', () => ({
 	createCacheMetadata: () => ({}),
 	createApiKey: (...args: string[]) => args.join('_'),
@@ -113,7 +121,7 @@ jest.mock('../helpers', () => ({
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
 
-function createTestStore() {
+function createTestStore(initialClanBadges: Record<string, number> = {}) {
 	const client = {
 		writeLastSeenMessage: mockWriteLastSeenMessage
 	};
@@ -123,12 +131,37 @@ function createTestStore() {
 		session: { token: 'session' },
 		sessionRef: { current: { token: 'session' } }
 	};
+	const initialClanEntities: Record<string, { id: string; badge: number }> = {};
+	for (const [clanId, badge] of Object.entries(initialClanBadges)) {
+		initialClanEntities[clanId] = { id: clanId, badge };
+	}
 	const store = configureStore({
 		reducer: {
 			messages: messagesReducer,
 			channelmeta: channelMetaReducer,
 			direct: directReducer,
-			clans: () => ({ clanUnreadStates: { entities: {} } }),
+			clans: (
+				state = { clanUnreadStates: { entities: initialClanEntities } },
+				action: { type: string; payload?: { clanId?: string; count?: number; isReset?: boolean } }
+			) => {
+				if (action.type === 'clans/updateClanBadgeCount' && action.payload?.clanId) {
+					const { clanId, count = 0, isReset } = action.payload;
+					const existing = state.clanUnreadStates.entities[clanId];
+					if (!existing) return state;
+					const nextBadge = isReset ? 0 : Math.max(0, existing.badge + count);
+					return {
+						...state,
+						clanUnreadStates: {
+							...state.clanUnreadStates,
+							entities: {
+								...state.clanUnreadStates.entities,
+								[clanId]: { ...existing, badge: nextBadge }
+							}
+						}
+					};
+				}
+				return state;
+			},
 			channels: () => ({ byClans: {} }),
 			topicdiscussions: () => ({})
 		},
@@ -573,5 +606,93 @@ describe('updateLastSeenMessage mark unread', () => {
 		expect(mockWriteLastSeenMessage).toHaveBeenCalledWith(mezon.session, clanId, channelId, ChannelStreamMode.STREAM_MODE_CHANNEL, '200', 200, 0);
 		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenMessageId).toBe('200');
 		expect(selectIsUnreadChannelById(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
+	});
+
+	it('decrements clan badge only once when live mark re-applies last-seen state after flushing a queued mark', async () => {
+		const clanId = '1840654629384729600';
+		const channelId = 'ch-no-double-decrement';
+		const { store, mezon } = createTestStore({ [clanId]: 5 });
+		type MetaRoot = Parameters<typeof selectIsUnreadChannelById>[0];
+
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '100',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'older' },
+				create_time_seconds: 100
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+		store.dispatch(
+			messagesActions.newMessage({
+				id: '200',
+				channel_id: channelId,
+				clan_id: clanId,
+				code: 0,
+				content: { t: 'mention' },
+				create_time_seconds: 200
+			} as Parameters<typeof messagesActions.newMessage>[0])
+		);
+
+		mockIsSocketOpen.mockReturnValue(false);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '100',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 100,
+					lastSentTimestamp: 100
+				})
+			)
+			.unwrap();
+
+		store.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId, channelId, count: 1 }));
+		expect(store.getState().clans.clanUnreadStates.entities[clanId]?.badge).toBe(5);
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.count_mess_unread).toBe(1);
+
+		mockIsSocketOpen.mockReturnValue(true);
+		await store
+			.dispatch(
+				updateLastSeenMessage({
+					clanId,
+					channelId,
+					messageId: '200',
+					mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+					badge_count: 0,
+					message_time: 200,
+					lastSentTimestamp: 200
+				})
+			)
+			.unwrap();
+
+		expect(store.getState().clans.clanUnreadStates.entities[clanId]?.badge).toBe(4);
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.count_mess_unread).toBe(0);
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenMessageId).toBe('200');
+		expect(selectChannelMetaById(store.getState() as unknown as MetaRoot, channelId)?.lastSeenTimestamp).toBe(200);
+		expect(mockWriteLastSeenMessage).toHaveBeenCalledTimes(2);
+		expect(mockWriteLastSeenMessage).toHaveBeenNthCalledWith(
+			1,
+			mezon.session,
+			clanId,
+			channelId,
+			ChannelStreamMode.STREAM_MODE_CHANNEL,
+			'100',
+			100,
+			0
+		);
+		expect(mockWriteLastSeenMessage).toHaveBeenNthCalledWith(
+			2,
+			mezon.session,
+			clanId,
+			channelId,
+			ChannelStreamMode.STREAM_MODE_CHANNEL,
+			'200',
+			200,
+			1
+		);
 	});
 });

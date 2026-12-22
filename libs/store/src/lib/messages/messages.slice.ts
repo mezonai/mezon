@@ -1113,16 +1113,17 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 		badgeCount = currentChannelBadge;
 	}
 
-	const applyLocalLastSeenState = () => {
+	const applyLocalLastSeenState = (preserveBadge = false) => {
 		if (!isDM) {
 			badgeService.resetChannel({
 				clanId,
 				channelId,
-				badgeCount,
+				badgeCount: preserveBadge ? 0 : badgeCount,
 				timestamp: effectiveTime,
 				messageId,
 				isTopic,
-				lastSentTimestamp
+				lastSentTimestamp,
+				preserveBadge
 			});
 		} else {
 			badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp, isMarkUnread);
@@ -1181,7 +1182,7 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 
 		if (!queuedAlsoTargetsThisSeen) {
 			if (lastQueuedForChannel) {
-				applyLocalLastSeenState();
+				applyLocalLastSeenState(true);
 			}
 			await performDedupedSerializedLastSeenSocketRpc({
 				mezon,

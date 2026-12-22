@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { isMatchingDmRewindEcho, resolveLastSeenEventTimestamp } from './lastSeenEvent';
+import { describe, expect, it, jest } from '@jest/globals';
+import { applyLastSeenUpdatedEvent, isMatchingChannelRewindEcho, isMatchingDmRewindEcho, resolveLastSeenEventTimestamp } from './lastSeenEvent';
 
 describe('resolveLastSeenEventTimestamp', () => {
 	it('returns positive timestamp_seconds as-is', () => {
@@ -98,5 +98,233 @@ describe('isMatchingDmRewindEcho', () => {
 			}
 		};
 		expect(isMatchingDmRewindEcho(readState, { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 200 })).toBe(false);
+	});
+});
+
+describe('isMatchingChannelRewindEcho', () => {
+	const baseChannelRewoundState = {
+		channelmeta: {
+			entities: {
+				'ch-1': {
+					lastSeenMessageId: '100',
+					lastSeenTimestamp: 100,
+					lastSentTimestamp: 200
+				}
+			},
+			manuallyUnreadChannelIds: {
+				'ch-1': '101'
+			}
+		}
+	};
+
+	it('matches active manually-unread channel rewind echo with exact, zero, or omitted timestamp', () => {
+		expect(isMatchingChannelRewindEcho(baseChannelRewoundState, { channel_id: 'ch-1', message_id: '100', timestamp_seconds: 100 })).toBe(true);
+		expect(isMatchingChannelRewindEcho(baseChannelRewoundState, { channel_id: 'ch-1', message_id: '100', timestamp_seconds: 0 })).toBe(true);
+		expect(isMatchingChannelRewindEcho(baseChannelRewoundState, { channel_id: 'ch-1', message_id: '100' })).toBe(true);
+	});
+
+	it('does not match catch-up read or channels without manuallyUnreadChannelIds', () => {
+		expect(isMatchingChannelRewindEcho(baseChannelRewoundState, { channel_id: 'ch-1', message_id: '200', timestamp_seconds: 200 })).toBe(false);
+		expect(
+			isMatchingChannelRewindEcho(
+				{
+					channelmeta: {
+						entities: baseChannelRewoundState.channelmeta.entities,
+						manuallyUnreadChannelIds: {}
+					}
+				},
+				{ channel_id: 'ch-1', message_id: '100', timestamp_seconds: 100 }
+			)
+		).toBe(false);
+	});
+});
+
+describe('applyLastSeenUpdatedEvent', () => {
+	it('clears manuallyUnreadChannelIds and calls resetDm on remote DM catch-up read (including clock skew)', () => {
+		const calls: string[] = [];
+		const clearManuallyUnread = jest.fn(() => {
+			calls.push('clearManuallyUnread');
+		});
+		const resetDm = jest.fn(() => {
+			calls.push('resetDm');
+		});
+
+		applyLastSeenUpdatedEvent({
+			state: {
+				channelmeta: {
+					dmEntities: {
+						entities: {
+							'dm-1': {
+								count_mess_unread: 2,
+								lastSeenMessageId: '100',
+								lastSeenTimestamp: 100,
+								lastSentTimestamp: 200
+							}
+						}
+					},
+					manuallyUnreadChannelIds: {
+						'dm-1': '101'
+					}
+				}
+			},
+			event: { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 199 },
+			isDM: true,
+			getChannelBadgeCount: () => 0,
+			needsClanServerSync: () => false,
+			clearManuallyUnread,
+			resetChannel: jest.fn(),
+			syncClanFromServer: jest.fn(),
+			resetDm
+		});
+
+		expect(clearManuallyUnread).toHaveBeenCalledWith('dm-1');
+		expect(resetDm).toHaveBeenCalledWith('dm-1', 199, '200');
+		expect(calls).toEqual(['clearManuallyUnread', 'resetDm']);
+	});
+
+	it('ignores DM rewind socket echo without clearing manuallyUnreadChannelIds or calling resetDm', () => {
+		const clearManuallyUnread = jest.fn();
+		const resetDm = jest.fn();
+
+		applyLastSeenUpdatedEvent({
+			state: {
+				channelmeta: {
+					dmEntities: {
+						entities: {
+							'dm-1': {
+								count_mess_unread: 2,
+								lastSeenMessageId: '100',
+								lastSeenTimestamp: 100,
+								lastSentTimestamp: 200
+							}
+						}
+					},
+					manuallyUnreadChannelIds: {
+						'dm-1': '101'
+					}
+				}
+			},
+			event: { channel_id: 'dm-1', message_id: '100', timestamp_seconds: 100 },
+			isDM: true,
+			getChannelBadgeCount: () => 0,
+			needsClanServerSync: () => false,
+			clearManuallyUnread,
+			resetChannel: jest.fn(),
+			syncClanFromServer: jest.fn(),
+			resetDm
+		});
+
+		expect(clearManuallyUnread).not.toHaveBeenCalled();
+		expect(resetDm).not.toHaveBeenCalled();
+	});
+
+	it('calls resetDm without clearing manuallyUnreadChannelIds when DM is not manually unread', () => {
+		const clearManuallyUnread = jest.fn();
+		const resetDm = jest.fn();
+
+		applyLastSeenUpdatedEvent({
+			state: {
+				channelmeta: {
+					dmEntities: {
+						entities: {
+							'dm-1': {
+								count_mess_unread: 1,
+								lastSeenMessageId: '100',
+								lastSeenTimestamp: 100,
+								lastSentTimestamp: 200
+							}
+						}
+					},
+					manuallyUnreadChannelIds: {}
+				}
+			},
+			event: { channel_id: 'dm-1', message_id: '200', timestamp_seconds: 200 },
+			isDM: true,
+			getChannelBadgeCount: () => 0,
+			needsClanServerSync: () => false,
+			clearManuallyUnread,
+			resetChannel: jest.fn(),
+			syncClanFromServer: jest.fn(),
+			resetDm
+		});
+
+		expect(clearManuallyUnread).not.toHaveBeenCalled();
+		expect(resetDm).toHaveBeenCalledWith('dm-1', 200, '200');
+	});
+
+	it('clears manuallyUnreadChannelIds, resets channel, and syncs clan on remote clan channel catch-up read', () => {
+		const clearManuallyUnread = jest.fn();
+		const resetChannel = jest.fn();
+		const syncClanFromServer = jest.fn();
+
+		applyLastSeenUpdatedEvent({
+			state: {
+				channelmeta: {
+					entities: {
+						'ch-1': {
+							lastSeenMessageId: '100',
+							lastSeenTimestamp: 100,
+							lastSentTimestamp: 200
+						}
+					},
+					manuallyUnreadChannelIds: {
+						'ch-1': '101'
+					}
+				}
+			},
+			event: { clan_id: 'clan-1', channel_id: 'ch-1', message_id: '200', timestamp_seconds: 200 },
+			isDM: false,
+			getChannelBadgeCount: () => 1,
+			needsClanServerSync: () => true,
+			clearManuallyUnread,
+			resetChannel,
+			syncClanFromServer,
+			resetDm: jest.fn()
+		});
+
+		expect(clearManuallyUnread).toHaveBeenCalledWith('ch-1');
+		expect(resetChannel).toHaveBeenCalledWith({
+			clanId: 'clan-1',
+			channelId: 'ch-1',
+			badgeCount: 1,
+			timestamp: 200,
+			messageId: '200'
+		});
+		expect(syncClanFromServer).toHaveBeenCalledWith('clan-1');
+	});
+
+	it('ignores clan channel rewind socket echo without clearing manuallyUnreadChannelIds or calling resetChannel', () => {
+		const clearManuallyUnread = jest.fn();
+		const resetChannel = jest.fn();
+		const syncClanFromServer = jest.fn();
+
+		applyLastSeenUpdatedEvent({
+			state: {
+				channelmeta: {
+					entities: {
+						'ch-1': {
+							lastSeenMessageId: '100',
+							lastSeenTimestamp: 100,
+							lastSentTimestamp: 200
+						}
+					},
+					manuallyUnreadChannelIds: {
+						'ch-1': '101'
+					}
+				}
+			},
+			event: { clan_id: 'clan-1', channel_id: 'ch-1', message_id: '100', timestamp_seconds: 100 },
+			isDM: false,
+			getChannelBadgeCount: () => 0,
+			needsClanServerSync: () => false,
+			clearManuallyUnread,
+			resetChannel,
+			syncClanFromServer,
+			resetDm: jest.fn()
+		});
+
+		expect(clearManuallyUnread).not.toHaveBeenCalled();
+		expect(resetChannel).not.toHaveBeenCalled();
+		expect(syncClanFromServer).not.toHaveBeenCalled();
 	});
 });
