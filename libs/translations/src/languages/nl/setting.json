@@ -177,7 +177,7 @@
 			"description": "Als dit aan staat, kunnen alleen mensen die je vrienden zijn een gesprek met je starten.",
 			"denied": "Je kunt geen bericht sturen naar deze gebruiker."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Laat mensen mij vinden om mij als vriend toe te voegen",
 			"description": "Als dit aan staat, ziet iedereen die je exacte gebruikersnaam of telefoonnummer invoert je naam en avatar en kan je een vriendschapsverzoek sturen."
 		}

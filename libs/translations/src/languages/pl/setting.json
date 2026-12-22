@@ -177,7 +177,7 @@
 			"description": "Gdy włączone, tylko osoby, które są Twoimi znajomymi, mogą rozpocząć z Tobą rozmowę.",
 			"denied": "Nie możesz wysłać wiadomości do tego użytkownika."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Pozwól innym znajdować mnie, aby dodać mnie do znajomych",
 			"description": "Gdy włączone, każdy, kto wpisze Twoją dokładną nazwę użytkownika lub numer telefonu, zobaczy Twoje imię i awatar oraz będzie mógł wysłać Ci zaproszenie do znajomych."
 		}

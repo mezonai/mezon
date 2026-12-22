@@ -2,7 +2,7 @@ import { EmojiSuggestionProvider, useQuickReactionEmoji } from '@mezon/core';
 import {
 	appActions,
 	fetchDMSetting,
-	selectAllowFriendSearch,
+	selectAllowFindMe,
 	selectIsQuickReactionEnabled,
 	selectIsQuickReply,
 	selectOnlyFriendsDM,
@@ -23,7 +23,7 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 	const { t } = useTranslation('setting');
 	const isQuickReply = useSelector(selectIsQuickReply);
 	const onlyFriendsDM = useSelector(selectOnlyFriendsDM);
-	const allowFriendSearch = useSelector(selectAllowFriendSearch);
+	const allowFindMe = useSelector(selectAllowFindMe);
 	const quickReaction = useQuickReactionEmoji();
 	const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
 	const [isQuickReactionPickerOpen, setIsQuickReactionPickerOpen] = useState(false);
@@ -54,11 +54,11 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 			onChange: () => dispatch(updateDMSetting({ only_friends_dm: !onlyFriendsDM }))
 		},
 		{
-			id: 'allow_friend_search_switch',
-			title: t('chat.allowFriendSearch.title'),
-			description: t('chat.allowFriendSearch.description'),
-			checked: allowFriendSearch,
-			onChange: () => dispatch(updateDMSetting({ only_friends_dm: onlyFriendsDM, allow_friend_search: !allowFriendSearch }))
+			id: 'allow_find_me_switch',
+			title: t('chat.allowFindMe.title'),
+			description: t('chat.allowFindMe.description'),
+			checked: allowFindMe,
+			onChange: () => dispatch(updateDMSetting({ only_friends_dm: onlyFriendsDM, allow_find_me: !allowFindMe }))
 		}
 	] as const;
 

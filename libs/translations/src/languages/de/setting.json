@@ -177,7 +177,7 @@
 			"description": "Wenn aktiviert, können nur Personen, die mit dir befreundet sind, eine Unterhaltung mit dir beginnen.",
 			"denied": "Du kannst dieser Person keine Nachricht senden."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Anderen erlauben, mich zu finden und als Freund hinzuzufügen",
 			"description": "Wenn aktiviert, sieht jede Person, die deinen genauen Benutzernamen oder deine Telefonnummer eingibt, deinen Namen und dein Profilbild und kann dir eine Freundschaftsanfrage senden."
 		}

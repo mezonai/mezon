@@ -177,7 +177,7 @@
 			"description": "När det är på kan bara personer som är dina vänner starta en konversation med dig.",
 			"denied": "Du kan inte skicka ett meddelande till den här användaren."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Låt andra hitta mig för att lägga till mig som vän",
 			"description": "När det är på kan alla som anger ditt exakta användarnamn eller telefonnummer se ditt namn och din avatar och skicka en vänförfrågan till dig."
 		}

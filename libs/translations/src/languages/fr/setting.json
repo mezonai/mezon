@@ -177,7 +177,7 @@
 			"description": "Lorsque cette option est activée, seules les personnes qui sont vos amis peuvent démarrer une conversation avec vous.",
 			"denied": "Vous ne pouvez pas envoyer de message à cet utilisateur."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Autoriser les autres à me trouver pour m'ajouter comme ami",
 			"description": "Lorsque cette option est activée, toute personne saisissant votre nom d'utilisateur ou numéro de téléphone exact voit votre nom et votre avatar et peut vous envoyer une demande d'ami."
 		}

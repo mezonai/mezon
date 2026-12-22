@@ -177,7 +177,7 @@
 			"description": "Khi bật, chỉ những người đã là bạn bè của bạn mới có thể bắt đầu cuộc trò chuyện với bạn.",
 			"denied": "Bạn không thể gửi tin nhắn cho người dùng này."
 		},
-		"allowFriendSearch": {
+		"allowFindMe": {
 			"title": "Cho phép người khác tìm thấy tôi để kết bạn",
 			"description": "Khi bật, người nhập đúng username hoặc số điện thoại của bạn sẽ thấy tên và ảnh đại diện của bạn để gửi lời mời kết bạn."
 		}
