@@ -7,6 +7,7 @@ import ChannelMessages from './ChannelMessages';
 const mockDispatch = jest.fn();
 const mockScroll = jest.fn();
 const mockViewport = { parent: ['101'], first: ['201'], second: ['301'] };
+const mockManuallyUnreadChannels = new Set<string>();
 let mockScrollUpdateRef: RefObject<boolean>;
 let mockWrapPaddingBottom = '0px';
 
@@ -44,6 +45,7 @@ jest.mock('@mezon/store', () => ({
 	selectDataReferences: () => undefined,
 	selectLastSentMessageStateByChannelId: () => undefined,
 	selectUnreadMessageIdByChannelId: () => undefined,
+	selectIsChannelManuallyUnread: (_state: unknown, channelId: string) => mockManuallyUnreadChannels.has(channelId),
 	selectScrollPositionByChannelId: () => undefined,
 	selectHasMoreBottomByChannelId: () => false,
 	selectShowScrollDownButton: () => true,
@@ -72,6 +74,7 @@ const view = (topicId?: string) => (
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockManuallyUnreadChannels.clear();
 	mockWrapPaddingBottom = '0px';
 });
 afterEach(() => {
@@ -151,4 +154,34 @@ it.each([
 		jest.advanceTimersByTime(20);
 	});
 	expect(mockScroll).toHaveBeenCalledWith(expect.objectContaining({ margin: expectedMargin }));
+});
+
+it('skips UpdateChannelLastMessage on channel switch while leaving non-manually-unread channels intact', async () => {
+	mockManuallyUnreadChannels.add('first');
+	const { rerender, unmount } = render(view('first'));
+	rerender(view('second'));
+	await Promise.resolve();
+	unmount();
+	await Promise.resolve();
+
+	const lastMessagePayloads = mockDispatch.mock.calls
+		.map(([action]) => action)
+		.filter((action) => action.type === 'lastMessage')
+		.map((action) => action.payload);
+
+	expect(lastMessagePayloads).toEqual([{ channelId: 'second', messageId: '301' }]);
+});
+
+it('skips UpdateChannelLastMessage on unmount when the channel is manually unread', async () => {
+	mockManuallyUnreadChannels.add('parent');
+	const { unmount } = render(view());
+	unmount();
+	await Promise.resolve();
+
+	const lastMessagePayloads = mockDispatch.mock.calls
+		.map(([action]) => action)
+		.filter((action) => action.type === 'lastMessage')
+		.map((action) => action.payload);
+
+	expect(lastMessagePayloads).toEqual([]);
 });

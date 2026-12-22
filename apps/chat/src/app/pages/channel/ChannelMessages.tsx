@@ -18,6 +18,7 @@ import {
 	selectHasMoreMessageByChannelId,
 	selectIdMessageRefEdit,
 	selectIdMessageToJump,
+	selectIsChannelManuallyUnread,
 	selectIsMessageIdExist,
 	selectLastMessageByChannelId,
 	selectLastSentMessageStateByChannelId,
@@ -211,8 +212,9 @@ function ChannelMessages({
 			const state = getStore()?.getState();
 			const currentMessageIds = selectMessageViewportIdsByChannelId(state, effectiveChannelId);
 			const lastMessageViewport = currentMessageIds?.at(-1);
+			const isManuallyUnread = selectIsChannelManuallyUnread(state, effectiveChannelId);
 
-			if (lastMessageViewport) {
+			if (lastMessageViewport && !isManuallyUnread) {
 				const lastSeenMessageId = selectUnreadMessageIdByChannelId(state, effectiveChannelId);
 
 				let shouldUpdate = true;
