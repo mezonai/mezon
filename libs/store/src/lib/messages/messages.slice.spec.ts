@@ -337,6 +337,37 @@ it.each([[150, 149, 101], [150]])('keeps older topic history available for seque
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
 });
 
+it('stores empty lists for a history row whose lists came back as objects', async () => {
+	const { store, client } = setup();
+	const lists = { reactions: { t: '[]' }, mentions: { t: '[]' }, attachments: { t: '[]' }, references: { t: '[]' } };
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	expect(store.getState().messages.channelMessages.topic.entities[serverMessageId(1)]).toMatchObject({
+		reactions: [],
+		mentions: [],
+		attachments: [],
+		references: []
+	});
+});
+
+it('keeps the filled lists of a history row and leaves missing lists undefined', async () => {
+	const { store, client } = setup();
+	const lists = {
+		reactions: [{ emoji_id: 'emoji' }],
+		mentions: [{ user_id: 'user' }],
+		attachments: [{ url: 'https://cdn.example/photo.png' }],
+		references: [{ message_ref_id: 'quoted' }]
+	};
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }, serverReply(2)] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	const { entities } = store.getState().messages.channelMessages.topic;
+	expect(entities[serverMessageId(1)]).toMatchObject(lists);
+	expect(entities[serverMessageId(2)].reactions).toBeUndefined();
+	expect(entities[serverMessageId(2)].mentions).toBeUndefined();
+	expect(entities[serverMessageId(2)].attachments).toBeUndefined();
+	expect(entities[serverMessageId(2)].references).toBeUndefined();
+});
+
 it('scopes loaders to their topic and clears them after overlapping success and failure', () => {
 	const { store } = setup();
 	const topic = { clanId: 'clan', channelId: 'channel', topicId: 'topic' };
