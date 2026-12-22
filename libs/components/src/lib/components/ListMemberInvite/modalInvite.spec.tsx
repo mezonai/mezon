@@ -246,7 +246,7 @@ describe('Profile and clan QR sharing', () => {
 	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {
 		// Clan invite ignores a private-channel preparedInvite and still fetches channel 0.
 		mockCreateInvite.mockResolvedValueOnce({ invite_link: 'clan-only' });
-		const { rerender } = render(
+		const { rerender, unmount } = render(
 			<ModalInvite
 				open
 				onClose={jest.fn()}
@@ -281,6 +281,25 @@ describe('Profile and clan QR sharing', () => {
 		rerender(<ModalInvite open onClose={jest.fn()} privateChannelTarget={{ clanId: '123', channelId: '0', name: 'invalid' }} />);
 		expect(screen.getByRole('alert').textContent).toBe('errors.createInviteLink');
 		expect(mockCreateInvite).not.toHaveBeenCalled();
+
+		// Fresh modal mount with errored/empty preparedInvite ignores it and creates a fresh invite.
+		unmount();
+		mockCreateInvite.mockClear();
+		mockCreateInvite.mockResolvedValueOnce({
+			invite_link: 'priv-refetched',
+			short_url: 'https://mezon.ai/s/priv-refetched',
+			expiry_time_seconds: 1766000456
+		});
+		render(
+			<ModalInvite
+				open
+				onClose={jest.fn()}
+				privateChannelTarget={{ clanId: '123', channelId: 'priv-99', name: 'secret-ops' }}
+				preparedInvite={{ clanId: '123', targetChannelId: 'priv-99', error: 'errors.createInviteLink' }}
+			/>
+		);
+		await screen.findByDisplayValue('https://mezon.ai/s/priv-refetched');
+		expect(mockCreateInvite).toHaveBeenCalledWith('123', 'priv-99', 10);
 	});
 });
 

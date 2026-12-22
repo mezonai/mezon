@@ -158,6 +158,8 @@ const ModalInvite = (props: ModalParam) => {
 	const privateTargetName = privateChannelTarget?.name?.trim() || '';
 	const hasMatchingPreparedInvite = Boolean(
 		preparedInvite &&
+			!preparedInvite.error &&
+			preparedInvite.shareUrl &&
 			currentClanId &&
 			preparedInvite.clanId === currentClanId &&
 			preparedInvite.targetChannelId === expectedTargetChannelId &&
