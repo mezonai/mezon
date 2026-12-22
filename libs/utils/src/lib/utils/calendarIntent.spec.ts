@@ -119,7 +119,25 @@ describe('calendarIntent', () => {
 			['past date plus future time does not fall back to today (ISO)', '2026-12-20 mình họp lúc 14h'],
 			['unaccented ngay meaning immediately before fraction', 'Gửi ngay 2/3 số lượng'],
 			['relative offset without scheduling keyword', 'Sau 30p nữa chắc tạnh mưa'],
-			['time with preposition but no scheduling keyword', 'Lúc 14h trời nắng to']
+			['time with preposition but no scheduling keyword', 'Lúc 14h trời nắng to'],
+			['music homograph nhac vs nhac', 'Tối nay nghe nhạc'],
+			['tiec homograph regret', 'Tối nay tiếc quá'],
+			['nhau homograph together', 'Tối nay đi cùng nhau'],
+			['Vietnamese past weekday tuan truoc', 'Thứ 6 tuần trước 14h họp'],
+			['Vietnamese past weekday vua roi', 'Thứ 6 vừa rồi 14h họp'],
+			['English last Friday', 'Last Friday at 3pm meeting'],
+			['English Friday last week', 'Friday last week at 3pm meeting'],
+			['English last week on Friday', 'Last week on Friday at 3pm meeting'],
+			['Vietnamese negated meeting khong hop', 'mai 9h không họp nhé'],
+			['Vietnamese negated meeting ko hop', 'mai 9h ko họp nhé'],
+			['Vietnamese unaccented negated meeting khong hop', 'mai 9h khong hop nhe'],
+			['Vietnamese cancelled meeting huy', 'Hủy họp 9h mai'],
+			['Vietnamese cancelled meeting alternate tone huy', 'Huỷ họp 9h mai'],
+			['Vietnamese unaccented cancelled meeting huy', 'Huy hop 9h mai'],
+			['Vietnamese off/cancelled meeting nghi', 'mai nghỉ họp 9h'],
+			['Vietnamese unaccented nghi hop', 'mai nghi hop 9h'],
+			['English cancelled meeting', 'Tomorrow 9am meeting cancelled'],
+			['Vietnamese bare ruoi duration unit', 'Mất 2 rưỡi tiếng fix bug']
 		])('returns null for %s', (_label, text) => {
 			expect(detectCalendarIntentInText(text, [], anchor)).toBeNull();
 		});
@@ -212,6 +230,81 @@ describe('calendarIntent', () => {
 			expect(detectCalendarIntentInText('Lúc 5g họp', [], anchor)).toMatchObject({
 				title: 'Họp',
 				start: localTs(2026, 12, 21, 17, 0)
+			});
+
+			expect(detectCalendarIntentInText('Tối nay nhắc tôi nhé', [], anchor)).toMatchObject({
+				title: 'Nhắc tôi',
+				start: localTs(2026, 12, 21, 19, 0)
+			});
+
+			const moiThuAccented = detectCalendarIntentInText('Mai 9h họp kiểm tra mọi thứ', [], anchor);
+			expect(moiThuAccented).toMatchObject({
+				title: 'Họp kiểm tra mọi thứ',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+			expect(moiThuAccented?.repeat).toBeUndefined();
+
+			const moiThuUnaccented = detectCalendarIntentInText('Mai 9h hop kiem tra moi thu', [], anchor);
+			expect(moiThuUnaccented?.start).toBe(localTs(2026, 12, 22, 9, 0));
+			expect(moiThuUnaccented?.repeat).toBeUndefined();
+
+			expect(detectCalendarIntentInText('Họp mỗi thứ 6 lúc 14h', [], anchor)).toMatchObject({
+				start: localTs(2026, 12, 25, 14, 0),
+				repeat: 2
+			});
+
+			expect(detectCalendarIntentInText('Mai 5h-6h sáng bay', [], anchor)).toMatchObject({
+				title: 'Bay',
+				start: localTs(2026, 12, 22, 5, 0),
+				end: localTs(2026, 12, 22, 6, 0)
+			});
+
+			expect(detectCalendarIntentInText('Tomorrow 5-6am flight', [], anchor)).toMatchObject({
+				title: 'Flight',
+				start: localTs(2026, 12, 22, 5, 0),
+				end: localTs(2026, 12, 22, 6, 0)
+			});
+
+			expect(detectCalendarIntentInText('8 rưỡi tối mai họp', [], anchor)).toMatchObject({
+				title: 'Họp',
+				start: localTs(2026, 12, 22, 20, 30)
+			});
+
+			expect(detectCalendarIntentInText('Mai 8 rưỡi họp', [], anchor)).toMatchObject({
+				title: 'Họp',
+				start: localTs(2026, 12, 22, 8, 30)
+			});
+
+			expect(detectCalendarIntentInText('Mai 5 rưỡi - 6 rưỡi sáng bay', [], anchor)).toMatchObject({
+				title: 'Bay',
+				start: localTs(2026, 12, 22, 5, 30),
+				end: localTs(2026, 12, 22, 6, 30)
+			});
+
+			expect(detectCalendarIntentInText('Mai 11-12pm lunch', [], anchor)).toMatchObject({
+				title: 'Lunch',
+				start: localTs(2026, 12, 22, 11, 0),
+				end: localTs(2026, 12, 22, 12, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h họp với Huy', [], anchor)).toMatchObject({
+				title: 'Họp với Huy',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h hop voi Huy', [], anchor)).toMatchObject({
+				title: 'Hop voi Huy',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h họp không?', [], anchor)).toMatchObject({
+				title: 'Họp không?',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h họp nghĩ giải pháp', [], anchor)).toMatchObject({
+				title: 'Họp nghĩ giải pháp',
+				start: localTs(2026, 12, 22, 9, 0)
 			});
 		});
 	});

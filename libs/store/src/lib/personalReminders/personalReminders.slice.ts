@@ -198,10 +198,116 @@ export function writePersonalRemindersToStorage(userId: string, reminders: Reado
 	}
 }
 
+function computeNextReminderLocalCandidate(base: Date, repeatType: number, stepIndex: number): Date {
+	const year = base.getFullYear();
+	const month = base.getMonth();
+	const day = base.getDate();
+	const hours = base.getHours();
+	const minutes = base.getMinutes();
+	const seconds = base.getSeconds();
+
+	if (repeatType === 2 || repeatType === 3) {
+		const dayStep = repeatType === 2 ? 7 : 14;
+		return new Date(year, month, day + dayStep * stepIndex, hours, minutes, seconds, 0);
+	}
+
+	if (repeatType === 4 || repeatType === 5) {
+		const targetMonthTotal = repeatType === 4 ? month + stepIndex : month + stepIndex * 12;
+		const targetYear = year + Math.floor(targetMonthTotal / 12);
+		const targetMonth = ((targetMonthTotal % 12) + 12) % 12;
+		const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+		return new Date(targetYear, targetMonth, Math.min(day, lastDayOfTargetMonth), hours, minutes, seconds, 0);
+	}
+
+	const result = new Date(year, month, day, hours, minutes, seconds, 0);
+	for (let i = 0; i < stepIndex; i += 1) {
+		const dow = result.getDay();
+		const advanceDays = dow === 5 ? 3 : dow === 6 ? 2 : 1;
+		result.setDate(result.getDate() + advanceDays);
+	}
+	return result;
+}
+
+export function computeNextReminderOccurrenceSeconds(startTimeSeconds: number, repeatType: number | undefined, afterSeconds: number): number | null {
+	if (repeatType !== 2 && repeatType !== 3 && repeatType !== 4 && repeatType !== 5 && repeatType !== 6) {
+		return null;
+	}
+	const startSec = normalizeCalendarUnixSeconds(startTimeSeconds);
+	if (startSec < 1 || startSec > MAX_VALID_REMINDER_TIMESTAMP_SECS) {
+		return null;
+	}
+
+	const floorSec = Math.max(startSec, normalizeCalendarUnixSeconds(afterSeconds));
+	const base = new Date(startSec * 1000);
+	const diffSecs = Math.max(0, floorSec - startSec);
+
+	let stepIndex = 1;
+	if (repeatType === 2 || repeatType === 3) {
+		const periodDays = repeatType === 2 ? 7 : 14;
+		stepIndex = Math.max(1, Math.floor(diffSecs / (periodDays * 86_400)));
+	} else if (repeatType === 4) {
+		const afterDate = new Date(floorSec * 1000);
+		const monthsDiff = (afterDate.getFullYear() - base.getFullYear()) * 12 + (afterDate.getMonth() - base.getMonth());
+		stepIndex = Math.max(1, monthsDiff);
+	} else if (repeatType === 5) {
+		const afterDate = new Date(floorSec * 1000);
+		const yearsDiff = afterDate.getFullYear() - base.getFullYear();
+		stepIndex = Math.max(1, yearsDiff);
+	} else {
+		const weeksDiff = Math.floor(diffSecs / (7 * 86_400));
+		stepIndex = Math.max(1, weeksDiff * 5);
+	}
+
+	for (let guard = 0; guard < 16; guard += 1) {
+		const candidate = computeNextReminderLocalCandidate(base, repeatType, stepIndex);
+		const candidateSec = Math.floor(candidate.getTime() / 1000);
+		if (candidateSec > floorSec) {
+			return candidateSec <= MAX_VALID_REMINDER_TIMESTAMP_SECS ? candidateSec : null;
+		}
+		stepIndex += 1;
+	}
+
+	return null;
+}
+
+function advanceRepeatingReminder(reminder: PersonalReminder, afterSeconds: number): PersonalReminder | null {
+	const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
+	const nextStartSec = computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, afterSeconds);
+	if (nextStartSec === null) return null;
+
+	const rawEnd =
+		reminder.endTimeSeconds !== undefined && reminder.endTimeSeconds !== null ? normalizeCalendarUnixSeconds(reminder.endTimeSeconds) : 0;
+	const duration = rawEnd > startSec && rawEnd <= MAX_VALID_REMINDER_TIMESTAMP_SECS ? rawEnd - startSec : 0;
+	const nextEnd = duration > 0 && nextStartSec + duration <= MAX_VALID_REMINDER_TIMESTAMP_SECS ? nextStartSec + duration : undefined;
+
+	const { alertedAtSeconds: _alerted, endTimeSeconds: _oldEnd, ...rest } = reminder;
+	return {
+		...rest,
+		startTimeSeconds: nextStartSec,
+		...(nextEnd !== undefined ? { endTimeSeconds: nextEnd } : {})
+	};
+}
+
 function pruneExpiredReminders(reminders: PersonalReminder[], userId: string, nowSeconds: number): PersonalReminder[] {
 	if (nowSeconds <= 0) return reminders;
 	const cutoff = nowSeconds - EXPIRED_REMINDER_PRUNE_AGE_SECS;
-	return reminders.filter((reminder) => !(reminder.userId === userId && normalizeCalendarUnixSeconds(reminder.startTimeSeconds) < cutoff));
+	const next: PersonalReminder[] = [];
+	for (const reminder of reminders) {
+		if (reminder.userId !== userId) {
+			next.push(reminder);
+			continue;
+		}
+		const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
+		if (startSec >= cutoff) {
+			next.push(reminder);
+			continue;
+		}
+		const advanced = advanceRepeatingReminder(reminder, nowSeconds);
+		if (advanced) {
+			next.push(advanced);
+		}
+	}
+	return next;
 }
 
 export function upsertPersonalReminderInList(
@@ -346,16 +452,36 @@ export const personalRemindersSlice = createSlice({
 			const alertedAtSeconds = normalizeCalendarUnixSeconds(rawAlertedAt) || Math.max(1, Math.floor(Date.now() / 1000));
 			const current = readPersonalRemindersFromStorageOrNull(userId) ?? state.byUserId[userId] ?? [];
 			let changed = false;
-			const next = current.map((reminder) => {
-				if (reminder.userId === userId && idSet.has(reminder.id) && reminder.alertedAtSeconds === undefined) {
-					changed = true;
-					return { ...reminder, alertedAtSeconds };
+			const next: PersonalReminder[] = [];
+			for (const reminder of current) {
+				if (reminder.userId === userId && idSet.has(reminder.id)) {
+					const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
+					const nextStartSec = computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, alertedAtSeconds);
+					if (nextStartSec !== null) {
+						if (startSec <= alertedAtSeconds) {
+							const advanced = advanceRepeatingReminder(reminder, alertedAtSeconds);
+							if (advanced) {
+								next.push(advanced);
+								changed = true;
+								continue;
+							}
+						} else {
+							next.push(reminder);
+							continue;
+						}
+					}
+					if (reminder.alertedAtSeconds === undefined) {
+						changed = true;
+						next.push({ ...reminder, alertedAtSeconds });
+						continue;
+					}
 				}
-				return reminder;
-			});
-			state.byUserId[userId] = next;
+				next.push(reminder);
+			}
+			const sorted = sortRemindersAscending(next);
+			state.byUserId[userId] = sorted;
 			if (changed) {
-				writePersonalRemindersToStorage(userId, next);
+				writePersonalRemindersToStorage(userId, sorted);
 			}
 		}
 	},

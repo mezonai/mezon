@@ -536,6 +536,31 @@ function containsWholePhrase(phrase: string, text: string): boolean {
 	return false;
 }
 
+interface PhraseSpec {
+	folded: string;
+	accented?: string | readonly string[];
+}
+
+function matchesPhraseSpec(view: FoldedView, spec: PhraseSpec): boolean {
+	const text = view.folded;
+	const phrase = spec.folded;
+	const allowed = spec.accented === undefined ? [] : Array.isArray(spec.accented) ? spec.accented : [spec.accented];
+	let offset = 0;
+	for (let pos = text.indexOf(phrase, offset); pos !== -1; pos = text.indexOf(phrase, offset)) {
+		const end = pos + phrase.length;
+		if (isWordBoundary(text, pos, end)) {
+			const origLower = foldedOrigSlice(view, pos, end).normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+			if (spec.accented === undefined) {
+				if (origLower === phrase) return true;
+			} else if (allowed.includes(origLower) || (!view.hasViDiacritics && origLower === phrase)) {
+				return true;
+			}
+		}
+		offset = end;
+	}
+	return false;
+}
+
 const SENSITIVE_PHRASES = ['so tai khoan', 'stk', 'ma otp', 'otp', 'so dien thoai', 'cccd', 'cmnd'];
 
 const PRE_FILTER_KEYWORDS = [
@@ -577,93 +602,247 @@ const PRE_FILTER_KEYWORDS = [
 	'evening'
 ];
 
-const POSITIVE_KEYWORDS = [
-	'hop',
-	'meeting',
-	'meet',
-	'sync',
-	'standup',
-	'retro',
-	'review',
-	'demo',
-	'call',
-	'hen',
-	'nhac',
-	'deadline',
-	'nop',
-	'gui',
-	'lich',
-	'phong van',
-	'interview',
-	'sinh nhat',
-	'birthday',
-	'di an',
-	'an trua',
-	'an toi',
-	'cafe',
-	'ca phe',
-	'coffee',
-	'nhau',
-	'tiec',
-	'party',
-	'su kien',
-	'event',
-	'remind',
-	'reminder',
-	'schedule',
-	'scheduled',
-	'due',
-	'submit',
-	'deploy',
-	'release',
-	'kickoff',
-	'training',
-	'workshop',
-	'checkin',
-	'check in',
-	'appointment',
-	'kham benh',
-	'flight',
-	'bay',
-	'webinar',
-	'seminar',
-	'onboarding',
-	'brainstorm',
-	'planning',
-	'sprint',
-	'livestream',
-	'di choi',
-	'du lich',
-	'da bong',
-	'da banh',
-	'tap gym',
-	'gap mat',
-	'gap nhau',
-	'di xem'
+const POSITIVE_KEYWORDS: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'hop', accented: 'họp' },
+	{ folded: 'meeting' },
+	{ folded: 'meet' },
+	{ folded: 'sync' },
+	{ folded: 'standup' },
+	{ folded: 'retro' },
+	{ folded: 'review' },
+	{ folded: 'demo' },
+	{ folded: 'call' },
+	{ folded: 'hen', accented: 'hẹn' },
+	{ folded: 'nhac', accented: 'nhắc' },
+	{ folded: 'deadline' },
+	{ folded: 'nop', accented: 'nộp' },
+	{ folded: 'gui', accented: 'gửi' },
+	{ folded: 'lich', accented: 'lịch' },
+	{ folded: 'phong van', accented: 'phỏng vấn' },
+	{ folded: 'interview' },
+	{ folded: 'sinh nhat', accented: 'sinh nhật' },
+	{ folded: 'birthday' },
+	{ folded: 'di an', accented: 'đi ăn' },
+	{ folded: 'an trua', accented: 'ăn trưa' },
+	{ folded: 'an toi', accented: 'ăn tối' },
+	{ folded: 'cafe', accented: ['cafe', 'café'] },
+	{ folded: 'ca phe', accented: 'cà phê' },
+	{ folded: 'coffee' },
+	{ folded: 'nhau', accented: 'nhậu' },
+	{ folded: 'tiec', accented: 'tiệc' },
+	{ folded: 'party' },
+	{ folded: 'su kien', accented: 'sự kiện' },
+	{ folded: 'event' },
+	{ folded: 'remind' },
+	{ folded: 'reminder' },
+	{ folded: 'schedule' },
+	{ folded: 'scheduled' },
+	{ folded: 'due' },
+	{ folded: 'submit' },
+	{ folded: 'deploy' },
+	{ folded: 'release' },
+	{ folded: 'kickoff' },
+	{ folded: 'training' },
+	{ folded: 'workshop' },
+	{ folded: 'checkin' },
+	{ folded: 'check in' },
+	{ folded: 'appointment' },
+	{ folded: 'kham benh', accented: 'khám bệnh' },
+	{ folded: 'flight' },
+	{ folded: 'bay' },
+	{ folded: 'webinar' },
+	{ folded: 'seminar' },
+	{ folded: 'onboarding' },
+	{ folded: 'brainstorm' },
+	{ folded: 'planning' },
+	{ folded: 'sprint' },
+	{ folded: 'livestream' },
+	{ folded: 'di choi', accented: 'đi chơi' },
+	{ folded: 'du lich', accented: 'du lịch' },
+	{ folded: 'da bong', accented: 'đá bóng' },
+	{ folded: 'da banh', accented: 'đá banh' },
+	{ folded: 'tap gym', accented: 'tập gym' },
+	{ folded: 'gap mat', accented: 'gặp mặt' },
+	{ folded: 'gap nhau', accented: 'gặp nhau' },
+	{ folded: 'di xem', accented: 'đi xem' }
 ];
 
-const PAST_NEGATIVE_CUES = [
-	'hom qua',
-	'yesterday',
-	'tuan truoc',
-	'last week',
-	'thang truoc',
-	'last month',
-	'nam ngoai',
-	'last year',
-	'hoi nay',
-	'vua moi',
-	'moi xong',
-	'da xong',
-	'da hop',
-	'da gui',
-	'da nop',
-	'xong roi',
-	'sinh nam',
-	'ago'
+const PAST_NEGATIVE_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'hom qua', accented: 'hôm qua' },
+	{ folded: 'yesterday' },
+	{ folded: 'tuan truoc', accented: 'tuần trước' },
+	{ folded: 'tuan roi', accented: 'tuần rồi' },
+	{ folded: 'last week' },
+	{ folded: 'thang truoc', accented: 'tháng trước' },
+	{ folded: 'last month' },
+	{ folded: 'nam ngoai', accented: 'năm ngoái' },
+	{ folded: 'last year' },
+	{ folded: 'hoi nay', accented: 'hồi nãy' },
+	{ folded: 'vua moi', accented: 'vừa mới' },
+	{ folded: 'moi xong', accented: 'mới xong' },
+	{ folded: 'da xong', accented: 'đã xong' },
+	{ folded: 'da hop', accented: 'đã họp' },
+	{ folded: 'da gui', accented: 'đã gửi' },
+	{ folded: 'da nop', accented: 'đã nộp' },
+	{ folded: 'xong roi', accented: 'xong rồi' },
+	{ folded: 'sinh nam', accented: 'sinh năm' },
+	{ folded: 'ago' }
 ];
 
-const COST_DURATION_CUES = ['mat', 'ton', 'het', 'doi', 'cho', 'cach day', 'gia', 'vnd', 'usd', 'trieu'];
+const COST_DURATION_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'mat', accented: 'mất' },
+	{ folded: 'ton', accented: 'tốn' },
+	{ folded: 'het', accented: 'hết' },
+	{ folded: 'doi', accented: 'đợi' },
+	{ folded: 'cho', accented: 'chờ' },
+	{ folded: 'cach day', accented: 'cách đây' },
+	{ folded: 'gia', accented: 'giá' },
+	{ folded: 'vnd' },
+	{ folded: 'usd' },
+	{ folded: 'trieu', accented: 'triệu' }
+];
+
+const EN_CANCELLATION_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'cancel' },
+	{ folded: 'canceled' },
+	{ folded: 'cancelled' },
+	{ folded: 'canceling' },
+	{ folded: 'cancelling' },
+	{ folded: 'postpone' },
+	{ folded: 'postponed' },
+	{ folded: 'call off' },
+	{ folded: 'called off' },
+	{ folded: 'no meeting' },
+	{ folded: 'no standup' },
+	{ folded: 'no sync' },
+	{ folded: 'no call' },
+	{ folded: 'no class' },
+	{ folded: 'skip meeting' },
+	{ folded: 'skip standup' },
+	{ folded: 'skip sync' }
+];
+
+const HOLIDAY_LEAVE_FOLLOWING_WORDS = new Set(['le', 'phep', 'he', 'tet', 'dong', 'mat']);
+const HOLIDAY_LEAVE_PRECEDING_WORDS = new Set(['ky', 'ngay']);
+
+const NEGATED_EVENT_PHRASE_ACCENTED: Record<string, string | readonly string[]> = {
+	hop: 'họp',
+	hen: 'hẹn',
+	nhac: 'nhắc',
+	nop: 'nộp',
+	gui: 'gửi',
+	lich: 'lịch',
+	'phong van': 'phỏng vấn',
+	'an trua': 'ăn trưa',
+	'an toi': 'ăn tối',
+	cafe: ['cafe', 'café'],
+	'ca phe': 'cà phê',
+	nhau: 'nhậu',
+	tiec: 'tiệc',
+	'su kien': 'sự kiện',
+	lam: 'làm',
+	hoc: 'học',
+	gap: 'gặp',
+	choi: 'chơi',
+	xem: 'xem',
+	'da bong': 'đá bóng',
+	'da banh': 'đá banh',
+	'tap gym': 'tập gym',
+	'kham benh': 'khám bệnh',
+	'di an': 'đi ăn',
+	'di choi': 'đi chơi',
+	'di xem': 'đi xem',
+	'du lich': 'du lịch',
+	'to chuc': 'tổ chức',
+	'dien ra': 'diễn ra'
+};
+
+const RE_VI_NEGATED_EVENT =
+	/\b(khong|ko)\s+(?:(?:co|can|phai|duoc|di|to\s+chuc|dien\s+ra)\s+)?(hop|meeting|meet|sync|standup|retro|review|demo|call|hen|nhac|nop|gui|lich|phong\s+van|interview|an\s+trua|an\s+toi|cafe|ca\s+phe|coffee|nhau|tiec|party|su\s+kien|event|lam|hoc|gap|choi|xem|da\s+bong|da\s+banh|tap\s+gym|bay|kham\s+benh|deploy|release|training|workshop|livestream|di\s+an|di\s+choi|di\s+xem|du\s+lich|to\s+chuc|dien\s+ra)\b/g;
+
+function hasCancellationCue(view: FoldedView): boolean {
+	if (EN_CANCELLATION_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
+		return true;
+	}
+
+	const folded = view.folded;
+
+	for (const m of folded.matchAll(/\bhuy\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+		if (origLower === 'hủy' || origLower === 'huỷ') {
+			return true;
+		}
+	}
+
+	for (const m of folded.matchAll(/\bhoan\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+		if (origLower === 'hoãn') {
+			return true;
+		}
+	}
+
+	for (const m of folded.matchAll(/\bnghi\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+		if (origLower === 'nghỉ') {
+			const prevWord = folded.slice(0, s).trimEnd().split(/\s+/).at(-1) ?? '';
+			const nextWord =
+				folded
+					.slice(e)
+					.trimStart()
+					.split(/\s+/)[0]
+					?.replace(/[^a-z0-9]/g, '') ?? '';
+			if (!HOLIDAY_LEAVE_PRECEDING_WORDS.has(prevWord) && !HOLIDAY_LEAVE_FOLLOWING_WORDS.has(nextWord)) {
+				return true;
+			}
+		}
+	}
+
+	if (!view.hasViDiacritics) {
+		if (
+			/\bhuy\s+(?:hop|lich|buoi|cuoc|hen|keo|su\s+kien|call|meeting|sync|demo|review|standup|tiec|nhau|di|nhe|nha|roi)\b/.test(folded) ||
+			/\b(?:bi|da)\s+huy\b/.test(folded) ||
+			/\bnghi\s+(?:hop|lam|hoc|buoi|ca|tap|da|nhe|nha|roi)\b/.test(folded) ||
+			/\bhoan\s+(?:hop|lich|buoi|cuoc|su\s+kien|nhe|nha|roi)\b/.test(folded) ||
+			/\b(?:bi|da)\s+hoan\b/.test(folded)
+		) {
+			return true;
+		}
+	}
+
+	for (const m of folded.matchAll(RE_VI_NEGATED_EVENT)) {
+		const negFolded = m[1];
+		const verbFolded = m[2];
+		const s = m.index ?? 0;
+		const negOrig = foldedOrigSlice(view, s, s + negFolded.length)
+			.normalize('NFC')
+			.toLowerCase();
+		const negValid = negFolded === 'ko' ? negOrig === 'ko' : negOrig === 'không' || (!view.hasViDiacritics && negOrig === 'khong');
+		if (!negValid) continue;
+
+		const verbRel = m[0].lastIndexOf(verbFolded);
+		const verbStart = s + verbRel;
+		const verbEnd = verbStart + verbFolded.length;
+		const verbOrig = foldedOrigSlice(view, verbStart, verbEnd).normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+		const normalizedKey = verbFolded.replace(/\s+/g, ' ');
+		const expectedAccented = NEGATED_EVENT_PHRASE_ACCENTED[normalizedKey];
+		if (expectedAccented === undefined) {
+			if (verbOrig === normalizedKey) return true;
+		} else {
+			const allowed = Array.isArray(expectedAccented) ? expectedAccented : [expectedAccented];
+			if (allowed.includes(verbOrig) || (!view.hasViDiacritics && verbOrig === normalizedKey)) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
 
 const RE_EN_AMPM = /(?:\d\s*|\b)(?:am|pm)\b/;
 const RE_URL = /https?:\/\/\S+/gi;
@@ -671,13 +850,14 @@ const RE_REL_SUBDAY =
 	/(?:(sau|trong)\s+(\d{1,3})\s*(phut|ph|p|gio|tieng|h)(?:\s+nua)?|\b(\d{1,3})\s*(phut|ph|p|gio|tieng|h)\s+nua|\bin\s+(\d{1,3})\s*(minutes?|mins?|hours?|hrs?))\b/g;
 const RE_REL_DAYS = /(?:(sau|trong)\s+(\d{1,2})\s*ngay(?:\s+nua)?|\b(\d{1,2})\s*ngay\s+nua|\bin\s+(\d{1,2})\s*days?)\b/g;
 
-const TIME_TOK_PATTERN = '(?:\\d{1,2}\\s*:\\s*\\d{2}(?:\\s*(?:am|pm))?|\\d{1,2}\\s*(?:h|g|gio)\\s*(?:\\d{2}|ruoi)?|\\d{1,2}\\s*(?:am|pm))';
+const TIME_TOK_PATTERN =
+	'(?:\\d{1,2}\\s*:\\s*\\d{2}(?:\\s*(?:am|pm))?|\\d{1,2}\\s*(?:h|g|gio)(?:\\s*(?:\\d{2}|ruoi))?|\\d{1,2}\\s+ruoi|\\d{1,2}\\s*(?:am|pm))';
 const RE_TIME_RANGE = new RegExp(
-	`(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\\s+)?(?<t1>(?:${TIME_TOK_PATTERN}|\\d{1,2}))\\s*(?<sep>->|-|–|—|den|toi|to)\\s*(?<t2>${TIME_TOK_PATTERN})(?:\\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\\b`,
+	`(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\\s+)?\\b(?<t1>(?:${TIME_TOK_PATTERN}|\\d{1,2}))\\s*(?<sep>->|-|–|—|den|toi|to)\\s*(?<t2>${TIME_TOK_PATTERN})(?:\\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\\b`,
 	'g'
 );
 const RE_TIME_SINGLE =
-	/(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\s+)?(?<core>\d{1,2}\s*:\s*\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:h|g|gio)\s*(?:\d{2}|ruoi)|\d{1,2}\s*(?:h|g|gio)|\d{1,2}r|\d{1,2}\s*(?:am|pm))(?:\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\b/g;
+	/(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\s+)?(?<core>\d{1,2}\s*:\s*\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:h|g|gio)\s*(?:\d{2}|ruoi)|\d{1,2}\s*(?:h|g|gio)|\d{1,2}\s+ruoi|\d{1,2}r|\d{1,2}\s*(?:am|pm))(?:\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\b/g;
 
 const RE_ISO_DATE = /\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g;
 const RE_SLASH_DATE = /(?:(ngay)\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
@@ -690,9 +870,9 @@ const RE_EN_MONTH_FIRST = new RegExp(`\\b(?<month>${EN_MONTHS_PATTERN})\\s+(?<da
 const RE_EN_DAY_FIRST = new RegExp(`\\b(?<day>\\d{1,2})(?:st|nd|rd|th)?\\s+(?<month>${EN_MONTHS_PATTERN})(?:,?\\s*(?<year>\\d{4}))?\\b`, 'g');
 
 const RE_VI_WEEKDAY =
-	/(?:(?<pre_mod>tuan\s+(?:nay|sau|toi|ke))\s+)?(?:(?<pre_period>sang|trua|chieu|toi|dem)\s+)?(?<wd>thu\s*[2-7]|\bt[2-7]\b|chu\s*nhat|\bcn\b)(?:\s+(?<post_mod>tuan\s+(?:nay|sau|toi|ke)))?\b/g;
+	/(?:(?<pre_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi))\s+)?(?:(?<pre_period>sang|trua|chieu|toi|dem)\s+)?(?<wd>thu\s*[2-7]|\bt[2-7]\b|chu\s*nhat|\bcn\b)(?:\s+(?<post_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi)|vua\s+roi))?\b/g;
 const RE_EN_WEEKDAY =
-	/(?:(?<pre_mod>this|next)\s+)?\b(?<wd>monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\b(?:\s+(?<post_period>morning|noon|afternoon|evening))?(?:\s+(?<post_mod>(?:this|next)\s+week))?/g;
+	/(?:(?<pre_mod>this|next|last)\s+)?\b(?<wd>monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\b(?:\s+(?<post_period>morning|noon|afternoon|evening))?(?:\s+(?<post_mod>(?:this|next|last)\s+week))?/g;
 const RE_VI_REL_DAY =
 	/(?:(?<pre_period>sang|trua|chieu|toi|dem)\s+)?\b(?<day>hom\s+nay|ngay\s+mai|ngay\s+mot|ngay\s+kia|mai|mot|nay)\b(?:\s+(?<post_period>sang|trua|chieu|toi|dem))?/g;
 const RE_EN_REL_DAY = /\b(?<day>tomorrow|tmrw|tmr|today|tonight)(?:\s+(?<post_period>morning|noon|afternoon|evening|night))?\b/g;
@@ -829,6 +1009,21 @@ function parseTimeToken(tok: string, origTok?: string, hasViDiacritics = false):
 		if (h < 1 || h > 12) return null;
 		return {
 			spec: { hour: h, minute: 0, period: 'pm', explicit24h: false },
+			isStrongFormat: true,
+			isAmbiguousG: false
+		};
+	}
+
+	const ruoiMatch = s.match(/^(\d{1,2})\s+ruoi$/);
+	if (ruoiMatch) {
+		const h = Number(ruoiMatch[1]);
+		if (h > 23) return null;
+		const origRuoi = origTrimmed.slice(ruoiMatch[1].length).trim().normalize('NFC').toLowerCase();
+		if (origRuoi !== 'rưỡi' && (hasViDiacritics || origRuoi !== 'ruoi')) {
+			return null;
+		}
+		return {
+			spec: { hour: h, minute: 30, explicit24h: h === 0 || h >= 13 },
 			isStrongFormat: true,
 			isAmbiguousG: false
 		};
@@ -1024,6 +1219,49 @@ function isValidRangeSeparator(foldedSep: string, origSep: string, hasViDiacriti
 	return true;
 }
 
+const NON_TIME_RUOI_FOLLOWING_WORDS = new Set([
+	'tieng',
+	'gio',
+	'phut',
+	'ngay',
+	'tuan',
+	'thang',
+	'nam',
+	'trieu',
+	'nghin',
+	'ngan',
+	'tram',
+	'kg',
+	'km',
+	'lit',
+	'phan',
+	'cai',
+	'ly',
+	'chen',
+	'k'
+]);
+
+function hasBareRuoiUnitSuffix(folded: string, coreRaw: string, coreEnd: number): boolean {
+	if (!/^\d{1,2}\s+ruoi$/.test(coreRaw.trim())) return false;
+	const nextWord =
+		folded
+			.slice(coreEnd)
+			.trimStart()
+			.split(/\s+/)[0]
+			?.replace(/[^a-z0-9]/g, '') ?? '';
+	return NON_TIME_RUOI_FOLLOWING_WORDS.has(nextWord);
+}
+
+function applyPeriodToHour(hour: number, period: Period): number {
+	if (period === 'am') {
+		return hour === 12 ? 0 : hour;
+	}
+	if (period === 'noon') {
+		return hour >= 1 && hour <= 3 ? hour + 12 : hour;
+	}
+	return hour >= 1 && hour <= 11 ? hour + 12 : hour;
+}
+
 function findTimeMatches(view: FoldedView): TimeMatch[] {
 	const folded = view.folded;
 	const matches: TimeMatch[] = [];
@@ -1082,6 +1320,9 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		if (hasBadNumericNeighbor(folded, t1Start, t2End) || !isWordBoundary(folded, effectiveStart, effectiveEnd)) {
 			continue;
 		}
+		if (hasBareRuoiUnitSuffix(folded, t2Raw, t2End) || hasBareRuoiUnitSuffix(folded, t1Raw, t1End)) {
+			continue;
+		}
 
 		const t2Parsed = parseTimeToken(t2Raw, foldedOrigSlice(view, t2Start, t2End), view.hasViDiacritics);
 		if (!t2Parsed) continue;
@@ -1098,8 +1339,12 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 
 		if (!t1.period) t1.period = prePeriod;
 		if (!t2.period) t2.period = postPeriod ?? prePeriod;
-		if ((t2.period === 'pm' || t2.period === 'evening') && !t1.period && !t1.explicit24h && t1.hour <= 11 && t1.hour < t2.hour) {
-			t1.period = t2.period;
+		if (t2.period && !t1.period && !t1.explicit24h) {
+			const t1H = applyPeriodToHour(t1.hour, t2.period);
+			const t2H = applyPeriodToHour(t2.hour, t2.period);
+			if (t1H * 60 + t1.minute < t2H * 60 + t2.minute) {
+				t1.period = t2.period;
+			}
 		}
 
 		occupied.push([effectiveStart, effectiveEnd]);
@@ -1162,6 +1407,7 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		if (rangesOverlap(occupied, effectiveStart, effectiveEnd)) continue;
 		if (hasBadNumericNeighbor(folded, coreStart, coreEnd) || !isWordBoundary(folded, effectiveStart, effectiveEnd)) continue;
 		if (coreStr.endsWith('r') && !hasRTimeContext(folded, coreStart)) continue;
+		if (hasBareRuoiUnitSuffix(folded, coreStr, coreEnd)) continue;
 		if (hasAdjacentDurationContext(folded, coreStart, coreEnd)) continue;
 
 		const parsed = parseTimeToken(coreStr, foldedOrigSlice(view, coreStart, coreEnd), view.hasViDiacritics);
@@ -1328,6 +1574,16 @@ function resolveWeekday(anchorDate: Ymd, targetIsoWd: number, nextWeek: boolean)
 	return addDaysYmd(anchorDate, delta);
 }
 
+function resolvePastWeekday(anchorDate: Ymd, targetIsoWd: number, previousWeek: boolean): Ymd {
+	const anchorWd = isoWeekdayOfYmd(anchorDate);
+	if (previousWeek) {
+		const daysToPrevMonday = -(anchorWd + 6);
+		return addDaysYmd(anchorDate, daysToPrevMonday + (targetIsoWd - 1));
+	}
+	const delta = targetIsoWd < anchorWd ? targetIsoWd - anchorWd : targetIsoWd - anchorWd - 7;
+	return addDaysYmd(anchorDate, delta);
+}
+
 function isAsciiOnlyToken(orig: string): boolean {
 	// eslint-disable-next-line no-control-regex
 	return /^[\x00-\x7f]*$/.test(orig);
@@ -1370,6 +1626,12 @@ function isValidViWeekModifier(foldedMod: string, origMod: string, hasViDiacriti
 			return lower === 'tuần tới' || (!hasViDiacritics && lower === 'tuan toi');
 		case 'tuan ke':
 			return lower === 'tuần kế' || (!hasViDiacritics && lower === 'tuan ke');
+		case 'tuan truoc':
+			return lower === 'tuần trước' || (!hasViDiacritics && lower === 'tuan truoc');
+		case 'tuan roi':
+			return lower === 'tuần rồi' || (!hasViDiacritics && lower === 'tuan roi');
+		case 'vua roi':
+			return lower === 'vừa rồi' || (!hasViDiacritics && lower === 'vua roi');
 		default:
 			return false;
 	}
@@ -1599,8 +1861,9 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		const targetWd = parseViWeekdayNum(wdStr);
 		if (!targetWd) continue;
 		const modText = postMod ?? preMod;
-		const nextWeek = modText !== undefined && !modText.endsWith('nay');
-		const date = resolveWeekday(anchorDate, targetWd, nextWeek);
+		const isPastMod = modText === 'tuan truoc' || modText === 'tuan roi' || modText === 'vua roi';
+		const nextWeek = modText !== undefined && !isPastMod && !modText.endsWith('nay');
+		const date = isPastMod ? resolvePastWeekday(anchorDate, targetWd, modText !== 'vua roi') : resolveWeekday(anchorDate, targetWd, nextWeek);
 		occupied.push([effectiveStart, effectiveEnd]);
 		matches.push({
 			startB: effectiveStart,
@@ -1609,7 +1872,7 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 			coreEndB: effectiveEnd,
 			date,
 			period,
-			explicitFuture: nextWeek || compareYmd(date, anchorDate) > 0,
+			explicitFuture: nextWeek,
 			bareNumericSlash: false
 		});
 	}
@@ -1650,8 +1913,9 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		}
 		const targetWd = parseEnWeekdayNum(wdStr);
 		if (!targetWd) continue;
+		const isLastMod = modText !== undefined && modText.startsWith('last');
 		const nextWeek = modText !== undefined && modText.startsWith('next');
-		const date = resolveWeekday(anchorDate, targetWd, nextWeek);
+		const date = isLastMod ? resolvePastWeekday(anchorDate, targetWd, modText === 'last week') : resolveWeekday(anchorDate, targetWd, nextWeek);
 		occupied.push([s, effectiveEnd]);
 		matches.push({
 			startB: s,
@@ -1660,7 +1924,7 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 			coreEndB: period && !m.groups?.post_mod ? wdEnd : effectiveEnd,
 			date,
 			period,
-			explicitFuture: nextWeek || compareYmd(date, anchorDate) > 0,
+			explicitFuture: nextWeek,
 			bareNumericSlash: false
 		});
 	}
@@ -1856,11 +2120,11 @@ function resolveTimeRange(tm: TimeMatch, date: Ymd, anchor: Date, anchorYmd: Ymd
 
 	if (endSpec) {
 		const resolvedEndPeriod = endSpec.period ?? datePeriod;
-		if (!startSpec.period && !startSpec.explicit24h && (resolvedEndPeriod === 'pm' || resolvedEndPeriod === 'evening')) {
+		if (!startSpec.period && !startSpec.explicit24h && resolvedEndPeriod) {
 			const endTimePreview = disambiguateHour(endSpec, date, anchor, anchorYmd, datePeriod);
 			if (!endTimePreview) return null;
-			const pmStart = startSpec.hour >= 1 && startSpec.hour <= 11 ? startSpec.hour + 12 : startSpec.hour;
-			if (pmStart <= 23 && pmStart * 60 + startSpec.minute < endTimePreview.hour * 60 + endTimePreview.minute) {
+			const candStartHm = disambiguateHour({ ...startSpec, period: resolvedEndPeriod }, date, anchor, anchorYmd, datePeriod);
+			if (candStartHm && candStartHm.hour * 60 + candStartHm.minute < endTimePreview.hour * 60 + endTimePreview.minute) {
 				startSpec.period = resolvedEndPeriod;
 			}
 		}
@@ -1920,54 +2184,101 @@ function gapIsCombinable(folded: string, aEnd: number, bStart: number): boolean 
 	return words.every((w) => COMBINABLE_GAP_WORDS.has(w));
 }
 
-function detectRepeatType(folded: string): number | undefined {
-	if (
-		containsWholePhrase('hang tuan', folded) ||
-		containsWholePhrase('moi tuan', folded) ||
-		containsWholePhrase('weekly', folded) ||
-		containsWholePhrase('every week', folded) ||
-		containsWholePhrase('hang thu', folded) ||
-		containsWholePhrase('moi thu', folded) ||
-		containsWholePhrase('hang cn', folded) ||
-		containsWholePhrase('moi cn', folded) ||
-		containsWholePhrase('hang chu nhat', folded) ||
-		containsWholePhrase('moi chu nhat', folded) ||
-		containsWholePhrase('every monday', folded) ||
-		containsWholePhrase('every tuesday', folded) ||
-		containsWholePhrase('every wednesday', folded) ||
-		containsWholePhrase('every thursday', folded) ||
-		containsWholePhrase('every friday', folded) ||
-		containsWholePhrase('every saturday', folded) ||
-		containsWholePhrase('every sunday', folded)
-	) {
+const WEEKLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'hang tuan', accented: 'hàng tuần' },
+	{ folded: 'moi tuan', accented: 'mỗi tuần' },
+	{ folded: 'weekly' },
+	{ folded: 'every week' },
+	{ folded: 'hang cn', accented: 'hàng cn' },
+	{ folded: 'moi cn', accented: 'mỗi cn' },
+	{ folded: 'hang chu nhat', accented: 'hàng chủ nhật' },
+	{ folded: 'moi chu nhat', accented: 'mỗi chủ nhật' },
+	{ folded: 'every monday' },
+	{ folded: 'every tuesday' },
+	{ folded: 'every wednesday' },
+	{ folded: 'every thursday' },
+	{ folded: 'every friday' },
+	{ folded: 'every saturday' },
+	{ folded: 'every sunday' }
+];
+
+const MONTHLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'hang thang', accented: 'hàng tháng' },
+	{ folded: 'moi thang', accented: 'mỗi tháng' },
+	{ folded: 'monthly' },
+	{ folded: 'every month' }
+];
+
+const ANNUALLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'hang nam', accented: 'hàng năm' },
+	{ folded: 'moi nam', accented: 'mỗi năm' },
+	{ folded: 'annually' },
+	{ folded: 'yearly' },
+	{ folded: 'every year' }
+];
+
+const WEEKDAY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'every weekday' },
+	{ folded: 'weekdays' },
+	{ folded: 'cac ngay trong tuan', accented: 'các ngày trong tuần' },
+	{ folded: 'ngay trong tuan', accented: 'ngày trong tuần' },
+	{ folded: 'thu 2 den thu 6', accented: 'thứ 2 đến thứ 6' },
+	{ folded: 't2-t6' },
+	{ folded: 't2 - t6' }
+];
+
+const DAILY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
+	{ folded: 'moi ngay', accented: 'mỗi ngày' },
+	{ folded: 'hang ngay', accented: 'hàng ngày' },
+	{ folded: 'every day' },
+	{ folded: 'everyday' },
+	{ folded: 'daily' }
+];
+
+const RE_WEEKLY_WEEKDAY_REPEAT = /\b(hang|moi)\s+(?:(thu)\s*[2-7]|(t)[2-7])\b/g;
+
+function hasWeeklyWeekdayRepeat(view: FoldedView): boolean {
+	for (const m of view.folded.matchAll(RE_WEEKLY_WEEKDAY_REPEAT)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		if (!isWordBoundary(view.folded, s, e)) continue;
+		const prefixFolded = m[1];
+		const prefixOrig = foldedOrigSlice(view, s, s + prefixFolded.length)
+			.normalize('NFC')
+			.toLowerCase();
+		const prefixOk =
+			prefixFolded === 'hang'
+				? prefixOrig === 'hàng' || (!view.hasViDiacritics && prefixOrig === 'hang')
+				: prefixOrig === 'mỗi' || (!view.hasViDiacritics && prefixOrig === 'moi');
+		if (!prefixOk) continue;
+
+		if (m[2]) {
+			const thuRel = m[0].indexOf('thu', prefixFolded.length);
+			const thuOrig = foldedOrigSlice(view, s + thuRel, s + thuRel + 3)
+				.normalize('NFC')
+				.toLowerCase();
+			if (thuOrig !== 'thứ' && (view.hasViDiacritics || thuOrig !== 'thu')) continue;
+		} else if (m[3]) {
+			const tRel = m[0].indexOf('t', prefixFolded.length);
+			if (!isAsciiOnlyToken(foldedOrigSlice(view, s + tRel, s + tRel + 1))) continue;
+		}
+
+		return true;
+	}
+	return false;
+}
+
+function detectRepeatType(view: FoldedView): number | undefined {
+	if (hasWeeklyWeekdayRepeat(view) || WEEKLY_REPEAT_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
 		return 2;
 	}
-	if (
-		containsWholePhrase('hang thang', folded) ||
-		containsWholePhrase('moi thang', folded) ||
-		containsWholePhrase('monthly', folded) ||
-		containsWholePhrase('every month', folded)
-	) {
+	if (MONTHLY_REPEAT_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
 		return 4;
 	}
-	if (
-		containsWholePhrase('hang nam', folded) ||
-		containsWholePhrase('moi nam', folded) ||
-		containsWholePhrase('annually', folded) ||
-		containsWholePhrase('yearly', folded) ||
-		containsWholePhrase('every year', folded)
-	) {
+	if (ANNUALLY_REPEAT_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
 		return 5;
 	}
-	if (
-		containsWholePhrase('every weekday', folded) ||
-		containsWholePhrase('weekdays', folded) ||
-		containsWholePhrase('cac ngay trong tuan', folded) ||
-		containsWholePhrase('ngay trong tuan', folded) ||
-		containsWholePhrase('thu 2 den thu 6', folded) ||
-		containsWholePhrase('t2-t6', folded) ||
-		containsWholePhrase('t2 - t6', folded)
-	) {
+	if (WEEKDAY_REPEAT_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
 		return 6;
 	}
 	return undefined;
@@ -2202,30 +2513,23 @@ function pickBestCandidate(
 	return best;
 }
 
-function hasRecurrenceCue(folded: string): boolean {
-	return (
-		detectRepeatType(folded) !== undefined ||
-		containsWholePhrase('moi ngay', folded) ||
-		containsWholePhrase('hang ngay', folded) ||
-		containsWholePhrase('every day', folded) ||
-		containsWholePhrase('everyday', folded) ||
-		containsWholePhrase('daily', folded)
-	);
+function hasRecurrenceCue(view: FoldedView): boolean {
+	return detectRepeatType(view) !== undefined || DAILY_REPEAT_CUES.some((cue) => matchesPhraseSpec(view, cue));
 }
 
-function scoreCandidate(folded: string, candidate: CandidateMatch): number {
+function scoreCandidate(view: FoldedView, candidate: CandidateMatch): number {
 	if (candidate.bareNumericSlash && !candidate.hasExplicitTime) {
 		return 0;
 	}
 
-	const hasPositiveKw = POSITIVE_KEYWORDS.some((kw) => containsWholePhrase(kw, folded));
+	const hasPositiveKw = POSITIVE_KEYWORDS.some((kw) => matchesPhraseSpec(view, kw));
 
 	let score = 0;
 	if (candidate.hasExplicitDate && candidate.hasExplicitTime) {
 		score += 2;
 	} else if (candidate.isRelativeOffset) {
 		score += 1;
-	} else if (candidate.hasExplicitTime && (candidate.isStrongTime || hasRecurrenceCue(folded))) {
+	} else if (candidate.hasExplicitTime && (candidate.isStrongTime || hasRecurrenceCue(view))) {
 		score += 1;
 	} else if (candidate.hasExplicitDate && candidate.hasDatePeriod) {
 		score += 1;
@@ -2235,12 +2539,12 @@ function scoreCandidate(folded: string, candidate: CandidateMatch): number {
 		score += 1;
 	}
 
-	const hasPastCue = PAST_NEGATIVE_CUES.some((cue) => containsWholePhrase(cue, folded));
+	const hasPastCue = PAST_NEGATIVE_CUES.some((cue) => matchesPhraseSpec(view, cue));
 	if (hasPastCue && !candidate.explicitFuture) {
 		score -= 3;
 	}
 
-	const hasCostCue = COST_DURATION_CUES.some((cue) => containsWholePhrase(cue, folded));
+	const hasCostCue = COST_DURATION_CUES.some((cue) => matchesPhraseSpec(view, cue));
 	if (hasCostCue && !hasPositiveKw) {
 		score -= 3;
 	}
@@ -2378,6 +2682,9 @@ export function detectCalendarIntentInText(
 	if (!hasTemporalHint(folded)) {
 		return null;
 	}
+	if (hasCancellationCue(view)) {
+		return null;
+	}
 
 	const anchorYmd: Ymd = {
 		year: anchorDate.getFullYear(),
@@ -2390,7 +2697,7 @@ export function detectCalendarIntentInText(
 	const dates = findDateMatches(view, anchorYmd, relOffsets);
 
 	const candidate = pickBestCandidate(view, anchorDate, anchorYmd, dates, times, relOffsets);
-	if (!candidate || scoreCandidate(folded, candidate) < 2) {
+	if (!candidate || scoreCandidate(view, candidate) < 2) {
 		return null;
 	}
 
@@ -2401,7 +2708,7 @@ export function detectCalendarIntentInText(
 		return null;
 	}
 
-	let repeat = detectRepeatType(folded);
+	let repeat = detectRepeatType(view);
 	if (repeat === 6) {
 		const dayOfWeek = new Date(candidate.startTs * 1000).getDay();
 		if (dayOfWeek === 0 || dayOfWeek === 6) {

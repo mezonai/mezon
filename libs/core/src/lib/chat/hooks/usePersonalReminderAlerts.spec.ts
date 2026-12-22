@@ -16,16 +16,27 @@ jest.mock(
 		const actualSlice = jest.requireActual('../../../../../store/src/lib/personalReminders/personalReminders.slice');
 		return {
 			REMINDER_ALERT_GRACE_WINDOW_SECS: actualSlice.REMINDER_ALERT_GRACE_WINDOW_SECS,
+			computeNextReminderOccurrenceSeconds: actualSlice.computeNextReminderOccurrenceSeconds,
 			getPersonalRemindersStorageKey: actualSlice.getPersonalRemindersStorageKey,
 			personalRemindersActions: {
 				loadPersonalReminders: (payload: unknown) => ({ type: 'personalReminders/loadPersonalReminders', payload }),
 				markPersonalRemindersAlerted: jest.fn((payload: { userId: string; reminderIds: number[]; alertedAtSeconds?: number }) => {
 					const applyUpdate = (list: PersonalReminder[]) =>
-						list.map((r) =>
-							r.userId === payload.userId && payload.reminderIds.includes(r.id) && r.alertedAtSeconds === undefined
-								? { ...r, alertedAtSeconds: payload.alertedAtSeconds ?? 1 }
-								: r
-						);
+						list.map((r) => {
+							if (r.userId !== payload.userId || !payload.reminderIds.includes(r.id)) {
+								return r;
+							}
+							const at = payload.alertedAtSeconds ?? 1;
+							const nextStart = actualSlice.computeNextReminderOccurrenceSeconds(r.startTimeSeconds, r.repeatType, at);
+							if (nextStart !== null) {
+								if (r.startTimeSeconds <= at) {
+									const { alertedAtSeconds: _alerted, ...rest } = r;
+									return { ...rest, startTimeSeconds: nextStart };
+								}
+								return r;
+							}
+							return r.alertedAtSeconds === undefined ? { ...r, alertedAtSeconds: at } : r;
+						});
 					mockStoreReminders = applyUpdate(mockStoreReminders);
 					if (mockStorageReminders !== null) {
 						mockStorageReminders = applyUpdate(mockStorageReminders);
@@ -335,5 +346,53 @@ describe('usePersonalReminderAlerts', () => {
 		expect(windowListeners.get('storage')?.size ?? 0).toBe(0);
 		expect(windowListeners.get('focus')?.size ?? 0).toBe(0);
 		expect(documentListeners.get('visibilitychange')?.size ?? 0).toBe(0);
+	});
+
+	it('alerts weekly repeating reminder on week 1, schedules week 2, and alerts again 7 days later', () => {
+		const nowSec = Math.floor(Date.now() / 1000);
+		const week1Start = nowSec + 10;
+		const week2Start = Math.floor(new Date(2026, 11, 28, 10, 0, 10, 0).getTime() / 1000);
+		const week3Start = Math.floor(new Date(2027, 0, 4, 10, 0, 10, 0).getTime() / 1000);
+
+		const weeklyReminder: PersonalReminder = {
+			id: 7,
+			userId: 'user-1',
+			title: 'Weekly standup',
+			note: '',
+			startTimeSeconds: week1Start,
+			repeatType: 2,
+			createdAtSeconds: nowSec - 60
+		};
+		mockStoreReminders = [weeklyReminder];
+		mockStorageReminders = [weeklyReminder];
+
+		const { rerender, unmount } = renderHook();
+
+		// Week 1 due
+		act(() => {
+			jest.advanceTimersByTime(10_000);
+		});
+
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+		expect(mockStoreReminders[0].startTimeSeconds).toBe(week2Start);
+		expect(mockStoreReminders[0].alertedAtSeconds).toBeUndefined();
+
+		rerender();
+
+		// Advance to just before week 2 due
+		act(() => {
+			jest.advanceTimersByTime(7 * 86_400 * 1000 - 1000);
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+
+		// Reach week 2 due
+		act(() => {
+			jest.advanceTimersByTime(1000);
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(2);
+		expect(mockStoreReminders[0].startTimeSeconds).toBe(week3Start);
+		expect(mockStoreReminders[0].alertedAtSeconds).toBeUndefined();
+
+		unmount();
 	});
 });

@@ -6,6 +6,7 @@ import {
 	MAX_REMINDER_TITLE_CHARS,
 	MAX_VALID_REMINDER_TIMESTAMP_SECS,
 	PERSONAL_REMINDERS_FEATURE_KEY,
+	computeNextReminderOccurrenceSeconds,
 	getPersonalRemindersStorageKey,
 	listPersonalRemindersStorageKeys,
 	personalRemindersActions,
@@ -149,14 +150,14 @@ describe('personalReminders.slice', () => {
 
 			const veryOld = upsertPersonalReminderInList(
 				list,
-				sampleInput({ messageId: 'msg-old', startTimeSeconds: now - EXPIRED_REMINDER_PRUNE_AGE_SECS - 10 }),
+				sampleInput({ messageId: 'msg-old', repeatType: undefined, startTimeSeconds: now - EXPIRED_REMINDER_PRUNE_AGE_SECS - 10 }),
 				0
 			);
 			list = veryOld?.reminders ?? [];
 
 			const recentExpired = upsertPersonalReminderInList(
 				list,
-				sampleInput({ title: 'Recent expired', messageId: 'msg-recent-exp', startTimeSeconds: now - 600 }),
+				sampleInput({ title: 'Recent expired', messageId: 'msg-recent-exp', repeatType: undefined, startTimeSeconds: now - 600 }),
 				now
 			);
 			list = recentExpired?.reminders ?? [];
@@ -169,6 +170,7 @@ describe('personalReminders.slice', () => {
 					sampleInput({
 						title: `Future ${i}`,
 						messageId: `msg-f-${i}`,
+						repeatType: undefined,
 						startTimeSeconds: now + 10_000 + i
 					}),
 					now + i
@@ -180,7 +182,7 @@ describe('personalReminders.slice', () => {
 			// Next insert must evict the expired reminder before touching upcoming ones
 			const afterCap = upsertPersonalReminderInList(
 				list,
-				sampleInput({ title: 'Newest future', messageId: 'msg-newest', startTimeSeconds: now + 20_000 }),
+				sampleInput({ title: 'Newest future', messageId: 'msg-newest', repeatType: undefined, startTimeSeconds: now + 20_000 }),
 				now + 200
 			);
 			const nextList = afterCap?.reminders ?? [];
@@ -351,13 +353,25 @@ describe('personalReminders.slice', () => {
 
 			tabA.dispatch(
 				personalRemindersActions.upsertPersonalReminder({
-					...sampleInput({ userId: 'user-7', title: 'Due soon', messageId: 'm-due', startTimeSeconds: 1_800_001_000 }),
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Due soon',
+						messageId: 'm-due',
+						repeatType: undefined,
+						startTimeSeconds: 1_800_001_000
+					}),
 					nowSeconds: 1_700_000_000
 				})
 			);
 			tabB.dispatch(
 				personalRemindersActions.upsertPersonalReminder({
-					...sampleInput({ userId: 'user-7', title: 'Later in tab B', messageId: 'm-later', startTimeSeconds: 1_800_005_000 }),
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Later in tab B',
+						messageId: 'm-later',
+						repeatType: undefined,
+						startTimeSeconds: 1_800_005_000
+					}),
 					nowSeconds: 1_700_000_001
 				})
 			);
@@ -383,6 +397,98 @@ describe('personalReminders.slice', () => {
 			expect(persisted.map((r) => r.title)).toEqual(['Due soon', 'Later in tab B']);
 			expect(persisted[0].alertedAtSeconds).toBe(1_800_001_005);
 			expect(persisted[1].alertedAtSeconds).toBeUndefined();
+		});
+
+		it('computes next occurrences across weekly, biweekly, monthly, annual, weekday, and non-repeating types', () => {
+			const fri = Math.floor(new Date(2026, 11, 18, 9, 30, 0, 0).getTime() / 1000);
+			const jan31 = Math.floor(new Date(2026, 0, 31, 14, 0, 0, 0).getTime() / 1000);
+
+			expect(computeNextReminderOccurrenceSeconds(fri, undefined, fri)).toBeNull();
+			expect(computeNextReminderOccurrenceSeconds(fri, 1, fri)).toBeNull();
+			expect(computeNextReminderOccurrenceSeconds(fri, 2, fri)).toBe(Math.floor(new Date(2026, 11, 25, 9, 30, 0, 0).getTime() / 1000));
+			expect(computeNextReminderOccurrenceSeconds(fri, 3, fri)).toBe(Math.floor(new Date(2027, 0, 1, 9, 30, 0, 0).getTime() / 1000));
+			expect(computeNextReminderOccurrenceSeconds(jan31, 4, jan31)).toBe(Math.floor(new Date(2026, 1, 28, 14, 0, 0, 0).getTime() / 1000));
+			expect(computeNextReminderOccurrenceSeconds(fri, 5, fri)).toBe(Math.floor(new Date(2027, 11, 18, 9, 30, 0, 0).getTime() / 1000));
+			expect(computeNextReminderOccurrenceSeconds(fri, 6, fri)).toBe(Math.floor(new Date(2026, 11, 21, 9, 30, 0, 0).getTime() / 1000));
+			// Multi-week offline catch-up skips past occurrences directly
+			const threeWeeksLater = fri + 18 * 86_400;
+			expect(computeNextReminderOccurrenceSeconds(fri, 2, threeWeeksLater)).toBe(
+				Math.floor(new Date(2027, 0, 8, 9, 30, 0, 0).getTime() / 1000)
+			);
+		});
+
+		it('advances repeating reminders to next occurrence on markPersonalRemindersAlerted without duplicate tab jumps', () => {
+			const store = createTestStore();
+			const week1Start = Math.floor(new Date(2026, 11, 21, 10, 0, 0, 0).getTime() / 1000);
+			const week1End = week1Start + 3600;
+			const week2Start = Math.floor(new Date(2026, 11, 28, 10, 0, 0, 0).getTime() / 1000);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Weekly sync',
+						messageId: 'm-weekly',
+						startTimeSeconds: week1Start,
+						endTimeSeconds: week1End,
+						repeatType: 2
+					}),
+					nowSeconds: week1Start - 600
+				})
+			);
+
+			const id = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0].id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [id],
+					alertedAtSeconds: week1Start
+				})
+			);
+
+			// Second dispatch for the same occurrence (e.g. concurrent tab) must not jump another week
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [id],
+					alertedAtSeconds: week1Start + 10
+				})
+			);
+
+			const persisted = readPersonalRemindersFromStorage('user-7');
+			expect(persisted).toHaveLength(1);
+			expect(persisted[0].startTimeSeconds).toBe(week2Start);
+			expect(persisted[0].endTimeSeconds).toBe(week2Start + 3600);
+			expect(persisted[0].alertedAtSeconds).toBeUndefined();
+		});
+
+		it('advances >30d overdue repeating reminders on loadPersonalReminders instead of pruning them', () => {
+			const store = createTestStore();
+			const oldStart = Math.floor(new Date(2026, 9, 1, 9, 0, 0, 0).getTime() / 1000);
+			const nowSec = Math.floor(new Date(2026, 11, 21, 10, 0, 0, 0).getTime() / 1000);
+			const expectedNext = computeNextReminderOccurrenceSeconds(oldStart, 2, nowSec);
+
+			mockStorage.setItem(
+				getPersonalRemindersStorageKey('user-7'),
+				JSON.stringify([
+					{
+						id: 1,
+						userId: 'user-7',
+						title: 'Old weekly standup',
+						note: '',
+						startTimeSeconds: oldStart,
+						repeatType: 2,
+						createdAtSeconds: oldStart - 100,
+						alertedAtSeconds: oldStart
+					}
+				])
+			);
+
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: nowSec }));
+			const loaded = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(loaded).toHaveLength(1);
+			expect(loaded[0].startTimeSeconds).toBe(expectedNext);
+			expect(loaded[0].alertedAtSeconds).toBeUndefined();
 		});
 	});
 });

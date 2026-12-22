@@ -1,6 +1,7 @@
 import type { PersonalReminder } from '@mezon/store';
 import {
 	REMINDER_ALERT_GRACE_WINDOW_SECS,
+	computeNextReminderOccurrenceSeconds,
 	getPersonalRemindersStorageKey,
 	personalRemindersActions,
 	readPersonalRemindersFromStorageOrNull,
@@ -66,11 +67,23 @@ export function usePersonalReminderAlerts() {
 			let nextStartSec: number | null = null;
 
 			for (const reminder of latest) {
-				if (reminder.userId !== userId || reminder.alertedAtSeconds !== undefined) {
+				if (reminder.userId !== userId) {
 					continue;
 				}
 				const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
 				if (startSec <= 0) continue;
+
+				const nextRepeatSec = startSec <= nowSeconds ? computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, nowSeconds) : null;
+
+				if (reminder.alertedAtSeconds !== undefined) {
+					if (nextRepeatSec !== null) {
+						idsToMark.push(reminder.id);
+						if (nextStartSec === null || nextRepeatSec < nextStartSec) {
+							nextStartSec = nextRepeatSec;
+						}
+					}
+					continue;
+				}
 
 				if (startSec <= nowSeconds) {
 					const sessionKey = `${userId}:${reminder.id}:${startSec}:${reminder.createdAtSeconds}`;
@@ -82,6 +95,9 @@ export function usePersonalReminderAlerts() {
 						if (createdBeforeStart && withinGraceWindow) {
 							toAlert.push(reminder);
 						}
+					}
+					if (nextRepeatSec !== null && (nextStartSec === null || nextRepeatSec < nextStartSec)) {
+						nextStartSec = nextRepeatSec;
 					}
 				} else if (nextStartSec === null || startSec < nextStartSec) {
 					nextStartSec = startSec;
