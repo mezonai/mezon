@@ -166,7 +166,8 @@
     "picomatch": "^4.0.4",
     "file-type": "^21.3.2",
     "serialize-javascript": "^7.0.5",
-    "@tootallnate/once": "^3.0.1"
+    "@tootallnate/once": "^3.0.1",
+    "websocket-driver": "^0.8.3"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": "eslint --fix"
