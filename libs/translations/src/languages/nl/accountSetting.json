@@ -88,6 +88,7 @@
 		"emptyOtp": "OTP-code is niet geldig!",
 		"resendOtp": "OTP-code opnieuw verzenden!",
 		"tooFast": "Te snel. Wacht {{seconds}} seconden voordat je de OTP-code opnieuw stuurt.",
+		"accountHasPhone": "Je account heeft al een gekoppeld telefoonnummer, dus dit kan niet worden gewijzigd",
 		"alreadyLinked": "Dit nummer is al gekoppeld aan je account",
 		"alreadyLinkedToAnother": "Dit nummer is al gekoppeld aan een ander account",
 		"country": "Land",

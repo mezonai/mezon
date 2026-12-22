@@ -88,6 +88,7 @@
 		"emptyOtp": "OTP är ogiltig!",
 		"resendOtp": "Skicka OTP igen!",
 		"tooFast": "För snabbt. Vänligen vänta {{seconds}} sekunder innan OTP skickas.",
+		"accountHasPhone": "Ditt konto har redan ett kopplat telefonnummer, så det kan inte ändras",
 		"alreadyLinked": "Detta nummer är redan länkat till ditt konto",
 		"alreadyLinkedToAnother": "Detta nummer är redan länkat till ett annat konto",
 		"country": "Land",
