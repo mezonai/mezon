@@ -2,16 +2,7 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import {
-	fetchSystemMessageByClanId,
-	getStore,
-	referencesActions,
-	selectChannelByIdAndClanId,
-	selectCurrentClan,
-	selectCurrentClanId,
-	selectMembersClanCount,
-	useAppDispatch
-} from '@mezon/store';
+import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
 import { Button } from '@mezon/ui';
 import { generateE2eId, safeShareUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -81,29 +72,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 
 		const createInvite = async () => {
 			try {
-				let targetChannelId = '0';
-				if (isPrivateChannelInvite) {
-					targetChannelId = privateTargetChannelId;
-				} else {
-					try {
-						const welcomeChannel = await dispatch(fetchSystemMessageByClanId({ clanId: currentClanId })).unwrap();
-						if (!active) return;
-						const welcomeChannelEntity =
-							welcomeChannel?.channel_id && welcomeChannel.channel_id !== '0'
-								? selectChannelByIdAndClanId(getStore().getState(), currentClanId, welcomeChannel.channel_id)
-								: null;
-						if (
-							welcomeChannel?.channel_id &&
-							welcomeChannelEntity &&
-							!welcomeChannelEntity.channel_private &&
-							(!welcomeChannelEntity.parent_id || welcomeChannelEntity.parent_id === '0')
-						) {
-							targetChannelId = welcomeChannel.channel_id;
-						}
-					} catch {
-						if (!active) return;
-					}
-				}
+				const targetChannelId = isPrivateChannelInvite ? privateTargetChannelId : '0';
 
 				const res = await createLinkInviteUser(currentClanId, targetChannelId, 10);
 				if (!active) return;

@@ -39,8 +39,12 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 			setJoinPending(true);
 			return;
 		}
-		if (res.channel_id && res.clan_id) {
-			navigate(`/chat/clans/${res.clan_id}/channels/${res.channel_id}`);
+		if (res.clan_id) {
+			const targetPath =
+				res.channel_id && res.channel_id !== '0'
+					? `/chat/clans/${res.clan_id}/channels/${res.channel_id}`
+					: `/chat/clans/${res.clan_id}/member-safety`;
+			navigate(targetPath);
 			handleClose();
 			dispatch(clansActions.fetchClans({ noCache: true }));
 		}

@@ -30,6 +30,13 @@ it.each(['', '?qr=1'])('joins with the bare invite ID for a clan link ending in 
 	await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/123/channels/42'));
 });
 
+it('navigates to member-safety when joining returns channel_id "0"', async () => {
+	mockInviteUser.mockResolvedValueOnce({ channel_id: '0', clan_id: '123' });
+	join('https://mezon.ai/invite/1234567890123456789');
+	expect(mockInviteUser).toHaveBeenCalledWith('1234567890123456789');
+	await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/123/member-safety'));
+});
+
 it('rejects a lookalike invite host', () => {
 	join('https://mezon.ai.example.org/invite/1234567890123456789?qr=1');
 	expect(screen.getByText('firstJoinPopup.invitationInvalid')).toBeTruthy();

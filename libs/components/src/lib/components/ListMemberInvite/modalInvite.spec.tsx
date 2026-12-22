@@ -16,15 +16,8 @@ type MockInviteResponse = {
 const mockWriteText = jest.fn(async (_url: string) => undefined);
 const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', total_members: 128 };
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
-const mockFetchSystemMessage = jest.fn(async () => ({ channel_id: 'welcome' }));
-const mockDispatch = jest.fn(() => ({ unwrap: mockFetchSystemMessage }));
+const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
-const mockSelectChannelByIdAndClanId = jest.fn((_state?: unknown, _clanId?: string, _channelId?: string) => ({
-	id: 'welcome',
-	channel_id: 'welcome',
-	clan_id: '123',
-	channel_private: 0
-}));
 let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown } | null = null;
 
 jest.mock(
@@ -52,9 +45,6 @@ jest.mock(
 		selectCurrentClan: () => mockClan,
 		selectCurrentClanId: () => mockClan.id,
 		selectMembersClanCount: () => 0,
-		selectChannelByIdAndClanId: (state?: unknown, clanId?: string, channelId?: string) =>
-			mockSelectChannelByIdAndClanId(state, clanId, channelId),
-		fetchSystemMessageByClanId: jest.fn(),
 		referencesActions: { setOgpData: (...args: unknown[]) => mockSetOgpData(...args) }
 	}),
 	{ virtual: true }
@@ -108,16 +98,8 @@ describe('Profile and clan QR sharing', () => {
 		mockCreateInvite.mockClear();
 		mockWriteText.mockClear();
 		Reflect.deleteProperty(navigator, 'clipboard');
-		mockFetchSystemMessage.mockClear();
 		mockDispatch.mockClear();
 		mockSetOgpData.mockClear();
-		mockSelectChannelByIdAndClanId.mockReset();
-		mockSelectChannelByIdAndClanId.mockImplementation(() => ({
-			id: 'welcome',
-			channel_id: 'welcome',
-			clan_id: '123',
-			channel_private: 0
-		}));
 		mockListMemberInviteProps = null;
 	});
 
@@ -148,6 +130,7 @@ describe('Profile and clan QR sharing', () => {
 		fireEvent.click(screen.getByLabelText('qrProfile.close'));
 		expect(screen.getByDisplayValue(url)).toBeTruthy();
 		expect(mockCreateInvite).toHaveBeenCalledTimes(1);
+		expect(mockCreateInvite).toHaveBeenCalledWith('123', '0', 10);
 	});
 
 	it('keeps private room invitations separate from the clan QR', () => {
@@ -177,7 +160,6 @@ describe('Profile and clan QR sharing', () => {
 
 		expect(screen.getByText('modal.title:#secret-ops')).toBeTruthy();
 		await screen.findByDisplayValue('https://mezon.ai/s/priv');
-		expect(mockFetchSystemMessage).not.toHaveBeenCalled();
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', 'priv-99', 10);
 		expect(mockSetOgpData).not.toHaveBeenCalled();
 		expect(mockListMemberInviteProps?.url).toBe('https://mezon.ai/s/priv');
@@ -249,19 +231,14 @@ describe('Profile and clan QR sharing', () => {
 		expect(mockCreateInvite).not.toHaveBeenCalled();
 	});
 
-	it('uses channel 0 for generic clan invite when welcome channel is private and omits expiry timestamp', async () => {
-		mockSelectChannelByIdAndClanId.mockImplementation(() => ({
-			id: 'welcome',
-			channel_id: 'welcome',
-			clan_id: '123',
-			channel_private: 1
-		}));
-
+	it('always passes channel 0 for generic clan invite without welcome channel lookup and omits expiry timestamp', async () => {
 		render(<ModalInvite open onClose={jest.fn()} />);
 
 		const url = `${window.location.origin}/invite/abc-123`;
 		await screen.findByDisplayValue(url);
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', '0', 10);
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ clan_id: '123', channel_id: '0' }));
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
 	});
 });

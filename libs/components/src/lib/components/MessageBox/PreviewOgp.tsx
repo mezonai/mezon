@@ -121,9 +121,13 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 				toast.info(t('requestSentDesc'));
 				return;
 			}
-			if (result?.channel_id && result?.clan_id) {
+			if (result?.clan_id) {
 				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(`/chat/clans/${result.clan_id}/channels/${result.channel_id}`);
+				const targetPath =
+					result.channel_id && result.channel_id !== '0'
+						? `/chat/clans/${result.clan_id}/channels/${result.channel_id}`
+						: `/chat/clans/${result.clan_id}/member-safety`;
+				navigate(targetPath);
 				clearOgpData();
 				toast.success(t('joinedSuccessfully'));
 			}

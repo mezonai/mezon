@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import PreviewOgp from './PreviewOgp';
 
 const mockLink = { url: '', index: 0, channel_id: 'channel' };
-const mockJoin = jest.fn(async (_id: string) => ({ join_pending: true }));
+const mockJoin = jest.fn(async (_id: string): Promise<{ join_pending?: boolean; clan_id?: string; channel_id?: string }> => ({ join_pending: true }));
 const mockGetInvite = jest.fn(async (_inviteId: string) => ({
 	clan_id: 'clan',
 	clan_name: 'New Clan',
@@ -14,6 +14,9 @@ const mockGetInvite = jest.fn(async (_inviteId: string) => ({
 	clan_logo: 'https://cdn.mezon.ai/clan.png'
 }));
 const mockSetData = jest.fn();
+const mockClearOgpData = jest.fn();
+const mockFetchClans = jest.fn(() => ({ type: 'clans/fetchClans' }));
+const mockNavigate = jest.fn();
 const mockInviteProfile = jest.fn<(...args: unknown[]) => { id: string; display_name: string; avatar_url: string } | undefined>();
 const mockDispatch = (action: unknown) => action;
 const mockTranslate = (key: string, opts?: { count: number }) => (opts?.count ? `${opts.count} members` : key);
@@ -31,7 +34,8 @@ jest.mock(
 		selectCurrentChannelId: () => mockLink.channel_id,
 		selectCurrentDmId: () => '',
 		useAppDispatch: () => mockDispatch,
-		referencesActions: { setOgpData: (data: unknown) => mockSetData(data), clearOgpData: jest.fn() }
+		clansActions: { fetchClans: () => mockFetchClans() },
+		referencesActions: { setOgpData: (data: unknown) => mockSetData(data), clearOgpData: () => mockClearOgpData() }
 	}),
 	{ virtual: true }
 );
@@ -50,11 +54,11 @@ jest.mock(
 jest.mock('@mezon/assets', () => ({ mezonAppIcon: '/mezon.png' }), { virtual: true });
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons20: {} }), { virtual: true });
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
 jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: mockTranslate })
 }));
-jest.mock('react-toastify', () => ({ toast: { info: jest.fn() } }));
+jest.mock('react-toastify', () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
 jest.mock('../ProfileBadges', () => ({
 	UserAvatarFrame: ({ children, userId }: { children: ReactNode; userId?: string }) => <div data-frame={userId}>{children}</div>,
 	ProNameBadge: ({ userId }: { userId: string }) => <span>badge-{userId}</span>
@@ -117,5 +121,27 @@ describe('QR previews in the message composer', () => {
 		fireEvent.click(screen.getByText('join'));
 		expect(await screen.findByText('requestSent')).toBeTruthy();
 		expect(mockJoin).toHaveBeenCalledWith(inviteId);
+	});
+
+	it('navigates to member-safety when joining a clan invite with channel_id "0"', async () => {
+		const inviteId = '1234567890123456789';
+		mockLink.url = `https://mezon.ai/invite/${inviteId}`;
+		mockJoin.mockResolvedValueOnce({ clan_id: 'clan', channel_id: '0' });
+		render(<PreviewOgp />);
+		fireEvent.click(await screen.findByText('join'));
+		await screen.findByText('New Clan');
+		await Promise.resolve();
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan/member-safety');
+	});
+
+	it('navigates to channel when joining an explicit channel invite with non-zero channel_id', async () => {
+		const inviteId = '1234567890123456789';
+		mockLink.url = `https://mezon.ai/invite/${inviteId}`;
+		mockJoin.mockResolvedValueOnce({ clan_id: 'clan', channel_id: '77' });
+		render(<PreviewOgp />);
+		fireEvent.click(await screen.findByText('join'));
+		await screen.findByText('New Clan');
+		await Promise.resolve();
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan/channels/77');
 	});
 });
