@@ -297,6 +297,7 @@
 		"reminderSaved": "Reminder saved",
 		"reminderSavedToast": "Reminder saved",
 		"reminderDeletedToast": "Reminder deleted",
+		"reminderAlertToast": "Reminder: {{title}}",
 		"reminders": "Reminders",
 		"reminderTitle": "Personal Reminder",
 		"dateTime": "Date & Time",

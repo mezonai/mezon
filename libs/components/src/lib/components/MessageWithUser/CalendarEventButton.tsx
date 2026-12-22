@@ -164,6 +164,9 @@ const CalendarEventButton = ({ message, isDM }: CalendarEventButtonProps) => {
 					messageId: message?.id
 				})
 			);
+			if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+				void Promise.resolve(Notification.requestPermission()).catch(() => undefined);
+			}
 			toast.success(t('calendarEvent.reminderSavedToast'));
 		},
 		[

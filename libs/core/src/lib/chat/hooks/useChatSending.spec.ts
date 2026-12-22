@@ -6,6 +6,7 @@ import { useChatSending } from './useChatSending';
 const mockDispatch = jest.fn(async () => ({ meta: { requestStatus: 'fulfilled' }, payload: true }));
 const mockUpdateChannelMessage = jest.fn(async () => ({}));
 let mockExistingMessage: Record<string, unknown> | undefined;
+let mockDefaultCreateTimeSeconds: number | undefined;
 
 jest.mock(
 	'@mezon/store',
@@ -63,7 +64,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/types/messageLine'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/calendarIntent'),
-	getMessageCreateTimeSeconds: () => 1797822000,
+	getMessageCreateTimeSeconds: (msg?: { create_time_seconds?: number }) => msg?.create_time_seconds ?? mockDefaultCreateTimeSeconds,
 	hasImageQrFlag: () => false,
 	withCreateTimeSecondsInUpdateContent: (c: unknown) => c,
 	withImageQrFlag: (c: unknown) => c
@@ -89,6 +90,7 @@ describe('useChatSending calendar intent integration', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 		mockExistingMessage = undefined;
+		mockDefaultCreateTimeSeconds = Math.floor(new Date(2026, 11, 21, 10, 0, 0, 0).getTime() / 1000);
 		jest.useFakeTimers();
 		jest.setSystemTime(new Date(2026, 11, 21, 10, 0, 0, 0));
 	});
@@ -154,6 +156,40 @@ describe('useChatSending calendar intent integration', () => {
 		const secondEditedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[1][6]);
 		expect(secondEditedPayload.cal).toMatchObject({ title: 'Demo sản phẩm' });
 		expect(secondEditedPayload.cal.start).not.toBe(1797904800);
+
+		unmount();
+	});
+
+	it('anchors relative dates on editSendMessage to message create time and falls back to current time if missing', async () => {
+		const dec21At10 = Math.floor(new Date(2026, 11, 21, 10, 0, 0, 0).getTime() / 1000);
+		const dec22At09 = Math.floor(new Date(2026, 11, 22, 9, 0, 0, 0).getTime() / 1000);
+		const dec23At09 = Math.floor(new Date(2026, 11, 23, 9, 0, 0, 0).getTime() / 1000);
+
+		mockExistingMessage = {
+			id: 'msg-anchor',
+			code: TypeMessage.CalendarEvent,
+			create_time_seconds: dec21At10,
+			content: { t: 'Mai 9h họp', cal: { title: 'Họp', start: dec22At09 } }
+		};
+		jest.setSystemTime(new Date(2026, 11, 22, 8, 0, 0, 0));
+
+		const { hook, unmount } = renderUseChatSending();
+		await hook.editSendMessage({ t: 'Mai 9h họp sprint' }, 'msg-anchor', []);
+		const anchoredPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(anchoredPayload.cal).toMatchObject({
+			title: 'Họp sprint',
+			start: dec22At09
+		});
+
+		// Without a message create time, relative dates fall back to the current clock
+		mockExistingMessage = undefined;
+		mockDefaultCreateTimeSeconds = undefined;
+		await hook.editSendMessage({ t: 'Mai 9h họp sprint' }, 'msg-no-ts', []);
+		const fallbackPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[1][6]);
+		expect(fallbackPayload.cal).toMatchObject({
+			title: 'Họp sprint',
+			start: dec23At09
+		});
 
 		unmount();
 	});

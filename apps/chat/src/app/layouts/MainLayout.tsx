@@ -7,6 +7,7 @@ import {
 	useDragAndDrop,
 	useFriends,
 	useIdleRender,
+	usePersonalReminderAlerts,
 	useReconnectOnForeground
 } from '@mezon/core';
 import { appActions, e2eeActions, gifsStickerEmojiActions, selectAllAccount, selectBadgeCountAllClan, useAppDispatch } from '@mezon/store';
@@ -27,6 +28,7 @@ const GlobalEventListener = () => {
 	const { handleReconnect } = useContext(ChatContext);
 	const dispatch = useAppDispatch();
 	useClanLimitModalErrorHandler();
+	usePersonalReminderAlerts();
 
 	const allNotificationReplyMentionAllClan = useAppSelector(selectBadgeCountAllClan);
 

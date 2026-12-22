@@ -498,7 +498,9 @@ function MessageWithUser({
 										richContent={translationRichContent}
 									/>
 								)}
-								{!isPreview && message?.code !== TypeMessage.Poll && <CalendarEventButton message={message} isDM={isDM} />}
+								{!isPreview && message?.code !== TypeMessage.Poll && Boolean(parsedMessageContent?.cal) && (
+									<CalendarEventButton message={message} isDM={isDM} />
+								)}
 								{isEphemeralMessage && (
 									<div className="flex items-center gap-1 mt-1 mb-1 text-xs italic text-theme-primary opacity-60">
 										<MezonIcon icon={MzIcons16.mzEyeOff} className="text-[var(--mz-icon)]" />

@@ -33,14 +33,20 @@ interface TimeSpec {
 interface TimeMatch {
 	startB: number;
 	endB: number;
+	coreStartB: number;
+	coreEndB: number;
 	start: TimeSpec;
 	end?: TimeSpec;
 	hasPreposition: boolean;
+	isStrongTime: boolean;
+	isAmbiguousG: boolean;
 }
 
 interface DateMatch {
 	startB: number;
 	endB: number;
+	coreStartB: number;
+	coreEndB: number;
 	date: Ymd;
 	period?: Period;
 	explicitFuture: boolean;
@@ -54,11 +60,17 @@ type RelativeOffset =
 interface CandidateMatch {
 	startB: number;
 	endB: number;
+	removeSpans: Array<[number, number]>;
 	startTs: number;
 	endTs?: number;
 	hasExplicitDate: boolean;
 	hasExplicitTime: boolean;
-	hasPrepositionOrOffset: boolean;
+	hasDatePeriod: boolean;
+	isStrongTime: boolean;
+	isRelativeOffset: boolean;
+	isAdjacentPair: boolean;
+	sameClausePair: boolean;
+	pairGap: number;
 	explicitFuture: boolean;
 	bareNumericSlash: boolean;
 }
@@ -368,6 +380,16 @@ interface FoldedView {
 	folded: string;
 	u16Start: number[];
 	u16End: number[];
+	hasViDiacritics: boolean;
+}
+
+function hasVietnameseDiacritics(text: string): boolean {
+	for (const ch of text.normalize('NFC')) {
+		if (FOLD_CHAR_MAP[ch] !== undefined) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function buildFoldedView(masked: string): FoldedView {
@@ -414,7 +436,7 @@ function buildFoldedView(masked: string): FoldedView {
 		u16Pos += chU16;
 	}
 
-	return { masked, folded, u16Start, u16End };
+	return { masked, folded, u16Start, u16End, hasViDiacritics: hasVietnameseDiacritics(masked) };
 }
 
 function foldedU16Span(view: FoldedView, startB: number, endB: number): [number, number] {
@@ -651,7 +673,7 @@ const RE_REL_DAYS = /(?:(sau|trong)\s+(\d{1,2})\s*ngay(?:\s+nua)?|\b(\d{1,2})\s*
 
 const TIME_TOK_PATTERN = '(?:\\d{1,2}\\s*:\\s*\\d{2}(?:\\s*(?:am|pm))?|\\d{1,2}\\s*(?:h|g|gio)\\s*(?:\\d{2}|ruoi)?|\\d{1,2}\\s*(?:am|pm))';
 const RE_TIME_RANGE = new RegExp(
-	`(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\\s+)?(?<t1>(?:${TIME_TOK_PATTERN}|\\d{1,2}))\\s*(?:->|-|–|—|den|toi|to)\\s*(?<t2>${TIME_TOK_PATTERN})(?:\\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\\b`,
+	`(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\\s+)?(?<t1>(?:${TIME_TOK_PATTERN}|\\d{1,2}))\\s*(?<sep>->|-|–|—|den|toi|to)\\s*(?<t2>${TIME_TOK_PATTERN})(?:\\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\\b`,
 	'g'
 );
 const RE_TIME_SINGLE =
@@ -693,25 +715,48 @@ function hasTemporalHint(folded: string): boolean {
 	return PRE_FILTER_KEYWORDS.some((kw) => containsWholePhrase(kw, folded));
 }
 
-function parsePeriodToken(tok?: string): Period | undefined {
-	switch (tok) {
-		case 'sang':
+const ACCENTED_VI_PERIOD_MAP: Record<string, Period> = {
+	sáng: 'am',
+	trưa: 'noon',
+	chiều: 'pm',
+	tối: 'evening',
+	đêm: 'evening'
+};
+
+function parsePeriodToken(foldedTok?: string, origTok?: string, hasViDiacritics = false): Period | undefined {
+	if (!foldedTok) return undefined;
+	const origLower = (origTok ?? foldedTok).normalize('NFC').toLowerCase();
+
+	switch (foldedTok) {
 		case 'morning':
 		case 'am':
-			return 'am';
-		case 'trua':
+			return isAsciiOnlyToken(origLower) ? 'am' : undefined;
 		case 'noon':
-			return 'noon';
-		case 'chieu':
+			return isAsciiOnlyToken(origLower) ? 'noon' : undefined;
 		case 'afternoon':
 		case 'pm':
-			return 'pm';
-		case 'toi':
-		case 'dem':
+			return isAsciiOnlyToken(origLower) ? 'pm' : undefined;
 		case 'evening':
 		case 'tonight':
 		case 'night':
+			return isAsciiOnlyToken(origLower) ? 'evening' : undefined;
+		case 'sang':
+		case 'trua':
+		case 'chieu':
+		case 'toi':
+		case 'dem': {
+			const exactAccented = ACCENTED_VI_PERIOD_MAP[origLower];
+			if (exactAccented) {
+				return exactAccented;
+			}
+			if (hasViDiacritics || origLower !== foldedTok) {
+				return undefined;
+			}
+			if (foldedTok === 'sang') return 'am';
+			if (foldedTok === 'trua') return 'noon';
+			if (foldedTok === 'chieu') return 'pm';
 			return 'evening';
+		}
 		default:
 			return undefined;
 	}
@@ -721,8 +766,15 @@ function isDigitsOnly(str: string): boolean {
 	return str.length > 0 && /^\d+$/.test(str);
 }
 
-function parseTimeToken(tok: string): TimeSpec | null {
+interface ParsedTimeToken {
+	spec: TimeSpec;
+	isStrongFormat: boolean;
+	isAmbiguousG: boolean;
+}
+
+function parseTimeToken(tok: string, origTok?: string, hasViDiacritics = false): ParsedTimeToken | null {
 	const s = tok.trim();
+	const origTrimmed = (origTok ?? s).trim();
 	const colonIdx = s.indexOf(':');
 	if (colonIdx !== -1) {
 		const hStr = s.slice(0, colonIdx).trim();
@@ -732,9 +784,11 @@ function parseTimeToken(tok: string): TimeSpec | null {
 		let mStr = rest;
 		let ampm: Period | undefined;
 		if (rest.endsWith('am')) {
+			if (!isAsciiOnlyToken(origTrimmed.slice(-2))) return null;
 			mStr = rest.slice(0, -2).trim();
 			ampm = 'am';
 		} else if (rest.endsWith('pm')) {
+			if (!isAsciiOnlyToken(origTrimmed.slice(-2))) return null;
 			mStr = rest.slice(0, -2).trim();
 			ampm = 'pm';
 		}
@@ -743,35 +797,54 @@ function parseTimeToken(tok: string): TimeSpec | null {
 		if (h > 23 || m > 59) return null;
 		if (ampm !== undefined && (h < 1 || h > 12)) return null;
 		return {
-			hour: h,
-			minute: m,
-			period: ampm,
-			explicit24h: ampm === undefined && (h === 0 || h >= 13)
+			spec: {
+				hour: h,
+				minute: m,
+				period: ampm,
+				explicit24h: ampm === undefined && (h === 0 || h >= 13)
+			},
+			isStrongFormat: true,
+			isAmbiguousG: false
 		};
 	}
 
 	if (s.endsWith('am')) {
+		if (!isAsciiOnlyToken(origTrimmed.slice(-2))) return null;
 		const hStr = s.slice(0, -2).trim();
 		if (!isDigitsOnly(hStr)) return null;
 		const h = Number(hStr);
 		if (h < 1 || h > 12) return null;
-		return { hour: h, minute: 0, period: 'am', explicit24h: false };
+		return {
+			spec: { hour: h, minute: 0, period: 'am', explicit24h: false },
+			isStrongFormat: true,
+			isAmbiguousG: false
+		};
 	}
 
 	if (s.endsWith('pm')) {
+		if (!isAsciiOnlyToken(origTrimmed.slice(-2))) return null;
 		const hStr = s.slice(0, -2).trim();
 		if (!isDigitsOnly(hStr)) return null;
 		const h = Number(hStr);
 		if (h < 1 || h > 12) return null;
-		return { hour: h, minute: 0, period: 'pm', explicit24h: false };
+		return {
+			spec: { hour: h, minute: 0, period: 'pm', explicit24h: false },
+			isStrongFormat: true,
+			isAmbiguousG: false
+		};
 	}
 
 	if (s.endsWith('r')) {
+		if (!origTrimmed.endsWith('r') && !origTrimmed.endsWith('R')) return null;
 		const hStr = s.slice(0, -1).trim();
 		if (!isDigitsOnly(hStr)) return null;
 		const h = Number(hStr);
 		if (h > 23) return null;
-		return { hour: h, minute: 30, explicit24h: h === 0 || h >= 13 };
+		return {
+			spec: { hour: h, minute: 30, explicit24h: h === 0 || h >= 13 },
+			isStrongFormat: true,
+			isAmbiguousG: false
+		};
 	}
 
 	for (const sep of ['gio', 'h', 'g']) {
@@ -782,10 +855,29 @@ function parseTimeToken(tok: string): TimeSpec | null {
 		const h = Number(hTrimmed);
 		if (h > 23) return null;
 		const mTrimmed = s.slice(sepIdx + sep.length).trim();
+
+		const origAfterDigits = origTrimmed.slice(hTrimmed.length).trimStart().normalize('NFC').toLowerCase();
+		if (sep === 'gio') {
+			const origSep = origAfterDigits.slice(0, mTrimmed ? origAfterDigits.length - mTrimmed.length : undefined).trim();
+			if (origSep !== 'giờ' && (hasViDiacritics || origSep !== 'gio')) {
+				return null;
+			}
+		} else if (sep === 'g' && !mTrimmed) {
+			// Reject uppercase tech abbreviations like "5G", "4G", "3G"
+			if (origTrimmed.slice(hTrimmed.length).trimStart()[0] === 'G') {
+				return null;
+			}
+		}
+
 		let m: number;
 		if (!mTrimmed) {
 			m = 0;
 		} else if (mTrimmed === 'ruoi') {
+			const sepLen = sep === 'gio' ? 3 : 1;
+			const origMinutes = origAfterDigits.slice(sepLen).trim();
+			if (origMinutes !== 'rưỡi' && (hasViDiacritics || origMinutes !== 'ruoi')) {
+				return null;
+			}
 			m = 30;
 		} else if (mTrimmed.length === 2 && isDigitsOnly(mTrimmed)) {
 			m = Number(mTrimmed);
@@ -793,7 +885,13 @@ function parseTimeToken(tok: string): TimeSpec | null {
 		} else {
 			return null;
 		}
-		return { hour: h, minute: m, explicit24h: h === 0 || h >= 13 };
+
+		const isAmbiguousG = sep === 'g' && !mTrimmed;
+		return {
+			spec: { hour: h, minute: m, explicit24h: h === 0 || h >= 13 },
+			isStrongFormat: !isAmbiguousG && (Boolean(mTrimmed) || h === 0 || h >= 13),
+			isAmbiguousG
+		};
 	}
 
 	return null;
@@ -912,21 +1010,84 @@ function rangesOverlap(occupied: ReadonlyArray<[number, number]>, s: number, e: 
 	return occupied.some(([os, oe]) => os < e && oe > s);
 }
 
-function findTimeMatches(folded: string): TimeMatch[] {
+function isValidRangeSeparator(foldedSep: string, origSep: string, hasViDiacritics: boolean): boolean {
+	const lower = origSep.normalize('NFC').toLowerCase();
+	if (foldedSep === 'toi') {
+		return lower === 'tới' || (!hasViDiacritics && lower === 'toi');
+	}
+	if (foldedSep === 'den') {
+		return lower === 'đến' || (!hasViDiacritics && lower === 'den');
+	}
+	if (foldedSep === 'to') {
+		return isAsciiOnlyToken(lower);
+	}
+	return true;
+}
+
+function findTimeMatches(view: FoldedView): TimeMatch[] {
+	const folded = view.folded;
 	const matches: TimeMatch[] = [];
 	const occupied: Array<[number, number]> = [];
 
 	for (const m of folded.matchAll(RE_TIME_RANGE)) {
+		const full = m[0];
 		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		if (hasBadNumericNeighbor(folded, s, e)) continue;
+		const e = s + full.length;
 		const t1Raw = m.groups?.t1;
+		const sepRaw = m.groups?.sep;
 		const t2Raw = m.groups?.t2;
-		if (!t1Raw || !t2Raw) continue;
-		const t2 = parseTimeToken(t2Raw);
-		if (!t2) continue;
+		if (!t1Raw || !sepRaw || !t2Raw) continue;
 
-		let t1 = parseTimeToken(t1Raw);
+		let searchPos = 0;
+		let prePeriod: Period | undefined;
+		if (m.groups?.pre_period) {
+			const preEnd = s + m.groups.pre_period.length;
+			prePeriod = parsePeriodToken(m.groups.pre_period, foldedOrigSlice(view, s, preEnd), view.hasViDiacritics);
+			searchPos = m.groups.pre_period.length;
+		}
+
+		const t1RelStart = full.indexOf(t1Raw, searchPos);
+		if (t1RelStart < 0) continue;
+		const t1Start = s + t1RelStart;
+		const t1End = t1Start + t1Raw.length;
+		searchPos = t1RelStart + t1Raw.length;
+
+		const sepRelStart = full.indexOf(sepRaw, searchPos);
+		if (sepRelStart < 0) continue;
+		const sepStart = s + sepRelStart;
+		const sepEnd = sepStart + sepRaw.length;
+		if (!isValidRangeSeparator(sepRaw, foldedOrigSlice(view, sepStart, sepEnd), view.hasViDiacritics)) {
+			continue;
+		}
+		searchPos = sepRelStart + sepRaw.length;
+
+		const t2RelStart = full.indexOf(t2Raw, searchPos);
+		if (t2RelStart < 0) continue;
+		const t2Start = s + t2RelStart;
+		const t2End = t2Start + t2Raw.length;
+		searchPos = t2RelStart + t2Raw.length;
+
+		let postPeriod: Period | undefined;
+		if (m.groups?.post_period) {
+			const postRelStart = full.indexOf(m.groups.post_period, searchPos);
+			if (postRelStart >= 0) {
+				const postStart = s + postRelStart;
+				const postEnd = postStart + m.groups.post_period.length;
+				postPeriod = parsePeriodToken(m.groups.post_period, foldedOrigSlice(view, postStart, postEnd), view.hasViDiacritics);
+			}
+		}
+
+		const effectiveStart = prePeriod ? s : t1Start;
+		const effectiveEnd = postPeriod ? e : t2End;
+		if (hasBadNumericNeighbor(folded, t1Start, t2End) || !isWordBoundary(folded, effectiveStart, effectiveEnd)) {
+			continue;
+		}
+
+		const t2Parsed = parseTimeToken(t2Raw, foldedOrigSlice(view, t2Start, t2End), view.hasViDiacritics);
+		if (!t2Parsed) continue;
+		const t2 = t2Parsed.spec;
+
+		let t1 = parseTimeToken(t1Raw, foldedOrigSlice(view, t1Start, t1End), view.hasViDiacritics)?.spec ?? null;
 		if (!t1) {
 			const t1Trimmed = t1Raw.trim();
 			if (!isDigitsOnly(t1Trimmed)) continue;
@@ -935,21 +1096,23 @@ function findTimeMatches(folded: string): TimeMatch[] {
 			t1 = { hour: h, minute: 0, explicit24h: h === 0 || h >= 13 };
 		}
 
-		const prePeriod = parsePeriodToken(m.groups?.pre_period);
-		const postPeriod = parsePeriodToken(m.groups?.post_period);
 		if (!t1.period) t1.period = prePeriod;
 		if (!t2.period) t2.period = postPeriod ?? prePeriod;
 		if ((t2.period === 'pm' || t2.period === 'evening') && !t1.period && !t1.explicit24h && t1.hour <= 11 && t1.hour < t2.hour) {
 			t1.period = t2.period;
 		}
 
-		occupied.push([s, e]);
+		occupied.push([effectiveStart, effectiveEnd]);
 		matches.push({
-			startB: s,
-			endB: e,
+			startB: effectiveStart,
+			endB: effectiveEnd,
+			coreStartB: t1Start,
+			coreEndB: t2End,
 			start: t1,
 			end: t2,
-			hasPreposition: hasSchedulePrepositionBefore(folded, s)
+			hasPreposition: hasSchedulePrepositionBefore(folded, effectiveStart),
+			isStrongTime: true,
+			isAmbiguousG: false
 		});
 	}
 
@@ -957,10 +1120,8 @@ function findTimeMatches(folded: string): TimeMatch[] {
 		const full = m[0];
 		const s = m.index ?? 0;
 		const e = s + full.length;
-		if (rangesOverlap(occupied, s, e)) continue;
 		const coreStr = m.groups?.core;
 		if (!coreStr) continue;
-		if (hasBadNumericNeighbor(folded, s, e)) continue;
 
 		const prePeriodStr = m.groups?.pre_period;
 		const searchFrom = prePeriodStr ? prePeriodStr.length : 0;
@@ -969,32 +1130,62 @@ function findTimeMatches(folded: string): TimeMatch[] {
 		const coreStart = s + coreRelStart;
 		const coreEnd = coreStart + coreStr.length;
 
+		let prePeriod: Period | undefined;
+		if (prePeriodStr) {
+			prePeriod = parsePeriodToken(prePeriodStr, foldedOrigSlice(view, s, s + prePeriodStr.length), view.hasViDiacritics);
+		}
+
+		const postPeriodStr = m.groups?.post_period;
+		let postPeriod: Period | undefined;
+		if (postPeriodStr) {
+			const postRelStart = full.indexOf(postPeriodStr, coreRelStart + coreStr.length);
+			if (postRelStart >= 0) {
+				const postStart = s + postRelStart;
+				postPeriod = parsePeriodToken(
+					postPeriodStr,
+					foldedOrigSlice(view, postStart, postStart + postPeriodStr.length),
+					view.hasViDiacritics
+				);
+			}
+		}
+
+		const effectiveStart = prePeriod ? s : coreStart;
+		let effectiveEnd = postPeriod ? e : coreEnd;
+		if (postPeriod && prePeriod) {
+			const afterPost = folded.slice(e).trimStart();
+			if (afterPost.startsWith('nay') || afterPost.startsWith('mai') || afterPost.startsWith('mot')) {
+				effectiveEnd = coreEnd;
+				postPeriod = undefined;
+			}
+		}
+
+		if (rangesOverlap(occupied, effectiveStart, effectiveEnd)) continue;
+		if (hasBadNumericNeighbor(folded, coreStart, coreEnd) || !isWordBoundary(folded, effectiveStart, effectiveEnd)) continue;
 		if (coreStr.endsWith('r') && !hasRTimeContext(folded, coreStart)) continue;
 		if (hasAdjacentDurationContext(folded, coreStart, coreEnd)) continue;
 
-		const spec = parseTimeToken(coreStr);
-		if (!spec) continue;
+		const parsed = parseTimeToken(coreStr, foldedOrigSlice(view, coreStart, coreEnd), view.hasViDiacritics);
+		if (!parsed) continue;
+		const spec = parsed.spec;
 
-		const prePeriod = parsePeriodToken(prePeriodStr);
-		const postPeriod = parsePeriodToken(m.groups?.post_period);
 		if (!spec.period) {
 			spec.period = postPeriod ?? prePeriod;
 		}
 
-		let effectiveEnd = e;
-		if (m.groups?.post_period) {
-			const afterPost = folded.slice(e).trimStart();
-			if (postPeriod && (afterPost.startsWith('nay') || afterPost.startsWith('mai') || afterPost.startsWith('mot')) && prePeriod) {
-				effectiveEnd = coreEnd;
-			}
-		}
+		const hasPreposition = hasSchedulePrepositionBefore(folded, effectiveStart);
+		const isAmbiguousG = parsed.isAmbiguousG && !spec.period && !hasPreposition;
+		const isStrongTime = !isAmbiguousG && (parsed.isStrongFormat || Boolean(spec.period) || hasPreposition);
 
-		occupied.push([s, effectiveEnd]);
+		occupied.push([effectiveStart, effectiveEnd]);
 		matches.push({
-			startB: s,
+			startB: effectiveStart,
 			endB: effectiveEnd,
+			coreStartB: coreStart,
+			coreEndB: coreEnd,
 			start: spec,
-			hasPreposition: hasSchedulePrepositionBefore(folded, s)
+			hasPreposition,
+			isStrongTime,
+			isAmbiguousG
 		});
 	}
 
@@ -1163,6 +1354,27 @@ function enShortWeekdaySafe(orig: string, foldedToken: string, hasModifier: bool
 	return hasModifier || capitalized || precededByEnPrep || after.startsWith('at ') || RE_EN_AMPM.test(folded);
 }
 
+function isValidNgayWord(origNgay: string, hasViDiacritics: boolean): boolean {
+	const lower = origNgay.normalize('NFC').toLowerCase();
+	return lower === 'ngày' || (!hasViDiacritics && lower === 'ngay');
+}
+
+function isValidViWeekModifier(foldedMod: string, origMod: string, hasViDiacritics: boolean): boolean {
+	const lower = origMod.normalize('NFC').toLowerCase();
+	switch (foldedMod) {
+		case 'tuan nay':
+			return lower === 'tuần này' || (!hasViDiacritics && lower === 'tuan nay');
+		case 'tuan sau':
+			return lower === 'tuần sau' || (!hasViDiacritics && lower === 'tuan sau');
+		case 'tuan toi':
+			return lower === 'tuần tới' || (!hasViDiacritics && lower === 'tuan toi');
+		case 'tuan ke':
+			return lower === 'tuần kế' || (!hasViDiacritics && lower === 'tuan ke');
+		default:
+			return false;
+	}
+}
+
 function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: ReadonlyArray<RelativeOffset>): DateMatch[] {
 	const folded = view.folded;
 	const matches: DateMatch[] = [];
@@ -1182,6 +1394,8 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		matches.push({
 			startB: s,
 			endB: e,
+			coreStartB: s,
+			coreEndB: e,
 			date,
 			explicitFuture: compareYmd(date, anchorDate) > 0,
 			bareNumericSlash: false
@@ -1193,11 +1407,23 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		[RE_DASH_DATE, false]
 	] as const) {
 		for (const m of folded.matchAll(re)) {
+			const full = m[0];
 			const s = m.index ?? 0;
-			const e = s + m[0].length;
-			if (rangesOverlap(occupied, s, e)) continue;
-			if (hasBadNumericNeighbor(folded, s, e)) continue;
-			const hasNgay = Boolean(m[1]);
+			const e = s + full.length;
+			let effectiveS = s;
+			let hasNgay = Boolean(m[1]);
+			if (hasNgay && m[1]) {
+				const origNgay = foldedOrigSlice(view, s, s + m[1].length);
+				if (!isValidNgayWord(origNgay, view.hasViDiacritics)) {
+					hasNgay = false;
+					const dayRel = full.indexOf(m[2], m[1].length);
+					if (dayRel >= 0) {
+						effectiveS = s + dayRel;
+					}
+				}
+			}
+			if (rangesOverlap(occupied, effectiveS, e)) continue;
+			if (hasBadNumericNeighbor(folded, effectiveS, e)) continue;
 			const day = Number(m[2]);
 			const month = Number(m[3]);
 			const yearOpt = m[4] ? Number(m[4]) : undefined;
@@ -1211,10 +1437,12 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 				date = resolveOmittedYearDate(month, day, anchorDate, folded);
 			}
 			if (!date) continue;
-			occupied.push([s, e]);
+			occupied.push([effectiveS, e]);
 			matches.push({
-				startB: s,
+				startB: effectiveS,
 				endB: e,
+				coreStartB: effectiveS,
+				coreEndB: e,
 				date,
 				explicitFuture: compareYmd(date, anchorDate) > 0,
 				bareNumericSlash: isSlash && yearOpt === undefined && !hasNgay
@@ -1227,6 +1455,7 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		const e = s + m[0].length;
 		if (rangesOverlap(occupied, s, e)) continue;
 		if (hasBadNumericNeighbor(folded, s, e)) continue;
+		if (!isValidNgayWord(foldedOrigSlice(view, s, s + 4), view.hasViDiacritics)) continue;
 		const day = Number(m[1]);
 		const month = m[2] ? Number(m[2]) : undefined;
 		const year = m[3] ? Number(m[3]) : undefined;
@@ -1248,6 +1477,8 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		matches.push({
 			startB: s,
 			endB: e,
+			coreStartB: s,
+			coreEndB: e,
 			date,
 			explicitFuture: compareYmd(date, anchorDate) > 0,
 			bareNumericSlash: false
@@ -1283,6 +1514,8 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 			matches.push({
 				startB: s,
 				endB: e,
+				coreStartB: s,
+				coreEndB: e,
 				date,
 				explicitFuture: compareYmd(date, anchorDate) > 0,
 				bareNumericSlash: false
@@ -1294,31 +1527,86 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		const full = m[0];
 		const s = m.index ?? 0;
 		const e = s + full.length;
-		if (rangesOverlap(occupied, s, e)) continue;
 		const wdStr = m.groups?.wd;
 		if (!wdStr) continue;
+
 		let searchFrom = 0;
-		if (m.groups?.pre_mod) searchFrom = full.indexOf(m.groups.pre_mod, searchFrom) + m.groups.pre_mod.length;
-		if (m.groups?.pre_period) searchFrom = full.indexOf(m.groups.pre_period, searchFrom) + m.groups.pre_period.length;
+		let preModStart: number | undefined;
+		let preMod: string | undefined;
+		if (m.groups?.pre_mod) {
+			const rel = full.indexOf(m.groups.pre_mod, searchFrom);
+			if (rel >= 0) {
+				preModStart = s + rel;
+				const preModEnd = preModStart + m.groups.pre_mod.length;
+				if (isValidViWeekModifier(m.groups.pre_mod, foldedOrigSlice(view, preModStart, preModEnd), view.hasViDiacritics)) {
+					preMod = m.groups.pre_mod;
+				}
+				searchFrom = rel + m.groups.pre_mod.length;
+			}
+		}
+
+		let prePeriodStart: number | undefined;
+		let period: Period | undefined;
+		if (m.groups?.pre_period) {
+			const rel = full.indexOf(m.groups.pre_period, searchFrom);
+			if (rel >= 0) {
+				prePeriodStart = s + rel;
+				const prePeriodEnd = prePeriodStart + m.groups.pre_period.length;
+				period = parsePeriodToken(m.groups.pre_period, foldedOrigSlice(view, prePeriodStart, prePeriodEnd), view.hasViDiacritics);
+				searchFrom = rel + m.groups.pre_period.length;
+			}
+		}
+
 		const wdRelStart = full.indexOf(wdStr, searchFrom);
 		if (wdRelStart < 0) continue;
 		const wdStart = s + wdRelStart;
 		const wdEnd = wdStart + wdStr.length;
+
+		let postMod: string | undefined;
+		if (m.groups?.post_mod) {
+			const postRel = full.indexOf(m.groups.post_mod, wdRelStart + wdStr.length);
+			if (postRel >= 0) {
+				const postStart = s + postRel;
+				const postEnd = postStart + m.groups.post_mod.length;
+				if (isValidViWeekModifier(m.groups.post_mod, foldedOrigSlice(view, postStart, postEnd), view.hasViDiacritics)) {
+					postMod = m.groups.post_mod;
+				}
+			}
+		}
+
+		// If pre_period was rejected (e.g. "tôi thứ 6"), drop any pre_mod before it as well
+		if (m.groups?.pre_period && !period) {
+			preMod = undefined;
+		}
+		const effectiveStart = preMod && preModStart !== undefined ? preModStart : period && prePeriodStart !== undefined ? prePeriodStart : wdStart;
+		const effectiveEnd = postMod ? e : wdEnd;
+
+		if (rangesOverlap(occupied, effectiveStart, effectiveEnd)) continue;
+		if (!isWordBoundary(folded, effectiveStart, effectiveEnd)) continue;
+
+		const origWd = foldedOrigSlice(view, wdStart, wdEnd);
 		if ((wdStr.startsWith('t') && wdStr.length === 2) || wdStr === 'cn') {
-			if (!isAsciiOnlyToken(foldedOrigSlice(view, wdStart, wdEnd))) {
+			if (!isAsciiOnlyToken(origWd)) {
+				continue;
+			}
+		} else if (wdStr.startsWith('thu')) {
+			const origThu = origWd.slice(0, 3).normalize('NFC').toLowerCase();
+			if (origThu !== 'thứ' && (view.hasViDiacritics || origThu !== 'thu')) {
 				continue;
 			}
 		}
+
 		const targetWd = parseViWeekdayNum(wdStr);
 		if (!targetWd) continue;
-		const modText = m.groups?.post_mod ?? m.groups?.pre_mod;
+		const modText = postMod ?? preMod;
 		const nextWeek = modText !== undefined && !modText.endsWith('nay');
 		const date = resolveWeekday(anchorDate, targetWd, nextWeek);
-		const period = parsePeriodToken(m.groups?.pre_period);
-		occupied.push([s, e]);
+		occupied.push([effectiveStart, effectiveEnd]);
 		matches.push({
-			startB: s,
-			endB: e,
+			startB: effectiveStart,
+			endB: effectiveEnd,
+			coreStartB: period ? wdStart : effectiveStart,
+			coreEndB: effectiveEnd,
 			date,
 			period,
 			explicitFuture: nextWeek || compareYmd(date, anchorDate) > 0,
@@ -1330,7 +1618,6 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		const full = m[0];
 		const s = m.index ?? 0;
 		const e = s + full.length;
-		if (rangesOverlap(occupied, s, e)) continue;
 		const wdStr = m.groups?.wd;
 		if (!wdStr) continue;
 		const searchFrom = m.groups?.pre_mod ? m.groups.pre_mod.length : 0;
@@ -1338,20 +1625,39 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		if (wdRelStart < 0) continue;
 		const wdStart = s + wdRelStart;
 		const wdEnd = wdStart + wdStr.length;
-		const modText = m.groups?.pre_mod ?? m.groups?.post_mod;
+
+		let period: Period | undefined;
+		if (m.groups?.post_period) {
+			const postRel = full.indexOf(m.groups.post_period, wdRelStart + wdStr.length);
+			if (postRel >= 0) {
+				const postStart = s + postRel;
+				period = parsePeriodToken(
+					m.groups.post_period,
+					foldedOrigSlice(view, postStart, postStart + m.groups.post_period.length),
+					view.hasViDiacritics
+				);
+			}
+		}
+
+		const rejectedPostPeriod = Boolean(m.groups?.post_period && !period);
+		const effectiveEnd = rejectedPostPeriod ? wdEnd : e;
+		if (rangesOverlap(occupied, s, effectiveEnd)) continue;
+
+		const modText = m.groups?.pre_mod ?? (rejectedPostPeriod ? undefined : m.groups?.post_mod);
 		const origWd = foldedOrigSlice(view, wdStart, wdEnd);
-		if (!enShortWeekdaySafe(origWd, wdStr, modText !== undefined, folded, s, e)) {
+		if (!enShortWeekdaySafe(origWd, wdStr, modText !== undefined, folded, s, effectiveEnd)) {
 			continue;
 		}
 		const targetWd = parseEnWeekdayNum(wdStr);
 		if (!targetWd) continue;
 		const nextWeek = modText !== undefined && modText.startsWith('next');
 		const date = resolveWeekday(anchorDate, targetWd, nextWeek);
-		const period = parsePeriodToken(m.groups?.post_period);
-		occupied.push([s, e]);
+		occupied.push([s, effectiveEnd]);
 		matches.push({
 			startB: s,
-			endB: e,
+			endB: effectiveEnd,
+			coreStartB: s,
+			coreEndB: period && !m.groups?.post_mod ? wdEnd : effectiveEnd,
 			date,
 			period,
 			explicitFuture: nextWeek || compareYmd(date, anchorDate) > 0,
@@ -1363,7 +1669,6 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		const full = m[0];
 		const s = m.index ?? 0;
 		const e = s + full.length;
-		if (rangesOverlap(occupied, s, e)) continue;
 		const dayKey = m.groups?.day;
 		if (!dayKey) continue;
 		const searchFrom = m.groups?.pre_period ? m.groups.pre_period.length : 0;
@@ -1371,39 +1676,70 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		if (dayRelStart < 0) continue;
 		const dayStart = s + dayRelStart;
 		const dayEnd = dayStart + dayKey.length;
-		const prePeriod = parsePeriodToken(m.groups?.pre_period);
-		const postPeriod = parsePeriodToken(m.groups?.post_period);
+
+		let prePeriod: Period | undefined;
+		if (m.groups?.pre_period) {
+			prePeriod = parsePeriodToken(m.groups.pre_period, foldedOrigSlice(view, s, s + m.groups.pre_period.length), view.hasViDiacritics);
+		}
+
+		let postPeriod: Period | undefined;
+		if (m.groups?.post_period) {
+			const postRel = full.indexOf(m.groups.post_period, dayRelStart + dayKey.length);
+			if (postRel >= 0) {
+				const postStart = s + postRel;
+				postPeriod = parsePeriodToken(
+					m.groups.post_period,
+					foldedOrigSlice(view, postStart, postStart + m.groups.post_period.length),
+					view.hasViDiacritics
+				);
+			}
+		}
+
+		const effectiveStart = prePeriod ? s : dayStart;
+		const effectiveEnd = postPeriod ? e : dayEnd;
+		if (rangesOverlap(occupied, effectiveStart, effectiveEnd)) continue;
+		if (!isWordBoundary(folded, effectiveStart, effectiveEnd)) continue;
+
 		const origDay = foldedOrigSlice(view, dayStart, dayEnd);
+		const origLower = origDay.normalize('NFC').toLowerCase();
 
 		let offsetDays: number;
 		if (dayKey === 'hom nay') {
+			if (origLower !== 'hôm nay' && (view.hasViDiacritics || origLower !== 'hom nay')) continue;
 			offsetDays = 0;
 		} else if (dayKey === 'nay') {
-			if (!prePeriod || origDay.toLowerCase() !== 'nay') continue;
+			if (!prePeriod || origLower !== 'nay') continue;
 			offsetDays = 0;
 		} else if (dayKey === 'ngay mai') {
+			if (origLower !== 'ngày mai' && (view.hasViDiacritics || origLower !== 'ngay mai')) continue;
 			offsetDays = 1;
 		} else if (dayKey === 'mai') {
-			if (origDay.toLowerCase() !== 'mai') continue;
+			if (origLower !== 'mai') continue;
 			const before = folded.slice(0, dayStart).trimEnd();
 			const after = folded.slice(dayEnd).trimStart();
 			if (before.endsWith('tuong') || after.startsWith('moi') || after.startsWith('mai')) {
 				continue;
 			}
 			offsetDays = 1;
-		} else if (dayKey === 'ngay mot' || dayKey === 'ngay kia') {
+		} else if (dayKey === 'ngay mot') {
+			if (origLower !== 'ngày mốt' && (view.hasViDiacritics || origLower !== 'ngay mot')) continue;
+			offsetDays = 2;
+		} else if (dayKey === 'ngay kia') {
+			if (origLower !== 'ngày kia' && (view.hasViDiacritics || origLower !== 'ngay kia')) continue;
 			offsetDays = 2;
 		} else if (dayKey === 'mot') {
-			if (!prePeriod && origDay !== 'mốt' && origDay !== 'Mốt') continue;
+			if (origLower !== 'mốt' && (view.hasViDiacritics || origLower !== 'mot' || !prePeriod)) continue;
 			offsetDays = 2;
 		} else {
 			continue;
 		}
 
-		occupied.push([s, e]);
+		occupied.push([effectiveStart, effectiveEnd]);
 		matches.push({
-			startB: s,
-			endB: e,
+			startB: effectiveStart,
+			endB: effectiveEnd,
+			coreStartB: dayStart,
+			coreEndB: dayEnd,
 			date: addDaysYmd(anchorDate, offsetDays),
 			period: prePeriod ?? postPeriod,
 			explicitFuture: offsetDays > 0,
@@ -1412,11 +1748,29 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 	}
 
 	for (const m of folded.matchAll(RE_EN_REL_DAY)) {
+		const full = m[0];
 		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		if (rangesOverlap(occupied, s, e)) continue;
+		const e = s + full.length;
 		const dayKey = m.groups?.day;
 		if (!dayKey) continue;
+		const coreEnd = s + dayKey.length;
+
+		let postPeriod: Period | undefined;
+		if (m.groups?.post_period) {
+			const postRel = full.indexOf(m.groups.post_period, dayKey.length);
+			if (postRel >= 0) {
+				const postStart = s + postRel;
+				postPeriod = parsePeriodToken(
+					m.groups.post_period,
+					foldedOrigSlice(view, postStart, postStart + m.groups.post_period.length),
+					view.hasViDiacritics
+				);
+			}
+		}
+
+		const effectiveEnd = m.groups?.post_period && !postPeriod ? coreEnd : e;
+		if (rangesOverlap(occupied, s, effectiveEnd)) continue;
+
 		let offsetDays: number;
 		let impliedPeriod: Period | undefined;
 		if (dayKey === 'tomorrow' || dayKey === 'tmr' || dayKey === 'tmrw') {
@@ -1429,11 +1783,13 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		} else {
 			continue;
 		}
-		const postPeriod = parsePeriodToken(m.groups?.post_period);
-		occupied.push([s, e]);
+
+		occupied.push([s, effectiveEnd]);
 		matches.push({
 			startB: s,
-			endB: e,
+			endB: effectiveEnd,
+			coreStartB: s,
+			coreEndB: coreEnd,
 			date: addDaysYmd(anchorDate, offsetDays),
 			period: postPeriod ?? impliedPeriod,
 			explicitFuture: offsetDays > 0,
@@ -1447,6 +1803,8 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 			matches.push({
 				startB: off.startB,
 				endB: off.endB,
+				coreStartB: off.startB,
+				coreEndB: off.endB,
 				date: addDaysYmd(anchorDate, off.days),
 				explicitFuture: true,
 				bareNumericSlash: false
@@ -1620,9 +1978,23 @@ function compareCandidateOrder(a: CandidateMatch, b: CandidateMatch): number {
 	const bBoth = b.hasExplicitDate && b.hasExplicitTime ? 1 : 0;
 	if (aBoth !== bBoth) return aBoth - bBoth;
 
+	if (aBoth === 1) {
+		const aAdj = a.isAdjacentPair ? 1 : 0;
+		const bAdj = b.isAdjacentPair ? 1 : 0;
+		if (aAdj !== bAdj) return aAdj - bAdj;
+
+		const aSame = a.sameClausePair ? 1 : 0;
+		const bSame = b.sameClausePair ? 1 : 0;
+		if (aSame !== bSame) return aSame - bSame;
+	}
+
 	const aEnd = a.endTs !== undefined ? 1 : 0;
 	const bEnd = b.endTs !== undefined ? 1 : 0;
 	if (aEnd !== bEnd) return aEnd - bEnd;
+
+	if (aBoth === 1 && a.pairGap !== b.pairGap) {
+		return b.pairGap - a.pairGap;
+	}
 
 	const aTime = a.hasExplicitTime ? 1 : 0;
 	const bTime = b.hasExplicitTime ? 1 : 0;
@@ -1641,31 +2013,73 @@ function pickBestCandidate(
 ): CandidateMatch | null {
 	const anchorTs = Math.floor(anchor.getTime() / 1000);
 	const candidates: CandidateMatch[] = [];
+	const datesPairedWithTime = new Set<number>();
+	let combinedBareSlashWithTime = false;
 
-	for (const d of dates) {
+	for (let dIdx = 0; dIdx < dates.length; dIdx += 1) {
+		const d = dates[dIdx];
 		for (const t of times) {
-			let firstEnd: number;
-			let secondStart: number;
-			if (d.endB <= t.startB) {
-				firstEnd = d.endB;
-				secondStart = t.startB;
-			} else if (t.endB <= d.startB) {
-				firstEnd = t.endB;
-				secondStart = d.startB;
+			const fullOverlaps = d.startB < t.endB && t.startB < d.endB;
+			const coresDisjoint = t.coreEndB <= d.coreStartB || d.coreEndB <= t.coreStartB;
+
+			let isAdjacentPair = false;
+			let sameClausePair = true;
+			let pairGap = 0;
+			let removeSpans: Array<[number, number]>;
+
+			if (fullOverlaps) {
+				if (!coresDisjoint || d.bareNumericSlash) {
+					continue;
+				}
+				isAdjacentPair = true;
+				removeSpans = [[Math.min(d.startB, t.startB), Math.max(d.endB, t.endB)]];
 			} else {
-				continue;
+				const firstEnd = d.endB <= t.startB ? d.endB : t.endB;
+				const secondStart = d.endB <= t.startB ? t.startB : d.startB;
+				pairGap = secondStart - firstEnd;
+
+				if (gapIsCombinable(view.folded, firstEnd, secondStart)) {
+					isAdjacentPair = true;
+					removeSpans = [[Math.min(d.startB, t.startB), Math.max(d.endB, t.endB)]];
+				} else if (!d.bareNumericSlash && !t.isAmbiguousG) {
+					isAdjacentPair = false;
+					sameClausePair = !/[.!?\n;]/.test(view.folded.slice(firstEnd, secondStart));
+					removeSpans =
+						d.startB < t.startB
+							? [
+									[d.startB, d.endB],
+									[t.startB, t.endB]
+								]
+							: [
+									[t.startB, t.endB],
+									[d.startB, d.endB]
+								];
+				} else {
+					continue;
+				}
 			}
-			if (!gapIsCombinable(view.folded, firstEnd, secondStart)) continue;
+
+			datesPairedWithTime.add(dIdx);
+			if (d.bareNumericSlash) {
+				combinedBareSlashWithTime = true;
+			}
+
 			const resolved = resolveTimeRange(t, d.date, anchor, anchorYmd, d.period);
 			if (resolved && resolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
 				candidates.push({
 					startB: Math.min(d.startB, t.startB),
 					endB: Math.max(d.endB, t.endB),
+					removeSpans,
 					startTs: resolved.startTs,
 					endTs: resolved.endTs,
 					hasExplicitDate: true,
 					hasExplicitTime: true,
-					hasPrepositionOrOffset: t.hasPreposition,
+					hasDatePeriod: Boolean(d.period),
+					isStrongTime: true,
+					isRelativeOffset: false,
+					isAdjacentPair,
+					sameClausePair,
+					pairGap,
 					explicitFuture: d.explicitFuture,
 					bareNumericSlash: d.bareNumericSlash
 				});
@@ -1680,10 +2094,16 @@ function pickBestCandidate(
 				candidates.push({
 					startB: off.startB,
 					endB: off.endB,
+					removeSpans: [[off.startB, off.endB]],
 					startTs,
 					hasExplicitDate: false,
 					hasExplicitTime: false,
-					hasPrepositionOrOffset: true,
+					hasDatePeriod: false,
+					isStrongTime: false,
+					isRelativeOffset: true,
+					isAdjacentPair: false,
+					sameClausePair: true,
+					pairGap: 0,
 					explicitFuture: true,
 					bareNumericSlash: false
 				});
@@ -1691,58 +2111,82 @@ function pickBestCandidate(
 		}
 	}
 
-	for (const t of times) {
-		const resolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, undefined);
-		if (resolved && resolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
-			candidates.push({
-				startB: t.startB,
-				endB: t.endB,
-				startTs: resolved.startTs,
-				endTs: resolved.endTs,
-				hasExplicitDate: false,
-				hasExplicitTime: true,
-				hasPrepositionOrOffset: t.hasPreposition,
-				explicitFuture: false,
-				bareNumericSlash: false
-			});
-		} else if (!t.start.period) {
-			const prefixSlice = view.folded.slice(0, t.startB);
-			const periodMatches = Array.from(prefixSlice.matchAll(RE_PERIOD_ONLY));
-			const lastPeriod = periodMatches[periodMatches.length - 1];
-			if (lastPeriod && lastPeriod.index !== undefined) {
-				const periodEnd = lastPeriod.index + lastPeriod[0].length;
-				const parsedPeriod = parsePeriodToken(lastPeriod[1]);
-				if (parsedPeriod && gapIsCombinable(view.folded, periodEnd, t.startB)) {
-					const periodResolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, parsedPeriod);
-					if (periodResolved && periodResolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
-						candidates.push({
-							startB: t.startB,
-							endB: t.endB,
-							startTs: periodResolved.startTs,
-							endTs: periodResolved.endTs,
-							hasExplicitDate: false,
-							hasExplicitTime: true,
-							hasPrepositionOrOffset: t.hasPreposition,
-							explicitFuture: false,
-							bareNumericSlash: false
-						});
+	const hasDateContext = dates.some((d) => !d.bareNumericSlash) || combinedBareSlashWithTime;
+	if (!hasDateContext) {
+		for (const t of times) {
+			if (t.isAmbiguousG) continue;
+			const resolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, undefined);
+			if (resolved && resolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
+				candidates.push({
+					startB: t.startB,
+					endB: t.endB,
+					removeSpans: [[t.startB, t.endB]],
+					startTs: resolved.startTs,
+					endTs: resolved.endTs,
+					hasExplicitDate: false,
+					hasExplicitTime: true,
+					hasDatePeriod: false,
+					isStrongTime: t.isStrongTime,
+					isRelativeOffset: false,
+					isAdjacentPair: false,
+					sameClausePair: true,
+					pairGap: 0,
+					explicitFuture: false,
+					bareNumericSlash: false
+				});
+			} else if (!t.start.period) {
+				const prefixSlice = view.folded.slice(0, t.startB);
+				const periodMatches = Array.from(prefixSlice.matchAll(RE_PERIOD_ONLY));
+				const lastPeriod = periodMatches[periodMatches.length - 1];
+				if (lastPeriod && lastPeriod.index !== undefined) {
+					const periodEnd = lastPeriod.index + lastPeriod[0].length;
+					const parsedPeriod = parsePeriodToken(lastPeriod[1], foldedOrigSlice(view, lastPeriod.index, periodEnd), view.hasViDiacritics);
+					if (parsedPeriod && gapIsCombinable(view.folded, periodEnd, t.startB)) {
+						const periodResolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, parsedPeriod);
+						if (periodResolved && periodResolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
+							candidates.push({
+								startB: t.startB,
+								endB: t.endB,
+								removeSpans: [[t.startB, t.endB]],
+								startTs: periodResolved.startTs,
+								endTs: periodResolved.endTs,
+								hasExplicitDate: false,
+								hasExplicitTime: true,
+								hasDatePeriod: false,
+								isStrongTime: true,
+								isRelativeOffset: false,
+								isAdjacentPair: false,
+								sameClausePair: true,
+								pairGap: 0,
+								explicitFuture: false,
+								bareNumericSlash: false
+							});
+						}
 					}
 				}
 			}
 		}
 	}
 
-	for (const d of dates) {
+	for (let dIdx = 0; dIdx < dates.length; dIdx += 1) {
+		if (datesPairedWithTime.has(dIdx)) continue;
+		const d = dates[dIdx];
 		const hm = defaultTimeForPeriod(d.period);
 		const startTs = localTimestampSeconds(d.date, hm.hour, hm.minute);
 		if (startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
 			candidates.push({
 				startB: d.startB,
 				endB: d.endB,
+				removeSpans: [[d.startB, d.endB]],
 				startTs,
 				hasExplicitDate: true,
 				hasExplicitTime: false,
-				hasPrepositionOrOffset: false,
+				hasDatePeriod: Boolean(d.period),
+				isStrongTime: false,
+				isRelativeOffset: false,
+				isAdjacentPair: false,
+				sameClausePair: true,
+				pairGap: 0,
 				explicitFuture: d.explicitFuture,
 				bareNumericSlash: d.bareNumericSlash
 			});
@@ -1758,21 +2202,36 @@ function pickBestCandidate(
 	return best;
 }
 
-function scoreCandidate(folded: string, candidate: CandidateMatch): number {
-	const hasPositiveKw = POSITIVE_KEYWORDS.some((kw) => containsWholePhrase(kw, folded));
+function hasRecurrenceCue(folded: string): boolean {
+	return (
+		detectRepeatType(folded) !== undefined ||
+		containsWholePhrase('moi ngay', folded) ||
+		containsWholePhrase('hang ngay', folded) ||
+		containsWholePhrase('every day', folded) ||
+		containsWholePhrase('everyday', folded) ||
+		containsWholePhrase('daily', folded)
+	);
+}
 
-	if (candidate.bareNumericSlash && !candidate.hasExplicitTime && !hasPositiveKw) {
+function scoreCandidate(folded: string, candidate: CandidateMatch): number {
+	if (candidate.bareNumericSlash && !candidate.hasExplicitTime) {
 		return 0;
 	}
+
+	const hasPositiveKw = POSITIVE_KEYWORDS.some((kw) => containsWholePhrase(kw, folded));
 
 	let score = 0;
 	if (candidate.hasExplicitDate && candidate.hasExplicitTime) {
 		score += 2;
+	} else if (candidate.isRelativeOffset) {
+		score += 1;
+	} else if (candidate.hasExplicitTime && (candidate.isStrongTime || hasRecurrenceCue(folded))) {
+		score += 1;
+	} else if (candidate.hasExplicitDate && candidate.hasDatePeriod) {
+		score += 1;
 	}
+
 	if (hasPositiveKw) {
-		score += 2;
-	}
-	if (candidate.hasPrepositionOrOffset && (!candidate.hasExplicitDate || candidate.hasExplicitTime)) {
 		score += 1;
 	}
 
@@ -1851,13 +2310,38 @@ export function sanitizeCalendarEventTitle(raw: string): string {
 	return slice.trim();
 }
 
-function buildEventTitle(maskedText: string, sU16: number, eU16: number): string {
-	const withoutSpan =
-		sU16 >= 0 && eU16 > sU16 && eU16 <= maskedText.length
-			? `${maskedText.slice(0, sU16)} ${maskedText.slice(eU16)}`.replace(RE_URL, ' ')
-			: maskedText.replace(RE_URL, ' ');
+function buildEventTitle(maskedText: string, removeU16Spans: ReadonlyArray<readonly [number, number]>): string {
+	const validSpans = removeU16Spans.filter(([s, e]) => s >= 0 && e > s && e <= maskedText.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 
-	const strippedClean = sanitizeCalendarEventTitle(cleanConversationalFillers(withoutSpan));
+	const merged: Array<[number, number]> = [];
+	for (const [s, e] of validSpans) {
+		const prev = merged[merged.length - 1];
+		if (prev && s <= prev[1]) {
+			prev[1] = Math.max(prev[1], e);
+		} else {
+			merged.push([s, e]);
+		}
+	}
+
+	let withoutSpans = maskedText;
+	if (merged.length > 0) {
+		const parts: string[] = [];
+		let cursor = 0;
+		for (const [s, e] of merged) {
+			if (s > cursor) {
+				parts.push(maskedText.slice(cursor, s));
+			}
+			cursor = e;
+		}
+		if (cursor < maskedText.length) {
+			parts.push(maskedText.slice(cursor));
+		}
+		withoutSpans = parts.join(' ');
+	}
+
+	const withoutUrl = withoutSpans.replace(RE_URL, ' ');
+
+	const strippedClean = sanitizeCalendarEventTitle(cleanConversationalFillers(withoutUrl));
 	const hasMeaningfulWord = strippedClean.split(/\s+/).some((word) => {
 		let alnumCount = 0;
 		for (const ch of word) {
@@ -1902,7 +2386,7 @@ export function detectCalendarIntentInText(
 	};
 
 	const relOffsets = findRelativeOffsets(folded);
-	const times = findTimeMatches(folded);
+	const times = findTimeMatches(view);
 	const dates = findDateMatches(view, anchorYmd, relOffsets);
 
 	const candidate = pickBestCandidate(view, anchorDate, anchorYmd, dates, times, relOffsets);
@@ -1911,7 +2395,8 @@ export function detectCalendarIntentInText(
 	}
 
 	const [sU16, eU16] = foldedU16Span(view, candidate.startB, candidate.endB);
-	const title = buildEventTitle(masked, sU16, eU16);
+	const removeU16Spans = candidate.removeSpans.map(([sB, eB]) => foldedU16Span(view, sB, eB));
+	const title = buildEventTitle(masked, removeU16Spans);
 	if (!title) {
 		return null;
 	}

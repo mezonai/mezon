@@ -7,8 +7,10 @@ import {
 	MAX_VALID_REMINDER_TIMESTAMP_SECS,
 	PERSONAL_REMINDERS_FEATURE_KEY,
 	getPersonalRemindersStorageKey,
+	listPersonalRemindersStorageKeys,
 	personalRemindersActions,
 	personalRemindersReducer,
+	readPersonalRemindersFromStorage,
 	selectPersonalReminderForMessage,
 	selectPersonalRemindersByUserId,
 	upsertPersonalReminderInList,
@@ -289,6 +291,98 @@ describe('personalReminders.slice', () => {
 
 			store.dispatch({ type: 'auth/resetSession' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+		});
+
+		it('lists only personal reminder storage keys across users', () => {
+			mockStorage.setItem('unrelated-key', '1');
+			mockStorage.setItem(getPersonalRemindersStorageKey('user-1'), '[]');
+			mockStorage.setItem(getPersonalRemindersStorageKey('user-2'), '[]');
+
+			expect(listPersonalRemindersStorageKeys().sort()).toEqual([
+				getPersonalRemindersStorageKey('user-1'),
+				getPersonalRemindersStorageKey('user-2')
+			]);
+		});
+
+		it('re-reads localStorage before writes so concurrent tabs do not overwrite each other', () => {
+			const tabA = createTestStore();
+			const tabB = createTestStore();
+
+			tabA.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
+			tabB.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
+
+			// Tab A saves R1; Tab B (which still had [] cached) saves R2 -> both survive with unique IDs
+			tabA.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'From tab A', messageId: 'm-tab-a', startTimeSeconds: 1_800_001_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
+			tabB.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'From tab B', messageId: 'm-tab-b', startTimeSeconds: 1_800_002_000 }),
+					nowSeconds: 1_700_000_001
+				})
+			);
+
+			const tabBReminders = selectPersonalRemindersByUserId(tabB.getState(), 'user-7');
+			expect(tabBReminders.map((r) => r.title)).toEqual(['From tab A', 'From tab B']);
+			expect(new Set(tabBReminders.map((r) => r.id)).size).toBe(2);
+
+			// Tab A saves R3; Tab B (with stale cache missing R3) deletes R2 -> R1 and R3 both survive
+			tabA.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Second from tab A', messageId: 'm-tab-a-2', startTimeSeconds: 1_800_003_000 }),
+					nowSeconds: 1_700_000_002
+				})
+			);
+			const r2 = tabBReminders.find((r) => r.messageId === 'm-tab-b');
+			expect(r2).toBeDefined();
+			if (r2) {
+				tabB.dispatch(personalRemindersActions.removePersonalReminder({ userId: 'user-7', reminderId: r2.id }));
+			}
+
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.title)).toEqual(['From tab A', 'Second from tab A']);
+		});
+
+		it('marks reminders alerted idempotently without overwriting concurrent tab reminders', () => {
+			const tabA = createTestStore();
+			const tabB = createTestStore();
+
+			tabA.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Due soon', messageId: 'm-due', startTimeSeconds: 1_800_001_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
+			tabB.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Later in tab B', messageId: 'm-later', startTimeSeconds: 1_800_005_000 }),
+					nowSeconds: 1_700_000_001
+				})
+			);
+
+			const dueId = selectPersonalRemindersByUserId(tabA.getState(), 'user-7')[0].id;
+			tabA.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [dueId],
+					alertedAtSeconds: 1_800_001_005
+				})
+			);
+			// Second mark must keep the original alertedAtSeconds
+			tabA.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [dueId],
+					alertedAtSeconds: 1_800_001_999
+				})
+			);
+
+			const persisted = readPersonalRemindersFromStorage('user-7');
+			expect(persisted.map((r) => r.title)).toEqual(['Due soon', 'Later in tab B']);
+			expect(persisted[0].alertedAtSeconds).toBe(1_800_001_005);
+			expect(persisted[1].alertedAtSeconds).toBeUndefined();
 		});
 	});
 });

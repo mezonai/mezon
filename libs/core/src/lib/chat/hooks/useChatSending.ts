@@ -27,6 +27,7 @@ import {
 	isDMStreamMode,
 	isDmOrGroupChannelType,
 	isRealClanId,
+	normalizeCalendarUnixSeconds,
 	withCreateTimeSecondsInUpdateContent,
 	withImageQrFlag
 } from '@mezon/utils';
@@ -321,7 +322,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				existingMessage.code === TypeMessage.CalendarEvent;
 			if (canDetectCalendarOnEdit && !hasBankTransfer && trimContent.t) {
 				const excludedSpans = buildCalendarExcludedSpans(trimContent, mentions);
-				const cal = detectCalendarIntentInText(trimContent.t, excludedSpans);
+				const anchorSeconds = normalizeCalendarUnixSeconds(messageCreateTimeSeconds);
+				const anchorDate = anchorSeconds > 0 ? new Date(anchorSeconds * 1000) : new Date();
+				const cal = detectCalendarIntentInText(trimContent.t, excludedSpans, anchorDate);
 				if (cal) {
 					trimContent = { ...trimContent, cal };
 				}

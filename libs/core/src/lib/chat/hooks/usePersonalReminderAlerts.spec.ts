@@ -1,0 +1,339 @@
+import type { PersonalReminder } from '@mezon/store';
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import { usePersonalReminderAlerts } from './usePersonalReminderAlerts';
+
+const mockDispatch = jest.fn();
+const mockShowBrowserNotification = jest.fn(async () => true);
+
+let mockUserId = 'user-1';
+let mockStoreReminders: PersonalReminder[] = [];
+let mockStorageReminders: PersonalReminder[] | null = null;
+
+jest.mock(
+	'@mezon/store',
+	() => {
+		const actualSlice = jest.requireActual('../../../../../store/src/lib/personalReminders/personalReminders.slice');
+		return {
+			REMINDER_ALERT_GRACE_WINDOW_SECS: actualSlice.REMINDER_ALERT_GRACE_WINDOW_SECS,
+			getPersonalRemindersStorageKey: actualSlice.getPersonalRemindersStorageKey,
+			personalRemindersActions: {
+				loadPersonalReminders: (payload: unknown) => ({ type: 'personalReminders/loadPersonalReminders', payload }),
+				markPersonalRemindersAlerted: jest.fn((payload: { userId: string; reminderIds: number[]; alertedAtSeconds?: number }) => {
+					const applyUpdate = (list: PersonalReminder[]) =>
+						list.map((r) =>
+							r.userId === payload.userId && payload.reminderIds.includes(r.id) && r.alertedAtSeconds === undefined
+								? { ...r, alertedAtSeconds: payload.alertedAtSeconds ?? 1 }
+								: r
+						);
+					mockStoreReminders = applyUpdate(mockStoreReminders);
+					if (mockStorageReminders !== null) {
+						mockStorageReminders = applyUpdate(mockStorageReminders);
+					}
+					return { type: 'personalReminders/markPersonalRemindersAlerted', payload };
+				})
+			},
+			readPersonalRemindersFromStorageOrNull: () => mockStorageReminders,
+			selectAllAccount: () => (mockUserId ? { user: { id: mockUserId } } : undefined),
+			selectPersonalRemindersByUserId: () => mockStoreReminders,
+			toastActions: {
+				addToast: (payload: unknown) => ({ type: 'toasts/addToast', payload })
+			},
+			useAppDispatch: () => mockDispatch,
+			useAppSelector: (selector: (state: unknown) => unknown) => selector({})
+		};
+	},
+	{ virtual: true }
+);
+
+jest.mock('@mezon/utils', () => jest.requireActual('../../../../../utils/src/lib/utils/calendarIntent'), { virtual: true });
+
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string, opts?: Record<string, string>) => (opts?.title ? `${key}:${opts.title}` : key)
+	})
+}));
+
+jest.mock('../utils/showBrowserNotification', () => ({
+	showBrowserNotification: (...args: unknown[]) => mockShowBrowserNotification(...args)
+}));
+
+function renderHook() {
+	function Harness() {
+		usePersonalReminderAlerts();
+		return null;
+	}
+	let renderer!: ReturnType<typeof create>;
+	act(() => {
+		renderer = create(React.createElement(Harness));
+	});
+	return {
+		rerender: () => {
+			act(() => {
+				renderer.update(React.createElement(Harness));
+			});
+		},
+		unmount: () => {
+			act(() => {
+				renderer.unmount();
+			});
+		}
+	};
+}
+
+describe('usePersonalReminderAlerts', () => {
+	let windowListeners: Map<string, Set<(event: unknown) => void>>;
+	let documentListeners: Map<string, Set<(event: unknown) => void>>;
+	let prevWindowDescriptor: PropertyDescriptor | undefined;
+	let prevDocumentDescriptor: PropertyDescriptor | undefined;
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		jest.useFakeTimers();
+		jest.setSystemTime(new Date(2026, 11, 21, 10, 0, 0, 0));
+
+		mockUserId = 'user-1';
+		mockStoreReminders = [];
+		mockStorageReminders = null;
+
+		windowListeners = new Map();
+		documentListeners = new Map();
+		prevWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+		prevDocumentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+
+		Object.defineProperty(globalThis, 'window', {
+			value: {
+				addEventListener: (type: string, fn: (event: unknown) => void) => {
+					const set = windowListeners.get(type) ?? new Set();
+					set.add(fn);
+					windowListeners.set(type, set);
+				},
+				removeEventListener: (type: string, fn: (event: unknown) => void) => {
+					windowListeners.get(type)?.delete(fn);
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+
+		Object.defineProperty(globalThis, 'document', {
+			value: {
+				visibilityState: 'visible',
+				addEventListener: (type: string, fn: (event: unknown) => void) => {
+					const set = documentListeners.get(type) ?? new Set();
+					set.add(fn);
+					documentListeners.set(type, set);
+				},
+				removeEventListener: (type: string, fn: (event: unknown) => void) => {
+					documentListeners.get(type)?.delete(fn);
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+		if (prevWindowDescriptor) {
+			Object.defineProperty(globalThis, 'window', prevWindowDescriptor);
+		} else {
+			delete (globalThis as Record<string, unknown>).window;
+		}
+		if (prevDocumentDescriptor) {
+			Object.defineProperty(globalThis, 'document', prevDocumentDescriptor);
+		} else {
+			delete (globalThis as Record<string, unknown>).document;
+		}
+	});
+
+	it('schedules a timer and fires toast + browser notification + marks alerted when startTimeSeconds is reached', () => {
+		const nowSec = Math.floor(Date.now() / 1000);
+		const reminder: PersonalReminder = {
+			id: 1,
+			userId: 'user-1',
+			title: 'Sprint review',
+			note: 'Check backlog',
+			startTimeSeconds: nowSec + 10,
+			createdAtSeconds: nowSec - 60
+		};
+		mockStoreReminders = [reminder];
+		mockStorageReminders = [reminder];
+
+		const { unmount } = renderHook();
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/loadPersonalReminders',
+			payload: { userId: 'user-1' }
+		});
+		expect(mockShowBrowserNotification).not.toHaveBeenCalled();
+
+		// Advance just before due time
+		act(() => {
+			jest.advanceTimersByTime(9000);
+		});
+		expect(mockShowBrowserNotification).not.toHaveBeenCalled();
+
+		// Reach exact due time
+		act(() => {
+			jest.advanceTimersByTime(1000);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/markPersonalRemindersAlerted',
+			payload: {
+				userId: 'user-1',
+				reminderIds: [1],
+				alertedAtSeconds: nowSec + 10
+			}
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'toasts/addToast',
+			payload: {
+				id: 'personal-reminder-user-1-1',
+				message: 'calendarEvent.reminderAlertToast:Sprint review',
+				type: 'info',
+				autoClose: 10000
+			}
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledWith('calendarEvent.reminderTitle', {
+			body: 'Sprint review — Check backlog',
+			tag: 'personal-reminder-user-1-1'
+		});
+
+		unmount();
+	});
+
+	it('does not double-fire when another tab already marked alertedAtSeconds in localStorage', () => {
+		const nowSec = Math.floor(Date.now() / 1000);
+		mockStoreReminders = [
+			{
+				id: 2,
+				userId: 'user-1',
+				title: 'Sync call',
+				note: '',
+				startTimeSeconds: nowSec + 5,
+				createdAtSeconds: nowSec - 30
+			}
+		];
+		// Storage already reflects alertedAtSeconds set by another tab
+		mockStorageReminders = [
+			{
+				...mockStoreReminders[0],
+				alertedAtSeconds: nowSec + 5
+			}
+		];
+
+		const { unmount } = renderHook();
+
+		act(() => {
+			jest.advanceTimersByTime(6000);
+		});
+
+		expect(mockShowBrowserNotification).not.toHaveBeenCalled();
+		expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'toasts/addToast' }));
+		expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'personalReminders/markPersonalRemindersAlerted' }));
+
+		unmount();
+	});
+
+	it('catches up recent overdue reminders within grace window and silently marks stale reminders > 24h past', () => {
+		const nowSec = Math.floor(Date.now() / 1000);
+		const recentOverdue: PersonalReminder = {
+			id: 10,
+			userId: 'user-1',
+			title: 'Recent due',
+			note: 'Recent due',
+			startTimeSeconds: nowSec - 300,
+			createdAtSeconds: nowSec - 600
+		};
+		const staleOverdue: PersonalReminder = {
+			id: 11,
+			userId: 'user-1',
+			title: 'Very old',
+			note: '',
+			startTimeSeconds: nowSec - 25 * 3600,
+			createdAtSeconds: nowSec - 26 * 3600
+		};
+		mockStoreReminders = [staleOverdue, recentOverdue];
+		mockStorageReminders = [staleOverdue, recentOverdue];
+
+		const { unmount } = renderHook();
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/markPersonalRemindersAlerted',
+			payload: {
+				userId: 'user-1',
+				reminderIds: [11, 10],
+				alertedAtSeconds: nowSec
+			}
+		});
+		expect(mockDispatch).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: 'toasts/addToast',
+				payload: expect.objectContaining({ id: 'personal-reminder-user-1-10' })
+			})
+		);
+		expect(mockDispatch).not.toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: 'toasts/addToast',
+				payload: expect.objectContaining({ id: 'personal-reminder-user-1-11' })
+			})
+		);
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+		expect(mockShowBrowserNotification).toHaveBeenCalledWith('calendarEvent.reminderTitle', {
+			body: 'Recent due',
+			tag: 'personal-reminder-user-1-10'
+		});
+
+		unmount();
+	});
+
+	it('reloads reminders with force: true on storage event for user key and cleans up timers on unmount', () => {
+		const nowSec = Math.floor(Date.now() / 1000);
+		const upcoming: PersonalReminder = {
+			id: 3,
+			userId: 'user-1',
+			title: 'Demo',
+			note: '',
+			startTimeSeconds: nowSec + 30,
+			createdAtSeconds: nowSec - 10
+		};
+		mockStoreReminders = [upcoming];
+		mockStorageReminders = [upcoming];
+
+		const { unmount } = renderHook();
+
+		const storageCallbacks = Array.from(windowListeners.get('storage') ?? []);
+		expect(storageCallbacks).toHaveLength(1);
+
+		// Unrelated key is ignored
+		act(() => {
+			storageCallbacks[0]({ key: 'unrelated' });
+		});
+		expect(mockDispatch).not.toHaveBeenCalledWith({
+			type: 'personalReminders/loadPersonalReminders',
+			payload: { userId: 'user-1', force: true }
+		});
+
+		// Matching user key triggers force reload
+		act(() => {
+			storageCallbacks[0]({ key: 'mezon:personal_reminders:v1:user-1' });
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/loadPersonalReminders',
+			payload: { userId: 'user-1', force: true }
+		});
+
+		unmount();
+
+		// Unmount cancelled the scheduled timeout and removed listeners
+		act(() => {
+			jest.advanceTimersByTime(35_000);
+		});
+		expect(mockShowBrowserNotification).not.toHaveBeenCalled();
+		expect(windowListeners.get('storage')?.size ?? 0).toBe(0);
+		expect(windowListeners.get('focus')?.size ?? 0).toBe(0);
+		expect(documentListeners.get('visibilitychange')?.size ?? 0).toBe(0);
+	});
+});
