@@ -17,6 +17,8 @@ export const ROLES_CLAN_FEATURE_KEY = 'rolesclan';
 export const ROLE_FEATURE_KEY = 'roleId';
 
 const ROLES_CLAN_CACHE_TIME = 1000 * 60 * 60;
+const ROLE_USERS_PAGE_SIZE = 100;
+const MAX_ROLE_USERS_PAGES = 1000;
 
 /*
  * Update these interfaces according to your requirements.
@@ -178,20 +180,25 @@ type FetchMembersRolePayload = {
 export const fetchMembersRole = createAsyncThunk('MembersRole/fetchMembersRole', async ({ roleId, clanId }: FetchMembersRolePayload, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await withRetry((session) => mezon.client.listRoleUsers(session, roleId, 100, ''), {
-			maxRetries: 3,
-			initialDelay: 1000,
-			scope: 'clan-role-users',
-			mezon
-		});
-		if (!response.role_users) {
-			return thunkAPI.rejectWithValue([]);
+		const members: RoleUserListRoleUser[] = [];
+		for (let page = 1; page <= MAX_ROLE_USERS_PAGES; page++) {
+			const response = await withRetry((session) => mezon.client.listRoleUsers(session, roleId, ROLE_USERS_PAGE_SIZE, page), {
+				maxRetries: 3,
+				initialDelay: 1000,
+				scope: 'clan-role-users',
+				mezon
+			});
+			const pageUsers = response.role_users ?? [];
+			members.push(...pageUsers);
+			if (pageUsers.length < ROLE_USERS_PAGE_SIZE) {
+				return {
+					roleID: roleId,
+					clanId,
+					members
+				} as FetchReturnMembersRole & { clanId: string };
+			}
 		}
-		return {
-			roleID: roleId,
-			clanId,
-			members: response.role_users
-		} as FetchReturnMembersRole & { clanId: string };
+		throw new Error(`role users did not end within ${MAX_ROLE_USERS_PAGES} pages`);
 	} catch (error) {
 		captureSentryError(error, 'MembersRole/fetchMembersRole');
 		return thunkAPI.rejectWithValue(error);

@@ -1,7 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
+import { ensureSession, withRetry } from '../helpers';
 import type { RootState } from '../store';
 import type { RolesClanEntity } from './roleclan.slice';
-import { selectRolesClanByUserId, selectRolesClanByUserIdMap } from './roleclan.slice';
+import { fetchMembersRole, selectRolesClanByUserId, selectRolesClanByUserIdMap } from './roleclan.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -183,5 +184,73 @@ describe('selectRolesClanByUserIdMap and selectRolesClanByUserId', () => {
 		const reorderedUser1Roles = selectRolesClanByUserId(makeState(reorderedRoles), 'user-1');
 
 		expect(reorderedUser1Roles.map((role) => role.title)).toEqual(['Second', 'Third', 'First', 'Zero', 'NoOrder']);
+	});
+});
+
+describe('fetchMembersRole', () => {
+	const pageOfUsers = (page: number, count: number) => Array.from({ length: count }, (_, index) => ({ id: String((page - 1) * 100 + index + 1) }));
+
+	const runFetch = async (listRoleUsers: jest.Mock) => {
+		const mezon = { client: { listRoleUsers }, session: {} };
+		(ensureSession as jest.Mock).mockImplementation(async () => mezon);
+		(withRetry as jest.Mock).mockImplementation(async (call: unknown) => (call as (session: unknown) => unknown)(mezon.session));
+		const dispatch = jest.fn();
+		return fetchMembersRole({ roleId: 'role-1', clanId: 'clan-1' })(dispatch, () => ({}), undefined);
+	};
+
+	it('collects every page until a page has fewer than 100 users', async () => {
+		const sizes = [100, 100, 37];
+		const listRoleUsers = jest.fn(async (_session: unknown, _roleId: string, _limit: number, page: number) => ({
+			role_users: pageOfUsers(page, sizes[page - 1] ?? 0)
+		}));
+
+		const action = await runFetch(listRoleUsers);
+
+		expect(listRoleUsers.mock.calls.map((call) => call.slice(1))).toEqual([
+			['role-1', 100, 1],
+			['role-1', 100, 2],
+			['role-1', 100, 3]
+		]);
+		expect(fetchMembersRole.fulfilled.match(action)).toBe(true);
+		const members = (action.payload as { members: { id: string }[] }).members;
+		expect(members).toHaveLength(237);
+		expect(members[0].id).toBe('1');
+		expect(members[236].id).toBe('237');
+	});
+
+	it('confirms a full last page with one empty page', async () => {
+		const listRoleUsers = jest.fn(async (_session: unknown, _roleId: string, _limit: number, page: number) => ({
+			role_users: page <= 2 ? pageOfUsers(page, 100) : undefined
+		}));
+
+		const action = await runFetch(listRoleUsers);
+
+		expect(listRoleUsers).toHaveBeenCalledTimes(3);
+		expect((action.payload as { members: unknown[] }).members).toHaveLength(200);
+	});
+
+	it('rejects without partial members when a page fails', async () => {
+		const listRoleUsers = jest.fn(async (_session: unknown, _roleId: string, _limit: number, page: number) => {
+			if (page === 2) {
+				throw new Error('socket closed');
+			}
+			return { role_users: pageOfUsers(page, 100) };
+		});
+
+		const action = await runFetch(listRoleUsers);
+
+		expect(listRoleUsers).toHaveBeenCalledTimes(2);
+		expect(fetchMembersRole.rejected.match(action)).toBe(true);
+	});
+
+	it('stops at the page cap when the listing never ends', async () => {
+		const listRoleUsers = jest.fn(async (_session: unknown, _roleId: string, _limit: number, page: number) => ({
+			role_users: pageOfUsers(page, 100)
+		}));
+
+		const action = await runFetch(listRoleUsers);
+
+		expect(listRoleUsers).toHaveBeenCalledTimes(1000);
+		expect(fetchMembersRole.rejected.match(action)).toBe(true);
 	});
 });
