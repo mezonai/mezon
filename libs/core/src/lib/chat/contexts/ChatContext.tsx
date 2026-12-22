@@ -1924,18 +1924,19 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 
 		if (channelCreated.channel_type === ChannelType.CHANNEL_TYPE_DM) {
-			dispatch(
-				directActions.upsertOne({
-					id: channelCreated.channel_id,
-					channel_id: channelCreated.channel_id,
-					creator_id: channelCreated.creator_id,
-					channel_label: channelCreated.channel_label,
-					type: channelCreated.channel_type,
-					active: 1
-				})
-			);
 			if (channelCreated.creator_id !== userId) {
 				dispatch(directActions.followReopenedDirectMessage({ channelId: channelCreated.channel_id }));
+			} else {
+				dispatch(
+					directActions.upsertOne({
+						id: channelCreated.channel_id,
+						channel_id: channelCreated.channel_id,
+						creator_id: channelCreated.creator_id,
+						channel_label: channelCreated.channel_label,
+						type: channelCreated.channel_type,
+						active: 1
+					})
+				);
 			}
 		}
 	});

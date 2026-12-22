@@ -118,6 +118,7 @@ it('handles events for the current account after switching users and reconnectin
 	await socket.onchannelcreated({ ...dm, creator_id: 'second-user' });
 	await socket.onchannelcreated({ ...dm, channel_id: 'other-dm', creator_id: 'first-user' });
 	expect(dispatched('direct/followReopenedDirectMessage')).toEqual([{ channelId: 'other-dm' }]);
+	expect(dispatched('direct/upsertOne').map(({ id }) => id)).toEqual(['dm']);
 
 	await socket.oncoffeegiven({ receiver_id: 'first-user', sender_id: 'sender' });
 	expect(mockNotify).not.toHaveBeenCalled();

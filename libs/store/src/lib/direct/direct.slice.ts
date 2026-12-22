@@ -1,7 +1,8 @@
 import { captureSentryError } from '@mezon/logger';
+import { isSameSessionAccount } from '@mezon/transport';
 import type { BuzzArgs, IChannel, IMessage, IUserChannel, IUserProfileActivity, LoadingStatus } from '@mezon/utils';
 import { ActiveDm, isDmOrGroupChannelType, isRealClanId, normalizeClanId } from '@mezon/utils';
-import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
+import type { EntityState, GetThunkAPI, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 import type {
@@ -157,17 +158,21 @@ const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state
 	}
 };
 
+const loadDirectDetail = async (directId: string, thunkAPI: GetThunkAPI<unknown>) => {
+	const mezon = await ensureSession(getMezonCtx(thunkAPI));
+	const response = await withRetry((session) => mezon.client.listChannelDetail(session, directId), {
+		maxRetries: 3,
+		initialDelay: 1000,
+		scope: 'dm-detail',
+		mezon
+	});
+
+	return processDmChannels([response], [], selectAllAccount(thunkAPI.getState() as RootState)?.user, thunkAPI)[0];
+};
+
 export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', async ({ directId }: { directId: string }, thunkAPI) => {
 	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await withRetry((session) => mezon.client.listChannelDetail(session, directId), {
-			maxRetries: 3,
-			initialDelay: 1000,
-			scope: 'dm-detail',
-			mezon
-		});
-
-		const direct = mapDmGroupToEntity(response);
+		const direct = await loadDirectDetail(directId, thunkAPI);
 		fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
 		return direct;
 	} catch (error) {
@@ -431,18 +436,29 @@ export const joinDirectMessageSpace = createAsyncThunk(
 	}
 );
 
-// A DM the peer reopened by messaging was not in the list the socket subscribed from, so it needs its own join; the
-// refetch brings in the message that reopened it.
+// A DM the peer reopened by messaging was not in the list the socket subscribed from, so it needs its own join.
 export const followReopenedDirectMessage = createAsyncThunk(
 	'direct/followReopenedDirectMessage',
 	async ({ channelId }: { channelId: string }, thunkAPI) => {
-		await thunkAPI.dispatch(fetchDirectMessage({}));
-		const direct = selectDirectById(thunkAPI.getState() as RootState, channelId);
+		const currentSession = () => (thunkAPI.getState() as RootState).auth.session;
+		const session = currentSession();
+		await directMessageSpaceJoin;
+		const listed = () => selectDirectById(thunkAPI.getState() as RootState, channelId);
+		const direct =
+			listed() ??
+			(await loadDirectDetail(channelId, thunkAPI).catch((error) => captureSentryError(error, 'direct/followReopenedDirectMessage')));
+		if (!direct || !session || !isSameSessionAccount(currentSession(), session)) return;
+		if (!listed()) {
+			thunkAPI.dispatch(directActions.upsertOne({ ...direct, active: ActiveDm.OPEN_DM }));
+			thunkAPI.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: '0', channelId, count: 1 }));
+			thunkAPI.dispatch(channelMetaActions.setDirectLastSentTimestamp({ channelId, timestamp: Date.now() / 1000 }));
+			fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
+		}
 		await thunkAPI.dispatch(
 			channelsActions.joinChat({
 				clanId: '0',
 				channelId,
-				channelType: direct?.type ?? ChannelType.CHANNEL_TYPE_DM,
+				channelType: direct.type ?? ChannelType.CHANNEL_TYPE_DM,
 				isPublic: false
 			})
 		);

@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import type * as DirectSliceModule from './direct.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/transport', () => ({}), { virtual: true });
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	ActiveDm: { OPEN_DM: 1 }
