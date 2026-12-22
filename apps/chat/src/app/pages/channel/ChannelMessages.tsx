@@ -4,6 +4,7 @@ import { MessageContextMenuProvider, MessageWithUser, useMessageContextMenu } fr
 import { useMessageObservers, usePermissionChecker } from '@mezon/core';
 import type { RootState } from '@mezon/store';
 import {
+	channelMetaActions,
 	channelsActions,
 	getStore,
 	messagesActions,
@@ -216,6 +217,7 @@ function ChannelMessages({
 
 			if (lastMessageViewport && !isManuallyUnread) {
 				const lastSeenMessageId = selectUnreadMessageIdByChannelId(state, effectiveChannelId);
+				const hasManualUnreadMarker = Boolean(selectManualUnreadMessageId(state, effectiveChannelId));
 
 				let shouldUpdate = true;
 				if (lastSeenMessageId) {
@@ -235,6 +237,9 @@ function ChannelMessages({
 								messageId: lastMessageViewport
 							})
 						);
+						if (hasManualUnreadMarker) {
+							dispatch(channelMetaActions.clearManualUnreadMarker({ channelId: effectiveChannelId }));
+						}
 					});
 				}
 			}
@@ -662,6 +667,32 @@ type ChatMessageListProps = {
 	lastSeenAtBottomRef: React.MutableRefObject<string | null>;
 	isJumpingToPresentRef: React.MutableRefObject<boolean>;
 };
+
+export function resolveShouldShowUnreadBreak({
+	manualUnreadMessageId,
+	messageId,
+	previousMessageId,
+	baseUnreadMessageId,
+	lastMessageId,
+	senderId,
+	currentUserId
+}: {
+	manualUnreadMessageId?: string;
+	messageId: string;
+	previousMessageId?: string;
+	baseUnreadMessageId?: string;
+	lastMessageId?: string;
+	senderId?: string;
+	currentUserId?: string;
+}): boolean {
+	if (manualUnreadMessageId) {
+		return messageId === manualUnreadMessageId;
+	}
+	const isPreviousMessageLastSeen = Boolean(
+		baseUnreadMessageId && previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId
+	);
+	return isPreviousMessageLastSeen && senderId !== currentUserId;
+}
 
 const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 	({
@@ -1132,11 +1163,15 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 				const isSelected = selectedMessageId === messageId;
 				const isEditing = getIsEditing(messageId);
 				const previousMessageId = messageIds[index - 1];
-				const isPreviousMessageLastSeen =
-					baseUnreadMessageId && Boolean(previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId);
-				const shouldShowUnreadBreak = manualUnreadMessageId
-					? messageId === manualUnreadMessageId
-					: isPreviousMessageLastSeen && entities[messageId]?.sender_id !== user?.user?.id;
+				const shouldShowUnreadBreak = resolveShouldShowUnreadBreak({
+					manualUnreadMessageId,
+					messageId,
+					previousMessageId,
+					baseUnreadMessageId,
+					lastMessageId,
+					senderId: entities[messageId]?.sender_id,
+					currentUserId: user?.user?.id
+				});
 
 				return (
 					<MemorizedChannelMessage

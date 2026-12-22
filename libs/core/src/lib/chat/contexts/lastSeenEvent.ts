@@ -35,6 +35,7 @@ export interface ChannelRewindEchoState {
 			}
 		>;
 		manuallyUnreadChannelIds?: Record<string, string>;
+		manualUnreadMarkerIds?: Record<string, string>;
 	};
 }
 
@@ -51,6 +52,7 @@ export interface ApplyLastSeenUpdatedDeps {
 	isDM: boolean;
 	getChannelBadgeCount: (channelId: string) => number;
 	needsClanServerSync: (clanId: string, channelId: string, channelBadge: number) => boolean;
+	isChannelViewing?: (channelId: string) => boolean;
 	clearManuallyUnread: (channelId: string) => void;
 	resetChannel: (params: { clanId: string; channelId: string; badgeCount?: number; timestamp?: number; messageId?: string }) => void;
 	syncClanFromServer: (clanId: string) => void;
@@ -102,7 +104,7 @@ export function isMatchingChannelRewindEcho(
 	event: { channel_id?: string; message_id?: string; timestamp_seconds?: number }
 ): boolean {
 	const channelId = event.channel_id;
-	if (!channelId || !state.channelmeta?.manuallyUnreadChannelIds?.[channelId]) {
+	if (!channelId || (!state.channelmeta?.manuallyUnreadChannelIds?.[channelId] && !state.channelmeta?.manualUnreadMarkerIds?.[channelId])) {
 		return false;
 	}
 
@@ -128,9 +130,24 @@ export function isMatchingChannelRewindEcho(
 }
 
 export function applyLastSeenUpdatedEvent(deps: ApplyLastSeenUpdatedDeps): void {
-	const { state, event, isDM, getChannelBadgeCount, needsClanServerSync, clearManuallyUnread, resetChannel, syncClanFromServer, resetDm } = deps;
+	const {
+		state,
+		event,
+		isDM,
+		getChannelBadgeCount,
+		needsClanServerSync,
+		isChannelViewing,
+		clearManuallyUnread,
+		resetChannel,
+		syncClanFromServer,
+		resetDm
+	} = deps;
 	const channelId = event.channel_id;
 	if (!channelId) return;
+
+	const shouldClearManualUnread = (id: string) =>
+		Boolean(state.channelmeta?.manuallyUnreadChannelIds?.[id]) ||
+		(Boolean(state.channelmeta?.manualUnreadMarkerIds?.[id]) && !(isChannelViewing?.(id) ?? false));
 
 	const clanId = event.clan_id ?? '';
 	const messageId = event.message_id;
@@ -140,7 +157,7 @@ export function applyLastSeenUpdatedEvent(deps: ApplyLastSeenUpdatedDeps): void 
 		if (isMatchingChannelRewindEcho(state, event)) {
 			return;
 		}
-		if (state.channelmeta?.manuallyUnreadChannelIds?.[channelId]) {
+		if (shouldClearManualUnread(channelId)) {
 			clearManuallyUnread(channelId);
 		}
 		const channelBadge = getChannelBadgeCount(channelId);
@@ -159,7 +176,7 @@ export function applyLastSeenUpdatedEvent(deps: ApplyLastSeenUpdatedDeps): void 
 	}
 
 	if (!isMatchingDmRewindEcho(state, event)) {
-		if (state.channelmeta?.manuallyUnreadChannelIds?.[channelId]) {
+		if (shouldClearManualUnread(channelId)) {
 			clearManuallyUnread(channelId);
 		}
 		resetDm(channelId, eventTimestamp, messageId);

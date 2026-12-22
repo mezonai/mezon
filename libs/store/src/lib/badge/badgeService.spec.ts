@@ -7,7 +7,8 @@ import {
 	selectChannelMetaById,
 	selectIsChannelManuallyUnread,
 	selectIsUnreadChannelById,
-	selectIsUnreadDMById
+	selectIsUnreadDMById,
+	selectManualUnreadMessageId
 } from '../channels/channelmeta.slice';
 import { directMetaActions, directReducer } from '../direct/direct.slice';
 import { badgeService } from './badgeService';
@@ -262,7 +263,7 @@ describe('badgeService mark unread', () => {
 		expect(selectIsUnreadDMById(store.getState() as unknown as MetaRoot, dmId)).toBe(false);
 	});
 
-	it('clears manuallyUnreadChannelIds on markAsReadChannel', () => {
+	it('clears manuallyUnreadChannelIds and manualUnreadMarkerIds on markAsReadChannel', () => {
 		const { store } = createBadgeTestStore();
 		const clanId = '1840654629384729600';
 		const channelId = 'ch-mark-read';
@@ -270,9 +271,20 @@ describe('badgeService mark unread', () => {
 
 		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: 'msg-5' }));
 		expect(selectIsChannelManuallyUnread(store.getState() as unknown as MetaRoot, channelId)).toBe(true);
+		expect(selectManualUnreadMessageId(store.getState() as unknown as MetaRoot, channelId)).toBe('msg-5');
 
 		badgeService.markAsReadChannel(clanId, channelId, [channelId], [{ channelId, messageId: 'msg-5' }], []);
 		expect(selectIsChannelManuallyUnread(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
+		expect(selectManualUnreadMessageId(store.getState() as unknown as MetaRoot, channelId)).toBeUndefined();
+
+		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: 'msg-6' }));
+		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null, keepMarker: true }));
+		expect(selectIsChannelManuallyUnread(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
+		expect(selectManualUnreadMessageId(store.getState() as unknown as MetaRoot, channelId)).toBe('msg-6');
+
+		badgeService.markAsReadChannel(clanId, channelId, [channelId], [{ channelId, messageId: 'msg-6' }], []);
+		expect(selectIsChannelManuallyUnread(store.getState() as unknown as MetaRoot, channelId)).toBe(false);
+		expect(selectManualUnreadMessageId(store.getState() as unknown as MetaRoot, channelId)).toBeUndefined();
 	});
 
 	it('updates last-seen state and dedup cache without resetting badges when preserveBadge is true', () => {

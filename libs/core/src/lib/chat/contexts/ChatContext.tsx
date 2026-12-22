@@ -1152,6 +1152,19 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				getChannelBadgeCount: (channelId) => selectChannelMetaById(state, channelId)?.count_mess_unread || 0,
 				needsClanServerSync: (clanId, channelId, channelBadge) =>
 					selectBadgeClanById(state, clanId) > channelBadge && !badgeService.wasResetRecently(channelId, 5000),
+				isChannelViewing: (channelId) => {
+					const isClanView = selectClanView(state);
+					if (isDM) {
+						const isFriendPageView = window.location.pathname.includes('/chat/direct/friends');
+						return !isClanView && !isFriendPageView && selectDmGroupCurrentId(state) === channelId;
+					}
+					const currentChannelId = selectCurrentChannelId(state);
+					const isThreadBoxOpen =
+						!!currentChannelId &&
+						selectIsShowCreateThread(state, currentChannelId) &&
+						selectThreadCurrentChannel(state)?.channel_id === channelId;
+					return isClanView && (currentChannelId === channelId || isThreadBoxOpen);
+				},
 				clearManuallyUnread: (channelId) => {
 					store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
 				},

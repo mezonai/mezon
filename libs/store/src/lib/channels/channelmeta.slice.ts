@@ -53,6 +53,7 @@ export interface ChannelMetaState extends EntityState<ChannelMetaEntity, string>
 	lastSentChannelId?: string;
 	dmEntities: EntityState<ChannelMetaEntity, string>;
 	manuallyUnreadChannelIds?: Record<string, string>;
+	manualUnreadMarkerIds?: Record<string, string>;
 }
 
 const channelMetaAdapter = createEntityAdapter({
@@ -66,7 +67,8 @@ export const initialChannelMetaState: ChannelMetaState = channelMetaAdapter.getI
 	loadingStatus: 'not loaded',
 	error: null,
 	dmEntities: dmMetaAdapter.getInitialState({}),
-	manuallyUnreadChannelIds: {}
+	manuallyUnreadChannelIds: {},
+	manualUnreadMarkerIds: {}
 });
 
 export const channelMetaSlice = createSlice({
@@ -75,15 +77,28 @@ export const channelMetaSlice = createSlice({
 	reducers: {
 		add: channelMetaAdapter.addOne,
 		upsertOne: channelMetaAdapter.upsertOne,
-		setChannelManuallyUnread: (state, action: PayloadAction<{ channelId: string; messageId?: string | null }>) => {
+		setChannelManuallyUnread: (state, action: PayloadAction<{ channelId: string; messageId?: string | null; keepMarker?: boolean }>) => {
 			if (!state.manuallyUnreadChannelIds) {
 				state.manuallyUnreadChannelIds = {};
 			}
-			const { channelId, messageId } = action.payload;
+			if (!state.manualUnreadMarkerIds) {
+				state.manualUnreadMarkerIds = {};
+			}
+			const { channelId, messageId, keepMarker = false } = action.payload;
 			if (messageId) {
 				state.manuallyUnreadChannelIds[channelId] = messageId;
+				state.manualUnreadMarkerIds[channelId] = messageId;
 			} else {
 				delete state.manuallyUnreadChannelIds[channelId];
+				if (!keepMarker) {
+					delete state.manualUnreadMarkerIds[channelId];
+				}
+			}
+		},
+		clearManualUnreadMarker: (state, action: PayloadAction<{ channelId: string }>) => {
+			const { channelId } = action.payload;
+			if (!state.manuallyUnreadChannelIds?.[channelId] && state.manualUnreadMarkerIds && channelId in state.manualUnreadMarkerIds) {
+				delete state.manualUnreadMarkerIds[channelId];
 			}
 		},
 		setChannelLastSentTimestamp: (state, action: PayloadAction<{ channelId: string; timestamp: number; senderId: string; clanId: string }>) => {
@@ -393,10 +408,12 @@ export const selectLastSeenMessageId = createSelector([selectChannelMetaEntities
 
 export const selectManualUnreadMessageId = createSelector(
 	[getChannelMetaState, (_state, channelId: string) => channelId],
-	(state, channelId) => state?.manuallyUnreadChannelIds?.[channelId]
+	(state, channelId) => state?.manuallyUnreadChannelIds?.[channelId] ?? state?.manualUnreadMarkerIds?.[channelId]
 );
 
-export const selectIsChannelManuallyUnread = createSelector([selectManualUnreadMessageId], (messageId) => Boolean(messageId));
+export const selectIsChannelManuallyUnread = createSelector([getChannelMetaState, (_state, channelId: string) => channelId], (state, channelId) =>
+	Boolean(state?.manuallyUnreadChannelIds?.[channelId])
+);
 
 const isMetaUnreadForUser = (channel: ChannelMetaEntity | undefined, currentUserId?: string): boolean => {
 	if (!channel || Number.isNaN(channel.lastSeenTimestamp) || !(channel.lastSeenTimestamp < channel.lastSentTimestamp)) {

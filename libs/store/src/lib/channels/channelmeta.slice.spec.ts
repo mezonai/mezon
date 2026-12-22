@@ -116,6 +116,30 @@ describe('channelmeta.slice synthetic negative clan_id handling', () => {
 		expect(selectManualUnreadMessageId(state, 'ch-manual')).toBeUndefined();
 	});
 
+	it('keeps manual unread marker on leave when keepMarker is true and clears it on clearManualUnreadMarker', () => {
+		const store = createStore();
+		type RootStateArg = Parameters<typeof selectIsChannelManuallyUnread>[0];
+
+		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: 'ch-keep', messageId: 'msg-1' }));
+		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: 'ch-keep', messageId: null, keepMarker: true }));
+
+		let state = store.getState() as unknown as RootStateArg;
+		expect(selectIsChannelManuallyUnread(state, 'ch-keep')).toBe(false);
+		expect(selectManualUnreadMessageId(state, 'ch-keep')).toBe('msg-1');
+
+		store.dispatch(channelMetaActions.clearManualUnreadMarker({ channelId: 'ch-keep' }));
+
+		state = store.getState() as unknown as RootStateArg;
+		expect(selectManualUnreadMessageId(state, 'ch-keep')).toBeUndefined();
+
+		store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: 'ch-active', messageId: 'msg-2' }));
+		store.dispatch(channelMetaActions.clearManualUnreadMarker({ channelId: 'ch-active' }));
+
+		state = store.getState() as unknown as RootStateArg;
+		expect(selectIsChannelManuallyUnread(state, 'ch-active')).toBe(true);
+		expect(selectManualUnreadMessageId(state, 'ch-active')).toBe('msg-2');
+	});
+
 	it('rewinds channel last seen timestamp and marks channel unread including messageId zero', () => {
 		const store = createStore();
 		type RootStateArg = Parameters<typeof selectIsUnreadChannelById>[0];

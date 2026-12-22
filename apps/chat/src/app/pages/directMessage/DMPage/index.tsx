@@ -126,7 +126,7 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	useEffect(() => {
 		return () => {
 			if (channelId) {
-				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
+				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null, keepMarker: true }));
 			}
 		};
 	}, [channelId, dispatch]);

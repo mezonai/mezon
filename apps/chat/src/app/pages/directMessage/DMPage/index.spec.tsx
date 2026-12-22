@@ -240,10 +240,10 @@ describe('DMPage emoji picker layout read', () => {
 			renderer.unmount();
 		});
 
-		expect(mockSetChannelManuallyUnread).toHaveBeenCalledWith({ channelId: 'dm-1', messageId: null });
+		expect(mockSetChannelManuallyUnread).toHaveBeenCalledWith({ channelId: 'dm-1', messageId: null, keepMarker: true });
 		expect(mockDispatch).toHaveBeenCalledWith({
 			type: 'channelmeta/setChannelManuallyUnread',
-			payload: { channelId: 'dm-1', messageId: null }
+			payload: { channelId: 'dm-1', messageId: null, keepMarker: true }
 		});
 
 		mockIsManuallyUnread = false;
