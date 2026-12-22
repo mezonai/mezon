@@ -7,12 +7,16 @@ import PreviewOgp from './PreviewOgp';
 
 const mockLink = { url: '', index: 0, channel_id: 'channel' };
 const mockJoin = jest.fn(async (_id: string): Promise<{ join_pending?: boolean; clan_id?: string; channel_id?: string }> => ({ join_pending: true }));
-const mockGetInvite = jest.fn(async (_inviteId: string) => ({
-	clan_id: 'clan',
-	clan_name: 'New Clan',
-	member_count: 12,
-	clan_logo: 'https://cdn.mezon.ai/clan.png'
-}));
+const mockGetInvite = jest.fn(
+	async (
+		_inviteId: string
+	): Promise<{ clan_id: string; channel_id?: string; channel_label?: string; clan_name: string; member_count: number; clan_logo: string }> => ({
+		clan_id: 'clan',
+		clan_name: 'New Clan',
+		member_count: 12,
+		clan_logo: 'https://cdn.mezon.ai/clan.png'
+	})
+);
 const mockSetData = jest.fn();
 const mockClearOgpData = jest.fn();
 const mockFetchClans = jest.fn(() => ({ type: 'clans/fetchClans' }));
@@ -134,14 +138,52 @@ describe('QR previews in the message composer', () => {
 		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan/member-safety');
 	});
 
-	it('navigates to channel when joining an explicit channel invite with non-zero channel_id', async () => {
+	it('navigates to channel when joining a private channel invite', async () => {
 		const inviteId = '1234567890123456789';
 		mockLink.url = `https://mezon.ai/invite/${inviteId}`;
+		mockGetInvite.mockResolvedValueOnce({
+			clan_id: 'clan',
+			channel_id: '77',
+			channel_label: '',
+			clan_name: 'New Clan',
+			member_count: 12,
+			clan_logo: 'https://cdn.mezon.ai/clan.png'
+		});
 		mockJoin.mockResolvedValueOnce({ clan_id: 'clan', channel_id: '77' });
 		render(<PreviewOgp />);
 		fireEvent.click(await screen.findByText('join'));
 		await screen.findByText('New Clan');
 		await Promise.resolve();
 		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan/channels/77');
+	});
+
+	it('navigates to member-safety when joining a legacy public-channel invite', async () => {
+		const inviteId = '1234567890123456789';
+		mockLink.url = `https://mezon.ai/invite/${inviteId}`;
+		mockGetInvite.mockResolvedValueOnce({
+			clan_id: 'clan',
+			channel_id: '77',
+			channel_label: 'general',
+			clan_name: 'New Clan',
+			member_count: 12,
+			clan_logo: 'https://cdn.mezon.ai/clan.png'
+		});
+		mockJoin.mockResolvedValueOnce({ clan_id: 'clan', channel_id: '77' });
+		render(<PreviewOgp />);
+		fireEvent.click(await screen.findByText('join'));
+		await screen.findByText('New Clan');
+		await Promise.resolve();
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan/member-safety');
+	});
+
+	it('does not navigate when clan_id is "0"', async () => {
+		const inviteId = '1234567890123456789';
+		mockLink.url = `https://mezon.ai/invite/${inviteId}`;
+		mockJoin.mockResolvedValueOnce({ clan_id: '0', channel_id: '0' });
+		render(<PreviewOgp />);
+		fireEvent.click(await screen.findByText('join'));
+		await screen.findByText('New Clan');
+		await Promise.resolve();
+		expect(mockNavigate).not.toHaveBeenCalled();
 	});
 });

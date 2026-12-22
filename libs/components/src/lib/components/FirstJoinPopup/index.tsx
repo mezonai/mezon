@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
 import { clansActions, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
-import { parseMezonInviteUrl } from '@mezon/utils';
+import { acceptedInvitePath, parseMezonInviteUrl } from '@mezon/utils';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -17,7 +17,7 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	const [error, setError] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
 	const navigate = useNavigate();
-	const { inviteUser } = useInvite();
+	const { inviteUser, getLinkInvite } = useInvite();
 	const dispatch = useAppDispatch();
 
 	const handleClose = () => {
@@ -39,12 +39,9 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 			setJoinPending(true);
 			return;
 		}
-		if (res.clan_id) {
-			const targetPath =
-				res.channel_id && res.channel_id !== '0'
-					? `/chat/clans/${res.clan_id}/channels/${res.channel_id}`
-					: `/chat/clans/${res.clan_id}/member-safety`;
-			navigate(targetPath);
+		if (res.clan_id && res.clan_id !== '0') {
+			const inviteInfo = res.channel_id && res.channel_id !== '0' ? await getLinkInvite?.(invite.inviteId).catch(() => null) : null;
+			navigate(acceptedInvitePath(inviteInfo, res));
 			handleClose();
 			dispatch(clansActions.fetchClans({ noCache: true }));
 		}

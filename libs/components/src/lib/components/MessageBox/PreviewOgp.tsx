@@ -10,7 +10,7 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
+import { acceptedInvitePath, createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -121,13 +121,16 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 				toast.info(t('requestSentDesc'));
 				return;
 			}
-			if (result?.clan_id) {
+			if (result?.clan_id && result.clan_id !== '0') {
 				dispatch(clansActions.fetchClans({ noCache: true }));
-				const targetPath =
-					result.channel_id && result.channel_id !== '0'
-						? `/chat/clans/${result.clan_id}/channels/${result.channel_id}`
-						: `/chat/clans/${result.clan_id}/member-safety`;
-				navigate(targetPath);
+				const inviteTarget = data
+					? {
+							clan_id: data.clan_id,
+							channel_id: data.invite_channel_id,
+							channel_label: data.invite_channel_label
+						}
+					: null;
+				navigate(acceptedInvitePath(inviteTarget, result));
 				clearOgpData();
 				toast.success(t('joinedSuccessfully'));
 			}
@@ -138,7 +141,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			joiningRef.current = false;
 			setJoiningInvite(false);
 		}
-	}, [clearOgpData, dispatch, inviteUser, navigate, inviteLink, t]);
+	}, [clearOgpData, data, dispatch, inviteUser, navigate, inviteLink, t]);
 
 	const handleErrorImage = (_e: SyntheticEvent<HTMLImageElement, Event>) => {
 		if (!data?.title?.trim() && !data?.description?.trim()) {
