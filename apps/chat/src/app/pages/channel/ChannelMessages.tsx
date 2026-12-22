@@ -2,7 +2,7 @@ import type { IBeforeRenderCb } from '@mezon/chat-scroll';
 import { ELoadMoreDirection } from '@mezon/chat-scroll';
 import { MessageContextMenuProvider, MessageWithUser, useMessageContextMenu } from '@mezon/components';
 import { useMessageObservers, usePermissionChecker } from '@mezon/core';
-import type { RootState } from '@mezon/store';
+import type { MessagesEntity, RootState } from '@mezon/store';
 import {
 	channelsActions,
 	getStore,
@@ -120,6 +120,21 @@ const MESSAGE_ANIMATION_DURATION = 500;
 const BOTTOM_THRESHOLD = 100;
 const BOTTOM_FOCUS_MARGIN = 20;
 const hasScrolledToUnreadMap = new Map<string, boolean>();
+
+export const isOwnMessage = (entities: Record<string, MessagesEntity>, messageIds: string[], index: number, userId?: string) => {
+	const message = entities[messageIds[index]];
+	if (message?.isMe || message?.sender_id === userId) return true;
+	if (!message?.isAnonymous) return false;
+	return messageIds.slice(index + 1).some((id) => {
+		const pending = entities[id];
+		return (
+			pending?.isAnonymous &&
+			pending.isSending &&
+			pending.content?.t === message.content?.t &&
+			pending.attachments?.[0]?.url === message.attachments?.[0]?.url
+		);
+	});
+};
 
 const DMMessageWrapper = ({ channelId, children }: { channelId: string; children: React.ReactNode }) => {
 	return <MessageContextMenuProvider channelId={channelId}>{children}</MessageContextMenuProvider>;
@@ -1130,7 +1145,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 				const previousMessageId = messageIds[index - 1];
 				const isPreviousMessageLastSeen =
 					baseUnreadMessageId && Boolean(previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId);
-				const shouldShowUnreadBreak = isPreviousMessageLastSeen && entities[messageId]?.sender_id !== user?.user?.id;
+				const shouldShowUnreadBreak = isPreviousMessageLastSeen && !isOwnMessage(entities, messageIds, index, user?.user?.id);
 
 				return (
 					<MemorizedChannelMessage
