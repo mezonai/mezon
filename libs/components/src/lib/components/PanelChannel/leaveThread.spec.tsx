@@ -90,6 +90,10 @@ describe('Leave Thread in the thread menu', () => {
 		expect(showsLeave({ active: 2 })).toBe(false);
 	});
 
+	it('shows it right after joining: the join drops the cache mark and the thread keeps the status it had in the thread list', () => {
+		expect(showsLeave({ active: 2 }, { ids: ['owner', 'me'] })).toBe(true);
+	});
+
 	it('never shows it to the creator', () => {
 		expect(showsLeave({ creator_id: 'me' }, { ids: ['me'], cache: {} })).toBe(false);
 	});

@@ -157,7 +157,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const canLeaveThread =
 		!!currentUserId &&
 		currentUserId !== threadCreatorId &&
-		(isMemberListLoaded ? !!channelMemberIds?.includes(currentUserId) : currentChannel.active === ThreadStatus.joined);
+		(!!channelMemberIds?.includes(currentUserId) || (!isMemberListLoaded && currentChannel.active === ThreadStatus.joined));
 	const [hasClanOwnerPermission, hasAdminPermission, canManageClan, canManageThread, canManageChannel] = usePermissionChecker(
 		[EPermission.clanOwner, EPermission.administrator, EPermission.manageClan, EOverriddenPermission.manageThread, EPermission.manageChannel],
 		channelId
