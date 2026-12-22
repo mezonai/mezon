@@ -105,3 +105,15 @@ export function parseMezonInviteUrl(raw?: string): MezonInviteLink | null {
 		return null;
 	}
 }
+
+export function shortLinkResolveUrl(raw: string): string | null {
+	try {
+		const url = new URL(raw);
+		if (url.username || url.password) return null;
+		const origins = ['https://mzlk.me', 'https://s.mezon.ai', 'https://shorten-dev.nccsoft.vn'];
+		const code = url.pathname.match(/^\/([\w-]+)$/)?.[1];
+		return origins.includes(url.origin) && code ? `${url.origin}/v1/resolve/${code}` : null;
+	} catch {
+		return null;
+	}
+}

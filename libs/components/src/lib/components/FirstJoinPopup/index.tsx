@@ -1,8 +1,8 @@
 import { useInvite } from '@mezon/core';
 import { clansActions, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
-import { parseMezonInviteUrl } from '@mezon/utils';
-import { useCallback, useState } from 'react';
+import { parseMezonInviteUrl, shortLinkResolveUrl } from '@mezon/utils';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -16,16 +16,29 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	const [inputValue, setInputValue] = useState('');
 	const [error, setError] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
+	const lookup = useRef<AbortController | null>(null);
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const dispatch = useAppDispatch();
 
 	const handleClose = () => {
+		lookup.current?.abort();
 		setIsOpen(false);
 	};
 
 	const handleJoinClan = async () => {
-		const invite = parseMezonInviteUrl(inputValue.trim());
+		const raw = inputValue.trim();
+		const resolveUrl = shortLinkResolveUrl(raw);
+		let target: string | undefined = raw;
+		if (resolveUrl) {
+			lookup.current?.abort();
+			const { signal } = (lookup.current = new AbortController());
+			const response = await fetch(resolveUrl, { signal }).catch(() => null);
+			const data = response?.ok ? await response.json().catch(() => null) : null;
+			if (signal.aborted) return;
+			target = typeof data?.target_url === 'string' ? data.target_url : undefined;
+		}
+		const invite = parseMezonInviteUrl(target);
 		if (invite?.kind !== 'clan') {
 			setError(true);
 			return;
@@ -47,6 +60,7 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	};
 	const handleSetInputValue = useCallback(
 		(e: React.ChangeEvent<HTMLInputElement>) => {
+			lookup.current?.abort();
 			if (error) {
 				setError(false);
 			}
