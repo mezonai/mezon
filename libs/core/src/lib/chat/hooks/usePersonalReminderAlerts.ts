@@ -3,6 +3,7 @@ import {
 	REMINDER_ALERT_GRACE_WINDOW_SECS,
 	computeNextReminderOccurrenceSeconds,
 	getPersonalRemindersStorageKey,
+	getReminderSeriesStartSeconds,
 	personalRemindersActions,
 	readPersonalRemindersFromStorageOrNull,
 	selectAllAccount,
@@ -73,11 +74,17 @@ export function usePersonalReminderAlerts() {
 				const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
 				if (startSec <= 0) continue;
 
-				const nextRepeatSec = startSec <= nowSeconds ? computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, nowSeconds) : null;
+				const seriesStartSec = getReminderSeriesStartSeconds(reminder);
+				const nextRepeatSec =
+					startSec <= nowSeconds ? computeNextReminderOccurrenceSeconds(seriesStartSec, reminder.repeatType, nowSeconds) : null;
 
 				if (reminder.alertedAtSeconds !== undefined) {
 					if (nextRepeatSec !== null) {
-						idsToMark.push(reminder.id);
+						const sessionKey = `${userId}:${reminder.id}:${startSec}:${reminder.createdAtSeconds}`;
+						if (!alertedKeysRef.current.has(sessionKey)) {
+							alertedKeysRef.current.add(sessionKey);
+							idsToMark.push(reminder.id);
+						}
 						if (nextStartSec === null || nextRepeatSec < nextStartSec) {
 							nextStartSec = nextRepeatSec;
 						}
@@ -87,9 +94,9 @@ export function usePersonalReminderAlerts() {
 
 				if (startSec <= nowSeconds) {
 					const sessionKey = `${userId}:${reminder.id}:${startSec}:${reminder.createdAtSeconds}`;
-					idsToMark.push(reminder.id);
 					if (!alertedKeysRef.current.has(sessionKey)) {
 						alertedKeysRef.current.add(sessionKey);
+						idsToMark.push(reminder.id);
 						const createdBeforeStart = reminder.createdAtSeconds === 0 || startSec > reminder.createdAtSeconds;
 						const withinGraceWindow = nowSeconds - startSec <= REMINDER_ALERT_GRACE_WINDOW_SECS;
 						if (createdBeforeStart && withinGraceWindow) {

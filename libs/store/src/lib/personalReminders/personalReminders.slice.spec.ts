@@ -8,6 +8,7 @@ import {
 	PERSONAL_REMINDERS_FEATURE_KEY,
 	computeNextReminderOccurrenceSeconds,
 	getPersonalRemindersStorageKey,
+	getReminderSeriesStartSeconds,
 	listPersonalRemindersStorageKeys,
 	personalRemindersActions,
 	personalRemindersReducer,
@@ -489,6 +490,153 @@ describe('personalReminders.slice', () => {
 			expect(loaded).toHaveLength(1);
 			expect(loaded[0].startTimeSeconds).toBe(expectedNext);
 			expect(loaded[0].alertedAtSeconds).toBeUndefined();
+		});
+
+		it('preserves originalStartTimeSeconds across monthly 31st and leap-year Feb 29 advances', () => {
+			const store = createTestStore();
+			const jan31 = Math.floor(new Date(2026, 0, 31, 14, 0, 0, 0).getTime() / 1000);
+			const feb28 = Math.floor(new Date(2026, 1, 28, 14, 0, 0, 0).getTime() / 1000);
+			const mar31 = Math.floor(new Date(2026, 2, 31, 14, 0, 0, 0).getTime() / 1000);
+			const apr30 = Math.floor(new Date(2026, 3, 30, 14, 0, 0, 0).getTime() / 1000);
+			const may31 = Math.floor(new Date(2026, 4, 31, 14, 0, 0, 0).getTime() / 1000);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Monthly billing',
+						messageId: 'm-monthly-31',
+						startTimeSeconds: jan31,
+						endTimeSeconds: jan31 + 1800,
+						repeatType: 4
+					}),
+					nowSeconds: jan31 - 600
+				})
+			);
+
+			const id = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0].id;
+			expect(getReminderSeriesStartSeconds(selectPersonalRemindersByUserId(store.getState(), 'user-7')[0])).toBe(jan31);
+
+			for (const [alertAt, expectedNext] of [
+				[jan31, feb28],
+				[feb28, mar31],
+				[mar31, apr30],
+				[apr30, may31]
+			] as const) {
+				store.dispatch(
+					personalRemindersActions.markPersonalRemindersAlerted({
+						userId: 'user-7',
+						reminderIds: [id],
+						alertedAtSeconds: alertAt
+					})
+				);
+				const persisted = readPersonalRemindersFromStorage('user-7');
+				expect(persisted).toHaveLength(1);
+				expect(persisted[0].startTimeSeconds).toBe(expectedNext);
+				expect(persisted[0].originalStartTimeSeconds).toBe(jan31);
+				expect(persisted[0].endTimeSeconds).toBe(expectedNext + 1800);
+			}
+
+			// Reload in a fresh store recovers originalStartTimeSeconds
+			const freshStore = createTestStore();
+			freshStore.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: may31 - 60 }));
+			const reloaded = selectPersonalRemindersByUserId(freshStore.getState(), 'user-7')[0];
+			expect(reloaded.originalStartTimeSeconds).toBe(jan31);
+			expect(getReminderSeriesStartSeconds(reloaded)).toBe(jan31);
+
+			// Yearly Feb 29 leap-day anchor recovers Feb 29 in 2028
+			const feb29_2024 = Math.floor(new Date(2024, 1, 29, 9, 0, 0, 0).getTime() / 1000);
+			const feb28_2025 = Math.floor(new Date(2025, 1, 28, 9, 0, 0, 0).getTime() / 1000);
+			const feb28_2026 = Math.floor(new Date(2026, 1, 28, 9, 0, 0, 0).getTime() / 1000);
+			const feb28_2027 = Math.floor(new Date(2027, 1, 28, 9, 0, 0, 0).getTime() / 1000);
+			const feb29_2028 = Math.floor(new Date(2028, 1, 29, 9, 0, 0, 0).getTime() / 1000);
+			const feb28_2029 = Math.floor(new Date(2029, 1, 28, 9, 0, 0, 0).getTime() / 1000);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-8',
+						title: 'Leap day anniversary',
+						messageId: 'm-leap',
+						startTimeSeconds: feb29_2024,
+						endTimeSeconds: undefined,
+						repeatType: 5
+					}),
+					nowSeconds: feb29_2024 - 600
+				})
+			);
+			const leapId = selectPersonalRemindersByUserId(store.getState(), 'user-8')[0].id;
+			for (const [alertAt, expectedNext] of [
+				[feb29_2024, feb28_2025],
+				[feb28_2025, feb28_2026],
+				[feb28_2026, feb28_2027],
+				[feb28_2027, feb29_2028],
+				[feb29_2028, feb28_2029]
+			] as const) {
+				store.dispatch(
+					personalRemindersActions.markPersonalRemindersAlerted({
+						userId: 'user-8',
+						reminderIds: [leapId],
+						alertedAtSeconds: alertAt
+					})
+				);
+				const persistedLeap = readPersonalRemindersFromStorage('user-8');
+				expect(persistedLeap[0].startTimeSeconds).toBe(expectedNext);
+				expect(persistedLeap[0].originalStartTimeSeconds).toBe(feb29_2024);
+			}
+		});
+
+		it('persists advanced >30d overdue monthly 31st reminder on loadPersonalReminders using originalStartTimeSeconds', () => {
+			const store = createTestStore();
+			const jan31 = Math.floor(new Date(2026, 0, 31, 14, 0, 0, 0).getTime() / 1000);
+			const feb28 = Math.floor(new Date(2026, 1, 28, 14, 0, 0, 0).getTime() / 1000);
+			const mar31 = Math.floor(new Date(2026, 2, 31, 14, 0, 0, 0).getTime() / 1000);
+			const apr15 = Math.floor(new Date(2026, 3, 15, 10, 0, 0, 0).getTime() / 1000);
+			const apr30 = Math.floor(new Date(2026, 3, 30, 14, 0, 0, 0).getTime() / 1000);
+
+			mockStorage.setItem(
+				getPersonalRemindersStorageKey('user-7'),
+				JSON.stringify([
+					{
+						id: 1,
+						userId: 'user-7',
+						title: 'Monthly 31st',
+						note: '',
+						startTimeSeconds: feb28,
+						originalStartTimeSeconds: jan31,
+						repeatType: 4,
+						createdAtSeconds: jan31 - 100
+					}
+				])
+			);
+
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: apr15 }));
+			const persisted = readPersonalRemindersFromStorage('user-7');
+			expect(persisted).toHaveLength(1);
+			expect(persisted[0].startTimeSeconds).toBe(apr30);
+			expect(persisted[0].originalStartTimeSeconds).toBe(jan31);
+
+			// If loaded in early March after >30d from Jan 31, advances to Mar 31 (not Mar 28)
+			const mar5 = Math.floor(new Date(2026, 2, 5, 10, 0, 0, 0).getTime() / 1000);
+			mockStorage.setItem(
+				getPersonalRemindersStorageKey('user-9'),
+				JSON.stringify([
+					{
+						id: 1,
+						userId: 'user-9',
+						title: 'Monthly Jan 31 overdue',
+						note: '',
+						startTimeSeconds: jan31,
+						repeatType: 4,
+						createdAtSeconds: jan31 - 100
+					}
+				])
+			);
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-9', nowSeconds: mar5 }));
+			const persisted9 = readPersonalRemindersFromStorage('user-9');
+			expect(persisted9).toHaveLength(1);
+			expect(persisted9[0].startTimeSeconds).toBe(mar31);
+			expect(persisted9[0].originalStartTimeSeconds).toBe(jan31);
 		});
 	});
 });

@@ -541,12 +541,12 @@ interface PhraseSpec {
 	accented?: string | readonly string[];
 }
 
-function matchesPhraseSpec(view: FoldedView, spec: PhraseSpec): boolean {
+function matchesPhraseSpec(view: FoldedView, spec: PhraseSpec, rangeStart = 0, rangeEnd = view.folded.length): boolean {
 	const text = view.folded;
 	const phrase = spec.folded;
 	const allowed = spec.accented === undefined ? [] : Array.isArray(spec.accented) ? spec.accented : [spec.accented];
-	let offset = 0;
-	for (let pos = text.indexOf(phrase, offset); pos !== -1; pos = text.indexOf(phrase, offset)) {
+	let offset = rangeStart;
+	for (let pos = text.indexOf(phrase, offset); pos !== -1 && pos + phrase.length <= rangeEnd; pos = text.indexOf(phrase, offset)) {
 		const end = pos + phrase.length;
 		if (isWordBoundary(text, pos, end)) {
 			const origLower = foldedOrigSlice(view, pos, end).normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
@@ -722,8 +722,76 @@ const EN_CANCELLATION_CUES: ReadonlyArray<PhraseSpec> = [
 	{ folded: 'skip sync' }
 ];
 
-const HOLIDAY_LEAVE_FOLLOWING_WORDS = new Set(['le', 'phep', 'he', 'tet', 'dong', 'mat']);
-const HOLIDAY_LEAVE_PRECEDING_WORDS = new Set(['ky', 'ngay']);
+const HOLIDAY_LEAVE_FOLLOWING_WORDS = new Set([
+	'le',
+	'phep',
+	'he',
+	'tet',
+	'dong',
+	'mat',
+	'trua',
+	'ngoi',
+	'giai',
+	'giua',
+	'duong',
+	'huu',
+	'thai',
+	'om',
+	'bu',
+	'viec'
+]);
+const HOLIDAY_LEAVE_PRECEDING_WORDS = new Set(['ky', 'ngay', 'phong', 'gio', 'luc', 'cho']);
+const UNACCENTED_PERSON_BEFORE_WORDS = new Set([
+	'voi',
+	'cung',
+	'cho',
+	'cua',
+	'va',
+	'hay',
+	'hoac',
+	'with',
+	'anh',
+	'a',
+	'chi',
+	'c',
+	'em',
+	'e',
+	'ban',
+	'bac',
+	'chu',
+	'ong',
+	'thay',
+	'sep',
+	'mr',
+	'ms',
+	'mrs',
+	'team',
+	'nhom',
+	'nha',
+	'ben',
+	'phong',
+	'gap',
+	'goi',
+	'call',
+	'hen',
+	'nhac',
+	'gui',
+	'hoi',
+	'bao',
+	'don',
+	'chuc',
+	'nhat',
+	'van',
+	'interview',
+	'meet',
+	'ping',
+	'nhan',
+	'tim',
+	'tra',
+	'nho',
+	'keu'
+]);
+const UNACCENTED_PERSON_GO_AFTER_WORDS = new Set(['an', 'choi', 'xem', 'cafe', 'nhau', 'uong', 'lam', 'hoc', 'hop']);
 
 const NEGATED_EVENT_PHRASE_ACCENTED: Record<string, string | readonly string[]> = {
 	hop: 'họp',
@@ -760,43 +828,187 @@ const NEGATED_EVENT_PHRASE_ACCENTED: Record<string, string | readonly string[]> 
 const RE_VI_NEGATED_EVENT =
 	/\b(khong|ko)\s+(?:(?:co|can|phai|duoc|di|to\s+chuc|dien\s+ra)\s+)?(hop|meeting|meet|sync|standup|retro|review|demo|call|hen|nhac|nop|gui|lich|phong\s+van|interview|an\s+trua|an\s+toi|cafe|ca\s+phe|coffee|nhau|tiec|party|su\s+kien|event|lam|hoc|gap|choi|xem|da\s+bong|da\s+banh|tap\s+gym|bay|kham\s+benh|deploy|release|training|workshop|livestream|di\s+an|di\s+choi|di\s+xem|du\s+lich|to\s+chuc|dien\s+ra)\b/g;
 
-function hasCancellationCue(view: FoldedView): boolean {
-	if (EN_CANCELLATION_CUES.some((cue) => matchesPhraseSpec(view, cue))) {
+function prevWordInSpan(folded: string, spanStart: number, pos: number): string {
+	const raw = folded.slice(spanStart, pos).trimEnd().split(/\s+/).at(-1) ?? '';
+	return raw.replace(/[^a-z0-9]/g, '');
+}
+
+function nextWordInSpan(folded: string, pos: number, spanEnd: number): string {
+	const raw = folded.slice(pos, spanEnd).trimStart().split(/\s+/)[0] ?? '';
+	return raw.replace(/[^a-z0-9]/g, '');
+}
+
+function splitClauses(view: FoldedView, protectedStartB: number, protectedEndB: number): Array<[number, number]> {
+	const folded = view.folded;
+	const splits: Array<[number, number]> = [];
+	const outsideProtected = (s: number, e: number) => e <= protectedStartB || s >= protectedEndB;
+
+	for (let i = 0; i < folded.length; i += 1) {
+		const ch = folded[i];
+		if (ch === ',' || ch === ';' || ch === '!' || ch === '?' || ch === '\n') {
+			if (outsideProtected(i, i + 1)) {
+				splits.push([i, i + 1]);
+			}
+		} else if (ch === '.') {
+			const prevDigit = i > 0 && /[0-9]/.test(folded[i - 1]);
+			const nextDigit = i + 1 < folded.length && /[0-9]/.test(folded[i + 1]);
+			if (!(prevDigit && nextDigit) && outsideProtected(i, i + 1)) {
+				splits.push([i, i + 1]);
+			}
+		}
+	}
+
+	for (const m of folded.matchAll(/\s+[-–—]\s+/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		if (outsideProtected(s, e)) {
+			splits.push([s, e]);
+		}
+	}
+
+	for (const m of folded.matchAll(/\bxong\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		if (!isWordBoundary(folded, s, e)) continue;
+		if (foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase() !== 'xong') continue;
+		if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
+			splits.push([s, s]);
+		}
+	}
+
+	for (const m of folded.matchAll(/\bneu\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		if (!isWordBoundary(folded, s, e)) continue;
+		const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+		if (orig !== 'nếu' && (view.hasViDiacritics || orig !== 'neu')) continue;
+		if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
+			splits.push([s, s]);
+		}
+	}
+
+	for (const m of folded.matchAll(/\b(nhe|nha)\b/g)) {
+		const s = m.index ?? 0;
+		const e = s + m[0].length;
+		if (!isWordBoundary(folded, s, e)) continue;
+		const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+		if (orig !== 'nhé' && orig !== 'nhá' && orig !== 'nha' && (view.hasViDiacritics || orig !== 'nhe')) continue;
+		if ((e >= protectedEndB || e <= protectedStartB) && /\S/.test(folded.slice(e))) {
+			splits.push([e, e]);
+		}
+	}
+
+	splits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+	const clauses: Array<[number, number]> = [];
+	const pushTrimmed = (rawStart: number, rawEnd: number) => {
+		let s = rawStart;
+		let e = rawEnd;
+		while (s < e && /\s/.test(folded[s])) s += 1;
+		while (e > s && /\s/.test(folded[e - 1])) e -= 1;
+		if (s < e) {
+			clauses.push([s, e]);
+		}
+	};
+
+	let cursor = 0;
+	for (const [sepStart, sepEnd] of splits) {
+		if (sepStart < cursor) continue;
+		pushTrimmed(cursor, sepStart);
+		cursor = Math.max(cursor, sepEnd);
+	}
+	if (cursor < folded.length) {
+		pushTrimmed(cursor, folded.length);
+	}
+
+	return clauses.length > 0 ? clauses : [[0, folded.length]];
+}
+
+function clauseHasEventText(view: FoldedView, clauseStartB: number, clauseEndB: number, candidate: CandidateMatch): boolean {
+	const [clauseStartU16, clauseEndU16] = foldedU16Span(view, clauseStartB, clauseEndB);
+	if (clauseEndU16 <= clauseStartU16) return false;
+	const clauseMasked = view.masked.slice(clauseStartU16, clauseEndU16);
+	const localRemoveU16Spans: Array<[number, number]> = [];
+	for (const [rsB, reB] of candidate.removeSpans) {
+		if (reB <= clauseStartB || rsB >= clauseEndB) continue;
+		const [rsU16, reU16] = foldedU16Span(view, Math.max(rsB, clauseStartB), Math.min(reB, clauseEndB));
+		const localS = rsU16 - clauseStartU16;
+		const localE = reU16 - clauseStartU16;
+		if (localE > localS) {
+			localRemoveU16Spans.push([localS, localE]);
+		}
+	}
+	return extractCleanTitleOrEmpty(clauseMasked, localRemoveU16Spans).length > 0;
+}
+
+function selectEventClauses(view: FoldedView, candidate: CandidateMatch): Array<[number, number]> {
+	const clauses = splitClauses(view, candidate.startB, candidate.endB);
+	const candidateClauseIdx = clauses.findIndex(([s, e]) => s <= candidate.startB && candidate.endB <= e);
+	if (candidateClauseIdx === -1) {
+		return [[0, view.folded.length]];
+	}
+
+	const candidateClause = clauses[candidateClauseIdx];
+	const [cStart, cEnd] = candidateClause;
+	if (POSITIVE_KEYWORDS.some((kw) => matchesPhraseSpec(view, kw, cStart, cEnd)) || clauseHasEventText(view, cStart, cEnd, candidate)) {
+		return [candidateClause];
+	}
+
+	for (let i = candidateClauseIdx + 1; i < clauses.length; i += 1) {
+		const [s, e] = clauses[i];
+		if (POSITIVE_KEYWORDS.some((kw) => matchesPhraseSpec(view, kw, s, e))) {
+			return [candidateClause, clauses[i]];
+		}
+	}
+	for (let i = candidateClauseIdx - 1; i >= 0; i -= 1) {
+		const [s, e] = clauses[i];
+		if (POSITIVE_KEYWORDS.some((kw) => matchesPhraseSpec(view, kw, s, e))) {
+			return [candidateClause, clauses[i]];
+		}
+	}
+
+	if (candidateClauseIdx + 1 < clauses.length) {
+		return [candidateClause, clauses[candidateClauseIdx + 1]];
+	}
+	if (candidateClauseIdx - 1 >= 0) {
+		return [candidateClause, clauses[candidateClauseIdx - 1]];
+	}
+	return [candidateClause];
+}
+
+function hasCancellationCueInSpan(view: FoldedView, startB: number, endB: number): boolean {
+	if (EN_CANCELLATION_CUES.some((cue) => matchesPhraseSpec(view, cue, startB, endB))) {
 		return true;
 	}
 
 	const folded = view.folded;
+	const slice = folded.slice(startB, endB);
 
-	for (const m of folded.matchAll(/\bhuy\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+	for (const m of slice.matchAll(/\bhuy\b/g)) {
+		const absS = startB + (m.index ?? 0);
+		const absE = absS + m[0].length;
+		const origLower = foldedOrigSlice(view, absS, absE).normalize('NFC').toLowerCase();
 		if (origLower === 'hủy' || origLower === 'huỷ') {
 			return true;
 		}
 	}
 
-	for (const m of folded.matchAll(/\bhoan\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+	for (const m of slice.matchAll(/\bhoan\b/g)) {
+		const absS = startB + (m.index ?? 0);
+		const absE = absS + m[0].length;
+		const origLower = foldedOrigSlice(view, absS, absE).normalize('NFC').toLowerCase();
 		if (origLower === 'hoãn') {
 			return true;
 		}
 	}
 
-	for (const m of folded.matchAll(/\bnghi\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		const origLower = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+	for (const m of slice.matchAll(/\bnghi\b/g)) {
+		const absS = startB + (m.index ?? 0);
+		const absE = absS + m[0].length;
+		const origLower = foldedOrigSlice(view, absS, absE).normalize('NFC').toLowerCase();
 		if (origLower === 'nghỉ') {
-			const prevWord = folded.slice(0, s).trimEnd().split(/\s+/).at(-1) ?? '';
-			const nextWord =
-				folded
-					.slice(e)
-					.trimStart()
-					.split(/\s+/)[0]
-					?.replace(/[^a-z0-9]/g, '') ?? '';
+			const prevWord = prevWordInSpan(folded, startB, absS);
+			const nextWord = nextWordInSpan(folded, absE, endB);
 			if (!HOLIDAY_LEAVE_PRECEDING_WORDS.has(prevWord) && !HOLIDAY_LEAVE_FOLLOWING_WORDS.has(nextWord)) {
 				return true;
 			}
@@ -804,44 +1016,82 @@ function hasCancellationCue(view: FoldedView): boolean {
 	}
 
 	if (!view.hasViDiacritics) {
-		if (
-			/\bhuy\s+(?:hop|lich|buoi|cuoc|hen|keo|su\s+kien|call|meeting|sync|demo|review|standup|tiec|nhau|di|nhe|nha|roi)\b/.test(folded) ||
-			/\b(?:bi|da)\s+huy\b/.test(folded) ||
-			/\bnghi\s+(?:hop|lam|hoc|buoi|ca|tap|da|nhe|nha|roi)\b/.test(folded) ||
-			/\bhoan\s+(?:hop|lich|buoi|cuoc|su\s+kien|nhe|nha|roi)\b/.test(folded) ||
-			/\b(?:bi|da)\s+hoan\b/.test(folded)
-		) {
+		if (/\b(?:bi|da)\s+(?:huy|hoan)\b/.test(slice)) {
 			return true;
+		}
+		for (const m of slice.matchAll(/\bhuy\s+(?:hop|lich|buoi|cuoc|hen|keo|su\s+kien|call|meeting|sync|demo|review|standup|tiec|nhau|bo)\b/g)) {
+			const absS = startB + (m.index ?? 0);
+			if (!UNACCENTED_PERSON_BEFORE_WORDS.has(prevWordInSpan(folded, startB, absS))) {
+				return true;
+			}
+		}
+		for (const m of slice.matchAll(/\bhuy\s+(di|nhe|nha|roi)\b/g)) {
+			const absS = startB + (m.index ?? 0);
+			const absE = absS + m[0].length;
+			if (UNACCENTED_PERSON_BEFORE_WORDS.has(prevWordInSpan(folded, startB, absS))) {
+				continue;
+			}
+			if (absS > startB && foldedOrigSlice(view, absS, absS + 3)[0] === 'H') {
+				continue;
+			}
+			if (m[1] === 'di' && UNACCENTED_PERSON_GO_AFTER_WORDS.has(nextWordInSpan(folded, absE, endB))) {
+				continue;
+			}
+			return true;
+		}
+		for (const m of slice.matchAll(/\bnghi\s+(?:hop|lam|hoc|buoi|ca|tap|da|nhe|nha|roi)\b/g)) {
+			const absS = startB + (m.index ?? 0);
+			if (!UNACCENTED_PERSON_BEFORE_WORDS.has(prevWordInSpan(folded, startB, absS))) {
+				return true;
+			}
+		}
+		for (const m of slice.matchAll(/\bhoan\s+(?:hop|lich|buoi|cuoc|su\s+kien|nhe|nha|roi)\b/g)) {
+			const absS = startB + (m.index ?? 0);
+			if (!UNACCENTED_PERSON_BEFORE_WORDS.has(prevWordInSpan(folded, startB, absS))) {
+				return true;
+			}
 		}
 	}
 
-	for (const m of folded.matchAll(RE_VI_NEGATED_EVENT)) {
+	for (const m of slice.matchAll(RE_VI_NEGATED_EVENT)) {
 		const negFolded = m[1];
 		const verbFolded = m[2];
-		const s = m.index ?? 0;
-		const negOrig = foldedOrigSlice(view, s, s + negFolded.length)
+		const absS = startB + (m.index ?? 0);
+		const negOrig = foldedOrigSlice(view, absS, absS + negFolded.length)
 			.normalize('NFC')
 			.toLowerCase();
 		const negValid = negFolded === 'ko' ? negOrig === 'ko' : negOrig === 'không' || (!view.hasViDiacritics && negOrig === 'khong');
 		if (!negValid) continue;
 
 		const verbRel = m[0].lastIndexOf(verbFolded);
-		const verbStart = s + verbRel;
+		const verbStart = absS + verbRel;
 		const verbEnd = verbStart + verbFolded.length;
 		const verbOrig = foldedOrigSlice(view, verbStart, verbEnd).normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
 		const normalizedKey = verbFolded.replace(/\s+/g, ' ');
 		const expectedAccented = NEGATED_EVENT_PHRASE_ACCENTED[normalizedKey];
+		let verbMatches = false;
 		if (expectedAccented === undefined) {
-			if (verbOrig === normalizedKey) return true;
+			verbMatches = verbOrig === normalizedKey;
 		} else {
 			const allowed = Array.isArray(expectedAccented) ? expectedAccented : [expectedAccented];
-			if (allowed.includes(verbOrig) || (!view.hasViDiacritics && verbOrig === normalizedKey)) {
-				return true;
-			}
+			verbMatches = allowed.includes(verbOrig) || (!view.hasViDiacritics && verbOrig === normalizedKey);
 		}
+		if (!verbMatches) continue;
+
+		if (
+			POSITIVE_KEYWORDS.some((kw) => matchesPhraseSpec(view, kw, startB, absS)) &&
+			matchesPhraseSpec(view, { folded: 'thi', accented: 'thì' }, verbEnd, endB)
+		) {
+			continue;
+		}
+		return true;
 	}
 
 	return false;
+}
+
+function hasCancellationCue(view: FoldedView, candidate: CandidateMatch): boolean {
+	return selectEventClauses(view, candidate).some(([s, e]) => hasCancellationCueInSpan(view, s, e));
 }
 
 const RE_EN_AMPM = /(?:\d\s*|\b)(?:am|pm)\b/;
@@ -886,7 +1136,7 @@ const RE_TRAILING_PREP =
 	/(?:\s+(?:vào\s+lúc|vao\s+luc|vào|vao|lúc|luc|ngày|ngay|từ|tu|đến|den|tới|toi|trước|truoc|at|on|by|before|from|until|till|to))+$/iu;
 const RE_LEADING_PREP = /^(?:(?:vào\s+lúc|vao\s+luc|vào|vao|lúc|luc|từ|tu|at|on|by|from)\s+)+/iu;
 const RE_RECURRING_IN_TITLE =
-	/(?:\s+(?:hàng\s+(?:tuần|tháng|năm|ngày)|hang\s+(?:tuan|thang|nam|ngay)|mỗi\s+(?:tuần|tháng|năm|ngày)|moi\s+(?:tuan|thang|nam|ngay)|every\s+(?:week|month|year|weekday|day)|weekly|monthly|annually|yearly))+$/iu;
+	/(?:\s+(?:(?:hàng|hằng)\s+(?:tuần|tháng|năm|ngày)|hang\s+(?:tuan|thang|nam|ngay)|mỗi\s+(?:tuần|tháng|năm|ngày)|moi\s+(?:tuan|thang|nam|ngay)|every\s+(?:week|month|year|weekday|day)|weekly|monthly|annually|yearly))+$/iu;
 
 function hasTemporalHint(folded: string): boolean {
 	if (/[0-9]/.test(folded)) {
@@ -2185,13 +2435,13 @@ function gapIsCombinable(folded: string, aEnd: number, bStart: number): boolean 
 }
 
 const WEEKLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
-	{ folded: 'hang tuan', accented: 'hàng tuần' },
+	{ folded: 'hang tuan', accented: ['hàng tuần', 'hằng tuần'] },
 	{ folded: 'moi tuan', accented: 'mỗi tuần' },
 	{ folded: 'weekly' },
 	{ folded: 'every week' },
-	{ folded: 'hang cn', accented: 'hàng cn' },
+	{ folded: 'hang cn', accented: ['hàng cn', 'hằng cn'] },
 	{ folded: 'moi cn', accented: 'mỗi cn' },
-	{ folded: 'hang chu nhat', accented: 'hàng chủ nhật' },
+	{ folded: 'hang chu nhat', accented: ['hàng chủ nhật', 'hằng chủ nhật'] },
 	{ folded: 'moi chu nhat', accented: 'mỗi chủ nhật' },
 	{ folded: 'every monday' },
 	{ folded: 'every tuesday' },
@@ -2203,14 +2453,14 @@ const WEEKLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
 ];
 
 const MONTHLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
-	{ folded: 'hang thang', accented: 'hàng tháng' },
+	{ folded: 'hang thang', accented: ['hàng tháng', 'hằng tháng'] },
 	{ folded: 'moi thang', accented: 'mỗi tháng' },
 	{ folded: 'monthly' },
 	{ folded: 'every month' }
 ];
 
 const ANNUALLY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
-	{ folded: 'hang nam', accented: 'hàng năm' },
+	{ folded: 'hang nam', accented: ['hàng năm', 'hằng năm'] },
 	{ folded: 'moi nam', accented: 'mỗi năm' },
 	{ folded: 'annually' },
 	{ folded: 'yearly' },
@@ -2229,7 +2479,7 @@ const WEEKDAY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
 
 const DAILY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
 	{ folded: 'moi ngay', accented: 'mỗi ngày' },
-	{ folded: 'hang ngay', accented: 'hàng ngày' },
+	{ folded: 'hang ngay', accented: ['hàng ngày', 'hằng ngày'] },
 	{ folded: 'every day' },
 	{ folded: 'everyday' },
 	{ folded: 'daily' }
@@ -2248,7 +2498,7 @@ function hasWeeklyWeekdayRepeat(view: FoldedView): boolean {
 			.toLowerCase();
 		const prefixOk =
 			prefixFolded === 'hang'
-				? prefixOrig === 'hàng' || (!view.hasViDiacritics && prefixOrig === 'hang')
+				? prefixOrig === 'hàng' || prefixOrig === 'hằng' || (!view.hasViDiacritics && prefixOrig === 'hang')
 				: prefixOrig === 'mỗi' || (!view.hasViDiacritics && prefixOrig === 'moi');
 		if (!prefixOk) continue;
 
@@ -2614,7 +2864,7 @@ export function sanitizeCalendarEventTitle(raw: string): string {
 	return slice.trim();
 }
 
-function buildEventTitle(maskedText: string, removeU16Spans: ReadonlyArray<readonly [number, number]>): string {
+function extractCleanTitleOrEmpty(maskedText: string, removeU16Spans: ReadonlyArray<readonly [number, number]>): string {
 	const validSpans = removeU16Spans.filter(([s, e]) => s >= 0 && e > s && e <= maskedText.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 
 	const merged: Array<[number, number]> = [];
@@ -2657,7 +2907,11 @@ function buildEventTitle(maskedText: string, removeU16Spans: ReadonlyArray<reado
 		return false;
 	});
 
-	return hasMeaningfulWord ? strippedClean : 'Event';
+	return hasMeaningfulWord ? strippedClean : '';
+}
+
+function buildEventTitle(maskedText: string, removeU16Spans: ReadonlyArray<readonly [number, number]>): string {
+	return extractCleanTitleOrEmpty(maskedText, removeU16Spans) || 'Event';
 }
 
 export function detectCalendarIntentInText(
@@ -2682,9 +2936,6 @@ export function detectCalendarIntentInText(
 	if (!hasTemporalHint(folded)) {
 		return null;
 	}
-	if (hasCancellationCue(view)) {
-		return null;
-	}
 
 	const anchorYmd: Ymd = {
 		year: anchorDate.getFullYear(),
@@ -2698,6 +2949,9 @@ export function detectCalendarIntentInText(
 
 	const candidate = pickBestCandidate(view, anchorDate, anchorYmd, dates, times, relOffsets);
 	if (!candidate || scoreCandidate(view, candidate) < 2) {
+		return null;
+	}
+	if (hasCancellationCue(view, candidate)) {
 		return null;
 	}
 

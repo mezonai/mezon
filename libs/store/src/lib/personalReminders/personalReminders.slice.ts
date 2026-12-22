@@ -18,6 +18,7 @@ export interface PersonalReminder {
 	title: string;
 	note: string;
 	startTimeSeconds: number;
+	originalStartTimeSeconds?: number;
 	endTimeSeconds?: number;
 	repeatType?: number;
 	channelId?: string;
@@ -100,6 +101,18 @@ function getStorage(): Storage | null {
 	return null;
 }
 
+export function getReminderSeriesStartSeconds(reminder: Pick<PersonalReminder, 'startTimeSeconds' | 'originalStartTimeSeconds'>): number {
+	const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
+	const rawOrig =
+		reminder.originalStartTimeSeconds !== undefined && reminder.originalStartTimeSeconds !== null
+			? normalizeCalendarUnixSeconds(reminder.originalStartTimeSeconds)
+			: 0;
+	if (rawOrig >= 1 && rawOrig <= MAX_VALID_REMINDER_TIMESTAMP_SECS && (startSec <= 0 || rawOrig <= startSec)) {
+		return rawOrig;
+	}
+	return startSec;
+}
+
 function sanitizeStoredReminder(raw: unknown, expectedUserId: string): PersonalReminder | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const item = raw as Record<string, unknown>;
@@ -110,6 +123,11 @@ function sanitizeStoredReminder(raw: unknown, expectedUserId: string): PersonalR
 	if (!title) return null;
 	const startTimeSeconds = normalizeCalendarUnixSeconds(item.startTimeSeconds);
 	if (startTimeSeconds < 1 || startTimeSeconds > MAX_VALID_REMINDER_TIMESTAMP_SECS) return null;
+	const rawOriginalStart =
+		item.originalStartTimeSeconds !== undefined && item.originalStartTimeSeconds !== null
+			? normalizeCalendarUnixSeconds(item.originalStartTimeSeconds)
+			: 0;
+	const originalStartTimeSeconds = rawOriginalStart >= 1 && rawOriginalStart <= startTimeSeconds ? rawOriginalStart : undefined;
 
 	const note = typeof item.note === 'string' ? sanitizeReminderNote(item.note) : '';
 	const rawEnd = item.endTimeSeconds !== undefined && item.endTimeSeconds !== null ? normalizeCalendarUnixSeconds(item.endTimeSeconds) : 0;
@@ -131,6 +149,7 @@ function sanitizeStoredReminder(raw: unknown, expectedUserId: string): PersonalR
 		title,
 		note,
 		startTimeSeconds,
+		...(originalStartTimeSeconds !== undefined ? { originalStartTimeSeconds } : {}),
 		...(endTimeSeconds !== undefined ? { endTimeSeconds } : {}),
 		...(repeatType !== undefined ? { repeatType } : {}),
 		...(channelId ? { channelId } : {}),
@@ -219,13 +238,20 @@ function computeNextReminderLocalCandidate(base: Date, repeatType: number, stepI
 		return new Date(targetYear, targetMonth, Math.min(day, lastDayOfTargetMonth), hours, minutes, seconds, 0);
 	}
 
-	const result = new Date(year, month, day, hours, minutes, seconds, 0);
-	for (let i = 0; i < stepIndex; i += 1) {
-		const dow = result.getDay();
-		const advanceDays = dow === 5 ? 3 : dow === 6 ? 2 : 1;
-		result.setDate(result.getDate() + advanceDays);
+	const dow = base.getDay();
+	let calendarDays: number;
+	if (dow === 6) {
+		const remaining = stepIndex - 1;
+		calendarDays = 2 + Math.floor(remaining / 5) * 7 + (remaining % 5);
+	} else if (dow === 0) {
+		const remaining = stepIndex - 1;
+		calendarDays = 1 + Math.floor(remaining / 5) * 7 + (remaining % 5);
+	} else {
+		const weekdayIndex = dow - 1;
+		const total = weekdayIndex + stepIndex;
+		calendarDays = Math.floor(total / 5) * 7 + ((total % 5) - weekdayIndex);
 	}
-	return result;
+	return new Date(year, month, day + calendarDays, hours, minutes, seconds, 0);
 }
 
 export function computeNextReminderOccurrenceSeconds(startTimeSeconds: number, repeatType: number | undefined, afterSeconds: number): number | null {
@@ -272,7 +298,9 @@ export function computeNextReminderOccurrenceSeconds(startTimeSeconds: number, r
 
 function advanceRepeatingReminder(reminder: PersonalReminder, afterSeconds: number): PersonalReminder | null {
 	const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
-	const nextStartSec = computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, afterSeconds);
+	const seriesStartSec = getReminderSeriesStartSeconds(reminder);
+	const floorSec = Math.max(startSec, normalizeCalendarUnixSeconds(afterSeconds));
+	const nextStartSec = computeNextReminderOccurrenceSeconds(seriesStartSec, reminder.repeatType, floorSec);
 	if (nextStartSec === null) return null;
 
 	const rawEnd =
@@ -284,14 +312,20 @@ function advanceRepeatingReminder(reminder: PersonalReminder, afterSeconds: numb
 	return {
 		...rest,
 		startTimeSeconds: nextStartSec,
+		originalStartTimeSeconds: seriesStartSec,
 		...(nextEnd !== undefined ? { endTimeSeconds: nextEnd } : {})
 	};
 }
 
-function pruneExpiredReminders(reminders: PersonalReminder[], userId: string, nowSeconds: number): PersonalReminder[] {
-	if (nowSeconds <= 0) return reminders;
+function pruneExpiredReminders(
+	reminders: PersonalReminder[],
+	userId: string,
+	nowSeconds: number
+): { reminders: PersonalReminder[]; changed: boolean } {
+	if (nowSeconds <= 0) return { reminders, changed: false };
 	const cutoff = nowSeconds - EXPIRED_REMINDER_PRUNE_AGE_SECS;
 	const next: PersonalReminder[] = [];
+	let changed = false;
 	for (const reminder of reminders) {
 		if (reminder.userId !== userId) {
 			next.push(reminder);
@@ -302,12 +336,13 @@ function pruneExpiredReminders(reminders: PersonalReminder[], userId: string, no
 			next.push(reminder);
 			continue;
 		}
+		changed = true;
 		const advanced = advanceRepeatingReminder(reminder, nowSeconds);
 		if (advanced) {
 			next.push(advanced);
 		}
 	}
-	return next;
+	return { reminders: next, changed };
 }
 
 export function upsertPersonalReminderInList(
@@ -324,7 +359,7 @@ export function upsertPersonalReminderInList(
 		return null;
 	}
 
-	let next = pruneExpiredReminders([...reminders], userId, nowSeconds);
+	let { reminders: next } = pruneExpiredReminders([...reminders], userId, nowSeconds);
 	const channelId = normalizeOptionalEntityId(input.channelId);
 	const messageId = normalizeOptionalEntityId(input.messageId);
 
@@ -415,9 +450,10 @@ export const personalRemindersSlice = createSlice({
 			}
 			const nowSeconds = action.payload.nowSeconds ?? Math.floor(Date.now() / 1000);
 			const stored = readPersonalRemindersFromStorage(userId);
-			const pruned = sortRemindersAscending(pruneExpiredReminders(stored, userId, nowSeconds));
+			const { reminders: prunedReminders, changed } = pruneExpiredReminders(stored, userId, nowSeconds);
+			const pruned = sortRemindersAscending(prunedReminders);
 			state.byUserId[userId] = pruned;
-			if (pruned.length !== stored.length) {
+			if (changed) {
 				writePersonalRemindersToStorage(userId, pruned);
 			}
 		},
@@ -456,7 +492,8 @@ export const personalRemindersSlice = createSlice({
 			for (const reminder of current) {
 				if (reminder.userId === userId && idSet.has(reminder.id)) {
 					const startSec = normalizeCalendarUnixSeconds(reminder.startTimeSeconds);
-					const nextStartSec = computeNextReminderOccurrenceSeconds(startSec, reminder.repeatType, alertedAtSeconds);
+					const seriesStartSec = getReminderSeriesStartSeconds(reminder);
+					const nextStartSec = computeNextReminderOccurrenceSeconds(seriesStartSec, reminder.repeatType, alertedAtSeconds);
 					if (nextStartSec !== null) {
 						if (startSec <= alertedAtSeconds) {
 							const advanced = advanceRepeatingReminder(reminder, alertedAtSeconds);
