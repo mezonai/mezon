@@ -237,6 +237,98 @@ it('recognizes complete topic history on a fresh store without a local creation 
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
 });
 
+it('orders an ephemeral row by its time among channel messages, whatever its id', () => {
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), ephemeral, serverReply(3), serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.newMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(3), serverMessageId(4)]);
+});
+
+it('keeps an ephemeral reply below the own command sent in the same second', () => {
+	const command = { ...serverReply(2), content: { t: '*command' }, create_time_seconds: 2.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), command, ephemeral, serverReply(3)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+});
+
+it('takes the server time from the own echo so a fast client clock keeps the ephemeral reply below the command', () => {
+	const fakeId = (BigInt(1796883669069) << BigInt(22)).toString();
+	const command = { ...serverReply(2), channel_id: 'channel', content: { t: '*command' }, create_time_seconds: 4.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const actions = [
+		messagesActions.addOneMessage({ ...serverReply(1), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...serverReply(3), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...command, id: fakeId, isSending: true } as any),
+		messagesActions.confirmSentMessage({ channelId: 'channel', fakeId, message: command as any }),
+		messagesActions.newMessage({ ...command, create_time_seconds: 2 } as any),
+		messagesActions.newMessage(ephemeral as any)
+	];
+	const state = actions.reduce((current, action) => messagesReducer(current, action), messagesReducer(undefined, { type: 'init' }));
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+	expect(state.channelMessages.channel.entities[command.id]?.create_time_seconds).toBe(2);
+});
+
+it('keeps a failed row below an ephemeral row that is newer than it', () => {
+	const failed = { id: (BigInt(1796883669069) << BigInt(22)).toString(), code: 0, content: { t: 'Failed' }, create_time_seconds: 2, isError: true };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 3
+	};
+	const state = [serverReply(1), failed, ephemeral, serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(4), failed.id]);
+});
+
+it('pages older messages from the first server row when the viewport starts with an ephemeral row', async () => {
+	const { store, client } = setup();
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 49
+	};
+	const messages = [ephemeral, serverReply(50), serverReply(51)].map((message) => ({ ...message, channel_id: 'channel' }));
+	messages.forEach((message) => store.dispatch(messagesActions.addOneMessage(message as any)));
+	store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: messages.map((message) => message.id) }));
+	client.listChannelMessages.mockResolvedValue({ messages: [] });
+	await store.dispatch(loadMoreMessage({ clanId: 'clan', channelId: 'channel', direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+	expect(client.listChannelMessages).toHaveBeenCalledWith(
+		{},
+		'clan',
+		'channel',
+		serverMessageId(50),
+		Direction_Mode.BEFORE_TIMESTAMP,
+		50,
+		undefined
+	);
+});
+
 it.each([[150, 149, 101], [150]])('keeps older topic history available for sequence windows %s', async (...sequences) => {
 	const { store, client } = setup();
 	client.listChannelMessages.mockResolvedValue({ messages: sequences.map(serverReply), last_sent_message: { id: serverMessageId(150) } });
