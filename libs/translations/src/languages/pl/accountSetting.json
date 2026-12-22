@@ -146,34 +146,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "Logo na środku QR",
-		"chooseFromDevice": "Wybierz z urządzenia",
-		"useMyAvatar": "Użyj mojego awatara",
-		"resetDefaultLogo": "Zresetuj logo Mezon",
 		"copyImage": "Kopiuj obraz",
 		"copied": "Skopiowano",
 		"download": "Pobierz",
 		"copyLink": "Kopiuj link",
 		"copiedLink": "Link skopiowany",
 		"close": "Zamknij",
-		"customizeLogo": "Dostosuj logo QR",
-		"logoUpdatedSuccess": "Zaktualizowano logo QR",
-		"avatarAppliedSuccess": "Zastosowano awatar jako logo QR",
-		"noAvatar": "Nie masz awatara",
-		"logoResetDefault": "Przywrócono domyślne logo",
 		"qrCopiedSuccess": "Skopiowano obraz kodu QR",
 		"profileLinkCopied": "Skopiowano link do profilu",
 		"qrDownloaded": "Pobrano obraz kodu QR"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Dodaj swój email",
-			"message": "Kliknij, aby dodać email do swojego konta"
+			"title": "Dodaj swój email"
 		},
 		"phone": {
-			"title": "Dodaj swój numer telefonu",
-			"message": "Kliknij, aby dodać numer telefonu do swojego konta"
-		}
+			"title": "Dodaj swój numer telefonu"
+		},
+		"verifyMessage": "Pomóż chronić i zweryfikować swoje konto"
 	},
 	"captcha": {
 		"rateLimited": "Zbyt wiele prób weryfikacji. Spróbuj ponownie później.",

@@ -135,7 +135,7 @@ const AppPageBottom = () => {
 						placement="bottomRight"
 						className={`dark:bg-[#2b2d31] bg-white border-none py-[6px] px-[8px]   z-20 rounded-lg shadow-lg`}
 					>
-						<div className="w-[170px] h-[40px] rounded-md dark:bg-[#1e1f22] bg-bgLightModeThird flex flex-row px-3 justify-between items-center">
+						<div className="w-[170px] h-[40px] rounded-md dark:bg-bgModifierHover dark:border dark:border-white/10 bg-bgLightModeThird flex flex-row px-3 justify-between items-center">
 							<p className="truncate max-w-[90%]">{dropdownValue}</p>
 							<div>
 								<MezonIcon icon={MzIcons20.mzCaretDown} className="text-[var(--mz-icon)]" />
@@ -203,7 +203,7 @@ const ApplicationsList = ({ isSmallSizeSort, appListForDisplaying }: IApplicatio
 					<div
 						onClick={() => goToAppDetailPage(value.id as string)}
 						key={index}
-						className={`relative p-[10px] rounded-md cursor-pointer hover:-translate-y-2 duration-200 hover:shadow-2xl ${isSmallSizeSort ? 'w-[128px] applicationItemSmallSort' : 'w-[206px] applicationItemLargeSort'} ${value.is_shadow ? 'dark:bg-[#474a51] dark:hover:bg-[#393a40] bg-[#c6ccd2] hover:bg-[#adaeaf]' : 'dark:bg-[#2b2d31] dark:hover:bg-[#1e1f22] bg-bgLightModeSecond hover:bg-[#e3e5e8]'}`}
+						className={`relative p-[10px] rounded-md cursor-pointer hover:-translate-y-2 duration-200 hover:shadow-2xl dark:hover:shadow-sm ${isSmallSizeSort ? 'w-[128px] applicationItemSmallSort' : 'w-[206px] applicationItemLargeSort'} ${value.is_shadow ? 'dark:bg-[#474a51] dark:hover:bg-buttonSecondary bg-[#c6ccd2] hover:bg-[#adaeaf]' : 'dark:bg-bgSecondary dark:hover:bg-channelTextarea bg-bgLightModeSecond hover:bg-[#e3e5e8]'}`}
 					>
 						{value.is_shadow && (
 							<div className="w-fit p-[6px] rounded-full dark:bg-bgLightPrimary bg-bgPrimary top-1 left-1 absolute">
@@ -217,7 +217,7 @@ const ApplicationsList = ({ isSmallSizeSort, appListForDisplaying }: IApplicatio
 								className="aspect-square object-cover rounded-md w-full"
 							/>
 						) : (
-							<div className={`dark:bg-[#111214] bg-white aspect-square flex justify-center items-center rounded-md w-full`}>
+							<div className="dark:bg-bgModifierHover bg-white aspect-square flex justify-center items-center rounded-md w-full dark:text-textPrimary dark:text-2xl dark:font-medium">
 								{value.appname?.charAt(0).toUpperCase()}
 							</div>
 						)}

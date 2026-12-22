@@ -146,34 +146,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "QR-middenlogo",
-		"chooseFromDevice": "Kies van apparaat",
-		"useMyAvatar": "Gebruik mijn avatar",
-		"resetDefaultLogo": "Mezon-logo herstellen",
 		"copyImage": "Afbeelding kopiëren",
 		"copied": "Gekopieerd",
 		"download": "Downloaden",
 		"copyLink": "Link kopiëren",
 		"copiedLink": "Link gekopieerd",
 		"close": "Sluiten",
-		"customizeLogo": "QR-logo aanpassen",
-		"logoUpdatedSuccess": "QR-middenlogo bijgewerkt",
-		"avatarAppliedSuccess": "Avatar toegepast als QR-logo",
-		"noAvatar": "Je hebt geen avatar",
-		"logoResetDefault": "Standaardlogo hersteld",
 		"qrCopiedSuccess": "QR-afbeelding gekopieerd",
 		"profileLinkCopied": "Profiellink gekopieerd",
 		"qrDownloaded": "QR-afbeelding gedownload"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Voeg je e-mail toe",
-			"message": "Klik om een e-mail aan je account toe te voegen"
+			"title": "Voeg je e-mail toe"
 		},
 		"phone": {
-			"title": "Voeg je telefoonnummer toe",
-			"message": "Klik om een telefoonnummer aan je account toe te voegen"
-		}
+			"title": "Voeg je telefoonnummer toe"
+		},
+		"verifyMessage": "Help je account veilig en geverifieerd te houden"
 	},
 	"captcha": {
 		"rateLimited": "Te veel verificatiepogingen. Probeer het later opnieuw.",

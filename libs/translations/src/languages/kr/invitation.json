@@ -5,6 +5,7 @@
 		"privateRoom": "회의실",
 		"clanInvite": "클랜 초대",
 		"sendLinkText": "또는, 그들에게 {{type}} 링크 보내기",
+		"expiresAt": "만료 시간 {{time}}",
 		"expiresIn": "초대 링크가 {{time}} 후에 만료됩니다"
 	},
 	"expiration": {

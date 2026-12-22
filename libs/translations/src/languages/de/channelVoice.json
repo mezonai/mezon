@@ -257,5 +257,26 @@
 		"placeholder": "Kommentar schreiben…",
 		"hide": "Schwebende Kommentare ausblenden",
 		"show": "Schwebende Kommentare einblenden"
+	},
+	"pip": {
+		"title": "Bild-im-Bild",
+		"settings": "Einstellungen",
+		"closeSettings": "Einstellungen schließen",
+		"presenter": "{{name}} präsentiert",
+		"pin": "{{name}} anheften",
+		"showMembers": "Teilnehmer anzeigen",
+		"hideMembers": "Teilnehmer ausblenden",
+		"captureWarning": "Dieses Pop-out kann in deiner Bildschirmfreigabe sichtbar sein.",
+		"notice": {
+			"title": "Dein Anruf ist in einem anderen Fenster",
+			"description": "Mit Bild-im-Bild bleibst du im Anruf, während du andere Dinge erledigst",
+			"bringBack": "Anruf hierher zurückholen"
+		},
+		"autoOpen": {
+			"title": "Meeting automatisch auspoppen",
+			"description": "Wähle, wann sich das schwebende Anruffenster automatisch öffnet.",
+			"never": "Nie",
+			"always": "Immer automatisch anzeigen"
+		}
 	}
 }

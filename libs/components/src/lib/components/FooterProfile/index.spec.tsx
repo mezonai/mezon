@@ -50,7 +50,7 @@ jest.mock(
 		selectIsJoin: () => false,
 		selectIsLiveActive: () => false,
 		selectIsProUser: () => false,
-		selectShowsProBadge: () => false,
+		selectNameBadge: () => '',
 		selectMemberCustomStatusById: () => undefined,
 		selectShowModalCustomStatus: () => false,
 		selectShowModalSendToken: () => false,

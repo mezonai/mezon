@@ -13,8 +13,8 @@ const normalizeClipboardText = (text: string) =>
 		.replace(/[^\S\n]/g, ' ')
 		.trim();
 
-export function rememberComposerCopy() {
-	lastComposerCopy = normalizeClipboardText(window.getSelection()?.toString() || '');
+export function rememberComposerCopy(text?: unknown) {
+	lastComposerCopy = normalizeClipboardText(typeof text === 'string' ? text : window.getSelection()?.toString() || '');
 }
 
 export function forgetComposerCopy() {
@@ -425,7 +425,7 @@ export function convertPastedHtmlToMarkdown(html: string, entities?: string[]): 
 					cell.childNodes.forEach((child) => walk(child, next, inner));
 					return joinPasteTokens(inner)
 						.replace(/\s*\n\s*/g, ' ')
-						.replace(/(?<!\\)\|/g, '\\|');
+						.replace(/\|/g, (match, offset, source) => (offset > 0 && source[offset - 1] === '\\' ? match : '\\|'));
 				})
 			);
 			const columns = Math.max(0, ...rows.map((row) => row.length));

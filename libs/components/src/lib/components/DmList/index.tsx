@@ -80,12 +80,12 @@ const CreateMessageGroupModal = memo(
 		const [openCreateMessageGroup, closeCreateMessageGroup] = useModal(
 			() => (
 				<div className="fixed inset-0 flex items-center justify-center z-50">
-					<div className="absolute inset-0 bg-black bg-opacity-80" />
+					<div className="absolute inset-0 bg-black bg-opacity-80 bg-modal-overlay" onClick={closeCreateMessageGroup} />
 					<CreateMessageGroup
 						onClose={closeCreateMessageGroup}
 						isOpen={true}
 						rootRef={buttonPlusRef}
-						classNames="relative" // Remove absolute positioning
+						classNames="!relative !top-0 !right-0"
 					/>
 				</div>
 			),
@@ -126,6 +126,7 @@ const FriendsButton = memo(({ navigateToFriend }: { navigateToFriend: boolean })
 
 	return (
 		<button
+			data-mz-active={pathname.includes('friends') ? 'true' : undefined}
 			className={`py-2 px-3 rounded-lg font-medium text-theme-primary-hover w-full flex gap-4 items-center ${pathname.includes('friends') ? 'text-theme-secondary bg-button-secondary' : 'text-theme-primary'}`}
 			onClick={handleOpenFriendList}
 		>

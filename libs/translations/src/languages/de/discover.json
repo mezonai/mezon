@@ -44,6 +44,7 @@
 	"copied": "Kopiert!",
 	"copy": "Kopieren",
 	"joinModal": {
+		"loadFailed": "Der Einladungslink kann gerade nicht geladen werden. Bitte versuche es später erneut.",
 		"subtitle": "Wähle, wie du diesem Clan beitreten möchtest",
 		"scanQr": "QR-Code scannen",
 		"scanHint": "Scanne mit deiner Handykamera und tritt bei",
@@ -51,7 +52,15 @@
 		"openHint": "In neuem Tab öffnen"
 	},
 	"shareModal": {
-		"subtitle": "Teile diesen Clan mit deinen Freunden"
+		"scanHint": "Scanne den QR-Code, um beizutreten",
+		"copyQr": "QR-Code kopieren",
+		"downloadQr": "QR-Code herunterladen",
+		"showLink": "Link anzeigen",
+		"hideLink": "Link ausblenden",
+		"copyLink": "Link kopieren",
+		"qrCopied": "QR-Code kopiert",
+		"qrCopyFailed": "QR-Code konnte nicht kopiert werden",
+		"qrDownloadFailed": "QR-Code konnte nicht heruntergeladen werden"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

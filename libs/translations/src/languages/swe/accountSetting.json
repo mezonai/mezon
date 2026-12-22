@@ -146,34 +146,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "QR-centerlogotyp",
-		"chooseFromDevice": "Välj från enhet",
-		"useMyAvatar": "Använd min avatar",
-		"resetDefaultLogo": "Återställ Mezon-logotyp",
 		"copyImage": "Kopiera bild",
 		"copied": "Kopierad",
 		"download": "Ladda ner",
 		"copyLink": "Kopiera länk",
 		"copiedLink": "Länk kopierad",
 		"close": "Stäng",
-		"customizeLogo": "Anpassa QR-logotyp",
-		"logoUpdatedSuccess": "QR-centerlogotyp uppdaterad",
-		"avatarAppliedSuccess": "Avatar tillämpad som QR-logotyp",
-		"noAvatar": "Du har ingen avatar",
-		"logoResetDefault": "Standardlogotyp återställd",
 		"qrCopiedSuccess": "QR-kodsbild kopierad",
 		"profileLinkCopied": "Profillänk kopierad",
 		"qrDownloaded": "QR-kodsbild nedladdad"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Lägg till din e-post",
-			"message": "Klicka för att lägga till en e-post till ditt konto"
+			"title": "Lägg till din e-post"
 		},
 		"phone": {
-			"title": "Lägg till ditt telefonnummer",
-			"message": "Klicka för att lägga till ett telefonnummer till ditt konto"
-		}
+			"title": "Lägg till ditt telefonnummer"
+		},
+		"verifyMessage": "Hjälp till att hålla ditt konto säkert och verifierat"
 	},
 	"captcha": {
 		"rateLimited": "För många verifieringsförsök. Försök igen senare.",

@@ -44,6 +44,7 @@
 	"copied": "Đã copy!",
 	"copy": "Copy",
 	"joinModal": {
+		"loadFailed": "Hiện không thể tải liên kết mời. Vui lòng thử lại sau.",
 		"subtitle": "Chọn cách bạn muốn tham gia clan này",
 		"scanQr": "Quét mã QR",
 		"scanHint": "Dùng camera điện thoại để quét và tham gia",
@@ -51,7 +52,15 @@
 		"openHint": "Mở trong tab mới"
 	},
 	"shareModal": {
-		"subtitle": "Chia sẻ clan này với bạn bè"
+		"scanHint": "Quét mã QR để tham gia Clan",
+		"copyQr": "Sao chép mã QR",
+		"downloadQr": "Tải mã QR",
+		"showLink": "Hiện liên kết",
+		"hideLink": "Ẩn liên kết",
+		"copyLink": "Sao chép liên kết",
+		"qrCopied": "Đã sao chép mã QR",
+		"qrCopyFailed": "Không thể sao chép mã QR",
+		"qrDownloadFailed": "Không thể tải mã QR"
 	},
 	"online": "đang hoạt động",
 	"onlineCount": "{{count}} đang hoạt động",

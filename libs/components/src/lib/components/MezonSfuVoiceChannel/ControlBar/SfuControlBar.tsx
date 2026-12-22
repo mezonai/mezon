@@ -5,6 +5,7 @@ import type { ScreenShareMode } from '../MyVideoConference/screenShareQuality';
 import { RecordingControl } from '../Recording/RecordingControl';
 import { SfuAgentControl } from './AgentControl';
 import { BreakoutControl } from './BreakoutControl';
+import { CallSettingsControl } from './CallSettingsControl';
 import { CameraControl } from './CameraControl';
 import { CommentControl } from './CommentControl';
 import { EmojiReactionControl } from './EmojiReactionControl';
@@ -38,7 +39,6 @@ interface SfuControlBarProps {
 	microphoneEnabled: boolean;
 	cameraEnabled: boolean;
 	screenSharing: boolean;
-	hasVideoTile: boolean;
 	screenShareMode: ScreenShareMode;
 	changingScreenShareMode: boolean;
 	onScreenShareModeChange: (mode: ScreenShareMode) => void;
@@ -55,6 +55,9 @@ interface SfuControlBarProps {
 	selectedCamera: string;
 	selectedSpeaker?: string;
 	isPopoutOpen: boolean;
+	showPopout: boolean;
+	popoutLabel?: string;
+	showFullScreen: boolean;
 	isFullScreen: boolean;
 	isExternalCalling?: boolean;
 	channelLabel: string;
@@ -72,6 +75,8 @@ interface SfuControlBarProps {
 	onLeaveRoom: () => void;
 	onTogglePopout: () => void;
 	onFullScreen: () => void;
+	onOpenCallSettings?: () => void;
+	raisingHand: { active: boolean; onToggle: () => void };
 	roomId?: string;
 	showBreakoutModal?: boolean;
 	onToggleBreakoutModal?: () => void;
@@ -99,7 +104,6 @@ export const SfuControlBar = ({
 	microphoneEnabled,
 	cameraEnabled,
 	screenSharing,
-	hasVideoTile,
 	screenShareMode,
 	changingScreenShareMode,
 	onScreenShareModeChange,
@@ -116,6 +120,9 @@ export const SfuControlBar = ({
 	selectedCamera,
 	selectedSpeaker,
 	isPopoutOpen,
+	showPopout,
+	popoutLabel,
+	showFullScreen,
 	isFullScreen,
 	isExternalCalling,
 	channelLabel,
@@ -133,6 +140,8 @@ export const SfuControlBar = ({
 	onLeaveRoom,
 	onTogglePopout,
 	onFullScreen,
+	onOpenCallSettings,
+	raisingHand,
 	roomId,
 	showBreakoutModal = false,
 	onToggleBreakoutModal,
@@ -151,8 +160,12 @@ export const SfuControlBar = ({
 	const showPushToTalkHint = joinRole === 'audience' && !pushToTalkHintDismissed && !deviceMenuOpen;
 	const showAgentHint = !agentHintDismissed && !showNetworkWarning && !deviceMenuOpen && !(joinRole === 'audience' && !pushToTalkHintDismissed);
 	return (
-		<footer className="relative z-20 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-white/10 bg-theme-setting-nav px-4 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
-			<div className="flex items-center justify-start gap-4 max-md:justify-center max-md:gap-3">
+		<footer className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-theme-setting-nav px-3 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2">
+			<div
+				aria-hidden="true"
+				className="mz-sfu-control-bar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
+			/>
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-2.5 2xl:gap-4 max-md:flex-none max-md:basis-auto max-md:justify-center max-md:gap-3">
 				{!isExternalCalling && (
 					<>
 						<div className="max-md:hidden">
@@ -187,7 +200,10 @@ export const SfuControlBar = ({
 					<RecordingControl channelLabel={channelLabel} />
 				</div>
 			</div>
-			<div className="flex items-center justify-center gap-3 max-md:gap-2" data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}>
+			<div
+				className="flex shrink-0 items-center justify-center gap-1.5 2xl:gap-3 max-md:gap-2"
+				data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}
+			>
 				{joinRole === 'audience' && (
 					<div className="relative">
 						<PushToTalkControl
@@ -266,18 +282,19 @@ export const SfuControlBar = ({
 					showHint={showAgentHint}
 					onDismissHint={onDismissAgentHint}
 				/>
-				{!isExternalCalling && <SfuRaisingHandControl />}
+				{!isExternalCalling && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
 				{!isExternalCalling && onToggleBreakoutModal && (
 					<BreakoutControl isExternalCalling={isExternalCalling} isOpen={showBreakoutModal} onToggleModal={onToggleBreakoutModal} />
 				)}
 				<LeaveButton onLeave={onLeaveRoom} />
 			</div>
-			<div className="flex justify-end pr-1 max-md:hidden">
+			<div className="flex flex-1 basis-0 min-w-max items-center justify-end gap-1.5 pr-0.5 max-md:hidden">
 				{screenDrawMode && onScreenDrawToggle && (
 					<ScreenDrawControl mode={screenDrawMode} active={screenDrawActive} onToggle={onScreenDrawToggle} />
 				)}
-				{!isExternalCalling && (hasVideoTile || isPopoutOpen) && <PopoutControl active={isPopoutOpen} onToggle={onTogglePopout} />}
-				<FullscreenControl active={isFullScreen} onToggle={onFullScreen} />
+				{onOpenCallSettings && <CallSettingsControl onOpen={onOpenCallSettings} />}
+				{showPopout && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
+				{showFullScreen && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
 			</div>
 		</footer>
 	);

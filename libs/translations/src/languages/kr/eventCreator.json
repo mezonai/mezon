@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "이벤트 취소?",
 		"confirmCancelEvent": "이 이벤트를 취소하시겠습니까?",
 		"back": "되돌아",
-		"cancel": "취소"
+		"cancel": "취소",
+		"createQuickEvent": "빠른 이벤트 만들기",
+		"quickEventTitle": "빠른 이벤트"
 	},
 	"tabs": {
 		"location": "위치",

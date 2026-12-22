@@ -70,4 +70,17 @@ describe('oauthState', () => {
 		expect(() => generateSecureRandomString(0, 'AB')).toThrow();
 		expect(() => generateSecureRandomString(4, 'A')).toThrow();
 	});
+
+	it('falls back safely when sessionStorage getter throws', () => {
+		Object.defineProperty(globalThis, 'sessionStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+
+		const state = createOAuthState();
+		expect(state).toMatch(/^[0-9a-f]{48}$/);
+		expect(consumeAndVerifyOAuthState(state)).toBe(false);
+	});
 });

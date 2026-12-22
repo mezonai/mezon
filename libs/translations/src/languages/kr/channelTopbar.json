@@ -95,7 +95,8 @@
 		"filters": {
 			"all": "모두",
 			"images": "이미지",
-			"videos": "비디오"
+			"videos": "비디오",
+			"audio": "오디오"
 		},
 		"dateRange": {
 			"from": "{{date}} 부터",
@@ -115,7 +116,8 @@
 			"noMediaFiles": "미디어 파일 찾음",
 			"noMediaFilesDateRange": "선택한 날짜 범위에 미디어 파일 찾음",
 			"noImages": "이미지 찾음",
-			"noVideos": "비디오 찾음"
+			"noVideos": "비디오 찾음",
+			"noAudio": "오디오 파일을 찾을 수 없습니다"
 		},
 		"loading": {
 			"olderImages": "이전 이미지 로딩 중...",
@@ -123,7 +125,12 @@
 			"filterChange": "미디어 로딩 중..."
 		},
 		"filesCount": "{{count}} 파일",
-		"imageError": "오류"
+		"imageError": "오류",
+		"audioFile": "오디오 파일",
+		"audioControls": {
+			"play": "오디오 재생",
+			"pause": "오디오 일시정지"
+		}
 	},
 	"modals": {
 		"threads": {

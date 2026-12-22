@@ -44,6 +44,7 @@
 	"copied": "Skopiowano!",
 	"copy": "Kopiuj",
 	"joinModal": {
+		"loadFailed": "Nie udało się wczytać linku z zaproszeniem. Spróbuj ponownie później.",
 		"subtitle": "Wybierz, jak chcesz dołączyć do tego klanu",
 		"scanQr": "Zeskanuj kod QR",
 		"scanHint": "Użyj aparatu telefonu, aby zeskanować i dołączyć",
@@ -51,7 +52,15 @@
 		"openHint": "Otwórz w nowej karcie"
 	},
 	"shareModal": {
-		"subtitle": "Udostępnij ten klan znajomym"
+		"scanHint": "Zeskanuj kod QR, aby dołączyć do klanu",
+		"copyQr": "Kopiuj kod QR",
+		"downloadQr": "Pobierz kod QR",
+		"showLink": "Pokaż link",
+		"hideLink": "Ukryj link",
+		"copyLink": "Kopiuj link",
+		"qrCopied": "Skopiowano kod QR",
+		"qrCopyFailed": "Nie udało się skopiować kodu QR",
+		"qrDownloadFailed": "Nie udało się pobrać kodu QR"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

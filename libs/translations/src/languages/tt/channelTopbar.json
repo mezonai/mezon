@@ -95,7 +95,8 @@
 		"filters": {
 			"all": "Барысы",
 			"images": "Рәсемнәр",
-			"videos": "Видеолар"
+			"videos": "Видеолар",
+			"audio": "Аудио"
 		},
 		"dateRange": {
 			"from": "{{date}} дан",
@@ -115,7 +116,8 @@
 			"noMediaFiles": "Медиафайллар табылмады",
 			"noMediaFilesDateRange": "Сайланган диапазон өчен медиафайллар табылмады",
 			"noImages": "Рәсемнәр юк",
-			"noVideos": "Видеолар табылмады"
+			"noVideos": "Видеолар табылмады",
+			"noAudio": "Аудио файллары табылмады"
 		},
 		"loading": {
 			"olderImages": "Иске рәсемнәр йөкләү...",
@@ -123,7 +125,12 @@
 			"filterChange": "Медиа йөкләү..."
 		},
 		"filesCount": "{{count}} файл",
-		"imageError": "Хата"
+		"imageError": "Хата",
+		"audioFile": "Аудио файл",
+		"audioControls": {
+			"play": "Аудионы уйнату",
+			"pause": "Аудионы туктату"
+		}
 	},
 	"modals": {
 		"threads": {

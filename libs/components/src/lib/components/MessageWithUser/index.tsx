@@ -334,7 +334,7 @@ function MessageWithUser({
 	const [openProfileItem, closeProfileItem] = useModal(() => {
 		return (
 			<div
-				className={`fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-lg flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
+				className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
 				style={{
 					top: `${positionShortUser.current?.top}px`,
 					left: `${positionShortUser.current?.left}px`
@@ -668,9 +668,10 @@ const HoverStateWrapper: React.FC<HoverStateWrapperProps> = ({
 	return (
 		<div
 			className={classNames(
-				'message-list-item relative message-container bg-item-hover transition-colors duration-150',
+				'message-list-item relative message-container transition-colors duration-150',
 				{
-					'w-full min-w-0': isSearchMessage
+					'w-full min-w-0': isSearchMessage,
+					'bg-item-hover': !isSearchMessage
 				},
 				className
 			)}

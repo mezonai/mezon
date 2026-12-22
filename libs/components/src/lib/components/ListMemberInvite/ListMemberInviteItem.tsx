@@ -1,3 +1,4 @@
+import type { SendInviteOgpPreview } from '@mezon/core';
 import { useDirect, useSendInviteMessage } from '@mezon/core';
 import type { DirectEntity } from '@mezon/store';
 import { getStore, selectAllAccount, selectDirectById, useAppDispatch, userChannelsActions } from '@mezon/store';
@@ -6,12 +7,14 @@ import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import type { ProcessedUser } from './dataHelper';
 
 type ItemPorp = {
 	url: string;
+	inviteOgp?: SendInviteOgpPreview | null;
 	dmGroup?: DirectEntity;
 	user?: UsersClanEntity;
 	isSent?: boolean;
@@ -20,7 +23,9 @@ type ItemPorp = {
 	isExternalCalling?: boolean;
 };
 const ListMemberInviteItem = (props: ItemPorp) => {
-	const { dmGroup, isSent, url, onSend, usersInviteExternal, isExternalCalling } = props;
+	const { dmGroup, isSent, url, inviteOgp, onSend, usersInviteExternal, isExternalCalling } = props;
+	const { t } = useTranslation('inviteToChannel');
+	const [sending, setSending] = useState(false);
 	const [isInviteSent, setIsInviteSent] = useState(isSent);
 	const { sendInviteMessage } = useSendInviteMessage();
 	const { createDirectMessageWithUser } = useDirect();
@@ -28,23 +33,19 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 	const directMessageWithUser = async (userId: string, username?: string, displayName?: string, avatar?: string) => {
 		const response = await createDirectMessageWithUser(userId, displayName, username, avatar);
 		if (response?.channel_id && url) {
-			sendInviteMessage(url, response.channel_id, ChannelStreamMode.STREAM_MODE_DM);
+			await sendInviteMessage(url, response.channel_id, ChannelStreamMode.STREAM_MODE_DM, undefined, inviteOgp);
 		}
 		return response;
 	};
 
-	const handleButtonClick = async (directParamId?: string, type?: number, userId?: string) => {
+	const sendToRecipient = async (directParamId?: string, type?: number, userId?: string) => {
 		const store = getStore();
 		const getDirect = selectDirectById(store.getState(), directParamId);
-		setIsInviteSent(true);
 
 		if (userId && directParamId === '0') {
 			const username = usersInviteExternal?.username || dmGroup?.usernames?.toString() || '';
 			const displayName = usersInviteExternal?.clan_nick || dmGroup?.channel_label || '';
-			const avatar =
-				usersInviteExternal?.clan_avatar || dmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP
-					? dmGroup?.topic || '/assets/images/avatar-group.png'
-					: dmGroup?.avatars?.at(0) || '';
+			const avatar = usersInviteExternal?.clan_avatar || dmGroup?.avatars?.at(0) || '';
 
 			const response = await directMessageWithUser(userId, username, displayName, avatar);
 
@@ -64,9 +65,9 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 					])
 				);
 			}
-			return;
+			return Boolean(response?.channel_id);
 		}
-		if (directParamId && getDirect && url) {
+		if (directParamId && getDirect) {
 			let channelMode = 0;
 			if (type === ChannelType.CHANNEL_TYPE_DM) {
 				channelMode = ChannelStreamMode.STREAM_MODE_DM;
@@ -74,8 +75,26 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			if (type === ChannelType.CHANNEL_TYPE_GROUP) {
 				channelMode = ChannelStreamMode.STREAM_MODE_GROUP;
 			}
-			sendInviteMessage(url, directParamId, channelMode);
+			await sendInviteMessage(url, directParamId, channelMode, undefined, inviteOgp);
 			onSend(getDirect);
+			return true;
+		}
+		return false;
+	};
+
+	const handleButtonClick = async (directParamId?: string, type?: number, userId?: string) => {
+		if (!url || sending || isInviteSent) return;
+		setSending(true);
+		try {
+			if (await sendToRecipient(directParamId, type, userId)) {
+				setIsInviteSent(true);
+			} else {
+				toast.error(t('share.error'));
+			}
+		} catch {
+			toast.error(t('share.error'));
+		} finally {
+			setSending(false);
 		}
 	};
 
@@ -90,9 +109,10 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			displayName={usersInviteExternal?.clan_nick}
 			username={usersInviteExternal?.username}
 			isInviteSent={isInviteSent}
+			isDisabled={!url || sending}
 			onHandle={() =>
 				handleButtonClick(
-					usersInviteExternal?.dmId,
+					usersInviteExternal?.dmId || (usersInviteExternal?.type === ChannelType.CHANNEL_TYPE_GROUP ? usersInviteExternal.id : '0'),
 					usersInviteExternal?.type,
 					usersInviteExternal?.type === ChannelType.CHANNEL_TYPE_GROUP ? undefined : usersInviteExternal?.id
 				)
@@ -107,6 +127,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			}
 			label={dmGroup.channel_label}
 			isInviteSent={isInviteSent}
+			isDisabled={!url || sending}
 			onHandle={() => handleButtonClick(dmGroup.channel_id || '0', dmGroup.type || 0, dmGroup.user_ids?.at(0))}
 			username={dmGroup.usernames?.toString()}
 		/>
@@ -120,13 +141,14 @@ type ItemInviteDMProps = {
 	avatar?: string;
 	label?: string;
 	isInviteSent?: boolean;
+	isDisabled?: boolean;
 	username?: string;
 	onHandle: () => void;
 };
 
 const ItemInviteDM = (props: ItemInviteDMProps) => {
 	const { t } = useTranslation('invitation');
-	const { channelID = '', userId, avatar = '', label = '', isInviteSent = false, username = '', onHandle } = props;
+	const { channelID = '', userId, avatar = '', label = '', isInviteSent = false, isDisabled = false, username = '', onHandle } = props;
 	return (
 		<div
 			key={channelID}
@@ -149,11 +171,13 @@ const ItemInviteDM = (props: ItemInviteDMProps) => {
 			<button
 				data-e2e={generateE2eId('clan_page.modal.invite_people.user_item.button.invite')}
 				onClick={onHandle}
-				disabled={isInviteSent}
+				disabled={isInviteSent || isDisabled}
 				className={
 					isInviteSent
 						? ' rounded-lg py-[5px] px-[10px] cursor-not-allowed font-semibold'
-						: 'font-sans font-normal text-[14px] group-hover:bg-green-700  hover:bg-green-900 group-hover:text-white border-theme-primary rounded-lg py-[5px] px-[18px]'
+						: isDisabled
+							? 'font-sans font-normal text-[14px] border-theme-primary rounded-lg py-[5px] px-[18px] opacity-50 cursor-not-allowed'
+							: 'font-sans font-normal text-[14px] group-hover:bg-green-700  hover:bg-green-900 group-hover:text-white border-theme-primary rounded-lg py-[5px] px-[18px]'
 				}
 			>
 				{isInviteSent ? t('buttons.sent') : t('buttons.invite')}
@@ -169,12 +193,13 @@ type ItemInviteUserProps = {
 	displayName?: string;
 	username?: string;
 	isInviteSent?: boolean;
+	isDisabled?: boolean;
 	onHandle?: () => void;
 };
 
 const ItemInviteUser = (props: ItemInviteUserProps) => {
 	const { t } = useTranslation('invitation');
-	const { userId = '', type, avatar = '', displayName = '', username = '', isInviteSent = false, onHandle } = props;
+	const { userId = '', type, avatar = '', displayName = '', username = '', isInviteSent = false, isDisabled = false, onHandle } = props;
 	const decorUserId = type === ChannelType.CHANNEL_TYPE_GROUP ? undefined : userId;
 	return (
 		<div key={userId} className="flex items-center justify-between h-14">
@@ -195,11 +220,13 @@ const ItemInviteUser = (props: ItemInviteUserProps) => {
 
 			<button
 				onClick={onHandle}
-				disabled={isInviteSent}
+				disabled={isInviteSent || isDisabled}
 				className={
 					isInviteSent
 						? 'dark:text-[#9c9ea0] text-[#a1a8ef] rounded-[5px] py-[5px] px-[10px] cursor-not-allowed font-semibold'
-						: 'font-sans font-normal text-[14px] bg-white dark:bg-bgPrimary dark:hover:bg-green-700 hover:bg-green-700 text-textLightTheme hover:text-white dark:text-textDarkTheme border border-solid border-green-700 rounded-md py-[5px] px-[18px]'
+						: isDisabled
+							? 'font-sans font-normal text-[14px] bg-white dark:bg-bgPrimary text-textLightTheme dark:text-textDarkTheme border border-solid border-green-700 rounded-md py-[5px] px-[18px] opacity-50 cursor-not-allowed'
+							: 'font-sans font-normal text-[14px] bg-white dark:bg-bgPrimary dark:hover:bg-green-700 hover:bg-green-700 text-textLightTheme hover:text-white dark:text-textDarkTheme border border-solid border-green-700 rounded-md py-[5px] px-[18px]'
 				}
 			>
 				{isInviteSent ? t('buttons.sent') : t('buttons.invite')}

@@ -3,7 +3,7 @@ import type { Middleware } from '@reduxjs/toolkit';
 import { configureStore } from '@reduxjs/toolkit';
 import type { ClanUpdatedEvent } from 'mezon-js';
 import { accountActions, accountReducer } from '../account/account.slice';
-import { fetchDataWithSocketFallback } from '../helpers';
+import { ensureClient, fetchDataWithSocketFallback } from '../helpers';
 import { CLANS_FEATURE_KEY, clansActions, clansReducer, mapClanToEntity, selectCurrentClanProPlan, updateClan } from './clans.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
@@ -47,6 +47,19 @@ jest.mock('../helpers', () => ({
 }));
 
 const createClansStore = () => configureStore({ reducer: { [CLANS_FEATURE_KEY]: clansReducer } });
+
+describe('profile save errors', () => {
+	it.each([undefined, '', 'cover.png'])('only enables the global error for a save without a banner change (%s)', async (banner) => {
+		const updateAccount = jest.fn<() => Promise<boolean>>().mockRejectedValueOnce(undefined);
+		jest.mocked(ensureClient).mockReturnValueOnce({ client: { updateAccount }, session: {} } as never);
+		const action = await createClansStore().dispatch(
+			clansActions.updateUser({ avatar_url: '', display_name: 'Alice', about_me: 'new bio', dob: 0, banner })
+		);
+		expect(updateAccount).toHaveBeenCalledTimes(1);
+		expect(action.payload).toBeNull();
+		expect(action.meta).toMatchObject({ requestStatus: 'rejected', error: { toast: banner === undefined } });
+	});
+});
 
 describe('selectCurrentClanProPlan', () => {
 	it('returns true when the current clan entity has pro_plan: true', () => {

@@ -1,4 +1,4 @@
-import { getSessionUserId, isSameSessionAccount } from './sessionRecovery';
+import { getSessionUserId, isDifferentSessionAccount, isSameSessionAccount } from './sessionRecovery';
 
 const token = (payload: string, signature = 'signature') => `header.${Buffer.from(payload).toString('base64url')}.${signature}`;
 
@@ -40,5 +40,14 @@ describe('session account identity', () => {
 		expect(isSameSessionAccount({ ...legacy, refresh_token: 'rotated' }, legacy)).toBe(false);
 		expect(isSameSessionAccount(null, legacy)).toBe(false);
 		expect(isSameSessionAccount({}, {})).toBe(false);
+	});
+
+	it('reports different accounts only when both credentials carry an identity', () => {
+		const userA = { token: token('{"uid":"user-a"}'), refresh_token: token('{"uid":"user-a"}') };
+		const userB = { token: token('{"uid":"user-b"}'), refresh_token: token('{"uid":"user-b"}') };
+		expect(isDifferentSessionAccount(userA, userB)).toBe(true);
+		expect(isDifferentSessionAccount(userA, { ...userA, token: token('{"uid":"user-a","exp":2}') })).toBe(false);
+		expect(isDifferentSessionAccount(null, userB)).toBe(false);
+		expect(isDifferentSessionAccount({ token: 'legacy', refresh_token: 'legacy-r' }, { token: 'other', refresh_token: 'other-r' })).toBe(false);
 	});
 });

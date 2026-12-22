@@ -44,6 +44,7 @@
 	"copied": "복사됨!",
 	"copy": "복사",
 	"joinModal": {
+		"loadFailed": "지금은 초대 링크를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.",
 		"subtitle": "이 클랜에 참여할 방법을 선택하세요",
 		"scanQr": "QR 코드 스캔",
 		"scanHint": "휴대폰 카메라로 스캔하여 참여하세요",
@@ -51,7 +52,15 @@
 		"openHint": "새 탭에서 열기"
 	},
 	"shareModal": {
-		"subtitle": "이 클랜을 친구들과 공유하세요"
+		"scanHint": "QR 코드를 스캔해 클랜에 가입하세요",
+		"copyQr": "QR 코드 복사",
+		"downloadQr": "QR 코드 다운로드",
+		"showLink": "링크 표시",
+		"hideLink": "링크 숨기기",
+		"copyLink": "링크 복사",
+		"qrCopied": "QR 코드를 복사했습니다",
+		"qrCopyFailed": "QR 코드를 복사할 수 없습니다",
+		"qrDownloadFailed": "QR 코드를 다운로드할 수 없습니다"
 	},
 	"online": "온라인",
 	"onlineCount": "{{count}}명 온라인",

@@ -146,34 +146,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "Логотип у центрі QR",
-		"chooseFromDevice": "Вибрати з пристрою",
-		"useMyAvatar": "Використовувати мій аватар",
-		"resetDefaultLogo": "Скинути логотип Mezon",
 		"copyImage": "Копіювати зображення",
 		"copied": "Скопійовано",
 		"download": "Завантажити",
 		"copyLink": "Копіювати посилання",
 		"copiedLink": "Посилання скопійовано",
 		"close": "Закрити",
-		"customizeLogo": "Налаштувати логотип QR",
-		"logoUpdatedSuccess": "Логотип QR оновлено",
-		"avatarAppliedSuccess": "Аватар встановлено як логотип QR",
-		"noAvatar": "У вас немає аватара",
-		"logoResetDefault": "Логотип скинуто за замовчуванням",
 		"qrCopiedSuccess": "Зображення QR скопійовано",
 		"profileLinkCopied": "Посилання на профіль скопійовано",
 		"qrDownloaded": "Зображення QR завантажено"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Додайте email",
-			"message": "Натисніть, щоб додати email до вашого акаунту"
+			"title": "Додайте email"
 		},
 		"phone": {
-			"title": "Додайте номер телефону",
-			"message": "Натисніть, щоб додати номер телефону до вашого акаунту"
-		}
+			"title": "Додайте номер телефону"
+		},
+		"verifyMessage": "Допоможіть захистити та підтвердити ваш акаунт"
 	},
 	"captcha": {
 		"rateLimited": "Забагато спроб перевірки. Спробуйте пізніше.",

@@ -44,6 +44,7 @@
 	"copied": "コピーしました！",
 	"copy": "コピー",
 	"joinModal": {
+		"loadFailed": "現在、招待リンクを読み込めません。しばらくしてからもう一度お試しください。",
 		"subtitle": "このクランへの参加方法を選択",
 		"scanQr": "QRコードをスキャン",
 		"scanHint": "スマートフォンのカメラでスキャンして参加",
@@ -51,7 +52,15 @@
 		"openHint": "新しいタブで開く"
 	},
 	"shareModal": {
-		"subtitle": "このクランを友達と共有"
+		"scanHint": "QRコードを読み取ってクランに参加",
+		"copyQr": "QRコードをコピー",
+		"downloadQr": "QRコードをダウンロード",
+		"showLink": "リンクを表示",
+		"hideLink": "リンクを非表示",
+		"copyLink": "リンクをコピー",
+		"qrCopied": "QRコードをコピーしました",
+		"qrCopyFailed": "QRコードをコピーできませんでした",
+		"qrDownloadFailed": "QRコードをダウンロードできませんでした"
 	},
 	"online": "オンライン",
 	"onlineCount": "{{count}}人がオンライン",

@@ -73,6 +73,16 @@
 		"createClan": "Crea clan",
 		"joinClan": "Unisciti al clan"
 	},
+	"coverPhoto": {
+		"label": "IMMAGINE DI COPERTINA",
+		"change": "Cambia copertina",
+		"remove": "Rimuovi copertina",
+		"saving": "Salvataggio…",
+		"invalidType": "Scegli un’immagine JPG, PNG, GIF o WebP.",
+		"tooLarge": "Le immagini di copertina non devono superare i 10 MB.",
+		"invalidImage": "Impossibile aprire questa immagine. Scegline un’altra.",
+		"uploadFailed": "Impossibile caricare l’immagine di copertina. Riprova."
+	},
 	"proAvatarFrame": {
 		"title": "Cornice avatar Pro",
 		"description": "Scegli una cornice decorativa Pro da mostrare attorno al tuo avatar.",
@@ -95,13 +105,21 @@
 			"zodiac": "Zodiaco vietnamita"
 		}
 	},
-	"proBadge": {
-		"title": "Mostra badge Pro",
-		"description": "Mostra il badge PRO accanto al tuo nome e sul tuo profilo.",
-		"notPro": "Il badge PRO è disponibile per gli utenti Mezon Pro.",
-		"saved": "Impostazione del badge Pro salvata.",
-		"saveFailed": "Impossibile salvare l'impostazione del badge Pro. Riprova.",
-		"rateLimited": "Attendi qualche secondo prima di modificare nuovamente l'impostazione del badge Pro.",
-		"unsupported": "Le impostazioni del badge Pro non sono temporaneamente disponibili. Riprova più tardi."
+	"clanBadges": {
+		"title": "Badge",
+		"description": "Scegli il badge accanto al tuo nome e i badge dei clan sul tuo profilo.",
+		"nameBadgeTitle": "Badge accanto al tuo nome",
+		"nameBadgeDescription": "Tutti vedono un solo badge accanto al tuo nome: PRO o un badge del clan.",
+		"proOnly": "Il badge PRO è disponibile per gli utenti Mezon Pro.",
+		"profileBadgesTitle": "Badge del clan sul profilo",
+		"profileBadgesDescription": "Mostra fino a 5 badge del clan sul tuo profilo nell'ordine in cui li selezioni.",
+		"none": "Nessuno",
+		"searchPlaceholder": "Cerca badge o clan...",
+		"maxReached": "Puoi mostrare fino a 5 badge del clan sul tuo profilo.",
+		"noEligibleClans": "Unisciti a un clan Pro che ha dei badge per indossarne uno.",
+		"saved": "Badge salvati.",
+		"rateLimited": "Attendi qualche secondo prima di cambiare di nuovo i tuoi badge.",
+		"notEligible": "Un badge o una cornice che hai scelto non è più disponibile per te. Non è stato salvato nulla.",
+		"saveFailed": "Impossibile salvare i tuoi badge. Riprova."
 	}
 }

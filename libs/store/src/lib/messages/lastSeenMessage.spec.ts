@@ -15,6 +15,7 @@ const mockWriteLastSeenMessage = jest.fn(async () => undefined);
 const mockIsSocketOpen = jest.fn(() => true);
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/e2ee'),
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),

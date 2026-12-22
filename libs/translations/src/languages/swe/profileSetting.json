@@ -73,6 +73,16 @@
 		"createClan": "Skapa clan",
 		"joinClan": "Gå med i clan"
 	},
+	"coverPhoto": {
+		"label": "OMSLAGSBILD",
+		"change": "Ändra omslagsbild",
+		"remove": "Ta bort omslagsbild",
+		"saving": "Sparar…",
+		"invalidType": "Välj en bild i formatet JPG, PNG, GIF eller WebP.",
+		"tooLarge": "Omslagsbilder får vara högst 10 MB stora.",
+		"invalidImage": "Det gick inte att öppna bilden. Välj en annan bild.",
+		"uploadFailed": "Det gick inte att ladda upp omslagsbilden. Försök igen."
+	},
 	"proAvatarFrame": {
 		"title": "Pro-avatarram",
 		"description": "Välj en Pro-dekorationsram att visa runt din avatar.",
@@ -95,13 +105,21 @@
 			"zodiac": "Vietnamesisk zodiak"
 		}
 	},
-	"proBadge": {
-		"title": "Visa Pro-märke",
-		"description": "Visa PRO-märket bredvid ditt namn och på din profil.",
-		"notPro": "PRO-märket är tillgängligt för Mezon Pro-användare.",
-		"saved": "Inställning för Pro-märke sparad.",
-		"saveFailed": "Kunde inte spara inställningen för Pro-märke. Försök igen.",
-		"rateLimited": "Vänta några sekunder innan du ändrar inställningen för Pro-märke igen.",
-		"unsupported": "Inställningar för Pro-märke är tillfälligt otillgängliga. Försök igen senare."
+	"clanBadges": {
+		"title": "Märken",
+		"description": "Välj märket bredvid ditt namn och klanmärkena på din profil.",
+		"nameBadgeTitle": "Märke bredvid ditt namn",
+		"nameBadgeDescription": "Alla ser ett märke bredvid ditt namn: PRO eller ett klanmärke.",
+		"proOnly": "PRO-märket är tillgängligt för Mezon Pro-användare.",
+		"profileBadgesTitle": "Klanmärken på din profil",
+		"profileBadgesDescription": "Visa upp till 5 klanmärken på din profil i den ordning du väljer dem.",
+		"none": "Inget",
+		"searchPlaceholder": "Sök märken eller klaner...",
+		"maxReached": "Du kan visa upp till 5 klanmärken på din profil.",
+		"noEligibleClans": "Gå med i en Pro-klan som har märken för att bära ett.",
+		"saved": "Märken sparade.",
+		"rateLimited": "Vänta några sekunder innan du ändrar dina märken igen.",
+		"notEligible": "Ett märke eller en ram som du valde är inte längre tillgänglig för dig. Inget sparades.",
+		"saveFailed": "Det gick inte att spara dina märken. Försök igen."
 	}
 }

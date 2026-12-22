@@ -36,6 +36,58 @@ function setupGalleryStore(listChannelAttachments = jest.fn()) {
 }
 
 describe('gallery slice live updates (ASTRA-F1-01)', () => {
+	it('keeps successful audio results when a recorded MIME type fails', async () => {
+		const list = jest.fn(async (_session, _clan, _channel, fileType) => {
+			if (fileType === 'audio/webm;codecs=opus') throw new Error('network error');
+			return { attachments: fileType === 'audio' ? [{ ...makeAttachment(1), filetype: 'audio' }] : [] };
+		});
+		const store = setupGalleryStore(list);
+		const result = await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio' }));
+		expect(fetchGalleryAttachments.fulfilled.match(result)).toBe(true);
+		if (fetchGalleryAttachments.fulfilled.match(result)) {
+			expect(result.payload.attachments).toHaveLength(1);
+			expect(result.payload.partial).toBe(true);
+		}
+		expect(list).toHaveBeenCalledTimes(7);
+		expect(store.getState().gallery.galleryByChannel['audio-ch'].cache).toBeUndefined();
+	});
+
+	it('loads older voice recordings and soundboard audio', async () => {
+		const list = jest.fn(async (_session, _clan, _channel, fileType) => ({
+			attachments: ['audio/mp3', 'audio/mpeg'].includes(fileType)
+				? [{ ...makeAttachment(fileType === 'audio/mp3' ? 1 : 2), filetype: fileType }]
+				: []
+		}));
+		const store = setupGalleryStore(list);
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio' }));
+		expect(store.getState().gallery.galleryByChannel['audio-ch'].attachments.map((item) => item.filetype)).toEqual(['audio/mpeg', 'audio/mp3']);
+	});
+
+	it('replaces the previous tab and resets pagination on a partial initial audio load', async () => {
+		const list = jest.fn(async (_session, _clan, _channel, fileType) => {
+			if (fileType === 'audio/webm;codecs=opus') throw new Error('network error');
+			return {
+				attachments: fileType === 'image' ? [makeAttachment(1)] : fileType === 'audio' ? [{ ...makeAttachment(2), filetype: 'audio' }] : []
+			};
+		});
+		const store = setupGalleryStore(list);
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', fileType: 'image' }));
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', fileType: 'image', direction: 'before', before: 10 }));
+		expect(store.getState().gallery.galleryByChannel.ch.pagination.hasMoreBefore).toBe(false);
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'audio' }));
+		const gallery = store.getState().gallery.galleryByChannel.ch;
+		expect(gallery.attachments.map((item) => item.filetype)).toEqual(['audio']);
+		expect(gallery.pagination.hasMoreBefore).toBe(true);
+		expect(gallery.cache).toBeUndefined();
+	});
+
+	it('rejects audio loading if all MIME type requests fail', async () => {
+		const list = jest.fn().mockRejectedValue(new Error('network error'));
+		const store = setupGalleryStore(list);
+		const result = await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio' }));
+		expect(fetchGalleryAttachments.rejected.match(result)).toBe(true);
+	});
+
 	it('ignores live incoming media for channels whose gallery has never been opened', () => {
 		const store = setupGalleryStore();
 		store.dispatch(

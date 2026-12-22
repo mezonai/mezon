@@ -8,6 +8,8 @@ import {
 	selectChannelById,
 	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
+	selectMessageByMessageId,
+	selectSearchedContentByChannelId,
 	selectTheme,
 	useAppDispatch,
 	useAppSelector
@@ -24,11 +26,13 @@ import {
 	withoutExpiredPresignFinish
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
+import type { MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { MessageContextMenuProvider } from '../../ContextMenu';
+import { SearchHighlightContext } from '../../MarkdownFormatText/PlainText';
 import MessageWithUser from '../../MessageWithUser';
 import EmptySearch from './EmptySearch';
 
@@ -58,6 +62,11 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	};
 
 	const searchChannel = useAppSelector((state) => selectChannelById(state, channelId ?? '')) || {};
+	const searchedContent = useAppSelector((state) => selectSearchedContentByChannelId(state, channelId));
+	const highlightTerms = useMemo(
+		() => [...new Set(searchedContent.split(/[^\p{L}\p{M}\p{N}]+/u).filter((term) => [...term].length >= 2))].sort((a, b) => b.length - a.length),
+		[searchedContent]
+	);
 
 	const channelLabelMap = useMemo(() => {
 		const allChannels = selectAllChannels(getStore().getState());
@@ -110,11 +119,11 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 		return (
 			<>
 				<div className="w-1 h-full bg-theme-primary"></div>
-				<div className="flex flex-col w-[420px] h-full">
-					<div className="flex flex-row justify-between items-center h-14 p-4 text-textLightTheme dark:text-textPrimary bg-bgLightTertiary dark:bg-bgTertiary">
+				<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
+					<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 						<h3 className="select-none">{t('searching')}</h3>
 					</div>
-					<div className="flex items-center justify-center flex-1 bg-bgLightSecondary dark:bg-bgSecondary">
+					<div className="flex items-center justify-center flex-1 bg-theme-direct-message">
 						<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-textPrimary"></div>
 					</div>
 				</div>
@@ -123,17 +132,17 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	}
 
 	return (
-		<>
+		<SearchHighlightContext.Provider value={highlightTerms}>
 			<div className="w-1 h-full bg-theme-primary"></div>
-			<div className="flex flex-col w-[420px] h-full">
-				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-chat">
+			<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
+				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 					<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 				</div>
 				<MessageContextMenuProvider channelId={channelId}>
 					{groupedMessages.length > 0 ? (
 						<div
 							ref={messageContainerRef}
-							className={`flex flex-col flex-1 h-full p-4 bg-outside-footer max-h-[calc(100vh_-_120px)] overflow-y-auto overflow-x-hidden ${appearanceTheme === 'light' ? 'customScrollLightMode' : 'app-scroll'}`}
+							className={`flex flex-col flex-1 h-full p-4 bg-theme-direct-message max-h-[calc(100vh_-_120px)] overflow-y-auto overflow-x-hidden ${appearanceTheme === 'light' ? 'customScrollLightMode' : 'app-scroll'}`}
 						>
 							<div className="flex flex-col flex-1 gap-[20px]">
 								{groupedMessages.map((group, groupIndex) => {
@@ -148,6 +157,7 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 												{group.messages.map((searchMessage) => (
 													<SearchedItem
 														key={searchMessage.message_id}
+														channelId={channelId}
 														searchChannel={searchChannel}
 														searchMessage={searchMessage}
 														user={currentClanUser}
@@ -174,18 +184,19 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 					)}
 				</MessageContextMenuProvider>
 			</div>
-		</>
+		</SearchHighlightContext.Provider>
 	);
 };
 
 interface ISearchedItemProps {
+	channelId: string;
 	searchMessage: SearchMessageEntity;
 	searchChannel: ChannelsEntity;
 	user: UsersClanEntity;
 	isDm?: boolean;
 }
 
-const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedItemProps) => {
+const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: ISearchedItemProps) => {
 	const { t } = useTranslation('searchMessageChannel');
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
@@ -211,11 +222,32 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 		return () => clearTimeout(timeout);
 	}, [hasPresignFinish, createTimeSeconds, presignMarkersMaxAgeSec]);
 
+	const messageId = searchMessage.message_id || searchMessage.id;
+	const messageChannelId = searchMessage.channel_id || '';
+	const isMissingAttachments = hasPresignFinish && !searchMessage.attachments?.length;
+	const loadedAttachments = useAppSelector((state) =>
+		isMissingAttachments ? selectMessageByMessageId(state, messageChannelId, messageId)?.attachments : undefined
+	);
+	const shouldFetchAttachments = isMissingAttachments && !loadedAttachments?.length && !!messageChannelId;
+
+	useEffect(() => {
+		if (!shouldFetchAttachments || !createTimeSeconds) return;
+		dispatch(
+			searchMessagesActions.fetchMissingAttachments({
+				clanId: searchMessage.clan_id || '0',
+				channelId: messageChannelId,
+				messageId,
+				createTimeSeconds
+			})
+		);
+	}, [dispatch, shouldFetchAttachments, searchMessage.clan_id, messageChannelId, messageId, createTimeSeconds]);
+
 	const content = searchMessage.content ? withoutExpiredPresignFinish(searchMessage.content, createTimeSeconds, nowSeconds) : searchMessage.content;
 	const isPoll = !!content && ('poll_id' in content || 'question' in content || 'answer_counts' in content);
 
 	const convertedMessage = {
 		...searchMessage,
+		attachments: loadedAttachments?.length ? loadedAttachments : searchMessage.attachments,
 		content,
 		code: isPoll ? TypeMessage.Poll : undefined,
 		clan_avatar: sender?.clan_avatar,
@@ -229,6 +261,22 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 
 	const handleClickJump = () => {
 		if (!searchMessage) return;
+		const mainCol = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('.mz-chat-island .mz-chat-main-col') : null;
+		const isChatHiddenBySearch =
+			(mainCol && typeof getComputedStyle === 'function' && getComputedStyle(mainCol).display === 'none') ||
+			(typeof document !== 'undefined' &&
+				document.documentElement.getAttribute('data-mz-material') === 'liquid-glass' &&
+				typeof window !== 'undefined' &&
+				window.innerWidth >= 768 &&
+				window.innerWidth < 1280);
+		if (isChatHiddenBySearch) {
+			if (channelId) {
+				dispatch(searchMessagesActions.setIsSearchMessage({ channelId, isSearchMessage: false }));
+			}
+			if (searchMessage.channel_id && searchMessage.channel_id !== channelId) {
+				dispatch(searchMessagesActions.setIsSearchMessage({ channelId: searchMessage.channel_id, isSearchMessage: false }));
+			}
+		}
 		dispatch(
 			messagesActions.jumpToMessage({
 				clanId: searchMessage?.clan_id || '0',
@@ -239,11 +287,17 @@ const SearchedItem = ({ searchMessage, searchChannel, user, isDm }: ISearchedIte
 		);
 	};
 
+	const handleClickItem = (event: MouseEvent<HTMLDivElement>) => {
+		if ((event.target as HTMLElement).closest('[data-search-jump]')) {
+			handleClickJump();
+		}
+	};
+
 	return (
-		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme relative group">
+		<div className="flex items-center px-[5px] pb-[12px] bg-item-theme rounded-md relative group" data-search-item onClick={handleClickItem}>
 			<button
 				onClick={handleClickJump}
-				className="absolute py-1 px-2 text-textLightTheme dark:text-textDarkTheme dark:bg-bgSecondary bg-bgLightTertiary top-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
+				className="absolute py-1 px-2 text-theme-primary bg-theme-chat top-[10px] z-50 right-3 text-[10px] rounded-[6px] group-hover:block hidden"
 			>
 				{t('jump')}
 			</button>

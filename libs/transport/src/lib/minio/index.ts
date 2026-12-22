@@ -61,6 +61,9 @@ const mimeTypeMap: Record<string, string> = {
 };
 
 function getFileType(mimeType: string): string {
+	if (mimeType.split(';', 1)[0].trim().toLowerCase().startsWith('audio/')) {
+		return 'audio';
+	}
 	return mimeTypeMap[mimeType] || mimeType;
 }
 
@@ -301,7 +304,15 @@ export async function handleUploadFile(
 	});
 }
 
-export async function handleUploadPublicFile(client: Client, session: ApiSession, filename: string, file: CustomFile): Promise<ApiMessageAttachment> {
+type PublicUploadOptions = { preserveContentType?: boolean };
+
+export async function handleUploadPublicFile(
+	client: Client,
+	session: ApiSession,
+	filename: string,
+	file: CustomFile,
+	options?: PublicUploadOptions
+): Promise<ApiMessageAttachment> {
 	const { filePath, originalFilename } = createUploadFilePath(filename);
 	return uploadPublicFile(
 		client,
@@ -312,7 +323,8 @@ export async function handleUploadPublicFile(client: Client, session: ApiSession
 		file,
 		originalFilename,
 		file.width,
-		file.height
+		file.height,
+		options
 	);
 }
 
@@ -443,7 +455,8 @@ export async function uploadPublicFile(
 	buf: Blob,
 	originalFilename?: string,
 	width?: number,
-	height?: number
+	height?: number,
+	options?: PublicUploadOptions
 ): Promise<ApiMessageAttachment> {
 	try {
 		const data = await client.uploadOauthFile(session, {
@@ -453,25 +466,43 @@ export async function uploadPublicFile(
 			width,
 			height
 		});
-		await putFileToPresignedUrl(data, buf, size);
+		await putFileToPresignedUrl(data, buf, size, options?.preserveContentType ? type : undefined);
+		const profileBase = options?.preserveContentType ? coverProfileReadBase(data.url) : process.env.NX_PROFILE_IMG_URL;
 		return {
 			filename: originalFilename,
-			url: `${process.env.NX_PROFILE_IMG_URL}/${data.filename}`,
+			url: `${profileBase}/${data.filename}`,
 			filetype: type,
 			size,
 			width,
 			height
 		};
 	} catch (error) {
+		if (options?.preserveContentType) throw error;
 		throw new Error(`${error}`);
 	}
 }
 
-async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf: Blob, size: number) {
+function coverProfileReadBase(uploadUrl?: string) {
+	try {
+		switch (new URL(uploadUrl || '').hostname) {
+			case 'cdn-api.mezon.ai':
+				return 'https://profile.mezon.ai';
+			case 'cdn-api-dev.nccsoft.vn':
+				return 'https://cdn-dev-profile.nccsoft.vn';
+		}
+	} catch {
+		// Fall back to the configured profile host for a relative upload URL.
+	}
+	return process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+}
+
+async function putFileToPresignedUrl(data: ApiUploadAttachment | undefined, buf: Blob, size: number, contentType?: string) {
 	if (!data?.url) {
 		throw new Error('Failed to upload file. URL not available.');
 	}
-	const res = await uploadImageToMinIO(data.url, buf, size);
+	const res = contentType
+		? await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf, credentials: 'omit' })
+		: await uploadImageToMinIO(data.url, buf, size);
 	if (res.status !== 200) {
 		throw new Error('Failed to upload file to MinIO.');
 	}

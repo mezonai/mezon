@@ -55,7 +55,7 @@ import { SfuReconnectModal } from './SfuReconnectModal';
 type VoiceJoinTarget = NonNullable<ReturnType<typeof selectVoiceInfo>>;
 
 const VOICE_CHAT_PANEL_CLASS =
-	'z-40 w-[500px] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
+	'mz-voice-chat-panel z-40 w-[500px] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
 
 interface VoicePreJoinWrapperProps {
 	loading: boolean;
@@ -123,6 +123,7 @@ interface VoiceConferenceContentProps {
 	handleFullScreen: () => void;
 	isShowChatVoice: boolean;
 	isVoiceFullScreen: boolean;
+	isCallInView: boolean;
 	handleToggleChat: () => void;
 	isPrivateVoice?: boolean;
 	onRefreshToken?: () => Promise<string | undefined>;
@@ -145,6 +146,7 @@ const VoiceConferenceContent = memo(
 		handleFullScreen,
 		isShowChatVoice,
 		isVoiceFullScreen,
+		isCallInView,
 		handleToggleChat,
 		isPrivateVoice,
 		onRefreshToken,
@@ -298,6 +300,7 @@ const VoiceConferenceContent = memo(
 					channelLabel={voiceInfo?.channelLabel || ''}
 					isChatOpen={isShowChatVoice}
 					isFullScreen={isVoiceFullScreen}
+					isCallInView={isCallInView}
 					onLeaveRoom={() => void handleLeaveRoom()}
 					onReconnectRequired={onReconnectRequired}
 					onFullScreen={handleFullScreen}
@@ -379,6 +382,7 @@ const MezonSfuChannelVoiceInner = () => {
 	const containerRef = useRef<HTMLDivElement>(null);
 
 	const isShowSettingFooter = useSelector(selectIsShowSettingFooter);
+	const isCallInView = isViewingVoiceRoom && isChannelMezonVoice && !isShowSettingFooter?.status;
 	const isOpenPopOut = useSelector(selectVoiceOpenPopOut);
 	const isOnMenu = useSelector(selectStatusMenu);
 
@@ -626,7 +630,7 @@ const MezonSfuChannelVoiceInner = () => {
 	return (
 		<Suspense fallback={<div>loading ...</div>}>
 			<div
-				className={`${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
+				className={`${!isVoiceFullScreen ? 'mz-voice-stage-island ' : ''}${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
 				style={!isVoiceFullScreen ? { width: 'calc(100% - 72px - 272px)', height: '100%' } : { width: '100vw', height: '100vh' }}
 			>
 				{!rejoinTarget && (token === '' || !serverUrl || !isRealClanId(voiceInfo?.clanId)) ? (
@@ -651,6 +655,7 @@ const MezonSfuChannelVoiceInner = () => {
 									handleFullScreen={handleFullScreen}
 									isShowChatVoice={isShowChatVoice && isViewingVoiceRoom}
 									isVoiceFullScreen={!!isVoiceFullScreen}
+									isCallInView={isCallInView}
 									handleToggleChat={handleToggleChat}
 									onRefreshToken={handleRefreshToken}
 									onSfuFailover={handleSfuFailover}
@@ -700,7 +705,7 @@ class VoiceErrorBoundary extends React.Component<{ children: ReactNode }, VoiceE
 		if (this.state.hasError) {
 			return (
 				<div
-					className="absolute bottom-0 right-0 z-30 flex items-center justify-center h-full max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
+					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center h-full max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
 					style={{ width: 'calc(100% - 72px - 272px)' }}
 				>
 					<div className="text-center text-textSecondary">

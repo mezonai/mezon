@@ -146,34 +146,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "Лагатып у цэнтры QR",
-		"chooseFromDevice": "Выбраць з прылады",
-		"useMyAvatar": "Выкарыстоўваць мой аватар",
-		"resetDefaultLogo": "Скінуць лагатып Mezon",
 		"copyImage": "Капіяваць выяву",
 		"copied": "Скапіявана",
 		"download": "Спампаваць",
 		"copyLink": "Капіяваць спасылку",
 		"copiedLink": "Спасылка скапіявана",
 		"close": "Закрыць",
-		"customizeLogo": "Наладзіць лагатып QR",
-		"logoUpdatedSuccess": "Лагатып QR абноўлены",
-		"avatarAppliedSuccess": "Аватар усталяваны як лагатып QR",
-		"noAvatar": "У вас няма аватара",
-		"logoResetDefault": "Лагатып скінуты па змаўчанні",
 		"qrCopiedSuccess": "Выява QR скапіявана",
 		"profileLinkCopied": "Спасылка на профіль скапіявана",
 		"qrDownloaded": "Выява QR спампавана"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Дадайце email",
-			"message": "Націсніце, каб дадаць email да вашага рахунку"
+			"title": "Дадайце email"
 		},
 		"phone": {
-			"title": "Дадайце нумар тэлефона",
-			"message": "Націсніце, каб дадаць нумар тэлефона да вашага рахунку"
-		}
+			"title": "Дадайце нумар тэлефона"
+		},
+		"verifyMessage": "Дапамажыце захаваць ваш рахунак абароненым і пацверджаным"
 	},
 	"captcha": {
 		"rateLimited": "Занадта шмат спроб праверкі. Паспрабуйце пазней.",

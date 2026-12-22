@@ -5,6 +5,7 @@
 		"privateRoom": "Salle de réunion",
 		"clanInvite": "invitation au clan",
 		"sendLinkText": "Ou, envoyez-leur le lien {{type}}",
+		"expiresAt": "Expire le {{time}}",
 		"expiresIn": "Votre lien d'invitation expirera dans {{time}}"
 	},
 	"expiration": {

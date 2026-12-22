@@ -63,8 +63,8 @@ jest.mock(
 		selectCurrentClanId: () => mockClanId,
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
 		selectIsProUser: () => false,
+		selectProfileBannerByUserId: () => undefined,
 		selectStatusInVoice: () => undefined,
-		selectUserDecorationShowProBadge: () => undefined,
 		useAppDispatch: () => jest.fn(),
 		useAppSelector: (selector: (state: Record<string, unknown>) => unknown) => selector({})
 	}),
@@ -80,6 +80,7 @@ jest.mock(
 		return {
 			...clanChannel,
 			EUserStatus: { ONLINE: 'online' },
+			createImgproxyUrl: (url: string) => url,
 			generateE2eId: (id: string) => id
 		};
 	},
@@ -96,7 +97,12 @@ jest.mock('react-redux', () => ({ useSelector: (selector: (state: Record<string,
 const mockLocation = { pathname: '/chat/clans/1/channels/2' };
 jest.mock('react-router-dom', () => ({ useLocation: () => mockLocation, useNavigate: () => mockNavigate }));
 jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }));
-jest.mock('../ProfileBadges', () => ({ ProfileBadges: () => null, proCardStyle: () => undefined, useProPalette: () => ({}) }));
+jest.mock('../ProfileBadges', () => ({
+	ProNameBadge: ({ userId, anonymous }: { userId?: string; anonymous?: boolean }) => (
+		<div data-testid="name-badge" data-userid={anonymous ? '' : userId} />
+	),
+	UserProfileClanBadges: ({ userId }: { userId?: string }) => <div data-testid="profile-clan-badges" data-userid={userId} />
+}));
 jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: async () => '' }));
 jest.mock('./AvatarProfile', () => () => null);
 jest.mock('./RoleUserProfile', () => () => null);
@@ -205,5 +211,26 @@ describe('ModalUserProfile roster-missed message author fallback', () => {
 		expect(findMessageInputs(rendered)).toHaveLength(0);
 		expect(hasTextNode(rendered, 'labels.userNotFound')).toBe(false);
 		rendered.unmount();
+	});
+
+	it('renders one badge next to the name and the profile badges below it, unless the user is anonymous or removed', async () => {
+		const normalRendered = await renderModal({ userID: 'me-1' });
+		const badges = normalRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges');
+		expect(badges).toHaveLength(1);
+		expect(badges[0].props['data-userid']).toBe('me-1');
+		const nameBadges = (rendered: RenderResult) =>
+			rendered.root.findAll((node) => node.props['data-testid'] === 'name-badge').map((node) => node.props['data-userid']);
+		expect(nameBadges(normalRendered)).toEqual(['me-1']);
+		normalRendered.unmount();
+
+		const anonRendered = await renderModal({ checkAnonymous: true });
+		expect(anonRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges')).toHaveLength(0);
+		expect(nameBadges(anonRendered)).toEqual(['']);
+		anonRendered.unmount();
+
+		const removedRendered = await renderModal({ isUserRemoved: true });
+		expect(removedRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges')).toHaveLength(0);
+		expect(nameBadges(removedRendered)).toEqual(['']);
+		removedRendered.unmount();
 	});
 });

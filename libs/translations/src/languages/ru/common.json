@@ -658,11 +658,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Организатор встречи должен впустить вас, прежде чем вы сможете присоединиться.",
+		"meetingWantsToJoin": "Хочет присоединиться к этой встрече",
+		"meetingDeclined": "Ваш запрос на присоединение к встрече отклонён.",
+		"meetingExpired": "Вас не впустили вовремя. Попробуйте ещё раз.",
+		"meetingFull": "Эта встреча заполнена. Повторите попытку через минуту."
 	},
 	"quickChatAuthPopup": {
 		"title": "Вход в Mezon выполнен",
 		"description": "Вы можете закрыть это окно и продолжить общение.",
 		"continue": "Продолжить"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Плавающие острова)",
+		"desc": "Включите полупрозрачные плавающие панели и раздельные рабочие острова в цветах текущей темы.",
+		"intensityLabel": "Интенсивность стекла",
+		"subtle": "Мягкая",
+		"balanced": "Сбалансированная",
+		"vivid": "Выразительная",
+		"refractionTitle": "Преломление краёв",
+		"refractionDesc": "Добавляет мягкое линзовое преломление в Chromium вдоль краёв плавающих элементов.",
+		"refractionSafariDesc": "В Safari автоматически используются плавное размытие и световые блики.",
+		"highContrastNotice": "Прозрачность приостанавливается в теме высокой контрастности для сохранения читаемости AAA.",
+		"transparencyLabel": "Прозрачность стекла",
+		"transparencyDesc": "Настройте прозрачность плавающих островов, панелей и модальных окон.",
+		"transparencyReset": "Сбросить",
+		"transparencyOpaque": "Плотное",
+		"transparencyClear": "Прозрачное"
 	}
 }

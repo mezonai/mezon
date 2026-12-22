@@ -257,5 +257,26 @@
 		"placeholder": "Scrivi un commento…",
 		"hide": "Nascondi commenti fluttuanti",
 		"show": "Mostra commenti fluttuanti"
+	},
+	"pip": {
+		"title": "Picture-in-Picture",
+		"settings": "Impostazioni",
+		"closeSettings": "Chiudi impostazioni",
+		"presenter": "{{name}} sta presentando",
+		"pin": "Fissa {{name}}",
+		"showMembers": "Mostra partecipanti",
+		"hideMembers": "Nascondi partecipanti",
+		"captureWarning": "Questa finestra potrebbe essere visibile nella condivisione dello schermo.",
+		"notice": {
+			"title": "La tua chiamata è in un'altra finestra",
+			"description": "Il picture-in-picture ti permette di restare nella chiamata mentre fai altro",
+			"bringBack": "Riporta qui la chiamata"
+		},
+		"autoOpen": {
+			"title": "Pop-out automatico della riunione",
+			"description": "Scegli quando aprire automaticamente la finestra mobile della chiamata.",
+			"never": "Mai",
+			"always": "Mostra sempre automaticamente"
+		}
 	}
 }

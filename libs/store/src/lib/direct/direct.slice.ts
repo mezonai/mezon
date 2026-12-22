@@ -153,7 +153,7 @@ const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state
 	const ownId = selectAllAccount(state)?.user?.id;
 	const peerIds = (direct.user_ids ?? []).filter((id) => id && id !== ownId);
 	if (peerIds.length) {
-		dispatch(fetchUnknownUserDecorations(peerIds));
+		dispatch(fetchUnknownUserDecorations(ownId ? [...peerIds, ownId] : peerIds));
 	}
 };
 
@@ -565,10 +565,11 @@ interface JoinDirectMessagePayload {
 	noCache?: boolean;
 	isFetchingLatestMessages?: boolean;
 	isClearMessage?: boolean;
+	messageId?: string;
 }
 export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload>(
 	'direct/joinDirectMessage',
-	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false }, thunkAPI) => {
+	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false, messageId }, thunkAPI) => {
 		try {
 			if (directMessageId !== '') {
 				thunkAPI.dispatch(directActions.setDmGroupCurrentId(directMessageId));
@@ -576,14 +577,24 @@ export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload
 				const openedState = thunkAPI.getState() as RootState;
 				fetchOpenDmPeerDecoration(thunkAPI.dispatch, openedState, selectDirectById(openedState, directMessageId));
 				thunkAPI.dispatch(cdnSignatureActions.fetchCdnSignature({ channelId: directMessageId }));
-				thunkAPI.dispatch(
-					messagesActions.fetchMessages({
-						clanId: '0',
-						channelId: directMessageId,
-						isFetchingLatestMessages,
-						isClearMessage
-					})
-				);
+				const fetchLatest = () =>
+					thunkAPI.dispatch(
+						messagesActions.fetchMessages({
+							clanId: '0',
+							channelId: directMessageId,
+							isFetchingLatestMessages,
+							isClearMessage
+						})
+					);
+				if (messageId) {
+					thunkAPI
+						.dispatch(messagesActions.jumpToMessage({ clanId: '0', channelId: directMessageId, messageId, mode: type }))
+						.then((action) => {
+							if (action.payload !== true) fetchLatest();
+						});
+				} else {
+					fetchLatest();
+				}
 			}
 			thunkAPI.dispatch(
 				channelsActions.joinChat({

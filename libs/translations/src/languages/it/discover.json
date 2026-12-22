@@ -44,6 +44,7 @@
 	"copied": "Copiato!",
 	"copy": "Copia",
 	"joinModal": {
+		"loadFailed": "Al momento non è possibile caricare il link di invito. Riprova più tardi.",
 		"subtitle": "Scegli come unirti a questo clan",
 		"scanQr": "Scansiona il codice QR",
 		"scanHint": "Usa la fotocamera del telefono per scansionare e unirti",
@@ -51,7 +52,15 @@
 		"openHint": "Apri in una nuova scheda"
 	},
 	"shareModal": {
-		"subtitle": "Condividi questo clan con i tuoi amici"
+		"scanHint": "Scansiona il codice QR per entrare nel clan",
+		"copyQr": "Copia codice QR",
+		"downloadQr": "Scarica codice QR",
+		"showLink": "Mostra link",
+		"hideLink": "Nascondi link",
+		"copyLink": "Copia link",
+		"qrCopied": "Codice QR copiato",
+		"qrCopyFailed": "Impossibile copiare il codice QR",
+		"qrDownloadFailed": "Impossibile scaricare il codice QR"
 	},
 	"online": "online",
 	"onlineCount": "{{count}} online",

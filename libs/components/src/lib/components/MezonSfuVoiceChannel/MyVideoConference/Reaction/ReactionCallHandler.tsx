@@ -17,6 +17,8 @@ type AudioWithSink = HTMLAudioElement & { setSinkId?: (id: string) => Promise<vo
 
 interface ReactionCallHandlerProps {
 	sinkId?: string;
+	channelId?: string;
+	emojiOnly?: boolean;
 }
 
 const applyOutputSink = async (audio: HTMLAudioElement, sinkId?: string) => {
@@ -38,7 +40,7 @@ const applyOutputSink = async (audio: HTMLAudioElement, sinkId?: string) => {
 	}
 };
 
-export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = {}) => {
+export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emojiOnly = false }: ReactionCallHandlerProps = {}) => {
 	const [displayedEmojis, setDisplayedEmojis] = useState<DisplayedEmoji[]>([]);
 	const [raisingList, setRaisingList] = useState<DisplayedHand[]>([]);
 	const timeoutsRef = useRef<Map<string, number>>(new Map());
@@ -48,7 +50,7 @@ export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = 
 	const emojiQueueRef = useRef<DisplayedEmoji[]>([]);
 	const lastEmojiTimestampRef = useRef<number>(0);
 	const voiceInfo = useSelector(selectVoiceInfo);
-	const channelId = voiceInfo?.channelId;
+	const channelId = channelIdProp ?? voiceInfo?.channelId;
 	const rafRef = useRef<number>();
 	const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -150,6 +152,15 @@ export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = 
 					const senderId = message.sender_id;
 
 					if (firstEmojiId) {
+						if (
+							emojiOnly &&
+							(firstEmojiId.startsWith('sound:') ||
+								firstEmojiId.startsWith('raising-') ||
+								firstEmojiId.startsWith('rec-') ||
+								isStreamCommentToken(firstEmojiId))
+						) {
+							return;
+						}
 						if (firstEmojiId.startsWith('sound:')) {
 							const soundUrl = firstEmojiId.replace('sound:', '');
 							if (!isMezonMediaUrl(soundUrl)) return;
@@ -239,18 +250,20 @@ export const ReactionCallHandler = memo(({ sinkId }: ReactionCallHandlerProps = 
 
 		return () => {
 			unsubscribe();
-			audioMap.forEach((audio) => {
-				audio.pause();
-			});
-			soundReactionsService.clearAllSound();
-			audioMap.clear();
+			if (!emojiOnly) {
+				audioMap.forEach((audio) => {
+					audio.pause();
+				});
+				soundReactionsService.clearAllSound();
+				audioMap.clear();
+			}
 		};
-	}, [clientRef, channelId, generatePosition, playSound]);
+	}, [clientRef, channelId, emojiOnly, generatePosition, playSound]);
 
 	const shouldRender = displayedEmojis.length !== 0 || raisingList.length !== 0;
 	return (
 		<>
-			<audio ref={audioRef} src="/assets/audio/raising-hand.mp3" preload="auto" className="hidden" />
+			{!emojiOnly && <audio ref={audioRef} src="/assets/audio/raising-hand.mp3" preload="auto" className="hidden" />}
 			{shouldRender && (
 				<>
 					<div className="absolute z-30 flex items-center justify-center inset-0 pointer-events-none ">

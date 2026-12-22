@@ -9,9 +9,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
+import ShadowBotConfirmModal from '../../components/ShadowBotConfirmModal';
 import ToggleItem from '../../components/ToggleItem';
 import { APP_TYPES } from '../../constants/constants';
+import { consumeCreatedAppToken } from '../../utils/appTokenBridge';
 import DeleteAppPopup from '../applications/DeleteAppPopup';
+
+const fieldClassName =
+	'w-full rounded-sm border bg-bgLightModeThird p-[10px] outline-primary dark:rounded-md dark:border-white/10 dark:bg-bgModifierHover dark:placeholder:text-textSecondary dark:focus:border-borderDividerLight dark:focus:outline-none';
 
 const GeneralInformation = () => {
 	const { t } = useTranslation('adminApplication');
@@ -97,13 +102,13 @@ const GeneralInformation = () => {
 								/>
 							) : (
 								<div
-									className="select-none aspect-square w-full flex justify-center items-center bg-bgLightModeThird dark:bg-[#141416] hover:bg-[#c6ccd2]"
+									className="select-none aspect-square w-full flex justify-center items-center bg-bgLightModeThird hover:bg-[#c6ccd2] dark:bg-bgModifierHover dark:hover:bg-buttonSecondary"
 									style={{ borderRadius: '25px' }}
 								>
 									{appDetail.appname && appDetail.appname.charAt(0).toUpperCase()}
 								</div>
 							)}
-							<div className="absolute right-[-5px] top-[-5px] p-[8px] bg-[#e3e5e8] rounded-full z-10 shadow-xl border">
+							<div className="absolute right-[-5px] top-[-5px] p-[8px] bg-[#e3e5e8] rounded-full z-10 shadow-xl border dark:bg-buttonSecondary dark:border-white/10">
 								<MezonIcon icon={MzIcons24.mzImageAdd} />
 							</div>
 						</div>
@@ -134,21 +139,26 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	const [changeName, setChangeName] = useState(appDetail.appname);
 	const [changeUrl, setChangeUrl] = useState(appDetail.app_url);
 	const [changeAboutApp, setChangeAboutApp] = useState(appDetail.about);
-	const [changeBotShadow, setChangeBotShadow] = useState<boolean>(false);
+	const savedBotShadow = appDetail.is_shadow === true;
+	const [changeBotShadow, setChangeBotShadow] = useState(savedBotShadow);
+	const [showShadowConfirmModal, setShowShadowConfirmModal] = useState(false);
 	const [isShowDeletePopup, setIsShowDeletePopup] = useState(false);
 	const [openSaveChange, setOpenSaveChange] = useState(false);
 	const [isUrlValid, setIsUrlValid] = useState(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
-	const [visibleToken, setVisibleToken] = useState<string | null>(null);
+	const [visibleToken, setVisibleToken] = useState<{ appId: string; token: string } | null>(null);
 	const [tokenCopied, setTokenCopied] = useState(false);
 	const [idCopied, setIdCopied] = useState(false);
 	const dispatch = useAppDispatch();
+	const currentAppIdRef = useRef(appId);
+	currentAppIdRef.current = appId;
+	const visibleTokenValue = visibleToken?.appId === appId ? visibleToken.token : null;
 
 	const [nameChanged, setNameChanged] = useState(false);
 	const [urlChanged, setUrlChanged] = useState(false);
 	const [aboutChanged, setAboutChanged] = useState(false);
 	const [logoChanged, setLogoChanged] = useState(false);
 
-	const [shadowModified, setShadowModified] = useState(false);
+	const shadowModified = changeBotShadow !== savedBotShadow;
 
 	const updateSaveChangeState = useCallback(() => {
 		if (nameChanged || urlChanged || aboutChanged || logoChanged || shadowModified) {
@@ -168,11 +178,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 	}, [appLogoUrl, appDetail.applogo]);
 
 	useEffect(() => {
-		const savedToken = localStorage.getItem(`app_token_${appId}`);
-		if (savedToken) {
-			setVisibleToken(savedToken);
-			localStorage.removeItem(`app_token_${appId}`);
-		}
+		const savedToken = consumeCreatedAppToken(appId);
+		setVisibleToken((current) => (savedToken ? { appId, token: savedToken } : current?.appId === appId ? current : null));
 	}, [appId]);
 
 	useEffect(() => {
@@ -180,18 +187,14 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setChangeUrl(appDetail.app_url);
 		setChangeAboutApp(appDetail.about);
 
-		let isShadow = false;
-		if (appDetail.is_shadow === true) {
-			isShadow = true;
-		}
-		setChangeBotShadow(isShadow);
+		setChangeBotShadow(savedBotShadow);
+		setShowShadowConfirmModal(false);
 
 		setNameChanged(false);
 		setUrlChanged(false);
 		setAboutChanged(false);
-		setShadowModified(false);
 		setIsUrlValid(!appDetail.app_url || isHttpOrHttpsUrl(appDetail.app_url));
-	}, [appDetail]);
+	}, [appDetail, savedBotShadow]);
 
 	const toggleDeletePopup = () => {
 		setIsShowDeletePopup(!isShowDeletePopup);
@@ -203,11 +206,17 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setNameChanged(isChanged);
 	};
 
-	const handleOpenSaveChangeForBotShadow = (value: string) => {
-		const checked = value === 'true';
-		setChangeBotShadow(checked);
-		setShadowModified(true);
-		setOpenSaveChange(true);
+	const handleToggleBotShadow = (value: string) => {
+		if (value === 'true') {
+			setShowShadowConfirmModal(true);
+			return;
+		}
+		setChangeBotShadow(false);
+	};
+
+	const confirmShadowBot = () => {
+		setShowShadowConfirmModal(false);
+		setChangeBotShadow(true);
 	};
 
 	const handleOpenSaveChangeForUrl = (e: ChangeEvent<HTMLInputElement>) => {
@@ -233,13 +242,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		setChangeAboutApp(appDetail.about);
 		setAppLogoUrl(appDetail.applogo);
 
-		let isShadow = false;
-		if (appDetail.is_shadow === true) {
-			isShadow = true;
-		}
-		setChangeBotShadow(isShadow);
-
-		setShadowModified(false);
+		setChangeBotShadow(savedBotShadow);
 
 		setNameChanged(false);
 		setUrlChanged(false);
@@ -278,21 +281,20 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 
 		const response = await dispatch(editApplication({ request: updateRequest, appId })).unwrap();
 
-		if (response?.token) {
-			setVisibleToken(response.token);
+		if (response?.token && currentAppIdRef.current === appId) {
+			setVisibleToken({ appId, token: response.token });
 		}
 
 		setNameChanged(false);
 		setUrlChanged(false);
 		setAboutChanged(false);
 		setLogoChanged(false);
-		setShadowModified(false);
 		setOpenSaveChange(false);
 	};
 
 	const handleCopyUrl = (url: string) => {
 		navigator.clipboard.writeText(url);
-		if (url === visibleToken) {
+		if (url === visibleTokenValue) {
 			setTokenCopied(true);
 			setTimeout(() => setTokenCopied(false), 1000);
 		}
@@ -309,8 +311,8 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 			const updateRequest: MezonUpdateAppBody = { token: 'reset' };
 			const response = await dispatch(editApplication({ request: updateRequest, appId })).unwrap();
 
-			if (response?.token) {
-				setVisibleToken(response.token);
+			if (response?.token && currentAppIdRef.current === appId) {
+				setVisibleToken({ appId, token: response.token });
 			}
 		} catch (error) {
 			console.error(t('generalInformation.errors.resetTokenFailed'), error);
@@ -323,30 +325,28 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 		<div className="flex-1 flex flex-col gap-7">
 			<div className="w-full flex flex-col gap-2">
 				<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.name')}</div>
-				<input
-					value={changeName}
-					className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] p-[10px] outline-primary dark:bg-[#1e1f22]"
-					type="text"
-					onChange={handleOpenSaveChangeForName}
-				/>
+				<input value={changeName} className={fieldClassName} type="text" onChange={handleOpenSaveChangeForName} />
 			</div>
 
 			{appDetail.app_url ? (
 				<div className="w-full flex flex-col gap-2">
 					<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.url')}</div>
-					<input
-						value={changeUrl}
-						className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] p-[10px] outline-primary dark:bg-[#1e1f22]"
-						type="text"
-						onChange={handleOpenSaveChangeForUrl}
-					/>
+					<input value={changeUrl} className={fieldClassName} type="text" onChange={handleOpenSaveChangeForUrl} />
 					{!isUrlValid && <div className="text-red-500 text-sm">{t('generalInformation.errors.invalidUrl')}</div>}
 				</div>
 			) : (
 				<ToggleItem
 					label={t('generalInformation.form.botShadow')}
 					value={changeBotShadow ? 'true' : 'false'}
-					handleToggle={handleOpenSaveChangeForBotShadow}
+					handleToggle={handleToggleBotShadow}
+				/>
+			)}
+
+			{showShadowConfirmModal && (
+				<ShadowBotConfirmModal
+					message={t('generalInformation.form.botShadowConfirmMessage')}
+					onCancel={() => setShowShadowConfirmModal(false)}
+					onConfirm={confirmShadowBot}
 				/>
 			)}
 
@@ -356,7 +356,7 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 				<div className="text-[12px] uppercase font-semibold">{t('generalInformation.form.description.label')}</div>
 				<div className="text-[14px]">{t('generalInformation.form.description.subtitle', { type: setAppOrBot })}</div>
 				<textarea
-					className="w-full bg-bgLightModeThird rounded-sm border dark:border-[#4d4f52] min-h-[120px] max-h-[120px] p-[10px] outline-primary dark:bg-[#1e1f22]"
+					className={`${fieldClassName} min-h-[120px] max-h-[120px]`}
 					placeholder={t('generalInformation.form.description.placeholder', { type: setAppOrBot })}
 					onChange={handleOpenSaveChangeAboutApp}
 					value={changeAboutApp}
@@ -378,19 +378,19 @@ const AppDetailRight = ({ appDetail, appId, appLogoUrl, setAppLogoUrl }: IAppDet
 
 			<div className="text-[12px] font-semibold flex flex-col gap-2">
 				<div className="uppercase">{t('generalInformation.form.appToken', { type: setAppOrBot })}</div>
-				{visibleToken ? (
+				{visibleTokenValue ? (
 					<div className="text-gray-500  rounded-sm mt-1">
 						<span className="text-sm text-red-500">{t('generalInformation.token.newTokenWarning')}</span>
-						<div className="mt-2 font-mono break-all">{visibleToken}</div>
+						<div className="mt-2 font-mono break-all">{visibleTokenValue}</div>
 					</div>
 				) : (
 					<div className=" mt-1">
 						<span className="text-sm text-gray-500">{t('generalInformation.token.securityInfo')}</span>
 					</div>
 				)}{' '}
-				{visibleToken && (
+				{visibleTokenValue && (
 					<div
-						onClick={() => handleCopyUrl(visibleToken)}
+						onClick={() => handleCopyUrl(visibleTokenValue)}
 						className={`mt-2 py-[7px] px-[16px] ${
 							tokenCopied ? 'bg-gray-500' : 'bg-green-600 hover:bg-green-800'
 						} flex items-center justify-center cursor-pointer w-fit text-[15px] text-white rounded-xl ${
