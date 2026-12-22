@@ -38,7 +38,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
 import { isContactVerified } from '../ContactLinkReminder/contactLink';
-import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
@@ -127,11 +127,8 @@ const ModalUserProfile = ({
 			dispatch(decorationsActions.fetchUnknownUserDecorations([effectiveUserId]));
 		}
 	}, [dispatch, effectiveUserId, shouldFetchDecoration]);
-	const proPalette = useProPalette();
 	const isDmPanel = Boolean(isDM && showPopupLeft);
-	const showProCardGlow = isPro && !isFooterProfile && !isDmPanel;
 	const showProAvatar = isPro && !isDmPanel;
-	const cardStyle = useMemo(() => (showProCardGlow ? proCardStyle(proPalette) : undefined), [showProCardGlow, proPalette]);
 
 	const { userId } = useAuth();
 	const banner = useAppSelector((state) =>
@@ -348,9 +345,7 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`mz-profile-card outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
-			style={cardStyle}
-			data-mz-pro={showProCardGlow ? 'true' : undefined}
+			className={`mz-profile-card outline-none ${classWrapper ?? ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover

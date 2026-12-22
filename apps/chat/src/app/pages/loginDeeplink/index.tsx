@@ -27,7 +27,10 @@ export default function LoginDeeplinkPage() {
 
 				<p className="text-center text-base mb-5 text-theme-primary-active">{t('login.qr.openToConfirm')}</p>
 
-				<button onClick={openApp} className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer">
+				<button
+					onClick={openApp}
+					className="text-white w-full py-[10px] text-base font-medium rounded-md btn-primary btn-primary-hover cursor-pointer"
+				>
 					{t('login.qr.openApp')}
 				</button>
 			</div>

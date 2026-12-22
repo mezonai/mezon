@@ -74,7 +74,11 @@ const FriendMenu = ({ friend, coords, onClose, onDeleteFriend, onBlockFriend, ha
 	);
 
 	return (
-		<div ref={menuRef} className="mz-glass-elevated bg-theme-contexify border border-theme-primary rounded-xl p-2 w-[150px] text-[14px] font-medium absolute z-50" style={menuStyle}>
+		<div
+			ref={menuRef}
+			className="mz-glass-elevated bg-theme-contexify border border-theme-primary rounded-xl p-2 w-[150px] text-[14px] font-medium absolute z-50"
+			style={menuStyle}
+		>
 			<div className="flex flex-col gap-1">
 				<button className="text-theme-primary bg-item-hover p-2 rounded-[5px] w-full flex" onClick={() => handleCallFriend(true)}>
 					{t('friendMenu.startVideoCall')}

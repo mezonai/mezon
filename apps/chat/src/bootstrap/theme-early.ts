@@ -14,7 +14,9 @@ try {
 	if (typeof theme === 'string') {
 		document.documentElement.classList.toggle('dark', !['light', 'sunrise', 'cisher'].includes(theme));
 	}
-} catch {}
+} catch {
+	// Keep the default theme if the saved preference cannot be read.
+}
 
 try {
 	let surfaceRaw: string | null = null;
@@ -101,4 +103,6 @@ try {
 			root.style.removeProperty(opacityKeys[i]);
 		}
 	}
-} catch {}
+} catch {
+	// Surface effects are optional and must not block startup.
+}

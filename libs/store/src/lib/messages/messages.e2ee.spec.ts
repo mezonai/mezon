@@ -82,8 +82,10 @@ jest.mock('../helpers', () => ({
 	ensureSocket: jest.fn(async (mezon: unknown) => mezon),
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
+jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
 jest.mock('./references.slice', () => ({
 	selectOgpData: () => undefined,
+	selectOgpPreview: () => undefined,
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
 
