@@ -684,7 +684,7 @@ const SettingComunity = ({
 										data-e2e={generateE2eId('clan_page.settings.community.vanity_url')}
 									/>
 								</div>
-								{vanityUrl && (
+								{(vanityUrl || initialVanityUrl) && (
 									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
 										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
@@ -693,7 +693,8 @@ const SettingComunity = ({
 											</span>
 										</p>
 										<ButtonCopy
-											copyText={`https://mezon.ai/clans/clan/${vanityUrl}`}
+											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
+											disabled={!initialVanityUrl}
 											ariaLabel={t('contextMenu:copyLink')}
 											className="shrink-0"
 										/>
@@ -886,7 +887,7 @@ const SettingComunity = ({
 										maxLength={32}
 									/>
 								</div>
-								{vanityUrl && (
+								{(vanityUrl || initialVanityUrl) && (
 									<div className="mt-2 p-3 border border-blue-200 rounded-lg flex items-center gap-2">
 										<p className="text-sm text-blue-700 flex items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
@@ -906,7 +907,8 @@ const SettingComunity = ({
 											)}
 										</p>
 										<ButtonCopy
-											copyText={`https://mezon.ai/clans/clan/${vanityUrl}`}
+											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
+											disabled={!initialVanityUrl}
 											ariaLabel={t('contextMenu:copyLink')}
 											className="shrink-0"
 										/>
