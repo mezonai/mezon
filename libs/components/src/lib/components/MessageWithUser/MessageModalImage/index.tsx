@@ -45,6 +45,7 @@ import type { ApiMessageAttachment } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useNotificationJump } from '../../../hooks/useNotificationJump';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { MessageContextMenuProps } from '../../ContextMenu';
 import { useMessageContextMenu } from '../../ContextMenu';
@@ -64,7 +65,7 @@ const MessageModalImage = () => {
 	const currentChannelId = useAppSelector(selectCurrentChannelId);
 	const listChannelId = useAppSelector(selectAttachmentListChannelId);
 	const currentAttachment = useAppSelector(selectCurrentAttachmentShowImage);
-	const currentAttachmentContext = currentAttachment as (AttachmentEntity & { channelId?: string; clanId?: string }) | null;
+	const currentAttachmentContext = currentAttachment as (AttachmentEntity & { channelId?: string; clanId?: string; topicId?: string }) | null;
 	const attachmentChannelId = (listChannelId || currentAttachmentContext?.channelId || directId || currentChannelId) as string;
 	const selectedClanId = useAppSelector(selectCurrentClanId);
 	const currentClanId = currentAttachmentContext?.clanId || selectedClanId || '';
@@ -98,7 +99,9 @@ const MessageModalImage = () => {
 	const channelIdForAttachments = attachmentChannelId;
 	const fallbackChannelId = (directId || currentChannelId) as string;
 	const currentTopicId = useAppSelector(selectCurrentTopicId);
-	const attachmentChannelIdForJump = (currentAttachment as (AttachmentEntity & ApiMessageAttachment) | null)?.channel_id;
+	const attachmentChannelIdForJump =
+		(currentAttachment as (AttachmentEntity & ApiMessageAttachment) | null)?.channel_id || currentAttachmentContext?.channelId;
+	const inboxTopicId = currentAttachmentContext?.topicId;
 	const topicContextId = currentTopicId && channelIdForAttachments === currentTopicId ? currentTopicId : undefined;
 	const sourceMessageId = useAppSelector((state) => {
 		const attachmentMessageId = currentAttachment?.message_id;
@@ -110,6 +113,7 @@ const MessageModalImage = () => {
 	});
 	const sourceMessage = useAppSelector((state) => {
 		if (!sourceMessageId) return undefined;
+		if (inboxTopicId) return selectMessageByMessageId(state, inboxTopicId, sourceMessageId);
 		const messageStoreChannelId = topicContextId || attachmentChannelIdForJump || channelIdForAttachments || fallbackChannelId;
 		const messageFromStore = messageStoreChannelId ? selectMessageByMessageId(state, messageStoreChannelId, sourceMessageId) : undefined;
 		if (messageFromStore) return messageFromStore;
@@ -137,6 +141,14 @@ const MessageModalImage = () => {
 	const messageIdToJump = sourceMessageId;
 	const directType = useAppSelector((state) => (channelIdToJump ? selectDirectById(state, channelIdToJump)?.type : undefined));
 	const navigate = useNavigate();
+	const { handleClickJump: jumpToInboxTopic } = useNotificationJump({
+		messageId: sourceMessageId,
+		channelId: attachmentChannelIdForJump,
+		clanId: currentClanId,
+		topicId: inboxTopicId,
+		isTopic: true,
+		mode
+	});
 	const { t: tCommon } = useTranslation('common');
 	const isMainPresignPending = isAttachmentPresignPendingForMessage(urlImg ?? currentAttachment?.url, sourceMessage);
 	const { signCdnUrl } = useCdnUrlSigner([urlImg]);
@@ -344,6 +356,11 @@ const MessageModalImage = () => {
 
 	const handleJumpToMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
+		if (inboxTopicId) {
+			void jumpToInboxTopic();
+			closeModal();
+			return;
+		}
 		if (!messageIdToJump || !channelIdToJump) return;
 		if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
 

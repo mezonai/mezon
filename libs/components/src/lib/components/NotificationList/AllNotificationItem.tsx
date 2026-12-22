@@ -346,6 +346,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 					channelId={message.channel_id}
 					clanId={message.clan_id || clanId}
 					messageId={message.message_id}
+					topicId={message.tp && message.tp !== '0' ? message.tp : undefined}
 					senderId={message.sender_id}
 					createTimeSeconds={message.create_time_seconds}
 					mode={ChannelStreamMode.STREAM_MODE_CHANNEL}

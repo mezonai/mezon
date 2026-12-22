@@ -22,6 +22,7 @@ let mockListChannelId: string | undefined;
 let mockMessages: Record<string, Record<string, unknown>> = {};
 const mockNavigate = jest.fn();
 const mockJumpToMessage = jest.fn();
+const mockJumpToInboxTopic = jest.fn();
 
 jest.mock(
 	'@mezon/core',
@@ -70,6 +71,9 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+jest.mock('../../../hooks/useNotificationJump', () => ({
+	useNotificationJump: (props: unknown) => ({ handleClickJump: () => mockJumpToInboxTopic(props) })
+}));
 jest.mock(
 	'@mezon/ui',
 	() => ({
@@ -130,6 +134,7 @@ beforeEach(() => {
 	mockListChannelId = undefined;
 	mockMessages = {};
 	mockJumpToMessage.mockClear();
+	mockJumpToInboxTopic.mockClear();
 	Object.assign(globalThis, { window: { addEventListener: () => undefined, removeEventListener: () => undefined } });
 });
 
@@ -184,12 +189,24 @@ describe('MessageModalImage jump to message', () => {
 			(button?.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
 		});
 		renderer.unmount();
-		return mockJumpToMessage.mock.calls[0][0];
+		return mockJumpToMessage.mock.calls[0]?.[0];
 	};
 
 	it('opens the channel of a search hit, not a message with the same id in the open channel', () => {
 		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
 		expect(jump({ channel_id: 'c2' })).toMatchObject({ channelId: 'c2', messageId: 'm1', topicId: undefined, navigate: mockNavigate });
+	});
+
+	it('opens the channel of an inbox image, not a message with the same id in the open channel', () => {
+		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
+		expect(jump({ channelId: 'c2' })).toMatchObject({ channelId: 'c2', messageId: 'm1' });
+	});
+
+	it('opens the topic for an inbox image of a topic reply', () => {
+		expect(jump({ channelId: 'c2', clanId: 'clan2', topicId: 't2' })).toBeUndefined();
+		expect(mockJumpToInboxTopic).toHaveBeenCalledWith(
+			expect.objectContaining({ channelId: 'c2', clanId: 'clan2', topicId: 't2', messageId: 'm1', isTopic: true })
+		);
 	});
 
 	it('opens a topic reply without topic_id in its parent channel', () => {
