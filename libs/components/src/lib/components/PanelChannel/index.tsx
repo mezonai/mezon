@@ -151,8 +151,11 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const isThread = !!channel?.parent_id && channel?.parent_id !== '0';
 
 	const currentUserId = useSelector(selectCurrentUserId);
+	const threadCreatorId = currentChannel.creator_id || channel.creator_id;
 	const canLeaveThread =
-		!!currentUserId && (channelMemberIds !== undefined ? channelMemberIds.includes(currentUserId) : currentChannel.active !== ThreadStatus.other);
+		!!currentUserId &&
+		currentUserId !== threadCreatorId &&
+		(channelMemberIds?.includes(currentUserId) || currentChannel.active === ThreadStatus.joined);
 	const [hasClanOwnerPermission, hasAdminPermission, canManageClan, canManageThread, canManageChannel] = usePermissionChecker(
 		[EPermission.clanOwner, EPermission.administrator, EPermission.manageClan, EOverriddenPermission.manageThread, EPermission.manageChannel],
 		channelId
