@@ -628,6 +628,7 @@ export interface MezonSfuVoiceRoomProps {
 	token: string;
 	joinRole: 'speaker' | 'audience';
 	roomId: string;
+	meetingId?: string;
 	serverUrl: string;
 	channelLabel: string;
 	isChatOpen: boolean;
@@ -660,6 +661,7 @@ export function MezonSfuVoiceRoom({
 	token,
 	joinRole,
 	roomId,
+	meetingId,
 	serverUrl,
 	channelLabel,
 	isChatOpen,
@@ -4245,7 +4247,11 @@ export function MezonSfuVoiceRoom({
 					</div>
 				</header>
 				<RecordingIndicator presentUserIds={presentUserIds} resolveName={resolveRecorderName} />
-				<VoiceWaitingBanner channelId={roomId} enabled={!isExternalCalling} />
+				<VoiceWaitingBanner
+					channelId={meetingId ?? roomId}
+					enabled={!isExternalCalling || Boolean(meetingId)}
+					isMeeting={isExternalCalling}
+				/>
 
 				<div className="relative isolate flex min-h-0 flex-1 flex-col">
 					{isCallInPip ? (

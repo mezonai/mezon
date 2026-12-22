@@ -800,6 +800,10 @@ export const directSlice = createSlice({
 			const existingShowPinBadge = existingEntity?.showPinBadge;
 			const dataUpdate = { ...action.payload, clan_id: '0' };
 
+			if (!dataUpdate.channel_id) {
+				dataUpdate.channel_id = existingEntity?.channel_id || dataUpdate.id;
+			}
+
 			if ((dataUpdate.channel_label === undefined || dataUpdate.channel_label.trim()) && existingEntity?.channel_label?.trim()) {
 				dataUpdate.channel_label = existingEntity.channel_label;
 			}
