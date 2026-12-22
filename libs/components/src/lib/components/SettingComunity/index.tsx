@@ -684,7 +684,7 @@ const SettingComunity = ({
 										data-e2e={generateE2eId('clan_page.settings.community.vanity_url')}
 									/>
 								</div>
-								{(vanityUrl || initialVanityUrl) && (
+								{vanityUrl && (
 									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
 										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
@@ -692,13 +692,6 @@ const SettingComunity = ({
 												mezon.ai/clans/clan/{vanityUrl}
 											</span>
 										</p>
-										<ButtonCopy
-											key={initialVanityUrl}
-											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
-											disabled={!initialVanityUrl}
-											ariaLabel={t('contextMenu:copyLink')}
-											className="shrink-0"
-										/>
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>
@@ -888,7 +881,7 @@ const SettingComunity = ({
 										maxLength={32}
 									/>
 								</div>
-								{(vanityUrl || initialVanityUrl) && (
+								{vanityUrl && (
 									<div className="mt-2 p-3 border border-blue-200 rounded-lg flex items-center gap-2">
 										<p className="text-sm text-blue-700 flex items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
@@ -897,23 +890,23 @@ const SettingComunity = ({
 													href={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(vanityUrl)}`}
 													target="_blank"
 													rel="noopener noreferrer"
-													className="truncate max-w-[300px] block hover:underline"
+													className="truncate max-w-[300px] min-w-0 block hover:underline"
 												>
 													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
 												</a>
 											) : (
-												<span className="truncate max-w-[300px] block">
+												<span className="truncate max-w-[300px] min-w-0 block">
 													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
 												</span>
 											)}
 										</p>
-										<ButtonCopy
-											key={initialVanityUrl}
-											copyText={`https://mezon.ai/clans/clan/${initialVanityUrl}`}
-											disabled={!initialVanityUrl}
-											ariaLabel={t('contextMenu:copyLink')}
-											className="shrink-0"
-										/>
+										{vanityUrl === initialVanityUrl && (
+											<ButtonCopy
+												copyText={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(initialVanityUrl)}`}
+												ariaLabel={t('contextMenu:copyLink')}
+												className="shrink-0"
+											/>
+										)}
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>
