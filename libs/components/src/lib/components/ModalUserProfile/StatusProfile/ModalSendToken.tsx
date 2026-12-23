@@ -135,7 +135,7 @@ const ModalSendToken = ({
 		const userMap: Map<string, User> = new Map();
 		directMessages.forEach((itemDM: FriendsEntity) => {
 			const userId = itemDM?.user?.id ?? '';
-			if (userId && !userMap.has(userId)) {
+			if (userId && itemDM.user?.username && !userMap.has(userId)) {
 				userMap.set(userId, {
 					id: userId,
 					username: itemDM?.user?.username ?? '',
