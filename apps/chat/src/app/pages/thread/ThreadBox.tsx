@@ -10,6 +10,7 @@ import {
 } from '@mezon/components';
 import { useChannelMembers, useDragAndDrop, useReference, useThreadMessage, useThreads } from '@mezon/core';
 import {
+	channelMetaActions,
 	channelsActions,
 	checkDuplicateThread,
 	composeActions,
@@ -46,13 +47,25 @@ import {
 } from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageAttachment, ApiMessageMention, ApiMessageRef } from 'mezon-js';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
-import React, { Fragment, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { useThrottledCallback } from 'use-debounce';
 import MemoizedChannelMessages from '../channel/ChannelMessages';
 import { CONSTANT } from './constant';
+
+const ThreadManualUnreadCleanup = memo(({ channelId }: { channelId: string }) => {
+	const dispatch = useAppDispatch();
+
+	useEffect(() => {
+		return () => {
+			dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null, keepMarker: true }));
+		};
+	}, [channelId, dispatch]);
+
+	return null;
+});
 
 const ThreadBox = () => {
 	const { t } = useTranslation('channelTopbar');
@@ -440,6 +453,7 @@ const ThreadBox = () => {
 					/>
 				</div>
 			)}
+			{threadCurrentChannel?.channel_id && <ThreadManualUnreadCleanup channelId={threadCurrentChannel.channel_id} />}
 			{!threadCurrentChannel && (
 				<div className="flex min-h-0 min-w-0 flex-col overflow-y-auto w-full px-3" onPaste={onPastedFiles}>
 					<div className="flex flex-col justify-end flex-grow">

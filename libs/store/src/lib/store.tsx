@@ -329,7 +329,7 @@ const persistedChannelMetaReducer = persistReducer(
 	{
 		key: 'channelmeta',
 		storage,
-		blacklist: ['entities', 'ids']
+		blacklist: ['entities', 'ids', 'manuallyUnreadChannelIds', 'manualUnreadMarkerIds']
 	},
 	channelMetaReducer
 );
