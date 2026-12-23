@@ -427,7 +427,7 @@ export type AnimationComponent = IMessageComponent<IMessageAnimation> & { type: 
 export type GridComponent = IEmbedShapeComponent<IMessageGrid> & { type: EMessageComponentType.GRID };
 
 export interface IMessageActionRow {
-	components: Array<ButtonComponent | SelectComponent | InputComponent>;
+	components: Array<ButtonComponent | SelectComponent | InputComponent | AnimationComponent>;
 }
 
 export interface IPollAnswer {
