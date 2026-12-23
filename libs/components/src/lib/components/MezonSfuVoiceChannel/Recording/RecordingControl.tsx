@@ -34,10 +34,15 @@ export function recordedElapsedMs({ startedAt, pausedAt, pausedMs }: RecordingCl
 const RecordingClock = memo((props: RecordingClockProps) => {
 	const [now, setNow] = useState(() => Date.now());
 	const paused = props.pausedAt !== null;
+	const [clockPaused, setClockPaused] = useState(paused);
+
+	if (clockPaused !== paused) {
+		setClockPaused(paused);
+		setNow(Date.now());
+	}
 
 	useEffect(() => {
 		if (paused) return;
-		setNow(Date.now());
 		const timer = window.setInterval(() => setNow(Date.now()), 1000);
 		return () => window.clearInterval(timer);
 	}, [paused]);
@@ -136,7 +141,9 @@ export const RecordingControl = memo(({ channelLabel }: RecordingControlProps) =
 					role="status"
 					title={isPaused ? t('recording.paused') : undefined}
 					className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-semibold select-none whitespace-nowrap ${
-						isPaused ? 'border-[#efbc39] bg-[#efbc3926] text-[#efbc39]' : 'border-[#da373c] bg-[#c4362b26] text-[#da373c]'
+						isPaused
+							? 'border-[#9a6700] bg-[#efbc3926] text-[#9a6700] dark:border-[#efbc39] dark:text-[#efbc39]'
+							: 'border-[#da373c] bg-[#c4362b26] text-[#da373c]'
 					}`}
 				>
 					{isPaused ? <MezonIcon icon={MzIcons16.mzPause} /> : <span className="h-2 w-2 rounded-full bg-current" />}

@@ -12,6 +12,11 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('@mezon/utils', () => ({}), { virtual: true });
+jest.mock('./CanvasCompositor', () => ({
+	CanvasCompositor: class {
+		onVisibilityDegraded?: () => void;
+	}
+}));
 
 interface EngineInternals {
 	status: string;
@@ -131,6 +136,22 @@ describe('sfuCallRecorder pause and resume', () => {
 		expect(stop).not.toHaveBeenCalled();
 		jest.advanceTimersByTime(1);
 		expect(stop).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not flag frozen video when the tab is hidden while paused', () => {
+		const { compositor } = (
+			sfuCallRecorder as unknown as {
+				createCompositor(preferred: string): { compositor: { onVisibilityDegraded?: () => void } };
+			}
+		).createCompositor('canvas');
+
+		engine.status = 'paused';
+		compositor.onVisibilityDegraded?.();
+		expect(mockDispatch).not.toHaveBeenCalled();
+
+		engine.status = 'recording';
+		compositor.onVisibilityDegraded?.();
+		expect(lastPatch()).toEqual({ degraded: true });
 	});
 
 	it('ignores pause and resume when nothing is recording', () => {

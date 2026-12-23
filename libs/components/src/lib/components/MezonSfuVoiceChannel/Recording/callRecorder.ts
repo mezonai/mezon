@@ -198,7 +198,10 @@ class CallRecorderEngine {
 		}
 
 		const canvasCompositor = new CanvasCompositor(FRAME_SIZE.width, FRAME_SIZE.height, CANVAS_FPS);
-		canvasCompositor.onVisibilityDegraded = () => this.patchStore({ degraded: true });
+		canvasCompositor.onVisibilityDegraded = () => {
+			if (this.status === 'paused') return;
+			this.patchStore({ degraded: true });
+		};
 		return { compositor: canvasCompositor, pipeline: 'canvas' };
 	}
 
