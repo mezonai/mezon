@@ -88,6 +88,7 @@
 		"emptyOtp": "Ungültiger OTP-Code!",
 		"resendOtp": "OTP erneut senden!",
 		"tooFast": "Zu schnell. Bitte warte {{seconds}} Sekunden, bevor du den OTP-Code erneut anforderst.",
+		"accountHasPhone": "Dein Konto hat bereits eine verknüpfte Telefonnummer, daher kann sie nicht geändert werden",
 		"alreadyLinked": "Diese Nummer ist bereits mit deinem Konto verknüpft",
 		"alreadyLinkedToAnother": "Diese Nummer ist bereits mit einem anderen Konto verknüpft",
 		"country": "Land",
