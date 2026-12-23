@@ -12,6 +12,7 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('@mezon/utils', () => ({}), { virtual: true });
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { beforeUnload: 'beforeunload' } }), { virtual: true });
 jest.mock('./CanvasCompositor', () => ({
 	CanvasCompositor: class {
 		onVisibilityDegraded?: () => void;

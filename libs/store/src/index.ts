@@ -78,6 +78,7 @@ export * from './lib/onboarding/onboarding.slice';
 export * from './lib/permissionChannel/overrideEveryoneChannel.actions';
 export * from './lib/permissionChannel/permissionChannel.slice';
 export * from './lib/permissionChannel/permissionRoleChannel.slice';
+export * from './lib/personalReminders/personalReminders.slice';
 export * from './lib/pinMessages/pinMessage.slice';
 export * from './lib/policies/overriddenPolicies.slice';
 export * from './lib/policies/policies.slice';

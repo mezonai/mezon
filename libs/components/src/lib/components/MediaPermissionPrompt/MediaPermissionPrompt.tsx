@@ -1,4 +1,5 @@
 import { toastActions, useAppDispatch } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons32 } from '@mezon/ui';
 import type { MediaDevice } from '@mezon/utils';
 import { IS_MAC_OS, IS_SAFARI, IS_WINDOWS, allowMediaPermissionRequest, dismissMediaPermissionPrompt, useMediaPermissionPrompt } from '@mezon/utils';
@@ -154,8 +155,8 @@ export const MediaPermissionPrompt = memo(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') dismissMediaPermissionPrompt();
 		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
 	}, [prompt]);
 
 	if (!prompt) return null;

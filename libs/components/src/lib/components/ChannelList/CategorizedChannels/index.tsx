@@ -13,10 +13,11 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ICategory, ICategoryChannel, IChannel } from '@mezon/utils';
 import { EPermission, generateE2eId, MouseButton } from '@mezon/utils';
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { CategorySetting } from '../../CategorySetting';
@@ -128,6 +129,10 @@ const CategorizedItem: React.FC<CategorizedChannelsProps> = ({ category }) => {
 	const [openCategoryEdit, closeCategoryEdit] = useModal(() => {
 		return <CategorySetting onClose={closeCategoryEdit} category={category} />;
 	}, [coords, category]);
+	useEffect(() => {
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeCategoryEdit);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeCategoryEdit);
+	}, [closeCategoryEdit]);
 
 	const handleMouseClick = async (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
 		if (category.id === FAVORITE_CATEGORY_ID) {

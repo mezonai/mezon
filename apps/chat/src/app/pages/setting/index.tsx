@@ -15,6 +15,7 @@ import {
 import { useEscapeKeyClose, useSettingFooter } from '@mezon/core';
 import type { showSettingFooterProps } from '@mezon/store';
 import { selectIsShowSettingFooter } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import { EUserSettings } from '@mezon/utils';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -54,8 +55,8 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 			}
 		};
 		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, [isShowSettingFooter?.initTab]);
 
 	const modalRef = useRef<HTMLDivElement>(null);

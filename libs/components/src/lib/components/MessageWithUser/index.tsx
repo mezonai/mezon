@@ -41,6 +41,7 @@ import { EmbedMessageWrap } from '../EmbedMessage/EmbedMessageWrap';
 import { MessageActionsPanel } from '../MessageActionsPanel';
 import ModalUserProfile from '../ModalUserProfile';
 import TokenTransactionMessage from '../TokenTransactionMsg/TokenTransactionMsg';
+import CalendarEventButton from './CalendarEventButton';
 import MessageAttachment from './MessageAttachment';
 import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
@@ -263,7 +264,9 @@ function MessageWithUser({
 		return includesUser || includesRole;
 	})();
 
-	const checkMessageHasReply = !!message?.references?.length && (message?.code === TypeMessage.Chat || message?.code === TypeMessage.Topic);
+	const checkMessageHasReply =
+		!!message?.references?.length &&
+		(message?.code === TypeMessage.Chat || message?.code === TypeMessage.CalendarEvent || message?.code === TypeMessage.Topic);
 	const isEphemeralMessage = message?.code === TypeMessage.Ephemeral;
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
@@ -495,6 +498,9 @@ function MessageWithUser({
 										richContent={translationRichContent}
 									/>
 								)}
+								{!isPreview && message?.code !== TypeMessage.Poll && Boolean(parsedMessageContent?.cal) && (
+									<CalendarEventButton message={message} isDM={isDM} />
+								)}
 							</>
 						)}
 						{!isEditing && !message?.content?.callLog?.callLogType && !(message.code === TypeMessage.SendToken) && location && (
@@ -571,6 +577,7 @@ function MessageWithUser({
 										messageId={message?.id}
 										senderId={message?.sender_id}
 										channelId={message.channel_id}
+										observeIntersectionForLoading={observeIntersectionForLoading}
 									/>
 								</div>
 							))}

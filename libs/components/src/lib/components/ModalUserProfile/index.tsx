@@ -42,6 +42,7 @@ import { ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
+import PersonalRemindersSection from './PersonalRemindersSection';
 import RoleUserProfile from './RoleUserProfile';
 import StatusProfile from './StatusProfile';
 import GroupIconBanner from './StatusProfile/groupIconBanner';
@@ -437,6 +438,10 @@ const ModalUserProfile = ({
 					) : (
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}
+
+					{isFooterProfile && (effectiveUserId || userId) ? (
+						<PersonalRemindersSection userId={effectiveUserId || userId || ''} modalRef={modalRef} />
+					) : null}
 
 					{showMessageSection ? (
 						hasMessageInputTarget ? (

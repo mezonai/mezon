@@ -88,6 +88,7 @@
 		"emptyOtp": "유효하지 않은 OTP 코드!",
 		"resendOtp": "OTP 코드 재전송!",
 		"tooFast": "너무 빠릅니다. {{seconds}} 초 후에 OTP 코드를 재전송하세요.",
+		"accountHasPhone": "계정에 이미 전화번호가 연결되어 있어 변경할 수 없습니다",
 		"alreadyLinked": "이 번호가 이미 귀하의 계정에 연결되었습니다",
 		"alreadyLinkedToAnother": "이 번호가 다른 계정에 연결되었습니다",
 		"country": "국가",

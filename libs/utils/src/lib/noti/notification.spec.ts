@@ -3,6 +3,7 @@ import { MessageCrypt } from '../e2ee';
 import { MezonNotificationService } from './notification';
 
 jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }));
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { mezonNavigate: 'mezon:navigate' } }), { virtual: true });
 jest.mock('../e2ee', () => ({ MessageCrypt: { mapE2EEcontent: jest.fn() } }));
 jest.mock('../hooks/useBackgroundMode', () => ({ isBackgroundModeActive: () => false }));
 jest.mock('../types', () => ({ EUserStatus: { DO_NOT_DISTURB: 'dnd' } }));

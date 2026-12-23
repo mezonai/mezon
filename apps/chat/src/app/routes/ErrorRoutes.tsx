@@ -1,4 +1,4 @@
-import { restoreLocalStorage } from '@mezon/store';
+import { listPersonalRemindersStorageKeys, restoreLocalStorage } from '@mezon/store';
 import { isOnline, isOnline$ } from '@mezon/transport';
 import { Image } from '@mezon/ui';
 import { useCallback, useEffect, useState } from 'react';
@@ -33,7 +33,8 @@ const ErrorRoutes = () => {
 			'persist:wallet',
 			'persist:settingsUser',
 			'mezon-icon-motion',
-			'mezon:surface-material:v1'
+			'mezon:surface-material:v1',
+			...listPersonalRemindersStorageKeys()
 		]);
 
 		window.location.href = '/chat/direct/friends';

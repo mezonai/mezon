@@ -21,6 +21,7 @@ import {
 	useAppDispatch,
 	voiceActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import {
 	GUEST_NAME,
@@ -67,7 +68,7 @@ import {
 	useLiveCommentQueue
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
-import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { useRaisingHand } from '../ControlBar/useRaisingHand';
@@ -249,6 +250,7 @@ const useParticipantsSpeakingMap = (
 	peerConnectionRef: RefObject<RTCPeerConnection | null>
 ) => {
 	const [speakingMap, setSpeakingMap] = useState<Map<string, SpeakingInfo>>(() => new Map());
+	const lastLoudAtRef = useRef(new Map<string, number>());
 
 	const targetMap = useMemo(() => {
 		const map = new Map<string, { track: MediaStreamTrack; enabled: boolean }>();
@@ -274,7 +276,10 @@ const useParticipantsSpeakingMap = (
 
 	useEffect(() => {
 		const lastSpeakingMap = new Map<string, boolean>();
-		const lastLoudAtMap = new Map<string, number>();
+		const lastLoudAtMap = lastLoudAtRef.current;
+		lastLoudAtMap.forEach((_, id) => {
+			if (!targetMap.get(id)?.enabled) lastLoudAtMap.delete(id);
+		});
 
 		const applySpeakingStates = (now: number) => {
 			let changed = false;
@@ -1023,10 +1028,10 @@ export function MezonSfuVoiceRoom({
 			setSelectedSpeaker((prev) => (prev !== nextId ? nextId : prev));
 		};
 		window.addEventListener(OUTPUT_DEVICE_CHANGE_EVENT, handleOutputDeviceChange);
-		window.addEventListener('storage', handleOutputDeviceChange);
+		window.addEventListener(WINDOW_EVENTS.storage, handleOutputDeviceChange);
 		return () => {
 			window.removeEventListener(OUTPUT_DEVICE_CHANGE_EVENT, handleOutputDeviceChange);
-			window.removeEventListener('storage', handleOutputDeviceChange);
+			window.removeEventListener(WINDOW_EVENTS.storage, handleOutputDeviceChange);
 		};
 	}, []);
 	const syncSelectedMicrophone = useCallback((track: MediaStreamTrack) => {
@@ -2945,11 +2950,11 @@ export function MezonSfuVoiceRoom({
 			if (pcRef.current?.connectionState === 'connected' && wsRef.current?.readyState === WebSocket.OPEN) return;
 			restartSession();
 		};
-		window.addEventListener('online', handleOnline);
-		window.addEventListener('offline', handleNetworkLoss);
+		window.addEventListener(WINDOW_EVENTS.online, handleOnline);
+		window.addEventListener(WINDOW_EVENTS.offline, handleNetworkLoss);
 		removeNetworkListeners = () => {
-			window.removeEventListener('online', handleOnline);
-			window.removeEventListener('offline', handleNetworkLoss);
+			window.removeEventListener(WINDOW_EVENTS.online, handleOnline);
+			window.removeEventListener(WINDOW_EVENTS.offline, handleNetworkLoss);
 		};
 		void prepareLocalMedia().finally(() => {
 			if (disposed || !reconnectAllowed) return;
@@ -3389,9 +3394,9 @@ export function MezonSfuVoiceRoom({
 			}
 			releaseHoldToTalk();
 		};
-		window.addEventListener('keydown', onKeyDown);
-		window.addEventListener('keyup', onKeyUp);
-		window.addEventListener('blur', onBlur);
+		window.addEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyUp, onKeyUp);
+		window.addEventListener(WINDOW_EVENTS.blur, onBlur);
 		return () => {
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
@@ -3416,12 +3421,12 @@ export function MezonSfuVoiceRoom({
 			const { active } = (event as CustomEvent<{ active?: boolean }>).detail || {};
 			if (typeof active === 'boolean') void setPushToTalk(active);
 		};
-		window.addEventListener('mezon-sfu-push-to-talk', handleExternalPushToTalk);
-		return () => window.removeEventListener('mezon-sfu-push-to-talk', handleExternalPushToTalk);
+		window.addEventListener(WINDOW_EVENTS.mezonSfuPushToTalk, handleExternalPushToTalk);
+		return () => window.removeEventListener(WINDOW_EVENTS.mezonSfuPushToTalk, handleExternalPushToTalk);
 	}, [joinRole, setPushToTalk]);
 
 	useEffect(() => {
-		window.dispatchEvent(new CustomEvent('mezon-sfu-push-to-talk-changed', { detail: { active: pushToTalkActive } }));
+		window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.mezonSfuPushToTalkChanged, { detail: { active: pushToTalkActive } }));
 	}, [pushToTalkActive]);
 
 	const participants = useMemo(() => getRemoteParticipants(remoteMedia.values(), selfPeerId), [remoteMedia, selfPeerId]);
@@ -3653,7 +3658,7 @@ export function MezonSfuVoiceRoom({
 		displayName: localDisplayName,
 		avatar: localAvatar,
 		content: (
-			<div className={getParticipantTileFrameClass(localSpeaking)}>
+			<AvatarFrameArea speaking={localSpeaking} className={getParticipantTileFrameClass(localSpeaking)}>
 				{joinRole === 'speaker' && localPreview && cameraEnabled ? (
 					<SfuVideo stream={localPreview} muted mirrored />
 				) : (
@@ -3679,7 +3684,7 @@ export function MezonSfuVoiceRoom({
 				{joinRole === 'audience' && (
 					<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
 				)}
-			</div>
+			</AvatarFrameArea>
 		)
 	});
 	if (joinRole === 'speaker' && screenSharing && screenStreamRef.current) {
