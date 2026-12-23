@@ -31,6 +31,7 @@ import { ChannelType } from 'mezon-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { isLinkedChatChannel } from '../../loaders/channelLoader';
 
 type ChannelStreamProps = {
 	currentStreamInfo: IStreamInfo | null;
@@ -74,8 +75,10 @@ export default function ChannelStream({ currentStreamInfo, currentChannel }: Cha
 	useEffect(() => {
 		if (!currentChannel || !currentClanId || !currentStreamInfo) return;
 		if (currentChannel.type !== ChannelType.CHANNEL_TYPE_STREAMING) return;
-		if (/[?&](messageId|topicId)=/.test(window.location.search)) return;
-		if (currentStreamInfo.streamId !== currentChannel.id || (!streamPlay && currentStreamInfo?.streamId === currentChannel.id)) {
+		if (
+			(currentStreamInfo.streamId !== currentChannel.id && !isLinkedChatChannel(currentChannel.id)) ||
+			(!streamPlay && currentStreamInfo?.streamId === currentChannel.id)
+		) {
 			dispatch(appActions.setIsShowChatStream(false));
 		}
 	}, [currentChannel?.id, currentChannel?.type, currentStreamInfo?.streamId, currentClanId, dispatch, streamPlay]);

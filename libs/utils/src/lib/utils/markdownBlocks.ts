@@ -280,6 +280,41 @@ export function findMarkdownBlockLines(t: string, occupied: ReadonlyArray<{ s?: 
 	return out;
 }
 
+export function stripMarkdownBlocks(
+	t: string,
+	occupied: ReadonlyArray<{ s?: number; e?: number }>,
+	links: ReadonlyArray<{ s?: number; e?: number }>
+): string {
+	if (!t) return '';
+	const occupiedIndex = buildOccupiedIndex(occupied);
+	const cuts = findMarkdownBlockLines(t, occupied).map((block) =>
+		block.kind === 'table'
+			? {
+					s: block.lineStart,
+					e: block.lineEnd,
+					text: (block.rows ?? []).map((row) => row.map((cell) => t.slice(cell.s, cell.e)).join('\t')).join('\n')
+				}
+			: { s: block.lineStart, e: block.kind === 'hr' ? block.lineEnd : block.contentStart, text: '' }
+	);
+	findNamedLinks(t, links, occupied).forEach((link) => {
+		cuts.push({ s: link.open, e: link.labelStart, text: '' }, { s: link.labelEnd, e: link.close + 1, text: '' });
+	});
+	for (const match of t.matchAll(/^#{1,6}[ \t]+(?=\S)/gm)) {
+		const s = match.index ?? 0;
+		if (!hasOccupiedCoveringPosition(occupiedIndex, s)) {
+			cuts.push({ s, e: s + match[0].length, text: '' });
+		}
+	}
+	let out = '';
+	let last = 0;
+	cuts.sort((a, b) => a.s - b.s).forEach((cut) => {
+		if (cut.s < last) return;
+		out += t.slice(last, cut.s) + cut.text;
+		last = cut.e;
+	});
+	return out + t.slice(last);
+}
+
 export function findNamedLinks(
 	t: string,
 	links: ReadonlyArray<{ s?: number; e?: number }>,

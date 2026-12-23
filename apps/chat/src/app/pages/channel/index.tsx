@@ -76,6 +76,7 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
 import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
+import { isLinkedChatChannel } from '../../loaders/channelLoader';
 import { ChannelMedia } from './ChannelMedia';
 import { ChannelMessageBox } from './ChannelMessageBox';
 import { ChannelTyping } from './ChannelTyping';
@@ -135,8 +136,7 @@ function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 	useEffect(() => {
 		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
 		const voiceInfo = selectVoiceInfo(getStore().getState());
-		const isLinkJump = /[?&](messageId|topicId)=/.test(window.location.search);
-		if (!isVoiceChatPanel && !isLinkJump && voiceInfo?.channelId && channelId !== voiceInfo.channelId) {
+		if (!isVoiceChatPanel && !isLinkedChatChannel(channelId) && voiceInfo?.channelId && channelId !== voiceInfo.channelId) {
 			dispatch(appActions.setIsShowChatVoice(false));
 		}
 	}, [dispatch, channelId, isVoiceChatPanel]);

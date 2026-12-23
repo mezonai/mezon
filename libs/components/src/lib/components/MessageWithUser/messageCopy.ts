@@ -1,5 +1,6 @@
 const ATOMIC_ENTITY_SELECTOR = ['MessageEntityMentionName', 'MessageEntityMentionRole', 'MessageEntityHashtag', 'MessageEntityCustomEmoji']
 	.map((type) => `[data-entity-type="${type}"]`)
+	.concat('[data-copy-text]')
 	.join(', ');
 
 let installed = false;
@@ -41,7 +42,7 @@ const handleCopy = (event: ClipboardEvent) => {
 		return;
 	}
 	const range = selection.getRangeAt(0).cloneRange();
-	if (!entityAt(range.startContainer) && !entityAt(range.endContainer)) {
+	if (!entityAt(range.startContainer) && !entityAt(range.endContainer) && !range.cloneContents().querySelector('[data-copy-text]')) {
 		return;
 	}
 	expandRangeToEntities(range);
@@ -56,6 +57,7 @@ const handleCopy = (event: ClipboardEvent) => {
 	holder.append(range.cloneContents());
 	document.body.append(holder);
 	try {
+		holder.querySelectorAll<HTMLElement>('[data-copy-text]').forEach((element) => element.replaceWith(element.dataset.copyText || ''));
 		holder.querySelectorAll<HTMLElement>('*').forEach((element) => {
 			if (!element.isConnected) {
 				return;

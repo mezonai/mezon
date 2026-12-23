@@ -572,7 +572,10 @@ const MessageLineComponent = ({
 				const contentHasChannelLink = contentInElement?.includes(basePath) && contentInElement?.includes('/channels/');
 				let componentToRender: React.ReactNode = null;
 
-				const ids = extractIdsFromUrl(contentInElement as string);
+				const appOrigin = process.env.NX_CHAT_APP_REDIRECT_URI;
+				const isJumpLink = /[?&](messageId|topicId)=/.test(contentInElement || '');
+				const isNamedJumpLink = isJumpLink && namedLinks.has(s);
+				const ids = !isNamedJumpLink && contentInElement?.startsWith(`${appOrigin}${basePath}`) ? extractIdsFromUrl(contentInElement) : null;
 
 				if (ids) {
 					const { clanId, channelId, canvasId } = ids;
@@ -602,30 +605,35 @@ const MessageLineComponent = ({
 							/>
 						);
 					} else if (!isCanvas && contentHasChannelLink) {
-						const isJumpLink = /[?&](messageId|topicId)=/.test(contentInElement || '');
-						const linkChannelId = isJumpLink ? channelId.split(/[?#]/)[0] : channelId;
 						const isSentForThisLink =
-							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === linkChannelId);
+							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
 						componentToRender = (
 							<ChannelHashtag
 								key={`${keyPrefix}linkChannel${s}-${messageId}`}
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
-								channelHashtagId={linkChannelId}
-								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
+								channelHashtagId={channelId}
+								channelLabel={
+									(isSentForThisLink && element.channelLabel) || (isJumpLink ? translate('channelLabel') : contentInElement)
+								}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
 								parentId={isSentForThisLink ? element.parentId : undefined}
-								channelId={linkChannelId}
+								channelId={channelId}
 								isLink={true}
-								jumpSearch={isJumpLink ? `?${contentInElement?.split('#')[0].split('?')[1] ?? ''}` : undefined}
+								linkUrl={isJumpLink ? contentInElement : undefined}
+								messageId={messageId}
 							/>
 						);
 					}
 				}
 
 				const directLink =
-					!ids && /[?&]messageId=/.test(contentInElement || '') ? contentInElement?.match(/\/chat\/direct\/message\/(\d+)\/(\d+)\?/) : null;
+					!isNamedJumpLink &&
+					/[?&]messageId=/.test(contentInElement || '') &&
+					contentInElement?.startsWith(`${appOrigin}/chat/direct/message/`)
+						? contentInElement.match(/\/chat\/direct\/message\/(\d+)\/(\d+)\?/)
+						: null;
 				if (directLink) {
 					componentToRender = (
 						<ChannelHashtag
@@ -634,7 +642,8 @@ const MessageLineComponent = ({
 							isJumMessageEnabled={isJumMessageEnabled}
 							channelHashtagId={directLink[1]}
 							directType={Number(directLink[2])}
-							jumpSearch={`?${contentInElement?.split('#')[0].split('?')[1] ?? ''}`}
+							linkUrl={contentInElement}
+							messageId={messageId}
 						/>
 					);
 				}

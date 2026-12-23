@@ -18,11 +18,13 @@ import {
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
-import { ChannelType } from 'mezon-js';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
+import type { MouseEvent } from 'react';
 import { memo, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
+import { useMessageContextMenu } from '../ContextMenu';
 import ModalUnknowChannel from './ModalUnknowChannel';
 type ChannelHashtagProps = {
 	channelHashtagId: string;
@@ -35,7 +37,8 @@ type ChannelHashtagProps = {
 	parentId?: string;
 	channelId?: string;
 	isLink?: boolean;
-	jumpSearch?: string;
+	linkUrl?: string;
+	messageId?: string;
 	directType?: number;
 };
 
@@ -50,11 +53,23 @@ const ChannelHashtag = ({
 	channelId,
 	clanId,
 	isLink,
-	jumpSearch = '',
+	linkUrl,
+	messageId,
 	directType
 }: ChannelHashtagProps) => {
 	const dispatch = useAppDispatch();
 	const { t } = useTranslation('channelTopbar');
+	const { showMessageContextMenu } = useMessageContextMenu();
+	const jumpSearch = linkUrl ? `?${linkUrl.split('#')[0].split('?')[1] ?? ''}` : '';
+	const handleLinkContextMenu = useCallback(
+		(event: MouseEvent<HTMLElement>) => {
+			if (!linkUrl || !messageId) return;
+			event.preventDefault();
+			event.stopPropagation();
+			showMessageContextMenu(event, messageId, ChannelStreamMode.STREAM_MODE_CHANNEL, false, { linkContent: linkUrl, isLinkContent: true });
+		},
+		[linkUrl, messageId, showMessageContextMenu]
+	);
 	const isClanView = useSelector(selectClanView);
 	const { toChannelPage, toDmGroupPage, navigate } = useAppNavigation();
 	const direct = useAppSelector((state) => (directType === undefined ? undefined : selectDirectById(state, channelHashtagId)));
@@ -151,14 +166,16 @@ const ChannelHashtag = ({
 	if (directType !== undefined) {
 		return (
 			<span
+				data-copy-text={linkUrl}
 				onClick={() => (!isJumMessageEnabled || isTokenClickAble) && navigate(toDmGroupPage(channelHashtagId, directType) + jumpSearch)}
+				onContextMenu={handleLinkContextMenu}
 				className={`no-underline font-medium rounded-sm inline whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
 			>
 				<MezonIcon
 					icon={directType === ChannelType.CHANNEL_TYPE_GROUP ? MzIcons16.mzFriends : MzIcons16.mzUser}
 					className="inline-block -mt-[0.2rem]"
 				/>
-				<span className="inline">{direct?.channel_label || t('directMessage')}</span>
+				<span className="inline-block max-w-[15rem] truncate align-bottom">{direct?.channel_label || t('directMessage')}</span>
 				<MezonIcon icon={MzIcons16.mzChevronRight} className="inline-block -mt-[0.2rem] opacity-70" />
 				<MezonIcon icon={MzIcons16.mzChat} className="inline-block -mt-[0.2rem]" />
 			</span>
@@ -179,7 +196,9 @@ const ChannelHashtag = ({
 		<span
 			data-entity-type="MessageEntityHashtag"
 			data-id={channel?.id || channelHashtagId}
+			data-copy-text={linkUrl}
 			onClick={tokenClickAble}
+			onContextMenu={handleLinkContextMenu}
 			className={`no-underline font-medium rounded-sm ${isStreamingChannel ? 'inline-flex items-center gap-0.5 align-baseline' : 'inline'} whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
 		>
 			{isVoiceChannel ? (
@@ -221,7 +240,9 @@ const ChannelHashtag = ({
 	) : (
 		<PrivateChannel
 			onClick={handleClick}
+			onContextMenu={handleLinkContextMenu}
 			isLink={isLink}
+			linkUrl={linkUrl}
 			channelLabel={clanExist && metaVisible ? channelLabel : ''}
 			checkGetChannelData={checkGetChannelData}
 		/>
@@ -231,19 +252,25 @@ const ChannelHashtag = ({
 export default memo(ChannelHashtag);
 function PrivateChannel({
 	onClick,
+	onContextMenu,
 	isLink,
+	linkUrl,
 	channelLabel,
 	checkGetChannelData
 }: {
 	onClick: () => void;
+	onContextMenu: (event: MouseEvent<HTMLElement>) => void;
 	isLink?: boolean;
+	linkUrl?: string;
 	channelLabel?: string;
 	checkGetChannelData: boolean;
 }) {
 	const { t } = useTranslation('message');
 	return (
 		<span
+			data-copy-text={linkUrl}
 			onClick={onClick}
+			onContextMenu={onContextMenu}
 			className={`px-0.1 items-center rounded-sm inline-flex w-fit whitespace-nowrap color-mention bg-mention relative top-[3px] cursor-pointer`}
 		>
 			{channelLabel ? null : <MezonIcon icon={MzIcons16.mzLock} />}
