@@ -3,12 +3,12 @@ import type { IRolesClan, LoadingStatus, UsersClanEntity } from '@mezon/utils';
 import { EPermissionId } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest, RoleUserListRoleUser } from 'mezon-js';
+import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest } from 'mezon-js';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 import { selectEntitesUserClans } from '../clanMembers/clan.members';
 import type { MezonValueContext } from '../helpers';
-import { ensureSession, fetchDataWithSocketFallback, getMezonCtx, withRetry } from '../helpers';
+import { ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import type { PermissionUserEntity } from '../policies/policies.slice';
 import { selectAllPermissionsDefaultEntities } from '../policies/policies.slice';
 import type { RootState } from '../store';
@@ -17,8 +17,6 @@ export const ROLES_CLAN_FEATURE_KEY = 'rolesclan';
 export const ROLE_FEATURE_KEY = 'roleId';
 
 const ROLES_CLAN_CACHE_TIME = 1000 * 60 * 60;
-const ROLE_USERS_PAGE_SIZE = 100;
-const MAX_ROLE_USERS_PAGES = 1000;
 
 /*
  * Update these interfaces according to your requirements.
@@ -38,7 +36,6 @@ export interface RolesClanState extends EntityState<RolesClanEntity, string> {
 		string,
 		{
 			roles: Record<string, RolesClanEntity>;
-			roleMembers: Record<string, RoleUserListRoleUser[]>;
 			loadingStatus: LoadingStatus;
 			cache?: CacheMetadata;
 		}
@@ -50,7 +47,6 @@ export interface RolesClanState extends EntityState<RolesClanEntity, string> {
 
 const getInitialClanState = () => ({
 	roles: {},
-	roleMembers: {},
 	loadingStatus: 'not loaded' as LoadingStatus
 });
 
@@ -168,43 +164,10 @@ export const fetchRolesClan = createAsyncThunk(
 	}
 );
 
-type FetchReturnMembersRole = {
-	roleID: string;
-	members: RoleUserListRoleUser[];
-};
-
 type FetchMembersRolePayload = {
 	roleId: string;
 	clanId: string;
 };
-export const fetchMembersRole = createAsyncThunk('MembersRole/fetchMembersRole', async ({ roleId, clanId }: FetchMembersRolePayload, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const members: RoleUserListRoleUser[] = [];
-		for (let page = 1; page <= MAX_ROLE_USERS_PAGES; page++) {
-			const response = await withRetry((session) => mezon.client.listRoleUsers(session, roleId, ROLE_USERS_PAGE_SIZE, page), {
-				maxRetries: 3,
-				initialDelay: 1000,
-				scope: 'clan-role-users',
-				mezon
-			});
-			const pageUsers = response.role_users ?? [];
-			members.push(...pageUsers);
-			if (pageUsers.length < ROLE_USERS_PAGE_SIZE) {
-				return {
-					roleID: roleId,
-					clanId,
-					members
-				} as FetchReturnMembersRole & { clanId: string };
-			}
-		}
-		throw new Error(`role users did not end within ${MAX_ROLE_USERS_PAGES} pages`);
-	} catch (error) {
-		captureSentryError(error, 'MembersRole/fetchMembersRole');
-		return thunkAPI.rejectWithValue(error);
-	}
-});
-
 export const fetchDeleteRole = createAsyncThunk(
 	'DeleteRole/fetchDeleteRole',
 
@@ -616,27 +579,19 @@ export const RolesClanSlice = createSlice({
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
 			});
-		builder
-			.addCase(fetchMembersRole.fulfilled, (state: RolesClanState, action: PayloadAction<FetchReturnMembersRole & { clanId: string }>) => {
-				const { roleID, members, clanId } = action.payload;
-				if (!state.byClans[clanId]) {
-					state.byClans[clanId] = getInitialClanState();
-				}
-				state.byClans[clanId].roleMembers[roleID] = members;
-			})
-			.addCase(updateRole.fulfilled, (state: RolesClanState, action: PayloadAction<RolesClanEntity>) => {
-				const role = action.payload;
-				const clanId = role.clan_id;
+		builder.addCase(updateRole.fulfilled, (state: RolesClanState, action: PayloadAction<RolesClanEntity>) => {
+			const role = action.payload;
+			const clanId = role.clan_id;
 
-				if (clanId && state.byClans[clanId]?.roles[role.id]) {
-					state.byClans[clanId].roles[role.id] = role;
-				}
+			if (clanId && state.byClans[clanId]?.roles[role.id]) {
+				state.byClans[clanId].roles[role.id] = role;
+			}
 
-				RolesClanAdapter.updateOne(state, {
-					id: role.id,
-					changes: role
-				});
+			RolesClanAdapter.updateOne(state, {
+				id: role.id,
+				changes: role
 			});
+		});
 	}
 });
 
@@ -767,7 +722,6 @@ export const RolesClanReducer = RolesClanSlice.reducer;
 export const rolesClanActions = {
 	...RolesClanSlice.actions,
 	fetchRolesClan,
-	fetchMembersRole,
 	fetchDeleteRole,
 	fetchCreateRole,
 	updateRole,
