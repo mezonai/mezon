@@ -38,6 +38,8 @@ jest.mock(
 		clansActions: { fetchClans: jest.fn() },
 		getStore: () => ({ getState: () => ({}) }),
 		inviteActions: { inviteUser: jest.fn(), setIsClickInvite: jest.fn(), getLinkInvite: jest.fn() },
+		resolveAcceptedInvitePath: jest.fn(),
+		resolveClanInvitePath: jest.fn(),
 		selectAppChannelById: () => undefined,
 		selectCanvasIdsByChannelId: () => [],
 		selectClanById: () => () => undefined,

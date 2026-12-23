@@ -1,10 +1,10 @@
-import { toMembersPage } from '@mezon/core';
 import {
 	channelAppActions,
 	channelsActions,
 	getChannelsState,
 	getStore,
 	inviteActions,
+	resolveClanInvitePath,
 	selectAppChannelById,
 	selectAppChannelsList,
 	selectChannelById,
@@ -245,7 +245,8 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 								if (result.clan_id) {
 									const clanExist = selectClanExists(store.getState(), result.clan_id);
 									if (clanExist && !isChannelInvite(result)) {
-										navigate(toMembersPage(result.clan_id));
+										const path = await dispatch(resolveClanInvitePath({ clanId: result.clan_id })).unwrap();
+										navigate(path);
 										closeLoadingModal();
 										setIsLoadingInvite(false);
 										return;

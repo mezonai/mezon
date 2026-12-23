@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
-import { clansActions, inviteActions, selectClanById, selectInviteById, useAppDispatch } from '@mezon/store';
+import { inviteActions, resolveAcceptedInvitePath, resolveClanInvitePath, selectClanById, selectInviteById, useAppDispatch } from '@mezon/store';
 import { Modal } from '@mezon/ui';
-import { acceptedInvitePath, createImgproxyUrl, isChannelInvite } from '@mezon/utils';
+import { createImgproxyUrl, isChannelInvite } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -44,10 +44,10 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 					setJoinPending(true);
 					return;
 				}
-				if (res?.clan_id) {
+				if (res?.clan_id && res.clan_id !== '0') {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
-					navigate(acceptedInvitePath(selectInvite, res));
-					dispatch(clansActions.fetchClans({ noCache: true }));
+					const path = await dispatch(resolveAcceptedInvitePath({ invite: selectInvite, accepted: res })).unwrap();
+					navigate(path);
 					onClose();
 				}
 			} catch {
@@ -58,12 +58,19 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 		}
 	};
 
-	const handleJoinChannel = () => {
+	const handleJoinChannel = async () => {
+		if (loading) return;
 		dispatch(inviteActions.setIsClickInvite(false));
 		if ((userJoined || !!clan) && !isChannelInvite(selectInvite)) {
-			toast.info(t('acceptModal.toast.alreadyMember'));
-			navigate(`/chat/clans/${clanId}/member-safety`);
-			onClose();
+			setLoading(true);
+			try {
+				const path = await dispatch(resolveClanInvitePath({ clanId })).unwrap();
+				toast.info(t('acceptModal.toast.alreadyMember'));
+				navigate(path);
+				onClose();
+			} finally {
+				setLoading(false);
+			}
 			return;
 		}
 		joinChannel();

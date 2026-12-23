@@ -44,6 +44,7 @@ jest.mock(
 		getChannelsState: () => ({ byClans: mockChannelsByClans }),
 		getStore: () => ({ getState: () => ({}) }),
 		inviteActions: { inviteUser: jest.fn(), setIsClickInvite: jest.fn(), getLinkInvite: jest.fn() },
+		resolveClanInvitePath: jest.fn(),
 		selectAppChannelById: () => undefined,
 		selectAppChannelsList: () => mockAppChannelsList,
 		selectChannelById: (state: unknown, channelId: string) => mockSelectChannelById(state, channelId),

@@ -1,16 +1,16 @@
 import { useInvite } from '@mezon/core';
 import {
-	clansActions,
 	fetchOgpPreview,
 	getProfileOgpPreview,
 	referencesActions,
+	resolveAcceptedInvitePath,
 	selectCurrentChannelId,
 	selectCurrentDmId,
 	selectOgpPreview,
 	useAppDispatch
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import { acceptedInvitePath, createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
+import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -122,7 +122,6 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 				return;
 			}
 			if (result?.clan_id && result.clan_id !== '0') {
-				dispatch(clansActions.fetchClans({ noCache: true }));
 				const inviteTarget = data
 					? {
 							clan_id: data.clan_id,
@@ -130,7 +129,8 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 							channel_label: data.invite_channel_label
 						}
 					: null;
-				navigate(acceptedInvitePath(inviteTarget, result));
+				const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteTarget, accepted: result })).unwrap();
+				navigate(path);
 				clearOgpData();
 				toast.success(t('joinedSuccessfully'));
 			}

@@ -1,7 +1,7 @@
 import { useInvite } from '@mezon/core';
-import { clansActions, useAppDispatch } from '@mezon/store';
+import { resolveAcceptedInvitePath, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
-import { acceptedInvitePath, parseMezonInviteUrl } from '@mezon/utils';
+import { parseMezonInviteUrl } from '@mezon/utils';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -41,9 +41,9 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 		}
 		if (res.clan_id && res.clan_id !== '0') {
 			const inviteInfo = res.channel_id && res.channel_id !== '0' ? await getLinkInvite?.(invite.inviteId).catch(() => null) : null;
-			navigate(acceptedInvitePath(inviteInfo, res));
+			const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteInfo, accepted: res })).unwrap();
+			navigate(path);
 			handleClose();
-			dispatch(clansActions.fetchClans({ noCache: true }));
 		}
 	};
 	const handleSetInputValue = useCallback(

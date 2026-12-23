@@ -1,4 +1,12 @@
-import { clansActions, getStore, inviteActions, selectCanvasIdsByChannelId, selectClanById, useAppDispatch } from '@mezon/store';
+import {
+	getStore,
+	inviteActions,
+	resolveAcceptedInvitePath,
+	resolveClanInvitePath,
+	selectCanvasIdsByChannelId,
+	selectClanById,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IExtendedMessage, InlineStyleFlags, MarkdownBlockLine, MezonInviteLink, NamedLink } from '@mezon/utils';
 import {
@@ -8,7 +16,6 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
-	acceptedInvitePath,
 	convertMarkdown,
 	createImgproxyUrl,
 	findBlockEscapes,
@@ -203,7 +210,10 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 				return;
 			}
 			if (isJoined || invite.user_joined) {
-				navigate(isChannelInvite(invite) ? `/invite/${inviteId}` : `/chat/clans/${invite.clan_id}/member-safety`);
+				const path = isChannelInvite(invite)
+					? `/invite/${inviteId}`
+					: await dispatch(resolveClanInvitePath({ clanId: invite.clan_id })).unwrap();
+				navigate(path);
 				return;
 			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
@@ -211,9 +221,9 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 				setJoinPending(true);
 				return;
 			}
-			if (res?.clan_id) {
-				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(acceptedInvitePath(invite, res));
+			if (res?.clan_id && res.clan_id !== '0') {
+				const path = await dispatch(resolveAcceptedInvitePath({ invite, accepted: res })).unwrap();
+				navigate(path);
 			}
 		} catch {
 			setError(t('failedToJoin'));

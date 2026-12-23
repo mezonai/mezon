@@ -61,6 +61,7 @@ export * from './lib/giveCoffee/giveCoffee.slice';
 export * from './lib/helper/channel';
 export * from './lib/helpers';
 export * from './lib/invite/invite.slice';
+export * from './lib/invite/inviteNavigation';
 export * from './lib/meet/meet.slice';
 export * from './lib/messages/embedMessage.slice';
 export * from './lib/messages/messageTranslation.slice';
