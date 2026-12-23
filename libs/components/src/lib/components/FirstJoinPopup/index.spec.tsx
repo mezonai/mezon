@@ -143,3 +143,24 @@ it('does not navigate when closed while resolveAcceptedInvitePath is pending', a
 	await Promise.resolve();
 	expect(mockNavigate).not.toHaveBeenCalled();
 });
+
+it('still navigates when unmounted while resolveAcceptedInvitePath is pending', async () => {
+	let resolvePath: (path: string) => void = () => undefined;
+	mockInviteUser.mockResolvedValueOnce({ channel_id: '0', clan_id: '123' });
+	mockResolveAcceptedInvitePath.mockImplementationOnce(() => ({
+		unwrap: () =>
+			new Promise<string>((resolve) => {
+				resolvePath = resolve;
+			})
+	}));
+
+	const { unmount } = render(<FirstJoinPopup openCreateClanModal={jest.fn()} />);
+	fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://mezon.ai/invite/1234567890123456789' } });
+	fireEvent.click(screen.getByRole('button', { name: 'firstJoinPopup.joinClan' }));
+
+	await waitFor(() => expect(mockResolveAcceptedInvitePath).toHaveBeenCalledTimes(1));
+	unmount();
+
+	resolvePath('/chat/clans/123/channels/99');
+	await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/123/channels/99'));
+});

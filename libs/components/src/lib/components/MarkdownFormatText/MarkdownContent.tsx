@@ -163,6 +163,15 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 
 	const [isLoadingInvite, setIsLoadingInvite] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
+	const mountedRef = useRef(true);
+	const inviteClickSeqRef = useRef(0);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 
 	const extractInviteId = useCallback(
 		(url: string) => {
@@ -234,6 +243,18 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 				if (content.startsWith(origin)) {
 					const inviteId = extractInviteId(content);
 					if (inviteId) {
+						const clickSeq = ++inviteClickSeqRef.current;
+						const getCurrentLocation = () =>
+							typeof window !== 'undefined' && window.location ? `${window.location.pathname}${window.location.search}` : '';
+						const startLocation = getCurrentLocation();
+						const isActiveAttempt = () =>
+							mountedRef.current && inviteClickSeqRef.current === clickSeq && getCurrentLocation() === startLocation;
+						const cleanupLoadingIfMounted = () => {
+							if (mountedRef.current && inviteClickSeqRef.current === clickSeq) {
+								closeLoadingModal();
+								setIsLoadingInvite(false);
+							}
+						};
 						try {
 							setIsLoadingInvite(true);
 							setInviteError(null);
@@ -241,11 +262,19 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 
 							dispatch(inviteActions.setIsClickInvite(true));
 							const result = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+							if (!isActiveAttempt()) {
+								cleanupLoadingIfMounted();
+								return;
+							}
 							if (result) {
 								if (result.clan_id) {
 									const clanExist = selectClanExists(store.getState(), result.clan_id);
 									if (clanExist && !isChannelInvite(result)) {
 										const path = await dispatch(resolveClanInvitePath({ clanId: result.clan_id })).unwrap();
+										if (!isActiveAttempt()) {
+											cleanupLoadingIfMounted();
+											return;
+										}
 										navigate(path);
 										closeLoadingModal();
 										setIsLoadingInvite(false);
@@ -260,6 +289,10 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 								setInviteError(t('inviteLoadFailed'));
 							}
 						} catch {
+							if (!isActiveAttempt()) {
+								cleanupLoadingIfMounted();
+								return;
+							}
 							setIsLoadingInvite(false);
 							setInviteError(t('inviteLoadFailed'));
 						}

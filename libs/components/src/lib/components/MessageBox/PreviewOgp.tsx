@@ -1,5 +1,6 @@
 import { useInvite } from '@mezon/core';
 import {
+	clansActions,
 	fetchOgpPreview,
 	getProfileOgpPreview,
 	referencesActions,
@@ -14,7 +15,7 @@ import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } f
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
 import type { PreviewData } from './types';
@@ -30,14 +31,32 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	const currentChannelId = useSelector(selectCurrentChannelId);
 	const currentDmId = useSelector(selectCurrentDmId);
 	const dispatch = useAppDispatch();
+	const location = useLocation();
 	const navigate = useNavigate();
 	const { inviteUser } = useInvite();
 	const [loading, setLoading] = useState(false);
+	const mountedRef = useRef(true);
+	const viewGenRef = useRef(0);
+	const joinSeqRef = useRef(0);
 	const joiningRef = useRef(false);
 	const [joiningInvite, setJoiningInvite] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
 
 	const [data, setData] = useState<PreviewData | null>(null);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		viewGenRef.current += 1;
+		joinSeqRef.current += 1;
+		joiningRef.current = false;
+		setJoiningInvite(false);
+	}, [location.pathname, location.search, contextId, currentChannelId, currentDmId]);
 
 	useEffect(() => {
 		setJoinPending(false);
@@ -102,6 +121,14 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 		dispatch(referencesActions.clearOgpData());
 	}, [dispatch]);
 
+	const handleDismissOgp = useCallback(() => {
+		viewGenRef.current += 1;
+		joinSeqRef.current += 1;
+		joiningRef.current = false;
+		setJoiningInvite(false);
+		clearOgpData();
+	}, [clearOgpData]);
+
 	const handleJoinInvite = useCallback(async () => {
 		if (joiningRef.current) return;
 
@@ -112,10 +139,20 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			return;
 		}
 
+		const viewGen = viewGenRef.current;
+		const joinId = ++joinSeqRef.current;
+		const isActiveView = () => mountedRef.current && viewGenRef.current === viewGen;
+
 		joiningRef.current = true;
 		setJoiningInvite(true);
 		try {
 			const result = await inviteUser(inviteId);
+			if (!isActiveView()) {
+				if (result?.clan_id && result.clan_id !== '0') {
+					void dispatch(clansActions.fetchClans({ noCache: true }));
+				}
+				return;
+			}
 			if (result?.join_pending) {
 				setJoinPending(true);
 				toast.info(t('requestSentDesc'));
@@ -130,16 +167,21 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 						}
 					: null;
 				const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteTarget, accepted: result })).unwrap();
+				if (!isActiveView()) return;
 				navigate(path);
 				clearOgpData();
 				toast.success(t('joinedSuccessfully'));
 			}
 		} catch (error) {
 			console.error('Failed to join invite:', error);
-			toast.error(t('failedToJoin'));
+			if (isActiveView()) {
+				toast.error(t('failedToJoin'));
+			}
 		} finally {
-			joiningRef.current = false;
-			setJoiningInvite(false);
+			if (mountedRef.current && joinSeqRef.current === joinId) {
+				joiningRef.current = false;
+				setJoiningInvite(false);
+			}
 		}
 	}, [clearOgpData, data, dispatch, inviteUser, navigate, inviteLink, t]);
 
@@ -215,7 +257,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 					<button
 						type="button"
 						className="absolute right-0 top-0 rounded-full p-1 hover:bg-red-400"
-						onClick={clearOgpData}
+						onClick={handleDismissOgp}
 						aria-label={t('common:close')}
 					>
 						<MezonIcon icon={MzIcons20.mzClose} />
@@ -271,7 +313,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 						</div>
 						{joinControls}
 					</div>
-					<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={clearOgpData}>
+					<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={handleDismissOgp}>
 						<MezonIcon icon={MzIcons20.mzClose} />
 					</div>
 				</div>
@@ -280,7 +322,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 	}
 	return (
 		<div className="px-3 pb-2 pt-2 flex bg-theme-input text-theme-primary h-20 items-center gap-2 relative">
-			<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={clearOgpData}>
+			<div className="absolute top-2 right-2 p-1 cursor-pointer rounded-full hover:bg-red-400" onClick={handleDismissOgp}>
 				<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
 			</div>
 			<div className="aspect-square rounded-md h-full flex items-center">

@@ -2,7 +2,7 @@ import { useInvite } from '@mezon/core';
 import { resolveAcceptedInvitePath, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
 import { parseMezonInviteUrl } from '@mezon/utils';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -21,13 +21,6 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	const dispatch = useAppDispatch();
 	const activeRef = useRef(true);
 	const joiningRef = useRef(false);
-
-	useEffect(() => {
-		activeRef.current = true;
-		return () => {
-			activeRef.current = false;
-		};
-	}, []);
 
 	const handleClose = () => {
 		activeRef.current = false;
