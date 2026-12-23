@@ -1,5 +1,6 @@
 import { useCdnUrlSigner } from '@mezon/core';
 import type { ChannelTimelineAttachment } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { Icons, MezonIcon, MzIcons16, MzIcons20, MzIcons48 } from '@mezon/ui';
 import { ETypeLinkMedia, createImgproxyUrl, handleSaveImage, hasVideoExtension } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -137,8 +138,8 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 	);
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 	}, [handleKeyDown]);
 
 	useEffect(() => {

@@ -92,7 +92,7 @@ export const LiveCommentInput = memo(
 
 		return (
 			<div
-				className={`pointer-events-auto flex w-[320px] max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border-theme-primary bg-theme-setting-primary py-1.5 pl-4 pr-1.5 shadow-lg transition-colors focus-within:!border-[var(--border-focus)] ${className}`}
+				className={`mz-glass-elevated pointer-events-auto flex w-[320px] max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border-theme-primary bg-theme-setting-primary py-1.5 pl-4 pr-1.5 shadow-lg transition-colors focus-within:!border-[var(--border-focus)] ${className}`}
 			>
 				<input
 					ref={inputRef}

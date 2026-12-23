@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { ModalErrorTypeUpload, ModalOverData, ModalSaveChanges } from '../../components';
+import ButtonCopy from '../ButtonSwitchCustom/CopyButtonComponent';
 import EnableComunity from '../EnableComunityClan';
 import { ELimitSize } from '../ModalValidateFile';
 
@@ -684,10 +685,12 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg">
-										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1">
+									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-full md:max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											<span className="truncate max-w-full md:max-w-[300px] min-w-0 block">
+												mezon.ai/clans/clan/{vanityUrl}
+											</span>
 										</p>
 									</div>
 								)}
@@ -726,7 +729,7 @@ const SettingComunity = ({
 	return (
 		<>
 			<div className="max-w-2xl mx-auto p-6">
-				<div className="bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
+				<div className="mz-glass-card bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
 					<div className="bg-gradient-to-r from-green-500 to-blue-600 p-6 text-white">
 						<div className="flex items-center gap-3">
 							<div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
@@ -739,7 +742,7 @@ const SettingComunity = ({
 						</div>
 					</div>
 
-					<div className="p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
+					<div className="mz-community-settings-body p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
 						<div className="space-y-4">
 							<label className="flex items-center gap-2 text-lg font-semibold text-theme-primary-active">
 								<MezonIcon icon={MzIcons20.mzImage} className="text-blue-500" />
@@ -879,24 +882,31 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-3  border border-blue-200 rounded-lg">
-										<p className="text-sm text-blue-700 flex items-center gap-1">
+									<div className="mt-2 p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-sm text-blue-700 flex items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
 											{vanityUrl === initialVanityUrl ? (
 												<a
 													href={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(vanityUrl)}`}
 													target="_blank"
 													rel="noopener noreferrer"
-													className="truncate max-w-[300px] block hover:underline"
+													className="truncate max-w-[300px] min-w-0 block hover:underline"
 												>
 													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
 												</a>
 											) : (
-												<span className="truncate max-w-[300px] block">
+												<span className="truncate max-w-[300px] min-w-0 block">
 													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
 												</span>
 											)}
 										</p>
+										{vanityUrl === initialVanityUrl && (
+											<ButtonCopy
+												copyText={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(initialVanityUrl)}`}
+												ariaLabel={t('contextMenu:copyLink')}
+												className="shrink-0"
+											/>
+										)}
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>

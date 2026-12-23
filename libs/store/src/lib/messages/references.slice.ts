@@ -50,6 +50,8 @@ export interface OgpEntity {
 	member_count?: number;
 	banner?: string;
 	is_community?: boolean;
+	invite_channel_id?: string;
+	invite_channel_label?: string;
 }
 
 export const referencesAdapter = createEntityAdapter<ReferencesEntity>();

@@ -1,4 +1,4 @@
-import { restoreLocalStorage } from '@mezon/store';
+import { listPersonalRemindersStorageKeys, restoreLocalStorage } from '@mezon/store';
 import { isOnline, isOnline$ } from '@mezon/transport';
 import { Image } from '@mezon/ui';
 import { useCallback, useEffect, useState } from 'react';
@@ -33,7 +33,8 @@ const ErrorRoutes = () => {
 			'persist:wallet',
 			'persist:settingsUser',
 			'mezon-icon-motion',
-			'mezon:surface-material:v1'
+			'mezon:surface-material:v1',
+			...listPersonalRemindersStorageKeys()
 		]);
 
 		window.location.href = '/chat/direct/friends';
@@ -58,12 +59,12 @@ const ErrorRoutes = () => {
 	return (
 		<div
 			id="error-crash"
-			style={{ backgroundImage: `url(assets/images/bg-boundary.svg)` }}
+			style={{ backgroundImage: `url(/assets/images/bg-boundary.svg)` }}
 			className="flex flex-col items-center justify-center min-h-screen bg-theme-primary text-theme-primary p-4 error-boundary"
 		>
 			<div className="mz-glass-modal max-w-md w-full text-center rounded-2xl border border-theme-primary bg-theme-setting-primary p-6 shadow-xl">
 				<div className="flex justify-center">
-					<Image src={`assets/images/error-boundary.svg`} />
+					<Image src="/assets/images/error-boundary.svg" alt="" width={254} height={154} loading="eager" />
 				</div>
 				<h2 className="mt-6 text-2xl leading-[8px] mb-4 font-semibold text-center text-theme-primary-active leading-none">
 					{isOffline ? t('errorBoundary.networkError', 'Network Error') : t('errorBoundary.title')}
