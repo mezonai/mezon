@@ -1,8 +1,18 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { UsersClanEntity } from '@mezon/utils';
+import { ensureSession, fetchDataWithSocketFallback } from '../helpers';
 import type { RootState } from '../store';
 import type { UsersClanState } from './clan.members';
-import { UsersClanAdapter, initialUsersClanState, selectInviteProfile, usersClanActions, usersClanReducer } from './clan.members';
+import {
+	CLAN_USERS_LIST_LIMIT,
+	UsersClanAdapter,
+	fetchUsersClanPage,
+	initialUsersClanState,
+	isClanUsersPagePastRoster,
+	selectInviteProfile,
+	usersClanActions,
+	usersClanReducer
+} from './clan.members';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -89,5 +99,50 @@ describe('removeBannedUser', () => {
 		);
 
 		expect(next).toBe(state);
+	});
+});
+
+describe('isClanUsersPagePastRoster', () => {
+	it('sends only the pages past the cached roster to the server, for every page size', () => {
+		for (const [lastCachedPage, limit] of [
+			[100, 10],
+			[20, 50],
+			[10, 100]
+		]) {
+			expect(isClanUsersPagePastRoster(1, limit)).toBe(false);
+			expect(isClanUsersPagePastRoster(lastCachedPage, limit)).toBe(false);
+			expect(isClanUsersPagePastRoster(lastCachedPage + 1, limit)).toBe(true);
+		}
+	});
+});
+
+describe('fetchUsersClanPage', () => {
+	const listClanUsers = jest.fn();
+	const runPage = (page: number, limit: number) =>
+		fetchUsersClanPage({ clanId: CLAN, page, limit })(jest.fn() as never, () => ({}) as never, undefined);
+
+	it('asks the server for the page and limit and returns its members', async () => {
+		jest.mocked(ensureSession).mockResolvedValueOnce({ client: { listClanUsers }, session: { token: 't' } } as never);
+		jest.mocked(fetchDataWithSocketFallback).mockImplementationOnce(async (_mezon, request, fallback) => {
+			expect(request).toEqual({ api_name: 'ListClanUsers', list_clan_user_req: { clan_id: CLAN, page: 11, limit: 100 } });
+			await fallback({ token: 't' } as never);
+			return { clan_users: [{ user: { id: 'u-1001' } }] } as never;
+		});
+
+		const action = await runPage(11, 100);
+
+		expect(listClanUsers).toHaveBeenCalledWith({ token: 't' }, CLAN, 100, 11);
+		expect(action.payload).toEqual([{ user: { id: 'u-1001' }, id: 'u-1001' }]);
+	});
+
+	it('rejects an answer longer than the limit, which a server that ignores the page sends', async () => {
+		jest.mocked(ensureSession).mockResolvedValueOnce({ client: { listClanUsers }, session: { token: 't' } } as never);
+		jest.mocked(fetchDataWithSocketFallback).mockResolvedValueOnce({
+			clan_users: Array.from({ length: CLAN_USERS_LIST_LIMIT }, (_, index) => ({ user: { id: `u-${index}` } }))
+		} as never);
+
+		const action = await runPage(11, 100);
+
+		expect(action.type).toBe('UsersClan/fetchUsersClanPage/rejected');
 	});
 });

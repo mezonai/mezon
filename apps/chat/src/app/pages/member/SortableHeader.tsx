@@ -9,7 +9,15 @@ interface SortableHeaderProps {
 }
 
 export const SortableHeader = ({ field, label, className }: SortableHeaderProps) => {
-	const { sortField, sortDirection, setSort } = useMemberContext();
+	const { sortField, sortDirection, sortLocked, setSort } = useMemberContext();
+
+	if (sortLocked) {
+		return (
+			<div className={`flex flex-row gap-1 p-1 items-center select-none text-theme-primary ${className}`}>
+				<span className="inline-block text-xs font-bold uppercase">{label}</span>
+			</div>
+		);
+	}
 
 	const isActive = sortField === field;
 	const direction = !isActive ? 'desc' : sortDirection;

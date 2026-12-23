@@ -1,4 +1,4 @@
-import { selectAllUserClans } from '@mezon/store';
+import { selectAllUserClans, selectClanRosterCapped, selectCurrentClanId, useAppSelector } from '@mezon/store';
 import type { UsersClanEntity } from '@mezon/utils';
 import { getNameForPrioritize, normalizeString } from '@mezon/utils';
 import { createContext, useContext, useMemo, useState } from 'react';
@@ -15,6 +15,7 @@ interface MemberContextType {
 
 	sortField: SortField | null;
 	sortDirection: SortDirection;
+	sortLocked: boolean;
 	setSort: (field: SortField) => void;
 }
 
@@ -52,6 +53,8 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const [sortField, setSortField] = useState<SortField | null>(null);
 	const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 	const usersClan = useSelector(selectAllUserClans);
+	const currentClanId = useSelector(selectCurrentClanId);
+	const sortLocked = useAppSelector((state) => selectClanRosterCapped(state, currentClanId ?? ''));
 
 	const usersWithPrioritizeName = useMemo(
 		() =>
@@ -75,16 +78,19 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			return prioritizeNameMatch || usernameMatch;
 		});
 
-		if (!sortField) {
+		const field = sortLocked ? 'memberSince' : sortField;
+		const direction = sortLocked ? 'desc' : sortDirection;
+
+		if (!field) {
 			return filtered;
 		}
 
 		return [...filtered].sort((a, b) => {
-			const result = compareMembers(a, b, sortField);
+			const result = compareMembers(a, b, field);
 
-			return sortDirection === 'asc' ? result : -result;
+			return direction === 'asc' ? result : -result;
 		});
-	}, [usersWithPrioritizeName, searchQuery, sortField, sortDirection]);
+	}, [usersWithPrioritizeName, searchQuery, sortField, sortDirection, sortLocked]);
 
 	const setSort = (field: SortField) => {
 		if (sortField === field) {
@@ -102,9 +108,10 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			filteredMembers,
 			sortField,
 			sortDirection,
+			sortLocked,
 			setSort
 		}),
-		[searchQuery, filteredMembers, sortField, sortDirection]
+		[searchQuery, filteredMembers, sortField, sortDirection, sortLocked]
 	);
 
 	return <MemberContext.Provider value={contextValue}>{children}</MemberContext.Provider>;

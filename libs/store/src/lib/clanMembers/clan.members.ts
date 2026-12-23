@@ -145,6 +145,43 @@ export const fetchUsersClan = createAsyncThunk('UsersClan/fetchUsersClan', async
 	}
 });
 
+export const isClanUsersPagePastRoster = (page: number, limit: number) => page * limit > CLAN_USERS_LIST_LIMIT;
+
+type FetchUsersClanPagePayload = UsersClanPayload & {
+	page: number;
+	limit: number;
+};
+
+export const fetchUsersClanPage = createAsyncThunk(
+	'UsersClan/fetchUsersClanPage',
+	async ({ clanId, page, limit }: FetchUsersClanPagePayload, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await fetchDataWithSocketFallback(
+				mezon,
+				{
+					api_name: 'ListClanUsers',
+					list_clan_user_req: {
+						clan_id: clanId,
+						page,
+						limit
+					}
+				},
+				(session) => mezon.client.listClanUsers(session, clanId, limit, page),
+				'clan_user_list'
+			);
+			const users = response?.clan_users?.map(mapUsersClanToEntity) || [];
+			if (users.length > limit) {
+				throw new Error(`ListClanUsers answered page ${page} of clan ${clanId} with ${users.length} rows`);
+			}
+			return users;
+		} catch (error) {
+			captureSentryError(error, 'UsersClan/fetchUsersClanPage');
+			return thunkAPI.rejectWithValue(error);
+		}
+	}
+);
+
 export const selectClanMemberInLoadedClans = (state: RootState, userId?: string): UsersClanEntity | undefined => {
 	if (!userId) return undefined;
 	const byClans = state[USERS_CLANS_FEATURE_KEY]?.byClans;
