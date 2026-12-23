@@ -1,20 +1,16 @@
 import { useEscapeKeyClose } from '@mezon/core';
 import { selectTheme } from '@mezon/store';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
-import { TextArea, TimePicker } from '@mezon/ui';
+import { DatePicker, TextArea, TimePicker } from '@mezon/ui';
 import type { ContentSubmitEventProps } from '@mezon/utils';
 import { ERepeatType, MAX_FILE_SIZE_1MB, createImgproxyUrl, fileTypeImage, generateE2eId } from '@mezon/utils';
 import { format } from 'date-fns';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalErrorTypeUpload, ModalOverData } from '../../../ModalValidateFile/ModalOverData';
 import { checkError } from '../eventHelper';
 import { getTimeTodayMidNight } from '../timeFomatEvent';
-
-const DatePickerWrapper = lazy(() => import('./DatePickerWrapper'));
-
-const DatePickerPlaceholder = () => <div className="w-full h-[38px]  animate-pulse rounded"></div>;
 
 export type EventInfoModalProps = {
 	contentSubmit: ContentSubmitEventProps;
@@ -193,16 +189,12 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 					{t('fields.startDate.title')}
 					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
 				</h3>
-				<Suspense fallback={<DatePickerPlaceholder />}>
-					<DatePickerWrapper
-						className="bg-theme-input p-2 rounded outline-none w-full"
-						wrapperClassName="w-full"
-						selected={new Date(contentSubmit.selectedDateStart)}
-						onChange={handleDateChangeStart}
-						dateFormat="dd/MM/yyyy"
-						minDate={new Date()}
-					/>
-				</Suspense>
+				<DatePicker
+					label={t('fields.startDate.title')}
+					selected={new Date(contentSubmit.selectedDateStart)}
+					onChange={handleDateChangeStart}
+					minDate={new Date()}
+				/>
 			</div>
 			<div className="mb-4 flex gap-x-4">
 				<div className="w-1/2" data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.start_time')}>

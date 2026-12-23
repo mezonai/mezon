@@ -29,7 +29,7 @@ import {
 	useAppSelector,
 	type MediaFilterType
 } from '@mezon/store';
-import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, MzIcons48 } from '@mezon/ui';
+import { DatePicker, MezonIcon, MzIcons16, MzIcons20, MzIcons32, MzIcons48 } from '@mezon/ui';
 import {
 	EMimeTypes,
 	ETypeLinkMedia,
@@ -49,17 +49,13 @@ import {
 import { clamp, endOfDay, format, getUnixTime, isSameDay, startOfDay } from 'date-fns';
 
 import type { RefObject } from 'react';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { MessageAudioControl } from '../MessageWithUser/MessageAudio/MessageAudioControl';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
 import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarPopoverBus';
-
-const DatePickerWrapper = lazy(() => import('../ChannelList/EventChannelModal/ModalCreate/DatePickerWrapper'));
-
-const DatePickerPlaceholder = () => <div className="w-full h-[32px] bg-theme-surface animate-pulse rounded"></div>;
 
 const GALLERY_MIN_DATE = new Date(2020, 0, 1);
 const GALLERY_PAGE_LIMIT = 50;
@@ -260,10 +256,6 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		const handleClickOutside = (event: MouseEvent) => {
 			const target = event.target as Element;
 
-			if (target.closest('.react-datepicker') || target.closest('.react-datepicker-popper') || target.closest('[class*="react-datepicker"]')) {
-				return;
-			}
-
 			if (target.closest('[data-floating-dropdown="true"]')) {
 				return;
 			}
@@ -370,11 +362,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		const handleClickOutside = (event: MouseEvent) => {
 			const target = event.target as Element;
 
-			if (
-				target.closest('[data-floating-dropdown="true"]') ||
-				target.closest('.react-datepicker') ||
-				target.closest('.react-datepicker-popper')
-			) {
+			if (target.closest('[data-floating-dropdown="true"]')) {
 				return;
 			}
 
@@ -446,7 +434,6 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 
 	const validateDateRange = useCallback(
 		(start: Date | null, end: Date | null): string | null => {
-			// min/max only restrict the picker popup; a typed date (e.g. 1960) still gets through.
 			const lastDay = startOfDay(new Date());
 			const isOutOfRange = (date: Date | null) => !!date && (date < GALLERY_MIN_DATE || startOfDay(date) > lastDay);
 			if (isOutOfRange(start) || isOutOfRange(end)) {
@@ -676,39 +663,27 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 													<label className="block text-xs font-medium text-theme-secondary mb-2">
 														{t('gallery.fromDate')}
 													</label>
-													<Suspense fallback={<DatePickerPlaceholder />}>
-														<DatePickerWrapper
-															className={`w-full bg-theme-surface border rounded px-3 py-2 text-sm text-theme-primary outline-none dark:[color-scheme:dark] ${
-																dateValidationError ? 'border-red-500' : 'border-theme-primary'
-															}`}
-															wrapperClassName="w-full"
-															selected={startDate}
-															onChange={handleStartDateChange}
-															onClear={() => handleStartDateChange(null)}
-															dateFormat="dd/MM/yyyy"
-															minDate={GALLERY_MIN_DATE}
-															maxDate={endDate && endDate < today ? endDate : today}
-														/>
-													</Suspense>
+													<DatePicker
+														label={t('gallery.fromDate')}
+														selected={startDate}
+														onChange={handleStartDateChange}
+														onClear={() => handleStartDateChange(null)}
+														minDate={GALLERY_MIN_DATE}
+														maxDate={endDate && endDate < today ? endDate : today}
+													/>
 												</div>
 												<div>
 													<label className="block text-xs font-medium text-theme-secondary mb-2">
 														{t('gallery.toDate')}
 													</label>
-													<Suspense fallback={<DatePickerPlaceholder />}>
-														<DatePickerWrapper
-															className={`w-full bg-theme-surface border rounded px-3 py-2 text-sm text-theme-primary outline-none dark:[color-scheme:dark] ${
-																dateValidationError ? 'border-red-500' : 'border-theme-primary'
-															}`}
-															wrapperClassName="w-full"
-															selected={endDate}
-															onChange={handleEndDateChange}
-															onClear={() => handleEndDateChange(null)}
-															dateFormat="dd/MM/yyyy"
-															minDate={startDate ?? GALLERY_MIN_DATE}
-															maxDate={today}
-														/>
-													</Suspense>
+													<DatePicker
+														label={t('gallery.toDate')}
+														selected={endDate}
+														onChange={handleEndDateChange}
+														onClear={() => handleEndDateChange(null)}
+														minDate={startDate ?? GALLERY_MIN_DATE}
+														maxDate={today}
+													/>
 												</div>
 
 												{dateValidationError && (

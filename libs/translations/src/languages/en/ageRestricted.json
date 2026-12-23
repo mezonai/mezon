@@ -3,6 +3,7 @@
   "description": "This channel contains adult content marked as age-restricted. Do you wish to proceed?",
   "continue": "Continue",
   "nope": "Nope",
+  "dateOfBirth": "Date of birth",
   "confirmBirthdayTitle": "Please confirm your birthday",
   "confirmBirthdayMessage": "To keep our users safe, we need to verify your age. We will only ask you for this once.",
   "submit": "Submit",

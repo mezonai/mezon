@@ -181,6 +181,13 @@
 	"appearance": "Giao diện",
 	"theme": "Chủ đề",
 	"todayAt": "Hôm nay lúc",
+	"datePicker": {
+		"date": "Ngày",
+		"calendar": "Lịch",
+		"previous": "Trước",
+		"next": "Tiếp theo",
+		"clear": "Xóa tất cả"
+	},
 	"today": "Hôm nay",
 	"yesterdayAt": "Hôm qua lúc",
 	"todayAtTime": "Hôm nay lúc {{time}}",
