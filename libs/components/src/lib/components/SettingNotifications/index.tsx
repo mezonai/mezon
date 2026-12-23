@@ -1,7 +1,7 @@
-import { fcmActions, useAppDispatch } from '@mezon/store';
 import { generateE2eId } from '@mezon/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNotificationPermission } from './useNotificationPermission';
 
 type SettingNotificationsProps = {
 	menuIsOpen: boolean;
@@ -9,24 +9,8 @@ type SettingNotificationsProps = {
 
 const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
 	const { t } = useTranslation(['common', 'notification']);
-	const dispatch = useAppDispatch();
-	const [permission, setPermission] = useState<NotificationPermission | 'requesting' | undefined>(() => window.Notification?.permission);
+	const { canRequest, requesting, enableNotifications } = useNotificationPermission();
 	const [hideNotifications, setHideNotifications] = useState(() => localStorage.getItem('hideNotificationContent') === 'true');
-
-	const enableNotifications = async () => {
-		if (permission !== 'default' || navigator.userActivation?.isActive === false) return;
-		let current = window.Notification?.permission;
-		if (current === 'default') {
-			setPermission('requesting');
-			try {
-				current = await Notification.requestPermission();
-			} catch {
-				current = window.Notification?.permission;
-			}
-		}
-		setPermission(current);
-		if (current === 'granted') void dispatch(fcmActions.connectNotificationService());
-	};
 
 	const handleToggle = (checked: boolean) => {
 		setHideNotifications(checked);
@@ -39,11 +23,11 @@ const SettingNotifications = ({ menuIsOpen }: SettingNotificationsProps) => {
 		>
 			<h1 className="text-xl font-semibold tracking-wider mb-8 text-theme-primary-active">{t('notifications')}</h1>
 
-			{(permission === 'default' || permission === 'requesting') && (
+			{canRequest && (
 				<button
 					type="button"
 					onClick={enableNotifications}
-					disabled={permission === 'requesting'}
+					disabled={requesting}
 					className="mb-4 self-start rounded px-4 py-2 bg-[#5865f2] text-white disabled:opacity-50"
 				>
 					{t('notification:enablePushNotifications')}
