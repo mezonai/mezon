@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { Button, Input, TextArea } from '@mezon/ui';
 import { useEffect, useState } from 'react';
 
@@ -49,9 +50,9 @@ export const ContactUs = ({ isOpen, onClose }: ContactUsProps) => {
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		};
 	}, [isOpen, onClose]);
 

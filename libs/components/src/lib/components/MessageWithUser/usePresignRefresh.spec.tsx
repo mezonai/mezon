@@ -12,6 +12,7 @@ const mockDispatch = () => undefined;
 const mockRefetchedAt: number[] = [];
 const mockAppliedFinishes: Array<{ channelId: string; messageId: string; presignFinish: string[] }> = [];
 const mockHasFinishedHlsCopy = jest.fn<(url?: string, signal?: AbortSignal) => Promise<boolean>>(async () => false);
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { mezonSocketReconnect: 'mezon:socket-reconnect' } }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({

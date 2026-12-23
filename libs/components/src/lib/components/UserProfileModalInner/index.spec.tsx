@@ -125,8 +125,6 @@ jest.mock('../SettingProfile/SettingRightProfile', () => ({ EActiveType: { USER_
 jest.mock('./AboutMe', () => () => null);
 jest.mock('../ProfileBadges/ProAvatarFrame', () => ({ ProAvatarFrame: ({ children }: { children: ReactNode }) => children }));
 jest.mock('../ProfileBadges/ProfileBadges', () => ({ ProNameBadge: () => null }));
-jest.mock('../ProfileBadges/proPalette', () => ({ proCardStyle: () => undefined }));
-jest.mock('../ProfileBadges/useProPalette', () => ({ useProPalette: () => ({}) }));
 
 const { decorationsReducer, decorationsActions, DECORATIONS_FEATURE_KEY } = jest.requireActual<
 	typeof import('../../../../../store/src/lib/decorations/decorations.slice')

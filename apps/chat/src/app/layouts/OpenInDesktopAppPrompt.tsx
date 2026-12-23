@@ -99,7 +99,11 @@ const OpenInDesktopAppPrompt = () => {
 			>
 				{t('openInDesktopApp.open')}
 			</button>
-			<button onClick={() => setLink(null)} aria-label={t('openInDesktopApp.dismiss')} className="p-1 rounded-lg bg-item-theme-hover cursor-pointer">
+			<button
+				onClick={() => setLink(null)}
+				aria-label={t('openInDesktopApp.dismiss')}
+				className="p-1 rounded-lg bg-item-theme-hover cursor-pointer"
+			>
 				<MezonIcon icon={MzIcons16.mzClose} />
 			</button>
 		</div>

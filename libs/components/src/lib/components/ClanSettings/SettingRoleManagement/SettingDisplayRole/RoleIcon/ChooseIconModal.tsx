@@ -80,7 +80,7 @@ const ChooseIconModal: React.FC<ChooseIconModalProps> = ({ onClose }) => {
 			tabIndex={0}
 		>
 			<div
-				className={`rounded-lg bg-theme-setting-primary flex-col justify-center items-start gap-3 inline-flex overflow-visible p-3 h-[540px] w-[600px] relative`}
+				className={`mz-glass-modal rounded-lg bg-theme-setting-primary flex-col justify-center items-start gap-3 inline-flex overflow-visible p-3 h-[540px] w-[600px] relative`}
 				ref={modalRef}
 			>
 				{isLoading && (

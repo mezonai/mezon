@@ -139,7 +139,7 @@ export const SfuAudioDeviceMenu = ({
 
 						{expandedDevice === 'input' && (
 							<div
-								className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+								className={`mz-glass-elevated mz-sfu-device-flyout z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 							>
 								{inputDevices.length ? (
 									inputDevices.map((device) => {
@@ -161,7 +161,10 @@ export const SfuAudioDeviceMenu = ({
 												}}
 											>
 												{active ? (
-													<MezonIcon icon={MzIcons20.mzCheck} className="shrink-0 text-[var(--button-theme-primary,#5265ec)]" />
+													<MezonIcon
+														icon={MzIcons20.mzCheck}
+														className="shrink-0 text-[var(--button-theme-primary,#5265ec)]"
+													/>
 												) : (
 													<span className="w-4 h-4 shrink-0" />
 												)}
@@ -207,7 +210,7 @@ export const SfuAudioDeviceMenu = ({
 
 							{expandedDevice === 'output' && (
 								<div
-									className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+									className={`mz-glass-elevated mz-sfu-device-flyout z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 								>
 									{outputDevices.length ? (
 										outputDevices.map((device) => {
@@ -229,7 +232,10 @@ export const SfuAudioDeviceMenu = ({
 													}}
 												>
 													{active ? (
-														<MezonIcon icon={MzIcons20.mzCheck} className="shrink-0 text-[var(--button-theme-primary,#5265ec)]" />
+														<MezonIcon
+															icon={MzIcons20.mzCheck}
+															className="shrink-0 text-[var(--button-theme-primary,#5265ec)]"
+														/>
 													) : (
 														<span className="w-4 h-4 shrink-0" />
 													)}

@@ -29,6 +29,7 @@ type IMessageHeadProps = {
 	onClick?: (e: React.MouseEvent<HTMLImageElement, MouseEvent>) => void;
 	isDM?: boolean;
 	isSearchMessage?: boolean;
+	onNameHoverChange?: (hovered: boolean) => void;
 };
 
 const EphemeralSenderName = ({ message, isDM }: Pick<IMessageHeadProps, 'message' | 'isDM'>) => {
@@ -60,7 +61,8 @@ const BaseMessageHead = ({
 	onClick,
 	isDM,
 	userRolesClan,
-	clanNickFromStore
+	clanNickFromStore,
+	onNameHoverChange
 }: Omit<IMessageHeadProps, 'isSearchMessage'> & { userRolesClan?: ReturnType<typeof useColorsRoleById>; clanNickFromStore?: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const messageTime = message?.create_time_seconds
@@ -98,6 +100,8 @@ const BaseMessageHead = ({
 			<div
 				className={`text-base font-medium tracking-normal break-all username text-theme-primary-active flex items-center ${onClick ? 'mz-hover cursor-pointer' : ''}`}
 				onClick={onClick}
+				onMouseEnter={onNameHoverChange ? () => onNameHoverChange(true) : undefined}
+				onMouseLeave={onNameHoverChange ? () => onNameHoverChange(false) : undefined}
 				role={onClick ? 'button' : undefined}
 				style={{
 					letterSpacing: '-0.01rem',

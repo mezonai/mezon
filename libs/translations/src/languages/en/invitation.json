@@ -8,9 +8,6 @@
 		"expiresAt": "Expires at {{time}}",
 		"expiresIn": "Your invite link expires in {{time}}"
 	},
-	"qrClan": {
-		"useClanLogo": "Use clan logo"
-	},
 	"expiration": {
 		"30minutes": "30 minutes",
 		"1hour": "1 hour",

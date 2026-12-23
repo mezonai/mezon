@@ -21,7 +21,7 @@ export async function writePngToClipboard(makePng: () => Promise<Blob | null>): 
 	}
 }
 
-const loadPngBlob = (imageUrl: string): Promise<Blob | null> => {
+export const loadPngBlob = (imageUrl: string): Promise<Blob | null> => {
 	return new Promise((resolve, reject) => {
 		const canvas = document.createElement('canvas');
 		const ctx = canvas.getContext('2d');

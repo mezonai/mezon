@@ -1,4 +1,9 @@
 {
+	"moreOptions": "추가 옵션",
+	"soundboard": "사운드보드",
+	"reactions": "반응",
+	"fullScreen": "전체 화면",
+	"exitFullScreen": "전체 화면 종료",
 	"joinChannelVoiceBS": {
 		"channelVoice": "음성 룸",
 		"joinVoice": "음성 참여"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "통화 녹화",
 		"stop": "녹화 중지",
+		"pause": "녹화 일시 중지",
+		"resume": "녹화 재개",
+		"paused": "녹화 일시 중지됨",
 		"badge": "REC",
 		"by": "{{name}} 님이 통화를 녹화하고 있습니다",
 		"byMany": "{{name}} 님 외 {{count}}명이 통화를 녹화하고 있습니다",

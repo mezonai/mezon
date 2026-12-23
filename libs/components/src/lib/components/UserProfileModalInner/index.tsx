@@ -26,7 +26,7 @@ import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
@@ -86,8 +86,6 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		}
 	}, [dispatch, needsClanLookup, userId]);
 
-	const proPalette = useProPalette();
-	const cardStyle = useMemo(() => (isPro ? proCardStyle(proPalette) : undefined), [isPro, proPalette]);
 	const [isOPenEditOption, setIsOPenEditOption] = useState(false);
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile, setIsShowSettingProfileInitTab, setClanIdSettingProfile } =
@@ -204,8 +202,6 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 				role="dialog"
 				aria-modal="true"
 				className="mz-glass-modal mz-profile-panel relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
-				style={cardStyle}
-				data-mz-pro={isPro ? 'true' : undefined}
 			>
 				<ProfileCover
 					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
@@ -287,7 +283,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 						{isOPenEditOption && (
 							<div
 								ref={panelRef}
-								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+								className="mz-glass-elevated absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
 							>
 								{modeResponsive === ModeResponsive.MODE_CLAN && (
 									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />

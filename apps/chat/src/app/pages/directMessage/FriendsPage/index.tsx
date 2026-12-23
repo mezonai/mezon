@@ -303,7 +303,9 @@ const FriendsPage = () => {
 	const closeMenuMobile = closeMenu && !statusMenu;
 	return (
 		<div className="mz-chat-island flex flex-col flex-1 shrink min-w-0  h-[100%]">
-			<div className={`mz-friends-topbar mz-glass-surface mz-glass-bar relative flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}>
+			<div
+				className={`mz-friends-topbar mz-glass-surface mz-glass-bar relative flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}
+			>
 				{closeMenuMobile && (
 					<div className="text-theme-primary" onClick={() => setStatusMenu(true)}>
 						<MezonIcon icon={MzIcons24.mzMenu} className="text-[var(--mz-icon)]" />

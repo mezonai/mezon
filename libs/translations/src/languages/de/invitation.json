@@ -8,9 +8,6 @@
 		"expiresAt": "Gültig bis {{time}}",
 		"expiresIn": "Dein Einladungslink läuft nach {{time}} ab"
 	},
-	"qrClan": {
-		"useClanLogo": "Clan-Logo verwenden"
-	},
 	"expiration": {
 		"30minutes": "30 Minuten",
 		"1hour": "1 Stunde",

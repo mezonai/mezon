@@ -5,8 +5,12 @@ const mockListChannelDescs = jest.fn();
 const mockJoinClanChat = jest.fn();
 const mockGetDMSetting = jest.fn();
 const mockUpdateDMSetting = jest.fn();
+const mockListChannelDetail = jest.fn();
+const mockStoreMembers = jest.fn();
+const mockOnJoin = jest.fn();
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/transport', () => jest.requireActual('../../../../transport/src/lib/sessionRecovery'), { virtual: true });
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	ActiveDm: { OPEN_DM: 1 }
@@ -18,14 +22,26 @@ jest.mock('mezon-js', () => ({
 }));
 jest.mock('../account/account.slice', () => ({ selectAllAccount: () => undefined }));
 jest.mock('../cdnSignature/cdnSignature.slice', () => ({ cdnSignatureActions: {} }));
-jest.mock('../channelmembers/AllUsersChannelByAddChannel.slice', () => ({ userChannelsActions: {} }));
-jest.mock('../channels/channelmeta.slice', () => ({ channelMetaActions: {} }));
-jest.mock('../channels/channels.slice', () => ({ channelsActions: {} }));
+jest.mock('../channelmembers/AllUsersChannelByAddChannel.slice', () => ({
+	userChannelsActions: { upsertMany: (members: unknown) => ({ type: 'userChannels/upsertMany', members: mockStoreMembers(members) }) }
+}));
+jest.mock('../channels/channels.slice', () => {
+	const { createAsyncThunk } = jest.requireActual('@reduxjs/toolkit');
+	return {
+		channelsActions: {
+			joinChat: createAsyncThunk('channels/joinChat', async ({ channelId, channelType }: { channelId: string; channelType: number }) => {
+				calls.push(`joinChat:${channelId}:${channelType}`);
+				mockOnJoin();
+			})
+		}
+	};
+});
 jest.mock('../messages/messages.slice', () => ({ messagesActions: {} }));
 jest.mock('../helpers', () => {
 	const mezon = () => ({
 		client: {
 			listChannelDescs: mockListChannelDescs,
+			listChannelDetail: mockListChannelDetail,
 			getDMSetting: mockGetDMSetting,
 			updateDMSetting: mockUpdateDMSetting
 		},
@@ -59,14 +75,41 @@ const deferred = () => {
 	return { promise, resolve };
 };
 
+const sessionOf = (uid: number, header = 'old') => ({ token: `${header}.${btoa(JSON.stringify({ uid }))}.sig`, refresh_token: '' });
+
 const load = () => {
 	let slice!: typeof import('./direct.slice');
+	let meta!: typeof import('../channels/channelmeta.slice');
+	let selectors!: typeof import('./direct.selectors');
 	jest.isolateModules(() => {
 		slice = require('./direct.slice');
+		meta = require('../channels/channelmeta.slice');
+		selectors = require('./direct.selectors');
 	});
-	const store = configureStore({ reducer: { direct: slice.directReducer } });
-	return { slice, joinDirectMessageSpace: slice.joinDirectMessageSpace, store };
+	const auth = (state = { session: sessionOf(1) }, action: { type: string; session?: typeof state.session }) =>
+		action.type === 'test/session' ? { session: action.session } : state;
+	const store = configureStore({ reducer: { direct: slice.directReducer, channelmeta: meta.channelMetaReducer, auth } });
+	return { slice, meta, selectors, joinDirectMessageSpace: slice.joinDirectMessageSpace, store };
 };
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+const loadWithOlderDm = () => {
+	const loaded = load();
+	const { slice, meta, store } = loaded;
+	store.dispatch(slice.directActions.upsertOne({ id: 'dm-old', type: 3 }));
+	store.dispatch(meta.channelMetaActions.dmMetaAdd({ channelId: 'dm-old', clanId: '0' }));
+	store.dispatch(meta.channelMetaActions.setDirectLastSentTimestamp({ channelId: 'dm-old', timestamp: 100 }));
+	const follow = () => store.dispatch(slice.followReopenedDirectMessage({ channelId: 'dm-new' }));
+	const state = () => ({
+		order: loaded.selectors.selectOrderedDirectMessageIds(store.getState() as never),
+		name: store.getState().direct.entities['dm-new']?.channel_label,
+		unread: meta.selectTotalUnreadDM(store.getState())
+	});
+	return { ...loaded, follow, state };
+};
+
+const reopened = { order: ['dm-new', 'dm-old'], name: 'Peer', unread: 1 };
 
 beforeEach(() => {
 	calls.length = 0;
@@ -79,6 +122,161 @@ beforeEach(() => {
 	});
 	mockGetDMSetting.mockReset().mockResolvedValue({});
 	mockUpdateDMSetting.mockReset().mockResolvedValue({});
+	mockStoreMembers.mockReset();
+	mockOnJoin.mockReset();
+	mockListChannelDetail.mockReset().mockResolvedValue({ channel_id: 'dm-new', type: 3, channel_label: 'Peer' });
+});
+
+it('adds a reopened DM the server list lacks on top with one unread, without reloading the list', async () => {
+	const { follow, state } = loadWithOlderDm();
+
+	await follow();
+
+	expect(state()).toEqual(reopened);
+	expect(calls).toEqual(['joinChat:dm-new:3']);
+});
+
+it('stores the peer of a DM it loads, so reactions and the profile can name them', async () => {
+	mockListChannelDetail.mockResolvedValue({ channel_id: 'dm-new', type: 3, user_ids: ['peer'], display_names: ['Peer'] });
+	const { slice, store, follow } = loadWithOlderDm();
+	const peer = [expect.objectContaining({ id: 'dm-new', user_ids: ['', 'peer'], display_names: ['', 'Peer'] })];
+
+	await follow();
+	expect(mockStoreMembers).toHaveBeenLastCalledWith(peer);
+
+	mockStoreMembers.mockClear();
+	await store.dispatch(slice.fetchDirectDetail({ directId: 'dm-new' }));
+	expect(mockStoreMembers).toHaveBeenLastCalledWith(peer);
+});
+
+it('puts a DM closed earlier in this session on top again', async () => {
+	const { meta, store, follow, state } = loadWithOlderDm();
+	store.dispatch(meta.channelMetaActions.dmMetaAdd({ channelId: 'dm-new', clanId: '0' }));
+	store.dispatch(meta.channelMetaActions.setDirectLastSentTimestamp({ channelId: 'dm-new', timestamp: 50 }));
+
+	await follow();
+
+	expect(state()).toEqual(reopened);
+	expect(store.getState().channelmeta.dmEntities.entities['dm-new'].lastSentTimestamp).toBeCloseTo(Date.now() / 1000, -1);
+});
+
+it('counts the message also when that DM is the one the user opened last', async () => {
+	const { slice, store, follow, state } = loadWithOlderDm();
+	store.dispatch(slice.directActions.setDmGroupCurrentId('dm-new'));
+
+	await follow();
+
+	expect(state()).toEqual(reopened);
+});
+
+it('lists and counts the DM before it joins, so a message the join lets in counts on top', async () => {
+	const { slice, meta, store, follow, state } = loadWithOlderDm();
+	mockOnJoin.mockImplementationOnce(() => {
+		if (!store.getState().direct.entities['dm-new']) {
+			store.dispatch(slice.directActions.upsertOne({ id: 'dm-new', type: 3, channel_label: 'Sender' }));
+		}
+		store.dispatch(meta.channelMetaActions.updateChannelBadgeCount({ clanId: '0', channelId: 'dm-new', count: 1 }));
+	});
+
+	await follow();
+
+	expect(state()).toEqual({ ...reopened, unread: 2 });
+});
+
+it('only joins a DM that is already listed', async () => {
+	const { slice, store, follow, state } = loadWithOlderDm();
+	store.dispatch(slice.directActions.upsertOne({ id: 'dm-new', type: 3 }));
+
+	await follow();
+
+	expect(state().unread).toBe(0);
+	expect(mockListChannelDetail).not.toHaveBeenCalled();
+	expect(calls).toEqual(['joinChat:dm-new:3']);
+});
+
+it('does not count a message twice when it arrives while the DM detail is loading', async () => {
+	const { slice, meta, store, follow, state } = loadWithOlderDm();
+	const detail = deferred();
+	mockListChannelDetail.mockImplementationOnce(async () => {
+		await detail.promise;
+		return { channel_id: 'dm-new', type: 3, channel_label: 'Stale' };
+	});
+
+	const following = follow();
+	await tick();
+	store.dispatch(slice.directActions.upsertOne({ id: 'dm-new', type: 3, channel_label: 'Peer' }));
+	store.dispatch(meta.channelMetaActions.updateChannelBadgeCount({ clanId: '0', channelId: 'dm-new', count: 1 }));
+	detail.resolve();
+	await following;
+
+	expect(mockListChannelDetail).toHaveBeenCalledTimes(1);
+	expect(state()).toMatchObject({ name: 'Peer', unread: 1 });
+});
+
+it.each([
+	['adds, counts and joins nothing when the user signs out', undefined, { order: ['dm-old'], name: undefined, unread: 0 }, []],
+	['adds, counts and joins nothing when another account signs in', sessionOf(2), { order: ['dm-old'], name: undefined, unread: 0 }, []],
+	['still adds the DM when the session only gets a new token', sessionOf(1, 'new'), reopened, ['joinChat:dm-new:3']]
+])('%s while the DM detail is loading', async (_case, session, expected, joined) => {
+	const { store, follow, state } = loadWithOlderDm();
+	const detail = deferred();
+	mockListChannelDetail.mockImplementationOnce(async () => {
+		await detail.promise;
+		return { channel_id: 'dm-new', type: 3, channel_label: 'Peer' };
+	});
+
+	const following = follow();
+	await tick();
+	store.dispatch({ type: 'test/session', session });
+	detail.resolve();
+	await following;
+
+	expect(mockListChannelDetail).toHaveBeenCalledTimes(1);
+	expect(state()).toEqual(expected);
+	expect(calls).toEqual(joined);
+});
+
+it('keeps the reopened DM when a login or reconnect list load that lacks it finishes afterwards', async () => {
+	const { joinDirectMessageSpace, store, follow, state } = loadWithOlderDm();
+	const list = deferred();
+	mockListChannelDescs.mockImplementationOnce(async () => {
+		await list.promise;
+		return { channeldesc: [{ channel_id: 'dm-old', type: 3 }] };
+	});
+
+	const login = store.dispatch(joinDirectMessageSpace({ restart: true }));
+	const following = follow();
+	await tick();
+	list.resolve();
+	await Promise.all([login, following]);
+
+	expect(state()).toEqual(reopened);
+});
+
+it('adds, counts, joins and reports nothing to the user when the server refuses the DM detail', async () => {
+	const { slice, follow, state } = loadWithOlderDm();
+	mockListChannelDetail.mockRejectedValueOnce({ code: 7 });
+
+	expect(slice.followReopenedDirectMessage.fulfilled.match(await follow())).toBe(true);
+
+	expect(state()).toEqual({ order: ['dm-old'], name: undefined, unread: 0 });
+	expect(calls).toEqual([]);
+});
+
+it.each([
+	['still joins a DM whose detail fails to load, so its next message arrives', sessionOf(1), ['joinChat:dm-new:3']],
+	['joins nothing when the user signs out before the DM detail fails to load', undefined, []]
+])('%s', async (_case, session, joined) => {
+	const { store, follow, state } = loadWithOlderDm();
+	mockListChannelDetail.mockImplementationOnce(async () => {
+		store.dispatch({ type: 'test/session', session });
+		throw new Error('Request timed out.');
+	});
+
+	await follow();
+
+	expect(state()).toEqual({ order: ['dm-old'], name: undefined, unread: 0 });
+	expect(calls).toEqual(joined);
 });
 
 it('loads the DM list before joining, and callers that are not a login or reconnect only wait for it', async () => {
