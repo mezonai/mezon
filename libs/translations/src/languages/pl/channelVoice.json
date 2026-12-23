@@ -149,6 +149,9 @@
 	"recording": {
 		"start": "Nagraj rozmowę",
 		"stop": "Zatrzymaj nagrywanie",
+		"pause": "Wstrzymaj nagrywanie",
+		"resume": "Wznów nagrywanie",
+		"paused": "Nagrywanie wstrzymane",
 		"badge": "REC",
 		"by": "{{name}} nagrywa rozmowę",
 		"byMany": "{{name}} i {{count}} innych nagrywa rozmowę",

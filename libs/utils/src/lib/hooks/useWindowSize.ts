@@ -1,6 +1,6 @@
 import { WINDOW_EVENTS } from '@mezon/transport';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnyToVoidFunction } from '../types';
+import type { AnyToVoidFunction } from '../types';
 import { debounce, throttle, windowSize } from '../utils';
 
 const THROTTLE = 250;
