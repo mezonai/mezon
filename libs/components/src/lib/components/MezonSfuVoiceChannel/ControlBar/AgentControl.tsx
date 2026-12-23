@@ -9,52 +9,58 @@ import { SFU_CONTROL_BUTTON_CLASS } from './controlStyles';
 
 const AGENT_PENDING_TIMEOUT_MS = 30000;
 
+export const useSfuAgentToggle = (isExternalCalling: boolean | undefined, roomId: string | undefined, active: boolean, onAdded?: () => void) => {
+	const voiceInfo = useSelector(selectVoiceInfo);
+	const dispatch = useAppDispatch();
+	const [target, setTarget] = useState<boolean>();
+	const loading = target !== undefined && target !== active;
+
+	useEffect(() => {
+		if (target === undefined) return;
+		if (target === active) {
+			setTarget(undefined);
+			return;
+		}
+		const timer = window.setTimeout(() => setTarget(undefined), AGENT_PENDING_TIMEOUT_MS);
+		return () => window.clearTimeout(timer);
+	}, [active, target]);
+
+	const toggle = useCallback(async () => {
+		const channelId = isExternalCalling ? roomId : voiceInfo?.channelId;
+
+		if (!channelId || loading) return;
+		const payload = {
+			channel_id: isExternalCalling ? '0' : channelId,
+			room_name: isExternalCalling ? channelId : '0'
+		};
+
+		setTarget(!active);
+
+		try {
+			await dispatch(active ? handleKickAgentFromVoice(payload) : handleAddAgentToVoice(payload)).unwrap();
+			if (!active) onAdded?.();
+		} catch {
+			setTarget(undefined);
+		}
+	}, [active, dispatch, isExternalCalling, loading, onAdded, roomId, voiceInfo?.channelId]);
+
+	return { loading, toggle };
+};
+
 interface SfuAgentControlProps {
 	isExternalCalling?: boolean;
-	roomId?: string;
 	active?: boolean;
+	loading: boolean;
+	onToggle: () => Promise<void>;
 	showHint?: boolean;
 	onDismissHint?: () => void;
 	asMenuItem?: boolean;
 }
 
 export const SfuAgentControl = memo(
-	({ isExternalCalling, roomId, active = false, showHint = false, onDismissHint, asMenuItem = false }: SfuAgentControlProps) => {
+	({ isExternalCalling, active = false, loading, onToggle, showHint = false, onDismissHint, asMenuItem = false }: SfuAgentControlProps) => {
 		const { t } = useTranslation('channelVoice');
 		const [hasChannelPermission] = usePermissionChecker([EPermission.manageChannel]);
-		const voiceInfo = useSelector(selectVoiceInfo);
-		const dispatch = useAppDispatch();
-		const [target, setTarget] = useState<boolean>();
-		const loading = target !== undefined && target !== active;
-
-		useEffect(() => {
-			if (target === undefined) return;
-			if (target === active) {
-				setTarget(undefined);
-				return;
-			}
-			const timer = window.setTimeout(() => setTarget(undefined), AGENT_PENDING_TIMEOUT_MS);
-			return () => window.clearTimeout(timer);
-		}, [active, target]);
-
-		const handleToggle = useCallback(async () => {
-			const channelId = isExternalCalling ? roomId : voiceInfo?.channelId;
-
-			if (!channelId || loading) return;
-			const payload = {
-				channel_id: isExternalCalling ? '0' : channelId,
-				room_name: isExternalCalling ? channelId : '0'
-			};
-
-			setTarget(!active);
-
-			try {
-				await dispatch(active ? handleKickAgentFromVoice(payload) : handleAddAgentToVoice(payload)).unwrap();
-				if (!active) onDismissHint?.();
-			} catch {
-				setTarget(undefined);
-			}
-		}, [active, dispatch, isExternalCalling, loading, onDismissHint, roomId, voiceInfo?.channelId]);
 
 		if (!hasChannelPermission && !isExternalCalling) return null;
 
@@ -64,7 +70,7 @@ export const SfuAgentControl = memo(
 					type="button"
 					role="menuitem"
 					disabled={loading}
-					onClick={() => void handleToggle()}
+					onClick={() => void onToggle()}
 					className={`mz-sfu-more-item ${active ? 'mz-sfu-more-item-active' : ''}`}
 				>
 					{loading ? (
@@ -82,7 +88,7 @@ export const SfuAgentControl = memo(
 				<button
 					type="button"
 					disabled={loading}
-					onClick={() => void handleToggle()}
+					onClick={() => void onToggle()}
 					aria-label={t(active ? 'removeAgent' : 'addAgent')}
 					title={t(active ? 'removeAgent' : 'addAgent')}
 					className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}

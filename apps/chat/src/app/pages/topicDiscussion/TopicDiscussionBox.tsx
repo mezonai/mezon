@@ -294,7 +294,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 			onDragOver={handleDragOver}
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
-			className="relative flex flex-col h-full"
+			className="mz-topic-box relative flex flex-col h-full"
 			data-e2e={generateE2eId('discussion.box.topic')}
 		>
 			{topicDraggingState && (

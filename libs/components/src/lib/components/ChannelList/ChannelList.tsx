@@ -222,6 +222,12 @@ const RowVirtualizerDynamic = memo(
 
 		const parentRef = useRef<HTMLDivElement>(null);
 		const bannerRef = useRef<HTMLDivElement>(null);
+		const syncBannerOffset = useCallback(() => {
+			if (bannerRef.current) {
+				bannerRef.current.style.transform = `translateY(${-(parentRef.current?.scrollTop ?? 0)}px)`;
+			}
+		}, []);
+		useLayoutEffect(syncBannerOffset, [currentClanBanner, syncBannerOffset]);
 		const count = data.length;
 		const virtualizer = useVirtualizer({
 			count,
@@ -465,11 +471,7 @@ const RowVirtualizerDynamic = memo(
 					onWheelCapture={() => {
 						toggleDisableHover(parentRef.current, scrollTimeoutId2);
 					}}
-					onScroll={(e) => {
-						if (bannerRef.current) {
-							bannerRef.current.style.transform = `translateY(${-e.currentTarget.scrollTop}px)`;
-						}
-					}}
+					onScroll={syncBannerOffset}
 				>
 					<div
 						className="relative w-full"

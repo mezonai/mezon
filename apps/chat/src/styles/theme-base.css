@@ -510,10 +510,17 @@ html.dark {
 	flex-direction: column;
 	width: 220px;
 	padding: 6px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	border-radius: 6px;
 	border: 1px solid var(--border-primary);
 	background: var(--theme-setting-primary);
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.mz-sfu-more-panel-end {
+	left: auto;
+	right: 0;
 }
 
 .mz-sfu-more-section {
@@ -2000,6 +2007,10 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-m
 	border-left: 3px solid var(--border-left-highlight) !important;
 }
 
+html[data-mz-material='liquid-glass'] .mz-topic-box .messages-wrap {
+	padding-top: 16px;
+}
+
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-reaction-panel {
 	border-radius: 20px;
 }
@@ -2633,6 +2644,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		.mz-chat-main-col:has(.mz-composer-dock .mz-channel-typing:not(:empty))
 		.mz-chat-stage-card
 		.mz-chat-scroll-stage
+		.messages-wrap,
+	html[data-mz-material='liquid-glass']
+		:is(.mz-chat-island, .mz-side-island, .mz-voice-chat-panel)
+		.mz-topic-box:has(> .mz-composer-dock .mz-channel-typing:not(:empty))
 		.messages-wrap {
 		padding-bottom: 28px;
 	}
@@ -2964,7 +2979,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] :is(.mz-chat-island, .mz-side-island, .mz-voice-chat-panel) .mz-chat-stage-card .mz-jump-fab,
-	html[data-mz-material='liquid-glass'] :is(.mz-chat-island, .mz-side-island, .mz-voice-chat-panel) .mz-chat-stage-card .mz-noti-topic-fab {
+	html[data-mz-material='liquid-glass'] :is(.mz-chat-island, .mz-side-island, .mz-voice-chat-panel) .mz-chat-stage-card .mz-noti-topic-fab,
+	html[data-mz-material='liquid-glass'] :is(.mz-chat-island, .mz-side-island, .mz-voice-chat-panel) .mz-topic-box .mz-jump-fab {
 		bottom: 16px !important;
 	}
 

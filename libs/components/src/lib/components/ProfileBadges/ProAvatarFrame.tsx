@@ -106,11 +106,12 @@ export const AvatarFrameArea = ({ speaking = false, children, ...divProps }: Ava
 	);
 };
 
-const HoverFrame = ({ frameId, className, children }: FrameProps) => {
+const HoverFrame = ({ frameId, hovered: externalHovered, className, children }: FrameProps) => {
 	const { hovered, handlePointerEnter, handlePointerLeave } = useHoverIntent();
+	const [externalReady, setExternalReady] = useState(false);
 	const [loadedAnimatedSrc, setLoadedAnimatedSrc] = useState<string | null>(null);
 	const areaPlaying = useContext(AreaPlayingContext);
-	const playing = areaPlaying ?? hovered;
+	const playing = (areaPlaying ?? hovered) || externalReady;
 
 	const staticSrc = useMemo(() => avatarFrameUrl(frameId, false), [frameId]);
 	const animatedSrc = useMemo(() => avatarFrameUrl(frameId, true), [frameId]);
@@ -118,6 +119,17 @@ const HoverFrame = ({ frameId, className, children }: FrameProps) => {
 	const handleAnimatedLoad = useCallback(() => {
 		setLoadedAnimatedSrc(animatedSrc);
 	}, [animatedSrc]);
+
+	useEffect(() => {
+		if (!externalHovered || prefersReducedMotion()) {
+			return;
+		}
+		const timer = setTimeout(() => setExternalReady(true), HOVER_INTENT_MS);
+		return () => {
+			clearTimeout(timer);
+			setExternalReady(false);
+		};
+	}, [externalHovered]);
 
 	useEffect(() => {
 		if (!playing) {

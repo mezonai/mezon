@@ -23,8 +23,8 @@ export function ChannelTyping({ channelId }: ChannelTypingProps) {
 		if (document.documentElement.getAttribute('data-mz-material') !== 'liquid-glass') {
 			return;
 		}
-		const mainCol = typingRef.current?.closest('.mz-chat-island .mz-chat-main-col');
-		const scroller = mainCol?.querySelector<HTMLElement>('.mz-chat-stage-card .messages-scroll');
+		const mainCol = typingRef.current?.closest('.mz-chat-island .mz-chat-main-col, .mz-topic-box');
+		const scroller = mainCol?.querySelector<HTMLElement>('.mz-chat-stage-card .messages-scroll, .mz-topic-box .messages-scroll');
 		if (!scroller) {
 			return;
 		}

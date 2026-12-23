@@ -17,7 +17,7 @@ import type { ScreenShareMode } from '../MyVideoConference/screenShareQuality';
 import { RecordingControl } from '../Recording/RecordingControl';
 import { sfuCallRecorder } from '../Recording/callRecorder';
 import { detectRecorderCapabilities } from '../Recording/capabilities';
-import { SfuAgentControl } from './AgentControl';
+import { SfuAgentControl, useSfuAgentToggle } from './AgentControl';
 import { BreakoutControl } from './BreakoutControl';
 import { CameraControl } from './CameraControl';
 import { CommentControl } from './CommentControl';
@@ -172,8 +172,11 @@ export const SfuControlBar = ({
 	const [deviceMenuOpen, setDeviceMenuOpen] = useState(false);
 	const { t } = useTranslation('channelVoice');
 	const [moreOpen, setMoreOpen] = useState(false);
+	const [moreMaxHeight, setMoreMaxHeight] = useState<number>();
 	const [compact, setCompact] = useState(false);
 	const footerRef = useRef<HTMLElement>(null);
+	const moreRef = useRef<HTMLDivElement>(null);
+	const agentToggle = useSfuAgentToggle(isExternalCalling, roomId, agentActive, onDismissAgentHint);
 	const breakoutRoom = useSelector(selectBreakoutRoom);
 	const voiceInfo = useSelector(selectVoiceInfo);
 	const inBreakoutRoom = Boolean(breakoutRoom && voiceInfo?.channelId === breakoutRoom.roomId);
@@ -198,10 +201,18 @@ export const SfuControlBar = ({
 	}, [moreOpen]);
 	const showPushToTalkHint = joinRole === 'audience' && !pushToTalkHintDismissed && !deviceMenuOpen;
 	const showAgentHint = !agentHintDismissed && !showNetworkWarning && !deviceMenuOpen && !(joinRole === 'audience' && !pushToTalkHintDismissed);
-	const recordingActive = recording.status === 'recording' || recording.status === 'starting';
+	const recordingActive = recording.status !== 'idle' && recording.status !== 'stopping' && recording.status !== 'error';
 	const recordingBusy = recording.status === 'starting' || recording.status === 'stopping';
+	const showRecordingBadge = recording.status !== 'idle' && recording.status !== 'starting' && recording.status !== 'error';
 	const hostingBreakout = Boolean(hostedBreakout && hostedBreakout.roomIds.length > 0);
 	const showComment = !isExternalCalling && !isFullScreen && !!onToggleComment;
+	const showCompactCommentDot = compact && showComment && commentsHidden && hasUnseenComments;
+	const toggleMore = () => {
+		const anchor = moreRef.current;
+		const room = footerRef.current?.parentElement;
+		if (anchor && room) setMoreMaxHeight(anchor.getBoundingClientRect().top - room.getBoundingClientRect().top - 12);
+		setMoreOpen((open) => !open);
+	};
 	const menuItem = (key: string, icon: ReactNode, label: string, onSelect: () => void, className = '') => (
 		<button key={key} type="button" role="menuitem" className={`mz-sfu-more-item ${className}`} onClick={onSelect}>
 			{icon}
@@ -219,7 +230,16 @@ export const SfuControlBar = ({
 					raisingHand.onToggle,
 					raisingHand.active ? 'mz-sfu-more-item-active' : ''
 				),
-			compact && <SfuAgentControl key="agent" asMenuItem roomId={roomId} isExternalCalling={isExternalCalling} active={agentActive} />
+			compact && (
+				<SfuAgentControl
+					key="agent"
+					asMenuItem
+					isExternalCalling={isExternalCalling}
+					active={agentActive}
+					loading={agentToggle.loading}
+					onToggle={agentToggle.toggle}
+				/>
+			)
 		],
 		[
 			compact &&
@@ -227,7 +247,15 @@ export const SfuControlBar = ({
 				menuItem('reactions', <MezonIcon icon={MzIcons20.mzEmoji} className="size-4" />, t('reactions'), () => onEmojiPanelChange(true)),
 			compact &&
 				showComment &&
-				menuItem('comment', <MezonIcon icon={MzIcons20.mzMessageAdd} className="size-4" />, t('comment.button'), () => onToggleComment?.()),
+				menuItem(
+					'comment',
+					<span className="relative flex">
+						<MezonIcon icon={MzIcons20.mzMessageAdd} className="size-4" />
+						{showCompactCommentDot && <span className="btn-primary absolute -right-1 -top-1 size-2 rounded-full" />}
+					</span>,
+					commentsHidden ? t('comment.show') : t('comment.button'),
+					() => onToggleComment?.()
+				),
 			!isExternalCalling &&
 				menuItem('soundboard', <MezonIcon icon={MzIcons20.mzSoundboard} className="size-4" />, t('soundboard'), () =>
 					onSoundPanelChange(true)
@@ -303,17 +331,25 @@ export const SfuControlBar = ({
 				aria-hidden="true"
 				className="mz-sfu-control-bar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
 			/>
-			<div className="flex flex-1 basis-0 min-w-max items-center justify-start gap-3 max-md:hidden">
+			<div
+				className={`flex flex-1 basis-0 min-w-max items-center justify-start gap-3 ${
+					showRecordingBadge ? 'max-md:flex-none max-md:basis-auto max-md:justify-center' : 'max-md:hidden'
+				}`}
+			>
 				{!compact && !isExternalCalling && (
-					<EmojiReactionControl
-						isGridView={isGridView}
-						showEmojiPanel={showEmojiPanel}
-						onVisibleChange={onEmojiPanelChange}
-						onEmojiSelect={onEmojiSelect}
-					/>
+					<div className="max-md:hidden">
+						<EmojiReactionControl
+							isGridView={isGridView}
+							showEmojiPanel={showEmojiPanel}
+							onVisibleChange={onEmojiPanelChange}
+							onEmojiSelect={onEmojiSelect}
+						/>
+					</div>
 				)}
 				{!compact && showComment && (
-					<CommentControl active={showCommentInput} hidden={commentsHidden} hasUnseen={hasUnseenComments} onToggle={onToggleComment} />
+					<div className="max-md:hidden">
+						<CommentControl active={showCommentInput} hidden={commentsHidden} hasUnseen={hasUnseenComments} onToggle={onToggleComment} />
+					</div>
 				)}
 				<RecordingControl channelLabel={channelLabel} showToggle={false} />
 			</div>
@@ -394,9 +430,10 @@ export const SfuControlBar = ({
 				)}
 				{!compact && (
 					<SfuAgentControl
-						roomId={roomId}
 						isExternalCalling={isExternalCalling}
 						active={agentActive}
+						loading={agentToggle.loading}
+						onToggle={agentToggle.toggle}
 						showHint={showAgentHint}
 						onDismissHint={onDismissAgentHint}
 					/>
@@ -405,7 +442,7 @@ export const SfuControlBar = ({
 				{inBreakoutRoom && onToggleBreakoutModal && (
 					<BreakoutControl isExternalCalling={isExternalCalling} isOpen={showBreakoutModal} onToggleModal={onToggleBreakoutModal} />
 				)}
-				<div className="relative">
+				<div ref={moreRef} className="relative">
 					<Tooltip
 						placement="top"
 						align={{ offset: [0, -12] }}
@@ -450,10 +487,13 @@ export const SfuControlBar = ({
 									aria-label={t('moreOptions')}
 									aria-haspopup="menu"
 									aria-expanded={moreOpen}
-									className={`${SFU_CONTROL_BUTTON_CLASS} ${moreOpen ? '!bg-zinc-600' : ''}`}
-									onClick={() => setMoreOpen((open) => !open)}
+									className={`relative ${SFU_CONTROL_BUTTON_CLASS} ${moreOpen ? '!bg-zinc-600' : ''}`}
+									onClick={toggleMore}
 								>
 									<MezonIcon icon={MzIcons24.mzMore} className="text-white" />
+									{showCompactCommentDot && !moreOpen && (
+										<span className="btn-primary absolute right-1 top-1 size-2 rounded-full" />
+									)}
 								</button>
 							</Tooltip>
 						</div>
@@ -461,7 +501,8 @@ export const SfuControlBar = ({
 					{moreOpen && menuSections.length > 0 && (
 						<div
 							role="menu"
-							className="mz-sfu-more-panel"
+							className={`mz-sfu-more-panel ${compact ? 'mz-sfu-more-panel-end' : ''}`}
+							style={{ maxHeight: moreMaxHeight }}
 							onClick={(event) => (event.target as HTMLElement).closest('button') && setMoreOpen(false)}
 						>
 							{menuSections.map((section, index) => (
