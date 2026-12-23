@@ -133,11 +133,17 @@ const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
 const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
+const toList = <T>(value: T): T => (value && !Array.isArray(value) ? ([] as T) : value);
+
 export const mapMessageChannelToEntity = (channelMess: ChannelMessage, lastSeenId?: string): IMessageWithUser => {
 	const isAnonymous = channelMess?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	const createTimeSeconds = channelMess.create_time_seconds || Date.now() / 1000;
 	return {
 		...channelMess,
+		reactions: toList(channelMess.reactions),
+		mentions: toList(channelMess.mentions),
+		attachments: toList(channelMess.attachments),
+		references: toList(channelMess.references),
 		isFirst: channelMess.code === EMessageCode.FIRST_MESSAGE,
 		creationTime: new Date(createTimeSeconds * 1000),
 		id: channelMess.id || channelMess.message_id || '0',
