@@ -21,10 +21,10 @@ const Direct = () => {
 	return (
 		<>
 			<div
-				className={`mz-sidebar-island flex-col flex w-[272px]  bg-theme-direct-message  relative min-w-widthMenuMobile h-dvh sbm:min-w-[272px] ${closeMenu ? (statusMenu ? 'flex' : 'max-sm:hidden') : ''}`}
+				className={`mz-sidebar-island flex-col flex w-[272px] bg-theme-direct-message relative min-w-widthMenuMobile h-dvh sbm:min-w-[272px] ${closeMenu ? (statusMenu ? 'flex' : 'max-sm:hidden') : ''}`}
 			>
 				<DirectMessageContextMenuProvider contextMenuId="dm-list-context">
-					<div className="contain-content ">
+					<div className="contain-content">
 						<ClanHeader type={'direct'} />
 						<DirectMessageList />
 					</div>

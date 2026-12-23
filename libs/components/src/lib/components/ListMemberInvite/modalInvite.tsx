@@ -2,16 +2,7 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import {
-	fetchSystemMessageByClanId,
-	getStore,
-	referencesActions,
-	selectChannelByIdAndClanId,
-	selectCurrentClan,
-	selectCurrentClanId,
-	selectMembersClanCount,
-	useAppDispatch
-} from '@mezon/store';
+import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
 import { Button } from '@mezon/ui';
 import { generateE2eId, safeShareUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -81,29 +72,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 
 		const createInvite = async () => {
 			try {
-				let targetChannelId = '0';
-				if (isPrivateChannelInvite) {
-					targetChannelId = privateTargetChannelId;
-				} else {
-					try {
-						const welcomeChannel = await dispatch(fetchSystemMessageByClanId({ clanId: currentClanId })).unwrap();
-						if (!active) return;
-						const welcomeChannelEntity =
-							welcomeChannel?.channel_id && welcomeChannel.channel_id !== '0'
-								? selectChannelByIdAndClanId(getStore().getState(), currentClanId, welcomeChannel.channel_id)
-								: null;
-						if (
-							welcomeChannel?.channel_id &&
-							welcomeChannelEntity &&
-							!welcomeChannelEntity.channel_private &&
-							(!welcomeChannelEntity.parent_id || welcomeChannelEntity.parent_id === '0')
-						) {
-							targetChannelId = welcomeChannel.channel_id;
-						}
-					} catch {
-						if (!active) return;
-					}
-				}
+				const targetChannelId = isPrivateChannelInvite ? privateTargetChannelId : '0';
 
 				const res = await createLinkInviteUser(currentClanId, targetChannelId, 10);
 				if (!active) return;
@@ -184,12 +153,20 @@ const ModalInvite = (props: ModalParam) => {
 	const currentClanId = useSelector(selectCurrentClanId);
 	const membersCount = useSelector(selectMembersClanCount);
 	const isPrivateChannelInvite = !isInviteExternalCalling && Boolean(privateChannelTarget);
+	const privateTargetChannelId = privateChannelTarget?.channelId?.trim() || '';
+	const expectedTargetChannelId = isPrivateChannelInvite ? privateTargetChannelId : null;
 	const privateTargetName = privateChannelTarget?.name?.trim() || '';
-	const { activeInvite: fetchedInvite, inviteError } = useInviteLink(privateChannelTarget, isInviteExternalCalling || Boolean(preparedInvite));
-	const activeInvite =
-		preparedInvite && preparedInvite.clanId === currentClanId && preparedInvite.targetChannelId === privateChannelTarget?.channelId
-			? preparedInvite
-			: fetchedInvite;
+	const hasMatchingPreparedInvite = Boolean(
+		preparedInvite &&
+			!preparedInvite.error &&
+			preparedInvite.shareUrl &&
+			currentClanId &&
+			preparedInvite.clanId === currentClanId &&
+			preparedInvite.targetChannelId === expectedTargetChannelId &&
+			(!isPrivateChannelInvite || (privateTargetChannelId && privateTargetChannelId !== '0'))
+	);
+	const { activeInvite: fetchedInvite, inviteError } = useInviteLink(privateChannelTarget, isInviteExternalCalling || hasMatchingPreparedInvite);
+	const activeInvite = hasMatchingPreparedInvite ? preparedInvite : fetchedInvite;
 	const urlInvite = activeInvite?.shareUrl ?? '';
 	const inviteExpiryTimeSeconds = isPrivateChannelInvite ? activeInvite?.expiryTimeSeconds : undefined;
 	const formattedExpiryTime = formatInviteExpiryTime(inviteExpiryTimeSeconds, i18n.language);

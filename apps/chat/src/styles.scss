@@ -1777,3 +1777,60 @@ html.mobile-open-app-banner-active .h-heightMessageViewChatDM {
 html.mobile-open-app-banner-active .h-heightMessageViewChatThread {
 	height: calc(var(--mobile-app-vh) - 120px);
 }
+
+.mz-typing-dots {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 1.5px;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	padding-top: 1px;
+
+	> span {
+		width: 3.5px;
+		height: 3.5px;
+		border-radius: 9999px;
+		background: currentColor;
+		opacity: 0.35;
+		animation: mz-typing-dot 1221ms infinite;
+	}
+
+	> span:nth-child(2) {
+		animation-delay: 222ms;
+	}
+
+	> span:nth-child(3) {
+		animation-delay: 444ms;
+	}
+}
+
+@keyframes mz-typing-dot {
+	0% {
+		transform: translateY(0);
+		opacity: 0.35;
+		animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+	}
+	30% {
+		transform: translateY(-2px);
+		opacity: 1;
+		animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+	}
+	60%,
+	100% {
+		transform: translateY(0);
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mz-typing-dots > span {
+		animation: none;
+	}
+}
+
+.mz-motion-off .mz-typing-dots > span {
+	animation: none;
+}

@@ -9,9 +9,19 @@ export interface ButtonSwitchProps {
 	iconSwitch: React.ReactNode;
 	duration?: number;
 	title?: string;
+	ariaLabel?: string;
 }
 
-export const ButtonSwitch: React.FC<ButtonSwitchProps> = ({ title, duration = 1000, onClick, disabled, className, iconDefault, iconSwitch }) => {
+export const ButtonSwitch: React.FC<ButtonSwitchProps> = ({
+	title,
+	ariaLabel,
+	duration = 1000,
+	onClick,
+	disabled,
+	className,
+	iconDefault,
+	iconSwitch
+}) => {
 	const [isSwitched, setIsSwitched] = useState(false);
 	const [isLeft, setIsLeft] = useState(false);
 	const handleOnClickButton = useCallback(() => {
@@ -41,6 +51,7 @@ export const ButtonSwitch: React.FC<ButtonSwitchProps> = ({ title, duration = 10
 
 	return (
 		<button
+			aria-label={ariaLabel || title}
 			onMouseLeave={handleSetDefault}
 			className={`flex items-center p-1 rounded-sm bg-bgSecondary bg-item-theme-hover ${className ?? ''} `}
 			onClick={handleOnClickButton}

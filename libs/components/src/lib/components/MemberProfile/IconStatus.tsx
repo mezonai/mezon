@@ -57,7 +57,7 @@ export const UserStatusIconClan = ({
 
 	switch (status) {
 		case EUserStatus.IDLE:
-			return <MezonIcon icon={MzIcons16.mzMoon} className="text-[#F0B232] -rotate-90" />;
+			return <MezonIcon icon={MzIcons16.mzMoon} className="m-px h-[10px] w-[10px] text-[#F0B232] -rotate-90" />;
 		case EUserStatus.DO_NOT_DISTURB:
 			return <StatusUser status="dnd" />;
 		case EUserStatus.ONLINE:

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Fler alternativ",
+	"soundboard": "Ljudtavla",
+	"reactions": "Reaktioner",
+	"fullScreen": "Helskärm",
+	"exitFullScreen": "Avsluta helskärm",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Röstrum",
 		"joinVoice": "Gå med i röst"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Spela in samtal",
 		"stop": "Stoppa inspelning",
+		"pause": "Pausa inspelning",
+		"resume": "Återuppta inspelning",
+		"paused": "Inspelningen är pausad",
 		"badge": "REC",
 		"by": "{{name}} spelar in samtalet",
 		"byMany": "{{name}} och {{count}} till spelar in samtalet",
