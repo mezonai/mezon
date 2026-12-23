@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { ModalErrorTypeUpload, ModalOverData, ModalSaveChanges } from '../../components';
+import ButtonCopy from '../ButtonSwitchCustom/CopyButtonComponent';
 import EnableComunity from '../EnableComunityClan';
 import { ELimitSize } from '../ModalValidateFile';
 
@@ -37,6 +38,12 @@ const HashtagSection = ({
 	error?: boolean;
 }) => {
 	const { t } = useTranslation('onBoardingClan');
+	const tags = [
+		...COMMUNITY_HASHTAGS.map((tag) => ({ id: tag.id as string, label: t(tag.translationKey, tag.fallbackLabel) })),
+		...selectedHashtags
+			.filter((tag) => !COMMUNITY_HASHTAGS.some((item) => item.id.toLowerCase() === tag.toLowerCase()))
+			.map((tag) => ({ id: tag, label: tag }))
+	];
 
 	return (
 		<div className="space-y-3">
@@ -78,11 +85,10 @@ const HashtagSection = ({
 				}`}
 			>
 				<div className="flex flex-wrap gap-2">
-					{COMMUNITY_HASHTAGS.map((tag) => {
+					{tags.map((tag) => {
 						const isSelected = selectedHashtags.some((t) => t.toLowerCase() === tag.id.toLowerCase());
 						const isOnlyOne = isSelected && selectedHashtags.length <= 1;
 						const isMaxReached = selectedHashtags.length >= max && !isSelected;
-						const label = t(tag.translationKey, tag.fallbackLabel);
 
 						return (
 							<button
@@ -110,7 +116,7 @@ const HashtagSection = ({
 								}`}
 							>
 								<span className="text-sm font-bold text-blue-500 opacity-90">#</span>
-								<span>{label}</span>
+								<span>{tag.label}</span>
 								{isSelected && (
 									<span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm">
 										✓
@@ -508,8 +514,8 @@ const SettingComunity = ({
 
 	if (!isEnabled && isInitialEditing) {
 		return (
-			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-				<div className="relative w-full max-w-lg bg-gradient-to-br from-white to-gray-50 dark:from-theme-setting-primary dark:to-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden max-h-[90vh] flex flex-col mt-14 md:mt-0">
+			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm bg-modal-overlay flex items-center justify-center z-50 p-4">
+				<div className="mz-glass-modal relative w-full max-w-lg bg-gradient-to-br from-white to-gray-50 dark:from-theme-setting-primary dark:to-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden max-h-[90vh] flex flex-col mt-14 md:mt-0">
 					<div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
 						<Button
 							className="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-all duration-200"
@@ -679,10 +685,12 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg">
-										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1">
+									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-full md:max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											<span className="truncate max-w-full md:max-w-[300px] min-w-0 block">
+												mezon.ai/clans/clan/{vanityUrl}
+											</span>
 										</p>
 									</div>
 								)}
@@ -721,7 +729,7 @@ const SettingComunity = ({
 	return (
 		<>
 			<div className="max-w-2xl mx-auto p-6">
-				<div className="bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
+				<div className="mz-glass-card bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
 					<div className="bg-gradient-to-r from-green-500 to-blue-600 p-6 text-white">
 						<div className="flex items-center gap-3">
 							<div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
@@ -734,7 +742,7 @@ const SettingComunity = ({
 						</div>
 					</div>
 
-					<div className="p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
+					<div className="mz-community-settings-body p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
 						<div className="space-y-4">
 							<label className="flex items-center gap-2 text-lg font-semibold text-theme-primary-active">
 								<MezonIcon icon={MzIcons20.mzImage} className="text-blue-500" />
@@ -862,7 +870,7 @@ const SettingComunity = ({
 									className={`flex items-center border md:border-2 rounded-lg md:rounded-xl bg-theme-input focus-within:border-blue-400 dark:focus-within:border-blue-500 focus-within:ring-2 md:focus-within:ring-4 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30 transition-all duration-200 ${vanityUrlError ? 'border-red-500' : 'border-gray-200 dark:border-gray-600'}`}
 								>
 									<span className="px-2 py-2 text-xs md:px-4 md:py-3 md:text-base text-theme-primary opacity-75 border-r border-gray-300 bg-item-theme rounded-l-lg md:rounded-l-xl whitespace-nowrap">
-										mezon.ai/clans/clan/
+										{process.env.NX_DOMAIN_URL}/clans/clan/
 									</span>
 									<input
 										type="text"
@@ -874,11 +882,31 @@ const SettingComunity = ({
 									/>
 								</div>
 								{vanityUrl && (
-									<div className="mt-2 p-3  border border-blue-200 rounded-lg">
-										<p className="text-sm text-blue-700 flex items-center gap-1">
+									<div className="mt-2 p-3 border border-blue-200 rounded-lg flex items-center gap-2">
+										<p className="text-sm text-blue-700 flex items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-[300px] block">mezon.ai/clans/clan/{vanityUrl}</span>
+											{vanityUrl === initialVanityUrl ? (
+												<a
+													href={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(vanityUrl)}`}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="truncate max-w-[300px] min-w-0 block hover:underline"
+												>
+													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
+												</a>
+											) : (
+												<span className="truncate max-w-[300px] min-w-0 block">
+													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
+												</span>
+											)}
 										</p>
+										{vanityUrl === initialVanityUrl && (
+											<ButtonCopy
+												copyText={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(initialVanityUrl)}`}
+												ariaLabel={t('contextMenu:copyLink')}
+												className="shrink-0"
+											/>
+										)}
 									</div>
 								)}
 								<div className="absolute -bottom-6 right-0 text-xs text-theme-primary opacity-60">{vanityUrl.length}/32</div>

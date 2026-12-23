@@ -1,7 +1,34 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, sanitizeHref, toCssUrl } from './urlSanitization';
+import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
+	it('only allows QR images on known media and profile origins', () => {
+		for (const url of ['https://cdn.mezon.ai/a.png', 'https://profile.mezon.ai/avatar.jpg', 'https://cdn.komu.vn/a.png']) {
+			expect(safeQrAvatarUrl(url)).toBe(url);
+		}
+		for (const url of [
+			'https://profile.mezon.ai.external.test/a',
+			'https://user@cdn.mezon.ai/a',
+			'https://outside.test/a',
+			'data:image/png,b',
+			'/a'
+		]) {
+			expect(safeQrAvatarUrl(url)).toBe('');
+		}
+	});
+
+	it('shares the returned URL and keeps the meeting origin only for legacy paths', () => {
+		const origin = 'https://mezon.ai';
+		const room = { short_url: 'https://shorten-dev.nccsoft.vn/abc', external_link: '/meeting/long' };
+		expect(meetingShareUrl(room, origin)).toBe(room.short_url);
+		expect(meetingShareUrl({ ...room, short_url: '  ' }, origin)).toBe(origin + room.external_link);
+		expect(meetingShareUrl({ external_link: origin + room.external_link }, origin)).toBe(origin + room.external_link);
+		expect(meetingShareUrl({ external_link: '//other.test' }, origin)).toBe('');
+		expect(safeShareUrl('https://user@host/path')).toBe('');
+		expect(safeShareUrl('https://s.mezon.ai/a\nb')).toBe('');
+		expect(safeShareUrl(' https://s.mezon.ai/Ab ')).toBe('https://s.mezon.ai/Ab');
+	});
+
 	describe('isHttpOrHttpsUrl', () => {
 		it('accepts http and https URLs with non-empty host', () => {
 			expect(isHttpOrHttpsUrl('https://app.example.com/path?a=1')).toBe(true);

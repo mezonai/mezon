@@ -36,12 +36,13 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { isContactVerified } from '../ContactLinkReminder/contactLink';
 import VerifiedBadge from '../ContactLinkReminder/VerifiedBadge';
-import { ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { isContactVerified } from '../ContactLinkReminder/contactLink';
+import { ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import AvatarProfile from './AvatarProfile';
+import PersonalRemindersSection from './PersonalRemindersSection';
 import RoleUserProfile from './RoleUserProfile';
 import StatusProfile from './StatusProfile';
 import GroupIconBanner from './StatusProfile/groupIconBanner';
@@ -127,11 +128,8 @@ const ModalUserProfile = ({
 			dispatch(decorationsActions.fetchUnknownUserDecorations([effectiveUserId]));
 		}
 	}, [dispatch, effectiveUserId, shouldFetchDecoration]);
-	const proPalette = useProPalette();
 	const isDmPanel = Boolean(isDM && showPopupLeft);
-	const showProCardGlow = isPro && !isFooterProfile && !isDmPanel;
 	const showProAvatar = isPro && !isDmPanel;
-	const cardStyle = useMemo(() => (showProCardGlow ? proCardStyle(proPalette) : undefined), [showProCardGlow, proPalette]);
 
 	const { userId } = useAuth();
 	const banner = useAppSelector((state) =>
@@ -348,12 +346,11 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`outline-none ${showProCardGlow ? 'rounded-lg ' : ''}${classWrapper ?? ''}`}
-			style={cardStyle}
+			className={`mz-profile-card outline-none ${classWrapper ?? ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
-				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} flex justify-end gap-x-2 p-2 `}
+				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} ${!color && !banner ? 'mz-profile-cover-fallback ' : ''}flex justify-end gap-x-2 p-2 `}
 				color={color}
 				banner={banner}
 			>
@@ -385,7 +382,7 @@ const ModalUserProfile = ({
 				isPro={showProAvatar}
 			/>
 			<div className="px-[16px]">
-				<div className=" w-full border-theme-primary p-2 my-[16px] text-theme-primary shadow rounded-[10px] flex flex-col text-justify bg-item-theme">
+				<div className="mz-profile-info-card w-full border border-color-theme p-2 my-[16px] text-theme-primary rounded-[10px] flex flex-col bg-theme-surface">
 					{!hasProfileDetails && (
 						<p
 							className="py-3 text-center text-sm text-theme-primary opacity-70"
@@ -397,7 +394,7 @@ const ModalUserProfile = ({
 					<div>
 						<div className="flex items-center gap-1.5 min-w-0">
 							<p
-								className="font-semibold tracking-wider text-lg one-line text-theme-primary-active my-0 truncate"
+								className="font-semibold text-lg one-line text-theme-message my-0 truncate"
 								data-e2e={generateE2eId('short_profile.display_name')}
 							>
 								{isUserRemoved
@@ -415,10 +412,7 @@ const ModalUserProfile = ({
 							{showVerified && <VerifiedBadge className="w-[18px] h-[18px]" label={t('verifiedAccount')} />}
 							<ProNameBadge userId={effectiveUserId} anonymous={Boolean(isUserRemoved || checkAnonymous)} large />
 						</div>
-						<p
-							className="text-base font-semibold tracking-wide text-theme-primary my-0 truncate"
-							data-e2e={generateE2eId('short_profile.username')}
-						>
+						<p className="text-base font-semibold text-theme-message my-0 truncate" data-e2e={generateE2eId('short_profile.username')}>
 							{isUserRemoved ? t('labels.unknownUser') : usernameShow || currentUserId?.username || ''}
 						</p>
 						{!isUserRemoved && !checkAnonymous && <UserProfileClanBadges userId={effectiveUserId} className="mt-1.5" />}
@@ -442,12 +436,16 @@ const ModalUserProfile = ({
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}
 
+					{isFooterProfile && (effectiveUserId || userId) ? (
+						<PersonalRemindersSection userId={effectiveUserId || userId || ''} modalRef={modalRef} />
+					) : null}
+
 					{showMessageSection ? (
 						hasMessageInputTarget ? (
 							<div className="w-full items-center mt-2">
 								<input
 									type="text"
-									className={`w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px] `}
+									className="mz-profile-input w-full border-theme-primary text-theme-primary color-text-secondary rounded-[5px] bg-theme-contexify p-[5px]"
 									placeholder={t('placeholders.messageUser', {
 										username: messagePlaceholderName
 									})}
@@ -459,7 +457,7 @@ const ModalUserProfile = ({
 							</div>
 						) : (
 							<div className="w-full items-center mt-2">
-								<div className="w-full  bg-item-theme text-theme-primary-active p-[8px] text-center italic">
+								<div className="w-full p-2 rounded-[5px] bg-item-theme text-theme-primary text-sm text-center italic">
 									{t('labels.userNotFound')}
 								</div>
 							</div>
@@ -467,7 +465,7 @@ const ModalUserProfile = ({
 					) : null}
 					{!isFooterProfile && checkUser && (
 						<button
-							className="rounded bg-outside-footer py-2 hover:bg-opacity-50 mt-2"
+							className="mz-profile-action flex items-center justify-center h-9 rounded bg-button-secondary text-theme-primary text-sm font-medium hover:opacity-85 mt-2"
 							onClick={openSetting}
 							data-e2e={generateE2eId('short_profile.button.edit_profile')}
 						>

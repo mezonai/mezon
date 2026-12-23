@@ -1466,7 +1466,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 			open: !!activeMentionContext,
 			placement: 'top-start',
 			strategy: 'fixed',
-			middleware: [offset({ mainAxis: 8, crossAxis: isCommandSuggestion ? 0 : -55 }), flip(), shift({ padding: 8 })],
+			middleware: [offset({ mainAxis: 8, crossAxis: 0 }), flip(), shift({ padding: 8 })],
 			whileElementsMounted: autoUpdate
 		});
 
@@ -1475,12 +1475,11 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 				if (anchorRef) {
 					(anchorRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
 				}
-				const reference = isCommandSuggestion
-					? node?.closest('.max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView') || node?.parentElement || null
-					: node;
+				const reference =
+					node?.closest('.mz-glass-composer, .max-w-wrappBoxChatViewMobile, .w-wrappBoxChatView') || node?.parentElement || null;
 				refs.setReference(reference);
 			},
-			[refs, isCommandSuggestion]
+			[refs]
 		);
 
 		useEffect(() => {
@@ -1509,7 +1508,7 @@ const MentionsInputComponent = forwardRef<MentionsInputHandle, MentionsInputProp
 			return (
 				<div
 					ref={handleFloatingRef}
-					className="mention-popover-container bg-ping-member"
+					className="mention-popover-container mz-glass-elevated bg-ping-member"
 					style={{
 						...floatingStyles,
 						zIndex: 10000,

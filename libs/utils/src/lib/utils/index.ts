@@ -16,7 +16,7 @@ import type { ApiMessageAttachment, ApiMessageMention, ApiMessageRef, ApiRole, C
 import { ChannelStreamMode, ChannelType, safeJSONParse } from 'mezon-js';
 import type React from 'react';
 import Resizer from 'react-image-file-resizer';
-import { CURRENCY, ID_MENTION_HERE, INVITE_URL_REGEX } from '../constant';
+import { CURRENCY, ID_MENTION_HERE } from '../constant';
 import { reportMediaAccessGranted } from '../hooks/mediaPermissions';
 import type {
 	ChannelMembersEntity,
@@ -38,17 +38,19 @@ import type {
 	UsersClanEntity
 } from '../types';
 import { EBacktickType, EMimeTypes, EUserStatus, TypeSearch } from '../types';
+import { parseMezonInviteUrl } from './chatInviteData';
 import { getDateLocale } from './dateI18n';
 import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { isFromAllowedDomain, isMezonCdnUrl, isMezonMediaUrl, isTenorUrl } from './urlSanitization';
+import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
+export * from './calendarIntent';
 export * from './call';
 export * from './callbacks';
 export * from './canvasLink';
@@ -217,7 +219,17 @@ export const notImplementForGifOrStickerSendFromPanel = (data: ApiMessageAttachm
 	}
 };
 
-export { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64, type ChatInvitePayload } from './chatInviteData';
+export {
+	acceptedInvitePath,
+	buildClanQrShareUrl,
+	buildProfileQrUrl,
+	decodeChatInviteData,
+	isChannelInvite,
+	normalizeChatInviteBase64,
+	parseMezonInviteUrl,
+	type ChatInvitePayload,
+	type MezonInviteLink
+} from './chatInviteData';
 export {
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
@@ -225,6 +237,9 @@ export {
 	isMezonMediaUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
+	meetingShareUrl,
+	safeQrAvatarUrl,
+	safeShareUrl,
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,
@@ -934,9 +949,7 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	// presign gate does not recognise lets imgproxy cache a not-found for an
 	// upload that has not finished. Still https-only, as before.
 	const isProxyableCdn = sourceImageUrl.startsWith('https://') && isMezonCdnUrl(sourceImageUrl);
-	const profileImgUrl = process.env.NX_PROFILE_IMG_URL;
-	const isProfileImg = isFromAllowedDomain(sourceImageUrl, ['https://profile.mezon.ai', ...(profileImgUrl ? [profileImgUrl] : [])]);
-	if (!isProxyableCdn && !isProfileImg) {
+	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
 	const { width, height, resizeType } = options;
@@ -1373,9 +1386,4 @@ export const generateAttachmentId = (attachment: ApiMessageAttachment, messageId
 	return `${messageId}_${attachment.url}`;
 };
 
-export const checkInviteLinkValid = (url: string): boolean => {
-	const inviteMatch = url.startsWith(INVITE_URL_REGEX);
-	const inviteId = url?.slice(-19);
-	const valid = inviteId?.length === 19 && [...inviteId].every((c) => c >= '0' && c <= '9');
-	return inviteMatch && valid;
-};
+export const checkInviteLinkValid = (url: string): boolean => parseMezonInviteUrl(url)?.kind === 'clan';

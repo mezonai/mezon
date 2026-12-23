@@ -1,6 +1,6 @@
 import { setPreferredOutputDeviceId, sinkIdForHtmlMediaElement } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
-import { attachAudioPlayback, type AudioPlaybackFailure } from './audioPlayback';
+import { attachAudioPlayback, isIosWebKit, type AudioPlaybackBlockedChange, type AudioPlaybackFailure } from './audioPlayback';
 import { acquireBoostContext, applyBoostSink, contextSinkSupported, releaseBoostContext, resolveAudioVolume } from './audioVolume';
 
 export const SfuAudioTrack = ({
@@ -9,6 +9,7 @@ export const SfuAudioTrack = ({
 	volume = 1,
 	sinkId,
 	onPlaybackFailure,
+	onBlockedChange,
 	onSinkIdFailure
 }: {
 	track: MediaStreamTrack;
@@ -16,12 +17,13 @@ export const SfuAudioTrack = ({
 	volume?: number;
 	sinkId?: string;
 	onPlaybackFailure?: AudioPlaybackFailure;
+	onBlockedChange?: AudioPlaybackBlockedChange;
 	onSinkIdFailure?: (failedSinkId?: string) => void;
 }) => {
 	const ref = useRef<HTMLAudioElement>(null);
 	const gainRef = useRef<GainNode | null>(null);
 	const ctxRef = useRef<AudioContext | null>(null);
-	const { elementVolume, boost } = resolveAudioVolume(volume, sinkId, contextSinkSupported());
+	const { elementVolume, boost } = resolveAudioVolume(volume, sinkId, contextSinkSupported(), !isIosWebKit());
 	const boosting = boost !== null;
 	const targetGain = muted ? 0 : (boost ?? 1);
 	const targetGainRef = useRef(targetGain);
@@ -70,21 +72,26 @@ export const SfuAudioTrack = ({
 		const el = ref.current;
 		if (!el) return;
 
+		const audioWithSink = el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+		const hasSetSinkId = typeof audioWithSink.setSinkId === 'function';
+
+		if (sinkId === undefined || !hasSetSinkId) {
+			return attachAudioPlayback(el, track, onPlaybackFailure, onBlockedChange);
+		}
+
 		let disposed = false;
 		let cleanupPlayback: (() => void) | undefined;
 
 		const applySinkId = async (targetSink: string) => {
 			const targetSinkId = sinkIdForHtmlMediaElement(targetSink);
-			const audioWithSink = el as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
-			if (typeof audioWithSink.setSinkId !== 'function') return;
 			try {
-				await audioWithSink.setSinkId(targetSinkId);
+				await audioWithSink.setSinkId?.(targetSinkId);
 			} catch (err: unknown) {
 				// eslint-disable-next-line no-console
 				console.warn('[MezonSFU] failed to setSinkId', err);
 				if (targetSinkId !== '') {
 					try {
-						await audioWithSink.setSinkId('');
+						await audioWithSink.setSinkId?.('');
 					} catch (fallbackErr: unknown) {
 						// eslint-disable-next-line no-console
 						console.warn('[MezonSFU] fallback to default sinkId failed', fallbackErr);
@@ -96,11 +103,9 @@ export const SfuAudioTrack = ({
 		};
 
 		const setup = async () => {
-			if (sinkId !== undefined) {
-				await applySinkId(sinkId);
-			}
+			await applySinkId(sinkId);
 			if (disposed) return;
-			cleanupPlayback = attachAudioPlayback(el, track, onPlaybackFailure);
+			cleanupPlayback = attachAudioPlayback(el, track, onPlaybackFailure, onBlockedChange);
 		};
 
 		void setup();
@@ -109,6 +114,6 @@ export const SfuAudioTrack = ({
 			disposed = true;
 			cleanupPlayback?.();
 		};
-	}, [sinkId, track, onPlaybackFailure, onSinkIdFailure]);
-	return <audio ref={ref} playsInline muted={muted || boosting} />;
+	}, [sinkId, track, onPlaybackFailure, onBlockedChange, onSinkIdFailure]);
+	return <audio ref={ref} autoPlay playsInline muted={muted || boosting} />;
 };

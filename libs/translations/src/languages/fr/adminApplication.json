@@ -74,6 +74,7 @@
 			"name": "Nom",
 			"url": "URL",
 			"botShadow": "Bot Furtif",
+			"botShadowConfirmMessage": "Dans ce mode, votre compte Mezon joue le rôle du bot. Le bot peut recevoir tous les messages qui vous sont adressés, mais ne peut pas en envoyer.",
 			"description": {
 				"label": "Description (maximum 400 caractères)",
 				"subtitle": "Votre description apparaîtra dans la section À propos du Bot ",

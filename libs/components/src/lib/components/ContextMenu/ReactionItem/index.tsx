@@ -125,7 +125,7 @@ const ReactionItem: React.FC<IReactionItem> = ({
 					ref={imageRef}
 					src={src}
 					draggable="false"
-					className="w-5 h-5 flex-shrink-0"
+					className="w-5 h-5 flex-shrink-0 object-contain"
 					alt={emojiShortCode || 'emoji'}
 					onError={({ currentTarget }) => {
 						// The global CDN handler may already have started loading the backup.

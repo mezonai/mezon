@@ -279,8 +279,10 @@ const FriendsPage = () => {
 
 	const closeMenuMobile = closeMenu && !statusMenu;
 	return (
-		<div className="flex flex-col flex-1 shrink min-w-0  h-[100%]">
-			<div className={`flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}>
+		<div className="mz-chat-island flex flex-col flex-1 shrink min-w-0  h-[100%]">
+			<div
+				className={`mz-friends-topbar mz-glass-surface mz-glass-bar relative flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}
+			>
 				{closeMenuMobile && (
 					<div className="text-theme-primary" onClick={() => setStatusMenu(true)}>
 						<MezonIcon icon={MzIcons24.mzMenu} className="text-[var(--mz-icon)]" />
@@ -298,6 +300,7 @@ const FriendsPage = () => {
 						{tabData.map((tab, index) => (
 							<div key={index} className="relative flex items-center justify-center">
 								<button
+									data-mz-active={currentTabStatus === tab.value && !openModalAddFriend ? 'true' : undefined}
 									className={`px-3 py-[6px] font-medium rounded-lg text-theme-primary text-theme-primary-hover shadow-none border-none bg-button-hover ${currentTabStatus === tab.value && !openModalAddFriend ? 'bg-active-button text-theme-primary-active' : ''} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[30px]' : ''}`}
 									tabIndex={index}
 									onClick={() => handleChangeTab(tab.value)}
@@ -432,7 +435,7 @@ const FriendsPage = () => {
 						</div>
 					)}
 				</div>
-				<div className="contain-strict w-[416px] max-w-2/5  lg:flex hidden bg-active-friend-list">
+				<div className="mz-friends-activity contain-strict w-[416px] max-w-2/5  lg:flex hidden bg-active-friend-list">
 					<ActivityList listFriend={friends} />
 				</div>
 			</div>

@@ -74,6 +74,7 @@
 			"name": "Nombre",
 			"url": "URL",
 			"botShadow": "Shadow Bot",
+			"botShadowConfirmMessage": "En este modo, tu cuenta de Mezon actúa como el bot. El bot puede recibir todos los mensajes que te envíen, pero no puede enviar mensajes.",
 			"description": {
 				"label": "Descripción (máximo 400 caracteres)",
 				"subtitle": "Tu descripción aparecerá en la sección Acerca de de tu Bot",

@@ -24,6 +24,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ChannelThreads, ICategoryChannel, IChannel } from '@mezon/utils';
 import { EPermission, createImgproxyUrl, generateE2eId, toggleDisableHover } from '@mezon/utils';
@@ -107,15 +108,7 @@ const ChannelBannerAndEvents = memo(
 	({ banner, checkFetchChannel, checkHasChannel }: { banner?: string; checkHasChannel: boolean; checkFetchChannel: boolean }) => {
 		return (
 			<>
-				{banner && (
-					<div className="h-[136px]" data-e2e={generateE2eId('clan_page.banner')}>
-						<img
-							src={createImgproxyUrl(banner ?? '', { width: 300, height: 300, resizeType: 'fit' })}
-							alt="imageCover"
-							className="h-full w-full object-cover"
-						/>
-					</div>
-				)}
+				{banner && <div className="h-[136px]" data-e2e={generateE2eId('clan_page.banner')} />}
 				<div id="channel-list-top" className="self-stretch h-fit flex-col justify-start items-start gap-1 p-2 flex">
 					<Events checkHasChannel={checkHasChannel} checkFetchChannel={checkFetchChannel} />
 					<hr className="w-full ml-[3px] border-t-theme-primary"></hr>
@@ -209,8 +202,8 @@ const RowVirtualizerDynamic = memo(
 				setHeight(window.innerHeight - outsideHeight);
 			};
 			calculateHeight();
-			window.addEventListener('resize', calculateHeight);
-			return () => window.removeEventListener('resize', calculateHeight);
+			window.addEventListener(WINDOW_EVENTS.resize, calculateHeight);
+			return () => window.removeEventListener(WINDOW_EVENTS.resize, calculateHeight);
 		}, [data, streamPlay, isVoiceJoined]);
 
 		useEffect(() => {
@@ -229,6 +222,13 @@ const RowVirtualizerDynamic = memo(
 		const currentChannelId = useSelector(selectCurrentChannelId);
 
 		const parentRef = useRef<HTMLDivElement>(null);
+		const bannerRef = useRef<HTMLDivElement>(null);
+		const syncBannerOffset = useCallback(() => {
+			if (bannerRef.current) {
+				bannerRef.current.style.transform = `translateY(${-(parentRef.current?.scrollTop ?? 0)}px)`;
+			}
+		}, []);
+		useLayoutEffect(syncBannerOffset, [currentClanBanner, syncBannerOffset]);
 		const count = data.length;
 		const virtualizer = useVirtualizer({
 			count,
@@ -453,132 +453,158 @@ const RowVirtualizerDynamic = memo(
 		);
 
 		const channelListContent = (
-			<div
-				ref={parentRef}
-				style={{
-					height
-				}}
-				className={`thread-scroll`}
-				onWheelCapture={() => {
-					toggleDisableHover(parentRef.current, scrollTimeoutId2);
-				}}
-			>
+			<>
+				{currentClanBanner && (
+					<div ref={bannerRef} className="absolute inset-x-0 top-0 h-[136px] pointer-events-none">
+						<img
+							src={createImgproxyUrl(currentClanBanner, { width: 300, height: 300, resizeType: 'fit' })}
+							alt="imageCover"
+							className="h-full w-full object-cover"
+						/>
+					</div>
+				)}
 				<div
-					className="relative w-full"
+					ref={parentRef}
 					style={{
-						height: virtualizer.getTotalSize()
+						height
 					}}
+					className="thread-scroll [overflow-anchor:none]"
+					onWheelCapture={() => {
+						toggleDisableHover(parentRef.current, scrollTimeoutId2);
+					}}
+					onScroll={syncBannerOffset}
 				>
-					{firstChannelWithBadgeCount && isChannelRefOutOfViewport && (
-						<div className={'sticky top-0 z-10 w-full flex justify-center'}>
-							<MentionFloatButton onClick={handleScrollChannelIntoView} />
-						</div>
-					)}
 					<div
+						className="relative w-full"
 						style={{
-							transform: `translateY(${items[0]?.start ?? 0}px)`
+							height: virtualizer.getTotalSize()
 						}}
-						className="channel-wrap absolute top-0 left-0 w-full"
 					>
-						{items.map((virtualRow) => {
-							const item = data[virtualRow.index];
-							if (virtualRow.index === 0) {
-								return (
-									<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement}>
-										<ChannelBannerAndEvents
-											checkFetchChannel={checkFetchChannel}
-											checkHasChannel={checkHasChannel}
-											banner={currentClanBanner}
-										/>
-									</div>
-								);
-							} else if (item.channels) {
-								const isFirstCategory = virtualRow.index === 1;
-								return (
-									<div
-										className="pt-[10px] pb-[6px] relative group/category"
-										key={virtualRow.key}
-										data-index={virtualRow.index}
-										ref={virtualizer.measureElement}
-										id={`${item.category_id}-${item.id}`}
-										{...(isDragModeEnabled && {
-											onDragEnter: (e) => handleDragEnter(virtualRow.index, e, `${item.category_id}-${item.id}`),
-											onDragEnd: () => handleDragEnd(virtualRow.index)
-										})}
-									>
-										{isFirstCategory && (
-											<div
-												className={`absolute ${permissions.hasChannelManagePermission && item.id !== FAVORITE_CATEGORY_ID ? 'right-7' : 'right-1'} z-10 transition-opacity ${
-													isDragModeEnabled ? 'opacity-100' : 'opacity-0 group-hover/category:opacity-100'
-												}`}
-											>
-												<button
-													onClick={() => setIsDragModeEnabled(!isDragModeEnabled)}
-													className={`flex items-center justify-center w-5 h-5 rounded-md transition-all ${
-														isDragModeEnabled
-															? 'text-green-500 bg-green-500/10 hover:bg-green-500/20'
-															: 'text-[var(--text-theme-primary)] hover:bg-black/5 dark:hover:bg-white/5'
-													}`}
-													title={isDragModeEnabled ? t('dragMode.disable') : t('dragMode.enable')}
-													data-e2e={generateE2eId('clan_page.channel_list.button.drag_channel')}
-												>
-													<MezonIcon icon={MzIcons20.mzMove} className={isDragModeEnabled ? '' : 'text-[var(--mz-icon)]'} />
-												</button>
-											</div>
-										)}
-										<CategorizedItem key={item.id} category={item} />
-									</div>
-								);
-							} else {
-								if ((item as IChannel).type !== ChannelType.CHANNEL_TYPE_THREAD) {
+						{firstChannelWithBadgeCount && isChannelRefOutOfViewport && (
+							<div className={'sticky top-0 z-10 w-full flex justify-center pointer-events-none'}>
+								<MentionFloatButton onClick={handleScrollChannelIntoView} />
+							</div>
+						)}
+						<div
+							style={{
+								transform: `translateY(${items[0]?.start ?? 0}px)`
+							}}
+							className="channel-wrap absolute top-0 left-0 w-full"
+						>
+							{items.map((virtualRow) => {
+								const item = data[virtualRow.index];
+								if (virtualRow.index === 0) {
 									return (
 										<div
 											key={virtualRow.key}
 											data-index={virtualRow.index}
-											draggable={isDragModeEnabled}
-											onClick={handleChannelClick}
 											ref={virtualizer.measureElement}
-											data-e2e={generateE2eId('clan_page.channel_list.item')}
+											className="flow-root"
 										>
-											<ChannelListItem
-												isActive={currentChannelId === (item as IChannel).channel_id && !(item as IChannel).isFavor}
-												key={item.id}
-												channel={item as ChannelThreads}
-												permissions={permissions}
-												dragStart={
-													isDragModeEnabled
-														? (e) => handleDragStart(virtualRow.index, e, `${item.category_id}-${item.id}`)
-														: undefined
-												}
-												dragEnter={
-													isDragModeEnabled
-														? (e) => handleDragEnter(virtualRow.index, e, `${item.category_id}-${item.id}`)
-														: undefined
-												}
+											<ChannelBannerAndEvents
+												checkFetchChannel={checkFetchChannel}
+												checkHasChannel={checkHasChannel}
+												banner={currentClanBanner}
 											/>
+										</div>
+									);
+								} else if (item.channels) {
+									const isFirstCategory = virtualRow.index === 1;
+									return (
+										<div
+											className="pt-[10px] pb-[6px] relative group/category"
+											key={virtualRow.key}
+											data-index={virtualRow.index}
+											ref={virtualizer.measureElement}
+											id={`${item.category_id}-${item.id}`}
+											{...(isDragModeEnabled && {
+												onDragEnter: (e) => handleDragEnter(virtualRow.index, e, `${item.category_id}-${item.id}`),
+												onDragEnd: () => handleDragEnd(virtualRow.index)
+											})}
+										>
+											{isFirstCategory && (
+												<div
+													className={`absolute ${permissions.hasChannelManagePermission && item.id !== FAVORITE_CATEGORY_ID ? 'right-7' : 'right-1'} z-10 transition-opacity ${
+														isDragModeEnabled ? 'opacity-100' : 'opacity-0 group-hover/category:opacity-100'
+													}`}
+												>
+													<button
+														onClick={() => setIsDragModeEnabled(!isDragModeEnabled)}
+														className={`flex items-center justify-center w-5 h-5 rounded-md transition-all ${
+															isDragModeEnabled
+																? 'text-green-500 bg-green-500/10 hover:bg-green-500/20'
+																: 'text-[var(--text-theme-primary)] hover:bg-black/5 dark:hover:bg-white/5'
+														}`}
+														title={isDragModeEnabled ? t('dragMode.disable') : t('dragMode.enable')}
+														data-e2e={generateE2eId('clan_page.channel_list.button.drag_channel')}
+													>
+														<MezonIcon
+															icon={MzIcons20.mzMove}
+															className={isDragModeEnabled ? '' : 'text-[var(--mz-icon)]'}
+														/>
+													</button>
+												</div>
+											)}
+											<CategorizedItem key={item.id} category={item} />
 										</div>
 									);
 								} else {
-									return (
-										<div key={virtualRow.key} data-index={virtualRow.index} ref={virtualizer.measureElement}>
-											<ThreadLinkWrapper
-												key={item.id}
-												isActive={currentChannelId === item.id}
-												thread={item}
-												notLastThread={
-													data[virtualRow.index + 1] &&
-													(data[virtualRow.index + 1] as IChannel)?.parent_id !== '0' &&
-													!(data[virtualRow.index + 1] as ICategoryChannel)?.channels
-												}
-											/>
-										</div>
-									);
+									if ((item as IChannel).type !== ChannelType.CHANNEL_TYPE_THREAD) {
+										return (
+											<div
+												key={virtualRow.key}
+												data-index={virtualRow.index}
+												draggable={isDragModeEnabled}
+												onClick={handleChannelClick}
+												ref={virtualizer.measureElement}
+												className="flow-root"
+												data-e2e={generateE2eId('clan_page.channel_list.item')}
+											>
+												<ChannelListItem
+													isActive={currentChannelId === (item as IChannel).channel_id && !(item as IChannel).isFavor}
+													key={item.id}
+													channel={item as ChannelThreads}
+													permissions={permissions}
+													dragStart={
+														isDragModeEnabled
+															? (e) => handleDragStart(virtualRow.index, e, `${item.category_id}-${item.id}`)
+															: undefined
+													}
+													dragEnter={
+														isDragModeEnabled
+															? (e) => handleDragEnter(virtualRow.index, e, `${item.category_id}-${item.id}`)
+															: undefined
+													}
+												/>
+											</div>
+										);
+									} else {
+										return (
+											<div
+												key={virtualRow.key}
+												data-index={virtualRow.index}
+												ref={virtualizer.measureElement}
+												className="flow-root"
+											>
+												<ThreadLinkWrapper
+													key={item.id}
+													isActive={currentChannelId === item.id}
+													thread={item}
+													notLastThread={
+														data[virtualRow.index + 1] &&
+														(data[virtualRow.index + 1] as IChannel)?.parent_id !== '0' &&
+														!(data[virtualRow.index + 1] as ICategoryChannel)?.channels
+													}
+												/>
+											</div>
+										);
+									}
 								}
-							}
-						})}
+							})}
+						</div>
 					</div>
 				</div>
-			</div>
+			</>
 		);
 
 		const channelListMergedRowsContextValue = useMemo(() => ({ mergedRows: listChannelRender }), [listChannelRender]);

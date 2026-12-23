@@ -159,8 +159,8 @@ export default function SetEmail({ isLoading, onClose }: SetEmailProps) {
 		onClose?.();
 	};
 	return (
-		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-full max-w-md rounded-lg shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
+		<div data-mz-portal-modal="true" className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay z-50">
+			<div className="mz-glass-modal w-[90%] sm:w-full max-w-md rounded-xl shadow-sm relative bg-theme-setting-primary text-theme-primary overflow-hidden">
 				<button
 					onClick={onClose}
 					title={t('setPasswordModal.close')}

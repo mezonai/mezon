@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Скасувати подію?",
 		"confirmCancelEvent": "Ви впевнені, що хочете скасувати цю подію?",
 		"back": "Назад",
-		"cancel": "Скасувати"
+		"cancel": "Скасувати",
+		"createQuickEvent": "Створити швидку подію",
+		"quickEventTitle": "Швидка подія"
 	},
 	"tabs": {
 		"location": "Місцерозташування",

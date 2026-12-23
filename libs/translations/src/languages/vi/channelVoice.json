@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Thêm tùy chọn",
+	"soundboard": "Bảng âm thanh",
+	"reactions": "Biểu cảm",
+	"fullScreen": "Toàn màn hình",
+	"exitFullScreen": "Thoát toàn màn hình",
 	"noiseSuppressionStatus": {
 		"applyingCompact": "Đang áp dụng lọc…",
 		"applied": "Đã bật lọc tiếng ồn",
@@ -23,6 +28,7 @@
 	"shareYourScreen": "Chia sẻ màn hình",
 	"screenShareCaptureFailed": "Trình duyệt không thể ghi lại màn hình đã chọn. Hãy thử chia sẻ một cửa sổ hoặc tab.",
 	"disconnect": "Ngắt kết nối",
+	"enableAudio": "Nhấn để bật âm thanh",
 	"weakNetwork": "Mạng yếu",
 	"connecting": "Đang kết nối…",
 	"reconnecting": "Đang kết nối lại…",
@@ -177,6 +183,9 @@
 	"recording": {
 		"start": "Ghi cuộc gọi",
 		"stop": "Dừng ghi",
+		"pause": "Tạm dừng ghi",
+		"resume": "Tiếp tục ghi",
+		"paused": "Đã tạm dừng ghi",
 		"badge": "REC",
 		"by": "{{name}} đang ghi cuộc gọi",
 		"byMany": "{{name}} và {{count}} người khác đang ghi cuộc gọi",

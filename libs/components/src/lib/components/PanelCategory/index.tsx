@@ -196,7 +196,7 @@ const PanelCategory: React.FC<IPanelCategoryProps> = ({
 			role={'button'}
 			onContextMenu={(e) => e.preventDefault()}
 			style={{ left: coords.mouseX, bottom: positionTop ? '12px' : 'auto', top: positionTop ? 'auto' : coords.mouseY }}
-			className="outline-none fixed top-full rounded-lg z-30 w-[200px] py-[10px] px-[10px] shadow-md bg-theme-contexify border-theme-primary"
+			className="mz-glass-elevated outline-none fixed top-full rounded-xl z-30 w-[200px] py-[10px] px-[10px] shadow-md bg-theme-contexify border-theme-primary"
 			data-e2e={generateE2eId('clan_page.side_bar.panel.category_panel')}
 		>
 			<GroupPanels>
@@ -221,7 +221,7 @@ const PanelCategory: React.FC<IPanelCategoryProps> = ({
 						align={{
 							points: ['bl', 'br']
 						}}
-						className="bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+						className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 						onVisibleChange={handleOpenMenuMute}
 					>
 						<div>
@@ -243,7 +243,7 @@ const PanelCategory: React.FC<IPanelCategoryProps> = ({
 						points: ['bl', 'br']
 					}}
 					onVisibleChange={handleOpenMenuNoti}
-					className=" bg-theme-contexify text-theme-primary border-theme-primary ml-[3px] py-[6px] px-[8px] w-[200px]"
+					className="mz-glass-elevated bg-theme-contexify text-theme-primary border-theme-primary rounded-xl ml-[3px] py-[6px] px-[8px] w-[200px]"
 				>
 					<div>
 						<ItemPanel

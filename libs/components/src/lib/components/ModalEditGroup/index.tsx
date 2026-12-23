@@ -104,10 +104,10 @@ const ModalEditGroup: React.FC<ModalEditGroupProps> = ({
 
 	const [showModal, hideModal] = useModal(
 		() => (
-			<div className="fixed inset-0 z-[10] flex items-center justify-center">
-				<div className="absolute inset-0 bg-black/50" onClick={onClose} />
+			<div className="fixed inset-0 z-[100] flex items-center justify-center">
+				<div className="absolute inset-0 bg-black/50 bg-modal-overlay" onClick={onClose} />
 				<div
-					className={`relative flex flex-col bg-theme-setting-primary rounded-lg shadow-2xl overflow-hidden max-w-[440px] w-full mx-4 ${className}`}
+					className={`mz-glass-modal relative flex flex-col bg-theme-setting-primary border border-theme-primary rounded-xl shadow-2xl overflow-hidden max-w-[440px] w-full mx-4 ${className}`}
 					data-e2e={generateE2eId('chat.direct_message.edit_group')}
 				>
 					<div className="flex items-center justify-between px-4 py-4 bg-theme-setting-nav">

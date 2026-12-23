@@ -658,11 +658,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "O anfitrião da reunião precisa admitir você antes que possa entrar.",
+		"meetingWantsToJoin": "Quer entrar nesta reunião",
+		"meetingDeclined": "Seu pedido para entrar na reunião foi recusado.",
+		"meetingExpired": "Ninguém admitiu você a tempo. Tente novamente.",
+		"meetingFull": "Esta reunião está cheia. Tente novamente em instantes."
 	},
 	"quickChatAuthPopup": {
 		"title": "Conectado ao Mezon",
 		"description": "Você pode fechar esta janela e continuar conversando.",
 		"continue": "Continuar"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Ilhas flutuantes)",
+		"desc": "Ative controles flutuantes translúcidos e ilhas de trabalho separadas derivadas do seu tema ativo.",
+		"intensityLabel": "Intensidade do vidro",
+		"subtle": "Sutil",
+		"balanced": "Equilibrada",
+		"vivid": "Intensa",
+		"refractionTitle": "Refração nas bordas",
+		"refractionDesc": "Usa uma sutil refração de lente do Chromium ao longo da borda dos controles flutuantes.",
+		"refractionSafariDesc": "Usa automaticamente desfoque suave e reflexos especulares no Safari.",
+		"highContrastNotice": "A transparência fica pausada ao usar um tema de alto contraste para preservar a legibilidade AAA.",
+		"transparencyLabel": "Transparência do vidro",
+		"transparencyDesc": "Ajuste o nível de transparência das ilhas flutuantes, painéis e modais.",
+		"transparencyReset": "Redefinir",
+		"transparencyOpaque": "Opaco",
+		"transparencyClear": "Claro"
 	}
 }

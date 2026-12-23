@@ -1,4 +1,5 @@
 import { getStore, voiceActions } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { AudioMixer } from './AudioMixer';
 import { CanvasCompositor } from './CanvasCompositor';
 import type { RecordingSink } from './RecordingSink';
@@ -128,6 +129,9 @@ class CallRecorderEngine {
 	private sink: RecordingSink | null = null;
 	private stream: MediaStream | null = null;
 	private startedAt = 0;
+	private pausedAt = 0;
+	private pausedMs = 0;
+	private deadlineAt: number | null = null;
 	private deadlineTimer: number | null = null;
 
 	private tiles: RecordingSceneTile[] = [];
@@ -141,7 +145,11 @@ class CallRecorderEngine {
 	private pendingError: string | null = null;
 
 	get isRecording(): boolean {
-		return this.status === 'recording' || this.status === 'starting';
+		return this.status === 'recording' || this.status === 'paused' || this.status === 'starting';
+	}
+
+	get isPaused(): boolean {
+		return this.status === 'paused';
 	}
 
 	setSource(source: RecordingSource): () => void {
@@ -191,7 +199,10 @@ class CallRecorderEngine {
 		}
 
 		const canvasCompositor = new CanvasCompositor(FRAME_SIZE.width, FRAME_SIZE.height, CANVAS_FPS);
-		canvasCompositor.onVisibilityDegraded = () => this.patchStore({ degraded: true });
+		canvasCompositor.onVisibilityDegraded = () => {
+			if (this.status === 'paused') return;
+			this.patchStore({ degraded: true });
+		};
 		return { compositor: canvasCompositor, pipeline: 'canvas' };
 	}
 
@@ -267,17 +278,84 @@ class CallRecorderEngine {
 		}
 
 		this.startedAt = Date.now();
+		this.pausedAt = 0;
+		this.pausedMs = 0;
 		this.status = 'recording';
 
-		const deadlineAt = this.sink.streaming ? null : this.startedAt + BLOB_SINK_MAX_DURATION_MS;
-		if (deadlineAt) {
-			this.deadlineTimer = window.setTimeout(() => this.stop(), BLOB_SINK_MAX_DURATION_MS);
-		}
+		this.deadlineAt = this.sink.streaming ? null : this.startedAt + BLOB_SINK_MAX_DURATION_MS;
+		this.armDeadline();
 
-		this.patchStore({ status: 'recording', startedAt: this.startedAt, deadlineAt, streamingToDisk: this.sink.streaming });
-		window.addEventListener('beforeunload', this.handleBeforeUnload);
+		this.patchStore({
+			status: 'recording',
+			startedAt: this.startedAt,
+			pausedAt: null,
+			pausedMs: 0,
+			deadlineAt: this.deadlineAt,
+			streamingToDisk: this.sink.streaming
+		});
+		window.addEventListener(WINDOW_EVENTS.beforeUnload, this.handleBeforeUnload);
 		this.emit({ type: 'started' });
 		return true;
+	}
+
+	pause(): boolean {
+		const recorder = this.recorder;
+		if (this.status !== 'recording' || !recorder || recorder.state !== 'recording') return false;
+
+		try {
+			recorder.pause();
+		} catch (error) {
+			console.warn('[recording] could not pause the recorder', error);
+			return false;
+		}
+
+		this.status = 'paused';
+		this.pausedAt = Date.now();
+		this.disarmDeadline();
+		this.patchStore({ status: 'paused', pausedAt: this.pausedAt });
+		return true;
+	}
+
+	resume(): boolean {
+		const recorder = this.recorder;
+		if (this.status !== 'paused' || !recorder || recorder.state !== 'paused') return false;
+
+		try {
+			recorder.resume();
+		} catch (error) {
+			console.warn('[recording] could not resume the recorder', error);
+			return false;
+		}
+
+		const pausedFor = Date.now() - this.pausedAt;
+		this.pausedMs += pausedFor;
+		this.pausedAt = 0;
+		this.status = 'recording';
+		if (this.deadlineAt) {
+			this.deadlineAt += pausedFor;
+		}
+		this.armDeadline();
+		this.patchStore({ status: 'recording', pausedAt: null, pausedMs: this.pausedMs, deadlineAt: this.deadlineAt });
+		return true;
+	}
+
+	private armDeadline(): void {
+		this.disarmDeadline();
+		if (!this.deadlineAt) return;
+		this.deadlineTimer = window.setTimeout(() => this.stop(), Math.max(0, this.deadlineAt - Date.now()));
+	}
+
+	private disarmDeadline(): void {
+		if (this.deadlineTimer) {
+			window.clearTimeout(this.deadlineTimer);
+			this.deadlineTimer = null;
+		}
+	}
+
+	private recordedMs(now: number): number {
+		if (!this.startedAt) return 0;
+		const openPause = this.pausedAt ? now - this.pausedAt : 0;
+		return Math.max(0, now - this.startedAt - this.pausedMs - openPause);
 	}
 
 	async stop(): Promise<void> {
@@ -285,7 +363,7 @@ class CallRecorderEngine {
 			await this.startPromise;
 		}
 		if (this.stopPromise) return this.stopPromise;
-		if (this.status !== 'recording' && this.status !== 'starting') return;
+		if (this.status !== 'recording' && this.status !== 'paused' && this.status !== 'starting') return;
 
 		this.status = 'stopping';
 		this.patchStore({ status: 'stopping' });
@@ -299,11 +377,9 @@ class CallRecorderEngine {
 	}
 
 	private async finish(): Promise<void> {
-		window.removeEventListener('beforeunload', this.handleBeforeUnload);
-		if (this.deadlineTimer) {
-			window.clearTimeout(this.deadlineTimer);
-			this.deadlineTimer = null;
-		}
+		window.removeEventListener(WINDOW_EVENTS.beforeUnload, this.handleBeforeUnload);
+		this.disarmDeadline();
+		this.deadlineAt = null;
 
 		const recorder = this.recorder;
 		if (recorder && recorder.state !== 'inactive') {
@@ -318,7 +394,9 @@ class CallRecorderEngine {
 			});
 		}
 
-		const durationMs = this.startedAt ? Date.now() - this.startedAt : 0;
+		const durationMs = this.recordedMs(Date.now());
+		this.pausedAt = 0;
+		this.pausedMs = 0;
 		await this.teardown();
 
 		const sink = this.sink;
@@ -328,14 +406,14 @@ class CallRecorderEngine {
 			const failure = this.pendingError;
 			this.pendingError = null;
 			this.status = 'idle';
-			this.patchStore({ status: failure ? 'error' : 'idle', startedAt: null, deadlineAt: null, error: failure });
+			this.patchStore({ status: failure ? 'error' : 'idle', startedAt: null, pausedAt: null, pausedMs: 0, deadlineAt: null, error: failure });
 			return;
 		}
 
 		try {
 			const outcome = await sink.finalize();
 			const failure = this.pendingError;
-			this.patchStore({ status: failure ? 'error' : 'idle', startedAt: null, deadlineAt: null, error: failure });
+			this.patchStore({ status: failure ? 'error' : 'idle', startedAt: null, pausedAt: null, pausedMs: 0, deadlineAt: null, error: failure });
 			if (failure) return;
 			this.emit({
 				type: 'finished',
@@ -349,7 +427,7 @@ class CallRecorderEngine {
 		} catch (error) {
 			const failure = this.pendingError;
 			const message = failure || (error as Error).message;
-			this.patchStore({ status: 'error', startedAt: null, deadlineAt: null, error: message });
+			this.patchStore({ status: 'error', startedAt: null, pausedAt: null, pausedMs: 0, deadlineAt: null, error: message });
 			if (!failure) {
 				this.emit({ type: 'error', message });
 			}
@@ -420,7 +498,7 @@ class CallRecorderEngine {
 		this.sceneSignature = signature;
 		this.tiles = tiles;
 
-		if (!unchanged && (this.status === 'recording' || this.status === 'starting')) {
+		if (!unchanged && this.isRecording) {
 			this.pushScene();
 		}
 	}

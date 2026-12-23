@@ -7,7 +7,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
-import { Menu, MezonIcon, MzIcons20, Pagination, SpinningIcon } from '@mezon/ui';
+import { Menu, MezonIcon, MzIcons16, MzIcons20, Pagination, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId, getDateLocale, normalizeString } from '@mezon/utils';
 import { formatDistance } from 'date-fns';
 import type { ApiChannelMessageHeader, ApiChannelSettingItem } from 'mezon-js';
@@ -24,6 +24,7 @@ import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import type { Coords } from '../../ChannelLink';
 
 import type { IChannel } from '@mezon/utils';
+import ModalLayout from '../../Modal';
 import PanelChannelTable from '../../PanelChannel/PanelChannelTable';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import type { ChannelSortDirection, ChannelSortField } from './SortableChannelHeader';
@@ -445,23 +446,28 @@ const ItemInfor = ({
 
 	const [openModalAllMember, closeModalAllMember] = useModal(() => {
 		return (
-			<div
-				className="fixed top-0 left-0 w-screen h-screen flex items-center justify-center bg-black bg-opacity-75 z-30"
-				onClick={closeModalAllMember}
-			>
-				<div
-					className="w-450 max-h-[80vh] min-h-250 rounded-lg flex flex-col gap-2 p-4 overflow-y-auto hide-scrollbar bg-theme-setting-primary text-theme-primary"
-					onClick={(e) => e.stopPropagation()}
-				>
-					<div className="font-semibold pb-3">{t('table.memberModal.listMember')}</div>
-
-					{userIds.map((member) => (
-						<div className="flex gap-3" key={member}>
-							<AvatarUserShort id={member} showName />
-						</div>
-					))}
+			<ModalLayout onClose={closeModalAllMember}>
+				<div className="mz-glass-modal w-full max-w-[440px] max-h-[80vh] rounded-2xl flex flex-col overflow-hidden bg-theme-setting-primary border border-theme-primary text-theme-primary shadow-2xl">
+					<div className="px-5 py-4 border-b border-color-primary flex items-center justify-between gap-2">
+						<h3 className="text-base font-semibold text-theme-primary-active">{t('table.memberModal.listMember')}</h3>
+						<button
+							type="button"
+							onClick={closeModalAllMember}
+							aria-label="Close"
+							className="w-8 h-8 rounded-full flex items-center justify-center bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
+						>
+							<MezonIcon icon={MzIcons16.mzClose} />
+						</button>
+					</div>
+					<div className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1">
+						{userIds.map((member) => (
+							<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
+								<AvatarUserShort id={member} showName />
+							</div>
+						))}
+					</div>
 				</div>
-			</div>
+			</ModalLayout>
 		);
 	}, [channelId]);
 

@@ -54,6 +54,7 @@
 	--private-theme: rgb(144, 224, 176);
 
 	--text-theme-primary: oklab(0.474638 0.0328101 -0.0124879);
+	--channel-read-mix: 88%;
 
 	--text-theme-message: oklab(0.309184 0.0320113 -0.0102456);
 

@@ -22,6 +22,7 @@ import {
 } from '@mezon/core';
 import type { DirectEntity } from '@mezon/store';
 import {
+	channelMetaActions,
 	directActions,
 	directMetaActions,
 	e2eeActions,
@@ -38,6 +39,7 @@ import {
 	selectDmGroupCurrentId,
 	selectFriendById,
 	selectHasKeyE2ee,
+	selectIsChannelManuallyUnread,
 	selectIsSearchMessage,
 	selectIsShowCreateThread,
 	selectIsShowMemberListDM,
@@ -53,6 +55,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { EmojiPlaces, generateE2eId, isBackgroundModeActive, SubPanelName, useBackgroundMode } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { DragEvent } from 'react';
@@ -61,6 +64,7 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 import ChannelMessages from '../../channel/ChannelMessages';
 import { ChannelTyping } from '../../channel/ChannelTyping';
 
@@ -69,12 +73,14 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	const lastMessageViewport = useAppSelector((state) => selectLastMessageViewportByChannelId(state, channelId));
 	const lastMessageChannel = useAppSelector((state) => selectLastSentMessageStateByChannelId(state, channelId));
 	const lastSeenMessageId = useAppSelector((state) => selectLastSeenMessageIdDM(state, channelId));
+	const isManuallyUnread = useAppSelector((state) => selectIsChannelManuallyUnread(state, channelId));
 	const { markAsReadSeen } = useSeenMessagePool();
 
 	const isMounted = useRef(false);
 	const isWindowFocused = !isBackgroundModeActive();
 
 	const markMessageAsRead = useCallback(() => {
+		if (isManuallyUnread) return;
 		if (!lastMessageViewport || !lastMessageChannel || lastMessageViewport?.isSending) return;
 		const store = getStore();
 		const state = store.getState();
@@ -99,7 +105,7 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 			dispatch(directMetaActions.updateLastSeenTime(lastMessageViewport));
 			markAsReadSeen(lastMessageViewport, mode, 0);
 		}
-	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, markAsReadSeen, dispatch, channelId]);
+	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, isManuallyUnread, markAsReadSeen, dispatch, channelId]);
 
 	const updateChannelSeenState = useCallback(
 		(channelId: string) => {
@@ -113,10 +119,18 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	}, [dispatch, channelId]);
 
 	useEffect(() => {
-		if (lastMessageViewport && isWindowFocused) {
+		if (lastMessageViewport && isWindowFocused && !isManuallyUnread) {
 			markMessageAsRead();
 		}
-	}, [lastMessageViewport, isWindowFocused, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+	}, [lastMessageViewport, isWindowFocused, isManuallyUnread, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+
+	useEffect(() => {
+		return () => {
+			if (channelId) {
+				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null, keepMarker: true }));
+			}
+		};
+	}, [channelId, dispatch]);
 
 	useEffect(() => {
 		if (isMounted.current || !lastMessageViewport) return;
@@ -168,6 +182,7 @@ const DirectMessage = () => {
 	const loadedChannelsRef = useRef<Set<string>>(new Set());
 
 	const messagesContainerRef = useRef<HTMLDivElement>(null);
+	const { setMainColRef, setComposerDockRef } = useComposerDockHeight();
 
 	const currentDmGroup = useSelector((state) => selectDmGroupById(state, resolvedDirectId));
 
@@ -319,30 +334,38 @@ const DirectMessage = () => {
 		<>
 			{!isBlocked && draggingState && dmUploadChannelId ? <FileUploadByDnD currentId={dmUploadChannelId} /> : null}
 			<div
-				className={` flex flex-col flex-1 shrink min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible relative mt-[50px] bg-theme-chat text-theme-text`}
+				className={`mz-chat-island flex flex-col flex-1 shrink min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible relative mt-[50px] bg-theme-chat text-theme-text`}
 				onDragEnter={handleDragEnter}
 			>
 				<div
-					className={`cotain-strict flex flex-row flex-1 w-full ${isHaveCallInChannel || isPlayDialTone ? 'h-heightCallDm' : 'h-heightWithoutTopBar'}`}
+					className={`cotain-strict flex flex-row flex-1 w-full ${isHaveCallInChannel || isPlayDialTone ? 'h-heightCallDm' : 'h-heightWithoutTopBar mz-chat-body-row'}`}
 				>
 					<div
-						className={`flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
+						ref={setMainColRef}
+						className={`mz-chat-main-col flex-col flex-1 h-full max-h-messageViewChatDM ${isUseProfileDM || isShowMemberListDM ? 'w-widthDmProfile' : isSearchMessage ? 'w-widthSearchMessage' : 'w-full'} ${checkTypeDm ? 'sbm:flex hidden' : 'flex'}`}
 					>
-						<ContactLinkReminderBar />
-						<div className={`relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
-							{
-								<ChannelMessages
-									clanId="0"
-									isDM={true}
-									channelId={resolvedDirectId}
-									isPrivate={currentDmGroup?.channel_private}
-									channelLabel={currentDmGroup?.channel_label}
-									username={isDmChannel ? currentDmGroup?.usernames?.at(-1) : undefined}
-									type={isDmChannel ? ChannelType.CHANNEL_TYPE_DM : ChannelType.CHANNEL_TYPE_GROUP}
-									mode={mode}
-									avatarDM={isDmChannel ? currentDmGroup?.avatars?.at(-1) : '/assets/images/avatar-group.png'}
-								/>
-							}
+						<div className="mz-chat-stage-card flex min-h-0 flex-shrink flex-col">
+							<div className="mz-banner-below-topbar flex-shrink-0">
+								<ContactLinkReminderBar />
+							</div>
+							<div
+								className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`}
+								ref={messagesContainerRef}
+							>
+								{
+									<ChannelMessages
+										clanId="0"
+										isDM={true}
+										channelId={resolvedDirectId}
+										isPrivate={currentDmGroup?.channel_private}
+										channelLabel={currentDmGroup?.channel_label}
+										username={isDmChannel ? currentDmGroup?.usernames?.at(-1) : undefined}
+										type={isDmChannel ? ChannelType.CHANNEL_TYPE_DM : ChannelType.CHANNEL_TYPE_GROUP}
+										mode={mode}
+										avatarDM={isDmChannel ? currentDmGroup?.avatars?.at(-1) : '/assets/images/avatar-group.png'}
+									/>
+								}
+							</div>
 						</div>
 
 						{subPanelActive === SubPanelName.EMOJI_REACTION_RIGHT && (
@@ -376,10 +399,10 @@ const DirectMessage = () => {
 							</div>
 						)}
 
-						<div className="flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
+						<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
 							{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && (isDmWithoutParticipants || isBlocked) ? (
 								<div
-									className="h-11 opacity-80 bg-theme-input  ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission text-theme-primary rounded one-line"
+									className="mz-glass-surface mz-composer-notice relative h-11 opacity-80 bg-theme-input ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission text-theme-primary rounded one-line"
 									data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 								>
 									{t('noSendMessagePermission')}
@@ -398,7 +421,7 @@ const DirectMessage = () => {
 							dataMemberCreate={{ createId: currentDmGroup?.creator_id || '' }}
 						>
 							<div
-								className={`contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
+								className={`mz-right-subpanel contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
 							>
 								<MemberListGroupChat directMessageId={resolvedDirectId} createId={currentDmGroup?.creator_id} />
 							</div>
@@ -406,7 +429,9 @@ const DirectMessage = () => {
 					)}
 
 					{resolvedChannelType === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM && (
-						<div className={`bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
+						<div
+							className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}
+						>
 							<ModalUserProfile
 								onClose={handleClose}
 								userID={Array.isArray(currentDmGroup?.user_ids) ? currentDmGroup?.user_ids[0] : currentDmGroup?.user_ids}
@@ -483,10 +508,10 @@ const KeyPressListener = ({ currentChannel, mode, isBlocked }: KeyPressListenerP
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyPress);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyPress);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 			isListenerAttached.current = false;
 		};
 	}, [openModalBuzz]);

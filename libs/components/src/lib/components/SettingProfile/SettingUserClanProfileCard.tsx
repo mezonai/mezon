@@ -43,7 +43,7 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 	}, [checkUrl, profiles.urlImage]);
 
 	return (
-		<div className="bg-theme-setting-nav border-theme-primary rounded-lg flex flex-col relative">
+		<div className="mz-profile-panel bg-theme-setting-nav border-theme-primary rounded-lg flex flex-col relative">
 			{props.isLoading && (
 				<div className="absolute w-[78px] h-[78px] top-[61px] left-[22px] z-20 flex items-center justify-center">
 					<div className="absolute w-full h-full bg-white rounded-full opacity-30"></div>
@@ -70,7 +70,7 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 			/>
 
 			<div className="p-4 flex flex-col gap-4">
-				<div className="bg-theme-setting-primary text-theme-primary border-theme-primary shadow w-full p-4 rounded-[10px] flex flex-col gap-y-6 xl:gap-y-7">
+				<div className="mz-profile-info-card bg-theme-setting-primary text-theme-primary border-theme-primary shadow w-full p-4 rounded-[10px] flex flex-col gap-y-6 xl:gap-y-7">
 					<div className="w-full min-w-0">
 						<div className="flex items-center min-w-0">
 							<p

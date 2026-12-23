@@ -28,6 +28,7 @@ export const EmojiReactionControl = memo(({ showEmojiPanel, onVisibleChange, onE
 	return (
 		<Tooltip
 			placement="topLeft"
+			align={{ offset: [0, -28] }}
 			trigger={['click']}
 			overlayClassName="w-auto"
 			visible={showEmojiPanel}
