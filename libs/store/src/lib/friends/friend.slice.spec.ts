@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { ensureSession } from '../helpers';
 import { EStateFriend, FRIEND_FEATURE_KEY, friendsActions, friendsReducer, selectAllFriends } from './friend.slice';
 
 jest.mock('@mezon/translations', () => ({ t: (key: string) => key }), { virtual: true });
@@ -91,6 +92,43 @@ it('turns a stale incoming row into a friend on an accepted AddFriend', async ()
 		})
 	);
 	expect(friends(store)[0]).toEqual(expect.objectContaining({ state: EStateFriend.FRIEND }));
+});
+
+it('shows a new request the way the server answers it, not the way it was typed', async () => {
+	const answer = { ids: [PEER], usernames: [''], display_names: ['Hidden user'], avatars: [''] };
+	jest.mocked(ensureSession).mockResolvedValueOnce({ client: { addFriends: async () => answer } } as never);
+	const store = configureStore({ reducer: { [FRIEND_FEATURE_KEY]: friendsReducer, account: () => ({ userProfile: { user: { id: ME } } }) } });
+	await store.dispatch(friendsActions.sendRequestAddFriend({ usernames: 'bichtest' }));
+	expect(friends(store)).toEqual([
+		expect.objectContaining({
+			id: PEER,
+			state: EStateFriend.OTHER_PENDING,
+			user: { id: PEER, username: '', avatar_url: '', display_name: 'Hidden user' }
+		})
+	]);
+});
+
+it('shows the person once they accept a request sent to a hidden user', async () => {
+	const store = createStore();
+	await store.dispatch(
+		friendsActions.applyFriendStateUpdated({
+			user: { user_id: PEER, username: '', display_name: 'Hidden user', avatar: '', state: EStateFriend.OTHER_PENDING },
+			myId: ME
+		})
+	);
+	await store.dispatch(
+		friendsActions.upsertFriendRequest({
+			user: { user_id: PEER, username: 'bichtest', display_name: 'Bich', avatar: 'a.png', accepted: true },
+			myId: ME
+		})
+	);
+	expect(friends(store)).toEqual([
+		expect.objectContaining({
+			id: PEER,
+			state: EStateFriend.FRIEND,
+			user: { id: PEER, username: 'bichtest', avatar_url: 'a.png', display_name: 'Bich' }
+		})
+	]);
 });
 
 it('keeps a plain AddFriend as an incoming request', async () => {

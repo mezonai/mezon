@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Laat mensen mij vinden om mij als vriend toe te voegen",
-			"description": "Als dit aan staat, ziet iedereen die je exacte gebruikersnaam of telefoonnummer invoert je naam en avatar en kan je een vriendschapsverzoek sturen."
+			"description": "Als dit uit staat, kunnen mensen je nog steeds een vriendschapsverzoek sturen, maar zien ze je naam en avatar pas als je het accepteert."
 		}
 	}
 }

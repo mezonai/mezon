@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Pozwól innym znajdować mnie, aby dodać mnie do znajomych",
-			"description": "Gdy włączone, każdy, kto wpisze Twoją dokładną nazwę użytkownika lub numer telefonu, zobaczy Twoje imię i awatar oraz będzie mógł wysłać Ci zaproszenie do znajomych."
+			"description": "Gdy wyłączone, inni nadal mogą wysyłać Ci zaproszenia do znajomych, ale nie zobaczą Twojego imienia ani awatara, dopóki nie przyjmiesz zaproszenia."
 		}
 	}
 }

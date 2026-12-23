@@ -15,14 +15,12 @@ import {
 } from '@mezon/store';
 import { Button, Image, InputField, MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { EUserStatus, createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import type { ApiUser } from 'mezon-js';
 import type { ChangeEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
 import ActivityList from './ActivityList';
-import FriendCandidate from './FriendCandidate';
 import FriendSort from './FriendSort';
 import FriendList from './FriendsList';
 import type { FriendListRow, FriendSortOrder } from './friendSorting';
@@ -192,27 +190,6 @@ const FriendsPage = () => {
 		await addFriend(payload);
 		resetField();
 	};
-
-	const handleSendCandidate = useCallback(
-		async (user: ApiUser) => {
-			await addFriend({
-				ids: user.id,
-				usernames: user.username,
-				displayName: user.display_name,
-				avatar: user.avatar_url
-			});
-			resetField();
-		},
-		[addFriend]
-	);
-
-	const handleAcceptCandidate = useCallback(
-		async (user: ApiUser) => {
-			await acceptFriend(user.username || '', user.id || '');
-			resetField();
-		},
-		[acceptFriend]
-	);
 
 	const filterStatus = useCallback(
 		(listFriends: FriendsEntity[]) => {
@@ -441,14 +418,6 @@ const FriendsPage = () => {
 										<span className="md:hidden">{t('addFriendModal.add')}</span>
 									</Button>
 								</div>
-								<FriendCandidate
-									query={requestAddFriend.usernames || ''}
-									isInvalid={isInvalidInput}
-									friends={friends}
-									isAddingFriend={isAddingFriend}
-									onSend={handleSendCandidate}
-									onAccept={handleAcceptCandidate}
-								/>
 							</div>
 							<div className="flex flex-col items-center gap-7">
 								<Image

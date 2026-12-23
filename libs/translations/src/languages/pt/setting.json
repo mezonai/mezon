@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Permitir que pessoas me encontrem para me adicionar como amigo",
-			"description": "Quando ativado, qualquer pessoa que digitar seu nome de usuário ou número de telefone exato verá seu nome e avatar e poderá enviar um pedido de amizade para você."
+			"description": "Quando desativado, as pessoas ainda podem enviar pedidos de amizade para você, mas só verão seu nome e avatar depois que você aceitar."
 		}
 	}
 }

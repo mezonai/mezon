@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Let people find me to add me as a friend",
-			"description": "When on, anyone who enters your exact username or phone number sees your name and avatar and can send you a friend request."
+			"description": "When off, people can still send you a friend request, but they don't see your name or avatar until you accept it."
 		}
 	}
 }

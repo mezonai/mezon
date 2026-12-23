@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Låt andra hitta mig för att lägga till mig som vän",
-			"description": "När det är på kan alla som anger ditt exakta användarnamn eller telefonnummer se ditt namn och din avatar och skicka en vänförfrågan till dig."
+			"description": "När det är av kan andra fortfarande skicka en vänförfrågan till dig, men de ser inte ditt namn eller din avatar förrän du accepterar den."
 		}
 	}
 }

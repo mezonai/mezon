@@ -63,7 +63,7 @@ export function useFriends() {
 	const deleteFriend = useCallback(
 		(username: string, id: string) => {
 			const body = {
-				usernames: [username],
+				usernames: username ? [username] : [],
 				ids: [id]
 			};
 			dispatch(friendsActions.sendRequestDeleteFriend(body));

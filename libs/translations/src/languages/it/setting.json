@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Consenti agli altri di trovarmi per aggiungermi come amico",
-			"description": "Se attivo, chiunque inserisca il tuo nome utente o numero di telefono esatto vedrà il tuo nome e il tuo avatar e potrà inviarti una richiesta di amicizia."
+			"description": "Se disattivato, gli altri possono comunque inviarti una richiesta di amicizia, ma non vedranno il tuo nome e il tuo avatar finché non la accetti."
 		}
 	}
 }

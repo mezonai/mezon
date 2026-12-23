@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Anderen erlauben, mich zu finden und als Freund hinzuzufügen",
-			"description": "Wenn aktiviert, sieht jede Person, die deinen genauen Benutzernamen oder deine Telefonnummer eingibt, deinen Namen und dein Profilbild und kann dir eine Freundschaftsanfrage senden."
+			"description": "Wenn deaktiviert, können andere dir weiterhin eine Freundschaftsanfrage senden, sehen aber deinen Namen und dein Profilbild erst, wenn du sie annimmst."
 		}
 	}
 }

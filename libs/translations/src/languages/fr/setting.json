@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Autoriser les autres à me trouver pour m'ajouter comme ami",
-			"description": "Lorsque cette option est activée, toute personne saisissant votre nom d'utilisateur ou numéro de téléphone exact voit votre nom et votre avatar et peut vous envoyer une demande d'ami."
+			"description": "Lorsque cette option est désactivée, on peut toujours vous envoyer une demande d'ami, mais votre nom et votre avatar restent masqués jusqu'à ce que vous l'acceptiez."
 		}
 	}
 }

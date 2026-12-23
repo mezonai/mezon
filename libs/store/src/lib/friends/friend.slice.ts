@@ -1,8 +1,8 @@
 import i18n from '@mezon/translations';
-import { EUserStatus, isCtrlkSearchTooShort, type IUserProfileActivity, type LoadingStatus } from '@mezon/utils';
+import { EUserStatus, type IUserProfileActivity, type LoadingStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { AddFriend, ApiFriend, ApiUser, FriendStateUpdated } from 'mezon-js';
+import type { AddFriend, ApiFriend, FriendStateUpdated } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { selectAllAccount, selectCurrentUserId } from '../account/account.slice';
 import type { CacheMetadata } from '../cache-metadata';
@@ -175,10 +175,10 @@ export const sendRequestAddFriend = createAsyncThunk(
 								source_id: currentUserId,
 								state: EStateFriend.OTHER_PENDING,
 								user: {
-									username: usernames,
+									username: response.usernames?.[0] ?? usernames,
 									id: response?.ids?.[0],
-									avatar_url: avatar,
-									display_name: displayName
+									avatar_url: response.avatars?.[0] ?? avatar,
+									display_name: response.display_names?.[0] ?? displayName
 								}
 							})
 						);
@@ -247,7 +247,13 @@ export const upsertFriendRequest = createAsyncThunk(
 		if (currentFriendApi) {
 			const accepted = user.accepted || currentFriendApi.state === EStateFriend.OTHER_PENDING;
 			if (accepted && currentFriendApi.state !== EStateFriend.FRIEND && currentFriendApi.state !== EStateFriend.BLOCK) {
-				thunkAPI.dispatch(friendsActions.acceptFriend(user.user_id));
+				thunkAPI.dispatch(
+					friendsActions.upsertFriend({
+						...currentFriendApi,
+						state: EStateFriend.FRIEND,
+						user: { ...currentFriendApi.user, username: user.username, avatar_url: user.avatar, display_name: user.display_name }
+					})
+				);
 			}
 			return;
 		}
@@ -298,23 +304,6 @@ export const applyFriendStateUpdated = createAsyncThunk(
 				}
 			})
 		);
-	}
-);
-
-export const findFriendCandidate = createAsyncThunk<ApiUser | undefined, { text: string; signal?: AbortSignal }>(
-	'friends/findFriendCandidate',
-	async ({ text, signal }, thunkAPI) => {
-		const trimmed = text.trim();
-		if (isCtrlkSearchTooShort(trimmed)) {
-			return undefined;
-		}
-		try {
-			const mezon = await ensureSession(getMezonCtx(thunkAPI));
-			const response = await mezon.client.searchCtrlK(mezon.session, { text: trimmed, type: 3 }, { signal });
-			return response?.users?.[0];
-		} catch {
-			return undefined;
-		}
 	}
 );
 
@@ -505,8 +494,7 @@ export const friendsActions = {
 	sendRequestBlockFriend,
 	sendRequestUnblockFriend,
 	upsertFriendRequest,
-	applyFriendStateUpdated,
-	findFriendCandidate
+	applyFriendStateUpdated
 };
 
 const { selectAll, selectById, selectEntities } = friendsAdapter.getSelectors();

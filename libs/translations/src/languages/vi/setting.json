@@ -179,7 +179,7 @@
 		},
 		"allowFindMe": {
 			"title": "Cho phép người khác tìm thấy tôi để kết bạn",
-			"description": "Khi bật, người nhập đúng username hoặc số điện thoại của bạn sẽ thấy tên và ảnh đại diện của bạn để gửi lời mời kết bạn."
+			"description": "Khi tắt, người khác vẫn gửi được lời mời kết bạn cho bạn, nhưng không thấy tên và ảnh đại diện của bạn cho tới khi bạn chấp nhận."
 		}
 	}
 }
