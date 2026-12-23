@@ -729,7 +729,7 @@ const SettingComunity = ({
 	return (
 		<>
 			<div className="max-w-2xl mx-auto p-6">
-				<div className="bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
+				<div className="mz-glass-card bg-white dark:bg-theme-setting-primary rounded-2xl shadow-xl border border-theme-primary overflow-hidden max-h-[90vh] flex flex-col">
 					<div className="bg-gradient-to-r from-green-500 to-blue-600 p-6 text-white">
 						<div className="flex items-center gap-3">
 							<div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
@@ -742,7 +742,7 @@ const SettingComunity = ({
 						</div>
 					</div>
 
-					<div className="p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
+					<div className="mz-community-settings-body p-6 space-y-6 bg-theme-setting-nav overflow-y-auto thread-scroll max-h-[75vh]">
 						<div className="space-y-4">
 							<label className="flex items-center gap-2 text-lg font-semibold text-theme-primary-active">
 								<MezonIcon icon={MzIcons20.mzImage} className="text-blue-500" />

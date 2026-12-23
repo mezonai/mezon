@@ -58,9 +58,10 @@ RecordingClock.displayName = 'SfuRecordingClock';
 
 interface RecordingControlProps {
 	channelLabel?: string;
+	showToggle?: boolean;
 }
 
-export const RecordingControl = memo(({ channelLabel }: RecordingControlProps) => {
+export const RecordingControl = memo(({ channelLabel, showToggle = true }: RecordingControlProps) => {
 	const { t } = useTranslation('channelVoice');
 	const recording = useSelector(selectVoiceRecording);
 
@@ -107,19 +108,21 @@ export const RecordingControl = memo(({ channelLabel }: RecordingControlProps) =
 
 	return (
 		<div className="flex gap-1">
-			<div
-				role="button"
-				tabIndex={0}
-				aria-label={label}
-				aria-pressed={isActive}
-				onClick={handleToggle}
-				className={`flex items-center cursor-pointer transition-colors ${isBusy ? 'opacity-60 pointer-events-none' : ''} ${
-					isActive ? 'text-[#da373c] hover:text-[#a12829]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'
-				}`}
-				data-e2e={generateE2eId('clan_page.screen.voice_room.button.record')}
-			>
-				<RecordGlyph active={isActive} />
-			</div>
+			{showToggle && (
+				<div
+					role="button"
+					tabIndex={0}
+					aria-label={label}
+					aria-pressed={isActive}
+					onClick={handleToggle}
+					className={`flex items-center cursor-pointer transition-colors ${isBusy ? 'opacity-60 pointer-events-none' : ''} ${
+						isActive ? 'text-[#da373c] hover:text-[#a12829]' : 'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'
+					}`}
+					data-e2e={generateE2eId('clan_page.screen.voice_room.button.record')}
+				>
+					<RecordGlyph active={isActive} />
+				</div>
+			)}
 
 			{canPause && (
 				<div

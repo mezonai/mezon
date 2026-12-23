@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Другие параметры",
+	"soundboard": "Звуковая панель",
+	"reactions": "Реакции",
+	"fullScreen": "Во весь экран",
+	"exitFullScreen": "Выйти из полноэкранного режима",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Голосовая комната",
 		"joinVoice": "Присоединиться к звонку"

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Іншыя параметры",
+	"soundboard": "Гукавая панэль",
+	"reactions": "Рэакцыі",
+	"fullScreen": "На ўвесь экран",
+	"exitFullScreen": "Выйсці з поўнаэкраннага рэжыму",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Галасавы пакой",
 		"joinVoice": "Далучыцца да галасавога"

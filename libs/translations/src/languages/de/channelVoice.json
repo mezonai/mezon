@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Weitere Optionen",
+	"soundboard": "Soundboard",
+	"reactions": "Reaktionen",
+	"fullScreen": "Vollbild",
+	"exitFullScreen": "Vollbild beenden",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Sprachkanal",
 		"joinVoice": "Sprachanruf beitreten"

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "その他のオプション",
+	"soundboard": "サウンドボード",
+	"reactions": "リアクション",
+	"fullScreen": "全画面表示",
+	"exitFullScreen": "全画面表示を終了",
 	"joinChannelVoiceBS": {
 		"channelVoice": "ボイスルーム",
 		"joinVoice": "ボイスに参加"

@@ -56,7 +56,7 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({
 	return (
 		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
 			<div
-				className="group relative flex flex-col gap-1.5 rounded-lg p-2.5 shadow-lg transition-all bg-highlight-no-hover-left-meta bg-theme-setting-nav cursor-pointer"
+				className="mz-msg-card group relative flex flex-col gap-1.5 rounded-lg p-2.5 shadow-lg transition-all bg-highlight-no-hover-left-meta bg-theme-setting-nav cursor-pointer"
 				onClick={() => {
 					if (isHttpOrHttpsUrl(url)) {
 						window.open(url, '_blank', 'noopener,noreferrer');

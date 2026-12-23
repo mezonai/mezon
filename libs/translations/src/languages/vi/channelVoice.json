@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Thêm tùy chọn",
+	"soundboard": "Bảng âm thanh",
+	"reactions": "Biểu cảm",
+	"fullScreen": "Toàn màn hình",
+	"exitFullScreen": "Thoát toàn màn hình",
 	"noiseSuppressionStatus": {
 		"applyingCompact": "Đang áp dụng lọc…",
 		"applied": "Đã bật lọc tiếng ồn",

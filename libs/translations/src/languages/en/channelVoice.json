@@ -1,4 +1,9 @@
 {
+	"moreOptions": "More options",
+	"soundboard": "Soundboard",
+	"reactions": "Reactions",
+	"fullScreen": "Full screen",
+	"exitFullScreen": "Exit full screen",
 	"noiseSuppressionStatus": {
 		"applyingCompact": "Applying noise filter…",
 		"applied": "Noise filter applied",
