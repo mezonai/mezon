@@ -4446,7 +4446,7 @@ export function MezonSfuVoiceRoom({
 					showPopout={showPopout}
 					popoutLabel={callPip.supported ? t('pip.title') : undefined}
 					showFullScreen={callPip.pipWindow === null}
-					onOpenCallSettings={callPip.supported ? () => setShowCallSettings(true) : undefined}
+					onOpenCallSettings={() => setShowCallSettings(true)}
 					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
@@ -4512,7 +4512,7 @@ export function MezonSfuVoiceRoom({
 						onVisibleCameraPeerIdsChange={handlePipVisibleCameraPeerIdsChange}
 					/>
 				)}
-				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}
+				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} pipSupported={callPip.supported} />}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}

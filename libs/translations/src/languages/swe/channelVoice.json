@@ -278,5 +278,25 @@
 			"never": "Aldrig",
 			"always": "Visa alltid automatiskt"
 		}
+	},
+	"callEffects": {
+		"title": "Händer och reaktioner",
+		"description": "Inställningarna gäller bara på den här enheten. Andra deltagare ser och hör fortfarande allt.",
+		"showRaisedHands": {
+			"title": "Visa uppräckta händer",
+			"description": "Visa deltagare som räcker upp handen."
+		},
+		"raiseHandSound": {
+			"title": "Ljud för handuppräckning",
+			"description": "Spela upp ett ljud när någon räcker upp handen."
+		},
+		"showEmojiReactions": {
+			"title": "Visa emoji-reaktioner",
+			"description": "Visa emoji-reaktioner över samtalet."
+		},
+		"reactionSound": {
+			"title": "Ljudeffekter för reaktioner",
+			"description": "Spela upp ljud som skickas från ljudpanelen."
+		}
 	}
 }

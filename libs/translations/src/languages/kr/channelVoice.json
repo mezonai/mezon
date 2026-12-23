@@ -278,5 +278,25 @@
 			"never": "사용 안 함",
 			"always": "항상 자동으로 표시"
 		}
+	},
+	"callEffects": {
+		"title": "손 들기 및 반응",
+		"description": "이 설정은 이 기기에만 적용됩니다. 다른 참가자는 계속 모두 보고 들을 수 있습니다.",
+		"showRaisedHands": {
+			"title": "손 들기 표시",
+			"description": "손을 든 참가자를 표시합니다."
+		},
+		"raiseHandSound": {
+			"title": "손 들기 소리",
+			"description": "누군가 손을 들면 소리를 재생합니다."
+		},
+		"showEmojiReactions": {
+			"title": "이모지 반응 표시",
+			"description": "통화 위에 이모지 반응을 표시합니다."
+		},
+		"reactionSound": {
+			"title": "반응 효과음",
+			"description": "사운드보드에서 보낸 소리를 재생합니다."
+		}
 	}
 }

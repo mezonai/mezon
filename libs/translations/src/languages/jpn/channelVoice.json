@@ -278,5 +278,25 @@
 			"never": "しない",
 			"always": "常に自動で表示する"
 		}
+	},
+	"callEffects": {
+		"title": "挙手とリアクション",
+		"description": "この設定はこのデバイスにのみ適用されます。他の参加者には引き続きすべて表示され、聞こえます。",
+		"showRaisedHands": {
+			"title": "挙手を表示",
+			"description": "手を挙げた参加者を表示します。"
+		},
+		"raiseHandSound": {
+			"title": "挙手の音",
+			"description": "誰かが手を挙げたときに音を鳴らします。"
+		},
+		"showEmojiReactions": {
+			"title": "絵文字リアクションを表示",
+			"description": "通話の上に絵文字リアクションを表示します。"
+		},
+		"reactionSound": {
+			"title": "リアクションの効果音",
+			"description": "サウンドボードから送られた音を再生します。"
+		}
 	}
 }
