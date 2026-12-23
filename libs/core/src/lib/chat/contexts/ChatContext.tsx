@@ -585,7 +585,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 							})
 						: [];
 
-				if (attachmentList?.length && message?.code === TypeMessage.Chat) {
+				if (attachmentList?.length && (message?.code === TypeMessage.Chat || message?.code === TypeMessage.CalendarEvent)) {
 					dispatch(attachmentActions.addAttachments({ listAttachments: attachmentList, channelId: message.channel_id }));
 
 					if (store.getState().gallery?.galleryByChannel?.[message.channel_id]) {

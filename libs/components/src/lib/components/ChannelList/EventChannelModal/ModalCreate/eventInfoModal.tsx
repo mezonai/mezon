@@ -29,7 +29,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	const { contentSubmit, setErrorTime, setContentSubmit, onClose, errorTopic } = props;
 	const { t } = useTranslation('eventCreator');
 	const { t: tCommon } = useTranslation('common');
-	const [countCharacterDescription, setCountCharacterDescription] = useState(255);
+	const [countCharacterDescription, setCountCharacterDescription] = useState(() => Math.max(0, 255 - (contentSubmit.description?.length ?? 0)));
 	const [errorStart, setErrorStart] = useState(false);
 	const [errorEnd, setErrorEnd] = useState(false);
 	const textAreaRef = useRef<HTMLTextAreaElement>(null);
@@ -39,10 +39,15 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	const dayOfMonth = date.getDate();
 	const month = format(date, 'MMM'); // Jan
 	const weekday = format(date, 'EEEE'); // Monday
+	const isWeekendDate = weekday === 'Sunday' || weekday === 'Saturday';
 
 	const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
 	const weekdayOccurrence = ordinals[Math.floor((dayOfMonth - 1) / 7)] ?? 'Unknown';
-	const [selectedFrequency, setSelectedFrequency] = useState(ERepeatType.DOES_NOT_REPEAT);
+	const sanitizeRepeatForWeekday = (repeat: number | undefined, weekend: boolean) => {
+		const value = repeat ?? ERepeatType.DOES_NOT_REPEAT;
+		return weekend && value === ERepeatType.EVERY_WEEKDAY ? ERepeatType.DOES_NOT_REPEAT : value;
+	};
+	const [selectedFrequency, setSelectedFrequency] = useState(() => sanitizeRepeatForWeekday(contentSubmit.repeatType, isWeekendDate));
 
 	useEffect(() => {
 		if (errorEnd || (errorStart && selectedFrequency === ERepeatType.DOES_NOT_REPEAT)) {
@@ -75,11 +80,30 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	}, [dayOfMonth, weekday, month, weekdayOccurrence]);
 
 	useEffect(() => {
-		setSelectedFrequency(contentSubmit.repeatType ?? ERepeatType.DOES_NOT_REPEAT);
-		if (contentSubmit.selectedDateEnd !== contentSubmit.selectedDateStart) {
-			setContentSubmit((prev) => ({ ...prev, selectedDateEnd: prev.selectedDateStart }));
-		}
+		const safeRepeat = sanitizeRepeatForWeekday(contentSubmit.repeatType, isWeekendDate);
+		setSelectedFrequency(safeRepeat);
+		setContentSubmit((prev) => {
+			const needsEndClamp = prev.selectedDateEnd !== prev.selectedDateStart;
+			const needsRepeatReset = safeRepeat !== prev.repeatType;
+			if (!needsEndClamp && !needsRepeatReset) return prev;
+			return {
+				...prev,
+				...(needsEndClamp ? { selectedDateEnd: prev.selectedDateStart } : {}),
+				...(needsRepeatReset ? { repeatType: safeRepeat } : {})
+			};
+		});
 	}, []);
+
+	useEffect(() => {
+		if (isWeekendDate && selectedFrequency === ERepeatType.EVERY_WEEKDAY) {
+			setSelectedFrequency(ERepeatType.DOES_NOT_REPEAT);
+			setContentSubmit((prev) => ({ ...prev, repeatType: ERepeatType.DOES_NOT_REPEAT }));
+		}
+	}, [isWeekendDate, selectedFrequency, setContentSubmit]);
+
+	useEffect(() => {
+		setCountCharacterDescription(Math.max(0, 255 - (contentSubmit.description?.length ?? 0)));
+	}, [contentSubmit.description]);
 
 	useMemo(() => {
 		checkError(

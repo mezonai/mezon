@@ -1753,9 +1753,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		senderId,
 		avatar,
 		username,
-		code,
 		topicId
 	} = payload;
+	let code = payload.code;
 	const storeChannelId = topicId || channelId;
 	let attachments = sourceAttachments;
 	let attachmentsMessage: ApiMessageAttachment[] =
@@ -1820,6 +1820,15 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 	};
 
 	const checkEnableE2EE = checkE2EE(clanId, channelId, thunkAPI, mode);
+	if (checkEnableE2EE) {
+		if (content?.cal !== undefined) {
+			const { cal: _strippedCal, ...restContent } = content;
+			content = restContent;
+		}
+		if (TypeMessage.CalendarEvent !== undefined && code === TypeMessage.CalendarEvent) {
+			code = TypeMessage.Chat;
+		}
+	}
 	let sentOverHttp = false;
 
 	async function doSend() {
@@ -2784,6 +2793,7 @@ export const messagesSlice = createSlice({
 				case TypeMessage.ShareContact:
 				case TypeMessage.Location:
 				case TypeMessage.Poll:
+				case TypeMessage.CalendarEvent:
 				case TypeMessage.Chat: {
 					// A same-user event can come from another device. Accept it and let
 					// confirmSentMessage reconcile our own send using the acknowledged ID.

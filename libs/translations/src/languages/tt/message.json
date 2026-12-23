@@ -286,5 +286,32 @@
 		"targetLanguage": "Максат тел",
 		"showOriginal": "Төп нөсхәне күрсәтү",
 		"showTranslation": "Тәрҗемәне күрсәтү"
+	},
+	"calendarEvent": {
+		"createEvent": "Чара булдыру",
+		"today": "Бүген",
+		"tomorrow": "Иртәгә",
+		"yesterday": "Кичә",
+		"defaultTitle": "Чара",
+		"createReminder": "Искәртмә ясау",
+		"reminderSaved": "Искәртмә сакланды",
+		"reminderSavedToast": "Искәртмә сакланды",
+		"reminderDeletedToast": "Искәртмә бетерелде",
+		"reminderAlertToast": "Искәртмә: {{title}}",
+		"reminders": "Искәртмәләр",
+		"reminderTitle": "Шәхси искәртмә",
+		"dateTime": "Дата һәм вакыт",
+		"details": "Тулырак",
+		"upcoming": "Киләсе",
+		"past": "Узган",
+		"deleteReminder": "Бетерү",
+		"close": "Ябу",
+		"repeat": {
+			"weekly": "Атна саен",
+			"biweekly": "Ике атна саен",
+			"monthly": "Ай саен",
+			"annually": "Ел саен",
+			"everyWeekday": "Һәр эш көнендә"
+		}
 	}
 }
