@@ -577,6 +577,7 @@ function MessageWithUser({
 										messageId={message?.id}
 										senderId={message?.sender_id}
 										channelId={message.channel_id}
+										observeIntersectionForLoading={observeIntersectionForLoading}
 									/>
 								</div>
 							))}
