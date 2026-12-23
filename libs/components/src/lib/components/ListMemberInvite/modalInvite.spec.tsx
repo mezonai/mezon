@@ -167,7 +167,7 @@ describe('Profile and clan QR sharing', () => {
 			url: `${window.location.origin}/invite/priv-code`,
 			image: mockClan.logo,
 			banner: '',
-			member_count: 0,
+			member_count: mockClan.total_members,
 			clan_id: '123',
 			is_community: undefined,
 			type: 'invite',

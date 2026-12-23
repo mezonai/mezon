@@ -92,7 +92,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 					url: canonicalUrl || shareUrl,
 					image: currentClan?.logo || '',
 					banner: currentClan?.banner || '',
-					member_count: selectMembersClanCount(state),
+					member_count: currentClan?.total_members || selectMembersClanCount(state),
 					clan_id: currentClanId,
 					is_community: currentClan?.is_community,
 					type: 'invite',
