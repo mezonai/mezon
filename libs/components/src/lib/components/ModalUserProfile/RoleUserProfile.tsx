@@ -149,7 +149,7 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 				))}
 				{userRolesClan.length > 6 && !showAllRoles && (
 					<span
-						className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-theme-input-primary hoverIconBlackImportant ml-1 cursor-pointer"
+						className="mz-profile-role-chip inline-flex gap-x-1 items-center text-xs rounded p-1 bg-theme-input-primary hoverIconBlackImportant ml-1 cursor-pointer"
 						onClick={handleShowAllRoles}
 					>
 						<span className="text-xs font-medium px-1 leading-[15px]">+ {userRolesClan.length - 6}</span>
@@ -159,7 +159,7 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 			{showAllRoles && userRolesClan.length > 6 && (
 				<div className="mt-1 flex justify-start">
 					<span
-						className="inline-flex gap-x-1 items-center text-xs rounded p-1 bg-theme-input-primary hoverIconBlackImportant cursor-pointer"
+						className="mz-profile-role-chip inline-flex gap-x-1 items-center text-xs rounded p-1 bg-theme-input-primary hoverIconBlackImportant cursor-pointer"
 						onClick={handleShowAllRoles}
 					>
 						<span className="text-xs font-medium px-1 leading-[15px]">{t('labels.showLess')}</span>

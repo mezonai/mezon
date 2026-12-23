@@ -113,11 +113,11 @@ const AvatarProfile = ({
 
 			{(customStatus || (statusOnline && activityByUserId)) && !isUserLeft && (
 				<div className="flex flex-col gap-[12px] mt-[30px] relative w-full h-[85px]">
-					<div className="bg-theme-surface w-[12px] h-[12px] rounded-full shadow-md"></div>
+					<div className="mz-profile-info-card bg-theme-surface w-[12px] h-[12px] rounded-full shadow-md"></div>
 					<div className="relative flex-1">
 						<div className=" w-[20px] h-[20px] rounded-full absolute top-[-11px] left-[16px] shadow-md"></div>
 						<div className="absolute w-fit max-w-full shadow-lg rounded-[12px] group">
-							<div className="relative bg-theme-surface px-[16px] py-[12px] w-fit max-w-full rounded-[12px] flex items-center justify-center">
+							<div className="mz-profile-info-card relative bg-theme-surface px-[16px] py-[12px] w-fit max-w-full rounded-[12px] flex items-center justify-center">
 								<span
 									className="text-left font-medium text-[14px] text-theme-primary w-full break-words overflow-hidden transition-all duration-300 hover:line-clamp-none line-clamp-2"
 									data-e2e={generateE2eId('short_profile.activity_status')}
