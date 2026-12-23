@@ -446,9 +446,12 @@ export const followReopenedDirectMessage = createAsyncThunk(
 		const listed = () => selectDirectById(thunkAPI.getState() as RootState, channelId);
 		const direct =
 			listed() ??
-			(await loadDirectDetail(channelId, thunkAPI).catch((error) => captureSentryError(error, 'direct/followReopenedDirectMessage')));
-		if (!direct || !session || !isSameSessionAccount(currentSession(), session)) return;
-		if (!listed()) {
+			(await loadDirectDetail(channelId, thunkAPI).catch((error) => {
+				captureSentryError(error, 'direct/followReopenedDirectMessage');
+				return isNewDMDenied(error) ? null : undefined;
+			}));
+		if (direct === null || !session || !isSameSessionAccount(currentSession(), session)) return;
+		if (direct && !listed()) {
 			thunkAPI.dispatch(directActions.upsertOne({ ...direct, active: ActiveDm.OPEN_DM }));
 			thunkAPI.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: '0', channelId, count: 1 }));
 			thunkAPI.dispatch(channelMetaActions.setDirectLastSentTimestamp({ channelId, timestamp: Date.now() / 1000 }));
@@ -458,7 +461,7 @@ export const followReopenedDirectMessage = createAsyncThunk(
 			channelsActions.joinChat({
 				clanId: '0',
 				channelId,
-				channelType: direct.type ?? ChannelType.CHANNEL_TYPE_DM,
+				channelType: direct?.type ?? ChannelType.CHANNEL_TYPE_DM,
 				isPublic: false
 			})
 		);

@@ -254,6 +254,22 @@ it('adds, counts, joins and reports nothing to the user when the server refuses 
 	expect(calls).toEqual([]);
 });
 
+it.each([
+	['still joins a DM whose detail fails to load, so its next message arrives', sessionOf(1), ['joinChat:dm-new:3']],
+	['joins nothing when the user signs out before the DM detail fails to load', undefined, []]
+])('%s', async (_case, session, joined) => {
+	const { store, follow, state } = loadWithOlderDm();
+	mockListChannelDetail.mockImplementationOnce(async () => {
+		store.dispatch({ type: 'test/session', session });
+		throw new Error('Request timed out.');
+	});
+
+	await follow();
+
+	expect(state()).toEqual({ order: ['dm-old'], name: undefined, unread: 0 });
+	expect(calls).toEqual(joined);
+});
+
 it('loads the DM list before joining, and callers that are not a login or reconnect only wait for it', async () => {
 	const { joinDirectMessageSpace, store } = load();
 	const list = deferred();
