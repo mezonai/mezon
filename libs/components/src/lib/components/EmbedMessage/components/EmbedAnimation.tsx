@@ -1,10 +1,10 @@
 import { isHttpOrHttpsUrl, toCssUrl, useIsIntersecting, type ObserveFn } from '@mezon/utils';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 type EmbedAnimationProps = {
 	url_image?: string;
 	url_position?: string;
-	pool?: Array<string[]>;
+	pool?: Array<string[] | string>;
 	messageId: string;
 	repeat?: number;
 	duration?: number;
@@ -27,11 +27,16 @@ export const EmbedAnimation = ({
 	duration = 2,
 	vertical = false,
 	isResult,
-	channelId,
 	observeIntersectionForLoading
 }: EmbedAnimationProps) => {
 	const ref = useRef<HTMLDivElement>(null);
 	const isIntersecting = useIsIntersecting(ref, observeIntersectionForLoading);
+	const lanes = useMemo(() => {
+		if (!Array.isArray(pool)) return [];
+		const nested = pool.filter((item): item is string[] => Array.isArray(item) && item.length > 0);
+		const loose = pool.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+		return loose.length ? [...nested, loose] : nested;
+	}, [pool]);
 
 	useEffect(() => {
 		const fetchAnimationData = async () => {
@@ -39,17 +44,27 @@ export const EmbedAnimation = ({
 				return;
 			}
 			const jsonPosition = (await (await fetch(url_position)).json()) as TDataAnimation;
+			if (!jsonPosition?.frames || !jsonPosition?.meta?.size) {
+				return;
+			}
 			const backgroundImage = toCssUrl(url_image);
 			const durationSeconds = Number.isFinite(Number(duration)) ? Number(duration) : 2;
 			const iterationCount = repeat && Number.isFinite(Number(repeat)) ? Number(repeat) : 'infinite';
 
-			pool?.map((poolItem, index) => {
+			lanes.forEach((lane, index) => {
 				const style = document.createElement('style');
+				const div = document.getElementById(`${messageId}_animation_${index}`);
+				const poolItem = lane.filter((key) => jsonPosition.frames[key]?.frame);
+				if (!poolItem.length) {
+					style.innerHTML = `.box_animation_${index}_${messageId} { display: none !important; }`;
+					div?.appendChild(style);
+					return;
+				}
 				const widthItem = jsonPosition.frames[poolItem[0]].frame.w;
 				const heightItem = jsonPosition.frames[poolItem[0]].frame.h;
 				const defaultSizeBig = widthItem < heightItem ? DEFAULT_WIDTH : DEFAULT_HEIGH;
 				const defaultSizeSmall = widthItem < heightItem ? WIDTH_BOX_ANIMATION_SMALL : HEIGH_BOX_ANIMATION_SMALL;
-				const boxSize = (ref.current?.offsetWidth || 0) > defaultSizeBig * pool.length ? defaultSizeBig : defaultSizeSmall;
+				const boxSize = (ref.current?.offsetWidth || 0) > defaultSizeBig * lanes.length ? defaultSizeBig : defaultSizeSmall;
 				const ratioWidthBig = boxSize / (widthItem < heightItem ? widthItem : heightItem);
 
 				const ratioWidthSmall = widthItem < heightItem ? WIDTH_BOX_ANIMATION_SMALL / widthItem : HEIGH_BOX_ANIMATION_SMALL / heightItem;
@@ -111,27 +126,23 @@ export const EmbedAnimation = ({
             }
               `;
 				}
-				const div = document.getElementById(`${messageId}_animation_${index}`);
-
 				div?.appendChild(style);
 			});
 		};
 		if (isIntersecting && !ref.current?.firstChild?.hasChildNodes()) {
 			fetchAnimationData();
 		}
-	}, [isIntersecting]);
+	}, [duration, isIntersecting, isResult, lanes, messageId, repeat, url_image, url_position]);
 
 	return (
 		<div ref={ref} id={`${messageId}_wrap_animation`} className={`rounded-md flex gap-2 ${vertical ? 'flex-col' : ''}`}>
-			{!Array.isArray(pool) || !pool
-				? null
-				: pool?.map((poolItem, index) => (
-						<div
-							key={`${messageId}_animation_${index}`}
-							id={`${messageId}_animation_${index}`}
-							className={`h-[133px] w-[133px] box_animation_${index}_${messageId} box_resize_${index}_${messageId}`}
-						></div>
-					))}
+			{lanes.map((_, index) => (
+				<div
+					key={`${messageId}_animation_${index}`}
+					id={`${messageId}_animation_${index}`}
+					className={`h-[133px] w-[133px] box_animation_${index}_${messageId} box_resize_${index}_${messageId}`}
+				></div>
+			))}
 		</div>
 	);
 };
@@ -141,7 +152,7 @@ const makeAnimation = (data: TDataAnimation, poolImages: string[], ratio?: numbe
 	const imageNumber = poolImages.length;
 	const ratioPotion = ratio ? ratio : 1;
 	let animate = '';
-	poolImages.map((key, index) => {
+	poolImages.forEach((key, index) => {
 		const frame = data.frames[key].frame;
 		if (!index) {
 			animate = `${animate}

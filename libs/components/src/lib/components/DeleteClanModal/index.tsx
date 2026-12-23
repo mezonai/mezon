@@ -40,7 +40,10 @@ const DeleteClanModal: React.FC<DeleteClanModalProps> = ({ onClose, title, butto
 	return (
 		<div className="fixed inset-0 flex items-center justify-center z-50 ">
 			<div className="fixed inset-0 bg-black opacity-80 bg-modal-overlay"></div>
-			<form className="mz-glass-modal relative z-10 bg-theme-setting-primary rounded-xl overflow-hidden w-[90%] md:w-[500px] mx-auto md:mx-0" onSubmit={handleSubmit}>
+			<form
+				className="mz-glass-modal relative z-10 bg-theme-setting-primary rounded-xl overflow-hidden w-[90%] md:w-[500px] mx-auto md:mx-0"
+				onSubmit={handleSubmit}
+			>
 				<div className="top-block p-[16px]  flex flex-col gap-[15px] max-w-[500px]">
 					<div className="text-xl font-semibold text-theme-primary-active truncate overflow-auto max-w-[400px]">{title}</div>
 					<div className="bg-[#f0b132] text-theme-message rounded-sm p-[10px] text-[#30232d]">{t('confirmMessage')}</div>

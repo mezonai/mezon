@@ -158,7 +158,9 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 			{dataReferences.message_ref_id && <ReplyMessageBox channelId={currentChannelId ?? ''} dataReferences={dataReferences} />}
 
 			{checkAttachment && (
-				<div className={`mz-composer-attachment-tray ${checkAttachment ? 'px-3 pb-1 pt-5  bg-theme-input' : ''} text-theme-primary max-h-full `}>
+				<div
+					className={`mz-composer-attachment-tray ${checkAttachment ? 'px-3 pb-1 pt-3  bg-theme-input' : ''} text-theme-primary max-h-full `}
+				>
 					<div className={`max-h-full  flex-nowrap flex gap-6 !overflow-y-hidden !overflow-x-auto thread-scroll relative z-0 `}>
 						{attachmentFilteredByChannelId?.files?.map((item: ApiMessageAttachment, index: number) => {
 							return (

@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Скасаваць падзею?",
 		"confirmCancelEvent": "Вы ўпэўнены, што хочаце скасаваць гэтую падзею?",
 		"back": "Назад",
-		"cancel": "Скасаваць"
+		"cancel": "Скасаваць",
+		"createQuickEvent": "Стварыць хуткую падзею",
+		"quickEventTitle": "Хуткая падзея"
 	},
 	"tabs": {
 		"location": "Месцазнаходжанне",

@@ -22,6 +22,7 @@ import {
 } from '@mezon/core';
 import type { DirectEntity } from '@mezon/store';
 import {
+	channelMetaActions,
 	directActions,
 	directMetaActions,
 	e2eeActions,
@@ -38,6 +39,7 @@ import {
 	selectDmGroupCurrentId,
 	selectFriendById,
 	selectHasKeyE2ee,
+	selectIsChannelManuallyUnread,
 	selectIsSearchMessage,
 	selectIsShowCreateThread,
 	selectIsShowMemberListDM,
@@ -53,6 +55,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { EmojiPlaces, generateE2eId, isBackgroundModeActive, SubPanelName, useBackgroundMode } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { DragEvent } from 'react';
@@ -61,21 +64,23 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 import ChannelMessages from '../../channel/ChannelMessages';
 import { ChannelTyping } from '../../channel/ChannelTyping';
-import { useComposerDockHeight } from '../../../hooks/useComposerDockHeight';
 
 const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	const dispatch = useAppDispatch();
 	const lastMessageViewport = useAppSelector((state) => selectLastMessageViewportByChannelId(state, channelId));
 	const lastMessageChannel = useAppSelector((state) => selectLastSentMessageStateByChannelId(state, channelId));
 	const lastSeenMessageId = useAppSelector((state) => selectLastSeenMessageIdDM(state, channelId));
+	const isManuallyUnread = useAppSelector((state) => selectIsChannelManuallyUnread(state, channelId));
 	const { markAsReadSeen } = useSeenMessagePool();
 
 	const isMounted = useRef(false);
 	const isWindowFocused = !isBackgroundModeActive();
 
 	const markMessageAsRead = useCallback(() => {
+		if (isManuallyUnread) return;
 		if (!lastMessageViewport || !lastMessageChannel || lastMessageViewport?.isSending) return;
 		const store = getStore();
 		const state = store.getState();
@@ -100,7 +105,7 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 			dispatch(directMetaActions.updateLastSeenTime(lastMessageViewport));
 			markAsReadSeen(lastMessageViewport, mode, 0);
 		}
-	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, markAsReadSeen, dispatch, channelId]);
+	}, [lastMessageViewport, lastMessageChannel, lastSeenMessageId, isManuallyUnread, markAsReadSeen, dispatch, channelId]);
 
 	const updateChannelSeenState = useCallback(
 		(channelId: string) => {
@@ -114,10 +119,18 @@ const ChannelSeen = memo(({ channelId }: { channelId: string }) => {
 	}, [dispatch, channelId]);
 
 	useEffect(() => {
-		if (lastMessageViewport && isWindowFocused) {
+		if (lastMessageViewport && isWindowFocused && !isManuallyUnread) {
 			markMessageAsRead();
 		}
-	}, [lastMessageViewport, isWindowFocused, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+	}, [lastMessageViewport, isWindowFocused, isManuallyUnread, markMessageAsRead, dispatch, channelId, lastSeenMessageId]);
+
+	useEffect(() => {
+		return () => {
+			if (channelId) {
+				dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null, keepMarker: true }));
+			}
+		};
+	}, [channelId, dispatch]);
 
 	useEffect(() => {
 		if (isMounted.current || !lastMessageViewport) return;
@@ -335,7 +348,10 @@ const DirectMessage = () => {
 							<div className="mz-banner-below-topbar flex-shrink-0">
 								<ContactLinkReminderBar />
 							</div>
-							<div className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`} ref={messagesContainerRef}>
+							<div
+								className={`mz-chat-scroll-stage relative overflow-y-auto  h-heightMessageViewChatDM flex-shrink`}
+								ref={messagesContainerRef}
+							>
 								{
 									<ChannelMessages
 										clanId="0"
@@ -413,7 +429,9 @@ const DirectMessage = () => {
 					)}
 
 					{resolvedChannelType === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM && (
-						<div className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}>
+						<div
+							className={`mz-right-subpanel mz-dm-profile-subpanel bg-active-friend-list ${isUseProfileDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-widthDmProfile'}`}
+						>
 							<ModalUserProfile
 								onClose={handleClose}
 								userID={Array.isArray(currentDmGroup?.user_ids) ? currentDmGroup?.user_ids[0] : currentDmGroup?.user_ids}
@@ -490,10 +508,10 @@ const KeyPressListener = ({ currentChannel, mode, isBlocked }: KeyPressListenerP
 			}
 		};
 
-		window.addEventListener('keydown', handleKeyPress);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyPress);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyPress);
 			isListenerAttached.current = false;
 		};
 	}, [openModalBuzz]);

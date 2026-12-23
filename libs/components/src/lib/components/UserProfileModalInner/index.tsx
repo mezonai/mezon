@@ -26,7 +26,7 @@ import { UserStatusIcon } from '../MemberProfile/IconStatus';
 import type { OpenModalProps } from '../ModalUserProfile';
 import GroupIconBanner from '../ModalUserProfile/StatusProfile/groupIconBanner';
 import ItemPanel from '../PanelChannel/ItemPanel';
-import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges, proCardStyle, useProPalette } from '../ProfileBadges';
+import { ProAvatarFrame, ProNameBadge, UserProfileClanBadges } from '../ProfileBadges';
 import ProfileCover from '../ProfileCover';
 import { getColorAverageFromURL } from '../SettingProfile/AverageColor';
 import { EActiveType } from '../SettingProfile/SettingRightProfile';
@@ -86,8 +86,6 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		}
 	}, [dispatch, needsClanLookup, userId]);
 
-	const proPalette = useProPalette();
-	const cardStyle = useMemo(() => (isPro ? proCardStyle(proPalette) : undefined), [isPro, proPalette]);
 	const [isOPenEditOption, setIsOPenEditOption] = useState(false);
 	const panelRef = useRef<HTMLDivElement | null>(null);
 	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile, setIsShowSettingProfileInitTab, setClanIdSettingProfile } =
@@ -203,14 +201,13 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 				ref={userProfileRef}
 				role="dialog"
 				aria-modal="true"
-				className="mz-glass-modal relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
-				style={cardStyle}
+				className="mz-glass-modal mz-profile-panel relative w-[600px] h-[640px] max-h-full flex flex-col rounded-2xl border-theme-primary bg-modal-theme shadow-lg"
 			>
 				<ProfileCover
 					className={`relative w-full h-[180px] shrink-0 rounded-t-2xl ${
 						color || banner
 							? ''
-							: 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
+							: 'mz-profile-cover-fallback bg-[linear-gradient(135deg,color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_28%,var(--mz-side,var(--theme-setting-nav))),color-mix(in_srgb,var(--mz-accent,var(--button-theme-primary))_10%,var(--mz-chat,var(--theme-setting-primary))))]'
 					}`}
 					color={color}
 					banner={banner}
@@ -239,7 +236,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 					<AboutMe aboutMe={aboutMe} createTime={createTime} isConversation={isDM} />
 				</div>
 
-				<div className="absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
+				<div className="mz-profile-avatar-ring absolute left-5 top-[132px] w-[108px] h-[108px] rounded-full p-[6px] bg-[var(--mz-raised,var(--bg-modal-theme))] ring-1 ring-[var(--border-primary)]">
 					<ProAvatarFrame isPro={Boolean(frameId)} userId="" frameId={frameId} animated>
 						<AvatarImage
 							alt={resolvedUsername}
@@ -286,7 +283,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 						{isOPenEditOption && (
 							<div
 								ref={panelRef}
-								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+								className="mz-glass-elevated absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
 							>
 								{modeResponsive === ModeResponsive.MODE_CLAN && (
 									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />

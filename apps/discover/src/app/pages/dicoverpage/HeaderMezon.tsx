@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { throttle } from 'lodash';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,8 +42,8 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('scroll', handleScroll);
-		return () => window.removeEventListener('scroll', handleScroll);
+		window.addEventListener(WINDOW_EVENTS.scroll, handleScroll);
+		return () => window.removeEventListener(WINDOW_EVENTS.scroll, handleScroll);
 	}, [handleScroll]);
 
 	useEffect(() => {

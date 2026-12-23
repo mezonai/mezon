@@ -10,6 +10,7 @@ import {
 	selectCurrentClanName,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import { EPermission, generateE2eId } from '@mezon/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -124,8 +125,8 @@ const ClanSetting = (props: ModalSettingProps) => {
 			}
 		};
 		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, []);
 
 	const currentSettingPage = () => {
@@ -194,7 +195,7 @@ const ClanSetting = (props: ModalSettingProps) => {
 			data-e2e={generateE2eId('clan_page.settings')}
 		>
 			<div className="flex flex-col w-screen h-full">
-				<div className="flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
+				<div className="mz-glass-settings-mobile-bar flex sbm:hidden fixed top-0 left-0 right-0 justify-between items-center z-[60] bg-theme-setting-primary pb-4 pt-4 px-4">
 					<div className="absolute inset-0 bg-gradient-to-b from-theme-setting-primary via-theme-setting-primary/95 to-transparent pointer-events-none" />
 					<div className="relative z-10">
 						{!isSidebarOpen ? (

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark" data-mz-glass-default="false">
+<html lang="en" class="dark" data-mz-glass-default="true">
 	<head>
 		<meta charset="utf-8" class="" />
 		<title>Mezon – The Live, Work, and Play Platform.</title>
@@ -21,7 +21,6 @@
 			})();
 		</script>
 		<meta name="msapplication-config" content="%BASE_URL%assets/browserconfig.xml?v=20261112" />
-		<link rel="canonical" href="https://mezon.ai/chat/" />
 		<meta
 			name="description"
 			content="Join Mezon to play games, chill with friends, and build your community. Create your own customized space to chat, play, and hang out with people from around the world."
@@ -34,7 +33,6 @@
 			content="Join Mezon to play games, chill with friends, and build your community. Create your own customized space to chat, play, and hang out with people from around the world."
 		/>
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content="https://mezon.ai/chat/" />
 		<meta property="og:image" itemprop="thumbnailUrl" content="https://mezon.ai/chat/assets/images/preview.png?v=20261201" />
 		<meta property="og:image:secure_url" content="https://mezon.ai/chat/assets/images/preview.png?v=20261201" />
 		<meta property="og:image:type" content="image/png" />
@@ -43,7 +41,6 @@
 		<meta property="og:image:height" content="630" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:domain" content="mezon.ai" />
-		<meta name="twitter:url" content="https://mezon.ai/chat/" />
 		<meta name="twitter:title" content="Mezon – The Live, Work, and Play Platform." />
 		<meta
 			name="twitter:description"
@@ -54,6 +51,8 @@
 		<link rel="stylesheet" href="./bootstrap/splash.css" />
 		<script>
 			(function () {
+				const WINDOW_ERROR_EVENT = 'error';
+				const VITE_PRELOAD_ERROR_EVENT = 'vite:preloadError';
 				var reloadKey = 'mezon-stale-build-reload-at';
 				var started = false;
 				function showReloadMessage() {
@@ -115,7 +114,7 @@
 					);
 				}
 				window.addEventListener(
-					'error',
+					WINDOW_ERROR_EVENT,
 					function (event) {
 						var target = event.target;
 						if (target && target.tagName === 'SCRIPT' && target.type === 'module' && target.src.indexOf(location.origin + '/') === 0) {
@@ -136,7 +135,7 @@
 					},
 					true
 				);
-				window.addEventListener('vite:preloadError', recover);
+				window.addEventListener(VITE_PRELOAD_ERROR_EVENT, recover);
 			})();
 		</script>
 		<script src="%BASE_URL%assets/theme-early.js?v=20261219"></script>

@@ -17,6 +17,7 @@ import {
 	closePoll,
 	createEditCanvas,
 	directActions,
+	getStore,
 	gifsStickerEmojiActions,
 	giveCoffeeActions,
 	hasE2EEContent,
@@ -46,6 +47,7 @@ import {
 	selectDmChannelPrivateById,
 	selectDmCreatorIdById,
 	selectDmGroupCurrentId,
+	selectHasMoreMessageByChannelId,
 	selectInitTopicMessageId,
 	selectIsMessagePinned,
 	selectMessageByMessageId,
@@ -65,9 +67,11 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ContextMenuItem, IMentionOnMessage, IMessageWithUser } from '@mezon/utils';
 import {
+	EBacktickType,
 	EEventAction,
 	EMOJI_GIVE_COFFEE,
 	EOverriddenPermission,
@@ -81,11 +85,14 @@ import {
 	TOKEN_TO_AMOUNT,
 	TypeMessage,
 	addMention,
+	convertMessageToHtml,
 	formatMoney,
 	handleCopyImage,
 	handleCopyLink,
 	handleOpenLink,
 	handleSaveImage,
+	isInlineStyleType,
+	isMarkdownBlockLine,
 	isPublicChannel,
 	showSimpleToast
 } from '@mezon/utils';
@@ -94,8 +101,33 @@ import { ChannelStreamMode, ChannelType, safeJSONParse } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
+import { computeMarkUnreadPayload, resolveMarkUnreadMode } from './markUnread';
+
+const mzCopyFormatted: IconData = {
+	id: 'copy',
+	anim: 'hop',
+	size: 16,
+	parts: [
+		[
+			's',
+			'M7.25 6.25h5.5a1.25 1.25 0 0 1 1.5 1v5.5a1.5 1.5 0 0 1-1.5 1.5H7.25a1.25 1.25 0 0 1-1-1.5V7.25a1 1 0 0 1 1-1zm-4 4a1.25 1.25 0 0 1-1-1.5V3.25a1 1 0 0 1 1-1h5.5a1.25 1.25 0 0 1 1.5 1'
+		],
+		['s', 'M8.75 8.75h3m-1.5 0v3.25']
+	]
+};
+
+const mzTopicLink: IconData = {
+	id: 'topic',
+	anim: 'hop',
+	size: 16,
+	parts: [
+		['s', 'M5.25 13.25l-3 1l.5-3a6 6 0 1 1 11.3-4.55M5.25 6.75h5.5m-5.5 2.5h3.5'],
+		['s', 'M11.5 10.5l.75-.75a1.41 1.41 0 0 1 2 2l-.75.75m-1 1l-.75.75a1.41 1.41 0 0 1-2-2l.75-.75m.75 1.25l1.5-1.5']
+	]
+};
 
 type MessageContextMenuProps = {
 	id: string;
@@ -458,29 +490,59 @@ function MessageContextMenu({
 	}, [dispatch, message, t]);
 
 	const handleMarkUnread = useCallback(async () => {
+		if (isTopic || !message?.channel_id || !message?.id || message?.isSending) {
+			return;
+		}
 		try {
+			const channelId = message.channel_id;
+			const state = getStore().getState();
+			const ids = selectMessageIdsByChannelId(state, channelId) || [];
+			const entities = selectMessageEntitiesByChannelId(state, channelId) || {};
+			const hasMoreTop = selectHasMoreMessageByChannelId(state, channelId);
+			const { isDM } = resolveMarkUnreadMode({ message, activeMode, isClanView, currentChannelType });
+			const existingMetaLastSentTs = isDM
+				? (state.channelmeta?.dmEntities?.entities?.[channelId]?.lastSentTimestamp ?? 0)
+				: (state.channelmeta?.entities?.[channelId]?.lastSentTimestamp ?? 0);
+
+			const result = computeMarkUnreadPayload({
+				message,
+				isTopic,
+				activeMode,
+				isClanView,
+				currentChannelType,
+				ids,
+				entities,
+				existingMetaLastSentTs,
+				hasMoreTop
+			});
+			if (!result) {
+				return;
+			}
+
+			dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: result.channelId, messageId: result.messageId }));
 			dispatch(
-				messagesActions.updateLastSeenMessage({
-					clanId: message?.clan_id || '0',
-					channelId: message?.channel_id,
-					messageId: message?.id,
-					mode: message?.mode || 0,
-					badge_count: 0,
-					message_time: message.create_time_seconds
+				messagesActions.setChannelLastMessage({
+					channelId: result.channelId,
+					messageId: result.seenMessageId === '0' ? '' : result.seenMessageId
 				})
 			);
 			dispatch(
-				channelMetaActions.setChannelLastSeenTimestamp({
-					channelId: message?.channel_id as string,
-					timestamp: message.create_time_seconds || Date.now() / 1000,
-					messageId: message?.id,
-					clanId: message.clan_id || ''
+				messagesActions.updateLastSeenMessage({
+					clanId: result.clanId,
+					channelId: result.channelId,
+					messageId: result.seenMessageId,
+					mode: result.mode,
+					badge_count: 0,
+					message_time: result.seenTimestamp,
+					isMarkUnread: true,
+					unreadCount: result.unreadCount,
+					lastSentTimestamp: result.lastSentTimestamp
 				})
 			);
 		} catch (error) {
 			toast.error(t('errors.failedToNoteMessage'));
 		}
-	}, [dispatch, message, t]);
+	}, [dispatch, message, isTopic, activeMode, isClanView, currentChannelType, t]);
 
 	const handleQuickMenuSelect = useCallback(
 		(command: ApiQuickMenuAccessRequest) => {
@@ -547,6 +609,85 @@ function MessageContextMenu({
 		}
 	}, [dispatch, message?.channel_id, message?.id, t]);
 
+	const linkTopicId = isTopic ? currentTopicId || message?.topic_id || '' : '';
+
+	const linkBase = useMemo(() => {
+		const origin = process.env.NX_CHAT_APP_REDIRECT_URI || window.location.origin;
+		if (isClanView) {
+			return `${origin}/chat/clans/${message?.clan_id || currentClanId}/channels/${(isTopic ? currentChannelId : message?.channel_id) || currentChannelId}`;
+		}
+		const dmType = type || (activeMode === ChannelStreamMode.STREAM_MODE_GROUP ? ChannelType.CHANNEL_TYPE_GROUP : ChannelType.CHANNEL_TYPE_DM);
+		return `${origin}/chat/direct/message/${currentDmId}/${dmType}`;
+	}, [isClanView, isTopic, message?.clan_id, message?.channel_id, currentClanId, currentChannelId, type, activeMode, currentDmId]);
+
+	const handleCopyMessageLink = useCallback(async () => {
+		if (!message?.id) return;
+		const params = new URLSearchParams();
+		if (linkTopicId && linkTopicId !== '0') params.set('topicId', linkTopicId);
+		params.set('messageId', message.id);
+		try {
+			await navigator.clipboard.writeText(`${linkBase}?${params.toString()}`);
+			showSimpleToast(t('linkCopied'));
+		} catch (error) {
+			console.error(t('errors.failedToCopyLink'), error);
+		}
+	}, [message?.id, linkTopicId, linkBase, t]);
+
+	const attachedTopicId = message?.content?.tp && message.content.tp !== '0' ? message.content.tp : '';
+
+	const handleCopyTopicLink = useCallback(async () => {
+		if (!attachedTopicId) return;
+		try {
+			await navigator.clipboard.writeText(`${linkBase}?${new URLSearchParams({ topicId: attachedTopicId }).toString()}`);
+			showSimpleToast(t('linkCopied'));
+		} catch (error) {
+			console.error(t('errors.failedToCopyLink'), error);
+		}
+	}, [attachedTopicId, linkBase, t]);
+
+	const hasFormatting = useMemo(() => {
+		const content = message?.content;
+		if (!content?.t?.trim()) return false;
+		return Boolean(
+			content.mk?.some((mark) => isInlineStyleType(mark.type) || mark.type === EBacktickType.PRE || mark.type === EBacktickType.CODE) ||
+				content.hg?.length ||
+				message?.mentions?.length ||
+				content.t.split('\n').some((line) => isMarkdownBlockLine(line))
+		);
+	}, [message?.content, message?.mentions]);
+
+	const handleCopyWithFormatting = useCallback(async () => {
+		if (!message?.content?.t) return;
+		const html = convertMessageToHtml({
+			t: message.content.t,
+			mentions: message.mentions || [],
+			hg: message.content.hg || [],
+			ej: message.content.ej || [],
+			mk: message.content.mk || []
+		});
+		const holder = document.createElement('div');
+		holder.innerHTML = html;
+		holder.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+		const markdown = (holder.textContent || '').replace(/\u00a0/g, ' ');
+		try {
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					'text/plain': new Blob([markdown], { type: 'text/plain' }),
+					'text/html': new Blob([html], { type: 'text/html' })
+				})
+			]);
+		} catch {
+			try {
+				await navigator.clipboard.writeText(markdown);
+			} catch (error) {
+				console.error(t('errors.failedToCopyText'), error);
+				return;
+			}
+		}
+		rememberComposerCopy(markdown);
+		showSimpleToast(t('copiedToClipboard'));
+	}, [message?.content, message?.mentions, t]);
+
 	const checkPos = useMemo(() => {
 		if (posShowMenu === SHOW_POSITION.NONE || posShowMenu === SHOW_POSITION.IN_STICKER || posShowMenu === SHOW_POSITION.IN_EMOJI) {
 			return true;
@@ -558,9 +699,10 @@ function MessageContextMenu({
 		return posShowMenu === SHOW_POSITION.IN_STICKER;
 	}, [posShowMenu]);
 
-	const isClickedEmoji = useMemo(() => {
-		return posShowMenu === SHOW_POSITION.IN_EMOJI;
-	}, [posShowMenu]);
+	const emojiImageSrc =
+		elementTarget instanceof HTMLImageElement && elementTarget.dataset.entityType === 'MessageEntityCustomEmoji' ? elementTarget.src : '';
+
+	const isClickedEmoji = posShowMenu === SHOW_POSITION.IN_EMOJI || !!emojiImageSrc;
 
 	const isPollMessage = useMemo(() => {
 		return message?.code === TypeMessage.Poll;
@@ -707,6 +849,9 @@ function MessageContextMenu({
 	const checkElementIsLink = elementTarget instanceof HTMLAnchorElement;
 
 	const urlImage = useMemo(() => {
+		if (emojiImageSrc) {
+			return emojiImageSrc;
+		}
 		if (message?.content?.embed && Array.isArray(message.content.embed)) {
 			for (const embed of message.content.embed) {
 				if (embed?.image?.url) {
@@ -718,7 +863,7 @@ function MessageContextMenu({
 			return imageSrc;
 		}
 		return '';
-	}, [imageSrc, message?.content?.embed]);
+	}, [emojiImageSrc, imageSrc, message?.content?.embed]);
 	const { signCdnUrl } = useCdnUrlSigner([urlImage], message?.channel_id);
 
 	useMemo(() => {
@@ -775,7 +920,11 @@ function MessageContextMenu({
 
 	const quickMenuItems = useAppSelector((state) => selectQuickMenuByChannelId(state, currentChannelId || ''));
 	const isForwardedMessage = Boolean(message?.content?.fwd);
-	const hasSelectedText = !!window.getSelection?.()?.toString().length;
+	const selection = window.getSelection?.();
+	const selectionRange = selection && !selection.isCollapsed && selection.rangeCount ? selection.getRangeAt(0) : null;
+	const messageElement = elementTarget instanceof HTMLElement ? elementTarget.closest('[id^="msg-"]') : null;
+	const selectedText = selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer) ? selection?.toString().trim() || '' : '';
+	const hasSelectedText = !!selectedText;
 	const items = useMemo<ContextMenuItem[]>(() => {
 		const builder = new MenuBuilder();
 
@@ -869,15 +1018,6 @@ function MessageContextMenu({
 				);
 			});
 		}
-
-		builder.when(!isTopic && pinMessageStatus === false, (builder) => {
-			builder.addMenuItem(
-				'unPinMessage',
-				t('unpinMessage'),
-				() => handleUnPinMessage(),
-				<MezonIcon icon={MzIcons16.mzPin} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-			);
-		});
 		builder.when(
 			checkPos &&
 				(canSendMessage || activeMode === ChannelStreamMode.STREAM_MODE_DM || activeMode === ChannelStreamMode.STREAM_MODE_GROUP || isTopic),
@@ -915,14 +1055,43 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzThread} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
+		message?.code !== TypeMessage.Topic &&
+			!attachedTopicId &&
+			!isPollMessage &&
+			notAllowedType &&
+			!isTopic &&
+			canSendMessage &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_APP &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
+			currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING &&
+			builder.when(checkPos && hasPermissionCreateTopic, (builder) => {
+				builder.addMenuItem(
+					'topicDiscussion',
+					t('topicDiscussion'),
+					handleCreateTopic,
+					<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				);
+			});
 
-		builder.when(checkPos && !isPollMessage, (builder) => {
+		builder.when(
+			message?.code === TypeMessage.Poll && pollData && !pollData.is_closed && message?.sender_id === userId && checkPos,
+			(builder) => {
+				builder.addMenuItem(
+					'endPollNow',
+					t('endPollNow'),
+					handleClosePoll,
+					<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				);
+			}
+		);
+		builder.when(checkPos && !isPollMessage && (hasSelectedText || Boolean(message?.content?.t?.trim())), (builder) => {
 			builder.addMenuItem(
 				'copyText',
-				t('copyText'),
+				hasSelectedText ? t('copyTextSelected') : t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(activeTranslatedText ?? message?.content?.t ?? '');
+						await handleCopyLink(selectedText || activeTranslatedText || message?.content?.t || '');
+						showSimpleToast(t('copiedToClipboard'));
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
 					}
@@ -930,21 +1099,102 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(checkPos && !isPollMessage && hasSelectedText, (builder) => {
+		builder.when(checkPos && !isPollMessage && hasFormatting, (builder) => {
 			builder.addMenuItem(
-				'copyTextSelected',
-				t('copyTextSelected'),
-				async () => {
-					try {
-						const selectedText = window.getSelection?.()?.toString() || '';
-						await handleCopyLink(selectedText || message?.content?.t || '');
-					} catch (error) {
-						console.error(t('errors.failedToCopyText'), error);
-					}
-				},
-				<MezonIcon icon={MzIcons16.mzCopy} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+				'copyWithFormatting',
+				t('copyWithFormatting'),
+				handleCopyWithFormatting,
+				<MezonIcon icon={mzCopyFormatted} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
+		builder.when(checkPos, (builder) => {
+			builder.addMenuItem(
+				'copyMessageLink',
+				t('copyMessageLink'),
+				handleCopyMessageLink,
+				<MezonIcon icon={MzIcons16.mzLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(checkPos && !!attachedTopicId, (builder) => {
+			builder.addMenuItem(
+				'copyTopicLink',
+				t('copyTopicLink'),
+				handleCopyTopicLink,
+				<MezonIcon icon={mzTopicLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableCopyLinkItem, (builder) => {
+			builder.addMenuItem(
+				'copyLink',
+				checkElementIsImage || isClickedEmoji ? t('copyImageLink') : t('copyLinkAddress'),
+				async () => {
+					try {
+						const contentToCopy =
+							isLinkContent && linkContent
+								? linkContent
+								: checkElementIsImage || isClickedEmoji
+									? signCdnUrl(urlImage)
+									: (message?.content?.t ?? '');
+						await handleCopyLink(contentToCopy);
+						showSimpleToast(t('linkCopied'));
+					} catch (error) {
+						console.error(t('errors.failedToCopyLink'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableCopyImageItem, (builder) => {
+			builder.addMenuItem(
+				'copyImage',
+				t('copyImage'),
+				async () => {
+					try {
+						const success = await handleCopyImage(signCdnUrl(urlImage), () => {
+							showSimpleToast(t('imageCopiedToClipboard'));
+						});
+						if (!success) {
+							toast.error(t('errors.failedToCopyImage'));
+						}
+					} catch (error) {
+						console.error(t('errors.failedToCopyImage'), error);
+						toast.error(t('errors.failedToCopyImage'));
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzImage} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableOpenLinkItem, (builder) => {
+			builder.addMenuItem(
+				'openLink',
+				t('openLink'),
+				async () => {
+					try {
+						const contentToOpen =
+							isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
+						await handleOpenLink(contentToOpen);
+					} catch (error) {
+						console.error(t('errors.failedToCopyImage'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzExternalLink} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(enableSaveImageItem, (builder) => {
+			builder.addMenuItem(
+				'saveImage',
+				t('saveImage'),
+				async () => {
+					try {
+						handleSaveImage(signCdnUrl(urlImage));
+					} catch (error) {
+						console.error(t('errors.failedToSaveImage'), error);
+					}
+				},
+				<MezonIcon icon={MzIcons16.mzDownload} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+
 		builder.when(canTranslateMessage, (builder) => {
 			builder.addMenuItem(
 				'translateMessage',
@@ -961,36 +1211,15 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzPin} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-
-		builder.when(
-			message?.code === TypeMessage.Poll && pollData && !pollData.is_closed && message?.sender_id === userId && checkPos,
-			(builder) => {
-				builder.addMenuItem(
-					'endPollNow',
-					t('endPollNow'),
-					handleClosePoll,
-					<MezonIcon icon={MzIcons16.mzCloseCircle} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-				);
-			}
-		);
-
-		message?.code !== TypeMessage.Topic &&
-			!isPollMessage &&
-			notAllowedType &&
-			!isTopic &&
-			canSendMessage &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_APP &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
-			currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING &&
-			builder.when(checkPos && hasPermissionCreateTopic, (builder) => {
-				builder.addMenuItem(
-					'topicDiscussion',
-					t('topicDiscussion'),
-					handleCreateTopic,
-					<MezonIcon icon={MzIcons16.mzTopic} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
-				);
-			});
-		builder.when(checkPos, (builder) => {
+		builder.when(!isTopic && pinMessageStatus === false, (builder) => {
+			builder.addMenuItem(
+				'unPinMessage',
+				t('unpinMessage'),
+				() => handleUnPinMessage(),
+				<MezonIcon icon={MzIcons16.mzPinOff} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+			);
+		});
+		builder.when(checkPos && !isTopic, (builder) => {
 			builder.addMenuItem(
 				'markUnread',
 				t('markUnread'),
@@ -1014,29 +1243,7 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzBolt} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(enableCopyLinkItem, (builder) => {
-			builder.addMenuItem('copyLink', t('copyLink'), async () => {
-				try {
-					const contentToCopy =
-						isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
-					await handleCopyLink(contentToCopy);
-				} catch (error) {
-					console.error(t('errors.failedToCopyLink'), error);
-				}
-			});
-		});
 
-		builder.when(enableOpenLinkItem, (builder) => {
-			builder.addMenuItem('openLink', t('openLink'), async () => {
-				try {
-					const contentToOpen =
-						isLinkContent && linkContent ? linkContent : checkElementIsImage ? signCdnUrl(urlImage) : (message?.content?.t ?? '');
-					await handleOpenLink(contentToOpen);
-				} catch (error) {
-					console.error(t('errors.failedToCopyImage'), error);
-				}
-			});
-		});
 		builder.when(enableReportMessageItem, (builder) => {
 			builder.addMenuItem(
 				'reportMessage',
@@ -1046,32 +1253,6 @@ function MessageContextMenu({
 				},
 				<MezonIcon icon={MzIcons16.mzFlag} />
 			);
-		});
-
-		builder.when(enableCopyImageItem, (builder) => {
-			builder.addMenuItem('copyImage', t('copyImage'), async () => {
-				try {
-					const success = await handleCopyImage(signCdnUrl(urlImage), () => {
-						showSimpleToast(t('imageCopiedToClipboard'));
-					});
-					if (!success) {
-						toast.error(t('errors.failedToCopyImage'));
-					}
-				} catch (error) {
-					console.error(t('errors.failedToCopyImage'), error);
-					toast.error(t('errors.failedToCopyImage'));
-				}
-			});
-		});
-
-		builder.when(enableSaveImageItem, (builder) => {
-			builder.addMenuItem('saveImage', t('saveImage'), async () => {
-				try {
-					handleSaveImage(signCdnUrl(urlImage));
-				} catch (error) {
-					console.error(t('errors.failedToSaveImage'), error);
-				}
-			});
 		});
 		builder.when(enableDelMessageItem, (builder) => {
 			builder.addMenuItem('deleteMessage', t('deleteMessage'), openDeleteMessageModal, <MezonIcon icon={MzIcons16.mzTrash} />);
@@ -1112,11 +1293,18 @@ function MessageContextMenu({
 		isErrorMessage,
 		handleResendMessage,
 		handleDeleteErrorMessage,
-		hasSelectedText,
+		selectedText,
 		canTranslateMessage,
 		activeTranslatedText,
 		translateMenuLabel,
 		handleTranslateMessage,
+		handleCopyWithFormatting,
+		handleCopyMessageLink,
+		handleCopyTopicLink,
+		attachedTopicId,
+		hasFormatting,
+		isClickedEmoji,
+		checkElementIsImage,
 		t
 	]);
 	/* eslint-disable no-console */

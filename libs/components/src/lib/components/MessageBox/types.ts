@@ -7,6 +7,8 @@ export type PreviewData = {
 	type?: string;
 	clan_id?: string;
 	member_count?: number;
+	invite_channel_id?: string;
+	invite_channel_label?: string;
 };
 
 export type InviteBannerData = {

@@ -45,7 +45,10 @@ export default function MobileDownload() {
 				<p className="mt-3 text-theme-muted">{t('mobileDownload.description')}</p>
 				<div className="mt-8 grid gap-6 sm:grid-cols-2">
 					{STORES.map((store) => (
-						<section key={store.name} className="mz-glass-modal flex flex-col items-center rounded-2xl border border-theme-primary bg-theme-setting-primary p-6 shadow-xl">
+						<section
+							key={store.name}
+							className="mz-glass-modal flex flex-col items-center rounded-2xl border border-theme-primary bg-theme-setting-primary p-6 shadow-xl"
+						>
 							<h2 className="text-xl font-semibold text-theme-primary-active">{store.name}</h2>
 							<p className="mt-1 text-sm text-theme-muted">{t(store.devicesKey)}</p>
 							<div className="my-6 rounded-xl bg-white p-4">

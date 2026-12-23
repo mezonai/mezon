@@ -15,6 +15,7 @@ import {
 import { useEscapeKeyClose, useSettingFooter } from '@mezon/core';
 import type { showSettingFooterProps } from '@mezon/store';
 import { selectIsShowSettingFooter } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import { EUserSettings } from '@mezon/utils';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -54,15 +55,19 @@ const SettingContent = ({ isDM, isShowSettingFooter }: { isDM: boolean; isShowSe
 			}
 		};
 		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, [isShowSettingFooter?.initTab]);
 
 	const modalRef = useRef<HTMLDivElement>(null);
 	useEscapeKeyClose(modalRef, closeSetting);
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="mz-glass-settings-shell z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary">
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			className="mz-glass-settings-shell z-50 flex fixed inset-0 w-screen bg-theme-setting-primary text-theme-primary"
+		>
 			<div className="flex w-screen h-full min-h-0 relative">
 				{menuIsOpen && <div className="fixed inset-0 bg-black bg-opacity-50 z-40 sbm:hidden" onClick={() => setMenuIsOpen(false)} />}
 				<div

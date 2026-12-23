@@ -29,6 +29,7 @@
 	/* button primary */
 	--bg-button-primary: hsl(234.935 calc(1 * 85.556%) 64.706% /1);
 	--text-theme-primary: oklab(0.51633 0.00309466 -0.0153829);
+	--channel-read-mix: 100%;
 	--bg-active-friend-list: #ebedf0;
 	--bg-active-button: rgba(67, 97, 238, 0.12);
 	--color-text-active-button: #4361ee;

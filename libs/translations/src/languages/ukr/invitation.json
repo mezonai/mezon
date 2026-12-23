@@ -8,9 +8,6 @@
 		"expiresAt": "Дійсне до {{time}}",
 		"expiresIn": "Ваше запрошення дійсне протягом {{time}}"
 	},
-	"qrClan": {
-		"useClanLogo": "Використовувати логотип клану"
-	},
 	"expiration": {
 		"30minutes": "30 хвилин",
 		"1hour": "1 година",

@@ -74,6 +74,7 @@
 			"name": "Nazwa",
 			"url": "URL",
 			"botShadow": "Ukryty bot",
+			"botShadowConfirmMessage": "W tym trybie Twoje konto Mezon pełni rolę bota. Bot może odbierać wszystkie wiadomości wysyłane do Ciebie, ale nie może wysyłać wiadomości.",
 			"description": {
 				"label": "Opis (maksymalnie 400 znaków)",
 				"subtitle": "Twój opis pojawi się w sekcji Informacje o Bocie ",

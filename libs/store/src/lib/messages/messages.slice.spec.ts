@@ -1,6 +1,7 @@
 import type * as FileUtils from '@mezon/utils';
 import {
 	Direction_Mode,
+	EBacktickType,
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
@@ -30,6 +31,7 @@ import {
 	addNewMessage,
 	fetchMessages,
 	fetchMessagesCached,
+	hasMessageBeenEdited,
 	jumpToMessage,
 	loadMoreMessage,
 	messagesActions,
@@ -44,20 +46,26 @@ import {
 	selectPresignUploadStatus,
 	sendMessage
 } from './messages.slice';
+import { fetchOgpPreview } from './ogpPreview';
 import type * as AttachmentDraft from './references.slice';
+import { selectOgpData, selectOgpPreview } from './references.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
 	MAX_FILE_ATTACHMENTS: 50,
 	AttachmentTypeUpload: {},
-	EBacktickType: {},
+	CREATING_THREAD: 'CREATING_THREAD',
+	CREATING_TOPIC: 'CREATING_TOPIC',
+	EBacktickType: jest.requireActual('../../../../utils/src/lib/types/messageLine').EBacktickType,
+	findPreviewLinkIndex: jest.requireActual('../../../../utils/src/lib/utils/detectTokenMessage').findPreviewLinkIndex,
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
@@ -127,9 +135,16 @@ jest.mock('../helpers', () => ({
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
 jest.mock('./references.slice', () => ({
-	selectOgpData: () => undefined,
+	selectOgpData: jest.fn(),
+	selectOgpPreview: jest.fn(),
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
+
+it('does not treat a hidden presign update as an edit despite its newer timestamp', () => {
+	expect(hasMessageBeenEdited({ hide_editted: true, update_time_seconds: 2 } as never)).toBe(false);
+	expect(hasMessageBeenEdited({ hide_editted: false, update_time_seconds: 2 } as never)).toBe(true);
+	expect(hasMessageBeenEdited({ update_time_seconds: 2 } as never)).toBe(true);
+});
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -144,6 +159,30 @@ function deferred<T>() {
 const attachment = { filename: 'photo.png', filetype: 'image/png', url: 'blob:original', size: 20, width: 200, height: 150 };
 const prepared = { ...attachment, url: 'https://cdn.example/photo.png', uploadPath: 'https://upload.example/photo', uploadName: 'photo.png' };
 const payload = { clanId: 'clan', channelId: 'channel', senderId: 'user', mode: 2, isPublic: true, content: {}, attachments: [attachment] };
+
+it.each(['', 'see '])('attaches a late OGP at the current position of a normalized link (case %#)', async (prefix) => {
+	const { store, client } = setup();
+	const url = 'https://mezon.ai';
+	const target = { url: `${url}/`, index: 0, channel_id: 'channel' };
+	const t = prefix + url;
+	const content = { t, mk: [{ type: EBacktickType.LINK, s: prefix.length, e: t.length }] };
+	jest.mocked(selectOgpPreview).mockReturnValue(target);
+	jest.mocked(fetchOgpPreview).mockResolvedValue({ ...target, image: '', title: 'Mezon' });
+	try {
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content })).unwrap();
+		for (let attempt = 0; attempt < 20 && !client.updateChannelMessage.mock.calls.length; attempt++) {
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+		expect(fetchOgpPreview).toHaveBeenCalled();
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6]).mk).toEqual(
+			expect.arrayContaining([expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url: target.url, index: prefix.length })])
+		);
+	} finally {
+		jest.mocked(selectOgpPreview).mockReset();
+		jest.mocked(fetchOgpPreview).mockReset();
+	}
+});
 
 function setup() {
 	const client = {
@@ -198,12 +237,135 @@ it('recognizes complete topic history on a fresh store without a local creation 
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
 });
 
+it('orders an ephemeral row by its time among channel messages, whatever its id', () => {
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), ephemeral, serverReply(3), serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.newMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(3), serverMessageId(4)]);
+});
+
+it('keeps an ephemeral reply below the own command sent in the same second', () => {
+	const command = { ...serverReply(2), content: { t: '*command' }, create_time_seconds: 2.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), command, ephemeral, serverReply(3)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+});
+
+it('takes the server time from the own echo so a fast client clock keeps the ephemeral reply below the command', () => {
+	const fakeId = (BigInt(1796883669069) << BigInt(22)).toString();
+	const command = { ...serverReply(2), channel_id: 'channel', content: { t: '*command' }, create_time_seconds: 4.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const actions = [
+		messagesActions.addOneMessage({ ...serverReply(1), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...serverReply(3), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...command, id: fakeId, isSending: true } as any),
+		messagesActions.confirmSentMessage({ channelId: 'channel', fakeId, message: command as any }),
+		messagesActions.newMessage({ ...command, create_time_seconds: 2 } as any),
+		messagesActions.newMessage(ephemeral as any)
+	];
+	const state = actions.reduce((current, action) => messagesReducer(current, action), messagesReducer(undefined, { type: 'init' }));
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+	expect(state.channelMessages.channel.entities[command.id]?.create_time_seconds).toBe(2);
+});
+
+it('keeps a failed row below an ephemeral row that is newer than it', () => {
+	const failed = { id: (BigInt(1796883669069) << BigInt(22)).toString(), code: 0, content: { t: 'Failed' }, create_time_seconds: 2, isError: true };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 3
+	};
+	const state = [serverReply(1), failed, ephemeral, serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(4), failed.id]);
+});
+
+it('pages older messages from the first server row when the viewport starts with an ephemeral row', async () => {
+	const { store, client } = setup();
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 49
+	};
+	const messages = [ephemeral, serverReply(50), serverReply(51)].map((message) => ({ ...message, channel_id: 'channel' }));
+	messages.forEach((message) => store.dispatch(messagesActions.addOneMessage(message as any)));
+	store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: messages.map((message) => message.id) }));
+	client.listChannelMessages.mockResolvedValue({ messages: [] });
+	await store.dispatch(loadMoreMessage({ clanId: 'clan', channelId: 'channel', direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+	expect(client.listChannelMessages).toHaveBeenCalledWith(
+		{},
+		'clan',
+		'channel',
+		serverMessageId(50),
+		Direction_Mode.BEFORE_TIMESTAMP,
+		50,
+		undefined
+	);
+});
+
 it.each([[150, 149, 101], [150]])('keeps older topic history available for sequence windows %s', async (...sequences) => {
 	const { store, client } = setup();
 	client.listChannelMessages.mockResolvedValue({ messages: sequences.map(serverReply), last_sent_message: { id: serverMessageId(150) } });
 	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', toPresent: true, noCache: true })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'topic')).toBe(true);
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
+});
+
+it('stores empty lists for a history row whose lists came back as objects', async () => {
+	const { store, client } = setup();
+	const lists = { reactions: { t: '[]' }, mentions: { t: '[]' }, attachments: { t: '[]' }, references: { t: '[]' } };
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	expect(store.getState().messages.channelMessages.topic.entities[serverMessageId(1)]).toMatchObject({
+		reactions: [],
+		mentions: [],
+		attachments: [],
+		references: []
+	});
+});
+
+it('keeps the filled lists of a history row and leaves missing lists undefined', async () => {
+	const { store, client } = setup();
+	const lists = {
+		reactions: [{ emoji_id: 'emoji' }],
+		mentions: [{ user_id: 'user' }],
+		attachments: [{ url: 'https://cdn.example/photo.png' }],
+		references: [{ message_ref_id: 'quoted' }]
+	};
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }, serverReply(2)] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	const { entities } = store.getState().messages.channelMessages.topic;
+	expect(entities[serverMessageId(1)]).toMatchObject(lists);
+	expect(entities[serverMessageId(2)].reactions).toBeUndefined();
+	expect(entities[serverMessageId(2)].mentions).toBeUndefined();
+	expect(entities[serverMessageId(2)].attachments).toBeUndefined();
+	expect(entities[serverMessageId(2)].references).toBeUndefined();
 });
 
 it('scopes loaders to their topic and clears them after overlapping success and failure', () => {
@@ -331,6 +493,68 @@ it('does not assume an existing topic with uncached history has no older replies
 	const { store } = setup();
 	await store.dispatch(handleSendTopic({ ...payload, topicId: 'existing-topic' })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'existing-topic')).toBe(true);
+});
+
+describe('outgoing preview scope', () => {
+	const url = 'https://mezon.ai/invite/1234567890123456789?qr=1';
+	const link = (text: string) => ({ t: `see ${text}`, mk: [{ type: EBacktickType.LINK, s: 4, e: 4 + text.length }] });
+	const formatted = { t: 'hello', mk: [{ type: EBacktickType.BOLD, s: 0, e: 5 }] };
+	const draft = (channel_id: string) => ({ url, channel_id, index: 0, image: '', title: 'QR' });
+
+	afterEach(() => {
+		jest.mocked(selectOgpData).mockReset();
+		jest.mocked(selectOgpPreview).mockReset();
+	});
+
+	it.each([
+		{ scope: 'channel', content: formatted },
+		{ scope: 'channel', content: link(url) },
+		{ scope: 'CREATING_TOPIC', content: link(url) },
+		{ scope: 'topic', content: formatted },
+		{ scope: 'topic', content: link(`${url}&other=1`) }
+	])('does not attach unrelated $scope previews to an existing topic (case $#)', async ({ scope, content }) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft(scope));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft(scope));
+		await store.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic' })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(content.mk);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it.each(['CREATING_TOPIC', 'topic'])('attaches the matching %s link at its current position once', async (scope) => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft(scope));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft(scope));
+		const content = link(url);
+		await store
+			.dispatch(handleSendTopic({ ...payload, attachments: [], content, topicId: 'topic', isFirstTopicMessage: scope === 'CREATING_TOPIC' }))
+			.unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual([
+			...content.mk,
+			expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url, index: 4 })
+		]);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it('uses the current link position without fetching a second preview in the same channel', async () => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValue(draft('channel'));
+		jest.mocked(selectOgpPreview).mockReturnValue(draft('channel'));
+		const content = link(url);
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual([
+			...content.mk,
+			expect.objectContaining({ type: EBacktickType.OGP_PREVIEW, url, index: 4 })
+		]);
+		expect(fetchOgpPreview).not.toHaveBeenCalled();
+	});
+
+	it('does not attach a stale QR to a formatted message in the same channel', async () => {
+		const { store, client } = setup();
+		jest.mocked(selectOgpData).mockReturnValueOnce(draft('channel'));
+		await store.dispatch(sendMessage({ ...payload, attachments: [], content: formatted })).unwrap();
+		expect(client.writeChatMessage.mock.calls[0][5].mk).toEqual(formatted.mk);
+	});
 });
 
 it('keeps the caller message code on a topic send so a buzz reaches the topic', async () => {
@@ -2557,5 +2781,27 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 
 		expect(at5000.proxyCount).toBe(at1000.proxyCount);
 		expect(at1000.proxyCount).toBeLessThan(50);
+	});
+
+	it('accepts TypeMessage.CalendarEvent in newMessage reducer', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const nextState = messagesReducer(
+			initState,
+			messagesActions.newMessage({
+				id: '9001',
+				channel_id: 'channel-cal',
+				code: TypeMessage.CalendarEvent,
+				content: {
+					t: 'Mai 9h họp',
+					cal: { title: 'Họp', start: 1797904800 }
+				},
+				create_time_seconds: 1797822000
+			} as never)
+		);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.code).toBe(TypeMessage.CalendarEvent);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.content?.cal).toEqual({
+			title: 'Họp',
+			start: 1797904800
+		});
 	});
 });
