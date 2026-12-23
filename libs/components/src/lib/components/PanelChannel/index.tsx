@@ -3,6 +3,7 @@ import { toMembersPage, useAppNavigation, useMarkAsRead, usePermissionChecker, u
 import type { MuteChannelPayload } from '@mezon/store';
 import {
 	FAVORITE_CATEGORY_ID,
+	channelMembersActions,
 	channelsActions,
 	clansActions,
 	getChannelMembersState,
@@ -207,7 +208,11 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 				channelId: currentChannel.parent_id || '',
 				isPrivate: currentChannel.channel_private || 0
 			})
-		);
+		).then(({ payload }) => {
+			if (currentUserId && payload === targetChannelId) {
+				dispatch(channelMembersActions.remove({ channelId: targetChannelId, userId: currentUserId }));
+			}
+		});
 		if (channel.count_mess_unread) {
 			dispatch(clansActions.updateClanBadgeCount({ clanId: currentClanId || '', count: -channel.count_mess_unread }));
 		}
