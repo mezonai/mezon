@@ -23,7 +23,17 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('@mezon/ui', () => ({ Image: () => null, MezonIcon: () => null, MzIcons16: {} }), { virtual: true });
+jest.mock(
+	'@mezon/ui',
+	() => ({
+		Image: () => null,
+		MezonIcon: ({ onClick, className }: { onClick?: () => void; className?: string }) => (
+			<button type="button" aria-label="close" className={className} onClick={onClick} />
+		),
+		MzIcons16: {}
+	}),
+	{ virtual: true }
+);
 jest.mock('@mezon/utils', () => jest.requireActual('../../../../../utils/src/lib/utils/chatInviteData'), { virtual: true });
 jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -87,4 +97,49 @@ it('rejects a lookalike invite host', () => {
 	join('https://mezon.ai.example.org/invite/1234567890123456789?qr=1');
 	expect(screen.getByText('firstJoinPopup.invitationInvalid')).toBeTruthy();
 	expect(mockInviteUser).not.toHaveBeenCalled();
+});
+
+it('ignores duplicate submit clicks while join request is still in flight', async () => {
+	let resolveInvite: (value: { channel_id: string; clan_id: string }) => void = () => undefined;
+	mockInviteUser.mockImplementationOnce(
+		() =>
+			new Promise<{ channel_id: string; clan_id: string }>((resolve) => {
+				resolveInvite = resolve;
+			})
+	);
+
+	render(<FirstJoinPopup openCreateClanModal={jest.fn()} />);
+	fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://mezon.ai/invite/1234567890123456789' } });
+	const submitButton = screen.getByRole('button', { name: 'firstJoinPopup.joinClan' });
+	fireEvent.click(submitButton);
+	fireEvent.click(submitButton);
+
+	expect(mockInviteUser).toHaveBeenCalledTimes(1);
+
+	resolveInvite({ channel_id: '0', clan_id: '123' });
+	await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/123/member-safety'));
+});
+
+it('does not navigate when closed while resolveAcceptedInvitePath is pending', async () => {
+	let resolvePath: (path: string) => void = () => undefined;
+	mockInviteUser.mockResolvedValueOnce({ channel_id: '0', clan_id: '123' });
+	mockResolveAcceptedInvitePath.mockImplementationOnce(() => ({
+		unwrap: () =>
+			new Promise<string>((resolve) => {
+				resolvePath = resolve;
+			})
+	}));
+
+	render(<FirstJoinPopup openCreateClanModal={jest.fn()} />);
+	fireEvent.change(screen.getByRole('textbox'), { target: { value: 'https://mezon.ai/invite/1234567890123456789' } });
+	fireEvent.click(screen.getByRole('button', { name: 'firstJoinPopup.joinClan' }));
+
+	await waitFor(() => expect(mockResolveAcceptedInvitePath).toHaveBeenCalledTimes(1));
+	fireEvent.click(screen.getByRole('button', { name: 'close' }));
+	await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+
+	resolvePath('/chat/clans/123/channels/99');
+	await Promise.resolve();
+	await Promise.resolve();
+	expect(mockNavigate).not.toHaveBeenCalled();
 });

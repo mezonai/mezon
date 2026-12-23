@@ -2,7 +2,7 @@ import { useInvite } from '@mezon/core';
 import { resolveAcceptedInvitePath, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
 import { parseMezonInviteUrl } from '@mezon/utils';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,31 +19,50 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	const navigate = useNavigate();
 	const { inviteUser, getLinkInvite } = useInvite();
 	const dispatch = useAppDispatch();
+	const activeRef = useRef(true);
+	const joiningRef = useRef(false);
+
+	useEffect(() => {
+		activeRef.current = true;
+		return () => {
+			activeRef.current = false;
+		};
+	}, []);
 
 	const handleClose = () => {
+		activeRef.current = false;
 		setIsOpen(false);
 	};
 
 	const handleJoinClan = async () => {
+		if (joiningRef.current || !activeRef.current) return;
 		const invite = parseMezonInviteUrl(inputValue.trim());
 		if (invite?.kind !== 'clan') {
 			setError(true);
 			return;
 		}
-		const res = await inviteUser(invite.inviteId).catch(() => null);
-		if (!res) {
-			setError(true);
-			return;
-		}
-		if (res.join_pending) {
-			setJoinPending(true);
-			return;
-		}
-		if (res.clan_id && res.clan_id !== '0') {
-			const inviteInfo = res.channel_id && res.channel_id !== '0' ? await getLinkInvite?.(invite.inviteId).catch(() => null) : null;
-			const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteInfo, accepted: res })).unwrap();
-			navigate(path);
-			handleClose();
+		joiningRef.current = true;
+		try {
+			const res = await inviteUser(invite.inviteId).catch(() => null);
+			if (!activeRef.current) return;
+			if (!res) {
+				setError(true);
+				return;
+			}
+			if (res.join_pending) {
+				setJoinPending(true);
+				return;
+			}
+			if (res.clan_id && res.clan_id !== '0') {
+				const inviteInfo = res.channel_id && res.channel_id !== '0' ? await getLinkInvite?.(invite.inviteId).catch(() => null) : null;
+				if (!activeRef.current) return;
+				const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteInfo, accepted: res })).unwrap();
+				if (!activeRef.current) return;
+				navigate(path);
+				handleClose();
+			}
+		} finally {
+			joiningRef.current = false;
 		}
 	};
 	const handleSetInputValue = useCallback(

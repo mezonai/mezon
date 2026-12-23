@@ -2,7 +2,7 @@ import { useInvite } from '@mezon/core';
 import { inviteActions, resolveAcceptedInvitePath, resolveClanInvitePath, selectClanById, selectInviteById, useAppDispatch } from '@mezon/store';
 import { Modal } from '@mezon/ui';
 import { createImgproxyUrl, isChannelInvite } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +23,24 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [joinPending, setJoinPending] = useState(Boolean(selectInvite?.join_pending));
+	const mountedRef = useRef(true);
+	const openRef = useRef(showModal);
+	const joinSeqRef = useRef(0);
+	const closeSeqRef = useRef(0);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		openRef.current = showModal;
+		if (!showModal) {
+			closeSeqRef.current += 1;
+		}
+	}, [showModal]);
 
 	useEffect(() => {
 		setJoinPending(Boolean(selectInvite?.join_pending));
@@ -36,24 +54,32 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 
 	const joinChannel = async () => {
 		if (inviteId) {
+			const joinId = ++joinSeqRef.current;
+			const openGen = closeSeqRef.current;
 			setLoading(true);
 			setError(null);
 			try {
 				const res = await inviteUser(inviteId);
+				if (!mountedRef.current || !openRef.current || closeSeqRef.current !== openGen) return;
 				if (res?.join_pending) {
 					setJoinPending(true);
 					return;
 				}
 				if (res?.clan_id && res.clan_id !== '0') {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
+					if (!mountedRef.current || !openRef.current || closeSeqRef.current !== openGen) return;
 					const path = await dispatch(resolveAcceptedInvitePath({ invite: selectInvite, accepted: res })).unwrap();
+					if (!mountedRef.current || !openRef.current || closeSeqRef.current !== openGen) return;
 					navigate(path);
 					onClose();
 				}
 			} catch {
+				if (!mountedRef.current || !openRef.current || closeSeqRef.current !== openGen) return;
 				setError(t('common:invite.failedToJoin'));
 			} finally {
-				setLoading(false);
+				if (mountedRef.current && joinSeqRef.current === joinId) {
+					setLoading(false);
+				}
 			}
 		}
 	};
@@ -62,14 +88,19 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 		if (loading) return;
 		dispatch(inviteActions.setIsClickInvite(false));
 		if ((userJoined || !!clan) && !isChannelInvite(selectInvite)) {
+			const joinId = ++joinSeqRef.current;
+			const openGen = closeSeqRef.current;
 			setLoading(true);
 			try {
 				const path = await dispatch(resolveClanInvitePath({ clanId })).unwrap();
+				if (!mountedRef.current || !openRef.current || closeSeqRef.current !== openGen) return;
 				toast.info(t('acceptModal.toast.alreadyMember'));
 				navigate(path);
 				onClose();
 			} finally {
-				setLoading(false);
+				if (mountedRef.current && joinSeqRef.current === joinId) {
+					setLoading(false);
+				}
 			}
 			return;
 		}
@@ -77,6 +108,8 @@ export default function InviteAcceptModal({ inviteId, onClose, showModal }: Invi
 	};
 
 	const handleClose = () => {
+		openRef.current = false;
+		closeSeqRef.current += 1;
 		dispatch(inviteActions.setIsClickInvite(false));
 		onClose();
 	};

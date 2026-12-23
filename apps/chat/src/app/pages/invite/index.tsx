@@ -14,7 +14,7 @@ import {
 } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId, isChannelInvite, isRealClanId } from '@mezon/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -50,27 +50,42 @@ export default function InvitePage() {
 		return selectInvite?.user_joined && !isChannelInvite(selectInvite);
 	}, [selectInvite]);
 
+	const mountedRef = useRef(true);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
 	const joinChannel = async () => {
 		if (inviteIdParam) {
 			setLoading(true);
 			setError(null);
 			try {
 				const res = await inviteUser(inviteIdParam);
+				if (!mountedRef.current) return true;
 				if (res?.join_pending) {
 					setJoinPending(true);
 					return true;
 				}
 				if (res?.clan_id && res.clan_id !== '0') {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
+					if (!mountedRef.current) return true;
 					const path = await dispatch(resolveAcceptedInvitePath({ invite: selectInvite, accepted: res })).unwrap();
+					if (!mountedRef.current) return true;
 					navigate(path);
 				}
 				return true;
 			} catch (err) {
+				if (!mountedRef.current) return true;
 				setError(t('invite.failedToJoin'));
 				return true;
 			} finally {
-				setLoading(false);
+				if (mountedRef.current) {
+					setLoading(false);
+				}
 			}
 		}
 		return false;
@@ -86,6 +101,7 @@ export default function InvitePage() {
 		}
 
 		const result = await joinChannel();
+		if (!mountedRef.current) return;
 		handleBackNavigate();
 		if (!result) {
 			if (isMobileBrowser() && inviteIdParam) {

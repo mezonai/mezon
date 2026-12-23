@@ -1,5 +1,5 @@
 import type { InviteTarget } from '@mezon/utils';
-import { ThreadStatus, acceptedInvitePath, clanInvitePath, isChannelInvite, isDmOrGroupChannelType, isRealClanId } from '@mezon/utils';
+import { acceptedInvitePath, clanInvitePath, isChannelInvite, isDmOrGroupChannelType, isRealClanId } from '@mezon/utils';
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { ChannelType } from 'mezon-js';
@@ -36,9 +36,9 @@ export function selectPublicWelcomeChannelId(state: RootState, clanId: string): 
 	if (channel.channel_private || isDmOrGroupChannelType(channel.type)) {
 		return null;
 	}
-	const isArchivedThread = channel.type === ChannelType.CHANNEL_TYPE_THREAD && channel.active === ThreadStatus.archived;
+	const isThread = channel.type === ChannelType.CHANNEL_TYPE_THREAD || Boolean(channel.parent_id && channel.parent_id !== '0');
 	const isArchived = Boolean(state[CHANNELS_FEATURE_KEY]?.byClans[clanId]?.archiveStateByChannel?.[welcomeChannelId]?.isArchived);
-	if (isArchivedThread || isArchived) {
+	if (isThread || isArchived) {
 		return null;
 	}
 	return channel.id || welcomeChannelId;
@@ -57,14 +57,14 @@ async function resolvePublicWelcomeChannelIdForClan(
 ): Promise<string | null> {
 	try {
 		if (refreshClans || !selectClanById(clanId)(getState())) {
-			await dispatch(clansActions.fetchClans({ noCache: refreshClans })).unwrap();
+			await dispatch(clansActions.fetchClans({ noCache: true })).unwrap();
 		}
 		const welcomeChannelId = selectWelcomeChannelByClanId(getState(), clanId);
 		if (!welcomeChannelId || welcomeChannelId === '0') {
 			return null;
 		}
 		if (refreshClans || !hasLoadedClanChannels(getState(), clanId)) {
-			await dispatch(channelsActions.fetchChannels({ clanId, noCache: refreshClans })).unwrap();
+			await dispatch(channelsActions.fetchChannels({ clanId, noCache: true })).unwrap();
 		}
 		return selectPublicWelcomeChannelId(getState(), clanId);
 	} catch {

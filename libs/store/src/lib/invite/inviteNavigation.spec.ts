@@ -150,6 +150,8 @@ describe('inviteNavigation', () => {
 					makeChannel('ch-public', clanId),
 					makeChannel('ch-private', clanId, { channel_private: 1 }),
 					makeChannel('ch-archived-thread', clanId, { type: ChannelType.CHANNEL_TYPE_THREAD, active: 0 }),
+					makeChannel('ch-active-thread', clanId, { type: ChannelType.CHANNEL_TYPE_THREAD, active: 1 }),
+					makeChannel('ch-child-thread', clanId, { parent_id: 'ch-public' }),
 					makeChannel('ch-archived-state', clanId),
 					makeChannel('ch-dm', clanId, { type: ChannelType.CHANNEL_TYPE_DM }),
 					makeChannel('ch-wrong-clan', 'clan-other')
@@ -170,6 +172,8 @@ describe('inviteNavigation', () => {
 			'ch-missing',
 			'ch-private',
 			'ch-archived-thread',
+			'ch-active-thread',
+			'ch-child-thread',
 			'ch-archived-state',
 			'ch-dm',
 			'ch-wrong-clan'
@@ -300,7 +304,7 @@ describe('inviteNavigation', () => {
 		const fromFavoritesOnly = await store.dispatch(resolveClanInvitePath({ clanId }) as any);
 		expect(fromFavoritesOnly.payload).toBe('/chat/clans/clan-2/channels/ch-2');
 		expect(fetchClansSpy).not.toHaveBeenCalled();
-		expect(fetchChannelsSpy).toHaveBeenCalledWith({ clanId, noCache: false });
+		expect(fetchChannelsSpy).toHaveBeenCalledWith({ clanId, noCache: true });
 
 		// Both clan and channels now cached -> no additional network fetches
 		fetchChannelsSpy.mockClear();
@@ -313,7 +317,7 @@ describe('inviteNavigation', () => {
 		const storeFresh = createTestStore();
 		const fromScratch = await storeFresh.dispatch(resolveClanInvitePath({ clanId }) as any);
 		expect(fromScratch.payload).toBe('/chat/clans/clan-2/channels/ch-2');
-		expect(fetchClansSpy).toHaveBeenCalledWith({ noCache: false });
-		expect(fetchChannelsSpy).toHaveBeenCalledWith({ clanId, noCache: false });
+		expect(fetchClansSpy).toHaveBeenCalledWith({ noCache: true });
+		expect(fetchChannelsSpy).toHaveBeenCalledWith({ clanId, noCache: true });
 	});
 });
