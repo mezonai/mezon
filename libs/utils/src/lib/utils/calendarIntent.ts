@@ -4,7 +4,7 @@ export type { ICalendarEventMetadata } from '../types';
 
 export const CALENDAR_EVENT_FIELD = 'cal';
 
-const MAX_INSPECTABLE_UTF8_BYTES = 1200;
+export const MAX_CALENDAR_INTENT_MESSAGE_LENGTH = 1024;
 const MAX_TITLE_CHARS = 80;
 const MAX_WIRE_TITLE_CHARS = 120;
 const MAX_VALID_TIMESTAMP_SECS = 4_102_444_800;
@@ -710,6 +710,7 @@ const EN_CANCELLATION_CUES: ReadonlyArray<PhraseSpec> = [
 	{ folded: 'cancelling' },
 	{ folded: 'postpone' },
 	{ folded: 'postponed' },
+	{ folded: 'postponing' },
 	{ folded: 'call off' },
 	{ folded: 'called off' },
 	{ folded: 'no meeting' },
@@ -838,7 +839,7 @@ function nextWordInSpan(folded: string, pos: number, spanEnd: number): string {
 	return raw.replace(/[^a-z0-9]/g, '');
 }
 
-function splitClauses(view: FoldedView, protectedStartB: number, protectedEndB: number): Array<[number, number]> {
+function splitClauses(view: FoldedView, protectedStartB: number, protectedEndB: number, includeDiscourseSplits = true): Array<[number, number]> {
 	const folded = view.folded;
 	const splits: Array<[number, number]> = [];
 	const outsideProtected = (s: number, e: number) => e <= protectedStartB || s >= protectedEndB;
@@ -866,35 +867,37 @@ function splitClauses(view: FoldedView, protectedStartB: number, protectedEndB: 
 		}
 	}
 
-	for (const m of folded.matchAll(/\bxong\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		if (!isWordBoundary(folded, s, e)) continue;
-		if (foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase() !== 'xong') continue;
-		if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
-			splits.push([s, s]);
+	if (includeDiscourseSplits) {
+		for (const m of folded.matchAll(/\bxong\b/g)) {
+			const s = m.index ?? 0;
+			const e = s + m[0].length;
+			if (!isWordBoundary(folded, s, e)) continue;
+			if (foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase() !== 'xong') continue;
+			if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
+				splits.push([s, s]);
+			}
 		}
-	}
 
-	for (const m of folded.matchAll(/\bneu\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		if (!isWordBoundary(folded, s, e)) continue;
-		const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
-		if (orig !== 'nếu' && (view.hasViDiacritics || orig !== 'neu')) continue;
-		if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
-			splits.push([s, s]);
+		for (const m of folded.matchAll(/\bneu\b/g)) {
+			const s = m.index ?? 0;
+			const e = s + m[0].length;
+			if (!isWordBoundary(folded, s, e)) continue;
+			const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+			if (orig !== 'nếu' && (view.hasViDiacritics || orig !== 'neu')) continue;
+			if ((s >= protectedEndB || s <= protectedStartB) && /\S/.test(folded.slice(e))) {
+				splits.push([s, s]);
+			}
 		}
-	}
 
-	for (const m of folded.matchAll(/\b(nhe|nha)\b/g)) {
-		const s = m.index ?? 0;
-		const e = s + m[0].length;
-		if (!isWordBoundary(folded, s, e)) continue;
-		const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
-		if (orig !== 'nhé' && orig !== 'nhá' && orig !== 'nha' && (view.hasViDiacritics || orig !== 'nhe')) continue;
-		if ((e >= protectedEndB || e <= protectedStartB) && /\S/.test(folded.slice(e))) {
-			splits.push([e, e]);
+		for (const m of folded.matchAll(/\b(nhe|nha)\b/g)) {
+			const s = m.index ?? 0;
+			const e = s + m[0].length;
+			if (!isWordBoundary(folded, s, e)) continue;
+			const orig = foldedOrigSlice(view, s, e).normalize('NFC').toLowerCase();
+			if (orig !== 'nhé' && orig !== 'nhá' && orig !== 'nha' && (view.hasViDiacritics || orig !== 'nhe')) continue;
+			if ((e >= protectedEndB || e <= protectedStartB) && /\S/.test(folded.slice(e))) {
+				splits.push([e, e]);
+			}
 		}
 	}
 
@@ -976,7 +979,7 @@ function selectEventClauses(view: FoldedView, candidate: CandidateMatch): Array<
 	return [candidateClause];
 }
 
-function hasCancellationCueInSpan(view: FoldedView, startB: number, endB: number): boolean {
+function hasExplicitCancellationCueInSpan(view: FoldedView, startB: number, endB: number): boolean {
 	if (EN_CANCELLATION_CUES.some((cue) => matchesPhraseSpec(view, cue, startB, endB))) {
 		return true;
 	}
@@ -1053,6 +1056,12 @@ function hasCancellationCueInSpan(view: FoldedView, startB: number, endB: number
 		}
 	}
 
+	return false;
+}
+
+function hasNegatedEventCueInSpan(view: FoldedView, startB: number, endB: number): boolean {
+	const slice = view.folded.slice(startB, endB);
+
 	for (const m of slice.matchAll(RE_VI_NEGATED_EVENT)) {
 		const negFolded = m[1];
 		const verbFolded = m[2];
@@ -1091,7 +1100,11 @@ function hasCancellationCueInSpan(view: FoldedView, startB: number, endB: number
 }
 
 function hasCancellationCue(view: FoldedView, candidate: CandidateMatch): boolean {
-	return selectEventClauses(view, candidate).some(([s, e]) => hasCancellationCueInSpan(view, s, e));
+	const punctuationClauses = splitClauses(view, candidate.startB, candidate.endB, false);
+	if (punctuationClauses.some(([s, e]) => hasExplicitCancellationCueInSpan(view, s, e))) {
+		return true;
+	}
+	return selectEventClauses(view, candidate).some(([s, e]) => hasNegatedEventCueInSpan(view, s, e));
 }
 
 const RE_EN_AMPM = /(?:\d\s*|\b)(?:am|pm)\b/;
@@ -2919,7 +2932,7 @@ export function detectCalendarIntentInText(
 	excludedUtf16Spans: ReadonlyArray<CalendarExcludedSpan> = [],
 	anchorDate: Date = new Date()
 ): ICalendarEventMetadata | null {
-	if (!text || !text.trim() || utf8ByteLength(text) > MAX_INSPECTABLE_UTF8_BYTES) {
+	if (!text || text.length >= MAX_CALENDAR_INTENT_MESSAGE_LENGTH || !text.trim()) {
 		return null;
 	}
 	if (Number.isNaN(anchorDate.getTime())) {

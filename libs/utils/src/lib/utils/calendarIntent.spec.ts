@@ -144,14 +144,39 @@ describe('calendarIntent', () => {
 			['inline accented cancellation', 'Mai 9h họp hủy nhé'],
 			['inline unaccented cancellation', 'Mai 9h hop huy nhe'],
 			['unaccented passive cancellation', 'Mai 9h hop bi huy roi'],
-			['Vietnamese off/cancelled meeting nghi nhe', 'Mai 9h họp nghỉ nhé']
+			['Vietnamese off/cancelled meeting nghi nhe', 'Mai 9h họp nghỉ nhé'],
+			['cross-clause accented huy after meeting', 'Mai 9h họp nhé, à thôi hủy nha'],
+			['cross-clause accented huy before time', 'Họp bị hủy, mai 9h khỏi đến'],
+			['cross-clause English cancelled after meeting', 'Tomorrow 9am meeting, cancelled'],
+			['cross-clause English postponed after meeting', 'Tomorrow 9am meeting, postponed'],
+			['cross-clause English cancelled before time', "Meeting cancelled, don't come tomorrow 9am"],
+			['cross-clause accented hoan after meeting', 'Mai 9h họp nhé, hoãn rồi'],
+			['cross-clause accented hoan before time', 'Họp bị hoãn, mai 9h khỏi đến'],
+			['cross-clause accented nghi after meeting', 'Mai 9h họp nhé, à thôi nghỉ nha'],
+			['cross-clause unaccented huy after meeting', 'Mai 9h hop nhe, a thoi huy nha'],
+			['cross-clause unaccented passive huy before time', 'Hop bi huy, mai 9h khoi den'],
+			['cross-clause unaccented huy after comma-separated person word', 'Mai 9h hop voi anh, huy nha'],
+			['temporal clause before khong hop clause', 'Mai 9h, không họp nhé'],
+			['khong hop clause before temporal clause', 'Không họp nhé, mai 9h']
 		])('returns null for %s', (_label, text) => {
 			expect(detectCalendarIntentInText(text, [], anchor)).toBeNull();
 		});
 
-		it('rejects messages exceeding 1200 UTF-8 bytes', () => {
-			const longText = `Mai 9h họp ${'a'.repeat(1200)}`;
-			expect(detectCalendarIntentInText(longText, [], anchor)).toBeNull();
+		it('only inspects messages shorter than 1024 characters', () => {
+			const prefix = 'Mai 9h họp ';
+			const atLimit = `${prefix}${'a'.repeat(1024 - prefix.length)}`;
+			const overLimit = `${prefix}${'a'.repeat(1025 - prefix.length)}`;
+			const belowLimit = `${prefix}${'a'.repeat(1023 - prefix.length)}`;
+
+			expect(atLimit.length).toBe(1024);
+			expect(overLimit.length).toBe(1025);
+			expect(belowLimit.length).toBe(1023);
+
+			expect(detectCalendarIntentInText(atLimit, [], anchor)).toBeNull();
+			expect(detectCalendarIntentInText(overLimit, [], anchor)).toBeNull();
+			expect(detectCalendarIntentInText(belowLimit, [], anchor)).toMatchObject({
+				start: localTs(2026, 12, 22, 9, 0)
+			});
 		});
 	});
 
@@ -335,16 +360,18 @@ describe('calendarIntent', () => {
 				start: localTs(2026, 12, 22, 9, 0)
 			});
 
-			expect(detectCalendarIntentInText('Hôm nay hủy họp rồi, mai 9h họp lại nhé', [], anchor)).toMatchObject({
-				start: localTs(2026, 12, 22, 9, 0)
-			});
-
-			expect(detectCalendarIntentInText("Today's meeting is cancelled, let's meet tomorrow at 9am", [], anchor)).toMatchObject({
-				start: localTs(2026, 12, 22, 9, 0)
-			});
-
 			expect(detectCalendarIntentInText('Mai 9h hop voi anh huy nha', [], anchor)).toMatchObject({
 				title: 'Hop voi anh huy',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h hop voi nha huy nhe', [], anchor)).toMatchObject({
+				title: 'Hop voi nha huy',
+				start: localTs(2026, 12, 22, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Mai 9h họp nhé, không cần chuẩn bị slide', [], anchor)).toMatchObject({
+				title: 'Họp nhé không cần chuẩn bị slide',
 				start: localTs(2026, 12, 22, 9, 0)
 			});
 

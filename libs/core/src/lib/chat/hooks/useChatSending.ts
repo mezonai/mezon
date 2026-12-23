@@ -20,6 +20,7 @@ import { useMezon } from '@mezon/transport';
 import type { CalendarExcludedSpan, IExtendedMessage, IMessageSendPayload } from '@mezon/utils';
 import {
 	EBacktickType,
+	MAX_CALENDAR_INTENT_MESSAGE_LENGTH,
 	TypeMessage,
 	detectCalendarIntentInText,
 	getMessageCreateTimeSeconds,
@@ -142,6 +143,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			if (
 				(outgoingCode === undefined || outgoingCode === TypeMessage.Chat) &&
 				typeof moreContent?.t === 'string' &&
+				moreContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH &&
 				moreContent.t.trim().length > 0 &&
 				!moreContent.cal &&
 				!hasBankTransfer
@@ -320,7 +322,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				existingMessage.code === TypeMessage.Chat ||
 				existingMessage.code === TypeMessage.ChatUpdate ||
 				existingMessage.code === TypeMessage.CalendarEvent;
-			if (canDetectCalendarOnEdit && !hasBankTransfer && trimContent.t) {
+			if (canDetectCalendarOnEdit && !hasBankTransfer && trimContent.t && trimContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH) {
 				const excludedSpans = buildCalendarExcludedSpans(trimContent, mentions);
 				const anchorSeconds = normalizeCalendarUnixSeconds(messageCreateTimeSeconds);
 				const anchorDate = anchorSeconds > 0 ? new Date(anchorSeconds * 1000) : new Date();

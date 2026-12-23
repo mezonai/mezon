@@ -193,4 +193,28 @@ describe('useChatSending calendar intent integration', () => {
 
 		unmount();
 	});
+
+	it('skips calendar intent detection when message length is 1024 or longer on send and edit', async () => {
+		const prefix = 'Mai 9h họp ';
+		const longText = `${prefix}${'a'.repeat(1024 - prefix.length)}`;
+		expect(longText.length).toBe(1024);
+
+		mockExistingMessage = {
+			id: 'msg-long',
+			code: TypeMessage.CalendarEvent,
+			content: { t: 'Mai 9h họp', cal: { title: 'Họp', start: 1797904800 } }
+		};
+		const { hook, unmount } = renderUseChatSending();
+
+		await hook.sendMessage({ t: longText });
+		const sentAction = mockDispatch.mock.calls[0][0] as unknown as { payload: { code?: number; content: { cal?: unknown } } };
+		expect(sentAction.payload.code).toBeUndefined();
+		expect(sentAction.payload.content.cal).toBeUndefined();
+
+		await hook.editSendMessage({ t: longText, cal: { title: 'Stale', start: 1797904800 } }, 'msg-long', []);
+		const editedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(editedPayload.cal).toBeUndefined();
+
+		unmount();
+	});
 });
