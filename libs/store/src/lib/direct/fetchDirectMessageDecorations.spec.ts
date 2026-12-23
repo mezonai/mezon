@@ -6,6 +6,7 @@ const mockListChannelDetail = jest.fn();
 const mockFetchUserDecorations = jest.fn();
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/transport', () => jest.requireActual('../../../../transport/src/lib/sessionRecovery'), { virtual: true });
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	ActiveDm: { OPEN_DM: 1 }
@@ -28,7 +29,9 @@ jest.mock('../channelmembers/AllUsersChannelByAddChannel.slice', () => ({
 }));
 jest.mock('../channels/channelmeta.slice', () => ({
 	channelMetaActions: {
-		updateBulkChannelMetadata: (payload: unknown) => ({ type: 'channelmeta/updateBulkChannelMetadata', payload })
+		setDirectLastSentTimestamp: (payload: unknown) => ({ type: 'channelmeta/setDirectLastSentTimestamp', payload }),
+		updateBulkChannelMetadata: (payload: unknown) => ({ type: 'channelmeta/updateBulkChannelMetadata', payload }),
+		updateChannelBadgeCount: (payload: unknown) => ({ type: 'channelmeta/updateChannelBadgeCount', payload })
 	}
 }));
 jest.mock('../channels/channels.slice', () => ({
@@ -65,12 +68,14 @@ const load = () => {
 	jest.isolateModules(() => {
 		slice = require('./direct.slice');
 	});
-	const store = configureStore({ reducer: { direct: slice.directReducer } });
+	const auth = () => ({ session: { token: `h.${btoa('{"uid":1}')}.s`, refresh_token: '' } });
+	const store = configureStore({ reducer: { direct: slice.directReducer, auth } });
 	return {
 		directActions: slice.directActions,
 		fetchDirectDetail: slice.fetchDirectDetail,
 		fetchDirectMessage: slice.fetchDirectMessage,
 		fetchMoreDirectMessages: slice.fetchMoreDirectMessages,
+		followReopenedDirectMessage: slice.followReopenedDirectMessage,
 		joinDirectMessage: slice.joinDirectMessage,
 		store
 	};
@@ -156,6 +161,18 @@ it('fetches the open DM peer when the DM is loaded on its own past the first pag
 	const result = await store.dispatch(fetchDirectDetail({ directId: 'dm-9' }));
 
 	expect(result.meta.requestStatus).toBe('fulfilled');
+	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
+	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-9', 'self-1']);
+});
+
+it('fetches the open DM peer when their message reopens a DM that was not listed', async () => {
+	const { followReopenedDirectMessage, joinDirectMessage, store } = load();
+	await store.dispatch(joinDirectMessage({ directMessageId: 'dm-9', type: 3 }));
+	mockListChannelDetail.mockResolvedValueOnce({ channel_id: 'dm-9', type: 3, user_ids: ['peer-9'] });
+
+	await store.dispatch(followReopenedDirectMessage({ channelId: 'dm-9' }));
+
+	expect(store.getState().direct.ids).toEqual(['dm-9']);
 	expect(mockFetchUserDecorations).toHaveBeenCalledTimes(1);
 	expect(mockFetchUserDecorations).toHaveBeenCalledWith(['peer-9', 'self-1']);
 });
