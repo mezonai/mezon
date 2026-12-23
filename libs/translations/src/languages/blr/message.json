@@ -286,5 +286,32 @@
 		"targetLanguage": "Мова перакладу",
 		"showOriginal": "Паказаць арыгінал",
 		"showTranslation": "Паказаць пераклад"
+	},
+	"calendarEvent": {
+		"createEvent": "Стварыць падзею",
+		"today": "Сёння",
+		"tomorrow": "Заўтра",
+		"yesterday": "Учора",
+		"defaultTitle": "Падзея",
+		"createReminder": "Стварыць напамін",
+		"reminderSaved": "Напамін захаваны",
+		"reminderSavedToast": "Напамін захаваны",
+		"reminderDeletedToast": "Напамін выдалены",
+		"reminderAlertToast": "Напамін: {{title}}",
+		"reminders": "Напаміны",
+		"reminderTitle": "Асабісты напамін",
+		"dateTime": "Дата і час",
+		"details": "Падрабязнасці",
+		"upcoming": "Хутка",
+		"past": "Мінулыя",
+		"deleteReminder": "Выдаліць",
+		"close": "Закрыць",
+		"repeat": {
+			"weekly": "Штотыдзень",
+			"biweekly": "Раз на два тыдні",
+			"monthly": "Штомесяц",
+			"annually": "Штогод",
+			"everyWeekday": "Кожны будны дзень"
+		}
 	}
 }

@@ -74,11 +74,13 @@ export const UsersInVoiceAdapter = createEntityAdapter({
 	selectId: (user: VoiceUserData) => user.user_id
 });
 
-export type VoiceRecordingStatus = 'idle' | 'starting' | 'recording' | 'stopping' | 'error';
+export type VoiceRecordingStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'stopping' | 'error';
 
 export interface VoiceRecordingState {
 	status: VoiceRecordingStatus;
 	startedAt: number | null;
+	pausedAt: number | null;
+	pausedMs: number;
 	deadlineAt: number | null;
 	streamingToDisk: boolean;
 	pipeline: 'worker' | 'canvas' | 'none';
@@ -759,6 +761,8 @@ export const initialVoiceState: VoiceState = {
 	recording: {
 		status: 'idle',
 		startedAt: null,
+		pausedAt: null,
+		pausedMs: 0,
 		deadlineAt: null,
 		streamingToDisk: false,
 		pipeline: 'none',

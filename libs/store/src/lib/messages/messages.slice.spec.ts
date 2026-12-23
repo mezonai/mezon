@@ -56,7 +56,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -2781,5 +2781,27 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 
 		expect(at5000.proxyCount).toBe(at1000.proxyCount);
 		expect(at1000.proxyCount).toBeLessThan(50);
+	});
+
+	it('accepts TypeMessage.CalendarEvent in newMessage reducer', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const nextState = messagesReducer(
+			initState,
+			messagesActions.newMessage({
+				id: '9001',
+				channel_id: 'channel-cal',
+				code: TypeMessage.CalendarEvent,
+				content: {
+					t: 'Mai 9h họp',
+					cal: { title: 'Họp', start: 1797904800 }
+				},
+				create_time_seconds: 1797822000
+			} as never)
+		);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.code).toBe(TypeMessage.CalendarEvent);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.content?.cal).toEqual({
+			title: 'Họp',
+			start: 1797904800
+		});
 	});
 });

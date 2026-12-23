@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Weitere Optionen",
+	"soundboard": "Soundboard",
+	"reactions": "Reaktionen",
+	"fullScreen": "Vollbild",
+	"exitFullScreen": "Vollbild beenden",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Sprachkanal",
 		"joinVoice": "Sprachanruf beitreten"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Anruf aufzeichnen",
 		"stop": "Aufzeichnung beenden",
+		"pause": "Aufzeichnung pausieren",
+		"resume": "Aufzeichnung fortsetzen",
+		"paused": "Aufzeichnung pausiert",
 		"badge": "REC",
 		"by": "{{name}} zeichnet den Anruf auf",
 		"byMany": "{{name}} und {{count}} weitere zeichnen den Anruf auf",

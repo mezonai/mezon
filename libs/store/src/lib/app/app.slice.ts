@@ -465,6 +465,7 @@ export const appSlice = createSlice({
 		setIsShowSettingFooterStatus: (state, action) => {
 			state.isShowSettingFooter = {
 				...state.isShowSettingFooter,
+				...(action.payload ? {} : { initTab: 'Account', isUserProfile: true }),
 				status: action.payload
 			};
 		},

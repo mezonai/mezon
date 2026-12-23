@@ -17,6 +17,7 @@ import {
 	closePoll,
 	createEditCanvas,
 	directActions,
+	getStore,
 	gifsStickerEmojiActions,
 	giveCoffeeActions,
 	hasE2EEContent,
@@ -46,6 +47,7 @@ import {
 	selectDmChannelPrivateById,
 	selectDmCreatorIdById,
 	selectDmGroupCurrentId,
+	selectHasMoreMessageByChannelId,
 	selectInitTopicMessageId,
 	selectIsMessagePinned,
 	selectMessageByMessageId,
@@ -102,6 +104,7 @@ import { toast } from 'react-toastify';
 import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
+import { computeMarkUnreadPayload, resolveMarkUnreadMode } from './markUnread';
 
 const mzCopyFormatted: IconData = {
 	id: 'copy',
@@ -487,29 +490,59 @@ function MessageContextMenu({
 	}, [dispatch, message, t]);
 
 	const handleMarkUnread = useCallback(async () => {
+		if (isTopic || !message?.channel_id || !message?.id || message?.isSending) {
+			return;
+		}
 		try {
+			const channelId = message.channel_id;
+			const state = getStore().getState();
+			const ids = selectMessageIdsByChannelId(state, channelId) || [];
+			const entities = selectMessageEntitiesByChannelId(state, channelId) || {};
+			const hasMoreTop = selectHasMoreMessageByChannelId(state, channelId);
+			const { isDM } = resolveMarkUnreadMode({ message, activeMode, isClanView, currentChannelType });
+			const existingMetaLastSentTs = isDM
+				? (state.channelmeta?.dmEntities?.entities?.[channelId]?.lastSentTimestamp ?? 0)
+				: (state.channelmeta?.entities?.[channelId]?.lastSentTimestamp ?? 0);
+
+			const result = computeMarkUnreadPayload({
+				message,
+				isTopic,
+				activeMode,
+				isClanView,
+				currentChannelType,
+				ids,
+				entities,
+				existingMetaLastSentTs,
+				hasMoreTop
+			});
+			if (!result) {
+				return;
+			}
+
+			dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: result.channelId, messageId: result.messageId }));
 			dispatch(
-				messagesActions.updateLastSeenMessage({
-					clanId: message?.clan_id || '0',
-					channelId: message?.channel_id,
-					messageId: message?.id,
-					mode: message?.mode || 0,
-					badge_count: 0,
-					message_time: message.create_time_seconds
+				messagesActions.setChannelLastMessage({
+					channelId: result.channelId,
+					messageId: result.seenMessageId === '0' ? '' : result.seenMessageId
 				})
 			);
 			dispatch(
-				channelMetaActions.setChannelLastSeenTimestamp({
-					channelId: message?.channel_id as string,
-					timestamp: message.create_time_seconds || Date.now() / 1000,
-					messageId: message?.id,
-					clanId: message.clan_id || ''
+				messagesActions.updateLastSeenMessage({
+					clanId: result.clanId,
+					channelId: result.channelId,
+					messageId: result.seenMessageId,
+					mode: result.mode,
+					badge_count: 0,
+					message_time: result.seenTimestamp,
+					isMarkUnread: true,
+					unreadCount: result.unreadCount,
+					lastSentTimestamp: result.lastSentTimestamp
 				})
 			);
 		} catch (error) {
 			toast.error(t('errors.failedToNoteMessage'));
 		}
-	}, [dispatch, message, t]);
+	}, [dispatch, message, isTopic, activeMode, isClanView, currentChannelType, t]);
 
 	const handleQuickMenuSelect = useCallback(
 		(command: ApiQuickMenuAccessRequest) => {
@@ -1186,7 +1219,7 @@ function MessageContextMenu({
 				<MezonIcon icon={MzIcons16.mzPinOff} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
 			);
 		});
-		builder.when(checkPos, (builder) => {
+		builder.when(checkPos && !isTopic, (builder) => {
 			builder.addMenuItem(
 				'markUnread',
 				t('markUnread'),

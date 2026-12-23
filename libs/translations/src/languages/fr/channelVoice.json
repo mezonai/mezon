@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Plus d'options",
+	"soundboard": "Soundboard",
+	"reactions": "Réactions",
+	"fullScreen": "Plein écran",
+	"exitFullScreen": "Quitter le plein écran",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Salle vocale",
 		"joinVoice": "Rejoindre la voix"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Enregistrer l'appel",
 		"stop": "Arrêter l'enregistrement",
+		"pause": "Mettre l'enregistrement en pause",
+		"resume": "Reprendre l'enregistrement",
+		"paused": "Enregistrement en pause",
 		"badge": "REC",
 		"by": "{{name}} enregistre l'appel",
 		"byMany": "{{name}} et {{count}} autres enregistrent l'appel",

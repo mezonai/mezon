@@ -7,6 +7,7 @@ import {
 	useDragAndDrop,
 	useFriends,
 	useIdleRender,
+	usePersonalReminderAlerts,
 	useReconnectOnForeground
 } from '@mezon/core';
 import { appActions, e2eeActions, gifsStickerEmojiActions, selectAllAccount, selectBadgeCountAllClan, useAppDispatch } from '@mezon/store';
@@ -15,7 +16,7 @@ import { IS_SAFARI, MessageCrypt, UploadLimitReason, throttle } from '@mezon/uti
 // eslint-disable-next-line @nx/enforce-module-boundaries -- shared shell components are required before route-level lazy chunks mount
 import { BreakoutSessionHost, LivePublishSession, StreamPlaybackSession, TooManyUpload, useClanLimitModalErrorHandler } from '@mezon/components';
 import { selectTotalUnreadDM, useAppSelector } from '@mezon/store';
-import { MezonSuspense } from '@mezon/transport';
+import { MezonSuspense, WINDOW_EVENTS } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
 
 import { memo, useContext, useEffect, useMemo, useRef } from 'react';
@@ -27,6 +28,7 @@ const GlobalEventListener = () => {
 	const { handleReconnect } = useContext(ChatContext);
 	const dispatch = useAppDispatch();
 	useClanLimitModalErrorHandler();
+	usePersonalReminderAlerts();
 
 	const allNotificationReplyMentionAllClan = useAppSelector(selectBadgeCountAllClan);
 
@@ -65,9 +67,9 @@ const GlobalEventListener = () => {
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
 
-		window.addEventListener('mezon:socket-reconnect', handleReconnectSuccess);
+		window.addEventListener(WINDOW_EVENTS.mezonSocketReconnect, handleReconnectSuccess);
 		return () => {
-			window.removeEventListener('mezon:socket-reconnect', handleReconnectSuccess);
+			window.removeEventListener(WINDOW_EVENTS.mezonSocketReconnect, handleReconnectSuccess);
 		};
 	}, [handleReconnectSuccess]);
 

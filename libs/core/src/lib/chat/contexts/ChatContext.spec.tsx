@@ -20,7 +20,17 @@ jest.mock('react-i18next', () => {
 	return { useTranslation: () => ({ t }) };
 });
 jest.mock('@mezon/logger', () => ({}), { virtual: true });
-jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }), { virtual: true });
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }),
+		WINDOW_EVENTS: {
+			mezonReconnectWaveReset: 'mezon:reconnect-wave-reset',
+			mezonSocketReconnect: 'mezon:socket-reconnect'
+		}
+	}),
+	{ virtual: true }
+);
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	useLastCallback: jest.requireActual('../../../../../utils/src/lib/hooks/useLastCallback').default,
@@ -118,6 +128,7 @@ it('handles events for the current account after switching users and reconnectin
 	await socket.onchannelcreated({ ...dm, creator_id: 'second-user' });
 	await socket.onchannelcreated({ ...dm, channel_id: 'other-dm', creator_id: 'first-user' });
 	expect(dispatched('direct/followReopenedDirectMessage')).toEqual([{ channelId: 'other-dm' }]);
+	expect(dispatched('direct/upsertOne').map(({ id }) => id)).toEqual(['dm']);
 
 	await socket.oncoffeegiven({ receiver_id: 'first-user', sender_id: 'sender' });
 	expect(mockNotify).not.toHaveBeenCalled();

@@ -245,6 +245,37 @@ describe('BootstrapGate recovery', () => {
 		expect(screen.getByText('Chat')).toBeTruthy();
 	});
 
+	it('signs out a session without a session id only after persistence is restored', async () => {
+		localStorage.setItem('persist:auth', JSON.stringify({ session: JSON.stringify({ token: 'access-1' }) }));
+		let bootstrapped = false;
+		let onChange!: () => void;
+		const persistor = {
+			getState: () => ({ bootstrapped }),
+			subscribe: (listener: () => void) => {
+				onChange = listener;
+				return jest.fn();
+			}
+		} as unknown as Persistor;
+		await renderGate(persistor);
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(screen.queryByText('Chat')).toBeNull();
+		await act(async () => {
+			bootstrapped = true;
+			onChange();
+		});
+		expect(mockDispatch.mock.calls).toEqual([[{ type: 'auth/logOut' }]]);
+		expect(screen.getByText('Chat')).toBeTruthy();
+		expect(mockConnectSocket).not.toHaveBeenCalled();
+	});
+
+	it('does not sign out when unmounted while waiting for persistence', async () => {
+		localStorage.clear();
+		const persistor = { getState: () => ({ bootstrapped: false }), subscribe: () => jest.fn() } as unknown as Persistor;
+		const view = await renderGate(persistor);
+		await act(async () => view.unmount());
+		expect(mockDispatch).not.toHaveBeenCalled();
+	});
+
 	it('accepts the token fallback without asking the gateway', async () => {
 		mockConnectSocket.mockRejectedValueOnce(new Error('session ID refused'));
 		await renderGate();

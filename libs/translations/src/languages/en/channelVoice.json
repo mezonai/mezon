@@ -1,4 +1,9 @@
 {
+	"moreOptions": "More options",
+	"soundboard": "Soundboard",
+	"reactions": "Reactions",
+	"fullScreen": "Full screen",
+	"exitFullScreen": "Exit full screen",
 	"noiseSuppressionStatus": {
 		"applyingCompact": "Applying noise filter…",
 		"applied": "Noise filter applied",
@@ -178,6 +183,9 @@
 	"recording": {
 		"start": "Record call",
 		"stop": "Stop recording",
+		"pause": "Pause recording",
+		"resume": "Resume recording",
+		"paused": "Recording paused",
 		"badge": "REC",
 		"by": "{{name}} is recording the call",
 		"byMany": "{{name}} and {{count}} others are recording the call",

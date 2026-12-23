@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Mais opções",
+	"soundboard": "Painel de sons",
+	"reactions": "Reações",
+	"fullScreen": "Tela cheia",
+	"exitFullScreen": "Sair da tela cheia",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Canal de voz",
 		"joinVoice": "Entrar na chamada de voz"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Gravar chamada",
 		"stop": "Parar gravação",
+		"pause": "Pausar gravação",
+		"resume": "Retomar gravação",
+		"paused": "Gravação pausada",
 		"badge": "REC",
 		"by": "{{name}} está a gravar a chamada",
 		"byMany": "{{name}} e mais {{count}} estão a gravar a chamada",
