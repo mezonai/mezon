@@ -137,11 +137,19 @@ const CallEffectsSettings = () => {
 	);
 };
 
-export const CallSettingsModal = ({ onClose, pipSupported }: { onClose: () => void; pipSupported: boolean }) => {
+export const CallSettingsModal = ({
+	onClose,
+	pipSupported,
+	callEffectsSupported
+}: {
+	onClose: () => void;
+	pipSupported: boolean;
+	callEffectsSupported: boolean;
+}) => {
 	const { t } = useTranslation('channelVoice');
 	const tabs: { id: CallSettingsTab; label: string; icon: typeof MzIcons20.mzHandRaise }[] = [
 		...(pipSupported ? [{ id: 'pip' as const, label: t('pip.title'), icon: MzIcons20.mzExternalLink }] : []),
-		{ id: 'reactions', label: t('callEffects.title'), icon: MzIcons20.mzHandRaise }
+		...(callEffectsSupported ? [{ id: 'reactions' as const, label: t('callEffects.title'), icon: MzIcons20.mzHandRaise }] : [])
 	];
 	const [activeTab, setActiveTab] = useState<CallSettingsTab>(tabs[0].id);
 	const [autoOpenMenuOpen, setAutoOpenMenuOpen] = useState(false);
@@ -178,8 +186,8 @@ export const CallSettingsModal = ({ onClose, pipSupported }: { onClose: () => vo
 						</button>
 					))}
 				</nav>
-				<div className="min-w-0 flex-1 overflow-y-auto">
-					<div className="flex justify-end p-3">
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<div className="flex shrink-0 justify-end p-3">
 						<button
 							type="button"
 							title={t('pip.closeSettings')}
@@ -190,7 +198,7 @@ export const CallSettingsModal = ({ onClose, pipSupported }: { onClose: () => vo
 							<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
 						</button>
 					</div>
-					<div className="px-6 pb-6">
+					<div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
 						{activeTab === 'pip' ? (
 							<PictureInPictureSettings autoOpenMenuOpen={autoOpenMenuOpen} setAutoOpenMenuOpen={setAutoOpenMenuOpen} />
 						) : (

@@ -3345,7 +3345,8 @@ export function MezonSfuVoiceRoom({
 		const isTyping = (target: EventTarget | null) => {
 			const el = target as HTMLElement | null;
 			if (!el || typeof el.tagName !== 'string') return false;
-			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+			if (el.tagName === 'INPUT') return (el as HTMLInputElement).type !== 'checkbox';
+			return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (isSelfMuteShortcut(event)) {
@@ -4448,7 +4449,7 @@ export function MezonSfuVoiceRoom({
 					showPopout={showPopout}
 					popoutLabel={callPip.supported ? t('pip.title') : undefined}
 					showFullScreen={callPip.pipWindow === null}
-					onOpenCallSettings={() => setShowCallSettings(true)}
+					onOpenCallSettings={callPip.supported || !isExternalCalling ? () => setShowCallSettings(true) : undefined}
 					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
@@ -4514,7 +4515,9 @@ export function MezonSfuVoiceRoom({
 						onVisibleCameraPeerIdsChange={handlePipVisibleCameraPeerIdsChange}
 					/>
 				)}
-				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} pipSupported={callPip.supported} />}
+				{showCallSettings && (
+					<CallSettingsModal onClose={closeCallSettings} pipSupported={callPip.supported} callEffectsSupported={!isExternalCalling} />
+				)}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}
