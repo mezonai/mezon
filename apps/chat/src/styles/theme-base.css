@@ -564,8 +564,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-s
 	border-color: var(--mz-glass-rim-outer);
 	background: var(--mz-glass-sheen), var(--mz-glass-tint-elevated);
 	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow);
-	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat));
-	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat));
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) var(--mz-glass-tone-pane);
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) var(--mz-glass-tone-pane);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-sfu-more-section + .mz-sfu-more-section {
@@ -674,6 +674,9 @@ html[data-mz-material='liquid-glass'] {
 	--mz-glass-crystal-side: color-mix(in srgb, rgb(250 250 250) 65%, var(--mz-side));
 	--mz-glass-crystal-modal: color-mix(in srgb, rgb(250 250 250) 65%, var(--bg-modal-theme, var(--mz-raised)));
 	--mz-glass-crystal-clear: color-mix(in srgb, #ffffff 65%, var(--mz-glass-bar-panel, var(--mz-side)));
+	--mz-glass-tone-pane: contrast(0.6) brightness(1.25);
+	--mz-glass-tone-bar: contrast(0.392) brightness(1.4365);
+	--mz-glass-danger-text: #a62731;
 	--mz-glass-tint: color-mix(
 		in srgb,
 		var(--mz-glass-crystal-clear)
@@ -789,6 +792,9 @@ html.dark[data-mz-material='liquid-glass'] {
 	--mz-glass-crystal-side: color-mix(in srgb, rgb(27.5 27.5 27.5) 65%, var(--mz-side));
 	--mz-glass-crystal-modal: color-mix(in srgb, rgb(27.5 27.5 27.5) 65%, var(--bg-modal-theme, var(--mz-raised)));
 	--mz-glass-crystal-clear: color-mix(in srgb, rgb(16.6 16.6 16.6) 65%, var(--mz-glass-bar-panel, var(--mz-side)));
+	--mz-glass-tone-pane: brightness(0.528);
+	--mz-glass-tone-bar: brightness(0.414);
+	--mz-glass-danger-text: #ee8e95;
 	--mz-glass-tint: color-mix(
 		in srgb,
 		var(--mz-glass-crystal-clear)
@@ -904,42 +910,71 @@ html[data-mz-material='liquid-glass'] .mz-app-shell {
 
 html:has(#theme-dark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #313338;
+	--text-theme-primary: #d6d7da;
 }
 
 html:has(#theme-light)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #fbfbfb;
+	--text-theme-primary: #2c2d31;
 }
 
 html:has(#theme-purple_haze)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #18142e;
+	--text-theme-primary: #d6d7d8;
 	--mz-side: #151618;
 	--mz-chat: #1b1c20;
 }
 
 html:has(#theme-abyss_dark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #161c40;
+	--text-theme-primary: #d6d7d8;
 	--mz-side: #12131f;
 	--mz-chat: #141624;
 }
 
 html:has(#theme-redDark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #270e14;
+	--text-theme-primary: #d6d7d8;
 }
 
 html:has(#theme-sunrise)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #f3ebe7;
+	--text-theme-primary: #2e252c;
+	--mz-glass-danger-text: #a42730;
 }
 
 html:has(#theme-sunset)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #1d1116;
+	--text-theme-primary: #d6d7d8;
 }
 
 html:has(#theme-cisher)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #fdf0e3;
+	--text-theme-primary: #20181e;
+	--mz-glass-danger-text: #a42730;
 }
 
 html:has(#theme-berrynade)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #28140c;
+	--text-theme-primary: #d6d7d8;
+}
+
+html[data-mz-material='liquid-glass'][data-mz-glass-tone='svg'] {
+	--mz-glass-tone-pane: url(#mz-glass-tone-pane-light);
+	--mz-glass-tone-bar: url(#mz-glass-tone-bar-light);
+}
+
+html.dark[data-mz-material='liquid-glass'][data-mz-glass-tone='svg'] {
+	--mz-glass-tone-pane: url(#mz-glass-tone-pane-dark);
+	--mz-glass-tone-bar: url(#mz-glass-tone-bar-dark);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.contexify, .custom-contexify-menu) {
+	--mz-icon: var(--text-theme-primary);
+}
+
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.contexify, .custom-contexify-menu) .text-\[\#E13542\] {
+	color: var(--mz-glass-danger-text);
 }
 
 html:has(#theme-dark)[data-mz-material='liquid-glass'] .mz-app-shell {
@@ -992,9 +1027,9 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	border: 1px solid var(--mz-glass-ring-base) !important;
 	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
 	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-bar);
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-bar);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-surface::before,
@@ -1028,9 +1063,9 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .Toas
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
 	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal,
@@ -1043,9 +1078,9 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-m
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow) !important;
 	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-modal .bg-theme-setting-nav:not(button),
@@ -1064,9 +1099,9 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .bg-m
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell {
 	background: var(--mz-glass-settings-bg) !important;
 	-webkit-backdrop-filter: blur(calc(var(--mz-glass-blur) + var(--mz-glass-settings-blur-offset))) saturate(var(--mz-glass-sat))
-		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast));
+		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast)) var(--mz-glass-tone-pane);
 	backdrop-filter: blur(calc(var(--mz-glass-blur) + var(--mz-glass-settings-blur-offset))) saturate(var(--mz-glass-sat))
-		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast));
+		brightness(var(--mz-glass-settings-bright)) contrast(var(--mz-glass-settings-contrast)) var(--mz-glass-tone-pane);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-nav {
@@ -1081,8 +1116,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	box-shadow:
 		inset 0 -1px 0 var(--mz-glass-rim-bottom),
 		0 6px 20px rgba(15, 23, 42, 0.06);
-	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
-	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright)) var(--mz-glass-tone-bar);
+	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright)) var(--mz-glass-tone-bar);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
@@ -1098,8 +1133,8 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc'])
 		box-shadow:
 			inset -1px 0 0 var(--mz-glass-rim-subtle),
 			var(--mz-glass-shadow);
-		-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
-		backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright));
+		-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright)) var(--mz-glass-tone-pane);
+		backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright)) var(--mz-glass-tone-pane);
 	}
 }
 
@@ -2013,9 +2048,9 @@ html[data-mz-material='liquid-glass'] .mz-composer-dock .mz-onboarding-guide {
 	background: var(--mz-glass-sheen), var(--mz-glass-tint-elevated) !important;
 	box-shadow: var(--mz-glass-bevel), var(--mz-glass-shadow);
 	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast));
+		contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	cursor: pointer;
 }
 
@@ -2029,12 +2064,12 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .cont
 
 html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-pill {
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-pill);
+		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-pill) var(--mz-glass-tone-bar);
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-refraction='on']:not([data-mz-glass-suppressed='hc']):not([data-mz-safari='true']) .mz-glass-bar {
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-bright))
-		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-bar);
+		contrast(var(--mz-glass-contrast)) url(#mz-lg-refract-bar) var(--mz-glass-tone-bar);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-composer .bg-theme-surface {
@@ -3290,9 +3325,9 @@ html[data-mz-material='liquid-glass'] {
 	);
 	--mz-profile-glass-tint-modal: var(--mz-glass-tint-modal);
 	--mz-profile-glass-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) saturate(1.35)
-		brightness(var(--mz-glass-bright)) contrast(var(--mz-glass-contrast));
+		brightness(var(--mz-glass-bright)) contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	--mz-profile-glass-filter-modal: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) saturate(1.2)
-		brightness(calc(var(--mz-glass-bright) + 0.34)) contrast(var(--mz-glass-contrast));
+		brightness(calc(var(--mz-glass-bright) + 0.34)) contrast(var(--mz-glass-contrast)) var(--mz-glass-tone-pane);
 	--mz-profile-sheen: linear-gradient(
 		160deg,
 		rgba(255, 255, 255, 0.36) 0%,
@@ -3346,7 +3381,7 @@ html.dark[data-mz-material='liquid-glass'] {
 		transparent
 	);
 	--mz-profile-glass-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) saturate(1.15) brightness(0.86)
-		contrast(1.02);
+		contrast(1.02) var(--mz-glass-tone-pane);
 	--mz-profile-glass-filter-modal: var(--mz-profile-glass-filter);
 	--mz-profile-sheen: linear-gradient(
 		160deg,
