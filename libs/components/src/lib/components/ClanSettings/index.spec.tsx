@@ -49,6 +49,8 @@ jest.mock(
 	{ virtual: true }
 );
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { resize: 'resize' } }), { virtual: true });
+
 jest.mock(
 	'@mezon/ui',
 	() => ({

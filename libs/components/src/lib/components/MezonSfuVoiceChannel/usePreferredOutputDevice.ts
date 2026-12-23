@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import {
 	OUTPUT_DEVICE_CHANGE_EVENT,
 	PREFERRED_OUTPUT_DEVICE_STORAGE_KEY,
@@ -48,10 +49,10 @@ export function usePreferredOutputDevice() {
 		};
 
 		window.addEventListener(OUTPUT_DEVICE_CHANGE_EVENT, handleOutputDeviceChange);
-		window.addEventListener('storage', handleStorage);
+		window.addEventListener(WINDOW_EVENTS.storage, handleStorage);
 		return () => {
 			window.removeEventListener(OUTPUT_DEVICE_CHANGE_EVENT, handleOutputDeviceChange);
-			window.removeEventListener('storage', handleStorage);
+			window.removeEventListener(WINDOW_EVENTS.storage, handleStorage);
 		};
 	}, []);
 

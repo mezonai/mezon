@@ -22,6 +22,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { Icons, MezonIcon, MzIcons16, MzIcons20, MzIcons48 } from '@mezon/ui';
 import {
 	ETypeLinkMedia,
@@ -370,10 +371,10 @@ const MessageModalImage = () => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 		};
 	}, [handleKeyDown]);
 

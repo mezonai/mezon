@@ -126,6 +126,7 @@ import {
 	CHECK_HEALTHY_EVENT,
 	REALTIME_SERVER_CHANGED_EVENT,
 	RECONNECT_NETWORK_PROBE_TIMEOUT_MS,
+	WINDOW_EVENTS,
 	disableSlowReports,
 	isRealtimeServerPinned,
 	probeNetworkReachability,
@@ -3064,7 +3065,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(decorationsActions.fetchUnknownUserDecorations(shownDecorationIds));
 		}
 		if (typeof window !== 'undefined') {
-			window.dispatchEvent(new CustomEvent('mezon:socket-reconnect', { detail: { success: true } }));
+			window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.mezonSocketReconnect, { detail: { success: true } }));
 		}
 	}, [dispatch]);
 
@@ -3439,9 +3440,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const onWaveReset = () => {
 			dispatch(toastActions.removeToast('SOCKET_RECONNECT_BUDGET'));
 		};
-		window.addEventListener('mezon:reconnect-wave-reset', onWaveReset);
+		window.addEventListener(WINDOW_EVENTS.mezonReconnectWaveReset, onWaveReset);
 		return () => {
-			window.removeEventListener('mezon:reconnect-wave-reset', onWaveReset);
+			window.removeEventListener(WINDOW_EVENTS.mezonReconnectWaveReset, onWaveReset);
 		};
 	}, [dispatch]);
 

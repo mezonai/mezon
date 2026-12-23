@@ -24,6 +24,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ChannelThreads, ICategoryChannel, IChannel } from '@mezon/utils';
 import { EPermission, createImgproxyUrl, generateE2eId, toggleDisableHover } from '@mezon/utils';
@@ -209,8 +210,8 @@ const RowVirtualizerDynamic = memo(
 				setHeight(window.innerHeight - outsideHeight);
 			};
 			calculateHeight();
-			window.addEventListener('resize', calculateHeight);
-			return () => window.removeEventListener('resize', calculateHeight);
+			window.addEventListener(WINDOW_EVENTS.resize, calculateHeight);
+			return () => window.removeEventListener(WINDOW_EVENTS.resize, calculateHeight);
 		}, [data, streamPlay, isVoiceJoined]);
 
 		useEffect(() => {
