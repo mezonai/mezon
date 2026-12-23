@@ -286,5 +286,32 @@
 		"targetLanguage": "Doeltaal",
 		"showOriginal": "Origineel tonen",
 		"showTranslation": "Vertaling tonen"
+	},
+	"calendarEvent": {
+		"createEvent": "Evenement aanmaken",
+		"today": "Vandaag",
+		"tomorrow": "Morgen",
+		"yesterday": "Gisteren",
+		"defaultTitle": "Evenement",
+		"createReminder": "Herinnering aanmaken",
+		"reminderSaved": "Herinnering opgeslagen",
+		"reminderSavedToast": "Herinnering opgeslagen",
+		"reminderDeletedToast": "Herinnering verwijderd",
+		"reminderAlertToast": "Herinnering: {{title}}",
+		"reminders": "Herinneringen",
+		"reminderTitle": "Persoonlijke herinnering",
+		"dateTime": "Datum & tijd",
+		"details": "Details",
+		"upcoming": "Aankomend",
+		"past": "Afgelopen",
+		"deleteReminder": "Verwijderen",
+		"close": "Sluiten",
+		"repeat": {
+			"weekly": "Wekelijks",
+			"biweekly": "Tweewekelijks",
+			"monthly": "Maandelijks",
+			"annually": "Jaarlijks",
+			"everyWeekday": "Elke werkdag"
+		}
 	}
 }

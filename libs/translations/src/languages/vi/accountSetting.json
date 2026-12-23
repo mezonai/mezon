@@ -88,6 +88,7 @@
 		"emptyOtp": "Mã OTP không hợp lệ!",
 		"resendOtp": "Gửi lại mã OTP!",
 		"tooFast": "Quá nhanh. Vui lòng chờ {{seconds}} giây trước khi gửi mã OTP lại.",
+		"accountHasPhone": "Tài khoản của bạn đã liên kết số điện thoại nên không thể thay đổi",
 		"alreadyLinked": "Số này đã liên kết với tài khoản của bạn",
 		"alreadyLinkedToAnother": "Số này đã liên kết với tài khoản khác",
 		"country": "Quốc gia",

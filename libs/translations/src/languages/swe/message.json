@@ -286,5 +286,32 @@
 		"targetLanguage": "Målspråk",
 		"showOriginal": "Visa original",
 		"showTranslation": "Visa översättning"
+	},
+	"calendarEvent": {
+		"createEvent": "Skapa händelse",
+		"today": "Idag",
+		"tomorrow": "Imorgon",
+		"yesterday": "Igår",
+		"defaultTitle": "Händelse",
+		"createReminder": "Skapa påminnelse",
+		"reminderSaved": "Påminnelse sparad",
+		"reminderSavedToast": "Påminnelse sparad",
+		"reminderDeletedToast": "Påminnelse raderad",
+		"reminderAlertToast": "Påminnelse: {{title}}",
+		"reminders": "Påminnelser",
+		"reminderTitle": "Personlig påminnelse",
+		"dateTime": "Datum & tid",
+		"details": "Detaljer",
+		"upcoming": "Kommande",
+		"past": "Tidigare",
+		"deleteReminder": "Ta bort",
+		"close": "Stäng",
+		"repeat": {
+			"weekly": "Varje vecka",
+			"biweekly": "Varannan vecka",
+			"monthly": "Varje månad",
+			"annually": "Varje år",
+			"everyWeekday": "Varje vardag"
+		}
 	}
 }

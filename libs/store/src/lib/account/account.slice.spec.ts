@@ -4,6 +4,7 @@ import {
 	ACCOUNT_FEATURE_KEY,
 	accountActions,
 	accountReducer,
+	addPhoneNumber,
 	buildOwnProfileAccountPatch,
 	confirmLinkMezonOTP,
 	getUserProfile,
@@ -83,6 +84,28 @@ describe('confirmLinkMezonOTP', () => {
 
 		await expect(createStore().dispatch(confirmLinkMezonOTP(request)).unwrap()).rejects.toBe('Session unavailable');
 		expect(mockConfirmLinkMezonOTP).not.toHaveBeenCalled();
+	});
+});
+
+describe('addPhoneNumber link conflict', () => {
+	const mockLinkSMS = jest.fn();
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		mockLinkSMS.mockReset().mockRejectedValue({ code: 6 });
+		jest.mocked(ensureSession).mockResolvedValue({ client: { linkSMS: mockLinkSMS }, session: { token: 't' } } as never);
+	});
+
+	it.each([
+		{ linked: undefined, requested: '+84912345678', toAnother: true, toThis: false },
+		{ linked: '+84912345678', requested: '+84912345678', toAnother: false, toThis: true },
+		{ linked: '+84911680111', requested: '+84912345678', toAnother: false, toThis: false }
+	])('reports whose number blocked the link: %p', async ({ linked, requested, toAnother, toThis }) => {
+		jest.mocked(withRetry).mockResolvedValueOnce({ user: { id: 'u-1', phone_number: linked } } as never);
+
+		const result = createStore().dispatch(addPhoneNumber({ data: { phone_number: requested } }));
+
+		await expect(result.unwrap()).rejects.toEqual({ code: 6, linkedToAnotherAccount: toAnother, linkedToThisAccount: toThis });
 	});
 });
 

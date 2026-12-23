@@ -1,4 +1,4 @@
-import { publishSessionUpdate } from '@mezon/transport';
+import { publishSessionUpdate, WINDOW_EVENTS } from '@mezon/transport';
 import type { ApiSession } from 'mezon-js';
 
 const AUTH_STORAGE_KEY = 'persist:auth';
@@ -60,6 +60,6 @@ export const setupAuthStorageSync = (getCurrentSession: () => ApiSession | null 
 		}
 	};
 
-	window.addEventListener('storage', handleStorageChange);
-	return () => window.removeEventListener('storage', handleStorageChange);
+	window.addEventListener(WINDOW_EVENTS.storage, handleStorageChange);
+	return () => window.removeEventListener(WINDOW_EVENTS.storage, handleStorageChange);
 };

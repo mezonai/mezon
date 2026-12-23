@@ -56,7 +56,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -335,6 +335,37 @@ it.each([[150, 149, 101], [150]])('keeps older topic history available for seque
 	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', toPresent: true, noCache: true })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'topic')).toBe(true);
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
+});
+
+it('stores empty lists for a history row whose lists came back as objects', async () => {
+	const { store, client } = setup();
+	const lists = { reactions: { t: '[]' }, mentions: { t: '[]' }, attachments: { t: '[]' }, references: { t: '[]' } };
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	expect(store.getState().messages.channelMessages.topic.entities[serverMessageId(1)]).toMatchObject({
+		reactions: [],
+		mentions: [],
+		attachments: [],
+		references: []
+	});
+});
+
+it('keeps the filled lists of a history row and leaves missing lists undefined', async () => {
+	const { store, client } = setup();
+	const lists = {
+		reactions: [{ emoji_id: 'emoji' }],
+		mentions: [{ user_id: 'user' }],
+		attachments: [{ url: 'https://cdn.example/photo.png' }],
+		references: [{ message_ref_id: 'quoted' }]
+	};
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }, serverReply(2)] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	const { entities } = store.getState().messages.channelMessages.topic;
+	expect(entities[serverMessageId(1)]).toMatchObject(lists);
+	expect(entities[serverMessageId(2)].reactions).toBeUndefined();
+	expect(entities[serverMessageId(2)].mentions).toBeUndefined();
+	expect(entities[serverMessageId(2)].attachments).toBeUndefined();
+	expect(entities[serverMessageId(2)].references).toBeUndefined();
 });
 
 it('scopes loaders to their topic and clears them after overlapping success and failure', () => {
@@ -2750,5 +2781,27 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 
 		expect(at5000.proxyCount).toBe(at1000.proxyCount);
 		expect(at1000.proxyCount).toBeLessThan(50);
+	});
+
+	it('accepts TypeMessage.CalendarEvent in newMessage reducer', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const nextState = messagesReducer(
+			initState,
+			messagesActions.newMessage({
+				id: '9001',
+				channel_id: 'channel-cal',
+				code: TypeMessage.CalendarEvent,
+				content: {
+					t: 'Mai 9h họp',
+					cal: { title: 'Họp', start: 1797904800 }
+				},
+				create_time_seconds: 1797822000
+			} as never)
+		);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.code).toBe(TypeMessage.CalendarEvent);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.content?.cal).toEqual({
+			title: 'Họp',
+			start: 1797904800
+		});
 	});
 });

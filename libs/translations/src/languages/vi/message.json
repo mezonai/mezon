@@ -286,5 +286,32 @@
 		"targetLanguage": "Ngôn ngữ đích",
 		"showOriginal": "Xem bản gốc",
 		"showTranslation": "Xem bản dịch"
+	},
+	"calendarEvent": {
+		"createEvent": "Tạo sự kiện",
+		"today": "Hôm nay",
+		"tomorrow": "Ngày mai",
+		"yesterday": "Hôm qua",
+		"defaultTitle": "Sự kiện",
+		"createReminder": "Tạo nhắc hẹn",
+		"reminderSaved": "Đã lưu nhắc hẹn",
+		"reminderSavedToast": "Đã lưu nhắc hẹn",
+		"reminderDeletedToast": "Đã xóa nhắc hẹn",
+		"reminderAlertToast": "Nhắc hẹn: {{title}}",
+		"reminders": "Nhắc hẹn",
+		"reminderTitle": "Nhắc hẹn cá nhân",
+		"dateTime": "Ngày & Giờ",
+		"details": "Chi tiết",
+		"upcoming": "Sắp tới",
+		"past": "Đã qua",
+		"deleteReminder": "Xóa",
+		"close": "Đóng",
+		"repeat": {
+			"weekly": "Hàng tuần",
+			"biweekly": "Cách tuần",
+			"monthly": "Hàng tháng",
+			"annually": "Hàng năm",
+			"everyWeekday": "Mỗi ngày trong tuần"
+		}
 	}
 }

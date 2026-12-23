@@ -80,6 +80,8 @@ jest.mock(
 	{ virtual: true }
 );
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { keyDown: 'keydown', keyUp: 'keyup' } }), { virtual: true });
+
 jest.mock(
 	'@mezon/core',
 	() => {

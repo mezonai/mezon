@@ -50,6 +50,7 @@ export * from './audio';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
+export * from './calendarIntent';
 export * from './call';
 export * from './callbacks';
 export * from './canvasLink';
