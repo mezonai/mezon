@@ -1,11 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { toast } from 'react-toastify';
 import { ensureSession } from '../helpers';
 import { EStateFriend, FRIEND_FEATURE_KEY, friendsActions, friendsReducer, selectAllFriends } from './friend.slice';
 
 jest.mock('@mezon/translations', () => ({ t: (key: string) => key }), { virtual: true });
 jest.mock('@mezon/utils', () => ({ EUserStatus: { ONLINE: 'Online', INVISIBLE: 'Invisible' } }));
 jest.mock('../account/account.slice', () => ({ selectAllAccount: jest.fn(), selectCurrentUserId: jest.fn() }));
-jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 jest.mock('../helpers', () => ({
 	getMezonCtx: () => ({}),
 	ensureSession: jest.fn(),
@@ -94,11 +95,19 @@ it('turns a stale incoming row into a friend on an accepted AddFriend', async ()
 	expect(friends(store)[0]).toEqual(expect.objectContaining({ state: EStateFriend.FRIEND }));
 });
 
-it('shows a new request the way the server answers it, not the way it was typed', async () => {
+it('shows a new request the way the server answers it and says when it was already sent', async () => {
 	const answer = { ids: [PEER], usernames: [''], display_names: ['Hidden user'], avatars: [''] };
-	jest.mocked(ensureSession).mockResolvedValueOnce({ client: { addFriends: async () => answer } } as never);
 	const store = configureStore({ reducer: { [FRIEND_FEATURE_KEY]: friendsReducer, account: () => ({ userProfile: { user: { id: ME } } }) } });
+	const addFriends = async () => {
+		const user = { user_id: PEER, username: '', display_name: 'Hidden user', avatar: '', state: EStateFriend.OTHER_PENDING };
+		await store.dispatch(friendsActions.applyFriendStateUpdated({ user, myId: ME }));
+		return answer;
+	};
+	jest.mocked(ensureSession).mockResolvedValue({ client: { addFriends } } as never);
 	await store.dispatch(friendsActions.sendRequestAddFriend({ usernames: 'bichtest' }));
+	expect([jest.mocked(toast.success).mock.calls.length, jest.mocked(toast.warn).mock.calls.length]).toEqual([1, 0]);
+	await store.dispatch(friendsActions.sendRequestAddFriend({ usernames: 'bichtest' }));
+	expect([jest.mocked(toast.success).mock.calls.length, jest.mocked(toast.warn).mock.calls.length]).toEqual([1, 1]);
 	expect(friends(store)).toEqual([
 		expect.objectContaining({
 			id: PEER,

@@ -49,6 +49,7 @@ interface DMSettingState {
 	allowFindMe: boolean;
 	confirmedAllowFindMe: boolean;
 	saveGeneration: number;
+	searchSaveGeneration: number;
 	resetGeneration: number;
 	loadRequestId?: string;
 	saveRequestId?: string;
@@ -61,6 +62,7 @@ const initialDMSettingState: DMSettingState = {
 	allowFindMe: true,
 	confirmedAllowFindMe: true,
 	saveGeneration: 0,
+	searchSaveGeneration: 0,
 	resetGeneration: 0
 };
 
@@ -115,17 +117,22 @@ export const mapDmGroupToEntity = (channelRes: ApiChannelDescription, existingEn
 	return mapped;
 };
 
-export const fetchDMSetting = createAsyncThunk<{ onlyFriendsDM: boolean; allowFindMe: boolean; generation: number }, void, ThunkConfigWithError>(
+export const fetchDMSetting = createAsyncThunk<
+	{ onlyFriendsDM: boolean; allowFindMe: boolean; saveGeneration: number; searchSaveGeneration: number },
+	void,
+	ThunkConfigWithError
+>(
 	'direct/fetchDMSetting',
 	async (_, thunkAPI) => {
-		const generation = getDMSettingState(thunkAPI.getState() as RootState).saveGeneration;
+		const { saveGeneration, searchSaveGeneration } = getDMSettingState(thunkAPI.getState() as RootState);
 		try {
 			const { client, session } = await ensureSession(getMezonCtx(thunkAPI));
 			const setting = await client.getDMSetting(session);
 			return {
 				onlyFriendsDM: setting.only_friends_dm ?? false,
 				allowFindMe: setting.allow_find_me ?? false,
-				generation
+				saveGeneration,
+				searchSaveGeneration
 			};
 		} catch (error) {
 			captureSentryError(error, 'direct/fetchDMSetting');
@@ -1218,24 +1225,24 @@ export const directSlice = createSlice({
 				state.dmSetting.loadRequestId = action.meta.requestId;
 			})
 			.addCase(fetchDMSetting.fulfilled, (state, action) => {
-				if (
-					!state.dmSetting ||
-					state.dmSetting.loadRequestId !== action.meta.requestId ||
-					state.dmSetting.saveGeneration !== action.payload.generation
-				)
-					return;
-				state.dmSetting.onlyFriendsDM = action.payload.onlyFriendsDM;
-				state.dmSetting.confirmedOnlyFriendsDM = action.payload.onlyFriendsDM;
-				state.dmSetting.allowFindMe = action.payload.allowFindMe;
-				state.dmSetting.confirmedAllowFindMe = action.payload.allowFindMe;
+				if (state.dmSetting?.loadRequestId !== action.meta.requestId) return;
+				if (state.dmSetting.saveGeneration === action.payload.saveGeneration) {
+					state.dmSetting.onlyFriendsDM = action.payload.onlyFriendsDM;
+					state.dmSetting.confirmedOnlyFriendsDM = action.payload.onlyFriendsDM;
+				}
+				if (state.dmSetting.searchSaveGeneration === action.payload.searchSaveGeneration) {
+					state.dmSetting.allowFindMe = action.payload.allowFindMe;
+					state.dmSetting.confirmedAllowFindMe = action.payload.allowFindMe;
+				}
 			})
 			.addCase(updateDMSetting.pending, (state, action) => {
 				state.dmSetting ??= { ...initialDMSettingState };
-				state.dmSetting.saveGeneration++;
 				if (action.meta.arg.allow_find_me !== undefined) {
+					state.dmSetting.searchSaveGeneration++;
 					state.dmSetting.allowFindMe = action.meta.arg.allow_find_me;
 					state.dmSetting.searchSaveRequestId = action.meta.requestId;
 				} else {
+					state.dmSetting.saveGeneration++;
 					state.dmSetting.onlyFriendsDM = action.meta.arg.only_friends_dm ?? false;
 					state.dmSetting.saveRequestId = action.meta.requestId;
 				}
@@ -1244,10 +1251,7 @@ export const directSlice = createSlice({
 				if (!action.payload || state.dmSetting?.resetGeneration !== action.payload.resetGeneration) return;
 				if (action.payload.field === 'allowFindMe') {
 					state.dmSetting.confirmedAllowFindMe = action.payload.value;
-					if (state.dmSetting.searchSaveRequestId === action.meta.requestId) {
-						state.dmSetting.allowFindMe = action.payload.value;
-						state.dmSetting.searchSaveRequestId = undefined;
-					}
+					if (state.dmSetting.searchSaveRequestId === action.meta.requestId) state.dmSetting.searchSaveRequestId = undefined;
 				} else {
 					state.dmSetting.confirmedOnlyFriendsDM = action.payload.value;
 					if (state.dmSetting.saveRequestId === action.meta.requestId) {

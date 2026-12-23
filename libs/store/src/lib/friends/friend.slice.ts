@@ -183,7 +183,11 @@ export const sendRequestAddFriend = createAsyncThunk(
 							})
 						);
 						if (!isMobile) {
-							toast.success(i18n.t('friends:toast.sendAddFriendSuccess'));
+							if (state.friends.entities[response.ids[0]]?.state === EStateFriend.OTHER_PENDING) {
+								toast.warn(i18n.t('friends:toast.friendRequestAlreadySent'));
+							} else {
+								toast.success(i18n.t('friends:toast.sendAddFriendSuccess'));
+							}
 						}
 					} else {
 						thunkAPI.dispatch(friendsActions.acceptFriend(`${ids}`));

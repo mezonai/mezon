@@ -8,10 +8,12 @@ const mockFriends = [
 	{ id: 'bob', state: 1, user: { id: 'bob', username: '', display_name: 'Hidden user' } }
 ];
 const mockMembers = [{ id: 'bob', user: { id: 'bob', username: 'bob.tran', display_name: 'Bob Tran' } }];
+const mockDispatch = jest.fn();
 jest.mock(
 	'@mezon/store',
 	() => ({
 		EStateFriend: { FRIEND: 0, BLOCK: 3 },
+		friendsActions: { sendRequestDeleteFriend: (body: unknown) => body },
 		selectAllChannels: () => [],
 		selectAllDirectMessages: () => [],
 		selectAllFriends: () => mockFriends,
@@ -22,7 +24,7 @@ jest.mock(
 		selectDmGroupCurrentId: () => '',
 		selectFriendsEntities: () => mockFriends,
 		selectMemberByGroupId: () => [],
-		useAppDispatch: () => jest.fn(),
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
@@ -53,4 +55,9 @@ it('does not offer a hidden person for a group', () => {
 
 	expect(filteredFriends('').map((friend) => friend.id)).toEqual(['ann']);
 	expect(filteredFriends('', true).map((friend) => friend.id)).toEqual(['ann']);
+});
+
+it('cancels a request to a hidden person by the id alone', () => {
+	run(() => useFriends()).deleteFriend('', 'bob');
+	expect(mockDispatch).toHaveBeenCalledWith({ usernames: [], ids: ['bob'] });
 });
