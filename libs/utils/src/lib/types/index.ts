@@ -953,7 +953,7 @@ export enum NotificationCode {
 	USER_REACTIONED = -10,
 	USER_REPLIED = -11,
 	NOTIFICATION_CLAN = -12,
-	NOTIFICATION_TOPIC = -13
+	TRANSFER_FUND = -13
 }
 
 export enum NotificationCategory {
