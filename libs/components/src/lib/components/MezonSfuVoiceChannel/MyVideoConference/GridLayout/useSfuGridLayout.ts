@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 export const useSfuGridLayout = (containerRef: React.RefObject<HTMLElement>, totalItems: number, isGridView: boolean) => {
-	const [layout, setLayout] = useState({ columns: 1, rows: 1, maxTiles: 0 });
+	const [layout, setLayout] = useState({ columns: 1, rows: 1, maxTiles: 0, measuredItems: 0 });
 
 	useEffect(() => {
 		if (!isGridView) return;
@@ -41,7 +41,7 @@ export const useSfuGridLayout = (containerRef: React.RefObject<HTMLElement>, tot
 					}
 				}
 			}
-			setLayout({ columns: bestLayout.columns, rows: bestLayout.rows, maxTiles: bestLayout.maxTiles });
+			setLayout({ columns: bestLayout.columns, rows: bestLayout.rows, maxTiles: bestLayout.maxTiles, measuredItems: totalItems });
 		};
 
 		updateLayout();

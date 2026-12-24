@@ -74,6 +74,7 @@
 			"name": "Name",
 			"url": "URL",
 			"botShadow": "Shadow-Bot",
+			"botShadowConfirmMessage": "In diesem Modus übernimmt dein Mezon-Konto die Rolle des Bots. Der Bot kann alle an dich gesendeten Nachrichten empfangen, aber selbst keine Nachrichten senden.",
 			"description": {
 				"label": "Beschreibung (max. 400 Zeichen)",
 				"subtitle": "Deine Beschreibung erscheint im Bereich 'Über den Bot'",

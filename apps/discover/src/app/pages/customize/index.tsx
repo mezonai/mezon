@@ -3,8 +3,8 @@
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { useEffect, useState } from 'react';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
+import SubpageNavigation from '../mezonpage/SubpageNavigation';
 import Footer from '../mezonpage/footer';
-import HeaderMezon from '../mezonpage/header';
 
 const CustomizePage = () => {
 	const { downloadUrl, onDownloadClick } = useDesktopDownload();
@@ -44,15 +44,7 @@ const CustomizePage = () => {
 
 	return (
 		<div className="min-h-screen bg-white">
-			<HeaderMezon
-				sideBarIsOpen={false}
-				toggleSideBar={() => {
-					('');
-				}}
-				scrollToSection={() => {
-					('');
-				}}
-			/>
+			<SubpageNavigation />
 			<section className="pt-[120px] pb-20 max-md:pt-[100px] max-md:pb-12 px-4 bg-[#F8F9FA]">
 				<div className="container max-w-7xl mx-auto">
 					<div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
@@ -174,7 +166,7 @@ const CustomizePage = () => {
 						Join Mezon today and make your workspace truly yours with endless customization options.
 					</p>
 					<a
-						href="/mezon"
+						href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
 						className="inline-block px-8 py-4 bg-purple-600 text-white rounded-lg font-semibold text-lg hover:bg-purple-700 transition-colors"
 					>
 						Get Started

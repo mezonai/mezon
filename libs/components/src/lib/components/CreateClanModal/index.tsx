@@ -400,7 +400,7 @@ const ModalCreateClans = (props: ModalCreateClansProps) => {
 					<p className="text-center text-[16px] leading-6 font-[400] mb-6">{t('clanTemplateModal.description')}</p>
 				</div>
 
-				<div className="w-full px-3 py-2 flex flex-col overflow-y-auto thread-scroll max-h-[30vh]">
+				<div className="w-full px-3 py-2 flex flex-col overflow-y-auto thread-scroll max-h-[42vh]">
 					<button
 						onClick={() => handleTemplateSelect(null)}
 						className="w-full p-3 mb-4 rounded-lg relative border border-theme-primary cursor-pointer transform hover:scale-105 transition duration-300 ease-in-out flex flex-row items-center gap-2 group h-fit"
@@ -498,7 +498,10 @@ const ModalCreateClans = (props: ModalCreateClansProps) => {
 
 	return (
 		<ModalLayout onClose={handleClose}>
-			<div className="bg-theme-setting-primary rounded-xl flex flex-col mx-4 md:mx-0" data-e2e={generateE2eId('clan_page.modal.create_clan')}>
+			<div
+				className="mz-glass-elevated bg-theme-setting-primary border border-theme-primary rounded-xl flex flex-col mx-4 md:mx-0"
+				data-e2e={generateE2eId('clan_page.modal.create_clan')}
+			>
 				<div className="flex-1 flex items-center justify-end border-b-theme-primary rounded-t p-4">
 					<Button
 						className="rounded-full aspect-square w-6 h-6 text-5xl leading-3 !p-0 opacity-50 text-theme-primary-hover"

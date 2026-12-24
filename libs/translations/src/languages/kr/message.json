@@ -286,5 +286,32 @@
 		"targetLanguage": "대상 언어",
 		"showOriginal": "원본 보기",
 		"showTranslation": "번역 보기"
+	},
+	"calendarEvent": {
+		"createEvent": "이벤트 만들기",
+		"today": "오늘",
+		"tomorrow": "내일",
+		"yesterday": "어제",
+		"defaultTitle": "이벤트",
+		"createReminder": "알림 만들기",
+		"reminderSaved": "알림이 저장되었습니다",
+		"reminderSavedToast": "알림이 저장되었습니다",
+		"reminderDeletedToast": "알림이 삭제되었습니다",
+		"reminderAlertToast": "알림: {{title}}",
+		"reminders": "알림",
+		"reminderTitle": "개인 알림",
+		"dateTime": "날짜 및 시간",
+		"details": "세부 정보",
+		"upcoming": "예정됨",
+		"past": "지난 알림",
+		"deleteReminder": "삭제",
+		"close": "닫기",
+		"repeat": {
+			"weekly": "매주",
+			"biweekly": "격주",
+			"monthly": "매월",
+			"annually": "매년",
+			"everyWeekday": "평일 매일"
+		}
 	}
 }

@@ -13,7 +13,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { createImgproxyUrl, EEventStatus, EPermission, generateE2eId, ONE_MINUTE_MS, OptionEvent } from '@mezon/utils';
+import { createImgproxyUrl, EEventStatus, EPermission, generateE2eId, meetingShareUrl, ONE_MINUTE_MS, OptionEvent } from '@mezon/utils';
 import type { ApiUserEventRequest } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
 import Tooltip from 'rc-tooltip';
@@ -127,15 +127,14 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 		};
 	}, [event?.start_time_seconds, event?.end_time_seconds, eventIsUpcomming, eventIsOngoing]);
 
-	const externalLink = event?.meet_room?.external_link || getPrivateMeetingRoom?.external_link;
-	const hasLink = Boolean(externalLink);
-
 	const link = useMemo(() => {
+		const origin = process.env.NX_CHAT_APP_REDIRECT_URI;
 		if (isPrivateEvent) {
-			return `${process.env.NX_CHAT_APP_REDIRECT_URI}${externalLink}`;
+			return meetingShareUrl(event?.meet_room, origin) || meetingShareUrl(getPrivateMeetingRoom, origin);
 		}
-		return `${process.env.NX_CHAT_APP_REDIRECT_URI}/chat/clans/${event?.clan_id}/channels/${event?.channel_voice_id || event?.channel_id}`;
-	}, []);
+		return `${origin}/chat/clans/${event?.clan_id}/channels/${event?.channel_voice_id || event?.channel_id}`;
+	}, [isPrivateEvent, event?.meet_room, event?.clan_id, event?.channel_voice_id, event?.channel_id, getPrivateMeetingRoom]);
+	const hasLink = isPrivateEvent && Boolean(link);
 
 	const handleCopyLink = useCallback(() => {
 		navigator.clipboard.writeText(link).catch((err) => {
@@ -148,13 +147,14 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 		window.open(link, '_blank', 'noopener,noreferrer');
 	}, [link]);
 
-	const [openInviteClanModal, closeInviteClanModal] = useModal(() => (
-		<ModalInvite onClose={closeInviteClanModal} open={true} isInviteExternalCalling={true} privateRoomLink={link} />
-	));
+	const [openInviteClanModal, closeInviteClanModal] = useModal(
+		() => <ModalInvite onClose={closeInviteClanModal} open={true} isInviteExternalCalling={true} privateRoomLink={link} />,
+		[link]
+	);
 
 	const handleInvite = useCallback(() => {
 		openInviteClanModal();
-	}, []);
+	}, [openInviteClanModal]);
 
 	const handleStopPropagation = (e: any) => {
 		e.stopPropagation();

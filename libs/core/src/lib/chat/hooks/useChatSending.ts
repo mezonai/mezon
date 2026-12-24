@@ -17,14 +17,18 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
-import type { IMessageSendPayload } from '@mezon/utils';
+import type { CalendarExcludedSpan, IExtendedMessage, IMessageSendPayload } from '@mezon/utils';
 import {
+	EBacktickType,
+	MAX_CALENDAR_INTENT_MESSAGE_LENGTH,
 	TypeMessage,
+	detectCalendarIntentInText,
 	getMessageCreateTimeSeconds,
 	hasImageQrFlag,
 	isDMStreamMode,
 	isDmOrGroupChannelType,
 	isRealClanId,
+	normalizeCalendarUnixSeconds,
 	withCreateTimeSecondsInUpdateContent,
 	withImageQrFlag
 } from '@mezon/utils';
@@ -133,6 +137,25 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				return;
 			}
 
+			let outgoingContent = moreContent;
+			let outgoingCode = code;
+			const hasBankTransfer = Boolean((moreContent as Record<string, unknown> | undefined)?.bk);
+			if (
+				(outgoingCode === undefined || outgoingCode === TypeMessage.Chat) &&
+				typeof moreContent?.t === 'string' &&
+				moreContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH &&
+				moreContent.t.trim().length > 0 &&
+				!moreContent.cal &&
+				!hasBankTransfer
+			) {
+				const excludedSpans = buildCalendarExcludedSpans(moreContent, mentions);
+				const cal = detectCalendarIntentInText(moreContent.t, excludedSpans);
+				if (cal) {
+					outgoingContent = { ...moreContent, cal };
+					outgoingCode = TypeMessage.CalendarEvent;
+				}
+			}
+
 			if (fromTopic) {
 				if (!currentTopicId) {
 					if (isCreatingTopicRef.current) {
@@ -154,8 +177,8 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 								mode,
 								anonymous: false,
 								attachments,
-								code: code ?? 0,
-								content,
+								code: outgoingCode ?? 0,
+								content: outgoingContent,
 								isMobile,
 								isPublic,
 								mentionEveryone,
@@ -184,8 +207,8 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 						mode,
 						anonymous: isClanChannel ? topicAnonymousMode : false,
 						attachments,
-						code: code ?? 0,
-						content,
+						code: outgoingCode ?? 0,
+						content: outgoingContent,
 						isMobile,
 						isPublic,
 						mentionEveryone: isAnonymousSend ? false : mentionEveryone,
@@ -209,7 +232,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 					clanId: effectiveClanId,
 					mode,
 					isPublic,
-					content,
+					content: outgoingContent,
 					mentions: isAnonymousSend ? [] : mentions,
 					attachments,
 					references,
@@ -218,7 +241,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 					senderId: currentUserId,
 					avatar: priorityAvatar,
 					username: priorityNameToShow,
-					code
+					code: outgoingCode
 				})
 			);
 			if (isDispatchFailed(result)) {
@@ -286,11 +309,28 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			const hasExistingAttachments = (existingMessage?.attachments?.length ?? 0) > 0;
 			const messageCreateTimeSeconds = getMessageCreateTimeSeconds(existingMessage ?? {});
 
+			const { cal: _staleCal, ...contentWithoutCal } = content;
 			let trimContent: IMessageSendPayload = {
-				...content,
+				...contentWithoutCal,
 				t: content.t?.trim()
 			};
 			addChannelLinkDetails(trimContent);
+			const hasBankTransfer = Boolean((trimContent as Record<string, unknown>)?.bk);
+			const canDetectCalendarOnEdit =
+				!existingMessage ||
+				existingMessage.code === undefined ||
+				existingMessage.code === TypeMessage.Chat ||
+				existingMessage.code === TypeMessage.ChatUpdate ||
+				existingMessage.code === TypeMessage.CalendarEvent;
+			if (canDetectCalendarOnEdit && !hasBankTransfer && trimContent.t && trimContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH) {
+				const excludedSpans = buildCalendarExcludedSpans(trimContent, mentions);
+				const anchorSeconds = normalizeCalendarUnixSeconds(messageCreateTimeSeconds);
+				const anchorDate = anchorSeconds > 0 ? new Date(anchorSeconds * 1000) : new Date();
+				const cal = detectCalendarIntentInText(trimContent.t, excludedSpans, anchorDate);
+				if (cal) {
+					trimContent = { ...trimContent, cal };
+				}
+			}
 			if (hasExistingAttachments && !isAttachmentFieldUpdate) {
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
 				if (hasImageQrFlag(existingMessage?.content)) {
@@ -401,4 +441,52 @@ function isValidChatChannel(link: string) {
 	if (isNaN(Number(channelId))) return false;
 
 	return channelId;
+}
+
+const EXCLUDED_CALENDAR_MARKDOWN_TYPES = new Set<string>([
+	EBacktickType.TRIPLE,
+	EBacktickType.SINGLE,
+	EBacktickType.PRE,
+	EBacktickType.CODE,
+	'code',
+	EBacktickType.LINK,
+	EBacktickType.VOICE_LINK,
+	EBacktickType.LINKYOUTUBE,
+	EBacktickType.LINKFACEBOOK,
+	EBacktickType.LINKTIKTOK,
+	EBacktickType.OGP_PREVIEW,
+	EBacktickType.SPOILER
+]);
+
+function appendExcludedSpans(spans: CalendarExcludedSpan[], items?: ReadonlyArray<{ s?: number; e?: number }>) {
+	if (!items?.length) return;
+	for (const item of items) {
+		if (typeof item?.s === 'number' && typeof item?.e === 'number' && item.e > item.s) {
+			spans.push([item.s, item.e]);
+		}
+	}
+}
+
+function buildCalendarExcludedSpans(content: IMessageSendPayload, mentions?: Array<ApiMessageMention>): CalendarExcludedSpan[] {
+	const spans: CalendarExcludedSpan[] = [];
+	if (content.mk?.length) {
+		for (const item of content.mk) {
+			if (
+				(!item.type || EXCLUDED_CALENDAR_MARKDOWN_TYPES.has(item.type)) &&
+				typeof item.s === 'number' &&
+				typeof item.e === 'number' &&
+				item.e > item.s
+			) {
+				spans.push([item.s, item.e]);
+			}
+		}
+	}
+	appendExcludedSpans(spans, content.lk);
+	appendExcludedSpans(spans, content.vk);
+	appendExcludedSpans(spans, content.pre);
+	appendExcludedSpans(spans, content.hg);
+	appendExcludedSpans(spans, content.ej);
+	appendExcludedSpans(spans, mentions);
+	appendExcludedSpans(spans, (content as IExtendedMessage).mentions);
+	return spans;
 }

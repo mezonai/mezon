@@ -568,6 +568,7 @@
 	"forward": "転送",
 	"share": "共有",
 	"download": "ダウンロード",
+	"jumpTo": "ジャンプ",
 	"jumpToMessage": "メッセージにジャンプ",
 	"groupMembers": "{{members}}/{{total}} メンバー",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "会議に参加するには、主催者の承認が必要です。",
+		"meetingWantsToJoin": "この会議への参加を希望しています",
+		"meetingDeclined": "会議への参加リクエストは拒否されました。",
+		"meetingExpired": "時間内に承認されませんでした。もう一度お試しください。",
+		"meetingFull": "この会議は満員です。しばらくしてからもう一度お試しください。"
 	},
 	"quickChatAuthPopup": {
 		"title": "Mezon にログインしました",
 		"description": "このウィンドウを閉じてチャットを続けられます。",
 		"continue": "続ける"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass（フローティングアイランド）",
+		"desc": "現在のテーマに合わせた半透明のフローティングUIと独立したワークスペースアイランドを有効にします。",
+		"intensityLabel": "ガラスの強さ",
+		"subtle": "控えめ",
+		"balanced": "バランス",
+		"vivid": "くっきり",
+		"refractionTitle": "エッジの屈折効果",
+		"refractionDesc": "Chromiumでフローティングコントロールの縁に繊細なレンズ屈折効果を適用します。",
+		"refractionSafariDesc": "Safariでは滑らかなぼかしとハイライト効果が自動的に使用されます。",
+		"highContrastNotice": "AAAレベルの視認性を保つため、ハイコントラストテーマ使用中は透過効果が一時停止されます。",
+		"transparencyLabel": "ガラスの透明度",
+		"transparencyDesc": "フローティングアイランド、パネル、モーダルの透過度を調整します。",
+		"transparencyReset": "リセット",
+		"transparencyOpaque": "不透明",
+		"transparencyClear": "透明"
 	}
 }

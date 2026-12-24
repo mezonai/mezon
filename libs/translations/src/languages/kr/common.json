@@ -568,6 +568,7 @@
 	"forward": "전달",
 	"share": "공유",
 	"download": "다운로드",
+	"jumpTo": "이동",
 	"jumpToMessage": "메시지로 점프",
 	"groupMembers": "{{total}} 중 {{members}} 명",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "회의 주최자가 승인해야 참여할 수 있습니다.",
+		"meetingWantsToJoin": "이 회의에 참여하려고 합니다",
+		"meetingDeclined": "회의 참여 요청이 거절되었습니다.",
+		"meetingExpired": "제시간에 승인되지 않았습니다. 다시 시도해 주세요.",
+		"meetingFull": "이 회의는 정원이 찼습니다. 잠시 후 다시 시도해 주세요."
 	},
 	"quickChatAuthPopup": {
 		"title": "Mezon에 로그인되었습니다",
 		"description": "이 창을 닫고 대화를 계속할 수 있습니다.",
 		"continue": "계속"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (플로팅 아일랜드)",
+		"desc": "활성 테마를 바탕으로 반투명 플로팅 UI와 분리된 작업 영역 아일랜드를 활성화합니다.",
+		"intensityLabel": "유리 강도",
+		"subtle": "은은함",
+		"balanced": "균형",
+		"vivid": "선명함",
+		"refractionTitle": "테두리 굴절",
+		"refractionDesc": "Chromium에서 플로팅 컨트롤 가장자리에 미세한 렌즈 굴절 효과를 적용합니다.",
+		"refractionSafariDesc": "Safari에서는 부드러운 블러와 반사광 효과가 자동으로 사용됩니다.",
+		"highContrastNotice": "AAA 수준의 가독성을 유지하기 위해 고대비 테마 사용 중에는 투명도가 일시 중지됩니다.",
+		"transparencyLabel": "유리 투명도",
+		"transparencyDesc": "플로팅 아일랜드, 패널 및 모달의 투명도를 조절합니다.",
+		"transparencyReset": "초기화",
+		"transparencyOpaque": "불투명",
+		"transparencyClear": "투명"
 	}
 }

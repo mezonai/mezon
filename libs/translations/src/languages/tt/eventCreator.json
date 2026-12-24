@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "Чараны кире кагасызмы?",
 		"confirmCancelEvent": "Бу чараны кире кагарга теләвегезне раслагыз",
 		"back": "Кире",
-		"cancel": "Кире кагу"
+		"cancel": "Кире кагу",
+		"createQuickEvent": "Тиз чара булдыру",
+		"quickEventTitle": "Тиз чара"
 	},
 	"tabs": {
 		"location": "Урын",

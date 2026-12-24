@@ -1,7 +1,38 @@
 import { describe, expect, it } from '@jest/globals';
-import { buildProfileQrUrl, decodeChatInviteData, normalizeChatInviteBase64 } from './chatInviteData';
+import {
+	acceptedInvitePath,
+	buildProfileQrUrl,
+	clanInvitePath,
+	decodeChatInviteData,
+	isChannelInvite,
+	normalizeChatInviteBase64
+} from './chatInviteData';
 
 describe('chatInviteData', () => {
+	it('requires channel membership for a hidden target even when the clan is already joined', () => {
+		const invite = { clan_id: '42', channel_id: '7', channel_label: '' };
+		expect(isChannelInvite(invite)).toBe(true);
+		expect(acceptedInvitePath(invite, { clan_id: '42', channel_id: '7' })).toBe('/chat/clans/42/channels/7');
+		expect(acceptedInvitePath(invite, { clan_id: '42', channel_id: '7' }, '10')).toBe('/chat/clans/42/channels/7');
+		expect(acceptedInvitePath(invite, { clan_id: '42', channel_id: '8' })).toBe('/chat/clans/42/member-safety');
+		expect(acceptedInvitePath(invite, { clan_id: '44', channel_id: '7' })).toBe('/chat/clans/44/member-safety');
+		expect(acceptedInvitePath({ ...invite, channel_label: 'general' }, invite)).toBe('/chat/clans/42/member-safety');
+		expect(isChannelInvite({ channel_id: '0' })).toBe(false);
+		expect(isChannelInvite(null)).toBe(false);
+	});
+
+	it('opens the public welcome channel for clan invites and falls back to member-safety otherwise', () => {
+		expect(clanInvitePath('42', '10')).toBe('/chat/clans/42/channels/10');
+		expect(clanInvitePath('42', '0')).toBe('/chat/clans/42/member-safety');
+		expect(clanInvitePath('42', null)).toBe('/chat/clans/42/member-safety');
+		expect(clanInvitePath('42', undefined)).toBe('/chat/clans/42/member-safety');
+		expect(acceptedInvitePath(null, { clan_id: '42', channel_id: '0' }, '10')).toBe('/chat/clans/42/channels/10');
+		expect(acceptedInvitePath(null, { clan_id: '42', channel_id: '0' }, null)).toBe('/chat/clans/42/member-safety');
+		expect(acceptedInvitePath({ clan_id: '42', channel_id: '7', channel_label: 'general' }, { clan_id: '42', channel_id: '7' }, '10')).toBe(
+			'/chat/clans/42/channels/10'
+		);
+	});
+
 	it.each([
 		{ name: 'minh.anh', avatar: 'https://profile.mezon.ai/1234567890123456/1234567890123456789_avatar_1234567890123456789.jpg' },
 		{ name: 'Nguyễn Ánh 100% 🌿 + "A"', avatar: 'https://cdn.mezon.ai/avatar%20photo.jpg?token=abc+def&n=1#preview' },

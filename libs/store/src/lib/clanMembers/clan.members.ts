@@ -10,7 +10,9 @@ import { profileBannerUpdated } from '../account/profileBanner.actions';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 import {
+	NAME_BADGE_PRO,
 	fetchClanUserDecorations,
+	selectUserDecorationMessageClanBadge,
 	selectUserDecorationPro,
 	selectUserDecorationShowProBadge,
 	type DECORATIONS_FEATURE_KEY,
@@ -155,6 +157,14 @@ export const selectClanMemberInLoadedClans = (state: RootState, userId?: string)
 		if (member) return member;
 	}
 	return undefined;
+};
+
+// A shared QR supplies an untrusted ID. The username in the path is the actual friend request target.
+export const selectInviteProfile = (state: RootState, username?: string, userId?: string) => {
+	if (!username || !userId || userId === '0') return undefined;
+	const self = state.account?.userProfile?.user;
+	const user = self?.id === userId ? self : (state.friends?.entities[userId]?.user ?? selectClanMemberInLoadedClans(state, userId)?.user);
+	return user?.id === userId && user.username === username ? user : undefined;
 };
 
 export const fetchClanMemberAcrossClans = createAsyncThunk(
@@ -941,8 +951,8 @@ export const selectIsProUser = (state: ProUserRootState, userId?: string): boole
 	return selectProUserIdSet(state).has(userId);
 };
 
-export const selectShowsProBadge = (state: ProUserRootState, userId?: string): boolean => {
-	if (!userId) return false;
-	if (!selectIsProUser(state, userId)) return false;
-	return selectUserDecorationShowProBadge(state, userId) === true;
+export const selectNameBadge = (state: ProUserRootState, userId?: string): string => {
+	const clanBadge = selectUserDecorationMessageClanBadge(state, userId);
+	if (clanBadge) return clanBadge;
+	return selectUserDecorationShowProBadge(state, userId) && selectIsProUser(state, userId) ? NAME_BADGE_PRO : '';
 };

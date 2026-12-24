@@ -74,6 +74,7 @@
 			"name": "Nome",
 			"url": "URL",
 			"botShadow": "Bot Ombra",
+			"botShadowConfirmMessage": "In questa modalità, il tuo account Mezon funge da bot. Il bot può ricevere tutti i messaggi inviati a te, ma non può inviarne.",
 			"description": {
 				"label": "Descrizione (massimo 400 caratteri)",
 				"subtitle": "La tua descrizione apparirà nella sezione 'Informazioni sul Bot'",

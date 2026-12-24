@@ -20,8 +20,8 @@ const ExitSetting = (props: ModalExitProps) => {
 	};
 
 	return (
-		<div className="relative w-1/12 xl:w-1/5 flex-grow hidden sbm:block">
-			<div className="fixed w-1/4 xl:ml-5 pt-[94px]">
+		<div className="relative w-14 lg:w-1/12 xl:w-1/5 lg:flex-grow shrink-0 hidden sbm:block">
+			<div className="fixed w-fit xl:ml-5 pt-[94px]">
 				<div className="w-fit flex flex-col items-center gap-2 text-theme-primary text-theme-primary-hover group/mzi">
 					<div
 						onClick={handleClose}

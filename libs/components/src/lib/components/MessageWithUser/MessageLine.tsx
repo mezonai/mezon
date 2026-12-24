@@ -1,6 +1,15 @@
-import { clansActions, getStore, inviteActions, selectCanvasIdsByChannelId, selectClanById, useAppDispatch } from '@mezon/store';
+import {
+	clansActions,
+	getStore,
+	inviteActions,
+	resolveAcceptedInvitePath,
+	resolveClanInvitePath,
+	selectCanvasIdsByChannelId,
+	selectClanById,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import type { IExtendedMessage, InlineStyleFlags, MarkdownBlockLine, NamedLink } from '@mezon/utils';
+import type { IExtendedMessage, InlineStyleFlags, MarkdownBlockLine, MezonInviteLink, NamedLink } from '@mezon/utils';
 import {
 	EBacktickType,
 	ETokenMessage,
@@ -8,14 +17,15 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
-	checkInviteLinkValid,
 	convertMarkdown,
 	createImgproxyUrl,
 	findBlockEscapes,
 	findMarkdownBlockLines,
 	findNamedLinks,
 	generateE2eId,
+	isChannelInvite,
 	isInlineStyleType,
+	parseMezonInviteUrl,
 	styleAt,
 	styleSegments
 } from '@mezon/utils';
@@ -23,8 +33,9 @@ import { ChannelStreamMode } from 'mezon-js';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CanvasHashtag, ChannelHashtag, EmojiMarkup, MarkdownContent, MentionUser, PlainText } from '../../components';
+import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
 import OgpEmbed from './OgpEmbed';
 import { installMessageCopyHandler } from './messageCopy';
 
@@ -165,20 +176,40 @@ const FormattedPlainText: React.FC<{ text: string; isSearchMessage?: boolean; me
 };
 
 type InvitePreviewCardProps = {
+	invite: Extract<MezonInviteLink, { kind: 'clan' }>;
 	element: ElementToken;
 	url: string;
 	quickReaction?: React.ReactNode;
 };
 
-const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardProps) => {
+const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePreviewCardProps) => {
 	const { t } = useTranslation('linkMessageInvite');
 	const dispatch = useAppDispatch();
+	const location = useLocation();
 	const navigate = useNavigate();
 	const [joining, setJoining] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
 	const [error, setError] = useState('');
-	const inviteId = url.slice(-19);
+	const { inviteId } = invite;
 	const joinedClan = useSelector(selectClanById(element?.clanId || ''));
+	const mountedRef = useRef(true);
+	const viewGenRef = useRef(0);
+	const joinSeqRef = useRef(0);
+	const joiningRef = useRef(false);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		viewGenRef.current += 1;
+		joinSeqRef.current += 1;
+		joiningRef.current = false;
+		setJoining(false);
+	}, [location.pathname, location.search]);
 
 	const clanTitle = element.title || t('unknownClan');
 	const isJoined = Boolean(joinedClan);
@@ -189,27 +220,53 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 
 	const handleJoinOrGoTo = async (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
-		if (isJoined && element?.clanId) {
-			navigate(`/chat/clans/${element?.clanId}/member-safety`);
-			return;
-		}
-		if (joinPending) return;
+		if (joiningRef.current || joining || (joinPending && !isJoined)) return;
+		const viewGen = viewGenRef.current;
+		const joinId = ++joinSeqRef.current;
+		const isActiveView = () => mountedRef.current && viewGenRef.current === viewGen;
+		joiningRef.current = true;
 		try {
 			setJoining(true);
 			setError('');
+			const invite = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+			if (!isActiveView()) return;
+			if (!invite.clan_id || invite.clan_id !== element.clanId) {
+				navigate(`/invite/${inviteId}`);
+				return;
+			}
+			if (isJoined || invite.user_joined) {
+				const path = isChannelInvite(invite)
+					? `/invite/${inviteId}`
+					: await dispatch(resolveClanInvitePath({ clanId: invite.clan_id })).unwrap();
+				if (!isActiveView()) return;
+				navigate(path);
+				return;
+			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
+			if (!isActiveView()) {
+				if (res?.clan_id && res.clan_id !== '0') {
+					void dispatch(clansActions.fetchClans({ noCache: true }));
+				}
+				return;
+			}
 			if (res?.join_pending) {
 				setJoinPending(true);
 				return;
 			}
-			if (res?.clan_id) {
-				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(`/chat/clans/${res.clan_id}/member-safety`);
+			if (res?.clan_id && res.clan_id !== '0') {
+				const path = await dispatch(resolveAcceptedInvitePath({ invite, accepted: res })).unwrap();
+				if (!isActiveView()) return;
+				navigate(path);
 			}
 		} catch {
-			setError(t('failedToJoin'));
+			if (isActiveView()) {
+				setError(t('failedToJoin'));
+			}
 		} finally {
-			setJoining(false);
+			if (mountedRef.current && joinSeqRef.current === joinId) {
+				joiningRef.current = false;
+				setJoining(false);
+			}
 		}
 	};
 
@@ -223,7 +280,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
 			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-				<div className="rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
+				<div className="mz-glass-surface relative rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
 					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
 				</div>
 				{quickReaction}
@@ -231,9 +288,36 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 		);
 	}
 
+	const joinControls = (
+		<>
+			{error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
+			{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
+			<button
+				className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
+					joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a7c45] hover:bg-[#08693b]'
+				}`}
+				onClick={handleJoinOrGoTo}
+				disabled={joining || (joinPending && !isJoined)}
+				data-e2e={generateE2eId('invite_card.button.goto_clan')}
+			>
+				{joining ? t('joining') : isJoined ? t('goToClan') : joinPending ? t('requestSent') : t('join')}
+			</button>
+		</>
+	);
+
+	if (invite.qrValue) {
+		return (
+			<div className="relative w-full max-w-[350px] rounded-2xl bg-item-theme p-4">
+				<QrLinkPreview invite={invite} title={clanTitle} image={clanImage} memberCount={element.member_count} />
+				{joinControls}
+				{quickReaction}
+			</div>
+		);
+	}
+
 	return (
 		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
-			<div className="relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
+			<div className="mz-glass-surface relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
 				<div className="h-[76px] relative overflow-hidden bg-theme-setting-nav bg-theme-chat">
 					{element.banner ? (
 						<img
@@ -275,18 +359,7 @@ const InvitePreviewCard = ({ element, url, quickReaction }: InvitePreviewCardPro
 							{t('memberCount', { count: element.member_count || 0 })}
 						</span>
 					</div>
-					{error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
-					{joinPending && !isJoined ? <p className="mt-2 text-xs text-indigo-400">{t('requestSentDesc')}</p> : null}
-					<button
-						className={`mt-4 w-full h-10 rounded-lg text-white font-semibold text-base disabled:opacity-60 ${
-							joinPending && !isJoined ? 'bg-indigo-600 cursor-not-allowed' : 'bg-[#0a9f59] hover:bg-[#0b8a4f]'
-						}`}
-						onClick={handleJoinOrGoTo}
-						disabled={joining || (joinPending && !isJoined)}
-						data-e2e={generateE2eId('invite_card.button.goto_clan')}
-					>
-						{joining ? t('joining') : isJoined ? t('goToClan') : joinPending ? t('requestSent') : t('join')}
-					</button>
+					{joinControls}
 				</div>
 			</div>
 			{quickReaction}
@@ -576,7 +649,7 @@ const MessageLineComponent = ({
 								isJumMessageEnabled={isJumMessageEnabled}
 							/>
 						);
-					} else if (!isCanvas && contentHasChannelLink) {
+					} else if (!isCanvas && contentHasChannelLink && !/[?&](messageId|topicId)=/.test(contentInElement || '')) {
 						const isSentForThisLink =
 							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
 						componentToRender = (
@@ -797,11 +870,12 @@ const MessageLineComponent = ({
 				} else if (element.type === EBacktickType.OGP_PREVIEW) {
 					if (!isSending && !isReply) {
 						const url = element.url || '';
-						const isInviteLink = checkInviteLinkValid(url);
+						const invite = parseMezonInviteUrl(url);
 						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
-						if (isInviteLink) {
+						if (invite?.kind === 'clan') {
 							rangeNodes.push(
 								<InvitePreviewCard
+									invite={invite}
 									key={`${keyPrefix}invite-${s}-${messageId}`}
 									element={element}
 									url={url}
@@ -811,6 +885,7 @@ const MessageLineComponent = ({
 						} else {
 							rangeNodes.push(
 								<OgpEmbed
+									profileInvite={invite}
 									key={`${keyPrefix}ogp-${s}-${messageId}`}
 									url={url}
 									senderId={senderId}

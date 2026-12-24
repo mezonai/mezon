@@ -568,6 +568,7 @@
 	"forward": "Переслати",
 	"share": "Поділитися",
 	"download": "Завантажити",
+	"jumpTo": "Перейти до",
 	"jumpToMessage": "Перейти до повідомлення",
 	"groupMembers": "{{members}} з {{total}} учасників",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Організатор зустрічі має впустити вас, перш ніж ви зможете приєднатися.",
+		"meetingWantsToJoin": "Хоче приєднатися до цієї зустрічі",
+		"meetingDeclined": "Ваш запит на приєднання до зустрічі відхилено.",
+		"meetingExpired": "Вас не впустили вчасно. Спробуйте ще раз.",
+		"meetingFull": "Ця зустріч заповнена. Спробуйте ще раз за хвилину."
 	},
 	"quickChatAuthPopup": {
 		"title": "Вхід до Mezon виконано",
 		"description": "Ви можете закрити це вікно та продовжити спілкування.",
 		"continue": "Продовжити"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Плаваючі острови)",
+		"desc": "Увімкніть напівпрозорі плаваючі панелі та окремі робочі острови в кольорах активної теми.",
+		"intensityLabel": "Інтенсивність скла",
+		"subtle": "М’яка",
+		"balanced": "Збалансована",
+		"vivid": "Виразна",
+		"refractionTitle": "Заломлення країв",
+		"refractionDesc": "Застосовує делікатне лінзове заломлення в Chromium уздовж країв плаваючих елементів.",
+		"refractionSafariDesc": "У Safari автоматично використовуються плавне розмиття та світлові відблиски.",
+		"highContrastNotice": "Прозорість призупиняється в темі високої контрастності для збереження читабельності AAA.",
+		"transparencyLabel": "Прозорість скла",
+		"transparencyDesc": "Налаштуйте прозорість плаваючих островів, панелей і модальних вікон.",
+		"transparencyReset": "Скинути",
+		"transparencyOpaque": "Щільне",
+		"transparencyClear": "Прозоре"
 	}
 }

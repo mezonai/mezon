@@ -5,6 +5,7 @@ export * from './lib/components/ClanGroup';
 export * from './lib/components/ClanLimitModal';
 export * from './lib/components/DraggablePopup';
 export { ProNameBadge, UserAvatarFrame } from './lib/components/ProfileBadges';
+export { DottedQrCode } from './lib/components/SettingAccount/DottedQrCode';
 export { ProfileQrCard } from './lib/components/SettingAccount/ProfileQrCard';
 export * from './lib/contexts/DirectMessageContextMenu';
 export * from './lib/contexts/MemberContextMenu';

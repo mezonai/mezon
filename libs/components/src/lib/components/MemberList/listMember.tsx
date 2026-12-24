@@ -86,12 +86,12 @@ const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps)
 							src={avatar}
 						/>
 					</ProAvatarFrame>
-					<div className="rounded-full right-[-4px] absolute bottom-0 z-10 inline-flex items-center justify-center gap-1 p-[3px] text-sm text-theme-primary">
+					<div className="absolute right-[-1px] bottom-[-1px] z-10 inline-flex items-end justify-center text-sm text-theme-primary">
 						<UserStatusIconClan channelId={currentChannelID || ''} userId={id || ''} status={userMeta?.status} />
 					</div>
 				</div>
 				<div className="flex flex-col font-medium min-w-0 flex-1">
-					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} isPro={isPro} />
+					<ClanUserName userId={frameUserId} name={username} isOwner={!!isOwner} />
 					<p
 						className={`text-xs text-left text-theme-primary line-clamp-1 truncate overflow-hidden flex-nowrap max-w-[100px] ${typeof secondaryLine === 'string' ? 'opacity-60' : ''}`}
 					>

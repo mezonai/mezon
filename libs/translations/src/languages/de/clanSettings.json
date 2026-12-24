@@ -115,7 +115,37 @@
 		"noFrame": "Kein Rahmen",
 		"notPro": "Upgrade diesen Clan auf Clan Pro, um einen Rahmen auszuwählen.",
 		"saved": "Clan-Rahmen gespeichert.",
-		"saveFailed": "Clan-Rahmen konnte nicht gespeichert werden. Bitte versuche es erneut."
+		"saveFailed": "Clan-Rahmen konnte nicht gespeichert werden. Bitte versuche es erneut.",
+		"badge": {
+			"title": "Clan-Abzeichen",
+			"description": "Erstelle bis zu 3 Abzeichen. Jedes Mitglied kann eines neben seinem Namen tragen.",
+			"add": "Abzeichen hinzufügen",
+			"newBadge": "Neues Abzeichen",
+			"nameLabel": "Abzeichen-Name",
+			"namePlaceholder": "z. B. Mezoner",
+			"nameHint": "2–16 Zeichen: Buchstaben, Ziffern, Leerzeichen und Bindestriche.",
+			"colorLabel": "Abzeichen-Farbe",
+			"colors": {
+				"neutral": "Standard",
+				"blackRed": "Schwarz-Rot",
+				"red": "Rot",
+				"black": "Schwarz",
+				"blue": "Blau",
+				"green": "Grün",
+				"purple": "Lila",
+				"yellow": "Gelb"
+			},
+			"iconLabel": "Abzeichen-Symbol",
+			"noIcon": "Kein Symbol",
+			"previewLabel": "Vorschau",
+			"sampleName": "Mitgliedsname",
+			"remove": "Abzeichen entfernen",
+			"saved": "Clan-Abzeichen gespeichert.",
+			"saveFailed": "Clan-Abzeichen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+			"invalidName": "Der Name muss 2–16 Buchstaben, Ziffern, Leerzeichen oder Bindestriche enthalten und darf kein reserviertes Wort sein.",
+			"needsPro": "Dieser Clan benötigt Clan Pro, um Abzeichen festzulegen.",
+			"changedByOther": "Jemand anderes hat die Abzeichen geändert. Die neueste Liste wurde geladen."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

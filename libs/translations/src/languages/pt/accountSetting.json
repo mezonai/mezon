@@ -88,6 +88,7 @@
 		"emptyOtp": "Código OTP inválido!",
 		"resendOtp": "Reenviar código OTP!",
 		"tooFast": "Muito rápido. Aguarde {{seconds}} segundos antes de reenviar o código OTP.",
+		"accountHasPhone": "Sua conta já tem um número de telefone vinculado, por isso não pode ser alterado",
 		"alreadyLinked": "Este número já está vinculado à sua conta",
 		"alreadyLinkedToAnother": "Este número já está vinculado a outra conta",
 		"country": "País",
@@ -146,34 +147,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "Logotipo central do QR",
-		"chooseFromDevice": "Escolher do dispositivo",
-		"useMyAvatar": "Usar meu avatar",
-		"resetDefaultLogo": "Redefinir logotipo da Mezon",
 		"copyImage": "Copiar imagem",
 		"copied": "Copiado",
 		"download": "Baixar",
 		"copyLink": "Copiar link",
 		"copiedLink": "Link copiado",
 		"close": "Fechar",
-		"customizeLogo": "Personalizar logotipo do QR",
-		"logoUpdatedSuccess": "Logotipo central do QR atualizado",
-		"avatarAppliedSuccess": "Avatar aplicado como logotipo do QR",
-		"noAvatar": "Você não tem um avatar",
-		"logoResetDefault": "Logotipo padrão redefinido",
 		"qrCopiedSuccess": "Imagem do QR copiada",
 		"profileLinkCopied": "Link do perfil copiado",
 		"qrDownloaded": "Imagem do QR baixada"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Adicione seu e-mail",
-			"message": "Clique para adicionar um e-mail à sua conta"
+			"title": "Adicione seu e-mail"
 		},
 		"phone": {
-			"title": "Adicione seu número de telefone",
-			"message": "Clique para adicionar um número de telefone à sua conta"
-		}
+			"title": "Adicione seu número de telefone"
+		},
+		"verifyMessage": "Ajude a manter sua conta segura e verificada"
 	},
 	"captcha": {
 		"rateLimited": "Muitas tentativas de verificação. Tente novamente mais tarde.",

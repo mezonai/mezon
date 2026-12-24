@@ -95,6 +95,7 @@ jest.mock(
 			selectCurrentChannelId: (state: { nav: { channelId: string } }) => state.nav.channelId,
 			selectCurrentClanId: (state: { nav: { clanId: string } }) => state.nav.clanId,
 			selectCurrentDM: () => undefined,
+			selectIsShowCanvas: () => false,
 			selectMessageByMessageId: () => undefined,
 			selectMessageEntitiesByChannelId: () => emptyEntities,
 			useAppDispatch: () => reactRedux.useDispatch(),

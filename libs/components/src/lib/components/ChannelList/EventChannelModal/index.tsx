@@ -32,7 +32,7 @@ const EventModal = (props: EventModalProps) => {
 			<div className={`relative w-full px-2 sm:px-0 sm:h-auto rounded-lg ${openModal ? 'max-w-[545px]' : 'max-w-[600px]'}`}>
 				{!openModal ? (
 					<div
-						className="rounded-lg text-sm overflow-hidden bg-theme-setting-primary text-theme-primary"
+						className="mz-glass-modal rounded-2xl text-sm overflow-hidden bg-theme-setting-primary text-theme-primary"
 						data-e2e={generateE2eId('clan_page.modal.create_event.start_modal')}
 					>
 						<StartEventModal onClose={onClose} onOpenCreate={() => setOpenModal(true)} onEventUpdateId={onEventUpdateId} />

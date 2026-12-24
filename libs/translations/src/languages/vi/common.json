@@ -568,6 +568,7 @@
 	"forward": "Chuyển tiếp",
 	"share": "Chia sẻ",
 	"download": "Tải xuống",
+	"jumpTo": "Nhảy tới",
 	"jumpToMessage": "Đi đến tin nhắn",
 	"groupMembers": "{{members}} trên {{total}} thành viên",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Yêu cầu tham gia kênh thoại của bạn đã bị từ chối.",
 		"reviewError": "Không thể xử lý yêu cầu tham gia kênh thoại.",
 		"timedOutToast": "Yêu cầu tham gia kênh thoại của bạn đã hết thời gian chờ. Vui lòng thử lại.",
-		"requestExpired": "Yêu cầu tham gia này đã hết hạn hoặc đã được xử lý."
+		"requestExpired": "Yêu cầu tham gia này đã hết hạn hoặc đã được xử lý.",
+		"meetingSubtitle": "Người tổ chức cuộc họp cần chấp nhận để bạn có thể tham gia.",
+		"meetingWantsToJoin": "Muốn tham gia cuộc họp này",
+		"meetingDeclined": "Yêu cầu tham gia cuộc họp của bạn đã bị từ chối.",
+		"meetingExpired": "Chưa có ai chấp nhận yêu cầu của bạn kịp thời. Vui lòng thử lại.",
+		"meetingFull": "Cuộc họp đã đủ người. Vui lòng thử lại sau ít phút."
 	},
 	"quickChatAuthPopup": {
 		"title": "Đã đăng nhập vào Mezon",
 		"description": "Bạn có thể đóng cửa sổ này và tiếp tục trò chuyện.",
 		"continue": "Tiếp tục"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Đảo nổi)",
+		"desc": "Bật giao diện các vùng nổi tách đảo và thanh điều khiển kính mờ theo màu theme hiện tại.",
+		"intensityLabel": "Cường độ kính",
+		"subtle": "Nhẹ",
+		"balanced": "Cân bằng",
+		"vivid": "Rõ nét",
+		"refractionTitle": "Khúc xạ mép viền",
+		"refractionDesc": "Uốn nhẹ ánh sáng dọc rìa các thanh điều khiển nổi trên Chromium.",
+		"refractionSafariDesc": "Safari tự động dùng hiệu ứng làm mờ và viền sáng tiêu chuẩn.",
+		"highContrastNotice": "Độ trong suốt tạm tắt khi dùng theme Tương phản cao để bảo toàn khả năng đọc chuẩn AAA.",
+		"transparencyLabel": "Độ trong của kính",
+		"transparencyDesc": "Điều chỉnh mức độ trong suốt của các đảo nổi, thanh điều khiển và hộp thoại.",
+		"transparencyReset": "Mặc định",
+		"transparencyOpaque": "Đục",
+		"transparencyClear": "Trong"
 	}
 }

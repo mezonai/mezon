@@ -1,7 +1,8 @@
 import { useInvite } from '@mezon/core';
-import { clansActions, useAppDispatch } from '@mezon/store';
+import { resolveAcceptedInvitePath, useAppDispatch } from '@mezon/store';
 import { Image, MezonIcon, MzIcons16 } from '@mezon/ui';
-import { useCallback, useState } from 'react';
+import { parseMezonInviteUrl } from '@mezon/utils';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -16,33 +17,45 @@ const FirstJoinPopup = ({ openCreateClanModal }: IFirstJoinPopup) => {
 	const [error, setError] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
 	const navigate = useNavigate();
-	const { inviteUser } = useInvite();
+	const { inviteUser, getLinkInvite } = useInvite();
 	const dispatch = useAppDispatch();
+	const activeRef = useRef(true);
+	const joiningRef = useRef(false);
 
 	const handleClose = () => {
+		activeRef.current = false;
 		setIsOpen(false);
 	};
 
 	const handleJoinClan = async () => {
-		//mezon.ai
-		const url = `${process.env.NX_DOMAIN_URL}/invite/`;
-		const lengthInviteCode = 19;
-		if (inputValue.startsWith(url) && inputValue.length === url.length + lengthInviteCode) {
-			const idInvite = inputValue.split('/').pop();
-			if (idInvite && idInvite.length === lengthInviteCode && idInvite.match('\\d+')) {
-				const res = await inviteUser(idInvite);
-				if (res?.join_pending) {
-					setJoinPending(true);
-					return;
-				}
-				if (res?.channel_id && res?.clan_id) {
-					navigate(`/chat/clans/${res.clan_id}/channels/${res.channel_id}`);
-					handleClose();
-					dispatch(clansActions.fetchClans({ noCache: true }));
-				}
-			}
-		} else {
+		if (joiningRef.current || !activeRef.current) return;
+		const invite = parseMezonInviteUrl(inputValue.trim());
+		if (invite?.kind !== 'clan') {
 			setError(true);
+			return;
+		}
+		joiningRef.current = true;
+		try {
+			const res = await inviteUser(invite.inviteId).catch(() => null);
+			if (!activeRef.current) return;
+			if (!res) {
+				setError(true);
+				return;
+			}
+			if (res.join_pending) {
+				setJoinPending(true);
+				return;
+			}
+			if (res.clan_id && res.clan_id !== '0') {
+				const inviteInfo = res.channel_id && res.channel_id !== '0' ? await getLinkInvite?.(invite.inviteId).catch(() => null) : null;
+				if (!activeRef.current) return;
+				const path = await dispatch(resolveAcceptedInvitePath({ invite: inviteInfo, accepted: res })).unwrap();
+				if (!activeRef.current) return;
+				navigate(path);
+				handleClose();
+			}
+		} finally {
+			joiningRef.current = false;
 		}
 	};
 	const handleSetInputValue = useCallback(

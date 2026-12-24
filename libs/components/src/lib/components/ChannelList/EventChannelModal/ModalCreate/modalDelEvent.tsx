@@ -2,6 +2,7 @@ import { useEventManagement, useOnClickOutside } from '@mezon/core';
 import type { EventManagementEntity } from '@mezon/store';
 import { generateE2eId } from '@mezon/utils';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 type ModalDelEventProps = {
@@ -41,16 +42,18 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 		}
 	}, []);
 
-	return (
+	const modal = (
 		<div
 			ref={modalRef}
 			tabIndex={-1}
+			data-mz-portal-modal="true"
 			onKeyDown={handleKeyDown}
-			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-50 bg-black bg-opacity-80 flex flex-row justify-center items-center"
+			onMouseDown={(e) => e.stopPropagation()}
+			className="outline-none w-[100vw] h-[100vh] overflow-hidden fixed top-0 left-0 z-[150] bg-black bg-opacity-80 bg-modal-overlay flex flex-row justify-center items-center"
 		>
 			<div
 				ref={panelRef}
-				className="w-fit h-fit bg-theme-setting-primary rounded-lg flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="mz-glass-modal w-fit h-fit bg-theme-setting-primary text-theme-primary rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
 			>
 				<div className=" w-[440px]">
 					<div className="p-4 pb-0">
@@ -73,5 +76,7 @@ const ModalDelEvent = (props: ModalDelEventProps) => {
 			</div>
 		</div>
 	);
+
+	return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
 export default ModalDelEvent;

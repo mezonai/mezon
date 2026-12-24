@@ -1,5 +1,5 @@
 import { inviteActions, useAppDispatch } from '@mezon/store';
-import type { ApiInviteUserRes, ApiLinkInviteUser } from 'mezon-js';
+import type { ApiInviteUserRes } from 'mezon-js';
 import React, { useMemo } from 'react';
 
 export function useInvite() {
@@ -7,24 +7,20 @@ export function useInvite() {
 
 	const createLinkInviteUser = React.useCallback(
 		async (clan_id: string, channel_id: string, expiry_time: number) => {
-			const action = await dispatch(
+			return dispatch(
 				inviteActions.createLinkInviteUser({
 					clan_id,
 					channel_id,
 					expiry_time
 				})
-			);
-			const payload = action.payload as ApiLinkInviteUser;
-			return payload;
+			).unwrap();
 		},
 		[dispatch]
 	);
 
 	const inviteUser = React.useCallback(
 		async (invite_id: string) => {
-			const action = await dispatch(inviteActions.inviteUser({ inviteId: invite_id }));
-			const payload = action.payload as ApiInviteUserRes;
-			return payload;
+			return dispatch(inviteActions.inviteUser({ inviteId: invite_id })).unwrap();
 		},
 		[dispatch]
 	);

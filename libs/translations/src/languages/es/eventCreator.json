@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "¿Cancelar evento?",
 		"confirmCancelEvent": "¿Confirmas que deseas cancelar este evento?",
 		"back": "Atrás",
-		"cancel": "Cancelar"
+		"cancel": "Cancelar",
+		"createQuickEvent": "Crear evento rápido",
+		"quickEventTitle": "Evento rápido"
 	},
 	"tabs": {
 		"location": "Ubicación",
