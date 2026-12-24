@@ -48,7 +48,8 @@ export const requestExternalChatNotificationPermission = (): void => {
 		typeof window === 'undefined' ||
 		!('Notification' in window) ||
 		typeof Notification === 'undefined' ||
-		Notification.permission !== 'default'
+		Notification.permission !== 'default' ||
+		window.navigator?.userActivation?.isActive === false
 	) {
 		return;
 	}

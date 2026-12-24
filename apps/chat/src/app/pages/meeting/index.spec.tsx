@@ -297,7 +297,8 @@ describe('PreJoinCalling (external meeting page)', () => {
 
 		expect(mockEnsureMediaPermission).toHaveBeenCalledWith('microphone', expect.any(Function));
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
-		expect(mockRequestNotification).not.toHaveBeenCalled();
+		expect(mockRequestNotification).toHaveBeenCalledTimes(1);
+		expect(mockRequestNotification.mock.invocationCallOrder[0]).toBeLessThan(mockEnsureMediaPermission.mock.invocationCallOrder[0]);
 		expect(pendingOnGranted).toBeDefined();
 
 		await act(async () => {

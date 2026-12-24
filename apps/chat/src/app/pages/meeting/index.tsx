@@ -545,8 +545,6 @@ export default function PreJoinCalling() {
 
 			isJoiningRef.current = true;
 			try {
-				requestExternalChatNotificationPermission();
-
 				setError(null);
 				setApprovedGuestId(null);
 				setAvatar(avatar as string);
@@ -652,6 +650,8 @@ export default function PreJoinCalling() {
 			setError(null);
 
 			isJoiningRef.current = true;
+			// Keep the browser prompt on the Join click, before waiting for microphone access.
+			requestExternalChatNotificationPermission();
 			let hasAudioPermission = false;
 			try {
 				hasAudioPermission = await ensureMediaPermission('microphone', () => {
