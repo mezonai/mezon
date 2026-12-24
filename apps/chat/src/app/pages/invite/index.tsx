@@ -4,6 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
 	authActions,
 	inviteActions,
+	resolveAcceptedInvitePath,
+	resolveClanInvitePath,
 	selectInviteById,
 	selectInviteLoadingById,
 	selectIsInviteInvalidById,
@@ -11,8 +13,8 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MzIcons20, SpinningIcon } from '@mezon/ui';
-import { acceptedInvitePath, createImgproxyUrl, generateE2eId, isChannelInvite } from '@mezon/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { createImgproxyUrl, generateE2eId, isChannelInvite, isRealClanId } from '@mezon/utils';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -48,26 +50,42 @@ export default function InvitePage() {
 		return selectInvite?.user_joined && !isChannelInvite(selectInvite);
 	}, [selectInvite]);
 
+	const mountedRef = useRef(true);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
 	const joinChannel = async () => {
 		if (inviteIdParam) {
 			setLoading(true);
 			setError(null);
 			try {
 				const res = await inviteUser(inviteIdParam);
+				if (!mountedRef.current) return true;
 				if (res?.join_pending) {
 					setJoinPending(true);
 					return true;
 				}
-				if (res?.clan_id) {
+				if (res?.clan_id && res.clan_id !== '0') {
 					await new Promise((resolve) => setTimeout(resolve, 1000));
-					navigate(acceptedInvitePath(selectInvite, res));
+					if (!mountedRef.current) return true;
+					const path = await dispatch(resolveAcceptedInvitePath({ invite: selectInvite, accepted: res })).unwrap();
+					if (!mountedRef.current) return true;
+					navigate(path);
 				}
 				return true;
 			} catch (err) {
+				if (!mountedRef.current) return true;
 				setError(t('invite.failedToJoin'));
 				return true;
 			} finally {
-				setLoading(false);
+				if (mountedRef.current) {
+					setLoading(false);
+				}
 			}
 		}
 		return false;
@@ -83,6 +101,7 @@ export default function InvitePage() {
 		}
 
 		const result = await joinChannel();
+		if (!mountedRef.current) return;
 		handleBackNavigate();
 		if (!result) {
 			if (isMobileBrowser() && inviteIdParam) {
@@ -105,22 +124,31 @@ export default function InvitePage() {
 
 	useEffect(() => {
 		if (userJoined) {
-			navigate(`/chat/clans/${clanId}/member-safety`);
-			toast.info(t('invite.alreadyMember'));
-		} else {
-			const handleKeyDown = (event: KeyboardEvent) => {
-				if (event.key === 'Escape') {
-					navigate(`/chat/direct/friends`);
-				}
-			};
-
-			document.addEventListener('keydown', handleKeyDown);
-
+			let cancelled = false;
+			(async () => {
+				const path = isRealClanId(clanId)
+					? await dispatch(resolveClanInvitePath({ clanId })).unwrap()
+					: `/chat/clans/${clanId}/member-safety`;
+				if (cancelled) return;
+				navigate(path);
+				toast.info(t('invite.alreadyMember'));
+			})();
 			return () => {
-				document.removeEventListener('keydown', handleKeyDown);
+				cancelled = true;
 			};
 		}
-	}, [userJoined, navigate, clanId, t]);
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				navigate(`/chat/direct/friends`);
+			}
+		};
+
+		document.addEventListener('keydown', handleKeyDown);
+
+		return () => {
+			document.removeEventListener('keydown', handleKeyDown);
+		};
+	}, [userJoined, navigate, clanId, dispatch, t]);
 
 	return (
 		<div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-cover bg-center bg-theme-primary p-4">
