@@ -3069,6 +3069,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		overflow: hidden;
 	}
 
+	html[data-mz-material='liquid-glass'] .mz-meeting-stage:fullscreen {
+		background: var(--mz-glass-island-sheen), linear-gradient(var(--mz-island-bg), var(--mz-island-bg)), var(--bg-secondary);
+	}
+
 	html[data-mz-material='liquid-glass'] .mz-meeting-stage:not(:fullscreen) {
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
@@ -3090,6 +3094,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 
 	html[data-mz-material='liquid-glass'] .mz-meeting-chat-header {
 		border-bottom-color: var(--mz-glass-rim-outer) !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat-header .hover\:bg-bgHover:hover {
+		background: var(--mz-glass-hover-bg);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-meeting-chat-messages {

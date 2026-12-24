@@ -719,7 +719,7 @@ export default function PreJoinCalling() {
 	}, [dispatch]);
 
 	return (
-		<div className="mz-meeting-shell h-screen w-screen flex bg-black">
+		<div className={`${getExternalToken ? 'mz-meeting-shell ' : ''}h-screen w-screen flex bg-black`}>
 			{getExternalToken ? (
 				<div ref={containerRef} className="mz-meeting-stage h-full flex-1 flex relative">
 					<MezonSfuVoiceRoom
