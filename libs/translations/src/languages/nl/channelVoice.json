@@ -286,5 +286,25 @@
 			"never": "Nooit",
 			"always": "Altijd automatisch tonen"
 		}
+	},
+	"callEffects": {
+		"title": "Handen en reacties",
+		"description": "Deze instellingen gelden alleen op dit apparaat. Andere deelnemers zien en horen nog steeds alles.",
+		"showRaisedHands": {
+			"title": "Opgestoken handen tonen",
+			"description": "Deelnemers tonen die hun hand opsteken."
+		},
+		"raiseHandSound": {
+			"title": "Geluid bij hand opsteken",
+			"description": "Een geluid afspelen wanneer iemand zijn hand opsteekt."
+		},
+		"showEmojiReactions": {
+			"title": "Emoji-reacties tonen",
+			"description": "Emoji-reacties boven het gesprek tonen."
+		},
+		"reactionSound": {
+			"title": "Reactiegeluiden",
+			"description": "Geluiden van het soundboard afspelen."
+		}
 	}
 }

@@ -286,5 +286,25 @@
 			"never": "Nie",
 			"always": "Immer automatisch anzeigen"
 		}
+	},
+	"callEffects": {
+		"title": "Hände & Reaktionen",
+		"description": "Diese Einstellungen gelten nur auf diesem Gerät. Andere Teilnehmende sehen und hören weiterhin alles.",
+		"showRaisedHands": {
+			"title": "Gehobene Hände anzeigen",
+			"description": "Teilnehmende anzeigen, die die Hand heben."
+		},
+		"raiseHandSound": {
+			"title": "Ton beim Handheben",
+			"description": "Einen Ton abspielen, wenn jemand die Hand hebt."
+		},
+		"showEmojiReactions": {
+			"title": "Emoji-Reaktionen anzeigen",
+			"description": "Emoji-Reaktionen über dem Anruf anzeigen."
+		},
+		"reactionSound": {
+			"title": "Reaktionstöne",
+			"description": "Vom Soundboard gesendete Töne abspielen."
+		}
 	}
 }
