@@ -321,6 +321,7 @@ export const logOut = createAsyncThunk(
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
 			'voice-call-pip-size',
+			'side-panel-widths',
 			...listPersonalRemindersStorageKeys()
 		];
 		if (sessionState) {

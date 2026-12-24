@@ -127,7 +127,6 @@ export interface AppState {
 	isShowMemberList: boolean;
 	isShowChatStream: boolean;
 	isShowChatVoice: boolean;
-	chatStreamWidth: number;
 	isShowCanvas: boolean;
 	isShowMemberListDM: boolean;
 	isUseProfileDM: boolean;
@@ -186,7 +185,6 @@ export const initialAppState: AppState = {
 	isShowMemberList: true,
 	isShowChatStream: false,
 	isShowChatVoice: false,
-	chatStreamWidth: 0,
 	isShowCanvas: true,
 	isShowMemberListDM: true,
 	isUseProfileDM: true,
@@ -407,9 +405,6 @@ export const appSlice = createSlice({
 		setIsShowChatVoice: (state, action) => {
 			state.isShowChatVoice = action.payload;
 		},
-		setChatStreamWidth: (state, action) => {
-			state.chatStreamWidth = action.payload;
-		},
 		setIsShowCanvas: (state, action) => {
 			state.isShowCanvas = action.payload;
 		},
@@ -552,8 +547,6 @@ export const selectIsShowMemberList = createSelector(getAppState, (state: AppSta
 
 export const selectIsShowChatStream = createSelector(getAppState, (state: AppState) => state.isShowChatStream);
 export const selectIsShowChatVoice = createSelector(getAppState, (state: AppState) => state.isShowChatVoice);
-
-export const selectChatStreamWidth = createSelector(getAppState, (state: AppState) => state.chatStreamWidth);
 
 export const selectIsShowCanvas = createSelector(getAppState, (state: AppState) => state.isShowCanvas);
 

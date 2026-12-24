@@ -32,7 +32,6 @@ import {
 	selectAllClans,
 	selectAllSession,
 	selectChannelById,
-	selectChatStreamWidth,
 	selectClanNumber,
 	selectClanView,
 	selectClansEntities,
@@ -192,7 +191,6 @@ function MyApp() {
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const currentStreamInfo = useSelector(selectCurrentStreamInfo);
 	const isShowChatStream = useSelector(selectIsShowChatStream);
-	const chatStreamWidth = useSelector(selectChatStreamWidth);
 	const openModalE2ee = useSelector(selectOpenModalE2ee);
 	const hasKeyE2ee = useSelector(selectHasKeyE2ee);
 
@@ -200,7 +198,7 @@ function MyApp() {
 
 	const streamStyle = isShowChatStream
 		? {
-				width: `calc(100vw - ${chatStreamWidth}px - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 3)`,
+				width: `calc(100vw - var(--mz-stream-panel-w, 500px) - 344px - var(--mz-island-pad, 0px) * 2 - var(--mz-island-gap, 0px) * 3)`,
 				left: `calc(344px + var(--mz-island-pad, 0px) + var(--mz-island-gap, 0px) * 2)`
 			}
 		: {
@@ -241,7 +239,7 @@ function MyApp() {
 					isDM={!isRealClanId(currentClanId)}
 				/>
 				<div
-					className={`mz-stream-stage-island fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-sm:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
+					className={`mz-stream-stage-island fixed h-heightWithoutTopBar bottom-0 ${closeMenu ? (statusMenu ? 'hidden' : 'w-full') : isShowChatStream ? 'max-xl:hidden' : 'w-full'} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && isRealClanId(currentClanId) && memberPath !== currentURL ? 'flex flex-1 justify-center items-center' : 'hidden pointer-events-none'}`}
 					style={streamStyle}
 				>
 					{currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? (

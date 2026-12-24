@@ -6,7 +6,7 @@ const WINDOW_DOTS = [0, 1, 2];
 export const CallInPipNotice = ({ onBringBack }: { onBringBack: () => void }) => {
 	const { t } = useTranslation('channelVoice');
 	return (
-		<div className="m-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl bg-theme-setting-nav px-6 text-center">
+		<div className="mz-sfu-pip-notice m-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl bg-theme-setting-nav px-6 text-center">
 			<div className="relative h-28 w-[168px]" aria-hidden="true">
 				<div className="absolute left-0 top-0 flex h-[88px] w-[136px] gap-[5px] rounded-[10px] border-2 border-zinc-500/60 px-2.5 py-2">
 					{WINDOW_DOTS.map((dot) => (
