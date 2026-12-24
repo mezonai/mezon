@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SfuVideo } from '../Media/SfuVideo';
@@ -6,6 +7,7 @@ import type { ScreenKeyframeRecovery } from '../screenKeyframeRecovery';
 import type { SfuParticipantTileProps } from './SfuParticipantTile';
 
 export const ScreenShareFocusContext = createContext(false);
+export const ScreenShareInPipContext = createContext(false);
 
 export const SfuScreenShareTile = ({
 	participant,
@@ -13,6 +15,7 @@ export const SfuScreenShareTile = ({
 	recovery
 }: Pick<SfuParticipantTileProps, 'participant' | 'displayName'> & { recovery: ScreenKeyframeRecovery }) => {
 	const focused = useContext(ScreenShareFocusContext);
+	const inPip = useContext(ScreenShareInPipContext);
 	const focusedRef = useRef(focused);
 	focusedRef.current = focused;
 	const tileRef = useRef<HTMLDivElement>(null);
@@ -44,6 +47,7 @@ export const SfuScreenShareTile = ({
 		const source = Symbol('screen-renderer');
 		sourceRef.current = source;
 		recovery.register(source, participant.peerId, track, focusedRef.current);
+		if (inPip) recovery.setPictureInPicture(source, true);
 		let observer: IntersectionObserver | undefined;
 		let resizeObserver: ResizeObserver | undefined;
 		const checkVisibility = () => {
@@ -63,8 +67,8 @@ export const SfuScreenShareTile = ({
 			observer.observe(element);
 		} else {
 			checkVisibility();
-			window.addEventListener('scroll', checkVisibility, true);
-			window.addEventListener('resize', checkVisibility);
+			window.addEventListener(WINDOW_EVENTS.scroll, checkVisibility, true);
+			window.addEventListener(WINDOW_EVENTS.resize, checkVisibility);
 			if (typeof ResizeObserver !== 'undefined') {
 				resizeObserver = new ResizeObserver(checkVisibility);
 				resizeObserver.observe(element);
@@ -73,12 +77,12 @@ export const SfuScreenShareTile = ({
 		return () => {
 			observer?.disconnect();
 			resizeObserver?.disconnect();
-			window.removeEventListener('scroll', checkVisibility, true);
-			window.removeEventListener('resize', checkVisibility);
+			window.removeEventListener(WINDOW_EVENTS.scroll, checkVisibility, true);
+			window.removeEventListener(WINDOW_EVENTS.resize, checkVisibility);
 			recovery.unregister(source);
 			if (sourceRef.current === source) sourceRef.current = undefined;
 		};
-	}, [participant.peerId, recovery, sharing, track]);
+	}, [inPip, participant.peerId, recovery, sharing, track]);
 
 	useEffect(() => {
 		// A cached frame can be reported by the video effect before this renderer is registered.

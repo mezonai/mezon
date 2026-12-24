@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Weitere Optionen",
+	"soundboard": "Soundboard",
+	"reactions": "Reaktionen",
+	"fullScreen": "Vollbild",
+	"exitFullScreen": "Vollbild beenden",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Sprachkanal",
 		"joinVoice": "Sprachanruf beitreten"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Anruf aufzeichnen",
 		"stop": "Aufzeichnung beenden",
+		"pause": "Aufzeichnung pausieren",
+		"resume": "Aufzeichnung fortsetzen",
+		"paused": "Aufzeichnung pausiert",
 		"badge": "REC",
 		"by": "{{name}} zeichnet den Anruf auf",
 		"byMany": "{{name}} und {{count}} weitere zeichnen den Anruf auf",
@@ -257,5 +265,26 @@
 		"placeholder": "Kommentar schreiben…",
 		"hide": "Schwebende Kommentare ausblenden",
 		"show": "Schwebende Kommentare einblenden"
+	},
+	"pip": {
+		"title": "Bild-im-Bild",
+		"settings": "Einstellungen",
+		"closeSettings": "Einstellungen schließen",
+		"presenter": "{{name}} präsentiert",
+		"pin": "{{name}} anheften",
+		"showMembers": "Teilnehmer anzeigen",
+		"hideMembers": "Teilnehmer ausblenden",
+		"captureWarning": "Dieses Pop-out kann in deiner Bildschirmfreigabe sichtbar sein.",
+		"notice": {
+			"title": "Dein Anruf ist in einem anderen Fenster",
+			"description": "Mit Bild-im-Bild bleibst du im Anruf, während du andere Dinge erledigst",
+			"bringBack": "Anruf hierher zurückholen"
+		},
+		"autoOpen": {
+			"title": "Meeting automatisch auspoppen",
+			"description": "Wähle, wann sich das schwebende Anruffenster automatisch öffnet.",
+			"never": "Nie",
+			"always": "Immer automatisch anzeigen"
+		}
 	}
 }

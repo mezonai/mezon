@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Mais opções",
+	"soundboard": "Painel de sons",
+	"reactions": "Reações",
+	"fullScreen": "Tela cheia",
+	"exitFullScreen": "Sair da tela cheia",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Canal de voz",
 		"joinVoice": "Entrar na chamada de voz"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Gravar chamada",
 		"stop": "Parar gravação",
+		"pause": "Pausar gravação",
+		"resume": "Retomar gravação",
+		"paused": "Gravação pausada",
 		"badge": "REC",
 		"by": "{{name}} está a gravar a chamada",
 		"byMany": "{{name}} e mais {{count}} estão a gravar a chamada",
@@ -257,5 +265,26 @@
 		"placeholder": "Escreve um comentário…",
 		"hide": "Ocultar comentários flutuantes",
 		"show": "Mostrar comentários flutuantes"
+	},
+	"pip": {
+		"title": "Picture-in-Picture",
+		"settings": "Configurações",
+		"closeSettings": "Fechar configurações",
+		"presenter": "{{name}} está apresentando",
+		"pin": "Fixar {{name}}",
+		"showMembers": "Mostrar participantes",
+		"hideMembers": "Ocultar participantes",
+		"captureWarning": "Esta janela pode aparecer no seu compartilhamento de tela.",
+		"notice": {
+			"title": "Sua chamada está em outra janela",
+			"description": "O picture-in-picture permite que você continue na chamada enquanto faz outras coisas",
+			"bringBack": "Trazer a chamada de volta para cá"
+		},
+		"autoOpen": {
+			"title": "Pop-out automático da reunião",
+			"description": "Escolha quando a janela flutuante da chamada abre automaticamente.",
+			"never": "Nunca",
+			"always": "Sempre mostrar automaticamente"
+		}
 	}
 }

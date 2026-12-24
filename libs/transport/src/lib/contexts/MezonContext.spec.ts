@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { SessionLogoutRequest } from 'mezon-js-protobuf';
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { publishSessionUpdate } from '../sessionBridge';
 import { socketState } from '../socketState';
 import {
 	DEFAULT_WS_URL,
@@ -112,6 +113,121 @@ const makeJwt = (expSeconds: number): string => {
 	const payload = Buffer.from(JSON.stringify({ exp: expSeconds })).toString('base64url');
 	return `header.${payload}.sig`;
 };
+
+describe('MezonContext cross-tab session updates', () => {
+	const makeSession = (uid: string, version: string) => ({
+		token: `header.${Buffer.from(JSON.stringify({ uid, jti: version })).toString('base64url')}.sig`,
+		refresh_token: `header.${Buffer.from(JSON.stringify({ uid, jti: `r-${version}` })).toString('base64url')}.sig`,
+		session_id: 'sid-1',
+		api_url: 'https://api.mezon.ai'
+	});
+	const sessionA = makeSession('user-a', '1');
+	const sessionB = makeSession('user-b', '1');
+	let renderer: ReactTestRenderer | null = null;
+
+	const mountContext = () => {
+		let ctx: MezonContextValue | null = null;
+		const Capture = () => {
+			ctx = React.useContext(MezonContext);
+			return null;
+		};
+		act(() => {
+			renderer = create(
+				React.createElement(
+					MezonContextProvider,
+					{ mezon: { host: 'gw.mezon.ai', port: '443', key: 'key', ssl: true } as never },
+					React.createElement(Capture)
+				)
+			);
+		});
+		return ctx as unknown as MezonContextValue;
+	};
+
+	afterEach(() => {
+		if (renderer) {
+			act(() => {
+				renderer?.unmount();
+			});
+			renderer = null;
+		}
+		socketState.status = 'disconnected';
+	});
+
+	it('disconnects the old socket when another tab switches to a different account', () => {
+		const context = mountContext();
+		const disconnect = jest.fn();
+		context.clientRef.current = { disconnect } as never;
+		context.sessionRef.current = sessionA as never;
+
+		act(() => {
+			publishSessionUpdate(sessionB as never, 'cross-tab');
+		});
+
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(context.sessionRef.current).toBeNull();
+		expect(socketState.status).toBe('disconnected');
+	});
+
+	it('disconnects the old socket when another tab logs out', () => {
+		const context = mountContext();
+		const disconnect = jest.fn();
+		context.clientRef.current = { disconnect } as never;
+		context.sessionRef.current = sessionA as never;
+
+		act(() => {
+			publishSessionUpdate(null, 'cross-tab');
+		});
+
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(context.sessionRef.current).toBeNull();
+	});
+
+	it('keeps the socket and adopts same-account token refreshes from another tab', () => {
+		const context = mountContext();
+		const disconnect = jest.fn();
+		context.clientRef.current = { disconnect } as never;
+		context.sessionRef.current = sessionA as never;
+		const refreshedA = makeSession('user-a', '2');
+
+		act(() => {
+			publishSessionUpdate(refreshedA as never, 'cross-tab');
+		});
+
+		expect(disconnect).not.toHaveBeenCalled();
+		expect(context.sessionRef.current).toEqual(refreshedA);
+	});
+
+	it('adopts a login from another tab when this tab has no session', () => {
+		const context = mountContext();
+		const disconnect = jest.fn();
+		context.clientRef.current = { disconnect } as never;
+		context.sessionRef.current = null;
+
+		act(() => {
+			publishSessionUpdate(sessionB as never, 'cross-tab');
+		});
+
+		expect(disconnect).not.toHaveBeenCalled();
+		expect(context.sessionRef.current).toEqual(sessionB);
+	});
+
+	it('stays invalidated on rapid logout then different-account login', () => {
+		const context = mountContext();
+		const disconnect = jest.fn();
+		context.clientRef.current = { disconnect } as never;
+		context.sessionRef.current = sessionA as never;
+
+		act(() => {
+			publishSessionUpdate(null, 'cross-tab');
+			publishSessionUpdate(sessionB as never, 'cross-tab');
+		});
+
+		expect(disconnect).toHaveBeenCalledTimes(1);
+		expect(disconnect).toHaveBeenCalledWith(false);
+		expect(context.sessionRef.current).toBeNull();
+		expect(socketState.status).toBe('disconnected');
+	});
+});
 
 describe('MezonContext revokeSession', () => {
 	const originalFetch = globalThis.fetch;

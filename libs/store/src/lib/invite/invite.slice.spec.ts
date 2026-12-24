@@ -1,7 +1,16 @@
 import { captureSentryError } from '@mezon/logger';
+import { createClient } from '@mezon/transport';
 import { configureStore } from '@reduxjs/toolkit';
 import { ensureSession } from '../helpers';
-import { INVITE_FEATURE_KEY, initialInviteState, inviteActions, inviteReducer, selectInviteById } from './invite.slice';
+import {
+	INVITE_FEATURE_KEY,
+	initialInviteState,
+	inviteActions,
+	inviteReducer,
+	selectInviteById,
+	selectInviteLoadingById,
+	selectIsInviteInvalidById
+} from './invite.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock(
@@ -20,6 +29,7 @@ jest.mock('../helpers', () => ({
 
 const ensureSessionMock = ensureSession as jest.Mock;
 const captureSentryErrorMock = captureSentryError as jest.Mock;
+const createClientMock = createClient as jest.Mock;
 
 describe('inviteSlice inviteUser join_pending handling', () => {
 	beforeEach(() => {
@@ -88,5 +98,55 @@ describe('inviteSlice inviteUser join_pending handling', () => {
 		expect(action.meta.requestStatus).toBe('rejected');
 		expect(action.payload).toBe('common:cannotJoinClan');
 		expect(captureSentryErrorMock).toHaveBeenCalledWith('common:cannotJoinClan', 'invite/inviteUser');
+	});
+});
+
+describe('inviteSlice getLinkInvite invalid vs transient error handling', () => {
+	beforeEach(() => {
+		jest.clearAllMocks();
+	});
+
+	it.each([
+		['404 response', { status: 404 }],
+		['400 response', { status: 400 }],
+		['500 invite not found', { status: 500, clone: () => ({ text: async () => '{"code":2,"message":"invite not found"}' }) }],
+		['500 link invite has expired', { status: 500, clone: () => ({ text: async () => '{"code":2,"message":"link invite has expired"}' }) }]
+	])('marks invite invalid on %s', async (_label, errorObj) => {
+		createClientMock.mockReturnValue({ getLinkInvite: jest.fn().mockRejectedValue(errorObj) });
+		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
+
+		const action = await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'bad-id' }));
+
+		expect((action.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
+		expect(selectInviteLoadingById('bad-id')(store.getState())).toBe('error');
+		expect(selectIsInviteInvalidById('bad-id')(store.getState())).toBe(true);
+	});
+
+	it.each([
+		['503 response', { status: 503 }],
+		['500 generic backend error', { status: 500, clone: () => ({ text: async () => '{"code":2,"message":"Error while trying to get clan"}' }) }],
+		['offline network error', new TypeError('Failed to fetch')]
+	])('does not mark invite invalid on transient %s', async (_label, errorObj) => {
+		createClientMock.mockReturnValue({ getLinkInvite: jest.fn().mockRejectedValue(errorObj) });
+		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
+
+		const action = await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'transient-id' }));
+
+		expect((action.meta as { error?: { toast?: boolean } }).error).toEqual({ toast: false });
+		expect(selectInviteLoadingById('transient-id')(store.getState())).toBe('error');
+		expect(selectIsInviteInvalidById('transient-id')(store.getState())).toBe(false);
+	});
+
+	it('marks invite invalid when fulfilled with empty or zero clan_id and valid otherwise', async () => {
+		createClientMock.mockReturnValue({
+			getLinkInvite: jest.fn().mockResolvedValueOnce({ clan_id: '0' }).mockResolvedValueOnce({ clan_id: '12345', clan_name: 'Valid Clan' })
+		});
+		const store = configureStore({ reducer: { [INVITE_FEATURE_KEY]: inviteReducer } });
+
+		await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'zero-clan' }));
+		expect(selectIsInviteInvalidById('zero-clan')(store.getState())).toBe(true);
+
+		await store.dispatch(inviteActions.getLinkInvite({ inviteId: 'valid-clan' }));
+		expect(selectIsInviteInvalidById('valid-clan')(store.getState())).toBe(false);
 	});
 });

@@ -74,6 +74,7 @@
 			"name": "이름",
 			"url": "URL",
 			"botShadow": "잠복 봇",
+			"botShadowConfirmMessage": "이 모드를 켜면 내 Mezon 계정이 봇 역할을 합니다. 봇은 나에게 전송된 모든 메시지를 받을 수 있지만 메시지를 보낼 수는 없습니다.",
 			"description": {
 				"label": "설명 (최대 400 자)",
 				"subtitle": "설명이 봇 소개 섹션에 표시됩니다",

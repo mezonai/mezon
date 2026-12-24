@@ -10,7 +10,8 @@ const DEVELOPER_SINGULAR_PREFIX_RE = /^\/developer(\/.*)?$/i;
 const DEVELOPERS_PREFIX_RE = /^\/developers(\/.*)?$/i;
 const DISCOVER_QUICK_CHAT_PATH_RE =
 	/^\/(?:|(?:clans(?:\/.*)?|about|contact-us|terms-of-service|integrations|clanworld|organize|customize|aigeneration|mobile-download|apps|fastmessage|privacy-policy|brand-center|mezondong|aiagent)\/?)$/i;
-const UNSAFE_REDIRECT_CHARS_RE = /[\r\n\\]/;
+const AUTH_FLOW_PATH_RE = /^\/(?:login|logout|mezon)(?:\/|$)/i;
+const UNSAFE_REDIRECT_CHARS_RE = /[\t\r\n\\]/;
 
 function splitPathParts(url: string): { pathname: string; search: string; hash: string } {
 	const hashIndex = url.indexOf('#');
@@ -77,13 +78,15 @@ export function sanitizePostLoginRedirect(path?: string | null): string | null {
 	const trimmed = path.trim();
 	if (!trimmed.startsWith('/') || trimmed.startsWith('//') || UNSAFE_REDIRECT_CHARS_RE.test(trimmed)) return null;
 	const { pathname, search, hash } = splitPathParts(trimmed);
+	if (AUTH_FLOW_PATH_RE.test(pathname)) return null;
 	return getDeveloperPortalRedirect(pathname, search, hash) ?? trimmed;
 }
 
 export function savePostLoginRedirect(path?: string | null): void {
 	const safe = sanitizePostLoginRedirect(path);
-	if (!safe || typeof sessionStorage === 'undefined') return;
+	if (!safe) return;
 	try {
+		if (typeof sessionStorage === 'undefined') return;
 		sessionStorage.setItem(POST_LOGIN_REDIRECT_STORAGE_KEY, safe);
 	} catch {
 		return;
@@ -91,8 +94,8 @@ export function savePostLoginRedirect(path?: string | null): void {
 }
 
 export function consumePostLoginRedirect(): string | null {
-	if (typeof sessionStorage === 'undefined') return null;
 	try {
+		if (typeof sessionStorage === 'undefined') return null;
 		const raw = sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
 		sessionStorage.removeItem(POST_LOGIN_REDIRECT_STORAGE_KEY);
 		return sanitizePostLoginRedirect(raw);
@@ -101,11 +104,24 @@ export function consumePostLoginRedirect(): string | null {
 	}
 }
 
+export function buildLoginPath(target?: string | null, loginPath = '/mezon'): string {
+	const safe = sanitizePostLoginRedirect(target);
+	return safe ? `${loginPath}?redirect=${encodeURIComponent(safe)}` : loginPath;
+}
+
+export function getLoginRetryPath(): string {
+	try {
+		return buildLoginPath(sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY), '/login');
+	} catch {
+		return '/login';
+	}
+}
+
 export function saveQuickChatAuthFlow(returnPath?: string | null, popup = false): void {
-	if (typeof sessionStorage === 'undefined') return;
 	const safe = returnPath && isDiscoverQuickChatPath(returnPath) ? stripQuickChatPopupParam(returnPath.trim()) : null;
 	if (!safe && !popup) return;
 	try {
+		if (typeof sessionStorage === 'undefined') return;
 		if (safe) {
 			sessionStorage.setItem(QUICK_CHAT_RETURN_STORAGE_KEY, safe);
 		}
@@ -120,10 +136,10 @@ export function saveQuickChatAuthFlow(returnPath?: string | null, popup = false)
 }
 
 export function consumeQuickChatAuthFlow(): { returnPath: string | null; popup: boolean } {
-	if (typeof sessionStorage === 'undefined') {
-		return { returnPath: null, popup: false };
-	}
 	try {
+		if (typeof sessionStorage === 'undefined') {
+			return { returnPath: null, popup: false };
+		}
 		const rawReturn = sessionStorage.getItem(QUICK_CHAT_RETURN_STORAGE_KEY);
 		const rawPopup = sessionStorage.getItem(QUICK_CHAT_POPUP_STORAGE_KEY);
 		sessionStorage.removeItem(QUICK_CHAT_RETURN_STORAGE_KEY);

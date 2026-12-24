@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Plus d'options",
+	"soundboard": "Soundboard",
+	"reactions": "Réactions",
+	"fullScreen": "Plein écran",
+	"exitFullScreen": "Quitter le plein écran",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Salle vocale",
 		"joinVoice": "Rejoindre la voix"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Enregistrer l'appel",
 		"stop": "Arrêter l'enregistrement",
+		"pause": "Mettre l'enregistrement en pause",
+		"resume": "Reprendre l'enregistrement",
+		"paused": "Enregistrement en pause",
 		"badge": "REC",
 		"by": "{{name}} enregistre l'appel",
 		"byMany": "{{name}} et {{count}} autres enregistrent l'appel",
@@ -257,5 +265,26 @@
 		"placeholder": "Écrire un commentaire…",
 		"hide": "Masquer les commentaires flottants",
 		"show": "Afficher les commentaires flottants"
+	},
+	"pip": {
+		"title": "Image dans l'image",
+		"settings": "Paramètres",
+		"closeSettings": "Fermer les paramètres",
+		"presenter": "{{name}} présente",
+		"pin": "Épingler {{name}}",
+		"showMembers": "Afficher les participants",
+		"hideMembers": "Masquer les participants",
+		"captureWarning": "Cette fenêtre peut apparaître dans votre partage d'écran.",
+		"notice": {
+			"title": "Votre appel est dans une autre fenêtre",
+			"description": "L'image dans l'image vous permet de rester dans l'appel pendant que vous faites autre chose",
+			"bringBack": "Ramener l'appel ici"
+		},
+		"autoOpen": {
+			"title": "Fenêtre pop-out automatique de la réunion",
+			"description": "Choisissez quand la fenêtre d'appel flottante s'ouvre automatiquement.",
+			"never": "Jamais",
+			"always": "Toujours afficher automatiquement"
+		}
 	}
 }

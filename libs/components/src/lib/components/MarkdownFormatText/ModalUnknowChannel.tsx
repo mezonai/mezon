@@ -88,8 +88,8 @@ function ModalUnknowChannel(props: ModalUnknowChannelProps) {
 
 	return (
 		<div className="fixed inset-0 z-[1000] flex items-center justify-center" data-e2e={generateE2eId('clan_page.settings.modal.permission')}>
-			<div className="absolute inset-0 bg-black/10 backdrop-blur-sm transition-opacity" onClick={onCloseAndReset} />
-			<div className="relative bg-theme-setting-primary border-theme-primary rounded-lg shadow-xl max-w-md w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
+			<div className="absolute inset-0 bg-black/10 backdrop-blur-sm bg-modal-overlay transition-opacity" onClick={onCloseAndReset} />
+			<div className="mz-glass-modal relative bg-theme-setting-primary border-theme-primary rounded-xl shadow-xl max-w-md w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
 				<div className="p-6 pt-8">
 					<div className="flex flex-col items-center text-center space-y-4">
 						<div className="flex items-center justify-center w-16 h-16 bg-[#5865f2]/20 rounded-full">

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Więcej opcji",
+	"soundboard": "Soundboard",
+	"reactions": "Reakcje",
+	"fullScreen": "Pełny ekran",
+	"exitFullScreen": "Zamknij pełny ekran",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Pokój głosowy",
 		"joinVoice": "Dołącz do rozmowy głosowej"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Nagraj rozmowę",
 		"stop": "Zatrzymaj nagrywanie",
+		"pause": "Wstrzymaj nagrywanie",
+		"resume": "Wznów nagrywanie",
+		"paused": "Nagrywanie wstrzymane",
 		"badge": "REC",
 		"by": "{{name}} nagrywa rozmowę",
 		"byMany": "{{name}} i {{count}} innych nagrywa rozmowę",
@@ -257,5 +265,26 @@
 		"placeholder": "Napisz komentarz…",
 		"hide": "Ukryj pływające komentarze",
 		"show": "Pokaż pływające komentarze"
+	},
+	"pip": {
+		"title": "Obraz w obrazie",
+		"settings": "Ustawienia",
+		"closeSettings": "Zamknij ustawienia",
+		"presenter": "{{name}} prezentuje",
+		"pin": "Przypnij: {{name}}",
+		"showMembers": "Pokaż uczestników",
+		"hideMembers": "Ukryj uczestników",
+		"captureWarning": "To okno może być widoczne podczas udostępniania ekranu.",
+		"notice": {
+			"title": "Twoje połączenie jest w innym oknie",
+			"description": "Obraz w obrazie pozwala zostać w rozmowie, gdy robisz coś innego",
+			"bringBack": "Przywróć połączenie tutaj"
+		},
+		"autoOpen": {
+			"title": "Automatyczne okno pop-out spotkania",
+			"description": "Wybierz, kiedy pływające okno połączenia ma się otwierać automatycznie.",
+			"never": "Nigdy",
+			"always": "Zawsze pokazuj automatycznie"
+		}
 	}
 }

@@ -568,6 +568,7 @@
   "forward": "Пераслаць",
   "share": "Падзяліцца",
   "download": "Загрузіць",
+  "jumpTo": "Перайсці да",
   "jumpToMessage": "Перайсці да паведамлення",
   "groupMembers": "{{members}} з {{total}} удзельнікаў",
   "quickReaction": {
@@ -658,11 +659,33 @@
     "declinedToast": "Your request to join the voice channel was declined.",
     "reviewError": "Failed to review voice join request.",
     "timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-    "requestExpired": "This join request has expired or was already handled."
+    "requestExpired": "This join request has expired or was already handled.",
+    "meetingSubtitle": "Арганізатар сустрэчы павінен упусціць вас, перш чым вы зможаце далучыцца.",
+    "meetingWantsToJoin": "Хоча далучыцца да гэтай сустрэчы",
+    "meetingDeclined": "Ваш запыт на далучэнне да сустрэчы адхілены.",
+    "meetingExpired": "Вас не ўпусцілі своечасова. Паспрабуйце яшчэ раз.",
+    "meetingFull": "Гэтая сустрэча запоўненая. Паспрабуйце яшчэ раз праз хвіліну."
   },
   "quickChatAuthPopup": {
     "title": "Уваход у Mezon выкананы",
     "description": "Вы можаце закрыць гэтае акно і працягнуць размову.",
     "continue": "Працягнуць"
+  },
+  "surfaceMaterial": {
+    "title": "Liquid Glass (Плаваючыя астравы)",
+    "desc": "Уключыць паўпразрыстыя плаваючыя панэлі і асобныя працоўныя астравы ў колерах актыўнай тэмы.",
+    "intensityLabel": "Інтэнсіўнасць шкла",
+    "subtle": "Мяккая",
+    "balanced": "Збалансаваная",
+    "vivid": "Выразная",
+    "refractionTitle": "Праламленне краёў",
+    "refractionDesc": "Дадае далікатнае лінзавае праламленне ў Chromium уздоўж краёў плаваючых элементаў.",
+    "refractionSafariDesc": "У Safari аўтаматычна выкарыстоўваецца плаўнае размыццё і блікі па краях.",
+    "highContrastNotice": "Празрыстасць часова адключана ў тэме высокага кантрасту для захавання чытальнасці AAA.",
+    "transparencyLabel": "Празрыстасць шкла",
+    "transparencyDesc": "Наладзьце ступень празрыстасці плаваючых астравоў, панэляў і модальных вокнаў.",
+    "transparencyReset": "Скінуць",
+    "transparencyOpaque": "Шчыльнае",
+    "transparencyClear": "Празрыстае"
   }
 }

@@ -121,6 +121,7 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 		<div
 			onContextMenu={handleContextMenu}
 			ref={ref}
+			data-mz-active={isActive ? 'true' : undefined}
 			className={`flex items-center group/itemListDm relative cursor-pointer bg-item-hover h-[42px] px-2 rounded-[6px] w-full ${isActive ? 'bg-item-theme text-theme-primary-active' : 'text-theme-primary'}`}
 			onClick={handleClickDM}
 			data-e2e={generateE2eId(`chat.direct_message.chat_list`)}
@@ -140,7 +141,7 @@ function DMListItem({ id, currentDmGroupId, joinToChatAndNavigate, navigateToFri
 				/>
 			) : null}
 			<button
-				className="group-hover/itemListDm:opacity-100 opacity-0 absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-4 items-center justify-center text-gray-500 hover:text-red-500"
+				className="group-hover/itemListDm:opacity-100 opacity-0 ml-1 flex h-5 w-5 shrink-0 items-center justify-center text-gray-500 hover:text-red-500"
 				aria-label={t('close')}
 				onClick={(e) => handleCloseClick(e)}
 				data-e2e={generateE2eId(`chat.direct_message.chat_item.close_dm_button`)}
@@ -188,7 +189,7 @@ const DmItemProfile = ({
 			</UserAvatarFrame>
 
 			{isTypeDMGroup ? (
-				<div className="flex flex-col justify-center ">
+				<div className="flex flex-col justify-center min-w-0">
 					<span className="one-line text-start" data-e2e={generateE2eId(`chat.direct_message.chat_item.group_name`)}>
 						{channel_label}
 					</span>

@@ -1,4 +1,9 @@
 {
+	"moreOptions": "その他のオプション",
+	"soundboard": "サウンドボード",
+	"reactions": "リアクション",
+	"fullScreen": "全画面表示",
+	"exitFullScreen": "全画面表示を終了",
 	"joinChannelVoiceBS": {
 		"channelVoice": "ボイスルーム",
 		"joinVoice": "ボイスに参加"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "通話を録画",
 		"stop": "録画を停止",
+		"pause": "録画を一時停止",
+		"resume": "録画を再開",
+		"paused": "録画を一時停止中",
 		"badge": "REC",
 		"by": "{{name}} が通話を録画しています",
 		"byMany": "{{name}} ほか {{count}} 人が通話を録画しています",
@@ -257,5 +265,26 @@
 		"placeholder": "コメントを入力…",
 		"hide": "フローティングコメントを非表示",
 		"show": "フローティングコメントを表示"
+	},
+	"pip": {
+		"title": "ピクチャー・イン・ピクチャー",
+		"settings": "設定",
+		"closeSettings": "設定を閉じる",
+		"presenter": "{{name}} が発表しています",
+		"pin": "{{name}} を固定",
+		"showMembers": "参加者を表示",
+		"hideMembers": "参加者を非表示",
+		"captureWarning": "このポップアウトが画面共有に映り込む場合があります。",
+		"notice": {
+			"title": "通話は別のウィンドウにあります",
+			"description": "ピクチャー・イン・ピクチャーなら、他の作業をしながら通話を続けられます",
+			"bringBack": "通話をここに戻す"
+		},
+		"autoOpen": {
+			"title": "ミーティングの自動ポップアウト",
+			"description": "通話のフローティングウィンドウを自動で開くタイミングを選択します。",
+			"never": "しない",
+			"always": "常に自動で表示する"
+		}
 	}
 }

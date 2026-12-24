@@ -1,10 +1,11 @@
 import {
-	channelMembersActions,
 	EStateFriend,
+	channelMembersActions,
 	inviteActions,
 	selectAllChannels,
 	selectAllDirectMessages,
 	selectAllUserClans,
+	selectBlockedUsers,
 	selectFriendsEntities,
 	useAppDispatch
 } from '@mezon/store';
@@ -14,17 +15,18 @@ import React, { useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '../../auth/hooks/useAuth';
 
-export function useDMInvite(channelID?: string) {
+export function useDMInvite(channelID?: string, includeClanMembers = false) {
 	const dispatch = useAppDispatch();
 	const dmGroupChatList = useSelector(selectAllDirectMessages);
 	const { userId } = useAuth();
 	const usersClan = useSelector(selectAllUserClans);
+	const blockedUsers = useSelector(selectBlockedUsers);
 	const allChannels = useSelector(selectAllChannels);
 	const isChannelPrivate = allChannels.find((channel) => channel.channel_id === channelID)?.channel_private === 1;
 	const friendList = useSelector(selectFriendsEntities);
 
 	const listDMInvite = useMemo(() => {
-		const userIdInClanArray = usersClan.map((user) => user.id);
+		const clanIds = new Set(usersClan.map((user) => user.id));
 		const listId = new Set<string>();
 		const filteredListUserClan = dmGroupChatList.filter((item) => {
 			const friend = friendList[item.user_ids?.[0] || ''];
@@ -35,9 +37,9 @@ export function useDMInvite(channelID?: string) {
 
 			if (
 				(item.user_ids && item.user_ids.length > 1) ||
-				(item.user_ids && item.user_ids.length === 1 && !userIdInClanArray.includes(item.user_ids[0]))
+				(item.user_ids && item.user_ids.length === 1 && (includeClanMembers || !clanIds.has(item.user_ids[0])))
 			) {
-				listId.add(item.user_ids[0]);
+				if (!includeClanMembers || item.type === ChannelType.CHANNEL_TYPE_DM) listId.add(item.user_ids[0]);
 				return true;
 			} else if (item.type === ChannelType.CHANNEL_TYPE_GROUP) {
 				return true;
@@ -60,8 +62,22 @@ export function useDMInvite(channelID?: string) {
 			});
 			listId.add(friend.user?.id || '');
 		});
+		if (includeClanMembers) {
+			const blocked = new Set(blockedUsers.map((user) => user.id));
+			for (const member of usersClan) {
+				if (!member.id || member.id === userId || listId.has(member.id) || blocked.has(member.id)) continue;
+				filteredListUserClan.push({
+					id: member.id,
+					user_ids: [member.id],
+					usernames: [member.user?.username || ''],
+					channel_label: member.clan_nick || member.user?.display_name || member.user?.username || '',
+					avatars: [member.clan_avatar || member.user?.avatar_url || ''],
+					type: ChannelType.CHANNEL_TYPE_DM
+				});
+			}
+		}
 		return filteredListUserClan;
-	}, [channelID, dmGroupChatList, usersClan, isChannelPrivate, friendList]);
+	}, [channelID, dmGroupChatList, usersClan, isChannelPrivate, friendList, includeClanMembers, blockedUsers, userId]);
 
 	const createLinkInviteUser = React.useCallback(
 		async (clan_id: string, channel_id: string, expiry_time: number) => {

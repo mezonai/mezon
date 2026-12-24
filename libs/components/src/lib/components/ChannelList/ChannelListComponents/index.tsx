@@ -122,6 +122,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 				<Link
 					to={serverGuidePath}
 					onClick={handleClose}
+					data-mz-active={isGuidePath ? 'true' : undefined}
 					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded h-[34px] ${
 						isGuidePath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 					} bg-item-hover text-theme-primary text-theme-primary-hover ${
@@ -168,6 +169,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 			<Link
 				to={memberPath}
 				onClick={handleClose}
+				data-mz-active={isMemberPath ? 'true' : undefined}
 				className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
 					isMemberPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 				} bg-item-hover text-theme-primary text-theme-primary-hover ${
@@ -187,6 +189,7 @@ export const Events = memo(({ checkFetchChannel, checkHasChannel }: { checkHasCh
 				<Link
 					to={channelSettingPath}
 					onClick={handleClose}
+					data-mz-active={isSettingPath ? 'true' : undefined}
 					className={`mz-hover self-stretch inline-flex cursor-pointer px-2 rounded-lg h-[34px] ${
 						isSettingPath ? 'bg-[var(--bg-item-hover)] text-theme-primary-active' : ''
 					} bg-item-hover text-theme-primary text-theme-primary-hover ${
@@ -240,7 +243,7 @@ const EventNotification = ({ event, handleOpenDetail }: { event: EventManagement
 				<MezonIcon icon={MzIcons20.mzLocation} className="text-[var(--mz-icon)]" />
 				<p className="ml-2 text-channelActiveLightColor dark:text-channelActiveColor">{event.address}</p>
 			</div>
-			<div className="text-center py-1 bg-green-700 mt-2 rounded select-none" onClick={handleOpenDetail}>
+			<div className="text-center py-1 bg-green-700 mt-2 rounded select-none cursor-pointer" onClick={handleOpenDetail}>
 				<p className=" text-channelActiveLightColor dark:text-channelActiveColor  font-medium">{t('ongoingEvent.eventDetail')}</p>
 			</div>
 		</div>
@@ -333,7 +336,7 @@ const ChannelAppList = memo(() => {
 					top: rect?.top,
 					left: rect?.left && rect?.left + 60
 				}}
-				className="fixed w-[360px] h-[420px] bg-theme-setting-primary  border-theme-primary shadow-lg z-50 rounded-lg"
+				className="mz-glass-elevated fixed w-[360px] h-[420px] bg-theme-setting-primary  border-theme-primary shadow-lg z-50 rounded-lg"
 			>
 				<ListChannelApp onClose={handleCloseListApp} handleOpenApp={handleOpenApp} />
 			</div>

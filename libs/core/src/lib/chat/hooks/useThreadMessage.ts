@@ -13,7 +13,7 @@ import {
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
-import { CREATING_THREAD, EBacktickType, applyTextBankTransfer, isTikTokLink, isYouTubeLink, uniqueUsers } from '@mezon/utils';
+import { CREATING_THREAD, EBacktickType, applyTextBankTransfer, findPreviewLinkIndex, isTikTokLink, isYouTubeLink, uniqueUsers } from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageAttachment, ApiMessageMention, ApiMessageRef } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
 import React, { useMemo } from 'react';
@@ -62,11 +62,8 @@ export function useThreadMessage({ channelId, username }: UseThreadMessage) {
 			let threadContent = content;
 			const store = getStore();
 			const ogpData = selectOgpData(store.getState());
-			const isSocialMediaLink = ogpData?.url && (isYouTubeLink(ogpData.url) || isTikTokLink(ogpData.url));
-			const isOgpFromThreadBox =
-				ogpData && ogpData.channel_id === CREATING_THREAD && threadContent?.mk && threadContent?.mk?.length > 0 && !isSocialMediaLink;
-
-			if (isOgpFromThreadBox) {
+			const linkIndex = ogpData?.channel_id === CREATING_THREAD ? findPreviewLinkIndex(content, ogpData.url) : undefined;
+			if (ogpData && linkIndex !== undefined && !isYouTubeLink(ogpData.url) && !isTikTokLink(ogpData.url)) {
 				const mk = [...(threadContent.mk ?? [])];
 				mk.push({
 					description: ogpData?.description || '',
@@ -75,7 +72,10 @@ export function useThreadMessage({ channelId, username }: UseThreadMessage) {
 					s: threadContent.t?.length || 0,
 					e: (threadContent.t?.length || 0) + 1,
 					type: EBacktickType.OGP_PREVIEW,
-					index: ogpData.index
+					index: linkIndex,
+					url: ogpData.url,
+					clanId: ogpData.clan_id,
+					member_count: ogpData.member_count
 				});
 				threadContent = {
 					...threadContent,

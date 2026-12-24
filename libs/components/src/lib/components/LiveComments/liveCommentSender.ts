@@ -2,6 +2,7 @@ import { getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
 
 export const STREAM_COMMENT_PREFIX = 'comment:';
 export const MAX_LIVE_COMMENT_LENGTH = 500;
+export const MAX_STREAM_COMMENT_LENGTH = 110;
 
 export interface LiveCommentItem {
 	id: string;
@@ -10,6 +11,7 @@ export interface LiveCommentItem {
 	avatar: string;
 	content: string;
 	timestamp: number;
+	leaving?: boolean;
 }
 
 export interface LiveCommentSender {
@@ -56,10 +58,10 @@ export interface ResolveLiveCommentSenderInput {
 	fallbackName?: string | null;
 }
 
-export const truncateLiveComment = (text: string): string => {
+export const truncateLiveComment = (text: string, maxLength = MAX_LIVE_COMMENT_LENGTH): string => {
 	const trimmed = text.trim();
 	if (!trimmed) return '';
-	return Array.from(trimmed).slice(0, MAX_LIVE_COMMENT_LENGTH).join('').trim();
+	return Array.from(trimmed).slice(0, maxLength).join('').trim();
 };
 
 export const isClanRosterLoaded = (clanRoster: LiveCommentClanRosterEntry | null | undefined): boolean =>
@@ -204,7 +206,7 @@ export const parseStreamCommentToken = (token: string | undefined | null): strin
 	return content || null;
 };
 
-export const formatStreamCommentToken = (text: string): string | null => {
-	const content = truncateLiveComment(text);
+export const formatStreamCommentToken = (text: string, maxLength = MAX_LIVE_COMMENT_LENGTH): string | null => {
+	const content = truncateLiveComment(text, maxLength);
 	return content ? `${STREAM_COMMENT_PREFIX}${content}` : null;
 };

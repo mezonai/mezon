@@ -17,7 +17,7 @@ export const ClanGroupContextMenu = ({ groupId, coords, onClose }: { groupId: st
 		<div
 			ref={menuRef}
 			tabIndex={-1}
-			className="fixed z-50 w-[200px] rounded-sm bg-theme-contexify p-[10px] shadow-md outline-none"
+			className="mz-glass-elevated fixed z-50 w-[200px] rounded-xl border border-theme-primary bg-theme-contexify p-[10px] shadow-md outline-none"
 			style={{
 				left: Math.max(0, Math.min(coords.mouseX, window.innerWidth - 212)),
 				top: coords.distanceToBottom < 70 ? 'auto' : coords.mouseY,

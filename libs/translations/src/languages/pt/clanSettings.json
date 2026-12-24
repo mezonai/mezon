@@ -115,7 +115,37 @@
 		"noFrame": "Sem moldura",
 		"notPro": "Atualize este clã para Clan Pro para escolher uma moldura.",
 		"saved": "Moldura do clã salva.",
-		"saveFailed": "Falha ao salvar a moldura do clã. Tente novamente."
+		"saveFailed": "Falha ao salvar a moldura do clã. Tente novamente.",
+		"badge": {
+			"title": "Insígnias do clã",
+			"description": "Crie até 3 insígnias. Cada membro pode usar uma ao lado do nome.",
+			"add": "Adicionar insígnia",
+			"newBadge": "Nova insígnia",
+			"nameLabel": "Nome da insígnia",
+			"namePlaceholder": "ex.: Mezoner",
+			"nameHint": "2–16 caracteres: letras, números, espaços e hífens.",
+			"colorLabel": "Cor da insígnia",
+			"colors": {
+				"neutral": "Padrão",
+				"blackRed": "Preto e vermelho",
+				"red": "Vermelho",
+				"black": "Preto",
+				"blue": "Azul",
+				"green": "Verde",
+				"purple": "Roxo",
+				"yellow": "Amarelo"
+			},
+			"iconLabel": "Ícone da insígnia",
+			"noIcon": "Sem ícone",
+			"previewLabel": "Pré-visualização",
+			"sampleName": "Nome do membro",
+			"remove": "Remover insígnia",
+			"saved": "Insígnias do clã salvas.",
+			"saveFailed": "Falha ao salvar as insígnias do clã. Tente novamente.",
+			"invalidName": "O nome deve ter 2–16 letras, números, espaços ou hífens e não ser uma palavra reservada.",
+			"needsPro": "Este clã precisa do Clan Pro para definir insígnias.",
+			"changedByOther": "Outra pessoa alterou as insígnias. A lista mais recente foi carregada."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

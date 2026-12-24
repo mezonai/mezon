@@ -1,11 +1,13 @@
 import { ModalInvite } from '@mezon/components';
-import { createExternalMezonMeet, useAppDispatch } from '@mezon/store';
+import { createExternalMezonMeet, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { socketState, useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons32 } from '@mezon/ui';
+import { buildLoginPath } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { connectSocketWithBackoff } from '../../loaders/socketUtils';
 
@@ -18,11 +20,13 @@ export default function MeetPage() {
 	const [isConnecting, setIsConnecting] = useState(false);
 	const { sessionRef, connectSocket } = useMezon();
 	const navigate = useNavigate();
+	const { pathname, search, hash } = useLocation();
+	const isLogin = useSelector(selectIsLogin);
 	const mountedRef = useRef(false);
 
 	const createMeeting = useCallback(async () => {
 		if (isCreating || externalLink || !sessionRef.current) {
-			navigate('/mezon');
+			navigate(isLogin ? '/mezon' : buildLoginPath(`${pathname}${search}${hash}`), { replace: true });
 			return;
 		}
 
@@ -40,9 +44,7 @@ export default function MeetPage() {
 			const result = await dispatch(createExternalMezonMeet()).unwrap();
 
 			if (result) {
-				const link = result as string;
-				const fullLink = link.startsWith('http') ? link : `${process.env.NX_CHAT_APP_REDIRECT_URI || ''}${link}`;
-				setExternalLink(fullLink);
+				setExternalLink(result);
 			} else {
 				setError('Failed to create meeting. Please try again.');
 			}
@@ -52,7 +54,7 @@ export default function MeetPage() {
 		} finally {
 			setIsCreating(false);
 		}
-	}, [isCreating, externalLink, sessionRef, navigate, connectSocket, dispatch]);
+	}, [isCreating, externalLink, sessionRef, navigate, isLogin, pathname, search, hash, connectSocket, dispatch]);
 
 	useEffect(() => {
 		mountedRef.current = true;
@@ -107,42 +109,42 @@ export default function MeetPage() {
 		>
 			<div className="w-full max-w-2xl px-4 py-8 flex flex-col items-center">
 				{isCreating && !externalLink && (
-					<div className="w-full max-w-lg bg-zinc-800 rounded-lg p-8 flex flex-col items-center">
-						<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
-						{isConnecting && <p className="mt-4 text-sm text-zinc-300">{t('common:errorBoundary.connecting')}</p>}
+					<div className="mz-glass-modal w-full max-w-lg bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-2xl p-8 flex flex-col items-center shadow-2xl">
+						<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--mz-accent,white)]"></div>
+						{isConnecting && <p className="mt-4 text-sm text-theme-muted">{t('common:errorBoundary.connecting')}</p>}
 					</div>
 				)}
 
 				{externalLink && !isCreating && (
-					<div className="w-full max-w-lg bg-zinc-800 rounded-lg p-6 flex flex-col items-center gap-4">
+					<div className="mz-glass-modal w-full max-w-lg bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-2xl p-6 flex flex-col items-center gap-4 shadow-2xl">
 						<div className="text-center mb-4">
-							<h1 className="text-3xl font-bold mb-2">{t('externalMeet.title')}</h1>
+							<h1 className="text-3xl font-bold mb-2 text-theme-primary-active">{t('externalMeet.title')}</h1>
 						</div>
 						<div className="text-center mb-4">
 							<div className="w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full bg-green-500/20">
 								<MezonIcon icon={MzIcons32.mzCheck} className="text-[#10b981]" />
 							</div>
-							<p className="text-lg font-semibold mb-2">{t('externalMeet.creatingMeeting')}</p>
+							<p className="text-lg font-semibold mb-2 text-theme-primary-active">{t('externalMeet.creatingMeeting')}</p>
 						</div>
 
 						<div className="flex gap-2 w-full flex-col sm:flex-row justify-center">
 							<button
 								onClick={handleJoin}
-								className="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm"
+								className="flex-1 px-4 py-3 btn-primary btn-primary-hover text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
 							>
 								<MezonIcon icon={MzIcons16.mzVideo} />
 								<span>{t('externalMeet.joinMeeting')}</span>
 							</button>
 							<button
 								onClick={handleInvite}
-								className="px-4 py-3 bg-purple-600 hover:bg-purple-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm"
+								className="px-4 py-3 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
 							>
 								<MezonIcon icon={MzIcons16.mzEvent} />
 								<span>{t('externalMeet.invite')}</span>
 							</button>
 							<button
 								onClick={handleCopyLink}
-								className="px-4 py-3 bg-zinc-700 hover:bg-zinc-600 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm"
+								className="px-4 py-3 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
 							>
 								<MezonIcon icon={MzIcons16.mzCopy} />
 								<span>{t('externalMeet.copyLink')}</span>
@@ -152,14 +154,14 @@ export default function MeetPage() {
 				)}
 
 				{error && (
-					<div className="w-full max-w-md mt-4 p-4 bg-red-900/50 border border-red-800 rounded text-red-200 text-sm text-center">
+					<div className="w-full max-w-md mt-4 p-4 bg-red-500/15 border border-red-500/30 rounded-xl text-red-200 text-sm text-center">
 						{error}
 					</div>
 				)}
 				{error && !isCreating && (
 					<button
 						onClick={createMeeting}
-						className="mt-3 px-4 py-2 bg-zinc-700 hover:bg-zinc-600 rounded-lg font-medium transition-colors text-sm"
+						className="mt-3 px-4 py-2 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors text-sm cursor-pointer"
 					>
 						{t('common:errorBoundary.reload')}
 					</button>

@@ -1,5 +1,12 @@
 import { CaptchaFailedError, useMezonCaptcha } from '@mezon/core';
-import { accountActions, isLinkConflictError, isLinkedToAnotherAccountError, isRateLimitedError, useAppDispatch } from '@mezon/store';
+import {
+	accountActions,
+	isLinkConflictError,
+	isLinkedToAnotherAccountError,
+	isLinkedToThisAccountError,
+	isRateLimitedError,
+	useAppDispatch
+} from '@mezon/store';
 import { Button, FormError, Input, MezonIcon, MzIcons16 } from '@mezon/ui';
 import { ECountryCode, parsePhoneVN, validatePhoneNumber, type LoadingStatus } from '@mezon/utils';
 import type { ChangeEvent } from 'react';
@@ -14,6 +21,12 @@ interface SetPhoneProps {
 	isLoading?: LoadingStatus;
 	onClose?: () => void;
 }
+
+const phoneLinkConflictKey = (error: unknown): string => {
+	if (isLinkedToAnotherAccountError(error)) return 'setPhoneModal.alreadyLinkedToAnother';
+	if (isLinkedToThisAccountError(error)) return 'setPhoneModal.alreadyLinked';
+	return 'setPhoneModal.accountHasPhone';
+};
 
 const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps) => {
 	const { t } = useTranslation('accountSetting');
@@ -141,9 +154,7 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 					).unwrap();
 				} catch (error) {
 					if (isLinkConflictError(error)) {
-						toast.error(
-							t(isLinkedToAnotherAccountError(error) ? 'setPhoneModal.alreadyLinkedToAnother' : 'setPhoneModal.updatePhoneFail')
-						);
+						toast.error(t(phoneLinkConflictKey(error)));
 					} else {
 						toast.error(t(isRateLimitedError(error) ? 'captcha.rateLimited' : 'setPhoneModal.updatePhoneFail'));
 					}
@@ -164,8 +175,8 @@ const SettingPhone = ({ title, description, isLoading, onClose }: SetPhoneProps)
 	};
 	const disabled = count > 0 || !!errors.phone || isLoading === 'loading' || !phone || isSendingOtp;
 	return (
-		<div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 z-50">
-			<div className="w-[90%] md:w-full max-w-md bg-theme-setting-primary rounded-lg shadow-lg relative text-theme-primary-active">
+		<div data-mz-portal-modal="true" className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay z-50">
+			<div className="mz-glass-modal w-[90%] md:w-full max-w-md bg-theme-setting-primary rounded-xl shadow-lg relative text-theme-primary-active overflow-hidden">
 				<button
 					onClick={onClose}
 					title={t('setPhoneModal.close')}

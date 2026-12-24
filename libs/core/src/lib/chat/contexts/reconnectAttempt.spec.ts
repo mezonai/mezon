@@ -7,6 +7,8 @@ import {
 } from '../utils/socketReconnectBudget';
 import { prepareReconnectAttempt, RECONNECT_WAVE_COOLDOWN_MS } from './reconnectAttempt';
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { mezonReconnectWaveReset: 'mezon:reconnect-wave-reset' } }), { virtual: true });
+
 describe('prepareReconnectAttempt', () => {
 	beforeEach(() => {
 		jest.useFakeTimers();

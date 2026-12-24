@@ -1,7 +1,8 @@
 import { captureSentryError } from '@mezon/logger';
+import { isSameSessionAccount } from '@mezon/transport';
 import type { BuzzArgs, IChannel, IMessage, IUserChannel, IUserProfileActivity, LoadingStatus } from '@mezon/utils';
 import { ActiveDm, isDmOrGroupChannelType, isRealClanId, normalizeClanId } from '@mezon/utils';
-import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
+import type { EntityState, GetThunkAPI, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 import type {
@@ -153,21 +154,25 @@ const fetchOpenDmPeerDecoration = (dispatch: (action: unknown) => unknown, state
 	const ownId = selectAllAccount(state)?.user?.id;
 	const peerIds = (direct.user_ids ?? []).filter((id) => id && id !== ownId);
 	if (peerIds.length) {
-		dispatch(fetchUnknownUserDecorations(peerIds));
+		dispatch(fetchUnknownUserDecorations(ownId ? [...peerIds, ownId] : peerIds));
 	}
+};
+
+const loadDirectDetail = async (directId: string, thunkAPI: GetThunkAPI<unknown>) => {
+	const mezon = await ensureSession(getMezonCtx(thunkAPI));
+	const response = await withRetry((session) => mezon.client.listChannelDetail(session, directId), {
+		maxRetries: 3,
+		initialDelay: 1000,
+		scope: 'dm-detail',
+		mezon
+	});
+
+	return processDmChannels([response], [], selectAllAccount(thunkAPI.getState() as RootState)?.user, thunkAPI)[0];
 };
 
 export const fetchDirectDetail = createAsyncThunk('direct/fetchDirectDetail', async ({ directId }: { directId: string }, thunkAPI) => {
 	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await withRetry((session) => mezon.client.listChannelDetail(session, directId), {
-			maxRetries: 3,
-			initialDelay: 1000,
-			scope: 'dm-detail',
-			mezon
-		});
-
-		const direct = mapDmGroupToEntity(response);
+		const direct = await loadDirectDetail(directId, thunkAPI);
 		fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
 		return direct;
 	} catch (error) {
@@ -431,13 +436,27 @@ export const joinDirectMessageSpace = createAsyncThunk(
 	}
 );
 
-// A DM the peer reopened by messaging was not in the list the socket subscribed from, so it needs its own join; the
-// refetch brings in the message that reopened it.
+// A DM the peer reopened by messaging was not in the list the socket subscribed from, so it needs its own join.
 export const followReopenedDirectMessage = createAsyncThunk(
 	'direct/followReopenedDirectMessage',
 	async ({ channelId }: { channelId: string }, thunkAPI) => {
-		await thunkAPI.dispatch(fetchDirectMessage({}));
-		const direct = selectDirectById(thunkAPI.getState() as RootState, channelId);
+		const currentSession = () => (thunkAPI.getState() as RootState).auth.session;
+		const session = currentSession();
+		await directMessageSpaceJoin;
+		const listed = () => selectDirectById(thunkAPI.getState() as RootState, channelId);
+		const direct =
+			listed() ??
+			(await loadDirectDetail(channelId, thunkAPI).catch((error) => {
+				captureSentryError(error, 'direct/followReopenedDirectMessage');
+				return isNewDMDenied(error) ? null : undefined;
+			}));
+		if (direct === null || !session || !isSameSessionAccount(currentSession(), session)) return;
+		if (direct && !listed()) {
+			thunkAPI.dispatch(directActions.upsertOne({ ...direct, active: ActiveDm.OPEN_DM }));
+			thunkAPI.dispatch(channelMetaActions.updateChannelBadgeCount({ clanId: '0', channelId, count: 1 }));
+			thunkAPI.dispatch(channelMetaActions.setDirectLastSentTimestamp({ channelId, timestamp: Date.now() / 1000 }));
+			fetchOpenDmPeerDecoration(thunkAPI.dispatch, thunkAPI.getState() as RootState, direct);
+		}
 		await thunkAPI.dispatch(
 			channelsActions.joinChat({
 				clanId: '0',
@@ -565,10 +584,11 @@ interface JoinDirectMessagePayload {
 	noCache?: boolean;
 	isFetchingLatestMessages?: boolean;
 	isClearMessage?: boolean;
+	messageId?: string;
 }
 export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload>(
 	'direct/joinDirectMessage',
-	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false }, thunkAPI) => {
+	async ({ directMessageId, type, noCache = false, isFetchingLatestMessages = false, isClearMessage = false, messageId }, thunkAPI) => {
 		try {
 			if (directMessageId !== '') {
 				thunkAPI.dispatch(directActions.setDmGroupCurrentId(directMessageId));
@@ -576,14 +596,24 @@ export const joinDirectMessage = createAsyncThunk<void, JoinDirectMessagePayload
 				const openedState = thunkAPI.getState() as RootState;
 				fetchOpenDmPeerDecoration(thunkAPI.dispatch, openedState, selectDirectById(openedState, directMessageId));
 				thunkAPI.dispatch(cdnSignatureActions.fetchCdnSignature({ channelId: directMessageId }));
-				thunkAPI.dispatch(
-					messagesActions.fetchMessages({
-						clanId: '0',
-						channelId: directMessageId,
-						isFetchingLatestMessages,
-						isClearMessage
-					})
-				);
+				const fetchLatest = () =>
+					thunkAPI.dispatch(
+						messagesActions.fetchMessages({
+							clanId: '0',
+							channelId: directMessageId,
+							isFetchingLatestMessages,
+							isClearMessage
+						})
+					);
+				if (messageId) {
+					thunkAPI
+						.dispatch(messagesActions.jumpToMessage({ clanId: '0', channelId: directMessageId, messageId, mode: type }))
+						.then((action) => {
+							if (action.payload !== true) fetchLatest();
+						});
+				} else {
+					fetchLatest();
+				}
 			}
 			thunkAPI.dispatch(
 				channelsActions.joinChat({
@@ -788,6 +818,10 @@ export const directSlice = createSlice({
 			const existingEntity = entities[action.payload.id];
 			const existingShowPinBadge = existingEntity?.showPinBadge;
 			const dataUpdate = { ...action.payload, clan_id: '0' };
+
+			if (!dataUpdate.channel_id) {
+				dataUpdate.channel_id = existingEntity?.channel_id || dataUpdate.id;
+			}
 
 			if ((dataUpdate.channel_label === undefined || dataUpdate.channel_label.trim()) && existingEntity?.channel_label?.trim()) {
 				dataUpdate.channel_label = existingEntity.channel_label;
@@ -1082,6 +1116,42 @@ export const directSlice = createSlice({
 						timestamp_seconds: timestamp
 					} as ApiChannelMessageHeader,
 					count_mess_unread: 0
+				}
+			});
+		},
+		setDirectLastSeenMessage: (
+			state,
+			action: PayloadAction<{
+				channelId: string;
+				messageId: string;
+				timestamp: number;
+				unreadCount?: number;
+				lastSentTimestamp?: number;
+				isMarkUnread?: boolean;
+			}>
+		) => {
+			const { channelId, messageId, timestamp, unreadCount, lastSentTimestamp, isMarkUnread = false } = action.payload;
+			const entity = state.entities[channelId];
+			if (!entity) return;
+
+			const flooredTimestamp = Math.floor(timestamp);
+			const existingLastSent = Number(entity.last_sent_message?.timestamp_seconds ?? 0);
+			const effectiveLastSent = Math.max(
+				Number.isFinite(existingLastSent) ? existingLastSent : 0,
+				lastSentTimestamp !== undefined ? Math.floor(lastSentTimestamp) : 0
+			);
+			const isRewind = isMarkUnread && effectiveLastSent > 0 && flooredTimestamp < effectiveLastSent;
+			const nextTimestamp = isMarkUnread ? flooredTimestamp : Math.max(flooredTimestamp, effectiveLastSent);
+			const nextUnreadCount = isRewind ? (unreadCount !== undefined ? unreadCount : Math.max(entity.count_mess_unread ?? 0, 1)) : 0;
+			directAdapter.updateOne(state, {
+				id: channelId,
+				changes: {
+					last_seen_message: {
+						...entity.last_seen_message,
+						id: messageId,
+						timestamp_seconds: nextTimestamp
+					} as ApiChannelMessageHeader,
+					count_mess_unread: nextUnreadCount
 				}
 			});
 		},

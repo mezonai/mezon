@@ -13,14 +13,16 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	NotificationCategory,
 	NotificationCode,
-	TOPBARS_MAX_WIDTH,
 	adjustMentionsForStrippedMarkers,
 	convertTimeString,
 	createImgproxyUrl,
 	generateE2eId,
 	getShareContactInfo,
+	hasActivePresignPendingAttachments,
 	isAttachmentPresignPendingForMessage,
+	isPresignIngestAttachment,
 	isRealClanId,
+	parsePresignIngestKeys,
 	patchLinkTokens,
 	processText,
 	stripNotificationMarkers
@@ -32,13 +34,15 @@ import { useTranslation } from 'react-i18next';
 import { useNotificationJump } from '../../hooks/useNotificationJump';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import ButtonCopy from '../ButtonSwitchCustom/CopyButtonComponent';
-import MessageAttachment from '../MessageWithUser/MessageAttachment';
 import { MessageLine } from '../MessageWithUser/MessageLine';
 import getPendingNames from '../MessageWithUser/usePendingNames';
+import { usePresignRefresh } from '../MessageWithUser/usePresignRefresh';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import ShareContactCard from '../ShareContact/ShareContactCard';
 import { NotificationAttachmentItem } from './NotificationAttachmentItem';
-import { isNotificationVisualAttachment } from './notificationAttachment';
+import { NotificationImageAttachment } from './NotificationImageAttachment';
+import { NotificationVideoAttachment } from './NotificationVideoAttachment';
+import { isNotificationImageAttachment, isNotificationVideoAttachment } from './notificationAttachment';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
 	onCloseTooltip?: () => void;
@@ -117,9 +121,9 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 	const channelId = message?.channel_id || notify?.channel_id;
 	const clanId = message?.clan_id || notify?.clan_id;
 
-	const topicId = notify?.topic_id || notify?.content?.tp || '0';
+	const topicId = [notify?.topic_id, message?.topic_id, message?.tp].find((id) => id && id !== '0') || undefined;
 
-	const isTopic = !!topicId && topicId !== '0';
+	const isTopic = !!topicId;
 
 	const { handleClickJump } = useNotificationJump({
 		messageId,
@@ -150,6 +154,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		clanId,
 		senderId: contentSenderId && contentSenderId !== '0' ? contentSenderId : notify.sender_id,
 		embed: notify?.content?.embed as IEmbedProps[] | undefined,
+		topicId,
 		onCloseTooltip
 	};
 
@@ -186,7 +191,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 
 			{isShowJump && (
 				<button
-					className="absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
+					className="mz-glass-pill-btn absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
 					onClick={handleClickJump}
 					data-e2e={generateE2eId('chat.channel_message.inbox.for_you.button.jump')}
 				>
@@ -218,10 +223,11 @@ interface IMentionTabContent {
 	clanId?: string;
 	senderId?: string;
 	embed?: IEmbedProps[];
+	topicId?: string;
 	onCloseTooltip?: () => void;
 }
 
-function AllTabContent({ message, subject, category, code, clanId, senderId, embed, onCloseTooltip }: IMentionTabContent) {
+function AllTabContent({ message, subject, category, code, clanId, senderId, embed, topicId, onCloseTooltip }: IMentionTabContent) {
 	const { t } = useTranslation(['channelTopbar', 'common', 'message']);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const attachmentContainerRef = useRef<HTMLDivElement>(null);
@@ -306,12 +312,75 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 			filename: message.attachments?.[0]?.filename || ''
 		};
 	}, [message.attachments, message.attachment_link, message.attachment_type, message.attachment_size]);
+	const attachmentsForPreview = useMemo(
+		() => (message.attachments?.length ? message.attachments : hasAttachment ? [firstAttachment] : []),
+		[message.attachments, hasAttachment, firstAttachment]
+	);
+	const hasPresignPending = useMemo(
+		() => hasActivePresignPendingAttachments(attachmentsForPreview, messageLineContent),
+		[attachmentsForPreview, messageLineContent]
+	);
 
-	const isFirstAttachmentImageOrVideo = useMemo(() => {
-		const filetype = (firstAttachment?.filetype || message.attachment_type || '').toLowerCase();
-		const filename = (firstAttachment?.filename || firstAttachment?.url || message.attachment_link || '').toLowerCase();
-		return isNotificationVisualAttachment(filetype, filename);
-	}, [firstAttachment, message.attachment_type, message.attachment_link]);
+	usePresignRefresh({
+		hasPresignPending,
+		clanId: message.clan_id,
+		bucketId: message.channel_id,
+		messageId: message.message_id,
+		createTimeSeconds: message.create_time_seconds,
+		attachments: attachmentsForPreview,
+		content: messageLineContent
+	});
+
+	const presignIngestKeys = useMemo(() => parsePresignIngestKeys(messageLineContent), [messageLineContent]);
+
+	const renderAttachment = (attachment: ApiMessageAttachment, index: number) => {
+		const filetype = attachment.filetype || (index === 0 ? message.attachment_type : '') || '';
+		const filename = attachment.filename || '';
+		const url = attachment.url || (index === 0 ? message.attachment_link : '') || '';
+		const isPresignPending = isAttachmentPresignPendingForMessage(attachment.url, sourceMessage);
+		const attachmentKey = attachment.url || `${filename}-${index}`;
+
+		if (isNotificationImageAttachment(filetype, filename, url)) {
+			return (
+				<NotificationImageAttachment
+					key={attachmentKey}
+					attachment={attachment}
+					channelId={message.channel_id}
+					clanId={message.clan_id || clanId}
+					messageId={message.message_id}
+					topicId={topicId}
+					senderId={message.sender_id}
+					createTimeSeconds={message.create_time_seconds}
+					mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+					isPresignPending={isPresignPending}
+				/>
+			);
+		}
+
+		if (isNotificationVideoAttachment(filetype, filename, url)) {
+			return (
+				<NotificationVideoAttachment
+					key={attachmentKey}
+					attachment={attachment}
+					channelId={message.channel_id}
+					isPresignPending={isPresignPending}
+					isIngest={isPresignIngestAttachment(attachment.url, presignIngestKeys)}
+				/>
+			);
+		}
+
+		return (
+			<div key={attachmentKey} className="w-fit max-w-full">
+				<NotificationAttachmentItem
+					attachment={attachment}
+					index={index}
+					compact={true}
+					channelId={message.channel_id}
+					isPresignPending={isPresignPending}
+				/>
+			</div>
+		);
+	};
 
 	return (
 		<div className="flex flex-col p-2 bg-item-theme rounded-lg overflow-hidden">
@@ -418,59 +487,11 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 							{hasAttachment && (
 								<div ref={attachmentContainerRef} className="flex flex-col mt-1">
 									{!isExpanded ? (
-										isFirstAttachmentImageOrVideo ? (
-											<div className="max-h-[150px] max-w-[150px] overflow-hidden rounded-lg">
-												<div>
-													<MessageAttachment
-														mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
-														message={{
-															...{
-																id: message.message_id || '',
-																avatar: message.avatar || '',
-																channel_id: message.channel_id || '',
-																clan_id: message.clan_id || '',
-																channel_label: isChannel
-																	? currentChannel.channel_label || ''
-																	: parentChannel.channel_label || '',
-																content: message.content || '',
-																code: 0,
-																sender_id: message.sender_id || '',
-																user: {
-																	id: message.sender_id || '',
-																	name: message.username || '',
-																	username: message.username || ''
-																}
-															},
-															attachments: [firstAttachment]
-														}}
-														defaultMaxWidth={TOPBARS_MAX_WIDTH}
-													/>
-												</div>
-											</div>
-										) : (
-											<div className="w-fit max-w-full">
-												<NotificationAttachmentItem
-													attachment={firstAttachment}
-													index={0}
-													compact={true}
-													channelId={message.channel_id}
-													isPresignPending={isAttachmentPresignPendingForMessage(firstAttachment?.url, sourceMessage)}
-												/>
-											</div>
-										)
+										renderAttachment(firstAttachment, 0)
 									) : (
 										<div className="flex flex-col gap-1.5 w-fit max-w-full">
 											{(message.attachments && message.attachments.length > 0 ? message.attachments : [firstAttachment]).map(
-												(attachment, idx) => (
-													<NotificationAttachmentItem
-														key={attachment?.url || idx}
-														attachment={attachment}
-														index={idx}
-														compact={true}
-														channelId={message.channel_id}
-														isPresignPending={isAttachmentPresignPendingForMessage(attachment?.url, sourceMessage)}
-													/>
-												)
+												(attachment, idx) => renderAttachment(attachment, idx)
 											)}
 										</div>
 									)}

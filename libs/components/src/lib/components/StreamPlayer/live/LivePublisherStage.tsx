@@ -15,7 +15,9 @@ import { ensureMediaPermission } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { LiveCommentInput, LiveCommentStack, useStreamComments } from '../../LiveComments';
+import { LiveCommentInput, LiveCommentStack, MAX_STREAM_COMMENT_LENGTH, useStreamComments } from '../../LiveComments';
+import { EmojiReactionControl } from '../../MezonSfuVoiceChannel/ControlBar/EmojiReactionControl';
+import { ReactionCallHandler } from '../../MezonSfuVoiceChannel/MyVideoConference/Reaction/ReactionCallHandler';
 import { VoiceChannelUsers } from '../../MezonSfuVoiceChannel/PreJoinVoiceChannel/VoiceChannelUsers/VoiceChannelUsers';
 import { StreamLiveBadge } from '../StreamPublisher';
 import { getLiveSession, subscribeLiveSession } from './liveSessionHolder';
@@ -68,7 +70,8 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 		hasUnseen: hasUnseenComments,
 		hide: hideComments,
 		show: showComments,
-		sendComment
+		sendComment,
+		sendEmoji
 	} = useStreamComments(channelId, resolvedClanId);
 	const members = useAppSelector((state) => selectStreamMembersByChannelId(state, channelId));
 	const viewerCount = useAppSelector((state) => selectStreamViewerCount(state, channelId));
@@ -77,9 +80,11 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 	const previewContainerRef = useRef<HTMLDivElement>(null);
 	const [showMembers, setShowMembers] = useState(true);
 	const [showCommentInput, setShowCommentInput] = useState(false);
+	const [showEmojiPanel, setShowEmojiPanel] = useState(false);
 
 	useEffect(() => {
 		setShowCommentInput(false);
+		setShowEmojiPanel(false);
 	}, [channelId]);
 
 	const commentStackLabels = useMemo(() => ({ hide: t('channelVoice:comment.hide') }), [t]);
@@ -102,6 +107,24 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 	}, [commentsHidden, showComments]);
 
 	const handleSendComment = useCallback((text: string) => sendComment(text), [sendComment]);
+
+	const handleSelectEmoji = useCallback(
+		(emojiId: string) => {
+			void sendEmoji(emojiId);
+		},
+		[sendEmoji]
+	);
+
+	const getEmojiPopupContainer = useCallback((): HTMLElement => {
+		const fullscreenEl = document.fullscreenElement;
+		const stageEl = stageRef.current;
+		if (fullscreenEl instanceof HTMLElement && stageEl && (fullscreenEl === stageEl || stageEl.contains(fullscreenEl))) {
+			return fullscreenEl;
+		}
+		return document.body;
+	}, []);
+
+	const emojiControlClassName = `flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/[0.22] [--mz-icon:#ffffff] [--mz-icon-selected:#ffffff] [&>div]:flex [&>div]:size-full [&>div]:items-center [&>div]:justify-center ${showEmojiPanel ? 'bg-white/15' : 'bg-white/[0.08]'}`;
 
 	const canShareScreen = useMemo(() => typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function', []);
 
@@ -210,6 +233,7 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 			<div className="min-h-0 flex-1">
 				<div ref={stageRef} className="relative h-full w-full overflow-hidden rounded-xl bg-black">
 					<div ref={previewContainerRef} className="h-full w-full" onDoubleClick={handleToggleFullscreen} />
+					<ReactionCallHandler channelId={channelId} emojiOnly />
 					<div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 bg-gradient-to-b from-black/60 to-transparent px-4 pb-10 pt-3">
 						<StreamLiveBadge />
 						<span className="flex shrink-0 items-center gap-1 text-sm text-white/90">
@@ -239,6 +263,7 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 									onSend={handleSendComment}
 									placeholder={commentPlaceholder}
 									sendLabel={commentSendLabel}
+									maxLength={MAX_STREAM_COMMENT_LENGTH}
 									autoFocus
 									className="w-full"
 								/>
@@ -296,6 +321,16 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 								<MezonIcon icon={MzIcons20.mzMessageAdd} />
 								{showCommentDot && <span className="btn-primary absolute right-1.5 top-1.5 size-2 rounded-full" />}
 							</button>
+							<div className="max-md:hidden">
+								<div className={emojiControlClassName}>
+									<EmojiReactionControl
+										showEmojiPanel={showEmojiPanel}
+										onVisibleChange={setShowEmojiPanel}
+										onEmojiSelect={handleSelectEmoji}
+										getPopupContainer={getEmojiPopupContainer}
+									/>
+								</div>
+							</div>
 						</div>
 						<button
 							type="button"

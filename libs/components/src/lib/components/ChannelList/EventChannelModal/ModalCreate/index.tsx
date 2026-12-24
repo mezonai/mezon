@@ -12,7 +12,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import type { ContentSubmitEventProps } from '@mezon/utils';
-import { ERepeatType, OptionEvent, Tabs_Option, generateE2eId } from '@mezon/utils';
+import { ERepeatType, OptionEvent, Tabs_Option, generateE2eId, normalizeCalendarUnixSeconds, sanitizeCalendarEventTitle } from '@mezon/utils';
 import isEqual from 'lodash.isequal';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,12 +24,93 @@ import HeaderEventCreate from './headerEventCreate';
 import LocationModal from './locationModal';
 import ReviewModal from './reviewModal';
 
+export type ModalCreatePrefill = {
+	topic?: string;
+	description?: string;
+	startTimeSeconds?: number;
+	endTimeSeconds?: number;
+	repeatType?: number;
+};
+
 export type ModalCreateProps = {
 	onClose: () => void;
 	onCloseEventModal: () => void;
 	clearEventId: () => void;
 	eventId?: string;
+	prefill?: ModalCreatePrefill;
 };
+
+const VALID_REPEAT_TYPES = new Set<number>([
+	ERepeatType.DOES_NOT_REPEAT,
+	ERepeatType.WEEKLY_ON_DAY,
+	ERepeatType.EVERY_OTHER_DAY,
+	ERepeatType.MONTHLY,
+	ERepeatType.ANNUALLY,
+	ERepeatType.EVERY_WEEKDAY
+]);
+
+function truncateEventDescription(raw?: string): string {
+	const trimmed = (raw ?? '').trim();
+	if (trimmed.length <= 255) return trimmed;
+	const sliced = trimmed.slice(0, 255);
+	const lastCode = sliced.charCodeAt(sliced.length - 1);
+	return lastCode >= 0xd800 && lastCode <= 0xdbff ? sliced.slice(0, -1) : sliced;
+}
+
+function sanitizePrefillTopic(raw?: string): string {
+	const sanitized = sanitizeCalendarEventTitle(raw ?? '');
+	if (!REGEX_INVALID_EVENT_TOPIC.test(sanitized)) {
+		return sanitized;
+	}
+	return sanitized.replace(new RegExp(REGEX_INVALID_EVENT_TOPIC.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
+}
+
+function resolvePrefillRepeatType(repeatType: number | undefined, startSeconds: number): ERepeatType {
+	if (repeatType === undefined || !VALID_REPEAT_TYPES.has(repeatType)) {
+		return ERepeatType.DOES_NOT_REPEAT;
+	}
+	if (repeatType === ERepeatType.EVERY_WEEKDAY) {
+		const day = new Date(startSeconds * 1000).getDay();
+		if (day === 0 || day === 6) {
+			return ERepeatType.DOES_NOT_REPEAT;
+		}
+	}
+	return repeatType as ERepeatType;
+}
+
+function buildPrefillTimes(prefill: ModalCreatePrefill, fallbackTimes: ReturnType<typeof getDefaultCreateEventTimes>) {
+	const startSec = prefill.startTimeSeconds ? normalizeCalendarUnixSeconds(prefill.startTimeSeconds) : 0;
+	if (startSec <= 0) {
+		return {
+			selectedDateStart: fallbackTimes.selectedDateStart,
+			selectedDateEnd: fallbackTimes.selectedDateStart,
+			timeStart: fallbackTimes.timeStart,
+			timeEnd: fallbackTimes.timeEnd,
+			startSeconds: Math.floor((fallbackTimes.selectedDateStart + fallbackTimes.timeStart) / 1000)
+		};
+	}
+
+	const selectedDateStart = getTimeTodayMidNight(startSec * 1000);
+	const timeStart = formatTimeStringToHourFormat(startSec);
+	const rawEndSec = prefill.endTimeSeconds ? normalizeCalendarUnixSeconds(prefill.endTimeSeconds) : 0;
+	const effectiveEndSec = rawEndSec > startSec ? rawEndSec : startSec + 3600;
+	const endDateMidnight = getTimeTodayMidNight(effectiveEndSec * 1000);
+	let timeEnd = formatTimeStringToHourFormat(effectiveEndSec);
+	const MAX_SLOT_23_45_MS = (23 * 60 + 45) * 60 * 1000;
+	const MAX_SLOT_23_59_MS = (23 * 60 + 59) * 60 * 1000;
+	if (endDateMidnight > selectedDateStart || timeEnd <= timeStart) {
+		timeEnd =
+			timeStart < MAX_SLOT_23_45_MS ? MAX_SLOT_23_45_MS : timeStart < MAX_SLOT_23_59_MS ? MAX_SLOT_23_59_MS : MAX_SLOT_23_59_MS + 59 * 1000;
+	}
+
+	return {
+		selectedDateStart,
+		selectedDateEnd: selectedDateStart,
+		timeStart,
+		timeEnd,
+		startSeconds: startSec
+	};
+}
 
 enum EventTabIndex {
 	LOCATION = 0,
@@ -38,7 +119,7 @@ enum EventTabIndex {
 }
 
 const ModalCreate = (props: ModalCreateProps) => {
-	const { onClose, eventId, clearEventId } = props;
+	const { onClose, eventId, clearEventId, prefill } = props;
 	const { t } = useTranslation('eventCreator');
 	const currentClanId = useSelector(selectCurrentClanId);
 	const voicesChannel = useSelector(selectVoiceChannelAll);
@@ -60,25 +141,64 @@ const ModalCreate = (props: ModalCreateProps) => {
 	const defaultCreateEventTimes = useMemo(() => getDefaultCreateEventTimes(), []);
 	const toMsFromSeconds = useCallback((seconds?: number) => (typeof seconds === 'number' ? seconds * 1000 : undefined), []);
 
-	const [contentSubmit, setContentSubmit] = useState<ContentSubmitEventProps>({
-		topic: currentEvent ? currentEvent.title || '' : '',
-		address: currentEvent ? currentEvent?.address || '' : '',
-		timeStart: currentEvent?.start_time_seconds
-			? formatTimeStringToHourFormat(currentEvent.start_time_seconds)
-			: defaultCreateEventTimes.timeStart,
-		timeEnd: currentEvent?.end_time_seconds ? formatTimeStringToHourFormat(currentEvent?.end_time_seconds) : defaultCreateEventTimes.timeEnd,
-		selectedDateStart: currentEvent?.start_time_seconds
-			? getTimeTodayMidNight(toMsFromSeconds(currentEvent.start_time_seconds))
-			: defaultCreateEventTimes.selectedDateStart,
-		selectedDateEnd: currentEvent?.end_time_seconds
-			? getTimeTodayMidNight(toMsFromSeconds(currentEvent?.end_time_seconds))
-			: defaultCreateEventTimes.selectedDateEnd,
-		voiceChannel: currentEvent ? currentEvent?.channel_voice_id || '' : '',
-		logo: currentEvent ? currentEvent.logo || '' : '',
-		description: currentEvent ? currentEvent.description || '' : '',
-		textChannelId: currentEvent ? currentEvent.channel_id || '0' : '',
-		repeatType: currentEvent ? currentEvent.repeat_type || ERepeatType.DOES_NOT_REPEAT : ERepeatType.DOES_NOT_REPEAT,
-		isPrivate: Boolean(currentEvent?.is_external)
+	const [contentSubmit, setContentSubmit] = useState<ContentSubmitEventProps>(() => {
+		if (currentEvent) {
+			return {
+				topic: currentEvent.title || '',
+				address: currentEvent?.address || '',
+				timeStart: currentEvent?.start_time_seconds
+					? formatTimeStringToHourFormat(currentEvent.start_time_seconds)
+					: defaultCreateEventTimes.timeStart,
+				timeEnd: currentEvent?.end_time_seconds
+					? formatTimeStringToHourFormat(currentEvent?.end_time_seconds)
+					: defaultCreateEventTimes.timeEnd,
+				selectedDateStart: currentEvent?.start_time_seconds
+					? getTimeTodayMidNight(toMsFromSeconds(currentEvent.start_time_seconds))
+					: defaultCreateEventTimes.selectedDateStart,
+				selectedDateEnd: currentEvent?.end_time_seconds
+					? getTimeTodayMidNight(toMsFromSeconds(currentEvent?.end_time_seconds))
+					: defaultCreateEventTimes.selectedDateEnd,
+				voiceChannel: currentEvent?.channel_voice_id || '',
+				logo: currentEvent.logo || '',
+				description: currentEvent.description || '',
+				textChannelId: currentEvent.channel_id || '0',
+				repeatType: currentEvent.repeat_type || ERepeatType.DOES_NOT_REPEAT,
+				isPrivate: Boolean(currentEvent?.is_external)
+			};
+		}
+
+		if (prefill) {
+			const prefillTimes = buildPrefillTimes(prefill, defaultCreateEventTimes);
+			return {
+				topic: sanitizePrefillTopic(prefill.topic),
+				address: '',
+				timeStart: prefillTimes.timeStart,
+				timeEnd: prefillTimes.timeEnd,
+				selectedDateStart: prefillTimes.selectedDateStart,
+				selectedDateEnd: prefillTimes.selectedDateEnd,
+				voiceChannel: '',
+				logo: '',
+				description: truncateEventDescription(prefill.description),
+				textChannelId: '',
+				repeatType: resolvePrefillRepeatType(prefill.repeatType, prefillTimes.startSeconds),
+				isPrivate: false
+			};
+		}
+
+		return {
+			topic: '',
+			address: '',
+			timeStart: defaultCreateEventTimes.timeStart,
+			timeEnd: defaultCreateEventTimes.timeEnd,
+			selectedDateStart: defaultCreateEventTimes.selectedDateStart,
+			selectedDateEnd: defaultCreateEventTimes.selectedDateEnd,
+			voiceChannel: '',
+			logo: '',
+			description: '',
+			textChannelId: '',
+			repeatType: ERepeatType.DOES_NOT_REPEAT,
+			isPrivate: false
+		};
 	});
 	const [buttonWork, setButtonWork] = useState(true);
 	const [errorOption, setErrorOption] = useState(false);
@@ -333,7 +453,10 @@ const ModalCreate = (props: ModalCreateProps) => {
 	}, [choiceLocation, choiceSpeaker, contentSubmit.address, contentSubmit.voiceChannel, isMissingAudience, option]);
 
 	useEffect(() => {
-		if (eventId === '') {
+		if (prefill && !currentEvent) {
+			return;
+		}
+		if (!eventId) {
 			const defaults = getDefaultCreateEventTimes();
 			setContentSubmit((prev) => ({
 				...prev,
@@ -342,7 +465,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 				timeStart: defaults.timeStart,
 				timeEnd: defaults.timeEnd
 			}));
-		} else {
+		} else if (currentEvent) {
 			setContentSubmit((prev) => ({ ...prev, timeStart: formatTimeStringToHourFormat(currentEvent.start_time_seconds || 0) }));
 			setContentSubmit((prev) => ({ ...prev, timeEnd: formatTimeStringToHourFormat(currentEvent?.end_time_seconds || 0) }));
 		}
@@ -354,7 +477,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 	const isDisabled = option === '' || errorOption || !isEventChanged || errorTopic || locationTooLong;
 
 	return (
-		<div className="bg-theme-setting-primary rounded-lg text-sm p-4 text-theme-primary">
+		<div className="mz-glass-modal bg-theme-setting-primary rounded-2xl text-sm p-4 text-theme-primary">
 			<div className="flex gap-x-4 mb-4">
 				<HeaderEventCreate tabs={tabs} currentModal={currentModal} onHandleTab={(num: number) => handleCurrentModal(num)} />
 			</div>
@@ -408,7 +531,7 @@ const ModalCreate = (props: ModalCreateProps) => {
 						{t('actions.cancel', 'Cancel')}
 					</button>
 					{currentModal === Tabs_Option.REVIEW ? (
-						eventId !== '' ? (
+						eventId ? (
 							<button
 								disabled={isDisabled}
 								className={`px-4 py-2 rounded-md text-white font-semibold bg-primary ${isDisabled ? 'bg-opacity-50 cursor-not-allowed' : ''}`}

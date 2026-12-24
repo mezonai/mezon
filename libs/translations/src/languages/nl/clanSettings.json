@@ -115,7 +115,37 @@
 		"noFrame": "Geen kader",
 		"notPro": "Upgrade deze clan naar Clan Pro om een kader te kiezen.",
 		"saved": "Clan-kader opgeslagen.",
-		"saveFailed": "Opslaan van clan-kader mislukt. Probeer het opnieuw."
+		"saveFailed": "Opslaan van clan-kader mislukt. Probeer het opnieuw.",
+		"badge": {
+			"title": "Clanbadges",
+			"description": "Maak tot 3 badges. Elk lid kan er één naast zijn of haar naam dragen.",
+			"add": "Badge toevoegen",
+			"newBadge": "Nieuwe badge",
+			"nameLabel": "Badgenaam",
+			"namePlaceholder": "bijv. Mezoner",
+			"nameHint": "2–16 tekens: letters, cijfers, spaties en koppeltekens.",
+			"colorLabel": "Badgekleur",
+			"colors": {
+				"neutral": "Standaard",
+				"blackRed": "Zwart & Rood",
+				"red": "Rood",
+				"black": "Zwart",
+				"blue": "Blauw",
+				"green": "Groen",
+				"purple": "Paars",
+				"yellow": "Geel"
+			},
+			"iconLabel": "Badgepictogram",
+			"noIcon": "Geen pictogram",
+			"previewLabel": "Voorbeeld",
+			"sampleName": "Lidnaam",
+			"remove": "Badge verwijderen",
+			"saved": "Clanbadges opgeslagen.",
+			"saveFailed": "Opslaan van clanbadges mislukt. Probeer het opnieuw.",
+			"invalidName": "De naam moet 2–16 letters, cijfers, spaties of koppeltekens bevatten en mag geen gereserveerd woord zijn.",
+			"needsPro": "Deze clan heeft Clan Pro nodig om badges in te stellen.",
+			"changedByOther": "Iemand anders heeft de badges gewijzigd. De nieuwste lijst is geladen."
+		}
 	},
 	"joinMode": {
 		"title": "Join mode",

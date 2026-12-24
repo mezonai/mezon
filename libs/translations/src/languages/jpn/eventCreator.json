@@ -103,7 +103,9 @@
 		"cancelEventQuestion": "イベントをキャンセルしますか?",
 		"confirmCancelEvent": "本当にこのイベントをキャンセルしますか?",
 		"back": "戻る",
-		"cancel": "キャンセル"
+		"cancel": "キャンセル",
+		"createQuickEvent": "クイックイベントを作成",
+		"quickEventTitle": "クイックイベント"
 	},
 	"tabs": {
 		"location": "場所",

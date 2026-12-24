@@ -60,7 +60,7 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		EStateFriend: { FRIEND: 0, MY_PENDING: 1, OTHER_PENDING: 2, BLOCK: 3 },
-		channelMetaActions: { setDirectLastSeenTimestamp: jest.fn() },
+		channelMetaActions: { setChannelManuallyUnread: jest.fn(), setDirectLastSeenTimestamp: jest.fn() },
 		channelUsersActions: { removeChannelUsers: jest.fn() },
 		channelsActions: { updateChannel: jest.fn() },
 		deleteChannel: jest.fn(),

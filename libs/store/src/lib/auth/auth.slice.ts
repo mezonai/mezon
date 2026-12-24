@@ -1,6 +1,12 @@
 import { captureSentryError } from '@mezon/logger';
 import type { MezonContextValue } from '@mezon/transport';
-import { grpcCodeFromEnvelopeStatus, publishSessionUpdate, resolveSessionWsUrl, subscribeSessionUpdate } from '@mezon/transport';
+import {
+	grpcCodeFromEnvelopeStatus,
+	isDifferentSessionAccount,
+	publishSessionUpdate,
+	resolveSessionWsUrl,
+	subscribeSessionUpdate
+} from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
 import { clearPendingUploads } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
@@ -8,6 +14,7 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { t } from 'i18next';
 import type { ApiLinkAccountConfirmRequest, ApiSession } from 'mezon-js';
 import { toast } from 'react-toastify';
+import { PAUSE } from 'redux-persist';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
 import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
@@ -16,6 +23,7 @@ import { fcmActions } from '../fcm/fcm.slice';
 import { galleryActions } from '../gallery/gallery.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import { messagesActions } from '../messages/messages.slice';
+import { listPersonalRemindersStorageKeys } from '../personalReminders/personalReminders.slice';
 import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
@@ -304,7 +312,17 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
-		const restoreKey = ['persist:apps', 'persist:settingsUser', 'current-theme', 'hideNotificationContent', 'i18nextLng', 'mezon-icon-motion'];
+		const restoreKey = [
+			'persist:apps',
+			'persist:settingsUser',
+			'current-theme',
+			'hideNotificationContent',
+			'i18nextLng',
+			'mezon-icon-motion',
+			'mezon:surface-material:v1',
+			'voice-call-pip-size',
+			...listPersonalRemindersStorageKeys()
+		];
 		if (sessionState) {
 			restoreKey.push('mezon_session');
 		}
@@ -635,18 +653,40 @@ export const selectAllSession = createSelector(getAuthState, (state: AuthState) 
 	return state.session;
 });
 
+const reloadForCrossTabAccountChange = (store: any): boolean => {
+	if (typeof window === 'undefined' || typeof window.location?.reload !== 'function') return false;
+	try {
+		window.location.reload();
+	} catch {
+		return false;
+	}
+	store.dispatch({ type: PAUSE });
+	return true;
+};
+
 export const setupSessionSyncListener = (store: any) => {
 	let lastAppliedSeq = -1;
+	let reloadPending = false;
 	const unsubscribe = subscribeSessionUpdate(({ session, source, sequence }) => {
 		if (sequence <= lastAppliedSeq) return;
 		lastAppliedSeq = sequence;
+		if (reloadPending) return;
+		const currentSession = source === 'cross-tab' ? selectSession(store.getState()) : null;
 		if (session) {
 			if (source === 'cross-tab') {
+				if (currentSession && isDifferentSessionAccount(currentSession, session as ISession) && reloadForCrossTabAccountChange(store)) {
+					reloadPending = true;
+					return;
+				}
 				store.dispatch(authActions.setSession(session as ISession));
 			} else {
 				store.dispatch(authActions.updateSession(session as ISession));
 			}
 		} else {
+			if (source === 'cross-tab' && currentSession && reloadForCrossTabAccountChange(store)) {
+				reloadPending = true;
+				return;
+			}
 			store.dispatch(authActions.resetSession());
 		}
 	});

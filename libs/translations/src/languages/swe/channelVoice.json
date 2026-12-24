@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Fler alternativ",
+	"soundboard": "Ljudtavla",
+	"reactions": "Reaktioner",
+	"fullScreen": "Helskärm",
+	"exitFullScreen": "Avsluta helskärm",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Röstrum",
 		"joinVoice": "Gå med i röst"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Spela in samtal",
 		"stop": "Stoppa inspelning",
+		"pause": "Pausa inspelning",
+		"resume": "Återuppta inspelning",
+		"paused": "Inspelningen är pausad",
 		"badge": "REC",
 		"by": "{{name}} spelar in samtalet",
 		"byMany": "{{name}} och {{count}} till spelar in samtalet",
@@ -257,5 +265,26 @@
 		"placeholder": "Skriv en kommentar…",
 		"hide": "Dölj flytande kommentarer",
 		"show": "Visa flytande kommentarer"
+	},
+	"pip": {
+		"title": "Bild-i-bild",
+		"settings": "Inställningar",
+		"closeSettings": "Stäng inställningar",
+		"presenter": "{{name}} presenterar",
+		"pin": "Fäst {{name}}",
+		"showMembers": "Visa deltagare",
+		"hideMembers": "Dölj deltagare",
+		"captureWarning": "Detta fönster kan visas i din skärmdelning.",
+		"notice": {
+			"title": "Ditt samtal finns i ett annat fönster",
+			"description": "Med bild-i-bild kan du stanna kvar i samtalet medan du gör annat",
+			"bringBack": "Hämta tillbaka samtalet hit"
+		},
+		"autoOpen": {
+			"title": "Automatiskt pop-out-fönster för möte",
+			"description": "Välj när det flytande samtalsfönstret öppnas automatiskt.",
+			"never": "Aldrig",
+			"always": "Visa alltid automatiskt"
+		}
 	}
 }

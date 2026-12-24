@@ -1,5 +1,5 @@
 import { useAuth } from '@mezon/core';
-import { buildProfileQrUrl } from '@mezon/utils';
+import { buildProfileQrUrl, safeShareUrl } from '@mezon/utils';
 import { ShareQrModal } from './ShareQrModal';
 
 const PROFILE_ORIGIN = 'https://mezon.ai';
@@ -22,7 +22,7 @@ const QrProfile = ({ onClose }: { onClose: () => void }) => {
 			username={username}
 			displayName={profile.name}
 			avatarUrl={profile.avatar}
-			value={buildProfileQrUrl(PROFILE_ORIGIN, username, profile)}
+			value={safeShareUrl(userProfile?.short_url) || buildProfileQrUrl(PROFILE_ORIGIN, username, profile)}
 		/>
 	);
 };

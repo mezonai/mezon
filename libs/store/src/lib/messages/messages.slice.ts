@@ -11,6 +11,8 @@ import type {
 	PreSendMediaAttachment
 } from '@mezon/utils';
 import {
+	CREATING_THREAD,
+	CREATING_TOPIC,
 	Direction_Mode,
 	EBacktickType,
 	EMessageCode,
@@ -23,6 +25,7 @@ import {
 	createLocalPreviewUrl,
 	deletePendingUpload,
 	detectBankTransferInPayload,
+	findPreviewLinkIndex,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
 	getPendingUpload,
@@ -86,7 +89,10 @@ import { overriddenPoliciesActions } from '../policies/overriddenPolicies.slice'
 import type { ReactionEntity } from '../reactionMessage/reactionMessage.slice';
 import type { AppDispatch, RootState } from '../store';
 import { toastActions } from '../toasts/toasts.slice';
-import { referencesActions, selectOgpData } from './references.slice';
+import type { OgpPreviewTarget } from './ogpPreview';
+import { fetchOgpPreview } from './ogpPreview';
+import type { OgpEntity } from './references.slice';
+import { referencesActions, selectOgpData, selectOgpPreview } from './references.slice';
 
 type ChannelMessageWithClientMeta = ChannelMessage & { client_send_time?: number; temp_id?: string };
 const sendTimeoutMap = new Map<string, ReturnType<typeof setTimeout>>();
@@ -115,6 +121,12 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 
+const fetchLateOgpPreview = (target: OgpPreviewTarget): Promise<OgpEntity | null> =>
+	fetchOgpPreview(target, {
+		unknownClanName: t('linkMessageInvite:unknownClan'),
+		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
+	});
+
 export const MESSAGES_FEATURE_KEY = 'messages';
 
 /*
@@ -126,11 +138,17 @@ const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
 const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
+const toList = <T>(value: T): T => (value && !Array.isArray(value) ? ([] as T) : value);
+
 export const mapMessageChannelToEntity = (channelMess: ChannelMessage, lastSeenId?: string): IMessageWithUser => {
 	const isAnonymous = channelMess?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	const createTimeSeconds = channelMess.create_time_seconds || Date.now() / 1000;
 	return {
 		...channelMess,
+		reactions: toList(channelMess.reactions),
+		mentions: toList(channelMess.mentions),
+		attachments: toList(channelMess.attachments),
+		references: toList(channelMess.references),
 		isFirst: channelMess.code === EMessageCode.FIRST_MESSAGE,
 		creationTime: new Date(createTimeSeconds * 1000),
 		id: channelMess.id || channelMess.message_id || '0',
@@ -159,6 +177,15 @@ export interface MessagesEntity extends IMessageWithUser {
 	code: number;
 	originalSendPayload?: Partial<SendMessagePayload>;
 }
+
+export const hasMessageBeenEdited = (message: MessagesEntity): boolean => {
+	if (message.hide_editted === true) return false;
+	if (message.hide_editted === false) return true;
+	const updateTimeSeconds = Number(message.update_time_seconds);
+	if (!Number.isFinite(updateTimeSeconds) || updateTimeSeconds <= 0) return false;
+	const createTimeSeconds = getMessageCreateTimeSeconds(message);
+	return createTimeSeconds === undefined || updateTimeSeconds > createTimeSeconds;
+};
 
 export interface UserTypingState {
 	id: string;
@@ -451,10 +478,13 @@ function isOlderMessageId(a?: string, b?: string) {
 }
 
 // Sending, failed and ephemeral rows carry a client id that the server cannot page from.
+function isServerMessage(message?: MessagesEntity) {
+	return !message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral;
+}
+
 function lastServerMessageId(ids: string[], entities?: Record<string, MessagesEntity | undefined>) {
 	for (let i = ids.length - 1; i >= 0; i--) {
-		const message = entities?.[ids[i]];
-		if (!message?.isSending && !message?.isError && message?.code !== TypeMessage.Ephemeral) return ids[i];
+		if (isServerMessage(entities?.[ids[i]])) return ids[i];
 	}
 	return undefined;
 }
@@ -803,7 +833,9 @@ export const loadMoreMessage = createAsyncThunk(
 			}
 
 			if (direction === Direction_Mode.BEFORE_TIMESTAMP) {
-				const lastScrollMessageId = state.channelViewPortMessageIds[chlId]?.[0];
+				const lastScrollMessageId = state.channelViewPortMessageIds[chlId]?.find((id) =>
+					isServerMessage(state.channelMessages[chlId]?.entities[id])
+				);
 
 				if (topicId) {
 					return await thunkAPI.dispatch(
@@ -965,6 +997,7 @@ export const jumpToMessage = createAsyncThunk(
 						})
 					);
 			}
+			return found;
 		} catch (e) {
 			captureSentryError(e, 'messages/jumpToMessage');
 			thunkAPI.dispatch(messagesActions.setIdMessageToJump(null));
@@ -987,25 +1020,24 @@ type UpdateMessageArgs = {
 	updateLast?: boolean;
 	isTopic?: boolean;
 	parentChannelId?: string;
+	isMarkUnread?: boolean;
+	unreadCount?: number;
+	lastSentTimestamp?: number;
 };
 
 const lastSeenSocketWriteChainByKey = new Map<string, Promise<void>>();
 const lastSeenSocketWriteGenByKey = new Map<string, number>();
 
-function lastSeenPairKey(channelId: string, messageId: string): string {
-	return `${channelId}\0${messageId}`;
-}
-
 function dedupeLastSeenQueuePayloads(items: readonly UpdateMessageArgs[]): UpdateMessageArgs[] {
 	const lastByKey = new Map<string, UpdateMessageArgs>();
 	for (const item of items) {
-		lastByKey.set(lastSeenPairKey(item.channelId, item.messageId), item);
+		lastByKey.set(item.channelId, item);
 	}
 	return [...lastByKey.values()];
 }
 
-function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string, run: () => Promise<void>): Promise<void> {
-	const key = lastSeenPairKey(channelId, messageId);
+function enqueueSerializedLastSeenSocketRpc(channelId: string, run: () => Promise<void>): Promise<void> {
+	const key = channelId;
 	const generation = (lastSeenSocketWriteGenByKey.get(key) ?? 0) + 1;
 	lastSeenSocketWriteGenByKey.set(key, generation);
 
@@ -1030,7 +1062,7 @@ function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string
 	return merged;
 }
 
-const lastSeenSocketRpcFingerprintByPairKey = new Map<string, string>();
+const lastSeenSocketRpcFingerprintByChannelId = new Map<string, string>();
 
 async function performDedupedSerializedLastSeenSocketRpc(params: {
 	mezon: MezonValueContext;
@@ -1042,26 +1074,39 @@ async function performDedupedSerializedLastSeenSocketRpc(params: {
 	badgeCount: number;
 }): Promise<void> {
 	const { mezon, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount } = params;
-	const pairKey = lastSeenPairKey(channelId, messageId);
 	const fingerprint = `${clanId}|${mode}|${badgeCount}|${messageTimeSeconds}|${messageId}`;
 
-	await enqueueSerializedLastSeenSocketRpc(channelId, messageId, async () => {
-		if (lastSeenSocketRpcFingerprintByPairKey.get(pairKey) === fingerprint) {
+	await enqueueSerializedLastSeenSocketRpc(channelId, async () => {
+		if (lastSeenSocketRpcFingerprintByChannelId.get(channelId) === fingerprint) {
 			return;
 		}
 		const client = mezon.clientRef.current;
 		if (!client) return;
 		await client.writeLastSeenMessage(mezon.session, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount);
-		if (lastSeenSocketRpcFingerprintByPairKey.size >= 500) {
-			lastSeenSocketRpcFingerprintByPairKey.clear();
+		if (lastSeenSocketRpcFingerprintByChannelId.size >= 500) {
+			lastSeenSocketRpcFingerprintByChannelId.clear();
 		}
-		lastSeenSocketRpcFingerprintByPairKey.set(pairKey, fingerprint);
+		lastSeenSocketRpcFingerprintByChannelId.set(channelId, fingerprint);
 	});
 }
 
 async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAPI: GetThunkAPI<unknown>): Promise<void> {
-	const { clanId, channelId, messageId, mode, badge_count, message_time, updateLast = false, isTopic = false, parentChannelId } = args;
+	const {
+		clanId,
+		channelId,
+		messageId,
+		mode,
+		badge_count,
+		message_time,
+		updateLast = false,
+		isTopic = false,
+		parentChannelId,
+		isMarkUnread = false,
+		unreadCount,
+		lastSentTimestamp
+	} = args;
 	const now = Math.floor(Date.now() / 1000);
+	const effectiveTime = message_time !== undefined ? message_time : now;
 	const state = thunkAPI.getState() as RootState;
 	const isDM = isDMStreamMode(mode) || !isRealClanId(clanId);
 
@@ -1081,62 +1126,109 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 	const channelsLoadingStatus = selectLoadingStatus(state);
 	const clansLoadingStatus = selectClansLoadingStatus(state);
 	if (!isDM && (channelsLoadingStatus === 'loading' || clansLoadingStatus === 'loading')) {
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 		return;
 	}
 
 	let badgeCount = badge_count;
 
-	if (!isDM) {
+	if (!isDM && !isMarkUnread) {
 		const currentChannelBadge = getCurrentChannelBadgeCount({ getState: () => thunkAPI.getState() as RootState }, clanId, channelId);
 		badgeCount = currentChannelBadge;
 	}
 
-	if (!isDM) {
-		badgeService.resetChannel({
-			clanId,
-			channelId,
-			badgeCount,
-			timestamp: message_time ?? now,
-			messageId,
-			isTopic
-		});
-	} else {
-		badgeService.resetDm(channelId, message_time ?? now, messageId);
-	}
-
-	if (!isDM && isRealClanId(clanId)) {
-		const latestState = thunkAPI.getState() as RootState;
-		const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
-		if (hasUnread) {
-			requestIdleCallback(() => {
-				thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
+	const applyLocalLastSeenState = (preserveBadge = false) => {
+		if (!isDM) {
+			badgeService.resetChannel({
+				clanId,
+				channelId,
+				badgeCount: preserveBadge ? 0 : badgeCount,
+				timestamp: effectiveTime,
+				messageId,
+				isTopic,
+				lastSentTimestamp,
+				preserveBadge
 			});
+		} else {
+			badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp, isMarkUnread);
 		}
-	}
+
+		if (!isDM && isRealClanId(clanId)) {
+			if (isMarkUnread) {
+				thunkAPI.dispatch(clansActions.setHasUnreadMessage({ clanId, hasUnread: true }));
+			} else {
+				const latestState = thunkAPI.getState() as RootState;
+				const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
+				if (hasUnread) {
+					requestIdleCallback(() => {
+						thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
+					});
+				}
+			}
+		}
+	};
+
+	applyLocalLastSeenState();
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!isMezonClientSocketOpen(mezon)) {
-			thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+			thunkAPI.dispatch(
+				messagesActions.queueLastSeenMessage({
+					clanId,
+					channelId,
+					messageId,
+					mode,
+					badge_count: badgeCount,
+					message_time,
+					isTopic,
+					parentChannelId,
+					isMarkUnread,
+					unreadCount,
+					lastSentTimestamp
+				})
+			);
 			return;
 		}
-		const queuedMessages = (thunkAPI.getState() as RootState).messages?.queuedLastSeenMessages;
-		const outboundPairKey = lastSeenPairKey(channelId, messageId);
-		const queuedAlsoTargetsThisSeen = queuedMessages.some((q) => lastSeenPairKey(q.channelId, q.messageId) === outboundPairKey);
+		const queuedMessages = (thunkAPI.getState() as RootState).messages?.queuedLastSeenMessages ?? [];
+		const lastQueuedForChannel = dedupeLastSeenQueuePayloads(queuedMessages).find((q) => q.channelId === channelId);
+		const queuedAlsoTargetsThisSeen =
+			lastQueuedForChannel !== undefined &&
+			lastQueuedForChannel.messageId === messageId &&
+			Boolean(lastQueuedForChannel.isMarkUnread) === Boolean(isMarkUnread) &&
+			(lastQueuedForChannel.message_time === undefined
+				? message_time === undefined
+				: Math.floor(lastQueuedForChannel.message_time) === Math.floor(effectiveTime));
 
 		if (queuedMessages.length > 0) {
 			await thunkAPI.dispatch(processQueuedLastSeenMessages()).unwrap();
 		}
 
 		if (!queuedAlsoTargetsThisSeen) {
+			if (lastQueuedForChannel) {
+				applyLocalLastSeenState(true);
+			}
 			await performDedupedSerializedLastSeenSocketRpc({
 				mezon,
 				clanId: isDM ? '0' : clanId,
 				channelId,
 				mode,
 				messageId,
-				messageTimeSeconds: message_time ?? now,
+				messageTimeSeconds: effectiveTime,
 				badgeCount
 			});
 		}
@@ -1145,7 +1237,21 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 		if ((e as { error?: { message?: string } })?.error?.message === 'permission denied') {
 			return;
 		}
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count: badgeCount,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 	}
 }
 
@@ -1155,7 +1261,10 @@ export const updateLastSeenMessage = createAsyncThunk(
 		await executeUpdateLastSeenMessageBody(args, thunkAPI);
 	},
 	{
-		condition: ({ channelId, messageId }, { getState }) => {
+		condition: ({ channelId, messageId, isMarkUnread }, { getState }) => {
+			if (isMarkUnread) {
+				return true;
+			}
 			const state = getState() as MessagesRootState;
 			const message = selectMessageEntityById(state, channelId, messageId);
 			if (!message) {
@@ -1182,7 +1291,9 @@ export const processQueuedLastSeenMessages = createAsyncThunk('messages/processQ
 	const uniqueQueued = dedupeLastSeenQueuePayloads(queuedMessages);
 	for (const queuedMessage of uniqueQueued) {
 		const channelEntity = state.channelmeta?.entities?.[queuedMessage.channelId];
-		const actualBadgeCount = channelEntity?.count_mess_unread || queuedMessage.badge_count;
+		const actualBadgeCount = queuedMessage.isMarkUnread
+			? queuedMessage.badge_count
+			: channelEntity?.count_mess_unread || queuedMessage.badge_count;
 		await executeUpdateLastSeenMessageBody({ ...queuedMessage, badge_count: actualBadgeCount }, thunkAPI);
 	}
 });
@@ -1736,9 +1847,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		senderId,
 		avatar,
 		username,
-		code,
 		topicId
 	} = payload;
+	let code = payload.code;
 	const storeChannelId = topicId || channelId;
 	let attachments = sourceAttachments;
 	let attachmentsMessage: ApiMessageAttachment[] =
@@ -1770,31 +1881,39 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 	}
 	const imageQrScan = scanImageQr(sourceAttachments);
 	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
-		if (!(await imageQrScan.result)) return;
+		try {
+			if (!(await imageQrScan.result)) return undefined;
+		} catch {
+			return undefined;
+		}
 		const lateBk = !checkEnableE2EE && !sentContent.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
-		if (!lateBk && hasImageQrFlag(sentContent)) return;
+		if (!lateBk && hasImageQrFlag(sentContent)) return undefined;
 		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
-		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return;
+		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return undefined;
 		const flaggedContent: IMessageSendPayload = withImageQrFlag(sentContent);
 		const updatedContent = lateBk ? withBankTransfer(flaggedContent, lateBk) : flaggedContent;
-		await thunkAPI
-			.dispatch(
-				editMessageViaApi({
-					content: updatedContent,
-					channelId,
-					clanId,
-					isPublic,
-					messageId,
-					mentions,
-					mode,
-					hideEditted: true,
-					topicId,
-					isTopic: Boolean(topicId)
-				})
-			)
-			.unwrap()
-			.catch(() => undefined);
+		try {
+			await thunkAPI
+				.dispatch(
+					editMessageViaApi({
+						content: updatedContent,
+						channelId,
+						clanId,
+						isPublic,
+						messageId,
+						mentions,
+						mode,
+						hideEditted: true,
+						topicId,
+						isTopic: Boolean(topicId)
+					})
+				)
+				.unwrap();
+			return updatedContent;
+		} catch {
+			return undefined;
+		}
 	};
 	const clientSendTime = Date.now();
 	const tempId = `${storeChannelId}-${Snowflake.generate()}`;
@@ -1804,6 +1923,15 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		tempId
 	};
 
+	if (checkEnableE2EE) {
+		if (content?.cal !== undefined) {
+			const { cal: _strippedCal, ...restContent } = content;
+			content = restContent;
+		}
+		if (TypeMessage.CalendarEvent !== undefined && code === TypeMessage.CalendarEvent) {
+			code = TypeMessage.Chat;
+		}
+	}
 	let sentOverHttp = false;
 
 	async function doSend() {
@@ -1939,20 +2067,33 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		const finalAvatar = overrideAvatar || avatar;
 
 		const ogpData = selectOgpData(rootState);
+		const ogpPreview = selectOgpPreview(rootState);
+		const ogpChannelIds = [storeChannelId];
+		if (topicId && payload.isFirstTopicMessage) ogpChannelIds.push(CREATING_TOPIC);
+		if (!topicId && mode === ChannelStreamMode.STREAM_MODE_THREAD) ogpChannelIds.push(CREATING_THREAD);
 
-		const isSocialMediaLink = ogpData?.url && (isYouTubeLink(ogpData.url) || isTikTokLink(ogpData.url));
+		const matchingLinkIndex = (target: OgpPreviewTarget | null) => {
+			if (!target || !ogpChannelIds.includes(target.channel_id) || content.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)) {
+				return undefined;
+			}
+			if (isYouTubeLink(target.url) || isTikTokLink(target.url)) return undefined;
+			return findPreviewLinkIndex(content, target.url);
+		};
+		const linkIndex = matchingLinkIndex(ogpData);
+		const lateLinkIndex = linkIndex === undefined && !anonymous && !checkEnableE2EE ? matchingLinkIndex(ogpPreview) : undefined;
+		const lateOgpTarget = lateLinkIndex !== undefined ? ogpPreview : null;
 
-		if (!topicId && ogpData && ogpData?.channel_id === channelId && content?.mk && content?.mk?.length > 0 && !isSocialMediaLink) {
+		if (ogpData && linkIndex !== undefined) {
 			const mk = [...(content.mk ?? [])];
 
 			mk.push({
-				description: ogpData?.description?.slice(0, 200) || '',
-				image: ogpData?.image || '',
-				title: ogpData.type !== EOgpType.image ? ogpData?.title || '' : '',
+				description: ogpData.description?.slice(0, 200) || '',
+				image: ogpData.image || '',
+				title: ogpData.type !== EOgpType.image ? ogpData.title || '' : '',
 				s: content.t?.length || 0,
 				e: (content.t?.length || 0) + 1,
 				type: EBacktickType.OGP_PREVIEW,
-				index: ogpData.index,
+				index: linkIndex,
 				clanId: ogpData.clan_id,
 				url: ogpData.url,
 				member_count: ogpData.member_count,
@@ -1964,6 +2105,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				mk
 			};
 		}
+		const lateOgpText = content.t ?? '';
 		const fakeMessage: ChannelMessageWithClientMeta = {
 			id,
 			code: code || 0, // Add new message
@@ -1992,6 +2134,90 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		let fakeMess = mapMessageChannelToEntity(fakeMessage);
 		const state = getMessagesState(getMessagesRootState(thunkAPI));
 		const isViewingOlderMessages = state.isViewingOlderMessagesByChannelId[storeChannelId];
+
+		const attachLateOgpEmbed = async (messageId: string, preview: OgpEntity | null, contentAfterPriorUpdate?: IMessageSendPayload) => {
+			if (
+				lateLinkIndex === undefined ||
+				!preview ||
+				(!preview.title?.trim() && !preview.description?.trim() && !preview.image?.trim() && !preview.banner?.trim())
+			) {
+				return;
+			}
+
+			const isUnchanged = (message: Partial<MessagesEntity> | undefined): message is MessagesEntity => {
+				const messageContent = message?.content as IMessageSendPayload | undefined;
+				return Boolean(
+					message &&
+						message.id === messageId &&
+						message.channel_id === storeChannelId &&
+						!hasMessageBeenEdited(message as MessagesEntity) &&
+						messageContent &&
+						messageContent?.t === lateOgpText &&
+						findPreviewLinkIndex(messageContent, preview.url) === lateLinkIndex &&
+						!messageContent.mk?.some((item) => item.type === EBacktickType.OGP_PREVIEW)
+				);
+			};
+
+			try {
+				const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+				if (!isUnchanged(latest)) return;
+
+				const latestContent = latest.content as IMessageSendPayload;
+				// The socket event may still be pending locally; retain markers from the completed patch.
+				const baseContent = contentAfterPriorUpdate
+					? {
+							...contentAfterPriorUpdate,
+							...(mergePresignFinishContent(contentAfterPriorUpdate, latestContent) as IMessageSendPayload),
+							...(contentAfterPriorUpdate.bk && { bk: contentAfterPriorUpdate.bk })
+						}
+					: latestContent;
+				const updatedContent: IMessageSendPayload = {
+					...baseContent,
+					mk: [
+						...(baseContent.mk ?? []),
+						{
+							description: preview.description?.slice(0, 200) || '',
+							image: preview.image || '',
+							title: preview.type !== EOgpType.image ? preview.title || '' : '',
+							s: lateOgpText.length,
+							e: lateOgpText.length + 1,
+							type: EBacktickType.OGP_PREVIEW,
+							index: lateLinkIndex,
+							clanId: preview.clan_id,
+							url: preview.url,
+							member_count: preview.member_count,
+							banner: preview.banner,
+							is_community: preview.is_community
+						}
+					]
+				};
+				const createTimeSeconds = getMessageCreateTimeSeconds(latest);
+				await thunkAPI
+					.dispatch(
+						editMessageViaApi({
+							channelId,
+							clanId,
+							mode,
+							isPublic,
+							messageId,
+							content: updatedContent,
+							mentions,
+							hideEditted: true,
+							topicId,
+							isTopic: Boolean(topicId),
+							createTimeSeconds
+						})
+					)
+					.unwrap();
+
+				const current = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
+				if (isUnchanged(current)) {
+					thunkAPI.dispatch(messagesActions.updateMessageContent({ channelId: storeChannelId, messageId, content: updatedContent }));
+				}
+			} catch (error) {
+				console.error('Late OGP message update failed:', error);
+			}
+		};
 
 		if (!isViewingOlderMessages) {
 			thunkAPI.dispatch(addRealMessage(fakeMess));
@@ -2119,12 +2345,27 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				);
 			}
 
+			const lateOgpPreviewPromise =
+				messageResult?.message_id && lateOgpTarget
+					? fetchLateOgpPreview(lateOgpTarget).catch((error) => {
+							console.error('Late OGP preview fetch failed:', error);
+							return null;
+						})
+					: undefined;
+
 			// Release incoming echoes only after the optimistic row has its server ID.
 			finishMessageAck();
 			finishMessageAck = undefined;
 
-			if (!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id) {
-				void syncLateImageQr(messageResult.message_id, content);
+			const lateImageQrPromise =
+				!usePresignFirst && !anonymous && attachments?.length && messageResult?.message_id
+					? syncLateImageQr(messageResult.message_id, content).catch(() => undefined)
+					: Promise.resolve(undefined);
+			if (!usePresignFirst && lateOgpPreviewPromise && messageResult?.message_id) {
+				const messageId = messageResult.message_id;
+				void Promise.all([lateOgpPreviewPromise, lateImageQrPromise])
+					.then(([preview, imageQrContent]) => attachLateOgpEmbed(messageId, preview, imageQrContent ?? content))
+					.catch((error) => console.error('Late OGP message update failed:', error));
 			}
 
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
@@ -2184,12 +2425,18 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 							})
 						)
 						.unwrap()
-						.then((patched) => {
+						.then(async (patched) => {
 							if (!patched) {
 								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
 								return;
 							}
-							if (!imageQrInPatch || !imageBkInPatch) void syncLateImageQr(pendingUpload.messageId, patched);
+							const contentAfterImageQr = imageBkInPatch
+								? patched
+								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
+							if (lateOgpPreviewPromise) {
+								const preview = await lateOgpPreviewPromise;
+								await attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr);
+							}
 						})
 						.catch(() => undefined)
 						.finally(() => {
@@ -2669,6 +2916,7 @@ export const messagesSlice = createSlice({
 				case TypeMessage.ShareContact:
 				case TypeMessage.Location:
 				case TypeMessage.Poll:
+				case TypeMessage.CalendarEvent:
 				case TypeMessage.Chat: {
 					// A same-user event can come from another device. Accept it and let
 					// confirmSentMessage reconcile our own send using the acknowledged ID.
@@ -2833,6 +3081,10 @@ export const messagesSlice = createSlice({
 				id: messageId,
 				changes: { attachments: withLocalSource }
 			});
+		},
+		updateMessageContent: (state, action: PayloadAction<{ channelId: string; messageId: string; content: IMessageSendPayload }>) => {
+			const message = state.channelMessages[action.payload.channelId]?.entities[action.payload.messageId];
+			if (message) message.content = action.payload.content as MessagesEntity['content'];
 		},
 		applyPresignRefresh: (
 			state,
@@ -3424,6 +3676,16 @@ export function orderMessageByIDAscending(a: MessagesEntity, b: MessagesEntity) 
 		return 1;
 	}
 
+	const aPending = !!(a.isSending || a.isError);
+	if (aPending !== !!(b.isSending || b.isError)) {
+		return aPending ? 1 : -1;
+	}
+
+	if (!aPending && (a.code === TypeMessage.Ephemeral || b.code === TypeMessage.Ephemeral) && a.create_time_seconds && b.create_time_seconds) {
+		const timeDiff = Math.floor(+a.create_time_seconds) - Math.floor(+b.create_time_seconds);
+		if (timeDiff) return timeDiff;
+	}
+
 	const aid = BigInt(a.id);
 	const bid = BigInt(b.id);
 
@@ -3778,9 +4040,17 @@ const updateReferenceMessage = ({ state, channelId, deletedMessageId }: { state:
 };
 
 const handleAddOneMessage = ({ state, channelId, adapterPayload }: { state: MessagesState; channelId: string; adapterPayload: MessagesEntity }) => {
-	if (state.channelMessages[channelId]) {
-		state.channelMessages[channelId] = channelMessagesAdapter.addOne(state.channelMessages[channelId], adapterPayload);
+	const channel = state.channelMessages[channelId];
+	if (!channel) return;
+	const existing = channel.entities[adapterPayload.id];
+	if (existing && adapterPayload.create_time_seconds && existing.create_time_seconds !== adapterPayload.create_time_seconds) {
+		state.channelMessages[channelId] = channelMessagesAdapter.updateOne(channel, {
+			id: adapterPayload.id,
+			changes: { create_time_seconds: adapterPayload.create_time_seconds, creationTime: adapterPayload.creationTime }
+		});
+		return;
 	}
+	state.channelMessages[channelId] = channelMessagesAdapter.addOne(channel, adapterPayload);
 };
 
 const resolveMessageStoreChannelId = (

@@ -568,6 +568,7 @@
 	"forward": "Weiterleiten",
 	"share": "Teilen",
 	"download": "Herunterladen",
+	"jumpTo": "Springe zu",
 	"jumpToMessage": "Gehe zu Nachricht",
 	"groupMembers": "{{members}} von {{total}} Mitgliedern",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Der Gastgeber des Meetings muss dich einlassen, bevor du beitreten kannst.",
+		"meetingWantsToJoin": "Möchte diesem Meeting beitreten",
+		"meetingDeclined": "Deine Anfrage zur Teilnahme am Meeting wurde abgelehnt.",
+		"meetingExpired": "Niemand hat dich rechtzeitig eingelassen. Bitte versuche es erneut.",
+		"meetingFull": "Dieses Meeting ist voll. Bitte versuche es gleich noch einmal."
 	},
 	"quickChatAuthPopup": {
 		"title": "Bei Mezon angemeldet",
 		"description": "Du kannst dieses Fenster schließen und weiterchatten.",
 		"continue": "Weiter"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Schwebende Inseln)",
+		"desc": "Aktiviert durchscheinende schwebende Leisten und getrennte Arbeitsinseln passend zum aktiven Design.",
+		"intensityLabel": "Glasintensität",
+		"subtle": "Dezent",
+		"balanced": "Ausgewogen",
+		"vivid": "Kräftig",
+		"refractionTitle": "Kantenbrechung",
+		"refractionDesc": "Nutzt eine dezente Chromium-Linsenbrechung entlang der Ränder schwebender Bedienelemente.",
+		"refractionSafariDesc": "Verwendet in Safari automatisch weiche Unschärfe und Glanzlichter.",
+		"highContrastNotice": "Die Transparenz wird bei Designs mit hohem Kontrast pausiert, um die AAA-Lesbarkeit zu erhalten.",
+		"transparencyLabel": "Glastransparenz",
+		"transparencyDesc": "Passen Sie die Durchsichtigkeit schwebender Inseln, Leisten und Dialoge an.",
+		"transparencyReset": "Zurücksetzen",
+		"transparencyOpaque": "Deckend",
+		"transparencyClear": "Klar"
 	}
 }

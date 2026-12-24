@@ -16,8 +16,8 @@ const Pagination: React.FC<PaginationProps> = ({ totalPages, currentPage, onPage
 
 	// Fixed-width slots: with a constant slot count, paging only relabels them.
 	const baseBtn = 'py-1 rounded-md border text-sm transition-colors duration-200 w-10';
-	const activeBtn = 'bg-active-button text-theme-primary-active';
-	const normalBtn = ' text-theme-primary border-theme-primary btn-primary btn-primary-hover';
+	const activeBtn = 'btn-primary btn-primary-hover text-white border-transparent';
+	const normalBtn = 'bg-button-secondary bg-secondary-button-hover text-theme-primary border-theme-primary';
 	const disabledBtn = 'opacity-50 cursor-not-allowed';
 
 	return (

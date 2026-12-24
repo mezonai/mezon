@@ -427,7 +427,7 @@ export type AnimationComponent = IMessageComponent<IMessageAnimation> & { type: 
 export type GridComponent = IEmbedShapeComponent<IMessageGrid> & { type: EMessageComponentType.GRID };
 
 export interface IMessageActionRow {
-	components: Array<ButtonComponent | SelectComponent | InputComponent>;
+	components: Array<ButtonComponent | SelectComponent | InputComponent | AnimationComponent>;
 }
 
 export interface IPollAnswer {
@@ -449,9 +449,19 @@ export interface IBankTransferOnMessage {
 	tn?: string;
 }
 
+export interface ICalendarEventMetadata {
+	title: string;
+	start: number;
+	end?: number;
+	repeat?: number;
+	s?: number;
+	e?: number;
+}
+
 export interface IMessageSendPayload {
 	t?: string;
 	e2ee?: number;
+	cal?: ICalendarEventMetadata;
 	hg?: IHashtagOnMessage[];
 	ej?: IEmojiOnMessage[];
 	lk?: ILinkOnMessage[];
@@ -1284,7 +1294,8 @@ export enum TypeMessage {
 	ShareContact = 16,
 	Location = 17,
 	Poll = 18,
-	DeleteThread = 19
+	DeleteThread = 19,
+	CalendarEvent = 20
 }
 
 export enum ServerSettingsMenuValue {
