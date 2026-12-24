@@ -81,7 +81,7 @@ const ChatStreamExternal = forwardRef<ExternalChatRef, ChatStreamExternalProps>(
 	return (
 		<>
 			{openChatBox && (
-				<div className="mz-meeting-chat max-w-[480px] bg-[#111] min-w-[300px] w-1/4 h-full flex-col flex p-2 py-4 gap-2 select-text">
+				<div className="mz-meeting-chat z-40 max-w-[480px] bg-[#111] min-w-[300px] w-1/4 h-full flex-col flex p-2 py-4 gap-2 select-text max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:max-w-none max-xl:min-w-0 max-xl:!border-l-0">
 					<div className="mz-meeting-chat-header flex justify-between p-3 items-center text-textPrimary border-b-[1px]">
 						<div>External Message Chat</div>
 						<div onClick={handleClose} className="cursor-pointer hover:bg-bgHover p-2 rounded-full text-sm">
