@@ -2,9 +2,11 @@ import {
 	POST_LOGIN_REDIRECT_STORAGE_KEY,
 	QUICK_CHAT_POPUP_STORAGE_KEY,
 	QUICK_CHAT_RETURN_STORAGE_KEY,
+	buildLoginPath,
 	consumePostLoginRedirect,
 	consumeQuickChatAuthFlow,
 	getDeveloperPortalRedirect,
+	getLoginRetryPath,
 	isDeveloperPortalPath,
 	isDiscoverQuickChatPath,
 	isDiscoverQuickChatPopupPath,
@@ -54,7 +56,15 @@ describe('developerPortalRedirect', () => {
 		expect(sanitizePostLoginRedirect('https://evil.example/developers')).toBeNull();
 		expect(sanitizePostLoginRedirect('//evil.example/developers')).toBeNull();
 		expect(sanitizePostLoginRedirect('/developers\r\nLocation: https://evil.example')).toBeNull();
+		expect(sanitizePostLoginRedirect('/\t/evil.example')).toBeNull();
 		expect(sanitizePostLoginRedirect('')).toBeNull();
+	});
+
+	it('never returns into the login flow itself', () => {
+		for (const path of ['/login', '/login/callback?code=1', '/logout/callback', '/mezon', '/mezon?redirect=/mezon']) {
+			expect(sanitizePostLoginRedirect(path)).toBeNull();
+		}
+		expect(sanitizePostLoginRedirect('/mezondong?openChat=1')).toBe('/mezondong?openChat=1');
 	});
 
 	it('identifies safe discover quick-chat redirects and rejects non-discover or unsafe paths', () => {
@@ -84,6 +94,16 @@ describe('developerPortalRedirect', () => {
 		expect(stripQuickChatPopupParam('/about?openChat=1&chatAuthPopup=1#top')).toBe('/about?openChat=1#top');
 	});
 
+	it('builds a login path that carries only safe return targets', () => {
+		expect(buildLoginPath('/chat/clans/1/channels/2?messageId=9&q=a%26b#top')).toBe(
+			'/mezon?redirect=%2Fchat%2Fclans%2F1%2Fchannels%2F2%3FmessageId%3D9%26q%3Da%2526b%23top'
+		);
+		expect(buildLoginPath('/meet', '/login')).toBe('/login?redirect=%2Fmeet');
+		expect(buildLoginPath('//evil.example')).toBe('/mezon');
+		expect(buildLoginPath('https://evil.example')).toBe('/mezon');
+		expect(buildLoginPath(null)).toBe('/mezon');
+	});
+
 	it('saves and consumes post-login redirects via sessionStorage once', () => {
 		const store = new Map<string, string>();
 		const mockStorage = {
@@ -98,6 +118,11 @@ describe('developerPortalRedirect', () => {
 			expect(store.get(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe('/developers/applications?tab=oauth');
 			expect(consumePostLoginRedirect()).toBe('/developers/applications?tab=oauth');
 			expect(consumePostLoginRedirect()).toBeNull();
+
+			expect(getLoginRetryPath()).toBe('/login');
+			savePostLoginRedirect('/chat/clans/1');
+			expect(getLoginRetryPath()).toBe('/login?redirect=%2Fchat%2Fclans%2F1');
+			expect(consumePostLoginRedirect()).toBe('/chat/clans/1');
 
 			savePostLoginRedirect('https://evil.example');
 			expect(store.has(POST_LOGIN_REDIRECT_STORAGE_KEY)).toBe(false);
@@ -127,6 +152,7 @@ describe('developerPortalRedirect', () => {
 		try {
 			expect(() => savePostLoginRedirect('/developers/applications')).not.toThrow();
 			expect(consumePostLoginRedirect()).toBeNull();
+			expect(getLoginRetryPath()).toBe('/login');
 			expect(() => saveQuickChatAuthFlow('/clans?openChat=1', true)).not.toThrow();
 			expect(consumeQuickChatAuthFlow()).toEqual({ returnPath: null, popup: false });
 		} finally {
