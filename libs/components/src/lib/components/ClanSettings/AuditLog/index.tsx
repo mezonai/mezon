@@ -85,8 +85,8 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 		return actionMap[actionKey as ActionLog] || actionKey;
 	};
 
-	const [date, setDate] = useState<Date | null>(() => new Date());
-	const selectedDate = date ? format(date, 'dd-MM-yyyy') : '';
+	const [date, setDate] = useState(() => new Date());
+	const selectedDate = format(date, 'dd-MM-yyyy');
 
 	const handleSearchActionClick = useCallback(() => {
 		setIsShowSearchActionModal((prev) => !prev);
@@ -175,14 +175,7 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 						)}
 					</div>
 
-					<DatePicker
-						commitOnEnter
-						selected={date}
-						onChange={setDate}
-						onClear={() => setDate(null)}
-						maxDate={new Date()}
-						wrapperClassName="w-full sm:w-44"
-					/>
+					<DatePicker commitOnEnter selected={date} onChange={setDate} maxDate={new Date()} wrapperClassName="w-full sm:w-44" />
 				</div>
 			</div>
 			<div className="border-b-theme-primary my-[32px]" />

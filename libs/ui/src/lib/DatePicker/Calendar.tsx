@@ -53,7 +53,9 @@ export function Calendar({ selected, bounds, today: currentDay, onChange, onClea
 	const year = cursor.getFullYear();
 	const firstYear = year - ((year - 1) % 12);
 	const start = showingDays ? startOfMonth(cursor) : addYears(startOfYear(cursor), showingYears ? firstYear - year : 0);
-	const next = showingDays ? addMonths(start, 1) : addYears(start, showingYears ? 12 : 1);
+	const movePage = (date: Date, direction: number) =>
+		showingDays ? addMonths(date, direction) : addYears(date, direction * (showingYears ? 12 : 1));
+	const canChangePage = (pageStart: Date, direction: number) => (direction < 0 ? pageStart > bounds.start : movePage(pageStart, 1) <= bounds.end);
 	const title = showingDays
 		? cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
 		: showingYears
@@ -65,8 +67,9 @@ export function Calendar({ selected, bounds, today: currentDay, onChange, onClea
 	const count = showingDays ? getDaysInMonth(cursor) : showingYears ? Math.min(12, 10000 - firstYear) : 12;
 
 	const changePage = (direction: number) => {
-		const date = showingDays ? addMonths(cursor, direction) : addYears(cursor, direction * (showingYears ? 12 : 1));
-		setCursor(clamp(date, bounds));
+		// A disabled navigation button loses focus, letting Escape reach the surrounding modal.
+		focusGrid.current = !canChangePage(movePage(start, direction), direction);
+		setCursor(clamp(movePage(cursor, direction), bounds));
 	};
 
 	const selectCell = (date: Date) => {
@@ -108,7 +111,7 @@ export function Calendar({ selected, bounds, today: currentDay, onChange, onClea
 						type="button"
 						className={navClass}
 						aria-label={t('datePicker.previous')}
-						disabled={start <= bounds.start}
+						disabled={!canChangePage(start, -1)}
 						onClick={() => changePage(-1)}
 					>
 						<MezonIcon icon={mzArrowUp} />
@@ -117,7 +120,7 @@ export function Calendar({ selected, bounds, today: currentDay, onChange, onClea
 						type="button"
 						className={navClass}
 						aria-label={t('datePicker.next')}
-						disabled={next > bounds.end}
+						disabled={!canChangePage(start, 1)}
 						onClick={() => changePage(1)}
 					>
 						<MezonIcon icon={mzArrowDown} />

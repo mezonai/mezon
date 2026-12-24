@@ -3,6 +3,7 @@
   "description": "Dit kanaal bevat volwassen inhoud en is gemarkeerd als leeftijdsbeperkt. Wil je doorgaan?",
   "continue": "Doorgaan",
   "nope": "Nee",
+  "dateOfBirth": "Geboortedatum",
   "confirmBirthdayTitle": "Bevestig je geboortedatum",
   "confirmBirthdayMessage": "Om gebruikersveiligheid te waarborgen, moeten we je leeftijd verifiëren. We vragen dit maar één keer.",
   "submit": "Bevestigen",

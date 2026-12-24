@@ -1,5 +1,8 @@
+/** @jest-environment jsdom */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { AttachmentEntity } from '@mezon/store';
+import type { DatePicker } from '@mezon/ui';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { GalleryModal } from './GalleryModal';
 
@@ -19,27 +22,6 @@ const { act, create } = jest.requireActual<{
 
 let mockGalleryAttachments: AttachmentEntity[] = [];
 
-jest.mock(
-	'@floating-ui/react',
-	() => ({
-		FloatingFocusManager: ({ children }: { children: ReactElement }) => children,
-		FloatingPortal: ({ children }: { children: ReactElement }) => children,
-		autoUpdate: jest.fn(),
-		flip: jest.fn(),
-		offset: jest.fn(),
-		shift: jest.fn(),
-		useClick: () => ({}),
-		useDismiss: () => ({}),
-		useFloating: () => ({
-			refs: { setReference: jest.fn(), setFloating: jest.fn(), reference: { current: null }, floating: { current: null } },
-			floatingStyles: {},
-			context: {}
-		}),
-		useInteractions: () => ({ getReferenceProps: () => ({}), getFloatingProps: () => ({}) }),
-		useRole: () => ({})
-	}),
-	{ virtual: true }
-);
 jest.mock(
 	'@mezon/core',
 	() => ({
@@ -75,6 +57,7 @@ jest.mock(
 jest.mock(
 	'@mezon/ui',
 	() => ({
+		DatePicker: jest.requireActual<{ default: typeof DatePicker }>('../../../../../ui/src/lib/DatePicker').default,
 		MezonIcon: () => null,
 		MzIcons16: { mzClose: {}, mzChevronDown: {} },
 		MzIcons20: { mzFileImage: {} },
@@ -115,7 +98,6 @@ beforeEach(() => {
 	process.env.NX_MEZON_CDN_URL = 'https://cdn-dev.nccsoft.vn';
 	mockGalleryAttachments = [];
 	Object.assign(globalThis, {
-		document: { addEventListener: () => undefined, removeEventListener: () => undefined },
 		IntersectionObserver: class {
 			observe() {
 				return undefined;
@@ -124,6 +106,27 @@ beforeEach(() => {
 				return undefined;
 			}
 		}
+	});
+});
+
+describe('GalleryModal date range', () => {
+	it('shows the range error and blocks Apply until the typed end date is corrected', async () => {
+		render(<GalleryModal onClose={jest.fn()} />);
+		fireEvent.click(screen.getByText('gallery.sentDate'));
+		const from = await screen.findByLabelText('gallery.fromDate');
+		const to = screen.getByLabelText('gallery.toDate');
+		const apply = screen.getByRole('button', { name: 'gallery.buttons.apply' }) as HTMLButtonElement;
+		fireEvent.change(from, { target: { value: '15/01/2024' } });
+		to.focus();
+		fireEvent.change(to, { target: { value: '05/01/2024' } });
+		expect(screen.getByRole('alert').textContent).toBe('gallery.validation.startDateBeforeEnd');
+		expect(to.getAttribute('aria-invalid')).toBe('true');
+		expect(apply.disabled).toBe(true);
+		expect(fireEvent.pointerDown(apply)).toBe(false);
+
+		fireEvent.change(to, { target: { value: '15/01/2024' } });
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(apply.disabled).toBe(false);
 	});
 });
 

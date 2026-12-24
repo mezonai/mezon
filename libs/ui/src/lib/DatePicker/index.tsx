@@ -13,7 +13,6 @@ import {
 	useRole
 } from '@floating-ui/react';
 import { format, isValid } from 'date-fns';
-import type { ChangeEvent } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MezonIcon } from '../mezon-icons';
@@ -28,6 +27,7 @@ type DatePickerProps = {
 	selected: Date | null;
 	onChange: (date: Date) => void;
 	onClear?: () => void;
+	onRangeError?: (date: Date | null) => void;
 	commitOnEnter?: boolean;
 	minDate?: Date;
 	maxDate?: Date;
@@ -41,6 +41,7 @@ export default function DatePicker({
 	selected,
 	onChange,
 	onClear,
+	onRangeError,
 	commitOnEnter,
 	minDate,
 	maxDate,
@@ -52,6 +53,7 @@ export default function DatePicker({
 	const { t } = useTranslation('common');
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState<string | null>(null);
+	const [composition, setComposition] = useState<string | null>(null);
 	const [invalid, setInvalid] = useState(false);
 	const bounds = dateBounds(minDate, maxDate);
 	const value = selected && isValid(selected) ? format(selected, DATE_FORMAT) : '';
@@ -75,33 +77,45 @@ export default function DatePicker({
 	});
 	const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context), useRole(context)]);
 
-	const handleInput = (event: ChangeEvent<HTMLInputElement>) => {
-		const input = event.currentTarget;
+	const inRange = (date: Date) => date >= bounds.start && date <= bounds.end;
+
+	const checkRange = (date: Date | null) => {
+		const outOfRange = date && !inRange(date);
+		if (outOfRange || invalid) onRangeError?.(outOfRange ? date : null);
+		return outOfRange ? null : date;
+	};
+
+	const handleInput = (input: HTMLInputElement) => {
 		const next = formatDraft(input.value, input.selectionStart !== input.value.length);
-		const date = next?.length === 10 ? parseDraft(next, bounds) : null;
-		if (next === null || (next.length === 10 && !date)) {
+		if (next === null) {
 			setInvalid(true);
 			return;
 		}
-		setInvalid(false);
 		setDraft(next);
+		const date = checkRange(next.length === 10 ? parseDraft(next) : null);
+		setInvalid(next.length === 10 && !date);
 		if (commitOnEnter) return;
 		if (date) onChange(date);
 		if (!next && value) onClear?.();
 	};
 
-	const finishInput = () => {
-		if (!commitOnEnter && draft?.length === 8 && !invalid) {
-			const date = parseDraft(draft, bounds);
-			if (date) onChange(date);
-		}
+	const resetInput = () => {
+		setComposition(null);
 		setDraft(null);
 		setInvalid(false);
+		if (invalid) onRangeError?.(null);
+	};
+
+	const finishInput = () => {
+		if (!commitOnEnter && draft?.length === 8 && !invalid) {
+			const date = parseDraft(draft);
+			if (date && inRange(date)) onChange(date);
+		}
+		resetInput();
 	};
 
 	const chooseDate = (date: Date | null) => {
-		setDraft(null);
-		setInvalid(false);
+		resetInput();
 		if (date) onChange(date);
 		else onClear?.();
 		setOpen(false);
@@ -124,20 +138,32 @@ export default function DatePicker({
 				aria-label={label ?? t('datePicker.date')}
 				aria-invalid={invalid}
 				disabled={disabled}
-				value={draft ?? value}
+				value={composition ?? draft ?? value}
 				onFocus={(event) => event.currentTarget.select()}
-				onChange={handleInput}
+				onCompositionStart={(event) => setComposition(event.currentTarget.value)}
+				onCompositionEnd={(event) => {
+					setComposition(null);
+					handleInput(event.currentTarget);
+				}}
+				onChange={(event) => {
+					if (composition !== null || (event.nativeEvent as InputEvent).isComposing) {
+						setComposition(event.currentTarget.value);
+						return;
+					}
+					handleInput(event.currentTarget);
+				}}
 				onBlur={finishInput}
 				onKeyDown={(event) => {
-					if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+					if (event.key !== 'Enter' || composition !== null || event.nativeEvent.isComposing) return;
 					event.preventDefault();
-					if (commitOnEnter && draft !== null) {
-						const date = parseDraft(draft, bounds);
-						if (invalid || (draft && !date)) {
+					if (invalid) return;
+					if (draft !== null && (commitOnEnter || draft.length === 8)) {
+						const date = checkRange(parseDraft(draft));
+						if (draft && !date) {
 							setInvalid(true);
 							return;
 						}
-						chooseDate(date);
+						if (commitOnEnter) chooseDate(date);
 					}
 					event.currentTarget.blur();
 				}}

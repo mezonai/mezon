@@ -251,7 +251,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);
 
 	useEffect(() => {
-		if (!isDateDropdownOpen) return;
+		if (!isDateDropdownOpen) {
+			setDateValidationError(null);
+			return;
+		}
 
 		const handleClickOutside = (event: MouseEvent) => {
 			const target = event.target as Element;
@@ -668,6 +671,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 														selected={startDate}
 														onChange={handleStartDateChange}
 														onClear={() => handleStartDateChange(null)}
+														onRangeError={(date) => setDateValidationError(validateDateRange(date, endDate))}
 														minDate={GALLERY_MIN_DATE}
 														maxDate={endDate && endDate < today ? endDate : today}
 													/>
@@ -681,13 +685,17 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 														selected={endDate}
 														onChange={handleEndDateChange}
 														onClear={() => handleEndDateChange(null)}
+														onRangeError={(date) => setDateValidationError(validateDateRange(startDate, date))}
 														minDate={startDate ?? GALLERY_MIN_DATE}
 														maxDate={today}
 													/>
 												</div>
 
 												{dateValidationError && (
-													<div className="text-red-500 text-xs bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded px-2 py-1">
+													<div
+														role="alert"
+														className="text-red-500 text-xs bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded px-2 py-1"
+													>
 														{dateValidationError}
 													</div>
 												)}
@@ -700,6 +708,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 														{t('gallery.buttons.clearAll')}
 													</button>
 													<button
+														onPointerDown={(event) => {
+															// Blurring the invalid draft would re-enable Apply before the click fires.
+															if (dateValidationError) event.preventDefault();
+														}}
 														onClick={handleApplyDateFilter}
 														disabled={!!dateValidationError}
 														className={`px-3 py-1 text-xs rounded transition-colors ${

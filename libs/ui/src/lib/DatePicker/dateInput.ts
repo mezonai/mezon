@@ -22,8 +22,8 @@ export function formatDraft(value: string, editingPart: boolean) {
 	return text;
 }
 
-export function parseDraft(value: string, bounds: DateBounds) {
+export function parseDraft(value: string) {
 	if (!/^\d{2}\/\d{2}\/(\d{2}|\d{4})$/.test(value)) return null;
 	const date = parse(value, value.length === 8 ? 'dd/MM/yy' : DATE_FORMAT, new Date());
-	return isValid(date) && date >= bounds.start && date <= bounds.end ? date : null;
+	return isValid(date) ? date : null;
 }

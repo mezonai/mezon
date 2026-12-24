@@ -70,6 +70,16 @@ describe('DatePicker', () => {
 			expect(field().value).toBe('');
 		});
 
+		it('keeps the required audit date when an empty input is confirmed', () => {
+			const change = jest.fn();
+			render(<Field commitOnEnter clearable={false} change={change} />);
+			field().focus();
+			typeDate('');
+			fireEvent.keyDown(field(), { key: 'Enter' });
+			expect(field().value).toBe('20/02/2024');
+			expect(change).not.toHaveBeenCalled();
+		});
+
 		it('does not submit an incomplete, invalid or out-of-range date on Enter', () => {
 			const change = jest.fn();
 			render(<Field commitOnEnter change={change} />);
@@ -83,6 +93,29 @@ describe('DatePicker', () => {
 			fireEvent.blur(field());
 			expect(field().value).toBe('20/02/2024');
 		});
+	});
+
+	it('leaves digits untouched until the input method finishes composing', () => {
+		const change = jest.fn();
+		render(<Field change={change} />);
+		field().focus();
+		fireEvent.compositionStart(field());
+		for (const value of ['2', '25', '251', '2512']) {
+			typeDate(value);
+			expect(field().value).toBe(value);
+		}
+		fireEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+		expect(document.activeElement).toBe(field());
+		fireEvent.compositionEnd(field());
+		expect(field().value).toBe('25/12');
+
+		fireEvent.compositionStart(field());
+		typeDate('25/122023');
+		expect(change).not.toHaveBeenCalled();
+		fireEvent.compositionEnd(field());
+		expect(field().value).toBe('25/12/2023');
+		expect(change).toHaveBeenCalledTimes(1);
+		expect(change).toHaveBeenCalledWith(new Date(2023, 11, 25));
 	});
 
 	it('adds separators and commits a full date once, at local midnight', () => {
@@ -120,16 +153,41 @@ describe('DatePicker', () => {
 		}
 	);
 
-	it('rejects a non-existent or out-of-range day while typing and accepts the corrected date', () => {
-		render(<Field />);
-		typeDate('30/02/2024');
-		expect(field().getAttribute('aria-invalid')).toBe('true');
-		expect(field().value).toBe('20/02/2024');
-		typeDate('01/03/2024');
-		expect(field().value).toBe('20/02/2024');
+	it('keeps an invalid draft visible without committing it and accepts a correction', () => {
+		const change = jest.fn();
+		render(<Field change={change} />);
+		field().focus();
+		for (const value of ['30/02/2024', '01/03/2024', '01/03/24']) {
+			typeDate(value);
+			fireEvent.keyDown(field(), { key: 'Enter' });
+			expect(field().getAttribute('aria-invalid')).toBe('true');
+			expect(field().value).toBe(value);
+			expect(change).not.toHaveBeenCalled();
+		}
 		typeDate('28/02/2024');
 		expect(field().getAttribute('aria-invalid')).toBe('false');
 		expect(field().value).toBe('28/02/2024');
+		expect(change).toHaveBeenCalledWith(new Date(2024, 1, 28));
+	});
+
+	it('reports the full out-of-range date while replacing the day and clears the error on correction or blur', () => {
+		const change = jest.fn();
+		const rangeError = jest.fn();
+		const minDate = new Date(2026, 11, 23);
+		render(<DatePicker selected={minDate} minDate={minDate} onChange={change} onRangeError={rangeError} />);
+		fireEvent.change(field(), { target: { value: '0/12/2026', selectionStart: 1 } });
+		fireEvent.change(field(), { target: { value: '05/12/2026', selectionStart: 2 } });
+		expect(field().value).toBe('05/12/2026');
+		expect(field().getAttribute('aria-invalid')).toBe('true');
+		expect(rangeError).toHaveBeenLastCalledWith(new Date(2026, 11, 5));
+		expect(change).not.toHaveBeenCalled();
+		typeDate('25/12/2026');
+		expect(rangeError).toHaveBeenLastCalledWith(null);
+		expect(change).toHaveBeenCalledWith(new Date(2026, 11, 25));
+		typeDate('05/12/2026');
+		fireEvent.blur(field());
+		expect(rangeError).toHaveBeenLastCalledWith(null);
+		expect(field().value).toBe('23/12/2026');
 	});
 
 	it('honors the reporting day for Today and blocks the shortcut outside the allowed range', async () => {
@@ -182,5 +240,29 @@ describe('DatePicker', () => {
 		expect(document.activeElement).toBe(calendar.getByText('21'));
 		fireEvent.pointerDown(document.body);
 		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('keeps focus inside the calendar at both page limits so Escape only dismisses the calendar', async () => {
+		const closeModal = jest.fn();
+		render(
+			<div onKeyDown={closeModal}>
+				<Field />
+			</div>
+		);
+		const calendar = await openCalendar();
+		const previous = calendar.getByLabelText('datePicker.previous');
+		const next = calendar.getByLabelText('datePicker.next');
+		previous.focus();
+		fireEvent.click(previous);
+		expect(document.activeElement).toBe(previous);
+		fireEvent.click(previous);
+		expect(document.activeElement).toBe(calendar.getByText('20'));
+		next.focus();
+		fireEvent.click(next);
+		fireEvent.click(next);
+		expect(document.activeElement).toBe(calendar.getByText('20'));
+		fireEvent.keyDown(calendar.getByText('20'), { key: 'Escape' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(closeModal).not.toHaveBeenCalled();
 	});
 });
