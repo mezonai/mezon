@@ -2475,10 +2475,7 @@ export function MezonSfuVoiceRoom({
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
 		const isCallVisible = () =>
-			document.visibilityState === 'visible' ||
-			document.pictureInPictureElement != null ||
-			callPipOpenRef.current ||
-			isLocalRecordingRef.current;
+			document.visibilityState === 'visible' || isVoiceVideoPipOpen() || callPipOpenRef.current || isLocalRecordingRef.current;
 
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {
