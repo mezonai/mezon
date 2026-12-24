@@ -40,11 +40,35 @@ export function formatExactNumber(value: number | undefined, locale?: string): s
 	return new Intl.NumberFormat(locale).format(safe);
 }
 
+export function normalizeSearchText(value: string): string {
+	return value
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[đĐ]/g, 'd')
+		.toLowerCase();
+}
+
+export function getQueryRank(clan: DiscoverClan, query: string): number {
+	const normalized = normalizeSearchText(query.trim());
+	if (normalized.length < 2) return 0;
+	const name = normalizeSearchText(clan.clan_name || '');
+	if (name.startsWith(normalized)) return 0;
+	if (name.includes(normalized)) return 1;
+	const rest = normalizeSearchText(`${clan.description || ''} ${clan.about || ''} ${getClanHashtags(clan).join(' ')}`);
+	return rest.includes(normalized) ? 2 : -1;
+}
+
 export function matchesQuery(clan: DiscoverClan, query: string): boolean {
-	const normalized = query.trim().toLowerCase();
-	if (normalized.length < 2) return true;
-	const haystack = `${clan.clan_name || ''} ${clan.description || ''} ${clan.about || ''} ${getClanHashtags(clan).join(' ')}`.toLowerCase();
-	return haystack.includes(normalized);
+	return getQueryRank(clan, query) >= 0;
+}
+
+export function searchClans(clans: DiscoverClan[], query: string, sort: DiscoverSort): DiscoverClan[] {
+	const ranked = clans.map((clan) => ({ clan, rank: getQueryRank(clan, query) })).filter((item) => item.rank >= 0);
+	if (sort === 'recommended') ranked.sort((a, b) => a.rank - b.rank);
+	return sortClans(
+		ranked.map((item) => item.clan),
+		sort
+	);
 }
 
 export function sortClans(clans: DiscoverClan[], sort: DiscoverSort): DiscoverClan[] {

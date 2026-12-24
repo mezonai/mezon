@@ -12,6 +12,7 @@ import { createInviteChecker } from '../services/clanInvite';
 
 interface DiscoverContextType {
 	clans: DiscoverClan[];
+	allClans: DiscoverClan[] | null;
 	stageClans: DiscoverClan[];
 	loading: boolean;
 	loadingMore: boolean;
@@ -70,6 +71,8 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const location = useLocation();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const [clans, setClans] = useState<DiscoverClan[]>([]);
+	const [allClans, setAllClans] = useState<DiscoverClan[] | null>(null);
+	const [allLoading, setAllLoading] = useState(false);
 	const [stageClans, setStageClans] = useState<DiscoverClan[]>([]);
 	const [featuredClan, setFeaturedClan] = useState<DiscoverClan | null>(null);
 	const [loading, setLoading] = useState(() => {
@@ -90,6 +93,8 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const loadedPageRef = useRef<number | null>(null);
 	const loadedHashtagsRef = useRef<string | null>(null);
 	const loadedVerifiedRef = useRef<boolean | null>(null);
+	const allRequestIdRef = useRef(0);
+	const allKeyRef = useRef<string | null>(null);
 	const tRef = useRef(t);
 	clansRef.current = clans;
 	stageClansRef.current = stageClans;
@@ -106,6 +111,8 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const pageFromUrl = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
 
 	const isDiscoverIndex = location.pathname === '/clans' || location.pathname === '/clans/';
+	const needsAllClans = searchTerm.trim().length >= 2 || sort !== 'recommended';
+	const allClansKey = `${hashtagsParam}|${verifiedOnly}`;
 
 	const updateParams = useCallback(
 		(patch: Record<string, string | null>, replace = true) => {
@@ -295,6 +302,49 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		[hashtagsParam, isDiscoverIndex, listClanDiscover, resolveFeaturedFrom, selectedHashtags, verifiedOnly]
 	);
 
+	const fetchAllClans = useCallback(async () => {
+		const requestId = ++allRequestIdRef.current;
+		allKeyRef.current = allClansKey;
+		setAllLoading(true);
+		try {
+			const base = {
+				item_per_page: PAGINATION.FULL_LIST_PAGE_SIZE,
+				hashtags: selectedHashtags.length > 0 ? selectedHashtags.join(',') : undefined,
+				verified: verifiedOnly
+			};
+			const first = await listClanDiscover({ page_number: 1, ...base });
+			if (requestId !== allRequestIdRef.current) return;
+			if (!first) throw new Error('No response from API');
+			const pages = Math.min(Math.max(1, first.page_count || 1), PAGINATION.FULL_LIST_MAX_PAGES);
+			const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, index) => listClanDiscover({ page_number: index + 2, ...base })));
+			if (requestId !== allRequestIdRef.current) return;
+			const seen = new Set<string>();
+			const list: DiscoverClan[] = [];
+			for (const response of [first, ...rest]) {
+				for (const clan of (response?.clan_discover || []) as DiscoverClan[]) {
+					const id = clan.clan_id || clan.short_url;
+					if (!id || seen.has(id)) continue;
+					seen.add(id);
+					list.push(clan);
+				}
+			}
+			setAllClans(list);
+			setPageCount(Math.max(1, Math.ceil(list.length / PAGINATION.ITEMS_PER_PAGE)));
+			if (!stageClansRef.current.length) {
+				const stage = list.slice(0, PAGINATION.ITEMS_PER_PAGE);
+				setStageClans(stage);
+				resolveFeaturedFrom(stage);
+			}
+		} catch (err) {
+			if (requestId !== allRequestIdRef.current) return;
+			allKeyRef.current = null;
+			setError(err instanceof Error ? err.message : 'An error occurred');
+			toast.error(tRef.current('cannotFetchClans'));
+		} finally {
+			if (requestId === allRequestIdRef.current) setAllLoading(false);
+		}
+	}, [allClansKey, listClanDiscover, resolveFeaturedFrom, selectedHashtags, verifiedOnly]);
+
 	const fetchSingleClan = useCallback(
 		async (clanId: string): Promise<ApiClanDiscover | null> => {
 			if (!clanId) return null;
@@ -333,7 +383,12 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	);
 
 	useEffect(() => {
-		if (!isDiscoverIndex) return;
+		if (!isDiscoverIndex || !needsAllClans || allKeyRef.current === allClansKey) return;
+		fetchAllClans();
+	}, [isDiscoverIndex, needsAllClans, allClansKey, fetchAllClans]);
+
+	useEffect(() => {
+		if (!isDiscoverIndex || needsAllClans) return;
 		if (
 			loadedPageRef.current === pageFromUrl &&
 			loadedHashtagsRef.current === hashtagsParam &&
@@ -343,7 +398,9 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 			return;
 		}
 		fetchClansDiscover(pageFromUrl, false);
-	}, [isDiscoverIndex, fetchClansDiscover, pageFromUrl, hashtagsParam, verifiedOnly]);
+	}, [isDiscoverIndex, needsAllClans, fetchClansDiscover, pageFromUrl, hashtagsParam, verifiedOnly]);
+
+	const listLoading = needsAllClans ? allLoading && !allClans && clans.length === 0 : loading;
 
 	useEffect(() => {
 		setSearchInput(searchTerm);
@@ -399,10 +456,10 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 	const goToPage = useCallback(
 		(page: number) => {
-			if (page < 1 || page === pageFromUrl || loading || page > pageCount) return;
+			if (page < 1 || page === pageFromUrl || listLoading || page > pageCount) return;
 			updateParams({ page: page <= 1 ? null : String(page) }, false);
 		},
-		[loading, pageCount, pageFromUrl, updateParams]
+		[listLoading, pageCount, pageFromUrl, updateParams]
 	);
 
 	const handleLoadMore = useCallback(() => {
@@ -433,15 +490,20 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		loadedPageRef.current = null;
 		loadedHashtagsRef.current = null;
 		loadedVerifiedRef.current = null;
+		if (needsAllClans) {
+			fetchAllClans();
+			return;
+		}
 		fetchClansDiscover(1, false);
-	}, [fetchClansDiscover]);
+	}, [fetchAllClans, fetchClansDiscover, needsAllClans]);
 
 	const value = useMemo(
 		() => ({
 			clans,
+			allClans,
 			stageClans,
 			featuredClan,
-			loading,
+			loading: listLoading,
 			loadingMore,
 			error,
 			searchTerm: searchInput,
@@ -465,9 +527,10 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		}),
 		[
 			clans,
+			allClans,
 			stageClans,
 			featuredClan,
-			loading,
+			listLoading,
 			loadingMore,
 			error,
 			searchInput,
