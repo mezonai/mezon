@@ -3342,15 +3342,15 @@ export function MezonSfuVoiceRoom({
 	setPushToTalkRef.current = setPushToTalk;
 
 	useEffect(() => {
-		const isTyping = (target: EventTarget | null) => {
+		const isTyping = (target: EventTarget | null, ignoreCheckbox = false) => {
 			const el = target as HTMLElement | null;
 			if (!el || typeof el.tagName !== 'string') return false;
-			if (el.tagName === 'INPUT') return (el as HTMLInputElement).type !== 'checkbox';
-			return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+			if (ignoreCheckbox && el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'checkbox') return false;
+			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (isSelfMuteShortcut(event)) {
-				if (isTyping(event.target) || isTyping(document.activeElement)) return;
+				if (isTyping(event.target, true) || isTyping(document.activeElement, true)) return;
 				if (event.repeat || joinRole === 'audience') return;
 				event.preventDefault();
 				clearHoldToTalkReleaseTimer();
