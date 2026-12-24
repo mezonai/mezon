@@ -53,12 +53,22 @@ describe('readAudioDuration', () => {
 	it('seeks to the end of a recording whose header has no length', async () => {
 		const result = readAudioDuration(new Blob(['a'], { type: 'audio/webm' }));
 		audio.duration = Infinity;
+		Object.defineProperty(audio, 'seeking', { value: true });
 		audio.onloadedmetadata?.();
 		expect(audio.currentTime).toBe(Number.MAX_SAFE_INTEGER);
 		audio.ondurationchange?.();
 		audio.duration = 12.2;
 		audio.ondurationchange?.();
 		await expect(result).resolves.toBe(12);
+	});
+
+	it('stops at once when the browser will not seek to the end of a recording', async () => {
+		const result = readAudioDuration('blob:firefox-webm');
+		audio.duration = Infinity;
+		Object.defineProperty(audio, 'seeking', { value: false });
+		audio.onloadedmetadata?.();
+		await expect(result).resolves.toBeUndefined();
+		expect(audio.ondurationchange).toBeNull();
 	});
 
 	it('gives at least one second for a short clip', async () => {

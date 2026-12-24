@@ -75,6 +75,17 @@ it('reads the length of a picked audio file from its local copy', async () => {
 	}
 });
 
+it('sends an Ogg file that Firefox types as application/ogg as audio', async () => {
+	const createUrl = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ogg');
+	const ogg = new File(['OggS'], 'note.ogg', { type: 'application/ogg' });
+	jest.mocked(readAudioDuration).mockResolvedValueOnce(42);
+	try {
+		await expect(processFile(ogg)).resolves.toMatchObject({ filename: 'note.ogg', filetype: 'audio/ogg', duration: 42, _sourceFile: ogg });
+	} finally {
+		createUrl.mockRestore();
+	}
+});
+
 it('sends an audio file without a length when the browser cannot read one', async () => {
 	const createUrl = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:odd');
 	const odd = new File(['?'], 'odd.amr', { type: 'audio/amr' });

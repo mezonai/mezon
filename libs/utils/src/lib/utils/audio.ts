@@ -68,6 +68,7 @@ export const readAudioDuration = (source: Blob | string, timeoutMs = AUDIO_DURAT
 				if (Number.isFinite(audio.duration)) finish(audio.duration);
 			};
 			audio.currentTime = Number.MAX_SAFE_INTEGER;
+			if (!audio.seeking) finish();
 		};
 		audio.onerror = () => finish();
 		audio.src = url;

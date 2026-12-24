@@ -158,8 +158,11 @@ function processNonMediaFile<T>(file: File): Promise<T> {
 	} as T);
 }
 
+const OGG_CONTAINER_TYPE = 'application/ogg';
+
 async function processAudioFile<T>(file: File): Promise<T> {
 	const metadata = createFileMetadata<PreSendMediaAttachment>(file);
+	if (file.type === OGG_CONTAINER_TYPE) metadata.filetype = 'audio/ogg';
 	const duration = await readAudioDuration(metadata.url as string);
 	return { ...metadata, ...(duration ? { duration } : {}), _sourceFile: file } as T;
 }
@@ -271,7 +274,7 @@ function processImageFile<T>(file: File): Promise<T> {
 }
 
 export function processFile<T>(file: File): Promise<T> {
-	if (file.type.startsWith('audio/')) {
+	if (file.type.startsWith('audio/') || file.type === OGG_CONTAINER_TYPE) {
 		return processAudioFile(file);
 	}
 

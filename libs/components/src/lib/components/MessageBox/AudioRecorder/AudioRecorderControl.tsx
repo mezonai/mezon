@@ -1,14 +1,7 @@
 import { useChatSending, useCurrentInbox } from '@mezon/core';
 import { referencesActions } from '@mezon/store';
 import { handleUploadFile, useMezon } from '@mezon/transport';
-import {
-	blobToFile,
-	getChannelMode,
-	processFilesForAttachment,
-	readAudioDuration,
-	reportMediaAccessError,
-	revokePreSendAttachmentUrls
-} from '@mezon/utils';
+import { blobToFile, getChannelMode, processFilesForAttachment, reportMediaAccessError, revokePreSendAttachmentUrls } from '@mezon/utils';
 import type { ApiChannelDescription } from 'mezon-js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -110,13 +103,12 @@ const AudioRecorderControl: React.FC<AudioRecorderProps> = React.memo(({ onSendR
 				const client = clientRef.current;
 				const authSession = sessionRef.current;
 				if (!client || !authSession) return;
-				const [attachment, duration] = await Promise.all([
-					handleUploadFile(client, authSession, file.name, file, undefined, channelId),
-					readAudioDuration(blob)
-				]);
+				const attachment = await handleUploadFile(client, authSession, file.name, file, undefined, channelId);
+				const duration = capture.getDuration();
 				if (!session.cancelled) await sendMessage({}, [], [duration ? { ...attachment, duration } : attachment]);
 			} else {
-				const files = await processFilesForAttachment([file]);
+				const duration = capture.getDuration();
+				const files = (await processFilesForAttachment([file])).map((attachment) => (duration ? { ...attachment, duration } : attachment));
 				if (session.cancelled) {
 					files.forEach((attachment) => revokePreSendAttachmentUrls(attachment));
 					return;
