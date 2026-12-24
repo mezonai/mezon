@@ -2364,6 +2364,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 		--mz-island-gap: 10px;
 		--mz-island-radius: 18px;
 		--mz-dock-row-h: 58px;
+		--mz-dock-lift: calc(var(--mz-island-gap) + 1px);
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-app-shell {
@@ -2374,7 +2375,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass'] #menu {
 		top: var(--mz-island-pad);
 		left: var(--mz-island-pad);
-		bottom: calc(var(--mz-island-pad) + var(--mz-footer-dock-h, var(--mz-dock-row-h)) + var(--mz-island-gap));
+		bottom: calc(var(--mz-island-pad) + var(--mz-dock-lift) + var(--mz-footer-dock-h, var(--mz-dock-row-h)) + var(--mz-island-gap));
 		height: auto !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border);
@@ -2400,7 +2401,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass'] .mz-sidebar-island {
 		align-self: flex-start;
 		flex-shrink: 0;
-		height: calc(100% - var(--mz-footer-dock-h, var(--mz-dock-row-h)) - var(--mz-island-gap)) !important;
+		height: calc(100% - var(--mz-dock-lift) - var(--mz-footer-dock-h, var(--mz-dock-row-h)) - var(--mz-island-gap)) !important;
 		border-radius: var(--mz-island-radius);
 		border: 1px solid var(--mz-island-border) !important;
 		background: var(--mz-glass-island-sheen), var(--mz-island-side-bg);
@@ -2973,7 +2974,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass'] #clan-footer {
 		left: var(--mz-island-pad) !important;
 		right: auto !important;
-		bottom: var(--mz-island-pad) !important;
+		bottom: calc(var(--mz-island-pad) + var(--mz-dock-lift)) !important;
 		width: calc(72px + var(--mz-island-gap) + 272px) !important;
 		min-height: var(--mz-dock-row-h) !important;
 		border-radius: var(--mz-island-radius) !important;
@@ -2999,7 +3000,7 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-footer-profile-popout {
-		bottom: calc(var(--mz-island-pad) + var(--mz-dock-row-h) + var(--mz-island-gap)) !important;
+		bottom: calc(var(--mz-island-pad) + var(--mz-dock-lift) + var(--mz-dock-row-h) + var(--mz-island-gap)) !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-subpage-below-topbar {
