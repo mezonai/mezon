@@ -8,6 +8,7 @@ type InputProps = {
 	value?: string;
 	onChange?: (e: { target: { value: string } }) => void;
 	onKeyPress?: (e: { key: string }) => void;
+	onClick?: () => Promise<void>;
 	'data-e2e'?: string;
 };
 
@@ -38,7 +39,10 @@ jest.mock(
 	'@mezon/core',
 	() => ({
 		getTagById: () => undefined,
-		useAppNavigation: () => ({ toDmGroupPageFromMainApp: (id: string) => `/chat/direct/message/${id}/3`, navigate: mockNavigate }),
+		useAppNavigation: () => ({
+			toDmGroupPageFromMainApp: (id: string, type: number) => `/chat/direct/message/${id}/${type}`,
+			navigate: mockNavigate
+		}),
 		useAuth: () => ({ userId: 'me-1' }),
 		useDirect: () => ({ createDirectMessageWithUser: mockCreateDirectMessageWithUser }),
 		useEscapeKeyClose: jest.fn(),
@@ -58,7 +62,7 @@ jest.mock(
 	() => ({
 		EStateFriend: { FRIEND: 0, OTHER_PENDING: 1, MY_PENDING: 2, BLOCK: 3 },
 		decorationsActions: { fetchUnknownUserDecorations: jest.fn(() => ({ type: 'decorations/fetch' })) },
-		selectAllAccount: () => ({ user: { id: 'me-1', username: 'me_user', display_name: 'Me' } }),
+		selectAllAccount: () => ({ user: { id: 'me-1', username: 'me_user', display_name: 'Me', avatar_url: 'me.png' } }),
 		selectClanRosterCapped: (_state: unknown, clanId: string) => (clanId === mockClanId ? mockRosterCapped : false),
 		selectCurrentClanId: () => mockClanId,
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
@@ -105,6 +109,7 @@ jest.mock('../ProfileBadges', () => ({
 }));
 jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: async () => '' }));
 jest.mock('./AvatarProfile', () => () => null);
+jest.mock('./PersonalRemindersSection', () => () => null);
 jest.mock('./RoleUserProfile', () => () => null);
 jest.mock('./StatusProfile', () => () => null);
 jest.mock('./StatusProfile/groupIconBanner', () => () => null);
@@ -146,10 +151,13 @@ const renderModal = async (props: Partial<ComponentProps<typeof ModalUserProfile
 const findMessageInputs = (rendered: RenderResult) =>
 	rendered.root.findAll((node) => node.type === 'input' && node.props['data-e2e'] === 'short_profile.input.send_message');
 
+const findMyDocuments = (rendered: RenderResult) =>
+	rendered.root.findAll((node) => node.type === 'button' && node.props['data-e2e'] === 'short_profile.button.my_documents');
+
 const hasTextNode = (rendered: RenderResult, text: string) =>
 	rendered.root.findAll((node) => node.type === 'div' && node.props.children === text).length > 0;
 
-describe('ModalUserProfile roster-missed message author fallback', () => {
+describe('ModalUserProfile', () => {
 	beforeEach(() => {
 		mockClanId = '2130074160758525952';
 		mockRosterCapped = true;
@@ -160,8 +168,32 @@ describe('ModalUserProfile roster-missed message author fallback', () => {
 		mockOnClose.mockClear();
 	});
 
+	it.each([{ isFooterProfile: true, userID: '' }, { userID: 'me-1' }])('opens My Documents without sending a message (%o)', async (props) => {
+		const rendered = await renderModal(props);
+		expect(findMessageInputs(rendered)).toHaveLength(0);
+		expect(mockCreateDirectMessageWithUser).not.toHaveBeenCalled();
+		await act(async () => findMyDocuments(rendered)[0].props.onClick?.());
+
+		expect(mockCreateDirectMessageWithUser).toHaveBeenCalledWith('me-1', 'Me', 'me_user', 'me.png');
+		expect(mockSendInviteMessage).not.toHaveBeenCalled();
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/message/dm-1/3');
+		expect(mockOnClose).toHaveBeenCalledTimes(1);
+		rendered.unmount();
+	});
+
+	it('leaves My Documents available to retry when opening the DM fails', async () => {
+		mockCreateDirectMessageWithUser.mockRejectedValueOnce(new Error('Failed to open DM'));
+		const rendered = await renderModal({ userID: 'me-1' });
+		await act(async () => findMyDocuments(rendered)[0].props.onClick?.());
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockOnClose).not.toHaveBeenCalled();
+		expect(findMyDocuments(rendered)[0].props.disabled).toBe(false);
+		rendered.unmount();
+	});
+
 	it('renders the message box when roster is capped and sends DM without passing a message-derived username', async () => {
 		const rendered = await renderModal();
+		expect(findMyDocuments(rendered)).toHaveLength(0);
 		const inputs = findMessageInputs(rendered);
 		expect(inputs).toHaveLength(1);
 		expect(inputs[0].props.placeholder).toBe('placeholders.messageUser:Bee Nick');
@@ -178,6 +210,7 @@ describe('ModalUserProfile roster-missed message author fallback', () => {
 		expect(mockCreateDirectMessageWithUser).toHaveBeenCalledTimes(1);
 		expect(mockCreateDirectMessageWithUser).toHaveBeenCalledWith('author-1001', 'Bee Nick', undefined, 'https://cdn/clan-bee.png');
 		expect(mockSendInviteMessage).toHaveBeenCalledWith('hello there', 'dm-1', 4);
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/message/dm-1/3');
 		rendered.unmount();
 	});
 

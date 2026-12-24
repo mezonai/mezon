@@ -50,6 +50,7 @@ export const DATA_E2E_IDENTIFIER = {
 		},
 		button: {
 			edit_profile: '',
+			my_documents: '',
 			add_role: ''
 		},
 		action: {

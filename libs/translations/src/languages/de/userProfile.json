@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Nachricht an @{{username}} senden"
 	},
+	"myDocuments": {
+		"title": "Meine Dokumente",
+		"description": "Wichtige Nachrichten speichern",
+		"openError": "Der Bereich „Meine Dokumente“ konnte nicht geöffnet werden. Bitte versuche es erneut."
+	},
 	"statusProfile": {
 		"balance": "Guthaben",
 		"transferFunds": "Token überweisen",

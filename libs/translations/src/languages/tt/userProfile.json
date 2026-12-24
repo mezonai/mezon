@@ -245,6 +245,11 @@
 	"placeholders": {
 		"messageUser": "@{{username}} кулланучысына хәбәр язу"
 	},
+	"myDocuments": {
+		"title": "Минем документларым",
+		"description": "Мөһим хәбәрләрне саклагыз",
+		"openError": "«Минем документларым» бүлеген ачып булмады. Кабатлап карагыз."
+	},
 	"badges": {
 		"mezonPro": "Mezon Pro",
 		"clanPro": "Clan Pro"

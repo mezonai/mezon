@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "@{{username}} にメッセージを送信"
 	},
+	"myDocuments": {
+		"title": "マイドキュメント",
+		"description": "大切なメッセージを保存",
+		"openError": "「マイドキュメント」を開けませんでした。もう一度お試しください。"
+	},
 	"statusProfile": {
 		"balance": "残高",
 		"transferFunds": "トークンを転送",
