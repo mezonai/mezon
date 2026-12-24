@@ -144,8 +144,7 @@ export const getNearestFutureWholeHourTimestamp = (from: number = Date.now()) =>
 	return d.getTime();
 };
 
-export const getDefaultCreateEventTimes = (from: number = Date.now()) => {
-	const startTs = getNearestFutureWholeHourTimestamp(from);
+const createEventTimesFrom = (startTs: number) => {
 	const endTs = startTs + 60 * 60 * 1000;
 
 	const startDateMidnight = getTimeTodayMidNight(startTs);
@@ -158,6 +157,18 @@ export const getDefaultCreateEventTimes = (from: number = Date.now()) => {
 		timeEnd: endTs - endDateMidnight
 	};
 };
+
+const QUICK_EVENT_MIN_LEAD_MS = 60 * 1000;
+const QUICK_EVENT_ALIGN_MS = 15 * 60 * 1000;
+
+export const getQuickEventStartTimestamp = (from: number = Date.now()) => {
+	const earliest = Math.floor(from / 1000) * 1000 + QUICK_EVENT_MIN_LEAD_MS;
+	return Math.ceil(earliest / QUICK_EVENT_ALIGN_MS) * QUICK_EVENT_ALIGN_MS;
+};
+
+export const getQuickEventTimes = (from: number = Date.now()) => createEventTimesFrom(getQuickEventStartTimestamp(from));
+
+export const getDefaultCreateEventTimes = (from: number = Date.now()) => createEventTimesFrom(getNearestFutureWholeHourTimestamp(from));
 
 export const compareDate = (start: Date | string, end: Date | string) => {
 	const startDay = new Date(start);
