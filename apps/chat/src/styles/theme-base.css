@@ -3023,27 +3023,28 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 
 	html[data-mz-material='liquid-glass'] .mz-voice-stage-island #mezonSfuRoom,
 	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-room-root,
-	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-prejoin-stage {
+	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-voice-prejoin-stage,
+	html[data-mz-material='liquid-glass'] .mz-meeting-stage .mz-sfu-room-root {
 		background: transparent !important;
 	}
 
-	html[data-mz-material='liquid-glass'] .mz-voice-stage-island .mz-sfu-header {
+	html[data-mz-material='liquid-glass'] :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-header {
 		margin: 12px 12px 0;
 		border-radius: 16px;
 		border-bottom-width: 1px !important;
 	}
 
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-tile,
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-focus-stage {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-tile,
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-focus-stage {
 		background: color-mix(in srgb, var(--mz-raised) 48%, transparent) !important;
 	}
 
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-tile:not(.border-\[\#23a559\]),
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-focus-stage {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-tile:not(.border-\[\#23a559\]),
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-focus-stage {
 		border-color: var(--mz-glass-rim-outer) !important;
 	}
 
-	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-sfu-tile-inner {
+	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.mz-voice-stage-island, .mz-meeting-stage) .mz-sfu-tile-inner {
 		background: transparent !important;
 	}
 
@@ -3055,6 +3056,50 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-voice-stage-island .mz-voice-chat-panel .mz-chat-stream-header {
 		background: var(--mz-side) !important;
 		border-bottom-color: var(--mz-glass-rim-outer) !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-shell {
+		box-sizing: border-box;
+		padding: var(--mz-island-pad);
+		background: var(--bg-secondary);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-stage {
+		background: var(--mz-glass-island-sheen), var(--mz-island-bg);
+		overflow: hidden;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-stage:not(:fullscreen) {
+		border-radius: var(--mz-island-radius);
+		border: 1px solid var(--mz-island-border);
+		box-shadow: var(--mz-island-bevel), var(--mz-island-shadow);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat {
+		background: var(--mz-side) !important;
+		border-left: 1px solid var(--mz-glass-rim-outer);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat :is(.text-textPrimary, .text-contentPrimary) {
+		color: var(--mz-t1);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat .text-gray-400 {
+		color: var(--mz-t2);
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat-header {
+		border-bottom-color: var(--mz-glass-rim-outer) !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat-messages {
+		background: transparent !important;
+	}
+
+	html[data-mz-material='liquid-glass'] .mz-meeting-chat-input {
+		color: var(--mz-t1) !important;
+		background: color-mix(in srgb, var(--mz-raised) 46%, transparent) !important;
+		border: 1px solid var(--mz-glass-rim-outer);
 	}
 
 	html[data-mz-material='liquid-glass'] #main-layout:has(> .mz-voice-stage-island:not(.hidden):not(.pointer-events-none)) .mz-topbar-float {
