@@ -973,6 +973,7 @@ html.dark[data-mz-material='liquid-glass'][data-mz-glass-tone='svg'] {
 
 html[data-mz-material='liquid-glass'] :is(.mz-glass-elevated, .custom-contexify-menu, .contexify, .Toastify__toast, .mz-sfu-more-panel, .mz-glass-modal, .mz-modal-root, [role='dialog']) {
 	--text-theme-primary: var(--mz-glass-text-lift);
+	--text-muted: var(--mz-glass-text-lift);
 }
 
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :is(.contexify, .custom-contexify-menu) {
@@ -1206,7 +1207,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 	color: var(--mz-t1) !important;
 }
 
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav:not(button):not(.mz-glass-elevated) {
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav:not(button):where(:not(.mz-glass-elevated, .mz-glass-elevated *)) {
 	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
 	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow) !important;
@@ -1224,7 +1225,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-i
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
 }
 
-html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav .bg-theme-setting-primary:not(.mz-glass-value-pill):not(button):not(.mz-glass-elevated),
+html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .mz-glass-settings-content .bg-theme-setting-nav .bg-theme-setting-primary:not(.mz-glass-value-pill):not(button):where(:not(.mz-glass-elevated, .mz-glass-elevated *)),
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-account-section {
 	background: var(--mz-glass-subcard-bg) !important;
 	border: 1px solid var(--mz-glass-divider) !important;
@@ -1438,7 +1439,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-g
 html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) .mz-glass-settings-shell .test-container {
 	background: var(--mz-glass-card-sheen), var(--mz-glass-tint-card) !important;
 	border-radius: 16px;
-	border: 1px solid var(--mz-glass-ring-base) !important;
+	border: 1px solid var(--mz-glass-rim-outer) !important;
 	box-shadow: var(--mz-glass-card-bevel), var(--mz-glass-card-shadow) !important;
 	-webkit-backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
 	backdrop-filter: blur(var(--mz-glass-blur)) saturate(var(--mz-glass-sat)) brightness(var(--mz-glass-card-bright));
