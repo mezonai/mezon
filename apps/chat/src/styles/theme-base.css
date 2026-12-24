@@ -1467,6 +1467,7 @@ html[data-mz-material='liquid-glass']:not([data-mz-glass-suppressed='hc']) :wher
 	.bg-item-hover-chat:hover,
 	.bg-button-hover:hover:not(:disabled)
 ):not(
+	[class*='hover:!bg-transparent'],
 	[class*='hover:bg-red-'],
 	[class*='hover:bg-rose-'],
 	[class*='hover:bg-colorDanger'],

@@ -105,7 +105,14 @@
 		"back": "戻る",
 		"cancel": "キャンセル",
 		"createQuickEvent": "クイックイベントを作成",
-		"quickEventTitle": "クイックイベント"
+		"createMeetingLink": "会議リンクを作成"
+	},
+	"quickEvent": {
+		"title": "{{name}}とのクイックミーティング",
+		"description": "{{clan}}向けの{{name}}とのクイックミーティング。",
+		"optionDescription": "外部ミーティングをすぐに作成します。後で編集できます。",
+		"fullOptionDescription": "イベントを作成する前にすべての詳細を入力します。",
+		"createFailed": "クイックイベントを作成できませんでした。もう一度お試しください。"
 	},
 	"tabs": {
 		"location": "場所",

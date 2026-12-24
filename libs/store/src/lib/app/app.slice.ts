@@ -154,6 +154,7 @@ export interface AppState {
 	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
+	isQuickEventDefault: boolean;
 }
 
 const getInitialLanguage = (): 'en' | 'vi' => {
@@ -212,7 +213,8 @@ export const initialAppState: AppState = {
 	quickReactionEmoji: null,
 	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
-	voiceCallPipAutoOpen: 'never'
+	voiceCallPipAutoOpen: 'never',
+	isQuickEventDefault: false
 };
 
 export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI) => {
@@ -392,6 +394,9 @@ export const appSlice = createSlice({
 		setVoiceCallPipAutoOpen: (state, action: PayloadAction<VoiceCallPipAutoOpen>) => {
 			state.voiceCallPipAutoOpen = action.payload;
 		},
+		setIsQuickEventDefault: (state, action: PayloadAction<boolean>) => {
+			state.isQuickEventDefault = action.payload;
+		},
 		setLanguage: (state, action) => {
 			state.currentLanguage = action.payload;
 		},
@@ -547,6 +552,8 @@ export const selectTheme = createSelector(getAppState, (state: AppState) => stat
 export const selectCurrentLanguage = createSelector(getAppState, (state: AppState) => state.currentLanguage || 'en');
 
 export const selectVoiceCallPipAutoOpen = createSelector(getAppState, (state: AppState) => state.voiceCallPipAutoOpen ?? 'never');
+
+export const selectIsQuickEventDefault = createSelector(getAppState, (state: AppState) => state.isQuickEventDefault ?? false);
 
 export const selectIsShowMemberList = createSelector(getAppState, (state: AppState) => state.isShowMemberList);
 

@@ -1,12 +1,27 @@
 import { autoUpdate, flip, FloatingPortal, offset, shift, useClick, useDismiss, useFloating, useInteractions } from '@floating-ui/react';
 import { useEscapeKeyClose, useEventManagement, useEventManagementQuantity } from '@mezon/core';
-import { selectCreatingLoaded, selectCurrentClanId, selectShowModelDetailEvent } from '@mezon/store';
+import {
+	appActions,
+	createExternalMezonMeet,
+	getStore,
+	selectAllAccount,
+	selectCreatingLoaded,
+	selectCurrentClanId,
+	selectCurrentClanName,
+	selectIsQuickEventDefault,
+	selectMemberClanByUserId,
+	selectShowModelDetailEvent,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons24, MzIcons48 } from '@mezon/ui';
-import { ERepeatType, generateE2eId } from '@mezon/utils';
+import { ERepeatType, generateE2eId, getNameForPrioritize } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
-import ItemPanel from '../../../PanelChannel/ItemPanel';
+import { toast } from 'react-toastify';
+import ModalInvite from '../../../ListMemberInvite/modalInvite';
+import { REGEX_INVALID_EVENT_TOPIC } from '../eventHelper';
 import { getQuickEventTimes } from '../timeFomatEvent';
 import ListEventManagement from './ListEventManagement';
 
@@ -19,13 +34,17 @@ type StartEventModalProps = {
 export const StartEventModal = (props: StartEventModalProps) => {
 	const { onClose, onOpenCreate, onEventUpdateId } = props;
 	const { numberEventManagement, eventsByUser } = useEventManagementQuantity();
-	const { t } = useTranslation(['eventCreator']);
+	const { t } = useTranslation(['eventCreator', 'invitation']);
+	const dispatch = useAppDispatch();
 	const modalRef = useRef<HTMLDivElement>(null);
 	const showModalDetailEvent = useSelector(selectShowModelDetailEvent);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const createStatus = useSelector(selectCreatingLoaded);
+	const isCreatingEvent = useSelector(selectCreatingLoaded) === 'loading';
+	const isQuickEventDefault = useSelector(selectIsQuickEventDefault);
 	const { createEventManagement } = useEventManagement();
 	const [openCreateMenu, setOpenCreateMenu] = useState(false);
+	const [meetingLink, setMeetingLink] = useState('');
+	const [isCreatingLink, setIsCreatingLink] = useState(false);
 	useEscapeKeyClose(modalRef, onClose);
 
 	const { refs, floatingStyles, context } = useFloating({
@@ -39,23 +58,59 @@ export const StartEventModal = (props: StartEventModalProps) => {
 	const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context)]);
 
 	const handleCreateQuickEvent = useCallback(async () => {
-		setOpenCreateMenu(false);
-		if (!currentClanId || createStatus === 'loading') return;
+		if (!currentClanId || isCreatingEvent) return;
+		const state = getStore().getState();
+		const user = selectAllAccount(state)?.user;
+		const name = getNameForPrioritize(selectMemberClanByUserId(state, user?.id || '')?.clan_nick, user?.display_name, user?.username) || '';
 		const times = getQuickEventTimes();
-		await createEventManagement(
+		const event = await createEventManagement(
 			currentClanId,
 			'',
 			'',
-			t('actions.quickEventTitle'),
+			t('quickEvent.title', { name }).replace(new RegExp(REGEX_INVALID_EVENT_TOPIC, 'g'), ''),
 			times.selectedDateStart + times.timeStart,
 			times.selectedDateEnd + times.timeEnd,
-			'',
+			t('quickEvent.description', { name, clan: selectCurrentClanName(state) }),
 			'',
 			'0',
 			ERepeatType.DOES_NOT_REPEAT,
 			true
 		);
-	}, [currentClanId, createStatus, createEventManagement, t]);
+		if (!event?.id) toast.error(t('quickEvent.createFailed'));
+	}, [currentClanId, isCreatingEvent, createEventManagement, t]);
+
+	const handleCreate = () => {
+		setOpenCreateMenu(false);
+		if (isQuickEventDefault) {
+			handleCreateQuickEvent();
+		} else {
+			onOpenCreate();
+		}
+	};
+
+	const handleSelectCreateMode = (isQuick: boolean) => {
+		setOpenCreateMenu(false);
+		dispatch(appActions.setIsQuickEventDefault(isQuick));
+	};
+
+	const [openMeetingLinkModal, closeMeetingLinkModal] = useModal(
+		() => <ModalInvite onClose={closeMeetingLinkModal} open={true} isInviteExternalCalling={true} privateRoomLink={meetingLink} />,
+		[meetingLink]
+	);
+
+	const handleCreateMeetingLink = async () => {
+		setIsCreatingLink(true);
+		const link = await dispatch(createExternalMezonMeet())
+			.unwrap()
+			.catch(() => undefined);
+		setIsCreatingLink(false);
+		if (!link) {
+			toast.error(t('invitation:errors.createInviteLink'));
+			return;
+		}
+		setMeetingLink(link);
+		openMeetingLinkModal();
+	};
 
 	useEffect(() => {
 		if (!showModalDetailEvent && modalRef.current) {
@@ -66,7 +121,7 @@ export const StartEventModal = (props: StartEventModalProps) => {
 	return (
 		<div ref={modalRef} tabIndex={-1} className="outline-none">
 			<div className=" flex justify-between items-center p-4 border-b-theme-primary">
-				<div className="flex items-center gap-x-4">
+				<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 					<div
 						className="gap-x-2 flex items-center"
 						data-e2e={generateE2eId('clan_page.modal.create_event.event_management.number_of_event')}
@@ -79,20 +134,24 @@ export const StartEventModal = (props: StartEventModalProps) => {
 						</h4>
 					</div>
 					<div className="w-[0.1px] h-4 bg-gray-400"></div>
-					<div className="flex items-stretch rounded-lg overflow-hidden text-white font-medium">
-						<div
-							className="btn-primary btn-primary-hover px-2 py-1 cursor-pointer"
-							onClick={onOpenCreate}
+					<div
+						ref={refs.setReference}
+						className={`btn-primary btn-primary-hover flex items-stretch rounded-lg [[data-mz-material='liquid-glass']_&]:rounded-full overflow-hidden font-medium whitespace-nowrap ${isCreatingEvent ? 'opacity-50' : ''}`}
+					>
+						<button
+							type="button"
+							disabled={isCreatingEvent}
+							className="px-3 py-1.5 cursor-pointer disabled:cursor-not-allowed"
+							onClick={handleCreate}
 							data-e2e={generateE2eId('clan_page.modal.create_event.button_create')}
 						>
-							{t('actions.create')}
-						</div>
+							{isQuickEventDefault ? t('actions.createQuickEvent') : t('actions.create')}
+						</button>
 						<button
-							ref={refs.setReference}
 							{...getReferenceProps()}
 							type="button"
-							disabled={createStatus === 'loading'}
-							className="btn-primary btn-primary-hover px-1 flex items-center border-l border-white/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+							disabled={isCreatingEvent}
+							className="px-2 flex items-center border-l border-white/30 hover:bg-black/15 cursor-pointer disabled:cursor-not-allowed"
 							aria-label={t('actions.createQuickEvent')}
 							data-e2e={generateE2eId('clan_page.modal.create_event.button_create_dropdown')}
 						>
@@ -102,12 +161,40 @@ export const StartEventModal = (props: StartEventModalProps) => {
 					{openCreateMenu && (
 						<FloatingPortal>
 							<div ref={refs.setFloating} style={floatingStyles} className="z-[110]" {...getFloatingProps()}>
-								<div className="bg-option-theme rounded-md shadow-lg min-w-[200px] p-[10px]">
-									<ItemPanel children={t('actions.createQuickEvent')} onClick={handleCreateQuickEvent} />
+								<div className="mz-glass-elevated bg-option-theme border-theme-primary rounded-xl shadow-lg w-[300px] max-w-[calc(100vw-16px)] p-1 flex flex-col gap-0.5">
+									{[false, true].map((isQuick) => (
+										<button
+											key={String(isQuick)}
+											type="button"
+											className="flex items-start gap-2 p-2 rounded-lg bg-item-hover text-left cursor-pointer"
+											onClick={() => handleSelectCreateMode(isQuick)}
+										>
+											<span className="w-4 pt-0.5 shrink-0 text-theme-primary-active">
+												{isQuickEventDefault === isQuick && <MezonIcon icon={MzIcons16.mzCheck} />}
+											</span>
+											<span className="flex flex-col gap-0.5 min-w-0">
+												<span className="text-sm font-semibold text-theme-primary-active">
+													{isQuick ? t('actions.createQuickEvent') : t('actions.create')}
+												</span>
+												<span className="text-xs text-theme-primary">
+													{isQuick ? t('quickEvent.optionDescription') : t('quickEvent.fullOptionDescription')}
+												</span>
+											</span>
+										</button>
+									))}
 								</div>
 							</div>
 						</FloatingPortal>
 					)}
+					<button
+						type="button"
+						disabled={isCreatingLink}
+						className="px-3 py-1.5 rounded-lg [[data-mz-material='liquid-glass']_&]:rounded-full border-theme-primary bg-button-secondary bg-secondary-button-hover text-theme-primary-active font-medium whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+						onClick={handleCreateMeetingLink}
+						data-e2e={generateE2eId('clan_page.modal.create_event.button_create_meeting_link')}
+					>
+						{t('actions.createMeetingLink')}
+					</button>
 				</div>
 				<span
 					className="text-5xl leading-3 text-theme-primary-hover cursor-pointer"
