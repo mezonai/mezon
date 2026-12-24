@@ -98,6 +98,8 @@ const InitialRoutes = () => {
 	if (!isLogin) {
 		if (redirectTarget) {
 			savePostLoginRedirect(redirectTarget);
+		} else {
+			consumePostLoginRedirect();
 		}
 		if (quickChatReturn || quickChatPopup) {
 			saveQuickChatAuthFlow(quickChatReturn, quickChatPopup);

@@ -14,15 +14,18 @@ import {
 import { useCdnUrlSigner, useEscapeKeyClose } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import {
+	appActions,
 	attachmentActions,
 	galleryActions,
 	getStore,
 	mapChannelAttachmentsToEntity,
+	messagesActions,
 	selectCurrentChannelId,
 	selectCurrentClanId,
 	selectCurrentDM,
 	selectGalleryAttachmentsByChannel,
 	selectGalleryPaginationByChannel,
+	selectIsShowCanvas,
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	useAppDispatch,
@@ -190,7 +193,9 @@ export function GalleryButton() {
 
 export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const { t, i18n } = useTranslation('channelTopbar');
+	const { t: tCommon } = useTranslation('common');
 	const dispatch = useAppDispatch();
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
 	const attachments = useAppSelector((state) => selectGalleryAttachmentsByChannel(state, currentChannelId));
 	const paginationState = useAppSelector((state) => selectGalleryPaginationByChannel(state, currentChannelId));
@@ -594,6 +599,23 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		[dispatch, filteredAttachments, paginationState.hasMoreBefore]
 	);
 
+	const handleJumpToMessage = useCallback(
+		(attachment: AttachmentEntity) => {
+			if (!attachment.message_id || !currentChannelId) return;
+			if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
+
+			dispatch(
+				messagesActions.jumpToMessage({
+					clanId: currentClanId || '0',
+					messageId: attachment.message_id,
+					channelId: currentChannelId
+				})
+			);
+			onClose();
+		},
+		[currentChannelId, currentClanId, dispatch, isShowCanvas, onClose]
+	);
+
 	return (
 		<div
 			ref={modalRef}
@@ -774,6 +796,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 							virtualData={virtualData}
 							channelId={currentChannelId}
 							handleImageClick={handleImageClick}
+							handleJumpToMessage={handleJumpToMessage}
 							formatDate={formatDate}
 							mediaFilter={mediaFilter}
 							onLoadMore={handleLoadMoreAttachments}
@@ -781,6 +804,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 							hasMoreBefore={paginationState.hasMoreBefore}
 							hasMoreAfter={paginationState.hasMoreAfter}
 							t={t}
+							jumpLabel={tCommon('jumpTo')}
 						/>
 					)}
 				</div>
@@ -795,64 +819,71 @@ interface GalleryAttachmentTileProps {
 	dateKey: string;
 	attachmentIndex: number;
 	onClick: (attachment: AttachmentEntity) => void;
+	onJump: (attachment: AttachmentEntity) => void;
 	t: (key: string, options?: any) => string;
+	jumpLabel: string;
 }
 
-const GalleryAttachmentTile = React.memo(({ attachment, channelId, dateKey, attachmentIndex, onClick, t }: GalleryAttachmentTileProps) => {
-	const sourceMessage = useAppSelector((state) =>
-		attachment.message_id && channelId ? selectMessageByMessageId(state, channelId, attachment.message_id) : undefined
-	);
-	const isPresignPending = isAttachmentPresignPendingForMessage(attachment.url, sourceMessage);
-	const { signCdnUrl } = useCdnUrlSigner([attachment.url], channelId);
+const GalleryAttachmentTile = React.memo(
+	({ attachment, channelId, dateKey, attachmentIndex, onClick, onJump, t, jumpLabel }: GalleryAttachmentTileProps) => {
+		const sourceMessage = useAppSelector((state) =>
+			attachment.message_id && channelId ? selectMessageByMessageId(state, channelId, attachment.message_id) : undefined
+		);
+		const isPresignPending = isAttachmentPresignPendingForMessage(attachment.url, sourceMessage);
+		const { signCdnUrl } = useCdnUrlSigner([attachment.url], channelId);
+		const handleJump = useCallback(() => onJump(attachment), [attachment, onJump]);
 
-	const cacheKey = attachment.id || attachment.message_id || `${dateKey}-${attachment.url}-${attachmentIndex}`;
-	const isVideo = isVideoAttachment(attachment.filetype, attachment.url);
-	const isAudio = isAudioAttachment(attachment.filetype);
+		const cacheKey = attachment.id || attachment.message_id || `${dateKey}-${attachment.url}-${attachmentIndex}`;
+		const isVideo = isVideoAttachment(attachment.filetype, attachment.url);
+		const isAudio = isAudioAttachment(attachment.filetype);
 
-	if (isPresignPending) {
+		if (isPresignPending) {
+			return (
+				<div
+					key={cacheKey}
+					className={`${isAudio ? 'h-[72px] w-[240px] max-w-full' : 'aspect-square'} rounded-lg bg-bgLightSecondary dark:bg-bgSecondary`}
+				/>
+			);
+		}
+
+		if (isAudio) {
+			return (
+				<div
+					key={cacheKey}
+					className="flex h-[72px] w-[240px] max-w-full flex-col justify-center gap-1.5 overflow-hidden rounded-lg bg-theme-surface px-2"
+					data-e2e={generateE2eId('clan_page.modal.gallery.audio')}
+				>
+					<div className="flex min-w-0 items-center gap-1.5">
+						<MezonIcon icon={MzIcons16.mzMusic} className="shrink-0 text-[var(--mz-icon-selected)]" />
+						<p className="min-w-0 flex-1 truncate text-[10px] text-theme-primary" title={attachment.filename || ''}>
+							{attachment.filename || t('gallery.audioFile')}
+						</p>
+					</div>
+					<GalleryAudioPlayer src={signCdnUrl(attachment.url || '')} filename={attachment.filename || ''} t={t} />
+				</div>
+			);
+		}
+
 		return (
-			<div
+			<ImageWithLoading
 				key={cacheKey}
-				className={`${isAudio ? 'h-[72px] w-[240px] max-w-full' : 'aspect-square'} rounded-lg bg-bgLightSecondary dark:bg-bgSecondary`}
+				cacheKey={cacheKey}
+				src={
+					isVideo
+						? signCdnUrl(attachment.url || '')
+						: createImgproxyUrl(signCdnUrl(attachment.url || ''), { width: 120, height: 120, resizeType: 'fill' })
+				}
+				alt={attachment.filename || 'Media'}
+				onClick={() => onClick(attachment)}
+				onJump={attachment.message_id ? handleJump : undefined}
+				jumpLabel={jumpLabel}
+				isVideo={isVideo}
+				filetype={attachment.filetype}
+				t={t}
 			/>
 		);
 	}
-
-	if (isAudio) {
-		return (
-			<div
-				key={cacheKey}
-				className="flex h-[72px] w-[240px] max-w-full flex-col justify-center gap-1.5 overflow-hidden rounded-lg bg-theme-surface px-2"
-				data-e2e={generateE2eId('clan_page.modal.gallery.audio')}
-			>
-				<div className="flex min-w-0 items-center gap-1.5">
-					<MezonIcon icon={MzIcons16.mzMusic} className="shrink-0 text-[var(--mz-icon-selected)]" />
-					<p className="min-w-0 flex-1 truncate text-[10px] text-theme-primary" title={attachment.filename || ''}>
-						{attachment.filename || t('gallery.audioFile')}
-					</p>
-				</div>
-				<GalleryAudioPlayer src={signCdnUrl(attachment.url || '')} filename={attachment.filename || ''} t={t} />
-			</div>
-		);
-	}
-
-	return (
-		<ImageWithLoading
-			key={cacheKey}
-			cacheKey={cacheKey}
-			src={
-				isVideo
-					? signCdnUrl(attachment.url || '')
-					: createImgproxyUrl(signCdnUrl(attachment.url || ''), { width: 120, height: 120, resizeType: 'fill' })
-			}
-			alt={attachment.filename || 'Media'}
-			onClick={() => onClick(attachment)}
-			isVideo={isVideo}
-			filetype={attachment.filetype}
-			t={t}
-		/>
-	);
-});
+);
 
 GalleryAttachmentTile.displayName = 'GalleryAttachmentTile';
 
@@ -954,6 +985,7 @@ interface GalleryContentProps {
 	virtualData: VirtualDataItem[];
 	channelId: string;
 	handleImageClick: (attachment: AttachmentEntity) => void;
+	handleJumpToMessage: (attachment: AttachmentEntity) => void;
 	formatDate: (date: Date) => string;
 	mediaFilter: MediaFilterType;
 	onLoadMore?: (direction: 'before' | 'after') => void;
@@ -961,6 +993,7 @@ interface GalleryContentProps {
 	hasMoreBefore?: boolean;
 	hasMoreAfter?: boolean;
 	t: (key: string, options?: any) => string;
+	jumpLabel: string;
 }
 
 interface ImageWithLoadingProps {
@@ -970,12 +1003,14 @@ interface ImageWithLoadingProps {
 	onClick?: () => void;
 	cacheKey?: string;
 	t?: (key: string, options?: any) => string;
+	onJump?: () => void;
+	jumpLabel?: string;
 	isVideo?: boolean;
 	filetype?: string;
 }
 
 const ImageWithLoading = React.memo<ImageWithLoadingProps>(
-	({ src, alt, className, onClick, cacheKey, t, isVideo }) => {
+	({ src, alt, className, onClick, cacheKey, t, isVideo, onJump, jumpLabel }) => {
 		const [isLoading, setIsLoading] = useState(true);
 		const [hasError, setHasError] = useState(false);
 		const [isInView, setIsInView] = useState(!isVideo);
@@ -1023,7 +1058,19 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
+			<div ref={containerRef} className="mz-hover group aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
+				{!isVideo && onJump && (
+					<button
+						type="button"
+						onClick={(event) => {
+							event.stopPropagation();
+							onJump();
+						}}
+						className="absolute top-1.5 right-1.5 z-10 inline-flex items-center rounded-md bg-black/70 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-black/90"
+					>
+						<span>{jumpLabel}</span>
+					</button>
+				)}
 				{isLoading && !isVideoFailed && (
 					<div className="absolute inset-0 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
 						<MezonIcon icon={MzIcons32.mzImage} className="text-gray-400 dark:text-gray-500" />
@@ -1076,7 +1123,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 	},
 	(prevProps, nextProps) => {
 		if (prevProps.cacheKey && nextProps.cacheKey) {
-			return prevProps.cacheKey === nextProps.cacheKey;
+			return prevProps.cacheKey === nextProps.cacheKey && prevProps.onJump === nextProps.onJump && prevProps.jumpLabel === nextProps.jumpLabel;
 		}
 		return (
 			prevProps.src === nextProps.src &&
@@ -1084,6 +1131,8 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 			prevProps.className === nextProps.className &&
 			prevProps.cacheKey === nextProps.cacheKey &&
 			prevProps.isVideo === nextProps.isVideo &&
+			prevProps.onJump === nextProps.onJump &&
+			prevProps.jumpLabel === nextProps.jumpLabel &&
 			prevProps.filetype === nextProps.filetype &&
 			prevProps.t === nextProps.t
 		);
@@ -1096,13 +1145,15 @@ const GalleryContent = ({
 	virtualData,
 	channelId,
 	handleImageClick,
+	handleJumpToMessage,
 	formatDate,
 	mediaFilter,
 	onLoadMore,
 	isLoading = false,
 	hasMoreBefore = false,
 	hasMoreAfter = false,
-	t
+	t,
+	jumpLabel
 }: GalleryContentProps) => {
 	const [isLoadingMore, setIsLoadingMore] = useState(false);
 	const lastVirtualDataLength = useRef<number>(0);
@@ -1167,7 +1218,9 @@ const GalleryContent = ({
 										dateKey={item.dateKey}
 										attachmentIndex={attachmentIndex}
 										onClick={handleImageClick}
+										onJump={handleJumpToMessage}
 										t={t}
+										jumpLabel={jumpLabel}
 									/>
 								))}
 							</div>

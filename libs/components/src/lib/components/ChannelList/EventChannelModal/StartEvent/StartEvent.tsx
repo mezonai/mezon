@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import ItemPanel from '../../../PanelChannel/ItemPanel';
-import { getDefaultCreateEventTimes } from '../timeFomatEvent';
+import { getQuickEventTimes } from '../timeFomatEvent';
 import ListEventManagement from './ListEventManagement';
 
 type StartEventModalProps = {
@@ -41,7 +41,7 @@ export const StartEventModal = (props: StartEventModalProps) => {
 	const handleCreateQuickEvent = useCallback(async () => {
 		setOpenCreateMenu(false);
 		if (!currentClanId || createStatus === 'loading') return;
-		const times = getDefaultCreateEventTimes();
+		const times = getQuickEventTimes();
 		await createEventManagement(
 			currentClanId,
 			'',

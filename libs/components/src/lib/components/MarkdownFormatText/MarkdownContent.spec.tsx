@@ -34,6 +34,22 @@ const mockDispatch = jest.fn();
 const mockSelectChannelById = jest.fn((_state: unknown, channelId: string) => (channelId ? { channel_label: 'legit-channel' } : undefined));
 const mockSeletClanNameById = jest.fn((_state: unknown, clanId: string) => (clanId ? 'TestClan' : undefined));
 const mockWindowOpen = jest.fn();
+const mockNavigate = jest.fn();
+let mockClanExists = false;
+const mockGetLinkInvite = jest.fn((payload: unknown): { type?: string; payload?: unknown; unwrap: () => Promise<unknown> } => ({
+	type: 'getLinkInvite',
+	payload,
+	unwrap: () => Promise.resolve({ clan_id: 'clan-1', channel_id: '0', channel_label: '' })
+}));
+const mockResolveClanInvitePath = jest.fn((payload: unknown): { type?: string; payload?: unknown; unwrap: () => Promise<string> } => ({
+	type: 'resolveClanInvitePath',
+	payload,
+	unwrap: () => Promise.resolve('/chat/clans/clan-1/channels/99')
+}));
+const mockOpenInviteModal = jest.fn();
+const mockCloseInviteModal = jest.fn();
+const mockOpenLoadingModal = jest.fn();
+const mockCloseLoadingModal = jest.fn();
 
 jest.mock('@mezon/core', () => ({ toMembersPage: (id: string) => `/members/${id}` }), { virtual: true });
 jest.mock(
@@ -43,11 +59,16 @@ jest.mock(
 		channelsActions: { setAppChannelsListShowOnPopUp: jest.fn() },
 		getChannelsState: () => ({ byClans: mockChannelsByClans }),
 		getStore: () => ({ getState: () => ({}) }),
-		inviteActions: { inviteUser: jest.fn(), setIsClickInvite: jest.fn(), getLinkInvite: jest.fn() },
+		inviteActions: {
+			inviteUser: jest.fn(),
+			setIsClickInvite: jest.fn(),
+			getLinkInvite: (payload: unknown) => mockGetLinkInvite(payload)
+		},
+		resolveClanInvitePath: (payload: unknown) => mockResolveClanInvitePath(payload),
 		selectAppChannelById: () => undefined,
 		selectAppChannelsList: () => mockAppChannelsList,
 		selectChannelById: (state: unknown, channelId: string) => mockSelectChannelById(state, channelId),
-		selectClanExists: () => false,
+		selectClanExists: () => mockClanExists,
 		selectTheme: () => 'dark',
 		seletClanNameById: (state: unknown, clanId: string) => mockSeletClanNameById(state, clanId),
 		useAppDispatch: () => mockDispatch
@@ -58,6 +79,7 @@ jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: { mzCheck: {},
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/chatInviteData'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/channel-app-launch'),
 		EBacktickType: {
@@ -86,8 +108,15 @@ jest.mock(
 jest.mock('mezon-js', () => ({ ChannelStreamMode: { STREAM_MODE_CHANNEL: 2 } }), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
-jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn(), jest.fn()] }), { virtual: true });
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }), { virtual: true });
+jest.mock(
+	'react-modal-hook',
+	() => ({
+		useModal: (factory: () => unknown) =>
+			factory.toString().includes('showModal') ? [mockOpenInviteModal, mockCloseInviteModal] : [mockOpenLoadingModal, mockCloseLoadingModal]
+	}),
+	{ virtual: true }
+);
 jest.mock(
 	'lowlight',
 	() => ({
@@ -395,5 +424,167 @@ describe('MarkdownContent YouTube embed videoId guard', () => {
 		);
 		expect(shortInjectedRenderer.root.findAllByType('lite-youtube')).toHaveLength(0);
 		shortInjectedRenderer.unmount();
+	});
+});
+
+describe('MarkdownContent LinkContent invite navigation guards', () => {
+	const inviteUrl = 'https://mezon.ai/invite/1234567890123456789';
+	let originalRedirectUri: string | undefined;
+	let hadWindow = false;
+	let originalWindow: unknown;
+
+	const flushMicrotasks = async () => {
+		await Promise.resolve();
+		await Promise.resolve();
+		await Promise.resolve();
+	};
+
+	const renderInviteLink = () => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MarkdownContent content={inviteUrl} isLink={true} isJumMessageEnabled={false} isTokenClickAble={true} />);
+		});
+		return renderer;
+	};
+
+	const clickInviteLink = (renderer: TestRenderer) => {
+		const anchor = renderer.root.findAllByType('a')[0];
+		return (anchor.props.onClick as (event: { preventDefault: () => void }) => Promise<void>)({ preventDefault: jest.fn() });
+	};
+
+	beforeEach(() => {
+		originalRedirectUri = process.env.NX_CHAT_APP_REDIRECT_URI;
+		process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
+		hadWindow = 'window' in globalThis;
+		originalWindow = (globalThis as { window?: unknown }).window;
+		(globalThis as unknown as { window: { location: { pathname: string; search: string } } }).window = {
+			location: { pathname: '/chat/clans/1/channels/1', search: '' }
+		};
+		jest.clearAllMocks();
+		mockClanExists = false;
+		mockDispatch.mockImplementation((action: unknown) => action);
+		mockGetLinkInvite.mockImplementation((payload: unknown) => ({
+			type: 'getLinkInvite',
+			payload,
+			unwrap: () => Promise.resolve({ clan_id: 'clan-1', channel_id: '0', channel_label: '' })
+		}));
+		mockResolveClanInvitePath.mockImplementation((payload: unknown) => ({
+			type: 'resolveClanInvitePath',
+			payload,
+			unwrap: () => Promise.resolve('/chat/clans/clan-1/channels/99')
+		}));
+	});
+
+	afterEach(() => {
+		if (originalRedirectUri === undefined) {
+			delete process.env.NX_CHAT_APP_REDIRECT_URI;
+		} else {
+			process.env.NX_CHAT_APP_REDIRECT_URI = originalRedirectUri;
+		}
+		if (hadWindow) {
+			(globalThis as { window?: unknown }).window = originalWindow;
+		} else {
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+
+	it('navigates to resolved clan invite path when staying on the view', async () => {
+		mockClanExists = true;
+		const renderer = renderInviteLink();
+		await act(async () => {
+			await clickInviteLink(renderer);
+		});
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan-1/channels/99');
+		expect(mockCloseLoadingModal).toHaveBeenCalled();
+		expect(mockOpenInviteModal).not.toHaveBeenCalled();
+		act(() => renderer.unmount());
+	});
+
+	it('skips navigate when unmounted while resolveClanInvitePath is pending', async () => {
+		mockClanExists = true;
+		let resolvePath: (path: string) => void = () => undefined;
+		mockResolveClanInvitePath.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<string>((resolve) => {
+					resolvePath = resolve;
+				})
+		}));
+
+		const renderer = renderInviteLink();
+		let clickPromise!: Promise<void>;
+		act(() => {
+			clickPromise = clickInviteLink(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockResolveClanInvitePath).toHaveBeenCalledTimes(1);
+
+		act(() => renderer.unmount());
+		await act(async () => {
+			resolvePath('/chat/clans/clan-1/channels/99');
+			await clickPromise;
+		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it('skips navigate and closes loading modal when window.location changes while resolveClanInvitePath is pending', async () => {
+		mockClanExists = true;
+		let resolvePath: (path: string) => void = () => undefined;
+		mockResolveClanInvitePath.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<string>((resolve) => {
+					resolvePath = resolve;
+				})
+		}));
+
+		const renderer = renderInviteLink();
+		let clickPromise!: Promise<void>;
+		act(() => {
+			clickPromise = clickInviteLink(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockResolveClanInvitePath).toHaveBeenCalledTimes(1);
+
+		(globalThis as unknown as { window: { location: { pathname: string; search: string } } }).window.location.pathname =
+			'/chat/clans/1/channels/2';
+		await act(async () => {
+			resolvePath('/chat/clans/clan-1/channels/99');
+			await clickPromise;
+		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockCloseLoadingModal).toHaveBeenCalled();
+		act(() => renderer.unmount());
+	});
+
+	it('skips opening invite modal and navigate when unmounted while getLinkInvite is pending', async () => {
+		mockClanExists = false;
+		let resolveInvite: (value: { clan_id: string; channel_id: string; channel_label: string }) => void = () => undefined;
+		mockGetLinkInvite.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<{ clan_id: string; channel_id: string; channel_label: string }>((resolve) => {
+					resolveInvite = resolve;
+				})
+		}));
+
+		const renderer = renderInviteLink();
+		let clickPromise!: Promise<void>;
+		act(() => {
+			clickPromise = clickInviteLink(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockGetLinkInvite).toHaveBeenCalledTimes(1);
+
+		act(() => renderer.unmount());
+		await act(async () => {
+			resolveInvite({ clan_id: 'clan-1', channel_id: '0', channel_label: '' });
+			await clickPromise;
+		});
+		expect(mockOpenInviteModal).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
 	});
 });
