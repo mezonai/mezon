@@ -2,7 +2,15 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
+import {
+	getStore,
+	referencesActions,
+	selectClanRosterCapped,
+	selectCurrentClan,
+	selectCurrentClanId,
+	selectMembersClanCount,
+	useAppDispatch
+} from '@mezon/store';
 import { Button } from '@mezon/ui';
 import { generateE2eId, safeShareUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -92,7 +100,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 					url: canonicalUrl || shareUrl,
 					image: currentClan?.logo || '',
 					banner: currentClan?.banner || '',
-					member_count: currentClan?.total_members || selectMembersClanCount(state),
+					member_count: (selectClanRosterCapped(state, currentClanId) && currentClan?.total_members) || selectMembersClanCount(state),
 					clan_id: currentClanId,
 					is_community: currentClan?.is_community,
 					type: 'invite',
