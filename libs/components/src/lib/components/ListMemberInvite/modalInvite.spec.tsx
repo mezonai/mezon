@@ -18,6 +18,8 @@ const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', t
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
 const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
+let mockRosterCapped = false;
+let mockMembersCount = 0;
 let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean } | null = null;
 
 jest.mock(
@@ -44,7 +46,8 @@ jest.mock(
 		getStore: () => ({ getState: () => ({}) }),
 		selectCurrentClan: () => mockClan,
 		selectCurrentClanId: () => mockClan.id,
-		selectMembersClanCount: () => 0,
+		selectClanRosterCapped: (_state: unknown, clanId: string) => clanId === mockClan.id && mockRosterCapped,
+		selectMembersClanCount: () => mockMembersCount,
 		referencesActions: { setOgpData: (...args: unknown[]) => mockSetOgpData(...args) }
 	}),
 	{ virtual: true }
@@ -101,6 +104,8 @@ describe('Profile and clan QR sharing', () => {
 		mockDispatch.mockClear();
 		mockSetOgpData.mockClear();
 		mockListMemberInviteProps = null;
+		mockRosterCapped = false;
+		mockMembersCount = 0;
 	});
 
 	it('copies the profile QR URL without offering logo customization', async () => {
@@ -241,6 +246,19 @@ describe('Profile and clan QR sharing', () => {
 		expect(mockDispatch).toHaveBeenCalledTimes(1);
 		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ clan_id: '123', channel_id: '0' }));
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
+	});
+
+	it.each([
+		{ rosterCapped: false, expected: 127 },
+		{ rosterCapped: true, expected: mockClan.total_members }
+	])('sends $expected members when rosterCapped is $rosterCapped', async ({ rosterCapped, expected }) => {
+		mockRosterCapped = rosterCapped;
+		mockMembersCount = 127;
+		render(<ModalInvite open onClose={jest.fn()} />);
+
+		await screen.findByDisplayValue(`${window.location.origin}/invite/abc-123`);
+		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: expected }));
+		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: expected }));
 	});
 
 	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {
