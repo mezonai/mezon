@@ -187,6 +187,7 @@ const ModalUserProfile = ({
 		}
 		return userStatusById;
 	}, [userStatusById, userID, userProfile, userId]);
+	const isSelfStatus = Boolean(isFooterProfile || (userID && userID === userId));
 
 	const modalRef = useRef<boolean>(false);
 	const [isSending, setIsSending] = useState(false);
@@ -378,7 +379,7 @@ const ModalUserProfile = ({
 				frameUserId={effectiveUserId}
 				positionType={positionType}
 				isFooterProfile={isFooterProfile}
-				statusOnline={userStatus?.status as EUserStatus}
+				statusOnline={isSelfStatus ? (userStatus?.status as EUserStatus) : undefined}
 				isPro={showProAvatar}
 			/>
 			<div className="px-[16px]">

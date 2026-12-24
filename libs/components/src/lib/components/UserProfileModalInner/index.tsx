@@ -123,7 +123,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		(userById?.user as any)?.create_time_seconds ||
 		(user?.user as any)?.create_time_seconds;
 	const statusText = customStatus || (userStatus.user_status as string) || '';
-	const showStatusIcon = VISIBLE_STATUSES.includes(userStatus?.status as EUserStatus);
+	const showStatusIcon = isSelf && VISIBLE_STATUSES.includes(userStatus?.status as EUserStatus);
 
 	const bannerUser = useMemo<ChannelMembersEntity | null>(() => {
 		if (userById?.user?.id) return userById;

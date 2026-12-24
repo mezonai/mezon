@@ -1,4 +1,4 @@
-import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMemberStatus, useMenu, usePathMatch } from '@mezon/core';
+import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMenu, usePathMatch } from '@mezon/core';
 import type { DirectEntity, RootState } from '@mezon/store';
 import {
 	EInvoice,
@@ -70,7 +70,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useEditGroupModal } from '../../hooks/useEditGroupModal';
 import { AppChannelListIcon } from '../ChannelList/AppChannelListIcon';
 import CreateMessageGroup from '../DmList/CreateMessageGroup';
-import { UserStatusIconDM } from '../MemberProfile';
 import ModalEditGroup from '../ModalEditGroup';
 import { NotificationTooltip } from '../NotificationList';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
@@ -207,7 +206,6 @@ const TopBarChannelText = memo(({ isSidePanelOpen = false, isCompact = false }: 
 		}
 		return '';
 	}, [isChannelPath, isGuidePath, isMemberPath, t]);
-	const userStatus = useMemberStatus(currentDmGroup?.user_ids?.[0] || '');
 	const checkInvoice = useSelector((state) => selectStatusInVoice(state, currentDmGroup?.user_ids?.[0] || ''));
 	const dmPeerUserId = currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP ? currentDmGroup?.user_ids?.[0] : undefined;
 
@@ -265,11 +263,6 @@ const TopBarChannelText = memo(({ isSidePanelOpen = false, isCompact = false }: 
 							avatarName={currentDmGroup?.usernames?.at(0)}
 							userId={dmPeerUserId}
 						/>
-						{currentDmGroup?.type !== ChannelType.CHANNEL_TYPE_GROUP && (
-							<div className="absolute top-6 left-5 w-3 h-3" data-e2e={generateE2eId('icon.profile_status')}>
-								<UserStatusIconDM status={userStatus?.status} />
-							</div>
-						)}
 						<div
 							key={`${channelDmGroupLabel}_${currentDmGroup?.channel_id as string}_display`}
 							className={`flex items-center gap-2 overflow-hidden whitespace-nowrap text-ellipsis group ${

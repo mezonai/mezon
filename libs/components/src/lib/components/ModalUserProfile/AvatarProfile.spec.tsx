@@ -4,11 +4,13 @@ import { AvatarImage } from '../AvatarImage/AvatarImage';
 import AvatarProfile from './AvatarProfile';
 
 type ImgElement = { type: string; props: { src?: string } };
+type SpanElement = { type: string; props: { 'data-e2e'?: string; 'data-status'?: string } };
 type AvatarElement = { props: { className?: string } };
 type RenderResult = {
 	root: {
 		findAllByType: {
 			(type: 'img'): ImgElement[];
+			(type: 'span'): SpanElement[];
 			(type: ComponentType<never>): AvatarElement[];
 		};
 	};
@@ -53,7 +55,9 @@ jest.mock(
 );
 jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
 jest.mock('../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
-jest.mock('../MemberProfile/IconStatus', () => ({ UserStatusIcon: () => null }));
+jest.mock('../MemberProfile/IconStatus', () => ({
+	UserStatusIcon: ({ status }: { status?: string }) => <span data-e2e="mock-user-status-icon" data-status={status} />
+}));
 
 const USER_ID = '1775731111020111872';
 
@@ -131,5 +135,21 @@ describe('AvatarProfile frame rendering', () => {
 		expect(unframedAvatar).toHaveLength(1);
 		expect(unframedAvatar[0].props.className).toContain('border-[6px] border-color-avatar');
 		unframed.unmount();
+	});
+});
+
+describe('AvatarProfile status indicator gating', () => {
+	it('hides status indicator when statusOnline is undefined and renders it when provided', () => {
+		const hidden = create(<AvatarProfile avatar="https://cdn/avt.png" username="peer" userToDisplay={null} userID={USER_ID} />);
+		expect(hidden.root.findAllByType('span').filter((el) => el.props['data-e2e'] === 'mock-user-status-icon')).toHaveLength(0);
+		hidden.unmount();
+
+		const visible = create(
+			<AvatarProfile avatar="https://cdn/avt.png" username="self" userToDisplay={null} userID={USER_ID} statusOnline={'online' as never} />
+		);
+		const icons = visible.root.findAllByType('span').filter((el) => el.props['data-e2e'] === 'mock-user-status-icon');
+		expect(icons).toHaveLength(1);
+		expect(icons[0].props['data-status']).toBe('online');
+		visible.unmount();
 	});
 });

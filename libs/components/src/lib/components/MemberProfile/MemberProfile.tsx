@@ -2,8 +2,8 @@ import { useColorsRoleById } from '@mezon/core';
 import type { ChannelMembersEntity } from '@mezon/store';
 import { selectCurrentChannelId, selectCurrentDmChannelId, selectUserDecorationFrame, selectUserDecorationPro, useAppSelector } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import type { UsersClanEntity } from '@mezon/utils';
-import { EUserStatus, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
+import type { EUserStatus, UsersClanEntity } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
 import type { ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../components';
@@ -59,7 +59,6 @@ export const BaseMemberProfile = ({
 		onContextMenu(event, (currentDmId as string) || '', userTemplate);
 	};
 
-	const isOffline = userMeta?.status === EUserStatus.INVISIBLE || !userMeta?.online;
 	const memberUser = user?.user as WithProPlan | undefined;
 	const isOwnPro = Boolean(ownProUserId && id === ownProUserId);
 	const frameUserId = user?.user?.id || user?.id || id;
@@ -70,7 +69,7 @@ export const BaseMemberProfile = ({
 	const resolvedFrameId = userFrameId(isPro, frame, frameUserId);
 
 	return (
-		<div className={`relative group w-full ${isOffline ? 'opacity-50' : ''}`}>
+		<div className="relative group w-full">
 			<div
 				onContextMenu={handleContextMenu}
 				onClick={onClick}
@@ -92,11 +91,7 @@ export const BaseMemberProfile = ({
 						className="absolute right-[-1px] bottom-[-1px] z-10 inline-flex items-end justify-center text-sm text-theme-primary"
 						data-e2e={generateE2eId('icon.profile_status')}
 					>
-						<UserStatusIconClan
-							channelId={currentChannelID || (currentDmId as string) || ''}
-							userId={user.id}
-							status={userMeta?.status}
-						/>
+						<UserStatusIconClan channelId={currentChannelID || (currentDmId as string) || ''} userId={user.id} />
 					</div>
 				</div>
 

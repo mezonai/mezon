@@ -1,5 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
-import type { IUserProfileActivity, LoadingStatus, UsersClanEntity } from '@mezon/utils';
+import type { LoadingStatus, UsersClanEntity } from '@mezon/utils';
 import { EUserStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction, Update } from '@reduxjs/toolkit';
 import { createAction, createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
@@ -18,7 +18,7 @@ import {
 	type DECORATIONS_FEATURE_KEY,
 	type DecorationsState
 } from '../decorations/decorations.slice';
-import { convertStatusClan, selectStatusEntities, statusActions } from '../direct/status.slice';
+import { selectStatusEntities, statusActions } from '../direct/status.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import type { RootState } from '../store';
@@ -47,9 +47,26 @@ export const buildPeerClanProfileUpdate = (event: {
 	...(event.about_me ? { about_me: event.about_me } : {})
 });
 
-export const CLAN_USERS_LIST_LIMIT = 1000;
+export const CLAN_USERS_PAGE_SIZE = 100;
+export const CLAN_USERS_LIST_LIMIT = CLAN_USERS_PAGE_SIZE;
 
-type ClanRoster = { users: UsersClanEntity[]; clanId: string; skipCacheStamp?: boolean };
+type ClanRoster = {
+	users: UsersClanEntity[];
+	clanId: string;
+	skipCacheStamp?: boolean;
+	page?: number;
+	totalCount?: number;
+	hasMore?: boolean;
+};
+
+type ClanRosterPage = {
+	users: UsersClanEntity[];
+	clanId: string;
+	page: number;
+	totalCount: number;
+	hasMore: boolean;
+	expectedGen?: number;
+};
 
 export const initClanMembersAction = createAction<ClanRoster>('UsersClan/initClanMembers');
 
@@ -69,8 +86,13 @@ export interface UsersClanState {
 		{
 			entities: EntityState<UsersClanEntity, string>;
 			cache?: CacheMetadata;
-			// The last ListClanUsers answer hit CLAN_USERS_LIST_LIMIT, so `entities` is only part of the clan.
+			// The last ListClanUsers answer still has remaining pages, so `entities` is only part of the clan.
 			rosterCapped?: boolean;
+			page?: number;
+			totalCount?: number;
+			hasMore?: boolean;
+			paginationLoading?: boolean;
+			fetchGeneration?: number;
 		}
 	>;
 	loadingStatus: LoadingStatus;
@@ -101,7 +123,10 @@ export const fetchUsersClanCached = async (getState: () => RootState, ensuredMez
 		const cachedUsers = selectCachedMembersByClan(currentState, clanId);
 		return {
 			users: cachedUsers,
-			fromCache: true
+			fromCache: true,
+			page: clanData?.page ?? 1,
+			totalCount: Math.max(clanData?.totalCount ?? 0, cachedUsers.length),
+			hasMore: Boolean(clanData?.hasMore ?? clanData?.rosterCapped)
 		};
 	}
 
@@ -110,20 +135,27 @@ export const fetchUsersClanCached = async (getState: () => RootState, ensuredMez
 		{
 			api_name: 'ListClanUsers',
 			list_clan_user_req: {
-				clan_id: clanId
+				clan_id: clanId,
+				page: 1,
+				limit: CLAN_USERS_PAGE_SIZE
 			}
 		},
-		(session) => ensuredMezon.client.listClanUsers(session, clanId),
+		(session) => ensuredMezon.client.listClanUsers(session, clanId, CLAN_USERS_PAGE_SIZE, 1),
 		'clan_user_list'
 	);
 
 	const users = response?.clan_users?.map(mapUsersClanToEntity) || [];
+	const hasMore = Boolean(response?.has_more && users.length > 0);
+	const totalCount = Math.max(response?.total_count ?? 0, users.length);
 
 	markApiFirstCalled(apiKey);
 
 	return {
 		users,
-		fromCache: false
+		fromCache: false,
+		page: 1,
+		totalCount,
+		hasMore
 	};
 };
 
@@ -138,7 +170,14 @@ export const fetchUsersClan = createAsyncThunk('UsersClan/fetchUsersClan', async
 		if (clanId && clanId !== '0') {
 			thunkAPI.dispatch(fetchClanUserDecorations({ clanId, members: response?.users }));
 		}
-		return { users: response?.users, fromCache: response.fromCache, clanId };
+		return {
+			users: response?.users,
+			fromCache: response.fromCache,
+			clanId,
+			page: response.page,
+			totalCount: response.totalCount,
+			hasMore: response.hasMore
+		};
 	} catch (error) {
 		captureSentryError(error, 'UsersClan/fetchUsersClan');
 		return thunkAPI.rejectWithValue(error);
@@ -181,7 +220,16 @@ export const fetchClanMemberAcrossClans = createAsyncThunk(
 				try {
 					const response = await fetchUsersClanCached(getState, mezon, clanId);
 					if (!response.fromCache && response.users.length) {
-						thunkAPI.dispatch(initClanMembersAction({ users: response.users, clanId, skipCacheStamp: true }));
+						thunkAPI.dispatch(
+							initClanMembersAction({
+								users: response.users,
+								clanId,
+								skipCacheStamp: true,
+								page: response.page,
+								totalCount: response.totalCount,
+								hasMore: response.hasMore
+							})
+						);
 					}
 				} catch (error) {
 					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
@@ -217,31 +265,41 @@ export const searchMentionUsers = createAsyncThunk(
 	}
 );
 
-export const listOnlineUserClan = createAsyncThunk('UsersClan/listOnlineUserClan', async ({ clanId }: { clanId?: string }, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-
-		const response = await mezon.client.listUserOnline(mezon.session, clanId || '');
-
-		const result: IUserProfileActivity[] = [];
-		const state = thunkAPI.getState() as RootState;
-
-		if (response?.users) {
-			const list_users = response?.users;
-			for (const user of list_users) {
-				if (user?.id) {
-					result.push(convertStatusClan({ ...user, id: user.id }, state));
-				}
+export const fetchMoreUsersClan = createAsyncThunk(
+	'UsersClan/fetchMoreUsersClan',
+	async ({ clanId }: UsersClanPayload, thunkAPI) => {
+		try {
+			const getState = thunkAPI.getState as () => RootState;
+			const clanData = getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId];
+			const nextPage = Math.max((clanData?.page ?? 1) + 1, 2);
+			const expectedGen = clanData?.fetchGeneration ?? 0;
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			const response = await mezon.client.listClanUsers(mezon.session, clanId, CLAN_USERS_PAGE_SIZE, nextPage);
+			const users = response?.clan_users?.map(mapUsersClanToEntity) || [];
+			if (clanId && clanId !== '0' && users.length > 0) {
+				thunkAPI.dispatch(fetchClanUserDecorations({ clanId, members: users }));
 			}
-			thunkAPI.dispatch(statusActions.updateBulkStatus(result));
+			return {
+				clanId,
+				users,
+				page: nextPage,
+				totalCount: Math.max(response?.total_count ?? 0, users.length),
+				hasMore: Boolean(response?.has_more && users.length > 0),
+				expectedGen
+			};
+		} catch (error) {
+			captureSentryError(error, 'UsersClan/fetchMoreUsersClan');
+			return thunkAPI.rejectWithValue(error);
 		}
-
-		return clanId;
-	} catch (error) {
-		captureSentryError(error, 'UsersClan/listOnlineUserClan');
-		return thunkAPI.rejectWithValue(error);
+	},
+	{
+		condition: ({ clanId }, { getState }) => {
+			if (!clanId || clanId === '0') return false;
+			const clanData = (getState() as RootState)[USERS_CLANS_FEATURE_KEY]?.byClans?.[clanId];
+			return Boolean(clanData && !clanData.paginationLoading && clanData.hasMore);
+		}
 	}
-});
+);
 
 export const fetchClanMembersWithStatus = createAsyncThunk(
 	'UsersClan/fetchClanMembersWithStatus',
@@ -249,14 +307,12 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 		try {
 			const mezon = await ensureSocket(getMezonCtx(thunkAPI));
 
-			const [membersResult, onlineResult, statusResult] = await Promise.allSettled([
+			const [membersResult, statusResult] = await Promise.allSettled([
 				fetchUsersClanCached(thunkAPI.getState as () => RootState, mezon, clanId),
-				mezon.client.listUserOnline(mezon.session, clanId),
 				mezon.client.listClanUsersStatus(mezon.session, clanId)
 			]);
 
 			let membersResponse: Awaited<ReturnType<typeof fetchUsersClanCached>> | undefined;
-			let onlineResponse: Awaited<ReturnType<typeof mezon.client.listUserOnline>> | undefined;
 			let statusResponse: Awaited<ReturnType<typeof mezon.client.listClanUsersStatus>> | undefined;
 
 			if (membersResult.status === 'fulfilled') {
@@ -266,13 +322,6 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 				captureSentryError(membersResult.reason, 'UsersClan/fetchUsersClanCached');
 			}
 
-			if (onlineResult.status === 'fulfilled') {
-				onlineResponse = onlineResult.value;
-			} else {
-				console.error('[listUserOnline] failed:', onlineResult.reason);
-				captureSentryError(onlineResult.reason, 'UsersClan/listUserOnline');
-			}
-
 			if (statusResult.status === 'fulfilled') {
 				statusResponse = statusResult.value;
 			} else {
@@ -280,24 +329,11 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 				captureSentryError(statusResult.reason, 'UsersClan/listClanUsersStatus');
 			}
 
-			const userStatusMap = new Map<string, string>();
-
+			const customStatuses: Array<{ user_id: string; user_status: string }> = [];
 			if (statusResponse?.clan_user_statuses) {
 				for (const s of statusResponse.clan_user_statuses) {
 					if (s.user_id) {
-						userStatusMap.set(s.user_id, s.user_status || '');
-					}
-				}
-			}
-
-			const state = thunkAPI.getState() as RootState;
-			const statusData: IUserProfileActivity[] = [];
-			if (onlineResponse?.users) {
-				for (const user of onlineResponse.users) {
-					if (user?.id) {
-						const entry = convertStatusClan({ ...user, id: user.id }, state);
-						entry.user_status = userStatusMap.get(user.id) ?? entry.user_status;
-						statusData.push(entry);
+						customStatuses.push({ user_id: s.user_id, user_status: s.user_status || '' });
 					}
 				}
 			}
@@ -307,13 +343,16 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 					thunkAPI.dispatch(
 						initClanMembersAction({
 							users: membersResponse.users,
-							clanId
+							clanId,
+							page: membersResponse.page,
+							totalCount: membersResponse.totalCount,
+							hasMore: membersResponse.hasMore
 						})
 					);
 				}
 
-				if (statusData.length) {
-					thunkAPI.dispatch(statusActions.updateBulkStatus(statusData));
+				if (customStatuses.length > 0) {
+					thunkAPI.dispatch(statusActions.upsertCustomStatuses(customStatuses));
 				}
 			});
 			if (membersResponse && clanId && clanId !== '0') {
@@ -394,18 +433,48 @@ export const initialUsersClanState: UsersClanState = {
 	error: null
 };
 
-function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStamp }: ClanRoster) {
+function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStamp, page = 1, totalCount, hasMore }: ClanRoster) {
 	const entities: Record<string, UsersClanEntity> = {};
 	for (const user of users) {
 		entities[user.id] = user;
 		// A fresh roster supersedes socket updates, including when a cover was removed.
 		delete state.profileBanners[user.id];
 	}
+	const resolvedHasMore = hasMore !== undefined ? Boolean(hasMore && users.length > 0) : users.length >= CLAN_USERS_PAGE_SIZE;
+	const resolvedTotalCount = Math.max(totalCount ?? 0, users.length);
+	const prevGen = state.byClans[clanId]?.fetchGeneration ?? 0;
 	state.byClans[clanId] = {
 		entities: { ids: users.map((user) => user.id), entities },
 		...(!skipCacheStamp && { cache: createCacheMetadata() }),
-		rosterCapped: users.length >= CLAN_USERS_LIST_LIMIT
+		rosterCapped: resolvedHasMore,
+		page,
+		totalCount: resolvedTotalCount,
+		hasMore: resolvedHasMore,
+		paginationLoading: false,
+		fetchGeneration: prevGen + 1
 	};
+}
+
+function appendClanRosterPage(state: UsersClanState, { clanId, users, page, totalCount, hasMore, expectedGen }: ClanRosterPage) {
+	const existingClan = state.byClans[clanId];
+	if (expectedGen !== undefined && existingClan && (existingClan.fetchGeneration ?? 0) !== expectedGen) {
+		existingClan.paginationLoading = false;
+		return;
+	}
+	if (!state.byClans[clanId]) {
+		state.byClans[clanId] = getInitialClanState();
+	}
+	const clan = state.byClans[clanId];
+	for (const user of users) {
+		delete state.profileBanners[user.id];
+	}
+	clan.entities = UsersClanAdapter.upsertMany(clan.entities, users);
+	clan.page = Math.max(clan.page ?? 1, page);
+	const resolvedHasMore = Boolean(hasMore && users.length > 0);
+	clan.hasMore = resolvedHasMore;
+	clan.rosterCapped = resolvedHasMore;
+	clan.totalCount = Math.max(totalCount ?? 0, clan.totalCount ?? 0, clan.entities.ids.length);
+	clan.paginationLoading = false;
 }
 
 export const UsersClanSlice = createSlice({
@@ -419,7 +488,13 @@ export const UsersClanSlice = createSlice({
 				state.byClans[clanId] = getInitialClanState();
 			}
 
-			UsersClanAdapter.addOne(state.byClans[clanId].entities, user);
+			const clan = state.byClans[clanId];
+			const prevLen = clan.entities.ids.length;
+			const existed = Boolean(clan.entities.entities[user.id]);
+			UsersClanAdapter.addOne(clan.entities, user);
+			if (!existed) {
+				clan.totalCount = Math.max((clan.totalCount ?? prevLen) + 1, clan.entities.ids.length);
+			}
 		},
 		upsertMany: (state, action: PayloadAction<{ clanId: string; users: UsersClanEntity[] }>) => {
 			const { clanId, users } = action.payload;
@@ -442,19 +517,37 @@ export const UsersClanSlice = createSlice({
 				return incoming;
 			});
 			state.byClans[clanId].entities = UsersClanAdapter.upsertMany(state.byClans[clanId].entities, mergedUsers);
+			state.byClans[clanId].totalCount = Math.max(state.byClans[clanId].totalCount ?? 0, state.byClans[clanId].entities.ids.length);
 		},
 
 		remove: (state, action: PayloadAction<{ clanId: string; userId: string }>) => {
 			const { clanId, userId } = action.payload;
-			if (state.byClans[clanId]) {
-				UsersClanAdapter.removeOne(state.byClans[clanId].entities, userId);
+			const clan = state.byClans[clanId];
+			if (clan) {
+				const prevLen = clan.entities.ids.length;
+				const existed = Boolean(clan.entities.entities[userId]);
+				UsersClanAdapter.removeOne(clan.entities, userId);
+				if (existed || clan.hasMore) {
+					clan.totalCount = Math.max((clan.totalCount ?? prevLen) - 1, clan.entities.ids.length);
+				}
 			}
 		},
 		removeUsersAndClearCache: (state, action: PayloadAction<{ clanId: string; userIds: string[] }>) => {
 			const { clanId, userIds } = action.payload;
-			if (state.byClans[clanId]) {
-				UsersClanAdapter.removeMany(state.byClans[clanId].entities, userIds);
-				delete state.byClans[clanId].cache;
+			const clan = state.byClans[clanId];
+			if (clan) {
+				const prevLen = clan.entities.ids.length;
+				const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+				let removedLoaded = 0;
+				for (const id of uniqueIds) {
+					if (clan.entities.entities[id]) removedLoaded += 1;
+				}
+				UsersClanAdapter.removeMany(clan.entities, uniqueIds);
+				const removed = clan.hasMore ? uniqueIds.length : removedLoaded;
+				if (removed > 0) {
+					clan.totalCount = Math.max((clan.totalCount ?? prevLen) - removed, clan.entities.ids.length);
+				}
+				delete clan.cache;
 			}
 		},
 		updateUserClan: (state, action: PayloadAction<{ clanId: string; userId: string; clanNick: string; clanAvt: string }>) => {
@@ -704,6 +797,21 @@ export const UsersClanSlice = createSlice({
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
 			})
+			.addCase(fetchMoreUsersClan.pending, (state, action) => {
+				const clan = state.byClans[action.meta.arg.clanId];
+				if (clan) {
+					clan.paginationLoading = true;
+				}
+			})
+			.addCase(fetchMoreUsersClan.fulfilled, (state, action) => {
+				appendClanRosterPage(state, action.payload);
+			})
+			.addCase(fetchMoreUsersClan.rejected, (state, action) => {
+				const clan = state.byClans[action.meta.arg.clanId];
+				if (clan) {
+					clan.paginationLoading = false;
+				}
+			})
 			.addCase(fetchListBanUser.fulfilled, (state, action) => {
 				const { ban_list, fromCache, clanId } = action.payload;
 				state.loadingStatus = 'loaded';
@@ -750,7 +858,14 @@ export const UsersClanSlice = createSlice({
  * Export reducer for store configuration.
  */
 export const usersClanReducer = UsersClanSlice.reducer;
-export const usersClanActions = { ...UsersClanSlice.actions, fetchUsersClan, fetchListBanUser, searchMentionUsers, fetchClanMemberAcrossClans };
+export const usersClanActions = {
+	...UsersClanSlice.actions,
+	fetchUsersClan,
+	fetchMoreUsersClan,
+	fetchListBanUser,
+	searchMentionUsers,
+	fetchClanMemberAcrossClans
+};
 
 const { selectAll, selectById, selectEntities } = UsersClanAdapter.getSelectors();
 
@@ -788,12 +903,33 @@ export const selectMembersByUserIds = createSelector([selectEntitesUserClans, (_
 	userIds.map((userId) => entities[userId] ?? null)
 );
 
-export const selectClanRosterCapped = (state: RootState, clanId: string) => !!state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.rosterCapped;
+export const selectClanRosterCapped = (state: RootState, clanId: string) =>
+	Boolean(state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.hasMore ?? state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.rosterCapped);
+
+export const selectClanMembersHasMore = (state: RootState, clanId?: string | null) =>
+	clanId ? Boolean(state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.hasMore) : false;
+
+export const selectClanMembersPaginationLoading = (state: RootState, clanId?: string | null) =>
+	clanId ? Boolean(state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.paginationLoading) : false;
+
+export const selectClanMembersLoadedPage = (state: RootState, clanId?: string | null) =>
+	clanId ? (state[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.page ?? 1) : 1;
+
+export const selectClanMembersTotalCount = createSelector(
+	[getUsersClanState, (_state: RootState, clanId?: string | null) => clanId || ''],
+	(state, clanId) => {
+		const clanState = state.byClans[clanId];
+		if (!clanState) return 0;
+		return Math.max(clanState.totalCount ?? 0, clanState.entities.ids.length);
+	}
+);
 
 export const selectMembersClanCount = createSelector(
 	[getUsersClanState, (state: RootState) => state.clans.currentClanId as string],
 	(state, clanId) => {
-		return state.byClans[clanId]?.entities.ids.length || 0;
+		const clanState = state.byClans[clanId];
+		if (!clanState) return 0;
+		return Math.max(clanState.totalCount ?? 0, clanState.entities.ids.length);
 	}
 );
 

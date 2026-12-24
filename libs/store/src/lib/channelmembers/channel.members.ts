@@ -901,20 +901,32 @@ const createCachedSelector = createSelectorCreator({
 const getMemberName = (user: UsersClanEntity) =>
 	user.clan_nick?.toLowerCase() || user.user?.display_name?.toLowerCase() || user.user?.username?.toLowerCase() || '';
 
-const getChannelPrivacyMeta = (state: RootState, channelId: string) => {
+const getChannelPrivacyMeta = (state: RootState, channelId?: string | null) => {
 	const currentClanId = state.clans?.currentClanId;
-	const channel = state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId];
+	const channel = channelId ? state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId] : undefined;
 	return `${channel?.channel_private},${channel?.parent_id}`;
 };
 
-const selectChannelMembersSortedByName = createCachedSelector(
+const useChannelFilterFromMeta = (privacyMeta: string) => {
+	const [isPrivate, parentId] = privacyMeta.split(',');
+	return isPrivate === '1' || Boolean(parentId && parentId !== '0' && parentId !== '');
+};
+
+export const selectIsPublicClanMemberList = createSelector(
+	[getChannelPrivacyMeta, (_state: RootState, channelId?: string | null) => channelId],
+	(privacyMeta, channelId) => {
+		if (!channelId) return false;
+		return !useChannelFilterFromMeta(privacyMeta);
+	}
+);
+
+export const selectChannelMembersSortedByName = createCachedSelector(
 	selectMemberIdsByChannelId,
 	selectAllUserClans,
 	selectEntitesUserClans,
 	getChannelPrivacyMeta,
 	(channelMemberIds, allClanMembers, entities, privacyMeta) => {
-		const [isPrivate, parentId] = privacyMeta.split(',');
-		const useChannelFilter = isPrivate === '1' || (parentId && parentId !== '0' && parentId !== '');
+		const useChannelFilter = useChannelFilterFromMeta(privacyMeta);
 
 		const memberPool: UsersClanEntity[] = useChannelFilter
 			? ((channelMemberIds || []).map((id) => entities[id]).filter(Boolean) as UsersClanEntity[])

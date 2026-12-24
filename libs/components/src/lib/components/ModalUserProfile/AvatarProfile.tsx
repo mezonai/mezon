@@ -98,7 +98,7 @@ const AvatarProfile = ({
 					/>
 				</ProAvatarFrame>
 
-				{userID !== '0' && !isUserLeft && (
+				{Boolean(statusOnline) && userID !== '0' && !isUserLeft && (
 					<div className="absolute bottom-1 right-2 z-10" data-e2e={generateE2eId('icon.profile_status')}>
 						<UserStatusIcon status={statusOnline} />
 					</div>
@@ -111,7 +111,7 @@ const AvatarProfile = ({
 				)}
 			</div>
 
-			{(customStatus || (statusOnline && activityByUserId)) && !isUserLeft && (
+			{(customStatus || activityByUserId) && !isUserLeft && (
 				<div className="flex flex-col gap-[12px] mt-[30px] relative w-full h-[85px]">
 					<div className="mz-profile-info-card bg-theme-surface w-[12px] h-[12px] rounded-full shadow-md"></div>
 					<div className="relative flex-1">

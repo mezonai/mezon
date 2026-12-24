@@ -117,7 +117,9 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
-jest.mock('../MemberProfile/IconStatus', () => ({ UserStatusIcon: () => null }));
+jest.mock('../MemberProfile/IconStatus', () => ({
+	UserStatusIcon: ({ status }: { status?: string }) => <span data-e2e="mock-user-status-icon" data-status={status} />
+}));
 jest.mock('../ModalUserProfile/StatusProfile/groupIconBanner', () => () => null);
 jest.mock('../PanelChannel/ItemPanel', () => () => null);
 jest.mock('../SettingProfile/AverageColor', () => ({ getColorAverageFromURL: async () => '' }));
@@ -192,5 +194,40 @@ describe('UserProfileModalInner clan badges', () => {
 		const chips = renderer.root.findAll((node) => node.type === 'span' && Boolean(node.props?.title));
 		expect(chips.map((c) => c.props.title)).toEqual(['BETA', 'ALFA', 'NCC-rẻ']);
 		renderer.unmount();
+	});
+
+	it('shows online status indicator only for self profile and hides it for peer profiles', async () => {
+		const store = configureStore({
+			reducer: {
+				[DECORATIONS_FEATURE_KEY]: decorationsReducer,
+				[CLAN_BADGES_FEATURE_KEY]: clanBadgesReducer
+			}
+		});
+
+		let selfRenderer!: TestRenderer;
+		await act(async () => {
+			selfRenderer = create(
+				<Provider store={store}>
+					<UserProfileModalInner userId="self-1" onClose={jest.fn()} />
+				</Provider>
+			);
+		});
+
+		expect(selfRenderer.root.findAll((node) => node.props?.['data-e2e'] === 'icon.profile_status')).toHaveLength(1);
+		expect(selfRenderer.root.findAll((node) => node.props?.['data-e2e'] === 'mock-user-status-icon')).toHaveLength(1);
+		selfRenderer.unmount();
+
+		let peerRenderer!: TestRenderer;
+		await act(async () => {
+			peerRenderer = create(
+				<Provider store={store}>
+					<UserProfileModalInner userId="peer-1" onClose={jest.fn()} />
+				</Provider>
+			);
+		});
+
+		expect(peerRenderer.root.findAll((node) => node.props?.['data-e2e'] === 'icon.profile_status')).toHaveLength(0);
+		expect(peerRenderer.root.findAll((node) => node.props?.['data-e2e'] === 'mock-user-status-icon')).toHaveLength(0);
+		peerRenderer.unmount();
 	});
 });

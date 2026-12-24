@@ -1,8 +1,7 @@
-import { useMemberStatus } from '@mezon/core';
-import type { DirectEntity } from '@mezon/store';
+import type { ChannelMembersEntity, DirectEntity } from '@mezon/store';
 import {
-	directActions,
 	EInvoice,
+	directActions,
 	selectBuzzStateByDirectId,
 	selectDirectById,
 	selectIsUnreadDMById,
@@ -11,7 +10,6 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import type { ChannelMembersEntity, EUserStatus } from '@mezon/utils';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { memo, useCallback, useRef } from 'react';
@@ -171,7 +169,6 @@ const DmItemProfile = ({
 	direct: DirectEntity;
 	channel_label: string;
 }) => {
-	const userStatus = useMemberStatus(direct?.user_ids?.[0] || '');
 	const dmPeerUserId = !isTypeDMGroup ? direct?.user_ids?.[0] : undefined;
 	return (
 		<div
@@ -195,13 +192,13 @@ const DmItemProfile = ({
 					</span>
 				</div>
 			) : (
-				<DmInvoiceProfile name={channel_label} directId={direct?.id} userId={direct?.user_ids?.[0] || ''} status={userStatus.status} />
+				<DmInvoiceProfile name={channel_label} directId={direct?.id} userId={direct?.user_ids?.[0] || ''} />
 			)}
 		</div>
 	);
 };
 
-const DmInvoiceProfile = memo(({ userId, directId, status, name }: { userId: string; directId: string; status: EUserStatus; name: string }) => {
+const DmInvoiceProfile = memo(({ userId, directId, name }: { userId: string; directId: string; name: string }) => {
 	const { t } = useTranslation('memberPage');
 	const checkUserInvoice = useSelector((state) => selectStatusInVoice(state, userId));
 	return (
@@ -210,7 +207,7 @@ const DmInvoiceProfile = memo(({ userId, directId, status, name }: { userId: str
 				className={`rounded-full absolute left-5 -bottom-[3px] p-[3px] inline-flex items-center justify-center gap-1 text-sm text-theme-primary`}
 				data-e2e={generateE2eId('icon.profile_status')}
 			>
-				<UserStatusIconClan channelId={directId} userId={userId} status={status} />
+				<UserStatusIconClan channelId={directId} userId={userId} />
 			</div>
 
 			<div className="flex flex-col justify-center min-w-0">
