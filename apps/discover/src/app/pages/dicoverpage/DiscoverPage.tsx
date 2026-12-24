@@ -18,6 +18,8 @@ export default function DiscoverPage() {
 	const {
 		clans,
 		allClans,
+		fullListPending,
+		clansMatchFilters,
 		stageClans,
 		featuredClan: pinnedClan,
 		loading,
@@ -42,7 +44,10 @@ export default function DiscoverPage() {
 	const isSearching = committedQuery.trim().length >= 2;
 	const isBrowsing = !isSearching && selectedHashtags.length === 0;
 	const usesFullList = isSearching || sort !== 'recommended';
-	const sourceClans = usesFullList && allClans ? allClans : clans;
+	const sourceClans = useMemo(
+		() => (usesFullList ? (allClans ?? (clansMatchFilters ? clans : [])) : clans),
+		[allClans, clans, clansMatchFilters, usesFullList]
+	);
 
 	const filteredClans = useMemo(() => {
 		const visible = sourceClans.filter((clan) => Boolean(clan) && (!verifiedOnly || Boolean(clan.verified)));
@@ -50,12 +55,10 @@ export default function DiscoverPage() {
 	}, [sourceClans, committedQuery, sort, verifiedOnly]);
 
 	const listPageCount = usesFullList ? Math.max(1, Math.ceil(filteredClans.length / PAGINATION.ITEMS_PER_PAGE)) : pageCount;
+	const listPage = usesFullList ? Math.min(currentPage, listPageCount) : currentPage;
 	const pageClans = useMemo(
-		() =>
-			usesFullList
-				? filteredClans.slice((currentPage - 1) * PAGINATION.ITEMS_PER_PAGE, currentPage * PAGINATION.ITEMS_PER_PAGE)
-				: filteredClans,
-		[currentPage, filteredClans, usesFullList]
+		() => (usesFullList ? filteredClans.slice((listPage - 1) * PAGINATION.ITEMS_PER_PAGE, listPage * PAGINATION.ITEMS_PER_PAGE) : filteredClans),
+		[filteredClans, listPage, usesFullList]
 	);
 
 	const featuredClan = useMemo(() => {
@@ -83,11 +86,15 @@ export default function DiscoverPage() {
 		const rest = pageClans.filter((clan) => !isSameClan(clan, featuredClan));
 		return [featuredClan, ...rest];
 	}, [currentPage, featuredClan, pageClans, isBrowsing, sort, verifiedOnly]);
+	const showLoading = loading || (usesFullList && fullListPending && listedClans.length === 0);
 
+	const countPending = usesFullList && !allClans;
 	const exploreHeading = useMemo(() => {
 		if (isSearching) {
+			if (countPending) return t('heading.matching', { query: committedQuery.trim() });
 			return t('heading.search', { count: filteredClans.length, query: committedQuery.trim() });
 		}
+		if (countPending) return t('heading.default');
 		if (selectedHashtags.length > 0) {
 			const tagsLabel = selectedHashtags
 				.map((tag) => `#${t(`communitySettings.hashtags.items.${tag}`, { ns: 'onBoardingClan', defaultValue: tag })}`)
@@ -98,7 +105,7 @@ export default function DiscoverPage() {
 			});
 		}
 		return t('heading.default');
-	}, [committedQuery, filteredClans.length, isSearching, selectedHashtags, t]);
+	}, [committedQuery, countPending, filteredClans.length, isSearching, selectedHashtags, t]);
 
 	const activeFilterCount = selectedHashtags.length + Number(verifiedOnly);
 
@@ -113,9 +120,10 @@ export default function DiscoverPage() {
 
 	useEffect(() => {
 		if (committedQuery.trim().length >= 2) {
+			if (countPending) return;
 			trackDiscoverEvent('clan_search_result_view', { query: committedQuery, count: filteredClans.length });
 		}
-	}, [committedQuery, filteredClans.length]);
+	}, [committedQuery, countPending, filteredClans.length]);
 
 	useEffect(() => {
 		const shouldNoIndex = committedQuery.trim().length >= 2 || selectedHashtags.length > 0 || !verifiedOnly;
@@ -227,7 +235,7 @@ export default function DiscoverPage() {
 						{exploreHeading}
 					</h2>
 
-					{error && !clans.length ? (
+					{error && !sourceClans.length ? (
 						<div className="text-center py-16">
 							<h3 className="text-xl font-semibold mb-2">{t('error.title')}</h3>
 							<button
@@ -238,20 +246,20 @@ export default function DiscoverPage() {
 								{t('error.retry')}
 							</button>
 						</div>
-					) : loading ? (
+					) : showLoading ? (
 						<div>
 							<ClanIndex clans={[]} loading />
-							<ClanPager page={currentPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled />
+							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled />
 						</div>
 					) : listedClans.length > 0 ? (
 						<div>
 							<ClanIndex
 								clans={listedClans}
-								startIndex={(currentPage - 1) * PAGINATION.ITEMS_PER_PAGE}
+								startIndex={(listPage - 1) * PAGINATION.ITEMS_PER_PAGE}
 								showRank={!isSearching}
 								onSelect={handleCardSelect}
 							/>
-							<ClanPager page={currentPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
+							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
 						</div>
 					) : (
 						<div>
@@ -263,7 +271,7 @@ export default function DiscoverPage() {
 								selectedHashtags={selectedHashtags}
 								onHashtagSelect={onHashtagSelect}
 							/>
-							<ClanPager page={currentPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
+							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
 						</div>
 					)}
 				</section>

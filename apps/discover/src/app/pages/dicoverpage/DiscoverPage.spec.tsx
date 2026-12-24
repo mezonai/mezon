@@ -907,6 +907,164 @@ describe('DiscoverPage verifiedOnly default behavior', () => {
 		).toEqual(['Verified One', 'Verified Two', 'Featured Unverified', 'Unverified Two']);
 	});
 
+	it('clears the error after Retry when the first full-list load of a ?q= link fails', async () => {
+		mockSearch = 'q=alpha&verified=0';
+		mockListClanDiscover.mockRejectedValueOnce(new Error('offline'));
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [makeClan({ clan_id: 'alpha-1', clan_name: 'Alpha Found', short_url: 'alpha-found' })],
+			page_count: 1
+		});
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		const retryButton = renderer.root.findAllByType('button').find((btn) => getTextContent(btn) === 'error.retry');
+		expect(retryButton).toBeTruthy();
+
+		await act(async () => {
+			(retryButton?.props.onClick as () => void)();
+			await flushMicrotasks();
+		});
+
+		expect(renderer.root.findAllByType('button').some((btn) => getTextContent(btn) === 'error.retry')).toBe(false);
+		expect(
+			renderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Alpha Found']);
+	});
+
+	it('shows the last page of results for an old link whose page is past the results', async () => {
+		mockSearch = 'q=alpha&page=2&verified=0';
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [
+				makeClan({ clan_id: 'alpha-1', clan_name: 'Alpha Only', short_url: 'alpha-only' }),
+				makeClan({ clan_id: 'beta-1', clan_name: 'Beta', short_url: 'beta' })
+			],
+			page_count: 1
+		});
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+
+		expect(
+			renderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Alpha Only']);
+		expect(renderer.root.findAllByProps({ 'aria-label': 'Pagination' })).toHaveLength(0);
+	});
+
+	it('shows loading rows instead of the empty state while the full list loads for a search with no match on the page', async () => {
+		mockSearch = 'verified=0';
+		let resolveFull!: (value: ApiListClanDiscover) => void;
+		mockListClanDiscover.mockImplementation((req) =>
+			req.item_per_page === 50
+				? new Promise<ApiListClanDiscover>((resolve) => {
+						resolveFull = resolve;
+					})
+				: Promise.resolve({ clan_discover: sampleClans, page_count: 2 })
+		);
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		const input = renderer.root.findByProps({ id: 'discover-search' });
+		await act(async () => {
+			(input.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'zeta' } });
+			await new Promise((resolve) => setTimeout(resolve, 320));
+			await flushMicrotasks();
+		});
+
+		const section = renderer.root.findByProps({ id: 'explore-communities' });
+		expect(renderer.root.findAllByType('button').some((btn) => getTextContent(btn) === 'empty.clearSearch')).toBe(false);
+		expect(section.findAllByType('h3')).toHaveLength(0);
+		expect(section.findAllByProps({ 'aria-hidden': true }).length).toBeGreaterThan(0);
+		expect(getTextContent(renderer.root.findByProps({ id: 'explore-heading' }))).toBe('heading.matching');
+
+		await act(async () => {
+			resolveFull({
+				clan_discover: [...sampleClans, makeClan({ clan_id: 'zeta', clan_name: 'Zeta Later', short_url: 'zeta' })],
+				page_count: 1
+			});
+			await flushMicrotasks();
+		});
+		expect(
+			renderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Zeta Later']);
+		expect(getTextContent(renderer.root.findByProps({ id: 'explore-heading' }))).toBe('heading.search');
+	});
+
+	it('does not show the previous clans under a new hashtag while Newest reloads the full list', async () => {
+		mockSearch = 'sort=newest&verified=0';
+		let resolveTagged!: (value: ApiListClanDiscover) => void;
+		mockListClanDiscover.mockImplementation((req) =>
+			req.hashtags
+				? new Promise<ApiListClanDiscover>((resolve) => {
+						resolveTagged = resolve;
+					})
+				: Promise.resolve({ clan_discover: sampleClans, page_count: 1 })
+		);
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		expect(renderer.root.findByProps({ id: 'explore-communities' }).findAllByType('h3')).toHaveLength(4);
+
+		const gamingChip = renderer.root.findAllByType('button').find((btn) => getTextContent(btn).includes('hashtags.items.gaming'));
+		await act(async () => {
+			(gamingChip?.props.onClick as () => void)();
+			await flushMicrotasks();
+		});
+		expect(renderer.root.findByProps({ id: 'explore-communities' }).findAllByType('h3')).toHaveLength(0);
+
+		await act(async () => {
+			resolveTagged({ clan_discover: [makeClan({ clan_id: 'gamer', clan_name: 'Gamer Clan', short_url: 'gamer' })], page_count: 1 });
+			await flushMicrotasks();
+		});
+		expect(
+			renderer.root
+				.findByProps({ id: 'explore-communities' })
+				.findAllByType('h3')
+				.map((node) => getTextContent(node))
+		).toEqual(['Gamer Clan']);
+	});
+
+	it('fills the clan list from the full list when a ?q= or ?sort= link is opened directly', async () => {
+		mockSearch = 'sort=largest&verified=0';
+		mockListClanDiscover.mockResolvedValue({ clan_discover: sampleClans, page_count: 1 });
+		const contextRef: { current: ReturnType<typeof useDiscover> | null } = { current: null };
+		const Harness = () => {
+			const ctx = useDiscover();
+			useEffect(() => {
+				contextRef.current = ctx;
+			});
+			return null;
+		};
+
+		await mount(
+			<DiscoverProvider>
+				<Harness />
+			</DiscoverProvider>
+		);
+
+		expect(contextRef.current?.clans.map((clan) => clan.clan_id)).toEqual(sampleClans.map((clan) => clan.clan_id));
+	});
+
 	it('only pins the featured clan for recommended sort and not for newest or largest', async () => {
 		const newest = makeClan({
 			clan_id: 'clan-newest',
