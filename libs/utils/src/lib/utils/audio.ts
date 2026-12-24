@@ -41,6 +41,38 @@ export const getBlobDuration = async (blob: string | Blob): Promise<number> => {
 	}
 };
 
+const AUDIO_DURATION_TIMEOUT_MS = 5000;
+
+export const readAudioDuration = (source: Blob | string, timeoutMs = AUDIO_DURATION_TIMEOUT_MS): Promise<number | undefined> =>
+	new Promise((resolve) => {
+		const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+		const audio = document.createElement('audio');
+		const finish = (seconds?: number) => {
+			clearTimeout(timer);
+			audio.onloadedmetadata = null;
+			audio.ondurationchange = null;
+			audio.onerror = null;
+			audio.removeAttribute('src');
+			audio.load();
+			if (typeof source !== 'string') URL.revokeObjectURL(url);
+			resolve(seconds !== undefined && Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.round(seconds)) : undefined);
+		};
+		const timer = setTimeout(() => finish(), timeoutMs);
+		audio.preload = 'metadata';
+		audio.onloadedmetadata = () => {
+			if (Number.isFinite(audio.duration)) {
+				finish(audio.duration);
+				return;
+			}
+			audio.ondurationchange = () => {
+				if (Number.isFinite(audio.duration)) finish(audio.duration);
+			};
+			audio.currentTime = Number.MAX_SAFE_INTEGER;
+		};
+		audio.onerror = () => finish();
+		audio.src = url;
+	});
+
 export const getAudioFileExtension = (mimeType: string, filename?: string): string => {
 	const extensions: Record<string, string> = {
 		'audio/mp4': 'm4a',
