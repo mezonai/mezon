@@ -912,7 +912,7 @@ html[data-mz-material='liquid-glass'] .mz-app-shell {
 
 html:has(#theme-dark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #313338;
-	--mz-glass-text-lift: #d6d7da;
+	--mz-glass-text-lift: #e1e2e3;
 }
 
 html:has(#theme-light)[data-mz-material='liquid-glass'] {
@@ -922,21 +922,21 @@ html:has(#theme-light)[data-mz-material='liquid-glass'] {
 
 html:has(#theme-purple_haze)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #18142e;
-	--mz-glass-text-lift: #d6d7d8;
+	--mz-glass-text-lift: #e1e2e3;
 	--mz-side: #151618;
 	--mz-chat: #1b1c20;
 }
 
 html:has(#theme-abyss_dark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #161c40;
-	--mz-glass-text-lift: #d6d7d8;
+	--mz-glass-text-lift: #e1e2e3;
 	--mz-side: #12131f;
 	--mz-chat: #141624;
 }
 
 html:has(#theme-redDark)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #270e14;
-	--mz-glass-text-lift: #d6d7d8;
+	--mz-glass-text-lift: #e1e2e3;
 }
 
 html:has(#theme-sunrise)[data-mz-material='liquid-glass'] {
@@ -947,7 +947,7 @@ html:has(#theme-sunrise)[data-mz-material='liquid-glass'] {
 
 html:has(#theme-sunset)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #1d1116;
-	--mz-glass-text-lift: #d6d7d8;
+	--mz-glass-text-lift: #e1e2e3;
 }
 
 html:has(#theme-cisher)[data-mz-material='liquid-glass'] {
@@ -958,7 +958,7 @@ html:has(#theme-cisher)[data-mz-material='liquid-glass'] {
 
 html:has(#theme-berrynade)[data-mz-material='liquid-glass'] {
 	--mz-glass-bar-panel: #28140c;
-	--mz-glass-text-lift: #d6d7d8;
+	--mz-glass-text-lift: #e1e2e3;
 }
 
 html[data-mz-material='liquid-glass'][data-mz-glass-tone='svg'] {
