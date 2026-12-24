@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "업로드 중...",
 		"finishing": "마무리 중..."
+	},
+	"audioPlayer": {
+		"play": "재생",
+		"pause": "일시정지",
+		"retry": "다시 시도",
+		"download": "다운로드",
+		"seek": "{{name}} 탐색",
+		"cantPlay": "이 파일을 재생할 수 없습니다. 다시 시도하거나 다운로드하세요.",
+		"cantPlayShort": "재생할 수 없음"
 	}
 }

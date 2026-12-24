@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "Caricamento in corso...",
 		"finishing": "Finalizzazione in corso..."
+	},
+	"audioPlayer": {
+		"play": "Riproduci",
+		"pause": "Pausa",
+		"retry": "Riprova",
+		"download": "Scarica",
+		"seek": "Scorri in {{name}}",
+		"cantPlay": "Impossibile riprodurre questo file. Riprova o scaricalo.",
+		"cantPlayShort": "Impossibile riprodurre"
 	}
 }
