@@ -295,15 +295,20 @@ const CONTEXT_REQUIRED_ALIASES = new Set([
 
 const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
 const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'so tk', 'stk', 'tk'];
+const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'so tk', 'stk'];
+const NON_ACCOUNT_NUMBER_WORDS = ['so du', 'otp', 'ma xac thuc', 'ma xac nhan', 'ma dang nhap', 'ma giao dich', 'ma pin', 'mat khau'];
+const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
 const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
 const LETTER_OR_NUMBER_REGEX = /[\p{L}\p{N}]/u;
 const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'cu', 'usd', '$'];
+const COMPACT_AMOUNT_REGEX = /^\d+(?:d|vnd|dong|k|tr|trieu|cu|usd)\d{0,3}$/;
+const THOUSANDS_GROUPED_AMOUNT_REGEX = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
 
 const MASKED_MARKDOWN_TYPES = new Set(['pre', 'c', 'code', 'lk', 'lk_yt', 'lk_fb', 'lk_tt', 'link', 'vk', 'lk_ogp']);
 
 const URL_REGEX = /https?:\/\/[^\s<>"]+/gi;
 const ACCOUNT_CANDIDATE_REGEX = /(?<![A-Za-z0-9/])(?:\d[\d .-]{4,23}\d)(?![A-Za-z0-9/])/g;
-const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?:so\s+tai\s+khoan|so\s+tk|stk|tk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
+const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
 
@@ -623,25 +628,21 @@ function containsWholePhrase(phrase: string, text: string): boolean {
 	return false;
 }
 
-function isLikelyMegabyteUnit(folded: string, start: number, end: number, hasBankContext: boolean): boolean {
+function isLikelyMegabyteUnit(folded: string, start: number, end: number): boolean {
 	const after = folded.slice(end);
 	if (after.startsWith('/s') || after.startsWith('ps')) return true;
 
-	const before = folded.slice(0, start).trimEnd();
-	if (before.length > 0) {
-		let digitsBefore = 0;
-		for (let i = before.length - 1; i >= 0; i--) {
-			if (isAsciiDigitCode(before.charCodeAt(i))) {
-				digitsBefore++;
-			} else {
-				break;
-			}
+	const before = folded.slice(0, start).replace(/[ \t]+$/, '');
+	let digitsBefore = 0;
+	for (let i = before.length - 1; i >= 0; i--) {
+		if (isAsciiDigitCode(before.charCodeAt(i))) {
+			digitsBefore++;
+			continue;
 		}
-		if (digitsBefore >= 1 && digitsBefore <= 5 && !hasBankContext) {
-			return true;
-		}
+		const isGroupSeparator = digitsBefore > 0 && isAllowedAccountSeparator(before.charCodeAt(i)) && isAsciiDigitCode(before.charCodeAt(i - 1));
+		if (!isGroupSeparator) break;
 	}
-	return false;
+	return digitsBefore >= 1 && digitsBefore <= 5;
 }
 
 function hasAdjacentLongDigits(folded: string, start: number, end: number): boolean {
@@ -690,7 +691,7 @@ function findBankMatches(folded: string): BankMatch[] {
 			if (!isWordBoundary(folded, idx, end)) continue;
 			if (occupied.some((r) => r.start < end && r.end > idx)) continue;
 
-			if (entry.alias === 'mb' && isLikelyMegabyteUnit(folded, idx, end, hasBankContext)) {
+			if (entry.alias === 'mb' && isLikelyMegabyteUnit(folded, idx, end)) {
 				continue;
 			}
 
@@ -717,19 +718,7 @@ function isCurrencyAmount(folded: string, end: number, rawSlice: string): boolea
 			}
 		}
 	}
-	if (rawSlice.includes('.')) {
-		const dotParts = rawSlice.split('.');
-		if (
-			dotParts.length >= 2 &&
-			dotParts[0].length >= 1 &&
-			dotParts[0].length <= 3 &&
-			dotParts.slice(1).every((part) => /^\d{3}$/.test(part)) &&
-			dotParts[dotParts.length - 1] === '000'
-		) {
-			return true;
-		}
-	}
-	return false;
+	return THOUSANDS_GROUPED_AMOUNT_REGEX.test(rawSlice);
 }
 
 function isDateOrTime(folded: string, start: number, end: number, rawSlice: string): boolean {
@@ -776,14 +765,24 @@ function lastWholePhraseEnd(text: string, phrase: string): number {
 	return -1;
 }
 
+function isBalanceOrSecretCode(folded: string, start: number): boolean {
+	const clause = folded.slice(0, start).split(CLAUSE_BREAK_REGEX).pop() ?? '';
+	return NON_ACCOUNT_NUMBER_WORDS.some((word) => containsWholePhrase(word, clause));
+}
+
+function lastLabelEnd(text: string, labels: readonly string[]): number {
+	return Math.max(...labels.map((label) => lastWholePhraseEnd(text, label)));
+}
+
 function isLabeledAccount(folded: string, start: number, digits: string, bankMatches: readonly BankMatch[]): boolean {
 	const windowStart = Math.max(0, start - ACCOUNT_LABEL_WINDOW);
 	const recent = folded.slice(windowStart, start);
-	const labelEnd = Math.max(...EXPLICIT_ACCOUNT_LABELS.map((label) => lastWholePhraseEnd(recent, label)));
-	if (labelEnd === -1) return false;
+	const labelEnd = lastLabelEnd(recent, EXPLICIT_ACCOUNT_LABELS);
+	if (labelEnd === -1 || isBalanceOrSecretCode(folded, start)) return false;
 
+	const isRoundAmount = digits.endsWith('000');
 	const gap = recent.slice(labelEnd);
-	if (!LETTER_OR_NUMBER_REGEX.test(gap)) return true;
+	if (!LETTER_OR_NUMBER_REGEX.test(gap)) return !isRoundAmount || lastLabelEnd(recent, ACCOUNT_NUMBER_LABELS) === labelEnd;
 
 	const gapStart = windowStart + labelEnd;
 	const gapChars = gap.split('');
@@ -791,7 +790,6 @@ function isLabeledAccount(folded: string, start: number, digits: string, bankMat
 		if (bankStart >= gapStart && bankEnd <= start) gapChars.fill(' ', bankStart - gapStart, bankEnd - gapStart);
 	}
 	const gapWithoutBankNames = gapChars.join('').replace(GENERIC_BANK_WORDS_REGEX, ' ');
-	const isRoundAmount = digits.endsWith('000');
 	return !isRoundAmount && !LETTER_OR_NUMBER_REGEX.test(gapWithoutBankNames);
 }
 
@@ -827,8 +825,10 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 	while ((match = LABELED_ALPHANUMERIC_ACCOUNT_REGEX.exec(folded)) !== null) {
 		const rawValue = (match[1] ?? '').toUpperCase();
 		if (rawValue.length < 6 || rawValue.length > MAX_ACCOUNT_LENGTH || !/[A-Z]/.test(rawValue) || !/\d/.test(rawValue)) continue;
+		if (COMPACT_AMOUNT_REGEX.test(match[1])) continue;
 		const valueOffset = match[0].length - match[1].length;
 		const start = match.index + valueOffset;
+		if (isBalanceOrSecretCode(folded, start)) continue;
 		const end = start + rawValue.length;
 		if (candidates.some((c) => c.start < end && c.end > start)) continue;
 		candidates.push({ normalizedAccount: rawValue, start, end });

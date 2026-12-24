@@ -132,6 +132,33 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('vcb stk: 1028984000')).toEqual({ bin: '970436', acc: '1028984000' });
 	});
 
+	it('does not read a balance, an OTP or an amount after an account label as an account', () => {
+		expect(detectBankTransferInText('vcb, số dư tk: 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('OTP đăng nhập tài khoản VCB: 482913')).toBeUndefined();
+		expect(detectBankTransferInText('số dư tài khoản VCB: 5.432.100')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk 5.432.100')).toBeUndefined();
+		expect(detectBankTransferInText('vcb tk: 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('vcb, mã xác nhận stk: A1B2C3')).toBeUndefined();
+		expect(detectBankTransferInText('số dư còn 2tr, ck vào stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('đừng gửi OTP cho ai\nstk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+	});
+
+	it('reads one to five digits before MB as a file size even next to an account label', () => {
+		expect(detectBankTransferInText('VCB nhé, bill nặng 12 MB, stk: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('bill nặng 12.5 MB, stk: 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk 1028 984 042 MB')).toEqual({ bin: '970422', acc: '1028984042' });
+		expect(detectBankTransferInText('phòng 302\nMB stk 1028984042')).toEqual({ bin: '970422', acc: '1028984042' });
+		expect(detectBankTransferInText('1. MB stk 1028984042')).toEqual({ bin: '970422', acc: '1028984042' });
+	});
+
+	it('takes an alphanumeric account only after stk or so tai khoan, and never an amount', () => {
+		expect(detectBankTransferInText('vcb tk: 250000k')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk: 250000k')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk: 2tr500')).toBeUndefined();
+		expect(detectBankTransferInText('mượn tk admin123 để test VCB')).toBeUndefined();
+		expect(detectBankTransferInText('mb bank số tài khoản: VQRQ123456')).toEqual({ bin: '970422', acc: 'VQRQ123456' });
+	});
+
 	it('needs bank context for aliases that are everyday words', () => {
 		expect(detectBankTransferInText('MB pro M3 giá 45000000')).toBeUndefined();
 		expect(detectBankTransferInText('MB pro M3 trả góp thẻ 9704221234567890')).toBeUndefined();
