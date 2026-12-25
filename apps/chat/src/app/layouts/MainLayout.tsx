@@ -18,6 +18,7 @@ import {
 	AudioPlayerSession,
 	BreakoutSessionHost,
 	LivePublishSession,
+	StreamPipSession,
 	StreamPlaybackSession,
 	TooManyUpload,
 	useClanLimitModalErrorHandler
@@ -172,6 +173,7 @@ const MainLayout = memo(
 				{shouldRender && <MezonSfuChannelVoice />}
 				{shouldRender && <BreakoutSessionHost />}
 				<StreamPlaybackSession />
+				<StreamPipSession />
 				<AudioPlayerSession />
 				<LivePublishSession />
 				<Outlet />

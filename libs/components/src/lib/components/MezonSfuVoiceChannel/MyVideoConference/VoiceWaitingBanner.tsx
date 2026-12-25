@@ -127,7 +127,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: Vo
 								type="button"
 								disabled={Boolean(busyUserId)}
 								onClick={() => void handleReview(user.user_id, true)}
-								className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-500 disabled:opacity-50"
+								className="rounded-lg bg-green-700 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-600 disabled:opacity-50"
 							>
 								{isBusy ? '...' : t('voiceWaiting.admit', 'Admit')}
 							</button>

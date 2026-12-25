@@ -77,6 +77,7 @@ jest.mock('../MessageWithUser/usePendingNames', () => ({ __esModule: true, defau
 jest.mock('../MessageWithUser/usePresignRefresh', () => ({ usePresignRefresh: () => undefined }));
 jest.mock('../ProfileBadges', () => ({ ProNameBadge: () => null, UserAvatarFrame: () => null }));
 jest.mock('../ShareContact/ShareContactCard', () => ({ __esModule: true, default: () => null }));
+jest.mock('./CoffeeNotice', () => ({ CoffeeNoticeJump: () => null, CoffeeNoticePlace: () => null }));
 jest.mock('./NotificationAttachmentItem', () => ({ NotificationAttachmentItem: () => null }));
 jest.mock('./NotificationImageAttachment', () => ({ NotificationImageAttachment: (props: Record<string, unknown>) => mockImage(props) }));
 jest.mock('./NotificationVideoAttachment', () => ({ NotificationVideoAttachment: () => null }));

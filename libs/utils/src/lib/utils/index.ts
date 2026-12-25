@@ -229,6 +229,7 @@ export {
 	isChannelInvite,
 	normalizeChatInviteBase64,
 	parseMezonInviteUrl,
+	shortLinkResolveUrl,
 	type ChatInvitePayload,
 	type InviteTarget,
 	type MezonInviteLink

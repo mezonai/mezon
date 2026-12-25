@@ -522,7 +522,7 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 								<ButtonCopy
 									copyText={link}
 									title={t('eventCreator:eventDetail.copyLink')}
-									className="bg-transparent flex-row-reverse !p-0 whitespace-nowrap hover:!bg-transparent !text-blue-500 hover:!underline"
+									className="bg-transparent flex-row-reverse !p-0 whitespace-nowrap hover:!bg-transparent hover:!bg-none !text-blue-500 hover:!underline"
 								/>
 							</span>
 						)}
@@ -579,7 +579,12 @@ const ItemEventManagement = (props: ItemEventManagementProps) => {
 			)}
 			{openModalDelEvent && <ModalDelEvent event={event} setOpenModalDelEvent={setOpenModalDelEvent} />}
 			{openModalShare && (
-				<ModalShareEvent link={link} channelLabel={voiceLabel} isPrivateVoice={isPrivateVoice} setOpenModalShareEvent={setOpenModalShare} />
+				<ModalShareEvent
+					link={link}
+					channelLabel={isPrivateEvent ? t('eventCreator:eventDetail.privateRoom') : voiceLabel}
+					isPrivateVoice={!isPrivateEvent && isPrivateVoice}
+					setOpenModalShareEvent={setOpenModalShare}
+				/>
 			)}
 		</div>
 	);

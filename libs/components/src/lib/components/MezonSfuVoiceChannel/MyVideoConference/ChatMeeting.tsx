@@ -88,7 +88,10 @@ const ChatStreamExternal = forwardRef<ExternalChatRef, ChatStreamExternalProps>(
 							<MezonIcon icon={MzIcons16.mzClose} />
 						</div>
 					</div>
-					<div ref={messagesContainerRef} className="mz-meeting-chat-messages flex-1 bg-bgPrimary rounded-md flex flex-col gap-2 overflow-y-auto thread-scroll">
+					<div
+						ref={messagesContainerRef}
+						className="mz-meeting-chat-messages flex-1 bg-bgPrimary rounded-md flex flex-col gap-2 overflow-y-auto thread-scroll"
+					>
 						{messages.map((message) => (
 							<MessageItem key={message} message={message} />
 						))}

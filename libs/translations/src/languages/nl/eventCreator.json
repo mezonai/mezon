@@ -105,7 +105,14 @@
 		"back": "Terug",
 		"cancel": "Annuleren",
 		"createQuickEvent": "Snel evenement aanmaken",
-		"quickEventTitle": "Snel evenement"
+		"createMeetingLink": "Vergaderlink maken"
+	},
+	"quickEvent": {
+		"title": "Snelle vergadering met {{name}}",
+		"description": "Snelle vergadering met {{name}} voor {{clan}}.",
+		"optionDescription": "Maak direct een externe vergadering aan. Je kunt deze later bewerken.",
+		"fullOptionDescription": "Vul alle details in voordat het evenement wordt aangemaakt.",
+		"createFailed": "Kan het snelle evenement niet aanmaken. Probeer het opnieuw."
 	},
 	"tabs": {
 		"location": "Locatie",

@@ -104,8 +104,15 @@
 		"confirmCancelEvent": "Please confirm if you would like to cancel this event?",
 		"back": "Back",
 		"cancel": "Cancel",
-		"createQuickEvent": "Create quick event",
-		"quickEventTitle": "Quick event"
+		"createQuickEvent": "Create Quick Event",
+		"createMeetingLink": "Create meeting link"
+	},
+	"quickEvent": {
+		"title": "Quick meeting with {{name}}",
+		"description": "Quick meeting with {{name}} for {{clan}}.",
+		"optionDescription": "Create an external meeting right away. You can edit it later.",
+		"fullOptionDescription": "Fill in every detail before the event is created.",
+		"createFailed": "Could not create the quick event. Please try again."
 	},
 	"tabs": {
 		"location": "Location",

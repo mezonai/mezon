@@ -20,8 +20,10 @@ import { ReactionCallHandler } from '../MezonSfuVoiceChannel/MyVideoConference/R
 import { ProNameBadge } from '../ProfileBadges';
 import { StreamMenu } from './StreamMenu';
 import { StreamOutputDeviceMenu } from './StreamOutputDeviceMenu';
+import { StreamPipControl } from './StreamPipControl';
 import { StreamLiveBadge, StreamPublisherAvatar, StreamViewerCount, useStreamPublisher } from './StreamPublisher';
 import { StreamVideoBuffering, StreamVideoSlot } from './StreamVideoSlot';
+import { closeStreamPip } from './streamPip';
 
 const CONTROLS_HIDE_DELAY_MS = 3000;
 const CONTROL_BUTTON_CLASS = 'flex h-9 w-9 items-center justify-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white';
@@ -141,7 +143,11 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 
 	const toggleFullscreen = () => {
 		if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-		else void stageRef.current?.requestFullscreen().catch(() => undefined);
+		else
+			void stageRef.current
+				?.requestFullscreen()
+				.then(closeStreamPip)
+				.catch(() => undefined);
 	};
 
 	const toggleMute = () => {
@@ -279,6 +285,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 					<MezonIcon icon={MzIcons24.mzCallEnd} />
 				</button>
 				<div className="flex min-w-0 items-center justify-end gap-1">
+					<StreamPipControl className={CONTROL_BUTTON_CLASS} />
 					<StreamMenu
 						label={t('quality')}
 						trigger={<span className="text-sm font-medium">{t(STREAM_QUALITY_LABEL_KEYS[quality])}</span>}
