@@ -10,6 +10,7 @@ const mockNotify = jest.fn();
 const mockSessionRef = { current: { token: 'session' } };
 const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
 let mockUserId: string;
+let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -59,6 +60,7 @@ function mockStoreModule() {
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
 		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
+		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),
 		selectChannelMetaEntities: () => ({}),
 		selectDMVoiceEntities: () => ({}),
@@ -114,6 +116,7 @@ const dispatched = (type: string) =>
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockUserId = 'first-user';
+	mockDirectMessages = [];
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -219,6 +222,17 @@ it('updates the DM group once for a peer profile with a channel', () => {
 	onuserprofileupdate({ user_id: 'peer' });
 	expect(dispatched('direct/updateMemberDMGroup')).toEqual([expect.objectContaining({ dmId: 'group', user_id: 'peer' })]);
 	expect(dispatched('users/updateUserProfileAcrossClans')).toHaveLength(2);
+});
+
+it('updates the direct message with a person whose profile event names only a clan', () => {
+	mockDirectMessages = [
+		{ id: 'group', type: ChannelType.CHANNEL_TYPE_GROUP, user_ids: ['peer', 'other'] },
+		{ id: 'dm', type: ChannelType.CHANNEL_TYPE_DM, user_ids: ['peer'] }
+	];
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	mockClientRef.current.onuserprofileupdate({ user_id: 'peer', clan_id: '20', channel_id: '0', avatar: 'new.png' });
+	mockClientRef.current.onuserprofileupdate({ user_id: 'stranger', clan_id: '20', channel_id: '0', avatar: 'new.png' });
+	expect(dispatched('direct/updateMemberDMGroup')).toEqual([expect.objectContaining({ dmId: 'dm', user_id: 'peer', avatar: 'new.png' })]);
 });
 
 it('moves an emoji to the front of the recent list when the current user adds a reaction, not when they take it back', async () => {
