@@ -246,6 +246,7 @@ export {
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,
+	toQrUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 

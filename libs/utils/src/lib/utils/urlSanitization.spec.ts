@@ -1,7 +1,22 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl } from './urlSanitization';
+import { isHttpOrHttpsUrl, meetingShareUrl, safeQrAvatarUrl, safeShareUrl, sanitizeHref, toCssUrl, toQrUrl } from './urlSanitization';
 
 describe('urlSanitization', () => {
+	it.each(['s.mezon.ai', 'mzlk.me'])('uses the text and QR hosts consistently for links from %s', (host) => {
+		const suffix = '/Ab%2Fc?ref=s.mezon.ai/path#mzlk.me';
+		const link = safeShareUrl(`https://${host}${suffix}`);
+		expect(link).toBe(`https://s.mezon.ai${suffix}`);
+		expect(toQrUrl(link)).toBe(`https://mzlk.me${suffix}`);
+	});
+
+	it('only rewrites exact Mezon short-link hosts', () => {
+		for (const other of ['https://s.mezon.ai.example.org/x', 'https://mzlk.me.example.org/x', 'https://mezon.ai/mzlk.me/s.mezon.ai/x']) {
+			expect(safeShareUrl(other)).toBe(other);
+			expect(toQrUrl(other)).toBe(other);
+		}
+		expect(safeShareUrl('https://user@mzlk.me/x')).toBe('');
+	});
+
 	it('only allows QR images on known media and profile origins', () => {
 		for (const url of ['https://cdn.mezon.ai/a.png', 'https://profile.mezon.ai/avatar.jpg', 'https://cdn.komu.vn/a.png']) {
 			expect(safeQrAvatarUrl(url)).toBe(url);
@@ -21,6 +36,7 @@ describe('urlSanitization', () => {
 		const origin = 'https://mezon.ai';
 		const room = { short_url: 'https://shorten-dev.nccsoft.vn/abc', external_link: '/meeting/long' };
 		expect(meetingShareUrl(room, origin)).toBe(room.short_url);
+		expect(meetingShareUrl({ short_url: 'https://mzlk.me/abc' }, origin)).toBe('https://s.mezon.ai/abc');
 		expect(meetingShareUrl({ ...room, short_url: '  ' }, origin)).toBe(origin + room.external_link);
 		expect(meetingShareUrl({ external_link: origin + room.external_link }, origin)).toBe(origin + room.external_link);
 		expect(meetingShareUrl({ external_link: '//other.test' }, origin)).toBe('');

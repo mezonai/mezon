@@ -1,5 +1,5 @@
 import { mezonAppIcon } from '@mezon/assets';
-import { createImgproxyUrl } from '@mezon/utils';
+import { createImgproxyUrl, toQrUrl } from '@mezon/utils';
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
@@ -72,7 +72,7 @@ export function ProfileQrCard({
 			{subtitle && <p className="max-w-full truncate text-sm leading-5 text-slate-500">{subtitle}</p>}
 
 			<div ref={qrRef} className="relative mt-7 grid aspect-square w-full place-items-center" style={{ maxWidth: QR_SIZE }}>
-				<DottedQrCode value={value} size={QR_SIZE} label={qrLabel || t('qr_profile')} />
+				<DottedQrCode value={toQrUrl(value)} size={QR_SIZE} label={qrLabel || t('qr_profile')} />
 				<div
 					className="absolute overflow-hidden rounded-lg border-2 border-white bg-white"
 					style={{ width: LOGO_PERCENT, height: LOGO_PERCENT }}
