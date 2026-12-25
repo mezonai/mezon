@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import type { ReactNode } from 'react';
 import BenefitModal from './index';
 
@@ -51,4 +53,24 @@ describe.each(['user', 'clan'] as const)('%s Pro activation in the open benefit 
 		fireEvent.click(card(other).getByRole('button', { name: `plans.${other}.buttonText` }));
 		expect(screen.queryByRole('alertdialog')).not.toBeNull();
 	});
+});
+
+it('has translations for every rendered feature row in all 16 languages and drops stale limits', () => {
+	render(<BenefitModal open onClose={jest.fn()} />);
+	const keys = screen.getAllByRole('listitem').flatMap((li) => (li.querySelector('p')?.textContent ?? '').trim().split(/\s+/));
+	expect(keys.length).toBe(40);
+	const dir = path.resolve(__dirname, '../../../../../translations/src/languages');
+	const langs = fs.readdirSync(dir).filter((name) => fs.existsSync(path.join(dir, name, 'benefitModal.json')));
+	expect(langs).toHaveLength(16);
+	for (const lang of langs) {
+		const data = JSON.parse(fs.readFileSync(path.join(dir, lang, 'benefitModal.json'), 'utf8'));
+		for (const key of keys) {
+			const text = key.split('.').reduce<unknown>((obj, part) => (obj as Record<string, unknown>)?.[part], data);
+			expect(typeof text === 'string' && text.trim().length > 0).toBe(true);
+			if (/\.features\.(meetings|events|storage)\./.test(key)) {
+				expect(text).not.toMatch(/(?<!\d)10\s*(?:GB|Go|ГБ)/i);
+				expect(text).not.toMatch(/(?<!\d)500(?!\d)/);
+			}
+		}
+	}
 });

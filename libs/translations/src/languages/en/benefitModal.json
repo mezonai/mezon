@@ -29,8 +29,10 @@
 			"features": {
 				"voice": { "title": "Voice channels:", "description": "Up to 100 users can join one channel" },
 				"livestream": { "title": "Livestreams:", "description": "Up to 1 hour, with up to 100 users in one channel" },
-				"soundEffects": { "title": "Sound effects:", "description": "Limited duration for each sound effect" },
-				"storage": { "title": "Storage:", "description": "Limited storage for images, videos, and files" }
+				"clanLimits": { "title": "Each Clan:", "description": "500 channels and threads, 100 emojis, 10 stickers, 10 sound effects" },
+				"messages": { "title": "Messages:", "description": "Up to 2,048 characters each" },
+				"soundEffects": { "title": "Sound effects:", "description": "Up to 10 seconds and 1 MB each" },
+				"storage": { "title": "Storage:", "description": "Images up to 50 MB, other files up to 1 GB, kept for 1 month" }
 			}
 		},
 		"user": {
@@ -44,9 +46,10 @@
 			"featuresTitle": "EVERYTHING IN STANDARD, PLUS",
 			"buttonText": "Upgrade to User Pro",
 			"features": {
-				"meetings": { "title": "External meetings:", "description": "Up to 500 users with no time limit" },
-				"soundEffects": { "title": "Advanced sound effects:", "description": "Create longer sound effects with more customization" },
-				"storage": { "title": "Storage:", "description": "Much more space for attachments and history" },
+				"meetings": { "title": "External meetings:", "description": "Up to 100 people with no time limit" },
+				"messages": { "title": "Messages:", "description": "Up to 4,096 characters each" },
+				"soundEffects": { "title": "Advanced sound effects:", "description": "Up to 30 seconds and 5 MB each" },
+				"storage": { "title": "Storage:", "description": "Images up to 50 MB, other files up to 1 GB, kept forever" },
 				"badge": { "title": "Exclusive PRO badge:", "description": "A sparkling badge on your avatar and profile" },
 				"bandwidth": { "title": "Priority bandwidth:", "description": "Studio-quality voice and video with very low latency" }
 			}
@@ -62,11 +65,13 @@
 			"featuresTitle": "A COMPLETE UPGRADE FOR YOUR CLAN",
 			"buttonText": "Upgrade to Clan Pro",
 			"features": {
-				"livestream": { "title": "Livestreams:", "description": "Longer streams with up to 500 participants" },
-				"events": { "title": "External events:", "description": "Host events for up to 500 users with no time limit" },
+				"voice": { "title": "Voice channels:", "description": "Up to 500 people in one channel" },
+				"livestream": { "title": "Livestreams:", "description": "Up to 500 viewers with no time limit" },
+				"events": { "title": "External events:", "description": "Up to 100 people with no time limit" },
 				"webinar": { "title": "Webinars:", "description": "Host webinars with up to 500 participants" },
-				"storage": { "title": "Storage:", "description": "Expanded Clan storage with uploads up to 10 GB" },
-				"soundboard": { "title": "Clan soundboard:", "description": "Create longer sound effects for all members" },
+				"clanLimits": { "title": "Your Clan:", "description": "1,000 channels and threads, 500 emojis, 100 stickers, 100 sound effects" },
+				"storage": { "title": "Storage:", "description": "Images up to 50 MB, other files up to 1 GB, kept forever" },
+				"soundboard": { "title": "Clan soundboard:", "description": "Up to 30 seconds and 5 MB for each sound effect" },
 				"customization": { "title": "Clan customization:", "description": "Customize roles, animated icons, and your Clan theme" }
 			}
 		}

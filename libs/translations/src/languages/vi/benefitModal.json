@@ -29,8 +29,10 @@
 			"features": {
 				"voice": { "title": "Kênh thoại:", "description": "Tối đa 100 người dùng có thể tham gia cùng một kênh" },
 				"livestream": { "title": "Livestream:", "description": "Tối đa 1 giờ, tối đa 100 người dùng có thể tham gia cùng một kênh" },
-				"soundEffects": { "title": "Hiệu ứng âm thanh:", "description": "Giới hạn thời lượng tạo mỗi hiệu ứng âm thanh" },
-				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Giới hạn lưu trữ hình ảnh, video và tệp" }
+				"clanLimits": { "title": "Mỗi Clan:", "description": "500 kênh và chủ đề, 100 biểu cảm, 10 nhãn dán, 10 hiệu ứng âm thanh" },
+				"messages": { "title": "Tin nhắn:", "description": "Mỗi tin tối đa 2.048 ký tự" },
+				"soundEffects": { "title": "Hiệu ứng âm thanh:", "description": "Mỗi hiệu ứng tối đa 10 giây và 1 MB" },
+				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Ảnh tối đa 50 MB, tệp khác tối đa 1 GB, lưu trong 1 tháng" }
 			}
 		},
 		"user": {
@@ -44,9 +46,10 @@
 			"featuresTitle": "TẤT CẢ TÍNH NĂNG GÓI THƯỜNG, CỘNG THÊM",
 			"buttonText": "Nâng cấp User Pro",
 			"features": {
-				"meetings": { "title": "Phòng họp bên ngoài:", "description": "Tối đa 500 người dùng tham gia, không giới hạn thời gian" },
-				"soundEffects": { "title": "Hiệu ứng âm thanh nâng cao:", "description": "Tạo hiệu ứng âm thanh dài hơn với nhiều tùy chọn" },
-				"storage": { "title": "Dung lượng lưu trữ:", "description": "Tăng đáng kể dung lượng tệp đính kèm và lịch sử lưu trữ" },
+				"meetings": { "title": "Phòng họp bên ngoài:", "description": "Tối đa 100 người, không giới hạn thời gian" },
+				"messages": { "title": "Tin nhắn:", "description": "Mỗi tin tối đa 4.096 ký tự" },
+				"soundEffects": { "title": "Hiệu ứng âm thanh nâng cao:", "description": "Mỗi hiệu ứng tối đa 30 giây và 5 MB" },
+				"storage": { "title": "Dung lượng lưu trữ:", "description": "Ảnh tối đa 50 MB, tệp khác tối đa 1 GB, lưu vĩnh viễn" },
 				"badge": { "title": "Huy hiệu PRO độc quyền:", "description": "Huy hiệu lấp lánh hiển thị trên ảnh đại diện và hồ sơ" },
 				"bandwidth": { "title": "Băng thông ưu tiên:", "description": "Âm thanh và video chất lượng studio, độ trễ cực thấp" }
 			}
@@ -62,11 +65,13 @@
 			"featuresTitle": "NÂNG CẤP TOÀN DIỆN CHO CLAN",
 			"buttonText": "Nâng cấp Clan Pro",
 			"features": {
-				"livestream": { "title": "Livestream:", "description": "Thời lượng dài hơn, hỗ trợ tối đa 500 người dùng cùng tham gia" },
-				"events": { "title": "Sự kiện bên ngoài:", "description": "Tạo sự kiện tối đa 500 người dùng, không giới hạn thời gian" },
+				"voice": { "title": "Kênh thoại:", "description": "Tối đa 500 người trong cùng một kênh" },
+				"livestream": { "title": "Livestream:", "description": "Tối đa 500 người xem, không giới hạn thời gian" },
+				"events": { "title": "Sự kiện bên ngoài:", "description": "Tối đa 100 người, không giới hạn thời gian" },
 				"webinar": { "title": "Webinar:", "description": "Hỗ trợ tạo webinar cho tối đa 500 người dùng cùng tham gia" },
-				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Kho lưu trữ Clan lớn hơn, cho phép tải tệp lên đến 10 GB" },
-				"soundboard": { "title": "Soundboard Clan:", "description": "Tạo hiệu ứng âm thanh dài hơn cho toàn bộ thành viên" },
+				"clanLimits": { "title": "Clan của bạn:", "description": "1.000 kênh và chủ đề, 500 biểu cảm, 100 nhãn dán, 100 hiệu ứng âm thanh" },
+				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Ảnh tối đa 50 MB, tệp khác tối đa 1 GB, lưu vĩnh viễn" },
+				"soundboard": { "title": "Soundboard Clan:", "description": "Mỗi hiệu ứng tối đa 30 giây và 5 MB" },
 				"customization": { "title": "Tùy biến Clan:", "description": "Tùy chỉnh vai trò, icon động và giao diện Clan độc quyền" }
 			}
 		}

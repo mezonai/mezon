@@ -13,16 +13,19 @@
 			"features": {
 				"voice": { "title": "ボイスチャンネル：", "description": "1つのチャンネルに最大100人が参加可能" },
 				"livestream": { "title": "ライブ配信：", "description": "最大1時間、1つのチャンネルに最大100人が参加可能" },
-				"soundEffects": { "title": "サウンドエフェクト：", "description": "各エフェクトの作成時間に制限あり" },
-				"storage": { "title": "ストレージ：", "description": "画像、動画、ファイルの保存容量に制限あり" }
+				"clanLimits": { "title": "各Clan：", "description": "チャンネル・スレッド500件、絵文字100件、スタンプ10件、サウンドエフェクト10件" },
+				"messages": { "title": "メッセージ：", "description": "1件あたり最大2,048文字" },
+				"soundEffects": { "title": "サウンドエフェクト：", "description": "各10秒・1 MBまで" },
+				"storage": { "title": "ストレージ：", "description": "画像は最大50 MB、その他のファイルは最大1 GB、1か月間保存" }
 			}
 		},
 		"user": {
 			"name": "User Pro", "label": "個人向け", "category": "プロフィール / アカウントのアップグレード", "description": "上級ユーザー向けのプレミアム機能", "price": "500,000 VND", "period": "/ 年", "priceNote": "月額約41,600 VND · 年払い", "featuresTitle": "スタンダードの全機能に加えて", "buttonText": "User Proにアップグレード",
 			"features": {
-				"meetings": { "title": "外部ミーティング：", "description": "時間制限なしで最大500人が参加可能" },
-				"soundEffects": { "title": "高度なサウンドエフェクト：", "description": "より長いエフェクトを作成し、細かくカスタマイズ可能" },
-				"storage": { "title": "ストレージ：", "description": "添付ファイルや履歴の容量が大幅に増加" },
+				"meetings": { "title": "外部ミーティング：", "description": "時間制限なしで最大100人" },
+				"messages": { "title": "メッセージ：", "description": "1件あたり最大4,096文字" },
+				"soundEffects": { "title": "高度なサウンドエフェクト：", "description": "各30秒・5 MBまで" },
+				"storage": { "title": "ストレージ：", "description": "画像は最大50 MB、その他のファイルは最大1 GB、無期限保存" },
 				"badge": { "title": "限定PROバッジ：", "description": "アバターとプロフィールに輝くバッジを表示" },
 				"bandwidth": { "title": "優先帯域幅：", "description": "遅延を抑えたスタジオ品質の音声と映像" }
 			}
@@ -30,11 +33,13 @@
 		"clan": {
 			"name": "Clan Pro", "label": "コミュニティ向け", "category": "CLAN設定 / CLAN PROにアップグレード", "description": "Clanやコミュニティの収容人数を大幅に拡張", "price": "2,000,000 VND", "period": "/ 年", "priceNote": "月額約166,000 VND", "featuresTitle": "Clanを総合的にアップグレード", "buttonText": "Clan Proにアップグレード",
 			"features": {
-				"livestream": { "title": "ライブ配信：", "description": "最大500人が参加できる長時間配信" },
-				"events": { "title": "外部イベント：", "description": "時間制限なしで最大500人向けのイベントを開催" },
+				"voice": { "title": "ボイスチャンネル：", "description": "1つのチャンネルに最大500人" },
+				"livestream": { "title": "ライブ配信：", "description": "時間制限なしで最大500人の視聴者" },
+				"events": { "title": "外部イベント：", "description": "時間制限なしで最大100人" },
 				"webinar": { "title": "ウェビナー：", "description": "最大500人が参加できるウェビナーを開催" },
-				"storage": { "title": "ストレージ：", "description": "Clanの保存容量を拡大し、最大10 GBのファイルをアップロード" },
-				"soundboard": { "title": "Clanサウンドボード：", "description": "すべてのメンバー向けに長いサウンドエフェクトを作成" },
+				"clanLimits": { "title": "あなたのClan：", "description": "チャンネル・スレッド1,000件、絵文字500件、スタンプ100件、サウンドエフェクト100件" },
+				"storage": { "title": "ストレージ：", "description": "画像は最大50 MB、その他のファイルは最大1 GB、無期限保存" },
+				"soundboard": { "title": "Clanサウンドボード：", "description": "各サウンドエフェクト30秒・5 MBまで" },
 				"customization": { "title": "Clanのカスタマイズ：", "description": "ロール、アニメーションアイコン、Clanのテーマをカスタマイズ" }
 			}
 		}

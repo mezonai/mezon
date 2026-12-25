@@ -13,16 +13,19 @@
 			"features": {
 				"voice": { "title": "Sprachkanäle:", "description": "Bis zu 100 Nutzer in einem Kanal" },
 				"livestream": { "title": "Livestreams:", "description": "Bis zu 1 Stunde und 100 Nutzer in einem Kanal" },
-				"soundEffects": { "title": "Soundeffekte:", "description": "Begrenzte Dauer für jeden Soundeffekt" },
-				"storage": { "title": "Speicher:", "description": "Begrenzter Speicherplatz für Bilder, Videos und Dateien" }
+				"clanLimits": { "title": "Jeder Clan:", "description": "500 Kanäle und Threads, 100 Emojis, 10 Sticker, 10 Soundeffekte" },
+				"messages": { "title": "Nachrichten:", "description": "Bis zu 2.048 Zeichen pro Nachricht" },
+				"soundEffects": { "title": "Soundeffekte:", "description": "Bis zu 10 Sekunden und 1 MB pro Effekt" },
+				"storage": { "title": "Speicher:", "description": "Bilder bis zu 50 MB, andere Dateien bis zu 1 GB, 1 Monat gespeichert" }
 			}
 		},
 		"user": {
 			"name": "User Pro", "label": "FÜR EINZELPERSONEN", "category": "PROFIL / KONTO-UPGRADE", "description": "Premiumfunktionen für anspruchsvolle Nutzer", "price": "500.000 VND", "period": "/ Jahr", "priceNote": "Etwa 41.600 VND / Monat · Jährliche Zahlung", "featuresTitle": "ALLES AUS STANDARD UND MEHR", "buttonText": "Auf User Pro upgraden",
 			"features": {
-				"meetings": { "title": "Externe Besprechungen:", "description": "Bis zu 500 Nutzer ohne Zeitlimit" },
-				"soundEffects": { "title": "Erweiterte Soundeffekte:", "description": "Erstelle längere Effekte mit mehr Anpassungsmöglichkeiten" },
-				"storage": { "title": "Speicher:", "description": "Deutlich mehr Platz für Anhänge und Verlauf" },
+				"meetings": { "title": "Externe Besprechungen:", "description": "Bis zu 100 Personen ohne Zeitlimit" },
+				"messages": { "title": "Nachrichten:", "description": "Bis zu 4.096 Zeichen pro Nachricht" },
+				"soundEffects": { "title": "Erweiterte Soundeffekte:", "description": "Bis zu 30 Sekunden und 5 MB pro Effekt" },
+				"storage": { "title": "Speicher:", "description": "Bilder bis zu 50 MB, andere Dateien bis zu 1 GB, dauerhaft gespeichert" },
 				"badge": { "title": "Exklusives PRO-Abzeichen:", "description": "Ein funkelndes Abzeichen auf Avatar und Profil" },
 				"bandwidth": { "title": "Bevorzugte Bandbreite:", "description": "Studioqualität bei Sprache und Video mit sehr geringer Latenz" }
 			}
@@ -30,11 +33,13 @@
 		"clan": {
 			"name": "Clan Pro", "label": "FÜR COMMUNITYS", "category": "CLAN-EINSTELLUNGEN / CLAN-PRO-UPGRADE", "description": "Erweitere die Kapazität deines Clan und deiner Community", "price": "2.000.000 VND", "period": "/ Jahr", "priceNote": "Etwa 166.000 VND / Monat", "featuresTitle": "UMFASSENDES UPGRADE FÜR DEINEN CLAN", "buttonText": "Auf Clan Pro upgraden",
 			"features": {
-				"livestream": { "title": "Livestreams:", "description": "Längere Streams mit bis zu 500 Teilnehmern" },
-				"events": { "title": "Externe Events:", "description": "Events für bis zu 500 Nutzer ohne Zeitlimit" },
+				"voice": { "title": "Sprachkanäle:", "description": "Bis zu 500 Personen in einem Kanal" },
+				"livestream": { "title": "Livestreams:", "description": "Bis zu 500 Zuschauer ohne Zeitlimit" },
+				"events": { "title": "Externe Events:", "description": "Bis zu 100 Personen ohne Zeitlimit" },
 				"webinar": { "title": "Webinare:", "description": "Webinare mit bis zu 500 Teilnehmern" },
-				"storage": { "title": "Speicher:", "description": "Mehr Clan-Speicher mit Uploads bis zu 10 GB" },
-				"soundboard": { "title": "Clan-Soundboard:", "description": "Erstelle längere Soundeffekte für alle Mitglieder" },
+				"clanLimits": { "title": "Dein Clan:", "description": "1.000 Kanäle und Threads, 500 Emojis, 100 Sticker, 100 Soundeffekte" },
+				"storage": { "title": "Speicher:", "description": "Bilder bis zu 50 MB, andere Dateien bis zu 1 GB, dauerhaft gespeichert" },
+				"soundboard": { "title": "Clan-Soundboard:", "description": "Bis zu 30 Sekunden und 5 MB pro Soundeffekt" },
 				"customization": { "title": "Clan-Anpassung:", "description": "Passe Rollen, animierte Symbole und das Clan-Design an" }
 			}
 		}
