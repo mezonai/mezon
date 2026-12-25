@@ -6,6 +6,7 @@ import {
 	useEscapeKeyClose,
 	useFormatDate,
 	useMemberStatus,
+	useMenu,
 	useOnClickOutside,
 	useSendInviteMessage,
 	useSettingFooter,
@@ -18,7 +19,9 @@ import {
 	decorationsActions,
 	selectAllAccount,
 	selectClanRosterCapped,
+	selectCloseMenu,
 	selectCurrentClanId,
+	selectCurrentDM,
 	selectFriendById,
 	selectIsProUser,
 	selectProfileBannerByUserId,
@@ -26,10 +29,11 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity, IMessageWithUser } from '@mezon/utils';
 import { EUserStatus, generateE2eId, isRealClanId } from '@mezon/utils';
-import { ChannelStreamMode } from 'mezon-js';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { RefObject } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +53,17 @@ import GroupIconBanner from './StatusProfile/groupIconBanner';
 import UserDescription from './UserDescription';
 import PendingFriend from './pendingFriend';
 import { getRosterMissedAuthorDmMeta, isRosterMissedMessageAuthor } from './rosterMissedAuthor';
+
+const mzFolderCloud: IconData = {
+	id: 'folder',
+	anim: 'hop',
+	size: 24,
+	parts: [
+		['s', 'M11 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v3'],
+		['s', 'M3 9h18'],
+		['s', 'M14.5 20h6a2 2 0 0 0 0.3-3.98a3 3 0 0 0-5.8-0.6a2.3 2.3 0 0 0-0.5 4.58z']
+	]
+};
 
 type ModalUserProfileProps = {
 	userID?: string;
@@ -104,9 +119,10 @@ const ModalUserProfile = ({
 	modalControlRef
 }: ModalUserProfileProps) => {
 	const { t } = useTranslation('userProfile');
+	const { userId } = useAuth();
 	const location = useLocation();
 	const isMounted = useRef(false);
-	const profileContext = useMemo(() => ({ userID, isFooterProfile, location }), [userID, isFooterProfile, location]);
+	const profileContext = useMemo(() => ({ userID, userId, isFooterProfile, location }), [userID, userId, isFooterProfile, location]);
 	const activeProfile = useRef(profileContext);
 	activeProfile.current = profileContext;
 	useEffect(() => {
@@ -119,6 +135,7 @@ const ModalUserProfile = ({
 	const userProfile = useSelector(selectAllAccount);
 
 	const effectiveUserId = isFooterProfile ? userProfile?.user?.id || userID : userID;
+	const isOwnProfile = isFooterProfile || (!!userId && userId === userID);
 	const isProFromStore = useAppSelector((state) => selectIsProUser(state, effectiveUserId));
 	const isPro = Boolean(!isUserRemoved && !checkAnonymous && isProFromStore);
 	const shouldFetchDecoration = Boolean(effectiveUserId && !isUserRemoved && !checkAnonymous);
@@ -131,7 +148,6 @@ const ModalUserProfile = ({
 	const isDmPanel = Boolean(isDM && showPopupLeft);
 	const showProAvatar = isPro && !isDmPanel;
 
-	const { userId } = useAuth();
 	const banner = useAppSelector((state) =>
 		selectProfileBannerByUserId(state, checkAnonymous || isUserRemoved ? '' : (isFooterProfile ? userId : userID) || '', user?.user)
 	);
@@ -211,26 +227,50 @@ const ModalUserProfile = ({
 	const [openModal, setOpenModal] = useState<OpenModalProps>(initOpenModal);
 
 	const { toDmGroupPageFromMainApp, navigate } = useAppNavigation();
+	const { setStatusMenu } = useMenu();
+	const closeMenu = useAppSelector(selectCloseMenu);
+	const isSelfDmOpen = useAppSelector((state) => {
+		if (!isOwnProfile) return false;
+		const dm = selectCurrentDM(state);
+		return (
+			dm?.type === ChannelType.CHANNEL_TYPE_DM &&
+			location.pathname === toDmGroupPageFromMainApp(dm.id, dm.type) &&
+			!!dm.user_ids?.length &&
+			dm.user_ids.every((id) => id === userId)
+		);
+	});
 
-	const sendMessage = async (userId: string, display_name?: string, username?: string, avatar?: string) => {
+	const openDirectMessage = async (targetId: string, display_name?: string, username?: string, avatar?: string) => {
 		const sendingProfile = profileContext;
 		const isCurrentProfile = () => isMounted.current && activeProfile.current === sendingProfile;
 		try {
-			const response = await createDirectMessageWithUser(userId, display_name, username, avatar);
-			if (response?.channel_id) {
-				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
-				await sendInviteMessage(content.trim(), response.channel_id, channelMode);
+			const response = await createDirectMessageWithUser(targetId, display_name, username, avatar);
+			if (response?.channel_id && response.channel_id !== '0') {
+				if (!isOwnProfile) {
+					await sendInviteMessage(content.trim(), response.channel_id, ChannelStreamMode.STREAM_MODE_DM);
+				}
 				if (!isCurrentProfile()) return;
 				setContent('');
 				const directChat = toDmGroupPageFromMainApp(response.channel_id, Number(response.type));
 				onClose();
 				navigate(directChat);
+				if (isOwnProfile && closeMenu) setStatusMenu(false);
+			} else if (isOwnProfile && isCurrentProfile()) {
+				toast.error(t('myDocuments.openError'));
 			}
-		} catch (error) {
-			if (isCurrentProfile()) toast.error(t('errors.failedToSendMessage', { defaultValue: 'Failed to send message' }));
+		} catch {
+			if (isCurrentProfile()) {
+				toast.error(isOwnProfile ? t('myDocuments.openError') : t('errors.failedToSendMessage', { defaultValue: 'Failed to send message' }));
+			}
 		} finally {
 			if (isCurrentProfile()) setIsSending(false);
 		}
+	};
+	const openMyDocuments = () => {
+		const me = userProfile?.user;
+		if (!me?.id || isSending) return;
+		setIsSending(true);
+		return openDirectMessage(me.id, me.display_name || me.username, me.username, me.avatar_url);
 	};
 	const handleContent = (e: React.ChangeEvent<HTMLInputElement>) => {
 		setContent(e.target.value);
@@ -296,8 +336,8 @@ const ModalUserProfile = ({
 	}, [userById, userID, currentUserId?.username, userProfile?.user?.username, isFooterProfile, checkAnonymous, message]);
 
 	const hasProfileDetails = Boolean(isFooterProfile || userById || currentUserId || usernameShow || checkAnonymous || isUserRemoved);
-	const hasMessageProfile = Boolean(isFooterProfile ? userProfile : userById || canMessageRosterMissedAuthor);
-	const showMessageSection = userID !== '0' && !checkAnonymous && !isUserRemoved && !isBlockUser && !isSending && hasMessageProfile;
+	const canMessage = effectiveUserId !== '0' && !checkAnonymous && !isUserRemoved && !isBlockUser;
+	const showMessageSection = canMessage && !isOwnProfile && !isSending && (userById || canMessageRosterMissedAuthor);
 	const hasMessageInputTarget = Boolean((isFooterProfile ? userProfile?.user?.username : userById?.user?.username) || canMessageRosterMissedAuthor);
 	const messagePlaceholderName = isFooterProfile
 		? userById?.user?.display_name || userProfile?.user?.display_name || userById?.user?.username || userProfile?.user?.username || usernameShow
@@ -310,7 +350,7 @@ const ModalUserProfile = ({
 			if (e.key === 'Enter' && content.trim() && !isSending) {
 				setIsSending(true);
 				if (userById) {
-					sendMessage(
+					openDirectMessage(
 						isFooterProfile ? userId || userById?.user?.id || '' : userById?.user?.id || '',
 						userById?.user?.display_name || userById?.user?.username,
 						userById?.user?.username,
@@ -319,10 +359,10 @@ const ModalUserProfile = ({
 					return;
 				}
 				if (canMessageRosterMissedAuthor) {
-					sendMessage(message?.sender_id || '', rosterMissedAuthorDmMeta.displayName, undefined, rosterMissedAuthorDmMeta.avatar);
+					openDirectMessage(message?.sender_id || '', rosterMissedAuthorDmMeta.displayName, undefined, rosterMissedAuthorDmMeta.avatar);
 					return;
 				}
-				sendMessage(
+				openDirectMessage(
 					(isFooterProfile ? userId : userID === message?.sender_id ? message?.sender_id : message?.references?.[0]?.message_sender_id) ||
 						''
 				);
@@ -346,7 +386,7 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`mz-profile-card outline-none ${classWrapper ?? ''}`}
+			className={`mz-profile-card outline-none ${classWrapper ?? ''} ${isDM && isOwnProfile && !isFooterProfile && !isDmPanel ? 'max-h-[100dvh] overflow-y-auto' : ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
@@ -440,6 +480,24 @@ const ModalUserProfile = ({
 						<PersonalRemindersSection userId={effectiveUserId || userId || ''} modalRef={modalRef} />
 					) : null}
 
+					{canMessage && isOwnProfile && userId && !isSelfDmOpen && (
+						<button
+							type="button"
+							className="mz-profile-action mz-hover mt-2 flex w-full items-center gap-2.5 rounded-lg bg-button-secondary bg-secondary-button-hover px-3 py-2 text-left text-theme-message disabled:cursor-wait"
+							onClick={openMyDocuments}
+							disabled={isSending}
+							aria-busy={isSending}
+							aria-label={t('myDocuments.title')}
+							data-e2e={generateE2eId('short_profile.button.my_documents')}
+						>
+							<MezonIcon icon={mzFolderCloud} className="shrink-0 text-[var(--mz-icon)]" />
+							<span className="min-w-0 flex-1">
+								<span className="block text-sm font-medium">{t('myDocuments.title')}</span>
+								<span className="block text-xs opacity-75">{t('myDocuments.description')}</span>
+							</span>
+							<MezonIcon icon={MzIcons16.mzChevronRight} className="shrink-0 opacity-75" />
+						</button>
+					)}
 					{showMessageSection ? (
 						hasMessageInputTarget ? (
 							<div className="w-full items-center mt-2">

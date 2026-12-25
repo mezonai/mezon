@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "@{{username}} 에게 메시지 보내기"
 	},
+	"myDocuments": {
+		"title": "내 문서",
+		"description": "중요한 메시지 저장",
+		"openError": "‘내 문서’를 열 수 없습니다. 다시 시도해 주세요."
+	},
 	"statusProfile": {
 		"balance": "잔액",
 		"transferFunds": "토큰 전송",

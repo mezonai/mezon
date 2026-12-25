@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Wyślij wiadomość do @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Moje dokumenty",
+		"description": "Zapisuj ważne wiadomości",
+		"openError": "Nie udało się otworzyć sekcji „Moje dokumenty”. Spróbuj ponownie."
+	},
 	"statusProfile": {
 		"balance": "Saldo",
 		"transferFunds": "Przekaż tokeny",

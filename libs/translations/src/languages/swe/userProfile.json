@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Skicka meddelande till @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Mina dokument",
+		"description": "Spara viktiga meddelanden",
+		"openError": "Det gick inte att öppna ”Mina dokument”. Försök igen."
+	},
 	"statusProfile": {
 		"balance": "Saldo",
 		"transferFunds": "Överför token",
