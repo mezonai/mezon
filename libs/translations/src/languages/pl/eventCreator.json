@@ -105,7 +105,14 @@
 		"back": "Wróć",
 		"cancel": "Anuluj",
 		"createQuickEvent": "Utwórz szybkie wydarzenie",
-		"quickEventTitle": "Szybkie wydarzenie"
+		"createMeetingLink": "Utwórz link do spotkania"
+	},
+	"quickEvent": {
+		"title": "Szybkie spotkanie z {{name}}",
+		"description": "Szybkie spotkanie z {{name}} dla {{clan}}.",
+		"optionDescription": "Od razu utwórz spotkanie zewnętrzne. Możesz je później edytować.",
+		"fullOptionDescription": "Uzupełnij wszystkie szczegóły przed utworzeniem wydarzenia.",
+		"createFailed": "Nie udało się utworzyć szybkiego wydarzenia. Spróbuj ponownie."
 	},
 	"tabs": {
 		"location": "Lokalizacja",
