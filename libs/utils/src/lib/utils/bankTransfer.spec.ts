@@ -166,6 +166,49 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('Quân đội stk 0987654321')).toEqual({ bin: '970422', acc: '0987654321' });
 	});
 
+	it('reads an account typed right after the colon of its label', () => {
+		expect(detectBankTransferInText('vcb stk:1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('STK:1028 984 042 VCB')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('vcb số tài khoản:1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('tcb sđt:0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('vcb tk:2500000')).toBeUndefined();
+		expect(detectBankTransferInText('OTP đăng nhập tài khoản VCB:482913')).toBeUndefined();
+	});
+
+	it('pairs an account with the bank written next to its label, and sends nothing when two banks fit', () => {
+		const vcb = { bin: '970436', acc: '1028984042' };
+		expect(detectBankTransferInText('VCB stk 1028984042 - MB stk 1234567890')).toEqual(vcb);
+		expect(detectBankTransferInText('stk 1028984042 ngân hàng VCB, tk 1234567890 ngân hàng MB')).toEqual(vcb);
+		expect(detectBankTransferInText('chuyển vào VCB stk 1028984042 từ MB nhé')).toEqual(vcb);
+		expect(detectBankTransferInText('chuyển từ tcb sang stk 1028984042 vcb')).toEqual(vcb);
+		expect(detectBankTransferInText('mình dùng MB, stk 1028984042 VCB')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 TRAN AN BINH')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB\nstk 1028984042\nMB\nstk 1234567890')).toEqual({ bin: '970422', acc: '1234567890' });
+		expect(detectBankTransferInText('VCB stk 1028984042 MB')).toBeUndefined();
+	});
+
+	it('does not join an amount to the account before it', () => {
+		const vcb = { bin: '970436', acc: '1028984042' };
+		expect(detectBankTransferInText('VCB stk 1028984042 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 154500')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500.000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 - 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500000 vnd')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 50000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 500.000đ')).toEqual(vcb);
+		expect(detectBankTransferInText('acb stk 482913 500000')).toEqual({ bin: '970416', acc: '482913' });
+	});
+
+	it('keeps grouped accounts whole, and sends nothing instead of a cut account', () => {
+		expect(detectBankTransferInText('mb stk 0987 654321')).toEqual({ bin: '970422', acc: '0987654321' });
+		expect(detectBankTransferInText('mb stk 098 765 4321')).toEqual({ bin: '970422', acc: '0987654321' });
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 12')).toEqual({ bin: '970407', acc: '19035883770012' });
+		expect(detectBankTransferInText('vcb 9704 3612 3456 7890')).toEqual({ bin: '970436', acc: '9704361234567890', svc: 'QRIBFTTC' });
+		expect(detectBankTransferInText('tcb stk 1903 5883 770012')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 19035883 770012')).toBeUndefined();
+	});
+
 	it('needs a digit in an alphanumeric account after stk/tk', () => {
 		expect(detectBankTransferInText('xin stk chuyen khoan vcb')).toBeUndefined();
 	});

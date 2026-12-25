@@ -307,7 +307,16 @@ const THOUSANDS_GROUPED_AMOUNT_REGEX = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
 const MASKED_MARKDOWN_TYPES = new Set(['pre', 'c', 'code', 'lk', 'lk_yt', 'lk_fb', 'lk_tt', 'link', 'vk', 'lk_ogp']);
 
 const URL_REGEX = /https?:\/\/[^\s<>"]+/gi;
-const ACCOUNT_CANDIDATE_REGEX = /(?<![A-Za-z0-9/])(?:\d[\d .-]{4,23}\d)(?![A-Za-z0-9/])/g;
+const ROUND_AMOUNT = '(?:\\d{2,}000|\\d{1,3}(?:\\.\\d{3})+)(?!\\d)';
+const ACCOUNT_END = `(?=[ .-]+${ROUND_AMOUNT}|(?!\\.\\d|[ -]\\d+(?![A-Za-z0-9/])))`;
+const COMPLETE_ACCOUNT = '\\d{10,19}';
+const SHORT_OR_TWO_PART_ACCOUNT = `(?:\\d{3,5}[ .-])?\\d{5,9}${ACCOUNT_END}`;
+const GROUPED_ACCOUNT = `\\d{1,4}([ .-])\\d{1,4}(?:\\1\\d{1,4}){0,3}${ACCOUNT_END}`;
+const ACCOUNT_CANDIDATE_REGEX = new RegExp(
+	`(?<![A-Za-z0-9/])(?:${COMPLETE_ACCOUNT}|${SHORT_OR_TWO_PART_ACCOUNT}|${GROUPED_ACCOUNT})(?![A-Za-z0-9/])`,
+	'g'
+);
+const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
 const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
@@ -722,7 +731,7 @@ function isCurrencyAmount(folded: string, end: number, rawSlice: string): boolea
 }
 
 function isDateOrTime(folded: string, start: number, end: number, rawSlice: string): boolean {
-	if (start > 0 && (folded[start - 1] === '/' || folded[start - 1] === ':')) return true;
+	if (/(?:\/|\d:)$/.test(folded.slice(Math.max(0, start - 2), start))) return true;
 	if (end < folded.length && (folded[end] === '/' || folded[end] === ':')) return true;
 	if (/[-.]/.test(rawSlice)) {
 		const parts = rawSlice.split(/[-.]/);
@@ -808,10 +817,8 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 		const rawSlice = match[0];
 		const start = match.index;
 		const end = start + rawSlice.length;
-		const groups = rawSlice.split(/[ .-]+/).filter(Boolean);
-		if (groups.length > 5) continue;
-		const digits = groups.join('');
-		if (digits.length < 6 || digits.length > MAX_ACCOUNT_LENGTH || !/^\d+$/.test(digits)) continue;
+		const digits = rawSlice.replace(/[ .-]/g, '');
+		if (digits.length < 6 || digits.length > MAX_ACCOUNT_LENGTH) continue;
 
 		if (isCurrencyAmount(folded, end, rawSlice)) continue;
 		if (isDateOrTime(folded, start, end, rawSlice)) continue;
@@ -837,6 +844,39 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 	return candidates;
 }
 
+interface BankAccountPair {
+	bank: BankMatch;
+	account: AccountCandidate;
+	score: number;
+	isLinked: boolean;
+}
+
+function pairAccountWithBank(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): BankAccountPair | undefined {
+	let before: BankAccountPair | undefined;
+	let after: BankAccountPair | undefined;
+
+	for (const bank of bankMatches) {
+		const isBankFirst = bank.end <= account.start;
+		if (!isBankFirst && bank.start < account.end) continue;
+		const between = isBankFirst ? folded.slice(bank.end, account.start) : folded.slice(account.end, bank.start);
+		if (between.length > MAX_PAIR_CHAR_DISTANCE) continue;
+		const newlineCount = between.split('\n').length - 1;
+		if (newlineCount > 2) continue;
+
+		const pair = { bank, account, score: between.length + newlineCount * 25, isLinked: BANK_ACCOUNT_LINK_REGEX.test(between) };
+		if (isBankFirst) {
+			if (!before || pair.score < before.score) before = pair;
+		} else if (!after || pair.score < after.score) {
+			after = pair;
+		}
+	}
+
+	if (!before || !after) return before ?? after;
+	if (before.bank.bank.bin === after.bank.bank.bin) return before.score <= after.score ? before : after;
+	if (before.isLinked === after.isLinked) return undefined;
+	return before.isLinked ? before : after;
+}
+
 export function detectBankTransferInText(text?: string | null, options?: BankTransferDetectOptions): IBankTransferOnMessage | undefined {
 	if (!text) return undefined;
 	const byteLength = utf8Bytes(text).length;
@@ -854,38 +894,18 @@ export function detectBankTransferInText(text?: string | null, options?: BankTra
 	const accountMatches = findAccountCandidates(folded, bankMatches);
 	if (!accountMatches.length) return undefined;
 
-	let bestBank: BankMatch | undefined;
-	let bestAccount: AccountCandidate | undefined;
-	let bestScore = Number.POSITIVE_INFINITY;
-
-	for (const b of bankMatches) {
-		for (const a of accountMatches) {
-			if (b.end > a.start && a.end > b.start) continue;
-			const distance = b.end <= a.start ? a.start - b.end : b.start - a.end;
-			if (distance > MAX_PAIR_CHAR_DISTANCE) continue;
-
-			const between = b.end <= a.start ? folded.slice(b.end, a.start) : folded.slice(a.end, b.start);
-			let newlineCount = 0;
-			for (let i = 0; i < between.length; i++) {
-				if (between.charCodeAt(i) === 0x0a) newlineCount++;
-			}
-			if (newlineCount > 2) continue;
-
-			const score = distance + newlineCount * 25;
-			if (score < bestScore) {
-				bestScore = score;
-				bestBank = b;
-				bestAccount = a;
-			}
-		}
+	let best: BankAccountPair | undefined;
+	for (const account of accountMatches) {
+		const pair = pairAccountWithBank(folded, account, bankMatches);
+		if (pair && (!best || pair.score < best.score)) best = pair;
 	}
 
-	if (!bestBank || !bestAccount) return undefined;
-	const acc = bestAccount.normalizedAccount;
+	if (!best) return undefined;
+	const acc = best.account.normalizedAccount;
 	if (!findAccountUtf16Range(text, acc)) return undefined;
 
 	return buildBankTransferMetadata({
-		bin: bestBank.bank.bin,
+		bin: best.bank.bank.bin,
 		acc,
 		serviceCode: isNapasCardNumber(acc) ? 'QRIBFTTC' : 'QRIBFTTA'
 	});
