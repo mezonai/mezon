@@ -51,6 +51,7 @@ import {
 	permissionRoleChannelActions,
 	pinMessageActions,
 	policiesActions,
+	quickReactionActions,
 	referencesActions,
 	resetRefreshState,
 	rolesClanActions,
@@ -183,6 +184,7 @@ import type {
 	ApiNotification,
 	ApiNotificationUserChannel,
 	ApiPermissionUpdate,
+	ApiQuickReactionSetting,
 	ApiTokenSentEvent,
 	ApiUpdateCategoryDescRequest,
 	ApiWebhook,
@@ -2222,6 +2224,13 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
+	const onquickreactionsettingupdated = useCallback(
+		(setting: ApiQuickReactionSetting) => {
+			dispatch(quickReactionActions.receiveQuickReactionSetting(setting));
+		},
+		[dispatch]
+	);
+
 	const ondeleteaccount = useCallback(
 		(deleteAccountEvent: DeleteAccountEvent) => {
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -3209,6 +3218,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				onuserprofileupdate,
 				onuserdecorationupdated,
 				onclanbadgesupdated,
+				onquickreactionsettingupdated,
 				ondeleteaccount,
 				onpermissionset,
 				onpermissionchanged,
@@ -3250,6 +3260,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onuserprofileupdate,
 			onuserdecorationupdated,
 			onclanbadgesupdated,
+			onquickreactionsettingupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,

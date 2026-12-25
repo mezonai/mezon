@@ -10,7 +10,15 @@ import {
 	usePersonalReminderAlerts,
 	useReconnectOnForeground
 } from '@mezon/core';
-import { appActions, e2eeActions, gifsStickerEmojiActions, selectAllAccount, selectBadgeCountAllClan, useAppDispatch } from '@mezon/store';
+import {
+	appActions,
+	e2eeActions,
+	gifsStickerEmojiActions,
+	invalidateQuickReactionSetting,
+	selectAllAccount,
+	selectBadgeCountAllClan,
+	useAppDispatch
+} from '@mezon/store';
 import { IS_SAFARI, MessageCrypt, UploadLimitReason, throttle } from '@mezon/utils';
 
 // eslint-disable-next-line @nx/enforce-module-boundaries -- shared shell components are required before route-level lazy chunks mount
@@ -56,6 +64,7 @@ const GlobalEventListener = () => {
 		() =>
 			throttle(() => {
 				dispatch(appActions.refreshApp());
+				invalidateQuickReactionSetting();
 			}, 2000),
 		[dispatch]
 	);

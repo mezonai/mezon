@@ -85,6 +85,7 @@ export * from './lib/policies/overriddenPolicies.slice';
 export * from './lib/policies/policies.slice';
 export * from './lib/polls/polls.slice';
 export * from './lib/quickMenu/quickMenu.slice';
+export * from './lib/quickReaction/quickReaction.slice';
 export * from './lib/reactionMessage/reactionMessage.slice';
 export * from './lib/reportMessage/reportMessage.slice';
 export * from './lib/roleclan/roleclan.slice';
