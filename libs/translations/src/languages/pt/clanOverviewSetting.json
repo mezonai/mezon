@@ -54,7 +54,8 @@
 			"removeMemberThreadSuccess": "Membro removido com sucesso",
 			"removeMemberThreadFailed": "Não foi possível remover o membro",
 			"transferOwnershipSuccess": "Propriedade transferida com sucesso",
-			"transferOwnershipFailed": "Falha ao transferir a propriedade"
+			"transferOwnershipFailed": "Falha ao transferir a propriedade",
+			"transferOwnershipInactiveMember": "A conta deste membro foi excluída ou desativada. Escolha outro membro."
 		}
 	},
 	"action": {

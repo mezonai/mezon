@@ -114,7 +114,8 @@ describe('deleteAccount', () => {
 
 	it.each([
 		{ error: { code: 9 }, message: 'accountSetting:toast.deleteAccount.ownsClan' },
-		{ error: { status: 400 }, message: 'accountSetting:toast.deleteAccount.ownsClan' },
+		{ error: { status: 412 }, message: 'accountSetting:toast.deleteAccount.ownsClan' },
+		{ error: { status: 400 }, message: 'accountSetting:toast.deleteAccount.error' },
 		{ error: { code: 13 }, message: 'accountSetting:toast.deleteAccount.error' },
 		{ error: 'Request timed out.', message: 'accountSetting:toast.deleteAccount.error' }
 	])('explains why the account was kept: %p', async ({ error, message }) => {

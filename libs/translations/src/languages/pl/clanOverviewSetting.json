@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Pomyślnie usunięto członka",
       "removeMemberThreadFailed": "Nie można usunąć członka",
       "transferOwnershipSuccess": "Pomyślnie przekazałeś właścicielstwo",
-      "transferOwnershipFailed": "Przekazanie właścicielstwa nie powiodło się"
+      "transferOwnershipFailed": "Przekazanie właścicielstwa nie powiodło się",
+      "transferOwnershipInactiveMember": "Konto tego członka zostało usunięte lub wyłączone. Wybierz innego członka."
     }
   },
   "action": {

@@ -139,11 +139,11 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 );
 
 const GRPC_FAILED_PRECONDITION = 9;
-const HTTP_BAD_REQUEST = 400;
+const HTTP_PRECONDITION_FAILED = 412;
 
-const isClanOwnerDeleteError = (error: unknown): boolean => {
+export const isFailedPreconditionError = (error: unknown): boolean => {
 	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
-	return code === GRPC_FAILED_PRECONDITION || code === HTTP_BAD_REQUEST || status === HTTP_BAD_REQUEST;
+	return code === GRPC_FAILED_PRECONDITION || code === HTTP_PRECONDITION_FAILED || status === HTTP_PRECONDITION_FAILED;
 };
 
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
@@ -156,7 +156,7 @@ export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_,
 		clearApiCallTracker();
 		return response;
 	} catch (error) {
-		toast.error(t(isClanOwnerDeleteError(error) ? 'accountSetting:toast.deleteAccount.ownsClan' : 'accountSetting:toast.deleteAccount.error'));
+		toast.error(t(isFailedPreconditionError(error) ? 'accountSetting:toast.deleteAccount.ownsClan' : 'accountSetting:toast.deleteAccount.error'));
 		throw error;
 	}
 });

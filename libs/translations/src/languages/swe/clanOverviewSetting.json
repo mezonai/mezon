@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Raderade medlem från tråd framgångsrikt",
       "removeMemberThreadFailed": "Kunde inte ta bort medlem från tråd",
       "transferOwnershipSuccess": "Överförde ägande framgångsrikt",
-      "transferOwnershipFailed": "Överförde ägande misslyckades"
+      "transferOwnershipFailed": "Överförde ägande misslyckades",
+      "transferOwnershipInactiveMember": "Den här medlemmens konto har tagits bort eller inaktiverats. Välj en annan medlem."
     }
   },
   "action": {

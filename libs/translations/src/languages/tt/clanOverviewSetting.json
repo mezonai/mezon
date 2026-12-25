@@ -54,7 +54,8 @@
 			"removeMemberThreadSuccess": "Катнашучы уңышлы бетерелде",
 			"removeMemberThreadFailed": "Катнашучыны бетерә алмады",
 			"transferOwnershipSuccess": "Сервер хокукларын тапшыру уңышлы үтте",
-			"transferOwnershipFailed": "Сервер хокукларын башка кулланучыга тапшырып булмады"
+			"transferOwnershipFailed": "Сервер хокукларын башка кулланучыга тапшырып булмады",
+			"transferOwnershipInactiveMember": "Бу катнашучының аккаунты бетерелгән яки сүндерелгән. Башка катнашучыны сайлагыз."
 		}
 	},
 	"action": {
