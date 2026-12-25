@@ -2,6 +2,7 @@ import {
 	InMeetingBackgroundMenu,
 	MediaPipeBackgroundProcessor,
 	MezonSfuVoiceRoom,
+	PanelResizeHandle,
 	SfuPreJoinVoiceChannel,
 	openCameraStream,
 	withPreferredCamera,
@@ -55,7 +56,7 @@ import { SfuReconnectModal } from './SfuReconnectModal';
 type VoiceJoinTarget = NonNullable<ReturnType<typeof selectVoiceInfo>>;
 
 const VOICE_CHAT_PANEL_CLASS =
-	'mz-voice-chat-panel z-40 w-[500px] xl:max-w-[50%] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
+	'mz-voice-chat-panel z-40 xl:relative xl:w-[var(--mz-voice-panel-w,min(500px,50%))] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
 
 interface VoicePreJoinWrapperProps {
 	loading: boolean;
@@ -98,6 +99,7 @@ const VoicePreJoinWrapper = memo(({ loading, handleJoinRoom, onCancelWaiting }: 
 			{isShowChatVoice && !isCurrentChannel && (
 				<EmojiSuggestionProvider>
 					<div className={VOICE_CHAT_PANEL_CLASS}>
+						<PanelResizeHandle panel="voice" />
 						<ChatStream topicChannelId={channelId as string} />
 					</div>
 				</EmojiSuggestionProvider>
@@ -321,6 +323,7 @@ const VoiceConferenceContent = memo(
 				<EmojiSuggestionProvider>
 					{isShowChatVoice && (
 						<div className={VOICE_CHAT_PANEL_CLASS}>
+							<PanelResizeHandle panel="voice" />
 							<ChatStream topicChannelId={voiceInfo?.channelId} />
 						</div>
 					)}

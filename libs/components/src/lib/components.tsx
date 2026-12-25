@@ -72,6 +72,7 @@ export { default as ModalUserProfile } from './components/ModalUserProfile';
 export { ModalErrorTypeUpload, ModalOverData } from './components/ModalValidateFile/ModalOverData';
 export { default as NavLinkComponent } from './components/NavLink';
 export { default as ModalNotificationSetting } from './components/NotificationSetting';
+export { PanelResizeHandle } from './components/PanelResizeHandle';
 export { ReplyMessageBox } from './components/ReplyMessageBox';
 export { default as SearchMessageChannelRender } from './components/SearchMessageChannel/SearchMessageChannelRender';
 export { default as SearchModal } from './components/SearchModal';

@@ -402,10 +402,10 @@ const DirectMessage = () => {
 						<div ref={setComposerDockRef} className="mz-composer-dock flex-shrink-0 flex flex-col bg-theme-chat  h-auto relative">
 							{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && (isDmWithoutParticipants || isBlocked) ? (
 								<div
-									className="mz-glass-surface mz-composer-notice relative h-11 opacity-80 bg-theme-input ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission text-theme-primary rounded one-line"
+									className="mz-glass-surface mz-composer-notice relative h-11 opacity-80 bg-theme-input ml-4 mb-4 p-2 w-widthInputViewChannelPermission text-theme-primary rounded"
 									data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 								>
-									{t('noSendMessagePermission')}
+									<p className="truncate">{t('noSendMessagePermission')}</p>
 								</div>
 							) : (
 								<>
@@ -421,7 +421,7 @@ const DirectMessage = () => {
 							dataMemberCreate={{ createId: currentDmGroup?.creator_id || '' }}
 						>
 							<div
-								className={`mz-right-subpanel contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
+								className={`mz-right-subpanel mz-dm-member-subpanel contain-strict text-theme-primary bg-active-friend-list overflow-y-scroll h-[calc(100vh_-_50px)] thread-scroll ${isShowMemberListDM ? 'flex' : 'hidden'} ${closeMenu ? 'w-full' : 'w-[241px]'}`}
 							>
 								<MemberListGroupChat directMessageId={resolvedDirectId} createId={currentDmGroup?.creator_id} />
 							</div>

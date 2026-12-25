@@ -227,10 +227,10 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	if (!canSendMessage) {
 		return (
 			<div
-				className="mz-glass-surface mz-composer-notice h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+				className="mz-glass-surface mz-composer-notice h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
 				data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 			>
-				{canSendMessage === false && t('noPermissionToSendMessage')}
+				<p className="truncate">{canSendMessage === false && t('noPermissionToSendMessage')}</p>
 			</div>
 		);
 	}
@@ -608,9 +608,9 @@ export const BanCountDown = ({ banTime, clanId, channelId, userId }: { banTime: 
 			data-e2e={generateE2eId('mention.banned')}
 		>
 			<MezonIcon icon={MzIcons32.mzClock} className="text-[#e03c47]" />
-			<div className="flex flex-col gap-1 flex-1">
+			<div className="flex flex-col gap-1 flex-1 min-w-0">
 				<span className="leading-[14px] font-semibold text-sm">{t('timeout')}</span>
-				<span className="leading-3 text-xs">{t('timeoutDesc')}</span>
+				<span className="leading-4 text-xs truncate">{t('timeoutDesc')}</span>
 			</div>
 
 			<span data-e2e={generateE2eId('mention.banned.time')}>{time ? `${time}s` : banTime !== Infinity && countdown}</span>

@@ -1,4 +1,13 @@
-import { toChannelPage, useAppParams, useChatSending, useCustomNavigate, useMemberStatus, useMenu, usePathMatch } from '@mezon/core';
+import {
+	toChannelPage,
+	useAppParams,
+	useChatSending,
+	useCustomNavigate,
+	useMemberStatus,
+	useMenu,
+	useOnClickOutside,
+	usePathMatch
+} from '@mezon/core';
 import type { DirectEntity, RootState } from '@mezon/store';
 import {
 	EInvoice,
@@ -486,7 +495,7 @@ const ChannelTopbarTools = memo(
 		};
 
 		return (
-			<div className={`items-center h-full flex`}>
+			<div className="mz-topbar-tools items-center h-full flex">
 				{!isStream ? (
 					<div className="items-center gap-2 flex">
 						<div
@@ -497,22 +506,26 @@ const ChannelTopbarTools = memo(
 							>
 								<InboxButton />
 							</div>
-							<FileButton />
-							<GalleryButton />
-							<MuteButton />
-							<PinButton
-								isDMView={false}
-								mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
-								styleCss={'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}
-							/>
+							<MoreButton className="order-first">
+								<FileButton />
+								<GalleryButton />
+								<MuteButton />
+								{!isApp && <ThreadButton />}
+								{!isCanvas && <TimelineViewToggleButton />}
+								<CanvasButton onClick={fetchCanvasChannel} />
+							</MoreButton>
+							<div className="order-1">
+								<PinButton
+									isDMView={false}
+									mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
+									styleCss={'text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]'}
+								/>
+							</div>
 							{!isTimelineView && (
-								<div onClick={setTurnOffThreadMessage}>
+								<div className="order-1" onClick={setTurnOffThreadMessage}>
 									<ChannelListButton />
 								</div>
 							)}
-							{!isApp && <ThreadButton />}
-							{!isCanvas && <TimelineViewToggleButton />}
-							<CanvasButton onClick={fetchCanvasChannel} />
 						</div>
 						{!isTimelineView && (
 							<div className="sbm:hidden mr-5" onClick={closeMenuOnMobile}>
@@ -690,7 +703,7 @@ const DmTopbarTools = memo(() => {
 	}, [currentDmGroup?.type, currentDmGroup?.user_ids, userCurrent?.user?.id]);
 
 	return (
-		<div className="items-center h-full ml-auto flex justify-end max-sbm:mr-5">
+		<div className="mz-topbar-tools items-center h-full ml-auto flex justify-end max-sbm:mr-5">
 			<div className="items-center gap-2 flex">
 				<div className="justify-start items-center gap-[15px] flex ">
 					{canShowCallButtons && !isBlockUser && !isMe && (
@@ -714,11 +727,13 @@ const DmTopbarTools = memo(() => {
 						</>
 					)}
 					<PinButton isDMView mode={mode} styleCss="text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]" />
-					<GalleryButton />
-					<div className="hidden sbm:flex">
-						<FileButton />
-					</div>
-					{!isBlockUser && !isMe && <AddMemberToGroupDm currentDmGroup={currentDmGroup} />}
+					<MoreButton className="order-last">
+						<GalleryButton />
+						<div className="hidden sbm:flex">
+							<FileButton />
+						</div>
+						{!isBlockUser && !isMe && <AddMemberToGroupDm currentDmGroup={currentDmGroup} />}
+					</MoreButton>
 					{currentDmGroup?.type === ChannelType.CHANNEL_TYPE_GROUP && (
 						<button
 							title={!isShowMemberListDM ? t('tooltips.showMemberList') : t('tooltips.hideMemberList')}
@@ -752,6 +767,52 @@ const DmTopbarTools = memo(() => {
 		</div>
 	);
 });
+
+function MoreButton({ className, children }: { className: string; children: ReactNode }) {
+	const { t } = useTranslation('channelVoice');
+	const [isOpen, setIsOpen] = useState<boolean>(false);
+	const moreRef = useRef<HTMLDivElement | null>(null);
+
+	const handleToggle = () => {
+		if (!isOpen) announceTopbarPopoverOpen('more');
+		setIsOpen(!isOpen);
+	};
+
+	const handleClose = useCallback(() => {
+		setIsOpen(false);
+	}, []);
+
+	useTopbarPopoverExclusive('more', isOpen, handleClose);
+	useOnClickOutside(moreRef, handleClose);
+
+	return (
+		<div
+			className={`mz-topbar-more contents relative leading-5 h-5 ${className}`}
+			ref={moreRef}
+			onKeyDown={(e) => e.key === 'Escape' && handleClose()}
+		>
+			<button
+				title={t('moreOptions')}
+				aria-expanded={isOpen}
+				className={`hidden focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
+					isOpen ? 'text-[var(--mz-icon-selected)]' : ''
+				}`}
+				onClick={handleToggle}
+			>
+				<MezonIcon icon={MzIcons20.mzMore} />
+			</button>
+			<div
+				data-open={isOpen || undefined}
+				className={`mz-topbar-more-menu contents ${
+					isOpen ? 'mz-glass-elevated z-50 rounded-xl p-2 text-sm shadow-shadowInbox bg-theme-setting-primary border-theme-primary' : ''
+				}`}
+				onClick={handleClose}
+			>
+				{children}
+			</div>
+		</div>
+	);
+}
 
 function FileButton() {
 	const { t } = useTranslation('channelTopbar');
@@ -805,7 +866,7 @@ function CanvasButton({ onClick }: { onClick?: () => void }) {
 	useTopbarPopoverExclusive('canvas', isShowCanvas, handleClose);
 
 	return (
-		<div className="relative leading-5 h-5" ref={canvasRef} data-e2e={generateE2eId('chat.channel_message.header.button.canvas')}>
+		<div className="relative leading-5 h-5 order-2" ref={canvasRef} data-e2e={generateE2eId('chat.channel_message.header.button.canvas')}>
 			<button
 				title={t('tooltips.canvas')}
 				className={`group focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${
@@ -831,7 +892,7 @@ function TimelineViewToggleButton() {
 	}, [dispatch, isMediaChannelView]);
 
 	return (
-		<div className="relative leading-5 h-5" data-e2e={generateE2eId('chat.channel_message.header.button.timeline')}>
+		<div className="relative leading-5 h-5 order-2" data-e2e={generateE2eId('chat.channel_message.header.button.timeline')}>
 			<button
 				title={isMediaChannelView ? t('tooltips.defaultView') : t('tooltips.timelineView')}
 				onClick={handleToggle}
@@ -866,7 +927,7 @@ function ThreadButton() {
 	useTopbarPopoverExclusive('thread', Boolean(isShowThread), handleCloseThreads);
 
 	return (
-		<div className="relative leading-5 h-5 group" ref={threadRef} data-e2e={generateE2eId('chat.channel_message.header.button.thread')}>
+		<div className="relative leading-5 h-5 order-2 group" ref={threadRef} data-e2e={generateE2eId('chat.channel_message.header.button.thread')}>
 			<button
 				title={t('tooltips.threads')}
 				className={`focus-visible:outline-none text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] ${

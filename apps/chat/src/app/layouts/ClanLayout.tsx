@@ -1,7 +1,6 @@
-import { ChannelList, ClanHeader } from '@mezon/components';
+import { ChannelList, ClanHeader, PanelResizeHandle } from '@mezon/components';
 import { useApp } from '@mezon/core';
 import {
-	appActions,
 	gifsStickerEmojiActions,
 	onboardingActions,
 	selectAllAccount,
@@ -21,7 +20,6 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
-import { WINDOW_EVENTS } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import { useEffect, useRef } from 'react';
@@ -48,36 +46,18 @@ function getClanSidePanelState(isShowCreateThread: boolean, isShowCreateTopic: b
 }
 
 const ClanEffects: React.FC<{
-	chatStreamRef: React.RefObject<HTMLDivElement>;
-	isShowChatStream: boolean;
 	isShowCreateThread: boolean;
 	isShowCreateTopic: boolean;
 	currentChannelType: number | undefined;
 	userId?: string;
 	username?: string;
-}> = ({ chatStreamRef, isShowChatStream, isShowCreateThread, isShowCreateTopic, currentChannelType }) => {
+}> = ({ isShowCreateThread, isShowCreateTopic, currentChannelType }) => {
 	// move code thanh.levan
-	const dispatch = useAppDispatch();
 	const { setIsShowMemberList, isShowMemberList } = useApp();
 
 	const { isSidePanelVisible: isPanelOpen } = getClanSidePanelState(isShowCreateThread, isShowCreateTopic, currentChannelType);
 	const isPanelOpenRef = useRef(isPanelOpen);
 	const previousMemberListState = useRef<boolean>(isShowMemberList);
-
-	useEffect(() => {
-		const updateChatStreamWidth = () => {
-			if (chatStreamRef.current && isShowChatStream) {
-				dispatch(appActions.setChatStreamWidth(chatStreamRef.current.offsetWidth));
-			}
-		};
-
-		updateChatStreamWidth();
-		window.addEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
-
-		return () => {
-			window.removeEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
-		};
-	}, [isShowChatStream, chatStreamRef, dispatch]);
 
 	useEffect(() => {
 		if (isPanelOpen && !isPanelOpenRef.current) {
@@ -108,7 +88,6 @@ const ClanLayout = () => {
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const isShowCreateThread = useSelector((state) => selectIsShowCreateThread(state, currentChannelId as string));
 	const isShowCreateTopic = useSelector(selectIsShowCreateTopic);
-	const chatStreamRef = useRef<HTMLDivElement | null>(null);
 	const dispatch = useAppDispatch();
 	const onMouseDownTopicBox = () => {
 		dispatch(gifsStickerEmojiActions.setSubPanelActive(SubPanelName.NONE));
@@ -150,23 +129,29 @@ const ClanLayout = () => {
 				</div>
 
 				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL && (
-					<div
-						ref={chatStreamRef}
-						className="mz-side-island z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0"
-					>
+					<div className="mz-side-island z-20 flex h-full xl:relative xl:w-[var(--mz-stream-panel-w,500px)] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0">
+						<PanelResizeHandle panel="stream" />
 						<ChatStream />
 					</div>
 				)}
 			</div>
 
 			{isThreadPanelOpen && (
-				<div onMouseDown={onMouseDownThreadBox} className="mz-side-island w-[510px] rounded-l-lg">
+				<div
+					onMouseDown={onMouseDownThreadBox}
+					className="mz-side-island w-[510px] xl:relative xl:w-[var(--mz-thread-panel-w,510px)] rounded-l-lg"
+				>
+					<PanelResizeHandle panel="thread" />
 					<ThreadsMain />
 				</div>
 			)}
 
 			{isTopicPanelOpen && (
-				<div onMouseDown={onMouseDownTopicBox} className="mz-side-island w-[500px] rounded-l-lg">
+				<div
+					onMouseDown={onMouseDownTopicBox}
+					className="mz-side-island w-[500px] xl:relative xl:w-[var(--mz-topic-panel-w,500px)] rounded-l-lg"
+				>
+					<PanelResizeHandle panel="topic" />
 					<TopicDiscussionMain />
 				</div>
 			)}
@@ -175,8 +160,6 @@ const ClanLayout = () => {
 			<Setting isDM={false} />
 
 			<ClanEffects
-				chatStreamRef={chatStreamRef}
-				isShowChatStream={isShowChatStream}
 				isShowCreateThread={isShowCreateThread}
 				isShowCreateTopic={isShowCreateTopic}
 				currentChannelType={currentChannelType}
