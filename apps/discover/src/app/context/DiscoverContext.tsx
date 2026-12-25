@@ -338,7 +338,6 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				}
 			}
 			setAllState({ key, list });
-			setPageCount(Math.max(1, Math.ceil(list.length / PAGINATION.ITEMS_PER_PAGE)));
 			if (!clansRef.current.length) setClans(list.slice(0, PAGINATION.ITEMS_PER_PAGE));
 			if (!stageClansRef.current.length) {
 				const stage = list.slice(0, PAGINATION.ITEMS_PER_PAGE);
@@ -394,7 +393,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	useEffect(() => {
 		if (!isDiscoverIndex || !needsAllClans || allKeyRef.current === allClansKey) return;
 		fetchAllClans();
-	}, [isDiscoverIndex, needsAllClans, allClansKey, fetchAllClans]);
+	}, [isDiscoverIndex, needsAllClans, allClansKey, fetchAllClans, searchTerm, sort]);
 
 	useEffect(() => {
 		if (!isDiscoverIndex || needsAllClans) return;
@@ -465,10 +464,11 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 	const goToPage = useCallback(
 		(page: number) => {
-			if (page < 1 || page === pageFromUrl || listLoading || page > pageCount) return;
+			const lastPage = needsAllClans ? Math.ceil((allClans?.length ?? 0) / PAGINATION.ITEMS_PER_PAGE) : pageCount;
+			if (page < 1 || page === pageFromUrl || listLoading || page > lastPage) return;
 			updateParams({ page: page <= 1 ? null : String(page) }, false);
 		},
-		[listLoading, pageCount, pageFromUrl, updateParams]
+		[allClans, listLoading, needsAllClans, pageCount, pageFromUrl, updateParams]
 	);
 
 	const handleLoadMore = useCallback(() => {

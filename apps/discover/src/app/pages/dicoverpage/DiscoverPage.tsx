@@ -87,6 +87,8 @@ export default function DiscoverPage() {
 		return [featuredClan, ...rest];
 	}, [currentPage, featuredClan, pageClans, isBrowsing, sort, verifiedOnly]);
 	const showLoading = loading || (usesFullList && fullListPending && listedClans.length === 0);
+	const fullListFailed = usesFullList && !allClans && !fullListPending;
+	const showError = usesFullList ? fullListFailed && listedClans.length === 0 : Boolean(error) && !sourceClans.length;
 
 	const countPending = usesFullList && !allClans;
 	const exploreHeading = useMemo(() => {
@@ -201,6 +203,19 @@ export default function DiscoverPage() {
 		});
 	};
 
+	const loadError = (
+		<div className="text-center py-16">
+			<h3 className="text-xl font-semibold mb-2">{t('error.title')}</h3>
+			<button
+				type="button"
+				onClick={retry}
+				className="mt-4 min-h-[44px] px-5 rounded-full bg-[#8960e0] text-white font-semibold hover:bg-[#7a52d4]"
+			>
+				{t('error.retry')}
+			</button>
+		</div>
+	);
+
 	return (
 		<>
 			<HeaderMezon overlay sideBarIsOpen={sideBarIsOpen} toggleSideBar={() => setSideBarIsOpen((open) => !open)} />
@@ -235,17 +250,8 @@ export default function DiscoverPage() {
 						{exploreHeading}
 					</h2>
 
-					{error && !sourceClans.length ? (
-						<div className="text-center py-16">
-							<h3 className="text-xl font-semibold mb-2">{t('error.title')}</h3>
-							<button
-								type="button"
-								onClick={retry}
-								className="mt-4 min-h-[44px] px-5 rounded-full bg-[#8960e0] text-white font-semibold hover:bg-[#7a52d4]"
-							>
-								{t('error.retry')}
-							</button>
-						</div>
+					{showError ? (
+						loadError
 					) : showLoading ? (
 						<div>
 							<ClanIndex clans={[]} loading />
@@ -259,7 +265,11 @@ export default function DiscoverPage() {
 								showRank={!isSearching}
 								onSelect={handleCardSelect}
 							/>
-							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
+							{fullListFailed ? (
+								loadError
+							) : (
+								<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
+							)}
 						</div>
 					) : (
 						<div>
