@@ -303,6 +303,13 @@
 	"appearance": "Күренеш",
 	"theme": "Тема",
 	"todayAt": "Бүген",
+	"datePicker": {
+		"date": "Дата",
+		"calendar": "Календарь",
+		"previous": "Алдагы",
+		"next": "Киләсе",
+		"clear": "Барысын чистарту"
+	},
 	"today": "Бүген",
 	"yesterdayAt": "Кичә",
 	"todayAtTime": "Бүген {{time}}",

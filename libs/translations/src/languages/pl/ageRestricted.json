@@ -3,6 +3,7 @@
   "description": "Ten kanał zawiera treści dla dorosłych i jest oznaczony jako ograniczony wiekowo. Czy chcesz kontynuować?",
   "continue": "Kontynuuj",
   "nope": "Nie",
+  "dateOfBirth": "Data urodzenia",
   "confirmBirthdayTitle": "Proszę potwierdzić datę urodzenia",
   "confirmBirthdayMessage": "Dla zapewnienia bezpieczeństwa użytkowników, musimy zweryfikować Twój wiek. Zapytamy o to tylko raz.",
   "submit": "Potwierdź",

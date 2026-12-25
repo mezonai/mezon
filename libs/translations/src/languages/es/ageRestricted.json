@@ -3,6 +3,7 @@
   "description": "Este canal contiene contenido para adultos marcado como restringido por edad. ¿Deseas continuar?",
   "continue": "Continuar",
   "nope": "No",
+  "dateOfBirth": "Fecha de nacimiento",
   "confirmBirthdayTitle": "Por favor, confirma tu cumpleaños",
   "confirmBirthdayMessage": "Para mantener a nuestros usuarios seguros, necesitamos verificar tu edad. Te lo preguntaremos solo una vez.",
   "submit": "Enviar",

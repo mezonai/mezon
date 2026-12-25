@@ -1,40 +1,43 @@
-import { embedActions, useAppDispatch } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import type { IMessageDatePicker } from '@mezon/utils';
-import React from 'react';
+import { embedActions, selectDataFormEmbedByMessageId, useAppDispatch } from '@mezon/store';
+import { DatePicker } from '@mezon/ui';
+import { format, isValid, parseISO } from 'date-fns';
+import { useEffect } from 'react';
+import { useSelector } from 'react-redux';
 
-type MessageDatePcikerProps = {
-	datepicker: IMessageDatePicker;
+type MessageDatePickerProps = {
 	messageId: string;
-	senderId: string;
 	buttonId: string;
-	inside?: boolean;
+	defaultValue?: string | Date;
+	disabled?: boolean;
+	label?: string;
 };
 
-export const MessageDatePicker: React.FC<MessageDatePcikerProps> = ({ datepicker, messageId, senderId, buttonId, inside }) => {
+export function MessageDatePicker({ messageId, buttonId, defaultValue, disabled, label }: MessageDatePickerProps) {
 	const dispatch = useAppDispatch();
-	const handleChangeDate = (e: React.ChangeEvent<HTMLInputElement>) => {
-		dispatch(
-			embedActions.addEmbedValue({
-				message_id: messageId,
-				data: {
-					id: buttonId,
-					value: e.target.value
-				}
-			})
-		);
+	const stored = useSelector((state) => selectDataFormEmbedByMessageId(state, messageId)?.[buttonId]);
+	const value = typeof stored === 'string' ? stored : defaultValue;
+	const date = typeof value === 'string' ? parseISO(value) : value;
+	const selected = date && isValid(date) ? date : null;
+	const initialValue = selected ? format(selected, 'yyyy-MM-dd') : '';
+
+	useEffect(() => {
+		if (stored === undefined && initialValue) {
+			dispatch(embedActions.addEmbedValue({ message_id: messageId, data: { id: buttonId, value: initialValue } }));
+		}
+	}, [buttonId, dispatch, initialValue, messageId, stored]);
+
+	const handleChange = (date: Date | null) => {
+		dispatch(embedActions.addEmbedValue({ message_id: messageId, data: { id: buttonId, value: date ? format(date, 'yyyy-MM-dd') : '' } }));
 	};
 
 	return (
-		<div className="flex relative items-center justify-center">
-			<input
-				type="date"
-				onChange={handleChangeDate}
-				className="outline-none p-4 py-2 bg-bgTertiary text-channelTextLabel rounded custom-datepicker flex-1"
-			/>
-			<div className="absolute flex items-center justify-center right-3 pointer-events-none">
-				<MezonIcon icon={MzIcons20.mzCalendar} className="text-[var(--mz-icon)]" />
-			</div>
-		</div>
+		<DatePicker
+			label={label}
+			selected={selected}
+			onChange={handleChange}
+			onClear={() => handleChange(null)}
+			disabled={disabled}
+			wrapperClassName="min-w-[156px]"
+		/>
 	);
-};
+}

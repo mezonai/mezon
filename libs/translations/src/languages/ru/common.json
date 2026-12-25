@@ -181,6 +181,13 @@
 	"appearance": "Внешний вид",
 	"theme": "Тема",
 	"todayAt": "Сегодня в",
+	"datePicker": {
+		"date": "Дата",
+		"calendar": "Календарь",
+		"previous": "Назад",
+		"next": "Вперёд",
+		"clear": "Очистить всё"
+	},
 	"today": "Сегодня",
 	"yesterdayAt": "Вчера в",
 	"todayAtTime": "Сегодня в {{time}}",

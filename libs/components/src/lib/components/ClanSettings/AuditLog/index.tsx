@@ -1,14 +1,13 @@
 import { selectActionAuditLog, selectUserAuditLog } from '@mezon/store';
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { DatePicker, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { ActionLog, UserAuditLog } from '@mezon/utils';
+import { format } from 'date-fns';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import SearchActionAuditLogModal from '../../SearchActionAuditLog';
 import SearchMembersAuditLogModal from '../../SearchMembersAuditLog';
 import MainAuditLog from './AuditItem';
-
-import React from 'react';
 
 type AuditLogProps = {
 	currentClanId: string;
@@ -86,21 +85,8 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 		return actionMap[actionKey as ActionLog] || actionKey;
 	};
 
-	const formatDate = (date: Date) => {
-		const day = String(date.getDate()).padStart(2, '0');
-		const month = String(date.getMonth() + 1).padStart(2, '0');
-		const year = date.getFullYear();
-		return `${day}-${month}-${year}`;
-	};
-
-	const today = new Date();
-	const maxDate = today.toISOString().split('T')[0];
-	const [selectedDate, setSelectedDate] = useState<string>(formatDate(today));
-
-	const handleDateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-		const formattedDate = formatDate(new Date(event.target.value));
-		setSelectedDate(formattedDate);
-	};
+	const [date, setDate] = useState(() => new Date());
+	const selectedDate = format(date, 'dd-MM-yyyy');
 
 	const handleSearchActionClick = useCallback(() => {
 		setIsShowSearchActionModal((prev) => !prev);
@@ -189,15 +175,7 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 						)}
 					</div>
 
-					<div className="relative">
-						<input
-							type="date"
-							value={selectedDate.split('-').reverse().join('-')}
-							onChange={handleDateChange}
-							max={maxDate}
-							className="w-full sm:w-auto bg-input-theme focus:outline-none focus:ring-0 border-theme-primary rounded-lg p-2 sm:p-2 transition ease-in-out duration-200"
-						/>
-					</div>
+					<DatePicker commitOnEnter selected={date} onChange={setDate} maxDate={new Date()} wrapperClassName="w-full sm:w-44" />
 				</div>
 			</div>
 			<div className="border-b-theme-primary my-[32px]" />

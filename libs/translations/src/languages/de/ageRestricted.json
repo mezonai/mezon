@@ -3,6 +3,7 @@
   "description": "Dieser Kanal enthält Inhalte für Erwachsene und ist als altersbeschränkt gekennzeichnet. Möchtest du fortfahren?",
   "continue": "Fortfahren",
   "nope": "Nein",
+  "dateOfBirth": "Geburtsdatum",
   "confirmBirthdayTitle": "Bitte bestätige dein Geburtsdatum",
   "confirmBirthdayMessage": "Um die Sicherheit der Nutzer zu gewährleisten, müssen wir dein Alter verifizieren. Wir werden dies nur einmal abfragen.",
   "submit": "Bestätigen",
