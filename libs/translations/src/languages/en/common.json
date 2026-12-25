@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Only audio files are allowed",
 	"uploadAudioTypes": "Just upload type file audio, please!",
 	"confirmLogOut": "Please confirm if you would like to log out?",
-	"confirmDeleteAccount": "Are you sure that you want to delete your account? This will immediately log you out of your account and you will not be able to log in again.",
+	"confirmDeleteAccount": "Are you sure you want to delete your account? You will be logged out now. Your account is kept for 30 days: sign in again within that time to get it back. After that, it is deleted for good.",
 	"enterPassword": "Enter your password",
 	"confirmPassword": "Confirm your password",
 	"appearance": "Appearance",

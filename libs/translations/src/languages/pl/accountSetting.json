@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Pomyślnie usunięto konto",
-			"error": "Jesteś właścicielem clanu"
+			"ownsClan": "Przekaż lub usuń swoje klany przed usunięciem konta",
+			"error": "Nie udało się usunąć konta. Spróbuj ponownie."
 		}
 	},
 	"phoneNumberSetting": {

@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Conta excluída com sucesso",
-			"error": "Você é o proprietário deste clã"
+			"ownsClan": "Transfira ou exclua os clãs que você possui antes de excluir sua conta",
+			"error": "Não foi possível excluir sua conta. Tente novamente."
 		}
 	},
 	"phoneNumberSetting": {

@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Apenas arquivos de áudio são permitidos",
 	"uploadAudioTypes": "Por favor, carregue apenas arquivos de áudio!",
 	"confirmLogOut": "Tem certeza de que deseja sair?",
-	"confirmDeleteAccount": "Tem certeza de que deseja excluir sua conta? Isso fará com que você seja desconectado imediatamente e não poderá entrar novamente.",
+	"confirmDeleteAccount": "Tem certeza de que deseja excluir sua conta? Você será desconectado agora. Sua conta é mantida por 30 dias: entre novamente nesse prazo para recuperá-la. Depois disso, ela será excluída para sempre.",
 	"enterPassword": "Digite sua senha",
 	"confirmPassword": "Confirme sua senha",
 	"appearance": "Aparência",

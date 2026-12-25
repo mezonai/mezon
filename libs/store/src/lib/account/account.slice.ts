@@ -138,6 +138,14 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 	}
 );
 
+const GRPC_FAILED_PRECONDITION = 9;
+const HTTP_BAD_REQUEST = 400;
+
+const isClanOwnerDeleteError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_FAILED_PRECONDITION || code === HTTP_BAD_REQUEST || status === HTTP_BAD_REQUEST;
+};
+
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -148,12 +156,8 @@ export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_,
 		clearApiCallTracker();
 		return response;
 	} catch (error) {
-		//Todo: check clan owner before deleting account
-		// TODO: This toast needs i18n but it's in Redux slice, need to handle differently
-		toast.error('Error: You are the owner of the clan');
+		toast.error(t(isClanOwnerDeleteError(error) ? 'accountSetting:toast.deleteAccount.ownsClan' : 'accountSetting:toast.deleteAccount.error'));
 		throw error;
-		// captureSentryError(error, 'account/deleteaccount');
-		// return thunkAPI.rejectWithValue(error);
 	}
 });
 

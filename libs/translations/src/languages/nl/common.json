@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Alleen audiobestanden toegestaan",
 	"uploadAudioTypes": "Alleen audiobestanden uploaden, alstublieft!",
 	"confirmLogOut": "Weet je zeker dat je wilt uitloggen?",
-	"confirmDeleteAccount": "Weet je zeker dat je je account wilt verwijderen? Dit logt je onmiddellijk uit en je kunt je weer inloggen.",
+	"confirmDeleteAccount": "Weet je zeker dat je je account wilt verwijderen? Je wordt nu uitgelogd. Je account blijft 30 dagen bewaard: log binnen die tijd opnieuw in om het terug te krijgen. Daarna wordt het definitief verwijderd.",
 	"enterPassword": "Voer je wachtwoord in",
 	"confirmPassword": "Bevestig je wachtwoord",
 	"appearance": "Uiterlijk",

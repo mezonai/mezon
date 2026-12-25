@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Chỉ cho phép tệp audio",
 	"uploadAudioTypes": "Chỉ tải lên tệp loại audio, vui lòng!",
 	"confirmLogOut": "Bạn có chắc chắn muốn đăng xuất?",
-	"confirmDeleteAccount": "Bạn có chắc chắn muốn xóa tài khoản của mình? Điều này sẽ đăng xuất bạn ngay lập tức và bạn sẽ không thể đăng nhập lại.",
+	"confirmDeleteAccount": "Bạn có chắc chắn muốn xóa tài khoản của mình? Bạn sẽ bị đăng xuất ngay. Tài khoản được giữ trong 30 ngày: đăng nhập lại trong thời gian đó để khôi phục. Sau đó tài khoản sẽ bị xóa vĩnh viễn.",
 	"enterPassword": "Nhập mật khẩu của bạn",
 	"confirmPassword": "Xác nhận mật khẩu của bạn",
 	"appearance": "Giao diện",
