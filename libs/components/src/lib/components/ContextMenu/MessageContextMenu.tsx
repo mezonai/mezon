@@ -94,7 +94,8 @@ import {
 	isInlineStyleType,
 	isMarkdownBlockLine,
 	isPublicChannel,
-	showSimpleToast
+	showSimpleToast,
+	stripMarkdownBlocks
 } from '@mezon/utils';
 import type { ApiChannelDescription, ApiQuickMenuAccessRequest } from 'mezon-js';
 import { ChannelStreamMode, ChannelType, safeJSONParse } from 'mezon-js';
@@ -102,6 +103,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
+import { readCopyRange } from '../MessageWithUser/messageCopy';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
 import { computeMarkUnreadPayload, resolveMarkUnreadMode } from './markUnread';
@@ -728,6 +730,24 @@ function MessageContextMenu({
 		[message?.content, message?.mentions]
 	);
 
+	const messagePlainText = useMemo(() => {
+		if (!messageRichContent?.t) return '';
+		const markdown = (messageRichContent.mk ?? []).filter((mark) => !isInlineStyleType(mark.type));
+		return stripMarkdownBlocks(
+			messageRichContent.t,
+			[
+				...markdown,
+				...(messageRichContent.mentions ?? []),
+				...(messageRichContent.hg ?? []),
+				...(messageRichContent.ej ?? []),
+				...(messageRichContent.lk ?? []),
+				...(messageRichContent.lky ?? []),
+				...(messageRichContent.vk ?? [])
+			],
+			markdown
+		);
+	}, [messageRichContent]);
+
 	const canTranslateMessage =
 		checkPos &&
 		!isPollMessage &&
@@ -923,7 +943,10 @@ function MessageContextMenu({
 	const selection = window.getSelection?.();
 	const selectionRange = selection && !selection.isCollapsed && selection.rangeCount ? selection.getRangeAt(0) : null;
 	const messageElement = elementTarget instanceof HTMLElement ? elementTarget.closest('[id^="msg-"]') : null;
-	const selectedText = selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer) ? selection?.toString().trim() || '' : '';
+	const selectedText =
+		selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer)
+			? (readCopyRange(selectionRange)?.text ?? selection?.toString() ?? '').trim()
+			: '';
 	const hasSelectedText = !!selectedText;
 	const items = useMemo<ContextMenuItem[]>(() => {
 		const builder = new MenuBuilder();
@@ -1090,7 +1113,7 @@ function MessageContextMenu({
 				hasSelectedText ? t('copyTextSelected') : t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(selectedText || activeTranslatedText || message?.content?.t || '');
+						await handleCopyLink(selectedText || activeTranslatedText || messagePlainText);
 						showSimpleToast(t('copiedToClipboard'));
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
@@ -1296,6 +1319,7 @@ function MessageContextMenu({
 		selectedText,
 		canTranslateMessage,
 		activeTranslatedText,
+		messagePlainText,
 		translateMenuLabel,
 		handleTranslateMessage,
 		handleCopyWithFormatting,

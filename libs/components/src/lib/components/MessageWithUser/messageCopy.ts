@@ -1,6 +1,8 @@
 const ATOMIC_ENTITY_SELECTOR = ['MessageEntityMentionName', 'MessageEntityMentionRole', 'MessageEntityHashtag', 'MessageEntityCustomEmoji']
 	.map((type) => `[data-entity-type="${type}"]`)
+	.concat('[data-copy-text]')
 	.join(', ');
+const LIST_MARKER_SELECTOR = '[data-md-prefix] > [data-ignore-on-paste]';
 
 let installed = false;
 
@@ -35,18 +37,26 @@ const expandRangeToEntities = (range: Range) => {
 	}
 };
 
-const handleCopy = (event: ClipboardEvent) => {
-	const selection = window.getSelection();
-	if (!event.clipboardData || !selection?.rangeCount || selection.isCollapsed) {
-		return;
+export const readCopyRange = (source: Range): { html: string; text: string } | null => {
+	const range = source.cloneRange();
+	const startMarker = range.startContainer.parentElement?.closest(LIST_MARKER_SELECTOR);
+	if (startMarker?.parentElement) {
+		if (range.startOffset < (range.startContainer.textContent?.length ?? 0)) {
+			range.setStartBefore(startMarker.parentElement);
+		} else {
+			range.setStartAfter(startMarker);
+		}
 	}
-	const range = selection.getRangeAt(0).cloneRange();
-	if (!entityAt(range.startContainer) && !entityAt(range.endContainer)) {
-		return;
+	if (
+		!entityAt(range.startContainer) &&
+		!entityAt(range.endContainer) &&
+		!range.cloneContents().querySelector(`[data-copy-text], ${LIST_MARKER_SELECTOR}`)
+	) {
+		return null;
 	}
 	expandRangeToEntities(range);
 	if (range.collapsed) {
-		return;
+		return null;
 	}
 	const common = range.commonAncestorContainer;
 	const commonElement = common instanceof Element ? common : common.parentElement;
@@ -56,6 +66,10 @@ const handleCopy = (event: ClipboardEvent) => {
 	holder.append(range.cloneContents());
 	document.body.append(holder);
 	try {
+		holder.querySelectorAll<HTMLElement>('[data-copy-text]').forEach((element) => element.replaceWith(element.dataset.copyText || ''));
+		const listRows = Array.from(holder.querySelectorAll<HTMLElement>(LIST_MARKER_SELECTOR))
+			.filter((marker) => marker.textContent || marker.querySelector('input'))
+			.map((marker) => marker.parentElement as HTMLElement);
 		holder.querySelectorAll<HTMLElement>('*').forEach((element) => {
 			if (!element.isConnected) {
 				return;
@@ -65,14 +79,33 @@ const handleCopy = (event: ClipboardEvent) => {
 				element.remove();
 			}
 		});
+		listRows.forEach((row) => {
+			const marker = document.createElement('span');
+			marker.dataset.ignoreOnPaste = 'true';
+			marker.style.whiteSpace = 'pre';
+			marker.textContent = row.dataset.mdPrefix || '';
+			(row.querySelector(':scope > div') ?? row).prepend(marker);
+		});
 		const html = `<div style="white-space: ${holder.style.whiteSpace || 'normal'}">${holder.innerHTML}</div>`;
 		holder.querySelectorAll('img').forEach((image) => image.replaceWith(image.dataset.alt || image.alt || ''));
-		event.clipboardData.setData('text/html', html);
-		event.clipboardData.setData('text/plain', holder.innerText);
-		event.preventDefault();
+		return { html, text: holder.innerText };
 	} finally {
 		holder.remove();
 	}
+};
+
+const handleCopy = (event: ClipboardEvent) => {
+	const selection = window.getSelection();
+	if (!event.clipboardData || !selection?.rangeCount || selection.isCollapsed) {
+		return;
+	}
+	const copied = readCopyRange(selection.getRangeAt(0));
+	if (!copied) {
+		return;
+	}
+	event.clipboardData.setData('text/html', copied.html);
+	event.clipboardData.setData('text/plain', copied.text);
+	event.preventDefault();
 };
 
 export const installMessageCopyHandler = () => {

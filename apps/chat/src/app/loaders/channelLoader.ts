@@ -6,12 +6,15 @@ import {
 	getStore,
 	messagesActions,
 	quickMenuActions,
+	selectChannelById,
+	selectCurrentChannelId,
 	selectCurrentTopicId,
 	selectIsShowCreateTopic,
 	threadsActions,
 	topicsActions
 } from '@mezon/store';
 import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
@@ -64,16 +67,31 @@ const openLinkedTopic = async (dispatch: AppDispatch, clanId: string, channelId:
 	dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
 };
 
+let linkedChatChannelId = '';
+
+export const isLinkedChatChannel = (channelId?: string) => !!channelId && channelId === linkedChatChannelId;
+
+const openLinkedChatPanel = (dispatch: AppDispatch, channelId: string, channelType?: number) => {
+	if (!isLinkedChatChannel(channelId) || selectCurrentChannelId(getStore().getState()) !== channelId) return;
+	if (channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE) {
+		dispatch(appActions.setIsShowChatVoice(true));
+	} else if (channelType === ChannelType.CHANNEL_TYPE_STREAMING) {
+		dispatch(appActions.setIsShowChatStream(true));
+	}
+};
+
 export const channelLoader: CustomLoaderFunction = async ({ params, request, dispatch }) => {
 	const { channelId, clanId, canvasId } = params;
 	const { messageId, topicId } = getLinkTarget(new URL(request.url));
 	if (!channelId || !clanId) {
 		throw new Error('Channel ID null');
 	}
+	linkedChatChannelId = topicId || messageId ? channelId : '';
 
 	const isLinkJumpOnly = linkJumpOnlyChannelId === channelId;
 	linkJumpOnlyChannelId = '';
 	if (isLinkJumpOnly) {
+		openLinkedChatPanel(dispatch, channelId, selectChannelById(getStore().getState(), channelId)?.type);
 		if (topicId) {
 			openLinkedTopic(dispatch, clanId, channelId, topicId, messageId);
 		} else if (messageId) {
@@ -83,7 +101,11 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 	}
 
 	dispatch(quickMenuActions.listQuickMenuAccess({ channelId, menuType: QUICK_MENU_TYPE.QUICK_MENU }));
-	dispatch(channelsActions.joinChannel({ clanId, channelId, noFetchMembers: false, messageId: topicId ? '' : messageId }));
+	dispatch(channelsActions.joinChannel({ clanId, channelId, noFetchMembers: false, messageId: topicId ? '' : messageId })).then((action) => {
+		if (channelsActions.joinChannel.fulfilled.match(action)) {
+			openLinkedChatPanel(dispatch, channelId, action.payload?.type);
+		}
+	});
 	dispatch(channelsActions.setPreviousChannels({ clanId, channelId }));
 	notificationService.setCurrentChannelId(channelId);
 	dispatch(topicsActions.setIsShowCreateTopic(false));
