@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import React, { useRef } from 'react';
+import { beginAudioDrag } from '../../AudioPlayer/audioPlayer';
 import { drawAudioLine, formatAudioProgress, setAudioText, useAudioProgress } from '../../AudioPlayer/useAudioProgress';
 
 type AudioSeekLineProps = {
@@ -57,7 +58,9 @@ export const AudioSeekLine: React.FC<AudioSeekLineProps> = ({
 				defaultValue={0}
 				aria-label={label}
 				onPointerDown={(event) => {
+					if (event.button !== 0 || event.ctrlKey || !Number(event.currentTarget.max)) return;
 					event.currentTarget.dataset.dragging = '1';
+					beginAudioDrag();
 				}}
 				onPointerUp={endDrag}
 				onPointerCancel={endDrag}

@@ -4,7 +4,7 @@ import { downloadBlob, getAudioFileExtension, isSoundStickerFile, isVoiceMessage
 import type { ApiMessageAttachment } from 'mezon-js';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getAudioElement, getCurrentAudioTrackId, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../../AudioPlayer/audioPlayer';
+import { getAudioPosition, getCurrentAudioTrackId, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../../AudioPlayer/audioPlayer';
 import { AudioFileCard } from './AudioFileCard';
 import { MessageAudioUI } from './MessageAudioUI';
 
@@ -73,7 +73,7 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
 		const handleSeek = useCallback(
 			(seconds: number, relative?: boolean) => {
 				if (getCurrentAudioTrackId() !== id) return;
-				seekAudioTrack(id, relative ? getAudioElement().currentTime + seconds : seconds);
+				seekAudioTrack(id, relative ? getAudioPosition() + seconds : seconds);
 			},
 			[id]
 		);

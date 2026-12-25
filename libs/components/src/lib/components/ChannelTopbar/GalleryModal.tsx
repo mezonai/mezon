@@ -60,7 +60,7 @@ import type { RefObject } from 'react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { getAudioElement, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
+import { getAudioPosition, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
 import { AudioSeekLine } from '../MessageWithUser/MessageAudio/AudioSeekLine';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
@@ -951,7 +951,7 @@ const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlaye
 					active={active}
 					duration={learnedDuration}
 					label={filename}
-					onSeek={(seconds, relative) => seekAudioTrack(id, relative ? getAudioElement().currentTime + seconds : seconds)}
+					onSeek={(seconds, relative) => seekAudioTrack(id, relative ? getAudioPosition() + seconds : seconds)}
 				/>
 			) : (
 				<span className="block h-1 min-w-0 flex-1 rounded-full bg-[var(--border-primary)]" />

@@ -1,7 +1,7 @@
 import { formatAudioTime } from '@mezon/utils';
 import type { RefObject } from 'react';
 import { useEffect } from 'react';
-import { getAudioElement } from './audioPlayer';
+import { getAudioElement, getAudioPosition } from './audioPlayer';
 
 export type AudioProgressRefs = {
 	fill?: RefObject<HTMLElement>;
@@ -39,7 +39,7 @@ export function useAudioProgress(active: boolean, refs: AudioProgressRefs, known
 		const draw = () => {
 			if (document.hidden || range?.current?.dataset.dragging) return;
 			const duration = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : knownDuration || 0;
-			const position = Math.min(element.currentTime, duration || element.currentTime);
+			const position = Math.min(getAudioPosition(), duration || Infinity);
 			drawAudioLine({ fill, knob }, duration ? position / duration : 0);
 			const second = Math.floor(position);
 			const roundedDuration = Math.round(duration);

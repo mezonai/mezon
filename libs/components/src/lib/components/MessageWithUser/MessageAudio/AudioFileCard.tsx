@@ -1,15 +1,9 @@
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { formatAudioFileSize, formatAudioTime } from '@mezon/utils';
+import { formatAudioFileSize, formatAudioTime, splitAudioFileName } from '@mezon/utils';
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AudioSeekLine } from './AudioSeekLine';
 import type { AudioMessageViewProps } from './types';
-
-const splitName = (name: string) => {
-	const ending = name.match(/\.[a-z0-9]{1,6}$/i)?.[0] ?? '';
-	const tailLength = Math.min(Math.floor(name.length / 2), ending.length + 6);
-	return [name.slice(0, name.length - tailLength), name.slice(name.length - tailLength)];
-};
 
 export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
 	filename,
@@ -25,7 +19,7 @@ export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
 	const { t } = useTranslation('media');
 	const timeRef = useRef<HTMLSpanElement>(null);
 	const active = status === 'loading' || status === 'playing' || status === 'paused';
-	const [head, tail] = splitName(filename);
+	const [head, tail] = splitAudioFileName(filename);
 	const icon = status === 'error' ? MzIcons20.mzRefresh : status === 'playing' || status === 'loading' ? MzIcons20.mzPause : MzIcons20.mzPlay;
 	const label =
 		status === 'error' ? t('audioPlayer.retry') : status === 'playing' || status === 'loading' ? t('audioPlayer.pause') : t('audioPlayer.play');
@@ -63,7 +57,7 @@ export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
 						className={`flex min-w-0 text-sm leading-5 font-semibold ${active ? 'text-theme-link' : 'text-theme-secondary'}`}
 						title={filename}
 					>
-						<span className="truncate">{head}</span>
+						<span className="truncate whitespace-pre">{head}</span>
 						<span className="shrink-0 whitespace-pre">{tail}</span>
 					</p>
 					{status === 'error' ? (

@@ -5,7 +5,7 @@ type Listener = () => void;
 
 class FakeAudio {
 	static last: FakeAudio;
-	src = '';
+	private source = '';
 	currentSrc = '';
 	preload = '';
 	currentTime = 0;
@@ -28,6 +28,21 @@ class FakeAudio {
 	constructor() {
 		FakeAudio.last = this;
 	}
+	get src() {
+		return this.source;
+	}
+	set src(value: string) {
+		this.source = value;
+		this.currentTime = 0;
+		this.duration = NaN;
+	}
+	finish() {
+		this.currentTime = this.duration;
+		this.paused = true;
+		this.ended = true;
+		this.emit('pause');
+		this.emit('ended');
+	}
 	addEventListener(type: string, listener: Listener) {
 		(this.listeners[type] ||= []).push(listener);
 	}
@@ -42,6 +57,7 @@ const state = {
 	cdn: { signature: 'old', requestId: undefined as string | undefined }
 };
 const subscribers = new Set<() => void>();
+const mockReadAudioDuration = jest.fn<(src: string, timeoutMs?: number) => Promise<number | undefined>>();
 const mockFetchSignature = jest.fn((arg: { channelId: string; failedSignature: string }) => ({ type: 'fetch', payload: arg }));
 
 jest.mock(
@@ -69,6 +85,10 @@ jest.mock(
 				if (action.type === 'start') state.audioPlayer = { ...state.audioPlayer, track: action.payload, status: 'loading' };
 				if (action.type === 'setStatus') state.audioPlayer = { ...state.audioPlayer, status: (action.payload as { status: string }).status };
 				if (action.type === 'stop' || action.type === 'fail') state.audioPlayer = { ...state.audioPlayer, track: null, status: 'paused' };
+				if (action.type === 'learnDuration') {
+					const { id, duration } = action.payload as { id: string; duration: number };
+					state.audioPlayer = { ...state.audioPlayer, durations: { ...state.audioPlayer.durations, [id]: duration } };
+				}
 				return Promise.resolve(action);
 			}
 		})
@@ -83,7 +103,8 @@ jest.mock(
 		parseSignedCdnMediaSrc: (src?: string, channelId?: string) => {
 			const [url, signature] = (src || '').split('?');
 			return signature && channelId ? { url, channelId, signature } : undefined;
-		}
+		},
+		readAudioDuration: (src: string, timeoutMs?: number) => mockReadAudioDuration(src, timeoutMs)
 	}),
 	{ virtual: true }
 );
@@ -103,6 +124,7 @@ describe('audio player', () => {
 		state.audioPlayer = { track: null, status: 'paused', durations: {}, failed: {} };
 		state.cdn = { signature: 'old', requestId: undefined };
 		mockFetchSignature.mockClear();
+		mockReadAudioDuration.mockReset();
 		player = require('./audioPlayer');
 	});
 
@@ -161,6 +183,25 @@ describe('audio player', () => {
 		element.emit('loadedmetadata');
 		expect(element.currentTime).toBe(4300);
 		expect(element.play).toHaveBeenCalledTimes(2);
+	});
+
+	it('stays paused, at the place the user moved to, when that happens while the link is renewed', async () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		element.currentTime = 4300;
+		state.audioPlayer.status = 'playing';
+		state.cdn.requestId = 'r1';
+		element.emit('error');
+		player.seekAudioTrack(music.id, 900);
+		player.toggleAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		state.cdn = { signature: 'new', requestId: undefined };
+		subscribers.forEach((listener) => listener());
+		await flush();
+		expect(element.src).toBe('https://cdn/c1/song.mp3?new');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(900);
+		expect(element.play).toHaveBeenCalledTimes(1);
 	});
 
 	it('waits for a signature request that is already running', async () => {
@@ -263,6 +304,174 @@ describe('audio player', () => {
 		element.ended = true;
 		element.emit('ended');
 		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+	});
+
+	it.each([
+		['another file', { ...music, id: 'm3|x', messageId: 'm3' }],
+		['a voice message', voice]
+	])('plays a paused file from its last position after %s has played', (_, other) => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentTime = 2400;
+		element.pause();
+		player.playAudioTrack(other, 'https://cdn/c1/other?old');
+		element.ended = true;
+		element.emit('ended');
+		element.ended = false;
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		expect(player.getAudioPosition()).toBe(2400);
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(2400);
+	});
+
+	it('plays a file from the beginning once it has ended or its last view was gone', async () => {
+		const other = { ...music, id: 'm3|x', messageId: 'm3' };
+		player.holdAudioTrack(other.id);
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentTime = 160;
+		element.ended = true;
+		element.emit('ended');
+		element.ended = false;
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(0);
+
+		const release = player.holdAudioTrack(voice.id);
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.currentTime = 9;
+		player.playAudioTrack(other, 'https://cdn/c1/other.mp3?old');
+		release();
+		await flush();
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(0);
+	});
+
+	it('goes on at the same second when the link has expired by the time the music comes back', async () => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		element.currentTime = 2400;
+		player.playAudioTrack(voice, 'blob:voice');
+		element.ended = true;
+		element.emit('ended');
+		element.ended = false;
+		element.currentSrc = element.src;
+		mockFetchSignature.mockImplementationOnce((arg) => {
+			state.cdn.signature = 'new';
+			return { type: 'fetch', payload: arg };
+		});
+		element.emit('error');
+		await flush();
+		expect(element.src).toBe('https://cdn/c1/song.mp3?new');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(2400);
+	});
+
+	it('keeps the position of music that a second voice message interrupts while it is still loading', () => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentTime = 2400;
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.ended = true;
+		element.emit('ended');
+		player.playAudioTrack({ ...voice, id: 'm4|v' }, 'https://cdn/c1/v.m4a?old');
+		element.emit('ended');
+		element.ended = false;
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(2400);
+	});
+
+	it('takes a seek made while the file is still loading', () => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentTime = 2400;
+		player.playAudioTrack({ ...music, id: 'm3|x', messageId: 'm3' }, 'https://cdn/c1/other.mp3?old');
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		player.seekAudioTrack(music.id, 600);
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(600);
+	});
+
+	it('waits for the release when a short message ends while its line is dragged', () => {
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		const element = FakeAudio.last;
+		element.duration = 4;
+		state.audioPlayer.status = 'playing';
+		player.beginAudioDrag();
+		element.finish();
+		expect(player.getCurrentAudioTrackId()).toBe(voice.id);
+		expect(state.audioPlayer.status).toBe('playing');
+		Object.defineProperty(element, 'ended', { configurable: true, get: () => element.currentTime >= 4 });
+		player.seekAudioTrack(voice.id, 2);
+		expect(element.currentTime).toBe(2);
+		expect(element.play).toHaveBeenCalledTimes(2);
+
+		player.beginAudioDrag();
+		element.currentTime = 4;
+		element.emit('ended');
+		player.seekAudioTrack(voice.id, 4);
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+		expect(element.play).toHaveBeenCalledTimes(2);
+
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.duration = 4;
+		element.currentTime = 4;
+		element.emit('ended');
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+	});
+
+	it('lets a message end when its dragged line leaves the page', () => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.holdAudioTrack(voice.id);
+		const closeGallery = player.holdAudioTrack(voice.id);
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		player.beginAudioDrag();
+		closeGallery();
+		expect(player.getCurrentAudioTrackId()).toBe(voice.id);
+		element.finish();
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+
+		element.ended = false;
+		const closeAgain = player.holdAudioTrack(voice.id);
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		player.beginAudioDrag();
+		element.finish();
+		expect(player.getCurrentAudioTrackId()).toBe(voice.id);
+		closeAgain();
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+	});
+
+	it('reads the length of a recording that reports none, without touching the playing element', async () => {
+		mockReadAudioDuration.mockResolvedValue(12);
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.ogg?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		element.duration = Infinity;
+		element.emit('loadedmetadata');
+		await flush();
+		expect(mockReadAudioDuration).toHaveBeenCalledWith('https://cdn/c1/audio-1.ogg?old', expect.any(Number));
+		expect(actions).toContainEqual({ type: 'learnDuration', payload: { id: voice.id, duration: 12 } });
+		expect(element.currentTime).toBe(0);
+		expect(element.src).toBe('https://cdn/c1/audio-1.ogg?old');
+
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.ogg?old');
+		element.duration = Infinity;
+		element.emit('loadedmetadata');
+		player.playAudioTrack({ ...voice, id: 'm4|v', duration: 7 }, 'https://cdn/c1/v.ogg?old');
+		element.duration = Infinity;
+		element.emit('loadedmetadata');
+		expect(mockReadAudioDuration).toHaveBeenCalledTimes(1);
 	});
 
 	it('learns the length once the file reports it', () => {

@@ -1,8 +1,8 @@
 import type { AudioTrack, RootState } from '@mezon/store';
 import { audioPlayerActions, cdnSignatureActions, getAudioPlayerState, getCdnSignatureState, getStore, selectCdnSignatureEntry } from '@mezon/store';
-import { appendCdnSignature, parseSignedCdnMediaSrc } from '@mezon/utils';
+import { appendCdnSignature, parseSignedCdnMediaSrc, readAudioDuration } from '@mezon/utils';
 
-type ResumePoint = { track: AudioTrack; src: string; time: number };
+type ResumePoint = { track: AudioTrack; src: string };
 
 let audio: HTMLAudioElement | undefined;
 let current: AudioTrack | null = null;
@@ -10,8 +10,9 @@ let resumeAfterVoice: ResumePoint | null = null;
 let pausedForCall = false;
 let renewedSignature = '';
 let pendingSeek: number | undefined;
+let dragging = false;
 const holders = new Map<string, number>();
-const failedAt = new Map<string, number>();
+const positions = new Map<string, number>();
 
 const readState = () => getStore().getState() as RootState;
 
@@ -22,6 +23,7 @@ const setStatus = (status: 'loading' | 'playing' | 'paused') => {
 };
 
 const startPlayback = (element: HTMLAudioElement) => {
+	dragging = false;
 	element.play().catch((error: DOMException) => {
 		if (error?.name === 'AbortError' || error?.name === 'NotSupportedError') return;
 		setStatus('paused');
@@ -33,12 +35,27 @@ const load = (element: HTMLAudioElement, src: string, time?: number) => {
 	element.src = src;
 };
 
+const savePosition = () => {
+	if (current) positions.set(current.id, getAudioPosition());
+};
+
+const start = (element: HTMLAudioElement, track: AudioTrack, src: string) => {
+	const time = positions.get(track.id);
+	positions.delete(track.id);
+	current = track;
+	renewedSignature = '';
+	getStore().dispatch(audioPlayerActions.start(track));
+	load(element, src, time);
+	startPlayback(element);
+};
+
 const clear = (element: HTMLAudioElement) => {
 	element.pause();
 	element.removeAttribute('src');
 	element.load();
 	current = null;
 	pendingSeek = undefined;
+	dragging = false;
 	renewedSignature = '';
 };
 
@@ -85,22 +102,20 @@ const onError = async () => {
 	const media = parseSignedCdnMediaSrc(element.currentSrc || element.src, track.channelId);
 	if (media && renewedSignature !== media.signature) {
 		renewedSignature = media.signature;
-		const time = element.currentTime;
-		const resumePlaying = getAudioPlayerState(readState()).status !== 'paused';
+		pendingSeek = getAudioPosition();
 		const renewed = await renewSignature(media.url, media.channelId, media.signature);
 		if (current?.id !== track.id) return;
 		if (renewed) {
-			load(element, renewed, time);
-			if (resumePlaying) startPlayback(element);
+			load(element, renewed, getAudioPosition());
+			if (getAudioPlayerState(readState()).status !== 'paused') startPlayback(element);
 			return;
 		}
 	}
 	const resume = takeResumePoint(track);
-	const position = pendingSeek ?? element.currentTime;
-	if (position > 0) failedAt.set(track.id, position);
+	savePosition();
 	clear(element);
 	getStore().dispatch(audioPlayerActions.fail(track.id));
-	if (resume) resumeMusic(element, resume);
+	if (resume) start(element, resume.track, resume.src);
 };
 
 const takeResumePoint = (ended: AudioTrack | null) => {
@@ -109,32 +124,36 @@ const takeResumePoint = (ended: AudioTrack | null) => {
 	return resume;
 };
 
-const resumeMusic = (element: HTMLAudioElement, resume: ResumePoint) => {
-	current = resume.track;
-	renewedSignature = '';
-	getStore().dispatch(audioPlayerActions.start(resume.track));
-	load(element, resume.src, resume.time);
-	startPlayback(element);
-};
-
 const onEnded = () => {
+	if (dragging) return;
 	const element = getAudioElement();
 	const resume = takeResumePoint(current);
 	if (resume) {
-		resumeMusic(element, resume);
+		start(element, resume.track, resume.src);
 		return;
 	}
 	clear(element);
 	getStore().dispatch(audioPlayerActions.stop());
 };
 
-const onDuration = () => {
-	const element = getAudioElement();
-	if (!current || !isFinitePositive(element.duration)) return;
-	const duration = Math.max(1, Math.round(element.duration));
-	if (getAudioPlayerState(readState()).durations[current.id] !== duration) {
-		getStore().dispatch(audioPlayerActions.learnDuration({ id: current.id, duration }));
+const learnDuration = (id: string, seconds: number) => {
+	if (!isFinitePositive(seconds)) return;
+	const duration = Math.max(1, Math.round(seconds));
+	if (getAudioPlayerState(readState()).durations[id] !== duration) {
+		getStore().dispatch(audioPlayerActions.learnDuration({ id, duration }));
 	}
+};
+
+const onDuration = () => {
+	if (current) learnDuration(current.id, getAudioElement().duration);
+};
+
+const DURATION_READ_TIMEOUT_MS = 60000;
+
+const readMissingDuration = async ({ id, duration }: AudioTrack, src: string) => {
+	if (duration || getAudioPlayerState(readState()).durations[id]) return;
+	const seconds = await readAudioDuration(src, DURATION_READ_TIMEOUT_MS);
+	if (seconds) learnDuration(id, seconds);
 };
 
 const onMetadata = () => {
@@ -144,6 +163,7 @@ const onMetadata = () => {
 		pendingSeek = undefined;
 	}
 	onDuration();
+	if (current && element.duration === Infinity) void readMissingDuration(current, element.currentSrc || element.src);
 };
 
 export function getAudioElement(): HTMLAudioElement {
@@ -163,6 +183,10 @@ export function getAudioElement(): HTMLAudioElement {
 	return audio;
 }
 
+export function getAudioPosition(): number {
+	return pendingSeek ?? getAudioElement().currentTime;
+}
+
 export function getCurrentAudioTrackId(): string | undefined {
 	return current?.id;
 }
@@ -173,17 +197,11 @@ export function playAudioTrack(track: AudioTrack, src: string) {
 		startPlayback(element);
 		return;
 	}
+	savePosition();
 	if (track.kind === 'music') resumeAfterVoice = null;
-	else if (current?.kind === 'music' && !element.paused)
-		resumeAfterVoice = { track: current, src: element.currentSrc || element.src, time: element.currentTime };
+	else if (current?.kind === 'music' && !element.paused) resumeAfterVoice = { track: current, src: element.currentSrc || element.src };
 	pausedForCall = false;
-	current = track;
-	renewedSignature = '';
-	const retryAt = failedAt.get(track.id);
-	failedAt.delete(track.id);
-	getStore().dispatch(audioPlayerActions.start(track));
-	load(element, src, retryAt);
-	startPlayback(element);
+	start(element, track, src);
 }
 
 export function toggleAudioTrack(track: AudioTrack, src: string) {
@@ -196,16 +214,31 @@ export function toggleAudioTrack(track: AudioTrack, src: string) {
 	else element.pause();
 }
 
+export function beginAudioDrag() {
+	dragging = true;
+}
+
 export function seekAudioTrack(id: string, seconds: number) {
 	const element = getAudioElement();
 	if (current?.id !== id) return;
+	const endedInDrag = dragging && element.ended;
+	dragging = false;
 	const duration = isFinitePositive(element.duration) ? element.duration : current.duration;
-	element.currentTime = Math.max(0, duration ? Math.min(seconds, duration) : seconds);
+	const position = Math.max(0, duration ? Math.min(seconds, duration) : seconds);
+	if (pendingSeek === undefined) element.currentTime = position;
+	else pendingSeek = position;
+	if (!endedInDrag) return;
+	if (element.ended) onEnded();
+	else startPlayback(element);
 }
 
 export function holdAudioTrack(id: string): () => void {
 	holders.set(id, (holders.get(id) ?? 0) + 1);
 	return () => {
+		if (dragging && current?.id === id) {
+			dragging = false;
+			if (getAudioElement().ended) onEnded();
+		}
 		const left = (holders.get(id) ?? 1) - 1;
 		if (left > 0) {
 			holders.set(id, left);
@@ -214,6 +247,7 @@ export function holdAudioTrack(id: string): () => void {
 		holders.delete(id);
 		setTimeout(() => {
 			if (holders.has(id)) return;
+			positions.delete(id);
 			if (resumeAfterVoice?.track.id === id) resumeAfterVoice = null;
 			if (current?.id === id) stopAudioPlayer();
 		}, 0);

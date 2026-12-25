@@ -1,4 +1,4 @@
-import { formatAudioFileSize, formatAudioTime, isSoundStickerFile, isVoiceMessageFile } from './audioMessage';
+import { formatAudioFileSize, formatAudioTime, isSoundStickerFile, isVoiceMessageFile, splitAudioFileName } from './audioMessage';
 
 describe('audio message helpers', () => {
 	it.each([
@@ -17,6 +17,29 @@ describe('audio message helpers', () => {
 		expect(isSoundStickerFile('audio/mpeg', 'airhorn')).toBe(true);
 		expect(isSoundStickerFile('audio/mpeg', 'song.mp3')).toBe(false);
 		expect(isSoundStickerFile('audio', 'airhorn')).toBe(false);
+	});
+
+	it.each([
+		['City lights - evening edit.mp3', 'City lights - evenin', 'g edit.mp3'],
+		['Chill mix 🎧 2026.mp3', 'Chill mix ', '🎧 2026.mp3'],
+		['Nhạc nền Tết 🇻🇳 2026.mp3', 'Nhạc nền Tết ', '🇻🇳 2026.mp3'],
+		['Acoustic night 👩‍🎤 set.mp3', 'Acoustic night', ' 👩‍🎤 set.mp3'],
+		['Nhạc Tết cả nhà.mp3'.normalize('NFD'), 'Nhạc Tết c'.normalize('NFD'), 'ả nhà.mp3'.normalize('NFD')],
+		['a.mp3', 'a.m', 'p3'],
+		['', '', '']
+	])('cuts a name between whole characters: %s', (name, head, tail) => {
+		expect(splitAudioFileName(name)).toEqual([head, tail]);
+	});
+
+	it('still keeps an emoji whole in a browser without Intl.Segmenter', () => {
+		const intl = Intl as { Segmenter?: unknown };
+		const original = intl.Segmenter;
+		intl.Segmenter = undefined;
+		try {
+			expect(splitAudioFileName('Chill mix 🎧 2026.mp3')).toEqual(['Chill mix ', '🎧 2026.mp3']);
+		} finally {
+			intl.Segmenter = original;
+		}
 	});
 
 	it('formats lengths with hours only when needed', () => {
