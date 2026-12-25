@@ -30,6 +30,9 @@ const { act, create } = jest.requireActual<{
 let mockClanId = '2130074160758525952';
 let mockRosterCapped = true;
 let mockFriendsById: Record<string, { state: number } | undefined> = {};
+let mockCloseMenu = false;
+let mockCurrentDm: { id: string; type: number; user_ids: string[] } | undefined;
+const mockSetStatusMenu = jest.fn();
 const mockCreateDirectMessageWithUser = jest.fn(async () => ({ channel_id: 'dm-1', type: 3 }));
 const mockSendInviteMessage = jest.fn(async () => undefined);
 const mockNavigate = jest.fn();
@@ -48,6 +51,7 @@ jest.mock(
 		useEscapeKeyClose: jest.fn(),
 		useFormatDate: () => ({ timeFormatted: '' }),
 		useMemberStatus: () => ({ status: 'online', user_status: '' }),
+		useMenu: () => ({ setStatusMenu: mockSetStatusMenu }),
 		useOnClickOutside: jest.fn(),
 		useSendInviteMessage: () => ({ sendInviteMessage: mockSendInviteMessage }),
 		useSettingFooter: () => ({ setIsShowSettingFooterStatus: jest.fn(), setIsShowSettingFooterInitTab: jest.fn() }),
@@ -64,7 +68,9 @@ jest.mock(
 		decorationsActions: { fetchUnknownUserDecorations: jest.fn(() => ({ type: 'decorations/fetch' })) },
 		selectAllAccount: () => ({ user: { id: 'me-1', username: 'me_user', display_name: 'Me', avatar_url: 'me.png' } }),
 		selectClanRosterCapped: (_state: unknown, clanId: string) => (clanId === mockClanId ? mockRosterCapped : false),
+		selectCloseMenu: () => mockCloseMenu,
 		selectCurrentClanId: () => mockClanId,
+		selectCurrentDM: () => mockCurrentDm,
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
 		selectIsProUser: () => false,
 		selectProfileBannerByUserId: () => undefined,
@@ -91,7 +97,7 @@ jest.mock(
 	{ virtual: true }
 );
 
-jest.mock('mezon-js', () => ({ ChannelStreamMode: { STREAM_MODE_DM: 4 } }), { virtual: true });
+jest.mock('mezon-js', () => ({ ChannelStreamMode: { STREAM_MODE_DM: 4 }, ChannelType: { CHANNEL_TYPE_DM: 3 } }), { virtual: true });
 jest.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: (key: string, opts?: Record<string, unknown>) => (opts?.username ? `${key}:${String(opts.username)}` : key)
@@ -162,6 +168,10 @@ describe('ModalUserProfile', () => {
 		mockClanId = '2130074160758525952';
 		mockRosterCapped = true;
 		mockFriendsById = {};
+		mockCurrentDm = undefined;
+		mockLocation.pathname = '/chat/clans/1/channels/2';
+		mockCloseMenu = false;
+		mockSetStatusMenu.mockClear();
 		mockCreateDirectMessageWithUser.mockClear();
 		mockSendInviteMessage.mockClear();
 		mockNavigate.mockClear();
@@ -178,14 +188,39 @@ describe('ModalUserProfile', () => {
 		expect(mockSendInviteMessage).not.toHaveBeenCalled();
 		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/message/dm-1/3');
 		expect(mockOnClose).toHaveBeenCalledTimes(1);
+		expect(mockSetStatusMenu).not.toHaveBeenCalled();
+		rendered.unmount();
+	});
+
+	it('hides My Documents in the open self-chat, including the right panel and footer', async () => {
+		mockCurrentDm = { id: 'dm-1', type: 3, user_ids: ['me-1'] };
+		mockLocation.pathname = '/chat/direct/message/dm-1/3';
+		for (const props of [{ showPopupLeft: true }, { isFooterProfile: true }]) {
+			const rendered = await renderModal({ userID: 'me-1', isDM: true, ...props });
+			expect(findMyDocuments(rendered)).toHaveLength(0);
+			expect(findMessageInputs(rendered)).toHaveLength(0);
+			rendered.unmount();
+		}
+	});
+
+	it('keeps My Documents available from another DM and closes the mobile menu on success', async () => {
+		mockCloseMenu = true;
+		mockCurrentDm = { id: 'dm-2', type: 3, user_ids: ['me-1', 'peer'] };
+		mockLocation.pathname = '/chat/direct/message/dm-2/3';
+		const rendered = await renderModal({ isFooterProfile: true, userID: 'me-1', isDM: true });
+		await act(async () => findMyDocuments(rendered)[0].props.onClick?.());
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/direct/message/dm-1/3');
+		expect(mockSetStatusMenu).toHaveBeenCalledWith(false);
 		rendered.unmount();
 	});
 
 	it('leaves My Documents available to retry when opening the DM fails', async () => {
+		mockCloseMenu = true;
 		mockCreateDirectMessageWithUser.mockRejectedValueOnce(new Error('Failed to open DM'));
 		const rendered = await renderModal({ userID: 'me-1' });
 		await act(async () => findMyDocuments(rendered)[0].props.onClick?.());
 		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockSetStatusMenu).not.toHaveBeenCalled();
 		expect(mockOnClose).not.toHaveBeenCalled();
 		expect(findMyDocuments(rendered)[0].props.disabled).toBe(false);
 		rendered.unmount();

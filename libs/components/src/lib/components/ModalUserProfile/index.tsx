@@ -6,6 +6,7 @@ import {
 	useEscapeKeyClose,
 	useFormatDate,
 	useMemberStatus,
+	useMenu,
 	useOnClickOutside,
 	useSendInviteMessage,
 	useSettingFooter,
@@ -18,7 +19,9 @@ import {
 	decorationsActions,
 	selectAllAccount,
 	selectClanRosterCapped,
+	selectCloseMenu,
 	selectCurrentClanId,
+	selectCurrentDM,
 	selectFriendById,
 	selectIsProUser,
 	selectProfileBannerByUserId,
@@ -30,7 +33,7 @@ import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { ChannelMembersEntity, IMessageWithUser } from '@mezon/utils';
 import { EUserStatus, generateE2eId, isRealClanId } from '@mezon/utils';
-import { ChannelStreamMode } from 'mezon-js';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { RefObject } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -224,6 +227,18 @@ const ModalUserProfile = ({
 	const [openModal, setOpenModal] = useState<OpenModalProps>(initOpenModal);
 
 	const { toDmGroupPageFromMainApp, navigate } = useAppNavigation();
+	const { setStatusMenu } = useMenu();
+	const closeMenu = useAppSelector(selectCloseMenu);
+	const isSelfDmOpen = useAppSelector((state) => {
+		if (!isOwnProfile) return false;
+		const dm = selectCurrentDM(state);
+		return (
+			dm?.type === ChannelType.CHANNEL_TYPE_DM &&
+			location.pathname === toDmGroupPageFromMainApp(dm.id, dm.type) &&
+			!!dm.user_ids?.length &&
+			dm.user_ids.every((id) => id === userId)
+		);
+	});
 
 	const openDirectMessage = async (targetId: string, display_name?: string, username?: string, avatar?: string) => {
 		const sendingProfile = profileContext;
@@ -239,6 +254,7 @@ const ModalUserProfile = ({
 				const directChat = toDmGroupPageFromMainApp(response.channel_id, Number(response.type));
 				onClose();
 				navigate(directChat);
+				if (isOwnProfile && closeMenu) setStatusMenu(false);
 			} else if (isOwnProfile && isCurrentProfile()) {
 				toast.error(t('myDocuments.openError'));
 			}
@@ -370,7 +386,7 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`mz-profile-card outline-none ${classWrapper ?? ''}`}
+			className={`mz-profile-card outline-none ${classWrapper ?? ''} ${isDM && isOwnProfile && !isFooterProfile && !isDmPanel ? 'max-h-[100dvh] overflow-y-auto' : ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
@@ -464,7 +480,7 @@ const ModalUserProfile = ({
 						<PersonalRemindersSection userId={effectiveUserId || userId || ''} modalRef={modalRef} />
 					) : null}
 
-					{canMessage && isOwnProfile && userId && (
+					{canMessage && isOwnProfile && userId && !isSelfDmOpen && (
 						<button
 							type="button"
 							className="mz-profile-action mz-hover mt-2 flex w-full items-center gap-2.5 rounded-lg bg-button-secondary bg-secondary-button-hover px-3 py-2 text-left text-theme-message disabled:cursor-wait"
@@ -474,7 +490,7 @@ const ModalUserProfile = ({
 							aria-label={t('myDocuments.title')}
 							data-e2e={generateE2eId('short_profile.button.my_documents')}
 						>
-							<MezonIcon icon={mzFolderCloud} className="shrink-0 stroke-[1.6] text-[#2D6BE4]" />
+							<MezonIcon icon={mzFolderCloud} className="shrink-0 text-[var(--mz-icon)]" />
 							<span className="min-w-0 flex-1">
 								<span className="block text-sm font-medium">{t('myDocuments.title')}</span>
 								<span className="block text-xs opacity-75">{t('myDocuments.description')}</span>
