@@ -19,7 +19,7 @@
 	},
 	"main": {
 		"uploadInstructions": "UPLOADINSTRUCTIES",
-		"fileRequirements": "Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte 1MB. Geef geluidseffecten herkenbare namen. Geluidseffecten worden gebruikt in clanmeldingen of evenementen.",
+		"fileRequirements": "Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte {{size}}MB. Geef geluidseffecten herkenbare namen. Geluidseffecten worden gebruikt in clanmeldingen of evenementen.",
 		"uploadHere": "Uploaden hier!",
 		"personalizeDescription": "Pas geluidseffecten aan voor je clan!",
 		"uploadSound": "Geluid uploaden",
@@ -29,7 +29,7 @@
 	"modal": {
 		"titleEdit": "Geluidseffect bewerken",
 		"titleUpload": "Geluidseffect uploaden",
-		"subtitle": "Ondersteunt MP3, WAV-formaat • Maximaal 1MB",
+		"subtitle": "Ondersteunt MP3, WAV-formaat • Maximaal {{size}}MB",
 		"preview": "Voorbeeld",
 		"audioFile": "Audio-bestand",
 		"soundName": "Geluidsnaam",
@@ -45,7 +45,8 @@
 		"errorFileSize": "Bestand is te groot, maximaal 1MB",
 		"errorUploadFailed": "Geluid kon niet worden geüpload",
 		"characters": "Naam moet van 3 tot 64 tekens zijn",
-		"errorName": "Naam geluidseffect moet van {{min}} tot {{max}} tekens zijn, alleen letters, cijfers, _ en -"
+		"errorName": "Naam geluidseffect moet van {{min}} tot {{max}} tekens zijn, alleen letters, cijfers, _ en -",
+		"maxDuration": "Maximale duur is {{seconds}} seconden."
 	},
 	"deleteModal": {
 		"title": "Geluidseffect verwijderen",

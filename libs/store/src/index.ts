@@ -81,6 +81,7 @@ export * from './lib/permissionChannel/permissionChannel.slice';
 export * from './lib/permissionChannel/permissionRoleChannel.slice';
 export * from './lib/personalReminders/personalReminders.slice';
 export * from './lib/pinMessages/pinMessage.slice';
+export * from './lib/planLimit/planLimit.slice';
 export * from './lib/policies/overriddenPolicies.slice';
 export * from './lib/policies/policies.slice';
 export * from './lib/polls/polls.slice';

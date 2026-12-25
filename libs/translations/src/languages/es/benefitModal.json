@@ -43,5 +43,26 @@
 				"customization": { "title": "Personalización de Clan:", "description": "Personaliza roles, iconos animados y el tema de tu Clan" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Gratuito",
+		"title": "Has alcanzado el límite del plan {{plan}}",
+		"maybeLater": "Quizás más tarde",
+		"upgrade": "Mejorar",
+		"askOwner": "Pide al propietario del clan que mejore el plan",
+		"reached": {
+			"emoji": "Este clan ya tiene {{free}} emojis. Clan Pro aumenta el límite a {{pro}}.",
+			"sticker": "Este clan ya tiene {{free}} stickers. Clan Pro aumenta el límite a {{pro}}.",
+			"sound": "Este clan ya tiene {{free}} efectos de sonido. Clan Pro aumenta el límite a {{pro}}.",
+			"soundFile": "Los efectos de sonido gratuitos están limitados a {{freeSeconds}} segundos y {{freeMb}} MB. User Pro aumenta el límite a {{proSeconds}} segundos y {{proMb}} MB.",
+			"channel": "Este clan ya tiene {{free}} canales e hilos. Clan Pro aumenta el límite a {{pro}}.",
+			"message": "Los mensajes gratuitos están limitados a {{free}} caracteres. User Pro aumenta el límite a {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} emojis.",
+			"sticker": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} stickers.",
+			"sound": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} efectos de sonido.",
+			"channel": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} canales e hilos."
+		}
 	}
 }

@@ -75,5 +75,26 @@
 				"customization": { "title": "Tùy biến Clan:", "description": "Tùy chỉnh vai trò, icon động và giao diện Clan độc quyền" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Miễn phí",
+		"title": "Bạn đã đạt giới hạn gói {{plan}}",
+		"maybeLater": "Để sau",
+		"upgrade": "Nâng cấp",
+		"askOwner": "Nhờ chủ clan nâng cấp để mở thêm giới hạn",
+		"reached": {
+			"emoji": "Clan này đã có đủ {{free}} biểu cảm. Clan Pro nâng giới hạn lên {{pro}}.",
+			"sticker": "Clan này đã có đủ {{free}} nhãn dán. Clan Pro nâng giới hạn lên {{pro}}.",
+			"sound": "Clan này đã có đủ {{free}} hiệu ứng âm thanh. Clan Pro nâng giới hạn lên {{pro}}.",
+			"soundFile": "Hiệu ứng âm thanh gói Miễn phí giới hạn {{freeSeconds}} giây và {{freeMb}} MB. User Pro nâng giới hạn lên {{proSeconds}} giây và {{proMb}} MB.",
+			"channel": "Clan này đã có đủ {{free}} kênh và chủ đề. Clan Pro nâng giới hạn lên {{pro}}.",
+			"message": "Tin nhắn gói Miễn phí giới hạn {{free}} ký tự. User Pro nâng giới hạn lên {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Clan này đã đạt giới hạn Clan Pro là {{pro}} biểu cảm.",
+			"sticker": "Clan này đã đạt giới hạn Clan Pro là {{pro}} nhãn dán.",
+			"sound": "Clan này đã đạt giới hạn Clan Pro là {{pro}} hiệu ứng âm thanh.",
+			"channel": "Clan này đã đạt giới hạn Clan Pro là {{pro}} kênh và chủ đề."
+		}
 	}
 }

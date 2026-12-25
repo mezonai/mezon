@@ -43,5 +43,26 @@
 				"customization": { "title": "Clanのカスタマイズ：", "description": "ロール、アニメーションアイコン、Clanのテーマをカスタマイズ" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "無料",
+		"title": "{{plan}}プランの上限に達しました",
+		"maybeLater": "あとで",
+		"upgrade": "アップグレード",
+		"askOwner": "クランオーナーにアップグレードを依頼してください",
+		"reached": {
+			"emoji": "このクランにはすでに{{free}}個の絵文字があります。Clan Proで上限を{{pro}}個に増やせます。",
+			"sticker": "このクランにはすでに{{free}}個のスタンプがあります。Clan Proで上限を{{pro}}個に増やせます。",
+			"sound": "このクランにはすでに{{free}}個のサウンドエフェクトがあります。Clan Proで上限を{{pro}}個に増やせます。",
+			"soundFile": "無料プランのサウンドエフェクトは{{freeSeconds}}秒・{{freeMb}} MBまでです。User Proで{{proSeconds}}秒・{{proMb}} MBまで拡張できます。",
+			"channel": "このクランにはすでに{{free}}個のチャンネル・スレッドがあります。Clan Proで上限を{{pro}}個に増やせます。",
+			"message": "無料プランのメッセージは{{free}}文字までです。User Proで{{pro}}文字まで拡張できます。"
+		},
+		"proReached": {
+			"emoji": "このクランはClan Proの上限（{{pro}}個の絵文字）に達しています。",
+			"sticker": "このクランはClan Proの上限（{{pro}}個のスタンプ）に達しています。",
+			"sound": "このクランはClan Proの上限（{{pro}}個のサウンドエフェクト）に達しています。",
+			"channel": "このクランはClan Proの上限（{{pro}}個のチャンネル・スレッド）に達しています。"
+		}
 	}
 }

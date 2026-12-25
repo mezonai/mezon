@@ -1,7 +1,9 @@
 import { usePermissionChecker } from '@mezon/core';
 import {
+	selectAccountProPlan,
 	selectAudioByClanId,
 	selectCurrentClanId,
+	selectCurrentClanProPlan,
 	selectCurrentUserId,
 	selectMemberClanByUserId,
 	soundEffectActions,
@@ -9,7 +11,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons40 } from '@mezon/ui';
-import { EPermission, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { EPermission, createImgproxyUrl, generateE2eId, getClanUploadLimits } from '@mezon/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -32,6 +34,9 @@ const SettingSoundEffect = () => {
 	const [soundToDelete, setSoundToDelete] = useState<SoundType | null>(null);
 	const dispatch = useAppDispatch();
 	const currentClanId = useAppSelector(selectCurrentClanId) || '';
+	const isClanPro = useAppSelector(selectCurrentClanProPlan);
+	const isUserPro = useAppSelector(selectAccountProPlan);
+	const maxSizeMb = getClanUploadLimits(isClanPro, isUserPro).soundMb;
 	const currentUserId = useAppSelector(selectCurrentUserId) || '';
 	const [canManageClan] = usePermissionChecker([EPermission.manageClan]);
 
@@ -103,7 +108,7 @@ const SettingSoundEffect = () => {
 				<div className="flex items-center text-theme-primary-active gap-2 font-bold text-xs uppercase">
 					<span>{t('main.uploadInstructions')}</span>
 				</div>
-				<p className="text-theme-primary">{t('main.fileRequirements')}</p>
+				<p className="text-theme-primary">{t('main.fileRequirements', { size: maxSizeMb })}</p>
 			</div>
 			<div className="flex p-4 bg-theme-setting-nav rounded-lg shadow-sm hover:shadow-md transition duration-200  border-theme-primary">
 				<div className="flex-1 w-full flex flex-col">

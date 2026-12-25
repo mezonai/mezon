@@ -43,5 +43,26 @@
 				"customization": { "title": "Anpassa Clan:", "description": "Anpassa roller, animerade ikoner och Clan-tema" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Gratis",
+		"title": "Du har nått gränsen för planen {{plan}}",
+		"maybeLater": "Kanske senare",
+		"upgrade": "Uppgradera",
+		"askOwner": "Be klanägaren att uppgradera",
+		"reached": {
+			"emoji": "Den här klanen har redan {{free}} uttryck. Clan Pro höjer gränsen till {{pro}}.",
+			"sticker": "Den här klanen har redan {{free}} stickers. Clan Pro höjer gränsen till {{pro}}.",
+			"sound": "Den här klanen har redan {{free}} ljudeffekter. Clan Pro höjer gränsen till {{pro}}.",
+			"soundFile": "Gratis ljudeffekter är begränsade till {{freeSeconds}} sekunder och {{freeMb}} MB. User Pro höjer gränsen till {{proSeconds}} sekunder och {{proMb}} MB.",
+			"channel": "Den här klanen har redan {{free}} kanaler och trådar. Clan Pro höjer gränsen till {{pro}}.",
+			"message": "Gratis meddelanden är begränsade till {{free}} tecken. User Pro höjer gränsen till {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Den här klanen har nått Clan Pro-gränsen på {{pro}} uttryck.",
+			"sticker": "Den här klanen har nått Clan Pro-gränsen på {{pro}} stickers.",
+			"sound": "Den här klanen har nått Clan Pro-gränsen på {{pro}} ljudeffekter.",
+			"channel": "Den här klanen har nått Clan Pro-gränsen på {{pro}} kanaler och trådar."
+		}
 	}
 }

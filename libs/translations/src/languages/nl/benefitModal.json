@@ -43,5 +43,26 @@
 				"customization": { "title": "Clan aanpassen:", "description": "Pas rollen, bewegende pictogrammen en het Clan-thema aan" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Gratis",
+		"title": "Je hebt de limiet van het abonnement {{plan}} bereikt",
+		"maybeLater": "Misschien later",
+		"upgrade": "Upgraden",
+		"askOwner": "Vraag de claneigenaar om te upgraden",
+		"reached": {
+			"emoji": "Deze clan heeft al {{free}} emoji's. Clan Pro verhoogt de limiet naar {{pro}}.",
+			"sticker": "Deze clan heeft al {{free}} stickers. Clan Pro verhoogt de limiet naar {{pro}}.",
+			"sound": "Deze clan heeft al {{free}} geluidseffecten. Clan Pro verhoogt de limiet naar {{pro}}.",
+			"soundFile": "Gratis geluidseffecten zijn beperkt tot {{freeSeconds}} seconden en {{freeMb}} MB. User Pro verhoogt de limiet naar {{proSeconds}} seconden en {{proMb}} MB.",
+			"channel": "Deze clan heeft al {{free}} kanalen en topics. Clan Pro verhoogt de limiet naar {{pro}}.",
+			"message": "Gratis berichten zijn beperkt tot {{free}} tekens. User Pro verhoogt de limiet naar {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Deze clan heeft de Clan Pro-limiet van {{pro}} emoji's bereikt.",
+			"sticker": "Deze clan heeft de Clan Pro-limiet van {{pro}} stickers bereikt.",
+			"sound": "Deze clan heeft de Clan Pro-limiet van {{pro}} geluidseffecten bereikt.",
+			"channel": "Deze clan heeft de Clan Pro-limiet van {{pro}} kanalen en topics bereikt."
+		}
 	}
 }

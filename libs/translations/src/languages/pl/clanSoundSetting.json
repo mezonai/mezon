@@ -19,7 +19,7 @@
 	},
 	"main": {
 		"uploadInstructions": "INSTRUKCJE PRZEKAZYWANIA",
-		"fileRequirements": "Tylko pliki .mp3, .wav, maksymalnie 1MB. Nadaj efektom dźwiękowym łatwe do zapamiętania nazwy. Efekty dźwiękowe będą używane w powiadomieniach lub wydarzeniach clanu.",
+		"fileRequirements": "Tylko pliki .mp3, .wav, maksymalnie {{size}}MB. Nadaj efektom dźwiękowym łatwe do zapamiętania nazwy. Efekty dźwiękowe będą używane w powiadomieniach lub wydarzeniach clanu.",
 		"uploadHere": "Prześlij tutaj!",
 		"personalizeDescription": "Dostosuj efekty dźwiękowe dla swojego clanu!",
 		"uploadSound": "Prześlij dźwięk",
@@ -29,7 +29,7 @@
 	"modal": {
 		"titleEdit": "Edytuj efekt dźwiękowy",
 		"titleUpload": "Prześlij efekt dźwiękowy",
-		"subtitle": "Obsługa formatów MP3, WAV • Maksymalnie 1MB",
+		"subtitle": "Obsługa formatów MP3, WAV • Maksymalnie {{size}}MB",
 		"preview": "Podgląd",
 		"audioFile": "Plik audio",
 		"soundName": "Nazwa dźwięku",
@@ -45,7 +45,8 @@
 		"errorFileSize": "Plik jest zbyt duży, maksymalnie 1MB",
 		"errorUploadFailed": "Nie można przesłać dźwięku",
 		"characters": "Nazwa musi mieć od 3 do 64 znaków",
-		"errorName": "Nazwa efektu dźwiękowego musi mieć od {{min}} do {{max}} znaków, może zawierać tylko litery, cyfry, _ i -"
+		"errorName": "Nazwa efektu dźwiękowego musi mieć od {{min}} do {{max}} znaków, może zawierać tylko litery, cyfry, _ i -",
+		"maxDuration": "Maksymalny czas trwania to {{seconds}} sekund."
 	},
 	"deleteModal": {
 		"title": "Usuń efekt dźwiękowy",

@@ -75,5 +75,26 @@
 				"customization": { "title": "Clan customization:", "description": "Customize roles, animated icons, and your Clan theme" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Free",
+		"title": "You've reached the {{plan}} limit",
+		"maybeLater": "Maybe later",
+		"upgrade": "Upgrade",
+		"askOwner": "Ask the clan owner to upgrade",
+		"reached": {
+			"emoji": "This clan already has {{free}} emojis. Clan Pro raises the limit to {{pro}}.",
+			"sticker": "This clan already has {{free}} stickers. Clan Pro raises the limit to {{pro}}.",
+			"sound": "This clan already has {{free}} sound effects. Clan Pro raises the limit to {{pro}}.",
+			"soundFile": "Free sound effects are limited to {{freeSeconds}} seconds and {{freeMb}} MB. User Pro raises the limit to {{proSeconds}} seconds and {{proMb}} MB.",
+			"channel": "This clan already has {{free}} channels and threads. Clan Pro raises the limit to {{pro}}.",
+			"message": "Free messages are limited to {{free}} characters. User Pro raises the limit to {{pro}}."
+		},
+		"proReached": {
+			"emoji": "This clan has reached the Clan Pro limit of {{pro}} emojis.",
+			"sticker": "This clan has reached the Clan Pro limit of {{pro}} stickers.",
+			"sound": "This clan has reached the Clan Pro limit of {{pro}} sound effects.",
+			"channel": "This clan has reached the Clan Pro limit of {{pro}} channels and threads."
+		}
 	}
 }

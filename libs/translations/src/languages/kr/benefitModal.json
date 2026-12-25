@@ -43,5 +43,26 @@
 				"customization": { "title": "Clan 맞춤 설정:", "description": "역할, 애니메이션 아이콘, Clan 테마를 맞춤 설정" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "무료",
+		"title": "{{plan}} 한도에 도달했습니다",
+		"maybeLater": "나중에",
+		"upgrade": "업그레이드",
+		"askOwner": "클랜 소유자에게 업그레이드를 요청하세요",
+		"reached": {
+			"emoji": "이 클랜에는 이미 {{free}}개의 이모지가 있습니다. Clan Pro로 한도를 {{pro}}개까지 늘릴 수 있습니다.",
+			"sticker": "이 클랜에는 이미 {{free}}개의 스티커가 있습니다. Clan Pro로 한도를 {{pro}}개까지 늘릴 수 있습니다.",
+			"sound": "이 클랜에는 이미 {{free}}개의 음향 효과가 있습니다. Clan Pro로 한도를 {{pro}}개까지 늘릴 수 있습니다.",
+			"soundFile": "무료 음향 효과는 {{freeSeconds}}초 및 {{freeMb}} MB로 제한됩니다. User Pro로 {{proSeconds}}초 및 {{proMb}} MB까지 늘릴 수 있습니다.",
+			"channel": "이 클랜에는 이미 {{free}}개의 채널·스레드가 있습니다. Clan Pro로 한도를 {{pro}}개까지 늘릴 수 있습니다.",
+			"message": "무료 메시지는 {{free}}자로 제한됩니다. User Pro로 {{pro}}자까지 늘릴 수 있습니다."
+		},
+		"proReached": {
+			"emoji": "이 클랜은 Clan Pro 이모지 한도({{pro}}개)에 도달했습니다.",
+			"sticker": "이 클랜은 Clan Pro 스티커 한도({{pro}}개)에 도달했습니다.",
+			"sound": "이 클랜은 Clan Pro 음향 효과 한도({{pro}}개)에 도달했습니다.",
+			"channel": "이 클랜은 Clan Pro 채널·스레드 한도({{pro}}개)에 도달했습니다."
+		}
 	}
 }

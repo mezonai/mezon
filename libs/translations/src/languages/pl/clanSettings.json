@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "INSTRUKCJE PRZEKAZYWANIA",
 		"title": "Emoji",
-		"description": "Dodaj maksymalnie 250 własnych emoji, których mogą używać wszyscy w tym serwerze.",
+		"description": "Dodaj maksymalnie {{count}} własnych emoji, których mogą używać wszyscy w tym serwerze.",
 		"uploadRequirements": "WYMAGANIA PRZEKAZYWANIA",
 		"requirements": {
 			"fileType": "Typ pliku: JPEG, PNG, GIF",

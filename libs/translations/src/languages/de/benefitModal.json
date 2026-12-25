@@ -43,5 +43,26 @@
 				"customization": { "title": "Clan-Anpassung:", "description": "Passe Rollen, animierte Symbole und das Clan-Design an" }
 			}
 		}
+	},
+	"limit": {
+		"freePlan": "Standard",
+		"title": "Du hast das {{plan}}-Limit erreicht",
+		"maybeLater": "Vielleicht später",
+		"upgrade": "Upgraden",
+		"askOwner": "Bitte den Clan-Besitzer um ein Upgrade",
+		"reached": {
+			"emoji": "Dieser Clan hat bereits {{free}} Emojis. Clan Pro erhöht das Limit auf {{pro}}.",
+			"sticker": "Dieser Clan hat bereits {{free}} Sticker. Clan Pro erhöht das Limit auf {{pro}}.",
+			"sound": "Dieser Clan hat bereits {{free}} Soundeffekte. Clan Pro erhöht das Limit auf {{pro}}.",
+			"soundFile": "Kostenlose Soundeffekte sind auf {{freeSeconds}} Sekunden und {{freeMb}} MB begrenzt. User Pro erhöht das Limit auf {{proSeconds}} Sekunden und {{proMb}} MB.",
+			"channel": "Dieser Clan hat bereits {{free}} Kanäle und Threads. Clan Pro erhöht das Limit auf {{pro}}.",
+			"message": "Kostenlose Nachrichten sind auf {{free}} Zeichen begrenzt. User Pro erhöht das Limit auf {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Dieser Clan hat das Clan Pro-Limit von {{pro}} Emojis erreicht.",
+			"sticker": "Dieser Clan hat das Clan Pro-Limit von {{pro}} Stickern erreicht.",
+			"sound": "Dieser Clan hat das Clan Pro-Limit von {{pro}} Soundeffekten erreicht.",
+			"channel": "Dieser Clan hat das Clan Pro-Limit von {{pro}} Kanälen und Threads erreicht."
+		}
 	}
 }
