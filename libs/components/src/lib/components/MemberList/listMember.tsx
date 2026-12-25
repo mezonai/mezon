@@ -3,6 +3,7 @@ import {
 	EInvoice,
 	getStore,
 	selectAccountProPlan,
+	selectChannelMemberByUserId,
 	selectChannelMembersSortedByName,
 	selectClanMembersHasMore,
 	selectClanMembersPaginationLoading,
@@ -65,11 +66,11 @@ type TempMemberItemProps = {
 
 const TempMemberItem = memo(({ id, isOwner, ownProUserId }: TempMemberItemProps) => {
 	const { t } = useTranslation('memberPage');
-	const user = useAppSelector((state) => selectMemberClanByUserId(state, id));
-	const userMeta = useMemberStatus(id);
 	const currentChannelID = useAppSelector(selectCurrentChannelId);
-	const userCustomStatus = useAppSelector((state) => selectMemberCustomStatusByUserId(state, user?.user?.id || ''));
-	const userVoiceStatus = useAppSelector((state) => selectStatusInVoice(state, user?.user?.id || ''));
+	const user = useAppSelector((state) => selectChannelMemberByUserId(state, currentChannelID || '', id) ?? selectMemberClanByUserId(state, id));
+	const userMeta = useMemberStatus(id);
+	const userCustomStatus = useAppSelector((state) => selectMemberCustomStatusByUserId(state, user?.user?.id || id));
+	const userVoiceStatus = useAppSelector((state) => selectStatusInVoice(state, user?.user?.id || id));
 	const avatar = user?.clan_avatar ? user.clan_avatar : (user?.user?.avatar_url ?? '');
 	const username = user?.clan_nick || user?.user?.display_name || user?.user?.username || '';
 	const memberUser = user?.user as WithProPlan | undefined;
@@ -123,10 +124,11 @@ type MemberClanProps = {
 const MemoizedMemberItem = memo((props: MemberClanProps) => {
 	const { t } = useTranslation('memberPage');
 	const { id, isOwner, temp, clanId, ownProUserId } = props;
-	const user = useAppSelector((state) => selectMemberClanByUserId(state, id));
+	const currentChannelID = useAppSelector(selectCurrentChannelId);
+	const user = useAppSelector((state) => selectChannelMemberByUserId(state, currentChannelID || '', id) ?? selectMemberClanByUserId(state, id));
 	const userMeta = useMemberStatus(id);
-	const userCustomStatus = useAppSelector((state) => selectMemberCustomStatusByUserId(state, user?.user?.id || ''));
-	const userVoiceStatus = useAppSelector((state) => selectStatusInVoice(state, user?.user?.id || ''));
+	const userCustomStatus = useAppSelector((state) => selectMemberCustomStatusByUserId(state, user?.user?.id || id));
+	const userVoiceStatus = useAppSelector((state) => selectStatusInVoice(state, user?.user?.id || id));
 	const avatar = user?.clan_avatar ? user.clan_avatar : (user?.user?.avatar_url ?? '');
 	const username = user?.clan_nick || user?.user?.display_name || user?.user?.username || '';
 	const { showContextMenu, openProfileItem, setCurrentUser } = useMemberContextMenu();

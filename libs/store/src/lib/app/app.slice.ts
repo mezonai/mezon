@@ -275,6 +275,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		clearApiCallTracker();
+		thunkAPI.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
 
 		const isClanView = isRealClanId(state?.clans?.currentClanId);
 		const currentChannelId = state.channels?.byClans[state.clans?.currentClanId as string]?.currentChannelId;
@@ -340,7 +341,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 				return { skipped: true, reason: 'stale' as const };
 			}
 
-			thunkAPI.dispatch(usersClanActions.fetchUsersClan({ clanId: currentClanId }));
+			thunkAPI.dispatch(usersClanActions.reconcileClanMembersAfterReconnect({ clanId: currentClanId }));
 
 			await yieldToMain();
 			if (isStaleRefresh(currentGeneration)) {

@@ -12,6 +12,7 @@ import { EmojiSuggestionProvider } from '@mezon/core';
 import {
 	VOICE_JOIN_WAITING_TIMEOUT_MS,
 	appActions,
+	buildMeetMetadataForClan,
 	generateMeetToken,
 	getStore,
 	selectBreakoutRoom,
@@ -31,6 +32,7 @@ import {
 	selectShowMicrophone,
 	selectStatusMenu,
 	selectTokenJoinVoice,
+	selectUserClanProfileByClanID,
 	selectVoiceFullScreen,
 	selectVoiceInfo,
 	selectVoiceJoinRejected,
@@ -39,6 +41,7 @@ import {
 	selectVoiceOpenPopOut,
 	toastActions,
 	useAppDispatch,
+	userClanProfileActions,
 	voiceActions
 } from '@mezon/store';
 
@@ -442,10 +445,16 @@ const MezonSfuChannelVoiceInner = () => {
 		setLoading(true);
 
 		try {
-			const clanMember = selectMemberByIdAndClanId(storeState, currentClanId, userProfile?.user?.id || '');
-			const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-			const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-			const metadata = username || avatar ? `${username};${avatar}` : '';
+			const userId = userProfile?.user?.id || '';
+			if (
+				userId &&
+				isRealClanId(currentClanId as string) &&
+				!selectMemberByIdAndClanId(storeState, currentClanId as string, userId) &&
+				!selectUserClanProfileByClanID(currentClanId as string, userId)(storeState)
+			) {
+				await dispatch(userClanProfileActions.fetchUserClanProfile({ clanId: currentClanId as string }));
+			}
+			const metadata = buildMeetMetadataForClan(getStore().getState(), currentClanId as string);
 			const result = await dispatch(
 				generateMeetToken({
 					channelId: currentChannelId as string,
@@ -505,12 +514,7 @@ const MezonSfuChannelVoiceInner = () => {
 		const channelId = voiceInfo?.channelId;
 		const clanId = voiceInfo?.clanId;
 		if (!channelId || !clanId) return undefined;
-		const storeState = getStore().getState();
-		const userProfile = storeState.account.userProfile;
-		const clanMember = selectMemberByIdAndClanId(storeState, clanId, userProfile?.user?.id || '');
-		const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-		const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-		const metadata = username || avatar ? `${username};${avatar}` : '';
+		const metadata = buildMeetMetadataForClan(getStore().getState(), clanId);
 		try {
 			const result = await dispatch(
 				generateMeetToken({
@@ -531,12 +535,7 @@ const MezonSfuChannelVoiceInner = () => {
 		const channelId = voiceInfo?.channelId;
 		const clanId = voiceInfo?.clanId;
 		if (!channelId || !clanId) return undefined;
-		const storeState = getStore().getState();
-		const userProfile = storeState.account.userProfile;
-		const clanMember = selectMemberByIdAndClanId(storeState, clanId, userProfile?.user?.id || '');
-		const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-		const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-		const metadata = username || avatar ? `${username};${avatar}` : '';
+		const metadata = buildMeetMetadataForClan(getStore().getState(), clanId);
 		try {
 			return await dispatch(
 				generateMeetToken({

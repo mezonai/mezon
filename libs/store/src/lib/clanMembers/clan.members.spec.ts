@@ -11,10 +11,12 @@ import {
 	fetchMoreUsersClan,
 	fetchUsersClan,
 	initialUsersClanState,
+	reconcileClanMembersAfterReconnect,
 	selectClanMembersHasMore,
 	selectClanMembersLoadedPage,
 	selectClanMembersPaginationLoading,
 	selectClanMembersTotalCount,
+	selectClanOverPageSize,
 	selectClanRosterCapped,
 	selectInviteProfile,
 	selectMembersClanCount,
@@ -280,5 +282,86 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		state = usersClanReducer(state, usersClanActions.removeUsersAndClearCache({ clanId: CLAN, userIds: ['u-1', 'u-unloaded-2'] }));
 		expect(state.byClans[CLAN].totalCount).toBe(148);
 		expect(state.byClans[CLAN].cache).toBeUndefined();
+	});
+
+	it('keeps selectClanOverPageSize true when totalCount exceeds page size even after hasMore becomes false', () => {
+		const rootState = {
+			[USERS_CLANS_FEATURE_KEY]: {
+				...initialUsersClanState,
+				byClans: {
+					[CLAN]: {
+						entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+						page: 2,
+						totalCount: 150,
+						hasMore: false
+					}
+				}
+			}
+		} as unknown as RootState;
+
+		expect(selectClanRosterCapped(rootState, CLAN)).toBe(false);
+		expect(selectClanOverPageSize(rootState, CLAN)).toBe(true);
+	});
+
+	it('reconciles multi-page roster sequentially on reconnect, drops departed totalCount, and blocks loadMore while stale', async () => {
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [
+						makeMemberEntity('old-1'),
+						makeMemberEntity('old-2'),
+						makeMemberEntity('old-3')
+					]),
+					page: 2,
+					totalCount: 205,
+					hasMore: true,
+					fetchGeneration: 1
+				}
+			}
+		});
+
+		store.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
+
+		const blockedLoadMore = jest.fn();
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listClanUsers: blockedLoadMore }, session: { token: 't' } } as never);
+		await store.dispatch(fetchMoreUsersClan({ clanId: CLAN }) as never);
+		expect(blockedLoadMore).not.toHaveBeenCalled();
+
+		const failingListClanUsers = jest
+			.fn()
+			.mockResolvedValueOnce({
+				clan_users: [{ user: { id: 'new-1', username: 'new1' } }],
+				total_count: 150,
+				has_more: true
+			})
+			.mockRejectedValueOnce(new Error('network error'));
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listClanUsers: failingListClanUsers }, session: { token: 't' } } as never);
+
+		await store.dispatch(reconcileClanMembersAfterReconnect({ clanId: CLAN }) as never);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].entities.ids).toEqual(['old-1', 'old-2', 'old-3']);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].staleForReconnect).toBe(true);
+
+		const successListClanUsers = jest
+			.fn()
+			.mockResolvedValueOnce({
+				clan_users: [{ user: { id: 'p1-1', username: 'p1' } }],
+				total_count: 180,
+				has_more: true
+			})
+			.mockResolvedValueOnce({
+				clan_users: [{ user: { id: 'p2-1', username: 'p2' } }],
+				total_count: 180,
+				has_more: false
+			});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listClanUsers: successListClanUsers }, session: { token: 't' } } as never);
+
+		await store.dispatch(reconcileClanMembersAfterReconnect({ clanId: CLAN }) as never);
+		const reconciled = store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN];
+		expect(reconciled.entities.ids).toEqual(['p1-1', 'p2-1']);
+		expect(reconciled.page).toBe(2);
+		expect(reconciled.totalCount).toBe(180);
+		expect(reconciled.hasMore).toBe(false);
+		expect(reconciled.staleForReconnect).toBe(false);
 	});
 });

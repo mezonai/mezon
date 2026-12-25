@@ -9,6 +9,8 @@ import {
 	CHANNEL_MEMBERS_FEATURE_KEY,
 	channelMembersActions,
 	channelMembersReducer,
+	selectAllChannelMembers,
+	selectChannelMemberByUserId,
 	selectChannelMembersSortedByName,
 	selectChannelMembersSortedByStatus,
 	selectIsPublicClanMemberList
@@ -273,6 +275,44 @@ describe('setMemberChannels', () => {
 		expect(state.bannedUserIds[PUBLIC_CHANNEL_ID]).toEqual(['u-banned']);
 		expect(() => createNextState(state, (draft) => void draft.bannedUserIds[PUBLIC_CHANNEL_ID].includes('u-banned'))).not.toThrow();
 		expect(JSON.parse(JSON.stringify(state.bannedUserIds))).toEqual({ [PUBLIC_CHANNEL_ID]: ['u-banned'] });
+	});
+
+	it('stores hydrated clan_nick and clan_avatar in memberChannels entities for private channels', () => {
+		const channelState = channelMembersReducer(
+			undefined,
+			channelMembersActions.setMemberChannels({
+				channelId: PRIVATE_CHANNEL_ID,
+				members: [
+					{
+						user_id: 'u-unloaded',
+						clan_nick: 'Private Nick',
+						clan_avatar: 'https://cdn.example/avatar.png',
+						clan_id: CLAN_ID,
+						role_id: ['r-1']
+					}
+				] as ChannelUserListChannelUser[]
+			})
+		);
+
+		const state = {
+			...buildState({
+				members: [],
+				onlineIds: []
+			}),
+			[CHANNEL_MEMBERS_FEATURE_KEY]: channelState
+		};
+
+		const sorted = selectChannelMembersSortedByName(state as never, PRIVATE_CHANNEL_ID);
+		expect(sorted).toEqual(['u-unloaded']);
+
+		const allMembers = selectAllChannelMembers(state as never, PRIVATE_CHANNEL_ID);
+		expect(allMembers).toHaveLength(1);
+		expect(allMembers[0].clan_nick).toBe('Private Nick');
+		expect(allMembers[0].clan_avatar).toBe('https://cdn.example/avatar.png');
+
+		const resolved = selectChannelMemberByUserId(state as never, PRIVATE_CHANNEL_ID, 'u-unloaded');
+		expect(resolved?.clan_nick).toBe('Private Nick');
+		expect(resolved?.clan_avatar).toBe('https://cdn.example/avatar.png');
 	});
 });
 

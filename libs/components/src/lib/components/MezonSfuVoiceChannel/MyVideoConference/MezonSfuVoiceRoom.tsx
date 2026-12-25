@@ -14,11 +14,13 @@ import {
 	selectShowCamera,
 	selectShowMicrophone,
 	selectShowScreen,
+	selectUserClanProfileByClanID,
 	selectVoiceChannelMembersByChannelId,
 	selectVoiceInfo,
 	selectVoiceRecording,
 	toastActions,
 	useAppDispatch,
+	useAppSelector,
 	voiceActions
 } from '@mezon/store';
 import { WINDOW_EVENTS } from '@mezon/transport';
@@ -3541,14 +3543,17 @@ export function MezonSfuVoiceRoom({
 		},
 		[clanMembers]
 	);
+	const localClanProfile = useAppSelector((state) =>
+		!isExternalCalling && activeClanId && currentUserId ? selectUserClanProfileByClanID(activeClanId, currentUserId)(state) : undefined
+	);
 	const localMember = currentUserId ? clanMembers[currentUserId] || userProfile : undefined;
 	const localDisplayName =
 		username ||
-		getNameForPrioritize(localMember?.clan_nick, localMember?.user?.display_name, localMember?.user?.username) ||
+		getNameForPrioritize(localMember?.clan_nick || localClanProfile?.nick_name, localMember?.user?.display_name, localMember?.user?.username) ||
 		currentUserId ||
 		GUEST_NAME;
 
-	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar, localMember?.user?.avatar_url);
+	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar || localClanProfile?.avatar, localMember?.user?.avatar_url);
 	const handleIncomingRoomComment = useCallback(
 		(message: SignalMessage) => {
 			if (!message.message || !activeClanId || activeClanId === '0' || !message.user_id) return;
