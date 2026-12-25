@@ -287,17 +287,21 @@ export function stripMarkdownBlocks(
 ): string {
 	if (!t) return '';
 	const occupiedIndex = buildOccupiedIndex(occupied);
-	const cuts = findMarkdownBlockLines(t, occupied).map((block) =>
-		block.kind === 'table'
-			? {
-					s: block.lineStart,
-					e: block.lineEnd,
-					text: (block.rows ?? []).map((row) => row.map((cell) => t.slice(cell.s, cell.e)).join('\t')).join('\n')
-				}
-			: { s: block.lineStart, e: block.kind === 'hr' ? block.lineEnd : block.contentStart, text: '' }
-	);
+	const cuts = findMarkdownBlockLines(t, occupied)
+		.filter((block) => block.kind !== 'ul' && block.kind !== 'ol')
+		.map((block) =>
+			block.kind === 'table'
+				? {
+						s: block.lineStart,
+						e: block.lineEnd,
+						text: (block.rows ?? []).map((row) => row.map((cell) => t.slice(cell.s, cell.e)).join('\t')).join('\n')
+					}
+				: { s: block.lineStart, e: block.kind === 'hr' ? block.lineEnd : block.contentStart, text: '' }
+		);
 	findNamedLinks(t, links, occupied).forEach((link) => {
-		cuts.push({ s: link.open, e: link.labelStart, text: '' }, { s: link.labelEnd, e: link.close + 1, text: '' });
+		const label = t.slice(link.labelStart, link.labelEnd).trim();
+		const url = t.slice(link.urlStart, link.urlEnd);
+		cuts.push({ s: link.open, e: link.close + 1, text: label ? `${label} (${url})` : url });
 	});
 	for (const match of t.matchAll(/^#{1,6}[ \t]+(?=\S)/gm)) {
 		const s = match.index ?? 0;

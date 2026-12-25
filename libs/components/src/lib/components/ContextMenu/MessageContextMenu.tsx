@@ -101,6 +101,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { rememberComposerCopy } from '../MessageBox/ReactionMentionInput/utils/cleanHtml';
+import { readCopyRange } from '../MessageWithUser/messageCopy';
 import DynamicContextMenu from './DynamicContextMenu';
 import { useMessageContextMenu } from './MessageContextMenuContext';
 
@@ -909,7 +910,10 @@ function MessageContextMenu({
 	const selection = window.getSelection?.();
 	const selectionRange = selection && !selection.isCollapsed && selection.rangeCount ? selection.getRangeAt(0) : null;
 	const messageElement = elementTarget instanceof HTMLElement ? elementTarget.closest('[id^="msg-"]') : null;
-	const selectedText = selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer) ? selection?.toString().trim() || '' : '';
+	const selectedText =
+		selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer)
+			? (readCopyRange(selectionRange)?.text ?? selection?.toString() ?? '').trim()
+			: '';
 	const hasSelectedText = !!selectedText;
 	const items = useMemo<ContextMenuItem[]>(() => {
 		const builder = new MenuBuilder();
