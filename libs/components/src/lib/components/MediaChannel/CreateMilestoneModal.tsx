@@ -187,7 +187,7 @@ export function CreateMilestoneModal({ channelId, clanId, onClose }: CreateMiles
 		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 flex items-center justify-center z-50">
 			<div className="fixed inset-0 bg-black opacity-80" onClick={handleCancel} />
 			<div
-				className="relative bg-modal-theme rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border-theme-primary z-10"
+				className="mz-glass-modal relative bg-modal-theme rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border-theme-primary z-10"
 				onClick={(e) => e.stopPropagation()}
 			>
 				<div className="flex items-center justify-between px-6 py-4 border-b-theme-primary">

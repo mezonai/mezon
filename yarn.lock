@@ -10421,21 +10421,21 @@ methods@~1.1.2:
   resolved "https://registry.yarnpkg.com/methods/-/methods-1.1.2.tgz#5529a4d67654134edcc5266656835b0f851afcee"
   integrity sha512-iclAHeNqNm68zFtnZ0e+1L2yUIdvzNoauKU4WBA3VvH/vPFieF7qfRlwUZU+DA9P9bPXIS90ulxoUoCH23sV2w==
 
-mezon-js-protobuf@1.10.102, mezon-js-protobuf@^1.10.102:
-  version "1.10.102"
-  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.102.tgz#abf6d8c20b8f200aafeaf2cfb1c183c1fa5f2190"
-  integrity sha512-sHXJXR+gaY0cnNAL3/iFh97CE+d+6U01gI17yi5CIrGGSnWxzfvvpNqmUjJyjMPOFWWO6vGvkM6/dCkAii7StA==
+mezon-js-protobuf@1.10.107, mezon-js-protobuf@^1.10.107:
+  version "1.10.107"
+  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.107.tgz#70c353b6e89a18585c1613fb72bf95bf0f9ed60a"
+  integrity sha512-TqBZJCJp2DTk8KaxcwL+K8+uoL6cjwANVx+Kye1odCx/3/HUZHJ20HZncQ7rTHzXHuPN6AheVaQNtA1WesoGfw==
   dependencies:
     protobufjs "^7.2.4"
 
-mezon-js@2.16.40:
-  version "2.16.40"
-  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.40.tgz#00e8bc1989169a8d85661011baacb59761056761"
-  integrity sha512-qmVHoKWfb3u/5bGN6dUjN6l8V0OyujAA1AwqTO2rcAhKm4Uafyd6Z9paJCLmJszp4hP9F/WGLb+cxCvLIplyCg==
+mezon-js@2.16.45:
+  version "2.16.45"
+  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.45.tgz#a5619c9ff335adff3e6fc87228fcaa145f571777"
+  integrity sha512-HuqNdY2wN9ZwFpPmcCBzdncgG0thDEzTGPpYtkZNp6XiwFwUDIPxmXWs8wHnIiccfVpjy5h85FuGh0ZiqEqT2Q==
   dependencies:
     base64-arraybuffer "^1.0.2"
     js-base64 "^3.7.8"
-    mezon-js-protobuf "^1.10.102"
+    mezon-js-protobuf "^1.10.107"
     whatwg-fetch "^3.6.2"
 
 micromatch@^4.0.2, micromatch@^4.0.4, micromatch@^4.0.5, micromatch@^4.0.8:
@@ -10629,7 +10629,7 @@ mz@^2.7.0:
     object-assign "^4.0.1"
     thenify-all "^1.0.0"
 
-nanoid@^3.3.12, nanoid@^3.3.18:
+nanoid@^3.3.12:
   version "3.3.18"
   resolved "https://registry.yarnpkg.com/nanoid/-/nanoid-3.3.18.tgz#f66a2de1199ffde0fcf21c8a5f13106b1c081913"
   integrity sha512-DTg4MJbGMWkfi6VZFdNt2/caMbQy4Ou+Op/hJQvGEWcnVfoA1QA+xzRKAzw9jD6+GVOOeYr/mIcuDSdug6F6+w==
@@ -11797,16 +11797,7 @@ postcss@8.5.18:
     picocolors "^1.1.1"
     source-map-js "^1.2.1"
 
-postcss@^8.4.23, postcss@^8.4.33, postcss@^8.4.38, postcss@^8.5.6:
-  version "8.5.27"
-  resolved "https://registry.yarnpkg.com/postcss/-/postcss-8.5.27.tgz#430accf0f7cb93fbad8a37abab86eb3df4715648"
-  integrity sha512-79Iho8QeYyooJ8e9lCRyTVlyTAkS/kXBYKff6TMzS3kEWGQ8Ds5UEtXpGrSUDLUWok6QTvxeYy0GO8fopHnaSA==
-  dependencies:
-    nanoid "^3.3.18"
-    picocolors "^1.1.1"
-    source-map-js "^1.2.1"
-
-postcss@^8.4.40:
+postcss@^8.4.23, postcss@^8.4.33, postcss@^8.4.38, postcss@^8.4.40, postcss@^8.5.6:
   version "8.5.34"
   resolved "https://registry.yarnpkg.com/postcss/-/postcss-8.5.34.tgz#2c831942dc7c6896aa87e891e6e38c8f56f02c3f"
   integrity sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==
@@ -13816,7 +13807,7 @@ terser-webpack-plugin@^5.3.3:
     schema-utils "^4.3.0"
     terser "^5.31.1"
 
-terser@^5.10.0, terser@^5.15.0, terser@^5.31.1, terser@^5.51.0:
+terser@^5.10.0, terser@^5.31.1, terser@^5.51.0:
   version "5.51.4"
   resolved "https://registry.yarnpkg.com/terser/-/terser-5.51.4.tgz#b3874fdb414054ec2cb54522fef78c6773a0fc85"
   integrity sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==
@@ -14467,10 +14458,10 @@ vite-plugin-static-copy@^3.1.4:
     picocolors "^1.1.1"
     tinyglobby "^0.2.15"
 
-vite@^7.3.7:
-  version "7.3.7"
-  resolved "https://registry.yarnpkg.com/vite/-/vite-7.3.7.tgz#017a80fdce051003a4aa290dddd0b159aa769282"
-  integrity sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA==
+vite@^7.3.8:
+  version "7.3.8"
+  resolved "https://registry.yarnpkg.com/vite/-/vite-7.3.8.tgz#3ca056297e2bf004fe5a7e40b03c18a7aa133ada"
+  integrity sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==
   dependencies:
     esbuild "^0.27.0 || ^0.28.0"
     fdir "^6.5.0"
@@ -14664,19 +14655,19 @@ webpack@^5.101.3:
     watchpack "^2.5.2"
     webpack-sources "^3.5.1"
 
-websocket-driver@>=0.5.1, websocket-driver@^0.7.4:
-  version "0.7.5"
-  resolved "https://registry.yarnpkg.com/websocket-driver/-/websocket-driver-0.7.5.tgz#569d22764ab21f2de20af0e74b411e8ae5a0fa46"
-  integrity sha512-ZL2+3c7kMBdIRCMz6l8jQMHyGVxj+UL+xVk74Ombiciboca8rHa15L86B19E5oh1pL9Ii/uj54gtsIrZGMo6zA==
+websocket-driver@>=0.5.1, websocket-driver@^0.7.4, websocket-driver@^0.8.3:
+  version "0.8.3"
+  resolved "https://registry.yarnpkg.com/websocket-driver/-/websocket-driver-0.8.3.tgz#02a073a346347514bfe977e95c5aaed6ca322fa5"
+  integrity sha512-p8+UX0d2H+gKfbaHOhr201sNQ/+vmkCULSGqRJp5pOxzOG8KKGnbuzqDuhoPqnKNC/vgM1c0COdMKSTjasDNpA==
   dependencies:
     http-parser-js ">=0.5.1"
     safe-buffer ">=5.1.0"
-    websocket-extensions ">=0.1.1"
+    websocket-extensions ">=0.2.0"
 
-websocket-extensions@>=0.1.1:
-  version "0.1.4"
-  resolved "https://registry.yarnpkg.com/websocket-extensions/-/websocket-extensions-0.1.4.tgz#7f8473bc839dfd87608adb95d7eb075211578a42"
-  integrity sha512-OqedPIGOfsDlo31UNwYbCFMSaO9m9G/0faIHj5/dZFDMFqPTcx6UwqyOy3COEaEOg/9VsGIpdqn62W5KhoKSpg==
+websocket-extensions@>=0.2.0:
+  version "0.3.0"
+  resolved "https://registry.yarnpkg.com/websocket-extensions/-/websocket-extensions-0.3.0.tgz#c91b2cf99bacff7cc520819673b660f138d5647b"
+  integrity sha512-BPYQfFy0QTIibncavBZWTnHn1SpJzq1f+2u6qPN6SnoaTwKNV5U/PKhgddcmGdPZuPnXXw41AYi0u8BqOkbEbA==
 
 whatwg-encoding@^2.0.0:
   version "2.0.0"

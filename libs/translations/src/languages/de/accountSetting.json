@@ -88,6 +88,7 @@
 		"emptyOtp": "Ungültiger OTP-Code!",
 		"resendOtp": "OTP erneut senden!",
 		"tooFast": "Zu schnell. Bitte warte {{seconds}} Sekunden, bevor du den OTP-Code erneut anforderst.",
+		"accountHasPhone": "Dein Konto hat bereits eine verknüpfte Telefonnummer, daher kann sie nicht geändert werden",
 		"alreadyLinked": "Diese Nummer ist bereits mit deinem Konto verknüpft",
 		"alreadyLinkedToAnother": "Diese Nummer ist bereits mit einem anderen Konto verknüpft",
 		"country": "Land",
@@ -146,34 +147,24 @@
 		}
 	},
 	"qrProfile": {
-		"centerLogo": "QR-Zentrum-Logo",
-		"chooseFromDevice": "Vom Gerät auswählen",
-		"useMyAvatar": "Meinen Avatar verwenden",
-		"resetDefaultLogo": "Mezon-Logo zurücksetzen",
 		"copyImage": "Bild kopieren",
 		"copied": "Kopiert",
 		"download": "Herunterladen",
 		"copyLink": "Link kopieren",
 		"copiedLink": "Link kopiert",
 		"close": "Schließen",
-		"customizeLogo": "QR-Logo anpassen",
-		"logoUpdatedSuccess": "QR-Zentrum-Logo aktualisiert",
-		"avatarAppliedSuccess": "Avatar als QR-Logo angewendet",
-		"noAvatar": "Sie haben keinen Avatar",
-		"logoResetDefault": "Standard-Logo zurückgesetzt",
 		"qrCopiedSuccess": "QR-Code-Bild kopiert",
 		"profileLinkCopied": "Profil-Link kopiert",
 		"qrDownloaded": "QR-Code-Bild heruntergeladen"
 	},
 	"contactLinkReminder": {
 		"email": {
-			"title": "Füge deine E-Mail hinzu",
-			"message": "Klicke hier, um deinem Konto eine E-Mail hinzuzufügen"
+			"title": "Füge deine E-Mail hinzu"
 		},
 		"phone": {
-			"title": "Füge deine Telefonnummer hinzu",
-			"message": "Klicke hier, um deinem Konto eine Telefonnummer hinzuzufügen"
-		}
+			"title": "Füge deine Telefonnummer hinzu"
+		},
+		"verifyMessage": "Hilf mit, dein Konto sicher und verifiziert zu halten"
 	},
 	"captcha": {
 		"rateLimited": "Zu viele Verifizierungsversuche. Bitte versuche es später erneut.",

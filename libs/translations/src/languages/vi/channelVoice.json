@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Thêm tùy chọn",
+	"soundboard": "Bảng âm thanh",
+	"reactions": "Biểu cảm",
+	"fullScreen": "Toàn màn hình",
+	"exitFullScreen": "Thoát toàn màn hình",
 	"noiseSuppressionStatus": {
 		"applyingCompact": "Đang áp dụng lọc…",
 		"applied": "Đã bật lọc tiếng ồn",
@@ -23,6 +28,7 @@
 	"shareYourScreen": "Chia sẻ màn hình",
 	"screenShareCaptureFailed": "Trình duyệt không thể ghi lại màn hình đã chọn. Hãy thử chia sẻ một cửa sổ hoặc tab.",
 	"disconnect": "Ngắt kết nối",
+	"enableAudio": "Nhấn để bật âm thanh",
 	"weakNetwork": "Mạng yếu",
 	"connecting": "Đang kết nối…",
 	"reconnecting": "Đang kết nối lại…",
@@ -177,6 +183,9 @@
 	"recording": {
 		"start": "Ghi cuộc gọi",
 		"stop": "Dừng ghi",
+		"pause": "Tạm dừng ghi",
+		"resume": "Tiếp tục ghi",
+		"paused": "Đã tạm dừng ghi",
 		"badge": "REC",
 		"by": "{{name}} đang ghi cuộc gọi",
 		"byMany": "{{name}} và {{count}} người khác đang ghi cuộc gọi",
@@ -277,6 +286,26 @@
 			"description": "Chọn thời điểm bạn muốn tự động hiển thị chế độ hình trong hình.",
 			"never": "Không bao giờ tự động hiển thị",
 			"always": "Luôn tự động hiển thị"
+		}
+	},
+	"callEffects": {
+		"title": "Giơ tay & biểu cảm",
+		"description": "Các cài đặt này chỉ áp dụng trên thiết bị này. Người khác vẫn thấy và nghe đầy đủ.",
+		"showRaisedHands": {
+			"title": "Hiện giơ tay",
+			"description": "Hiện những người đang giơ tay."
+		},
+		"raiseHandSound": {
+			"title": "Âm thanh giơ tay",
+			"description": "Phát âm thanh khi có người giơ tay."
+		},
+		"showEmojiReactions": {
+			"title": "Hiện biểu cảm emoji",
+			"description": "Hiện emoji bay lên trong cuộc gọi."
+		},
+		"reactionSound": {
+			"title": "Hiệu ứng âm thanh",
+			"description": "Phát âm thanh được gửi từ bảng âm thanh."
 		}
 	}
 }

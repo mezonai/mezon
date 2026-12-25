@@ -121,9 +121,9 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 	const channelId = message?.channel_id || notify?.channel_id;
 	const clanId = message?.clan_id || notify?.clan_id;
 
-	const topicId = notify?.topic_id || notify?.content?.tp || '0';
+	const topicId = [notify?.topic_id, message?.topic_id, message?.tp].find((id) => id && id !== '0') || undefined;
 
-	const isTopic = !!topicId && topicId !== '0';
+	const isTopic = !!topicId;
 
 	const { handleClickJump } = useNotificationJump({
 		messageId,
@@ -154,6 +154,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		clanId,
 		senderId: contentSenderId && contentSenderId !== '0' ? contentSenderId : notify.sender_id,
 		embed: notify?.content?.embed as IEmbedProps[] | undefined,
+		topicId,
 		onCloseTooltip
 	};
 
@@ -190,7 +191,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 
 			{isShowJump && (
 				<button
-					className="absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
+					className="mz-glass-pill-btn absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
 					onClick={handleClickJump}
 					data-e2e={generateE2eId('chat.channel_message.inbox.for_you.button.jump')}
 				>
@@ -222,10 +223,11 @@ interface IMentionTabContent {
 	clanId?: string;
 	senderId?: string;
 	embed?: IEmbedProps[];
+	topicId?: string;
 	onCloseTooltip?: () => void;
 }
 
-function AllTabContent({ message, subject, category, code, clanId, senderId, embed, onCloseTooltip }: IMentionTabContent) {
+function AllTabContent({ message, subject, category, code, clanId, senderId, embed, topicId, onCloseTooltip }: IMentionTabContent) {
 	const { t } = useTranslation(['channelTopbar', 'common', 'message']);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const attachmentContainerRef = useRef<HTMLDivElement>(null);
@@ -346,6 +348,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 					channelId={message.channel_id}
 					clanId={message.clan_id || clanId}
 					messageId={message.message_id}
+					topicId={topicId}
 					senderId={message.sender_id}
 					createTimeSeconds={message.create_time_seconds}
 					mode={ChannelStreamMode.STREAM_MODE_CHANNEL}

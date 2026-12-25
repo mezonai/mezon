@@ -74,6 +74,7 @@
 			"name": "Naam",
 			"url": "URL",
 			"botShadow": "Schaduw-Bot",
+			"botShadowConfirmMessage": "In deze modus fungeert je Mezon-account als de bot. De bot kan alle berichten ontvangen die naar jou worden gestuurd, maar kan zelf geen berichten versturen.",
 			"description": {
 				"label": "Beschrijving (maximaal 400 tekens)",
 				"subtitle": "Je beschrijving verschijnt in het Over Bot gedeelte",

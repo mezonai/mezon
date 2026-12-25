@@ -568,6 +568,7 @@
 	"forward": "Vidarebefordra",
 	"share": "Dela",
 	"download": "Ladda ner",
+	"jumpTo": "Gå till",
 	"jumpToMessage": "Gå till meddelande",
 	"groupMembers": "{{members}} av {{total}} medlemmar",
 	"quickReaction": {
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Mötesvärden måste släppa in dig innan du kan gå med.",
+		"meetingWantsToJoin": "Vill gå med i det här mötet",
+		"meetingDeclined": "Din begäran om att gå med i mötet avslogs.",
+		"meetingExpired": "Ingen släppte in dig i tid. Försök igen.",
+		"meetingFull": "Mötet är fullt. Försök igen om en stund."
 	},
 	"quickChatAuthPopup": {
 		"title": "Inloggad i Mezon",
 		"description": "Du kan stänga det här fönstret och fortsätta chatta.",
 		"continue": "Fortsätt"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Svävande öar)",
+		"desc": "Aktivera halvgenomskinliga svävande reglage och separerade arbetsyteöar baserade på ditt aktiva tema.",
+		"intensityLabel": "Glasintensitet",
+		"subtle": "Subtil",
+		"balanced": "Balanserad",
+		"vivid": "Tydlig",
+		"refractionTitle": "Kantbrytning",
+		"refractionDesc": "Använder subtil linsbrytning i Chromium längs kanten på svävande reglage.",
+		"refractionSafariDesc": "Använder automatiskt mjuk oskärpa och ljusreflexer i Safari.",
+		"highContrastNotice": "Transparens pausas när ett högkontrasttema används för att bevara AAA-läsbarhet.",
+		"transparencyLabel": "Glastransparens",
+		"transparencyDesc": "Justera hur genomskinliga svävande öar, paneler och modaler visas.",
+		"transparencyReset": "Återställ",
+		"transparencyOpaque": "Opak",
+		"transparencyClear": "Klar"
 	}
 }

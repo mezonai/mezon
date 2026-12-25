@@ -29,7 +29,7 @@ export interface GalleryState {
 	>;
 }
 
-export type MediaFilterType = 'image' | 'video' | 'doc';
+export type MediaFilterType = 'image' | 'video' | 'audio' | 'doc';
 
 type fetchGalleryAttachmentsPayload = {
 	clanId: string;
@@ -45,6 +45,16 @@ type fetchGalleryAttachmentsPayload = {
 
 const GALLERY_CACHED_TIME = 1000 * 60 * 60;
 const EMPTY_GALLERY_ATTACHMENTS: AttachmentEntity[] = [];
+// listChannelAttachments filters filetype exactly, while the voice recorder stores its MIME type.
+const AUDIO_GALLERY_FILE_TYPES = [
+	'audio',
+	'audio/mp3',
+	'audio/mpeg',
+	'audio/mp4;codecs=mp4a.40.2',
+	'audio/mp4',
+	'audio/webm;codecs=opus',
+	'audio/ogg;codecs=opus'
+];
 const DEFAULT_GALLERY_PAGINATION = {
 	hasMoreBefore: true,
 	hasMoreAfter: true,
@@ -122,31 +132,47 @@ export const fetchGalleryAttachments = createAsyncThunk(
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 
-			const response = await fetchChannelAttachmentsCached(
-				thunkAPI.getState,
-				mezon,
-				clanId,
-				channelId,
-				fileType,
-				undefined,
-				limit,
-				before,
-				after,
-				noCache
+			const fileTypes = mediaFilter === 'audio' ? AUDIO_GALLERY_FILE_TYPES : [fileType];
+			const results = await Promise.allSettled(
+				fileTypes.map((requestedFileType) =>
+					fetchChannelAttachmentsCached(
+						thunkAPI.getState,
+						mezon,
+						clanId,
+						channelId,
+						requestedFileType,
+						undefined,
+						limit,
+						before,
+						after,
+						noCache
+					)
+				)
 			);
+			const responses = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+			if (!responses.length) {
+				const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+				throw failure?.reason ?? new Error('Failed to fetch gallery attachments');
+			}
+			const partial = responses.length !== results.length;
+			const responseAttachments = responses.flatMap((response) => response.attachments ?? []);
+			const fromCache = responses.every((response) => response.fromCache);
 
-			if (!response.attachments) {
-				return { attachments: [], channelId, direction, fromCache: response.fromCache };
+			if (!responseAttachments.length) {
+				return { attachments: [], channelId, direction, fromCache, partial };
 			}
 
-			const attachments = response.attachments
+			const attachments = responseAttachments
 				.filter((att) => {
 					const isImage = att?.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX);
 					const isVideo = att?.filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX);
+					const isAudio = att?.filetype?.startsWith('audio');
 					if (mediaFilter === 'image') {
 						return isImage;
 					} else if (mediaFilter === 'video') {
 						return isVideo;
+					} else if (mediaFilter === 'audio') {
+						return isAudio;
 					}
 					return false;
 				})
@@ -160,8 +186,15 @@ export const fetchGalleryAttachments = createAsyncThunk(
 						? new Date(Number(attachmentRes.create_time_seconds) * 1000).toISOString()
 						: undefined
 				}));
+			if (fileTypes.length > 1) attachments.sort(compareAttachmentsDescending);
+			const pageAttachments =
+				fileTypes.length > 1 && attachments.length > limit
+					? direction === 'after'
+						? attachments.slice(-limit)
+						: attachments.slice(0, limit)
+					: attachments;
 
-			return { attachments, channelId, direction, fromCache: response.fromCache };
+			return { attachments: pageAttachments, channelId, direction, fromCache, partial };
 		} catch (error) {
 			captureSentryError(error, 'gallery/fetchGalleryAttachments');
 			return thunkAPI.rejectWithValue(error);
@@ -357,12 +390,18 @@ export const gallerySlice = createSlice({
 				(
 					state: GalleryState,
 					action: PayloadAction<
-						{ attachments: AttachmentEntity[]; channelId: string; direction: 'before' | 'after' | 'initial'; fromCache: boolean },
+						{
+							attachments: AttachmentEntity[];
+							channelId: string;
+							direction: 'before' | 'after' | 'initial';
+							fromCache: boolean;
+							partial?: boolean;
+						},
 						string,
 						{ arg: fetchGalleryAttachmentsPayload }
 					>
 				) => {
-					const { attachments, channelId, direction, fromCache } = action.payload;
+					const { attachments, channelId, direction, fromCache, partial } = action.payload;
 					if (!channelId) return;
 					if (!state.galleryByChannel[channelId]) {
 						state.galleryByChannel[channelId] = getInitialChannelGalleryState();
@@ -377,12 +416,12 @@ export const gallerySlice = createSlice({
 						channelGallery.pagination.hasMoreAfter = true;
 					} else {
 						// Cached data carries no pagination info, so it must not end pagination.
-						if (!fromCache && direction === 'before') {
+						if (!fromCache && !partial && direction === 'before') {
 							const allItemsAlreadyExist = attachments.every((att) =>
 								channelGallery.attachments.some((existing) => existing.id === att.id)
 							);
 							channelGallery.pagination.hasMoreBefore = !allItemsAlreadyExist;
-						} else if (!fromCache && direction === 'after') {
+						} else if (!fromCache && !partial && direction === 'after') {
 							const allItemsAlreadyExist = attachments.every((att) =>
 								channelGallery.attachments.some((existing) => existing.id === att.id)
 							);
@@ -400,7 +439,7 @@ export const gallerySlice = createSlice({
 					}
 
 					channelGallery.pagination.isLoading = false;
-					channelGallery.cache = createCacheMetadata(GALLERY_CACHED_TIME);
+					channelGallery.cache = partial ? undefined : createCacheMetadata(GALLERY_CACHED_TIME);
 					state.loadingStatus = 'loaded';
 				}
 			)

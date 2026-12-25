@@ -113,8 +113,12 @@ export const ReportMessageModal = (props: ReportMessageModalProps) => {
 
 	if (showActionModal) {
 		return (
-			<div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4">
-				<div className="w-full max-w-[480px] flex flex-col overflow-hidden rounded-xl bg-theme-setting-primary shadow-2xl">
+			<div
+				ref={modalRef}
+				tabIndex={-1}
+				className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay p-4"
+			>
+				<div className="mz-glass-modal w-full max-w-[480px] flex flex-col overflow-hidden rounded-xl bg-theme-setting-primary shadow-2xl">
 					<div className="flex flex-col p-6">
 						<h3 className="mb-2 text-xl font-bold text-theme-primary-active">{t('reportMessageModal.actionModal.title')}</h3>
 						<p className="mb-6 text-sm leading-relaxed text-theme-primary opacity-90">
@@ -164,8 +168,8 @@ export const ReportMessageModal = (props: ReportMessageModalProps) => {
 	}
 
 	return (
-		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4">
-			<div className="w-full max-w-[540px] flex flex-col overflow-hidden rounded-xl bg-theme-setting-primary shadow-2xl">
+		<div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 bg-modal-overlay p-4">
+			<div className="mz-glass-modal w-full max-w-[540px] flex flex-col overflow-hidden rounded-xl bg-theme-setting-primary shadow-2xl">
 				<div className="flex flex-col p-6 pb-2">
 					<h3 className="mb-2 text-xl font-bold text-theme-primary-active">{t('reportMessageModal.title')}</h3>
 					<p className="text-sm text-theme-primary opacity-90">{t('reportMessageModal.description')}</p>

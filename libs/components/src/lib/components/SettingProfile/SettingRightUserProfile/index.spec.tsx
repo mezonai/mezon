@@ -422,12 +422,13 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		jest.useRealTimers();
 	});
 
-	it('renders No frame + Automatic tiles first, followed by 9 groups in manifest order with 119 frame tiles', () => {
+	it('renders No frame + Automatic tiles first, followed by 10 groups in manifest order with 124 frame tiles', () => {
 		const r = renderPicker();
 
 		const headings = r.root.findAllByType('h4').map((heading) => getTextContent(heading));
 		expect(headings).toEqual([
 			'proAvatarFrame.groups.cosmos',
+			'proAvatarFrame.groups.clouds',
 			'proAvatarFrame.groups.tet',
 			'proAvatarFrame.groups.xmas',
 			'proAvatarFrame.groups.avengers_doomsday',
@@ -439,7 +440,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		]);
 
 		const tileButtons = getTileButtons(r);
-		expect(tileButtons).toHaveLength(121);
+		expect(tileButtons).toHaveLength(126);
 		expect(getTextContent(tileButtons[0])).toContain('proAvatarFrame.noFrame');
 		expect(getTextContent(tileButtons[1])).toContain('proAvatarFrame.automatic');
 
@@ -448,23 +449,25 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		expect(frameImgs[1].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/mascot_2.png');
 		expect(frameImgs[2].props.src).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_twilight_amethyst.png');
 		expect(frameImgs[23].props.src).toBe('https://cdn.komu.vn/avatar-decorator/cosmos/cosmos_solar_flare.png');
-		expect(frameImgs[24].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet27_quat_do.png');
-		expect(frameImgs[31].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet_1.png');
-		expect(frameImgs[46].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/lx_4.png');
-		expect(frameImgs[47].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_polar_bear.png');
-		expect(frameImgs[58].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_4.png');
-		expect(frameImgs[59].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_ironman.png');
-		expect(frameImgs[66].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_mask.png');
-		expect(frameImgs[67].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_gift_ribbon.png');
-		expect(frameImgs[74].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_crown.png');
-		expect(frameImgs[75].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_ty.png');
-		expect(frameImgs[86].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_hoi.png');
-		expect(frameImgs[87].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/element_1.png');
-		expect(frameImgs[98].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/bv_4.png');
-		expect(frameImgs[99].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_1.png');
-		expect(frameImgs[116].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/food_2.png');
-		expect(frameImgs[117].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_hk.png');
-		expect(frameImgs[120].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_ds.png');
+		expect(frameImgs[24].props.src).toBe('https://cdn.komu.vn/avatar-decorator/clouds/clouds_sunset.png');
+		expect(frameImgs[28].props.src).toBe('https://cdn.komu.vn/avatar-decorator/clouds/clouds_midnight.png');
+		expect(frameImgs[29].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet27_quat_do.png');
+		expect(frameImgs[36].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet_1.png');
+		expect(frameImgs[51].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/lx_4.png');
+		expect(frameImgs[52].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_polar_bear.png');
+		expect(frameImgs[63].props.src).toBe('https://cdn.komu.vn/avatar-decorator/xmas/xmas_4.png');
+		expect(frameImgs[64].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_ironman.png');
+		expect(frameImgs[71].props.src).toBe('https://cdn.komu.vn/avatar-decorator/avengers_doomsday/doom_mask.png');
+		expect(frameImgs[72].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_gift_ribbon.png');
+		expect(frameImgs[79].props.src).toBe('https://cdn.komu.vn/avatar-decorator/birthday/bday_crown.png');
+		expect(frameImgs[80].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_ty.png');
+		expect(frameImgs[91].props.src).toBe('https://cdn.komu.vn/avatar-decorator/zodiac/zodiac_hoi.png');
+		expect(frameImgs[92].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/element_1.png');
+		expect(frameImgs[103].props.src).toBe('https://cdn.komu.vn/avatar-decorator/legend/bv_4.png');
+		expect(frameImgs[104].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/edu_1.png');
+		expect(frameImgs[121].props.src).toBe('https://cdn.komu.vn/avatar-decorator/basic/food_2.png');
+		expect(frameImgs[122].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_hk.png');
+		expect(frameImgs[125].props.src).toBe('https://cdn.komu.vn/avatar-decorator/it/it_ds.png');
 
 		r.unmount();
 	});
@@ -500,12 +503,12 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 		const r = renderPicker();
 
 		const tileButtons = getTileButtons(r);
-		const tet1Tile = tileButtons[31];
+		const tet1Tile = tileButtons[36];
 		act(() => {
 			tet1Tile.props.onClick?.();
 		});
 
-		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(true);
+		expect(getTileButtons(r)[36].props['aria-pressed']).toBe(true);
 		expect(getFrameImages(r)[0].props.src).toBe('https://cdn.komu.vn/avatar-decorator/tet/tet_1.webp');
 
 		const saveButtons = r.root.findAllByType('button').filter((button) => getTextContent(button) === 'saveChanges');
@@ -554,7 +557,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 
 		const r = renderPicker();
 		act(() => {
-			getTileButtons(r)[31].props.onClick?.();
+			getTileButtons(r)[36].props.onClick?.();
 		});
 		await act(async () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();
@@ -578,7 +581,7 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
 		});
 		act(() => {
-			getTileButtons(r)[31].props.onClick?.();
+			getTileButtons(r)[36].props.onClick?.();
 		});
 
 		expect(getBarButtons(r, 'reset')).toHaveLength(1);
@@ -589,14 +592,14 @@ describe('SettingRightUser Pro avatar frame picker', () => {
 			getBarButtons(r, 'reset')[0].props.onClick?.();
 		});
 		expect(aboutMe().props.value).toBe('');
-		expect(getTileButtons(r)[31].props['aria-pressed']).toBe(false);
+		expect(getTileButtons(r)[36].props['aria-pressed']).toBe(false);
 		expect(getBarButtons(r, 'reset')).toHaveLength(0);
 
 		act(() => {
 			(aboutMe().props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'hello' } });
 		});
 		act(() => {
-			getTileButtons(r)[31].props.onClick?.();
+			getTileButtons(r)[36].props.onClick?.();
 		});
 		await act(async () => {
 			getBarButtons(r, 'save_changes')[0].props.onClick?.();

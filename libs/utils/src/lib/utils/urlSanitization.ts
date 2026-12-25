@@ -4,6 +4,40 @@ export interface SecureURLOptions {
 	maxLength?: number;
 }
 
+const ALLOWED_ORIGIN_CACHE_LIMIT = 256;
+const allowedOriginCache = new Map<string, string | null>();
+
+function getAllowedOrigin(domain: string): string | null {
+	const trimmedDomain = domain.trim();
+	if (!trimmedDomain) return null;
+
+	if (allowedOriginCache.has(trimmedDomain)) {
+		return allowedOriginCache.get(trimmedDomain) ?? null;
+	}
+
+	let origin: string | null = null;
+	try {
+		const allowedUrl = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmedDomain) ? trimmedDomain : `https://${trimmedDomain}`);
+		if (
+			(allowedUrl.protocol === 'http:' || allowedUrl.protocol === 'https:') &&
+			!allowedUrl.username &&
+			!allowedUrl.password &&
+			allowedUrl.hostname
+		) {
+			origin = allowedUrl.origin;
+		}
+	} catch {
+		origin = null;
+	}
+
+	if (allowedOriginCache.size >= ALLOWED_ORIGIN_CACHE_LIMIT) {
+		const oldestEntry = allowedOriginCache.keys().next().value;
+		if (oldestEntry !== undefined) allowedOriginCache.delete(oldestEntry);
+	}
+	allowedOriginCache.set(trimmedDomain, origin);
+	return origin;
+}
+
 export function isFromAllowedDomain(url: string | undefined, allowedDomains: string[]): boolean {
 	if (!url || !allowedDomains.length) {
 		return false;
@@ -11,13 +45,11 @@ export function isFromAllowedDomain(url: string | undefined, allowedDomains: str
 
 	try {
 		const parsedUrl = new URL(url);
-		const hostname = parsedUrl.origin.toLowerCase();
+		if ((parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || parsedUrl.username || parsedUrl.password) return false;
+		const origin = parsedUrl.origin;
 
-		return allowedDomains.some((domain) => {
-			const normalizedDomain = domain.toLowerCase();
-			return hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`);
-		});
-	} catch (error) {
+		return allowedDomains.some((domain) => getAllowedOrigin(domain) === origin);
+	} catch {
 		return false;
 	}
 }
@@ -44,6 +76,16 @@ export function isMezonMediaUrl(url: string | undefined): boolean {
 	return isMezonCdnUrl(url) || isFromAllowedDomain(url, MEZON_MEDIA_ORIGINS);
 }
 
+export function isProfileImageUrl(url: string): boolean {
+	const profileOrigin = process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+	return isFromAllowedDomain(url, ['https://profile.mezon.ai', ...(profileOrigin ? [profileOrigin] : [])]);
+}
+
+export function safeQrAvatarUrl(value?: string): string {
+	const url = safeShareUrl(value);
+	return url && (isMezonMediaUrl(url) || isProfileImageUrl(url)) ? url : '';
+}
+
 export function sanitizeUrl(url: string | undefined, options: SecureURLOptions = {}): string {
 	if (!url) return '';
 
@@ -54,31 +96,32 @@ export function sanitizeUrl(url: string | undefined, options: SecureURLOptions =
 	}
 
 	try {
-		const decodedUrl = decodeURIComponent(url);
-		const encodedUrl = encodeURI(decodedUrl);
-		const parsed = new URL(encodedUrl);
+		const parsed = new URL(url);
 
 		if (!allowedProtocols.includes(parsed.protocol)) {
 			return '';
 		}
+		if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && (parsed.username || parsed.password)) {
+			return '';
+		}
 
-		if (parsed.protocol === 'data:' && encodedUrl.startsWith('data:image/')) {
-			return encodedUrl;
+		if (parsed.protocol === 'data:') {
+			return /^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,/i.test(parsed.href) ? parsed.href : '';
 		}
 
 		if (parsed.protocol === 'blob:') {
-			return encodedUrl;
+			return parsed.href;
 		}
 
 		if (
 			(parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
 			allowedDomains.length > 0 &&
-			!isFromAllowedDomain(encodedUrl, allowedDomains)
+			!isFromAllowedDomain(parsed.href, allowedDomains)
 		) {
 			return '';
 		}
 
-		return encodedUrl;
+		return parsed.href;
 	} catch (error) {
 		return '';
 	}
@@ -90,10 +133,25 @@ export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	if (!/^https?:\/\//i.test(trimmed)) return false;
 	try {
 		const parsed = new URL(trimmed);
-		return Boolean(parsed.hostname);
+		return Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 	} catch {
 		return false;
 	}
+}
+
+export function safeShareUrl(value?: string): string {
+	if (!isHttpOrHttpsUrl(value) || /[\r\n\t]/.test(value)) return '';
+	const url = new URL(value);
+	return url.username || url.password ? '' : value.trim();
+}
+
+export function meetingShareUrl(room?: { short_url?: string; external_link?: string } | null, origin?: string): string {
+	const shortUrl = safeShareUrl(room?.short_url);
+	if (shortUrl) return shortUrl;
+	const link = room?.external_link?.trim();
+	if (!link) return '';
+	if (/^\/?meeting\/[^/]/.test(link)) return safeShareUrl(`${(origin || window.location.origin).replace(/\/$/, '')}/${link.replace(/^\//, '')}`);
+	return safeShareUrl(link);
 }
 
 export function toCssUrl(url: string | undefined): string {
@@ -117,6 +175,7 @@ export function sanitizeHref(url: string | undefined): string | undefined {
 	if (!url) return undefined;
 	const trimmed = url.trim();
 	if (!trimmed) return undefined;
+	if (/^[\\/]{2}/.test(trimmed)) return undefined;
 	if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('?')) return trimmed;
 	const lower = trimmed.toLowerCase();
 	if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:') || lower.startsWith('file:')) {
@@ -124,6 +183,7 @@ export function sanitizeHref(url: string | undefined): string | undefined {
 	}
 	try {
 		const parsed = new URL(trimmed);
+		if (parsed.username || parsed.password) return undefined;
 		if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:' || parsed.protocol === 'tel:') {
 			return parsed.toString();
 		}

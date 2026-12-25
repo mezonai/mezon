@@ -1,4 +1,5 @@
 import { selectAllUserClans } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { UsersClanEntity } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,15 +62,15 @@ const SearchMessageChannelModal = ({
 	};
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown as EventListener);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown as EventListener);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		};
 	}, [index, totalOptions, onClickSearchOptions]);
 
 	return (
 		<div
-			className={` bg-theme-contexify absolute left-0 top-10 pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded theme-base-color z-[9999] w-widthModalSearch shadow `}
+			className={`mz-glass-elevated bg-theme-contexify absolute right-0 top-[calc(100%+14px)] max-[900px]:fixed max-[900px]:top-[74px] max-[900px]:right-3 pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded-xl theme-base-color z-[9999] w-widthModalSearch max-w-[calc(100vw-24px)] shadow `}
 			tabIndex={0}
 		>
 			{valueDisplay && (

@@ -1,10 +1,10 @@
-import { toMembersPage } from '@mezon/core';
 import {
 	channelAppActions,
 	channelsActions,
 	getChannelsState,
 	getStore,
 	inviteActions,
+	resolveClanInvitePath,
 	selectAppChannelById,
 	selectAppChannelsList,
 	selectChannelById,
@@ -23,6 +23,7 @@ import {
 	getTikTokEmbedSize,
 	getTikTokEmbedUrl,
 	getYouTubeEmbedSize,
+	isChannelInvite,
 	isHttpOrHttpsUrl,
 	sanitizeHref,
 	type ObserveFn
@@ -162,11 +163,20 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 
 	const [isLoadingInvite, setIsLoadingInvite] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
+	const mountedRef = useRef(true);
+	const inviteClickSeqRef = useRef(0);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 
 	const extractInviteId = useCallback(
 		(url: string) => {
 			if (url.startsWith(origin)) {
-				return url.replace(origin, '');
+				return url.slice(origin.length).split(/[?#]/, 1)[0];
 			}
 			return null;
 		},
@@ -194,8 +204,8 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 		if (!isLoadingInvite && !inviteError) return null;
 
 		return (
-			<div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-80">
-				<div className="bg-theme-setting-primary text-theme-primary rounded-md p-6 w-full max-w-[400px] flex flex-col items-center">
+			<div className="fixed inset-0 flex items-center justify-center z-50 bg-modal-overlay">
+				<div className="mz-glass-modal bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-xl p-6 w-full max-w-[400px] flex flex-col items-center">
 					{isLoadingInvite && (
 						<>
 							<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-4"></div>
@@ -231,8 +241,20 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 				const store = getStore();
 
 				if (content.startsWith(origin)) {
-					const inviteId = content.replace(origin, '');
+					const inviteId = extractInviteId(content);
 					if (inviteId) {
+						const clickSeq = ++inviteClickSeqRef.current;
+						const getCurrentLocation = () =>
+							typeof window !== 'undefined' && window.location ? `${window.location.pathname}${window.location.search}` : '';
+						const startLocation = getCurrentLocation();
+						const isActiveAttempt = () =>
+							mountedRef.current && inviteClickSeqRef.current === clickSeq && getCurrentLocation() === startLocation;
+						const cleanupLoadingIfMounted = () => {
+							if (mountedRef.current && inviteClickSeqRef.current === clickSeq) {
+								closeLoadingModal();
+								setIsLoadingInvite(false);
+							}
+						};
 						try {
 							setIsLoadingInvite(true);
 							setInviteError(null);
@@ -240,11 +262,20 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 
 							dispatch(inviteActions.setIsClickInvite(true));
 							const result = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+							if (!isActiveAttempt()) {
+								cleanupLoadingIfMounted();
+								return;
+							}
 							if (result) {
 								if (result.clan_id) {
 									const clanExist = selectClanExists(store.getState(), result.clan_id);
-									if (clanExist) {
-										navigate(toMembersPage(result.clan_id));
+									if (clanExist && !isChannelInvite(result)) {
+										const path = await dispatch(resolveClanInvitePath({ clanId: result.clan_id })).unwrap();
+										if (!isActiveAttempt()) {
+											cleanupLoadingIfMounted();
+											return;
+										}
+										navigate(path);
 										closeLoadingModal();
 										setIsLoadingInvite(false);
 										return;
@@ -258,6 +289,10 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 								setInviteError(t('inviteLoadFailed'));
 							}
 						} catch {
+							if (!isActiveAttempt()) {
+								cleanupLoadingIfMounted();
+								return;
+							}
 							setIsLoadingInvite(false);
 							setInviteError(t('inviteLoadFailed'));
 						}
@@ -269,7 +304,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 					const urlInvite = new URL(content);
 					dispatch(inviteActions.setIsClickInvite(true));
 
-					navigate(urlInvite.pathname);
+					navigate(urlInvite.pathname + urlInvite.search);
 
 					const params = extractChannelParams(content);
 
@@ -326,7 +361,12 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 							}
 							return;
 						}
-						if (parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:' || parsedContent.protocol === 'mailto:') {
+						if (
+							((parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:') &&
+								!parsedContent.username &&
+								!parsedContent.password) ||
+							parsedContent.protocol === 'mailto:'
+						) {
 							window.open(content, '_blank', 'noopener,noreferrer');
 						}
 					} catch (error) {
@@ -340,6 +380,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 			isTokenClickAble,
 			content,
 			origin,
+			extractInviteId,
 			originClan,
 			originDirect,
 			dispatch,
@@ -378,7 +419,7 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 			onClick={handleClickLink}
 			onContextMenu={handleContextMenu}
 			rel="noopener noreferrer"
-			className="text-blue-500 cursor-pointer break-words underline tagLink"
+			className="text-[var(--color-theme-link)] cursor-pointer break-words underline tagLink"
 			target="_blank"
 		>
 			{linkLabel ?? (isGoogleMaps ? <span>{t('locationSharedMessage')}</span> : content)}

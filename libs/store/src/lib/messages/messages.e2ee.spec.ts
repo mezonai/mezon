@@ -12,7 +12,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -82,8 +82,10 @@ jest.mock('../helpers', () => ({
 	ensureSocket: jest.fn(async (mezon: unknown) => mezon),
 	withRetry: (request: (session: unknown) => unknown) => request({})
 }));
+jest.mock('./ogpPreview', () => ({ fetchOgpPreview: jest.fn() }));
 jest.mock('./references.slice', () => ({
 	selectOgpData: () => undefined,
+	selectOgpPreview: () => undefined,
 	referencesActions: { clearOgpData: () => ({ type: 'test/clearOgp' }) }
 }));
 
@@ -323,5 +325,40 @@ describe('messages slice E2EE integration', () => {
 
 		expect(client.getPubKeys).toHaveBeenCalledWith(expect.anything(), ['alice']);
 		expect(result?.messages.map((m) => m.content?.t)).toEqual(['hi from alice', 'reply from bob', '🔒']);
+	});
+
+	it('strips cal metadata and keeps code as TypeMessage.Chat when E2EE is enabled', async () => {
+		const { store, client } = setupStore({
+			alice: alicePub,
+			bob: bobPub
+		});
+
+		const result = await store.dispatch(
+			sendMessage({
+				clanId: '0',
+				channelId: 'dm-target',
+				senderId: 'bob',
+				mode: ChannelStreamMode.STREAM_MODE_DM,
+				isPublic: false,
+				code: 20,
+				content: {
+					t: 'Mai 9h họp nhé',
+					cal: {
+						title: 'Họp',
+						start: 1797904800,
+						s: 0,
+						e: 6
+					}
+				}
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		expect(client.writeChatMessage).toHaveBeenCalledTimes(1);
+		const sentContent = client.writeChatMessage.mock.calls[0][5] as Record<string, unknown>;
+		const sentCode = client.writeChatMessage.mock.calls[0][12];
+		expect(sentContent.cal).toBeUndefined();
+		expect(sentContent.e2ee).toBe(1);
+		expect(sentCode).toBe(0);
 	});
 });

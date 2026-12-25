@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Meer opties",
+	"soundboard": "Soundboard",
+	"reactions": "Reacties",
+	"fullScreen": "Volledig scherm",
+	"exitFullScreen": "Volledig scherm afsluiten",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Stemkamer",
 		"joinVoice": "Bij stem betreden"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Gesprek opnemen",
 		"stop": "Opname stoppen",
+		"pause": "Opname pauzeren",
+		"resume": "Opname hervatten",
+		"paused": "Opname gepauzeerd",
 		"badge": "REC",
 		"by": "{{name}} neemt het gesprek op",
 		"byMany": "{{name}} en {{count}} anderen nemen het gesprek op",
@@ -277,6 +285,26 @@
 			"description": "Kies wanneer het zwevende gespreksvenster automatisch opent.",
 			"never": "Nooit",
 			"always": "Altijd automatisch tonen"
+		}
+	},
+	"callEffects": {
+		"title": "Handen en reacties",
+		"description": "Deze instellingen gelden alleen op dit apparaat. Andere deelnemers zien en horen nog steeds alles.",
+		"showRaisedHands": {
+			"title": "Opgestoken handen tonen",
+			"description": "Deelnemers tonen die hun hand opsteken."
+		},
+		"raiseHandSound": {
+			"title": "Geluid bij hand opsteken",
+			"description": "Een geluid afspelen wanneer iemand zijn hand opsteekt."
+		},
+		"showEmojiReactions": {
+			"title": "Emoji-reacties tonen",
+			"description": "Emoji-reacties boven het gesprek tonen."
+		},
+		"reactionSound": {
+			"title": "Reactiegeluiden",
+			"description": "Geluiden van het soundboard afspelen."
 		}
 	}
 }

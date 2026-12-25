@@ -81,6 +81,7 @@ export { default as SettingAppearance } from './components/SettingAppearance';
 export { default as SettingDevices } from './components/SettingDevices';
 export { SettingLanguage } from './components/SettingLanguage';
 export { default as SettingNotifications } from './components/SettingNotifications';
+export { NotificationPermissionPrompt } from './components/SettingNotifications/NotificationPermissionPrompt';
 export * from './components/SettingProfile';
 export { SettingServer } from './components/SettingServer';
 export { SettingVoice } from './components/SettingVoice';
@@ -95,6 +96,7 @@ export * from './components/ContextMenu';
 export { AnchorScroll } from './components/AnchorScroll/AnchorScroll';
 export { default as ListChannelSetting } from './components/ClanSettings/SettingChannel/index';
 export { default as LeaveGroupModal } from './components/LeaveGroupModal/index';
+export { LiquidGlassFilterDefs } from './components/LiquidGlassFilterDefs';
 
 export { default as ModalDeleteMess } from './components/DeleteMessageModal/ModalDeleteMess';
 export { default as FailLoginModal } from './components/FailLoginModal';

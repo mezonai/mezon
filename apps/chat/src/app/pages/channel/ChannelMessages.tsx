@@ -2,8 +2,9 @@ import type { IBeforeRenderCb } from '@mezon/chat-scroll';
 import { ELoadMoreDirection } from '@mezon/chat-scroll';
 import { MessageContextMenuProvider, MessageWithUser, useMessageContextMenu } from '@mezon/components';
 import { useMessageObservers, usePermissionChecker } from '@mezon/core';
-import type { RootState } from '@mezon/store';
+import type { MessagesEntity, RootState } from '@mezon/store';
 import {
+	channelMetaActions,
 	channelsActions,
 	getStore,
 	messagesActions,
@@ -18,10 +19,12 @@ import {
 	selectHasMoreMessageByChannelId,
 	selectIdMessageRefEdit,
 	selectIdMessageToJump,
+	selectIsChannelManuallyUnread,
 	selectIsMessageIdExist,
 	selectLastMessageByChannelId,
 	selectLastSentMessageStateByChannelId,
 	selectLatestMessageId,
+	selectManualUnreadMessageId,
 	selectMemberClanByUserId,
 	selectMessageEntitiesByChannelId,
 	selectMessageIsLoadingByChannelId,
@@ -121,6 +124,21 @@ const BOTTOM_THRESHOLD = 100;
 const BOTTOM_FOCUS_MARGIN = 20;
 const hasScrolledToUnreadMap = new Map<string, boolean>();
 
+export const isOwnMessage = (entities: Record<string, MessagesEntity>, messageIds: string[], index: number, userId?: string) => {
+	const message = entities[messageIds[index]];
+	if (message?.isMe || message?.sender_id === userId) return true;
+	if (!message?.isAnonymous) return false;
+	return messageIds.slice(index + 1).some((id) => {
+		const pending = entities[id];
+		return (
+			pending?.isAnonymous &&
+			pending.isSending &&
+			pending.content?.t === message.content?.t &&
+			pending.attachments?.[0]?.url === message.attachments?.[0]?.url
+		);
+	});
+};
+
 const DMMessageWrapper = ({ channelId, children }: { channelId: string; children: React.ReactNode }) => {
 	return <MessageContextMenuProvider channelId={channelId}>{children}</MessageContextMenuProvider>;
 };
@@ -210,9 +228,11 @@ function ChannelMessages({
 			const state = getStore()?.getState();
 			const currentMessageIds = selectMessageViewportIdsByChannelId(state, effectiveChannelId);
 			const lastMessageViewport = currentMessageIds?.at(-1);
+			const isManuallyUnread = selectIsChannelManuallyUnread(state, effectiveChannelId);
 
-			if (lastMessageViewport) {
+			if (lastMessageViewport && !isManuallyUnread) {
 				const lastSeenMessageId = selectUnreadMessageIdByChannelId(state, effectiveChannelId);
+				const hasManualUnreadMarker = Boolean(selectManualUnreadMessageId(state, effectiveChannelId));
 
 				let shouldUpdate = true;
 				if (lastSeenMessageId) {
@@ -232,6 +252,9 @@ function ChannelMessages({
 								messageId: lastMessageViewport
 							})
 						);
+						if (hasManualUnreadMarker) {
+							dispatch(channelMetaActions.clearManualUnreadMarker({ channelId: effectiveChannelId }));
+						}
 					});
 				}
 			}
@@ -580,11 +603,13 @@ const ScrollDownButton = memo(
 				dispatch(messagesActions.jumToPresent({ channelId }));
 
 				isScrollTopJustUpdatedRef.current = true;
+				const wrap = messagesContainer.querySelector<HTMLElement>('.messages-wrap');
+				const wrapPadBottom = wrap ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
 				animateScroll({
 					container: messagesContainer,
 					element: lastMessageElement,
 					position: 'end',
-					margin: BOTTOM_FOCUS_MARGIN
+					margin: BOTTOM_FOCUS_MARGIN + wrapPadBottom
 				});
 				if (jumpToPresentTimeoutRef.current) {
 					clearSafeTimeout(jumpToPresentTimeoutRef.current);
@@ -608,7 +633,7 @@ const ScrollDownButton = memo(
 		return (
 			<button
 				onClick={handleScrollDownClick}
-				className={`bg-theme-primary ${
+				className={`mz-jump-fab mz-glass-surface mz-glass-pill bg-theme-primary ${
 					isVisible ? 'opacity-100' : 'opacity-0'
 				} cursor-pointer absolute z-10 rounded-full bg-clip-padding border border-token-border-light w-8 h-8 flex items-center justify-center bottom-5 right-[12px] transition-all duration-200 hover:scale-105 active:scale-95 active:shadow-inner`}
 			>
@@ -657,6 +682,32 @@ type ChatMessageListProps = {
 	lastSeenAtBottomRef: React.MutableRefObject<string | null>;
 	isJumpingToPresentRef: React.MutableRefObject<boolean>;
 };
+
+export function resolveShouldShowUnreadBreak({
+	manualUnreadMessageId,
+	messageId,
+	previousMessageId,
+	baseUnreadMessageId,
+	lastMessageId,
+	senderId,
+	currentUserId
+}: {
+	manualUnreadMessageId?: string;
+	messageId: string;
+	previousMessageId?: string;
+	baseUnreadMessageId?: string;
+	lastMessageId?: string;
+	senderId?: string;
+	currentUserId?: string;
+}): boolean {
+	if (manualUnreadMessageId) {
+		return messageId === manualUnreadMessageId;
+	}
+	const isPreviousMessageLastSeen = Boolean(
+		baseUnreadMessageId && previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId
+	);
+	return isPreviousMessageLastSeen && senderId !== currentUserId;
+}
 
 const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 	({
@@ -1117,6 +1168,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
 
 		const { showMessageContextMenu, selectedMessageId } = useMessageContextMenu();
+		const manualUnreadMessageId = useAppSelector((state) => selectManualUnreadMessageId(state, effectiveChannelId));
 
 		const renderedMessages = useMemo(() => {
 			const baseUnreadMessageId = lastSeenAtBottomRef.current || lastMessageUnreadId;
@@ -1126,9 +1178,17 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 				const isSelected = selectedMessageId === messageId;
 				const isEditing = getIsEditing(messageId);
 				const previousMessageId = messageIds[index - 1];
-				const isPreviousMessageLastSeen =
-					baseUnreadMessageId && Boolean(previousMessageId === baseUnreadMessageId && previousMessageId !== lastMessageId);
-				const shouldShowUnreadBreak = isPreviousMessageLastSeen && entities[messageId]?.sender_id !== user?.user?.id;
+				const isUnreadBreak = resolveShouldShowUnreadBreak({
+					manualUnreadMessageId,
+					messageId,
+					previousMessageId,
+					baseUnreadMessageId,
+					lastMessageId,
+					senderId: entities[messageId]?.sender_id,
+					currentUserId: user?.user?.id
+				});
+				const shouldShowUnreadBreak =
+					isUnreadBreak && (Boolean(manualUnreadMessageId) || !isOwnMessage(entities, messageIds, index, user?.user?.id));
 
 				return (
 					<MemorizedChannelMessage
@@ -1171,6 +1231,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			isTopic,
 			lastMessageId,
 			lastMessageUnreadId,
+			manualUnreadMessageId,
 			mode,
 			username,
 			selectedMessageId,
@@ -1227,7 +1288,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 						{withHistoryTriggers && <div ref={forwardsTriggerRef} key="forwards-trigger" className="forwards-trigger" />}
 
 						<div ref={fabTriggerRef} key="fab-trigger" className="fab-trigger"></div>
-						<div className="h-[20px] w-[1px] pointer-events-none"></div>
+						<div className="mz-messages-bottom-spacer h-[20px] w-[1px] pointer-events-none"></div>
 					</div>
 				</div>
 			</div>

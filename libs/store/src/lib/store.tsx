@@ -77,6 +77,7 @@ import { notificationSettingReducer } from './notificationSetting/notificationSe
 import { defaultNotificationClanReducer } from './notificationSetting/notificationSettingClan.slice';
 import { ONBOARDING_FEATURE_KEY, onboardingReducer } from './onboarding/onboarding.slice';
 import { permissionRoleChannelReducer } from './permissionChannel/permissionRoleChannel.slice';
+import { PERSONAL_REMINDERS_FEATURE_KEY, personalRemindersReducer } from './personalReminders/personalReminders.slice';
 import { pinMessageReducer } from './pinMessages/pinMessage.slice';
 import { OVERRIDDEN_POLICIES_FEATURE_KEY, overriddenPoliciesReducer } from './policies/overriddenPolicies.slice';
 import { POLLS_FEATURE_KEY, pollsReducer } from './polls/polls.slice';
@@ -337,7 +338,7 @@ const persistedChannelMetaReducer = persistReducer(
 	{
 		key: 'channelmeta',
 		storage,
-		blacklist: ['entities', 'ids']
+		blacklist: ['entities', 'ids', 'manuallyUnreadChannelIds', 'manualUnreadMarkerIds']
 	},
 	channelMetaReducer
 );
@@ -453,7 +454,8 @@ const reducer = {
 	[DEVICES_FEATURE_KEY]: devicesReducer,
 	[POLLS_FEATURE_KEY]: persistedPollsReducer,
 	[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
-	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer
+	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer,
+	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer
 };
 
 let storeInstance = configureStore({

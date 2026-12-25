@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import PreJoinCalling from './index';
 
@@ -12,6 +12,7 @@ type TestRenderer = {
 		findAllByProps: (props: Record<string, unknown>) => TestInstance[];
 		findByProps: (props: Record<string, unknown>) => TestInstance;
 	};
+	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
@@ -22,15 +23,35 @@ const { act, create } = jest.requireActual<{
 
 let mockExternalToken: string | null = null;
 let mockLandingMeetingLink: string | null = 'mezonapp://meeting/room-123';
+let mockIsLogin = true;
 let mockDisplayName = 'alice';
 const mockRequestNotification = jest.fn();
 const mockStopMicTest = jest.fn();
 const mockEnsureMediaPermission = jest.fn<(device: string, action?: () => void) => Promise<boolean>>();
-const mockDispatch = jest.fn(async (action: { type?: string }) => {
+let mockJoinPayload: { token?: string; guest_user_id?: string } = { token: 'sfu-token' };
+let mockJoinStatusResults: { type: string; payload?: unknown }[] = [];
+let mockJoinRejection: unknown = null;
+let mockCode = 'room-123';
+let mockVoiceRoomProps: Record<string, unknown> = {};
+const mockHostWaitingRoom = jest.fn<(meetingId?: string) => void>();
+const mockGetMeetJoinStatus = jest.fn((payload: unknown) => ({ type: 'meet/getMeetJoinStatus', payload }));
+const mockResetExternalCall = jest.fn(() => ({ type: 'voice/resetExternalCall' }));
+const mockSetExternalToken = jest.fn((token: string) => {
+	mockExternalToken = token;
+	return { type: 'voice/setExternalToken', payload: token };
+});
+const mockDispatch = jest.fn((action: { type?: string }) => {
 	if (action?.type === 'meet/generateMeetTokenExternal') {
-		return { type: 'meet/generateMeetTokenExternal/fulfilled', payload: { token: 'sfu-token' } };
+		if (mockJoinRejection) {
+			return Promise.resolve({ type: 'meet/generateMeetTokenExternal/rejected', payload: mockJoinRejection });
+		}
+		return Promise.resolve({ type: 'meet/generateMeetTokenExternal/fulfilled', payload: mockJoinPayload });
 	}
-	return action;
+	if (action?.type === 'meet/getMeetJoinStatus') {
+		const result = mockJoinStatusResults.shift() ?? { type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 0, token: '' } };
+		return Object.assign(Promise.resolve(result), { unwrap: async () => result.payload });
+	}
+	return Promise.resolve(action);
 });
 const mockGenerateMeetTokenExternal = jest.fn((payload: unknown) => ({ type: 'meet/generateMeetTokenExternal', payload }));
 const mockSetShowCamera = jest.fn((value: boolean) => ({ type: 'voice/setShowCamera', payload: value }));
@@ -53,7 +74,10 @@ jest.mock(
 			</div>
 		),
 		MediaPipeBackgroundProcessor: jest.fn(),
-		MezonSfuVoiceRoom: () => <div data-voice-room="true" />,
+		MezonSfuVoiceRoom: (props: Record<string, unknown>) => {
+			mockVoiceRoomProps = props;
+			return <div data-voice-room="true" />;
+		},
 		MicrophoneControl: () => null,
 		VideoPreview: () => null,
 		openCameraStream: jest.fn(),
@@ -80,9 +104,19 @@ jest.mock(
 		const generateMeetTokenExternal = Object.assign((payload: unknown) => mockGenerateMeetTokenExternal(payload), {
 			fulfilled: {
 				match: (action: { type?: string }) => action?.type === 'meet/generateMeetTokenExternal/fulfilled'
+			},
+			rejected: {
+				match: (action: { type?: string }) => action?.type === 'meet/generateMeetTokenExternal/rejected'
+			}
+		});
+		const getMeetJoinStatus = Object.assign((payload: unknown) => mockGetMeetJoinStatus(payload), {
+			fulfilled: {
+				match: (action: { type?: string }) => action?.type === 'meet/getMeetJoinStatus/fulfilled'
 			}
 		});
 		return {
+			VOICE_JOIN_WAITING_TIMEOUT_MS: 600_000,
+			getMeetJoinStatus,
 			authActions: {
 				setSession: jest.fn(),
 				checkSessionWithToken: jest.fn()
@@ -95,6 +129,7 @@ jest.mock(
 					avatar_url: 'https://cdn.example/avatar.png'
 				}
 			}),
+			selectIsLogin: () => mockIsLogin,
 			selectExternalToken: () => mockExternalToken,
 			selectGuestAccessToken: () => null,
 			selectJoinCallExtStatus: () => null,
@@ -105,7 +140,8 @@ jest.mock(
 				setShowCamera: (value: boolean) => mockSetShowCamera(value),
 				setShowMicrophone: (value: boolean) => mockSetShowMicrophone(value),
 				setFullScreen: jest.fn(),
-				resetExternalCall: jest.fn(),
+				resetExternalCall: () => mockResetExternalCall(),
+				setExternalToken: (token: string) => mockSetExternalToken(token),
 				setToggleChatBox: jest.fn()
 			}
 		};
@@ -118,6 +154,7 @@ jest.mock('@mezon/transport', () => ({ grpcCodeFromEnvelopeStatus: (code: number
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/developerPortalRedirect'),
 		GUEST_NAME: 'Guest',
 		ensureMediaPermission: (device: string, action?: () => void) => mockEnsureMediaPermission(device, action),
 		getPreferredInputDeviceId: () => 'default',
@@ -135,7 +172,16 @@ jest.mock(
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useParams: () => ({ code: 'room-123' }) }));
+jest.mock('react-router-dom', () => ({
+	...jest.requireActual<object>('react-router-dom'),
+	Link: ({ to }: { to: string }) => <a href={to}>Login</a>,
+	useLocation: () => ({ pathname: '/meeting/room-123', search: '?role=speaker&ref=x%26y', hash: '#join' }),
+	useParams: () => ({ code: mockCode })
+}));
+jest.mock('mezon-js', () => ({ MeetJoinStatus: { WAITING: 0, APPROVED: 1, DECLINED: 2, EXPIRED: 3 } }));
+jest.mock('./useMeetingHostWaitingRoom', () => ({
+	useMeetingHostWaitingRoom: (meetingId?: string) => mockHostWaitingRoom(meetingId)
+}));
 jest.mock('react-toastify', () => ({ toast: { error: jest.fn() } }), { virtual: true });
 jest.mock('../../layouts/OpenInDesktopAppPrompt', () => ({
 	OpenInDesktopAppModal: ({ link, onContinueInBrowser }: { link: string; onContinueInBrowser: () => void }) => (
@@ -151,7 +197,16 @@ jest.mock('../../layouts/OpenInDesktopAppPrompt', () => ({
 describe('PreJoinCalling (external meeting page)', () => {
 	beforeEach(() => {
 		mockExternalToken = null;
+		mockJoinPayload = { token: 'sfu-token' };
+		mockJoinStatusResults = [];
+		mockCode = 'room-123';
+		mockVoiceRoomProps = {};
+		mockHostWaitingRoom.mockClear();
+		mockGetMeetJoinStatus.mockClear();
+		mockResetExternalCall.mockClear();
+		mockSetExternalToken.mockClear();
 		mockLandingMeetingLink = 'mezonapp://meeting/room-123';
+		mockIsLogin = true;
 		mockDisplayName = 'alice';
 		mockRequestNotification.mockClear();
 		mockStopMicTest.mockClear();
@@ -172,6 +227,27 @@ describe('PreJoinCalling (external meeting page)', () => {
 			configurable: true,
 			writable: true
 		});
+	});
+
+	it('offers login back to the same meeting alongside guest join only when logged out', () => {
+		mockIsLogin = false;
+		mockDisplayName = '';
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+
+		const href = `/mezon?redirect=${encodeURIComponent('/meeting/room-123?role=speaker&ref=x%26y#join')}`;
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(1);
+		expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+		renderer.unmount();
+
+		mockIsLogin = true;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(0);
+		renderer.unmount();
 	});
 
 	it('shows the desktop app popup on external meeting landing and closes it on Continue in browser', () => {
@@ -221,7 +297,8 @@ describe('PreJoinCalling (external meeting page)', () => {
 
 		expect(mockEnsureMediaPermission).toHaveBeenCalledWith('microphone', expect.any(Function));
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
-		expect(mockRequestNotification).not.toHaveBeenCalled();
+		expect(mockRequestNotification).toHaveBeenCalledTimes(1);
+		expect(mockRequestNotification.mock.invocationCallOrder[0]).toBeLessThan(mockEnsureMediaPermission.mock.invocationCallOrder[0]);
 		expect(pendingOnGranted).toBeDefined();
 
 		await act(async () => {
@@ -338,5 +415,217 @@ describe('PreJoinCalling (external meeting page)', () => {
 		});
 
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
+	});
+
+	describe('waiting for the host', () => {
+		beforeEach(() => {
+			jest.useFakeTimers();
+			Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true, writable: true });
+			mockEnsureMediaPermission.mockResolvedValue(true);
+			mockJoinPayload = { token: '', guest_user_id: '900' };
+			mockJoinRejection = null;
+			const stored = new Map<string, string>();
+			Object.defineProperty(globalThis, 'sessionStorage', {
+				value: {
+					getItem: (key: string) => stored.get(key) ?? null,
+					setItem: (key: string, value: string) => stored.set(key, value),
+					removeItem: (key: string) => stored.delete(key)
+				},
+				configurable: true,
+				writable: true
+			});
+		});
+
+		afterEach(() => {
+			jest.useRealTimers();
+			Reflect.deleteProperty(globalThis, 'window');
+			Reflect.deleteProperty(globalThis, 'sessionStorage');
+		});
+
+		const joinAndWait = async () => {
+			let renderer!: TestRenderer;
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+			const joinButton = renderer.root.findByProps({ 'data-join-speaker': 'true' });
+			await act(async () => {
+				await (joinButton.props.onClick as () => Promise<void>)();
+			});
+			return renderer;
+		};
+
+		const advance = (ms: number) =>
+			act(async () => {
+				await jest.advanceTimersByTimeAsync(ms);
+			});
+
+		it('shows the waiting panel and enters the room once approved', async () => {
+			mockIsLogin = false;
+			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
+			mockJoinStatusResults = [
+				{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 0, token: '' } },
+				{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 500 } },
+				{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'approved-token' } }
+			];
+			const renderer = await joinAndWait();
+			mockStopMicTest.mockClear();
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			expect(renderer.root.findAllByType('a')).toHaveLength(0);
+			expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(0);
+
+			await advance(2_000);
+			await advance(3_000);
+			expect(mockSetExternalToken).not.toHaveBeenCalled();
+			await advance(6_000);
+
+			expect(mockGetMeetJoinStatus).toHaveBeenCalledWith({ token: mockCode, guestUserId: '900' });
+			expect(mockSetExternalToken).toHaveBeenCalledWith('approved-token');
+			expect(mockStopMicTest).toHaveBeenCalledTimes(1);
+			expect(mockStopMicTest.mock.invocationCallOrder.at(-1)).toBeLessThan(mockSetExternalToken.mock.invocationCallOrder[0]);
+			act(() => renderer.update(<PreJoinCalling />));
+			expect(renderer.root.findAllByProps({ 'data-voice-room': 'true' })).toHaveLength(1);
+			expect(mockVoiceRoomProps.meetingId).toBe('42');
+			expect(mockHostWaitingRoom).toHaveBeenLastCalledWith(undefined);
+
+			mockGenerateMeetTokenExternal.mockClear();
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'fresh-token' } }];
+			await expect((mockVoiceRoomProps.onRefreshToken as () => Promise<string>)()).resolves.toBe('fresh-token');
+			expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
+			renderer.unmount();
+		});
+
+		it.each([
+			[{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }, 'voiceWaiting.meetingDeclined'],
+			[{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 3, token: '' } }, 'voiceWaiting.meetingExpired'],
+			[{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 401, meetingFull: false } }, 'invalid_meeting_link'],
+			[{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 403, meetingFull: true } }, 'voiceWaiting.meetingFull']
+		])('returns to the join form with the reason %#', async (result, message) => {
+			mockJoinStatusResults = [result];
+			const renderer = await joinAndWait();
+			await advance(2_000);
+
+			expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+			expect(renderer.root.findAllByProps({ children: message }).length).toBeGreaterThan(0);
+			expect(mockResetExternalCall).toHaveBeenCalled();
+			await advance(20_000);
+			expect(mockGetMeetJoinStatus).toHaveBeenCalledTimes(1);
+			renderer.unmount();
+		});
+
+		it('stops asking after cancel', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			await advance(20_000);
+
+			expect(mockGetMeetJoinStatus).not.toHaveBeenCalled();
+			expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		const clickJoin = (renderer: TestRenderer) =>
+			act(async () => {
+				await (renderer.root.findByProps({ 'data-join-speaker': 'true' }).props.onClick as () => Promise<void>)();
+			});
+
+		it('keeps the same place in the queue when the guest cancels and joins again', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 0, token: '' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(1);
+			expect(mockGetMeetJoinStatus).toHaveBeenCalledWith({ token: mockCode, guestUserId: '900' });
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		it('goes straight in when the guest was admitted while away', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'approved-token' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(1);
+			expect(mockSetExternalToken).toHaveBeenCalledWith('approved-token');
+			renderer.unmount();
+		});
+
+		it('keeps an admitted guest admitted after a reload', async () => {
+			const firstVisit = await joinAndWait();
+			firstVisit.unmount();
+			mockGenerateMeetTokenExternal.mockClear();
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'approved-token' } }];
+			const reloaded = await joinAndWait();
+
+			expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
+			expect(mockGetMeetJoinStatus).toHaveBeenLastCalledWith({ token: mockCode, guestUserId: '900' });
+			expect(mockSetExternalToken).toHaveBeenCalledWith('approved-token');
+			reloaded.unmount();
+		});
+
+		it('asks again under the new name when the guest renames before joining again', async () => {
+			const renderer = await joinAndWait();
+			act(() => {
+				(renderer.root.findByProps({ 'data-meeting-cancel-waiting': 'true' }).props.onClick as () => void)();
+			});
+			const form = renderer.root.findAllByProps({ username: 'alice' }).find((node) => typeof node.props.setUsername === 'function');
+			act(() => {
+				(form?.props.setUsername as (name: string) => void)('alicia');
+			});
+			mockJoinPayload = { token: '', guest_user_id: '901' };
+			await clickJoin(renderer);
+
+			expect(mockGetMeetJoinStatus).not.toHaveBeenCalled();
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(2);
+			expect(mockGenerateMeetTokenExternal).toHaveBeenLastCalledWith(expect.objectContaining({ metadata: expect.stringContaining('alicia;') }));
+			renderer.unmount();
+		});
+
+		it('asks the host again after a declined request', async () => {
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }];
+			const renderer = await joinAndWait();
+			await advance(2_000);
+			mockJoinPayload = { token: '', guest_user_id: '901' };
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 2, token: '' } }];
+			await clickJoin(renderer);
+
+			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledTimes(2);
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			renderer.unmount();
+		});
+
+		it('says the meeting is full instead of calling the link invalid', async () => {
+			mockJoinRejection = { status: 403, meetingFull: true };
+			const renderer = await joinAndWait();
+
+			expect(renderer.root.findAllByProps({ children: 'voiceWaiting.meetingFull' }).length).toBeGreaterThan(0);
+			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(0);
+			renderer.unmount();
+		});
+
+		it('gives up after the waiting time runs out', async () => {
+			const renderer = await joinAndWait();
+			await advance(620_000);
+
+			expect(renderer.root.findAllByProps({ children: 'voiceWaiting.meetingExpired' }).length).toBeGreaterThan(0);
+			renderer.unmount();
+		});
+
+		it('turns on the host waiting list when admitted directly', () => {
+			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
+			mockExternalToken = 'host-token';
+			let renderer!: TestRenderer;
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+			expect(mockHostWaitingRoom).toHaveBeenLastCalledWith('42');
+			renderer.unmount();
+		});
 	});
 });

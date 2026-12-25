@@ -119,6 +119,17 @@ export interface showSettingFooterProps {
 
 export type VoiceCallPipAutoOpen = 'never' | 'always';
 
+export type VoiceCallEffect = 'showRaisedHands' | 'raiseHandSound' | 'showEmojiReactions' | 'reactionSound';
+
+export type VoiceCallEffects = Record<VoiceCallEffect, boolean>;
+
+export const DEFAULT_VOICE_CALL_EFFECTS: VoiceCallEffects = {
+	showRaisedHands: true,
+	raiseHandSound: true,
+	showEmojiReactions: true,
+	reactionSound: true
+};
+
 export interface AppState {
 	themeApp: ThemeName;
 	currentLanguage: 'en' | 'vi';
@@ -152,6 +163,7 @@ export interface AppState {
 	isQuickReply: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
+	voiceCallEffects: VoiceCallEffects;
 }
 
 const getInitialLanguage = (): 'en' | 'vi' => {
@@ -208,7 +220,8 @@ export const initialAppState: AppState = {
 	autoHidden: false,
 	isQuickReply: false,
 	voiceUserVolumes: {},
-	voiceCallPipAutoOpen: 'never'
+	voiceCallPipAutoOpen: 'never',
+	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS
 };
 
 export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI) => {
@@ -388,6 +401,11 @@ export const appSlice = createSlice({
 		setVoiceCallPipAutoOpen: (state, action: PayloadAction<VoiceCallPipAutoOpen>) => {
 			state.voiceCallPipAutoOpen = action.payload;
 		},
+		toggleVoiceCallEffect: (state, action: PayloadAction<VoiceCallEffect>) => {
+			const effects = { ...DEFAULT_VOICE_CALL_EFFECTS, ...state.voiceCallEffects };
+			effects[action.payload] = !effects[action.payload];
+			state.voiceCallEffects = effects;
+		},
 		setLanguage: (state, action) => {
 			state.currentLanguage = action.payload;
 		},
@@ -443,6 +461,7 @@ export const appSlice = createSlice({
 		setIsShowSettingFooterStatus: (state, action) => {
 			state.isShowSettingFooter = {
 				...state.isShowSettingFooter,
+				...(action.payload ? {} : { initTab: 'Account', isUserProfile: true }),
 				status: action.payload
 			};
 		},
@@ -536,6 +555,11 @@ export const selectTheme = createSelector(getAppState, (state: AppState) => stat
 export const selectCurrentLanguage = createSelector(getAppState, (state: AppState) => state.currentLanguage || 'en');
 
 export const selectVoiceCallPipAutoOpen = createSelector(getAppState, (state: AppState) => state.voiceCallPipAutoOpen ?? 'never');
+
+export const selectVoiceCallEffects = createSelector(
+	(rootState: { [APP_FEATURE_KEY]: AppState }) => getAppState(rootState).voiceCallEffects,
+	(effects): VoiceCallEffects => ({ ...DEFAULT_VOICE_CALL_EFFECTS, ...effects })
+);
 
 export const selectIsShowMemberList = createSelector(getAppState, (state: AppState) => state.isShowMemberList);
 

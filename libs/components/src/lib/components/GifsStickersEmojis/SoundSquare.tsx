@@ -259,7 +259,7 @@ const CategorizedSounds: React.FC<ICategorizedSoundProps> = React.memo(
 			<div className="flex flex-col gap-2">
 				<button
 					onClick={handleToggleButton}
-					className="mz-hover flex flex-row items-center gap-2 w-full text-left group group/mzi sticky top-0  z-10 py-1  "
+					className="mz-hover flex flex-row items-center gap-2 w-full text-left group group/mzi sticky top-0 z-10 py-1 bg-theme-setting-primary"
 				>
 					{categoryLogo ? (
 						<img

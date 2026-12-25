@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import React, { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { usePopupManager } from './PopupManager';
 
@@ -129,8 +130,8 @@ const DraggablePopup = forwardRef<HTMLDivElement, DraggablePopupProps>(
 				}
 			};
 
-			window.addEventListener('resize', handleResize);
-			return () => window.removeEventListener('resize', handleResize);
+			window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+			return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 		}, [dimensions, isMaximized, position]);
 
 		useEffect(() => {

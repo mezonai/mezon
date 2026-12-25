@@ -23,6 +23,7 @@ import { fcmActions } from '../fcm/fcm.slice';
 import { galleryActions } from '../gallery/gallery.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import { messagesActions } from '../messages/messages.slice';
+import { listPersonalRemindersStorageKeys } from '../personalReminders/personalReminders.slice';
 import { quickReactionActions } from '../quickReaction/quickReaction.slice';
 import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
@@ -320,7 +321,9 @@ export const logOut = createAsyncThunk(
 			'hideNotificationContent',
 			'i18nextLng',
 			'mezon-icon-motion',
-			'voice-call-pip-size'
+			'mezon:surface-material:v1',
+			'voice-call-pip-size',
+			...listPersonalRemindersStorageKeys()
 		];
 		if (sessionState) {
 			restoreKey.push('mezon_session');

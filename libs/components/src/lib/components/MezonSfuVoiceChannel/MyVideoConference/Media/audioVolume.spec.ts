@@ -21,6 +21,7 @@ const { act, create } = jest.requireActual<{
 const originalAudioContext = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
 const originalMediaStream = Object.getOwnPropertyDescriptor(globalThis, 'MediaStream');
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
 class FakeMediaStream {
 	tracks: MediaStreamTrack[];
@@ -109,6 +110,8 @@ afterEach(() => {
 	else Reflect.deleteProperty(globalThis, 'MediaStream');
 	if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
 	else Reflect.deleteProperty(globalThis, 'document');
+	if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+	else Reflect.deleteProperty(globalThis, 'navigator');
 });
 
 describe('resolveAudioVolume', () => {
@@ -133,6 +136,10 @@ describe('resolveAudioVolume', () => {
 	it('boosts above 1 with a custom sink when AudioContext.setSinkId is supported and caps at 1 otherwise', () => {
 		expect(resolveAudioVolume(1.5, 'usb-headset', true)).toEqual({ elementVolume: 1, boost: 1.5 });
 		expect(resolveAudioVolume(1.5, 'usb-headset', false)).toEqual({ elementVolume: 1, boost: null });
+	});
+
+	it('disables Web Audio boost when allowBoost is false', () => {
+		expect(resolveAudioVolume(1.5, 'default', true, false)).toEqual({ elementVolume: 1, boost: null });
 	});
 });
 
@@ -183,6 +190,26 @@ describe('shared boost AudioContext helpers', () => {
 		const third = acquireBoostContext();
 		expect(third).toBe(first);
 		expect(createdContexts[0].resume).toHaveBeenCalledTimes(2);
+	});
+
+	it('resumes interrupted boost AudioContext on touchend/click and removes gesture listeners on release', () => {
+		installMockAudioContext({ initialState: 'interrupted' as AudioContextState });
+		const ctx = acquireBoostContext();
+		expect(ctx).not.toBeNull();
+		expect(createdContexts[0].resume).toHaveBeenCalledTimes(1);
+
+		createdContexts[0].state = 'interrupted' as AudioContextState;
+		document.dispatchEvent(new Event('touchend'));
+		expect(createdContexts[0].resume).toHaveBeenCalledTimes(2);
+
+		createdContexts[0].state = 'interrupted' as AudioContextState;
+		document.dispatchEvent(new Event('click'));
+		expect(createdContexts[0].resume).toHaveBeenCalledTimes(3);
+
+		releaseBoostContext();
+		createdContexts[0].state = 'interrupted' as AudioContextState;
+		document.dispatchEvent(new Event('touchend'));
+		expect(createdContexts[0].resume).toHaveBeenCalledTimes(3);
 	});
 
 	it('applies sinkId to AudioContext and swallows rejections with console.warn', async () => {
@@ -275,6 +302,31 @@ describe('SfuAudioTrack volume and boost behavior', () => {
 		expect(createdContexts[0].sources[0].disconnect).toHaveBeenCalledTimes(1);
 		expect(createdContexts[0].gains[0].disconnect).toHaveBeenCalledTimes(1);
 		expect(createdContexts[0].suspend).toHaveBeenCalledTimes(1);
+		expect(audio.muted).toBe(false);
+		expect(audio.volume).toBe(1);
+	});
+
+	it('does not create a boost AudioContext on iPadOS WebKit even when volume > 1', () => {
+		Object.defineProperty(globalThis, 'navigator', {
+			configurable: true,
+			writable: true,
+			value: {
+				userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+				platform: 'MacIntel',
+				maxTouchPoints: 5
+			}
+		});
+		installMockAudioContext({ withSinkId: false });
+		const audio = createAudioElement();
+		const track = createTrack();
+
+		act(() => {
+			renderer = create(createElement(SfuAudioTrack, { track, muted: false, volume: 1.5, sinkId: 'default' }), {
+				createNodeMock: () => audio
+			});
+		});
+
+		expect(createdContexts).toHaveLength(0);
 		expect(audio.muted).toBe(false);
 		expect(audio.volume).toBe(1);
 	});

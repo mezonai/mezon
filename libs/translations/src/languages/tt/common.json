@@ -568,7 +568,8 @@
 	"forward": "Алга",
 	"share": "Уртаклашу",
 	"download": "Йөкләү",
-	"jumpToMessage": "Хәбәргә күчү",
+  "jumpTo": "Күчү",
+  "jumpToMessage": "Хәбәргә күчү",
 	"groupMembers": "{{members}}of{{total}}әгъзалары",
 	"quickReaction": {
 		"title": "Тиз реакция куегыз",
@@ -658,11 +659,33 @@
 		"declinedToast": "Your request to join the voice channel was declined.",
 		"reviewError": "Failed to review voice join request.",
 		"timedOutToast": "Your request to join the voice channel timed out. Please try again.",
-		"requestExpired": "This join request has expired or was already handled."
+		"requestExpired": "This join request has expired or was already handled.",
+		"meetingSubtitle": "Кушылу өчен очрашуны оештыручы сезне кертергә тиеш.",
+		"meetingWantsToJoin": "Бу очрашуга кушылырга тели",
+		"meetingDeclined": "Очрашуга кушылу соравыгыз кире кагылды.",
+		"meetingExpired": "Сезне вакытында кертмәделәр. Яңадан тырышып карагыз.",
+		"meetingFull": "Бу очрашу тулы. Бераздан кабат тырышып карагыз."
 	},
 	"quickChatAuthPopup": {
 		"title": "Mezon системасына керелде",
 		"description": "Бу тәрәзәне ябып, сөйләшүне дәвам итә аласыз.",
 		"continue": "Дәвам итү"
+	},
+	"surfaceMaterial": {
+		"title": "Liquid Glass (Йөзмә утраулар)",
+		"desc": "Актив тема төсләренә нигезләнгән ярымүтә йөзмә панельләрне һәм аерым эш утрауларын кабызыгыз.",
+		"intensityLabel": "Пыяла көче",
+		"subtle": "Йомшак",
+		"balanced": "Тигез",
+		"vivid": "Ачык",
+		"refractionTitle": "Кырый сынуы",
+		"refractionDesc": "Chromium өчен йөзмә идарә элементлары кырые буйлап йомшак линза сынуын куллана.",
+		"refractionSafariDesc": "Safari браузерында йомшак тоныкландыру һәм яктылык чагылышы автоматик кулланыла.",
+		"highContrastNotice": "AAA укылучанлыгын саклау өчен югары контрастлы темада үтә күренмәлек вакытлыча туктатыла.",
+		"transparencyLabel": "Пыяла үтә күренмәлеге",
+		"transparencyDesc": "Йөзмә утраулар, панельләр һәм тәрәзәләрнең үтә күренмәлеген көйләгез.",
+		"transparencyReset": "Ташлау",
+		"transparencyOpaque": "Тонык",
+		"transparencyClear": "Үтә"
 	}
 }

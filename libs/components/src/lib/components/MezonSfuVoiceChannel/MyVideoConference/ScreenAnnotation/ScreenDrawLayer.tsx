@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -172,8 +173,8 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 			else return;
 			event.preventDefault();
 		};
-		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 	}, [session, state.isActive]);
 
 	const toPoint = (event: ReactPointerEvent<HTMLCanvasElement>, viewport: ContentViewport) => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { findBlockEscapes, findMarkdownBlockLines, findNamedLinks } from '@mezon/utils';
-import { EBacktickType } from '@mezon/utils';
+import { EBacktickType, buildClanQrShareUrl, buildProfileQrUrl } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import { MessageLine } from './MessageLine';
 import OgpEmbed from './OgpEmbed';
@@ -30,20 +30,37 @@ const { create, act } = jest.requireActual<{
 	act: (callback: () => void) => void;
 }>('react-test-renderer');
 
+const mockNavigate = jest.fn();
+let mockLocation = { pathname: '/chat/clans/1/channels/1', search: '' };
+const mockDispatch = jest.fn((action: unknown) => action);
+const mockFetchClans = jest.fn((args: unknown) => ({ type: 'fetchClans', args }));
+const mockGetLinkInvite = jest.fn((args: unknown) => ({ unwrap: async () => ({ clan_id: 'clan-1', user_joined: false }), args }));
+const mockInviteUser = jest.fn((args: unknown) => ({ unwrap: async () => ({ clan_id: 'clan-1', channel_id: '0' }), args }));
+const mockResolveAcceptedInvitePath = jest.fn((args: unknown) => ({ unwrap: async () => '/chat/clans/clan-1/channels/99', args }));
+const mockResolveClanInvitePath = jest.fn((args: unknown) => ({ unwrap: async () => '/chat/clans/clan-1/channels/99', args }));
+
 jest.mock('@mezon/core', () => ({ toMembersPage: (id: string) => `/members/${id}` }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({
 		channelsActions: { setAppChannelsListShowOnPopUp: jest.fn() },
-		clansActions: { fetchClans: jest.fn() },
+		clansActions: { fetchClans: (args: unknown) => mockFetchClans(args) },
 		getStore: () => ({ getState: () => ({}) }),
-		inviteActions: { inviteUser: jest.fn(), setIsClickInvite: jest.fn(), getLinkInvite: jest.fn() },
+		inviteActions: {
+			inviteUser: (args: unknown) => mockInviteUser(args),
+			setIsClickInvite: jest.fn(),
+			getLinkInvite: (args: unknown) => mockGetLinkInvite(args)
+		},
+		resolveAcceptedInvitePath: (args: unknown) => mockResolveAcceptedInvitePath(args),
+		resolveClanInvitePath: (args: unknown) => mockResolveClanInvitePath(args),
 		selectAppChannelById: () => undefined,
 		selectCanvasIdsByChannelId: () => [],
 		selectClanById: () => () => undefined,
 		selectClanExists: () => false,
+		selectCurrentUserId: () => 'self',
+		selectInviteProfile: () => undefined,
 		selectTheme: () => 'dark',
-		useAppDispatch: () => jest.fn()
+		useAppDispatch: () => mockDispatch
 	}),
 	{ virtual: true }
 );
@@ -74,7 +91,7 @@ jest.mock(
 			NX_CHAT_APP_ANNONYMOUS_USER_ID: 'anonymous',
 			TITLE_MENTION_HERE: '@here',
 			TypeMessage: { ChatRemove: 5, MessageBuzz: 8 },
-			checkInviteLinkValid: () => false,
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/chatInviteData'),
 			convertMarkdown: (markdown: string) => markdown,
 			createImgproxyUrl: (url: string) => url,
 			generateE2eId: (id: string) => id,
@@ -92,7 +109,7 @@ jest.mock('react-i18next', () => ({
 	useTranslation: jest.fn(() => ({ t: (key: string) => (key === 'message.edited' ? 'edited' : key) }))
 }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
+jest.mock('react-router-dom', () => ({ useLocation: () => mockLocation, useNavigate: () => mockNavigate }), { virtual: true });
 jest.mock('react-modal-hook', () => ({ useModal: () => [jest.fn(), jest.fn()] }), { virtual: true });
 jest.mock(
 	'lowlight',
@@ -110,7 +127,12 @@ jest.mock('./lite-embeds', () => ({}), { virtual: true });
 jest.mock('../MarkdownFormatText/highlight-github-dark.scss', () => ({}), { virtual: true });
 jest.mock('../ContextMenu', () => ({ useMessageContextMenu: () => ({ showMessageContextMenu: jest.fn() }) }));
 jest.mock('../InviteAcceptModal', () => ({ __esModule: true, default: () => null }));
-jest.mock('./OgpEmbed', () => ({ __esModule: true, default: () => null }));
+jest.mock('@mezon/transport', () => ({}), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'mezon.png' }), { virtual: true });
+jest.mock('../ProfileBadges', () => ({
+	UserAvatarFrame: ({ children }: { children: ReactElement }) => children,
+	ProNameBadge: () => null
+}));
 jest.mock('../../components', () => {
 	const actualMarkdown = jest.requireActual<{ MarkdownContent: unknown }>('../MarkdownFormatText/MarkdownContent');
 	const actualPlain = jest.requireActual<{ PlainText: unknown }>('../MarkdownFormatText/PlainText');
@@ -132,6 +154,58 @@ function collectText(node: JsonNode | JsonNode[]): string {
 	if (Array.isArray(node)) return node.map(collectText).join('');
 	return (node.children ?? []).map(collectText).join('');
 }
+
+describe('QR links in sent messages', () => {
+	const renderLink = (url: string) =>
+		create(
+			<MessageLine
+				content={{
+					t: url,
+					mk: [
+						{ type: EBacktickType.LINK, s: 0, e: url.length },
+						{
+							type: EBacktickType.OGP_PREVIEW,
+							s: url.length,
+							e: url.length + 1,
+							url,
+							title: 'Mezon',
+							image: 'preview.png',
+							member_count: 15
+						}
+					]
+				}}
+				isTokenClickAble
+				isJumMessageEnabled={false}
+				isEditted={false}
+			/>
+		);
+
+	it('replaces an old website preview with the profile QR from the link', () => {
+		const url = buildProfileQrUrl('https://mezon.ai', 'minh.anh', { id: '123', name: 'Minh Anh', avatar: 'https://cdn.mezon.ai/anh.png' });
+		const renderer = renderLink(url);
+		expect(collectText(renderer.toJSON())).toContain('Minh Anh@minh.anh');
+		expect(renderer.root.findAllByType('img').map(({ props }) => props.src)).toEqual(['https://cdn.mezon.ai/anh.png', 'mezon.png']);
+		expect(renderer.root.findAllByType('svg')).toHaveLength(1);
+		renderer.unmount();
+	});
+
+	it('never renders an external avatar from a received profile link', () => {
+		const url = buildProfileQrUrl('https://mezon.ai', 'alice', { id: '123', name: 'Alice', avatar: 'https://outside.test/avatar' });
+		const renderer = renderLink(url);
+		expect(renderer.root.findAllByType('img').map(({ props }) => props.src)).toEqual(['mezon.png']);
+		renderer.unmount();
+	});
+
+	it('keeps the join action on both invitation types and only renders a QR for the QR share link', () => {
+		const url = 'https://mezon.ai/invite/1234567890123456789';
+		for (const link of [url, buildClanQrShareUrl(url)]) {
+			const renderer = renderLink(link);
+			expect(renderer.root.findAllByType('svg')).toHaveLength(link === url ? 0 : 1);
+			expect(collectText(renderer.toJSON())).toContain('join');
+			renderer.unmount();
+		}
+	});
+});
 
 describe('MessageLine markdown blocks and named links', () => {
 	it('keeps plain messages without block markers or named links inline with exact textContent', () => {
@@ -548,5 +622,213 @@ describe('MessageLine range scan performance (ASTRA-F2-09)', () => {
 		} finally {
 			someSpy.mockRestore();
 		}
+	});
+});
+
+describe('InvitePreviewCard navigation guards', () => {
+	const inviteUrl = 'https://mezon.ai/invite/1234567890123456789';
+
+	const renderInviteCard = () => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MessageLine
+					content={{
+						t: inviteUrl,
+						mk: [
+							{ type: EBacktickType.LINK, s: 0, e: inviteUrl.length },
+							{
+								type: EBacktickType.OGP_PREVIEW,
+								s: inviteUrl.length,
+								e: inviteUrl.length + 1,
+								url: inviteUrl,
+								clanId: 'clan-1',
+								title: 'Test Clan',
+								member_count: 10
+							}
+						]
+					}}
+					isTokenClickAble
+					isJumMessageEnabled={false}
+					isEditted={false}
+					messageId="invite-guard-msg"
+				/>
+			);
+		});
+		return renderer;
+	};
+
+	const clickJoinButton = (renderer: TestRenderer) => {
+		const button = renderer.root.findAllByType('button')[0];
+		return (button.props.onClick as (event: { stopPropagation: () => void }) => Promise<void>)({ stopPropagation: jest.fn() });
+	};
+
+	const flushMicrotasks = async () => {
+		await Promise.resolve();
+		await Promise.resolve();
+		await Promise.resolve();
+	};
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		mockLocation = { pathname: '/chat/clans/1/channels/1', search: '' };
+		mockGetLinkInvite.mockImplementation(() => ({ unwrap: async () => ({ clan_id: 'clan-1', user_joined: false }), args: undefined }));
+		mockInviteUser.mockImplementation(() => ({ unwrap: async () => ({ clan_id: 'clan-1', channel_id: '0' }), args: undefined }));
+		mockResolveAcceptedInvitePath.mockImplementation(() => ({ unwrap: async () => '/chat/clans/clan-1/channels/99', args: undefined }));
+		mockResolveClanInvitePath.mockImplementation(() => ({ unwrap: async () => '/chat/clans/clan-1/channels/99', args: undefined }));
+	});
+
+	it('navigates to the resolved accepted invite path when user remains on the view', async () => {
+		const renderer = renderInviteCard();
+		await act(async () => {
+			await clickJoinButton(renderer);
+		});
+		expect(mockNavigate).toHaveBeenCalledWith('/chat/clans/clan-1/channels/99');
+		act(() => renderer.unmount());
+	});
+
+	it('skips navigate when unmounted while resolveAcceptedInvitePath is pending', async () => {
+		let resolvePath: (path: string) => void = () => undefined;
+		mockResolveAcceptedInvitePath.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<string>((resolve) => {
+					resolvePath = resolve;
+				}),
+			args: undefined
+		}));
+
+		const renderer = renderInviteCard();
+		let joinPromise!: Promise<void>;
+		act(() => {
+			joinPromise = clickJoinButton(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockResolveAcceptedInvitePath).toHaveBeenCalledTimes(1);
+
+		act(() => renderer.unmount());
+		await act(async () => {
+			resolvePath('/chat/clans/clan-1/channels/99');
+			await joinPromise;
+		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it('skips navigate when route changes while resolveAcceptedInvitePath is pending', async () => {
+		let resolvePath: (path: string) => void = () => undefined;
+		mockResolveAcceptedInvitePath.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<string>((resolve) => {
+					resolvePath = resolve;
+				}),
+			args: undefined
+		}));
+
+		const renderer = renderInviteCard();
+		let joinPromise!: Promise<void>;
+		act(() => {
+			joinPromise = clickJoinButton(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockResolveAcceptedInvitePath).toHaveBeenCalledTimes(1);
+
+		mockLocation = { pathname: '/chat/clans/1/channels/2', search: '' };
+		act(() => {
+			renderer.update(
+				<MessageLine
+					content={{
+						t: inviteUrl,
+						mk: [
+							{ type: EBacktickType.LINK, s: 0, e: inviteUrl.length },
+							{
+								type: EBacktickType.OGP_PREVIEW,
+								s: inviteUrl.length,
+								e: inviteUrl.length + 1,
+								url: inviteUrl,
+								clanId: 'clan-1',
+								title: 'Test Clan',
+								member_count: 10
+							}
+						]
+					}}
+					isTokenClickAble
+					isJumMessageEnabled={false}
+					isEditted={false}
+					messageId="invite-guard-msg"
+				/>
+			);
+		});
+
+		await act(async () => {
+			resolvePath('/chat/clans/clan-1/channels/99');
+			await joinPromise;
+		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+		act(() => renderer.unmount());
+	});
+
+	it('skips navigate when unmounted while resolveClanInvitePath is pending', async () => {
+		let resolvePath: (path: string) => void = () => undefined;
+		mockGetLinkInvite.mockImplementationOnce(() => ({
+			unwrap: async () => ({ clan_id: 'clan-1', user_joined: true }),
+			args: undefined
+		}));
+		mockResolveClanInvitePath.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<string>((resolve) => {
+					resolvePath = resolve;
+				}),
+			args: undefined
+		}));
+
+		const renderer = renderInviteCard();
+		let joinPromise!: Promise<void>;
+		act(() => {
+			joinPromise = clickJoinButton(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockResolveClanInvitePath).toHaveBeenCalledTimes(1);
+
+		act(() => renderer.unmount());
+		await act(async () => {
+			resolvePath('/chat/clans/clan-1/channels/99');
+			await joinPromise;
+		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it('refreshes clans and skips resolveAcceptedInvitePath and navigate when unmounted while inviteUser is pending', async () => {
+		let resolveInvite: (value: { clan_id: string; channel_id: string }) => void = () => undefined;
+		mockInviteUser.mockImplementationOnce(() => ({
+			unwrap: () =>
+				new Promise<{ clan_id: string; channel_id: string }>((resolve) => {
+					resolveInvite = resolve;
+				}),
+			args: undefined
+		}));
+
+		const renderer = renderInviteCard();
+		let joinPromise!: Promise<void>;
+		act(() => {
+			joinPromise = clickJoinButton(renderer);
+		});
+		await act(async () => {
+			await flushMicrotasks();
+		});
+		expect(mockInviteUser).toHaveBeenCalledTimes(1);
+
+		act(() => renderer.unmount());
+		await act(async () => {
+			resolveInvite({ clan_id: 'clan-1', channel_id: '0' });
+			await joinPromise;
+		});
+		expect(mockFetchClans).toHaveBeenCalledWith({ noCache: true });
+		expect(mockResolveAcceptedInvitePath).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
 	});
 });

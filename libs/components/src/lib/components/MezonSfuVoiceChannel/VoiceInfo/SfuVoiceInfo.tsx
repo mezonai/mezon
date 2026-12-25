@@ -9,6 +9,7 @@ import {
 	useAppDispatch,
 	voiceActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { generateE2eId, useMediaPermissions } from '@mezon/utils';
 import Tooltip from 'rc-tooltip';
@@ -78,8 +79,8 @@ const SfuVoiceInfo = React.memo(() => {
 			if (typeof active === 'boolean') setPushToTalkActive(active);
 		};
 
-		window.addEventListener('mezon-sfu-push-to-talk-changed', handlePushToTalkChanged);
-		return () => window.removeEventListener('mezon-sfu-push-to-talk-changed', handlePushToTalkChanged);
+		window.addEventListener(WINDOW_EVENTS.mezonSfuPushToTalkChanged, handlePushToTalkChanged);
+		return () => window.removeEventListener(WINDOW_EVENTS.mezonSfuPushToTalkChanged, handlePushToTalkChanged);
 	}, []);
 
 	const linkVoice = useMemo(() => {
@@ -89,7 +90,7 @@ const SfuVoiceInfo = React.memo(() => {
 	}, [currentVoiceInfo]);
 	return (
 		<div
-			className={`flex flex-col gap-2 rounded-t-lg border-b-2 border-theme-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group`}
+			className="mz-footer-dock-section flex flex-col gap-2 rounded-t-lg border-b border-color-primary px-4 py-2 hover:bg-gray-550/[0.16] shadow-sm transition bg-theme-chat w-full group"
 			data-e2e={generateE2eId('modal.voice_management')}
 		>
 			<div className="flex justify-between items-center">

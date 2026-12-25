@@ -1,6 +1,6 @@
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -8,6 +8,7 @@ import { LeaveButton } from '../ControlBar/LeaveButton';
 import { SfuRaisingHandControl } from '../ControlBar/RaisingHandControl';
 import { SFU_CONTROL_BUTTON_CLASS } from '../ControlBar/controlStyles';
 import { ScreenShareFocusContext, ScreenShareInPipContext } from '../MyVideoConference/ParticipantTile/SfuScreenShareTile';
+import { SFU_VIEWPORT_SCROLL_DEBOUNCE_MS, collectRemoteCameraPeerIds, collectVisibleScrollTileIds } from '../MyVideoConference/sfuCameraViewport';
 import { initialPipFocus, pinPipTile, sortPipTiles, stablePipOrder, syncPipFocus, type PipSpeaker, type PipTile } from './pipTiles';
 
 const STRIP_TILE_WIDTH = 149;
@@ -30,6 +31,7 @@ interface CallPipWindowProps {
 	onMicrophoneToggle: () => void;
 	onCameraToggle: () => void;
 	onLeave: () => void;
+	onVisibleCameraPeerIdsChange?: (peerIds: string[]) => void;
 }
 
 const usePipWidth = (pipWindow: Window) => {
@@ -55,12 +57,15 @@ export const CallPipWindow = ({
 	raisingHand,
 	onMicrophoneToggle,
 	onCameraToggle,
-	onLeave
+	onLeave,
+	onVisibleCameraPeerIdsChange
 }: CallPipWindowProps) => {
 	const { t } = useTranslation('channelVoice');
 	const width = usePipWidth(pipWindow);
 	const [showMembers, setShowMembers] = useState(true);
 	const orderRef = useRef<string[]>([]);
+	const stripRef = useRef<HTMLDivElement>(null);
+	const lastReportedPeersRef = useRef<string>();
 
 	const visibleCount = Math.max(1, Math.floor((width - STRIP_GAP) / (STRIP_TILE_WIDTH + STRIP_GAP))) + 1;
 	const targetOrder = sortPipTiles(tiles, speakers).map((tile) => tile.id);
@@ -77,6 +82,63 @@ export const CallPipWindow = ({
 	const stripTiles = orderedTiles.filter((tile) => tile.id !== pinnedTile?.id);
 	const memberCount = tiles.filter((tile) => !tile.isScreen).length;
 	const stripVisible = showMembers && stripTiles.length > 0;
+
+	const reportVisibleCameras = useCallback(() => {
+		if (!onVisibleCameraPeerIdsChange) return;
+		const visibleTiles: PipTile[] = [];
+		if (pinnedTile) visibleTiles.push(pinnedTile);
+		if (stripVisible) {
+			const visibleIds = collectVisibleScrollTileIds(stripRef.current);
+			if (visibleIds) {
+				visibleTiles.push(...stripTiles.filter((tile) => visibleIds.has(tile.id)));
+			} else {
+				visibleTiles.push(...stripTiles.slice(0, visibleCount));
+			}
+		}
+		const next = collectRemoteCameraPeerIds(visibleTiles);
+		const key = next.join(',');
+		if (lastReportedPeersRef.current === key) return;
+		lastReportedPeersRef.current = key;
+		onVisibleCameraPeerIdsChange(next);
+	}, [onVisibleCameraPeerIdsChange, pinnedTile, stripTiles, stripVisible, visibleCount]);
+
+	const reportVisibleCamerasRef = useRef(reportVisibleCameras);
+	reportVisibleCamerasRef.current = reportVisibleCameras;
+	const scrollReportTimerRef = useRef<number | undefined>(undefined);
+
+	const clearScrollReportTimer = useCallback(() => {
+		if (scrollReportTimerRef.current !== undefined) {
+			window.clearTimeout(scrollReportTimerRef.current);
+			scrollReportTimerRef.current = undefined;
+		}
+	}, []);
+
+	const scheduleScrollReport = useCallback(() => {
+		clearScrollReportTimer();
+		scrollReportTimerRef.current = window.setTimeout(() => {
+			scrollReportTimerRef.current = undefined;
+			reportVisibleCamerasRef.current();
+		}, SFU_VIEWPORT_SCROLL_DEBOUNCE_MS);
+	}, [clearScrollReportTimer]);
+
+	useEffect(() => clearScrollReportTimer, [clearScrollReportTimer]);
+
+	useEffect(() => {
+		clearScrollReportTimer();
+		reportVisibleCameras();
+	}, [clearScrollReportTimer, reportVisibleCameras]);
+
+	useEffect(() => {
+		if (!onVisibleCameraPeerIdsChange || !stripVisible) return;
+		const container = stripRef.current;
+		const ObserverCtor =
+			(pipWindow as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver ??
+			(typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+		if (!container || !ObserverCtor) return;
+		const observer = new ObserverCtor(() => reportVisibleCamerasRef.current());
+		observer.observe(container);
+		return () => observer.disconnect();
+	}, [onVisibleCameraPeerIdsChange, pipWindow, stripVisible]);
 	const microphoneLabel = t(microphoneEnabled ? 'turnOffMicrophone' : 'turnOnMicrophone');
 	const cameraLabel = t(cameraEnabled ? 'turnOffCamera' : 'turnOnCamera');
 	const membersLabel = t(showMembers ? 'pip.hideMembers' : 'pip.showMembers');
@@ -102,13 +164,15 @@ export const CallPipWindow = ({
 					{pinnedTile && (
 						<div className={`group relative min-h-0 flex-1 ${TILE_FILL_CLASS}`}>
 							<ScreenShareFocusContext.Provider value={true}>{pinnedTile.content}</ScreenShareFocusContext.Provider>
-							<span className="absolute right-1 top-1 z-10 !h-auto !w-auto rounded-md bg-black/60 p-1">
+							<span className="pointer-events-none absolute right-1 top-1 z-10 !h-auto !w-auto rounded-md bg-black/60 p-1">
 								<MezonIcon icon={MzIcons16.mzPin} className="text-white" />
 							</span>
 						</div>
 					)}
 					{stripVisible && (
 						<div
+							ref={stripRef}
+							onScroll={scheduleScrollReport}
 							className="flex shrink-0 gap-2 overflow-x-auto px-2 [&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#6d6f77]"
 							onWheel={(event) => {
 								event.currentTarget.scrollLeft += event.deltaY;
@@ -117,6 +181,7 @@ export const CallPipWindow = ({
 							{stripTiles.map((tile) => (
 								<button
 									key={tile.id}
+									data-tile-id={tile.id}
 									type="button"
 									title={t('pip.pin', { name: tile.displayName })}
 									className="group relative shrink-0 overflow-hidden rounded-xl text-left first:ml-auto last:mr-auto"
@@ -133,7 +198,7 @@ export const CallPipWindow = ({
 									>
 										{tile.content}
 									</div>
-									<span className="absolute right-1 top-1 z-10 rounded-md bg-black/60 p-1 opacity-0 group-hover:opacity-100">
+									<span className="pointer-events-none absolute right-1 top-1 z-10 rounded-md bg-black/60 p-1 opacity-0 group-hover:opacity-100">
 										<MezonIcon icon={MzIcons16.mzPinOff} className="text-white" />
 									</span>
 								</button>

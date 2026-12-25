@@ -866,6 +866,7 @@ describe('logOut clean-up order', () => {
 		await pending;
 
 		expect(calls).toEqual(['logOutMezon:start', 'logOutMezon:end', 'publish:null:logout', 'clearStorage']);
+		expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:surface-material:v1']));
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
 	});
@@ -882,5 +883,54 @@ describe('logOut clean-up order', () => {
 		expect(restoreLocalStorage).toHaveBeenCalledTimes(1);
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		consoleError.mockRestore();
+	});
+
+	it('preserves personal reminder storage keys across logout restoreLocalStorage', async () => {
+		const storageMap = new Map<string, string>([
+			['mezon:personal_reminders:v1:user-7', '[{"id":1}]'],
+			['other_ephemeral_key', 'gone']
+		]);
+		const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			value: {
+				get length() {
+					return storageMap.size;
+				},
+				key(index: number) {
+					return Array.from(storageMap.keys())[index] ?? null;
+				},
+				getItem(key: string) {
+					return storageMap.get(key) ?? null;
+				},
+				setItem(key: string, val: string) {
+					storageMap.set(key, val);
+				},
+				removeItem(key: string) {
+					storageMap.delete(key);
+				},
+				clear() {
+					storageMap.clear();
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+
+		try {
+			const store = createStore();
+			store.dispatch(authActions.setSession(sessionWithoutIdToken));
+			const pending = store.dispatch(logOut({}));
+			finishServerLogout();
+			await pending;
+
+			expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-7']));
+			expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['other_ephemeral_key']));
+		} finally {
+			if (prevDescriptor) {
+				Object.defineProperty(globalThis, 'localStorage', prevDescriptor);
+			} else {
+				delete (globalThis as Record<string, unknown>).localStorage;
+			}
+		}
 	});
 });

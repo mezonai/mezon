@@ -2,13 +2,13 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useMemo } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
-import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
+import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import type { SfuRemoteMedia } from '../../types';
 import { SfuVideo } from '../Media/SfuVideo';
 import { useActiveSoundReaction } from '../Reaction';
 
 const participantTileFrameBaseClass =
-	'relative aspect-video overflow-hidden rounded-xl border-2 bg-theme-setting-primary transition-[border-color,box-shadow] duration-200';
+	'mz-sfu-tile relative aspect-video overflow-hidden rounded-xl border-2 bg-theme-setting-primary transition-[border-color,box-shadow] duration-200';
 
 export const SFU_SPEAKING_BORDER_COLOR = '#23a559';
 
@@ -33,7 +33,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 	const activeSoundReaction = useActiveSoundReaction(participant.userId);
 
 	return (
-		<div className={getParticipantTileFrameClass(speaking)}>
+		<AvatarFrameArea speaking={speaking} className={getParticipantTileFrameClass(speaking)}>
 			{activeSoundReaction && (
 				<div className="pointer-events-none absolute right-2 top-2 z-40 rounded-full border border-white/20 bg-[#5865f2] p-1.5 shadow-lg">
 					<MezonIcon icon={MzIcons16.mzSoundboard} className="text-white" />
@@ -46,7 +46,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 			)}
 			{!showVideo && (
 				<div
-					className="flex h-full items-center justify-center bg-[#5d5f66]"
+					className="mz-sfu-tile-inner flex h-full items-center justify-center bg-[#5d5f66]"
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.open_context')}
 				>
 					<UserAvatarFrame userId={participant.userId}>
@@ -70,6 +70,6 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 			{participant.role === 'audience' && (
 				<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
 			)}
-		</div>
+		</AvatarFrameArea>
 	);
 };

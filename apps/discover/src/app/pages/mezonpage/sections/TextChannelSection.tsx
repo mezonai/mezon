@@ -50,12 +50,13 @@ export const TextChannelSection = () => {
 						<div className="flex flex-col items-start gap-4 md:gap-6 lg:gap-8 px-4 lg:px-0">
 							<div>
 								<h2 className="font-svnAvo text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl text-stone-900 mb-3 md:mb-4 lg:mb-6">
-									<span className="">{t('sections.textChannel.titlesuper')}</span>
-									<p>{t('sections.textChannel.titlemessage')}</p>
+									<span>{t('sections.textChannel.titlesuper')}</span>
+									<span className="block">{t('sections.textChannel.titlemessage')}</span>
 								</h2>
-								<p className="font-svnAvo text-sm sm:text-base md:text-lg lg:text-xl text-gray-600 leading-relaxed">
-									{t('sections.textChannel.description')} <p>{t('sections.textChannel.description2')}</p>
-								</p>
+								<div className="font-svnAvo text-sm sm:text-base md:text-lg lg:text-xl text-gray-600 leading-relaxed">
+									<p>{t('sections.textChannel.description')}</p>
+									<p>{t('sections.textChannel.description2')}</p>
+								</div>
 							</div>
 							<Link
 								to="/fastmessage"

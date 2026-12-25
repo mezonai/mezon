@@ -1,4 +1,5 @@
 import { mezonLogoOnDark, mezonMarkOnDark } from '@mezon/assets';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { Image, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import throttle from 'lodash/throttle';
@@ -9,7 +10,7 @@ import { Link, useLocation } from 'react-router-dom';
 interface HeaderProps {
 	sideBarIsOpen: boolean;
 	toggleSideBar: () => void;
-	scrollToSection: (id: string, event: React.MouseEvent) => void;
+	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
 interface NavLinkProps {
@@ -54,7 +55,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	const handleHomeClick = useCallback(
 		(section: string, event: React.MouseEvent) => {
 			if (location.pathname === '/' || location.pathname === '') {
-				scrollToSection(section, event);
+				scrollToSection?.(section, event);
 			}
 		},
 		[location.pathname, scrollToSection]
@@ -93,9 +94,9 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('scroll', handleScroll);
+		window.addEventListener(WINDOW_EVENTS.scroll, handleScroll);
 		handleScroll();
-		return () => window.removeEventListener('scroll', handleScroll);
+		return () => window.removeEventListener(WINDOW_EVENTS.scroll, handleScroll);
 	}, [handleScroll]);
 
 	return (
@@ -144,7 +145,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 					</nav>
 					<div className="flex items-center justify-end gap-1.5 lg:gap-2 xl:gap-3 2xl:gap-4 flex-shrink-0 min-w-fit 2xl:min-w-[260px] ml-auto">
 						<a
-							href={isLogin ? `${process.env.NX_CHAT_APP_REDIRECT_URI}/meet` : `${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
+							href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/meet`}
 							className="hidden lg:flex items-center px-3 xl:px-4 2xl:px-[20px] py-[8px] 2xl:py-[10px] bg-white/10 border border-white/20 backdrop-blur-sm rounded-xl text-white text-[13px] lg:text-[14px] 2xl:text-[16px] font-bold whitespace-nowrap hover:bg-[#3F2A70] hover:border-[#3F2A70] hover:scale-105 active:scale-95 transition-all duration-300 shadow-sm"
 						>
 							<span className="xl:inline">Mezon Meet</span>
@@ -159,7 +160,10 @@ const HeaderMezon = memo((props: HeaderProps) => {
 							{isLogin ? t('header.openMezon') : t('header.login')}
 						</a>
 
-						<div
+						<button
+							type="button"
+							aria-label="Menu"
+							aria-expanded={sideBarIsOpen}
 							onClick={toggleSideBar}
 							className="lg:hidden flex w-[40px] h-[40px] items-center justify-center cursor-pointer hover:bg-white/10 rounded-full transition-colors duration-200"
 						>
@@ -168,7 +172,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 							) : (
 								<MezonIcon icon={MzIcons20.mzMenu} className="text-white" />
 							)}
-						</div>
+						</button>
 					</div>
 				</div>
 			</div>
