@@ -7,6 +7,7 @@ import {
 	hasE2EEContent,
 	hasSpoilerMarkup,
 	selectBanMeInChannel,
+	selectCurrentUserId,
 	selectDirectById,
 	selectMessageTranslationById,
 	useAppDispatch,
@@ -17,6 +18,7 @@ import type { IExtendedMessage, IMentionOnMessage, ObserveFn, UsersClanEntity } 
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
+	HEIGHT_PANEL_PROFILE_DM_PEER,
 	ID_MENTION_HERE,
 	TOPIC_MAX_WIDTH,
 	TypeMessage,
@@ -306,7 +308,9 @@ function MessageWithUser({
 			const heightPanel =
 				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
 					? HEIGHT_PANEL_PROFILE
-					: HEIGHT_PANEL_PROFILE_DM;
+					: userId === selectCurrentUserId(getStore().getState())
+						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
+						: HEIGHT_PANEL_PROFILE_DM_PEER;
 			const messageRowLeft =
 				e.currentTarget.closest<HTMLElement>('.fullBoxText')?.getBoundingClientRect().left ?? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX;
 			const left = Math.min(messageRowLeft + e.currentTarget.offsetWidth + 24, window.innerWidth - WIDTH_PANEL_PROFILE);
