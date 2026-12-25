@@ -58,6 +58,7 @@ import {
 	selectAllChannels,
 	selectBadgeClanById,
 	selectCategoryById,
+	selectCategoryEntityStateByClanId,
 	selectChannelById,
 	selectChannelByIdAndClanId,
 	selectChannelMetaById,
@@ -2225,8 +2226,14 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		async (channelUpdated: ChannelUpdatedEvent) => {
 			channelUpdated.channel_private = channelUpdated.channel_private ? 1 : 0;
 			if (!channelUpdated) return;
-			const { active: _active, ...channelPayload } = channelUpdated;
+			const { active: _active, count_mess_unread: _countMessUnread, app_id, ...changes } = channelUpdated;
 			const store = await getStoreAsync();
+			const category = selectCategoryEntityStateByClanId(store.getState(), channelUpdated.clan_id)?.entities[channelUpdated.category_id];
+			const channelPayload = {
+				...changes,
+				...(app_id && app_id !== '0' && { app_id }),
+				...(category?.category_name && { category_name: category.category_name })
+			};
 			const currentChannelId = selectCurrentChannelId(store.getState() as unknown as RootState);
 			const channelExist = selectChannelByIdAndClanId(
 				store.getState() as unknown as RootState,

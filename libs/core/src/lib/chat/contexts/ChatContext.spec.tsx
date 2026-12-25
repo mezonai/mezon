@@ -54,6 +54,9 @@ function mockStoreModule() {
 		selectCurrentChannelId: () => 'thread',
 		selectCurrentChannel: () => ({ parent_id: 'parent' }),
 		selectChannelById: () => ({ channel_private: 0 }),
+		selectChannelByIdAndClanId: () => ({ channel_private: 0 }),
+		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
+			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
 		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
 		selectDmMetaEntities: () => ({}),
@@ -71,14 +74,15 @@ function mockStoreModule() {
 		friendsActions: actions('friends', 'upsertFriendRequest'),
 		accountActions: actions('account', 'profileBannerUpdated'),
 		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
-		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId'),
+		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId', 'upsertOne'),
+		channelSettingActions: actions('channelSetting', 'updateChannelFromSocket'),
 		clanBadgesActions: actions('clanBadges', 'receiveClanBadgesUpdated'),
 		decorationsActions: actions('decorations', 'removeClanBadgesForUsers'),
 		clansSlice: { actions: actions('clans', 'removeByClanID') },
 		channelsSlice: { actions: actions('channels', 'removeByChannelID') },
 		directSlice: { actions: actions('direct', 'removeByDirectID') },
 		channelMembers: { actions: actions('members', 'remove') },
-		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId'),
+		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId', 'updateChannelSocket', 'updateAppChannel'),
 		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
 		emojiRecentActions: actions('emojiRecent', 'setLastEmojiRecent', 'addFirstEmojiRecent'),
 		mapReactionToEntity: (event: unknown) => event,
@@ -189,6 +193,23 @@ it('applies a clan badge event and drops the badges of a deleted clan and of rem
 	]);
 	await onuserclanremoved({ clan_id: '30', user_ids: ['peer'] });
 	expect(dispatched('decorations/removeClanBadgesForUsers')).toEqual([{ clanId: '30', userIds: ['peer'] }]);
+});
+
+it('moves a channel to its new category and keeps its unread number', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const event = { clan_id: '20', channel_id: '5', channel_type: ChannelType.CHANNEL_TYPE_CHANNEL, channel_private: false, count_mess_unread: 0 };
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '2', app_id: '7' });
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '3', app_id: '0' });
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '4', app_id: '0' });
+	const [known, unknown, unnamed] = dispatched('channels/updateChannelSocket');
+	const listUpdates = dispatched('list/upsertOne');
+	expect(listUpdates).toHaveLength(3);
+	expect(known).toEqual(expect.objectContaining({ channel_id: '5', category_id: '2', category_name: 'Second', app_id: '7' }));
+	expect(unknown).not.toHaveProperty('category_name');
+	expect(unnamed).not.toHaveProperty('category_name');
+	expect(unknown).not.toHaveProperty('app_id');
+	expect(dispatched('channels/updateAppChannel')[1].changes).not.toHaveProperty('app_id');
+	for (const change of [known, unknown, unnamed, ...listUpdates]) expect(change).not.toHaveProperty('count_mess_unread');
 });
 
 it('updates the DM group once for a peer profile with a channel', () => {
