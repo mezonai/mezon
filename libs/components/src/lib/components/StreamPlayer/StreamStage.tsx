@@ -182,7 +182,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 						<StreamPublisherAvatar publisher={publisher} className="!size-7 !min-w-7" classNameText="!text-xs" />
 						<div className="flex min-w-0 items-center">
 							<span className="truncate font-semibold">{publisher.name}</span>
-							<ProNameBadge userId={publisher.userId} className="ml-1" />
+							<ProNameBadge userId={publisher.userId} className="ml-1" onDark />
 						</div>
 					</>
 				)}

@@ -729,7 +729,7 @@ const SenderUser = () => {
 			<div className="flex flex-col justify-between min-w-0 overflow-hidden">
 				<div className="flex items-center min-w-0">
 					<div className="text-[14px] font-semibold text-textDarkTheme truncate max-sm:w-12">{displayName}</div>
-					<ProNameBadge userId={attachment?.uploader} anonymous={isAnonymous} className="ml-1" />
+					<ProNameBadge userId={attachment?.uploader} anonymous={isAnonymous} className="ml-1" onDark />
 				</div>
 				<div className="text-[12px] text-bgTextarea truncate max-sm:w-12">
 					{attachment?.create_time

@@ -122,8 +122,8 @@
 			"add": "Aggiungi badge",
 			"newBadge": "Nuovo badge",
 			"nameLabel": "Nome del badge",
-			"namePlaceholder": "es. Mezoner",
-			"nameHint": "2–16 caratteri: lettere, numeri, spazi e trattini.",
+			"namePlaceholder": "es. Mezon",
+			"nameHint": "2–6 caratteri: lettere, numeri, spazi e trattini.",
 			"colorLabel": "Colore del badge",
 			"colors": {
 				"neutral": "Predefinito",
@@ -142,7 +142,7 @@
 			"remove": "Rimuovi badge",
 			"saved": "Badge del clan salvati.",
 			"saveFailed": "Impossibile salvare i badge del clan. Riprova.",
-			"invalidName": "Il nome deve avere 2–16 lettere, numeri, spazi o trattini e non essere una parola riservata.",
+			"invalidName": "Il nome deve avere 2–6 lettere, numeri, spazi o trattini e non essere una parola riservata.",
 			"needsPro": "Questo clan richiede Clan Pro per impostare i badge.",
 			"changedByOther": "Qualcun altro ha aggiornato i badge. È stato caricato l'elenco più recente."
 		}

@@ -122,8 +122,8 @@
 			"add": "Abzeichen hinzufügen",
 			"newBadge": "Neues Abzeichen",
 			"nameLabel": "Abzeichen-Name",
-			"namePlaceholder": "z. B. Mezoner",
-			"nameHint": "2–16 Zeichen: Buchstaben, Ziffern, Leerzeichen und Bindestriche.",
+			"namePlaceholder": "z. B. Mezon",
+			"nameHint": "2–6 Zeichen: Buchstaben, Ziffern, Leerzeichen und Bindestriche.",
 			"colorLabel": "Abzeichen-Farbe",
 			"colors": {
 				"neutral": "Standard",
@@ -142,7 +142,7 @@
 			"remove": "Abzeichen entfernen",
 			"saved": "Clan-Abzeichen gespeichert.",
 			"saveFailed": "Clan-Abzeichen konnten nicht gespeichert werden. Bitte versuche es erneut.",
-			"invalidName": "Der Name muss 2–16 Buchstaben, Ziffern, Leerzeichen oder Bindestriche enthalten und darf kein reserviertes Wort sein.",
+			"invalidName": "Der Name muss 2–6 Buchstaben, Ziffern, Leerzeichen oder Bindestriche enthalten und darf kein reserviertes Wort sein.",
 			"needsPro": "Dieser Clan benötigt Clan Pro, um Abzeichen festzulegen.",
 			"changedByOther": "Jemand anderes hat die Abzeichen geändert. Die neueste Liste wurde geladen."
 		}

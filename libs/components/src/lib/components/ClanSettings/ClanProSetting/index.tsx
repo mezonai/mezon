@@ -73,6 +73,17 @@ const areDraftsDifferentFromSaved = (drafts: readonly BadgeDraft[], saved: reado
 	});
 };
 
+const isBadgeDraftNameValid = (draft: BadgeDraft, saved: readonly ClanBadge[]): boolean => {
+	if (isValidClanBadgeName(draft.name)) {
+		return true;
+	}
+	if (draft.id === '0') {
+		return false;
+	}
+	const savedBadge = saved.find((item) => item.id === draft.id);
+	return Boolean(savedBadge && normalizeClanBadgeName(draft.name) === normalizeClanBadgeName(savedBadge.name));
+};
+
 type ClanIconCircleProps = {
 	size: 'md' | 'lg';
 	logo?: string;
@@ -307,10 +318,12 @@ const ClanProSetting = () => {
 	const sampleName = userProfile?.user?.display_name || userProfile?.user?.username || t('clanPro.badge.sampleName');
 	const selectedBadge = selectedIndex !== null ? draftBadges[selectedIndex] : undefined;
 	const selectedNameLength = selectedBadge ? clanBadgeNameLength(selectedBadge.name) : 0;
+	const savedNameLength = clanBadgeNameLength(savedBadges.find((badge) => badge.id === selectedBadge?.id)?.name ?? '');
+	const nameMaxLength = Math.max(CLAN_BADGE_NAME_MAX, savedNameLength);
 	const selectedNormalizedName = selectedBadge ? normalizeClanBadgeName(selectedBadge.name) : '';
 	const displayedNameError = selectedBadge
 		? badgeErrors[selectedBadge.key] ||
-			(!isComposingRef.current && selectedBadge.name.trim().length > 0 && !isValidClanBadgeName(selectedBadge.name)
+			(!isComposingRef.current && selectedBadge.name.trim().length > 0 && !isBadgeDraftNameValid(selectedBadge, savedBadges)
 				? t('clanPro.badge.invalidName')
 				: null)
 		: null;
@@ -383,18 +396,19 @@ const ClanProSetting = () => {
 	const handleNameChange = useCallback(
 		(event: ChangeEvent<HTMLInputElement>) => {
 			const nativeComposing = Boolean((event.nativeEvent as { isComposing?: boolean } | undefined)?.isComposing);
-			const nextValue = isComposingRef.current || nativeComposing ? event.target.value : sanitizeClanBadgeNameInput(event.target.value);
+			const nextValue =
+				isComposingRef.current || nativeComposing ? event.target.value : sanitizeClanBadgeNameInput(event.target.value, nameMaxLength);
 			updateSelectedDraftName(nextValue);
 		},
-		[updateSelectedDraftName]
+		[nameMaxLength, updateSelectedDraftName]
 	);
 
 	const handleNameCompositionEnd = useCallback(
 		(event: CompositionEvent<HTMLInputElement>) => {
 			isComposingRef.current = false;
-			updateSelectedDraftName(sanitizeClanBadgeNameInput(event.currentTarget.value));
+			updateSelectedDraftName(sanitizeClanBadgeNameInput(event.currentTarget.value, nameMaxLength));
 		},
-		[updateSelectedDraftName]
+		[nameMaxLength, updateSelectedDraftName]
 	);
 
 	const handleSelectColor = useCallback(
@@ -463,7 +477,7 @@ const ClanProSetting = () => {
 			const invalidErrors: Record<string, string> = {};
 			let firstInvalidIndex: number | null = null;
 			draftBadges.forEach((badge, index) => {
-				if (!isValidClanBadgeName(badge.name)) {
+				if (!isBadgeDraftNameValid(badge, savedBadges)) {
 					invalidErrors[badge.key] = t('clanPro.badge.invalidName');
 					if (firstInvalidIndex === null) {
 						firstInvalidIndex = index;

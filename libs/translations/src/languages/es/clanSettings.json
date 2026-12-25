@@ -122,8 +122,8 @@
 			"add": "Añadir insignia",
 			"newBadge": "Nueva insignia",
 			"nameLabel": "Nombre de la insignia",
-			"namePlaceholder": "ej. Mezoner",
-			"nameHint": "2–16 caracteres: letras, números, espacios y guiones.",
+			"namePlaceholder": "ej. Mezon",
+			"nameHint": "2–6 caracteres: letras, números, espacios y guiones.",
 			"colorLabel": "Color de la insignia",
 			"colors": {
 				"neutral": "Predeterminado",
@@ -142,7 +142,7 @@
 			"remove": "Eliminar insignia",
 			"saved": "Insignias del clan guardadas.",
 			"saveFailed": "No se pudieron guardar las insignias del clan. Inténtalo de nuevo.",
-			"invalidName": "El nombre debe tener entre 2 y 16 letras, números, espacios o guiones y no ser una palabra reservada.",
+			"invalidName": "El nombre debe tener entre 2 y 6 letras, números, espacios o guiones y no ser una palabra reservada.",
 			"needsPro": "Este clan necesita Clan Pro para establecer insignias.",
 			"changedByOther": "Otra persona actualizó las insignias. Se cargó la lista más reciente."
 		}

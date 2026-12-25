@@ -106,7 +106,7 @@ const ModalCall = ({ dataCall, userId, triggerCall, clearCallState }: ModalCallP
 				<div className="text-center max-w-full">
 					<div className="flex items-center justify-center max-w-full">
 						<p className="font-semibold text-xl truncate">{callerName}</p>
-						<ProNameBadge userId={dataCall?.caller_id} className="ml-1" />
+						<ProNameBadge userId={dataCall?.caller_id} className="ml-1" onDark />
 					</div>
 					<p className="text-gray-600">Incoming Call...</p>
 				</div>

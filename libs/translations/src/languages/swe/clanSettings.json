@@ -122,8 +122,8 @@
 			"add": "Lägg till märke",
 			"newBadge": "Nytt märke",
 			"nameLabel": "Märkesnamn",
-			"namePlaceholder": "t.ex. Mezoner",
-			"nameHint": "2–16 tecken: bokstäver, siffror, mellanslag och bindestreck.",
+			"namePlaceholder": "t.ex. Mezon",
+			"nameHint": "2–6 tecken: bokstäver, siffror, mellanslag och bindestreck.",
 			"colorLabel": "Märkesfärg",
 			"colors": {
 				"neutral": "Standard",
@@ -142,7 +142,7 @@
 			"remove": "Ta bort märke",
 			"saved": "Klanmärken har sparats.",
 			"saveFailed": "Det gick inte att spara klanmärken. Försök igen.",
-			"invalidName": "Namnet måste bestå av 2–16 bokstäver, siffror, mellanslag eller bindestreck och får inte vara ett reserverat ord.",
+			"invalidName": "Namnet måste bestå av 2–6 bokstäver, siffror, mellanslag eller bindestreck och får inte vara ett reserverat ord.",
 			"needsPro": "Den här klanen behöver Clan Pro för att ställa in märken.",
 			"changedByOther": "Någon annan ändrade märkena. Den senaste listan har laddats."
 		}
