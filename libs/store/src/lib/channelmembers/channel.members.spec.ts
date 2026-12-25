@@ -313,6 +313,7 @@ describe('setMemberChannels', () => {
 		const resolved = selectChannelMemberByUserId(state as never, PRIVATE_CHANNEL_ID, 'u-unloaded');
 		expect(resolved?.clan_nick).toBe('Private Nick');
 		expect(resolved?.clan_avatar).toBe('https://cdn.example/avatar.png');
+		expect(resolved?.user?.username).toBe('');
 	});
 });
 

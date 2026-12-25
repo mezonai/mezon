@@ -452,7 +452,16 @@ const MezonSfuChannelVoiceInner = () => {
 				!selectMemberByIdAndClanId(storeState, currentClanId as string, userId) &&
 				!selectUserClanProfileByClanID(currentClanId as string, userId)(storeState)
 			) {
-				await dispatch(userClanProfileActions.fetchUserClanProfile({ clanId: currentClanId as string }));
+				let timer: ReturnType<typeof setTimeout> | undefined;
+				await Promise.race([
+					dispatch(userClanProfileActions.fetchUserClanProfile({ clanId: currentClanId as string })),
+					new Promise<void>((resolve) => {
+						timer = setTimeout(resolve, 1500);
+					})
+				]);
+				if (timer !== undefined) {
+					clearTimeout(timer);
+				}
 			}
 			const metadata = buildMeetMetadataForClan(getStore().getState(), currentClanId as string);
 			const result = await dispatch(

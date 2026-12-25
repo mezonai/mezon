@@ -480,7 +480,7 @@ export const channelMembers = createSlice({
 						user: {
 							id: member.user_id,
 							display_name: member.clan_nick,
-							username: member.clan_nick,
+							username: '',
 							avatar_url: member.clan_avatar
 						}
 					};
@@ -675,12 +675,9 @@ export const selectChannelMemberEntitiesByChannelId = createSelector(
 	}
 );
 
-export const selectChannelMemberByUserId = createSelector(
-	[selectEntitesUserClans, selectChannelMemberEntitiesByChannelId, (_state: RootState, _channelId: string, userId: string) => userId],
-	(usersClanEntities, channelEntities, userId) => {
-		return usersClanEntities[userId] ?? channelEntities?.[userId];
-	}
-);
+export const selectChannelMemberByUserId = (state: RootState, channelId: string, userId: string) => {
+	return selectEntitesUserClans(state)[userId] ?? state?.[CHANNEL_MEMBERS_FEATURE_KEY]?.memberChannels?.[channelId]?.entities?.[userId];
+};
 
 function resolveChannelMemberEntity(
 	usersClanEntities: Record<string, UsersClanEntity>,

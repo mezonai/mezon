@@ -57,6 +57,7 @@ type ClanRoster = {
 	page?: number;
 	totalCount?: number;
 	hasMore?: boolean;
+	staleForReconnect?: boolean;
 };
 
 type ClanRosterPage = {
@@ -66,6 +67,7 @@ type ClanRosterPage = {
 	totalCount: number;
 	hasMore: boolean;
 	expectedGen?: number;
+	reconciled?: boolean;
 };
 
 export const initClanMembersAction = createAction<ClanRoster>('UsersClan/initClanMembers');
@@ -99,6 +101,7 @@ export interface UsersClanState {
 	>;
 	loadingStatus: LoadingStatus;
 	error?: string | null;
+	reconnectEpoch?: number;
 }
 
 export const UsersClanAdapter = createEntityAdapter<UsersClanEntity>();
@@ -170,9 +173,11 @@ export const reconcileClanMembersAfterReconnect = createAsyncThunk(
 	async ({ clanId }: UsersClanPayload, thunkAPI) => {
 		try {
 			const getState = thunkAPI.getState as () => RootState;
-			const clanData = getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId];
+			const usersClanState = getState()[USERS_CLANS_FEATURE_KEY];
+			const clanData = usersClanState.byClans[clanId];
 			const targetPages = Math.max(clanData?.page ?? 1, 1);
 			const expectedGen = clanData?.fetchGeneration ?? 0;
+			const reconnectEpoch = usersClanState.reconnectEpoch ?? 0;
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const accumulated: UsersClanEntity[] = [];
 			const seen = new Set<string>();
@@ -211,7 +216,8 @@ export const reconcileClanMembersAfterReconnect = createAsyncThunk(
 				page: lastPage,
 				totalCount: lastTotalCount > 0 ? Math.max(lastTotalCount, accumulated.length) : accumulated.length,
 				hasMore: lastHasMore,
-				expectedGen
+				expectedGen,
+				reconnectEpoch
 			};
 		} catch (error) {
 			captureSentryError(error, 'UsersClan/reconcileClanMembersAfterReconnect');
@@ -366,6 +372,22 @@ export const fetchMoreUsersClan = createAsyncThunk(
 		try {
 			const getState = thunkAPI.getState as () => RootState;
 			const clanData = getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId];
+			if (clanData?.staleForReconnect) {
+				const result = await thunkAPI.dispatch(reconcileClanMembersAfterReconnect({ clanId }));
+				if (reconcileClanMembersAfterReconnect.rejected.match(result) && !result.meta.condition) {
+					return thunkAPI.rejectWithValue(result.payload ?? result.error);
+				}
+				const nextClan = getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId];
+				return {
+					clanId,
+					users: [],
+					page: nextClan?.page ?? 1,
+					totalCount: nextClan?.totalCount ?? 0,
+					hasMore: Boolean(nextClan?.hasMore),
+					expectedGen: nextClan?.fetchGeneration ?? 0,
+					reconciled: true
+				};
+			}
 			const nextPage = Math.max((clanData?.page ?? 1) + 1, 2);
 			const expectedGen = clanData?.fetchGeneration ?? 0;
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -380,7 +402,8 @@ export const fetchMoreUsersClan = createAsyncThunk(
 				page: nextPage,
 				totalCount: Math.max(response?.total_count ?? 0, users.length),
 				hasMore: Boolean(response?.has_more && users.length > 0),
-				expectedGen
+				expectedGen,
+				reconciled: false
 			};
 		} catch (error) {
 			captureSentryError(error, 'UsersClan/fetchMoreUsersClan');
@@ -391,7 +414,7 @@ export const fetchMoreUsersClan = createAsyncThunk(
 		condition: ({ clanId }, { getState }) => {
 			if (!clanId || clanId === '0') return false;
 			const clanData = (getState() as RootState)[USERS_CLANS_FEATURE_KEY]?.byClans?.[clanId];
-			return Boolean(clanData && !clanData.paginationLoading && !clanData.reconciling && !clanData.staleForReconnect && clanData.hasMore);
+			return Boolean(clanData && !clanData.paginationLoading && !clanData.reconciling && (clanData.hasMore || clanData.staleForReconnect));
 		}
 	}
 );
@@ -525,10 +548,11 @@ export const initialUsersClanState: UsersClanState = {
 	profileBanners: {},
 	byClans: {},
 	loadingStatus: 'not loaded',
-	error: null
+	error: null,
+	reconnectEpoch: 0
 };
 
-function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStamp, page = 1, totalCount, hasMore }: ClanRoster) {
+function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStamp, page = 1, totalCount, hasMore, staleForReconnect }: ClanRoster) {
 	const entities: Record<string, UsersClanEntity> = {};
 	for (const user of users) {
 		entities[user.id] = user;
@@ -547,7 +571,7 @@ function replaceClanRoster(state: UsersClanState, { clanId, users, skipCacheStam
 		hasMore: resolvedHasMore,
 		paginationLoading: false,
 		fetchGeneration: prevGen + 1,
-		staleForReconnect: false,
+		staleForReconnect: Boolean(staleForReconnect),
 		reconciling: false
 	};
 }
@@ -585,6 +609,7 @@ export const UsersClanSlice = createSlice({
 	initialState: initialUsersClanState,
 	reducers: {
 		markAllCachedClansStaleForReconnect: (state) => {
+			state.reconnectEpoch = (state.reconnectEpoch ?? 0) + 1;
 			for (const clanId of Object.keys(state.byClans)) {
 				const clan = state.byClans[clanId];
 				if (clan && clan.entities.ids.length > 0) {
@@ -911,11 +936,18 @@ export const UsersClanSlice = createSlice({
 			})
 			.addCase(fetchMoreUsersClan.pending, (state, action) => {
 				const clan = state.byClans[action.meta.arg.clanId];
-				if (clan) {
+				if (clan && !clan.staleForReconnect) {
 					clan.paginationLoading = true;
 				}
 			})
 			.addCase(fetchMoreUsersClan.fulfilled, (state, action) => {
+				if (action.payload.reconciled) {
+					const clan = state.byClans[action.payload.clanId];
+					if (clan) {
+						clan.paginationLoading = false;
+					}
+					return;
+				}
 				appendClanRosterPage(state, action.payload);
 			})
 			.addCase(fetchMoreUsersClan.rejected, (state, action) => {
@@ -925,10 +957,16 @@ export const UsersClanSlice = createSlice({
 				}
 			})
 			.addCase(reconcileClanMembersAfterReconnect.pending, (state, action) => {
-				const clan = state.byClans[action.meta.arg.clanId];
-				if (clan) {
-					clan.reconciling = true;
-					clan.paginationLoading = false;
+				const clanId = action.meta.arg.clanId;
+				if (!state.byClans[clanId]) {
+					state.byClans[clanId] = {
+						...getInitialClanState(),
+						reconciling: true,
+						fetchGeneration: 0
+					};
+				} else {
+					state.byClans[clanId].reconciling = true;
+					state.byClans[clanId].paginationLoading = false;
 				}
 			})
 			.addCase(reconcileClanMembersAfterReconnect.fulfilled, (state, action) => {
@@ -939,7 +977,8 @@ export const UsersClanSlice = createSlice({
 						users: action.payload.users,
 						page: action.payload.page,
 						totalCount: action.payload.totalCount,
-						hasMore: action.payload.hasMore
+						hasMore: action.payload.hasMore,
+						staleForReconnect: (state.reconnectEpoch ?? 0) !== action.payload.reconnectEpoch
 					});
 				} else {
 					existingClan.reconciling = false;
