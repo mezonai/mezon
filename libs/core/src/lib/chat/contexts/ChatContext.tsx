@@ -1321,9 +1321,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 					if (user.clan_id === currentVoice?.clanId) {
 						dispatch(voiceActions.resetVoiceControl());
-						if (document.pictureInPictureElement) {
-							document.exitPictureInPicture();
-						}
 					}
 					if (user.clan_id === currentStream?.clanId) {
 						dispatch(videoStreamActions.resetPlayback());
