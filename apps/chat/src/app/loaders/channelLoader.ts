@@ -11,7 +11,7 @@ import {
 	threadsActions,
 	topicsActions
 } from '@mezon/store';
-import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
+import { QUICK_MENU_TYPE } from '@mezon/utils';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
 
@@ -85,7 +85,6 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 	dispatch(quickMenuActions.listQuickMenuAccess({ channelId, menuType: QUICK_MENU_TYPE.QUICK_MENU }));
 	dispatch(channelsActions.joinChannel({ clanId, channelId, noFetchMembers: false, messageId: topicId ? '' : messageId }));
 	dispatch(channelsActions.setPreviousChannels({ clanId, channelId }));
-	notificationService.setCurrentChannelId(channelId);
 	dispatch(topicsActions.setIsShowCreateTopic(false));
 	dispatch(topicsActions.setCurrentTopicId(''));
 	if (!canvasId) {

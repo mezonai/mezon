@@ -57,6 +57,7 @@ import {
 	selectAllAccount,
 	selectAllChannels,
 	selectBadgeClanById,
+	selectBreakoutRoom,
 	selectCategoryById,
 	selectChannelById,
 	selectChannelByIdAndClanId,
@@ -89,6 +90,8 @@ import {
 	selectIsInCall,
 	selectIsLiveActive,
 	selectIsProUser,
+	selectIsShowChatStream,
+	selectIsShowChatVoice,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectLastMessageByChannelId,
@@ -99,6 +102,7 @@ import {
 	selectLoadingStatus,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
+	selectShowScrollDownButton,
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
@@ -163,6 +167,7 @@ import {
 	isRealClanId,
 	isUiActive,
 	normalizeClanId,
+	notificationService,
 	subBigInt,
 	useLastCallback
 } from '@mezon/utils';
@@ -3516,6 +3521,35 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const socket = clientRef.current;
 		if (socket) return setCallbackEventFn(socket);
 	}, [clientRef, setCallbackEventFn]);
+
+	useEffect(() => {
+		notificationService.setOnScreenResolver((channelId, topicId) => {
+			const state = getStore().getState() as unknown as RootState;
+			const channelType = selectChannelById(state, channelId)?.type;
+			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+			const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
+			const isTopicOpen = selectIsShowCreateTopic(state);
+
+			if (isVoice && (!selectIsShowChatVoice(state) || selectBreakoutRoom(state)?.parentChannelId === channelId)) return false;
+			if (isStream && !selectIsShowChatStream(state)) return false;
+
+			if (!topicId || topicId === '0') {
+				return !((isVoice || isStream) && isTopicOpen) && !selectShowScrollDownButton(state, channelId);
+			}
+			return (
+				isTopicConversationVisible({
+					channelId,
+					topicId,
+					currentChannelId: selectCurrentChannelId(state),
+					currentTopicId: selectCurrentTopicId(state),
+					isTopicOpen,
+					isClanView: selectClanView(state),
+					isFocused: true
+				}) && !selectShowScrollDownButton(state, topicId)
+			);
+		});
+		return () => notificationService.setOnScreenResolver(null);
+	}, []);
 
 	const value = React.useMemo<ChatContextValue>(
 		() => ({

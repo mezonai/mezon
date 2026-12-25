@@ -10,6 +10,8 @@ const mockNotify = jest.fn();
 const mockSessionRef = { current: { token: 'session' } };
 const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
 let mockUserId: string;
+const mockSetOnScreenResolver = jest.fn();
+const mockView: Record<string, unknown> = {};
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -37,7 +39,8 @@ jest.mock('@mezon/utils', () => ({
 	AMOUNT_TOKEN: { TEN_TOKENS: 10 },
 	TOKEN_TO_AMOUNT: { ONE_THOUNSAND: 1000 },
 	EMuteState: { UN_MUTE: 0 },
-	ChannelStatusEnum: { isPrivate: 1 }
+	ChannelStatusEnum: { isPrivate: 1 },
+	notificationService: { setOnScreenResolver: (...args: unknown[]) => mockSetOnScreenResolver(...args) }
 }));
 jest.mock('@mezon/store', () => mockStoreModule(), { virtual: true });
 
@@ -53,7 +56,7 @@ function mockStoreModule() {
 		selectCurrentClanId: () => '10',
 		selectCurrentChannelId: () => 'thread',
 		selectCurrentChannel: () => ({ parent_id: 'parent' }),
-		selectChannelById: () => ({ channel_private: 0 }),
+		selectChannelById: () => ({ channel_private: 0, type: mockView.type }),
 		selectChannelsByClanId: () => [],
 		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
 		selectDmMetaEntities: () => ({}),
@@ -82,8 +85,13 @@ function mockStoreModule() {
 		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
 		emojiRecentActions: actions('emojiRecent', 'setLastEmojiRecent', 'addFirstEmojiRecent'),
 		mapReactionToEntity: (event: unknown) => event,
-		selectIsShowCreateTopic: () => false,
-		selectCurrentTopicId: () => undefined,
+		selectIsShowCreateTopic: () => Boolean(mockView.topicId),
+		selectCurrentTopicId: () => mockView.topicId,
+		selectClanView: () => true,
+		selectIsShowChatVoice: () => Boolean(mockView.voiceChat),
+		selectIsShowChatStream: () => Boolean(mockView.streamChat),
+		selectBreakoutRoom: () => mockView.breakout,
+		selectShowScrollDownButton: (_state: unknown, id: string) => mockView.scrolledUp === id,
 		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
@@ -110,6 +118,7 @@ const dispatched = (type: string) =>
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockUserId = 'first-user';
+	Object.keys(mockView).forEach((key) => delete mockView[key]);
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -239,4 +248,35 @@ it('removes the active thread by channel ID and removes clan channels only for t
 	await onuserclanremoved({ clan_id: '20', user_ids: [mockUserId] });
 	expect(dispatched('list/remove')).toEqual(['thread']);
 	expect(dispatched('list/removeByClanId')).toEqual([{ clanId: '20' }]);
+});
+
+describe('tells the notification service whether a message is on screen', () => {
+	const text = ChannelType.CHANNEL_TYPE_CHANNEL;
+	const voice = ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+	const stream = ChannelType.CHANNEL_TYPE_STREAMING;
+
+	it.each([
+		['a text channel at the latest message', { type: text }, '0', true],
+		['a direct message', {}, undefined, true],
+		['a text channel scrolled up', { type: text, scrolledUp: 'thread' }, '0', false],
+		['a text channel next to an open topic', { type: text, topicId: 'topic' }, '0', true],
+		['a voice room with its chat closed', { type: voice }, '0', false],
+		['a voice room with its chat open', { type: voice, voiceChat: true }, '0', true],
+		['a voice room whose chat is scrolled up', { type: voice, voiceChat: true, scrolledUp: 'thread' }, '0', false],
+		['a voice room whose chat shows a topic', { type: voice, voiceChat: true, topicId: 'topic' }, '0', false],
+		['a voice room while in its breakout room', { type: voice, voiceChat: true, breakout: { parentChannelId: 'thread' } }, '0', false],
+		['a stream with its chat closed', { type: stream }, '0', false],
+		['a stream with its chat open', { type: stream, streamChat: true }, '0', true],
+		['a topic that is open', { type: text, topicId: 'topic' }, 'topic', true],
+		['a topic that is closed', { type: text }, 'topic', false],
+		['another topic', { type: text, topicId: 'other' }, 'topic', false],
+		['an open topic scrolled up', { type: text, topicId: 'topic', scrolledUp: 'topic' }, 'topic', false]
+	])('%s', (_name, view, topicId, expected) => {
+		Object.assign(mockView, view);
+		const { unmount } = render(<ChatContextProvider>{null}</ChatContextProvider>);
+		const [resolver] = mockSetOnScreenResolver.mock.calls[0];
+		expect(resolver('thread', topicId)).toBe(expected);
+		unmount();
+		expect(mockSetOnScreenResolver).toHaveBeenLastCalledWith(null);
+	});
 });

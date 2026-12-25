@@ -1,5 +1,4 @@
 import { channelsActions, directActions, fetchUserChannels, messagesActions } from '@mezon/store';
-import { notificationService } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
@@ -36,7 +35,6 @@ export const directMessageLoader: CustomLoaderFunction = async ({ params, reques
 	);
 	dispatch(channelsActions.setPreviousChannels({ clanId: '0', channelId: directId }));
 	dispatch(directActions.setDmGroupCurrentId(directId));
-	notificationService.setCurrentChannelId(directId);
 
 	return null;
 };
