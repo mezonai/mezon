@@ -1,0 +1,299 @@
+import {
+	VIETNAM_BANKS,
+	applyTextBankTransfer,
+	crc16Ccitt,
+	detectBankTransferInPayload,
+	detectBankTransferInText,
+	extractBankTransfer,
+	extractImageBankTransfer,
+	parseVietQr
+} from './bankTransfer';
+import { scanQrCode } from './imageQrDetector';
+
+function buildTestVietQr(params: { bin: string; acc: string; svc?: 'QRIBFTTA' | 'QRIBFTTC'; am?: string; name?: string; tn?: string }): string {
+	const tlv = (id: string, val: string) => `${id}${String(val.length).padStart(2, '0')}${val}`;
+	const beneficiary = tlv('00', params.bin) + tlv('01', params.acc);
+	const tag38 = tlv('38', tlv('00', 'A000000727') + tlv('01', beneficiary) + tlv('02', params.svc ?? 'QRIBFTTA'));
+	const dynamic = Boolean(params.am || params.tn);
+	let body = tlv('00', '01') + tlv('01', dynamic ? '12' : '11') + tag38 + tlv('53', '704');
+	if (params.am) body += tlv('54', params.am);
+	body += tlv('58', 'VN');
+	if (params.name) body += tlv('59', params.name);
+	if (params.tn) body += tlv('62', tlv('08', params.tn));
+	const header = `${body}6304`;
+	return header + crc16Ccitt(header);
+}
+
+describe('bankTransfer utilities', () => {
+	it('registers all 38 Vietnamese banks with unique 6-digit BINs', () => {
+		expect(VIETNAM_BANKS).toHaveLength(38);
+		const bins = new Set(VIETNAM_BANKS.map((b) => b.bin));
+		expect(bins.size).toBe(38);
+		VIETNAM_BANKS.forEach((b) => expect(b.bin).toMatch(/^\d{6}$/));
+	});
+
+	it('parses static and dynamic NAPAS EMVCo VietQR strings and rejects bad CRCs', () => {
+		const staticQr = buildTestVietQr({ bin: '970407', acc: '1028984042' });
+		expect(parseVietQr(staticQr)).toEqual({
+			bin: '970407',
+			acc: '1028984042'
+		});
+
+		const dynamicCardQr = buildTestVietQr({
+			bin: '970436',
+			acc: '9704361234567890',
+			svc: 'QRIBFTTC',
+			am: '180000',
+			name: 'NGUYEN VAN A',
+			tn: 'thanh toan tien com'
+		});
+		expect(parseVietQr(dynamicCardQr)).toEqual({
+			bin: '970436',
+			acc: '9704361234567890',
+			svc: 'QRIBFTTC',
+			am: '180000',
+			name: 'NGUYEN VAN A',
+			tn: 'thanh toan tien com'
+		});
+
+		const tampered = `${staticQr.slice(0, -1)}${staticQr.endsWith('A') ? 'B' : 'A'}`;
+		expect(parseVietQr(tampered)).toBeUndefined();
+		expect(parseVietQr('https://mezon.ai/invite/123456')).toBeUndefined();
+	});
+
+	it('detects bank aliases and account/card numbers in Vietnamese chat messages', () => {
+		expect(detectBankTransferInText('tcb stk 1028984042')).toEqual({
+			bin: '970407',
+			acc: '1028984042'
+		});
+		expect(detectBankTransferInText('Chuyển vào VCB, số tài khoản: 1028 984 042 giúp mình nhé')).toEqual({
+			bin: '970436',
+			acc: '1028984042'
+		});
+		expect(detectBankTransferInText('Ngân hàng Quân đội\nSTK: 0987654321')).toEqual({
+			bin: '970422',
+			acc: '0987654321'
+		});
+		expect(detectBankTransferInText('tcb 9704071234567890')).toEqual({
+			bin: '970407',
+			acc: '9704071234567890',
+			svc: 'QRIBFTTC'
+		});
+		expect(detectBankTransferInText('mb bank stk: NGUYENVANA1')).toEqual({
+			bin: '970422',
+			acc: 'NGUYENVANA1'
+		});
+	});
+
+	it('guards against false positives (MB units, currency, dates, phones, ambiguous short aliases, code/links/E2EE)', () => {
+		expect(detectBankTransferInText('file nặng 50MB mã 12345678')).toBeUndefined();
+		expect(detectBankTransferInText('tốc độ mạng 100mb/s id 12345678')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 1.500.000')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 500000đ')).toBeUndefined();
+		expect(detectBankTransferInText('vcb 2026-12-16')).toBeUndefined();
+		expect(detectBankTransferInText('tcb sđt: 0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('mua bánh cake đơn 123456')).toBeUndefined();
+		expect(detectBankTransferInText('cake stk 0987654321')).toEqual({
+			bin: '546034',
+			acc: '0987654321'
+		});
+
+		const codeText = 'tcb stk 1028984042';
+		expect(
+			detectBankTransferInPayload({
+				t: codeText,
+				mk: [{ type: 'c' as never, s: 0, e: codeText.length }]
+			})
+		).toBeUndefined();
+
+		expect(
+			detectBankTransferInPayload({
+				t: 'tcb stk 1028984042',
+				e2ee: 1
+			})
+		).toBeUndefined();
+	});
+
+	it('reads a number as an account only after an account label, except NAPAS card numbers', () => {
+		expect(detectBankTransferInText('ck 200000 qua tcb')).toBeUndefined();
+		expect(detectBankTransferInText('OTP 482913 Vietcombank')).toBeUndefined();
+		expect(detectBankTransferInText('VCB 16.12.2026')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('acb stk 482913')).toEqual({ bin: '970416', acc: '482913' });
+		expect(detectBankTransferInText('stk: 1028984042, ck 25000000 qua tcb')).toEqual({ bin: '970407', acc: '1028984042' });
+	});
+
+	it('allows only bank names between the account label and the number, and never a round amount after them', () => {
+		expect(detectBankTransferInText('tk vcb còn 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển vào tài khoản vcb 300000 nhé')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk nguyen van a 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk ngân hàng vcb: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('vcb stk: 1028984000')).toEqual({ bin: '970436', acc: '1028984000' });
+	});
+
+	it('does not read a balance, an OTP or an amount after an account label as an account', () => {
+		expect(detectBankTransferInText('vcb, số dư tk: 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('OTP đăng nhập tài khoản VCB: 482913')).toBeUndefined();
+		expect(detectBankTransferInText('số dư tài khoản VCB: 5.432.100')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk 5.432.100')).toBeUndefined();
+		expect(detectBankTransferInText('vcb tk: 2500000')).toBeUndefined();
+		expect(detectBankTransferInText('vcb, mã xác nhận stk: A1B2C3')).toBeUndefined();
+		expect(detectBankTransferInText('số dư còn 2tr, ck vào stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('đừng gửi OTP cho ai\nstk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+	});
+
+	it('reads one to five digits before MB as a file size even next to an account label', () => {
+		expect(detectBankTransferInText('VCB nhé, bill nặng 12 MB, stk: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('bill nặng 12.5 MB, stk: 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk 1028 984 042 MB')).toEqual({ bin: '970422', acc: '1028984042' });
+		expect(detectBankTransferInText('phòng 302\nMB stk 1028984042')).toEqual({ bin: '970422', acc: '1028984042' });
+		expect(detectBankTransferInText('1. MB stk 1028984042')).toEqual({ bin: '970422', acc: '1028984042' });
+	});
+
+	it('takes an alphanumeric account only after stk or so tai khoan, and never an amount', () => {
+		expect(detectBankTransferInText('vcb tk: 250000k')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk: 250000k')).toBeUndefined();
+		expect(detectBankTransferInText('vcb stk: 2tr500')).toBeUndefined();
+		expect(detectBankTransferInText('mượn tk admin123 để test VCB')).toBeUndefined();
+		expect(detectBankTransferInText('mb bank số tài khoản: VQRQ123456')).toEqual({ bin: '970422', acc: 'VQRQ123456' });
+	});
+
+	it('needs bank context for aliases that are everyday words', () => {
+		expect(detectBankTransferInText('MB pro M3 giá 45000000')).toBeUndefined();
+		expect(detectBankTransferInText('MB pro M3 trả góp thẻ 9704221234567890')).toBeUndefined();
+		expect(detectBankTransferInText('mb 9704221234567890')).toEqual({ bin: '970422', acc: '9704221234567890', svc: 'QRIBFTTC' });
+		expect(detectBankTransferInText('Quân đội stk 0987654321')).toEqual({ bin: '970422', acc: '0987654321' });
+	});
+
+	it('reads an account typed right after the colon of its label', () => {
+		expect(detectBankTransferInText('vcb stk:1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('STK:1028 984 042 VCB')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('vcb số tài khoản:1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('tcb sđt:0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('vcb tk:2500000')).toBeUndefined();
+		expect(detectBankTransferInText('OTP đăng nhập tài khoản VCB:482913')).toBeUndefined();
+	});
+
+	it('pairs an account with the bank written next to its label, and sends nothing when two banks fit', () => {
+		const vcb = { bin: '970436', acc: '1028984042' };
+		expect(detectBankTransferInText('VCB stk 1028984042 - MB stk 1234567890')).toEqual(vcb);
+		expect(detectBankTransferInText('stk 1028984042 ngân hàng VCB, tk 1234567890 ngân hàng MB')).toEqual(vcb);
+		expect(detectBankTransferInText('chuyển vào VCB stk 1028984042 từ MB nhé')).toEqual(vcb);
+		expect(detectBankTransferInText('chuyển từ tcb sang stk 1028984042 vcb')).toEqual(vcb);
+		expect(detectBankTransferInText('mình dùng MB, stk 1028984042 VCB')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 TRAN AN BINH')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB\nstk 1028984042\nMB\nstk 1234567890')).toEqual({ bin: '970422', acc: '1234567890' });
+		expect(detectBankTransferInText('VCB stk 1028984042 MB')).toBeUndefined();
+	});
+
+	it('does not join an amount to the account before it', () => {
+		const vcb = { bin: '970436', acc: '1028984042' };
+		expect(detectBankTransferInText('VCB stk 1028984042 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 154500')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500.000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 - 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500000 vnd')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 500000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 50000')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028 984 042 500.000đ')).toEqual(vcb);
+		expect(detectBankTransferInText('acb stk 482913 500000')).toEqual({ bin: '970416', acc: '482913' });
+	});
+
+	it('keeps grouped accounts whole, and sends nothing instead of a cut account', () => {
+		expect(detectBankTransferInText('mb stk 0987 654321')).toEqual({ bin: '970422', acc: '0987654321' });
+		expect(detectBankTransferInText('mb stk 098 765 4321')).toEqual({ bin: '970422', acc: '0987654321' });
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 12')).toEqual({ bin: '970407', acc: '19035883770012' });
+		expect(detectBankTransferInText('vcb 9704 3612 3456 7890')).toEqual({ bin: '970436', acc: '9704361234567890', svc: 'QRIBFTTC' });
+		expect(detectBankTransferInText('tcb stk 1903 5883 770012')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 19035883 770012')).toBeUndefined();
+	});
+
+	it('needs a digit in an alphanumeric account after stk/tk', () => {
+		expect(detectBankTransferInText('xin stk chuyen khoan vcb')).toBeUndefined();
+	});
+
+	it('restores on edit only a bk that came from the image, not one the old text produced', () => {
+		expect(extractImageBankTransfer({ t: 'vcb stk 1028984042', is_qr: 'true', bk: { bin: '970436', acc: '1028984042' } })).toBeUndefined();
+		const imageBk = { bin: '970407', acc: '19035883770012', name: 'DANG QUOC VIET' };
+		expect(extractImageBankTransfer(JSON.stringify({ t: 'vcb stk 1028984042', is_qr: 'true', bk: imageBk }))).toEqual(imageBk);
+		expect(extractImageBankTransfer({ t: 'quét mã này nhé', is_qr: 'true', bk: imageBk })).toEqual(imageBk);
+	});
+
+	it('updates and clears bk cleanly when editing message payloads', () => {
+		const added = applyTextBankTransfer({ t: 'vcb stk 1028984042' });
+		expect(added.bk).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(extractBankTransfer(JSON.stringify(added))).toEqual({ bin: '970436', acc: '1028984042' });
+
+		const cleared = applyTextBankTransfer({ ...added, t: 'đã nhận được tiền rồi nhé' });
+		expect(cleared.bk).toBeUndefined();
+	});
+
+	it('decodes QR matrix payload with Reed-Solomon recovery in scanQrCode', () => {
+		const inviteRows = [
+			'#######.#.####.#.......##.#######',
+			'#.....#...##.##...##....#.#.....#',
+			'#.###.#..#.#..#..##..#..#.#.###.#',
+			'#.###.#.####...###.#.##...#.###.#',
+			'#.###.#.#..#.#..#..#.##...#.###.#',
+			'#.....#.#..###.#....#####.#.....#',
+			'#######.#.#.#.#.#.#.#.#.#.#######',
+			'........#.##..#..#.####.#........',
+			'#...#.#######.####..##########..#',
+			'##.....#.#.....#.##..#.#.#...##..',
+			'#..##.####...####.#....###...#...',
+			'#.#..#.###.#.#.##..##.#.###....##',
+			'#.#####.#.##.#..#..#..########.##',
+			'##.###........#...###...#.....#..',
+			'..#..##.#.#..#.#.##.####.#####.#.',
+			'...#....####.######..#..######...',
+			'#...####.#..###.####.##.#.#.##.#.',
+			'.##.#..#....#.##..#....#.#...##..',
+			'....######.#.#.###...###...#.#...',
+			'##.##...##....##.#####...#.#...#.',
+			'#.#...#.##.##.....#.#..#.#####..#',
+			'#.#......#......##.#.####.....##.',
+			'..##..###..##...#.##.#######.###.',
+			'.....#...###.....#####...#..##.##',
+			'###..##..#####.####.##..######.#.',
+			'........##.##..#.#...#.##...#.#..',
+			'#######.###.##.##.#.#...#.#.##...',
+			'#.....#.....#..##.....#.#...#..#.',
+			'#.###.#.##..##.##.....#.######.##',
+			'#.###.#..#..###...####.##.###.##.',
+			'#.###.#........#.#..#.....###.#..',
+			'#.....#..###.######..#..#.#..#...',
+			'#######.##.#.#..#######.#.#..#..#'
+		];
+		const moduleSize = 4;
+		const quiet = 4;
+		const width = (inviteRows.length + quiet * 2) * moduleSize;
+		const luma = new Uint8Array(width * width).fill(255);
+		for (let r = 0; r < inviteRows.length; r++) {
+			for (let c = 0; c < inviteRows[r].length; c++) {
+				if (inviteRows[r][c] !== '#') continue;
+				for (let dy = 0; dy < moduleSize; dy++) {
+					for (let dx = 0; dx < moduleSize; dx++) {
+						luma[((r + quiet) * moduleSize + dy) * width + (c + quiet) * moduleSize + dx] = 0;
+					}
+				}
+			}
+		}
+		const clean = scanQrCode(luma, width, width);
+		expect(clean.found).toBe(true);
+		expect(clean.payload).toBeTruthy();
+
+		for (let r = 15; r <= 17; r++) {
+			for (let c = 15; c <= 17; c++) {
+				for (let dy = 0; dy < moduleSize; dy++) {
+					for (let dx = 0; dx < moduleSize; dx++) {
+						luma[((r + quiet) * moduleSize + dy) * width + (c + quiet) * moduleSize + dx] = 255;
+					}
+				}
+			}
+		}
+		const recovered = scanQrCode(luma, width, width);
+		expect(recovered.found).toBe(true);
+		expect(recovered.payload).toBe(clean.payload);
+	});
+});

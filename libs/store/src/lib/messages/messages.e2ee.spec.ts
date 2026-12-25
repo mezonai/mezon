@@ -10,6 +10,7 @@ jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/e2ee'),
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
+	...jest.requireActual('../../../../utils/src/lib/utils/bankTransfer'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
 	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
@@ -198,6 +199,30 @@ describe('messages slice E2EE integration', () => {
 		const bobKey = await PublicKeyMaterial.fromJsonable(bobPub, true);
 		expect(await MessageCrypt.decryptMessage(sentContent.t, 'alice', bobKey, 'bob')).toBe('only for alice');
 		await expect(MessageCrypt.decryptMessage(sentContent.t, 'mallory', bobKey, 'bob')).rejects.toThrow();
+	});
+
+	it('never leaks plaintext bk metadata on E2EE messages containing bank account numbers', async () => {
+		const { store, client } = setupStore({
+			alice: alicePub,
+			bob: bobPub,
+			mallory: malloryPub
+		});
+
+		const result = await store.dispatch(
+			sendMessage({
+				clanId: '0',
+				channelId: 'dm-target',
+				senderId: 'bob',
+				mode: ChannelStreamMode.STREAM_MODE_DM,
+				isPublic: false,
+				content: { t: 'tcb stk 1028984042' }
+			})
+		);
+
+		expect(result.meta.requestStatus).toBe('fulfilled');
+		const sentContent = client.writeChatMessage.mock.calls[0][5] as Record<string, unknown>;
+		expect(sentContent.e2ee).toBe(1);
+		expect(sentContent).not.toHaveProperty('bk');
 	});
 
 	it('rejects E2EE sendMessage without leaking plaintext when target DM participants lack public keys', async () => {

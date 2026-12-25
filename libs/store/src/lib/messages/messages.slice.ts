@@ -3,6 +3,7 @@ import type {
 	ApiChannelMessageHeaderWithChannel,
 	ChannelDraftMessages,
 	EmojiDataOptionals,
+	IBankTransferOnMessage,
 	IMessageSendPayload,
 	IMessageWithUser,
 	LoadingStatus,
@@ -23,6 +24,7 @@ import {
 	TypeMessage,
 	createLocalPreviewUrl,
 	deletePendingUpload,
+	detectBankTransferInPayload,
 	findPreviewLinkIndex,
 	generatePathAttachments,
 	getMessageCreateTimeSeconds,
@@ -34,6 +36,7 @@ import {
 	getPublicKeys,
 	getStoredIngestKeys,
 	getWebUploadedAttachments,
+	hasImageQrFlag,
 	holdPendingUploadLock,
 	isDMStreamMode,
 	isRealClanId,
@@ -48,8 +51,10 @@ import {
 	toPublicMessageAttachments,
 	updatePendingUpload,
 	waitForImageQr,
+	withBankTransfer,
 	withCreateTimeSecondsInUpdateContent,
-	withImageQrFlag
+	withImageQrFlag,
+	withoutBankTransfer
 } from '@mezon/utils';
 import type { EntityState, GetThunkAPI, PayloadAction, Update } from '@reduxjs/toolkit';
 import {
@@ -1622,7 +1627,12 @@ const getPendingUploadMessage = async (
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
 	async (
-		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
+		{
+			upload,
+			presignFinish,
+			imageQr = false,
+			bankTransfer
+		}: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean; bankTransfer?: IBankTransferOnMessage },
 		thunkAPI
 	): Promise<IMessageSendPayload | undefined> => {
 		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
@@ -1640,7 +1650,10 @@ const patchPendingUpload = createAsyncThunk(
 				const current = await getPendingUploadMessage(upload, thunkAPI);
 				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
 				const content: IMessageSendPayload = { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign };
-				const sent = imageQr ? withImageQrFlag(content) : content;
+				let sent: IMessageSendPayload = imageQr ? withImageQrFlag(content) : content;
+				if (bankTransfer && !sent.e2ee) {
+					sent = withBankTransfer(sent, bankTransfer);
+				}
 				await thunkAPI
 					.dispatch(
 						editMessageViaApi({
@@ -1680,6 +1693,7 @@ type PresignUploadRetry = {
 	storeChannelId: string;
 	presignIngest: string[];
 	hasImageQr: () => boolean;
+	getBankTransfer: () => IBankTransferOnMessage | undefined;
 	presignFinish?: string[];
 };
 
@@ -1729,8 +1743,10 @@ export const retryPresignUpload = createAsyncThunk(
 				);
 				await new Promise((resolve) => setTimeout(resolve, 1000));
 			}
+			const imageQr = retry.hasImageQr();
+			const bankTransfer = imageQr ? retry.getBankTransfer() : undefined;
 			const patched = await thunkAPI
-				.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish, imageQr: retry.hasImageQr() }))
+				.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish, imageQr, bankTransfer }))
 				.unwrap();
 			if (!patched) {
 				throw new Error('Presign patch failed');
@@ -1859,7 +1875,14 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			})
 		: attachmentsMessage;
 
+	const checkEnableE2EE = checkE2EE(clanId, channelId, thunkAPI, mode);
 	let content = payload.content;
+	if (checkEnableE2EE || content?.e2ee) {
+		if (content?.bk) content = withoutBankTransfer(content);
+	} else if (content && !content.bk) {
+		const detectedBk = detectBankTransferInPayload(content, mentions);
+		if (detectedBk) content = withBankTransfer(content, detectedBk);
+	}
 	const imageQrScan = scanImageQr(sourceAttachments);
 	const syncLateImageQr = async (messageId: string, sentContent: IMessageSendPayload) => {
 		try {
@@ -1867,15 +1890,18 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		} catch {
 			return undefined;
 		}
+		const lateBk = !checkEnableE2EE && !sentContent.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
+		if (!lateBk && hasImageQrFlag(sentContent)) return undefined;
 		const latest = selectMessageEntityById(thunkAPI.getState() as RootState, storeChannelId, messageId);
 		const latestText = (latest?.content as IMessageSendPayload | undefined)?.t ?? '';
 		if (latest && latestText.trim() !== (payload.content.t ?? '').trim()) return undefined;
-		const contentWithImageQr = withImageQrFlag(sentContent);
+		const flaggedContent: IMessageSendPayload = withImageQrFlag(sentContent);
+		const updatedContent = lateBk ? withBankTransfer(flaggedContent, lateBk) : flaggedContent;
 		try {
 			await thunkAPI
 				.dispatch(
 					editMessageViaApi({
-						content: contentWithImageQr,
+						content: updatedContent,
 						channelId,
 						clanId,
 						isPublic,
@@ -1888,7 +1914,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					})
 				)
 				.unwrap();
-			return contentWithImageQr;
+			return updatedContent;
 		} catch {
 			return undefined;
 		}
@@ -1901,7 +1927,6 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		tempId
 	};
 
-	const checkEnableE2EE = checkE2EE(clanId, channelId, thunkAPI, mode);
 	if (checkEnableE2EE) {
 		if (content?.cal !== undefined) {
 			const { cal: _strippedCal, ...restContent } = content;
@@ -2146,7 +2171,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				const baseContent = contentAfterPriorUpdate
 					? {
 							...contentAfterPriorUpdate,
-							...(mergePresignFinishContent(contentAfterPriorUpdate, latestContent) as IMessageSendPayload)
+							...(mergePresignFinishContent(contentAfterPriorUpdate, latestContent) as IMessageSendPayload),
+							...(contentAfterPriorUpdate.bk && { bk: contentAfterPriorUpdate.bk })
 						}
 					: latestContent;
 				const updatedContent: IMessageSendPayload = {
@@ -2274,6 +2300,10 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap();
 				if (anonymous && (await waitForImageQr(imageQrScan))) {
 					content = withImageQrFlag(content);
+					const anonBk = !checkEnableE2EE && !content.e2ee ? imageQrScan.getBankTransfer?.() : undefined;
+					if (anonBk) {
+						content = withBankTransfer(content, anonBk);
+					}
 					fakeMess = { ...fakeMess, content: content as MessagesEntity['content'] };
 				}
 			}
@@ -2367,7 +2397,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					publicAttachments: attachmentsMessage,
 					storeChannelId,
 					presignIngest,
-					hasImageQr: () => imageQrScan.hasFound()
+					hasImageQr: () => imageQrScan.hasFound(),
+					getBankTransfer: () => (!checkEnableE2EE ? imageQrScan.getBankTransfer?.() : undefined)
 				};
 				try {
 					const presign_finish = await thunkAPI
@@ -2384,18 +2415,26 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					);
 					await new Promise((resolve) => setTimeout(resolve, 1000));
 					const imageQrInPatch = imageQrScan.hasFound();
+					const imageBkInPatch = imageQrInPatch && !checkEnableE2EE ? imageQrScan.getBankTransfer?.() : undefined;
 					// This patch is what stops every receiver showing "uploading". It used
 					// to be dispatched once and never checked: one failed request and the
 					// row stayed stuck for everyone until a reload.
 					void thunkAPI
-						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
+						.dispatch(
+							patchPendingUpload({
+								upload: pendingUpload,
+								presignFinish: presign_finish,
+								imageQr: imageQrInPatch,
+								bankTransfer: imageBkInPatch
+							})
+						)
 						.unwrap()
 						.then(async (patched) => {
 							if (!patched) {
 								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
 								return;
 							}
-							const contentAfterImageQr = imageQrInPatch
+							const contentAfterImageQr = imageBkInPatch
 								? patched
 								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
 							if (lateOgpPreviewPromise) {
@@ -2551,6 +2590,12 @@ export const sendEphemeralMessage = createAsyncThunk('messages/sendEphemeralMess
 			avatarToUse = undefined;
 		}
 
+		let outgoingContent = content;
+		if (outgoingContent && !outgoingContent.e2ee && !outgoingContent.bk) {
+			const detectedBk = detectBankTransferInPayload(outgoingContent, mentions);
+			if (detectedBk) outgoingContent = withBankTransfer(outgoingContent, detectedBk);
+		}
+
 		await client.writeEphemeralMessage(
 			session,
 			[receiverId],
@@ -2558,7 +2603,7 @@ export const sendEphemeralMessage = createAsyncThunk('messages/sendEphemeralMess
 			channelId,
 			mode,
 			isPublic,
-			content,
+			outgoingContent,
 			mentions,
 			attachments,
 			references,

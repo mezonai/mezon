@@ -64,6 +64,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/types/messageLine'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/calendarIntent'),
+	...jest.requireActual('../../../../../utils/src/lib/utils/bankTransfer'),
 	getMessageCreateTimeSeconds: (msg?: { create_time_seconds?: number }) => msg?.create_time_seconds ?? mockDefaultCreateTimeSeconds,
 	hasImageQrFlag: () => false,
 	withCreateTimeSecondsInUpdateContent: (c: unknown) => c,
@@ -134,6 +135,23 @@ describe('useChatSending calendar intent integration', () => {
 		const buzzAction = mockDispatch.mock.calls[2][0] as unknown as { payload: { code?: number; content: { cal?: unknown } } };
 		expect(buzzAction.payload.code).toBe(TypeMessage.MessageBuzz);
 		expect(buzzAction.payload.content.cal).toBeUndefined();
+
+		unmount();
+	});
+
+	it('keeps a message that carries a bank account out of calendar detection on send and edit', async () => {
+		const { hook, unmount } = renderUseChatSending();
+		const text = 'Mai 9h họp nhé, ck vcb stk 1028984042';
+
+		await hook.sendMessage({ t: text });
+		const sentAction = mockDispatch.mock.calls[0][0] as unknown as { payload: { code?: number; content: { cal?: unknown } } };
+		expect(sentAction.payload.code).toBeUndefined();
+		expect(sentAction.payload.content.cal).toBeUndefined();
+
+		await hook.editSendMessage({ t: text }, 'msg-bank', []);
+		const editedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(editedPayload.bk).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(editedPayload.cal).toBeUndefined();
 
 		unmount();
 	});

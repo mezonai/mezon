@@ -22,13 +22,17 @@ import {
 	EBacktickType,
 	MAX_CALENDAR_INTENT_MESSAGE_LENGTH,
 	TypeMessage,
+	applyTextBankTransfer,
+	detectBankTransferInPayload,
 	detectCalendarIntentInText,
+	extractImageBankTransfer,
 	getMessageCreateTimeSeconds,
 	hasImageQrFlag,
 	isDMStreamMode,
 	isDmOrGroupChannelType,
 	isRealClanId,
 	normalizeCalendarUnixSeconds,
+	withBankTransfer,
 	withCreateTimeSecondsInUpdateContent,
 	withImageQrFlag
 } from '@mezon/utils';
@@ -139,7 +143,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 
 			let outgoingContent = moreContent;
 			let outgoingCode = code;
-			const hasBankTransfer = Boolean((moreContent as Record<string, unknown> | undefined)?.bk);
+			const hasBankTransfer = Boolean(moreContent?.bk || detectBankTransferInPayload(moreContent, mentions));
 			if (
 				(outgoingCode === undefined || outgoingCode === TypeMessage.Chat) &&
 				typeof moreContent?.t === 'string' &&
@@ -315,6 +319,9 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				t: content.t?.trim()
 			};
 			addChannelLinkDetails(trimContent);
+			if (!isAttachmentFieldUpdate || attachments.length === 0) {
+				trimContent = applyTextBankTransfer(trimContent, mentions);
+			}
 			const hasBankTransfer = Boolean((trimContent as Record<string, unknown>)?.bk);
 			const canDetectCalendarOnEdit =
 				!existingMessage ||
@@ -335,6 +342,10 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				trimContent = withCreateTimeSecondsInUpdateContent(trimContent, messageCreateTimeSeconds);
 				if (hasImageQrFlag(existingMessage?.content)) {
 					trimContent = withImageQrFlag(trimContent);
+					const imageBk = trimContent.e2ee ? undefined : extractImageBankTransfer(existingMessage?.content, existingMessage?.mentions);
+					if (imageBk) {
+						trimContent = withBankTransfer(trimContent, imageBk);
+					}
 				}
 			}
 			const updateAttachments = isAttachmentFieldUpdate ? attachments : undefined;

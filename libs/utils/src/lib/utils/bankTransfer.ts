@@ -1,0 +1,997 @@
+import type { ApiMessageMention } from 'mezon-js';
+import { safeJSONParse } from 'mezon-js';
+import type { IBankTransferOnMessage, IMessageSendPayload } from '../types';
+
+export type VietQrServiceCode = 'QRIBFTTA' | 'QRIBFTTC';
+
+export interface VietnamBankEntry {
+	bin: string;
+	code: string;
+	shortName: string;
+	aliases: readonly string[];
+	requiresBankContextForShortAlias?: boolean;
+}
+
+const NAPAS_GUID = 'A000000727';
+const MAX_ACCOUNT_LENGTH = 19;
+const MAX_AMOUNT_LENGTH = 13;
+const MAX_INSPECTABLE_UTF8_BYTES = 1200;
+const MAX_PAIR_CHAR_DISTANCE = 90;
+const ACCOUNT_LABEL_WINDOW = 40;
+
+export const VIETNAM_BANKS: readonly VietnamBankEntry[] = [
+	{
+		bin: '970436',
+		code: 'VCB',
+		shortName: 'Vietcombank',
+		aliases: ['vcb', 'vietcombank', 'vcbdigibank', 'vcb digibank', 'ngoai thuong']
+	},
+	{
+		bin: '970407',
+		code: 'TCB',
+		shortName: 'Techcombank',
+		aliases: ['tcb', 'techcombank', 'techcom', 'ky thuong']
+	},
+	{
+		bin: '970422',
+		code: 'MB',
+		shortName: 'MB Bank',
+		aliases: ['mb', 'mbbank', 'mb bank', 'quan doi']
+	},
+	{
+		bin: '970418',
+		code: 'BIDV',
+		shortName: 'BIDV',
+		aliases: ['bidv', 'bidvsmartbanking', 'dau tu va phat trien']
+	},
+	{
+		bin: '970415',
+		code: 'ICB',
+		shortName: 'VietinBank',
+		aliases: ['vietinbank', 'vietin', 'icb', 'vietinbankipay', 'vietinbank ipay', 'cong thuong']
+	},
+	{
+		bin: '970416',
+		code: 'ACB',
+		shortName: 'ACB',
+		aliases: ['acb', 'acbone', 'acb one', 'a chau']
+	},
+	{
+		bin: '970432',
+		code: 'VPB',
+		shortName: 'VPBank',
+		aliases: ['vpbank', 'vpb', 'vp bank', 'vpbankneo', 'vpbank neo', 'viet nam thinh vuong']
+	},
+	{
+		bin: '970423',
+		code: 'TPB',
+		shortName: 'TPBank',
+		aliases: ['tpbank', 'tpb', 'tp bank', 'tien phong']
+	},
+	{
+		bin: '970405',
+		code: 'VBA',
+		shortName: 'Agribank',
+		aliases: ['agribank', 'agri', 'vba', 'nong nghiep']
+	},
+	{
+		bin: '970403',
+		code: 'STB',
+		shortName: 'Sacombank',
+		aliases: ['sacombank', 'sacom', 'stb', 'sacombankpay']
+	},
+	{
+		bin: '970441',
+		code: 'VIB',
+		shortName: 'VIB',
+		aliases: ['vib', 'myvib', 'myvib2']
+	},
+	{
+		bin: '970437',
+		code: 'HDB',
+		shortName: 'HDBank',
+		aliases: ['hdbank', 'hdb', 'hd bank']
+	},
+	{
+		bin: '970443',
+		code: 'SHB',
+		shortName: 'SHB',
+		aliases: ['shb', 'shbmobile', 'sai gon ha noi']
+	},
+	{
+		bin: '970448',
+		code: 'OCB',
+		shortName: 'OCB',
+		aliases: ['ocb', 'ocbomni', 'ocb omni', 'phuong dong']
+	},
+	{
+		bin: '970426',
+		code: 'MSB',
+		shortName: 'MSB',
+		aliases: ['msb', 'maritimebank', 'maritime bank', 'hang hai']
+	},
+	{
+		bin: '970440',
+		code: 'SEAB',
+		shortName: 'SeABank',
+		aliases: ['seabank', 'seab', 'sea bank']
+	},
+	{
+		bin: '970431',
+		code: 'EIB',
+		shortName: 'Eximbank',
+		aliases: ['eximbank', 'exim', 'eib']
+	},
+	{
+		bin: '970449',
+		code: 'LPB',
+		shortName: 'LPBank',
+		aliases: ['lpbank', 'lpb', 'lienvietpostbank', 'lienviet', 'lien viet']
+	},
+	{
+		bin: '970428',
+		code: 'NAB',
+		shortName: 'Nam A Bank',
+		aliases: ['namabank', 'nam a bank', 'nab']
+	},
+	{
+		bin: '970425',
+		code: 'ABB',
+		shortName: 'ABBank',
+		aliases: ['abbank', 'abb', 'an binh']
+	},
+	{
+		bin: '970409',
+		code: 'BAB',
+		shortName: 'Bac A Bank',
+		aliases: ['bacabank', 'bac a bank', 'bab']
+	},
+	{
+		bin: '970454',
+		code: 'BVB',
+		shortName: 'BVBank',
+		aliases: ['bvbank', 'vietcapitalbank', 'ban viet', 'digimi', 'vccb']
+	},
+	{
+		bin: '970452',
+		code: 'KLB',
+		shortName: 'KienlongBank',
+		aliases: ['kienlongbank', 'kienlong', 'klb']
+	},
+	{
+		bin: '970412',
+		code: 'PVCB',
+		shortName: 'PVcomBank',
+		aliases: ['pvcombank', 'pvcom', 'pvcb']
+	},
+	{
+		bin: '970427',
+		code: 'VAB',
+		shortName: 'VietABank',
+		aliases: ['vietabank', 'vieta', 'vab']
+	},
+	{
+		bin: '970433',
+		code: 'VB',
+		shortName: 'VietBank',
+		aliases: ['vietbank', 'viet bank']
+	},
+	{
+		bin: '970438',
+		code: 'BVB',
+		shortName: 'BaoViet Bank',
+		aliases: ['baovietbank', 'baoviet bank']
+	},
+	{
+		bin: '970419',
+		code: 'NCB',
+		shortName: 'NCB',
+		aliases: ['ncb', 'ncb izimobile', 'quoc dan']
+	},
+	{
+		bin: '970430',
+		code: 'PGB',
+		shortName: 'PGBank',
+		aliases: ['pgbank', 'pgb', 'pg bank']
+	},
+	{
+		bin: '970400',
+		code: 'SGB',
+		shortName: 'SaigonBank',
+		aliases: ['saigonbank', 'sgicb', 'sgb']
+	},
+	{
+		bin: '970424',
+		code: 'SHBVN',
+		shortName: 'Shinhan Bank',
+		aliases: ['shinhanbank', 'shinhan bank', 'shinhan', 'shbvn']
+	},
+	{
+		bin: '970457',
+		code: 'WVN',
+		shortName: 'Woori Bank',
+		aliases: ['wooribank', 'woori bank', 'woori', 'wvn']
+	},
+	{
+		bin: '970458',
+		code: 'UOB',
+		shortName: 'UOB',
+		aliases: ['uob', 'uob vietnam']
+	},
+	{
+		bin: '458761',
+		code: 'HSBC',
+		shortName: 'HSBC',
+		aliases: ['hsbc', 'hsbc vietnam']
+	},
+	{
+		bin: '970410',
+		code: 'SCVN',
+		shortName: 'Standard Chartered',
+		aliases: ['standard chartered', 'scvn']
+	},
+	{
+		bin: '546034',
+		code: 'CAKE',
+		shortName: 'Cake by VPBank',
+		aliases: ['cake by vpbank', 'cake bank', 'cake'],
+		requiresBankContextForShortAlias: true
+	},
+	{
+		bin: '963388',
+		code: 'TIMO',
+		shortName: 'Timo',
+		aliases: ['timo bank', 'timo plus', 'timo'],
+		requiresBankContextForShortAlias: true
+	},
+	{
+		bin: '546035',
+		code: 'UBANK',
+		shortName: 'Ubank',
+		aliases: ['ubank by vpbank', 'ubank']
+	}
+];
+
+interface AliasEntry {
+	alias: string;
+	tokenCount: number;
+	bank: VietnamBankEntry;
+}
+
+const BANK_CONTEXT_WORDS = [
+	'stk',
+	'tk',
+	'ngan hang',
+	'bank',
+	'banking',
+	'chuyen khoan',
+	'ck',
+	'tai khoan',
+	'so tai khoan',
+	'thu huong',
+	'nhan tien',
+	'chuyen tien'
+];
+
+const CONTEXT_REQUIRED_ALIASES = new Set([
+	'mb',
+	'ngoai thuong',
+	'ky thuong',
+	'quan doi',
+	'dau tu va phat trien',
+	'cong thuong',
+	'a chau',
+	'viet nam thinh vuong',
+	'tien phong',
+	'nong nghiep',
+	'sai gon ha noi',
+	'phuong dong',
+	'hang hai',
+	'lien viet',
+	'an binh',
+	'ban viet',
+	'quoc dan'
+]);
+
+const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
+const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'so tk', 'stk', 'tk'];
+const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'so tk', 'stk'];
+const NON_ACCOUNT_NUMBER_WORDS = ['so du', 'otp', 'ma xac thuc', 'ma xac nhan', 'ma dang nhap', 'ma giao dich', 'ma pin', 'mat khau'];
+const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
+const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
+const LETTER_OR_NUMBER_REGEX = /[\p{L}\p{N}]/u;
+const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'cu', 'usd', '$'];
+const COMPACT_AMOUNT_REGEX = /^\d+(?:d|vnd|dong|k|tr|trieu|cu|usd)\d{0,3}$/;
+const THOUSANDS_GROUPED_AMOUNT_REGEX = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
+
+const MASKED_MARKDOWN_TYPES = new Set(['pre', 'c', 'code', 'lk', 'lk_yt', 'lk_fb', 'lk_tt', 'link', 'vk', 'lk_ogp']);
+
+const URL_REGEX = /https?:\/\/[^\s<>"]+/gi;
+const ROUND_AMOUNT = '(?:\\d{2,}000|\\d{1,3}(?:\\.\\d{3})+)(?!\\d)';
+const ACCOUNT_END = `(?=[ .-]+${ROUND_AMOUNT}|(?!\\.\\d|[ -]\\d+(?![A-Za-z0-9/])))`;
+const COMPLETE_ACCOUNT = '\\d{10,19}';
+const SHORT_OR_TWO_PART_ACCOUNT = `(?:\\d{3,5}[ .-])?\\d{5,9}${ACCOUNT_END}`;
+const GROUPED_ACCOUNT = `\\d{1,4}([ .-])\\d{1,4}(?:\\1\\d{1,4}){0,3}${ACCOUNT_END}`;
+const ACCOUNT_CANDIDATE_REGEX = new RegExp(
+	`(?<![A-Za-z0-9/])(?:${COMPLETE_ACCOUNT}|${SHORT_OR_TWO_PART_ACCOUNT}|${GROUPED_ACCOUNT})(?![A-Za-z0-9/])`,
+	'g'
+);
+const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
+const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
+
+const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
+
+function utf8Bytes(input: string): Uint8Array {
+	if (utf8Encoder) return utf8Encoder.encode(input);
+	return Uint8Array.from(Buffer.from(input, 'utf8'));
+}
+
+export function foldVietnameseDiacritics(text: string): string {
+	return text
+		.replace(/đ/g, 'd')
+		.replace(/Đ/g, 'D')
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '');
+}
+
+function normalizeAliasText(text: string): string {
+	return foldVietnameseDiacritics(text).toLowerCase().trim().split(/\s+/).filter(Boolean).join(' ');
+}
+
+const SORTED_ALIAS_ENTRIES: readonly AliasEntry[] = (() => {
+	const entries: AliasEntry[] = [];
+	for (const bank of VIETNAM_BANKS) {
+		for (const rawAlias of bank.aliases) {
+			const alias = normalizeAliasText(rawAlias);
+			const tokens = alias.split(' ').filter(Boolean);
+			if (!tokens.length) continue;
+			entries.push({ alias, tokenCount: tokens.length, bank });
+		}
+	}
+	entries.sort((a, b) => (b.tokenCount !== a.tokenCount ? b.tokenCount - a.tokenCount : b.alias.length - a.alias.length));
+	return entries;
+})();
+
+function nonEmptyField(raw?: string | null): string | undefined {
+	const trimmed = raw?.trim();
+	if (!trimmed || trimmed === '***') return undefined;
+	return trimmed;
+}
+
+export function cleanDigitsAmount(raw?: string | null): string | undefined {
+	let trimmed = raw?.trim();
+	if (!trimmed) return undefined;
+	const dotIndex = trimmed.indexOf('.');
+	if (dotIndex !== -1) {
+		const fractional = trimmed.slice(dotIndex + 1);
+		if (/^0*$/.test(fractional)) {
+			trimmed = trimmed.slice(0, dotIndex);
+		} else {
+			return undefined;
+		}
+	}
+	if (!/^\d+$/.test(trimmed) || trimmed.length > MAX_AMOUNT_LENGTH) return undefined;
+	const stripped = trimmed.replace(/^0+/, '');
+	return stripped.length > 0 ? stripped : undefined;
+}
+
+export function buildBankTransferMetadata(input: {
+	bin: string;
+	acc: string;
+	serviceCode?: VietQrServiceCode;
+	name?: string | null;
+	amount?: string | null;
+	note?: string | null;
+}): IBankTransferOnMessage | undefined {
+	const bin = input.bin.trim();
+	const acc = input.acc.trim().replace(/[^A-Za-z0-9]/g, '');
+	if (!/^\d{6}$/.test(bin)) return undefined;
+	if (acc.length < 1 || acc.length > MAX_ACCOUNT_LENGTH) return undefined;
+
+	const result: IBankTransferOnMessage = { bin, acc };
+	if (input.serviceCode === 'QRIBFTTC') {
+		result.svc = 'QRIBFTTC';
+	}
+	const name = nonEmptyField(input.name);
+	if (name) result.name = name;
+	const am = cleanDigitsAmount(input.amount);
+	if (am) result.am = am;
+	const tn = nonEmptyField(input.note);
+	if (tn) result.tn = tn;
+	return result;
+}
+
+export function crc16Ccitt(input: string): string {
+	let crc = 0xffff;
+	const bytes = utf8Bytes(input);
+	for (let i = 0; i < bytes.length; i++) {
+		crc ^= bytes[i] << 8;
+		for (let bit = 0; bit < 8; bit++) {
+			crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+		}
+	}
+	return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+function parseTlv(input: string): Map<string, string> | undefined {
+	const result = new Map<string, string>();
+	let cursor = 0;
+	while (cursor < input.length) {
+		if (cursor + 4 > input.length) return undefined;
+		const id = input.slice(cursor, cursor + 2);
+		const lenStr = input.slice(cursor + 2, cursor + 4);
+		if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) return undefined;
+		const length = Number(lenStr);
+		if (length <= 0 || cursor + 4 + length > input.length) return undefined;
+		result.set(id, input.slice(cursor + 4, cursor + 4 + length));
+		cursor += 4 + length;
+	}
+	return result;
+}
+
+export function parseVietQr(raw: string): IBankTransferOnMessage | undefined {
+	const trimmed = raw.trim();
+	if (trimmed.length < 24 || !trimmed.startsWith('000201')) return undefined;
+	const crcTagStart = trimmed.length - 8;
+	const crcValueStart = trimmed.length - 4;
+	if (trimmed.slice(crcTagStart, crcValueStart) !== '6304') return undefined;
+
+	const crcInput = trimmed.slice(0, crcValueStart);
+	const expectedCrc = trimmed.slice(crcValueStart).toUpperCase();
+	if (crc16Ccitt(crcInput) !== expectedCrc) return undefined;
+
+	const rootTags = parseTlv(trimmed);
+	if (!rootTags || rootTags.get('00') !== '01') return undefined;
+
+	const tag38 = rootTags.get('38');
+	if (!tag38) return undefined;
+	const napasTags = parseTlv(tag38);
+	if (!napasTags || napasTags.get('00')?.toUpperCase() !== NAPAS_GUID) return undefined;
+
+	const beneficiaryRaw = napasTags.get('01');
+	if (!beneficiaryRaw) return undefined;
+	const beneficiaryTags = parseTlv(beneficiaryRaw);
+	if (!beneficiaryTags) return undefined;
+
+	const bin = beneficiaryTags.get('00');
+	const accountRaw = beneficiaryTags.get('01');
+	if (!bin || !/^\d{6}$/.test(bin) || !accountRaw) return undefined;
+
+	const account = accountRaw.trim();
+	if (!account || account.length > MAX_ACCOUNT_LENGTH) return undefined;
+
+	let serviceCode: VietQrServiceCode = 'QRIBFTTA';
+	const rawService = napasTags.get('02')?.toUpperCase();
+	if (rawService !== undefined) {
+		if (rawService === 'QRIBFTTC') {
+			serviceCode = 'QRIBFTTC';
+		} else if (rawService === 'QRIBFTTA') {
+			serviceCode = 'QRIBFTTA';
+		} else {
+			return undefined;
+		}
+	}
+
+	let holderName = rootTags.get('59');
+	if (!holderName?.trim()) {
+		const langTemplate = rootTags.get('64');
+		if (langTemplate) {
+			holderName = parseTlv(langTemplate)?.get('01');
+		}
+	}
+
+	let purpose: string | undefined;
+	const additionalRaw = rootTags.get('62');
+	if (additionalRaw) {
+		const p = parseTlv(additionalRaw)?.get('08');
+		if (p && p !== '***' && p.trim().length > 0) {
+			purpose = p;
+		}
+	}
+
+	return buildBankTransferMetadata({
+		bin,
+		acc: account,
+		serviceCode,
+		name: holderName,
+		amount: rootTags.get('54'),
+		note: purpose
+	});
+}
+
+function isAsciiDigitCode(code: number): boolean {
+	return code >= 0x30 && code <= 0x39;
+}
+
+function isAsciiAlphaNumCode(code: number): boolean {
+	return isAsciiDigitCode(code) || (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+}
+
+function toUpperAsciiCode(code: number): number | undefined {
+	if (isAsciiDigitCode(code) || (code >= 0x41 && code <= 0x5a)) return code;
+	if (code >= 0x61 && code <= 0x7a) return code - 32;
+	return undefined;
+}
+
+function isAllowedAccountSeparator(code: number): boolean {
+	return code === 0x20 || code === 0x2e || code === 0x2d;
+}
+
+export function findAccountUtf16Range(text: string, account: string): { start: number; end: number } | undefined {
+	if (!text || !account) return undefined;
+	const target = account.toUpperCase();
+	const len = text.length;
+	if (len < target.length) return undefined;
+
+	for (let i = 0; i < len; i++) {
+		if (toUpperAsciiCode(text.charCodeAt(i)) === target.charCodeAt(0)) {
+			if (i > 0 && isAsciiAlphaNumCode(text.charCodeAt(i - 1))) continue;
+			let tIdx = 1;
+			let cursor = i + 1;
+			let sepRun = 0;
+			while (cursor < len && tIdx < target.length) {
+				const c = text.charCodeAt(cursor);
+				const upper = toUpperAsciiCode(c);
+				if (upper !== undefined && upper === target.charCodeAt(tIdx)) {
+					tIdx++;
+					cursor++;
+					sepRun = 0;
+				} else if (isAllowedAccountSeparator(c) && sepRun === 0) {
+					sepRun++;
+					cursor++;
+				} else {
+					break;
+				}
+			}
+			if (tIdx === target.length) {
+				const nextIsAlphaNum = cursor < len && isAsciiAlphaNumCode(text.charCodeAt(cursor));
+				if (!nextIsAlphaNum) {
+					return { start: i, end: cursor };
+				}
+			}
+		}
+	}
+	return undefined;
+}
+
+function hasAtLeastSixDigits(text: string): boolean {
+	let count = 0;
+	for (let i = 0; i < text.length; i++) {
+		if (isAsciiDigitCode(text.charCodeAt(i))) {
+			count++;
+			if (count >= 6) return true;
+		}
+	}
+	return false;
+}
+
+function hasSixDigitsOrAccountLabel(text: string): boolean {
+	if (hasAtLeastSixDigits(text)) return true;
+	return /(?:^|[^A-Za-z0-9])(?:stk|tk)(?![A-Za-z0-9])/i.test(text);
+}
+
+export interface ExcludedTextSpan {
+	s?: number;
+	e?: number;
+}
+
+export interface BankTransferDetectOptions {
+	markdownList?: Array<{ type?: string; s?: number; e?: number }>;
+	excludedSpans?: ExcludedTextSpan[];
+}
+
+function maskExcludedSpans(text: string, options?: BankTransferDetectOptions): string {
+	const len = text.length;
+	const ranges: Array<{ start: number; end: number }> = [];
+
+	for (const item of options?.markdownList ?? []) {
+		const type = (item.type ?? '').toLowerCase();
+		if (!MASKED_MARKDOWN_TYPES.has(type)) continue;
+		const s = typeof item.s === 'number' ? item.s : undefined;
+		const e = typeof item.e === 'number' ? item.e : undefined;
+		if (s !== undefined && e !== undefined && s >= 0 && e <= len && s < e) {
+			ranges.push({ start: s, end: e });
+		}
+	}
+
+	for (const span of options?.excludedSpans ?? []) {
+		const s = typeof span.s === 'number' ? span.s : undefined;
+		const e = typeof span.e === 'number' ? span.e : undefined;
+		if (s !== undefined && e !== undefined && s >= 0 && e <= len && s < e) {
+			ranges.push({ start: s, end: e });
+		}
+	}
+
+	URL_REGEX.lastIndex = 0;
+	let urlMatch: RegExpExecArray | null;
+	while ((urlMatch = URL_REGEX.exec(text)) !== null) {
+		ranges.push({ start: urlMatch.index, end: urlMatch.index + urlMatch[0].length });
+	}
+
+	if (!ranges.length) return text;
+	const chars = text.split('');
+	for (const r of ranges) {
+		const upper = Math.min(chars.length, r.end);
+		for (let idx = Math.max(0, r.start); idx < upper; idx++) {
+			if (chars[idx] !== '\n') chars[idx] = ' ';
+		}
+	}
+	return chars.join('');
+}
+
+function isWordBoundary(text: string, start: number, end: number): boolean {
+	if (start > 0 && isAsciiAlphaNumCode(text.charCodeAt(start - 1))) return false;
+	if (end < text.length && isAsciiAlphaNumCode(text.charCodeAt(end))) return false;
+	return true;
+}
+
+function containsWholePhrase(phrase: string, text: string): boolean {
+	let searchStart = 0;
+	while (searchStart < text.length) {
+		const idx = text.indexOf(phrase, searchStart);
+		if (idx === -1) return false;
+		const end = idx + phrase.length;
+		if (isWordBoundary(text, idx, end)) return true;
+		searchStart = end;
+	}
+	return false;
+}
+
+function isLikelyMegabyteUnit(folded: string, start: number, end: number): boolean {
+	const after = folded.slice(end);
+	if (after.startsWith('/s') || after.startsWith('ps')) return true;
+
+	const before = folded.slice(0, start).replace(/[ \t]+$/, '');
+	let digitsBefore = 0;
+	for (let i = before.length - 1; i >= 0; i--) {
+		if (isAsciiDigitCode(before.charCodeAt(i))) {
+			digitsBefore++;
+			continue;
+		}
+		const isGroupSeparator = digitsBefore > 0 && isAllowedAccountSeparator(before.charCodeAt(i)) && isAsciiDigitCode(before.charCodeAt(i - 1));
+		if (!isGroupSeparator) break;
+	}
+	return digitsBefore >= 1 && digitsBefore <= 5;
+}
+
+function hasAdjacentLongDigits(folded: string, start: number, end: number): boolean {
+	let cursor = end;
+	while (cursor < folded.length && (folded[cursor] === ' ' || folded[cursor] === ':' || folded[cursor] === '-')) {
+		cursor++;
+	}
+	let afterDigits = 0;
+	while (cursor < folded.length && isAsciiDigitCode(folded.charCodeAt(cursor))) {
+		afterDigits++;
+		cursor++;
+	}
+	if (afterDigits >= 8) return true;
+
+	cursor = start - 1;
+	while (cursor >= 0 && (folded[cursor] === ' ' || folded[cursor] === ':' || folded[cursor] === '-')) {
+		cursor--;
+	}
+	let beforeDigits = 0;
+	while (cursor >= 0 && isAsciiDigitCode(folded.charCodeAt(cursor))) {
+		beforeDigits++;
+		cursor--;
+	}
+	return beforeDigits >= 8;
+}
+
+interface BankMatch {
+	bank: VietnamBankEntry;
+	start: number;
+	end: number;
+}
+
+function findBankMatches(folded: string): BankMatch[] {
+	const hasBankContext = BANK_CONTEXT_WORDS.some((word) => containsWholePhrase(word, folded));
+	const matches: BankMatch[] = [];
+	const occupied: Array<{ start: number; end: number }> = [];
+
+	for (const entry of SORTED_ALIAS_ENTRIES) {
+		let searchStart = 0;
+		while (searchStart < folded.length) {
+			const idx = folded.indexOf(entry.alias, searchStart);
+			if (idx === -1) break;
+			const end = idx + entry.alias.length;
+			searchStart = end;
+
+			if (!isWordBoundary(folded, idx, end)) continue;
+			if (occupied.some((r) => r.start < end && r.end > idx)) continue;
+
+			if (entry.alias === 'mb' && isLikelyMegabyteUnit(folded, idx, end)) {
+				continue;
+			}
+
+			const needsBankContext =
+				CONTEXT_REQUIRED_ALIASES.has(entry.alias) || (entry.bank.requiresBankContextForShortAlias && entry.tokenCount === 1);
+			if (needsBankContext && !hasBankContext && !hasAdjacentLongDigits(folded, idx, end)) {
+				continue;
+			}
+
+			occupied.push({ start: idx, end });
+			matches.push({ bank: entry.bank, start: idx, end });
+		}
+	}
+	return matches;
+}
+
+function isCurrencyAmount(folded: string, end: number, rawSlice: string): boolean {
+	const after = folded.slice(end).replace(/^ +/, '');
+	for (const suffix of CURRENCY_SUFFIXES) {
+		if (after.startsWith(suffix)) {
+			const nextIdx = suffix.length;
+			if (nextIdx === after.length || !isAsciiAlphaNumCode(after.charCodeAt(nextIdx))) {
+				return true;
+			}
+		}
+	}
+	return THOUSANDS_GROUPED_AMOUNT_REGEX.test(rawSlice);
+}
+
+function isDateOrTime(folded: string, start: number, end: number, rawSlice: string): boolean {
+	if (/(?:\/|\d:)$/.test(folded.slice(Math.max(0, start - 2), start))) return true;
+	if (end < folded.length && (folded[end] === '/' || folded[end] === ':')) return true;
+	if (/[-.]/.test(rawSlice)) {
+		const parts = rawSlice.split(/[-.]/);
+		if (
+			parts.length === 3 &&
+			((parts[0].length === 4 && parts[1].length <= 2 && parts[2].length <= 2) ||
+				(parts[0].length <= 2 && parts[1].length <= 2 && parts[2].length === 4))
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function isExplicitlyLabeledPhone(folded: string, beforeIndex: number): boolean {
+	const recent = folded.slice(Math.max(0, beforeIndex - 20), beforeIndex).replace(/^[ :\t-]+|[ :\t-]+$/g, '');
+	for (const label of PHONE_LABEL_WORDS) {
+		if (recent.endsWith(label)) {
+			const beforeLabelIdx = recent.length - label.length;
+			if (beforeLabelIdx === 0 || !isAsciiAlphaNumCode(recent.charCodeAt(beforeLabelIdx - 1))) {
+				if (!EXPLICIT_ACCOUNT_LABELS.some((accLabel) => recent.endsWith(accLabel))) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+function isNapasCardNumber(digits: string): boolean {
+	return digits.length >= 16 && digits.length <= 19 && digits.startsWith('9704') && /^\d+$/.test(digits);
+}
+
+function lastWholePhraseEnd(text: string, phrase: string): number {
+	let idx = text.lastIndexOf(phrase);
+	while (idx !== -1) {
+		if (isWordBoundary(text, idx, idx + phrase.length)) return idx + phrase.length;
+		idx = idx > 0 ? text.lastIndexOf(phrase, idx - 1) : -1;
+	}
+	return -1;
+}
+
+function isBalanceOrSecretCode(folded: string, start: number): boolean {
+	const clause = folded.slice(0, start).split(CLAUSE_BREAK_REGEX).pop() ?? '';
+	return NON_ACCOUNT_NUMBER_WORDS.some((word) => containsWholePhrase(word, clause));
+}
+
+function lastLabelEnd(text: string, labels: readonly string[]): number {
+	return Math.max(...labels.map((label) => lastWholePhraseEnd(text, label)));
+}
+
+function isLabeledAccount(folded: string, start: number, digits: string, bankMatches: readonly BankMatch[]): boolean {
+	const windowStart = Math.max(0, start - ACCOUNT_LABEL_WINDOW);
+	const recent = folded.slice(windowStart, start);
+	const labelEnd = lastLabelEnd(recent, EXPLICIT_ACCOUNT_LABELS);
+	if (labelEnd === -1 || isBalanceOrSecretCode(folded, start)) return false;
+
+	const isRoundAmount = digits.endsWith('000');
+	const gap = recent.slice(labelEnd);
+	if (!LETTER_OR_NUMBER_REGEX.test(gap)) return !isRoundAmount || lastLabelEnd(recent, ACCOUNT_NUMBER_LABELS) === labelEnd;
+
+	const gapStart = windowStart + labelEnd;
+	const gapChars = gap.split('');
+	for (const { start: bankStart, end: bankEnd } of bankMatches) {
+		if (bankStart >= gapStart && bankEnd <= start) gapChars.fill(' ', bankStart - gapStart, bankEnd - gapStart);
+	}
+	const gapWithoutBankNames = gapChars.join('').replace(GENERIC_BANK_WORDS_REGEX, ' ');
+	return !isRoundAmount && !LETTER_OR_NUMBER_REGEX.test(gapWithoutBankNames);
+}
+
+interface AccountCandidate {
+	normalizedAccount: string;
+	start: number;
+	end: number;
+}
+
+function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]): AccountCandidate[] {
+	const candidates: AccountCandidate[] = [];
+
+	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
+	let match: RegExpExecArray | null;
+	while ((match = ACCOUNT_CANDIDATE_REGEX.exec(folded)) !== null) {
+		const rawSlice = match[0];
+		const start = match.index;
+		const end = start + rawSlice.length;
+		const digits = rawSlice.replace(/[ .-]/g, '');
+		if (digits.length < 6 || digits.length > MAX_ACCOUNT_LENGTH) continue;
+
+		if (isCurrencyAmount(folded, end, rawSlice)) continue;
+		if (isDateOrTime(folded, start, end, rawSlice)) continue;
+		if (isExplicitlyLabeledPhone(folded, start)) continue;
+		if (!isNapasCardNumber(digits) && !isLabeledAccount(folded, start, digits, bankMatches)) continue;
+
+		candidates.push({ normalizedAccount: digits, start, end });
+	}
+
+	LABELED_ALPHANUMERIC_ACCOUNT_REGEX.lastIndex = 0;
+	while ((match = LABELED_ALPHANUMERIC_ACCOUNT_REGEX.exec(folded)) !== null) {
+		const rawValue = (match[1] ?? '').toUpperCase();
+		if (rawValue.length < 6 || rawValue.length > MAX_ACCOUNT_LENGTH || !/[A-Z]/.test(rawValue) || !/\d/.test(rawValue)) continue;
+		if (COMPACT_AMOUNT_REGEX.test(match[1])) continue;
+		const valueOffset = match[0].length - match[1].length;
+		const start = match.index + valueOffset;
+		if (isBalanceOrSecretCode(folded, start)) continue;
+		const end = start + rawValue.length;
+		if (candidates.some((c) => c.start < end && c.end > start)) continue;
+		candidates.push({ normalizedAccount: rawValue, start, end });
+	}
+
+	return candidates;
+}
+
+interface BankAccountPair {
+	bank: BankMatch;
+	account: AccountCandidate;
+	score: number;
+	isLinked: boolean;
+}
+
+function pairAccountWithBank(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): BankAccountPair | undefined {
+	let before: BankAccountPair | undefined;
+	let after: BankAccountPair | undefined;
+
+	for (const bank of bankMatches) {
+		const isBankFirst = bank.end <= account.start;
+		if (!isBankFirst && bank.start < account.end) continue;
+		const between = isBankFirst ? folded.slice(bank.end, account.start) : folded.slice(account.end, bank.start);
+		if (between.length > MAX_PAIR_CHAR_DISTANCE) continue;
+		const newlineCount = between.split('\n').length - 1;
+		if (newlineCount > 2) continue;
+
+		const pair = { bank, account, score: between.length + newlineCount * 25, isLinked: BANK_ACCOUNT_LINK_REGEX.test(between) };
+		if (isBankFirst) {
+			if (!before || pair.score < before.score) before = pair;
+		} else if (!after || pair.score < after.score) {
+			after = pair;
+		}
+	}
+
+	if (!before || !after) return before ?? after;
+	if (before.bank.bank.bin === after.bank.bank.bin) return before.score <= after.score ? before : after;
+	if (before.isLinked === after.isLinked) return undefined;
+	return before.isLinked ? before : after;
+}
+
+export function detectBankTransferInText(text?: string | null, options?: BankTransferDetectOptions): IBankTransferOnMessage | undefined {
+	if (!text) return undefined;
+	const byteLength = utf8Bytes(text).length;
+	if (byteLength < 8 || byteLength > MAX_INSPECTABLE_UTF8_BYTES || !hasSixDigitsOrAccountLabel(text)) {
+		return undefined;
+	}
+
+	const masked = maskExcludedSpans(text, options);
+	if (!hasSixDigitsOrAccountLabel(masked)) return undefined;
+
+	const folded = foldVietnameseDiacritics(masked).toLowerCase();
+	const bankMatches = findBankMatches(folded);
+	if (!bankMatches.length) return undefined;
+
+	const accountMatches = findAccountCandidates(folded, bankMatches);
+	if (!accountMatches.length) return undefined;
+
+	let best: BankAccountPair | undefined;
+	for (const account of accountMatches) {
+		const pair = pairAccountWithBank(folded, account, bankMatches);
+		if (pair && (!best || pair.score < best.score)) best = pair;
+	}
+
+	if (!best) return undefined;
+	const acc = best.account.normalizedAccount;
+	if (!findAccountUtf16Range(text, acc)) return undefined;
+
+	return buildBankTransferMetadata({
+		bin: best.bank.bank.bin,
+		acc,
+		serviceCode: isNapasCardNumber(acc) ? 'QRIBFTTC' : 'QRIBFTTA'
+	});
+}
+
+export function detectBankTransferInPayload(
+	content?: IMessageSendPayload | null,
+	mentions?: ReadonlyArray<Pick<ApiMessageMention, 's' | 'e'>>
+): IBankTransferOnMessage | undefined {
+	if (!content?.t || content.e2ee) return undefined;
+	const excludedSpans: ExcludedTextSpan[] = [
+		...(content.hg ?? []),
+		...(content.ej ?? []),
+		...(content.lk ?? []),
+		...(content.vk ?? []),
+		...(content.lky ?? []),
+		...(content.pre ?? []),
+		...(mentions ?? [])
+	];
+	return detectBankTransferInText(content.t, {
+		markdownList: content.mk,
+		excludedSpans
+	});
+}
+
+export function withBankTransfer<T extends object>(content: T, bk: IBankTransferOnMessage): T & { bk: IBankTransferOnMessage } {
+	return { ...content, bk };
+}
+
+export function withoutBankTransfer<T extends object>(content: T): Omit<T, 'bk'> {
+	const { bk: _bk, ...rest } = content as T & { bk?: unknown };
+	return rest;
+}
+
+function parseBankTransferItem(item: unknown): IBankTransferOnMessage | undefined {
+	if (!item || typeof item !== 'object') return undefined;
+	const record = item as Record<string, unknown>;
+	if (typeof record.bin !== 'string' || typeof record.acc !== 'string') return undefined;
+	const acc = record.acc.trim().replace(/[^A-Za-z0-9]/g, '');
+	if (acc.length < 6 || acc.length > MAX_ACCOUNT_LENGTH) return undefined;
+	const rawSvc = typeof record.svc === 'string' ? record.svc.toUpperCase() : undefined;
+	return buildBankTransferMetadata({
+		bin: record.bin,
+		acc,
+		serviceCode: rawSvc === 'QRIBFTTC' ? 'QRIBFTTC' : 'QRIBFTTA',
+		name: typeof record.name === 'string' ? record.name : undefined,
+		amount: typeof record.am === 'string' ? record.am : undefined,
+		note: typeof record.tn === 'string' ? record.tn : undefined
+	});
+}
+
+export function extractBankTransfer(content: unknown): IBankTransferOnMessage | undefined {
+	const parsed = typeof content === 'string' ? safeJSONParse(content) : content;
+	if (!parsed || typeof parsed !== 'object') return undefined;
+	const rawBk = (parsed as { bk?: unknown }).bk;
+	if (Array.isArray(rawBk)) {
+		for (const item of rawBk) {
+			const valid = parseBankTransferItem(item);
+			if (valid) return valid;
+		}
+		return undefined;
+	}
+	return parseBankTransferItem(rawBk);
+}
+
+function isSameBankTransfer(a: IBankTransferOnMessage, b: IBankTransferOnMessage): boolean {
+	return a.bin === b.bin && a.acc === b.acc && a.svc === b.svc && a.name === b.name && a.am === b.am && a.tn === b.tn;
+}
+
+export function extractImageBankTransfer(
+	content: unknown,
+	mentions?: ReadonlyArray<Pick<ApiMessageMention, 's' | 'e'>>
+): IBankTransferOnMessage | undefined {
+	const parsed = typeof content === 'string' ? safeJSONParse(content) : content;
+	const bk = extractBankTransfer(parsed);
+	if (!bk) return undefined;
+	const textBk = detectBankTransferInPayload(parsed as IMessageSendPayload, mentions);
+	return textBk && isSameBankTransfer(textBk, bk) ? undefined : bk;
+}
+
+export function applyTextBankTransfer(
+	content: IMessageSendPayload,
+	mentions?: ReadonlyArray<Pick<ApiMessageMention, 's' | 'e'>>
+): IMessageSendPayload {
+	const base = withoutBankTransfer(content) as IMessageSendPayload;
+	if (base.e2ee) return base;
+	const detected = detectBankTransferInPayload(base, mentions);
+	return detected ? withBankTransfer(base, detected) : base;
+}

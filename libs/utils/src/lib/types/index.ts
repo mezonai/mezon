@@ -440,6 +440,15 @@ export enum EPollType {
 	MULTIPLE = 1
 }
 
+export interface IBankTransferOnMessage {
+	bin: string;
+	acc: string;
+	svc?: 'QRIBFTTC';
+	name?: string;
+	am?: string;
+	tn?: string;
+}
+
 export interface ICalendarEventMetadata {
 	title: string;
 	start: number;
@@ -471,6 +480,7 @@ export interface IMessageSendPayload {
 	lky?: ILinkYoutubeOnMessage[];
 	isCard?: boolean;
 	is_qr?: string;
+	bk?: IBankTransferOnMessage;
 	rpl?: number;
 	lsnt?: number;
 	question?: string;

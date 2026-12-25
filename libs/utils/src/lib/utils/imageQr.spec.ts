@@ -36,6 +36,19 @@ it('cancels the scan when the wait times out', async () => {
 	}
 });
 
+it('keeps a QR already found when the wait times out', async () => {
+	jest.useFakeTimers();
+	try {
+		const scan = { result: new Promise<boolean>(() => undefined), cancel: jest.fn(), hasFound: () => true };
+		const pending = waitForImageQr(scan, 50);
+		jest.advanceTimersByTime(50);
+		await expect(pending).resolves.toBe(true);
+		expect(scan.cancel).toHaveBeenCalled();
+	} finally {
+		jest.useRealTimers();
+	}
+});
+
 it('returns the scan result when it finishes in time', async () => {
 	const scan = { result: Promise.resolve(true), cancel: jest.fn(), hasFound: () => true };
 	await expect(waitForImageQr(scan, 50)).resolves.toBe(true);
