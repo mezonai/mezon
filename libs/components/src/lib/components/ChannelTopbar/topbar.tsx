@@ -82,8 +82,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		!isRealClanId(currentClanId) && !isFriendPath && Boolean(directId) && currentDmGroup?.type === ChannelType.CHANNEL_TYPE_DM && isUseProfileDM;
 	const topbarRef = useRef<HTMLDivElement>(null);
 	const [isLiquidGlass, setIsLiquidGlass] = useState(() => getSurfaceMaterial().mode === 'liquid-glass');
-	const [topbarTightMode, setTopbarTightMode] = useState<'' | 'compact' | 'ultra'>('');
-	const isTightTopbar = topbarTightMode !== '';
+	const [isTightTopbar, setIsTightTopbar] = useState(false);
 
 	useEffect(() => {
 		setIsLiquidGlass(getSurfaceMaterial().mode === 'liquid-glass');
@@ -93,15 +92,14 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 	}, []);
 
 	useEffect(() => {
-		if (!isLiquidGlass || isTopbarHidden) {
-			setTopbarTightMode('');
+		if ((!isLiquidGlass && !isSidePanelOpen) || isTopbarHidden) {
+			setIsTightTopbar(false);
 			return;
 		}
 		const el = topbarRef.current;
 		if (!el || typeof ResizeObserver === 'undefined') return;
 		const updateTight = (width: number) => {
-			const next: '' | 'compact' | 'ultra' = width > 0 && width < 520 ? 'ultra' : width >= 520 && width < 720 ? 'compact' : '';
-			setTopbarTightMode((prev) => (prev === next ? prev : next));
+			setIsTightTopbar(width > 0 && width < 720);
 		};
 		updateTight(el.getBoundingClientRect().width);
 		const observer = new ResizeObserver((entries) => {
@@ -112,7 +110,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		});
 		observer.observe(el);
 		return () => observer.disconnect();
-	}, [isLiquidGlass, isTopbarHidden]);
+	}, [isLiquidGlass, isSidePanelOpen, isTopbarHidden]);
 	const sidePanelType = isThreadPanelOpen
 		? 'thread'
 		: isTopicPanelOpen
@@ -127,7 +125,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 		<div
 			ref={topbarRef}
 			data-side-panel={sidePanelType}
-			data-tight={isLiquidGlass && topbarTightMode ? topbarTightMode : undefined}
+			data-tight={isTightTopbar || undefined}
 			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 h-heightTopBar p-3 min-w-0 items-center ${
 				isSidePanelOpen
 					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px] xl:right-[var(--mz-topic-panel-w,500px)]' : 'sbm:right-[510px] xl:right-[var(--mz-thread-panel-w,510px)]'} sbm:w-auto`
@@ -138,7 +136,7 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 				aria-hidden="true"
 				className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
 			/>
-			<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isLiquidGlass && (isSidePanelOpen || isTightTopbar)}>
+			<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isTightTopbar || (isLiquidGlass && isSidePanelOpen)}>
 				{children}
 			</ChannelTopbar>
 		</div>

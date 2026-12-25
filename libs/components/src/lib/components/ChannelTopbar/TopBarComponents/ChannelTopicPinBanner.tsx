@@ -222,7 +222,7 @@ const AttachmentThumbnail = memo(({ attachment }: { attachment: ExtractedAttachm
 	const { signCdnUrl } = useCdnUrlSigner([attachment.url]);
 	if (attachment.isImage && attachment.url) {
 		return (
-			<div className="shrink-0 flex items-center justify-center">
+			<div className="shrink-0 hidden [@container(min-width:180px)]:flex items-center justify-center">
 				<img
 					src={createImgproxyUrl(signCdnUrl(attachment.url), { width: 64, height: 64, resizeType: 'fit' })}
 					alt={attachment.filename}
@@ -235,9 +235,9 @@ const AttachmentThumbnail = memo(({ attachment }: { attachment: ExtractedAttachm
 	const formattedSize = formatAttachmentSize(attachment.size);
 
 	return (
-		<div className="shrink-0 flex items-center gap-1.5 bg-item-theme border border-theme-primary rounded-md px-2 py-0.5 max-w-[130px]">
+		<div className="shrink-0 hidden [@container(min-width:180px)]:flex items-center gap-1.5 bg-item-theme border border-theme-primary rounded-md px-2 py-0.5 max-w-[130px]">
 			<div className="shrink-0 flex items-center justify-center">{renderFileIcon(attachment.filename, attachment.filetype)}</div>
-			<div className="flex flex-col min-w-0 justify-center">
+			<div className="hidden [@container(min-width:360px)]:flex flex-col min-w-0 justify-center">
 				<span className="text-[11px] font-semibold text-theme-primary-active truncate leading-tight">{attachment.filename}</span>
 				{formattedSize && <span className="text-[9px] text-theme-primary leading-tight truncate">{formattedSize}</span>}
 			</div>
@@ -1094,7 +1094,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 				<div className="mz-glass-surface mz-glass-bar relative flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-2xl overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
 					{latestTopic && (
 						<div
-							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] [container-type:inline-size] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-3.5 pr-2.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToTopic}
@@ -1132,7 +1132,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 
 					{latestPin && (
 						<div
-							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] [container-type:inline-size] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-2.5 pr-3.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToPin}
@@ -1165,7 +1165,9 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 										<ProNameBadge userId={pinSenderId} anonymous={isPinDecorAnonymous} className="ml-1" />
 									</span>
 									{pinFormattedTime && (
-										<span className="text-xs text-theme-primary font-normal shrink-0 leading-tight">{pinFormattedTime}</span>
+										<span className="hidden [@container(min-width:310px)]:inline text-xs text-theme-primary font-normal shrink-0 leading-tight">
+											{pinFormattedTime}
+										</span>
 									)}
 								</div>
 								{pinContent && <div className="text-xs text-theme-primary truncate leading-tight mt-0.5">{pinContent}</div>}
