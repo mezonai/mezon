@@ -1,6 +1,7 @@
 import {
 	listChannelsByUserActions,
 	selectChannelById,
+	selectChannelByIdAndClanId,
 	selectChannelDetailById,
 	selectClanById,
 	selectDirectById,
@@ -49,10 +50,11 @@ const PlaceLabel = ({ parts }: { parts: (string | undefined)[] }) => {
 const ClanPlace = ({ target: { clanId, channelId } }: CoffeeNoticeProps) => {
 	const dispatch = useAppDispatch();
 	const clan = useAppSelector(selectClanById(clanId));
-	const loadedChannel = useAppSelector((state) => selectChannelById(state, channelId));
+	const loadedChannel = useAppSelector((state) => selectChannelByIdAndClanId(state, clanId, channelId) || selectChannelById(state, channelId));
 	const channelDetail = useAppSelector((state) => selectChannelDetailById(state, channelId));
 	const channel = loadedChannel || channelDetail;
-	const parent = useAppSelector((state) => selectChannelById(state, channel?.parent_id || '0'));
+	const parentId = channel?.parent_id || '0';
+	const parent = useAppSelector((state) => selectChannelByIdAndClanId(state, clanId, parentId) || selectChannelById(state, parentId));
 	const isDetailNeeded = Boolean(clan) && !loadedChannel && channelDetail === undefined;
 
 	useEffect(() => {

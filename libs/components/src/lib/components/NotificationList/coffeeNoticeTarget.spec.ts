@@ -20,6 +20,14 @@ describe('getCoffeeNoticeTarget', () => {
 		expect(target).toEqual({ clanId: 'c1', channelId: 'ch1', messageId: 'm1' });
 	});
 
+	it.each([
+		['t1', 't1'],
+		['0', undefined]
+	])('reads topic id %s as %s', (topic_id, topicId) => {
+		const target = getCoffeeNoticeTarget(notice({ content: { clan_id: 'c1', channel_id: 'ch1', message_id: 'm1', topic_id } }));
+		expect(target?.topicId).toBe(topicId);
+	});
+
 	it('treats a synthetic clan id as a direct message', () => {
 		const target = getCoffeeNoticeTarget(notice({ content: { clan_id: '-999001', channel_id: 'dm1', message_id: 'm1' } }));
 		expect(target).toEqual({ clanId: '0', channelId: 'dm1', messageId: 'm1' });
