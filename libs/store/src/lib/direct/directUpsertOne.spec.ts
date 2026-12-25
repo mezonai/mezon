@@ -62,3 +62,34 @@ it('defaults or preserves channel_id when directActions.upsertOne omits it', () 
 	);
 	expect(store.getState().direct.entities['dm-existing']?.channel_id).toBe('ch-existing');
 });
+
+it('changes the picture of a direct message once when the same profile event comes from several clans', () => {
+	const { slice, store } = load();
+	const dm = { id: 'dm', type: 3, user_ids: ['peer'], avatars: ['old.png'], display_names: ['Bot'], channel_label: 'Bot' };
+	const event = { dmId: 'dm', user_id: 'peer', avatar: 'new.png', display_name: 'New bot' };
+	const current = () => store.getState().direct.entities['dm'];
+	store.dispatch(slice.directActions.upsertOne(dm));
+	store.dispatch(slice.directActions.updateMemberDMGroup(event));
+	const changed = current();
+	expect(changed).toEqual(expect.objectContaining({ avatars: ['new.png'], display_names: ['New bot'], channel_label: 'New bot' }));
+	store.dispatch(slice.directActions.updateMemberDMGroup(event));
+	expect(current()).toBe(changed);
+});
+
+it.each([
+	['two user ids with one avatar', { user_ids: ['self', 'peer'], display_names: ['Bot'], channel_label: 'Bot' }],
+	['username label and empty display name', { user_ids: ['peer'], display_names: [''], usernames: ['bot_user'], channel_label: 'bot_user' }]
+])('updates a 1-1 direct message once (%s) and keeps channel_avatar', (_, fields) => {
+	const { slice, store } = load();
+	const dm = { id: 'dm', type: 3, avatars: ['old.png'], channel_avatar: '/assets/images/avatar-group.png', ...fields };
+	const event = { dmId: 'dm', user_id: 'peer', avatar: 'new.png', display_name: 'New bot' };
+	const current = () => store.getState().direct.entities['dm'];
+	store.dispatch(slice.directActions.upsertOne(dm));
+	store.dispatch(slice.directActions.updateMemberDMGroup(event));
+	const changed = current();
+	expect(changed).toEqual(
+		expect.objectContaining({ avatars: ['new.png'], display_names: ['New bot'], channel_label: 'New bot', channel_avatar: dm.channel_avatar })
+	);
+	store.dispatch(slice.directActions.updateMemberDMGroup(event));
+	expect(current()).toBe(changed);
+});

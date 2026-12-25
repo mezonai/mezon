@@ -56,6 +56,7 @@ import {
 	rolesClanActions,
 	selectAllAccount,
 	selectAllChannels,
+	selectAllDirectMessages,
 	selectBadgeClanById,
 	selectCategoryById,
 	selectChannelById,
@@ -2166,10 +2167,16 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(accountActions.setUpdateAccount(accountPatch));
 				}
 			} else {
-				if (userUpdated.channel_id) {
+				const dmId =
+					userUpdated.channel_id && userUpdated.channel_id !== '0'
+						? userUpdated.channel_id
+						: selectAllDirectMessages(getStore().getState() as unknown as RootState).find(
+								({ type, user_ids }) => type === ChannelType.CHANNEL_TYPE_DM && user_ids?.includes(userUpdated.user_id)
+							)?.id;
+				if (dmId) {
 					dispatch(
 						directActions.updateMemberDMGroup({
-							dmId: userUpdated.channel_id,
+							dmId,
 							user_id: userUpdated.user_id,
 							avatar: userUpdated.avatar,
 							display_name: userUpdated.display_name,
