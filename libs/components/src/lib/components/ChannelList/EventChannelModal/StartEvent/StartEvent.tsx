@@ -5,7 +5,6 @@ import {
 	createExternalMezonMeet,
 	getStore,
 	selectAllAccount,
-	selectCreatingLoaded,
 	selectCurrentClanId,
 	selectCurrentClanName,
 	selectIsQuickEventDefault,
@@ -39,10 +38,10 @@ export const StartEventModal = (props: StartEventModalProps) => {
 	const modalRef = useRef<HTMLDivElement>(null);
 	const showModalDetailEvent = useSelector(selectShowModelDetailEvent);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const isCreatingEvent = useSelector(selectCreatingLoaded) === 'loading';
 	const isQuickEventDefault = useSelector(selectIsQuickEventDefault);
 	const { createEventManagement } = useEventManagement();
 	const [openCreateMenu, setOpenCreateMenu] = useState(false);
+	const [isCreatingEvent, setIsCreatingEvent] = useState(false);
 	const [meetingLink, setMeetingLink] = useState('');
 	const [isCreatingLink, setIsCreatingLink] = useState(false);
 	useEscapeKeyClose(modalRef, onClose);
@@ -59,6 +58,7 @@ export const StartEventModal = (props: StartEventModalProps) => {
 
 	const handleCreateQuickEvent = useCallback(async () => {
 		if (!currentClanId || isCreatingEvent) return;
+		setIsCreatingEvent(true);
 		const state = getStore().getState();
 		const user = selectAllAccount(state)?.user;
 		const name = getNameForPrioritize(selectMemberClanByUserId(state, user?.id || '')?.clan_nick, user?.display_name, user?.username) || '';
@@ -76,7 +76,12 @@ export const StartEventModal = (props: StartEventModalProps) => {
 			ERepeatType.DOES_NOT_REPEAT,
 			true
 		);
-		if (!event?.id) toast.error(t('quickEvent.createFailed'));
+		if (!event?.id) {
+			setIsCreatingEvent(false);
+			toast.error(t('quickEvent.createFailed'));
+			return;
+		}
+		setTimeout(() => setIsCreatingEvent(false), 1000);
 	}, [currentClanId, isCreatingEvent, createEventManagement, t]);
 
 	const handleCreate = () => {
