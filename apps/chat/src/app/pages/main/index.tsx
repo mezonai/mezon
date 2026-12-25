@@ -15,6 +15,7 @@ import {
 	ModalWalletNotAvailable,
 	MultiStepModalE2ee,
 	NavLinkComponent,
+	NotificationPermissionPrompt,
 	SearchModal,
 	SidebarClanItem,
 	SidebarLogoItem,
@@ -256,6 +257,7 @@ function MyApp() {
 				{isShowPopupQuickMess && <PopupQuickMess />}
 			</div>
 
+			<NotificationPermissionPrompt />
 			<InternetStatusPopover />
 			{isShortcutsModalOpen && <KeyboardShortcutsModal onClose={closeShortcutsModal} />}
 		</div>

@@ -176,6 +176,10 @@
 			"title": "Nie odbieraj wiadomości od nieznajomych",
 			"description": "Gdy włączone, tylko osoby, które są Twoimi znajomymi, mogą rozpocząć z Tobą rozmowę.",
 			"denied": "Nie możesz wysłać wiadomości do tego użytkownika."
+		},
+		"allowFindMe": {
+			"title": "Pozwól innym znajdować mnie, aby dodać mnie do znajomych",
+			"description": "Gdy wyłączone, inni nadal mogą wysyłać Ci zaproszenia do znajomych, ale nie zobaczą Twojego imienia ani awatara, dopóki nie przyjmiesz zaproszenia."
 		}
 	}
 }

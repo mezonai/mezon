@@ -223,12 +223,14 @@ export {
 	acceptedInvitePath,
 	buildClanQrShareUrl,
 	buildProfileQrUrl,
+	clanInvitePath,
 	decodeChatInviteData,
 	isChannelInvite,
 	normalizeChatInviteBase64,
 	parseMezonInviteUrl,
 	shortLinkResolveUrl,
 	type ChatInvitePayload,
+	type InviteTarget,
 	type MezonInviteLink
 } from './chatInviteData';
 export {

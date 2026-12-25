@@ -73,14 +73,37 @@ const isRefractionFilterEnabled = () => {
 	return settings.mode === 'liquid-glass' && settings.lensRefraction && !IS_SAFARI;
 };
 
+const TONE_FILTERS: ReadonlyArray<readonly [string, string]> = [
+	['pane-dark', '0 0.0598 0.1177 0.1724 0.2232 0.2698 0.3119 0.3495 0.3828 0.412 0.4373 0.4591 0.4779 0.4938 0.5073 0.5187 0.5282'],
+	['bar-dark', '0 0.0618 0.1209 0.1752 0.2233 0.2646 0.299 0.3271 0.3495 0.3672 0.3809 0.3914 0.3993 0.4051 0.4092 0.4119 0.4136'],
+	['pane-light', '0.2499 0.2759 0.3047 0.3363 0.3709 0.4086 0.4494 0.4933 0.5403 0.5903 0.6431 0.6983 0.7558 0.8151 0.8759 0.9377 1'],
+	['bar-light', '0.4365 0.4453 0.4562 0.4695 0.4856 0.505 0.528 0.5551 0.5867 0.6232 0.6647 0.7111 0.7624 0.8178 0.8766 0.9377 1']
+];
+
+const isToneFilterEnabled = () =>
+	getSurfaceMaterial().mode === 'liquid-glass' && !IS_SAFARI && typeof navigator !== 'undefined' && 'userAgentData' in navigator;
+
 export const LiquidGlassFilterDefs = () => {
 	const [enabled, setEnabled] = useState(isRefractionFilterEnabled);
+	const [toneEnabled, setToneEnabled] = useState(isToneFilterEnabled);
 
 	useEffect(() => {
 		return subscribeSurfaceMaterial(() => {
 			setEnabled(isRefractionFilterEnabled());
+			setToneEnabled(isToneFilterEnabled());
 		});
 	}, []);
+
+	useEffect(() => {
+		if (!toneEnabled) {
+			return;
+		}
+		const root = document.documentElement;
+		root.setAttribute('data-mz-glass-tone', 'svg');
+		return () => {
+			root.removeAttribute('data-mz-glass-tone');
+		};
+	}, [toneEnabled]);
 
 	const maps = useMemo(() => {
 		if (!enabled) {
@@ -93,49 +116,65 @@ export const LiquidGlassFilterDefs = () => {
 		};
 	}, [enabled]);
 
-	if (!enabled || !maps || (!maps.pill && !maps.bar)) {
+	const refraction = enabled && maps && (maps.pill || maps.bar) ? maps : null;
+
+	if (!refraction && !toneEnabled) {
 		return null;
 	}
 
 	return (
 		<svg width={0} height={0} style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
 			<defs>
-				<filter
-					id="mz-lg-refract-pill"
-					filterUnits="objectBoundingBox"
-					x="0%"
-					y="0%"
-					width="100%"
-					height="100%"
-					colorInterpolationFilters="sRGB"
-				>
-					<feImage href={maps.pill} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={14} xChannelSelector="R" yChannelSelector="G" />
-				</filter>
-				<filter
-					id="mz-lg-refract-bar"
-					filterUnits="objectBoundingBox"
-					x="0%"
-					y="0%"
-					width="100%"
-					height="100%"
-					colorInterpolationFilters="sRGB"
-				>
-					<feImage href={maps.bar} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={12} xChannelSelector="R" yChannelSelector="G" />
-				</filter>
-				<filter
-					id="mz-lg-refract-panel"
-					filterUnits="objectBoundingBox"
-					x="0%"
-					y="0%"
-					width="100%"
-					height="100%"
-					colorInterpolationFilters="sRGB"
-				>
-					<feImage href={maps.panel} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-					<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={22} xChannelSelector="R" yChannelSelector="G" />
-				</filter>
+				{toneEnabled &&
+					TONE_FILTERS.map(([id, table]) => (
+						<filter key={id} id={`mz-glass-tone-${id}`} colorInterpolationFilters="sRGB">
+							<feComponentTransfer>
+								<feFuncR type="table" tableValues={table} />
+								<feFuncG type="table" tableValues={table} />
+								<feFuncB type="table" tableValues={table} />
+							</feComponentTransfer>
+						</filter>
+					))}
+				{refraction && (
+					<>
+						<filter
+							id="mz-lg-refract-pill"
+							filterUnits="objectBoundingBox"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feImage href={refraction.pill} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
+							<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={14} xChannelSelector="R" yChannelSelector="G" />
+						</filter>
+						<filter
+							id="mz-lg-refract-bar"
+							filterUnits="objectBoundingBox"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feImage href={refraction.bar} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
+							<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={12} xChannelSelector="R" yChannelSelector="G" />
+						</filter>
+						<filter
+							id="mz-lg-refract-panel"
+							filterUnits="objectBoundingBox"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feImage href={refraction.panel} x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
+							<feDisplacementMap in="SourceGraphic" in2="dispMap" scale={22} xChannelSelector="R" yChannelSelector="G" />
+						</filter>
+					</>
+				)}
 			</defs>
 		</svg>
 	);
