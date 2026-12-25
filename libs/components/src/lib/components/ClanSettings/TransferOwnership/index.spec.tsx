@@ -28,9 +28,16 @@ let mockCreatorId = 'owner-1';
 jest.mock(
 	'@mezon/store',
 	() => ({
+		getStore: () => ({ getState: () => ({}) }),
 		selectAllUserClans: () => mockMembers,
+		selectClanMembersHasMore: () => false,
+		selectClanMembersPaginationLoading: () => false,
 		selectCurrentClanCreatorId: () => mockCreatorId,
-		selectTheme: () => 'dark'
+		selectCurrentClanId: () => 'clan-1',
+		selectTheme: () => 'dark',
+		useAppDispatch: () => jest.fn(),
+		useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
+		usersClanActions: { fetchMoreUsersClan: jest.fn() }
 	}),
 	{ virtual: true }
 );

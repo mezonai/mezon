@@ -415,12 +415,19 @@ function extractGrpcErrorCode(error: unknown): number | undefined {
 	return error instanceof SfuBreakoutApiError ? error.code : undefined;
 }
 
-function buildMeetMetadataForClan(state: RootState, clanId: string): string {
+export function buildMeetMetadataForClan(state: RootState, clanId: string): string {
 	const userProfile = state.account.userProfile;
 	const userId = userProfile?.user?.id || '';
 	const clanMember = state.usersClan?.byClans?.[clanId]?.entities?.entities?.[userId];
-	const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username || '';
-	const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url || '';
+	const clanProfile = state.userClanProfile?.entities?.[`${clanId}${userId}`];
+	const username =
+		clanMember?.clan_nick ||
+		clanProfile?.nick_name ||
+		clanMember?.prioritizeName ||
+		userProfile?.user?.display_name ||
+		userProfile?.user?.username ||
+		'';
+	const avatar = clanMember?.clan_avatar || clanProfile?.avatar || userProfile?.user?.avatar_url || '';
 	return username || avatar ? `${username};${avatar}` : '';
 }
 

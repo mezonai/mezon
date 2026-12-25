@@ -261,7 +261,7 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 								<span className="group-hover:inline-block hidden text-theme-primary-hover">{friend?.user?.username}</span>
 							</>
 						}
-						status={userStatus?.status}
+						hideIcon={true}
 						userStatus={userStatus?.user_status}
 						userId={shownUserId}
 					/>

@@ -5,7 +5,7 @@ import {
 	selectAllChannels,
 	selectAllRolesClan,
 	selectChannelById,
-	selectClanRosterCapped,
+	selectClanOverPageSize,
 	selectCurrentChannelId,
 	useAppDispatch,
 	useAppSelector
@@ -67,7 +67,8 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 	const isDmMode = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
 	const mentionClanId = message?.clan_id ?? '';
 	const messageChannel = useAppSelector((state) => selectChannelById(state, message?.channel_id ?? ''));
-	const clanRosterCapped = useAppSelector((state) => selectClanRosterCapped(state, mentionClanId));
+	const clanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, mentionClanId));
+	const esOnlyMentions = !isDmMode && clanOverPageSize && isRealClanId(mentionClanId);
 	const { t } = useTranslation('searchMessageChannel');
 	const {
 		searchMembers: searchRemoteMembers,
@@ -76,7 +77,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 	} = useRemoteMentionSearch({
 		clanId: mentionClanId,
 		channelId: mentionScopeChannelId(messageChannel),
-		enabled: !isDmMode && clanRosterCapped && isRealClanId(mentionClanId)
+		enabled: esOnlyMentions
 	});
 	const rolesClan = useSelector(selectAllRolesClan);
 	useChannelMembers({ channelId, mode: ChannelStreamMode.STREAM_MODE_CHANNEL ?? 0 });
@@ -220,8 +221,13 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 
 	// Stable across renders: the picker reloads its query whenever these change.
 	const searchLocalUserMentions = useCallback(
-		(search: string): MentionData[] => searchMentionsHashtag(search, mentionListData ?? []) as MentionData[],
-		[mentionListData]
+		(search: string): MentionData[] => {
+			const baseMentions = esOnlyMentions
+				? (mentionListData ?? []).filter((item) => Boolean((item as { isRole?: boolean }).isRole) || item.display === TITLE_MENTION_HERE)
+				: (mentionListData ?? []);
+			return searchMentionsHashtag(search, baseMentions) as MentionData[];
+		},
+		[esOnlyMentions, mentionListData]
 	);
 
 	const handleSearchUserMention = useCallback(

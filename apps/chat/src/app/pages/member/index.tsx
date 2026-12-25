@@ -1,24 +1,38 @@
 import { useMemberContext } from '@mezon/core';
-import { channelsActions, selectCurrentClanId } from '@mezon/store';
+import type { RootState } from '@mezon/store';
+import {
+	channelsActions,
+	selectClanMembersHasMore,
+	selectClanMembersPaginationLoading,
+	selectClanMembersTotalCount,
+	selectCurrentClanId,
+	useAppDispatch,
+	usersClanActions
+} from '@mezon/store';
 import { Menu, MezonIcon, MzIcons20, Pagination } from '@mezon/ui';
 import { isRealClanId } from '@mezon/utils';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import MemberTopBar from './MemberTopBar';
 import TableMember from './TableMember';
 
 const MemberClan = () => {
 	const { t } = useTranslation('memberPage');
-	const dispatch = useDispatch();
+	const dispatch = useAppDispatch();
 	const currentClanId = useSelector(selectCurrentClanId);
+	const totalClanMembers = useSelector((state: RootState) => selectClanMembersTotalCount(state, currentClanId));
+	const hasMoreClanMembers = useSelector((state: RootState) => selectClanMembersHasMore(state, currentClanId));
+	const isLoadingMoreMembers = useSelector((state: RootState) => selectClanMembersPaginationLoading(state, currentClanId));
 	const [currentPage, setCurrentPage] = useState(1);
 	const [pageSize, setPageSize] = useState(10);
 	const [isPageSizeMenuOpen, setIsPageSizeMenuOpen] = useState(false);
 	const { filteredMembers, searchQuery } = useMemberContext();
+	const hasSearchQuery = Boolean(searchQuery.trim());
+	const displayTotal = hasSearchQuery ? filteredMembers.length : Math.max(totalClanMembers, filteredMembers.length);
 	const totalPages = useMemo(() => {
-		return Math.ceil(filteredMembers.length / pageSize);
-	}, [filteredMembers.length, pageSize]);
+		return Math.max(1, Math.ceil(displayTotal / pageSize));
+	}, [displayTotal, pageSize]);
 
 	useEffect(() => {
 		setCurrentPage(1);
@@ -30,8 +44,24 @@ const MemberClan = () => {
 		}
 	}, []);
 
+	useEffect(() => {
+		if (hasSearchQuery || !isRealClanId(currentClanId)) return;
+		if (currentPage * pageSize > filteredMembers.length && hasMoreClanMembers && !isLoadingMoreMembers) {
+			dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }));
+		}
+	}, [currentClanId, currentPage, dispatch, filteredMembers.length, hasMoreClanMembers, hasSearchQuery, isLoadingMoreMembers, pageSize]);
+
 	const onPageChange = (page: number) => {
 		setCurrentPage(page);
+		if (
+			!hasSearchQuery &&
+			isRealClanId(currentClanId) &&
+			page * pageSize > filteredMembers.length &&
+			hasMoreClanMembers &&
+			!isLoadingMoreMembers
+		) {
+			dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }));
+		}
 	};
 
 	const handleChangePageSize = (pageSize: number) => {
@@ -90,7 +120,7 @@ const MemberClan = () => {
 								/>
 							</div>
 						</Menu>
-						{t('membersOf', { count: filteredMembers.length })}
+						{t('membersOf', { count: displayTotal })}
 					</div>
 					<Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={onPageChange} />
 				</div>

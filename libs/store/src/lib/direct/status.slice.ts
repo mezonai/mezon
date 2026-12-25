@@ -63,12 +63,34 @@ export const initialUsetStatusState: UserStatusState = statusAdapter.getInitialS
 	error: null
 });
 
+function applyCustomStatusUpdates(state: UserStatusState, entries: Array<{ user_id?: string; user_status?: string }>) {
+	const toUpsert: IUserProfileActivity[] = [];
+	for (const entry of entries) {
+		if (!entry.user_id) continue;
+		const existing = state.entities[entry.user_id];
+		if (existing) {
+			existing.user_status = entry.user_status;
+		} else {
+			toUpsert.push({
+				id: entry.user_id,
+				user_status: entry.user_status
+			});
+		}
+	}
+	if (toUpsert.length > 0) {
+		statusAdapter.upsertMany(state, toUpsert);
+	}
+}
+
 export const statusSlice = createSlice({
 	name: USER_STATUS_FEATURE_KEY,
 	initialState: initialUsetStatusState,
 	reducers: {
 		updateBulkStatus: (state, action: PayloadAction<IUserProfileActivity[]>) => {
 			statusAdapter.upsertMany(state, action.payload);
+		},
+		upsertCustomStatuses: (state, action: PayloadAction<Array<{ user_id?: string; user_status?: string }>>) => {
+			applyCustomStatusUpdates(state, action.payload);
 		},
 		updateStatus: (state, action: PayloadAction<UserStatusEvent>) => {
 			const user = action.payload;
@@ -87,22 +109,7 @@ export const statusSlice = createSlice({
 			if (!action.payload) {
 				return;
 			}
-			const data = action.payload.reduce(
-				(acc, status) => {
-					if (status.user_id) {
-						acc.push({
-							id: status.user_id,
-							changes: {
-								user_status: status.user_status
-							}
-						});
-					}
-					return acc;
-				},
-				[] as { id: string; changes: Partial<IUserProfileActivity> }[]
-			);
-
-			statusAdapter.updateMany(state, data);
+			applyCustomStatusUpdates(state, action.payload);
 		});
 	}
 });

@@ -5,7 +5,16 @@ import type { ChannelUserListChannelUser } from 'mezon-js';
 import { ACCOUNT_FEATURE_KEY } from '../account/account.slice';
 import { USERS_CLANS_FEATURE_KEY, usersClanActions, usersClanReducer } from '../clanMembers/clan.members';
 import { USER_STATUS_FEATURE_KEY } from '../direct/status.slice';
-import { CHANNEL_MEMBERS_FEATURE_KEY, channelMembersActions, channelMembersReducer, selectChannelMembersSortedByStatus } from './channel.members';
+import {
+	CHANNEL_MEMBERS_FEATURE_KEY,
+	channelMembersActions,
+	channelMembersReducer,
+	selectAllChannelMembers,
+	selectChannelMemberByUserId,
+	selectChannelMembersSortedByName,
+	selectChannelMembersSortedByStatus,
+	selectIsPublicClanMemberList
+} from './channel.members';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -266,5 +275,98 @@ describe('setMemberChannels', () => {
 		expect(state.bannedUserIds[PUBLIC_CHANNEL_ID]).toEqual(['u-banned']);
 		expect(() => createNextState(state, (draft) => void draft.bannedUserIds[PUBLIC_CHANNEL_ID].includes('u-banned'))).not.toThrow();
 		expect(JSON.parse(JSON.stringify(state.bannedUserIds))).toEqual({ [PUBLIC_CHANNEL_ID]: ['u-banned'] });
+	});
+
+	it('stores hydrated clan_nick and clan_avatar in memberChannels entities for private channels', () => {
+		const channelState = channelMembersReducer(
+			undefined,
+			channelMembersActions.setMemberChannels({
+				channelId: PRIVATE_CHANNEL_ID,
+				members: [
+					{
+						user_id: 'u-unloaded',
+						clan_nick: 'Private Nick',
+						clan_avatar: 'https://cdn.example/avatar.png',
+						clan_id: CLAN_ID,
+						role_id: ['r-1']
+					}
+				] as ChannelUserListChannelUser[]
+			})
+		);
+
+		const state = {
+			...buildState({
+				members: [],
+				onlineIds: []
+			}),
+			[CHANNEL_MEMBERS_FEATURE_KEY]: channelState
+		};
+
+		const sorted = selectChannelMembersSortedByName(state as never, PRIVATE_CHANNEL_ID);
+		expect(sorted).toEqual(['u-unloaded']);
+
+		const allMembers = selectAllChannelMembers(state as never, PRIVATE_CHANNEL_ID);
+		expect(allMembers).toHaveLength(1);
+		expect(allMembers[0].clan_nick).toBe('Private Nick');
+		expect(allMembers[0].clan_avatar).toBe('https://cdn.example/avatar.png');
+
+		const resolved = selectChannelMemberByUserId(state as never, PRIVATE_CHANNEL_ID, 'u-unloaded');
+		expect(resolved?.clan_nick).toBe('Private Nick');
+		expect(resolved?.clan_avatar).toBe('https://cdn.example/avatar.png');
+		expect(resolved?.user?.username).toBe('');
+	});
+});
+
+describe('selectIsPublicClanMemberList and selectChannelMembersSortedByName', () => {
+	const members: UsersClanEntity[] = [
+		makeMember('u-charlie', { clan_nick: 'Charlie' }),
+		makeMember('u-alice', { display_name: 'Alice' }),
+		makeMember('u-bob', { username: 'Bob' })
+	];
+
+	it('distinguishes public channels from private channels, threads, and missing channels', () => {
+		const THREAD_ID = 'thread-1';
+		const state = buildState({
+			members,
+			onlineIds: [],
+			channels: {
+				[PUBLIC_CHANNEL_ID]: { id: PUBLIC_CHANNEL_ID, channel_private: 0, parent_id: '0' },
+				[PRIVATE_CHANNEL_ID]: { id: PRIVATE_CHANNEL_ID, channel_private: 1, parent_id: '0' },
+				[THREAD_ID]: { id: THREAD_ID, channel_private: 0, parent_id: PUBLIC_CHANNEL_ID }
+			}
+		});
+
+		expect(selectIsPublicClanMemberList(state as never, PUBLIC_CHANNEL_ID)).toBe(true);
+		expect(selectIsPublicClanMemberList(state as never, PRIVATE_CHANNEL_ID)).toBe(false);
+		expect(selectIsPublicClanMemberList(state as never, THREAD_ID)).toBe(false);
+		expect(selectIsPublicClanMemberList(state as never, null)).toBe(false);
+	});
+
+	it('sorts members alphabetically and preserves reference across online-only changes', () => {
+		const state1 = buildState({
+			members,
+			onlineIds: ['u-charlie'],
+			channelMembers: {
+				[PRIVATE_CHANNEL_ID]: ['u-charlie', 'u-alice']
+			}
+		});
+
+		const publicFirst = selectChannelMembersSortedByName(state1 as never, PUBLIC_CHANNEL_ID);
+		expect(publicFirst).toEqual(['u-alice', 'u-bob', 'u-charlie']);
+		expect(selectChannelMembersSortedByName(state1 as never, PRIVATE_CHANNEL_ID)).toEqual(['u-alice', 'u-charlie']);
+
+		const state2 = {
+			...state1,
+			[USER_STATUS_FEATURE_KEY]: {
+				ids: ['u-bob'],
+				entities: {
+					'u-bob': { id: 'u-bob', online: true, status: 'Online' }
+				},
+				loadingStatus: 'loaded',
+				error: null
+			}
+		};
+
+		expect(selectChannelMembersSortedByName(state2 as never, PUBLIC_CHANNEL_ID)).toBe(publicFirst);
 	});
 });
