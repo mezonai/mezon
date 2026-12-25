@@ -33,8 +33,8 @@ export const useRemoveFriendModal = (onConfirmRemove: (username: string, userId:
 						setFriendToRemove(null);
 					}}
 					onConfirm={() => {
-						if (!friendToRemove?.username || !friendToRemove?.id) return;
-						onConfirmRemove(friendToRemove.username, friendToRemove.id);
+						if (!friendToRemove?.id) return;
+						onConfirmRemove(friendToRemove.username || '', friendToRemove.id);
 						hideRemoveFriendModal();
 						setFriendToRemove(null);
 					}}
@@ -45,7 +45,7 @@ export const useRemoveFriendModal = (onConfirmRemove: (username: string, userId:
 
 	const openRemoveFriendModal = useCallback(
 		(payload?: RemoveFriendPayload) => {
-			if (!payload?.username || !payload?.id) return;
+			if (!payload?.id) return;
 			setFriendToRemove(payload);
 			showRemoveFriendModal();
 		},

@@ -3,6 +3,8 @@ import { configureStore } from '@reduxjs/toolkit';
 const calls: string[] = [];
 const mockListChannelDescs = jest.fn();
 const mockJoinClanChat = jest.fn();
+const mockGetDMSetting = jest.fn();
+const mockUpdateDMSetting = jest.fn();
 const mockListChannelDetail = jest.fn();
 const mockStoreMembers = jest.fn();
 const mockOnJoin = jest.fn();
@@ -37,7 +39,12 @@ jest.mock('../channels/channels.slice', () => {
 jest.mock('../messages/messages.slice', () => ({ messagesActions: {} }));
 jest.mock('../helpers', () => {
 	const mezon = () => ({
-		client: { listChannelDescs: mockListChannelDescs, listChannelDetail: mockListChannelDetail },
+		client: {
+			listChannelDescs: mockListChannelDescs,
+			listChannelDetail: mockListChannelDetail,
+			getDMSetting: mockGetDMSetting,
+			updateDMSetting: mockUpdateDMSetting
+		},
 		clientRef: { current: { joinClanChat: mockJoinClanChat } },
 		session: { token: 'session' }
 	});
@@ -113,6 +120,8 @@ beforeEach(() => {
 	mockJoinClanChat.mockReset().mockImplementation(async (_session: unknown, clanId: string) => {
 		calls.push(`join:${clanId}`);
 	});
+	mockGetDMSetting.mockReset().mockResolvedValue({});
+	mockUpdateDMSetting.mockReset().mockResolvedValue({});
 	mockStoreMembers.mockReset();
 	mockOnJoin.mockReset();
 	mockListChannelDetail.mockReset().mockResolvedValue({ channel_id: 'dm-new', type: 3, channel_label: 'Peer' });
@@ -351,4 +360,136 @@ it('normalizes negative synthetic clan_id to "0" and reopens inactive DMs in dir
 		})
 	);
 	expect(store.getState().direct.entities['dm-1']?.active).toBe(1);
+});
+
+it('saves each DM setting independently without changing the other', async () => {
+	const { slice, store } = load();
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: true, allow_find_me: false });
+	await store.dispatch(slice.fetchDMSetting());
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+
+	await store.dispatch(slice.updateDMSetting({ allow_find_me: true }));
+	expect(mockUpdateDMSetting).toHaveBeenLastCalledWith({ token: 'session' }, { allow_find_me: true });
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+
+	await store.dispatch(slice.updateDMSetting({ only_friends_dm: false }));
+	expect(mockUpdateDMSetting).toHaveBeenLastCalledWith({ token: 'session' }, { only_friends_dm: false });
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+
+	const saveBoth = deferred();
+	mockUpdateDMSetting.mockImplementationOnce(async () => {
+		await saveBoth.promise;
+		return {};
+	});
+	const fulfilledReq = store.dispatch(slice.updateDMSetting({ only_friends_dm: true, allow_find_me: false }));
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+	saveBoth.resolve();
+	await fulfilledReq;
+	expect(mockUpdateDMSetting).toHaveBeenLastCalledWith({ token: 'session' }, { only_friends_dm: true, allow_find_me: false });
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+
+	const failBoth = deferred();
+	mockUpdateDMSetting.mockImplementationOnce(async () => {
+		await failBoth.promise;
+		throw new Error('fail-both');
+	});
+	const rejectedReq = store.dispatch(slice.updateDMSetting({ only_friends_dm: true, allow_find_me: true }));
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+	failBoth.resolve();
+	await rejectedReq;
+	expect(mockUpdateDMSetting).toHaveBeenLastCalledWith({ token: 'session' }, { only_friends_dm: true, allow_find_me: true });
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+});
+
+it('shows friend search as on until the server says it is off', async () => {
+	const { slice, store } = load();
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+
+	mockUpdateDMSetting.mockRejectedValueOnce(new Error('fail-search'));
+	await store.dispatch(slice.updateDMSetting({ allow_find_me: false }));
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: false, allow_find_me: false });
+	await store.dispatch(slice.fetchDMSetting());
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+});
+
+it('rolls back only the setting whose save fails', async () => {
+	const { slice, store } = load();
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: true, allow_find_me: false });
+	await store.dispatch(slice.fetchDMSetting());
+
+	mockUpdateDMSetting.mockRejectedValueOnce(new Error('fail-search'));
+	await store.dispatch(slice.updateDMSetting({ allow_find_me: true }));
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+
+	mockUpdateDMSetting.mockRejectedValueOnce(new Error('fail-dm'));
+	await store.dispatch(slice.updateDMSetting({ only_friends_dm: false }));
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+});
+
+it('rolls back A while keeping B when A and B are saved together and A fails', async () => {
+	const { slice, store } = load();
+	mockGetDMSetting.mockResolvedValueOnce({ only_friends_dm: false, allow_find_me: false });
+	await store.dispatch(slice.fetchDMSetting());
+	const saveA = deferred();
+	mockUpdateDMSetting
+		.mockImplementationOnce(async () => {
+			await saveA.promise;
+			throw new Error('fail-a');
+		})
+		.mockResolvedValueOnce({});
+
+	const reqA = store.dispatch(slice.updateDMSetting({ only_friends_dm: true }));
+	const reqB = store.dispatch(slice.updateDMSetting({ allow_find_me: true }));
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+
+	saveA.resolve();
+	await Promise.all([reqA, reqB]);
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(false);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(true);
+});
+
+it.each([
+	{ stored: { only_friends_dm: true, allow_find_me: true }, saved: { allow_find_me: false } },
+	{ stored: { only_friends_dm: false, allow_find_me: false }, saved: { only_friends_dm: true } }
+])('keeps $saved from a DM setting read started before it, takes the other one, and skips reads meanwhile', async ({ stored, saved }) => {
+	const { slice, store } = load();
+	const read = deferred();
+	const save = deferred();
+	mockGetDMSetting.mockImplementationOnce(async () => {
+		await read.promise;
+		return stored;
+	});
+	mockUpdateDMSetting.mockImplementationOnce(async () => {
+		await save.promise;
+		return {};
+	});
+
+	const readReq = store.dispatch(slice.fetchDMSetting());
+	await Promise.resolve();
+	const saveReq = store.dispatch(slice.updateDMSetting(saved));
+	await store.dispatch(slice.fetchDMSetting());
+	expect(mockGetDMSetting).toHaveBeenCalledTimes(1);
+
+	read.resolve();
+	await readReq;
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
+
+	save.resolve();
+	await saveReq;
+	expect(slice.selectOnlyFriendsDM(store.getState() as never)).toBe(true);
+	expect(slice.selectAllowFindMe(store.getState() as never)).toBe(false);
 });

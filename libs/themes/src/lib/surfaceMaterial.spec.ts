@@ -338,7 +338,7 @@ describe('surfaceMaterial', () => {
 			expect(listener).toHaveBeenCalledTimes(1);
 
 			setSurfaceMaterial({ mode: 'standard' });
-			expect(removePropSpy).toHaveBeenCalledTimes(12);
+			expect(removePropSpy).toHaveBeenCalledTimes(10);
 			removePropSpy.mockClear();
 
 			applySurfaceMaterial({ ...DEFAULT_SURFACE_MATERIAL, mode: 'standard' });

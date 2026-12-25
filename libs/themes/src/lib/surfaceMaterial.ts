@@ -29,13 +29,11 @@ const GLASS_OPACITY_VAR_NAMES = [
 	'--mz-glass-modal-pct-light',
 	'--mz-glass-island-pct-light',
 	'--mz-glass-side-pct-light',
-	'--mz-glass-settings-pct-light',
 	'--mz-glass-surface-pct-dark',
 	'--mz-glass-elevated-pct-dark',
 	'--mz-glass-modal-pct-dark',
 	'--mz-glass-island-pct-dark',
-	'--mz-glass-side-pct-dark',
-	'--mz-glass-settings-pct-dark'
+	'--mz-glass-side-pct-dark'
 ] as const;
 
 let currentHighContrast = false;
@@ -151,13 +149,11 @@ export function computeGlassOpacityVars(transparency: number): Record<string, st
 		'--mz-glass-modal-pct-light': `${Math.round(96 - t * 38)}%`,
 		'--mz-glass-island-pct-light': `${Math.round(96 - t * 38)}%`,
 		'--mz-glass-side-pct-light': `${Math.round(96 - t * 36)}%`,
-		'--mz-glass-settings-pct-light': `${Math.round(97 - t * 29)}%`,
 		'--mz-glass-surface-pct-dark': `${Math.round(88 - t * 68)}%`,
 		'--mz-glass-elevated-pct-dark': `${Math.round(94 - t * 50)}%`,
 		'--mz-glass-modal-pct-dark': `${Math.round(94 - t * 44)}%`,
 		'--mz-glass-island-pct-dark': `${Math.round(94 - t * 46)}%`,
-		'--mz-glass-side-pct-dark': `${Math.round(94 - t * 44)}%`,
-		'--mz-glass-settings-pct-dark': `${Math.round(96 - t * 34)}%`
+		'--mz-glass-side-pct-dark': `${Math.round(94 - t * 44)}%`
 	};
 }
 

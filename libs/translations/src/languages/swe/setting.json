@@ -176,6 +176,10 @@
 			"title": "Ta inte emot meddelanden från främlingar",
 			"description": "När det är på kan bara personer som är dina vänner starta en konversation med dig.",
 			"denied": "Du kan inte skicka ett meddelande till den här användaren."
+		},
+		"allowFindMe": {
+			"title": "Låt andra hitta mig för att lägga till mig som vän",
+			"description": "När det är av kan andra fortfarande skicka en vänförfrågan till dig, men de ser inte ditt namn eller din avatar förrän du accepterar den."
 		}
 	}
 }

@@ -23,6 +23,7 @@ const { act, create } = jest.requireActual<{
 
 let mockExternalToken: string | null = null;
 let mockLandingMeetingLink: string | null = 'mezonapp://meeting/room-123';
+let mockIsLogin = true;
 let mockDisplayName = 'alice';
 const mockRequestNotification = jest.fn();
 const mockStopMicTest = jest.fn();
@@ -128,6 +129,7 @@ jest.mock(
 					avatar_url: 'https://cdn.example/avatar.png'
 				}
 			}),
+			selectIsLogin: () => mockIsLogin,
 			selectExternalToken: () => mockExternalToken,
 			selectGuestAccessToken: () => null,
 			selectJoinCallExtStatus: () => null,
@@ -152,6 +154,7 @@ jest.mock('@mezon/transport', () => ({ grpcCodeFromEnvelopeStatus: (code: number
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/developerPortalRedirect'),
 		GUEST_NAME: 'Guest',
 		ensureMediaPermission: (device: string, action?: () => void) => mockEnsureMediaPermission(device, action),
 		getPreferredInputDeviceId: () => 'default',
@@ -169,7 +172,12 @@ jest.mock(
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => unknown) => selector({}) }));
-jest.mock('react-router-dom', () => ({ useParams: () => ({ code: mockCode }) }));
+jest.mock('react-router-dom', () => ({
+	...jest.requireActual<object>('react-router-dom'),
+	Link: ({ to }: { to: string }) => <a href={to}>Login</a>,
+	useLocation: () => ({ pathname: '/meeting/room-123', search: '?role=speaker&ref=x%26y', hash: '#join' }),
+	useParams: () => ({ code: mockCode })
+}));
 jest.mock('mezon-js', () => ({ MeetJoinStatus: { WAITING: 0, APPROVED: 1, DECLINED: 2, EXPIRED: 3 } }));
 jest.mock('./useMeetingHostWaitingRoom', () => ({
 	useMeetingHostWaitingRoom: (meetingId?: string) => mockHostWaitingRoom(meetingId)
@@ -198,6 +206,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 		mockResetExternalCall.mockClear();
 		mockSetExternalToken.mockClear();
 		mockLandingMeetingLink = 'mezonapp://meeting/room-123';
+		mockIsLogin = true;
 		mockDisplayName = 'alice';
 		mockRequestNotification.mockClear();
 		mockStopMicTest.mockClear();
@@ -218,6 +227,27 @@ describe('PreJoinCalling (external meeting page)', () => {
 			configurable: true,
 			writable: true
 		});
+	});
+
+	it('offers login back to the same meeting alongside guest join only when logged out', () => {
+		mockIsLogin = false;
+		mockDisplayName = '';
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+
+		const href = `/mezon?redirect=${encodeURIComponent('/meeting/room-123?role=speaker&ref=x%26y#join')}`;
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(1);
+		expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(1);
+		renderer.unmount();
+
+		mockIsLogin = true;
+		act(() => {
+			renderer = create(<PreJoinCalling />);
+		});
+		expect(renderer.root.findAllByProps({ href })).toHaveLength(0);
+		renderer.unmount();
 	});
 
 	it('shows the desktop app popup on external meeting landing and closes it on Continue in browser', () => {
@@ -267,7 +297,8 @@ describe('PreJoinCalling (external meeting page)', () => {
 
 		expect(mockEnsureMediaPermission).toHaveBeenCalledWith('microphone', expect.any(Function));
 		expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
-		expect(mockRequestNotification).not.toHaveBeenCalled();
+		expect(mockRequestNotification).toHaveBeenCalledTimes(1);
+		expect(mockRequestNotification.mock.invocationCallOrder[0]).toBeLessThan(mockEnsureMediaPermission.mock.invocationCallOrder[0]);
 		expect(pendingOnGranted).toBeDefined();
 
 		await act(async () => {
@@ -429,6 +460,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 			});
 
 		it('shows the waiting panel and enters the room once approved', async () => {
+			mockIsLogin = false;
 			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
 			mockJoinStatusResults = [
 				{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 0, token: '' } },
@@ -438,6 +470,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 			const renderer = await joinAndWait();
 			mockStopMicTest.mockClear();
 			expect(renderer.root.findAllByProps({ 'data-meeting-waiting': 'true' })).toHaveLength(1);
+			expect(renderer.root.findAllByType('a')).toHaveLength(0);
 			expect(renderer.root.findAllByProps({ 'data-join-form': 'true' })).toHaveLength(0);
 
 			await advance(2_000);

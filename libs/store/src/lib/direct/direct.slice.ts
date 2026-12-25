@@ -46,22 +46,33 @@ export const DM_PAGE_SIZE = 500;
 interface DMSettingState {
 	onlyFriendsDM: boolean;
 	confirmedOnlyFriendsDM: boolean;
+	allowFindMe: boolean;
+	confirmedAllowFindMe: boolean;
 	saveGeneration: number;
+	searchSaveGeneration: number;
 	resetGeneration: number;
 	loadRequestId?: string;
 	saveRequestId?: string;
+	searchSaveRequestId?: string;
 }
 
 const initialDMSettingState: DMSettingState = {
 	onlyFriendsDM: false,
 	confirmedOnlyFriendsDM: false,
+	allowFindMe: true,
+	confirmedAllowFindMe: true,
 	saveGeneration: 0,
+	searchSaveGeneration: 0,
 	resetGeneration: 0
 };
 
 const dmSettingSaveQueues = new WeakMap<() => unknown, Promise<unknown>>();
 
-type SavedDMSetting = { onlyFriendsDM: boolean; resetGeneration: number };
+type SavedDMSetting = {
+	field: 'onlyFriendsDM' | 'allowFindMe';
+	value: boolean;
+	resetGeneration: number;
+};
 
 export interface DirectState extends EntityState<DirectEntity, string> {
 	apiOrderedIds?: string[];
@@ -106,20 +117,34 @@ export const mapDmGroupToEntity = (channelRes: ApiChannelDescription, existingEn
 	return mapped;
 };
 
-export const fetchDMSetting = createAsyncThunk<{ onlyFriendsDM: boolean; generation: number }, void, ThunkConfigWithError>(
+export const fetchDMSetting = createAsyncThunk<
+	{ onlyFriendsDM: boolean; allowFindMe: boolean; saveGeneration: number; searchSaveGeneration: number },
+	void,
+	ThunkConfigWithError
+>(
 	'direct/fetchDMSetting',
 	async (_, thunkAPI) => {
-		const generation = getDMSettingState(thunkAPI.getState() as RootState).saveGeneration;
+		const { saveGeneration, searchSaveGeneration } = getDMSettingState(thunkAPI.getState() as RootState);
 		try {
 			const { client, session } = await ensureSession(getMezonCtx(thunkAPI));
 			const setting = await client.getDMSetting(session);
-			return { onlyFriendsDM: setting.only_friends_dm ?? false, generation };
+			return {
+				onlyFriendsDM: setting.only_friends_dm ?? false,
+				allowFindMe: setting.allow_find_me ?? false,
+				saveGeneration,
+				searchSaveGeneration
+			};
 		} catch (error) {
 			captureSentryError(error, 'direct/fetchDMSetting');
 			return thunkAPI.rejectWithValue(null, { error: { toast: false } });
 		}
 	},
-	{ condition: (_, { getState }) => !getDMSettingState(getState() as RootState).saveRequestId }
+	{
+		condition: (_, { getState }) => {
+			const dmSetting = getDMSettingState(getState() as RootState);
+			return !dmSetting.saveRequestId && !dmSetting.searchSaveRequestId;
+		}
+	}
 );
 
 export const updateDMSetting = createAsyncThunk<SavedDMSetting | undefined, ApiUpdateDMSettingRequest, ThunkConfigWithError>(
@@ -135,7 +160,10 @@ export const updateDMSetting = createAsyncThunk<SavedDMSetting | undefined, ApiU
 				const { client, session } = await ensureSession(getMezonCtx(thunkAPI));
 				if (!isCurrentSession()) return;
 				await client.updateDMSetting(session, setting);
-				return { onlyFriendsDM: setting.only_friends_dm ?? false, resetGeneration };
+				if (setting.allow_find_me !== undefined) {
+					return { field: 'allowFindMe' as const, value: setting.allow_find_me, resetGeneration };
+				}
+				return { field: 'onlyFriendsDM' as const, value: setting.only_friends_dm ?? false, resetGeneration };
 			});
 		dmSettingSaveQueues.set(thunkAPI.getState, save);
 		try {
@@ -1197,33 +1225,52 @@ export const directSlice = createSlice({
 				state.dmSetting.loadRequestId = action.meta.requestId;
 			})
 			.addCase(fetchDMSetting.fulfilled, (state, action) => {
-				if (
-					!state.dmSetting ||
-					state.dmSetting.loadRequestId !== action.meta.requestId ||
-					state.dmSetting.saveGeneration !== action.payload.generation
-				)
-					return;
-				state.dmSetting.onlyFriendsDM = action.payload.onlyFriendsDM;
-				state.dmSetting.confirmedOnlyFriendsDM = action.payload.onlyFriendsDM;
+				if (state.dmSetting?.loadRequestId !== action.meta.requestId) return;
+				if (state.dmSetting.saveGeneration === action.payload.saveGeneration) {
+					state.dmSetting.onlyFriendsDM = action.payload.onlyFriendsDM;
+					state.dmSetting.confirmedOnlyFriendsDM = action.payload.onlyFriendsDM;
+				}
+				if (state.dmSetting.searchSaveGeneration === action.payload.searchSaveGeneration) {
+					state.dmSetting.allowFindMe = action.payload.allowFindMe;
+					state.dmSetting.confirmedAllowFindMe = action.payload.allowFindMe;
+				}
 			})
 			.addCase(updateDMSetting.pending, (state, action) => {
 				state.dmSetting ??= { ...initialDMSettingState };
-				state.dmSetting.onlyFriendsDM = action.meta.arg.only_friends_dm ?? false;
-				state.dmSetting.saveGeneration++;
-				state.dmSetting.saveRequestId = action.meta.requestId;
+				if (action.meta.arg.allow_find_me !== undefined) {
+					state.dmSetting.searchSaveGeneration++;
+					state.dmSetting.allowFindMe = action.meta.arg.allow_find_me;
+					state.dmSetting.searchSaveRequestId = action.meta.requestId;
+				} else {
+					state.dmSetting.saveGeneration++;
+					state.dmSetting.onlyFriendsDM = action.meta.arg.only_friends_dm ?? false;
+					state.dmSetting.saveRequestId = action.meta.requestId;
+				}
 			})
 			.addCase(updateDMSetting.fulfilled, (state, action) => {
 				if (!action.payload || state.dmSetting?.resetGeneration !== action.payload.resetGeneration) return;
-				state.dmSetting.confirmedOnlyFriendsDM = action.payload.onlyFriendsDM;
-				if (state.dmSetting.saveRequestId === action.meta.requestId) {
-					state.dmSetting.onlyFriendsDM = action.payload.onlyFriendsDM;
-					state.dmSetting.saveRequestId = undefined;
+				if (action.payload.field === 'allowFindMe') {
+					state.dmSetting.confirmedAllowFindMe = action.payload.value;
+					if (state.dmSetting.searchSaveRequestId === action.meta.requestId) state.dmSetting.searchSaveRequestId = undefined;
+				} else {
+					state.dmSetting.confirmedOnlyFriendsDM = action.payload.value;
+					if (state.dmSetting.saveRequestId === action.meta.requestId) {
+						state.dmSetting.onlyFriendsDM = action.payload.value;
+						state.dmSetting.saveRequestId = undefined;
+					}
 				}
 			})
 			.addCase(updateDMSetting.rejected, (state, action) => {
-				if (state.dmSetting?.saveRequestId !== action.meta.requestId) return;
-				state.dmSetting.onlyFriendsDM = state.dmSetting.confirmedOnlyFriendsDM;
-				state.dmSetting.saveRequestId = undefined;
+				if (!state.dmSetting) return;
+				if (action.meta.arg.allow_find_me !== undefined) {
+					if (state.dmSetting.searchSaveRequestId !== action.meta.requestId) return;
+					state.dmSetting.allowFindMe = state.dmSetting.confirmedAllowFindMe;
+					state.dmSetting.searchSaveRequestId = undefined;
+				} else {
+					if (state.dmSetting.saveRequestId !== action.meta.requestId) return;
+					state.dmSetting.onlyFriendsDM = state.dmSetting.confirmedOnlyFriendsDM;
+					state.dmSetting.saveRequestId = undefined;
+				}
 			})
 			.addCase(fetchDirectMessage.pending, (state: DirectState) => {
 				state.loadingStatus = 'loading';
@@ -1308,6 +1355,7 @@ export const selectDirectMessageEntities = createSelector(getDirectState, select
 export const selectDirectMessageIds = createSelector(getDirectState, selectIds);
 
 export const selectOnlyFriendsDM = (state: RootState) => getDMSettingState(state).onlyFriendsDM;
+export const selectAllowFindMe = (state: RootState) => getDMSettingState(state).allowFindMe;
 
 export const selectAllDirectMessages = createSelector(getDirectState, selectAll);
 export const selectDmGroupCurrentId = createSelector(getDirectState, (state) => state.currentDirectMessageId);

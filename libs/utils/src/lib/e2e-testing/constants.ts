@@ -1136,6 +1136,7 @@ export const DATA_E2E_IDENTIFIER = {
 			tab: '',
 			quick_reply_switch: '',
 			only_friends_dm_switch: '',
+			allow_find_me_switch: '',
 			quick_reaction_switch: ''
 		}
 	},

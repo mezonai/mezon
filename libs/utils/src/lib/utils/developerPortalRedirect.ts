@@ -10,7 +10,8 @@ const DEVELOPER_SINGULAR_PREFIX_RE = /^\/developer(\/.*)?$/i;
 const DEVELOPERS_PREFIX_RE = /^\/developers(\/.*)?$/i;
 const DISCOVER_QUICK_CHAT_PATH_RE =
 	/^\/(?:|(?:clans(?:\/.*)?|about|contact-us|terms-of-service|integrations|clanworld|organize|customize|aigeneration|mobile-download|apps|fastmessage|privacy-policy|brand-center|mezondong|aiagent)\/?)$/i;
-const UNSAFE_REDIRECT_CHARS_RE = /[\r\n\\]/;
+const AUTH_FLOW_PATH_RE = /^\/(?:login|logout|mezon)(?:\/|$)/i;
+const UNSAFE_REDIRECT_CHARS_RE = /[\t\r\n\\]/;
 
 function splitPathParts(url: string): { pathname: string; search: string; hash: string } {
 	const hashIndex = url.indexOf('#');
@@ -77,6 +78,7 @@ export function sanitizePostLoginRedirect(path?: string | null): string | null {
 	const trimmed = path.trim();
 	if (!trimmed.startsWith('/') || trimmed.startsWith('//') || UNSAFE_REDIRECT_CHARS_RE.test(trimmed)) return null;
 	const { pathname, search, hash } = splitPathParts(trimmed);
+	if (AUTH_FLOW_PATH_RE.test(pathname)) return null;
 	return getDeveloperPortalRedirect(pathname, search, hash) ?? trimmed;
 }
 
@@ -99,6 +101,19 @@ export function consumePostLoginRedirect(): string | null {
 		return sanitizePostLoginRedirect(raw);
 	} catch {
 		return null;
+	}
+}
+
+export function buildLoginPath(target?: string | null, loginPath = '/mezon'): string {
+	const safe = sanitizePostLoginRedirect(target);
+	return safe ? `${loginPath}?redirect=${encodeURIComponent(safe)}` : loginPath;
+}
+
+export function getLoginRetryPath(): string {
+	try {
+		return buildLoginPath(sessionStorage.getItem(POST_LOGIN_REDIRECT_STORAGE_KEY), '/login');
+	} catch {
+		return '/login';
 	}
 }
 

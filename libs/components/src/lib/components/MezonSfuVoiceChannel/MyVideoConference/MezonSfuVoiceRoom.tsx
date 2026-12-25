@@ -3342,14 +3342,15 @@ export function MezonSfuVoiceRoom({
 	setPushToTalkRef.current = setPushToTalk;
 
 	useEffect(() => {
-		const isTyping = (target: EventTarget | null) => {
+		const isTyping = (target: EventTarget | null, ignoreCheckbox = false) => {
 			const el = target as HTMLElement | null;
 			if (!el || typeof el.tagName !== 'string') return false;
+			if (ignoreCheckbox && el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'checkbox') return false;
 			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (isSelfMuteShortcut(event)) {
-				if (isTyping(event.target) || isTyping(document.activeElement)) return;
+				if (isTyping(event.target, true) || isTyping(document.activeElement, true)) return;
 				if (event.repeat || joinRole === 'audience') return;
 				event.preventDefault();
 				clearHoldToTalkReleaseTimer();
@@ -4448,7 +4449,7 @@ export function MezonSfuVoiceRoom({
 					showPopout={showPopout}
 					popoutLabel={callPip.supported ? t('pip.title') : undefined}
 					showFullScreen={callPip.pipWindow === null}
-					onOpenCallSettings={callPip.supported ? () => setShowCallSettings(true) : undefined}
+					onOpenCallSettings={callPip.supported || !isExternalCalling ? () => setShowCallSettings(true) : undefined}
 					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
@@ -4514,7 +4515,9 @@ export function MezonSfuVoiceRoom({
 						onVisibleCameraPeerIdsChange={handlePipVisibleCameraPeerIdsChange}
 					/>
 				)}
-				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}
+				{showCallSettings && (
+					<CallSettingsModal onClose={closeCallSettings} pipSupported={callPip.supported} callEffectsSupported={!isExternalCalling} />
+				)}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}

@@ -119,6 +119,17 @@ export interface showSettingFooterProps {
 
 export type VoiceCallPipAutoOpen = 'never' | 'always';
 
+export type VoiceCallEffect = 'showRaisedHands' | 'raiseHandSound' | 'showEmojiReactions' | 'reactionSound';
+
+export type VoiceCallEffects = Record<VoiceCallEffect, boolean>;
+
+export const DEFAULT_VOICE_CALL_EFFECTS: VoiceCallEffects = {
+	showRaisedHands: true,
+	raiseHandSound: true,
+	showEmojiReactions: true,
+	reactionSound: true
+};
+
 export interface AppState {
 	themeApp: ThemeName;
 	currentLanguage: 'en' | 'vi';
@@ -154,6 +165,7 @@ export interface AppState {
 	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
+	voiceCallEffects: VoiceCallEffects;
 	isQuickEventDefault: boolean;
 }
 
@@ -214,6 +226,7 @@ export const initialAppState: AppState = {
 	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
 	voiceCallPipAutoOpen: 'never',
+	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS,
 	isQuickEventDefault: false
 };
 
@@ -397,6 +410,11 @@ export const appSlice = createSlice({
 		setIsQuickEventDefault: (state, action: PayloadAction<boolean>) => {
 			state.isQuickEventDefault = action.payload;
 		},
+		toggleVoiceCallEffect: (state, action: PayloadAction<VoiceCallEffect>) => {
+			const effects = { ...DEFAULT_VOICE_CALL_EFFECTS, ...state.voiceCallEffects };
+			effects[action.payload] = !effects[action.payload];
+			state.voiceCallEffects = effects;
+		},
 		setLanguage: (state, action) => {
 			state.currentLanguage = action.payload;
 		},
@@ -554,6 +572,11 @@ export const selectCurrentLanguage = createSelector(getAppState, (state: AppStat
 export const selectVoiceCallPipAutoOpen = createSelector(getAppState, (state: AppState) => state.voiceCallPipAutoOpen ?? 'never');
 
 export const selectIsQuickEventDefault = createSelector(getAppState, (state: AppState) => state.isQuickEventDefault ?? false);
+
+export const selectVoiceCallEffects = createSelector(
+	(rootState: { [APP_FEATURE_KEY]: AppState }) => getAppState(rootState).voiceCallEffects,
+	(effects): VoiceCallEffects => ({ ...DEFAULT_VOICE_CALL_EFFECTS, ...effects })
+);
 
 export const selectIsShowMemberList = createSelector(getAppState, (state: AppState) => state.isShowMemberList);
 
