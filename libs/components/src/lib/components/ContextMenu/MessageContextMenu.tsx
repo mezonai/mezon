@@ -962,11 +962,13 @@ function MessageContextMenu({
 					async () => {
 						try {
 							if (userId !== message.sender_id) {
+								const isTopicReply = isTopic && !isTopicRootMessage;
 								await dispatch(
 									giveCoffeeActions.updateGiveCoffee({
-										channel_id: message.channel_id,
+										channel_id: isTopicReply ? currentChannelId || '' : message.channel_id,
 										clan_id: message.clan_id,
 										message_ref_id: message.id,
+										topic_id: isTopicReply ? currentTopicId : undefined,
 										receiver_id: message.sender_id,
 										sender_id: userId,
 										receiver_name: message?.username || message?.user?.username || ''
