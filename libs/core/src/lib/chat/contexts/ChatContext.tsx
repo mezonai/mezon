@@ -56,8 +56,10 @@ import {
 	rolesClanActions,
 	selectAllAccount,
 	selectAllChannels,
+	selectAllDirectMessages,
 	selectBadgeClanById,
 	selectCategoryById,
+	selectCategoryEntityStateByClanId,
 	selectChannelById,
 	selectChannelByIdAndClanId,
 	selectChannelMetaById,
@@ -1321,9 +1323,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 					if (user.clan_id === currentVoice?.clanId) {
 						dispatch(voiceActions.resetVoiceControl());
-						if (document.pictureInPictureElement) {
-							document.exitPictureInPicture();
-						}
 					}
 					if (user.clan_id === currentStream?.clanId) {
 						dispatch(videoStreamActions.resetPlayback());
@@ -2166,10 +2165,16 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(accountActions.setUpdateAccount(accountPatch));
 				}
 			} else {
-				if (userUpdated.channel_id) {
+				const dmId =
+					userUpdated.channel_id && userUpdated.channel_id !== '0'
+						? userUpdated.channel_id
+						: selectAllDirectMessages(getStore().getState() as unknown as RootState).find(
+								({ type, user_ids }) => type === ChannelType.CHANNEL_TYPE_DM && user_ids?.includes(userUpdated.user_id)
+							)?.id;
+				if (dmId) {
 					dispatch(
 						directActions.updateMemberDMGroup({
-							dmId: userUpdated.channel_id,
+							dmId,
 							user_id: userUpdated.user_id,
 							avatar: userUpdated.avatar,
 							display_name: userUpdated.display_name,
@@ -2228,8 +2233,14 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		async (channelUpdated: ChannelUpdatedEvent) => {
 			channelUpdated.channel_private = channelUpdated.channel_private ? 1 : 0;
 			if (!channelUpdated) return;
-			const { active: _active, ...channelPayload } = channelUpdated;
+			const { active: _active, count_mess_unread: _countMessUnread, app_id, ...changes } = channelUpdated;
 			const store = await getStoreAsync();
+			const category = selectCategoryEntityStateByClanId(store.getState(), channelUpdated.clan_id)?.entities[channelUpdated.category_id];
+			const channelPayload = {
+				...changes,
+				...(app_id && app_id !== '0' && { app_id }),
+				...(category?.category_name && { category_name: category.category_name })
+			};
 			const currentChannelId = selectCurrentChannelId(store.getState() as unknown as RootState);
 			const channelExist = selectChannelByIdAndClanId(
 				store.getState() as unknown as RootState,

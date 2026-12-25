@@ -49,7 +49,7 @@ export function useDMInvite(channelID?: string, includeClanMembers = false) {
 
 		Object.values(friendList).forEach((friend) => {
 			const hasBlockedUser = friend?.state === EStateFriend.BLOCK && (friend?.source_id === userId || friend.user?.id === userId);
-			if (hasBlockedUser || listId.has(friend.user?.id || '')) {
+			if (hasBlockedUser || !friend.user?.username || listId.has(friend.user.id || '')) {
 				return;
 			}
 			filteredListUserClan.push({

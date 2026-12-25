@@ -63,7 +63,7 @@ export function useFriends() {
 	const deleteFriend = useCallback(
 		(username: string, id: string) => {
 			const body = {
-				usernames: [username],
+				usernames: username ? [username] : [],
 				ids: [id]
 			};
 			dispatch(friendsActions.sendRequestDeleteFriend(body));
@@ -116,7 +116,7 @@ export function useFriends() {
 		(searchTerm: string, isAddMember?: boolean) => {
 			if (isAddMember) {
 				return friends.filter((friend) => {
-					if (friend.state === EStateFriend.BLOCK) {
+					if (friend.state === EStateFriend.BLOCK || !friend.user?.username) {
 						return false;
 					}
 
@@ -130,6 +130,7 @@ export function useFriends() {
 			return friends.filter(
 				(friend) =>
 					friend.state !== EStateFriend.BLOCK &&
+					!!friend.user?.username &&
 					(friend.user?.display_name?.toUpperCase().includes(searchTerm) || friend.user?.username?.toUpperCase().includes(searchTerm))
 			);
 		},

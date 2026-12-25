@@ -124,4 +124,23 @@ describe('SearchMessageChannelRender jump behavior', () => {
 		expect(mockSetIsSearchMessage).not.toHaveBeenCalled();
 		expect(mockJumpToMessage).toHaveBeenCalledTimes(1);
 	});
+
+	it('dispatches jumpToMessage without navigate when isDm is true', () => {
+		render(
+			<SearchMessageChannelRender
+				searchMessages={[{ ...(makeMessage('dm-1') as object), clan_id: '0' } as never]}
+				currentPage={1}
+				totalResult={1}
+				channelId="dm-1"
+				isDm
+			/>
+		);
+		fireEvent.click(screen.getByText('jump'));
+
+		expect(mockJumpToMessage).toHaveBeenCalledWith({
+			clanId: '0',
+			messageId: 'msg-1',
+			channelId: 'dm-1'
+		});
+	});
 });

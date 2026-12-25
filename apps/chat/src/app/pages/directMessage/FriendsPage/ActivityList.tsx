@@ -34,13 +34,15 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 	const listUserDM = useSelector(selectAllUserDM);
 	const mergeListFriendAndListUserDM = useMemo(() => {
 		return [
-			...listFriend.map<IUserProfileActivity>((friend) => ({
-				avatar_url: friend?.user?.avatar_url,
-				display_name: friend?.user?.display_name,
-				id: friend?.user?.id || '',
-				username: friend?.user?.username,
-				online: friend?.user?.online
-			})),
+			...listFriend
+				.filter((friend) => friend?.user?.username)
+				.map<IUserProfileActivity>((friend) => ({
+					avatar_url: friend?.user?.avatar_url,
+					display_name: friend?.user?.display_name,
+					id: friend?.user?.id || '',
+					username: friend?.user?.username,
+					online: friend?.user?.online
+				})),
 			...listUserDM
 		];
 	}, [listFriend, listUserDM]);

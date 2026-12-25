@@ -18,12 +18,14 @@ const { act, create } = jest.requireActual<{
 
 const mockScaleAmountToDecimals = jest.fn((amount: number) => (BigInt(amount) * 1000000n).toString());
 let mockBalance = '5000000';
+let mockFriends: unknown[] = [];
+let mockSearch: unknown[] = [];
 
 jest.mock(
 	'@mezon/store',
 	() => ({
-		selectAllCtrlK: () => [],
-		selectAllFriends: () => [],
+		selectAllCtrlK: () => mockSearch,
+		selectAllFriends: () => mockFriends,
 		selectWalletDetail: () => ({ balance: mockBalance }),
 		useAppDispatch: () => () => undefined,
 		userChannelsActions: { fetchSearchCtrlK: () => ({ type: 'ctrlK/search' }) }
@@ -55,7 +57,7 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('rc-dropdown', () => ({ __esModule: true, default: ({ children }: { children: ReactElement }) => children }));
+jest.mock('rc-dropdown', () => ({ __esModule: true, default: ({ overlay }: { overlay: ReactElement }) => overlay }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
 jest.mock('use-debounce', () => ({ useDebouncedCallback: (callback: unknown) => callback }));
@@ -63,6 +65,7 @@ jest.mock('../../../components', () => ({
 	AvatarImage: () => null,
 	ModalLayout: ({ children }: { children: ReactElement }) => children
 }));
+jest.mock('../../ProfileBadges', () => ({ ProNameBadge: () => null, UserAvatarFrame: () => null }));
 
 const { ButtonLoading } = jest.requireMock<{ ButtonLoading: () => null }>('@mezon/ui');
 
@@ -138,4 +141,15 @@ describe('ModalSendToken balance and amount checks', () => {
 		expect(modal.handleSaveSendToken).not.toHaveBeenCalled();
 		modal.view.unmount();
 	});
+});
+
+it('names a person who is hidden in the friend list the way the search does', () => {
+	mockFriends = [{ id: 'bob-id', state: 1, user: { id: 'bob-id', username: '', display_name: 'Hidden user' } }];
+	mockSearch = [{ idDM: 'bob-id', subText: 'bob.tran', displayName: 'Bob Tran' }];
+	const { view } = renderModal(5);
+
+	expect(view.root.findAllByType('span').map((span) => span.props.children)).toContain('bob.tran');
+	view.unmount();
+	mockFriends = [];
+	mockSearch = [];
 });

@@ -1,7 +1,8 @@
-const RECORDING_MIME_TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
+const RECORDING_MIME_TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus'];
 
 export type AudioRecording = {
 	result: Promise<Blob | null>;
+	getDuration: () => number | undefined;
 	stop: () => void;
 	cancel: () => void;
 };
@@ -12,6 +13,8 @@ export function createAudioRecording(stream: MediaStream): AudioRecording {
 	const chunks: Blob[] = [];
 	let recordedMimeType = recorder.mimeType || mimeType || '';
 	let settled = false;
+	let startedAt: number | undefined;
+	let stoppedAt: number | undefined;
 	let resolveResult!: (blob: Blob | null) => void;
 	const result = new Promise<Blob | null>((resolve) => {
 		resolveResult = resolve;
@@ -29,12 +32,14 @@ export function createAudioRecording(stream: MediaStream): AudioRecording {
 	};
 
 	recorder.onstart = () => {
+		startedAt = performance.now();
 		recordedMimeType = recorder.mimeType || recordedMimeType;
 	};
 	recorder.ondataavailable = ({ data }) => {
 		if (data.size) chunks.push(data);
 	};
 	recorder.onstop = () => {
+		stoppedAt = performance.now();
 		// Some browsers clear recorder.mimeType on stop; the chunks retain the actual format.
 		const type = chunks.find((chunk) => chunk.type)?.type || recordedMimeType;
 		finish(chunks.length ? new Blob(chunks, { type }) : null);
@@ -55,6 +60,10 @@ export function createAudioRecording(stream: MediaStream): AudioRecording {
 
 	return {
 		result,
+		getDuration: () => {
+			if (startedAt === undefined || stoppedAt === undefined || stoppedAt <= startedAt) return undefined;
+			return Math.max(1, Math.round((stoppedAt - startedAt) / 1000));
+		},
 		stop: () => {
 			if (!settled && recorder.state !== 'inactive') {
 				recordedMimeType = recorder.mimeType || recordedMimeType;

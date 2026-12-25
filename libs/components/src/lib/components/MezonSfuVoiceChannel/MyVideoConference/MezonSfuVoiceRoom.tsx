@@ -69,6 +69,7 @@ import {
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
 import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { isStreamPipOpen } from '../../StreamPlayer/streamPip';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { useRaisingHand } from '../ControlBar/useRaisingHand';
@@ -140,6 +141,8 @@ import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfu
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
 import { SFU_MEDIA_POOL_VERSION, SfuSlotAssignments } from './sfuSlotAssignments';
 import { isStillSpeaking, isSwappableTile, pickTileToSwapOut, speakerRecency } from './speakerSpotlight';
+
+const isVoiceVideoPipOpen = () => Boolean(document.pictureInPictureElement) && !isStreamPipOpen();
 
 const ICE_RECOVERY_GRACE_MS = 4000;
 const NETWORK_QUALITY_INTERVAL_MS = 5000;
@@ -1086,7 +1089,7 @@ export function MezonSfuVoiceRoom({
 	}, [callPip.pipWindow]);
 
 	const closePopout = useCallback(async () => {
-		if (document.pictureInPictureElement) await document.exitPictureInPicture();
+		if (isVoiceVideoPipOpen()) await document.exitPictureInPicture();
 		setIsPopoutOpen(false);
 		setPopoutTrackId(undefined);
 	}, []);
@@ -1094,7 +1097,7 @@ export function MezonSfuVoiceRoom({
 	const togglePopout = useCallback(
 		async (trackId?: string) => {
 			try {
-				if (document.pictureInPictureElement) {
+				if (isVoiceVideoPipOpen()) {
 					await closePopout();
 					return;
 				}
@@ -1136,7 +1139,7 @@ export function MezonSfuVoiceRoom({
 
 	useEffect(
 		() => () => {
-			if (document.pictureInPictureElement) void document.exitPictureInPicture();
+			if (isVoiceVideoPipOpen()) void document.exitPictureInPicture();
 		},
 		[]
 	);
@@ -2472,10 +2475,7 @@ export function MezonSfuVoiceRoom({
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
 		const isCallVisible = () =>
-			document.visibilityState === 'visible' ||
-			document.pictureInPictureElement != null ||
-			callPipOpenRef.current ||
-			isLocalRecordingRef.current;
+			document.visibilityState === 'visible' || isVoiceVideoPipOpen() || callPipOpenRef.current || isLocalRecordingRef.current;
 
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {
@@ -3342,14 +3342,15 @@ export function MezonSfuVoiceRoom({
 	setPushToTalkRef.current = setPushToTalk;
 
 	useEffect(() => {
-		const isTyping = (target: EventTarget | null) => {
+		const isTyping = (target: EventTarget | null, ignoreCheckbox = false) => {
 			const el = target as HTMLElement | null;
 			if (!el || typeof el.tagName !== 'string') return false;
+			if (ignoreCheckbox && el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'checkbox') return false;
 			return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (isSelfMuteShortcut(event)) {
-				if (isTyping(event.target) || isTyping(document.activeElement)) return;
+				if (isTyping(event.target, true) || isTyping(document.activeElement, true)) return;
 				if (event.repeat || joinRole === 'audience') return;
 				event.preventDefault();
 				clearHoldToTalkReleaseTimer();
@@ -4448,7 +4449,7 @@ export function MezonSfuVoiceRoom({
 					showPopout={showPopout}
 					popoutLabel={callPip.supported ? t('pip.title') : undefined}
 					showFullScreen={callPip.pipWindow === null}
-					onOpenCallSettings={callPip.supported ? () => setShowCallSettings(true) : undefined}
+					onOpenCallSettings={callPip.supported || !isExternalCalling ? () => setShowCallSettings(true) : undefined}
 					raisingHand={raisingHand}
 					isFullScreen={isFullScreen}
 					isExternalCalling={isExternalCalling}
@@ -4514,7 +4515,9 @@ export function MezonSfuVoiceRoom({
 						onVisibleCameraPeerIdsChange={handlePipVisibleCameraPeerIdsChange}
 					/>
 				)}
-				{showCallSettings && <CallSettingsModal onClose={closeCallSettings} />}
+				{showCallSettings && (
+					<CallSettingsModal onClose={closeCallSettings} pipSupported={callPip.supported} callEffectsSupported={!isExternalCalling} />
+				)}
 				{!isExternalCalling && activeClanId && showBreakoutModal && (
 					<BreakoutRoomsModal
 						clanId={activeClanId}

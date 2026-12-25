@@ -287,6 +287,7 @@ export const DATA_E2E_IDENTIFIER = {
 				start_modal: '',
 				button_create: '',
 				button_create_dropdown: '',
+				button_create_meeting_link: '',
 				button_edit: '',
 				button_close: '',
 				next: '',
@@ -1135,6 +1136,7 @@ export const DATA_E2E_IDENTIFIER = {
 			tab: '',
 			quick_reply_switch: '',
 			only_friends_dm_switch: '',
+			allow_find_me_switch: '',
 			quick_reaction_switch: ''
 		}
 	},
