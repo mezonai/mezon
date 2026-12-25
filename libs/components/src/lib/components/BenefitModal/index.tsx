@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ModalLayout from '../Modal';
 import ModalConfirm from '../ModalConfirm';
+import PlanCarousel from './PlanCarousel';
 
 type Feature = {
 	title: string;
@@ -429,7 +430,7 @@ export default function BenefitModal({
 					<MezonIcon icon={MzIcons20.mzClose} className="text-slate-300" />
 				</button>
 
-				<header className="relative mx-auto mb-7 max-w-[720px] px-2 text-center sm:mb-8">
+				<header className="relative mx-auto mb-1 max-w-[720px] px-2 text-center sm:mb-3 xl:mb-8">
 					<div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-purple-300/20 bg-purple-400/10 px-3 py-1 text-[9px] font-bold tracking-[0.18em] text-purple-200">
 						<MezonIcon icon={MzIcons20.mzSparkles} className="!h-3 !w-3" /> {t('membershipLabel')}
 					</div>
@@ -446,10 +447,16 @@ export default function BenefitModal({
 					<p className="mx-auto mt-3 max-w-[620px] text-[12px] leading-relaxed text-slate-300 sm:text-sm">{t('description')}</p>
 				</header>
 
-				<div className="relative min-h-0 flex-1 overflow-y-auto thread-scroll px-1 pb-4 sm:px-2">
-					<div className="grid grid-cols-1 items-stretch gap-5 pt-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
-						{displayPlans.map((plan) => (
-							<div key={plan.variant} className={plan.variant === centeredPlan ? 'relative z-[1] xl:-my-2' : ''}>
+				<div className="relative min-h-0 flex-1">
+					<PlanCarousel
+						initialId={centeredPlan}
+						label={t('membershipLabel')}
+						disabled={!!confirmPlan || isConfirming || !!applyingCouponPlan}
+						items={displayPlans.map((plan) => ({
+							id: plan.variant,
+							label: t(plan.name),
+							highlighted: plan.variant === centeredPlan,
+							content: (
 								<PlanCard
 									plan={plan}
 									isActive={plan.variant !== 'standard' && activePlans?.[plan.variant]}
@@ -471,9 +478,9 @@ export default function BenefitModal({
 									couponFeedback={plan.variant === 'standard' ? null : couponFeedbackByPlan[plan.variant]}
 									isApplyingCoupon={applyingCouponPlan === plan.variant || isConfirming}
 								/>
-							</div>
-						))}
-					</div>
+							)
+						}))}
+					/>
 				</div>
 
 				{confirmPlan && !isConfirmPlanActive && (
