@@ -60,7 +60,7 @@ import type { RefObject } from 'react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { getAudioElement, seekAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
+import { getAudioElement, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
 import { AudioSeekLine } from '../MessageWithUser/MessageAudio/AudioSeekLine';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
@@ -907,6 +907,7 @@ const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlaye
 	const learnedDuration = useAppSelector((state) => selectLearnedAudioDuration(state, id));
 	const isPlaying = status === 'playing' || status === 'loading';
 	const active = isPlaying || status === 'paused';
+	useEffect(() => holdAudioTrack(id), [id]);
 	const track = useMemo<AudioTrack>(
 		() => ({
 			id,
@@ -938,7 +939,7 @@ const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlaye
 				aria-label={t(isPlaying ? 'gallery.audioControls.pause' : 'gallery.audioControls.play')}
 				title={t(isPlaying ? 'gallery.audioControls.pause' : 'gallery.audioControls.play')}
 				onClick={() => src && toggleAudioTrack(track, src)}
-				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-theme-primary hover:bg-white/80"
+				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-bgSelectItem hover:bg-white/80"
 			>
 				<MezonIcon
 					icon={isPlaying ? MzIcons16.mzPause : status === 'error' ? MzIcons16.mzRefresh : MzIcons16.mzPlay}

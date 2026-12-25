@@ -129,6 +129,7 @@ describe('audio player', () => {
 	});
 
 	it('brings the music back at the same second after a voice message ends', () => {
+		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentSrc = element.src;
@@ -186,6 +187,20 @@ describe('audio player', () => {
 		expect(player.getCurrentAudioTrackId()).toBeUndefined();
 	});
 
+	it('tries a failed file again from where it stopped', async () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		element.currentTime = 3000;
+		element.emit('error');
+		await flush();
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+		element.currentTime = 0;
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(3000);
+	});
+
 	it('pauses for a call and goes on afterwards only if it was playing', () => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
@@ -197,6 +212,57 @@ describe('audio player', () => {
 		player.pauseAudioForCall();
 		player.resumeAudioAfterCall();
 		expect(element.play).toHaveBeenCalledTimes(2);
+	});
+
+	it('brings the music back when a voice message cannot be played', async () => {
+		player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		element.currentTime = 40;
+		player.playAudioTrack(voice, 'blob:broken-voice');
+		element.currentSrc = 'blob:broken-voice';
+		element.emit('error');
+		await flush();
+		expect(actions).toContainEqual({ type: 'fail', payload: voice.id });
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		expect(element.src).toBe('https://cdn/c1/song.mp3?old');
+		element.pause();
+		player.playAudioTrack({ ...voice, id: 'm4|v' }, 'https://cdn/c1/v.m4a?old');
+		element.ended = true;
+		element.emit('ended');
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+	});
+
+	it('stops when the last view of the playing file is gone, not when a view is only remounted', async () => {
+		const releaseCard = player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		releaseCard();
+		const releaseRemounted = player.holdAudioTrack(music.id);
+		await flush();
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		const releaseGallery = player.holdAudioTrack(music.id);
+		releaseRemounted();
+		await flush();
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		releaseGallery();
+		await flush();
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+		expect(actions).toContainEqual({ type: 'stop' });
+	});
+
+	it('does not bring back music whose card is gone', async () => {
+		const release = player.holdAudioTrack(music.id);
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentSrc = element.src;
+		player.holdAudioTrack(voice.id);
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		release();
+		await flush();
+		element.ended = true;
+		element.emit('ended');
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
 	});
 
 	it('learns the length once the file reports it', () => {

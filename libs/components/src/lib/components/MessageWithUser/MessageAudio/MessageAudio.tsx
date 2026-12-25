@@ -2,9 +2,9 @@ import type { AudioTrack, AudioTrackKind } from '@mezon/store';
 import { getAudioTrackId, selectAudioTrackStatus, selectLearnedAudioDuration, useAppSelector } from '@mezon/store';
 import { downloadBlob, getAudioFileExtension, isSoundStickerFile, isVoiceMessageFile } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getAudioElement, getCurrentAudioTrackId, seekAudioTrack, toggleAudioTrack } from '../../AudioPlayer/audioPlayer';
+import { getAudioElement, getCurrentAudioTrackId, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../../AudioPlayer/audioPlayer';
 import { AudioFileCard } from './AudioFileCard';
 import { MessageAudioUI } from './MessageAudioUI';
 
@@ -47,6 +47,8 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
 		const trackKind = kind ?? getAudioTrackKind(attachment);
 		const filename = attachment.filename || '';
 		const duration = attachment.duration || learnedDuration;
+
+		useEffect(() => holdAudioTrack(id), [id]);
 
 		const track = useMemo<AudioTrack>(
 			() => ({

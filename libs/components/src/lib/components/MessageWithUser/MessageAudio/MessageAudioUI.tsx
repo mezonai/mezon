@@ -74,6 +74,7 @@ export const MessageAudioUI: React.FC<AudioMessageViewProps> = ({
 							trackClassName="bg-white/30"
 							fillClassName="bg-white"
 							knobClassName="bg-white"
+							focusClassName="peer-focus-visible:outline-white"
 						/>
 					) : (
 						<span className="relative block w-full h-1 rounded-full bg-white/30">

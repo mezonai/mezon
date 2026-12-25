@@ -3,8 +3,8 @@ import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, MzIcons40, MzIcons48 } from '@mezon/ui';
 import { EMimeTypes, SHOW_POSITION, createImgproxyUrl, fileTypeImage, fileTypeVideo, isSoundStickerFile, isVoiceMessageFile } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
-import { useCallback, useMemo } from 'react';
-import { toggleAudioTrack } from '../AudioPlayer/audioPlayer';
+import { useCallback, useEffect, useMemo } from 'react';
+import { holdAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
 import { useMessageContextMenu } from '../ContextMenu';
 import type { FileIconName } from './TypeFormats';
 import { typeFormats } from './TypeFormats';
@@ -122,6 +122,8 @@ export const AudioAttachment = ({ attachment, size, isFileList }: IAudioAttachme
 	const id = getAudioTrackId(messageId, src);
 	const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
 	const isPlaying = status === 'playing' || status === 'loading';
+
+	useEffect(() => holdAudioTrack(id), [id]);
 
 	const handleTogglePlay = (e: React.MouseEvent<HTMLDivElement>) => {
 		e.stopPropagation();
