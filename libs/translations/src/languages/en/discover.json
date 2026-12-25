@@ -100,6 +100,7 @@
 	"heading": {
 		"default": "Explore Communities",
 		"search": "{{count}} communities for “{{query}}”",
+		"search_one": "{{count}} community for “{{query}}”",
 		"category": "{{count}} {{category}} communities",
 		"matching": "Communities matching “{{query}}”"
 	},

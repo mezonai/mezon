@@ -1,3 +1,4 @@
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import React, { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DISCOVER_HASHTAGS, type DiscoverSort } from '../../constants/constants';
@@ -123,6 +124,8 @@ const FilterSheet: React.FC<FilterSheetProps> = ({
 };
 
 interface FilterBarProps {
+	searchTerm: string;
+	onSearch: (term: string) => void;
 	verifiedOnly: boolean;
 	sort: DiscoverSort;
 	onVerifiedOnly: (value: boolean) => void;
@@ -131,12 +134,49 @@ interface FilterBarProps {
 	activeFilterCount: number;
 }
 
-export const FilterBar: React.FC<FilterBarProps> = ({ verifiedOnly, sort, onVerifiedOnly, onSortChange, onOpenMobileFilters, activeFilterCount }) => {
+export const FilterBar: React.FC<FilterBarProps> = ({
+	searchTerm,
+	onSearch,
+	verifiedOnly,
+	sort,
+	onVerifiedOnly,
+	onSortChange,
+	onOpenMobileFilters,
+	activeFilterCount
+}) => {
 	const { t } = useTranslation('discover');
+	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	return (
-		<div className="sticky top-[var(--navbar-height)] z-20 py-3 bg-[#f4f7f9]/95 backdrop-blur-sm">
-			<div className="flex items-center justify-between gap-3">
+		<div className="sticky top-[var(--navbar-height)] z-20 py-3 bg-[#f4f7f9] border-b border-[#131221]/10">
+			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+				<form
+					role="search"
+					className="flex-[1_1_320px] min-w-0"
+					onSubmit={(event) => {
+						event.preventDefault();
+						searchInputRef.current?.blur();
+					}}
+				>
+					<label htmlFor="discover-search" className="sr-only">
+						{t('searchLabel')}
+					</label>
+					<div className="relative">
+						<div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+							<MezonIcon icon={MzIcons20.mzSearch} className="text-[#4b5568]" />
+						</div>
+						<input
+							id="discover-search"
+							ref={searchInputRef}
+							type="search"
+							value={searchTerm}
+							onChange={(event) => onSearch(event.target.value)}
+							placeholder={t('searchPlaceholder')}
+							autoComplete="off"
+							className="block w-full h-11 pl-11 pr-4 rounded-full border border-[#131221]/30 bg-white text-base text-[#131221] placeholder:text-[#5b6f8a] focus:outline-none focus:border-[#5865f2] focus:ring-[3px] focus:ring-[#5865f2]/30"
+						/>
+					</div>
+				</form>
 				<button
 					type="button"
 					onClick={onOpenMobileFilters}

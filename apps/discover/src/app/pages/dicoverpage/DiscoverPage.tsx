@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FEATURED_CLAN_ID, PAGINATION } from '../../constants/constants';
 import { useDiscover } from '../../context/DiscoverContext';
@@ -11,12 +11,15 @@ import FilterSheet, { FilterBar } from './FilterBar';
 import Footer from './Footer';
 import HeaderMezon from './HeaderMezon';
 import StageHero from './StageHero';
-import { clanMatchesId, isSameClan, matchesQuery, pickFeaturedClans, sortClans, trackDiscoverEvent, type DiscoverClan } from './communityUtils';
+import { clanMatchesId, isSameClan, pickFeaturedClans, searchClans, trackDiscoverEvent, type DiscoverClan } from './communityUtils';
 
 export default function DiscoverPage() {
 	const { t } = useTranslation(['discover', 'onBoardingClan']);
 	const {
 		clans,
+		allClans,
+		fullListPending,
+		clansMatchFilters,
 		stageClans,
 		featuredClan: pinnedClan,
 		loading,
@@ -38,17 +41,25 @@ export default function DiscoverPage() {
 	} = useDiscover();
 	const [sideBarIsOpen, setSideBarIsOpen] = useState(false);
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const isBrowsing = committedQuery.trim().length < 2 && selectedHashtags.length === 0;
+	const isSearching = committedQuery.trim().length >= 2;
+	const isBrowsing = !isSearching && selectedHashtags.length === 0;
+	const usesFullList = isSearching || sort !== 'recommended';
+	const sourceClans = useMemo(
+		() => (usesFullList ? (allClans ?? (clansMatchFilters ? clans : [])) : clans),
+		[allClans, clans, clansMatchFilters, usesFullList]
+	);
 
 	const filteredClans = useMemo(() => {
-		const next = clans.filter((clan) => {
-			if (!clan) return false;
-			if (verifiedOnly && !clan.verified) return false;
-			if (!matchesQuery(clan, committedQuery)) return false;
-			return true;
-		});
-		return sortClans(next, sort);
-	}, [clans, committedQuery, sort, verifiedOnly]);
+		const visible = sourceClans.filter((clan) => Boolean(clan) && (!verifiedOnly || Boolean(clan.verified)));
+		return searchClans(visible, committedQuery, sort);
+	}, [sourceClans, committedQuery, sort, verifiedOnly]);
+
+	const listPageCount = usesFullList ? Math.max(1, Math.ceil(filteredClans.length / PAGINATION.ITEMS_PER_PAGE)) : pageCount;
+	const listPage = usesFullList ? Math.min(currentPage, listPageCount) : currentPage;
+	const pageClans = useMemo(
+		() => (usesFullList ? filteredClans.slice((listPage - 1) * PAGINATION.ITEMS_PER_PAGE, listPage * PAGINATION.ITEMS_PER_PAGE) : filteredClans),
+		[filteredClans, listPage, usesFullList]
+	);
 
 	const featuredClan = useMemo(() => {
 		const pool = stageClans.length ? stageClans : clans;
@@ -70,16 +81,22 @@ export default function DiscoverPage() {
 
 	const listedClans = useMemo(() => {
 		if (!isBrowsing || sort !== 'recommended' || currentPage !== 1 || !featuredClan || (verifiedOnly && !featuredClan.verified)) {
-			return filteredClans;
+			return pageClans;
 		}
-		const rest = filteredClans.filter((clan) => !isSameClan(clan, featuredClan));
+		const rest = pageClans.filter((clan) => !isSameClan(clan, featuredClan));
 		return [featuredClan, ...rest];
-	}, [currentPage, featuredClan, filteredClans, isBrowsing, sort, verifiedOnly]);
+	}, [currentPage, featuredClan, pageClans, isBrowsing, sort, verifiedOnly]);
+	const showLoading = loading || (usesFullList && fullListPending && listedClans.length === 0);
+	const fullListFailed = usesFullList && !allClans && !fullListPending;
+	const showError = usesFullList ? fullListFailed && listedClans.length === 0 : Boolean(error) && !sourceClans.length;
 
+	const countPending = usesFullList && !allClans;
 	const exploreHeading = useMemo(() => {
-		if (committedQuery.trim().length >= 2) {
+		if (isSearching) {
+			if (countPending) return t('heading.matching', { query: committedQuery.trim() });
 			return t('heading.search', { count: filteredClans.length, query: committedQuery.trim() });
 		}
+		if (countPending) return t('heading.default');
 		if (selectedHashtags.length > 0) {
 			const tagsLabel = selectedHashtags
 				.map((tag) => `#${t(`communitySettings.hashtags.items.${tag}`, { ns: 'onBoardingClan', defaultValue: tag })}`)
@@ -90,7 +107,7 @@ export default function DiscoverPage() {
 			});
 		}
 		return t('heading.default');
-	}, [committedQuery, filteredClans.length, selectedHashtags, t]);
+	}, [committedQuery, countPending, filteredClans.length, isSearching, selectedHashtags, t]);
 
 	const activeFilterCount = selectedHashtags.length + Number(verifiedOnly);
 
@@ -105,9 +122,10 @@ export default function DiscoverPage() {
 
 	useEffect(() => {
 		if (committedQuery.trim().length >= 2) {
+			if (countPending) return;
 			trackDiscoverEvent('clan_search_result_view', { query: committedQuery, count: filteredClans.length });
 		}
-	}, [committedQuery, filteredClans.length]);
+	}, [committedQuery, countPending, filteredClans.length]);
 
 	useEffect(() => {
 		const shouldNoIndex = committedQuery.trim().length >= 2 || selectedHashtags.length > 0 || !verifiedOnly;
@@ -131,10 +149,25 @@ export default function DiscoverPage() {
 		};
 	}, [committedQuery, selectedHashtags, verifiedOnly]);
 
+	const revealList = useCallback(() => {
+		const section = document.getElementById('explore-communities');
+		if (!section) return;
+		if (typeof section.getBoundingClientRect === 'function') {
+			const offset = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+			if (section.getBoundingClientRect().top <= offset + 1) return;
+		}
+		section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}, []);
+
+	const wasSearchingRef = useRef(false);
 	useEffect(() => {
-		if (isBrowsing) return;
-		document.getElementById('explore-communities')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-	}, [committedQuery, selectedHashtags, isBrowsing]);
+		if (isSearching && !wasSearchingRef.current) revealList();
+		wasSearchingRef.current = isSearching;
+	}, [isSearching, revealList]);
+
+	useEffect(() => {
+		if (selectedHashtags.length > 0) revealList();
+	}, [selectedHashtags, revealList]);
 
 	const onHashtagSelect = (tag: string) => {
 		const cleanTag = tag.trim().replace(/^#/, '');
@@ -170,6 +203,19 @@ export default function DiscoverPage() {
 		});
 	};
 
+	const loadError = (
+		<div className="text-center py-16">
+			<h3 className="text-xl font-semibold mb-2">{t('error.title')}</h3>
+			<button
+				type="button"
+				onClick={retry}
+				className="mt-4 min-h-[44px] px-5 rounded-full bg-[#8960e0] text-white font-semibold hover:bg-[#7a52d4]"
+			>
+				{t('error.retry')}
+			</button>
+		</div>
+	);
+
 	return (
 		<>
 			<HeaderMezon overlay sideBarIsOpen={sideBarIsOpen} toggleSideBar={() => setSideBarIsOpen((open) => !open)} />
@@ -177,23 +223,19 @@ export default function DiscoverPage() {
 				<StageHero
 					clan={featuredClan}
 					loading={loading && !clans.length}
-					searchTerm={searchTerm}
-					onSearch={handleSearch}
 					onSelect={(clan) => handleCardSelect(clan, { section: 'stage', position: 0 })}
 				>
 					<CategoryChips selectedHashtags={selectedHashtags} onSelect={onHashtagSelect} variant="stage" />
 				</StageHero>
 
-				{isBrowsing ? <ClanOrbit clans={orbitClans} onSelect={handleCardSelect} /> : null}
-
-				<section id="explore-communities" className="px-4 md:px-8 lg:px-12 py-16 md:py-24" aria-labelledby="explore-heading">
-					<h2
-						id="explore-heading"
-						className="text-[32px] md:text-[56px] leading-[0.9] font-extrabold tracking-[-0.05em] text-[#131221] mb-8"
-					>
-						{exploreHeading}
-					</h2>
+				<section
+					id="explore-communities"
+					className="min-h-screen scroll-mt-[var(--navbar-height)] px-4 md:px-8 lg:px-12 pb-16 md:pb-24"
+					aria-labelledby="explore-heading"
+				>
 					<FilterBar
+						searchTerm={searchTerm}
+						onSearch={handleSearch}
 						verifiedOnly={verifiedOnly}
 						sort={sort}
 						onVerifiedOnly={handleVerifiedOnly}
@@ -204,27 +246,30 @@ export default function DiscoverPage() {
 						onOpenMobileFilters={() => setFiltersOpen(true)}
 						activeFilterCount={activeFilterCount}
 					/>
+					<h2 id="explore-heading" className="mt-4 mb-2 text-lg md:text-[22px] leading-7 font-extrabold tracking-[-0.02em] text-[#131221]">
+						{exploreHeading}
+					</h2>
 
-					{error && !clans.length ? (
-						<div className="text-center py-16">
-							<h3 className="text-xl font-semibold mb-2">{t('error.title')}</h3>
-							<button
-								type="button"
-								onClick={retry}
-								className="mt-4 min-h-[44px] px-5 rounded-full bg-[#8960e0] text-white font-semibold hover:bg-[#7a52d4]"
-							>
-								{t('error.retry')}
-							</button>
-						</div>
-					) : loading ? (
+					{showError ? (
+						loadError
+					) : showLoading ? (
 						<div>
 							<ClanIndex clans={[]} loading />
-							<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled />
+							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled />
 						</div>
 					) : listedClans.length > 0 ? (
 						<div>
-							<ClanIndex clans={listedClans} startIndex={(currentPage - 1) * PAGINATION.ITEMS_PER_PAGE} onSelect={handleCardSelect} />
-							<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
+							<ClanIndex
+								clans={listedClans}
+								startIndex={(listPage - 1) * PAGINATION.ITEMS_PER_PAGE}
+								showRank={!isSearching}
+								onSelect={handleCardSelect}
+							/>
+							{fullListFailed ? (
+								loadError
+							) : (
+								<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
+							)}
 						</div>
 					) : (
 						<div>
@@ -236,10 +281,12 @@ export default function DiscoverPage() {
 								selectedHashtags={selectedHashtags}
 								onHashtagSelect={onHashtagSelect}
 							/>
-							<ClanPager page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} disabled={loading} />
+							<ClanPager page={listPage} pageCount={listPageCount} onPageChange={handlePageChange} disabled={loading} />
 						</div>
 					)}
 				</section>
+
+				{isBrowsing ? <ClanOrbit clans={orbitClans} onSelect={handleCardSelect} /> : null}
 
 				<section className="relative overflow-hidden bg-[#131221] text-white px-4 md:px-8 lg:px-12 py-20 md:py-28">
 					<p className="pointer-events-none absolute -left-4 bottom-[-4vw] select-none text-[18vw] leading-none font-extrabold tracking-[-0.07em] text-white/[0.06]">
