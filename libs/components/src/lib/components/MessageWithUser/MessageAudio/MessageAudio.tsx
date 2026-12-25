@@ -1,11 +1,21 @@
-import { downloadBlob, getAudioFileExtension } from '@mezon/utils';
-import React, { useRef, useState } from 'react';
+import type { AudioTrack, AudioTrackKind } from '@mezon/store';
+import { getAudioTrackId, selectAudioTrackStatus, selectLearnedAudioDuration, useAppSelector } from '@mezon/store';
+import { downloadBlob, getAudioFileExtension, isSoundStickerFile, isVoiceMessageFile } from '@mezon/utils';
+import type { ApiMessageAttachment } from 'mezon-js';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MessageAudioControl } from './MessageAudioControl';
+import { getAudioPosition, getCurrentAudioTrackId, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../../AudioPlayer/audioPlayer';
+import { AudioFileCard } from './AudioFileCard';
 import { MessageAudioUI } from './MessageAudioUI';
 
 type MessageAudioProps = {
-	audioUrl: string;
+	attachment: ApiMessageAttachment;
+	src: string;
+	cover?: string;
+	channelId?: string;
+	topicId?: string;
+	messageId?: string;
+	kind?: AudioTrackKind;
 	posInPopUp?: boolean;
 	/** The row exists but the object is not on the CDN yet. */
 	isPresignPending?: boolean;
@@ -25,63 +35,78 @@ function AudioUploadingPill() {
 	);
 }
 
-export const MessageAudio: React.FC<MessageAudioProps> = React.memo(({ audioUrl, posInPopUp = false, isPresignPending = false, quickReaction }) => {
-	const [isPlaying, setIsPlaying] = useState(false);
-	const [currentTime, setCurrentTime] = useState(0);
-	const [duration, setDuration] = useState<number>(0);
-	const audioControlRef = useRef<{ togglePlay: () => void; seekStart: () => void; seek: (time: number) => void; seekEnd: () => void }>(null);
+export const getAudioTrackKind = (attachment: ApiMessageAttachment): AudioTrackKind =>
+	isVoiceMessageFile(attachment.filename) || isSoundStickerFile(attachment.filetype, attachment.filename) ? 'voice' : 'music';
 
-	const handleTogglePlay = () => {
-		if (audioControlRef.current) {
-			audioControlRef.current.togglePlay();
+export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
+	({ attachment, src, cover, channelId, topicId, messageId, kind, posInPopUp = false, isPresignPending = false, quickReaction }) => {
+		const url = attachment.url || src;
+		const id = getAudioTrackId(messageId, url);
+		const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
+		const learnedDuration = useAppSelector((state) => selectLearnedAudioDuration(state, id));
+		const trackKind = kind ?? getAudioTrackKind(attachment);
+		const filename = attachment.filename || '';
+		const duration = attachment.duration || learnedDuration;
+
+		useEffect(() => holdAudioTrack(id), [id]);
+
+		const track = useMemo<AudioTrack>(
+			() => ({
+				id,
+				url,
+				channelId,
+				topicId,
+				messageId,
+				filename,
+				size: attachment.size,
+				duration: attachment.duration || undefined,
+				cover: cover || undefined,
+				kind: trackKind
+			}),
+			[id, url, channelId, topicId, messageId, filename, attachment.size, attachment.duration, cover, trackKind]
+		);
+
+		const handleToggle = useCallback(() => {
+			if (src) toggleAudioTrack(track, src);
+		}, [src, track]);
+
+		const handleSeek = useCallback(
+			(seconds: number, relative?: boolean) => {
+				if (getCurrentAudioTrackId() !== id) return;
+				seekAudioTrack(id, relative ? getAudioPosition() + seconds : seconds);
+			},
+			[id]
+		);
+
+		const handleDownload = useCallback(async () => {
+			try {
+				const res = await fetch(src);
+				if (!res.ok) throw new Error('Cannot fetch file');
+				const blob = await res.blob();
+				downloadBlob(blob, filename || `audio-file.${getAudioFileExtension(blob.type, src)}`);
+			} catch (err) {
+				console.error('Download failed:', err);
+			}
+		}, [filename, src]);
+
+		if (isPresignPending) {
+			return <AudioUploadingPill />;
 		}
-	};
-	const handleSeek = (time: number) => {
-		if (audioControlRef.current) {
-			audioControlRef.current.seek(time);
-		}
-	};
-	const handleSeekStart = () => audioControlRef.current?.seekStart();
-	const handleSeekEnd = () => audioControlRef.current?.seekEnd();
-	const handleSaveImage = async () => {
-		try {
-			const res = await fetch(audioUrl);
-			if (!res.ok) throw new Error('Cannot fetch file');
 
-			const blob = await res.blob();
-			downloadBlob(blob, `audio-file.${getAudioFileExtension(blob.type, audioUrl)}`);
-		} catch (err) {
-			console.error('Download failed:', err);
-		}
-	};
-
-	// After the hooks above, so the early return cannot change their order.
-	if (isPresignPending) {
-		return <AudioUploadingPill />;
-	}
-
-	return (
-		<>
-			<MessageAudioControl
-				ref={audioControlRef}
-				audioUrl={audioUrl}
-				setDuration={setDuration}
-				setCurrentTime={setCurrentTime}
-				setIsPlaying={setIsPlaying}
-				isPlaying={isPlaying}
-			/>
-			<MessageAudioUI
-				posInPopUp={posInPopUp}
-				isPlaying={isPlaying}
-				currentTime={currentTime}
+		const View = trackKind === 'voice' ? MessageAudioUI : AudioFileCard;
+		return (
+			<View
+				filename={filename}
+				size={attachment.size}
 				duration={duration}
-				togglePlay={handleTogglePlay}
-				seekStart={handleSeekStart}
-				seek={handleSeek}
-				seekEnd={handleSeekEnd}
-				handleSaveImage={handleSaveImage}
+				cover={track.cover}
+				status={status}
+				onToggle={handleToggle}
+				onSeek={handleSeek}
+				onDownload={handleDownload}
+				posInPopUp={posInPopUp}
 				quickReaction={quickReaction}
 			/>
-		</>
-	);
-});
+		);
+	}
+);

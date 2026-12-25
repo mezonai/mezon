@@ -233,7 +233,16 @@ const TimelineAttachment = memo(({ message, maxThumbnails = 3, mode }: TimelineA
 			{audio.length > 0 &&
 				audio
 					.filter((audioItem) => !isPresignPendingForUrl(audioItem.url))
-					.map((audioItem, index) => <MessageAudio key={`${index}_${audioItem.url}`} audioUrl={signCdnUrl(audioItem.url || '')} />)}
+					.map((audioItem, index) => (
+						<MessageAudio
+							key={`${index}_${audioItem.url}`}
+							attachment={audioItem}
+							src={signCdnUrl(audioItem.url || '')}
+							channelId={message.channel_id}
+							topicId={message.topic_id}
+							messageId={message.id}
+						/>
+					))}
 		</div>
 	);
 });

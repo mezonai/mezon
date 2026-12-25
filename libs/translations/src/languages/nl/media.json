@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "Aan het uploaden...",
 		"finishing": "Bezig met afronden..."
+	},
+	"audioPlayer": {
+		"play": "Afspelen",
+		"pause": "Pauzeren",
+		"retry": "Opnieuw proberen",
+		"download": "Downloaden",
+		"seek": "Zoeken in {{name}}",
+		"cantPlay": "Dit bestand kan niet worden afgespeeld. Probeer het opnieuw of download het.",
+		"cantPlayShort": "Kan niet afspelen"
 	}
 }

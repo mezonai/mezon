@@ -47,6 +47,7 @@ import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
 import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
+export * from './audioMessage';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';

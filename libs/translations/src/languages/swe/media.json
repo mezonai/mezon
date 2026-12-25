@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "Laddar upp...",
 		"finishing": "Slutför..."
+	},
+	"audioPlayer": {
+		"play": "Spela upp",
+		"pause": "Pausa",
+		"retry": "Försök igen",
+		"download": "Ladda ner",
+		"seek": "Sök i {{name}}",
+		"cantPlay": "Det går inte att spela upp den här filen. Försök igen eller ladda ner den.",
+		"cantPlayShort": "Kan inte spelas upp"
 	}
 }

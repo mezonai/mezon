@@ -35,6 +35,7 @@ import { ACTIVITIES_API_FEATURE_KEY, activitiesAPIReducer } from './activities/a
 import { SETTING_USER_FEATURE_KEY, reconcileRehydratedSettings, settingUserReducer } from './app/setting.slice';
 import { adminApplicationReducer } from './application/applications.slice';
 import { attachmentReducer } from './attachment/attachments.slice';
+import { AUDIO_PLAYER_FEATURE_KEY, audioPlayerReducer } from './audioPlayer/audioPlayer.slice';
 import { auditLogReducer } from './auditLog/auditLog.slice';
 import { auditLogFilterReducer } from './auditLog/auditLogFilter.slice';
 import { canvasAPIReducer } from './canvas/canvasAPI.slice';
@@ -443,6 +444,7 @@ const reducer = {
 	[USER_STATUS_FEATURE_KEY]: statusReducer,
 	[DEVICES_FEATURE_KEY]: devicesReducer,
 	[POLLS_FEATURE_KEY]: persistedPollsReducer,
+	[AUDIO_PLAYER_FEATURE_KEY]: audioPlayerReducer,
 	[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
 	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer,
 	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer

@@ -1,10 +1,11 @@
+import { getAudioTrackId, selectAudioTrackStatus, useAppSelector } from '@mezon/store';
 import type { IconData } from '@mezon/ui';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons32, MzIcons40, MzIcons48 } from '@mezon/ui';
-import { EMimeTypes, SHOW_POSITION, createImgproxyUrl, fileTypeImage, fileTypeVideo } from '@mezon/utils';
+import { EMimeTypes, SHOW_POSITION, createImgproxyUrl, fileTypeImage, fileTypeVideo, isSoundStickerFile, isVoiceMessageFile } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { holdAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
 import { useMessageContextMenu } from '../ContextMenu';
-import { MessageAudioControl } from '../MessageWithUser/MessageAudio/MessageAudioControl';
 import type { FileIconName } from './TypeFormats';
 import { typeFormats } from './TypeFormats';
 
@@ -116,16 +117,31 @@ interface IAudioAttachmentProps {
 }
 
 export const AudioAttachment = ({ attachment, size, isFileList }: IAudioAttachmentProps) => {
-	const [isPlaying, setIsPlaying] = useState(false);
-	const [currentTime, setCurrentTime] = useState(0);
-	const [duration, setDuration] = useState<number>(0);
-	const audioControlRef = useRef<{ togglePlay: () => void }>(null);
+	const src = attachment.url || '';
+	const messageId = attachment.message_id;
+	const id = getAudioTrackId(messageId, src);
+	const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
+	const isPlaying = status === 'playing' || status === 'loading';
+
+	useEffect(() => holdAudioTrack(id), [id]);
 
 	const handleTogglePlay = (e: React.MouseEvent<HTMLDivElement>) => {
 		e.stopPropagation();
-		if (audioControlRef.current) {
-			audioControlRef.current.togglePlay();
-		}
+		if (!src) return;
+		const filename = attachment.filename || '';
+		toggleAudioTrack(
+			{
+				id,
+				url: src,
+				channelId: attachment.channel_id,
+				messageId,
+				filename,
+				size: attachment.size,
+				duration: attachment.duration || undefined,
+				kind: isVoiceMessageFile(filename) || isSoundStickerFile(attachment.filetype, filename) ? 'voice' : 'music'
+			},
+			src
+		);
 	};
 
 	const overlayStyle = useMemo(() => {
@@ -144,14 +160,6 @@ export const AudioAttachment = ({ attachment, size, isFileList }: IAudioAttachme
 			>
 				{isPlaying ? <MezonIcon icon={overlayStyle.pause} /> : <MezonIcon icon={overlayStyle.play} className="ml-0.5" />}
 			</div>
-			<MessageAudioControl
-				ref={audioControlRef}
-				audioUrl={attachment.url || ''}
-				setDuration={setDuration}
-				setCurrentTime={setCurrentTime}
-				setIsPlaying={setIsPlaying}
-				isPlaying={isPlaying}
-			/>
 		</div>
 	);
 };
