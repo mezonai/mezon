@@ -105,7 +105,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: Vo
 							<div className="min-w-0 flex-1">
 								<div className="flex items-center min-w-0">
 									<span className="truncate text-sm font-semibold">{label}</span>
-									<ProNameBadge userId={user.user_id} className="ml-1" />
+									<ProNameBadge userId={user.user_id} className="ml-1" onDark />
 								</div>
 								<div className="truncate text-xs text-zinc-300">
 									{isMeeting

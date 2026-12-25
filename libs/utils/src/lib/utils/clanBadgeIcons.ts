@@ -44,7 +44,7 @@ export type ClanBadgeColorKey = ClanBadgeColorEntry['key'];
 export const CLAN_BADGE_COLOR_NEUTRAL = 0;
 
 export const CLAN_BADGE_NAME_MIN = 2;
-export const CLAN_BADGE_NAME_MAX = 16;
+export const CLAN_BADGE_NAME_MAX = 6;
 export const CLAN_BADGE_MAX_PER_CLAN = 3;
 
 const CLAN_BADGE_NAME_DISALLOWED_REGEX = /[^\p{L}0-9 -]/gu;
@@ -92,10 +92,10 @@ export function clanBadgeNameLength(name: string): number {
 	return Array.from(normalizeClanBadgeName(name)).length;
 }
 
-export function sanitizeClanBadgeNameInput(raw: string): string {
+export function sanitizeClanBadgeNameInput(raw: string, maxLength = CLAN_BADGE_NAME_MAX): string {
 	const cleaned = raw.normalize('NFC').replace(CLAN_BADGE_NAME_DISALLOWED_REGEX, '').replace(/^ +/, '').replace(/ {2,}/g, ' ');
 	const codePoints = Array.from(cleaned);
-	return codePoints.length > CLAN_BADGE_NAME_MAX ? codePoints.slice(0, CLAN_BADGE_NAME_MAX).join('') : cleaned;
+	return codePoints.length > maxLength ? codePoints.slice(0, maxLength).join('') : cleaned;
 }
 
 export function isValidClanBadgeName(name: string): boolean {

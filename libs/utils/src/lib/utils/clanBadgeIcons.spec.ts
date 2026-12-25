@@ -95,34 +95,35 @@ describe('clanBadgeIcons', () => {
 		}
 	});
 
-	it('normalizes and validates badge names across Unicode NFC, Vietnamese, case, single spaces, and 16 code point limit', () => {
+	it('normalizes and validates badge names across Unicode NFC, Vietnamese, case, single spaces, and 6 code point limit', () => {
 		expect(CLAN_BADGE_NAME_MIN).toBe(2);
-		expect(CLAN_BADGE_NAME_MAX).toBe(16);
+		expect(CLAN_BADGE_NAME_MAX).toBe(6);
 		expect(CLAN_BADGE_MAX_PER_CLAN).toBe(3);
 
 		expect(sanitizeClanBadgeNameInput('KOMU')).toBe('KOMU');
-		expect(sanitizeClanBadgeNameInput('Mezoner')).toBe('Mezoner');
+		expect(sanitizeClanBadgeNameInput('Mezon')).toBe('Mezon');
 		expect(sanitizeClanBadgeNameInput('NCC-re\u0309')).toBe('NCC-rẻ');
 		expect(normalizeClanBadgeName('NCC-re\u0309')).toBe('NCC-rẻ');
 		expect(clanBadgeNameLength('NCC-re\u0309')).toBe(6);
 		expect(isValidClanBadgeName('NCC-re\u0309')).toBe(true);
 
-		expect(sanitizeClanBadgeNameInput('người sôi nổi')).toBe('người sôi nổi');
-		expect(clanBadgeNameLength('người sôi nổi')).toBe(13);
-		expect(isValidClanBadgeName('người sôi nổi')).toBe(true);
-		expect(isValidClanBadgeName('bug hunter')).toBe(true);
+		expect(sanitizeClanBadgeNameInput('người')).toBe('người');
+		expect(clanBadgeNameLength('người')).toBe(5);
+		expect(isValidClanBadgeName('người')).toBe(true);
+		expect(isValidClanBadgeName('a b-1')).toBe(true);
 
 		expect(sanitizeClanBadgeNameInput('  a!@  b#1  ')).toBe('a b1 ');
-		expect(sanitizeClanBadgeNameInput('12345678901234567')).toBe('1234567890123456');
+		expect(sanitizeClanBadgeNameInput('1234567')).toBe('123456');
+		expect(sanitizeClanBadgeNameInput('1234567890', 9)).toBe('123456789');
 
-		const fifteenAsciiPlusAstral = `abcdefghijklmno\u{10400}`;
-		expect(sanitizeClanBadgeNameInput(fifteenAsciiPlusAstral)).toBe(fifteenAsciiPlusAstral);
-		expect(clanBadgeNameLength(fifteenAsciiPlusAstral)).toBe(16);
-		expect(isValidClanBadgeName(fifteenAsciiPlusAstral)).toBe(true);
+		const fiveAsciiPlusAstral = `abcde\u{10400}`;
+		expect(sanitizeClanBadgeNameInput(fiveAsciiPlusAstral)).toBe(fiveAsciiPlusAstral);
+		expect(clanBadgeNameLength(fiveAsciiPlusAstral)).toBe(6);
+		expect(isValidClanBadgeName(fiveAsciiPlusAstral)).toBe(true);
 
-		const sixteenAsciiPlusAstral = `abcdefghijklmnop\u{10400}`;
-		expect(sanitizeClanBadgeNameInput(sixteenAsciiPlusAstral)).toBe('abcdefghijklmnop');
-		expect(Array.from(sanitizeClanBadgeNameInput(sixteenAsciiPlusAstral))).toHaveLength(16);
+		const sixAsciiPlusAstral = `abcdef\u{10400}`;
+		expect(sanitizeClanBadgeNameInput(sixAsciiPlusAstral)).toBe('abcdef');
+		expect(Array.from(sanitizeClanBadgeNameInput(sixAsciiPlusAstral))).toHaveLength(6);
 
 		expect(isValidClanBadgeName('')).toBe(false);
 		expect(isValidClanBadgeName('a')).toBe(false);
@@ -131,7 +132,7 @@ describe('clanBadgeIcons', () => {
 		expect(isValidClanBadgeName('a  b')).toBe(false);
 		expect(isValidClanBadgeName('ab!')).toBe(false);
 		expect(isValidClanBadgeName('- -')).toBe(false);
-		expect(isValidClanBadgeName('12345678901234567')).toBe(false);
-		expect(isValidClanBadgeName(sixteenAsciiPlusAstral)).toBe(false);
+		expect(isValidClanBadgeName('1234567')).toBe(false);
+		expect(isValidClanBadgeName(sixAsciiPlusAstral)).toBe(false);
 	});
 });

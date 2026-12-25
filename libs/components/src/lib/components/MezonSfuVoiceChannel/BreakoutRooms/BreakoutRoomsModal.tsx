@@ -481,7 +481,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 												<span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
 												<div className="flex min-w-0 flex-1 items-center">
 													<span className="truncate text-xs text-white">{member.displayName}</span>
-													<ProNameBadge userId={member.userId} className="ml-1" />
+													<ProNameBadge userId={member.userId} className="ml-1" onDark />
 												</div>
 											</div>
 										))}
@@ -658,7 +658,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																				/>
 																				<span className="flex min-w-0 flex-1 items-center">
 																					<span className="truncate">{p.displayName}</span>
-																					<ProNameBadge userId={p.userId} className="ml-1" />
+																					<ProNameBadge userId={p.userId} className="ml-1" onDark />
 																				</span>
 																			</label>
 																		);
@@ -705,7 +705,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 												>
 													<div className="flex min-w-0 flex-1 items-center">
 														<span className="truncate text-sm text-white">{info.displayName}</span>
-														<ProNameBadge userId={uid} className="ml-1" />
+														<ProNameBadge userId={uid} className="ml-1" onDark />
 													</div>
 
 													<div
@@ -794,7 +794,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 																				>
 																					<span className="flex min-w-0 flex-1 items-center">
 																						<span className="truncate">{ex.displayName}</span>
-																						<ProNameBadge userId={ex.userId} className="ml-1" />
+																						<ProNameBadge userId={ex.userId} className="ml-1" onDark />
 																					</span>
 																					<span className="shrink-0 text-xs text-[#b5bac1]">
 																						{ex.roomLabel}

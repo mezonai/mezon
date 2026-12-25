@@ -3680,7 +3680,7 @@ export function MezonSfuVoiceRoom({
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] min-w-0 items-center gap-1 rounded-md bg-[#00000080] p-[5px] text-sm">
 					{!isLocalAudioEnabled ? <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" /> : null}
 					<span className="truncate whitespace-nowrap py-0.5">{localDisplayName}</span>
-					<ProNameBadge userId={currentUserId} />
+					<ProNameBadge userId={currentUserId} onDark />
 				</div>
 				{joinRole === 'audience' && (
 					<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>

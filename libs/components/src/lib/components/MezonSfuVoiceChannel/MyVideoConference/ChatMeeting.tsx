@@ -148,7 +148,7 @@ const MessageItem = ({ message }: { message: string }) => {
 				<p className={`text-base font-semibold leading-5 gap-2 flex items-center ${iseMe ? 'flex-row-reverse' : 'flex-row'}`}>
 					<span className="inline-flex items-center">
 						{nameSender}
-						<ProNameBadge userId={senderUserId} className="ml-1" />
+						<ProNameBadge userId={senderUserId} className="ml-1" onDark />
 					</span>
 					<span className="font-normal text-xs text-gray-400">{time}</span>
 				</p>

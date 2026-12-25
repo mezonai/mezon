@@ -55,6 +55,7 @@ describe('ClanBadgeChip', () => {
 		expect(String(root.props.className)).toContain('ml-1');
 		expect(root.props.style).toBeUndefined();
 		expect(String(root.props.className)).toContain('text-theme-primary-active bg-[color-mix(');
+		expect(String(root.props.className)).toContain('shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_50%,transparent)] dark:shadow-none');
 
 		expect(renderer.root.findAllByType('img')).toHaveLength(0);
 		const iconSpan = spans[1];
@@ -114,6 +115,22 @@ describe('ClanBadgeChip', () => {
 			expect(spans[1].props.style).toMatchObject({ '--clan-badge-icon': icon, '--clan-badge-icon-dark': icon });
 			renderer.unmount();
 		}
+	});
+
+	it('renders every chip on a dark plate as the solid black chip with the dark icon color', () => {
+		const greyOnDark = create(<ClanBadgeChip badge={{ name: 'NCC-rẻ', icon: 8, color: 2 }} onDark />);
+		const greySpans = greyOnDark.root.findAllByType('span');
+		const greyClassName = String(greySpans[0].props.className);
+		expect(greyClassName).toContain('text-white bg-[#1B1B20] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]');
+		expect(greyClassName).not.toContain('text-theme-primary-active');
+		expect(greySpans[1].props.style).toMatchObject({ '--clan-badge-icon': '#FF808D', '--clan-badge-icon-dark': '#FF808D' });
+		greyOnDark.unmount();
+
+		const blackOnDark = create(<ClanBadgeChip badge={{ name: 'KOMU', icon: 18, color: 1 }} onDark />);
+		const blackSpans = blackOnDark.root.findAllByType('span');
+		expect(String(blackSpans[0].props.className)).toContain('text-white bg-[#1B1B20] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]');
+		expect(blackSpans[1].props.style).toMatchObject({ '--clan-badge-icon': '#FF5C6C', '--clan-badge-icon-dark': '#FF5C6C' });
+		blackOnDark.unmount();
 	});
 
 	it('renders name as plain text without HTML interpretation', () => {

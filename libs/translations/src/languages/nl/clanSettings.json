@@ -122,8 +122,8 @@
 			"add": "Badge toevoegen",
 			"newBadge": "Nieuwe badge",
 			"nameLabel": "Badgenaam",
-			"namePlaceholder": "bijv. Mezoner",
-			"nameHint": "2–16 tekens: letters, cijfers, spaties en koppeltekens.",
+			"namePlaceholder": "bijv. Mezon",
+			"nameHint": "2–6 tekens: letters, cijfers, spaties en koppeltekens.",
 			"colorLabel": "Badgekleur",
 			"colors": {
 				"neutral": "Standaard",
@@ -142,7 +142,7 @@
 			"remove": "Badge verwijderen",
 			"saved": "Clanbadges opgeslagen.",
 			"saveFailed": "Opslaan van clanbadges mislukt. Probeer het opnieuw.",
-			"invalidName": "De naam moet 2–16 letters, cijfers, spaties of koppeltekens bevatten en mag geen gereserveerd woord zijn.",
+			"invalidName": "De naam moet 2–6 letters, cijfers, spaties of koppeltekens bevatten en mag geen gereserveerd woord zijn.",
 			"needsPro": "Deze clan heeft Clan Pro nodig om badges in te stellen.",
 			"changedByOther": "Iemand anders heeft de badges gewijzigd. De nieuwste lijst is geladen."
 		}

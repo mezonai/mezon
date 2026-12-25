@@ -122,8 +122,8 @@
 			"add": "Dodaj odznakę",
 			"newBadge": "Nowa odznaka",
 			"nameLabel": "Nazwa odznaki",
-			"namePlaceholder": "np. Mezoner",
-			"nameHint": "2–16 znaków: litery, cyfry, spacje i myślniki.",
+			"namePlaceholder": "np. Mezon",
+			"nameHint": "2–6 znaków: litery, cyfry, spacje i myślniki.",
 			"colorLabel": "Kolor odznaki",
 			"colors": {
 				"neutral": "Domyślny",
@@ -142,7 +142,7 @@
 			"remove": "Usuń odznakę",
 			"saved": "Odznaki klanu zostały zapisane.",
 			"saveFailed": "Nie udało się zapisać odznak klanu. Spróbuj ponownie.",
-			"invalidName": "Nazwa musi zawierać 2–16 liter, cyfr, spacji lub myślników i nie może być słowem zastrzeżonym.",
+			"invalidName": "Nazwa musi zawierać 2–6 liter, cyfr, spacji lub myślników i nie może być słowem zastrzeżonym.",
 			"needsPro": "Ten klan potrzebuje Clan Pro, aby ustawić odznaki.",
 			"changedByOther": "Ktoś inny zaktualizował odznaki. Wczytano najnowszą listę."
 		}
