@@ -1,5 +1,17 @@
 import { useEscapeKeyClose } from '@mezon/core';
-import { createSticker, emojiSuggestionActions, selectCurrentClanId, settingClanStickerActions, updateSticker, useAppDispatch } from '@mezon/store';
+import {
+	createSticker,
+	emojiSuggestionActions,
+	planLimitActions,
+	selectCurrentClanId,
+	selectCurrentClanProPlan,
+	selectEmojiByClanId,
+	selectStickersByClanIdSelector,
+	settingClanStickerActions,
+	updateSticker,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { handleUploadEmoticon, useMezon } from '@mezon/transport';
 
 import { Button, ButtonLoading, Checkbox, InputField, MezonIcon, MzIcons20, MzIcons48 } from '@mezon/ui';
@@ -8,9 +20,11 @@ import {
 	createImgproxyUrl,
 	fileTypeImage,
 	generateE2eId,
+	getClanUploadLimits,
 	getIdSaleItemFromSource,
 	getSrcEmoji,
 	getSrcSticker,
+	isPlanLimitError,
 	resizeFileImage,
 	sanitizeUrlSecure
 } from '@mezon/utils';
@@ -68,6 +82,10 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	const [openModalType, setOpenModalType] = useState(false);
 	const [validFile, setValidFile] = useState<File | null>(null);
 	const currentClanId = useSelector(selectCurrentClanId) || '';
+	const isClanPro = useSelector(selectCurrentClanProPlan);
+	const clanItems = useAppSelector((state) =>
+		isSticker ? selectStickersByClanIdSelector(state, currentClanId) : selectEmojiByClanId(state, currentClanId)
+	);
 	const dispatch = useAppDispatch();
 	const { sessionRef, clientRef } = useMezon();
 	const fileRef = useRef<HTMLInputElement>(null);
@@ -179,6 +197,17 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 			return;
 		}
 
+		const isForSale = isForSaleRef.current?.checked;
+		if (!isForSale) {
+			const limits = getClanUploadLimits(isClanPro, false);
+			const usedCount = (clanItems ?? []).filter((item) => item?.is_for_sale !== true).length;
+			const maxCount = isSticker ? limits.stickers : limits.emojis;
+			if (usedCount >= maxCount) {
+				dispatch(planLimitActions.show(isSticker ? 'sticker' : 'emoji'));
+				return;
+			}
+		}
+
 		const category = isSticker ? 'Among Us' : 'Custom';
 		const id = Snowflake.generate();
 		const path = `${(isSticker ? 'stickers/' : 'emojis/') + id}.webp`;
@@ -186,7 +215,6 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 		if (!file.name.endsWith('.gif')) {
 			resizeFile = (await resizeFileImage(file, dimension.maxWidth, dimension.maxHeight, 'file')) as File;
 		}
-		const isForSale = isForSaleRef.current?.checked;
 		const realImage = await handleUploadEmoticon(client, session, path, resizeFile as File);
 		const finalId = getIdSaleItemFromSource(realImage?.url || '');
 		const request: ApiClanStickerAddRequest = {
@@ -210,10 +238,16 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 		};
 
 		if (isSticker) {
-			await dispatch(createSticker({ request: requestData, clanId: currentClanId }));
+			const result = await dispatch(createSticker({ request: requestData, clanId: currentClanId }));
+			if (createSticker.rejected.match(result) && isPlanLimitError(result.payload)) {
+				return;
+			}
 			await dispatch(settingClanStickerActions.fetchStickerByUserId({ noCache: true, clanId: currentClanId }));
 		} else {
-			await dispatch(emojiSuggestionActions.createEmojiSetting({ request, clanId: currentClanId }));
+			const result = await dispatch(emojiSuggestionActions.createEmojiSetting({ request, clanId: currentClanId }));
+			if (emojiSuggestionActions.createEmojiSetting.rejected.match(result) && isPlanLimitError(result.payload)) {
+				return;
+			}
 			await dispatch(emojiSuggestionActions.fetchEmoji({ noCache: true, clanId: currentClanId }));
 		}
 

@@ -69,6 +69,8 @@ const plans: Plan[] = [
 		features: [
 			{ title: 'plans.standard.features.voice.title', description: 'plans.standard.features.voice.description' },
 			{ title: 'plans.standard.features.livestream.title', description: 'plans.standard.features.livestream.description' },
+			{ title: 'plans.standard.features.clanLimits.title', description: 'plans.standard.features.clanLimits.description' },
+			{ title: 'plans.standard.features.messages.title', description: 'plans.standard.features.messages.description' },
 			{ title: 'plans.standard.features.soundEffects.title', description: 'plans.standard.features.soundEffects.description' },
 			{ title: 'plans.standard.features.storage.title', description: 'plans.standard.features.storage.description' }
 		]
@@ -86,6 +88,7 @@ const plans: Plan[] = [
 		variant: 'user',
 		features: [
 			{ title: 'plans.user.features.meetings.title', description: 'plans.user.features.meetings.description' },
+			{ title: 'plans.user.features.messages.title', description: 'plans.user.features.messages.description' },
 			{ title: 'plans.user.features.soundEffects.title', description: 'plans.user.features.soundEffects.description' },
 			{ title: 'plans.user.features.storage.title', description: 'plans.user.features.storage.description' },
 			{ title: 'plans.user.features.badge.title', description: 'plans.user.features.badge.description' },
@@ -104,11 +107,13 @@ const plans: Plan[] = [
 		buttonText: 'plans.clan.buttonText',
 		variant: 'clan',
 		features: [
+			{ title: 'plans.clan.features.voice.title', description: 'plans.clan.features.voice.description' },
 			{ title: 'plans.clan.features.livestream.title', description: 'plans.clan.features.livestream.description' },
 			{ title: 'plans.clan.features.events.title', description: 'plans.clan.features.events.description' },
 			{ title: 'plans.clan.features.webinar.title', description: 'plans.clan.features.webinar.description' },
-			{ title: 'plans.clan.features.storage.title', description: 'plans.clan.features.storage.description' },
+			{ title: 'plans.clan.features.clanLimits.title', description: 'plans.clan.features.clanLimits.description' },
 			{ title: 'plans.clan.features.soundboard.title', description: 'plans.clan.features.soundboard.description' },
+			{ title: 'plans.clan.features.storage.title', description: 'plans.clan.features.storage.description' },
 			{ title: 'plans.clan.features.customization.title', description: 'plans.clan.features.customization.description' }
 		]
 	}

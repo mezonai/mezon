@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "アップロードガイドライン",
 		"title": "絵文字",
-		"description": "このサーバーで誰が使用できるカスタム絵文字を最大250個追加しましょう。",
+		"description": "このサーバーで誰が使用できるカスタム絵文字を最大{{count}}個追加しましょう。",
 		"uploadRequirements": "アップロード要件",
 		"requirements": {
 			"fileType": "ファイルタイプ：JPEG、PNG、GIF",

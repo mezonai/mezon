@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "UPPLADDNINGSGUID",
 		"title": "Uttryck",
-		"description": "Lägg till max 250 anpassade uttryck som alla kan använda i denna server.",
+		"description": "Lägg till max {{count}} anpassade uttryck som alla kan använda i denna server.",
 		"uploadRequirements": "UPPLADDNINGSKRAV",
 		"requirements": {
 			"fileType": "Filtyp: JPEG, PNG, GIF",

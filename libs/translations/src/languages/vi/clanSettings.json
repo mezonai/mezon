@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "HƯỚNG DẪN TẢI LÊN",
 		"title": "Biểu cảm",
-		"description": "Thêm tối đa 250 biểu cảm tùy chỉnh mà mọi người có thể sử dụng trong máy chủ này.",
+		"description": "Thêm tối đa {{count}} biểu cảm tùy chỉnh mà mọi người có thể sử dụng trong máy chủ này.",
 		"uploadRequirements": "YÊU CẦU TẢI LÊN",
 		"requirements": {
 			"fileType": "Loại tệp: JPEG, PNG, GIF",

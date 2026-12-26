@@ -19,7 +19,7 @@
 	},
 	"main": {
 		"uploadInstructions": "업로드 가이드",
-		"fileRequirements": ".mp3, .wav 파일만 허용, 최대 1MB. 사운드에 쉬운 이름을 지정하세요. 사운드는 클랜 알림 또는 이벤트에서 사용됩니다.",
+		"fileRequirements": ".mp3, .wav 파일만 허용, 최대 {{size}}MB. 사운드에 쉬운 이름을 지정하세요. 사운드는 클랜 알림 또는 이벤트에서 사용됩니다.",
 		"uploadHere": "여기서 업로드!",
 		"personalizeDescription": "클랜을 위한 사운드 커스터마이징!",
 		"uploadSound": "사운드 업로드",
@@ -29,7 +29,7 @@
 	"modal": {
 		"titleEdit": "사운드 효과 수정",
 		"titleUpload": "사운드 효과 업로드",
-		"subtitle": "MP3, WAV 형식 지원 • 최대 1MB",
+		"subtitle": "MP3, WAV 형식 지원 • 최대 {{size}}MB",
 		"preview": "미리보기",
 		"audioFile": "오디오 파일",
 		"soundName": "사운드 이름",
@@ -45,7 +45,8 @@
 		"errorFileSize": "파일 너무 큼, 최대 1MB",
 		"errorUploadFailed": "사운드 업로드 실패",
 		"characters": "이름은 3~64 자여야 합니다",
-		"errorName": "사운드 효과 이름은 {{min}}~{{max}} 자여야 하며 문자, 숫자, _ 및 - 만 포함"
+		"errorName": "사운드 효과 이름은 {{min}}~{{max}} 자여야 하며 문자, 숫자, _ 및 - 만 포함",
+		"maxDuration": "최대 길이는 {{seconds}}초입니다."
 	},
 	"deleteModal": {
 		"title": "사운드 효과 삭제",

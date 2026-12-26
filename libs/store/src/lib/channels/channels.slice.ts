@@ -517,7 +517,8 @@ export const createNewChannel = createAsyncThunk('channels/createNewChannel', as
 		const errorMess = error.code ? t(`errors:error_${error.code}`) : error?.message || 'Something went wrong';
 
 		return thunkAPI.rejectWithValue({
-			message: errorMess
+			message: errorMess,
+			code: error?.code
 		});
 	}
 });

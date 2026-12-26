@@ -79,6 +79,7 @@ import { ONBOARDING_FEATURE_KEY, onboardingReducer } from './onboarding/onboardi
 import { permissionRoleChannelReducer } from './permissionChannel/permissionRoleChannel.slice';
 import { PERSONAL_REMINDERS_FEATURE_KEY, personalRemindersReducer } from './personalReminders/personalReminders.slice';
 import { pinMessageReducer } from './pinMessages/pinMessage.slice';
+import { PLAN_LIMIT_FEATURE_KEY, planLimitReducer } from './planLimit/planLimit.slice';
 import { OVERRIDDEN_POLICIES_FEATURE_KEY, overriddenPoliciesReducer } from './policies/overriddenPolicies.slice';
 import { POLLS_FEATURE_KEY, pollsReducer } from './polls/polls.slice';
 import { QUICK_MENU_FEATURE_KEY, quickMenuReducer } from './quickMenu/quickMenu.slice';
@@ -445,7 +446,8 @@ const reducer = {
 	[POLLS_FEATURE_KEY]: persistedPollsReducer,
 	[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
 	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer,
-	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer
+	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer,
+	[PLAN_LIMIT_FEATURE_KEY]: planLimitReducer
 };
 
 let storeInstance = configureStore({

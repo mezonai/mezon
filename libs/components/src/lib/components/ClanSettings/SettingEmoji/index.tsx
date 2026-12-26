@@ -1,5 +1,12 @@
-import { selectCurrentClanId, selectEmojiByClanId, settingClanStickerActions, useAppDispatch, useAppSelector } from '@mezon/store';
-import { generateE2eId } from '@mezon/utils';
+import {
+	selectCurrentClanId,
+	selectCurrentClanProPlan,
+	selectEmojiByClanId,
+	settingClanStickerActions,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
+import { generateE2eId, getClanUploadLimits } from '@mezon/utils';
 import type { ClanEmoji } from 'mezon-js';
 import type { RefObject } from 'react';
 import { useCallback, useState } from 'react';
@@ -12,6 +19,8 @@ import SettingEmojiList from './SettingEmojiList';
 const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) => {
 	const { t } = useTranslation('clanSettings');
 	const currentClanId = useSelector(selectCurrentClanId);
+	const isClanPro = useSelector(selectCurrentClanProPlan);
+	const emojiLimit = getClanUploadLimits(isClanPro, false).emojis;
 	const [openModal, setOpenModal] = useState(false);
 	const [openModalType, setOpenModalType] = useState(false);
 	const emojiList = useAppSelector((state) => selectEmojiByClanId(state, currentClanId || ''));
@@ -45,7 +54,7 @@ const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) =
 				<div className={'flex flex-col gap-2'}>
 					<p className="font-bold text-xs uppercase text-theme-primary-active">{t('emoji.uploadInstructions')}</p>
 
-					<p className={''}>{t('emoji.description')}</p>
+					<p className={''}>{t('emoji.description', { count: emojiLimit })}</p>
 					<p className={'uppercase text-xs'}>{t('emoji.uploadRequirements')}</p>
 					<ul className={'list-disc ml-[16px]'}>
 						<li>{t('emoji.requirements.fileType')}</li>

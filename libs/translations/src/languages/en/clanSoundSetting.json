@@ -19,7 +19,7 @@
 	},
 	"main": {
 		"uploadInstructions": "UPLOAD INSTRUCTIONS",
-		"fileRequirements": "Only accepts .mp3, .wav files, maximum 1MB. Use memorable names for voice stickers. Voice stickers will be used in clan notifications or events.",
+		"fileRequirements": "Only accepts .mp3, .wav files, maximum {{size}}MB. Use memorable names for voice stickers. Voice stickers will be used in clan notifications or events.",
 		"uploadHere": "Upload it here!",
 		"personalizeDescription": "Personalize voice stickers for your clan!",
 		"uploadSound": "Upload voice sticker",
@@ -29,7 +29,7 @@
 	"modal": {
 		"titleEdit": "Edit Voice Effect",
 		"titleUpload": "Upload Voice Effect",
-		"subtitle": "Supports MP3, WAV formats • Max 1MB",
+		"subtitle": "Supports MP3, WAV formats • Max {{size}}MB",
 		"preview": "Preview",
 		"audioFile": "Audio File",
 		"soundName": "Voice Name",
@@ -45,7 +45,8 @@
 		"errorFileSize": "File too big, max 1MB",
 		"errorUploadFailed": "Failed to upload voice",
 		"characters": "The name must be between 3 and 64 characters",
-		"errorName": "Voice name must be between {{min}} and {{max}} characters, only letters, numbers, _ and - are allowed"
+		"errorName": "Voice name must be between {{min}} and {{max}} characters, only letters, numbers, _ and - are allowed",
+		"maxDuration": "Maximum duration is {{seconds}} seconds."
 	},
 	"deleteModal": {
 		"title": "Delete Voice Effect",

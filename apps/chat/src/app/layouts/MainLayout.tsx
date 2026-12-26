@@ -17,6 +17,7 @@ import { IS_SAFARI, MessageCrypt, UploadLimitReason, throttle } from '@mezon/uti
 import {
 	BreakoutSessionHost,
 	LivePublishSession,
+	PlanLimitModal,
 	StreamPipSession,
 	StreamPlaybackSession,
 	TooManyUpload,
@@ -178,6 +179,7 @@ const MainLayout = memo(
 				<GlobalEventListener />
 
 				<TooManyUploadWrapper />
+				<PlanLimitModal />
 			</div>
 		);
 	},

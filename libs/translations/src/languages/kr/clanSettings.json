@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "업로드 가이드",
 		"title": "이모지",
-		"description": "서버에서 사용할 수 있는 최대 250 개의 커스터마이징 이모지를 추가하세요.",
+		"description": "서버에서 사용할 수 있는 최대 {{count}} 개의 커스터마이징 이모지를 추가하세요.",
 		"uploadRequirements": "업로드 요구사항",
 		"requirements": {
 			"fileType": "파일 유형: JPEG, PNG, GIF",
