@@ -38,6 +38,20 @@ export interface NewPersonalReminder {
 	messageId?: string;
 }
 
+export interface UpdatePersonalReminder {
+	userId: string;
+	reminderId: number;
+	title: string;
+	note: string;
+	startTimeSeconds: number;
+	endTimeSeconds?: number | null;
+	repeatType?: number | null;
+}
+
+function normalizeReminderRepeatType(raw: number | undefined | null): number | undefined {
+	return raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6 ? raw : undefined;
+}
+
 export interface PersonalRemindersState {
 	byUserId: Record<string, PersonalReminder[]>;
 }
@@ -425,6 +439,7 @@ export function upsertPersonalReminderInList(
 	const nextId = next.reduce((maxId, reminder) => Math.max(maxId, reminder.id), 0) + 1;
 	const rawEnd = input.endTimeSeconds !== undefined && input.endTimeSeconds !== null ? normalizeCalendarUnixSeconds(input.endTimeSeconds) : 0;
 	const endTimeSeconds = rawEnd > startTimeSeconds && rawEnd <= MAX_VALID_REMINDER_TIMESTAMP_SECS ? rawEnd : undefined;
+	const repeatType = normalizeReminderRepeatType(input.repeatType);
 
 	const reminder: PersonalReminder = {
 		id: nextId,
@@ -433,7 +448,7 @@ export function upsertPersonalReminderInList(
 		note,
 		startTimeSeconds,
 		...(endTimeSeconds !== undefined ? { endTimeSeconds } : {}),
-		...(input.repeatType !== undefined && input.repeatType !== null ? { repeatType: input.repeatType } : {}),
+		...(repeatType !== undefined ? { repeatType } : {}),
 		...(channelId ? { channelId } : {}),
 		...(messageId ? { messageId } : {}),
 		createdAtSeconds: nowSeconds
@@ -446,6 +461,52 @@ export function upsertPersonalReminderInList(
 		reminders: next,
 		reminder,
 		created: true
+	};
+}
+
+export function updatePersonalReminderInList(
+	reminders: ReadonlyArray<PersonalReminder>,
+	input: UpdatePersonalReminder
+): { reminders: PersonalReminder[]; reminder: PersonalReminder } | null {
+	const userId = isValidEntityId(input.userId) ? input.userId.trim() : '';
+	if (!userId || !Number.isInteger(input.reminderId) || input.reminderId <= 0) {
+		return null;
+	}
+	const title = sanitizeReminderTitle(input.title);
+	const note = sanitizeReminderNote(input.note);
+	const startTimeSeconds = normalizeCalendarUnixSeconds(input.startTimeSeconds);
+	if (!title || startTimeSeconds < 1 || startTimeSeconds > MAX_VALID_REMINDER_TIMESTAMP_SECS) {
+		return null;
+	}
+
+	const idx = reminders.findIndex((reminder) => reminder.userId === userId && reminder.id === input.reminderId);
+	if (idx === -1) {
+		return null;
+	}
+
+	const existing = reminders[idx];
+	const rawEnd = input.endTimeSeconds !== undefined && input.endTimeSeconds !== null ? normalizeCalendarUnixSeconds(input.endTimeSeconds) : 0;
+	const endTimeSeconds = rawEnd > startTimeSeconds && rawEnd <= MAX_VALID_REMINDER_TIMESTAMP_SECS ? rawEnd : undefined;
+	const repeatType = normalizeReminderRepeatType(input.repeatType);
+
+	const updated: PersonalReminder = {
+		id: existing.id,
+		userId: existing.userId,
+		title,
+		note,
+		startTimeSeconds,
+		...(endTimeSeconds !== undefined ? { endTimeSeconds } : {}),
+		...(repeatType !== undefined ? { repeatType } : {}),
+		...(existing.channelId ? { channelId: existing.channelId } : {}),
+		...(existing.messageId ? { messageId: existing.messageId } : {}),
+		createdAtSeconds: existing.createdAtSeconds
+	};
+
+	const next = [...reminders];
+	next[idx] = updated;
+	return {
+		reminders: sortRemindersAscending(next),
+		reminder: updated
 	};
 }
 
@@ -476,6 +537,16 @@ export const personalRemindersSlice = createSlice({
 			const nowSeconds = action.payload.nowSeconds ?? Math.floor(Date.now() / 1000);
 			const current = readPersonalRemindersFromStorageOrNull(userId) ?? state.byUserId[userId] ?? [];
 			const result = upsertPersonalReminderInList(current, action.payload, nowSeconds);
+			if (!result) return;
+			state.byUserId[userId] = result.reminders;
+			writePersonalRemindersToStorage(userId, result.reminders);
+		},
+		updatePersonalReminder: (state, action: PayloadAction<UpdatePersonalReminder>) => {
+			const rawUserId = action.payload?.userId;
+			if (!isValidEntityId(rawUserId)) return;
+			const userId = rawUserId.trim();
+			const current = readPersonalRemindersFromStorageOrNull(userId) ?? state.byUserId[userId] ?? [];
+			const result = updatePersonalReminderInList(current, action.payload);
 			if (!result) return;
 			state.byUserId[userId] = result.reminders;
 			writePersonalRemindersToStorage(userId, result.reminders);

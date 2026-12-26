@@ -15,9 +15,11 @@ import {
 	readPersonalRemindersFromStorage,
 	selectPersonalReminderForMessage,
 	selectPersonalRemindersByUserId,
+	updatePersonalReminderInList,
 	upsertPersonalReminderInList,
 	type NewPersonalReminder,
-	type PersonalReminder
+	type PersonalReminder,
+	type UpdatePersonalReminder
 } from './personalReminders.slice';
 
 jest.mock('@mezon/utils', () => jest.requireActual('../../../../utils/src/lib/utils/calendarIntent'));
@@ -655,6 +657,94 @@ describe('personalReminders.slice', () => {
 			expect(persisted9).toHaveLength(1);
 			expect(persisted9[0].startTimeSeconds).toBe(mar31);
 			expect(persisted9[0].originalStartTimeSeconds).toBe(jan31);
+		});
+
+		it('updates title, note, startTimeSeconds, endTimeSeconds, repeatType, clears alert flags, and preserves message linkage', () => {
+			const jan31 = Math.floor(new Date(2026, 0, 31, 14, 0, 0, 0).getTime() / 1000);
+			const feb15 = Math.floor(new Date(2026, 1, 15, 16, 30, 0, 0).getTime() / 1000);
+			const store = createTestStore();
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Original',
+						note: 'Initial note',
+						startTimeSeconds: jan31,
+						endTimeSeconds: jan31 + 3600,
+						repeatType: 4,
+						channelId: 'dm-100',
+						messageId: 'msg-200'
+					}),
+					nowSeconds: jan31 - 600
+				})
+			);
+			const createdId = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0].id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [createdId],
+					alertedAtSeconds: jan31
+				})
+			);
+
+			// Invalid updates are rejected
+			const current = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			const invalidInputs: UpdatePersonalReminder[] = [
+				{ userId: '', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: feb15 },
+				{ userId: 'user-7', reminderId: createdId, title: '   ', note: '', startTimeSeconds: feb15 },
+				{ userId: 'user-7', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: 0 },
+				{ userId: 'user-7', reminderId: 999, title: 'Valid', note: '', startTimeSeconds: feb15 },
+				{ userId: 'other-user', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: feb15 }
+			];
+			for (const bad of invalidInputs) {
+				expect(updatePersonalReminderInList(current, bad)).toBeNull();
+			}
+
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: createdId,
+					title: '  Updated \u202E  title ',
+					note: 'Updated note',
+					startTimeSeconds: feb15 * 1000,
+					endTimeSeconds: (feb15 + 1800) * 1000,
+					repeatType: 2
+				})
+			);
+
+			const updatedList = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(updatedList).toHaveLength(1);
+			expect(updatedList[0]).toEqual({
+				id: createdId,
+				userId: 'user-7',
+				title: 'Updated title',
+				note: 'Updated note',
+				startTimeSeconds: feb15,
+				endTimeSeconds: feb15 + 1800,
+				repeatType: 2,
+				channelId: 'dm-100',
+				messageId: 'msg-200',
+				createdAtSeconds: jan31 - 600
+			});
+			expect(readPersonalRemindersFromStorage('user-7')[0]).toEqual(updatedList[0]);
+
+			// Clearing optional endTimeSeconds and repeatType
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: createdId,
+					title: 'Single shot',
+					note: '',
+					startTimeSeconds: feb15 + 7200,
+					endTimeSeconds: null,
+					repeatType: null
+				})
+			);
+			const cleared = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0];
+			expect(cleared.endTimeSeconds).toBeUndefined();
+			expect(cleared.repeatType).toBeUndefined();
+			expect(cleared.channelId).toBe('dm-100');
+			expect(cleared.messageId).toBe('msg-200');
 		});
 	});
 });

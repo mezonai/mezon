@@ -14,7 +14,6 @@ import type { MouseEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { toast } from 'react-toastify';
 import type { ModalCreatePrefill } from '../ChannelList/EventChannelModal/ModalCreate';
 import ModalCreate from '../ChannelList/EventChannelModal/ModalCreate';
 import ModalLayout from '../Modal';
@@ -136,6 +135,31 @@ const CalendarEventButton = ({ message, isDM }: CalendarEventButtonProps) => {
 	}, [existingReminder, handleCloseReminderModal]);
 	closeReminderModalRef.current = closeReminderModal;
 
+	const closeCreateReminderModalRef = useRef<() => void>(() => undefined);
+	const handleCloseCreateReminderModal = useCallback(() => {
+		closeCreateReminderModalRef.current();
+	}, []);
+
+	const initialReminderDraft = useMemo(() => {
+		if (!parsedCal || !currentUserId) return undefined;
+		return {
+			userId: currentUserId,
+			title: localizedTitle,
+			note: typeof rawContent?.t === 'string' ? rawContent.t : '',
+			startTimeSeconds: parsedCal.start,
+			endTimeSeconds: parsedCal.end,
+			repeatType: parsedCal.repeat,
+			channelId: message?.channel_id,
+			messageId: message?.id
+		};
+	}, [currentUserId, localizedTitle, message?.channel_id, message?.id, parsedCal, rawContent?.t]);
+
+	const [openCreateReminderModal, closeCreateReminderModal] = useModal(() => {
+		if (!initialReminderDraft || !currentUserId) return null;
+		return <PersonalReminderModal userId={currentUserId} initialDraft={initialReminderDraft} onClose={handleCloseCreateReminderModal} />;
+	}, [currentUserId, handleCloseCreateReminderModal, initialReminderDraft]);
+	closeCreateReminderModalRef.current = closeCreateReminderModal;
+
 	const handleClick = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
 			event.stopPropagation();
@@ -152,37 +176,9 @@ const CalendarEventButton = ({ message, isDM }: CalendarEventButtonProps) => {
 			}
 
 			if (!currentUserId) return;
-			dispatch(
-				personalRemindersActions.upsertPersonalReminder({
-					userId: currentUserId,
-					title: localizedTitle,
-					note: typeof rawContent?.t === 'string' ? rawContent.t : '',
-					startTimeSeconds: parsedCal.start,
-					endTimeSeconds: parsedCal.end,
-					repeatType: parsedCal.repeat,
-					channelId: message?.channel_id,
-					messageId: message?.id
-				})
-			);
-			if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-				void Promise.resolve(Notification.requestPermission()).catch(() => undefined);
-			}
-			toast.success(t('calendarEvent.reminderSavedToast'));
+			openCreateReminderModal();
 		},
-		[
-			currentUserId,
-			dispatch,
-			existingReminder,
-			isClanChannel,
-			localizedTitle,
-			message?.channel_id,
-			message?.id,
-			openCreateModal,
-			openReminderModal,
-			parsedCal,
-			rawContent?.t,
-			t
-		]
+		[currentUserId, existingReminder, isClanChannel, openCreateModal, openCreateReminderModal, openReminderModal, parsedCal]
 	);
 
 	if (!parsedCal || parsedCal.start <= nowSeconds) {
