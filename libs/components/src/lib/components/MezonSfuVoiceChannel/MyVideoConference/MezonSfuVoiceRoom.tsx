@@ -113,7 +113,9 @@ import {
 import { ScreenKeyframeRecovery } from './screenKeyframeRecovery';
 import {
 	SCREEN_SHARE_PROFILES,
+	SfuScreenShareAdaptation,
 	applyScreenShareEncoding,
+	extractScreenShareBandwidthKbps,
 	getScreenShareConstraints,
 	updateScreenShareQuality,
 	type ScreenShareMode
@@ -533,8 +535,8 @@ export const openCameraStream = async (video: MediaTrackConstraints): Promise<Me
 	}
 };
 
-const SCREEN_MIN_BITRATE_KBPS = 400;
-const SCREEN_START_BITRATE_KBPS = 1000;
+const SCREEN_MIN_BITRATE_KBPS = 200;
+const SCREEN_START_BITRATE_KBPS = 800;
 const SCREEN_MAX_BITRATE_KBPS = 5000;
 
 type ScreenCaptureController = {
@@ -774,6 +776,14 @@ export function MezonSfuVoiceRoom({
 	}, []);
 	const screenShareModeRef = useRef<ScreenShareMode>('text');
 	const changingScreenShareModeRef = useRef(false);
+	const screenAdaptationRef = useRef(new SfuScreenShareAdaptation());
+	const screenAdaptGenRef = useRef(0);
+	const screenProfileUpdatingRef = useRef(false);
+	const resetScreenAdaptation = useCallback(() => {
+		screenAdaptGenRef.current += 1;
+		screenProfileUpdatingRef.current = false;
+		screenAdaptationRef.current.reset();
+	}, []);
 	const cameraTrackRef = useRef<MediaStreamTrack | null>(null);
 	const cameraQualityTierRef = useRef(0);
 	const cameraCountTierRef = useRef(0);
@@ -1163,6 +1173,7 @@ export function MezonSfuVoiceRoom({
 		if (connectionState !== 'connected') {
 			setWeakNetwork(false);
 			setCameraUplinkLimited(false);
+			resetScreenAdaptation();
 			return;
 		}
 		let cancelled = false;
@@ -1179,6 +1190,39 @@ export function MezonSfuVoiceRoom({
 					const uplinkLossy = uplinkQuality.isWeak(report);
 					const encoderLimited = cameraUplink.isLimited(report, cameraTierAt(cameraQualityTierRef.current).kbps * 1000);
 					setCameraUplinkLimited(uplinkLossy || encoderLimited);
+					if (screenStreamRef.current && !changingScreenShareModeRef.current && !screenProfileUpdatingRef.current) {
+						const effectiveKbps = extractScreenShareBandwidthKbps(report, {
+							subtractOtherVideo: desiredMediaRef.current.cameraEnabled
+						});
+						const nextTier = screenAdaptationRef.current.nextTier(effectiveKbps, performance.now());
+						if (nextTier !== screenAdaptationRef.current.tier) {
+							const sender = pc.getTransceivers().find((item) => item.mid === '2')?.sender ?? null;
+							const expectedTrack = sender?.track ?? null;
+							if (sender && expectedTrack) {
+								const adaptGen = screenAdaptGenRef.current;
+								const mode = screenShareModeRef.current;
+								screenProfileUpdatingRef.current = true;
+								void applyScreenShareEncoding(sender, mode, nextTier)
+									.then(() => {
+										if (
+											!cancelled &&
+											pcRef.current === pc &&
+											screenStreamRef.current &&
+											screenAdaptGenRef.current === adaptGen &&
+											sender.track === expectedTrack
+										) {
+											screenAdaptationRef.current.commit(nextTier, performance.now());
+										}
+									})
+									.catch((e) => {
+										console.warn('adaptive screen encoding update failed:', e);
+									})
+									.finally(() => {
+										screenProfileUpdatingRef.current = false;
+									});
+							}
+						}
+					}
 				})
 				.catch(() => undefined);
 		}, NETWORK_QUALITY_INTERVAL_MS);
@@ -1186,7 +1230,7 @@ export function MezonSfuVoiceRoom({
 			cancelled = true;
 			window.clearInterval(timer);
 		};
-	}, [connectionState]);
+	}, [connectionState, resetScreenAdaptation]);
 
 	const findUplinkVideoSender = useCallback((mid = '1') => {
 		const pc = pcRef.current;
@@ -1209,7 +1253,7 @@ export function MezonSfuVoiceRoom({
 	const applyScreenEncodingParams = useCallback(async (sender: RTCRtpSender) => {
 		if (!sender || typeof sender.getParameters !== 'function') return;
 		try {
-			await applyScreenShareEncoding(sender, screenShareModeRef.current);
+			await applyScreenShareEncoding(sender, screenShareModeRef.current, screenAdaptationRef.current.tier);
 		} catch (e) {
 			console.warn('applyScreenEncodingParams failed:', e);
 		}
@@ -1225,7 +1269,8 @@ export function MezonSfuVoiceRoom({
 				if (track?.readyState === 'live') {
 					const sender = findUplinkVideoSender('2');
 					if (!sender) throw new Error('Screen sender is not negotiated');
-					await updateScreenShareQuality(track, sender, mode);
+					screenAdaptGenRef.current += 1;
+					await updateScreenShareQuality(track, sender, mode, screenAdaptationRef.current.tier);
 					await screenAnnotationRef.current?.applyScreenShareMode(getScreenShareConstraints(mode), SCREEN_SHARE_PROFILES[mode].contentHint);
 				}
 				screenShareModeRef.current = mode;
@@ -3086,6 +3131,7 @@ export function MezonSfuVoiceRoom({
 	const stopLocalScreenCapture = () => {
 		stopScreenAnnotationCompositor();
 		releaseScreenAudio();
+		resetScreenAdaptation();
 		const stream = screenStreamRef.current;
 		if (!stream) return;
 		stream.getTracks().forEach((track) => {
@@ -3135,6 +3181,7 @@ export function MezonSfuVoiceRoom({
 		const sender = findUplinkVideoSender('2');
 		let stream: MediaStream | undefined;
 		let audioContext: AudioContext | null = null;
+		resetScreenAdaptation();
 		try {
 			if (joinRole === 'speaker') {
 				audioContext = new AudioContext({ latencyHint: 'interactive' });
