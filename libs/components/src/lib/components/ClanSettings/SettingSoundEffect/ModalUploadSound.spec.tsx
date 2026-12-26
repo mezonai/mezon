@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type * as ReactTypes from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import ModalUploadSound from './ModalUploadSound';
@@ -8,7 +8,7 @@ type RenderResult = { root: { findAllByType: (type: string) => Node[] }; unmount
 
 const { act, create } = jest.requireActual<{
 	act: (fn: () => Promise<void> | void) => Promise<void>;
-	create: (element: ReactElement) => RenderResult;
+	create: (element: ReactElement, options?: { createNodeMock: (element: ReactElement) => unknown }) => RenderResult;
 }>('react-test-renderer');
 const { CLAN_UPLOAD_LIMITS_FREE, CLAN_UPLOAD_LIMITS_PRO } = jest.requireActual<{
 	CLAN_UPLOAD_LIMITS_FREE: { sounds: number; soundMb: number };
@@ -33,7 +33,7 @@ jest.mock(
 		selectCurrentClanProPlan: () => mockIsClanPro,
 		soundEffectActions: {
 			createSound: Object.assign(jest.fn(), { rejected: { match: () => false } }),
-			updateSound: jest.fn()
+			updateSound: () => ({ type: 'sound/update' })
 		},
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
@@ -74,7 +74,10 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('@theinternetfolks/snowflake', () => ({ Snowflake: { generate: () => 'sf-1' } }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => {
+	const t = (key: string) => key;
+	return { useTranslation: () => ({ t }) };
+});
 jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
 jest.mock('./AudioVisualizer', () => () => null);
 jest.mock('../../ModalValidateFile/ModalOverData', () => {
@@ -109,14 +112,18 @@ const fillAndUpload = async (onSuccess: jest.Mock) => {
 	return r;
 };
 
+let createObjectUrlSpy: jest.SpiedFunction<typeof URL.createObjectURL>;
+
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockIsClanPro = false;
 	mockIsUserPro = false;
 	mockSounds = [];
 	mockUploadEmoticon.mockResolvedValue({ url: 'https://cdn.mezon.ai/sounds/1.wav' });
-	(globalThis.URL as unknown as { createObjectURL?: () => string }).createObjectURL = jest.fn(() => 'blob:preview');
+	createObjectUrlSpy = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
 });
+
+afterEach(() => createObjectUrlSpy.mockRestore());
 
 describe('ModalUploadSound plan limits', () => {
 	it.each([
@@ -171,5 +178,33 @@ describe('ModalUploadSound plan limits', () => {
 		} finally {
 			(globalThis as { window?: unknown }).window = origWindow;
 		}
+	});
+
+	it.each([
+		['a new long sound shows the limit', undefined, 'planLimit/show'],
+		['an old long sound can still be renamed', { id: 'old', name: 'horn', url: 'https://cdn.mezon.ai/old.wav' }, 'sound/update']
+	])('%s', async (_, sound, action) => {
+		const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => ({}) } as Response);
+		let r!: RenderResult;
+		await act(async () => {
+			r = create(<ModalUploadSound sound={sound} onSuccess={jest.fn()} onClose={jest.fn()} />, {
+				createNodeMock: (element: ReactElement) =>
+					element.type === 'audio' ? { duration: 20, addEventListener: jest.fn(), removeEventListener: jest.fn() } : null
+			});
+		});
+		if (!sound) {
+			const fileInput = r.root.findAllByType('input').find((n) => n.props.type === 'file');
+			await act(async () =>
+				(fileInput?.props.onChange as (e: unknown) => void)({ target: { files: [{ type: 'audio/mpeg', size: 128, name: 'horn.mp3' }] } })
+			);
+		}
+		await act(async () => (r.root.findAllByType('audio')[0].props.onLoadedMetadata as () => void)());
+		const nameInput = r.root.findAllByType('input').find((n) => n.props['data-testid'] === 'name-input');
+		await act(async () => (nameInput?.props.onChange as (e: unknown) => void)({ target: { value: 'airhorn' } }));
+		const uploadBtn = r.root.findAllByType('button').find((n) => n.props['data-e2e'] === 'button.base');
+		await act(async () => await (uploadBtn?.props.onClick as () => Promise<void>)());
+		expect(mockDispatch.mock.calls.map(([sent]) => (sent as { type: string }).type)).toEqual([action]);
+		r.unmount();
+		fetchSpy.mockRestore();
 	});
 });

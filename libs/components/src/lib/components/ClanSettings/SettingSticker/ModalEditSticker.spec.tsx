@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type * as ReactTypes from 'react';
 import type { ReactElement } from 'react';
 import ModalSticker, { EGraphicType } from './ModalEditSticker';
@@ -128,6 +128,8 @@ const fillAndSubmit = async (handleCloseModal: jest.Mock, type: EGraphicType = E
 	return renderer;
 };
 
+let createObjectUrlSpy: jest.SpiedFunction<typeof URL.createObjectURL>;
+
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockDispatch.mockReset();
@@ -137,8 +139,10 @@ beforeEach(() => {
 	mockIsForSale = false;
 	mockCreateEmojiRejected.mockReturnValue(false);
 	mockUploadEmoticon.mockResolvedValue({ url: 'https://cdn.mezon.ai/emojis/1.webp' });
-	(globalThis.URL as unknown as { createObjectURL?: () => string }).createObjectURL = jest.fn(() => 'blob:preview');
+	createObjectUrlSpy = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
 });
+
+afterEach(() => createObjectUrlSpy.mockRestore());
 
 describe('ModalEditSticker emoji plan limit', () => {
 	it('blocks upload when clan is full and shows popup', async () => {
