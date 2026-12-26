@@ -63,8 +63,8 @@ const SettingListRole = (props: closeEditRole) => {
 	} = useDragAndDropRole<RolesClanEntity>(RolesClan);
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 	const [openSaveChangesModal, closeSaveChangesModal] = useModal(() => {
-		return <ModalSaveChanges onSave={handleUpdateRolesOrder} onReset={resetRolesList} isLoading={isLoading} />;
-	}, [isLoading]);
+		return <ModalSaveChanges onSave={handleUpdateRolesOrder} onReset={resetRolesList} disableSave={isLoading} />;
+	}, [isLoading, RolesClan]);
 
 	const handleUpdateRolesOrder = () => {
 		const store = getStore();
@@ -82,6 +82,7 @@ const SettingListRole = (props: closeEditRole) => {
 			};
 
 			dispatch(rolesClanActions.updateRoleOrder(requestBody))
+				.unwrap()
 				.then(() => {
 					dispatch(rolesClanActions.setAll({ roles: currentRoles, clanId: currentClanId as string }));
 				})

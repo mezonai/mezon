@@ -282,7 +282,7 @@ const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: I
 				clanId: searchMessage?.clan_id || '0',
 				messageId: searchMessage?.message_id || searchMessage.id,
 				channelId: searchMessage?.channel_id as string,
-				navigate
+				...(isDm ? {} : { navigate })
 			})
 		);
 	};

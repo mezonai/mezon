@@ -995,9 +995,22 @@ export const directSlice = createSlice({
 			const index = (dmGroup.user_ids ??= []).indexOf(user_id);
 			if (index === -1) return;
 
+			if (dmGroup.type === ChannelType.CHANNEL_TYPE_DM) {
+				if (avatar && (dmGroup.avatars?.length !== 1 || dmGroup.avatars[0] !== avatar)) {
+					dmGroup.avatars = [avatar];
+				}
+				if (display_name) {
+					if (dmGroup.channel_label !== display_name) dmGroup.channel_label = display_name;
+					if (dmGroup.display_names?.length !== 1 || dmGroup.display_names[0] !== display_name) {
+						dmGroup.display_names = [display_name];
+					}
+				}
+				return;
+			}
+
 			if (avatar && dmGroup.channel_avatar) dmGroup.channel_avatar = avatar;
 
-			if (avatar) {
+			if (avatar && dmGroup.avatars?.[index] !== avatar) {
 				const avatars = [...(dmGroup.avatars ?? [])];
 				while (avatars.length <= index) avatars.push('');
 				avatars[index] = avatar;

@@ -105,7 +105,14 @@
 		"back": "Indietro",
 		"cancel": "Annulla",
 		"createQuickEvent": "Crea evento rapido",
-		"quickEventTitle": "Evento rapido"
+		"createMeetingLink": "Crea link riunione"
+	},
+	"quickEvent": {
+		"title": "Riunione rapida con {{name}}",
+		"description": "Riunione rapida con {{name}} per {{clan}}.",
+		"optionDescription": "Crea subito una riunione esterna. Potrai modificarla in seguito.",
+		"fullOptionDescription": "Compila tutti i dettagli prima di creare l'evento.",
+		"createFailed": "Impossibile creare l'evento rapido. Riprova."
 	},
 	"tabs": {
 		"location": "Posizione",

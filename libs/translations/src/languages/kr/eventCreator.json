@@ -105,7 +105,14 @@
 		"back": "되돌아",
 		"cancel": "취소",
 		"createQuickEvent": "빠른 이벤트 만들기",
-		"quickEventTitle": "빠른 이벤트"
+		"createMeetingLink": "회의 링크 만들기"
+	},
+	"quickEvent": {
+		"title": "{{name}}님과의 빠른 미팅",
+		"description": "{{clan}}을(를) 위한 {{name}}님과의 빠른 미팅입니다.",
+		"optionDescription": "외부 미팅을 바로 만듭니다. 나중에 수정할 수 있습니다.",
+		"fullOptionDescription": "이벤트를 만들기 전에 모든 세부 정보를 입력합니다.",
+		"createFailed": "빠른 이벤트를 만들지 못했습니다. 다시 시도해 주세요."
 	},
 	"tabs": {
 		"location": "위치",

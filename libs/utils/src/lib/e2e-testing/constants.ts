@@ -287,6 +287,7 @@ export const DATA_E2E_IDENTIFIER = {
 				start_modal: '',
 				button_create: '',
 				button_create_dropdown: '',
+				button_create_meeting_link: '',
 				button_edit: '',
 				button_close: '',
 				next: '',

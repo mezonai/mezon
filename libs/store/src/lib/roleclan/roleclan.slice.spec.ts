@@ -1,8 +1,18 @@
-import { describe, expect, it, jest } from '@jest/globals';
-import { ensureSession } from '../helpers';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { captureSentryError } from '@mezon/logger';
+import { configureStore } from '@reduxjs/toolkit';
+import { ensureSession, fetchDataWithSocketFallback } from '../helpers';
 import type { RootState } from '../store';
 import type { RolesClanEntity } from './roleclan.slice';
-import { selectRolesClanByUserId, selectRolesClanByUserIdMap, updateRole } from './roleclan.slice';
+import {
+	ROLES_CLAN_FEATURE_KEY,
+	RolesClanReducer,
+	fetchRolesClan,
+	selectRolesClanByUserId,
+	selectRolesClanByUserIdMap,
+	updateRole,
+	updateRoleOrder
+} from './roleclan.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -233,5 +243,50 @@ describe('updateRole with remote members', () => {
 			{ id: 'u-remote', avatar_url: 'a2', display_name: 'Remote User', username: 'remote_user' },
 			{ id: 'u-id-only' }
 		]);
+	});
+});
+
+describe('updateRoleOrder', () => {
+	const mockUpdateRoleOrder = jest.fn<(...args: unknown[]) => Promise<void>>();
+	const session = { token: 'session-1' };
+	const request = { clan_id: 'clan-1', roles: [{ role_id: 'role-1', order: 1 }] };
+	const createStore = () => configureStore({ reducer: { [ROLES_CLAN_FEATURE_KEY]: RolesClanReducer } });
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		mockUpdateRoleOrder.mockReset();
+		jest.mocked(ensureSession).mockResolvedValue({ client: { updateRoleOrder: mockUpdateRoleOrder }, session } as never);
+	});
+
+	it('fulfills when the API accepts the new role order', async () => {
+		mockUpdateRoleOrder.mockResolvedValueOnce(undefined);
+		const actionPromise = createStore().dispatch(updateRoleOrder(request));
+		await expect(actionPromise.unwrap()).resolves.toBeUndefined();
+		expect(updateRoleOrder.fulfilled.match(await actionPromise)).toBe(true);
+		expect(mockUpdateRoleOrder).toHaveBeenCalledWith(session, request);
+		expect(captureSentryError).not.toHaveBeenCalled();
+	});
+
+	it('keeps the list when the new role order could not be sent', async () => {
+		mockUpdateRoleOrder.mockRejectedValueOnce({ message: 'offline' });
+		await expect(createStore().dispatch(updateRoleOrder(request)).unwrap()).rejects.toEqual({ message: 'offline' });
+		expect(fetchDataWithSocketFallback).not.toHaveBeenCalled();
+	});
+
+	it('rejects, reports to Sentry and loads the roles again when the API refuses the new role order', async () => {
+		const error = { code: 7, message: 'permission denied' };
+		mockUpdateRoleOrder.mockRejectedValueOnce(error);
+		jest.mocked(fetchDataWithSocketFallback).mockResolvedValue({ clan_id: 'clan-1', roles: { roles: [] } } as never);
+		const store = createStore();
+		await store.dispatch(fetchRolesClan({ clanId: 'clan-1' }));
+		await store.dispatch(fetchRolesClan({ clanId: 'clan-1' }));
+		expect(fetchDataWithSocketFallback).toHaveBeenCalledTimes(1);
+		const actionPromise = store.dispatch(updateRoleOrder(request));
+		await expect(actionPromise.unwrap()).rejects.toEqual(error);
+		const action = await actionPromise;
+		expect(updateRoleOrder.rejected.match(action)).toBe(true);
+		expect(action.meta).toHaveProperty('error.toast', false);
+		expect(captureSentryError).toHaveBeenCalledWith(error, 'UpdateRole/updateRolesOrder');
+		expect(fetchDataWithSocketFallback).toHaveBeenCalledTimes(2);
 	});
 });

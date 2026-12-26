@@ -39,9 +39,12 @@ import getPendingNames from '../MessageWithUser/usePendingNames';
 import { usePresignRefresh } from '../MessageWithUser/usePresignRefresh';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import ShareContactCard from '../ShareContact/ShareContactCard';
+import { CoffeeNoticeJump, CoffeeNoticePlace } from './CoffeeNotice';
 import { NotificationAttachmentItem } from './NotificationAttachmentItem';
 import { NotificationImageAttachment } from './NotificationImageAttachment';
 import { NotificationVideoAttachment } from './NotificationVideoAttachment';
+import type { CoffeeNoticeTarget } from './coffeeNoticeTarget';
+import { getCoffeeNoticeTarget } from './coffeeNoticeTarget';
 import { isNotificationImageAttachment, isNotificationVideoAttachment } from './notificationAttachment';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
@@ -145,6 +148,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		deleteNotify(notificationId, category);
 	};
 
+	const coffeeTarget = useMemo(() => getCoffeeNoticeTarget(notify), [notify]);
 	const contentSenderId = notify?.content?.sender_id;
 	const messageContent = getNotificationCopyText(notify?.content?.content);
 	const allTabProps = {
@@ -155,6 +159,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		senderId: contentSenderId && contentSenderId !== '0' ? contentSenderId : notify.sender_id,
 		embed: notify?.content?.embed as IEmbedProps[] | undefined,
 		topicId,
+		coffeeTarget,
 		onCloseTooltip
 	};
 
@@ -198,6 +203,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 					{t('tooltips.jump')}
 				</button>
 			)}
+			{coffeeTarget && <CoffeeNoticeJump target={coffeeTarget} onCloseTooltip={onCloseTooltip} />}
 			{message && (
 				<AllTabContent
 					{...allTabProps}
@@ -224,10 +230,11 @@ interface IMentionTabContent {
 	senderId?: string;
 	embed?: IEmbedProps[];
 	topicId?: string;
+	coffeeTarget?: CoffeeNoticeTarget;
 	onCloseTooltip?: () => void;
 }
 
-function AllTabContent({ message, subject, category, code, clanId, senderId, embed, topicId, onCloseTooltip }: IMentionTabContent) {
+function AllTabContent({ message, subject, category, code, clanId, senderId, embed, topicId, coffeeTarget, onCloseTooltip }: IMentionTabContent) {
 	const { t } = useTranslation(['channelTopbar', 'common', 'message']);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const attachmentContainerRef = useRef<HTMLDivElement>(null);
@@ -530,6 +537,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 								</span>
 								<span data-e2e={generateE2eId('chat.channel_message.inbox.for_you.message')}>{subjectText}</span>
 							</div>
+							{coffeeTarget && <CoffeeNoticePlace target={coffeeTarget} />}
 							{!!message?.create_time_seconds && (
 								<span className="text-zinc-400 text-[11px]" data-e2e={generateE2eId('chat.channel_message.inbox.for_you.timestamp')}>
 									{convertTimeString(message?.create_time_seconds * 1000)}

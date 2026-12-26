@@ -657,11 +657,15 @@ export const fetchMessages = createAsyncThunk(
 					? undefined
 					: selectLastSentMessageId(state, channelId);
 
-			let lastSentMessage = isClanChannel ? liveLastMessage || lastSentState : lastSentState || liveHeader;
+			let lastSentMessage = isClanChannel
+				? liveLastMessage || lastSentState
+				: isOlderMessageId(lastSentState?.id, liveHeader?.id)
+					? liveHeader
+					: lastSentState || liveHeader;
 
 			if (!fromCache) {
 				// The fallback page is the latest one, so its newest row also heals a tail the server no longer has.
-				const newestInBatch = fetchedLatestPage ? response.messages?.[0] : undefined;
+				const newestInBatch = fetchedLatestPage || nothingNewer ? response.messages?.[0] : undefined;
 				lastSentMessage =
 					(response.last_sent_message as ApiChannelMessageHeader) ||
 					(newestInBatch
@@ -2981,6 +2985,8 @@ export const messagesSlice = createSlice({
 		},
 		setManyLastMessages: (state, action: PayloadAction<ApiChannelMessageHeaderWithChannel[]>) => {
 			action.payload.forEach((message) => {
+				const knownId = state.lastMessageByChannel[message.channel_id]?.id;
+				if (knownId && (!message.id || isOlderMessageId(message.id, knownId))) return;
 				state.lastMessageByChannel[message.channel_id] = message;
 			});
 		},
@@ -3931,19 +3937,13 @@ const handleRemoveOneMessage = ({ state, channelId, messageId }: { state: Messag
 	// check if the message is the  channel last message
 	// if it is, remove the last message
 	if (state.lastMessageByChannel[channelId]?.id === messageId) {
-		if (isViewingOlderMessages) {
-			// remove last message
-			delete state.lastMessageByChannel[channelId];
-		} else {
-			// get let last message id
-			const prevMessageId = channelEntity.ids[index - 1];
+		const isTailShown = !isViewingOlderMessages || state.channelViewPortMessageIds[channelId]?.includes(messageId);
+		const prevMessageId = isTailShown ? channelEntity.ids[index - 1] : undefined;
 
-			if (prevMessageId) {
-				// set last message id to the previous message
-				state.lastMessageByChannel[channelId] = channelEntity.entities[prevMessageId];
-			} else {
-				delete state.lastMessageByChannel[channelId];
-			}
+		if (prevMessageId) {
+			state.lastMessageByChannel[channelId] = channelEntity.entities[prevMessageId];
+		} else if (isTailShown) {
+			delete state.lastMessageByChannel[channelId];
 		}
 	}
 
