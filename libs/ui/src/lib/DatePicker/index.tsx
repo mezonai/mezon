@@ -27,6 +27,8 @@ type DatePickerProps = {
 	selected: Date | null;
 	onChange: (date: Date) => void;
 	onClear?: () => void;
+	/** Clear the submitted value while keeping invalid input visible for correction. */
+	clearOnInvalidInput?: boolean;
 	onRangeError?: (date: Date | null) => void;
 	commitOnEnter?: boolean;
 	minDate?: Date;
@@ -41,6 +43,7 @@ export default function DatePicker({
 	selected,
 	onChange,
 	onClear,
+	clearOnInvalidInput,
 	onRangeError,
 	commitOnEnter,
 	minDate,
@@ -57,6 +60,7 @@ export default function DatePicker({
 	const [invalid, setInvalid] = useState(false);
 	const bounds = dateBounds(minDate, maxDate);
 	const value = selected && isValid(selected) ? format(selected, DATE_FORMAT) : '';
+	const clearInvalidSelection = clearOnInvalidInput && !commitOnEnter && !!onClear;
 	const { refs, floatingStyles, context } = useFloating({
 		open,
 		onOpenChange: setOpen,
@@ -87,16 +91,16 @@ export default function DatePicker({
 
 	const handleInput = (input: HTMLInputElement) => {
 		const next = formatDraft(input.value, input.selectionStart !== input.value.length);
-		if (next === null) {
+		if (next === null && !clearInvalidSelection) {
 			setInvalid(true);
 			return;
 		}
-		setDraft(next);
-		const date = checkRange(next.length === 10 ? parseDraft(next) : null);
-		setInvalid(next.length === 10 && !date);
+		setDraft(next ?? input.value);
+		const date = checkRange(next?.length === 10 ? parseDraft(next) : null);
+		setInvalid(next === null || (next.length === 10 && !date));
 		if (commitOnEnter) return;
 		if (date) onChange(date);
-		if (!next && value) onClear?.();
+		else if (value && (!next || clearInvalidSelection)) onClear?.();
 	};
 
 	const resetInput = () => {
@@ -107,9 +111,12 @@ export default function DatePicker({
 	};
 
 	const finishInput = () => {
-		if (!commitOnEnter && draft?.length === 8 && !invalid) {
-			const date = parseDraft(draft);
-			if (date && inRange(date)) onChange(date);
+		const shortDate = !commitOnEnter && draft?.length === 8 && !invalid ? parseDraft(draft) : null;
+		if (shortDate && inRange(shortDate)) {
+			onChange(shortDate);
+		} else if (clearInvalidSelection && draft && !value) {
+			setInvalid(true);
+			return;
 		}
 		resetInput();
 	};
@@ -148,6 +155,7 @@ export default function DatePicker({
 				onChange={(event) => {
 					if (composition !== null || (event.nativeEvent as InputEvent).isComposing) {
 						setComposition(event.currentTarget.value);
+						if (clearInvalidSelection && value) onClear();
 						return;
 					}
 					handleInput(event.currentTarget);
