@@ -343,13 +343,21 @@ function advanceRepeatingReminder(reminder: PersonalReminder, afterSeconds: numb
 	};
 }
 
+export function startOfLocalDaySeconds(unixSeconds: number): number {
+	const norm = normalizeCalendarUnixSeconds(unixSeconds);
+	if (norm <= 0) return 0;
+	const d = new Date(norm * 1000);
+	return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime() / 1000);
+}
+
 function pruneExpiredReminders(
 	reminders: PersonalReminder[],
 	userId: string,
 	nowSeconds: number
 ): { reminders: PersonalReminder[]; changed: boolean } {
 	if (nowSeconds <= 0) return { reminders, changed: false };
-	const cutoff = nowSeconds - EXPIRED_REMINDER_PRUNE_AGE_SECS;
+	const cutoff = startOfLocalDaySeconds(nowSeconds);
+	if (cutoff <= 0) return { reminders, changed: false };
 	const next: PersonalReminder[] = [];
 	let changed = false;
 	for (const reminder of reminders) {
@@ -518,10 +526,16 @@ export const personalRemindersSlice = createSlice({
 			const rawUserId = action.payload?.userId;
 			if (!isValidEntityId(rawUserId)) return;
 			const userId = rawUserId.trim();
+			const nowSeconds = action.payload.nowSeconds ?? Math.floor(Date.now() / 1000);
 			if (!action.payload.force && state.byUserId[userId] !== undefined) {
+				const { reminders: prunedReminders, changed } = pruneExpiredReminders([...state.byUserId[userId]], userId, nowSeconds);
+				if (changed) {
+					const pruned = sortRemindersAscending(prunedReminders);
+					state.byUserId[userId] = pruned;
+					writePersonalRemindersToStorage(userId, pruned);
+				}
 				return;
 			}
-			const nowSeconds = action.payload.nowSeconds ?? Math.floor(Date.now() / 1000);
 			const stored = readPersonalRemindersFromStorage(userId);
 			const { reminders: prunedReminders, changed } = pruneExpiredReminders(stored, userId, nowSeconds);
 			const pruned = sortRemindersAscending(prunedReminders);

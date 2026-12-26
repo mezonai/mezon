@@ -1,6 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
 import {
-	EXPIRED_REMINDER_PRUNE_AGE_SECS,
 	MAX_PERSONAL_REMINDERS_PER_USER,
 	MAX_REMINDER_NOTE_CHARS,
 	MAX_REMINDER_TITLE_CHARS,
@@ -15,6 +14,7 @@ import {
 	readPersonalRemindersFromStorage,
 	selectPersonalReminderForMessage,
 	selectPersonalRemindersByUserId,
+	startOfLocalDaySeconds,
 	updatePersonalReminderInList,
 	upsertPersonalReminderInList,
 	type NewPersonalReminder,
@@ -147,25 +147,27 @@ describe('personalReminders.slice', () => {
 			expect(dup?.reminders).toHaveLength(2);
 		});
 
-		it('prunes reminders expired > 30 days and enforces 50-item cap evicting oldest expired first then oldest created', () => {
-			const now = 1_800_000_000;
+		it('prunes previous-day reminders on upsert while keeping earlier-today reminders and enforcing 50-item cap', () => {
+			const now = Math.floor(new Date(2027, 0, 15, 12, 0, 0, 0).getTime() / 1000);
+			const yesterdayLate = startOfLocalDaySeconds(now) - 60;
 			let list: PersonalReminder[] = [];
 
-			const veryOld = upsertPersonalReminderInList(
+			const previousDay = upsertPersonalReminderInList(
 				list,
-				sampleInput({ messageId: 'msg-old', repeatType: undefined, startTimeSeconds: now - EXPIRED_REMINDER_PRUNE_AGE_SECS - 10 }),
-				0
+				sampleInput({ messageId: 'msg-prev-day', repeatType: undefined, startTimeSeconds: yesterdayLate }),
+				yesterdayLate - 600
 			);
-			list = veryOld?.reminders ?? [];
+			list = previousDay?.reminders ?? [];
 
-			const recentExpired = upsertPersonalReminderInList(
+			const recentExpiredToday = upsertPersonalReminderInList(
 				list,
-				sampleInput({ title: 'Recent expired', messageId: 'msg-recent-exp', repeatType: undefined, startTimeSeconds: now - 600 }),
+				sampleInput({ title: 'Recent expired today', messageId: 'msg-recent-exp', repeatType: undefined, startTimeSeconds: now - 600 }),
 				now
 			);
-			list = recentExpired?.reminders ?? [];
-			// Very old reminder should already be pruned when upserting at `now`
-			expect(list.some((r) => r.messageId === 'msg-old')).toBe(false);
+			list = recentExpiredToday?.reminders ?? [];
+			// Previous-day reminder should be pruned on next upsert at `now`, while earlier-today remains
+			expect(list.some((r) => r.messageId === 'msg-prev-day')).toBe(false);
+			expect(list.some((r) => r.id === recentExpiredToday?.reminder.id)).toBe(true);
 
 			for (let i = 0; i < MAX_PERSONAL_REMINDERS_PER_USER - 1; i += 1) {
 				const res = upsertPersonalReminderInList(
@@ -190,7 +192,7 @@ describe('personalReminders.slice', () => {
 			);
 			const nextList = afterCap?.reminders ?? [];
 			expect(nextList).toHaveLength(MAX_PERSONAL_REMINDERS_PER_USER);
-			expect(nextList.some((r) => r.id === recentExpired?.reminder.id)).toBe(false);
+			expect(nextList.some((r) => r.id === recentExpiredToday?.reminder.id)).toBe(false);
 			expect(nextList.some((r) => r.title === 'Newest future')).toBe(true);
 			expect(nextList.some((r) => r.title === 'Future 0')).toBe(true);
 
@@ -204,6 +206,69 @@ describe('personalReminders.slice', () => {
 			expect(finalList).toHaveLength(MAX_PERSONAL_REMINDERS_PER_USER);
 			expect(finalList.some((r) => r.title === 'Future 0')).toBe(false);
 			expect(finalList.some((r) => r.title === 'Another future')).toBe(true);
+		});
+
+		it('prunes previous-day non-repeating reminders on loadPersonalReminders including cached state on day rollover while keeping same-day and advancing repeating', () => {
+			const store = createTestStore();
+			const todayMidday = Math.floor(new Date(2027, 0, 15, 12, 0, 0, 0).getTime() / 1000);
+			const todayMidnight = startOfLocalDaySeconds(todayMidday);
+			const yesterdayLastMin = todayMidnight - 60;
+			const todayEarlier = todayMidday - 3600;
+			const tomorrowMidday = Math.floor(new Date(2027, 0, 16, 12, 0, 0, 0).getTime() / 1000);
+
+			mockStorage.setItem(
+				getPersonalRemindersStorageKey('user-7'),
+				JSON.stringify([
+					{
+						id: 1,
+						userId: 'user-7',
+						title: 'Yesterday one-shot',
+						note: '',
+						startTimeSeconds: yesterdayLastMin,
+						createdAtSeconds: yesterdayLastMin - 600
+					},
+					{
+						id: 2,
+						userId: 'user-7',
+						title: 'Today midnight one-shot',
+						note: '',
+						startTimeSeconds: todayMidnight,
+						createdAtSeconds: yesterdayLastMin - 500
+					},
+					{
+						id: 3,
+						userId: 'user-7',
+						title: 'Earlier today one-shot',
+						note: '',
+						startTimeSeconds: todayEarlier,
+						createdAtSeconds: todayEarlier - 600
+					},
+					{
+						id: 4,
+						userId: 'user-7',
+						title: 'Yesterday weekly repeating',
+						note: '',
+						startTimeSeconds: yesterdayLastMin,
+						endTimeSeconds: yesterdayLastMin + 1800,
+						repeatType: 2,
+						createdAtSeconds: yesterdayLastMin - 400
+					}
+				])
+			);
+
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: todayMidday }));
+			const loaded = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(loaded.map((r) => r.title)).toEqual(['Today midnight one-shot', 'Earlier today one-shot', 'Yesterday weekly repeating']);
+			const advancedRepeat = loaded.find((r) => r.id === 4);
+			expect(advancedRepeat?.startTimeSeconds).toBe(computeNextReminderOccurrenceSeconds(yesterdayLastMin, 2, todayMidday));
+			expect(advancedRepeat?.endTimeSeconds).toBe((advancedRepeat?.startTimeSeconds ?? 0) + 1800);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([2, 3, 4]);
+
+			// Rollover to next day without force=true must still prune already-cached previous-day one-shots and persist
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: tomorrowMidday }));
+			const afterRollover = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(afterRollover.map((r) => r.id)).toEqual([4]);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([4]);
 		});
 	});
 
