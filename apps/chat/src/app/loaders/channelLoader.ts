@@ -9,8 +9,10 @@ import {
 	selectCurrentTopicId,
 	selectIsShowCreateTopic,
 	threadsActions,
+	toastActions,
 	topicsActions
 } from '@mezon/store';
+import i18n from '@mezon/translations';
 import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
@@ -61,7 +63,10 @@ const openLinkedTopic = async (dispatch: AppDispatch, clanId: string, channelId:
 	}
 	if (!messageId || (!isTopicOpen && !(await waitForTopicFetch(topicId)))) return;
 	if (selectCurrentTopicId(getStore().getState()) !== topicId) return;
-	dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
+	const jump = await dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
+	if (messagesActions.jumpToMessage.fulfilled.match(jump) && !jump.payload) {
+		dispatch(toastActions.addToast({ message: i18n.t('message:messageDeleteReply'), type: 'error' }));
+	}
 };
 
 export const channelLoader: CustomLoaderFunction = async ({ params, request, dispatch }) => {

@@ -35,7 +35,7 @@ const LiveCommentBubble = memo(({ comment }: { comment: LiveCommentItem }) => {
 
 	return (
 		<div
-			className={`pointer-events-none relative isolate flex max-w-full items-start gap-2 rounded-2xl border-theme-primary px-3 py-2 shadow-lg backdrop-blur-sm transition-all ease-out ${durationClassName} ${motionClassName}`}
+			className={`mz-glass-elevated pointer-events-none relative isolate flex max-w-full items-start gap-2 rounded-2xl border-theme-primary px-3 py-2 shadow-lg backdrop-blur-sm transition-all ease-out ${durationClassName} ${motionClassName}`}
 		>
 			<span aria-hidden="true" className="absolute inset-0 -z-10 rounded-2xl bg-theme-setting-primary opacity-85" />
 			<UserAvatarFrame userId={comment.senderId}>

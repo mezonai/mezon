@@ -23,7 +23,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ChannelStreamMode } from 'mezon-js';
 import { toast } from 'react-toastify';
 import { shouldForceApiCall } from '../cache-metadata';
-import { selectLastSentMessageId } from '../channels/channelmeta.slice';
+import { selectDmLastSentMessage, selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { fetchUserDecorations } from '../decorations/decorations.slice';
 import { ensureSocket } from '../helpers';
 import { handleSendTopic } from '../topicDiscussion/topicDiscussions.slice';
@@ -56,7 +56,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../utils/src/lib/utils/socketErrors'),
 	mergePresignFinishContent: jest.requireActual('../../../../utils/src/lib/utils/presignFinish').mergePresignFinishContent,
-	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12 },
+	TypeMessage: { Chat: 0, ChatUpdate: 1, ChatRemove: 2, Ephemeral: 12, CalendarEvent: 20 },
 	EMessageCode: { FIRST_MESSAGE: 4 },
 	Direction_Mode: { BEFORE_TIMESTAMP: 3, AFTER_TIMESTAMP: 1, AROUND_TIMESTAMP: 2 },
 	LIMIT_MESSAGE: 50,
@@ -113,7 +113,7 @@ jest.mock('../cache-metadata', () => ({
 }));
 jest.mock('../channels/channelmeta.slice', () => ({
 	channelMetaActions: { setChannelLastSeenTimestamp: (payload: unknown) => ({ type: 'test/lastSeen', payload }) },
-	selectDmLastSentMessage: () => undefined,
+	selectDmLastSentMessage: jest.fn(() => undefined),
 	selectLastSentMessageId: jest.fn(() => undefined)
 }));
 jest.mock('../channels/channels.slice', () => ({
@@ -214,6 +214,7 @@ beforeEach(() => {
 	});
 	jest.mocked(shouldForceApiCall).mockReturnValue(true);
 	jest.mocked(selectLastSentMessageId).mockReturnValue(undefined);
+	jest.mocked(selectDmLastSentMessage).mockReturnValue(undefined);
 	jest.mocked(generatePathAttachments).mockResolvedValue([prepared]);
 	jest.mocked(getWebUploadedAttachments).mockResolvedValue(['photo']);
 });
@@ -237,12 +238,135 @@ it('recognizes complete topic history on a fresh store without a local creation 
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
 });
 
+it('orders an ephemeral row by its time among channel messages, whatever its id', () => {
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), ephemeral, serverReply(3), serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.newMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(3), serverMessageId(4)]);
+});
+
+it('keeps an ephemeral reply below the own command sent in the same second', () => {
+	const command = { ...serverReply(2), content: { t: '*command' }, create_time_seconds: 2.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const state = [serverReply(1), command, ephemeral, serverReply(3)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+});
+
+it('takes the server time from the own echo so a fast client clock keeps the ephemeral reply below the command', () => {
+	const fakeId = (BigInt(1796883669069) << BigInt(22)).toString();
+	const command = { ...serverReply(2), channel_id: 'channel', content: { t: '*command' }, create_time_seconds: 4.5 };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		channel_id: 'channel',
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 2
+	};
+	const actions = [
+		messagesActions.addOneMessage({ ...serverReply(1), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...serverReply(3), channel_id: 'channel' } as any),
+		messagesActions.addOneMessage({ ...command, id: fakeId, isSending: true } as any),
+		messagesActions.confirmSentMessage({ channelId: 'channel', fakeId, message: command as any }),
+		messagesActions.newMessage({ ...command, create_time_seconds: 2 } as any),
+		messagesActions.newMessage(ephemeral as any)
+	];
+	const state = actions.reduce((current, action) => messagesReducer(current, action), messagesReducer(undefined, { type: 'init' }));
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), command.id, ephemeral.id, serverMessageId(3)]);
+	expect(state.channelMessages.channel.entities[command.id]?.create_time_seconds).toBe(2);
+});
+
+it('keeps a failed row below an ephemeral row that is newer than it', () => {
+	const failed = { id: (BigInt(1796883669069) << BigInt(22)).toString(), code: 0, content: { t: 'Failed' }, create_time_seconds: 2, isError: true };
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 3
+	};
+	const state = [serverReply(1), failed, ephemeral, serverReply(4)].reduce(
+		(current, message) => messagesReducer(current, messagesActions.addOneMessage({ ...message, channel_id: 'channel' } as any)),
+		messagesReducer(undefined, { type: 'init' })
+	);
+	expect(state.channelMessages.channel.ids).toEqual([serverMessageId(1), ephemeral.id, serverMessageId(4), failed.id]);
+});
+
+it('pages older messages from the first server row when the viewport starts with an ephemeral row', async () => {
+	const { store, client } = setup();
+	const ephemeral = {
+		id: (BigInt(515000000000) << BigInt(22)).toString(),
+		code: TypeMessage.Ephemeral,
+		content: { t: 'Only you' },
+		create_time_seconds: 49
+	};
+	const messages = [ephemeral, serverReply(50), serverReply(51)].map((message) => ({ ...message, channel_id: 'channel' }));
+	messages.forEach((message) => store.dispatch(messagesActions.addOneMessage(message as any)));
+	store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: messages.map((message) => message.id) }));
+	client.listChannelMessages.mockResolvedValue({ messages: [] });
+	await store.dispatch(loadMoreMessage({ clanId: 'clan', channelId: 'channel', direction: Direction_Mode.BEFORE_TIMESTAMP })).unwrap();
+	expect(client.listChannelMessages).toHaveBeenCalledWith(
+		{},
+		'clan',
+		'channel',
+		serverMessageId(50),
+		Direction_Mode.BEFORE_TIMESTAMP,
+		50,
+		undefined
+	);
+});
+
 it.each([[150, 149, 101], [150]])('keeps older topic history available for sequence windows %s', async (...sequences) => {
 	const { store, client } = setup();
 	client.listChannelMessages.mockResolvedValue({ messages: sequences.map(serverReply), last_sent_message: { id: serverMessageId(150) } });
 	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', toPresent: true, noCache: true })).unwrap();
 	expect(selectHasMoreMessageByChannelId(store.getState() as any, 'topic')).toBe(true);
 	expect(selectMessageIsLoadingByChannelId(store.getState() as any, 'topic')).toBe(false);
+});
+
+it('stores empty lists for a history row whose lists came back as objects', async () => {
+	const { store, client } = setup();
+	const lists = { reactions: { t: '[]' }, mentions: { t: '[]' }, attachments: { t: '[]' }, references: { t: '[]' } };
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	expect(store.getState().messages.channelMessages.topic.entities[serverMessageId(1)]).toMatchObject({
+		reactions: [],
+		mentions: [],
+		attachments: [],
+		references: []
+	});
+});
+
+it('keeps the filled lists of a history row and leaves missing lists undefined', async () => {
+	const { store, client } = setup();
+	const lists = {
+		reactions: [{ emoji_id: 'emoji' }],
+		mentions: [{ user_id: 'user' }],
+		attachments: [{ url: 'https://cdn.example/photo.png' }],
+		references: [{ message_ref_id: 'quoted' }]
+	};
+	client.listChannelMessages.mockResolvedValue({ messages: [{ ...serverReply(1), ...lists }, serverReply(2)] });
+	await store.dispatch(fetchMessages({ clanId: 'clan', channelId: 'channel', topicId: 'topic', noCache: true, toPresent: true })).unwrap();
+	const { entities } = store.getState().messages.channelMessages.topic;
+	expect(entities[serverMessageId(1)]).toMatchObject(lists);
+	expect(entities[serverMessageId(2)].reactions).toBeUndefined();
+	expect(entities[serverMessageId(2)].mentions).toBeUndefined();
+	expect(entities[serverMessageId(2)].attachments).toBeUndefined();
+	expect(entities[serverMessageId(2)].references).toBeUndefined();
 });
 
 it('scopes loaders to their topic and clears them after overlapping success and failure', () => {
@@ -2049,6 +2173,80 @@ describe('paging back down to messages that arrived while reading history', () =
 		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1003).id);
 	});
 
+	it('reaches the newest message in a DM although the DM list still holds an older last message', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(820) as any);
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		await store.dispatch(jumpToMessage({ ...dm, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1000).id);
+	});
+
+	it.each([
+		['no last message', undefined],
+		['an older last message', 820]
+	])('reaches the newest message in a DM after the server list answers with %s', async (_kind, listed) => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		const last = listed ? msg(listed) : undefined;
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(last as any);
+		store.dispatch(messagesActions.setManyLastMessages([{ ...last, channel_id: 'channel' } as any]));
+		await store.dispatch(jumpToMessage({ ...dm, messageId: msg(800).id })).unwrap();
+		store.dispatch(messagesActions.setIdMessageToJump(null));
+
+		for (let i = 0; i < 10 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1000).id);
+	});
+
+	it('takes a newer last message from the server list', () => {
+		const { store } = setup();
+		for (const n of [990, 1000]) {
+			store.dispatch(messagesActions.setManyLastMessages([msg(n) as any]));
+			expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(n).id);
+		}
+	});
+
+	it('keeps the live last message when reopening a DM from cache while the DM list holds an older one', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		serve(client, { latest: 1000 });
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		jest.mocked(shouldForceApiCall).mockReturnValue(false);
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(820) as any);
+
+		await store.dispatch(fetchMessages({ ...dm })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1000).id);
+	});
+
+	it('uses a newer DM list last message when reopening a DM from cache so missed messages are loaded', async () => {
+		const { store, client } = setup();
+		const dm = { clanId: '0', channelId: 'channel' };
+		const server = { latest: 1000 };
+		serve(client, server);
+		await store.dispatch(fetchMessages({ ...dm, noCache: true, toPresent: true })).unwrap();
+		server.latest = 1010;
+		jest.mocked(shouldForceApiCall).mockReturnValue(false);
+		jest.mocked(selectDmLastSentMessage).mockReturnValue(msg(1010) as any);
+
+		await store.dispatch(fetchMessages({ ...dm })).unwrap();
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1010).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(true);
+		jest.mocked(shouldForceApiCall).mockReturnValue(true);
+		await store.dispatch(loadMoreMessage({ ...dm, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(1010).id);
+	});
+
 	it('does not give a topic the parent channel last message', async () => {
 		const { store, client } = setup();
 		const reply = (n: number) => ({ ...serverReply(n), channel_id: 'topic', topic_id: 'topic', timestamp_seconds: n });
@@ -2106,6 +2304,62 @@ describe('paging back down to messages that arrived while reading history', () =
 		const viewport = store.getState().messages.channelViewPortMessageIds.channel;
 		expect(viewport).not.toContain(msg(100).id);
 		expect(viewport.at(-1)).toBe(msg(500).id);
+	});
+
+	const removeNewest = async (viewport: number[]) => {
+		const { store, client } = setup();
+		const server = { latest: 1000 };
+		serve(client, server);
+		await store.dispatch(fetchMessages({ ...args, noCache: true, toPresent: true })).unwrap();
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: viewport.map((n) => msg(n).id) }));
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'channel', status: true }));
+		server.latest = 999;
+		store.dispatch(messagesActions.newMessage({ id: msg(1000).id, channel_id: 'channel', code: TypeMessage.ChatRemove } as any));
+		return store;
+	};
+
+	it('still reaches the newest message after the last one is deleted while an old part is shown', async () => {
+		const store = await removeNewest([951, 952, 953]);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(true);
+		for (let i = 0; i < 5 && selectHasMoreBottomByChannelId(store.getState() as any, 'channel'); i++) {
+			await store.dispatch(loadMoreMessage({ ...args, direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+		expect(store.getState().messages.channelViewPortMessageIds.channel.at(-1)).toBe(msg(999).id);
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(999).id);
+	});
+
+	it('takes the message before the deleted one when the end of the chat is on screen', async () => {
+		const store = await removeNewest([998, 999, 1000]);
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(999).id);
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+	});
+
+	it.each([true, false])('is at the end of the chat after its only message is deleted (viewing older: %s)', (status) => {
+		const { store } = setup();
+		store.dispatch(messagesActions.newMessage(msg(1) as any));
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'channel', viewportIds: [msg(1).id] }));
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'channel', status }));
+		expect(store.getState().messages.lastMessageByChannel.channel?.id).toBe(msg(1).id);
+		store.dispatch(messagesActions.remove({ channelId: 'channel', messageId: msg(1).id }));
+		expect(store.getState().messages.lastMessageByChannel.channel).toBeUndefined();
+		expect(selectHasMoreBottomByChannelId(store.getState() as any, 'channel')).toBe(false);
+	});
+
+	it('reaches the newest reply of a topic after the last one is deleted while an old part is shown', async () => {
+		const { store, client } = setup();
+		const reply = (n: number) => ({ ...serverReply(n), topic_id: 'topic', timestamp_seconds: n });
+		for (const n of [1, 2, 3]) store.dispatch(messagesActions.newMessage(reply(n) as any));
+		store.dispatch(messagesActions.setViewportIds({ channelId: 'topic', viewportIds: [reply(1).id] }));
+		store.dispatch(messagesActions.setViewingOlder({ channelId: 'topic', status: true }));
+		store.dispatch(messagesActions.remove({ channelId: 'topic', messageId: reply(3).id }));
+		client.listChannelMessages.mockResolvedValueOnce({ messages: [reply(2), reply(1)] }).mockResolvedValueOnce({ messages: [reply(2)] });
+		for (let i = 0; i < 5 && selectHasMoreBottomByChannelId(store.getState() as any, 'topic'); i++) {
+			await store.dispatch(loadMoreMessage({ ...args, topicId: 'topic', direction: Direction_Mode.AFTER_TIMESTAMP })).unwrap();
+		}
+		expect(client.listChannelMessages).toHaveBeenCalledTimes(2);
+		expect(store.getState().messages.channelViewPortMessageIds.topic.at(-1)).toBe(reply(2).id);
+		expect(store.getState().messages.lastMessageByChannel.topic?.id).toBe(reply(2).id);
 	});
 
 	it('heals a last message the server no longer has once paging reaches the end', async () => {
@@ -2658,5 +2912,27 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 
 		expect(at5000.proxyCount).toBe(at1000.proxyCount);
 		expect(at1000.proxyCount).toBeLessThan(50);
+	});
+
+	it('accepts TypeMessage.CalendarEvent in newMessage reducer', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const nextState = messagesReducer(
+			initState,
+			messagesActions.newMessage({
+				id: '9001',
+				channel_id: 'channel-cal',
+				code: TypeMessage.CalendarEvent,
+				content: {
+					t: 'Mai 9h họp',
+					cal: { title: 'Họp', start: 1797904800 }
+				},
+				create_time_seconds: 1797822000
+			} as never)
+		);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.code).toBe(TypeMessage.CalendarEvent);
+		expect(nextState.channelMessages['channel-cal'].entities['9001']?.content?.cal).toEqual({
+			title: 'Họp',
+			start: 1797904800
+		});
 	});
 });

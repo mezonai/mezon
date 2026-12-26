@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Weitere Optionen",
+	"soundboard": "Soundboard",
+	"reactions": "Reaktionen",
+	"fullScreen": "Vollbild",
+	"exitFullScreen": "Vollbild beenden",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Sprachkanal",
 		"joinVoice": "Sprachanruf beitreten"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Anruf aufzeichnen",
 		"stop": "Aufzeichnung beenden",
+		"pause": "Aufzeichnung pausieren",
+		"resume": "Aufzeichnung fortsetzen",
+		"paused": "Aufzeichnung pausiert",
 		"badge": "REC",
 		"by": "{{name}} zeichnet den Anruf auf",
 		"byMany": "{{name}} und {{count}} weitere zeichnen den Anruf auf",
@@ -277,6 +285,26 @@
 			"description": "Wähle, wann sich das schwebende Anruffenster automatisch öffnet.",
 			"never": "Nie",
 			"always": "Immer automatisch anzeigen"
+		}
+	},
+	"callEffects": {
+		"title": "Hände & Reaktionen",
+		"description": "Diese Einstellungen gelten nur auf diesem Gerät. Andere Teilnehmende sehen und hören weiterhin alles.",
+		"showRaisedHands": {
+			"title": "Gehobene Hände anzeigen",
+			"description": "Teilnehmende anzeigen, die die Hand heben."
+		},
+		"raiseHandSound": {
+			"title": "Ton beim Handheben",
+			"description": "Einen Ton abspielen, wenn jemand die Hand hebt."
+		},
+		"showEmojiReactions": {
+			"title": "Emoji-Reaktionen anzeigen",
+			"description": "Emoji-Reaktionen über dem Anruf anzeigen."
+		},
+		"reactionSound": {
+			"title": "Reaktionstöne",
+			"description": "Vom Soundboard gesendete Töne abspielen."
 		}
 	}
 }

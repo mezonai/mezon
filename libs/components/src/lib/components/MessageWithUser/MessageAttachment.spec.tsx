@@ -32,7 +32,17 @@ const mockPresignUploadStatus = jest.fn(
 jest.mock(
 	'@mezon/store',
 	() => ({
-		attachmentActions: {},
+		attachmentActions: Object.fromEntries(
+			[
+				'setMode',
+				'setCurrentAttachment',
+				'setOpenModalAttachment',
+				'setAttachment',
+				'setListChannelId',
+				'setMessageId',
+				'fetchChannelAttachments'
+			].map((type) => [type, (payload: unknown) => ({ type, payload })])
+		),
 		buildTopicAttachmentList: () => [],
 		getStore: () => ({ getState: () => ({}) }),
 		messagesActions: { retryPresignUpload: (arg: { channelId: string; messageId: string }) => ({ type: 'messages/retryPresignUpload', arg }) },
@@ -78,7 +88,12 @@ jest.mock('./MessageVideo', () => ({
 	__esModule: true,
 	default: ({ attachmentData }: { attachmentData: { url?: string } }) => <div data-kind="video" data-url={attachmentData.url} />
 }));
-jest.mock('./Photo', () => ({ __esModule: true, default: () => null }));
+jest.mock('./Photo', () => ({
+	__esModule: true,
+	default: ({ onClick }: { onClick?: (url?: string) => void }) => (
+		<div data-kind="photo" onClick={() => onClick?.('https://cdn.mezon.ai/1/photo.png')} />
+	)
+}));
 jest.mock('./usePresignRefresh', () => ({ usePresignRefresh: () => undefined }));
 
 const makeMessage = (attachments: IMessageWithUser['attachments']): IMessageWithUser =>
@@ -227,6 +242,25 @@ describe('MessageAttachment video container classification', () => {
 		expect(renderer.root.findAllByProps({ 'data-kind': 'document' }).map((node) => node.props['data-url'])).toEqual(
 			attachments.map((att) => att.url)
 		);
+		renderer.unmount();
+	});
+});
+
+describe('MessageAttachment opening the image viewer', () => {
+	it('passes the channel of the message, so Jump works for a search hit from another channel', async () => {
+		const message = {
+			...makeMessage([{ filename: 'photo.png', filetype: 'image/png', url: 'https://cdn.mezon.ai/1/photo.png' }]),
+			channel_id: 'c2'
+		};
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageAttachment message={message as IMessageWithUser} mode={2} isInSearchMessage />);
+		});
+		const [photo] = renderer.root.findAllByProps({ 'data-kind': 'photo' });
+		await (photo.props.onClick as () => unknown)();
+
+		const opened = mockDispatch.mock.calls.map(([action]) => action as { type: string; payload: { channel_id?: string } });
+		expect(opened.find((action) => action.type === 'setCurrentAttachment')?.payload.channel_id).toBe('c2');
 		renderer.unmount();
 	});
 });

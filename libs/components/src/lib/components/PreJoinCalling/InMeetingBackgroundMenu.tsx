@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { memo, useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { BackgroundSelector } from './BackgroundSelector';
@@ -25,11 +26,11 @@ export const InMeetingBackgroundMenu = memo(({ selectedMode, onSelectMode, conta
 		const close = () => setPanelPosition(null);
 		if (isOpen) {
 			document.addEventListener('mousedown', handleClickOutside);
-			window.addEventListener('resize', close);
+			window.addEventListener(WINDOW_EVENTS.resize, close);
 		}
 		return () => {
 			document.removeEventListener('mousedown', handleClickOutside);
-			window.removeEventListener('resize', close);
+			window.removeEventListener(WINDOW_EVENTS.resize, close);
 		};
 	}, [isOpen]);
 

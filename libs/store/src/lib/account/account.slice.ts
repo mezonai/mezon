@@ -168,6 +168,9 @@ export const isLinkConflictError = (error: unknown): boolean => {
 export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
 	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
 
+export const isLinkedToThisAccountError = (error: unknown): boolean =>
+	isLinkConflictError(error) && (error as { linkedToThisAccount?: unknown }).linkedToThisAccount === true;
+
 const GRPC_RESOURCE_EXHAUSTED = 8;
 const HTTP_TOO_MANY_REQUESTS = 429;
 
@@ -196,9 +199,13 @@ export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { d
 				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
 			} else if (isLinkConflictError(error)) {
 				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
-				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number;
+				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number?.trim();
 				return thunkAPI.rejectWithValue(
-					{ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !phoneNumber?.trim() },
+					{
+						code: GRPC_ALREADY_EXISTS,
+						linkedToAnotherAccount: !phoneNumber,
+						linkedToThisAccount: !!phoneNumber && phoneNumber === data.phone_number?.trim()
+					},
 					{ error: { toast: false } }
 				);
 			} else {

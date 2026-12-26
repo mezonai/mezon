@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Mais opções",
+	"soundboard": "Painel de sons",
+	"reactions": "Reações",
+	"fullScreen": "Tela cheia",
+	"exitFullScreen": "Sair da tela cheia",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Canal de voz",
 		"joinVoice": "Entrar na chamada de voz"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Gravar chamada",
 		"stop": "Parar gravação",
+		"pause": "Pausar gravação",
+		"resume": "Retomar gravação",
+		"paused": "Gravação pausada",
 		"badge": "REC",
 		"by": "{{name}} está a gravar a chamada",
 		"byMany": "{{name}} e mais {{count}} estão a gravar a chamada",
@@ -277,6 +285,26 @@
 			"description": "Escolha quando a janela flutuante da chamada abre automaticamente.",
 			"never": "Nunca",
 			"always": "Sempre mostrar automaticamente"
+		}
+	},
+	"callEffects": {
+		"title": "Mãos e reações",
+		"description": "Estas configurações valem apenas neste dispositivo. Os outros participantes continuam vendo e ouvindo tudo.",
+		"showRaisedHands": {
+			"title": "Mostrar mãos levantadas",
+			"description": "Mostrar os participantes que levantam a mão."
+		},
+		"raiseHandSound": {
+			"title": "Som de mão levantada",
+			"description": "Tocar um som quando alguém levanta a mão."
+		},
+		"showEmojiReactions": {
+			"title": "Mostrar reações de emoji",
+			"description": "Mostrar reações de emoji sobre a chamada."
+		},
+		"reactionSound": {
+			"title": "Efeitos sonoros de reação",
+			"description": "Tocar sons enviados pelo painel de sons."
 		}
 	}
 }

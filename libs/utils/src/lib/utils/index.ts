@@ -50,6 +50,7 @@ export * from './audio';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
+export * from './calendarIntent';
 export * from './call';
 export * from './callbacks';
 export * from './canvasLink';
@@ -222,11 +223,14 @@ export {
 	acceptedInvitePath,
 	buildClanQrShareUrl,
 	buildProfileQrUrl,
+	clanInvitePath,
 	decodeChatInviteData,
 	isChannelInvite,
 	normalizeChatInviteBase64,
 	parseMezonInviteUrl,
+	shortLinkResolveUrl,
 	type ChatInvitePayload,
+	type InviteTarget,
 	type MezonInviteLink
 } from './chatInviteData';
 export {

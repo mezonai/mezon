@@ -24,4 +24,10 @@ export function useSfuCallRecorder({ tiles, audioSources }: UseSfuCallRecorderPa
 		if (!sfuCallRecorder.isRecording) return;
 		sfuCallRecorder.syncAudio(audioSources);
 	}, [audioSources]);
+
+	useEffect(() => {
+		return () => {
+			void sfuCallRecorder.stop();
+		};
+	}, []);
 }

@@ -286,5 +286,32 @@
 		"targetLanguage": "Мова перекладу",
 		"showOriginal": "Показати оригінал",
 		"showTranslation": "Показати переклад"
+	},
+	"calendarEvent": {
+		"createEvent": "Створити подію",
+		"today": "Сьогодні",
+		"tomorrow": "Завтра",
+		"yesterday": "Учора",
+		"defaultTitle": "Подія",
+		"createReminder": "Створити нагадування",
+		"reminderSaved": "Нагадування збережено",
+		"reminderSavedToast": "Нагадування збережено",
+		"reminderDeletedToast": "Нагадування видалено",
+		"reminderAlertToast": "Нагадування: {{title}}",
+		"reminders": "Нагадування",
+		"reminderTitle": "Особисте нагадування",
+		"dateTime": "Дата і час",
+		"details": "Деталі",
+		"upcoming": "Майбутні",
+		"past": "Минулі",
+		"deleteReminder": "Видалити",
+		"close": "Закрити",
+		"repeat": {
+			"weekly": "Щотижня",
+			"biweekly": "Кожні два тижні",
+			"monthly": "Щомісяця",
+			"annually": "Щороку",
+			"everyWeekday": "Щоробочого дня"
+		}
 	}
 }

@@ -47,6 +47,13 @@ jest.mock(
 	},
 	{ virtual: true }
 );
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		WINDOW_EVENTS: { mezonSocketReconnect: 'mezon:socket-reconnect', pointerDown: 'pointerdown', keyDown: 'keydown', pageHide: 'pagehide' }
+	}),
+	{ virtual: true }
+);
 jest.mock('mezon-js', () => ({ ChannelType: { CHANNEL_TYPE_STREAMING: 6 } }));
 jest.mock('@mezon/utils', () => ({ setPreferredOutputDeviceId: () => undefined, sinkIdForHtmlMediaElement: () => '' }), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

@@ -286,5 +286,32 @@
 		"targetLanguage": "Język docelowy",
 		"showOriginal": "Pokaż oryginał",
 		"showTranslation": "Pokaż tłumaczenie"
+	},
+	"calendarEvent": {
+		"createEvent": "Utwórz wydarzenie",
+		"today": "Dzisiaj",
+		"tomorrow": "Jutro",
+		"yesterday": "Wczoraj",
+		"defaultTitle": "Wydarzenie",
+		"createReminder": "Utwórz przypomnienie",
+		"reminderSaved": "Zapisano przypomnienie",
+		"reminderSavedToast": "Zapisano przypomnienie",
+		"reminderDeletedToast": "Usunięto przypomnienie",
+		"reminderAlertToast": "Przypomnienie: {{title}}",
+		"reminders": "Przypomnienia",
+		"reminderTitle": "Przypomnienie osobiste",
+		"dateTime": "Data i godzina",
+		"details": "Szczegóły",
+		"upcoming": "Nadchodzące",
+		"past": "Przeszłe",
+		"deleteReminder": "Usuń",
+		"close": "Zamknij",
+		"repeat": {
+			"weekly": "Co tydzień",
+			"biweekly": "Co dwa tygodnie",
+			"monthly": "Co miesiąc",
+			"annually": "Co rok",
+			"everyWeekday": "W każdy dzień roboczy"
+		}
 	}
 }

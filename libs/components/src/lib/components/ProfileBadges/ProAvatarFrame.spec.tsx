@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
-import { ProAvatarFrame } from './ProAvatarFrame';
+import { AvatarFrameArea, ProAvatarFrame } from './ProAvatarFrame';
 
 type ElementInstance = {
 	type: string;
@@ -12,6 +12,7 @@ type TestRenderer = {
 		findByType: (type: string) => ElementInstance;
 		findAllByType: (type: string) => ElementInstance[];
 	};
+	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
@@ -57,8 +58,8 @@ const setMatchMedia = (matches: boolean) => {
 	}
 };
 
-const pointer = (renderer: TestRenderer, eventName: 'onPointerEnter' | 'onPointerLeave', pointerType = 'mouse') => {
-	const wrapper = renderer.root.findByType('div');
+const pointer = (renderer: TestRenderer, eventName: 'onPointerEnter' | 'onPointerOver' | 'onPointerLeave', pointerType = 'mouse') => {
+	const wrapper = renderer.root.findAllByType('div')[0];
 	const handler = wrapper.props[eventName] as ((event: { pointerType: string }) => void) | undefined;
 	act(() => {
 		handler?.({ pointerType });
@@ -174,7 +175,7 @@ describe('ProAvatarFrame', () => {
 		renderer.unmount();
 	});
 
-	it('keeps the static frame visible when the animated webp never loads', () => {
+	it('keeps the static frame visible and hides the broken image when the animated webp fails to load', () => {
 		const renderer = create(
 			<ProAvatarFrame isPro userId="pro-user" frameId="fest_1">
 				<span>avatar</span>
@@ -182,6 +183,12 @@ describe('ProAvatarFrame', () => {
 		);
 		pointer(renderer, 'onPointerEnter');
 		waitIntent();
+		const style: { display?: string } = {};
+		const animated = frameImgs(renderer).find((img) => img.props.src === ANIMATED_SRC);
+		act(() => {
+			(animated?.props.onError as ((event: unknown) => void) | undefined)?.({ currentTarget: { style } });
+		});
+		expect(style.display).toBe('none');
 		expect(visibleSrcs(renderer)).toContain(STATIC_SRC);
 		renderer.unmount();
 	});
@@ -205,5 +212,78 @@ describe('ProAvatarFrame', () => {
 		);
 		expect(frameImgs(renderer)).toHaveLength(0);
 		renderer.unmount();
+	});
+
+	describe('inside AvatarFrameArea', () => {
+		const card = (speaking: boolean) => (
+			<AvatarFrameArea speaking={speaking} className="card">
+				<ProAvatarFrame isPro userId="pro-user" frameId="fest_1">
+					<span>avatar</span>
+				</ProAvatarFrame>
+			</AvatarFrameArea>
+		);
+		const say = (renderer: TestRenderer, speaking: boolean) => act(() => renderer.update(card(speaking)));
+
+		it('plays while the user speaks or the mouse is on the card, and stops as soon as both end', () => {
+			const renderer = create(card(false));
+			expect(visibleSrcs(renderer)).toEqual([STATIC_SRC]);
+
+			say(renderer, true);
+			expect(visibleSrcs(renderer)).toEqual([STATIC_SRC, ANIMATED_SRC]);
+			loadAnimated(renderer);
+			expect(visibleSrcs(renderer)).toEqual([ANIMATED_SRC]);
+
+			pointer(renderer, 'onPointerOver');
+			waitIntent();
+			say(renderer, false);
+			expect(visibleSrcs(renderer)).toEqual([ANIMATED_SRC]);
+
+			pointer(renderer, 'onPointerLeave');
+			expect(visibleSrcs(renderer)).toEqual([STATIC_SRC]);
+
+			say(renderer, true);
+			expect(visibleSrcs(renderer)).toEqual([STATIC_SRC, ANIMATED_SRC]);
+			loadAnimated(renderer);
+			say(renderer, false);
+			expect(visibleSrcs(renderer)).toEqual([STATIC_SRC]);
+			renderer.unmount();
+		});
+
+		it('keeps playing when speech ends right after the mouse reaches the card', () => {
+			const renderer = create(card(true));
+			loadAnimated(renderer);
+			pointer(renderer, 'onPointerOver');
+			say(renderer, false);
+			expect(visibleSrcs(renderer)).toEqual([ANIMATED_SRC]);
+			renderer.unmount();
+		});
+
+		it('does not fetch the animation when the mouse only passes over the card', () => {
+			const renderer = create(card(false));
+			pointer(renderer, 'onPointerOver');
+			act(() => void jest.advanceTimersByTime(149));
+			pointer(renderer, 'onPointerOver');
+			pointer(renderer, 'onPointerLeave');
+			waitIntent();
+			expect(frameImgs(renderer).map((img) => img.props.src)).toEqual([STATIC_SRC]);
+			renderer.unmount();
+		});
+
+		it('starts one hover delay even when the mouse crosses the children of the card', () => {
+			const renderer = create(card(false));
+			pointer(renderer, 'onPointerOver');
+			act(() => void jest.advanceTimersByTime(100));
+			pointer(renderer, 'onPointerOver');
+			act(() => void jest.advanceTimersByTime(50));
+			expect(frameImgs(renderer).map((img) => img.props.src)).toEqual([STATIC_SRC, ANIMATED_SRC]);
+			renderer.unmount();
+		});
+
+		it('keeps the static frame while speaking when prefers-reduced-motion is reduce', () => {
+			setMatchMedia(true);
+			const renderer = create(card(true));
+			expect(frameImgs(renderer).map((img) => img.props.src)).toEqual([STATIC_SRC]);
+			renderer.unmount();
+		});
 	});
 });

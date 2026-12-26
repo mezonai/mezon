@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { afterAll, beforeAll, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
 import { TextChannelSection } from './pages/mezonpage/sections/TextChannelSection';
@@ -43,7 +43,7 @@ afterAll(() => {
 
 function visit(path: string) {
 	window.history.replaceState(null, '', path);
-	render(
+	return render(
 		<BrowserRouter>
 			<App />
 		</BrowserRouter>
@@ -91,4 +91,37 @@ it('renders the text channel descriptions as sibling paragraphs', () => {
 	expect(first.tagName).toBe('P');
 	expect(second.tagName).toBe('P');
 	expect(first.nextElementSibling).toBe(second);
+});
+
+it('creates and updates canonical, og:url, and twitter:url in place across SPA routes', () => {
+	document.head.querySelectorAll('link[rel="canonical"], meta[property="og:url"], meta[name="twitter:url"]').forEach((el) => el.remove());
+
+	const assertHeadUrls = (expected: string) => {
+		const canonicals = document.head.querySelectorAll('link[rel="canonical"]');
+		const ogUrls = document.head.querySelectorAll('meta[property="og:url"]');
+		const twitterUrls = document.head.querySelectorAll('meta[name="twitter:url"]');
+		expect(canonicals).toHaveLength(1);
+		expect(ogUrls).toHaveLength(1);
+		expect(twitterUrls).toHaveLength(1);
+		expect(canonicals[0].getAttribute('href')).toBe(expected);
+		expect(ogUrls[0].getAttribute('content')).toBe(expected);
+		expect(twitterUrls[0].getAttribute('content')).toBe(expected);
+	};
+
+	const { unmount } = visit('/');
+	assertHeadUrls('https://mezon.ai/');
+
+	act(() => {
+		window.history.pushState(null, '', '/clans/test-clan');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+	});
+	assertHeadUrls('https://mezon.ai/clans/test-clan');
+
+	act(() => {
+		window.history.pushState(null, '', '/about/');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+	});
+	assertHeadUrls('https://mezon.ai/about');
+
+	unmount();
 });

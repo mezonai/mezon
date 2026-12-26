@@ -15,6 +15,7 @@ import {
 	ModalWalletNotAvailable,
 	MultiStepModalE2ee,
 	NavLinkComponent,
+	NotificationPermissionPrompt,
 	SearchModal,
 	SidebarClanItem,
 	SidebarLogoItem,
@@ -65,6 +66,7 @@ import {
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { PLATFORM_ENV, Platform, TIME_OF_SHOWING_FIRST_POPUP, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
@@ -255,6 +257,7 @@ function MyApp() {
 				{isShowPopupQuickMess && <PopupQuickMess />}
 			</div>
 
+			<NotificationPermissionPrompt />
 			<InternetStatusPopover />
 			{isShortcutsModalOpen && <KeyboardShortcutsModal onClose={closeShortcutsModal} />}
 		</div>
@@ -345,10 +348,10 @@ const SidebarMenu = memo(
 				handleSizeWidth();
 			};
 
-			window.addEventListener('resize', handleResize);
+			window.addEventListener(WINDOW_EVENTS.resize, handleResize);
 
 			return () => {
-				window.removeEventListener('resize', handleResize);
+				window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 			};
 		}, []);
 

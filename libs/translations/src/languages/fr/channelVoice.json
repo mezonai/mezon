@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Plus d'options",
+	"soundboard": "Soundboard",
+	"reactions": "Réactions",
+	"fullScreen": "Plein écran",
+	"exitFullScreen": "Quitter le plein écran",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Salle vocale",
 		"joinVoice": "Rejoindre la voix"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Enregistrer l'appel",
 		"stop": "Arrêter l'enregistrement",
+		"pause": "Mettre l'enregistrement en pause",
+		"resume": "Reprendre l'enregistrement",
+		"paused": "Enregistrement en pause",
 		"badge": "REC",
 		"by": "{{name}} enregistre l'appel",
 		"byMany": "{{name}} et {{count}} autres enregistrent l'appel",
@@ -277,6 +285,26 @@
 			"description": "Choisissez quand la fenêtre d'appel flottante s'ouvre automatiquement.",
 			"never": "Jamais",
 			"always": "Toujours afficher automatiquement"
+		}
+	},
+	"callEffects": {
+		"title": "Mains et réactions",
+		"description": "Ces réglages ne s'appliquent qu'à cet appareil. Les autres participants voient et entendent toujours tout.",
+		"showRaisedHands": {
+			"title": "Afficher les mains levées",
+			"description": "Afficher les participants qui lèvent la main."
+		},
+		"raiseHandSound": {
+			"title": "Son de main levée",
+			"description": "Jouer un son quand quelqu'un lève la main."
+		},
+		"showEmojiReactions": {
+			"title": "Afficher les réactions emoji",
+			"description": "Afficher les réactions emoji au-dessus de l'appel."
+		},
+		"reactionSound": {
+			"title": "Effets sonores des réactions",
+			"description": "Jouer les sons envoyés depuis la soundboard."
 		}
 	}
 }

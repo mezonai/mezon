@@ -43,15 +43,16 @@ export const updateCallLog = createAsyncThunk(
 			const state = thunkAPI.getState() as RootState;
 			const messageId = selectCallMessageId(state);
 			if (messageId) {
+				thunkAPI.dispatch(DMCallSlice.actions.setCallMessageId(''));
 				const callMessage = selectMessageByMessageId(state, channelId ?? '', messageId);
-				await mezon.clientRef.current?.updateChatMessage(
+				await mezon.clientRef.current?.updateChannelMessage(
 					mezon.session,
 					'0',
 					channelId ?? '',
 					4,
 					false,
 					messageId,
-					content,
+					JSON.stringify(content),
 					[],
 					[],
 					getMessageCreateTimeSeconds(callMessage ?? {}),

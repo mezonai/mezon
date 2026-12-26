@@ -163,7 +163,8 @@ export const selectClanMemberInLoadedClans = (state: RootState, userId?: string)
 export const selectInviteProfile = (state: RootState, username?: string, userId?: string) => {
 	if (!username || !userId || userId === '0') return undefined;
 	const self = state.account?.userProfile?.user;
-	const user = self?.id === userId ? self : (state.friends?.entities[userId]?.user ?? selectClanMemberInLoadedClans(state, userId)?.user);
+	const friend = state.friends?.entities[userId]?.user;
+	const user = self?.id === userId ? self : friend?.username ? friend : selectClanMemberInLoadedClans(state, userId)?.user;
 	return user?.id === userId && user.username === username ? user : undefined;
 };
 

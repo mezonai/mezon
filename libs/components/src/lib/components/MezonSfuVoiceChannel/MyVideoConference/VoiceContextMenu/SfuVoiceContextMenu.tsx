@@ -187,12 +187,12 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 	return (
 		<div
 			ref={menuRef}
-			className="contexify fixed z-30 flex w-52 flex-col rounded-md border border-border bg-theme-setting-nav p-2 text-sm font-medium text-theme-primary !bg-theme-contexify !opacity-100"
+			className="mz-voice-context-menu contexify fixed z-30 flex min-w-[220px] flex-col rounded-md border border-border bg-theme-setting-nav p-1.5 text-sm text-theme-primary !bg-theme-contexify !opacity-100"
 			style={{ top: contextMenu.position.y, left: contextMenu.position.x }}
 		>
-			<div className="flex flex-col gap-1.5 p-2">
+			<div className="flex flex-col gap-1.5 px-2.5 py-1.5">
 				<div className="flex items-center justify-between">
-					<span>{t('userVolume')}</span>
+					<span className="text-theme-primary-active">{t('userVolume')}</span>
 					<span className="text-xs text-theme-primary-hover">{volume}%</span>
 				</div>
 				<input
@@ -208,32 +208,32 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 			</div>
 			<div className="contexify_separator" />
 			<button
-				className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-[#f67e882a] hover:text-white group/mzi"
+				className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-theme-primary-active hover:bg-item-hover"
 				onClick={handleGiveFlowers}
 				data-e2e={generateE2eId('clan_page.screen.voice_room.button.send_flower')}
 			>
 				<span>{t('giveFlowers')}</span>
-				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)] group-hover/mzi:text-white" />
+				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)]" />
 			</button>
 			{canManageVoice && (
 				<button
 					disabled={isMuting}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleMute()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.mute_mic')}
 				>
 					<span>{t('muteMic')}</span>
 					{isMuting ? (
-						<div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+						<div className="h-4 w-4 animate-spin rounded-full border-2 border-[#E13542] border-t-transparent" />
 					) : (
-						<MezonIcon icon={MzIcons16.mzMicOff} className="text-white" />
+						<MezonIcon icon={MzIcons16.mzMicOff} />
 					)}
 				</button>
 			)}
 			{canManageVoice && (
 				<button
 					disabled={isKicking}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleKick()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.kick')}
 				>
@@ -246,7 +246,11 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				</button>
 			)}
 			<div className="contexify_separator" />
-			<ButtonCopy className="flex flex-row-reverse justify-between p-2" title={t('copyUserId')} copyText={member?.id || participantId} />
+			<ButtonCopy
+				className="flex w-full flex-row-reverse justify-between rounded !px-2.5 !py-2"
+				title={t('copyUserId')}
+				copyText={member?.id || participantId}
+			/>
 		</div>
 	);
 };

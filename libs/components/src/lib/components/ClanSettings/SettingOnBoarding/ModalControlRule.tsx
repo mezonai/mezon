@@ -19,7 +19,7 @@ const ModalControlRule = ({
 	const { t } = useTranslation('modalControls');
 	return (
 		<div className="fixed h-screen w-screen z-50 bg-gray-800/80 dark:bg-bgSurface dark:bg-opacity-80 top-0 left-0 flex items-center justify-center">
-			<div className="w-[440px] mx-4 md:mx-0 p-5 pt-12 pb-[72px] max-h-[90vh] bg-theme-setting-primary rounded-md relative text-theme-primary flex shadow-lg">
+			<div className="mz-glass-modal w-[440px] mx-4 md:mx-0 p-5 pt-12 pb-[72px] max-h-[90vh] bg-theme-setting-primary rounded-md relative text-theme-primary flex shadow-lg">
 				<div className="flex-1 overflow-y-auto hide-scrollbar">{children}</div>
 				<div
 					className="absolute top-2 right-2 w-6 h-6 cursor-pointer text-theme-primary-active text-theme-primary-hover group/mzi"

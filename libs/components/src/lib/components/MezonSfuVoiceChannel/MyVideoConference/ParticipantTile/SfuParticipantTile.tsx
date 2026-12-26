@@ -2,7 +2,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import { useMemo } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
-import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
+import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import type { SfuRemoteMedia } from '../../types';
 import { SfuVideo } from '../Media/SfuVideo';
 import { useActiveSoundReaction } from '../Reaction';
@@ -33,7 +33,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 	const activeSoundReaction = useActiveSoundReaction(participant.userId);
 
 	return (
-		<div className={getParticipantTileFrameClass(speaking)}>
+		<AvatarFrameArea speaking={speaking} className={getParticipantTileFrameClass(speaking)}>
 			{activeSoundReaction && (
 				<div className="pointer-events-none absolute right-2 top-2 z-40 rounded-full border border-white/20 bg-[#5865f2] p-1.5 shadow-lg">
 					<MezonIcon icon={MzIcons16.mzSoundboard} className="text-white" />
@@ -70,6 +70,6 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 			{participant.role === 'audience' && (
 				<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>
 			)}
-		</div>
+		</AvatarFrameArea>
 	);
 };

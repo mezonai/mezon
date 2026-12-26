@@ -133,7 +133,7 @@ function TopicNotificationItem({ topic, onCloseTooltip }: TopicProps) {
 		<div className="rounded-[8px] relative group max-h-[150px] overflow-hidden" data-e2e={generateE2eId('chat.channel_message.inbox.topics')}>
 			{isTopicUnread && <span className={`absolute top-2.5 right-3 z-20 w-2.5 h-2.5 rounded-full pointer-events-none ${unreadDotClassName}`} />}
 			<button
-				className="absolute py-1 px-2 bg-theme-setting-primary bottom-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
+				className="mz-glass-pill-btn absolute py-1 px-2 bg-theme-setting-primary bottom-[10px] z-50 right-3 text-[10px] rounded-[6px] transition-all duration-300 group-hover:block hidden"
 				onClick={handleOpenTopic}
 				data-e2e={generateE2eId('chat.channel_message.inbox.topics.button.jump')}
 			>

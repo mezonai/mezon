@@ -39,9 +39,12 @@ import getPendingNames from '../MessageWithUser/usePendingNames';
 import { usePresignRefresh } from '../MessageWithUser/usePresignRefresh';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import ShareContactCard from '../ShareContact/ShareContactCard';
+import { CoffeeNoticeJump, CoffeeNoticePlace } from './CoffeeNotice';
 import { NotificationAttachmentItem } from './NotificationAttachmentItem';
 import { NotificationImageAttachment } from './NotificationImageAttachment';
 import { NotificationVideoAttachment } from './NotificationVideoAttachment';
+import type { CoffeeNoticeTarget } from './coffeeNoticeTarget';
+import { getCoffeeNoticeTarget } from './coffeeNoticeTarget';
 import { isNotificationImageAttachment, isNotificationVideoAttachment } from './notificationAttachment';
 export type NotifyMentionProps = {
 	readonly notify: INotification;
@@ -121,9 +124,9 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 	const channelId = message?.channel_id || notify?.channel_id;
 	const clanId = message?.clan_id || notify?.clan_id;
 
-	const topicId = notify?.topic_id || notify?.content?.tp || '0';
+	const topicId = [notify?.topic_id, message?.topic_id, message?.tp].find((id) => id && id !== '0') || undefined;
 
-	const isTopic = !!topicId && topicId !== '0';
+	const isTopic = !!topicId;
 
 	const { handleClickJump } = useNotificationJump({
 		messageId,
@@ -145,6 +148,7 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		deleteNotify(notificationId, category);
 	};
 
+	const coffeeTarget = useMemo(() => getCoffeeNoticeTarget(notify), [notify]);
 	const contentSenderId = notify?.content?.sender_id;
 	const messageContent = getNotificationCopyText(notify?.content?.content);
 	const allTabProps = {
@@ -154,6 +158,8 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 		clanId,
 		senderId: contentSenderId && contentSenderId !== '0' ? contentSenderId : notify.sender_id,
 		embed: notify?.content?.embed as IEmbedProps[] | undefined,
+		topicId,
+		coffeeTarget,
 		onCloseTooltip
 	};
 
@@ -190,13 +196,14 @@ function AllNotificationItem({ notify, onCloseTooltip }: NotifyMentionProps) {
 
 			{isShowJump && (
 				<button
-					className="absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
+					className="mz-glass-pill-btn absolute py-1 px-2 bottom-[10px] z-50 right-3 text-[10px] rounded-lg border-theme-primary transition-all duration-300 group-hover:block hidden bg-item-theme"
 					onClick={handleClickJump}
 					data-e2e={generateE2eId('chat.channel_message.inbox.for_you.button.jump')}
 				>
 					{t('tooltips.jump')}
 				</button>
 			)}
+			{coffeeTarget && <CoffeeNoticeJump target={coffeeTarget} onCloseTooltip={onCloseTooltip} />}
 			{message && (
 				<AllTabContent
 					{...allTabProps}
@@ -222,10 +229,12 @@ interface IMentionTabContent {
 	clanId?: string;
 	senderId?: string;
 	embed?: IEmbedProps[];
+	topicId?: string;
+	coffeeTarget?: CoffeeNoticeTarget;
 	onCloseTooltip?: () => void;
 }
 
-function AllTabContent({ message, subject, category, code, clanId, senderId, embed, onCloseTooltip }: IMentionTabContent) {
+function AllTabContent({ message, subject, category, code, clanId, senderId, embed, topicId, coffeeTarget, onCloseTooltip }: IMentionTabContent) {
 	const { t } = useTranslation(['channelTopbar', 'common', 'message']);
 	const [isExpanded, setIsExpanded] = useState(false);
 	const attachmentContainerRef = useRef<HTMLDivElement>(null);
@@ -346,6 +355,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 					channelId={message.channel_id}
 					clanId={message.clan_id || clanId}
 					messageId={message.message_id}
+					topicId={topicId}
 					senderId={message.sender_id}
 					createTimeSeconds={message.create_time_seconds}
 					mode={ChannelStreamMode.STREAM_MODE_CHANNEL}
@@ -527,6 +537,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 								</span>
 								<span data-e2e={generateE2eId('chat.channel_message.inbox.for_you.message')}>{subjectText}</span>
 							</div>
+							{coffeeTarget && <CoffeeNoticePlace target={coffeeTarget} />}
 							{!!message?.create_time_seconds && (
 								<span className="text-zinc-400 text-[11px]" data-e2e={generateE2eId('chat.channel_message.inbox.for_you.timestamp')}>
 									{convertTimeString(message?.create_time_seconds * 1000)}

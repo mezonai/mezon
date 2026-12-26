@@ -10,6 +10,7 @@ const mockNotify = jest.fn();
 const mockSessionRef = { current: { token: 'session' } };
 const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
 let mockUserId: string;
+let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -20,7 +21,17 @@ jest.mock('react-i18next', () => {
 	return { useTranslation: () => ({ t }) };
 });
 jest.mock('@mezon/logger', () => ({}), { virtual: true });
-jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }) }), { virtual: true });
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		useMezon: () => ({ clientRef: mockClientRef, sessionRef: mockSessionRef }),
+		WINDOW_EVENTS: {
+			mezonReconnectWaveReset: 'mezon:reconnect-wave-reset',
+			mezonSocketReconnect: 'mezon:socket-reconnect'
+		}
+	}),
+	{ virtual: true }
+);
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	useLastCallback: jest.requireActual('../../../../../utils/src/lib/hooks/useLastCallback').default,
@@ -44,8 +55,12 @@ function mockStoreModule() {
 		selectCurrentChannelId: () => 'thread',
 		selectCurrentChannel: () => ({ parent_id: 'parent' }),
 		selectChannelById: () => ({ channel_private: 0 }),
+		selectChannelByIdAndClanId: () => ({ channel_private: 0 }),
+		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
+			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
 		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
+		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),
 		selectChannelMetaEntities: () => ({}),
 		selectDMVoiceEntities: () => ({}),
@@ -61,15 +76,20 @@ function mockStoreModule() {
 		friendsActions: actions('friends', 'upsertFriendRequest'),
 		accountActions: actions('account', 'profileBannerUpdated'),
 		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
-		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId'),
+		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId', 'upsertOne'),
+		channelSettingActions: actions('channelSetting', 'updateChannelFromSocket'),
 		clanBadgesActions: actions('clanBadges', 'receiveClanBadgesUpdated'),
 		decorationsActions: actions('decorations', 'removeClanBadgesForUsers'),
 		clansSlice: { actions: actions('clans', 'removeByClanID') },
 		channelsSlice: { actions: actions('channels', 'removeByChannelID') },
 		directSlice: { actions: actions('direct', 'removeByDirectID') },
 		channelMembers: { actions: actions('members', 'remove') },
-		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId'),
-		messagesActions: actions('messages', 'clearChannelMessages'),
+		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId', 'updateChannelSocket', 'updateAppChannel'),
+		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
+		emojiRecentActions: actions('emojiRecent', 'setLastEmojiRecent', 'addFirstEmojiRecent'),
+		mapReactionToEntity: (event: unknown) => event,
+		selectIsShowCreateTopic: () => false,
+		selectCurrentTopicId: () => undefined,
 		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
@@ -96,6 +116,7 @@ const dispatched = (type: string) =>
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockUserId = 'first-user';
+	mockDirectMessages = [];
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -114,6 +135,7 @@ it('handles events for the current account after switching users and reconnectin
 	await socket.onchannelcreated({ ...dm, creator_id: 'second-user' });
 	await socket.onchannelcreated({ ...dm, channel_id: 'other-dm', creator_id: 'first-user' });
 	expect(dispatched('direct/followReopenedDirectMessage')).toEqual([{ channelId: 'other-dm' }]);
+	expect(dispatched('direct/upsertOne').map(({ id }) => id)).toEqual(['dm']);
 
 	await socket.oncoffeegiven({ receiver_id: 'first-user', sender_id: 'sender' });
 	expect(mockNotify).not.toHaveBeenCalled();
@@ -176,6 +198,23 @@ it('applies a clan badge event and drops the badges of a deleted clan and of rem
 	expect(dispatched('decorations/removeClanBadgesForUsers')).toEqual([{ clanId: '30', userIds: ['peer'] }]);
 });
 
+it('moves a channel to its new category and keeps its unread number', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const event = { clan_id: '20', channel_id: '5', channel_type: ChannelType.CHANNEL_TYPE_CHANNEL, channel_private: false, count_mess_unread: 0 };
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '2', app_id: '7' });
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '3', app_id: '0' });
+	await mockClientRef.current.onchannelupdated({ ...event, category_id: '4', app_id: '0' });
+	const [known, unknown, unnamed] = dispatched('channels/updateChannelSocket');
+	const listUpdates = dispatched('list/upsertOne');
+	expect(listUpdates).toHaveLength(3);
+	expect(known).toEqual(expect.objectContaining({ channel_id: '5', category_id: '2', category_name: 'Second', app_id: '7' }));
+	expect(unknown).not.toHaveProperty('category_name');
+	expect(unnamed).not.toHaveProperty('category_name');
+	expect(unknown).not.toHaveProperty('app_id');
+	expect(dispatched('channels/updateAppChannel')[1].changes).not.toHaveProperty('app_id');
+	for (const change of [known, unknown, unnamed, ...listUpdates]) expect(change).not.toHaveProperty('count_mess_unread');
+});
+
 it('updates the DM group once for a peer profile with a channel', () => {
 	render(<ChatContextProvider>{null}</ChatContextProvider>);
 	const { onuserprofileupdate } = mockClientRef.current;
@@ -183,6 +222,29 @@ it('updates the DM group once for a peer profile with a channel', () => {
 	onuserprofileupdate({ user_id: 'peer' });
 	expect(dispatched('direct/updateMemberDMGroup')).toEqual([expect.objectContaining({ dmId: 'group', user_id: 'peer' })]);
 	expect(dispatched('users/updateUserProfileAcrossClans')).toHaveLength(2);
+});
+
+it('updates the direct message with a person whose profile event names only a clan', () => {
+	mockDirectMessages = [
+		{ id: 'group', type: ChannelType.CHANNEL_TYPE_GROUP, user_ids: ['peer', 'other'] },
+		{ id: 'dm', type: ChannelType.CHANNEL_TYPE_DM, user_ids: ['peer'] }
+	];
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	mockClientRef.current.onuserprofileupdate({ user_id: 'peer', clan_id: '20', channel_id: '0', avatar: 'new.png' });
+	mockClientRef.current.onuserprofileupdate({ user_id: 'stranger', clan_id: '20', channel_id: '0', avatar: 'new.png' });
+	expect(dispatched('direct/updateMemberDMGroup')).toEqual([expect.objectContaining({ dmId: 'dm', user_id: 'peer', avatar: 'new.png' })]);
+});
+
+it('moves an emoji to the front of the recent list when the current user adds a reaction, not when they take it back', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const { onmessagereaction } = mockClientRef.current;
+	const reaction = { sender_id: mockUserId, emoji_id: '7', emoji_recent_id: '70' };
+	await onmessagereaction({ ...reaction, action: true });
+	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([]);
+	await onmessagereaction({ ...reaction, action: false });
+	await onmessagereaction({ ...reaction, sender_id: 'peer', action: false });
+	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_recents_id: '70', emoji_id: '7' }]);
+	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
 });
 
 it.each([

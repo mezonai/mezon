@@ -88,6 +88,7 @@
 		"emptyOtp": "Código OTP inválido!",
 		"resendOtp": "Reenviar código OTP!",
 		"tooFast": "Muito rápido. Aguarde {{seconds}} segundos antes de reenviar o código OTP.",
+		"accountHasPhone": "Sua conta já tem um número de telefone vinculado, por isso não pode ser alterado",
 		"alreadyLinked": "Este número já está vinculado à sua conta",
 		"alreadyLinkedToAnother": "Este número já está vinculado a outra conta",
 		"country": "País",

@@ -176,6 +176,10 @@
 			"title": "Don't receive messages from strangers",
 			"description": "When on, only people who are your friends can start a conversation with you.",
 			"denied": "You can't send a message to this user."
+		},
+		"allowFindMe": {
+			"title": "Let people find me to add me as a friend",
+			"description": "When off, people can still send you a friend request, but they don't see your name or avatar until you accept it."
 		}
 	}
 }

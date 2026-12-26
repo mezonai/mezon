@@ -10,6 +10,7 @@ import {
 	selectSignalingDataByUserId,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { WEBRTC_SIGNALING_TYPES } from '@mezon/utils';
 import { WebrtcSignalingType } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -164,11 +165,11 @@ export const useDmCallState = ({ userId, dmCallingRef }: DmCallStateHookParams):
 		};
 		const timer = setTimeout(expire, Math.max(0, deadline - performance.now()));
 		if (typeof document !== 'undefined') document.addEventListener('visibilitychange', expire);
-		if (typeof window !== 'undefined') window.addEventListener('focus', expire);
+		if (typeof window !== 'undefined') window.addEventListener(WINDOW_EVENTS.focus, expire);
 		return () => {
 			clearTimeout(timer);
 			if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', expire);
-			if (typeof window !== 'undefined') window.removeEventListener('focus', expire);
+			if (typeof window !== 'undefined') window.removeEventListener(WINDOW_EVENTS.focus, expire);
 		};
 	}, [dataCall, isInAnyCall, isJoinedCall, isRingTone, clearCallState, store, userId]);
 

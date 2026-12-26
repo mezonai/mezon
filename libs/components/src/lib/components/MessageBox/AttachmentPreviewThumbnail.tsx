@@ -23,7 +23,7 @@ const AttachmentPreviewThumbnail: React.FC<AttachmentPreviewThumbnailProps> = ({
 
 	return (
 		<div className="relative w-[80px] flex-shrink-0 mb-3">
-			<div className="absolute top-[-1px] -right-1 z-10 bg-theme-contexify h-8 w-8 rounded-lg shadow-shadowInbox flex items-center justify-center">
+			<div className="mz-glass-elevated absolute top-[-1px] -right-1 z-10 bg-theme-contexify h-8 w-8 rounded-lg shadow-shadowInbox flex items-center justify-center">
 				<button
 					onClick={handleRemove}
 					title={t('deleteMessageModal.removeAttachmentTitle')}

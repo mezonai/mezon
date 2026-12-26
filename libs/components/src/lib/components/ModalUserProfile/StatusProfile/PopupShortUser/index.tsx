@@ -25,7 +25,7 @@ export const PopupFriend = ({ user, showPopupLeft }: { user: ChannelMembersEntit
 	);
 	return (
 		<div
-			className={`absolute top-0  rounded-lg bg-theme-surface shadow w-[165px] p-2 z-[1] ${showPopupLeft ? 'right-9' : 'sbm:left-9 right-9'}`}
+			className={`mz-glass-elevated absolute top-0  rounded-lg bg-theme-surface shadow w-[165px] p-2 z-[1] ${showPopupLeft ? 'right-9' : 'sbm:left-9 right-9'}`}
 			onClick={(e) => {
 				e.stopPropagation();
 				if (user?.user?.username && user?.user?.id) {
@@ -47,7 +47,7 @@ export const PopupOption = ({ showPopupLeft, isMe }: PopupOptionProps) => {
 	const { t } = useTranslation('userProfile');
 	return (
 		<div
-			className={`absolute top-0 dark:bg-bgProfileBody bg-gray-100 rounded-sm shadow w-[165px] p-2 z-[1] ${showPopupLeft ? 'right-9' : 'sbm:left-9 right-9'}`}
+			className={`mz-glass-elevated absolute top-0 dark:bg-bgProfileBody bg-gray-100 rounded-sm shadow w-[165px] p-2 z-[1] ${showPopupLeft ? 'right-9' : 'sbm:left-9 right-9'}`}
 		>
 			{!showPopupLeft && <ItemPanel children={t('pendingContent.viewFullProfile')} />}
 			{!isMe && (

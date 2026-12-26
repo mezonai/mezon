@@ -68,7 +68,16 @@ export const DATA_E2E_IDENTIFIER = {
 					cancel: '',
 					save: ''
 				}
+			},
+			personal_reminder: {
+				button: {
+					delete: '',
+					close: ''
+				}
 			}
+		},
+		personal_reminders: {
+			item: ''
 		},
 		role: {
 			button: {
@@ -278,6 +287,7 @@ export const DATA_E2E_IDENTIFIER = {
 				start_modal: '',
 				button_create: '',
 				button_create_dropdown: '',
+				button_create_meeting_link: '',
 				button_edit: '',
 				button_close: '',
 				next: '',
@@ -624,6 +634,7 @@ export const DATA_E2E_IDENTIFIER = {
 					kick: '',
 					mute_mic: '',
 					record: '',
+					pause_record: '',
 					open_context: ''
 				},
 				time_record: '',
@@ -1007,7 +1018,8 @@ export const DATA_E2E_IDENTIFIER = {
 			}
 		},
 		button: {
-			wave_to_say_hi: ''
+			wave_to_say_hi: '',
+			calendar_event: ''
 		},
 		search_message: {
 			button: {
@@ -1124,6 +1136,7 @@ export const DATA_E2E_IDENTIFIER = {
 			tab: '',
 			quick_reply_switch: '',
 			only_friends_dm_switch: '',
+			allow_find_me_switch: '',
 			quick_reaction_switch: ''
 		}
 	},

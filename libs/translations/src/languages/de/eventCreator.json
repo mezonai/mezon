@@ -105,7 +105,14 @@
 		"back": "Zurück",
 		"cancel": "Abbrechen",
 		"createQuickEvent": "Schnelles Event erstellen",
-		"quickEventTitle": "Schnelles Event"
+		"createMeetingLink": "Meeting-Link erstellen"
+	},
+	"quickEvent": {
+		"title": "Kurzes Meeting mit {{name}}",
+		"description": "Kurzes Meeting mit {{name}} für {{clan}}.",
+		"optionDescription": "Sofort ein externes Meeting erstellen. Du kannst es später bearbeiten.",
+		"fullOptionDescription": "Alle Details ausfüllen, bevor das Event erstellt wird.",
+		"createFailed": "Das schnelle Event konnte nicht erstellt werden. Bitte versuche es erneut."
 	},
 	"tabs": {
 		"location": "Ort",

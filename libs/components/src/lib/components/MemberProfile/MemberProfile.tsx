@@ -89,7 +89,7 @@ export const BaseMemberProfile = ({
 						/>
 					</ProAvatarFrame>
 					<div
-						className="rounded-full right-[-4px] absolute bottom-0 z-10 inline-flex items-center justify-center gap-1 p-[3px] text-sm text-theme-primary"
+						className="absolute right-[-1px] bottom-[-1px] z-10 inline-flex items-end justify-center text-sm text-theme-primary"
 						data-e2e={generateE2eId('icon.profile_status')}
 					>
 						<UserStatusIconClan

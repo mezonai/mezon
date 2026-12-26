@@ -484,6 +484,7 @@ const ImageAlbum = memo(
 				const resolvedCreateTimeSeconds = attachmentData?.create_time_seconds || messageCreateTime || Date.now() / 1000;
 				const enhancedAttachmentData = {
 					...attachmentData,
+					channel_id: message.channel_id,
 					create_time_seconds: resolvedCreateTimeSeconds
 				};
 

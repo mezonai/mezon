@@ -1,6 +1,7 @@
 import { useVirtualizer } from '@mezon/components';
 import type { FriendsEntity } from '@mezon/store';
 import { selectAllActivities, selectAllUserDM, selectTheme } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { IUserProfileActivity } from '@mezon/utils';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,13 +34,15 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 	const listUserDM = useSelector(selectAllUserDM);
 	const mergeListFriendAndListUserDM = useMemo(() => {
 		return [
-			...listFriend.map<IUserProfileActivity>((friend) => ({
-				avatar_url: friend?.user?.avatar_url,
-				display_name: friend?.user?.display_name,
-				id: friend?.user?.id || '',
-				username: friend?.user?.username,
-				online: friend?.user?.online
-			})),
+			...listFriend
+				.filter((friend) => friend?.user?.username)
+				.map<IUserProfileActivity>((friend) => ({
+					avatar_url: friend?.user?.avatar_url,
+					display_name: friend?.user?.display_name,
+					id: friend?.user?.id || '',
+					username: friend?.user?.username,
+					online: friend?.user?.online
+				})),
 			...listUserDM
 		];
 	}, [listFriend, listUserDM]);
@@ -92,8 +95,8 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 
 	useEffect(() => {
 		const handleResize = () => setHeight(window.innerHeight - heightTopBar);
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
+		window.addEventListener(WINDOW_EVENTS.resize, handleResize);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 	}, []);
 
 	const parentRef = useRef(null);

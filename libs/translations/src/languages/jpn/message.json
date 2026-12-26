@@ -286,5 +286,32 @@
 		"targetLanguage": "翻訳先の言語",
 		"showOriginal": "原文を表示",
 		"showTranslation": "翻訳を表示"
+	},
+	"calendarEvent": {
+		"createEvent": "イベントを作成",
+		"today": "今日",
+		"tomorrow": "明日",
+		"yesterday": "昨日",
+		"defaultTitle": "イベント",
+		"createReminder": "リマインダーを作成",
+		"reminderSaved": "リマインダーを保存しました",
+		"reminderSavedToast": "リマインダーを保存しました",
+		"reminderDeletedToast": "リマインダーを削除しました",
+		"reminderAlertToast": "リマインダー: {{title}}",
+		"reminders": "リマインダー",
+		"reminderTitle": "個人リマインダー",
+		"dateTime": "日時",
+		"details": "詳細",
+		"upcoming": "予定",
+		"past": "過去",
+		"deleteReminder": "削除",
+		"close": "閉じる",
+		"repeat": {
+			"weekly": "毎週",
+			"biweekly": "隔週",
+			"monthly": "毎月",
+			"annually": "毎年",
+			"everyWeekday": "毎平日"
+		}
 	}
 }

@@ -1,6 +1,6 @@
 export { ClanBadgeChip } from './ClanBadgeChip';
 export type { ClanBadgeChipBadge, ClanBadgeChipProps } from './ClanBadgeChip';
-export { ProAvatarFrame } from './ProAvatarFrame';
+export { AvatarFrameArea, ProAvatarFrame } from './ProAvatarFrame';
 export type { ProAvatarFrameProps } from './ProAvatarFrame';
 export { ClanProBadge, ProNameBadge } from './ProfileBadges';
 export type { ClanProBadgeProps, ProNameBadgeProps } from './ProfileBadges';

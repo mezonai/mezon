@@ -1,4 +1,9 @@
 {
+	"moreOptions": "Więcej opcji",
+	"soundboard": "Soundboard",
+	"reactions": "Reakcje",
+	"fullScreen": "Pełny ekran",
+	"exitFullScreen": "Zamknij pełny ekran",
 	"joinChannelVoiceBS": {
 		"channelVoice": "Pokój głosowy",
 		"joinVoice": "Dołącz do rozmowy głosowej"
@@ -149,6 +154,9 @@
 	"recording": {
 		"start": "Nagraj rozmowę",
 		"stop": "Zatrzymaj nagrywanie",
+		"pause": "Wstrzymaj nagrywanie",
+		"resume": "Wznów nagrywanie",
+		"paused": "Nagrywanie wstrzymane",
 		"badge": "REC",
 		"by": "{{name}} nagrywa rozmowę",
 		"byMany": "{{name}} i {{count}} innych nagrywa rozmowę",
@@ -277,6 +285,26 @@
 			"description": "Wybierz, kiedy pływające okno połączenia ma się otwierać automatycznie.",
 			"never": "Nigdy",
 			"always": "Zawsze pokazuj automatycznie"
+		}
+	},
+	"callEffects": {
+		"title": "Ręce i reakcje",
+		"description": "Te ustawienia działają tylko na tym urządzeniu. Inni uczestnicy nadal widzą i słyszą wszystko.",
+		"showRaisedHands": {
+			"title": "Pokazuj podniesione ręce",
+			"description": "Pokazuj uczestników, którzy podnoszą rękę."
+		},
+		"raiseHandSound": {
+			"title": "Dźwięk podniesionej ręki",
+			"description": "Odtwarzaj dźwięk, gdy ktoś podnosi rękę."
+		},
+		"showEmojiReactions": {
+			"title": "Pokazuj reakcje emoji",
+			"description": "Pokazuj reakcje emoji nad rozmową."
+		},
+		"reactionSound": {
+			"title": "Efekty dźwiękowe reakcji",
+			"description": "Odtwarzaj dźwięki wysłane z soundboardu."
 		}
 	}
 }

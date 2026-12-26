@@ -9,17 +9,7 @@ import { SFU_CONTROL_BUTTON_CLASS } from './controlStyles';
 
 const AGENT_PENDING_TIMEOUT_MS = 30000;
 
-interface SfuAgentControlProps {
-	isExternalCalling?: boolean;
-	roomId?: string;
-	active?: boolean;
-	showHint?: boolean;
-	onDismissHint?: () => void;
-}
-
-export const SfuAgentControl = memo(({ isExternalCalling, roomId, active = false, showHint = false, onDismissHint }: SfuAgentControlProps) => {
-	const { t } = useTranslation('channelVoice');
-	const [hasChannelPermission] = usePermissionChecker([EPermission.manageChannel]);
+export const useSfuAgentToggle = (isExternalCalling: boolean | undefined, roomId: string | undefined, active: boolean, onAdded?: () => void) => {
 	const voiceInfo = useSelector(selectVoiceInfo);
 	const dispatch = useAppDispatch();
 	const [target, setTarget] = useState<boolean>();
@@ -35,7 +25,7 @@ export const SfuAgentControl = memo(({ isExternalCalling, roomId, active = false
 		return () => window.clearTimeout(timer);
 	}, [active, target]);
 
-	const handleToggle = useCallback(async () => {
+	const toggle = useCallback(async () => {
 		const channelId = isExternalCalling ? roomId : voiceInfo?.channelId;
 
 		if (!channelId || loading) return;
@@ -48,30 +38,68 @@ export const SfuAgentControl = memo(({ isExternalCalling, roomId, active = false
 
 		try {
 			await dispatch(active ? handleKickAgentFromVoice(payload) : handleAddAgentToVoice(payload)).unwrap();
-			if (!active) onDismissHint?.();
+			if (!active) onAdded?.();
 		} catch {
 			setTarget(undefined);
 		}
-	}, [active, dispatch, isExternalCalling, loading, onDismissHint, roomId, voiceInfo?.channelId]);
+	}, [active, dispatch, isExternalCalling, loading, onAdded, roomId, voiceInfo?.channelId]);
 
-	if (!hasChannelPermission && !isExternalCalling) return null;
+	return { loading, toggle };
+};
 
-	return (
-		<div className="relative">
-			<button
-				type="button"
-				disabled={loading}
-				onClick={() => void handleToggle()}
-				aria-label={t(active ? 'removeAgent' : 'addAgent')}
-				title={t(active ? 'removeAgent' : 'addAgent')}
-				className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}
-			>
-				{loading ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <AgentIcon />}
-			</button>
-			{showHint && !active && !loading && <AgentHint onDismiss={onDismissHint} />}
-		</div>
-	);
-});
+interface SfuAgentControlProps {
+	isExternalCalling?: boolean;
+	active?: boolean;
+	loading: boolean;
+	onToggle: () => Promise<void>;
+	showHint?: boolean;
+	onDismissHint?: () => void;
+	asMenuItem?: boolean;
+}
+
+export const SfuAgentControl = memo(
+	({ isExternalCalling, active = false, loading, onToggle, showHint = false, onDismissHint, asMenuItem = false }: SfuAgentControlProps) => {
+		const { t } = useTranslation('channelVoice');
+		const [hasChannelPermission] = usePermissionChecker([EPermission.manageChannel]);
+
+		if (!hasChannelPermission && !isExternalCalling) return null;
+
+		if (asMenuItem) {
+			return (
+				<button
+					type="button"
+					role="menuitem"
+					disabled={loading}
+					onClick={() => void onToggle()}
+					className={`mz-sfu-more-item ${active ? 'mz-sfu-more-item-active' : ''}`}
+				>
+					{loading ? (
+						<SpinningIcon icon={MzIcons20.mzSpinner} className="size-4 [&>svg]:size-4" />
+					) : (
+						<MezonIcon icon={MzIcons20.mzBot} className="size-4" />
+					)}
+					<span className="truncate">{t(active ? 'removeAgent' : 'addAgent')}</span>
+				</button>
+			);
+		}
+
+		return (
+			<div className="relative">
+				<button
+					type="button"
+					disabled={loading}
+					onClick={() => void onToggle()}
+					aria-label={t(active ? 'removeAgent' : 'addAgent')}
+					title={t(active ? 'removeAgent' : 'addAgent')}
+					className={`${SFU_CONTROL_BUTTON_CLASS} ${active ? '!bg-blue-500 hover:!bg-blue-600' : ''} ${loading ? 'cursor-default' : ''}`}
+				>
+					{loading ? <SpinningIcon icon={MzIcons20.mzSpinner} /> : <AgentIcon />}
+				</button>
+				{showHint && !active && !loading && <AgentHint onDismiss={onDismissHint} />}
+			</div>
+		);
+	}
+);
 
 const AgentHint = ({ onDismiss }: { onDismiss?: () => void }) => {
 	const { t } = useTranslation('channelVoice');

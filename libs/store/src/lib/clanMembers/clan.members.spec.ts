@@ -51,6 +51,11 @@ describe('selectInviteProfile', () => {
 		expect(selectInviteProfile(state, 'bob', '42')).toBeUndefined();
 		expect(selectInviteProfile(state, 'unknown', '404')).toBeUndefined();
 	});
+
+	it('takes the clan name when the friend request hides who the person is', () => {
+		const hidden = { ...state, friends: { entities: { '42': { user: { id: '42', username: '', display_name: 'Hidden user' } } } } } as RootState;
+		expect(selectInviteProfile(hidden, 'alice', '42')).toEqual(user);
+	});
 });
 
 const bannedMember: UsersClanEntity = {

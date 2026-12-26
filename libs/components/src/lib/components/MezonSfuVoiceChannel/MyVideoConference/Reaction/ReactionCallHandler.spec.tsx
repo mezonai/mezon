@@ -14,6 +14,8 @@ const socketStub: { onvoicereactionmessage: (msg: { channel_id: string; sender_i
 	onvoicereactionmessage: () => undefined
 };
 const mockGetStoreAsync = jest.fn(async () => ({ getState: () => ({}) }));
+const allCallEffectsOn = { showRaisedHands: true, raiseHandSound: true, showEmojiReactions: true, reactionSound: true };
+let mockCallEffects = { ...allCallEffectsOn };
 
 jest.mock(
 	'@mezon/store',
@@ -22,12 +24,13 @@ jest.mock(
 		getStoreAsync: () => mockGetStoreAsync(),
 		selectEntitesUserClans: () => ({ u1: { user: { id: 'u1' } } }),
 		selectMemberClanByUserId: () => ({ clan_nick: 'Alice' }),
+		selectVoiceCallEffects: () => mockCallEffects,
 		selectVoiceInfo: () => ({ channelId: 'c1' })
 	}),
 	{ virtual: true }
 );
 jest.mock('@mezon/transport', () => ({ useMezon: () => ({ clientRef: { current: socketStub } }) }), { virtual: true });
-jest.mock('@mezon/ui', () => ({}), { virtual: true });
+jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons20: {}, MzIcons24: {} }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
 	() => ({
@@ -251,6 +254,134 @@ describe('ReactionCallHandler emojiOnly mode', () => {
 
 		act(() => {
 			jest.clearAllTimers();
+			rendered.unmount();
+		});
+	});
+});
+
+describe('ReactionCallHandler call effect settings', () => {
+	const origAudio = global.Audio;
+	const origRaf = global.requestAnimationFrame;
+	const origCancelRaf = global.cancelAnimationFrame;
+	let audioSpy: jest.Mock;
+	let audioInstance: { volume: number; play: jest.Mock; pause: jest.Mock; currentTime: number; onended: null };
+	let rafCallback: FrameRequestCallback | undefined;
+	const globalWithWindow = globalThis as { window?: unknown };
+	const origWindow = globalWithWindow.window;
+
+	const send = (emojis: string[]) => {
+		act(() => {
+			socketStub.onvoicereactionmessage({ channel_id: 'c1', sender_id: 'u1', emojis });
+		});
+	};
+	const flush = async () => {
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			rafCallback?.(0);
+		});
+	};
+	const rerenderWith = (rendered: RenderResult & { update: (el: ReactElement) => void }, effects: typeof mockCallEffects, sinkId: string) => {
+		mockCallEffects = effects;
+		act(() => {
+			rendered.update(<ReactionCallHandler sinkId={sinkId} />);
+		});
+	};
+	const raisedHandNames = (rendered: RenderResult) =>
+		(rendered.root as unknown as { findAll: (p: (n: { type: unknown; props: Record<string, unknown> }) => boolean) => unknown[] }).findAll(
+			(node) => node.type === 'div' && node.props.children === 'Alice'
+		);
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		globalWithWindow.window = globalThis;
+		mockGetStoreAsync.mockClear();
+		soundReactionsService.clearAllSound();
+		mockCallEffects = { ...allCallEffectsOn };
+		audioInstance = { volume: 1, play: jest.fn(async () => undefined), pause: jest.fn(), currentTime: 0, onended: null };
+		audioSpy = jest.fn(() => audioInstance);
+		global.Audio = audioSpy as unknown as typeof Audio;
+		global.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+			rafCallback = cb;
+			return 1;
+		}) as unknown as typeof requestAnimationFrame;
+		global.cancelAnimationFrame = jest.fn();
+	});
+
+	afterEach(() => {
+		soundReactionsService.clearAllSound();
+		mockCallEffects = { ...allCallEffectsOn };
+		global.Audio = origAudio;
+		global.requestAnimationFrame = origRaf;
+		global.cancelAnimationFrame = origCancelRaf;
+		jest.clearAllTimers();
+		jest.useRealTimers();
+		globalWithWindow.window = origWindow;
+	});
+
+	it('ignores emoji reactions, sound reactions and raised hands that the user turned off', async () => {
+		mockCallEffects = { showRaisedHands: false, raiseHandSound: false, showEmojiReactions: false, reactionSound: false };
+		let rendered!: RenderResult;
+		act(() => {
+			rendered = create(<ReactionCallHandler />);
+		});
+
+		send(['emoji-voice']);
+		send(['sound:https://cdn.mezon.ai/sounds/1.mp3']);
+		send(['raising-up:u1']);
+		await flush();
+
+		expect(rendered.root.findAllByType('img')).toHaveLength(0);
+		expect(audioSpy).not.toHaveBeenCalled();
+		expect(soundReactionsService.getCurrentValue().size).toBe(0);
+		expect(raisedHandNames(rendered)).toHaveLength(0);
+
+		act(() => {
+			rendered.unmount();
+		});
+	});
+
+	it('keeps tracking raised hands while hidden so no stale hand shows when turned back on', () => {
+		let rendered!: RenderResult & { update: (el: ReactElement) => void };
+		mockCallEffects = { ...allCallEffectsOn, showRaisedHands: false };
+		act(() => {
+			rendered = create(<ReactionCallHandler />) as typeof rendered;
+		});
+
+		send(['raising-up:u1']);
+		expect(raisedHandNames(rendered)).toHaveLength(0);
+		rerenderWith(rendered, { ...allCallEffectsOn }, 'a');
+		expect(raisedHandNames(rendered)).toHaveLength(1);
+
+		rerenderWith(rendered, { ...allCallEffectsOn, showRaisedHands: false }, 'b');
+		send(['raising-down:u1']);
+		rerenderWith(rendered, { ...allCallEffectsOn }, 'c');
+		expect(raisedHandNames(rendered)).toHaveLength(0);
+
+		act(() => {
+			rendered.unmount();
+		});
+	});
+
+	it('clears floating emojis and stops reaction sounds when they are turned off mid-call', async () => {
+		let rendered!: RenderResult & { update: (el: ReactElement) => void };
+		act(() => {
+			rendered = create(<ReactionCallHandler />) as typeof rendered;
+		});
+
+		send(['emoji-voice']);
+		await flush();
+		send(['sound:https://cdn.mezon.ai/sounds/1.mp3']);
+		expect(rendered.root.findAllByType('img')).toHaveLength(1);
+		expect(soundReactionsService.getCurrentValue().has('u1')).toBe(true);
+
+		rerenderWith(rendered, { ...allCallEffectsOn, showEmojiReactions: false, reactionSound: false }, 'a');
+
+		expect(rendered.root.findAllByType('img')).toHaveLength(0);
+		expect(audioInstance.pause).toHaveBeenCalled();
+		expect(soundReactionsService.getCurrentValue().size).toBe(0);
+
+		act(() => {
 			rendered.unmount();
 		});
 	});

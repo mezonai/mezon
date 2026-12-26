@@ -164,7 +164,7 @@ export const CallPipWindow = ({
 					{pinnedTile && (
 						<div className={`group relative min-h-0 flex-1 ${TILE_FILL_CLASS}`}>
 							<ScreenShareFocusContext.Provider value={true}>{pinnedTile.content}</ScreenShareFocusContext.Provider>
-							<span className="absolute right-1 top-1 z-10 !h-auto !w-auto rounded-md bg-black/60 p-1">
+							<span className="pointer-events-none absolute right-1 top-1 z-10 !h-auto !w-auto rounded-md bg-black/60 p-1">
 								<MezonIcon icon={MzIcons16.mzPin} className="text-white" />
 							</span>
 						</div>
@@ -198,7 +198,7 @@ export const CallPipWindow = ({
 									>
 										{tile.content}
 									</div>
-									<span className="absolute right-1 top-1 z-10 rounded-md bg-black/60 p-1 opacity-0 group-hover:opacity-100">
+									<span className="pointer-events-none absolute right-1 top-1 z-10 rounded-md bg-black/60 p-1 opacity-0 group-hover:opacity-100">
 										<MezonIcon icon={MzIcons16.mzPinOff} className="text-white" />
 									</span>
 								</button>

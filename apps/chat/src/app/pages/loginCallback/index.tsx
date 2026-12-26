@@ -6,6 +6,7 @@ import {
 	consumeAndVerifyOAuthState,
 	consumePostLoginRedirect,
 	consumeQuickChatAuthFlow,
+	getLoginRetryPath,
 	isDiscoverQuickChatPopupPath,
 	isExternalPostLoginPath,
 	sanitizePostLoginRedirect,
@@ -72,7 +73,7 @@ const LoginCallback = () => {
 	useEffect(() => {
 		const handleLogin = async () => {
 			if (!code) {
-				navigate('/login');
+				navigate(getLoginRetryPath());
 				return;
 			}
 

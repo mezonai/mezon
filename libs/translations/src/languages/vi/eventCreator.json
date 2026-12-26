@@ -105,7 +105,14 @@
 		"back": "Trở lại",
 		"cancel": "Hủy",
 		"createQuickEvent": "Tạo sự kiện nhanh",
-		"quickEventTitle": "Sự kiện nhanh"
+		"createMeetingLink": "Tạo liên kết họp"
+	},
+	"quickEvent": {
+		"title": "Cuộc họp nhanh với {{name}}",
+		"description": "Cuộc họp nhanh với {{name}} dành cho {{clan}}.",
+		"optionDescription": "Tạo ngay một cuộc họp bên ngoài. Bạn có thể chỉnh sửa sau.",
+		"fullOptionDescription": "Điền đầy đủ thông tin trước khi tạo sự kiện.",
+		"createFailed": "Không thể tạo sự kiện nhanh. Vui lòng thử lại."
 	},
 	"tabs": {
 		"location": "Vị trí",

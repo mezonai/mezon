@@ -5,7 +5,10 @@ import { useSelector } from 'react-redux';
 
 export function useRecordingBroadcast(): void {
 	const dispatch = useAppDispatch();
-	const isRecording = useSelector((state: RootState) => selectVoiceRecording(state).status === 'recording');
+	const isRecording = useSelector((state: RootState) => {
+		const { status } = selectVoiceRecording(state);
+		return status === 'recording' || status === 'paused';
+	});
 	const clanId = useSelector((state: RootState) => selectVoiceInfo(state)?.clanId);
 	const channelId = useSelector((state: RootState) => selectVoiceInfo(state)?.channelId);
 

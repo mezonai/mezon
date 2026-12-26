@@ -1,33 +1,34 @@
 import { selectIsLogin } from '@mezon/store';
-import { useEffect } from 'react';
+import { buildLoginPath } from '@mezon/utils';
+import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Navigate, Outlet, useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { IAuthLoaderData } from '../loaders/authLoader';
 import { attemptChannelAppBeforeLogin, getMobileChannelPath } from '../utils/channelDeeplink';
 
-const MobileChannelLoginRedirect = ({ path, signInPath }: { path: string; signInPath: string }) => {
+const MobileChannelLoginRedirect = ({ path, loginPath }: { path: string; loginPath: string }) => {
 	const navigate = useNavigate();
-	useEffect(() => attemptChannelAppBeforeLogin(path, () => navigate(signInPath, { replace: true })), [path, signInPath, navigate]);
+	useEffect(() => attemptChannelAppBeforeLogin(path, () => navigate(loginPath, { replace: true })), [path, loginPath, navigate]);
 	return null;
-};
-
-const getSignInPath = (pathname: string, search: string) => {
-	const params = new URLSearchParams(search);
-	if (!params.get('messageId') && !params.get('topicId')) return '/mezon';
-	return `/mezon?${new URLSearchParams({ redirect: `${pathname}${search}` }).toString()}`;
 };
 
 const ProtectedRoutes = () => {
 	const { isLogin: isLoginLoader } = useLoaderData() as IAuthLoaderData;
 	const isLoginStore = useSelector(selectIsLogin);
 	const isLogin = isLoginLoader && isLoginStore;
-	const { pathname, search } = useLocation();
+	const { pathname, search, hash } = useLocation();
+	const hasLoggedInRef = useRef(false);
+
+	useEffect(() => {
+		if (isLogin) hasLoggedInRef.current = true;
+	}, [isLogin]);
 
 	if (!isLogin) {
-		const signInPath = getSignInPath(pathname, search);
+		const requestedPath = hasLoggedInRef.current ? null : `${pathname}${search}${hash}`;
+		const loginPath = buildLoginPath(requestedPath);
 		const channelPath = getMobileChannelPath(pathname);
-		if (channelPath) return <MobileChannelLoginRedirect path={channelPath} signInPath={signInPath} />;
-		return <Navigate to={signInPath} replace />;
+		if (channelPath) return <MobileChannelLoginRedirect path={channelPath} loginPath={loginPath} />;
+		return <Navigate to={loginPath} replace />;
 	}
 	return <Outlet />;
 };

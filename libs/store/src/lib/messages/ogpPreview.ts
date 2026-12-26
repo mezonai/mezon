@@ -38,7 +38,9 @@ const loadOgpPreview = async (target: OgpPreviewTarget, options: OgpPreviewOptio
 				clan_id: invite.clan_id,
 				member_count: invite.member_count,
 				banner: invite.banner || invite.community_banner || '',
-				is_community: Boolean(invite.is_community)
+				is_community: Boolean(invite.is_community),
+				invite_channel_id: invite.channel_id,
+				invite_channel_label: invite.channel_label
 			};
 		} catch {
 			return null;

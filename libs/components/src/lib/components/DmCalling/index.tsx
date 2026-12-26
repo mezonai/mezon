@@ -20,6 +20,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { Menu, MezonIcon, MzIcons16, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
 import { IMessageTypeCallLog, createImgproxyUrl, ensureMediaPermission, useMediaPermissions } from '@mezon/utils';
@@ -29,7 +30,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useS
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
-import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
+import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 type DmCallingProps = {
 	readonly dmGroupId?: Readonly<string>;
@@ -216,8 +217,8 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') setActiveVideo(null);
 		};
-		window.addEventListener('keydown', handleKeyDown);
-		return () => window.removeEventListener('keydown', handleKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown);
 	}, [activeVideo]);
 
 	const handleTileClick = (tile: VideoTileKey) => {
@@ -376,7 +377,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 		const tileUserId = tile === 'local' ? userId : dmUserId;
 
 		return (
-			<div
+			<AvatarFrameArea
 				role="button"
 				tabIndex={isCallBannerHidden || isVideoAreaHidden ? -1 : 0}
 				aria-label={actionLabel}
@@ -421,7 +422,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 						{mode === 'main' ? <MezonIcon icon={MzIcons16.mzFullscreenExit} /> : <MezonIcon icon={MzIcons16.mzFullscreen} />}
 					</div>
 				)}
-			</div>
+			</AvatarFrameArea>
 		);
 	};
 

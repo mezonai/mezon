@@ -1618,17 +1618,23 @@ export const channelsSlice = createSlice({
 			archiveStates[channelId] = { isArchived: isArchive, version: (previous?.version ?? 0) + 1 };
 		});
 		builder
-			.addCase(fetchChannels.pending, (state: ChannelsState) => {
+			.addCase(fetchChannels.pending, (state: ChannelsState, action) => {
 				state.loadingStatus = 'loading';
+				const clanId = action.meta.arg.clanId;
+				if (clanId && !state.byClans[clanId]) {
+					state.byClans[clanId] = getInitialClanState();
+				}
 			})
 			.addCase(
 				fetchChannels.fulfilled,
 				(state: ChannelsState, action: PayloadAction<{ channels: ChannelsEntity[]; clanId: string; fromCache?: boolean }>) => {
 					state.loadingStatus = 'loaded';
-					state.byClans[action.payload.clanId].fetchChannelSuccess = true;
+					const clanId = action.payload.clanId;
+					const clanState = (state.byClans[clanId] ??= getInitialClanState());
+					clanState.fetchChannelSuccess = true;
 					if (action.payload.fromCache) return;
-					channelsAdapter.setAll(state.byClans[action.payload.clanId].entities, action.payload.channels);
-					state.byClans[action.payload.clanId].channelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
+					clanState.entities = channelsAdapter.setAll(clanState.entities, action.payload.channels);
+					clanState.channelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
 				}
 			)
 			.addCase(fetchChannels.rejected, (state: ChannelsState, action) => {

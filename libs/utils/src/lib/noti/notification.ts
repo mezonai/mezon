@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { safeJSONParse } from 'mezon-js';
 import type { PublicKeyMaterial } from '../e2ee';
 import { MessageCrypt } from '../e2ee';
@@ -256,23 +257,8 @@ export class MezonNotificationService {
 	};
 
 	private async checkNotificationPermission() {
-		if (!('Notification' in window)) {
-			console.warn('This browser does not support desktop notification');
-			return;
-		}
-
-		switch (Notification.permission) {
-			case NotificationPermissionStatus.GRANTED:
-				return true;
-			case NotificationPermissionStatus.DENIED:
-				return false;
-			case NotificationPermissionStatus.DEFAULT: {
-				const permission = await Notification.requestPermission();
-				return permission === NotificationPermissionStatus.GRANTED;
-			}
-			default:
-				return false;
-		}
+		// Connecting after login or reconnecting must never prompt for browser permission.
+		return typeof window !== 'undefined' && 'Notification' in window && Notification.permission === NotificationPermissionStatus.GRANTED;
 	}
 
 	public pushNotification(
@@ -372,7 +358,7 @@ export class MezonNotificationService {
 
 				setTimeout(() => {
 					window.dispatchEvent(
-						new CustomEvent('mezon:navigate', {
+						new CustomEvent(WINDOW_EVENTS.mezonNavigate, {
 							detail: { url: path, msg: fromTopic ? enrichedMsg : null, userId: connection?.userId }
 						})
 					);

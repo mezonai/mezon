@@ -336,7 +336,7 @@ const ChannelAppList = memo(() => {
 					top: rect?.top,
 					left: rect?.left && rect?.left + 60
 				}}
-				className="fixed w-[360px] h-[420px] bg-theme-setting-primary  border-theme-primary shadow-lg z-50 rounded-lg"
+				className="mz-glass-elevated fixed w-[360px] h-[420px] bg-theme-setting-primary  border-theme-primary shadow-lg z-50 rounded-lg"
 			>
 				<ListChannelApp onClose={handleCloseListApp} handleOpenApp={handleOpenApp} />
 			</div>

@@ -1,4 +1,4 @@
-import { getStore, getStoreAsync, selectMemberClanByUserId, selectVoiceInfo } from '@mezon/store';
+import { getStore, getStoreAsync, selectMemberClanByUserId, selectVoiceCallEffects, selectVoiceInfo } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl, getSrcEmoji, isMezonMediaUrl, sinkIdForHtmlMediaElement } from '@mezon/utils';
@@ -53,6 +53,38 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 	const channelId = channelIdProp ?? voiceInfo?.channelId;
 	const rafRef = useRef<number>();
 	const audioRef = useRef<HTMLAudioElement>(null);
+	const callEffects = useSelector(selectVoiceCallEffects);
+	const showRaisedHands = emojiOnly || callEffects.showRaisedHands;
+	const raiseHandSound = emojiOnly || callEffects.raiseHandSound;
+	const showEmojiReactions = emojiOnly || callEffects.showEmojiReactions;
+	const reactionSound = emojiOnly || callEffects.reactionSound;
+	const raiseHandSoundRef = useRef(raiseHandSound);
+	const showEmojiReactionsRef = useRef(showEmojiReactions);
+	const reactionSoundRef = useRef(reactionSound);
+
+	useEffect(() => {
+		raiseHandSoundRef.current = raiseHandSound;
+		if (raiseHandSound || !audioRef.current) return;
+		audioRef.current.pause();
+		audioRef.current.currentTime = 0;
+	}, [raiseHandSound]);
+
+	useEffect(() => {
+		showEmojiReactionsRef.current = showEmojiReactions;
+		if (showEmojiReactions) return;
+		emojiQueueRef.current = [];
+		setDisplayedEmojis([]);
+	}, [showEmojiReactions]);
+
+	useEffect(() => {
+		reactionSoundRef.current = reactionSound;
+		if (reactionSound) return;
+		audioRefs.current.forEach((audio) => {
+			audio.pause();
+			audio.currentTime = 0;
+		});
+		soundReactionsService.clearAllSound();
+	}, [reactionSound]);
 
 	useEffect(() => {
 		if (sinkId === undefined) return;
@@ -162,6 +194,7 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 							return;
 						}
 						if (firstEmojiId.startsWith('sound:')) {
+							if (!reactionSoundRef.current) return;
 							const soundUrl = firstEmojiId.replace('sound:', '');
 							if (!isMezonMediaUrl(soundUrl)) return;
 
@@ -192,7 +225,7 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 							}, 10000);
 
 							timeoutsRef.current.set(senderId, timeoutId);
-							if (audioRef.current) {
+							if (audioRef.current && raiseHandSoundRef.current) {
 								audioRef.current.play().catch((error) => {
 									console.error(error);
 								});
@@ -215,6 +248,9 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 						if (isStreamCommentToken(firstEmojiId)) {
 							return;
 						}
+						if (!showEmojiReactionsRef.current) {
+							return;
+						}
 						const now = Date.now();
 						if (now - lastEmojiTimestampRef.current < EMOJI_RATE_LIMIT_MS) {
 							return;
@@ -225,6 +261,7 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 							const position = generatePosition();
 							const state = (await getStoreAsync()).getState();
 							const members = selectMemberClanByUserId(state, senderId);
+							if (!showEmojiReactionsRef.current) return;
 							const newEmoji: DisplayedEmoji = {
 								id: `${now}-${firstEmojiId}-${Math.random()}`,
 								emoji: '',
@@ -260,7 +297,8 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 		};
 	}, [clientRef, channelId, emojiOnly, generatePosition, playSound]);
 
-	const shouldRender = displayedEmojis.length !== 0 || raisingList.length !== 0;
+	const visibleRaisingList = showRaisedHands ? raisingList : [];
+	const shouldRender = displayedEmojis.length !== 0 || visibleRaisingList.length !== 0;
 	return (
 		<>
 			{!emojiOnly && <audio ref={audioRef} src="/assets/audio/raising-hand.mp3" preload="auto" className="hidden" />}
@@ -292,10 +330,10 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 								</div>
 							))}
 					</div>
-					{!!raisingList.length && (
+					{!!visibleRaisingList.length && (
 						<div className="absolute z-30 flex items-center justify-center w-fit right-0">
 							<div className="absolute w-80 right-2 top-[50px] flex flex-col gap-1 items-end">
-								{raisingList.map((item) => (
+								{visibleRaisingList.map((item) => (
 									<div
 										className="w-40 h-9 bg-white rounded-full flex gap-2 items-center justify-center p-1 hover:w-fit"
 										key={item.id}

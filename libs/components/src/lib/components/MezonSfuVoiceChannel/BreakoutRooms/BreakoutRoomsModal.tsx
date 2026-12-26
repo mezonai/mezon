@@ -31,6 +31,7 @@ import {
 	useAppDispatch,
 	voiceActions
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { ChannelType } from 'mezon-js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -199,8 +200,8 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 				onClose();
 			}
 		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
+		window.addEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
+		return () => window.removeEventListener(WINDOW_EVENTS.keyDown, onKeyDown);
 	}, [assignMenuRoomIdx, confirmDeleteRoomIdx, initialCreate, memberActionMenu, onClose, recreating, rule]);
 
 	const handleBeginRecreate = () => {

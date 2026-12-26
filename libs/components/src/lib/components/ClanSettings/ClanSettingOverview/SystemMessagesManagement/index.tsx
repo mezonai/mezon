@@ -4,7 +4,7 @@ import { generateE2eId } from '@mezon/utils';
 import type { ApiSystemMessage, ApiSystemMessageRequest } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
 import type { ReactElement } from 'react';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 enum ETypeUpdateSystemMessage {
@@ -49,26 +49,29 @@ const SystemMessagesManagement = ({
 		return <MezonIcon icon={MzIcons16.mzChannel} className="dark:text-channelTextLabel" />;
 	};
 
-	const handleToggleSetting = (checked: boolean, type: ETypeUpdateSystemMessage, channelId?: string) => {
-		if (channelId && channelId !== channelSelectedId && type === ETypeUpdateSystemMessage.CHANNEL) {
-			setUpdateSystemMessageRequest({ ...updateSystem, channel_id: channelId });
-			setClanRequest((prev: any) => ({ ...prev, welcome_channel_id: channelId }));
-			return;
-		}
-		switch (type) {
-			case ETypeUpdateSystemMessage.HIDE_AUDIT_LOG:
-				setUpdateSystemMessageRequest({ ...updateSystem, hide_audit_log: checked ? false : true });
-				break;
-			case ETypeUpdateSystemMessage.SETUP_TIPS:
-				setUpdateSystemMessageRequest({ ...updateSystem, setup_tips: checked ? '1' : '0' });
-				break;
-			case ETypeUpdateSystemMessage.WELCOME_RANDOM:
-				setUpdateSystemMessageRequest({ ...updateSystem, welcome_random: checked ? '1' : '0' });
-				break;
-			default:
-				break;
-		}
-	};
+	const handleToggleSetting = useCallback(
+		(checked: boolean, type: ETypeUpdateSystemMessage, channelId?: string) => {
+			if (channelId && channelId !== channelSelectedId && type === ETypeUpdateSystemMessage.CHANNEL) {
+				setUpdateSystemMessageRequest((previous) => ({ ...previous, channel_id: channelId }));
+				setClanRequest((prev: any) => ({ ...prev, welcome_channel_id: channelId }));
+				return;
+			}
+			switch (type) {
+				case ETypeUpdateSystemMessage.HIDE_AUDIT_LOG:
+					setUpdateSystemMessageRequest((previous) => ({ ...previous, hide_audit_log: !checked }));
+					break;
+				case ETypeUpdateSystemMessage.SETUP_TIPS:
+					setUpdateSystemMessageRequest((previous) => ({ ...previous, setup_tips: checked ? '1' : '0' }));
+					break;
+				case ETypeUpdateSystemMessage.WELCOME_RANDOM:
+					setUpdateSystemMessageRequest((previous) => ({ ...previous, welcome_random: checked ? '1' : '0' }));
+					break;
+				default:
+					break;
+			}
+		},
+		[channelSelectedId, setClanRequest, setUpdateSystemMessageRequest, updateSystem]
+	);
 	const menu = useMemo(() => {
 		const menuItems: ReactElement[] = [];
 		const normalizedSearch = channelSearch.trim().toLocaleLowerCase();
@@ -125,7 +128,7 @@ const SystemMessagesManagement = ({
 				{menuItems.length ? menuItems : <p className="px-4 py-3 text-sm text-theme-secondary">{tCommon('searchModal.noResults')}</p>}
 			</div>
 		);
-	}, [channelsList, selectedChannel?.id, currentClanId, selectCategoryEntites, channelSearch, tCommon]);
+	}, [channelsList, selectedChannel?.id, currentClanId, selectCategoryEntites, channelSearch, tCommon, handleToggleSetting]);
 	return (
 		<div className={'border-t-theme-primary mt-10 pt-10 flex flex-col '}>
 			<h3 className="text-sm font-bold uppercase mb-2">{t('systemMessages.title')}</h3>

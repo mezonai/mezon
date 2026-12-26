@@ -91,6 +91,7 @@
 		"emptyOtp": "¡OTP inválido!",
 		"resendOtp": "Reenviar OTP",
 		"tooFast": "Muy rápido. Espera {{seconds}} segundos antes de enviar OTP de nuevo.",
+		"accountHasPhone": "Tu cuenta ya tiene un número de teléfono vinculado, por lo que no se puede cambiar",
 		"alreadyLinked": "El número de teléfono ya está vinculado a tu cuenta",
 		"alreadyLinkedToAnother": "El número de teléfono ya está vinculado a otra cuenta",
 		"verifyOtpMessage": "Por favor, verifica el código OTP enviado a",

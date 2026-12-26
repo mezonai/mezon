@@ -286,5 +286,32 @@
 		"targetLanguage": "Язык перевода",
 		"showOriginal": "Показать оригинал",
 		"showTranslation": "Показать перевод"
+	},
+	"calendarEvent": {
+		"createEvent": "Создать событие",
+		"today": "Сегодня",
+		"tomorrow": "Завтра",
+		"yesterday": "Вчера",
+		"defaultTitle": "Событие",
+		"createReminder": "Создать напоминание",
+		"reminderSaved": "Напоминание сохранено",
+		"reminderSavedToast": "Напоминание сохранено",
+		"reminderDeletedToast": "Напоминание удалено",
+		"reminderAlertToast": "Напоминание: {{title}}",
+		"reminders": "Напоминания",
+		"reminderTitle": "Личное напоминание",
+		"dateTime": "Дата и время",
+		"details": "Подробности",
+		"upcoming": "Предстоящие",
+		"past": "Прошедшие",
+		"deleteReminder": "Удалить",
+		"close": "Закрыть",
+		"repeat": {
+			"weekly": "Еженедельно",
+			"biweekly": "Раз в две недели",
+			"monthly": "Ежемесячно",
+			"annually": "Ежегодно",
+			"everyWeekday": "По будням"
+		}
 	}
 }

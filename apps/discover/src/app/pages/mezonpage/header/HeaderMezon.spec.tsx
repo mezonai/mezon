@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement, ReactNode } from 'react';
+import { SideBarMezon } from '../sidebar';
 import HeaderMezon from './index';
 
 type TestInstance = {
@@ -64,6 +65,24 @@ beforeEach(() => {
 		writable: true,
 		value: { getItem: () => null }
 	});
+});
+
+it('keeps Mezon Meet separate from ordinary login in the logged-out header and sidebar', () => {
+	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
+	const props = { sideBarIsOpen: true, toggleSideBar: jest.fn(), scrollToSection: jest.fn() };
+	let renderer!: TestRenderer;
+	act(() => {
+		renderer = create(
+			<>
+				<HeaderMezon {...props} />
+				<SideBarMezon {...props} />
+			</>
+		);
+	});
+
+	expect(renderer.root.findAllByProps({ href: 'https://mezon.ai/meet' })).toHaveLength(2);
+	expect(renderer.root.findAllByProps({ href: 'https://mezon.ai/mezon' })).toHaveLength(2);
+	renderer.unmount();
 });
 
 describe('HeaderMezon mobile logo', () => {

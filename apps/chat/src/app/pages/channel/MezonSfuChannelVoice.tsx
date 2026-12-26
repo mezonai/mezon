@@ -55,7 +55,7 @@ import { SfuReconnectModal } from './SfuReconnectModal';
 type VoiceJoinTarget = NonNullable<ReturnType<typeof selectVoiceInfo>>;
 
 const VOICE_CHAT_PANEL_CLASS =
-	'mz-voice-chat-panel z-40 w-[500px] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
+	'mz-voice-chat-panel z-40 w-[500px] xl:max-w-[50%] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
 
 interface VoicePreJoinWrapperProps {
 	loading: boolean;

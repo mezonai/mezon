@@ -3,8 +3,10 @@ import { toMembersPage, useAppNavigation, useMarkAsRead, usePermissionChecker, u
 import type { MuteChannelPayload } from '@mezon/store';
 import {
 	FAVORITE_CATEGORY_ID,
+	channelMembersActions,
 	channelsActions,
 	clansActions,
+	getChannelMembersState,
 	notificationSettingActions,
 	searchMessagesActions,
 	selectAllChannelsFavorite,
@@ -15,6 +17,7 @@ import {
 	selectCurrentUserId,
 	selectDefaultNotificationCategory,
 	selectDefaultNotificationClanByClanId,
+	selectMemberIdsByChannelId,
 	selectNotifiSettingsEntitiesById,
 	selectWelcomeChannelByClanId,
 	stickerSettingActions,
@@ -36,6 +39,7 @@ import {
 	FOR_24_HOURS_SEC,
 	FOR_3_HOURS_SEC,
 	FOR_8_HOURS_SEC,
+	ThreadStatus,
 	copyChannelLink
 } from '@mezon/utils';
 import { format } from 'date-fns';
@@ -129,9 +133,11 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const notiLabelsTranslated = createNotiLabelsTranslated(t);
 	const notificationTypesListTranslated = createNotificationTypesListTranslated(t);
 
-	const currentChannel = useAppSelector((state) => selectChannelById(state, selectedChannel ?? '')) || {};
-
 	const channelId = channel?.id || channel?.channel_id || '';
+	const targetChannelId = selectedChannel || channelId;
+	const currentChannel = useAppSelector((state) => selectChannelById(state, targetChannelId)) || channel;
+	const channelMemberIds = useAppSelector((state) => selectMemberIdsByChannelId(state, targetChannelId));
+	const isMemberListLoaded = useAppSelector((state) => !!getChannelMembersState(state).memberChannels?.[targetChannelId]?.cache);
 	const getNotificationChannelSelected = useAppSelector((state) => selectNotifiSettingsEntitiesById(state, channelId));
 	const dispatch = useAppDispatch();
 	const currentChannelId = useSelector(selectCurrentChannelId);
@@ -148,6 +154,11 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 	const isThread = !!channel?.parent_id && channel?.parent_id !== '0';
 
 	const currentUserId = useSelector(selectCurrentUserId);
+	const threadCreatorId = currentChannel.creator_id || channel.creator_id;
+	const canLeaveThread =
+		!!currentUserId &&
+		currentUserId !== threadCreatorId &&
+		(!!channelMemberIds?.includes(currentUserId) || (!isMemberListLoaded && currentChannel.active === ThreadStatus.joined));
 	const [hasClanOwnerPermission, hasAdminPermission, canManageClan, canManageThread, canManageChannel] = usePermissionChecker(
 		[EPermission.clanOwner, EPermission.administrator, EPermission.manageClan, EOverriddenPermission.manageThread, EPermission.manageChannel],
 		channelId
@@ -193,11 +204,15 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 		dispatch(
 			threadsActions.leaveThread({
 				clanId: currentClanId || '',
-				threadId: selectedChannel || '',
+				threadId: targetChannelId,
 				channelId: currentChannel.parent_id || '',
 				isPrivate: currentChannel.channel_private || 0
 			})
-		);
+		).then(({ payload }) => {
+			if (currentUserId && payload === targetChannelId) {
+				dispatch(channelMembersActions.remove({ channelId: targetChannelId, userId: currentUserId }));
+			}
+		});
 		if (channel.count_mess_unread) {
 			dispatch(clansActions.updateClanBadgeCount({ clanId: currentClanId || '', count: -channel.count_mess_unread }));
 		}
@@ -610,9 +625,7 @@ const PanelChannel = ({ coords, channel, openSetting, setIsShowPanelChannel, onD
 								</div>
 							</Menu>
 						)}
-						{currentChannel?.creator_id !== currentUserId && (
-							<ItemPanel onClick={handleOpenModalConfirm} children={t('menu.manageThreadMenu.leaveThread')} danger />
-						)}
+						{canLeaveThread && <ItemPanel onClick={handleOpenModalConfirm} children={t('menu.manageThreadMenu.leaveThread')} danger />}
 					</GroupPanels>
 
 					{hasManageThreadPermission && (

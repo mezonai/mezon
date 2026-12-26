@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import debounce from 'lodash.debounce';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +44,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 		}, 100);
 
 		updateBodyHeight();
-		window.addEventListener('resize', updateBodyHeight);
+		window.addEventListener(WINDOW_EVENTS.resize, updateBodyHeight);
 
 		return () => {
 			window.removeEventListener('resize', updateBodyHeight);
@@ -125,7 +126,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 
 				<a
 					className="text-center px-[16px] py-[10px] rounded-[8px] bg-white text-[#6E4A9E] font-bold text-[16px] leading-[24px] hover:opacity-90 transition-opacity whitespace-nowrap"
-					href={isLogin ? `${process.env.NX_CHAT_APP_REDIRECT_URI}/meet` : `${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
+					href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/meet`}
 				>
 					Mezon Meet
 				</a>

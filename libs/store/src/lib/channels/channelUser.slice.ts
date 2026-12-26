@@ -186,9 +186,9 @@ export const listChannelsByUserSlice = createSlice({
 				}
 			});
 		},
-		updateLastSeenTime: (state, action: PayloadAction<{ channelId: string }>) => {
+		updateLastSeenTime: (state, action: PayloadAction<{ channelId: string; timestamp?: number }>) => {
 			const payload = action.payload;
-			const timestamp = Math.floor(Date.now() / 1000);
+			const timestamp = payload.timestamp !== undefined ? Math.floor(payload.timestamp) : Math.floor(Date.now() / 1000);
 			listChannelsByUserAdapter.updateOne(state, {
 				id: payload.channelId,
 				changes: {

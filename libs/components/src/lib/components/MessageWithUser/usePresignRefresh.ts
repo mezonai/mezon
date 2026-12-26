@@ -1,4 +1,5 @@
 import { messagesActions, selectCurrentClanId, useAppDispatch, useAppSelector } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import {
 	ETypeLinkMedia,
 	PRESIGN_PENDING_MAX_AGE_SEC,
@@ -169,13 +170,13 @@ export function usePresignRefresh({
 			if (timer) clearTimeout(timer);
 			run();
 		};
-		window.addEventListener('mezon:socket-reconnect', onReconnect);
+		window.addEventListener(WINDOW_EVENTS.mezonSocketReconnect, onReconnect);
 
 		return () => {
 			cancelled = true;
 			abortController.abort();
 			if (timer) clearTimeout(timer);
-			window.removeEventListener('mezon:socket-reconnect', onReconnect);
+			window.removeEventListener(WINDOW_EVENTS.mezonSocketReconnect, onReconnect);
 		};
 	}, [hasPresignPending, clanId, currentClanId, bucketId, parentChannelId, messageId, createTimeSeconds, dispatch]);
 }
