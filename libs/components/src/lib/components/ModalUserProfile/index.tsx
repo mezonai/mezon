@@ -483,7 +483,7 @@ const ModalUserProfile = ({
 					{canMessage && isOwnProfile && userId && !isSelfDmOpen && (
 						<button
 							type="button"
-							className="mz-profile-action mz-hover mt-2 flex w-full items-center gap-2.5 rounded-lg bg-button-secondary bg-secondary-button-hover px-3 py-2 text-left text-theme-message disabled:cursor-wait"
+							className="mz-profile-action mz-hover mt-2 flex w-full items-center gap-2.5 rounded-lg bg-button-secondary bg-secondary-button-hover px-3 py-2 text-left text-theme-message hover:opacity-85 disabled:cursor-wait"
 							onClick={openMyDocuments}
 							disabled={isSending}
 							aria-busy={isSending}
