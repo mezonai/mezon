@@ -275,7 +275,7 @@ describe('personalReminders.slice', () => {
 			expect(selectPersonalRemindersByUserId(freshStore.getState(), 'user-7').map((r) => r.title)).toEqual(['Later']);
 		});
 
-		it('resets in-memory state on auth/setLogout and auth/resetSession while preserving localStorage', () => {
+		it('clears in-memory state and localStorage on auth/setLogout and auth/resetSession', () => {
 			const store = createTestStore();
 			store.dispatch(
 				personalRemindersActions.upsertPersonalReminder({
@@ -283,17 +283,35 @@ describe('personalReminders.slice', () => {
 					nowSeconds: 1_700_000_000
 				})
 			);
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-8', title: 'Other', messageId: 'm-11', startTimeSeconds: 1_800_006_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toHaveLength(1);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
 
 			store.dispatch({ type: 'auth/setLogout' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
-			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeNull();
 
 			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
-			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toHaveLength(1);
+			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Again', messageId: 'm-12', startTimeSeconds: 1_800_007_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
 
 			store.dispatch({ type: 'auth/resetSession' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
 		});
 
 		it('lists only personal reminder storage keys across users', () => {

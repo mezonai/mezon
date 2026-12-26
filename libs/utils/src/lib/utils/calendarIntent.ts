@@ -26,6 +26,7 @@ interface Ymd {
 interface TimeSpec {
 	hour: number;
 	minute: number;
+	minusMinutes?: number;
 	period?: Period;
 	explicit24h: boolean;
 }
@@ -1114,13 +1115,13 @@ const RE_REL_SUBDAY =
 const RE_REL_DAYS = /(?:(sau|trong)\s+(\d{1,2})\s*ngay(?:\s+nua)?|\b(\d{1,2})\s*ngay\s+nua|\bin\s+(\d{1,2})\s*days?)\b/g;
 
 const TIME_TOK_PATTERN =
-	'(?:\\d{1,2}\\s*:\\s*\\d{2}(?:\\s*(?:am|pm))?|\\d{1,2}\\s*(?:h|g|gio)(?:\\s*(?:\\d{2}|ruoi))?|\\d{1,2}\\s+ruoi|\\d{1,2}\\s*(?:am|pm))';
+	'(?:\\d{1,2}\\s*:\\s*\\d{2}(?:\\s*(?:am|pm))?|\\d{1,2}\\s*(?:h|g|gio)\\s*kem\\s*\\d{1,2}(?:\\s*(?:phut|ph|p)\\b)?|\\d{1,2}\\s*(?:h|g|gio)(?:\\s*(?:\\d{2}|ruoi))?|\\d{1,2}\\s+ruoi|\\d{1,2}\\s*(?:am|pm))';
 const RE_TIME_RANGE = new RegExp(
 	`(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\\s+)?\\b(?<t1>(?:${TIME_TOK_PATTERN}|\\d{1,2}))\\s*(?<sep>->|-|–|—|den|toi|to)\\s*(?<t2>${TIME_TOK_PATTERN})(?:\\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\\b`,
 	'g'
 );
 const RE_TIME_SINGLE =
-	/(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\s+)?(?<core>\d{1,2}\s*:\s*\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:h|g|gio)\s*(?:\d{2}|ruoi)|\d{1,2}\s*(?:h|g|gio)|\d{1,2}\s+ruoi|\d{1,2}r|\d{1,2}\s*(?:am|pm))(?:\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\b/g;
+	/(?:(?<pre_period>sang|trua|chieu|toi|dem|morning|noon|afternoon|evening)\s+)?(?<core>\d{1,2}\s*:\s*\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:h|g|gio)\s*kem\s*\d{1,2}(?:\s*(?:phut|ph|p)\b)?|\d{1,2}\s*(?:h|g|gio)\s*(?:\d{2}|ruoi)|\d{1,2}\s*(?:h|g|gio)|\d{1,2}\s+ruoi|\d{1,2}r|\d{1,2}\s*(?:am|pm))(?:\s+(?<post_period>sang|trua|chieu|toi|dem|am|pm|morning|noon|afternoon|evening))?\b/g;
 
 const RE_ISO_DATE = /\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g;
 const RE_SLASH_DATE = /(?:(ngay)\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
@@ -1133,7 +1134,7 @@ const RE_EN_MONTH_FIRST = new RegExp(`\\b(?<month>${EN_MONTHS_PATTERN})\\s+(?<da
 const RE_EN_DAY_FIRST = new RegExp(`\\b(?<day>\\d{1,2})(?:st|nd|rd|th)?\\s+(?<month>${EN_MONTHS_PATTERN})(?:,?\\s*(?<year>\\d{4}))?\\b`, 'g');
 
 const RE_VI_WEEKDAY =
-	/(?:(?<pre_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi))\s+)?(?:(?<pre_period>sang|trua|chieu|toi|dem)\s+)?(?<wd>thu\s*[2-7]|\bt[2-7]\b|chu\s*nhat|\bcn\b)(?:\s+(?<post_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi)|vua\s+roi))?\b/g;
+	/(?:(?<pre_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi))\s+)?(?:(?<pre_period>sang|trua|chieu|toi|dem)\s+)?(?<wd>\bthu\s*[2-7]|\bthu\s+(?:hai|ba|tu|nam|sau|bay)\b|\bt[2-7]\b|\bchu\s*nhat|\bcn\b)(?:\s+(?<post_mod>tuan\s+(?:nay|sau|toi|ke|truoc|roi)|vua\s+roi|nay))?\b/g;
 const RE_EN_WEEKDAY =
 	/(?:(?<pre_mod>this|next|last)\s+)?\b(?<wd>monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\b(?:\s+(?<post_period>morning|noon|afternoon|evening))?(?:\s+(?<post_mod>(?:this|next|last)\s+week))?/g;
 const RE_VI_REL_DAY =
@@ -1213,6 +1214,92 @@ interface ParsedTimeToken {
 	spec: TimeSpec;
 	isStrongFormat: boolean;
 	isAmbiguousG: boolean;
+}
+
+function isValidKemWord(view: FoldedView, kemStartB: number): boolean {
+	const origKem = foldedOrigSlice(view, kemStartB, kemStartB + 3)
+		.normalize('NFC')
+		.toLowerCase();
+	return origKem === 'kém' || (!view.hasViDiacritics && origKem === 'kem');
+}
+
+function kemFallbackPrefixEnd(view: FoldedView, startB: number, endB: number): number | null {
+	const raw = view.folded.slice(startB, endB);
+	const kemRel = raw.indexOf('kem');
+	if (kemRel < 0) return null;
+	if (isValidKemWord(view, startB + kemRel)) return null;
+	return startB + raw.slice(0, kemRel).trimEnd().length;
+}
+
+function parseTimeTokenInView(view: FoldedView, startB: number, endB: number): ParsedTimeToken | null {
+	const raw = view.folded.slice(startB, endB);
+	const trimLead = raw.length - raw.trimStart().length;
+	const trimStartB = startB + trimLead;
+	const tok = raw.trim();
+	const origTok = foldedOrigSlice(view, startB, endB);
+	const hasViDiacritics = view.hasViDiacritics;
+
+	const kemRelInS = tok.indexOf('kem');
+	if (kemRelInS !== -1) {
+		const beforeKem = tok.slice(0, kemRelInS);
+		const afterKem = tok.slice(kemRelInS + 3);
+		const beforeTrimmed = beforeKem.trimEnd();
+		let hPart: string | undefined;
+		let isG = false;
+		if (beforeTrimmed.endsWith('gio')) {
+			const sepB = trimStartB + beforeTrimmed.length - 3;
+			const origSep = foldedOrigSlice(view, sepB, sepB + 3)
+				.normalize('NFC')
+				.toLowerCase();
+			if (origSep !== 'giờ' && (hasViDiacritics || origSep !== 'gio')) return null;
+			hPart = beforeTrimmed.slice(0, -3).trim();
+		} else if (beforeTrimmed.endsWith('h')) {
+			hPart = beforeTrimmed.slice(0, -1).trim();
+		} else if (beforeTrimmed.endsWith('g')) {
+			const sepB = trimStartB + beforeTrimmed.length - 1;
+			if (foldedOrigSlice(view, sepB, sepB + 1) === 'G') return null;
+			hPart = beforeTrimmed.slice(0, -1).trim();
+			isG = true;
+		}
+		if (!hPart || !isDigitsOnly(hPart)) return null;
+		const h = Number(hPart);
+		if (h < 1 || h > 23) return null;
+
+		const kemB = trimStartB + kemRelInS;
+		if (!isValidKemWord(view, kemB)) return null;
+
+		const afterLeadWs = afterKem.length - afterKem.trimStart().length;
+		const afterTrimB = kemB + 3 + afterLeadWs;
+		const afterTrimmed = afterKem.trim();
+		const mMatch = afterTrimmed.match(/^(\d{1,2})(.*)$/);
+		if (!mMatch) return null;
+		const minusMinutes = Number(mMatch[1]);
+		if (minusMinutes < 1 || minusMinutes > 59) return null;
+
+		const unitRaw = mMatch[2];
+		const unitTrimmed = unitRaw.trim();
+		if (unitTrimmed) {
+			const unitLeadWs = unitRaw.length - unitRaw.trimStart().length;
+			const unitB = afterTrimB + mMatch[1].length + unitLeadWs;
+			const origUnit = foldedOrigSlice(view, unitB, unitB + unitTrimmed.length);
+			if (unitTrimmed === 'phut') {
+				const origLower = origUnit.normalize('NFC').toLowerCase();
+				if (origLower !== 'phút' && (hasViDiacritics || origLower !== 'phut')) return null;
+			} else if (unitTrimmed === 'ph' || unitTrimmed === 'p') {
+				if (!isAsciiOnlyToken(origUnit)) return null;
+			} else {
+				return null;
+			}
+		}
+
+		return {
+			spec: { hour: h, minute: 0, minusMinutes, explicit24h: h >= 13 },
+			isStrongFormat: !isG || h >= 13,
+			isAmbiguousG: false
+		};
+	}
+
+	return parseTimeToken(tok, origTok, hasViDiacritics);
 }
 
 function parseTimeToken(tok: string, origTok?: string, hasViDiacritics = false): ParsedTimeToken | null {
@@ -1424,7 +1511,159 @@ function hasRTimeContext(folded: string, startB: number): boolean {
 	return false;
 }
 
-function findRelativeOffsets(folded: string): RelativeOffset[] {
+function prevWordSpanImmediate(text: string, startB: number): [number, number] | null {
+	let end = startB;
+	while (end > 0 && (text[end - 1] === ' ' || text[end - 1] === '\t')) {
+		end -= 1;
+	}
+	if (end <= 0) return null;
+	let start = end;
+	while (start > 0 && RE_ALNUM.test(charBeforeIndex(text, start))) {
+		const prev = charBeforeIndex(text, start);
+		start -= prev.length;
+	}
+	return start < end ? [start, end] : null;
+}
+
+function nextWordSpanImmediate(text: string, endB: number): [number, number] | null {
+	let start = endB;
+	while (start < text.length && (text[start] === ' ' || text[start] === '\t')) {
+		start += 1;
+	}
+	if (start >= text.length) return null;
+	let end = start;
+	while (end < text.length && RE_ALNUM.test(charAtIndex(text, end))) {
+		const ch = charAtIndex(text, end);
+		end += ch.length;
+	}
+	return end > start ? [start, end] : null;
+}
+
+function isSauModifyingPrecedingWord(view: FoldedView, sauStartB: number): boolean {
+	const folded = view.folded;
+	const prevSpan = prevWordSpanImmediate(folded, sauStartB);
+	if (!prevSpan) return false;
+	const [ps, pe] = prevSpan;
+	const prevFolded = folded.slice(ps, pe);
+	const prevOrig = foldedOrigSlice(view, ps, pe).normalize('NFC');
+	const prevOrigLower = prevOrig.toLowerCase();
+	const hasAccents = view.hasViDiacritics;
+	const prevPrevSpan = prevWordSpanImmediate(folded, ps);
+	const prevPrevFolded = prevPrevSpan ? folded.slice(prevPrevSpan[0], prevPrevSpan[1]) : '';
+	const prevPrevOrigLower = prevPrevSpan ? foldedOrigSlice(view, prevPrevSpan[0], prevPrevSpan[1]).normalize('NFC').toLowerCase() : '';
+	const prevPrevIsThu = prevPrevFolded === 'thu' && (prevPrevOrigLower === 'thứ' || (!hasAccents && prevPrevOrigLower === 'thu'));
+	const prevPrevIsChu = prevPrevFolded === 'chu' && (prevPrevOrigLower === 'chủ' || (!hasAccents && prevPrevOrigLower === 'chu'));
+
+	switch (prevFolded) {
+		case 'tuan':
+			return prevOrigLower === 'tuần' || (!hasAccents && prevOrigLower === 'tuan');
+		case 'thang':
+			return prevOrigLower === 'tháng' || (!hasAccents && prevOrigLower === 'thang');
+		case 'nam':
+			return prevOrigLower === 'năm' || (!hasAccents && (prevOrig === 'nam' || prevPrevIsThu));
+		case 'hom':
+			return prevOrigLower === 'hôm' || (!hasAccents && prevOrigLower === 'hom');
+		case 'ngay':
+			return prevOrigLower === 'ngày' || prevOrigLower === 'ngay';
+		case 'bua':
+			return prevOrigLower === 'bữa' || (!hasAccents && prevOrigLower === 'bua');
+		case 'lan':
+			return prevOrigLower === 'lần' || (!hasAccents && prevOrigLower === 'lan');
+		case 'buoi':
+			return prevOrigLower === 'buổi' || (!hasAccents && prevOrigLower === 'buoi');
+		case 'dot':
+			return prevOrigLower === 'đợt' || (!hasAccents && prevOrigLower === 'dot');
+		case 'ky':
+			return prevOrigLower === 'kỳ' || prevOrigLower === 'kì' || (!hasAccents && prevOrigLower === 'ky');
+		case 'phien':
+			return prevOrigLower === 'phiên' || (!hasAccents && prevOrigLower === 'phien');
+		case 'ca':
+			return prevOrigLower === 'ca';
+		case 'sang':
+			return prevOrigLower === 'sáng' || (!hasAccents && prevOrigLower === 'sang');
+		case 'trua':
+			return prevOrigLower === 'trưa' || (!hasAccents && prevOrigLower === 'trua');
+		case 'chieu':
+			return prevOrigLower === 'chiều' || (!hasAccents && prevOrigLower === 'chieu');
+		case 'toi':
+			return prevOrigLower === 'tối' || (!hasAccents && prevOrigLower === 'toi');
+		case 'dem':
+			return prevOrigLower === 'đêm' || (!hasAccents && prevOrigLower === 'dem');
+		case 'tu':
+			return (
+				prevOrigLower === 'từ' ||
+				(!hasAccents && prevOrigLower === 'tu') ||
+				(prevPrevIsThu && (prevOrigLower === 'tư' || (!hasAccents && prevOrigLower === 'tu')))
+			);
+		case 't2':
+		case 't3':
+		case 't4':
+		case 't5':
+		case 't6':
+		case 't7':
+		case 'cn':
+			return isAsciiOnlyToken(prevOrig);
+		case '2':
+		case '3':
+		case '4':
+		case '5':
+		case '6':
+		case '7':
+			return prevPrevIsThu;
+		case 'hai':
+		case 'ba':
+			return prevPrevIsThu && prevOrigLower === prevFolded;
+		case 'sau':
+			return prevPrevIsThu && (prevOrigLower === 'sáu' || (!hasAccents && prevOrigLower === 'sau'));
+		case 'bay':
+			return prevPrevIsThu && (prevOrigLower === 'bảy' || prevOrigLower === 'bẩy' || (!hasAccents && prevOrigLower === 'bay'));
+		case 'nhat':
+			return prevPrevIsChu && (prevOrigLower === 'nhật' || (!hasAccents && prevOrigLower === 'nhat'));
+		default:
+			return false;
+	}
+}
+
+function isFollowingClockQualifier(view: FoldedView, endB: number): boolean {
+	const nextSpan = nextWordSpanImmediate(view.folded, endB);
+	if (!nextSpan) return false;
+	const [ns, ne] = nextSpan;
+	const nextFolded = view.folded.slice(ns, ne);
+	const nextOrig = foldedOrigSlice(view, ns, ne).normalize('NFC');
+	const nextOrigLower = nextOrig.toLowerCase();
+	const hasAccents = view.hasViDiacritics;
+	switch (nextFolded) {
+		case 'sang':
+			return nextOrigLower === 'sáng' || (!hasAccents && nextOrigLower === 'sang');
+		case 'trua':
+			return nextOrigLower === 'trưa' || (!hasAccents && nextOrigLower === 'trua');
+		case 'chieu':
+			return nextOrigLower === 'chiều' || (!hasAccents && nextOrigLower === 'chieu');
+		case 'toi':
+			return nextOrigLower === 'tối' || (!hasAccents && nextOrigLower === 'toi');
+		case 'dem':
+			return nextOrigLower === 'đêm' || (!hasAccents && nextOrigLower === 'dem');
+		case 'am':
+		case 'pm':
+			return isAsciiOnlyToken(nextOrig);
+		case 'ruoi':
+			return nextOrigLower === 'rưỡi' || (!hasAccents && nextOrigLower === 'ruoi');
+		case 'kem':
+			return nextOrigLower === 'kém' || (!hasAccents && nextOrigLower === 'kem');
+		default:
+			return false;
+	}
+}
+
+function isValidRelPrep(view: FoldedView, startB: number, foldedPrep: string): boolean {
+	const orig = foldedOrigSlice(view, startB, startB + foldedPrep.length)
+		.normalize('NFC')
+		.toLowerCase();
+	return orig === foldedPrep;
+}
+
+function findRelativeOffsets(view: FoldedView): RelativeOffset[] {
+	const folded = view.folded;
 	const out: RelativeOffset[] = [];
 
 	for (const m of folded.matchAll(RE_REL_SUBDAY)) {
@@ -1432,6 +1671,23 @@ function findRelativeOffsets(folded: string): RelativeOffset[] {
 		const e = s + m[0].length;
 		if (!isWordBoundary(folded, s, e) || hasAdjacentDurationContext(folded, s, e)) {
 			continue;
+		}
+		if (m[1]) {
+			if (!isValidRelPrep(view, s, m[1])) continue;
+			if (m[1] === 'sau') {
+				if (isSauModifyingPrecedingWord(view, s)) continue;
+				const unitIsHour = m[3] === 'h' || m[3] === 'gio';
+				const endsWithNua = m[0].endsWith('nua');
+				if (unitIsHour && !endsWithNua) {
+					if (!view.hasViDiacritics) {
+						const prevSpan = prevWordSpanImmediate(folded, s);
+						if (prevSpan && folded.slice(prevSpan[0], prevSpan[1]) === 'thu') {
+							continue;
+						}
+					}
+					if (isFollowingClockQualifier(view, e)) continue;
+				}
+			}
 		}
 		const numStr = m[2] ?? m[4] ?? m[6];
 		const unit = m[3] ?? m[5] ?? m[7];
@@ -1453,6 +1709,10 @@ function findRelativeOffsets(folded: string): RelativeOffset[] {
 		const e = s + m[0].length;
 		if (!isWordBoundary(folded, s, e) || hasAdjacentDurationContext(folded, s, e)) {
 			continue;
+		}
+		if (m[1]) {
+			if (!isValidRelPrep(view, s, m[1])) continue;
+			if (m[1] === 'sau' && isSauModifyingPrecedingWord(view, s)) continue;
 		}
 		const numStr = m[2] ?? m[3] ?? m[4];
 		if (!numStr) continue;
@@ -1587,11 +1847,11 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 			continue;
 		}
 
-		const t2Parsed = parseTimeToken(t2Raw, foldedOrigSlice(view, t2Start, t2End), view.hasViDiacritics);
+		const t2Parsed = parseTimeTokenInView(view, t2Start, t2End);
 		if (!t2Parsed) continue;
 		const t2 = t2Parsed.spec;
 
-		let t1 = parseTimeToken(t1Raw, foldedOrigSlice(view, t1Start, t1End), view.hasViDiacritics)?.spec ?? null;
+		let t1 = parseTimeTokenInView(view, t1Start, t1End)?.spec ?? null;
 		if (!t1) {
 			const t1Trimmed = t1Raw.trim();
 			if (!isDigitsOnly(t1Trimmed)) continue;
@@ -1603,9 +1863,9 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		if (!t1.period) t1.period = prePeriod;
 		if (!t2.period) t2.period = postPeriod ?? prePeriod;
 		if (t2.period && !t1.period && !t1.explicit24h) {
-			const t1H = applyPeriodToHour(t1.hour, t2.period);
-			const t2H = applyPeriodToHour(t2.hour, t2.period);
-			if (t1H * 60 + t1.minute < t2H * 60 + t2.minute) {
+			const t1M = applyPeriodToHour(t1.hour, t2.period) * 60 + t1.minute - (t1.minusMinutes ?? 0);
+			const t2M = applyPeriodToHour(t2.hour, t2.period) * 60 + t2.minute - (t2.minusMinutes ?? 0);
+			if (t1M < t2M) {
 				t1.period = t2.period;
 			}
 		}
@@ -1628,7 +1888,7 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		const full = m[0];
 		const s = m.index ?? 0;
 		const e = s + full.length;
-		const coreStr = m.groups?.core;
+		let coreStr = m.groups?.core;
 		if (!coreStr) continue;
 
 		const prePeriodStr = m.groups?.pre_period;
@@ -1636,7 +1896,7 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		const coreRelStart = full.indexOf(coreStr, searchFrom);
 		if (coreRelStart < 0) continue;
 		const coreStart = s + coreRelStart;
-		const coreEnd = coreStart + coreStr.length;
+		let coreEnd = coreStart + coreStr.length;
 
 		let prePeriod: Period | undefined;
 		if (prePeriodStr) {
@@ -1657,6 +1917,13 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 			}
 		}
 
+		const fallbackEnd = kemFallbackPrefixEnd(view, coreStart, coreEnd);
+		if (fallbackEnd !== null) {
+			coreEnd = fallbackEnd;
+			coreStr = folded.slice(coreStart, coreEnd);
+			postPeriod = undefined;
+		}
+
 		const effectiveStart = prePeriod ? s : coreStart;
 		let effectiveEnd = postPeriod ? e : coreEnd;
 		if (postPeriod && prePeriod) {
@@ -1673,7 +1940,7 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		if (hasBareRuoiUnitSuffix(folded, coreStr, coreEnd)) continue;
 		if (hasAdjacentDurationContext(folded, coreStart, coreEnd)) continue;
 
-		const parsed = parseTimeToken(coreStr, foldedOrigSlice(view, coreStart, coreEnd), view.hasViDiacritics);
+		const parsed = parseTimeTokenInView(view, coreStart, coreEnd);
 		if (!parsed) continue;
 		const spec = parsed.spec;
 
@@ -1771,21 +2038,27 @@ function parseViWeekdayNum(wd: string): number | undefined {
 	const compact = wd.replace(/\s+/g, '');
 	switch (compact) {
 		case 'thu2':
+		case 'thuhai':
 		case 't2':
 			return 1;
 		case 'thu3':
+		case 'thuba':
 		case 't3':
 			return 2;
 		case 'thu4':
+		case 'thutu':
 		case 't4':
 			return 3;
 		case 'thu5':
+		case 'thunam':
 		case 't5':
 			return 4;
 		case 'thu6':
+		case 'thusau':
 		case 't6':
 			return 5;
 		case 'thu7':
+		case 'thubay':
 		case 't7':
 			return 6;
 		case 'chunhat':
@@ -1881,6 +2154,8 @@ function isValidNgayWord(origNgay: string, hasViDiacritics: boolean): boolean {
 function isValidViWeekModifier(foldedMod: string, origMod: string, hasViDiacritics: boolean): boolean {
 	const lower = origMod.normalize('NFC').toLowerCase();
 	switch (foldedMod) {
+		case 'nay':
+			return lower === 'này' || lower === 'nay';
 		case 'tuan nay':
 			return lower === 'tuần này' || (!hasViDiacritics && lower === 'tuan nay');
 		case 'tuan sau':
@@ -1898,6 +2173,54 @@ function isValidViWeekModifier(foldedMod: string, origMod: string, hasViDiacriti
 		default:
 			return false;
 	}
+}
+
+function isValidViWeekdayOrig(view: FoldedView, wdStart: number, wdEnd: number, wdStr: string): boolean {
+	const prevSpan = prevWordSpanImmediate(view.folded, wdStart);
+	if (prevSpan && view.folded.slice(prevSpan[0], prevSpan[1]) === 'doanh') {
+		return false;
+	}
+	const origWd = foldedOrigSlice(view, wdStart, wdEnd);
+	if ((wdStr.startsWith('t') && wdStr.length === 2) || wdStr === 'cn') {
+		return isAsciiOnlyToken(origWd);
+	}
+	const origLower = origWd.normalize('NFC').toLowerCase();
+	if (wdStr.startsWith('chu')) {
+		const origParts = origLower.split(/\s+/);
+		if (origParts.length !== 2) return false;
+		return (origParts[0] === 'chủ' && origParts[1] === 'nhật') || (!view.hasViDiacritics && origParts[0] === 'chu' && origParts[1] === 'nhat');
+	}
+	if (wdStr.startsWith('thu')) {
+		const compact = wdStr.replace(/\s+/g, '');
+		if (/^thu[2-7]$/.test(compact)) {
+			const origThu = origLower.slice(0, 3);
+			return origThu === 'thứ' || (!view.hasViDiacritics && origThu === 'thu');
+		}
+		const origParts = origLower.split(/\s+/);
+		const foldedParts = wdStr.split(/\s+/);
+		if (origParts.length !== 2 || foldedParts.length !== 2) return false;
+		const [origThu, origDay] = origParts;
+		if (origThu !== 'thứ' && (view.hasViDiacritics || origThu !== 'thu')) {
+			return false;
+		}
+		switch (foldedParts[1]) {
+			case 'hai':
+				return origDay === 'hai';
+			case 'ba':
+				return origDay === 'ba';
+			case 'tu':
+				return origDay === 'tư' || (!view.hasViDiacritics && origDay === 'tu');
+			case 'nam':
+				return origDay === 'năm' || (!view.hasViDiacritics && origDay === 'nam');
+			case 'sau':
+				return origDay === 'sáu' || (!view.hasViDiacritics && origDay === 'sau');
+			case 'bay':
+				return origDay === 'bảy' || origDay === 'bẩy' || (!view.hasViDiacritics && origDay === 'bay');
+			default:
+				return false;
+		}
+	}
+	return false;
 }
 
 function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: ReadonlyArray<RelativeOffset>): DateMatch[] {
@@ -2109,16 +2432,8 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 		if (rangesOverlap(occupied, effectiveStart, effectiveEnd)) continue;
 		if (!isWordBoundary(folded, effectiveStart, effectiveEnd)) continue;
 
-		const origWd = foldedOrigSlice(view, wdStart, wdEnd);
-		if ((wdStr.startsWith('t') && wdStr.length === 2) || wdStr === 'cn') {
-			if (!isAsciiOnlyToken(origWd)) {
-				continue;
-			}
-		} else if (wdStr.startsWith('thu')) {
-			const origThu = origWd.slice(0, 3).normalize('NFC').toLowerCase();
-			if (origThu !== 'thứ' && (view.hasViDiacritics || origThu !== 'thu')) {
-				continue;
-			}
+		if (!isValidViWeekdayOrig(view, wdStart, wdEnd, wdStr)) {
+			continue;
 		}
 
 		const targetWd = parseViWeekdayNum(wdStr);
@@ -2342,9 +2657,19 @@ function findDateMatches(view: FoldedView, anchorDate: Ymd, relOffsets: Readonly
 	return matches;
 }
 
+function applyMinusMinutes(hour: number, minute: number, minusMinutes = 0): { hour: number; minute: number } {
+	if (!minusMinutes) {
+		return { hour, minute };
+	}
+	const total = hour * 60 + minute - minusMinutes;
+	const wrapped = ((total % 1440) + 1440) % 1440;
+	return { hour: Math.floor(wrapped / 60), minute: wrapped % 60 };
+}
+
 function disambiguateHour(spec: TimeSpec, date: Ymd, anchor: Date, anchorYmd: Ymd, fallbackPeriod?: Period): { hour: number; minute: number } | null {
+	const minusMinutes = spec.minusMinutes ?? 0;
 	if (spec.explicit24h) {
-		return { hour: spec.hour, minute: spec.minute };
+		return applyMinusMinutes(spec.hour, spec.minute, minusMinutes);
 	}
 	const period = spec.period ?? fallbackPeriod;
 	let hour: number;
@@ -2352,16 +2677,20 @@ function disambiguateHour(spec: TimeSpec, date: Ymd, anchor: Date, anchorYmd: Ym
 		hour = spec.hour === 12 ? 0 : spec.hour;
 	} else if (period === 'noon') {
 		hour = spec.hour >= 1 && spec.hour <= 3 ? spec.hour + 12 : spec.hour;
-	} else if (period === 'pm' || period === 'evening') {
+	} else if (period === 'evening') {
+		hour = spec.hour === 12 && minusMinutes > 0 ? 0 : spec.hour >= 1 && spec.hour <= 11 ? spec.hour + 12 : spec.hour;
+	} else if (period === 'pm') {
 		hour = spec.hour >= 1 && spec.hour <= 11 ? spec.hour + 12 : spec.hour;
 	} else {
 		if (spec.hour >= 1 && spec.hour <= 6) {
 			hour = spec.hour + 12;
 		} else if (spec.hour >= 7 && spec.hour <= 11 && compareYmd(date, anchorYmd) === 0) {
 			const anchorSecOfDay = anchor.getHours() * 3600 + anchor.getMinutes() * 60 + anchor.getSeconds();
-			const amSec = spec.hour * 3600 + spec.minute * 60;
+			const amHm = applyMinusMinutes(spec.hour, spec.minute, minusMinutes);
+			const amSec = amHm.hour * 3600 + amHm.minute * 60;
 			const pmHour = spec.hour + 12;
-			const pmSec = pmHour * 3600 + spec.minute * 60;
+			const pmHm = applyMinusMinutes(pmHour, spec.minute, minusMinutes);
+			const pmSec = pmHm.hour * 3600 + pmHm.minute * 60;
 			hour = amSec <= anchorSecOfDay && pmHour >= 18 && pmSec > anchorSecOfDay ? pmHour : spec.hour;
 		} else {
 			hour = spec.hour;
@@ -2370,7 +2699,7 @@ function disambiguateHour(spec: TimeSpec, date: Ymd, anchor: Date, anchorYmd: Ym
 	if (hour < 0 || hour > 23 || spec.minute < 0 || spec.minute > 59) {
 		return null;
 	}
-	return { hour, minute: spec.minute };
+	return applyMinusMinutes(hour, spec.minute, minusMinutes);
 }
 
 function localTimestampSeconds(ymd: Ymd, hour: number, minute: number): number {
@@ -2399,15 +2728,11 @@ function resolveTimeRange(tm: TimeMatch, date: Ymd, anchor: Date, anchorYmd: Ymd
 
 	let endTs: number | undefined;
 	if (endSpec) {
-		if (
-			!endSpec.period &&
-			!endSpec.explicit24h &&
-			startHm.hour >= 12 &&
-			endSpec.hour >= 1 &&
-			endSpec.hour <= 11 &&
-			endSpec.hour + 12 > startHm.hour
-		) {
-			endSpec.period = 'pm';
+		if (!endSpec.period && !endSpec.explicit24h && startHm.hour >= 12 && endSpec.hour >= 1 && endSpec.hour <= 11) {
+			const pmEnd = applyMinusMinutes(endSpec.hour + 12, endSpec.minute, endSpec.minusMinutes);
+			if (pmEnd.hour * 60 + pmEnd.minute > startHm.hour * 60 + startHm.minute) {
+				endSpec.period = 'pm';
+			}
 		}
 		const endHm = disambiguateHour(endSpec, date, anchor, anchorYmd, datePeriod);
 		if (!endHm) return null;
@@ -2498,7 +2823,7 @@ const DAILY_REPEAT_CUES: ReadonlyArray<PhraseSpec> = [
 	{ folded: 'daily' }
 ];
 
-const RE_WEEKLY_WEEKDAY_REPEAT = /\b(hang|moi)\s+(?:(thu)\s*[2-7]|(t)[2-7])\b/g;
+const RE_WEEKLY_WEEKDAY_REPEAT = /\b(hang|moi)\s+(?:(thu)\s*(?:[2-7]|(hai|ba|tu|nam|sau|bay)\b)|(t)[2-7])\b/g;
 
 function hasWeeklyWeekdayRepeat(view: FoldedView): boolean {
 	for (const m of view.folded.matchAll(RE_WEEKLY_WEEKDAY_REPEAT)) {
@@ -2521,7 +2846,26 @@ function hasWeeklyWeekdayRepeat(view: FoldedView): boolean {
 				.normalize('NFC')
 				.toLowerCase();
 			if (thuOrig !== 'thứ' && (view.hasViDiacritics || thuOrig !== 'thu')) continue;
-		} else if (m[3]) {
+			if (m[3]) {
+				const dayRel = m[0].indexOf(m[3], thuRel + 3);
+				const dayOrig = foldedOrigSlice(view, s + dayRel, s + dayRel + m[3].length)
+					.normalize('NFC')
+					.toLowerCase();
+				const dayOk =
+					m[3] === 'hai'
+						? dayOrig === 'hai'
+						: m[3] === 'ba'
+							? dayOrig === 'ba'
+							: m[3] === 'tu'
+								? dayOrig === 'tư' || (!view.hasViDiacritics && dayOrig === 'tu')
+								: m[3] === 'nam'
+									? dayOrig === 'năm' || (!view.hasViDiacritics && dayOrig === 'nam')
+									: m[3] === 'sau'
+										? dayOrig === 'sáu' || (!view.hasViDiacritics && dayOrig === 'sau')
+										: dayOrig === 'bảy' || dayOrig === 'bẩy' || (!view.hasViDiacritics && dayOrig === 'bay');
+				if (!dayOk) continue;
+			}
+		} else if (m[4]) {
 			const tRel = m[0].indexOf('t', prefixFolded.length);
 			if (!isAsciiOnlyToken(foldedOrigSlice(view, s + tRel, s + tRel + 1))) continue;
 		}
@@ -2545,6 +2889,60 @@ function detectRepeatType(view: FoldedView): number | undefined {
 		return 6;
 	}
 	return undefined;
+}
+
+function matchesTwoWordAccentedPhrase(view: FoldedView, phrase: string, w1Acc: string, w2Acc: string): boolean {
+	const folded = view.folded;
+	const hasAccents = view.hasViDiacritics;
+	const [f1, f2] = phrase.split(' ');
+	let offset = 0;
+	for (let pos = folded.indexOf(phrase, offset); pos !== -1; pos = folded.indexOf(phrase, offset)) {
+		const end = pos + phrase.length;
+		offset = end;
+		if (!isWordBoundary(folded, pos, end)) continue;
+		const origParts = foldedOrigSlice(view, pos, end).normalize('NFC').toLowerCase().split(/\s+/);
+		if (origParts.length !== 2) continue;
+		const [o1, o2] = origParts;
+		const w1Ok = o1 === w1Acc || (!hasAccents && o1 === f1);
+		const w2Ok = o2 === w2Acc || (!hasAccents && o2 === f2);
+		if (w1Ok && w2Ok) return true;
+	}
+	return false;
+}
+
+const UNRESOLVED_FUTURE_FRAMES: ReadonlyArray<readonly [string, string, string]> = [
+	['tuan sau', 'tuần', 'sau'],
+	['tuan toi', 'tuần', 'tới'],
+	['tuan ke', 'tuần', 'kế'],
+	['thang sau', 'tháng', 'sau'],
+	['thang toi', 'tháng', 'tới'],
+	['thang ke', 'tháng', 'kế'],
+	['nam sau', 'năm', 'sau'],
+	['nam toi', 'năm', 'tới'],
+	['nam ke', 'năm', 'kế'],
+	['hom sau', 'hôm', 'sau'],
+	['ngay sau', 'ngày', 'sau'],
+	['bua sau', 'bữa', 'sau'],
+	['lan sau', 'lần', 'sau']
+];
+
+function hasUnresolvedFutureDateFrame(view: FoldedView): boolean {
+	for (const [phrase, w1Acc, w2Acc] of UNRESOLVED_FUTURE_FRAMES) {
+		if (matchesTwoWordAccentedPhrase(view, phrase, w1Acc, w2Acc)) {
+			return true;
+		}
+	}
+	for (const enPhrase of ['next week', 'next month', 'next year']) {
+		let offset = 0;
+		for (let pos = view.folded.indexOf(enPhrase, offset); pos !== -1; pos = view.folded.indexOf(enPhrase, offset)) {
+			const end = pos + enPhrase.length;
+			offset = end;
+			if (isWordBoundary(view.folded, pos, end) && isAsciiOnlyToken(foldedOrigSlice(view, pos, end))) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 function compareCandidateOrder(a: CandidateMatch, b: CandidateMatch): number {
@@ -2686,7 +3084,7 @@ function pickBestCandidate(
 	}
 
 	const hasDateContext = dates.some((d) => !d.bareNumericSlash) || combinedBareSlashWithTime;
-	if (!hasDateContext) {
+	if (!hasDateContext && !hasUnresolvedFutureDateFrame(view)) {
 		for (const t of times) {
 			if (t.isAmbiguousG) continue;
 			const resolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, undefined);
@@ -2956,7 +3354,7 @@ export function detectCalendarIntentInText(
 		day: anchorDate.getDate()
 	};
 
-	const relOffsets = findRelativeOffsets(folded);
+	const relOffsets = findRelativeOffsets(view);
 	const times = findTimeMatches(view);
 	const dates = findDateMatches(view, anchorYmd, relOffsets);
 

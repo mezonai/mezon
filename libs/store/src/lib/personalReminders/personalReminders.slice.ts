@@ -176,6 +176,18 @@ export function listPersonalRemindersStorageKeys(): string[] {
 	return keys;
 }
 
+export function clearPersonalRemindersFromStorage(): void {
+	const storage = getStorage();
+	if (!storage) return;
+	for (const key of listPersonalRemindersStorageKeys()) {
+		try {
+			storage.removeItem(key);
+		} catch {
+			// Ignore private mode or storage removal errors
+		}
+	}
+}
+
 export function readPersonalRemindersFromStorageOrNull(userId: string): PersonalReminder[] | null {
 	if (!isValidEntityId(userId)) return [];
 	const normalizedUserId = userId.trim();
@@ -523,7 +535,11 @@ export const personalRemindersSlice = createSlice({
 		}
 	},
 	extraReducers: (builder) => {
-		builder.addCase('auth/setLogout', () => initialPersonalRemindersState).addCase('auth/resetSession', () => initialPersonalRemindersState);
+		const handleLogout = () => {
+			clearPersonalRemindersFromStorage();
+			return initialPersonalRemindersState;
+		};
+		builder.addCase('auth/setLogout', handleLogout).addCase('auth/resetSession', handleLogout);
 	}
 });
 
