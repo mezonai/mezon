@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Lid succesvol verwijderd",
       "removeMemberThreadFailed": "Lid kon niet worden verwijderd",
       "transferOwnershipSuccess": "Eigendom succesvol overgedragen",
-      "transferOwnershipFailed": "Eigendom overdragen mislukt"
+      "transferOwnershipFailed": "Eigendom overdragen mislukt",
+      "transferOwnershipInactiveMember": "Het account van dit lid is verwijderd of uitgeschakeld. Kies een ander lid."
     }
   },
   "action": {

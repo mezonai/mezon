@@ -54,7 +54,8 @@
 			"removeMemberThreadSuccess": "Участник был успешно удалён",
 			"removeMemberThreadFailed": "Не удалось удалить участника",
 			"transferOwnershipSuccess": "Передача прав на сервер прошла успешно",
-			"transferOwnershipFailed": "Не удалось передать права сервера другому пользователю"
+			"transferOwnershipFailed": "Не удалось передать права сервера другому пользователю",
+			"transferOwnershipInactiveMember": "Аккаунт этого участника удалён или отключён. Выберите другого участника."
 		}
 	},
 	"action": {

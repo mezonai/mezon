@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Учасника успішно видалено з треду",
       "removeMemberThreadFailed": "Не вдалося видалити учасника",
       "transferOwnershipSuccess": "Власність успішно передано",
-      "transferOwnershipFailed": "Помилка передачі власності"
+      "transferOwnershipFailed": "Помилка передачі власності",
+      "transferOwnershipInactiveMember": "Акаунт цього учасника видалено або вимкнено. Виберіть іншого учасника."
     }
   },
   "action": {

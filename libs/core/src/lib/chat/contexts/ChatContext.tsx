@@ -2224,9 +2224,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const ondeleteaccount = useCallback(
 		(deleteAccountEvent: DeleteAccountEvent) => {
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+			dispatch(friendsActions.remove(deleteAccountEvent.user_id));
 		},
-		[dispatch, userId]
+		[dispatch]
 	);
 
 	const onchannelupdated = useCallback(

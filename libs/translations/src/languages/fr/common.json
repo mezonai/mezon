@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Seuls les fichiers audio sont autorisés",
 	"uploadAudioTypes": "Seuls les fichiers audio sont autorisés, s'il vous plaît !",
 	"confirmLogOut": "Êtes-vous sûr de vouloir vous déconnecter ?",
-	"confirmDeleteAccount": "Êtes-vous sûr de vouloir supprimer votre compte ? Cela vous déconnectera immédiatement et vous ne pourrez pas vous reconnecter.",
+	"confirmDeleteAccount": "Êtes-vous sûr de vouloir supprimer votre compte ? Vous serez déconnecté immédiatement. Votre compte est conservé 30 jours : reconnectez-vous pendant ce délai pour le récupérer. Ensuite, il sera supprimé définitivement.",
 	"enterPassword": "Entrez votre mot de passe",
 	"confirmPassword": "Confirmez votre mot de passe",
 	"appearance": "Apparence",

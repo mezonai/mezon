@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "オーディオファイルのみ許可",
 	"uploadAudioTypes": "オーディオ形式のファイルのみアップロードしてください、お願い!",
 	"confirmLogOut": "本当にログアウトしてもよろしいですか？",
-	"confirmDeleteAccount": "本当にアカウントを削除してもよろしいですか？これによりすぐにログアウトされ、再ログインできなくなります。",
+	"confirmDeleteAccount": "本当にアカウントを削除しますか？すぐにログアウトされます。アカウントは30日間保持され、その間に再度ログインすると復元できます。その後は完全に削除されます。",
 	"enterPassword": "パスワードを入力",
 	"confirmPassword": "パスワードを確認",
 	"appearance": "外観",

@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Bara ljudfiler tillåtna",
 	"uploadAudioTypes": "Bara ladda upp ljud filtyp, vänligen!",
 	"confirmLogOut": "Är du säker på att du vill logga ut?",
-	"confirmDeleteAccount": "Är du säker på att du vill ta bort ditt konto? Detta loggar ut dig omedelbart och du kan inte logga in igen.",
+	"confirmDeleteAccount": "Är du säker på att du vill ta bort ditt konto? Du loggas ut nu. Kontot sparas i 30 dagar: logga in igen inom den tiden för att få tillbaka det. Därefter tas det bort för alltid.",
 	"enterPassword": "Ange ditt lösenord",
 	"confirmPassword": "Bekräfta ditt lösenord",
 	"appearance": "Utseende",

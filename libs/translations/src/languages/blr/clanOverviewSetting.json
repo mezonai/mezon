@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Удзельнік паспяхова выдалены з трэда",
       "removeMemberThreadFailed": "Не атрымалася выдаліць удзельніка",
       "transferOwnershipSuccess": "Уласнасць паспяхова перададзена",
-      "transferOwnershipFailed": "Памылка перадачы ўласнасці"
+      "transferOwnershipFailed": "Памылка перадачы ўласнасці",
+      "transferOwnershipInactiveMember": "Акаўнт гэтага ўдзельніка выдалены або адключаны. Выберыце іншага ўдзельніка."
     }
   },
   "action": {

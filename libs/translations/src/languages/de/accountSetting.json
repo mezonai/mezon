@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Konto erfolgreich gelöscht",
-			"error": "Du bist der Clan-Besitzer"
+			"ownsClan": "Übertrage oder lösche deine Clans, bevor du dein Konto löschst",
+			"error": "Dein Konto konnte nicht gelöscht werden. Bitte versuche es erneut."
 		}
 	},
 	"phoneNumberSetting": {

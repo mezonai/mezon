@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "スレッドからのメンバー削除に成功しました",
       "removeMemberThreadFailed": "スレッドからのメンバー削除に失敗しました",
       "transferOwnershipSuccess": "所有権の転送に成功しました",
-      "transferOwnershipFailed": "所有権の転送に失敗しました"
+      "transferOwnershipFailed": "所有権の転送に失敗しました",
+      "transferOwnershipInactiveMember": "このメンバーのアカウントは削除または無効化されています。別のメンバーを選択してください。"
     }
   },
   "action": {

@@ -175,7 +175,7 @@
 	"onlyAudioFiles": "Solo se permiten archivos de audio",
 	"uploadAudioTypes": "¡Sube solo archivos de audio, por favor!",
 	"confirmLogOut": "Por favor, confirma si deseas cerrar sesión?",
-	"confirmDeleteAccount": "¿Seguro que deseas eliminar tu cuenta? Esto te cerrará sesión inmediatamente y no podrás volver a iniciar sesión.",
+	"confirmDeleteAccount": "¿Seguro que deseas eliminar tu cuenta? Se cerrará tu sesión ahora. Tu cuenta se conserva durante 30 días: vuelve a iniciar sesión en ese plazo para recuperarla. Después se eliminará para siempre.",
 	"enterPassword": "Introduce tu contraseña",
 	"confirmPassword": "Confirma tu contraseña",
 	"appearance": "Apariencia",

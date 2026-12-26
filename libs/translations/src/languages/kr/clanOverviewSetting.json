@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "멤버 성공적으로 제거",
       "removeMemberThreadFailed": "멤버 제거 실패",
       "transferOwnershipSuccess": "소유권 성공적으로 이전",
-      "transferOwnershipFailed": "소유권 이전 실패"
+      "transferOwnershipFailed": "소유권 이전 실패",
+      "transferOwnershipInactiveMember": "이 멤버의 계정은 삭제되었거나 비활성화되었습니다. 다른 멤버를 선택해 주세요."
     }
   },
   "action": {
