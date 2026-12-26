@@ -1,5 +1,5 @@
 import { useRoles } from '@mezon/core';
-import type { RolesClanEntity } from '@mezon/store';
+import type { AddedChannelUserProfile, RolesClanEntity } from '@mezon/store';
 import {
 	getSelectedRoleId,
 	selectAllUserClans,
@@ -16,15 +16,18 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../../ChannelSetting/Component/useRemoteClanMembers';
 import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 interface ModalProps {
 	isOpen: boolean;
 	RolesClan: RolesClanEntity[];
 	onClose: () => void;
 	hasPermissionEdit: boolean;
+	onAddMemberProfiles?: (profiles: Record<string, AddedChannelUserProfile>) => void;
 }
 
-export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClose, hasPermissionEdit }) => {
+export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClose, hasPermissionEdit, onAddMemberProfiles }) => {
 	const { t } = useTranslation('clanRoles');
 	const dispatch = useDispatch();
 	const appearanceTheme = useSelector(selectTheme);
@@ -37,6 +40,7 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedUserIds, setSelectedUserIds] = useState<Record<string, boolean>>({});
+	const { users: remoteUsers, pending: remotePending, profilesOf } = useRemoteClanMembers(isOpen ? searchTerm : '');
 
 	const selectedRole = useMemo(() => {
 		return RolesClan.find((role) => role.id === selectedRoleId);
@@ -56,17 +60,22 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 			return [...usersClan];
 		}
 		return usersClan.filter((user) => !userIdsInSelectedRole[user.id]);
-	}, [userIdsInSelectedRole]);
+	}, [usersClan, userIdsInSelectedRole]);
 
 	const displayUsers = useMemo(() => {
-		const lowerCaseSearchTerm = searchTerm.toLowerCase();
-		return usersNotInSelectedRole.filter((user) => {
-			const clanName = user?.clan_nick?.toLowerCase();
-			const displayName = user.user?.display_name?.toLowerCase();
-			const username = user.user?.username?.toLowerCase();
-			return clanName?.includes(lowerCaseSearchTerm) || displayName?.includes(lowerCaseSearchTerm) || username?.includes(lowerCaseSearchTerm);
-		});
-	}, [searchTerm, usersNotInSelectedRole]);
+		const needle = searchNeedle(searchTerm);
+		const namedLocal = usersNotInSelectedRole.map((member) => ({
+			...member,
+			display_name: member.user?.display_name,
+			username: member.user?.username
+		}));
+		const localMatches = needle ? serverRowsFor({ needle: '', users: namedLocal }, needle) : usersNotInSelectedRole;
+		const seen = new Set(localMatches.map((user) => user.id));
+		const remoteMatches = needle
+			? remoteUsers.filter((user) => Boolean(user.id) && !userIdsInSelectedRole?.[user.id!] && !seen.has(user.id!)).map(clanUserFromMentionUser)
+			: [];
+		return rankByMatch([...localMatches, ...remoteMatches], needle, memberNames);
+	}, [searchTerm, usersNotInSelectedRole, remoteUsers, userIdsInSelectedRole]);
 
 	const handleUserToggle = useCallback((id: string, checked: boolean) => {
 		setSelectedUserIds((userIds) => {
@@ -85,6 +94,16 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 			return;
 		}
 		const userIds = Object.keys(selectedUserIds);
+		const addedProfiles = profilesOf(userIds);
+		for (const member of displayUsers) {
+			if (member.id && selectedUserIds[member.id] && !addedProfiles[member.id]) {
+				addedProfiles[member.id] = {
+					username: member.user?.username ?? '',
+					display_name: member.clan_nick || member.user?.display_name || '',
+					avatar: member.clan_avatar || member.user?.avatar_url || ''
+				};
+			}
+		}
 
 		if (selectedRoleId === t('roleManagement.newRoleDefault')) {
 			dispatch(setAddMemberRoles(userIds));
@@ -98,8 +117,12 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 				[],
 				[],
 				[],
-				currentRoleIcon
+				currentRoleIcon,
+				addedProfiles
 			);
+		}
+		if (Object.keys(addedProfiles).length > 0) {
+			onAddMemberProfiles?.(addedProfiles);
 		}
 		dispatch(
 			usersClanActions.updateManyRoleIds({
@@ -108,11 +131,26 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 			})
 		);
 		onClose();
-	}, [selectedRoleId, currentClanId, selectedRole, selectedUserIds, hasPermissionEdit, t]);
+	}, [
+		selectedRoleId,
+		currentClanId,
+		selectedRole,
+		selectedUserIds,
+		hasPermissionEdit,
+		profilesOf,
+		displayUsers,
+		onAddMemberProfiles,
+		currentRoleIcon,
+		updateRole,
+		dispatch,
+		onClose,
+		t
+	]);
 
 	useEffect(() => {
 		if (!isOpen) {
 			setSelectedUserIds({});
+			setSearchTerm('');
 		}
 	}, [isOpen]);
 
@@ -155,6 +193,11 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 									/>
 								))}
 							</ul>
+							{displayUsers.length === 0 && remotePending && (
+								<p role="status" className="text-sm text-theme-primary py-2">
+									{t('setupMember.loading', { defaultValue: 'Searching...' })}
+								</p>
+							)}
 						</div>
 					</div>
 					<div className="flex justify-center text-[14px] gap-x-7">

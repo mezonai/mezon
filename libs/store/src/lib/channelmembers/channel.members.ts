@@ -362,7 +362,9 @@ export const checkBanInChannelCached = async (
 	const shouldForceCall = shouldForceApiCall(apiKey, clanMemberState.byClans?.[clanId]?.cache, noCache);
 
 	if (!shouldForceCall) {
-		const isBanned = clanMemberState.byClans?.[clanId]?.entities?.entities?.[userId]?.ban_list?.[channelId];
+		const isBanned =
+			clanMemberState.byClans?.[clanId]?.entities?.entities?.[userId]?.ban_list?.[channelId] ??
+			clanMemberState.byClans?.[clanId]?.bansByUserId?.[userId]?.[channelId];
 		return {
 			isBan: !!isBanned,
 			time: !isBanned ? undefined : isBanned.ban_time || Infinity,

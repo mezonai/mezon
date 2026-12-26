@@ -1,7 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
+import { ensureSession } from '../helpers';
 import type { RootState } from '../store';
 import type { RolesClanEntity } from './roleclan.slice';
-import { selectRolesClanByUserId, selectRolesClanByUserIdMap } from './roleclan.slice';
+import { selectRolesClanByUserId, selectRolesClanByUserIdMap, updateRole } from './roleclan.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -183,5 +184,54 @@ describe('selectRolesClanByUserIdMap and selectRolesClanByUserId', () => {
 		const reorderedUser1Roles = selectRolesClanByUserId(makeState(reorderedRoles), 'user-1');
 
 		expect(reorderedUser1Roles.map((role) => role.title)).toEqual(['Second', 'Third', 'First', 'Zero', 'NoOrder']);
+	});
+});
+
+describe('updateRole with remote members', () => {
+	it('retains remote members outside the cached clan roster using userProfiles or id fallback', async () => {
+		const updateRoleApi = jest.fn().mockResolvedValue(true);
+		jest.mocked(ensureSession).mockResolvedValue({ client: { updateRole: updateRoleApi }, session: { token: 't' } } as never);
+		const { selectEntitesUserClans } = await import('../clanMembers/clan.members');
+		jest.mocked(selectEntitesUserClans).mockReturnValue({
+			'u-local': { id: 'u-local', clan_nick: 'Local', user: { id: 'u-local', username: 'local_user', avatar_url: 'a1' } } as never
+		});
+		const { selectAllPermissionsDefaultEntities } = await import('../policies/policies.slice');
+		jest.mocked(selectAllPermissionsDefaultEntities).mockReturnValue({});
+
+		const role = {
+			id: 'role-1',
+			title: 'Mods',
+			color: '#ff0000',
+			slug: 'mods-clan-1',
+			permission_list: { permissions: [] },
+			role_user_list: { role_users: [] }
+		} as unknown as RolesClanEntity;
+
+		const getState = () =>
+			({
+				rolesclan: { entities: { 'role-1': role } }
+			}) as unknown as RootState;
+
+		const result = await updateRole({
+			roleId: 'role-1',
+			title: 'Mods',
+			color: '#ff0000',
+			addUserIds: ['u-local', 'u-remote', 'u-id-only'],
+			activePermissionIds: [],
+			removeUserIds: [],
+			removePermissionIds: [],
+			clanId: 'clan-1',
+			maxPermissionId: '0',
+			userProfiles: {
+				'u-remote': { username: 'remote_user', display_name: 'Remote User', avatar: 'a2' }
+			}
+		})(jest.fn() as never, getState, undefined);
+
+		const updated = result.payload as RolesClanEntity;
+		expect(updated.role_user_list?.role_users).toEqual([
+			expect.objectContaining({ id: 'u-local', display_name: 'Local', username: 'local_user' }),
+			{ id: 'u-remote', avatar_url: 'a2', display_name: 'Remote User', username: 'remote_user' },
+			{ id: 'u-id-only' }
+		]);
 	});
 });

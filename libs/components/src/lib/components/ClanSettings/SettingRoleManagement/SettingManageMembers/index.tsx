@@ -1,5 +1,5 @@
 import { useRoles } from '@mezon/core';
-import type { RolesClanEntity } from '@mezon/store';
+import type { AddedChannelUserProfile, RolesClanEntity } from '@mezon/store';
 import {
 	getNewAddMembers,
 	getSelectedRoleId,
@@ -7,34 +7,163 @@ import {
 	selectCurrentClanId,
 	selectCurrentRoleIcon,
 	setAddMemberRoles,
+	useAppDispatch,
 	usersClanActions
 } from '@mezon/store';
 import { InputField, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
-import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize, isRealClanId } from '@mezon/utils';
+import type { ApiMentionUser } from 'mezon-js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../../ChannelSetting/Component/useRemoteClanMembers';
 import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import { AddMembersModal } from '../AddMembersModal';
 
 const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: RolesClanEntity[]; hasPermissionEdit: boolean }) => {
 	const { t } = useTranslation('clanRoles');
 	const { updateRole } = useRoles();
-	const dispatchRole = useDispatch();
+	const dispatchRole = useAppDispatch();
 	const currentClanId = useSelector(selectCurrentClanId);
 	const addUsers: string[] = useSelector(getNewAddMembers);
 	const clickRole = useSelector(getSelectedRoleId);
 	const usersClan = useSelector(selectAllUserClans);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [openModal, setOpenModal] = useState<boolean>(false);
+	const [addedProfiles, setAddedProfiles] = useState<Record<string, AddedChannelUserProfile>>({});
+	const knownRemoteRef = useRef(new Map<string, ApiMentionUser>());
+	const prevClanIdRef = useRef(currentClanId);
 	const activeRole = RolesClan.find((role) => role.id === clickRole);
-	const commonUsers = usersClan.filter((user) => addUsers.includes(user.id));
 	const currentRoleIcon = useSelector(selectCurrentRoleIcon);
+	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm);
 
-	const [searchResults, setSearchResults] = useState<any[]>(commonUsers);
+	useEffect(() => {
+		if (prevClanIdRef.current !== currentClanId) {
+			prevClanIdRef.current = currentClanId;
+			knownRemoteRef.current.clear();
+		}
+	}, [currentClanId]);
+
+	useEffect(() => {
+		for (const user of remoteUsers) {
+			if (user.id) {
+				knownRemoteRef.current.set(user.id, user);
+			}
+		}
+	}, [remoteUsers]);
+
+	useEffect(() => {
+		setAddedProfiles({});
+	}, [clickRole]);
+
+	const handleAddMemberProfiles = useCallback((profiles: Record<string, AddedChannelUserProfile>) => {
+		setAddedProfiles((prev) => ({ ...prev, ...profiles }));
+	}, []);
+
+	const commonUsers = useMemo(() => {
+		const usersClanById = new Map<string, UsersClanEntity>();
+		for (const member of usersClan) {
+			if (member.id) {
+				usersClanById.set(member.id, member);
+			}
+		}
+		const roleUsersById = new Map<string, NonNullable<NonNullable<RolesClanEntity['role_user_list']>['role_users']>[number]>();
+		for (const roleUser of activeRole?.role_user_list?.role_users ?? []) {
+			if (roleUser?.id) {
+				roleUsersById.set(roleUser.id, roleUser);
+			}
+		}
+		const remoteUsersById = new Map<string, ApiMentionUser>(knownRemoteRef.current);
+		for (const user of remoteUsers) {
+			if (user.id) {
+				remoteUsersById.set(user.id, user);
+			}
+		}
+		const seen = new Set<string>();
+		const resolved: UsersClanEntity[] = [];
+		for (const id of addUsers) {
+			if (!id || seen.has(id)) continue;
+			seen.add(id);
+			const clanMember = usersClanById.get(id);
+			if (clanMember) {
+				resolved.push(clanMember);
+				continue;
+			}
+			const remoteUser = remoteUsersById.get(id);
+			if (remoteUser) {
+				resolved.push(clanUserFromMentionUser(remoteUser));
+				continue;
+			}
+			const roleUser = roleUsersById.get(id);
+			if (roleUser && (roleUser.username || roleUser.display_name || roleUser.avatar_url)) {
+				resolved.push({
+					id,
+					user: {
+						id,
+						username: roleUser.username,
+						display_name: roleUser.display_name,
+						avatar_url: roleUser.avatar_url
+					}
+				});
+				continue;
+			}
+			const added = addedProfiles[id];
+			if (added && (added.username || added.display_name || added.avatar)) {
+				resolved.push({
+					id,
+					user: {
+						id,
+						username: added.username,
+						display_name: added.display_name,
+						avatar_url: added.avatar
+					}
+				});
+				continue;
+			}
+			resolved.push({ id, user: { id, username: id } });
+		}
+		return resolved;
+	}, [addUsers, usersClan, activeRole, addedProfiles, remoteUsers]);
+
+	const unnamedKey = useMemo(() => {
+		const missing: string[] = [];
+		for (const member of commonUsers) {
+			const id = member?.user?.id || member?.id || '';
+			if (!id) continue;
+			const hasName = Boolean(member.clan_nick || member.user?.display_name || (member.user?.username && member.user.username !== id));
+			if (!hasName) {
+				missing.push(id);
+			}
+		}
+		return missing.join(',');
+	}, [commonUsers]);
+
+	useEffect(() => {
+		if (!unnamedKey || !currentClanId || !isRealClanId(currentClanId)) return;
+		dispatchRole(usersClanActions.fetchMissingClanMembers({ clanId: currentClanId, userIds: unnamedKey.split(',') }));
+	}, [unnamedKey, currentClanId, dispatchRole]);
+
+	const searchResults = useMemo(() => {
+		const needle = searchNeedle(searchTerm);
+		if (!needle) return commonUsers;
+		const remoteIds = new Set(remoteUsers.map((u) => u.id).filter((id): id is string => Boolean(id)));
+		const matched = commonUsers.filter((member) => {
+			const id = member?.user?.id || member?.id || '';
+			if (id && remoteIds.has(id)) return true;
+			const named = {
+				...member,
+				display_name: member.user?.display_name,
+				username: member.user?.username
+			};
+			return serverRowsFor({ needle: '', users: [named] }, needle).length > 0;
+		});
+		return rankByMatch(matched, needle, memberNames);
+	}, [commonUsers, searchTerm, remoteUsers]);
+
 	const handleOpenModal = () => {
 		setOpenModal(true);
 	};
@@ -43,24 +172,13 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 		setOpenModal(false);
 	};
 
-	useEffect(() => {
-		const results = commonUsers.filter((member) => {
-			const clanName = member?.clan_nick?.toLowerCase();
-			const displayName = member.user?.display_name?.toLowerCase();
-			const username = member.user?.username?.toLowerCase();
-			const lowerCaseSearchTerm = searchTerm.toLowerCase();
-			return clanName?.includes(lowerCaseSearchTerm) || displayName?.includes(lowerCaseSearchTerm) || username?.includes(lowerCaseSearchTerm);
-		});
-		setSearchResults(results || []);
-	}, [searchTerm, addUsers, clickRole]);
-
 	const isNewRole = clickRole === t('roleManagement.newRoleDefault');
 	useEffect(() => {
 		if (!isNewRole) {
 			const memberIDRoles = activeRole?.role_user_list?.role_users?.map((member) => member.id) || [];
 			dispatchRole(setAddMemberRoles(memberIDRoles));
 		}
-	}, [activeRole, clickRole, dispatchRole]);
+	}, [activeRole, clickRole, dispatchRole, isNewRole]);
 
 	const handleRemoveMember = async (userID: string) => {
 		if (!hasPermissionEdit) {
@@ -113,27 +231,42 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 
 			{searchResults.length > 0 ? (
 				<ul className="flex flex-col gap-y-4 max-h-listMemberRole overflow-y-auto thread-scroll">
-					{searchResults.map((member: UsersClanEntity) => (
-						<ItemMember
-							key={member?.user?.id}
-							id={member?.user?.id}
-							username={member?.user?.username}
-							displayName={member?.user?.display_name}
-							clanName={member?.clan_nick}
-							clanAvatar={member.clan_avatar}
-							avatar={member?.user?.avatar_url}
-							isNewRole={isNewRole}
-							hasPermissionEdit={hasPermissionEdit}
-							onRemove={() => handleRemoveMember(member?.user?.id || '')}
-						/>
-					))}
+					{searchResults.map((member: UsersClanEntity) => {
+						const memberId = member?.user?.id || member?.id || '';
+						return (
+							<ItemMember
+								key={memberId}
+								id={memberId}
+								username={member?.user?.username}
+								displayName={member?.user?.display_name}
+								clanName={member?.clan_nick}
+								clanAvatar={member.clan_avatar}
+								avatar={member?.user?.avatar_url}
+								isNewRole={isNewRole}
+								hasPermissionEdit={hasPermissionEdit}
+								onRemove={() => handleRemoveMember(memberId)}
+							/>
+						);
+					})}
 				</ul>
+			) : remotePending ? (
+				<div className="flex justify-center items-center h-full mt-12">
+					<p role="status" className="text-theme-primary">
+						{t('setupMember.loading', { defaultValue: 'Searching...' })}
+					</p>
+				</div>
 			) : (
 				<div className="flex justify-center items-center h-full mt-12">
 					<p className="text-theme-primary">{t('setupMember.noMembersFound')}</p>
 				</div>
 			)}
-			<AddMembersModal isOpen={openModal} onClose={handleCloseModal} RolesClan={RolesClan} hasPermissionEdit={hasPermissionEdit} />
+			<AddMembersModal
+				isOpen={openModal}
+				onClose={handleCloseModal}
+				RolesClan={RolesClan}
+				hasPermissionEdit={hasPermissionEdit}
+				onAddMemberProfiles={handleAddMemberProfiles}
+			/>
 		</div>
 	);
 };

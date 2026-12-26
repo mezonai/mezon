@@ -1,0 +1,171 @@
+/** @jest-environment jsdom */
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { IMessageWithUser } from '@mezon/utils';
+import type { ReactElement } from 'react';
+import UserReactionPanel from './UserReactionPanel';
+
+type TestInstance = {
+	type: unknown;
+	props: Record<string, unknown>;
+	findAllByType: (type: unknown) => TestInstance[];
+};
+
+type TestRenderer = {
+	root: {
+		findAllByType: (type: unknown) => TestInstance[];
+	};
+	update: (element: ReactElement) => void;
+	unmount: () => void;
+};
+
+const { act, create } = jest.requireActual<{
+	act: (callback: () => void) => void;
+	create: (element: ReactElement) => TestRenderer;
+}>('react-test-renderer');
+
+const mockDispatch = jest.fn();
+let mockState: Record<string, any> = {};
+
+jest.mock(
+	'@mezon/core',
+	() => ({
+		useAuth: () => ({ userId: 'me-1' }),
+		useChatReaction: () => ({ reactionMessageDispatch: jest.fn() }),
+		useUserById: (uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined)
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/store',
+	() => ({
+		getStore: () => ({ getState: () => mockState }),
+		selectChannelMemberByUserId: (state: any, channelId: string, uid: string) =>
+			state.channelMembers?.memberChannels?.[channelId]?.entities?.[uid],
+		selectClanMemberInLoadedClans: () => undefined,
+		selectClanView: () => true,
+		selectClickedOnTopicStatus: () => false,
+		selectCurrentChannel: () => ({ id: 'chan-1', clan_id: 'clan-1', channel_private: 0 }),
+		selectCurrentClanId: () => 'clan-1',
+		selectEmojiSrcById: () => '',
+		selectMemberDMByUserId: () => undefined,
+		selectRolesClanEntities: () => ({}),
+		useAppDispatch: () => mockDispatch,
+		useAppSelector: (selector: (state: any) => unknown) => selector(mockState),
+		usersClanActions: {
+			fetchMissingClanMembers: (payload: unknown) => ({ type: 'usersClan/fetchMissingClanMembers', payload })
+		}
+	}),
+	{ virtual: true }
+);
+
+const MockNameComponent = (_props: { id: string; name: string }) => null;
+
+jest.mock(
+	'@mezon/ui',
+	() => ({
+		MezonIcon: () => null,
+		MzIcons20: { mzClose: 'close' },
+		NameComponent: (props: { id: string; name: string }) => <MockNameComponent {...props} />
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		calculateTotalCount: (senders: Array<{ count?: number }>) => senders.reduce((sum, s) => sum + (s.count ?? 0), 0),
+		createImgproxyUrl: (url: string) => url,
+		getSrcEmoji: (id: string) => id,
+		isPublicChannel: () => true,
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0')
+	}),
+	{ virtual: true }
+);
+
+jest.mock('react-redux', () => ({
+	useSelector: (selector: (state: any) => unknown) => selector(mockState)
+}));
+
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (k: string) => k })
+}));
+
+jest.mock('../../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
+jest.mock('../../ProfileBadges', () => ({
+	ProNameBadge: () => null,
+	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
+}));
+
+describe('UserReactionPanel missing profile fetch', () => {
+	const message = {
+		id: 'msg-1',
+		channel_id: 'chan-1',
+		clan_id: 'clan-1'
+	} as IMessageWithUser;
+
+	const emojiShowPanel = {
+		id: 'r-1',
+		emojiId: 'e-1',
+		emoji: ':thumbsup:',
+		senders: [
+			{ sender_id: 'u-1', count: 1 },
+			{ sender_id: 'u-old', count: 1 }
+		]
+	};
+
+	beforeEach(() => {
+		mockDispatch.mockClear();
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
+							}
+						}
+					}
+				}
+			}
+		};
+	});
+
+	it('dispatches fetchMissingClanMembers for senders missing from loaded clan entities and renders resolved name once loaded', () => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={emojiShowPanel} message={message} isTopic={false} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-old'] }
+		});
+
+		let names = renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name);
+		expect(names).toEqual(['Alice', 'labels.noInformationShort']);
+
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } },
+								'u-old': { id: 'u-old', clan_nick: 'Legacy Reactor', user: { id: 'u-old', username: 'old_user' } }
+							}
+						}
+					}
+				}
+			}
+		};
+
+		act(() => {
+			renderer.update(<UserReactionPanel emojiShowPanel={emojiShowPanel} message={message} isTopic={false} />);
+		});
+
+		names = renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name);
+		expect(names).toEqual(['Alice', 'Legacy Reactor']);
+		renderer.unmount();
+	});
+});

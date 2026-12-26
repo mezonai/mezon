@@ -226,6 +226,12 @@ export const fetchCreateRole = createAsyncThunk(
 	}
 );
 
+type RoleMemberProfile = {
+	username?: string;
+	display_name?: string;
+	avatar?: string;
+};
+
 type UpdateRolePayload = {
 	roleId: string;
 	title: string | undefined;
@@ -237,6 +243,7 @@ type UpdateRolePayload = {
 	clanId: string;
 	maxPermissionId: string;
 	roleIcon?: string;
+	userProfiles?: Record<string, RoleMemberProfile>;
 };
 
 export const updateRole = createAsyncThunk(
@@ -252,7 +259,8 @@ export const updateRole = createAsyncThunk(
 			removePermissionIds,
 			clanId,
 			maxPermissionId,
-			roleIcon
+			roleIcon,
+			userProfiles
 		}: UpdateRolePayload,
 		thunkAPI
 	) => {
@@ -288,7 +296,7 @@ export const updateRole = createAsyncThunk(
 			const listUserClan = selectEntitesUserClans(store);
 			const updatedRole = roles[roleId];
 
-			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan);
+			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan, userProfiles);
 
 			return updateRoleData;
 		} catch (error) {
@@ -789,7 +797,8 @@ const handleMapUpdateRole = (
 	role: RolesClanEntity,
 	body: ApiUpdateRoleRequest,
 	permissions: Record<string, PermissionUserEntity>,
-	users: Record<string, UsersClanEntity>
+	users: Record<string, UsersClanEntity>,
+	userProfiles?: Record<string, RoleMemberProfile>
 ): RolesClanEntity => {
 	const {
 		active_permission_ids = [],
@@ -820,17 +829,25 @@ const handleMapUpdateRole = (
 		if (removeUserSet.has(id)) continue;
 		if (existingUserIdSet.has(id)) continue;
 		const u = users[id];
-		if (!u) continue;
-
-		userUpdate.push({
-			id: u.id,
-			avatar_url: u.clan_avatar || u.user?.avatar_url,
-			display_name: u.prioritizeName,
-			username: u.user?.username,
-			lang_tag: u.user?.lang_tag,
-			location: u.user?.location,
-			online: u.user?.online
-		});
+		if (u) {
+			userUpdate.push({
+				id: u.id,
+				avatar_url: u.clan_avatar || u.user?.avatar_url,
+				display_name: u.clan_nick || u.prioritizeName || u.user?.display_name,
+				username: u.user?.username,
+				lang_tag: u.user?.lang_tag,
+				location: u.user?.location,
+				online: u.user?.online
+			});
+		} else {
+			const profile = userProfiles?.[id];
+			userUpdate.push({
+				id,
+				...(profile?.avatar ? { avatar_url: profile.avatar } : {}),
+				...(profile?.display_name ? { display_name: profile.display_name } : {}),
+				...(profile?.username ? { username: profile.username } : {})
+			});
+		}
 		existingUserIdSet.add(id);
 	}
 

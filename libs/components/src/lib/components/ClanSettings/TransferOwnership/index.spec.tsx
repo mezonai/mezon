@@ -24,6 +24,15 @@ const { act, create } = jest.requireActual<{
 
 let mockMembers: UsersClanEntity[] = [];
 let mockCreatorId = 'owner-1';
+let mockRemoteUsers: Array<{
+	id?: string;
+	username?: string;
+	display_name?: string;
+	avatar_url?: string;
+	clan_nick?: string;
+	clan_avatar?: string;
+}> = [];
+let mockRemotePending = false;
 
 jest.mock(
 	'@mezon/store',
@@ -75,6 +84,17 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+
+jest.mock('../../ChannelSetting/Component/useRemoteClanMembers', () => {
+	const actual = jest.requireActual<typeof import('../../ChannelSetting/Component/useRemoteClanMembers')>(
+		'../../ChannelSetting/Component/useRemoteClanMembers'
+	);
+	return {
+		clanUserFromMentionUser: actual.clanUserFromMentionUser,
+		memberNames: actual.memberNames,
+		useRemoteClanMembers: () => ({ users: mockRemoteUsers, pending: mockRemotePending, profilesOf: () => ({}) })
+	};
+});
 
 jest.mock('../../AvatarImage/AvatarImage', () => ({
 	AvatarImage: () => null
@@ -133,6 +153,8 @@ const getRowTexts = (rows: TestInstance[]) =>
 describe('TransferOwnership settings page', () => {
 	beforeEach(() => {
 		mockCreatorId = 'owner-1';
+		mockRemoteUsers = [];
+		mockRemotePending = false;
 		mockMembers = [
 			makeMember('owner-1', 'owner_user', 'Owner Display', 'Owner Nick'),
 			makeMember('user-2', 'alice_handle', 'Alice Display', 'Alice Nick'),
@@ -213,6 +235,28 @@ describe('TransferOwnership settings page', () => {
 		const modals = r.root.findAllByType(MockTransferOwnerModal);
 		expect(modals).toHaveLength(1);
 		expect(modals[0].props.member).toEqual(mockMembers[2]);
+		r.unmount();
+	});
+
+	it('merges remote server search results outside page 1, deduplicates local hits, and excludes the owner', () => {
+		mockRemoteUsers = [
+			{ id: 'owner-1', username: 'owner_user', display_name: 'Owner Display' },
+			{ id: 'user-2', username: 'alice_handle', display_name: 'Alice Display', clan_nick: 'Alice Nick' },
+			{ id: 'user-999', username: 'early_joiner', display_name: 'Alice Early', clan_nick: 'Alice Legacy' }
+		];
+
+		const r = renderPage();
+		const searchInput = r.root.findAllByType('input')[0];
+		act(() => {
+			(searchInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'alice' } });
+		});
+
+		const rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(2);
+		const texts = getRowTexts(rows);
+		expect(texts).toContain('alice_handle');
+		expect(texts).toContain('early_joiner');
+		expect(texts).not.toContain('owner_user');
 		r.unmount();
 	});
 });
