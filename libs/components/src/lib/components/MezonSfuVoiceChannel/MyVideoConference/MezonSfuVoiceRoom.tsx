@@ -69,6 +69,7 @@ import {
 } from '../../LiveComments';
 import { NotificationTooltip } from '../../NotificationList/NotificationTooltip';
 import { AvatarFrameArea, ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
+import { isStreamPipOpen } from '../../StreamPlayer/streamPip';
 import { BreakoutRoomsModal } from '../BreakoutRooms/BreakoutRoomsModal';
 import { SfuControlBar } from '../ControlBar/SfuControlBar';
 import { useRaisingHand } from '../ControlBar/useRaisingHand';
@@ -140,6 +141,8 @@ import { SfuCameraUplinkQuality, SfuMediaHealth, SfuNetworkQuality } from './sfu
 import { SFU_DUPLICATE_SESSION_CLOSE_CODE, SfuMuteSync, sfuCloseAction, sfuReconnectDelay, withSfuTimeout } from './sfuReconnect';
 import { SFU_MEDIA_POOL_VERSION, SfuSlotAssignments } from './sfuSlotAssignments';
 import { isStillSpeaking, isSwappableTile, pickTileToSwapOut, speakerRecency } from './speakerSpotlight';
+
+const isVoiceVideoPipOpen = () => Boolean(document.pictureInPictureElement) && !isStreamPipOpen();
 
 const ICE_RECOVERY_GRACE_MS = 4000;
 const NETWORK_QUALITY_INTERVAL_MS = 5000;
@@ -1086,7 +1089,7 @@ export function MezonSfuVoiceRoom({
 	}, [callPip.pipWindow]);
 
 	const closePopout = useCallback(async () => {
-		if (document.pictureInPictureElement) await document.exitPictureInPicture();
+		if (isVoiceVideoPipOpen()) await document.exitPictureInPicture();
 		setIsPopoutOpen(false);
 		setPopoutTrackId(undefined);
 	}, []);
@@ -1094,7 +1097,7 @@ export function MezonSfuVoiceRoom({
 	const togglePopout = useCallback(
 		async (trackId?: string) => {
 			try {
-				if (document.pictureInPictureElement) {
+				if (isVoiceVideoPipOpen()) {
 					await closePopout();
 					return;
 				}
@@ -1136,7 +1139,7 @@ export function MezonSfuVoiceRoom({
 
 	useEffect(
 		() => () => {
-			if (document.pictureInPictureElement) void document.exitPictureInPicture();
+			if (isVoiceVideoPipOpen()) void document.exitPictureInPicture();
 		},
 		[]
 	);
@@ -2472,10 +2475,7 @@ export function MezonSfuVoiceRoom({
 			!(wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED);
 
 		const isCallVisible = () =>
-			document.visibilityState === 'visible' ||
-			document.pictureInPictureElement != null ||
-			callPipOpenRef.current ||
-			isLocalRecordingRef.current;
+			document.visibilityState === 'visible' || isVoiceVideoPipOpen() || callPipOpenRef.current || isLocalRecordingRef.current;
 
 		const openSignaling = () => {
 			if (!canOpenSignaling()) {

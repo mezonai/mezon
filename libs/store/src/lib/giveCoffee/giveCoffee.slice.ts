@@ -31,6 +31,7 @@ export interface IUpdateGiveCoffeeParams {
 	channel_id?: string;
 	clan_id?: string;
 	message_ref_id?: string;
+	topic_id?: string;
 	receiver_id?: string;
 	sender_id?: string;
 	receiver_name?: string;
@@ -53,7 +54,7 @@ export const giveCoffeeAdapter = createEntityAdapter<GiveCoffeeEntity>();
 
 export const updateGiveCoffee = createAsyncThunk(
 	'giveCoffee/updateGiveCoffee',
-	async ({ channel_id, clan_id, message_ref_id, receiver_id, sender_id, receiver_name }: IUpdateGiveCoffeeParams, thunkAPI) => {
+	async ({ channel_id, clan_id, message_ref_id, topic_id, receiver_id, sender_id, receiver_name }: IUpdateGiveCoffeeParams, thunkAPI) => {
 		const state = thunkAPI.getState() as any;
 		if (!state.giveCoffee.pendingGiveCoffee) {
 			try {
@@ -73,6 +74,7 @@ export const updateGiveCoffee = createAsyncThunk(
 								ChannelId: channel_id || '0',
 								ClanId: clan_id || '0',
 								MessageRefId: message_ref_id || '',
+								...(topic_id && topic_id !== '0' ? { TopicId: topic_id } : {}),
 								UserReceiverId: receiver_id || '',
 								UserSenderId: sender_id || '',
 								UserSenderUsername: currentUser?.user?.username || '',

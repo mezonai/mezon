@@ -157,6 +157,7 @@ const ServerSettingMainRoles = (props: ModalOpenEdit) => {
 								) : (
 									<ListActiveRole
 										activeRoles={activeRoles}
+										canReorder={!valueSearch}
 										setShowModal={handleShowDeleteRoleModal}
 										handleRoleClick={handleRoleClick}
 										setOpenEdit={setOpenEdit}
