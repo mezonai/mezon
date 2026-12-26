@@ -1,6 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
 import {
-	EXPIRED_REMINDER_PRUNE_AGE_SECS,
 	MAX_PERSONAL_REMINDERS_PER_USER,
 	MAX_REMINDER_NOTE_CHARS,
 	MAX_REMINDER_TITLE_CHARS,
@@ -15,9 +14,12 @@ import {
 	readPersonalRemindersFromStorage,
 	selectPersonalReminderForMessage,
 	selectPersonalRemindersByUserId,
+	startOfLocalDaySeconds,
+	updatePersonalReminderInList,
 	upsertPersonalReminderInList,
 	type NewPersonalReminder,
-	type PersonalReminder
+	type PersonalReminder,
+	type UpdatePersonalReminder
 } from './personalReminders.slice';
 
 jest.mock('@mezon/utils', () => jest.requireActual('../../../../utils/src/lib/utils/calendarIntent'));
@@ -145,25 +147,27 @@ describe('personalReminders.slice', () => {
 			expect(dup?.reminders).toHaveLength(2);
 		});
 
-		it('prunes reminders expired > 30 days and enforces 50-item cap evicting oldest expired first then oldest created', () => {
-			const now = 1_800_000_000;
+		it('prunes previous-day reminders on upsert while keeping earlier-today reminders and enforcing 50-item cap', () => {
+			const now = Math.floor(new Date(2027, 0, 15, 12, 0, 0, 0).getTime() / 1000);
+			const yesterdayLate = startOfLocalDaySeconds(now) - 60;
 			let list: PersonalReminder[] = [];
 
-			const veryOld = upsertPersonalReminderInList(
+			const previousDay = upsertPersonalReminderInList(
 				list,
-				sampleInput({ messageId: 'msg-old', repeatType: undefined, startTimeSeconds: now - EXPIRED_REMINDER_PRUNE_AGE_SECS - 10 }),
-				0
+				sampleInput({ messageId: 'msg-prev-day', repeatType: undefined, startTimeSeconds: yesterdayLate }),
+				yesterdayLate - 600
 			);
-			list = veryOld?.reminders ?? [];
+			list = previousDay?.reminders ?? [];
 
-			const recentExpired = upsertPersonalReminderInList(
+			const recentExpiredToday = upsertPersonalReminderInList(
 				list,
-				sampleInput({ title: 'Recent expired', messageId: 'msg-recent-exp', repeatType: undefined, startTimeSeconds: now - 600 }),
+				sampleInput({ title: 'Recent expired today', messageId: 'msg-recent-exp', repeatType: undefined, startTimeSeconds: now - 600 }),
 				now
 			);
-			list = recentExpired?.reminders ?? [];
-			// Very old reminder should already be pruned when upserting at `now`
-			expect(list.some((r) => r.messageId === 'msg-old')).toBe(false);
+			list = recentExpiredToday?.reminders ?? [];
+			// Previous-day reminder should be pruned on next upsert at `now`, while earlier-today remains
+			expect(list.some((r) => r.messageId === 'msg-prev-day')).toBe(false);
+			expect(list.some((r) => r.id === recentExpiredToday?.reminder.id)).toBe(true);
 
 			for (let i = 0; i < MAX_PERSONAL_REMINDERS_PER_USER - 1; i += 1) {
 				const res = upsertPersonalReminderInList(
@@ -188,7 +192,7 @@ describe('personalReminders.slice', () => {
 			);
 			const nextList = afterCap?.reminders ?? [];
 			expect(nextList).toHaveLength(MAX_PERSONAL_REMINDERS_PER_USER);
-			expect(nextList.some((r) => r.id === recentExpired?.reminder.id)).toBe(false);
+			expect(nextList.some((r) => r.id === recentExpiredToday?.reminder.id)).toBe(false);
 			expect(nextList.some((r) => r.title === 'Newest future')).toBe(true);
 			expect(nextList.some((r) => r.title === 'Future 0')).toBe(true);
 
@@ -202,6 +206,69 @@ describe('personalReminders.slice', () => {
 			expect(finalList).toHaveLength(MAX_PERSONAL_REMINDERS_PER_USER);
 			expect(finalList.some((r) => r.title === 'Future 0')).toBe(false);
 			expect(finalList.some((r) => r.title === 'Another future')).toBe(true);
+		});
+
+		it('prunes previous-day non-repeating reminders on loadPersonalReminders including cached state on day rollover while keeping same-day and advancing repeating', () => {
+			const store = createTestStore();
+			const todayMidday = Math.floor(new Date(2027, 0, 15, 12, 0, 0, 0).getTime() / 1000);
+			const todayMidnight = startOfLocalDaySeconds(todayMidday);
+			const yesterdayLastMin = todayMidnight - 60;
+			const todayEarlier = todayMidday - 3600;
+			const tomorrowMidday = Math.floor(new Date(2027, 0, 16, 12, 0, 0, 0).getTime() / 1000);
+
+			mockStorage.setItem(
+				getPersonalRemindersStorageKey('user-7'),
+				JSON.stringify([
+					{
+						id: 1,
+						userId: 'user-7',
+						title: 'Yesterday one-shot',
+						note: '',
+						startTimeSeconds: yesterdayLastMin,
+						createdAtSeconds: yesterdayLastMin - 600
+					},
+					{
+						id: 2,
+						userId: 'user-7',
+						title: 'Today midnight one-shot',
+						note: '',
+						startTimeSeconds: todayMidnight,
+						createdAtSeconds: yesterdayLastMin - 500
+					},
+					{
+						id: 3,
+						userId: 'user-7',
+						title: 'Earlier today one-shot',
+						note: '',
+						startTimeSeconds: todayEarlier,
+						createdAtSeconds: todayEarlier - 600
+					},
+					{
+						id: 4,
+						userId: 'user-7',
+						title: 'Yesterday weekly repeating',
+						note: '',
+						startTimeSeconds: yesterdayLastMin,
+						endTimeSeconds: yesterdayLastMin + 1800,
+						repeatType: 2,
+						createdAtSeconds: yesterdayLastMin - 400
+					}
+				])
+			);
+
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: todayMidday }));
+			const loaded = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(loaded.map((r) => r.title)).toEqual(['Today midnight one-shot', 'Earlier today one-shot', 'Yesterday weekly repeating']);
+			const advancedRepeat = loaded.find((r) => r.id === 4);
+			expect(advancedRepeat?.startTimeSeconds).toBe(computeNextReminderOccurrenceSeconds(yesterdayLastMin, 2, todayMidday));
+			expect(advancedRepeat?.endTimeSeconds).toBe((advancedRepeat?.startTimeSeconds ?? 0) + 1800);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([2, 3, 4]);
+
+			// Rollover to next day without force=true must still prune already-cached previous-day one-shots and persist
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: tomorrowMidday }));
+			const afterRollover = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(afterRollover.map((r) => r.id)).toEqual([4]);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([4]);
 		});
 	});
 
@@ -275,7 +342,7 @@ describe('personalReminders.slice', () => {
 			expect(selectPersonalRemindersByUserId(freshStore.getState(), 'user-7').map((r) => r.title)).toEqual(['Later']);
 		});
 
-		it('resets in-memory state on auth/setLogout and auth/resetSession while preserving localStorage', () => {
+		it('clears in-memory state and localStorage on auth/setLogout and auth/resetSession', () => {
 			const store = createTestStore();
 			store.dispatch(
 				personalRemindersActions.upsertPersonalReminder({
@@ -283,17 +350,35 @@ describe('personalReminders.slice', () => {
 					nowSeconds: 1_700_000_000
 				})
 			);
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-8', title: 'Other', messageId: 'm-11', startTimeSeconds: 1_800_006_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toHaveLength(1);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
 
 			store.dispatch({ type: 'auth/setLogout' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
-			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeNull();
 
 			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
-			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toHaveLength(1);
+			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Again', messageId: 'm-12', startTimeSeconds: 1_800_007_000 }),
+					nowSeconds: 1_700_000_000
+				})
+			);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
 
 			store.dispatch({ type: 'auth/resetSession' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
 		});
 
 		it('lists only personal reminder storage keys across users', () => {
@@ -637,6 +722,94 @@ describe('personalReminders.slice', () => {
 			expect(persisted9).toHaveLength(1);
 			expect(persisted9[0].startTimeSeconds).toBe(mar31);
 			expect(persisted9[0].originalStartTimeSeconds).toBe(jan31);
+		});
+
+		it('updates title, note, startTimeSeconds, endTimeSeconds, repeatType, clears alert flags, and preserves message linkage', () => {
+			const jan31 = Math.floor(new Date(2026, 0, 31, 14, 0, 0, 0).getTime() / 1000);
+			const feb15 = Math.floor(new Date(2026, 1, 15, 16, 30, 0, 0).getTime() / 1000);
+			const store = createTestStore();
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Original',
+						note: 'Initial note',
+						startTimeSeconds: jan31,
+						endTimeSeconds: jan31 + 3600,
+						repeatType: 4,
+						channelId: 'dm-100',
+						messageId: 'msg-200'
+					}),
+					nowSeconds: jan31 - 600
+				})
+			);
+			const createdId = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0].id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [createdId],
+					alertedAtSeconds: jan31
+				})
+			);
+
+			// Invalid updates are rejected
+			const current = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			const invalidInputs: UpdatePersonalReminder[] = [
+				{ userId: '', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: feb15 },
+				{ userId: 'user-7', reminderId: createdId, title: '   ', note: '', startTimeSeconds: feb15 },
+				{ userId: 'user-7', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: 0 },
+				{ userId: 'user-7', reminderId: 999, title: 'Valid', note: '', startTimeSeconds: feb15 },
+				{ userId: 'other-user', reminderId: createdId, title: 'Valid', note: '', startTimeSeconds: feb15 }
+			];
+			for (const bad of invalidInputs) {
+				expect(updatePersonalReminderInList(current, bad)).toBeNull();
+			}
+
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: createdId,
+					title: '  Updated \u202E  title ',
+					note: 'Updated note',
+					startTimeSeconds: feb15 * 1000,
+					endTimeSeconds: (feb15 + 1800) * 1000,
+					repeatType: 2
+				})
+			);
+
+			const updatedList = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(updatedList).toHaveLength(1);
+			expect(updatedList[0]).toEqual({
+				id: createdId,
+				userId: 'user-7',
+				title: 'Updated title',
+				note: 'Updated note',
+				startTimeSeconds: feb15,
+				endTimeSeconds: feb15 + 1800,
+				repeatType: 2,
+				channelId: 'dm-100',
+				messageId: 'msg-200',
+				createdAtSeconds: jan31 - 600
+			});
+			expect(readPersonalRemindersFromStorage('user-7')[0]).toEqual(updatedList[0]);
+
+			// Clearing optional endTimeSeconds and repeatType
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: createdId,
+					title: 'Single shot',
+					note: '',
+					startTimeSeconds: feb15 + 7200,
+					endTimeSeconds: null,
+					repeatType: null
+				})
+			);
+			const cleared = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0];
+			expect(cleared.endTimeSeconds).toBeUndefined();
+			expect(cleared.repeatType).toBeUndefined();
+			expect(cleared.channelId).toBe('dm-100');
+			expect(cleared.messageId).toBe('msg-200');
 		});
 	});
 });

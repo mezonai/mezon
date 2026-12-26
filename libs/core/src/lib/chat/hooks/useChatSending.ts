@@ -316,13 +316,23 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			};
 			addChannelLinkDetails(trimContent);
 			const hasBankTransfer = Boolean((trimContent as Record<string, unknown>)?.bk);
+			const isE2EEMessage =
+				Boolean((trimContent as Record<string, unknown>)?.e2ee) ||
+				Boolean((existingMessage?.content as Record<string, unknown> | undefined)?.e2ee) ||
+				Boolean((channelOrDirect as { e2ee?: number } | undefined)?.e2ee);
 			const canDetectCalendarOnEdit =
 				!existingMessage ||
 				existingMessage.code === undefined ||
 				existingMessage.code === TypeMessage.Chat ||
 				existingMessage.code === TypeMessage.ChatUpdate ||
 				existingMessage.code === TypeMessage.CalendarEvent;
-			if (canDetectCalendarOnEdit && !hasBankTransfer && trimContent.t && trimContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH) {
+			if (
+				!isE2EEMessage &&
+				canDetectCalendarOnEdit &&
+				!hasBankTransfer &&
+				trimContent.t &&
+				trimContent.t.length < MAX_CALENDAR_INTENT_MESSAGE_LENGTH
+			) {
 				const excludedSpans = buildCalendarExcludedSpans(trimContent, mentions);
 				const anchorSeconds = normalizeCalendarUnixSeconds(messageCreateTimeSeconds);
 				const anchorDate = anchorSeconds > 0 ? new Date(anchorSeconds * 1000) : new Date();

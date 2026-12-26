@@ -499,4 +499,55 @@ describe('usePersonalReminderAlerts', () => {
 
 		unmount();
 	});
+
+	it('fires again at the new time when an alerted reminder is edited into the future', () => {
+		const initialSec = Math.floor(Date.now() / 1000);
+		const reminder: PersonalReminder = {
+			id: 30,
+			userId: 'user-1',
+			title: 'Original sync',
+			note: '',
+			startTimeSeconds: initialSec + 5,
+			createdAtSeconds: initialSec - 60
+		};
+		mockStoreReminders = [reminder];
+		mockStorageReminders = [reminder];
+
+		const { rerender, unmount } = renderHook();
+
+		act(() => {
+			jest.advanceTimersByTime(5000);
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+
+		// Simulate editing the reminder to +60s from now (alertedAtSeconds cleared)
+		const editedSec = Math.floor(Date.now() / 1000);
+		const edited: PersonalReminder = {
+			id: 30,
+			userId: 'user-1',
+			title: 'Rescheduled sync',
+			note: 'Updated time',
+			startTimeSeconds: editedSec + 60,
+			createdAtSeconds: initialSec - 60
+		};
+		mockStoreReminders = [edited];
+		mockStorageReminders = [edited];
+		rerender();
+
+		act(() => {
+			jest.advanceTimersByTime(59_000);
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			jest.advanceTimersByTime(1000);
+		});
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(2);
+		expect(mockShowBrowserNotification).toHaveBeenLastCalledWith('calendarEvent.reminderTitle', {
+			body: 'Rescheduled sync — Updated time',
+			tag: 'personal-reminder-user-1-30'
+		});
+
+		unmount();
+	});
 });

@@ -70,12 +70,12 @@ jest.mock('@mezon/utils', () => ({
 	withImageQrFlag: (c: unknown) => c
 }));
 
-function renderUseChatSending() {
+function renderUseChatSending(channelOverrides?: { e2ee?: number; clan_id?: string; channel_id?: string; type?: number }, mode = 2) {
 	let hook!: ReturnType<typeof useChatSending>;
 	function Harness() {
 		hook = useChatSending({
-			mode: 2,
-			channelOrDirect: { clan_id: 'clan-1', channel_id: 'chan-1', channel_private: 0, type: 1 }
+			mode,
+			channelOrDirect: { clan_id: 'clan-1', channel_id: 'chan-1', channel_private: 0, type: 1, ...channelOverrides }
 		});
 		return null;
 	}
@@ -212,6 +212,21 @@ describe('useChatSending calendar intent integration', () => {
 		expect(sentAction.payload.content.cal).toBeUndefined();
 
 		await hook.editSendMessage({ t: longText, cal: { title: 'Stale', start: 1797904800 } }, 'msg-long', []);
+		const editedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(editedPayload.cal).toBeUndefined();
+
+		unmount();
+	});
+
+	it('skips calendar intent detection when editing encrypted DM messages', async () => {
+		mockExistingMessage = {
+			id: 'msg-e2ee',
+			code: TypeMessage.Chat,
+			content: { t: 'Mai 9h họp', e2ee: 1 }
+		};
+		const { hook, unmount } = renderUseChatSending({ clan_id: '0', channel_id: 'dm-1', type: 3, e2ee: 1 }, 4);
+
+		await hook.editSendMessage({ t: 'Mai 9h họp sprint' }, 'msg-e2ee', []);
 		const editedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
 		expect(editedPayload.cal).toBeUndefined();
 
