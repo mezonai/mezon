@@ -298,14 +298,19 @@ export const updateRole = createAsyncThunk(
 	}
 );
 
-export const updateRoleOrder = createAsyncThunk('UpdateRole/updateRolesOrder', async ({ clan_id, roles }: ApiUpdateRoleOrderRequest, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
-	} catch (e) {
-		console.error('Error', e);
+export const updateRoleOrder = createAsyncThunk<void, ApiUpdateRoleOrderRequest, { rejectedMeta: { error: { toast: boolean } } }>(
+	'UpdateRole/updateRolesOrder',
+	async ({ clan_id, roles }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
+		} catch (e) {
+			captureSentryError(e, 'UpdateRole/updateRolesOrder');
+			if ((e as { code?: number })?.code === 7) thunkAPI.dispatch(fetchRolesClan({ clanId: clan_id, noCache: true }));
+			return thunkAPI.rejectWithValue(e, { error: { toast: false } });
+		}
 	}
-});
+);
 
 type updatePermission = {
 	roleId: string;
