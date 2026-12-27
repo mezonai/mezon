@@ -314,6 +314,7 @@ export const logOut = createAsyncThunk(
 		void clearPendingUploads().catch(() => undefined);
 		const restoreKey = [
 			'persist:apps',
+			'persist:audioPlayer',
 			'persist:settingsUser',
 			'current-theme',
 			'hideNotificationContent',

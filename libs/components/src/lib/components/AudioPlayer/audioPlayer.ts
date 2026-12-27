@@ -1,18 +1,18 @@
 import type { AudioTrack, RootState } from '@mezon/store';
 import { audioPlayerActions, cdnSignatureActions, getAudioPlayerState, getCdnSignatureState, getStore, selectCdnSignatureEntry } from '@mezon/store';
 import { appendCdnSignature, parseSignedCdnMediaSrc, readAudioDuration } from '@mezon/utils';
-
-type ResumePoint = { track: AudioTrack; src: string };
+import { withAudioTrackOrigin } from './audioTrackOrigin';
 
 let audio: HTMLAudioElement | undefined;
 let current: AudioTrack | null = null;
-let resumeAfterVoice: ResumePoint | null = null;
-let pausedForCall = false;
+let pausedForCall: string | undefined;
+let quietForCall = false;
 let renewedSignature = '';
 let pendingSeek: number | undefined;
 let dragging = false;
 const holders = new Map<string, number>();
 const positions = new Map<string, number>();
+const sources = new Map<string, string>();
 
 const readState = () => getStore().getState() as RootState;
 
@@ -20,6 +20,12 @@ const isFinitePositive = (value: number) => Number.isFinite(value) && value > 0;
 
 const setStatus = (status: 'loading' | 'playing' | 'paused') => {
 	if (current) getStore().dispatch(audioPlayerActions.setStatus({ id: current.id, status }));
+};
+
+const applyVolume = (element: HTMLAudioElement) => {
+	const { volume, muted } = getAudioPlayerState(readState());
+	element.volume = volume;
+	element.muted = muted;
 };
 
 const startPlayback = (element: HTMLAudioElement) => {
@@ -33,20 +39,38 @@ const startPlayback = (element: HTMLAudioElement) => {
 const load = (element: HTMLAudioElement, src: string, time?: number) => {
 	pendingSeek = time && time > 0 ? time : undefined;
 	element.src = src;
+	if (current) sources.set(current.id, src);
 };
 
 const savePosition = () => {
 	if (current) positions.set(current.id, getAudioPosition());
 };
 
-const start = (element: HTMLAudioElement, track: AudioTrack, src: string) => {
+const start = (element: HTMLAudioElement, track: AudioTrack, src: string, interrupted: AudioTrack | null) => {
 	const time = positions.get(track.id);
 	positions.delete(track.id);
 	current = track;
 	renewedSignature = '';
-	getStore().dispatch(audioPlayerActions.start(track));
+	dragging = false;
+	getStore().dispatch(audioPlayerActions.start({ track, interrupted }));
+	applyVolume(element);
 	load(element, src, time);
-	startPlayback(element);
+	if (pausedForCall === track.id) setStatus('paused');
+	else startPlayback(element);
+};
+
+const resumeInterrupted = (element: HTMLAudioElement): boolean => {
+	const { interrupted } = getAudioPlayerState(readState());
+	if (!interrupted) return false;
+	if (quietForCall) pausedForCall = interrupted.id;
+	start(element, interrupted, sources.get(interrupted.id) ?? interrupted.url, null);
+	return true;
+};
+
+const getMusicToResume = (element: HTMLAudioElement, next: AudioTrack): AudioTrack | null => {
+	if (next.kind === 'music') return null;
+	if (current?.kind !== 'music') return getAudioPlayerState(readState()).interrupted;
+	return !element.paused || pausedForCall === current.id ? current : null;
 };
 
 const clear = (element: HTMLAudioElement) => {
@@ -111,29 +135,14 @@ const onError = async () => {
 			return;
 		}
 	}
-	const resume = takeResumePoint(track);
 	savePosition();
 	clear(element);
 	getStore().dispatch(audioPlayerActions.fail(track.id));
-	if (resume) start(element, resume.track, resume.src);
-};
-
-const takeResumePoint = (ended: AudioTrack | null) => {
-	const resume = ended?.kind === 'voice' && resumeAfterVoice && holders.get(resumeAfterVoice.track.id) ? resumeAfterVoice : null;
-	resumeAfterVoice = null;
-	return resume;
+	resumeInterrupted(element);
 };
 
 const onEnded = () => {
-	if (dragging) return;
-	const element = getAudioElement();
-	const resume = takeResumePoint(current);
-	if (resume) {
-		start(element, resume.track, resume.src);
-		return;
-	}
-	clear(element);
-	getStore().dispatch(audioPlayerActions.stop());
+	if (!dragging) finishAudioTrack();
 };
 
 const learnDuration = (id: string, seconds: number) => {
@@ -197,21 +206,30 @@ export function playAudioTrack(track: AudioTrack, src: string) {
 		startPlayback(element);
 		return;
 	}
+	const interrupted = getMusicToResume(element, track);
 	savePosition();
-	if (track.kind === 'music') resumeAfterVoice = null;
-	else if (current?.kind === 'music' && !element.paused) resumeAfterVoice = { track: current, src: element.currentSrc || element.src };
-	pausedForCall = false;
-	start(element, track, src);
+	if (track.kind === 'music') quietForCall = false;
+	if (track.kind === 'music' || pausedForCall === track.id) pausedForCall = undefined;
+	start(element, withAudioTrackOrigin(readState(), track), src, interrupted);
 }
 
-export function toggleAudioTrack(track: AudioTrack, src: string) {
+export function toggleAudioTrack(track: AudioTrack, src = sources.get(track.id) ?? track.url) {
 	const element = getAudioElement();
 	if (current?.id !== track.id) {
 		playAudioTrack(track, src);
 		return;
 	}
+	pausedForCall = undefined;
+	if (track.kind === 'music') quietForCall = false;
 	if (element.paused) startPlayback(element);
 	else element.pause();
+}
+
+export function finishAudioTrack() {
+	const element = getAudioElement();
+	if (resumeInterrupted(element)) return;
+	clear(element);
+	getStore().dispatch(audioPlayerActions.stop());
 }
 
 export function beginAudioDrag() {
@@ -246,31 +264,39 @@ export function holdAudioTrack(id: string): () => void {
 		}
 		holders.delete(id);
 		setTimeout(() => {
-			if (holders.has(id)) return;
-			positions.delete(id);
-			if (resumeAfterVoice?.track.id === id) resumeAfterVoice = null;
-			if (current?.id === id) stopAudioPlayer();
+			if (!holders.has(id) && current?.id === id && !current.messageId) finishAudioTrack();
 		}, 0);
 	};
 }
 
 export function stopAudioPlayer() {
 	if (!audio) return;
-	resumeAfterVoice = null;
-	pausedForCall = false;
-	const hadTrack = !!current;
+	pausedForCall = undefined;
 	clear(audio);
-	if (hadTrack) getStore().dispatch(audioPlayerActions.stop());
+	const { track, interrupted } = getAudioPlayerState(readState());
+	if (track || interrupted) getStore().dispatch(audioPlayerActions.stop());
+}
+
+export function setAudioVolume(volume: number, muted = false) {
+	getStore().dispatch(audioPlayerActions.setVolume({ volume, muted }));
+	applyVolume(getAudioElement());
+}
+
+export function toggleAudioMuted() {
+	getStore().dispatch(audioPlayerActions.toggleMuted());
+	applyVolume(getAudioElement());
 }
 
 export function pauseAudioForCall() {
+	quietForCall = true;
 	if (!audio || !current || audio.paused) return;
-	pausedForCall = true;
+	pausedForCall = current.id;
 	audio.pause();
 }
 
 export function resumeAudioAfterCall() {
-	if (!audio || !current || !pausedForCall) return;
-	pausedForCall = false;
-	startPlayback(audio);
+	const id = pausedForCall;
+	pausedForCall = undefined;
+	quietForCall = false;
+	if (audio && id && current?.id === id) startPlayback(audio);
 }

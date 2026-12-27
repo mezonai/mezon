@@ -38,6 +38,7 @@ export const useEmojiPopupModal = (props: EmojiPopupModalProps): EmojiPopupModal
 					e.stopPropagation();
 				}}
 				className="fixed top-0 z-30 flex items-end justify-end"
+				style={{ top: 0 }}
 				onMouseDown={(e) => {
 					e.stopPropagation();
 				}}

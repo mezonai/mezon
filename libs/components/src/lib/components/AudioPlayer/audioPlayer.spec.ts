@@ -12,6 +12,8 @@ class FakeAudio {
 	duration = NaN;
 	paused = true;
 	ended = false;
+	volume = 1;
+	muted = false;
 	listeners: Record<string, Listener[]> = {};
 	play = jest.fn(() => {
 		this.paused = false;
@@ -33,6 +35,7 @@ class FakeAudio {
 	}
 	set src(value: string) {
 		this.source = value;
+		this.paused = true;
 		this.currentTime = 0;
 		this.duration = NaN;
 	}
@@ -53,7 +56,15 @@ class FakeAudio {
 
 const actions: Array<{ type: string; payload?: unknown }> = [];
 const state = {
-	audioPlayer: { track: null as unknown, status: 'paused', durations: {} as Record<string, number>, failed: {} },
+	audioPlayer: {
+		track: null as unknown,
+		interrupted: null as unknown,
+		status: 'paused',
+		volume: 1,
+		muted: false,
+		durations: {} as Record<string, number>,
+		failed: {}
+	},
 	cdn: { signature: 'old', requestId: undefined as string | undefined }
 };
 const subscribers = new Set<() => void>();
@@ -68,6 +79,8 @@ jest.mock(
 			setStatus: (payload: unknown) => ({ type: 'setStatus', payload }),
 			learnDuration: (payload: unknown) => ({ type: 'learnDuration', payload }),
 			fail: (payload: unknown) => ({ type: 'fail', payload }),
+			setVolume: (payload: unknown) => ({ type: 'setVolume', payload }),
+			toggleMuted: () => ({ type: 'toggleMuted' }),
 			stop: () => ({ type: 'stop' })
 		},
 		cdnSignatureActions: { fetchCdnSignature: (arg: { channelId: string; failedSignature: string }) => mockFetchSignature(arg) },
@@ -82,9 +95,13 @@ jest.mock(
 			},
 			dispatch: (action: { type: string; payload?: unknown }) => {
 				actions.push(action);
-				if (action.type === 'start') state.audioPlayer = { ...state.audioPlayer, track: action.payload, status: 'loading' };
+				if (action.type === 'start') state.audioPlayer = { ...state.audioPlayer, ...(action.payload as object), status: 'loading' };
 				if (action.type === 'setStatus') state.audioPlayer = { ...state.audioPlayer, status: (action.payload as { status: string }).status };
-				if (action.type === 'stop' || action.type === 'fail') state.audioPlayer = { ...state.audioPlayer, track: null, status: 'paused' };
+				if (action.type === 'fail') state.audioPlayer = { ...state.audioPlayer, status: 'error' };
+				if (action.type === 'stop')
+					state.audioPlayer = { ...state.audioPlayer, track: null, interrupted: null, status: 'paused', muted: false };
+				if (action.type === 'setVolume') state.audioPlayer = { ...state.audioPlayer, ...(action.payload as object) };
+				if (action.type === 'toggleMuted') state.audioPlayer = { ...state.audioPlayer, muted: !state.audioPlayer.muted };
 				if (action.type === 'learnDuration') {
 					const { id, duration } = action.payload as { id: string; duration: number };
 					state.audioPlayer = { ...state.audioPlayer, durations: { ...state.audioPlayer.durations, [id]: duration } };
@@ -109,8 +126,14 @@ jest.mock(
 	{ virtual: true }
 );
 
+jest.mock('./audioTrackOrigin', () => ({ withAudioTrackOrigin: (_: unknown, track: object) => track }));
+
 const music = { id: 'm1|https://cdn/c1/song.mp3', url: 'https://cdn/c1/song.mp3', channelId: 'c1', messageId: 'm1', kind: 'music' as const };
 const voice = { id: 'm2|https://cdn/c1/audio-1.m4a', url: 'https://cdn/c1/audio-1.m4a', channelId: 'c1', messageId: 'm2', kind: 'voice' as const };
+
+const other = { ...music, id: 'm3|x', messageId: 'm3' };
+const unsent = { id: '|blob:1', url: 'blob:1', kind: 'music' as const };
+const preview = { ...unsent, kind: 'voice' as const };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -121,7 +144,7 @@ describe('audio player', () => {
 		jest.resetModules();
 		(globalThis as { Audio?: unknown }).Audio = FakeAudio;
 		actions.length = 0;
-		state.audioPlayer = { track: null, status: 'paused', durations: {}, failed: {} };
+		state.audioPlayer = { track: null, interrupted: null, status: 'paused', volume: 1, muted: false, durations: {}, failed: {} };
 		state.cdn = { signature: 'old', requestId: undefined };
 		mockFetchSignature.mockClear();
 		mockReadAudioDuration.mockReset();
@@ -151,7 +174,6 @@ describe('audio player', () => {
 	});
 
 	it('brings the music back at the same second after a voice message ends', () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentSrc = element.src;
@@ -255,8 +277,124 @@ describe('audio player', () => {
 		expect(element.play).toHaveBeenCalledTimes(2);
 	});
 
+	it('does not start again after the call once the person has played and paused it during the call', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.pauseAudioForCall();
+		player.toggleAudioTrack(music);
+		player.toggleAudioTrack(music);
+		expect(element.paused).toBe(true);
+		player.resumeAudioAfterCall();
+		expect(element.paused).toBe(true);
+	});
+
+	it('keeps music that the call paused waiting through a voice message, until the call is over', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.pauseAudioForCall();
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.finish();
+		element.ended = false;
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		expect(element.paused).toBe(true);
+		expect(state.audioPlayer.status).toBe('paused');
+		player.resumeAudioAfterCall();
+		expect(element.paused).toBe(false);
+
+		player.pauseAudioForCall();
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		player.resumeAudioAfterCall();
+		expect(player.getCurrentAudioTrackId()).toBe(voice.id);
+		element.finish();
+		element.ended = false;
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		expect(element.paused).toBe(false);
+	});
+
+	it('does not start the waiting music during a call when the voice message is gone, played or broken', async () => {
+		const ways: Array<(element: FakeAudio) => void> = [
+			() => player.finishAudioTrack(),
+			(element) => {
+				player.toggleAudioTrack(voice);
+				element.finish();
+				element.ended = false;
+			},
+			(element) => {
+				element.currentSrc = 'blob:broken-voice';
+				element.emit('error');
+			}
+		];
+		for (const leave of ways) {
+			player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+			player.playAudioTrack(voice, 'blob:broken-voice');
+			const element = FakeAudio.last;
+			player.pauseAudioForCall();
+			leave(element);
+			await flush();
+			expect(player.getCurrentAudioTrackId()).toBe(music.id);
+			expect(element.paused).toBe(true);
+			expect(state.audioPlayer.status).toBe('paused');
+			player.resumeAudioAfterCall();
+			expect(element.paused).toBe(false);
+			player.stopAudioPlayer();
+		}
+	});
+
+	it('brings back music that the person started during the call after a voice message in the same call', () => {
+		player.pauseAudioForCall();
+		for (const play of [player.playAudioTrack, player.toggleAudioTrack]) {
+			play(music, 'https://cdn/c1/song.mp3?old');
+			const element = FakeAudio.last;
+			player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+			element.finish();
+			element.ended = false;
+			expect(player.getCurrentAudioTrackId()).toBe(music.id);
+			expect(element.paused).toBe(false);
+			player.stopAudioPlayer();
+			player.resumeAudioAfterCall();
+			player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+			player.pauseAudioForCall();
+		}
+	});
+
+	it('leaves a voice message paused when the call that had paused the music is over', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.pauseAudioForCall();
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.pause();
+		player.resumeAudioAfterCall();
+		expect(player.getCurrentAudioTrackId()).toBe(voice.id);
+		expect(element.paused).toBe(true);
+	});
+
+	it('starts music by hand during a call although the call had paused it', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.pauseAudioForCall();
+		player.playAudioTrack(other, 'https://cdn/c1/other.mp3?old');
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		expect(element.paused).toBe(false);
+	});
+
+	it('plays at the saved volume and leaves mute when the player closes', () => {
+		state.audioPlayer.volume = 0.3;
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		expect(element.volume).toBe(0.3);
+		player.setAudioVolume(0.8);
+		expect(element.volume).toBe(0.8);
+		player.setAudioVolume(0.8, true);
+		expect([element.volume, element.muted]).toEqual([0.8, true]);
+		player.setAudioVolume(0.8);
+		player.toggleAudioMuted();
+		expect(element.muted).toBe(true);
+		player.stopAudioPlayer();
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		expect([element.volume, element.muted]).toEqual([0.8, false]);
+	});
+
 	it('brings the music back when a voice message cannot be played', async () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentSrc = element.src;
@@ -275,47 +413,109 @@ describe('audio player', () => {
 		expect(player.getCurrentAudioTrackId()).toBeUndefined();
 	});
 
-	it('stops when the last view of the playing file is gone, not when a view is only remounted', async () => {
-		const releaseCard = player.holdAudioTrack(music.id);
+	it('goes on when the message is no longer on the page', async () => {
+		const release = player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
-		releaseCard();
-		const releaseRemounted = player.holdAudioTrack(music.id);
+		const element = FakeAudio.last;
+		release();
 		await flush();
 		expect(player.getCurrentAudioTrackId()).toBe(music.id);
-		const releaseGallery = player.holdAudioTrack(music.id);
+		expect(element.pause).not.toHaveBeenCalled();
+	});
+
+	it('stops a file that is not sent yet when its last view is gone, not when a view is only remounted', async () => {
+		const releaseCard = player.holdAudioTrack(unsent.id);
+		player.playAudioTrack(unsent, 'blob:1');
+		releaseCard();
+		const releaseRemounted = player.holdAudioTrack(unsent.id);
+		await flush();
+		expect(player.getCurrentAudioTrackId()).toBe(unsent.id);
+		const releaseSecondView = player.holdAudioTrack(unsent.id);
 		releaseRemounted();
 		await flush();
-		expect(player.getCurrentAudioTrackId()).toBe(music.id);
-		releaseGallery();
+		expect(player.getCurrentAudioTrackId()).toBe(unsent.id);
+		releaseSecondView();
 		await flush();
 		expect(player.getCurrentAudioTrackId()).toBeUndefined();
 		expect(actions).toContainEqual({ type: 'stop' });
 	});
 
-	it('does not bring back music whose card is gone', async () => {
-		const release = player.holdAudioTrack(music.id);
+	it('brings the music back when the preview of a recording is removed while it plays', async () => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
-		element.currentSrc = element.src;
-		player.holdAudioTrack(voice.id);
-		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		element.currentTime = 50;
+		const release = player.holdAudioTrack(preview.id);
+		player.playAudioTrack(preview, 'blob:1');
+		expect(state.audioPlayer.interrupted).toEqual(music);
 		release();
 		await flush();
-		element.ended = true;
-		element.emit('ended');
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		expect(element.src).toBe('https://cdn/c1/song.mp3?old');
+		element.emit('loadedmetadata');
+		expect(element.currentTime).toBe(50);
+	});
+
+	it('brings the music back when the voice message is removed from the store, and stops without music', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		state.audioPlayer = { ...state.audioPlayer, track: null };
+		player.finishAudioTrack();
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		state.audioPlayer = { ...state.audioPlayer, track: null };
+		player.finishAudioTrack();
+		expect(player.getCurrentAudioTrackId()).toBeUndefined();
+		expect(FakeAudio.last.src).toBe('');
+	});
+
+	it('does not bring back music that was deleted meanwhile', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
+		state.audioPlayer = { ...state.audioPlayer, interrupted: null };
+		FakeAudio.last.finish();
 		expect(player.getCurrentAudioTrackId()).toBeUndefined();
 	});
 
+	it('plays the waiting music from the bar while a preview plays', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		element.currentTime = 50;
+		player.playAudioTrack(preview, 'blob:1');
+		player.toggleAudioTrack(music);
+		expect(player.getCurrentAudioTrackId()).toBe(music.id);
+		expect(element.src).toBe('https://cdn/c1/song.mp3?old');
+		expect(state.audioPlayer.interrupted).toBeNull();
+	});
+
+	it('pauses, resumes and closes from the bar, also after the file has failed', async () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		const element = FakeAudio.last;
+		player.toggleAudioTrack(music);
+		expect(element.paused).toBe(true);
+		player.toggleAudioTrack(music);
+		expect(element.paused).toBe(false);
+		element.currentSrc = element.src;
+		element.currentTime = 30;
+		element.emit('error');
+		await flush();
+		expect(state.audioPlayer.status).toBe('error');
+		player.toggleAudioTrack(music);
+		expect(element.src).toBe('https://cdn/c1/song.mp3?old');
+		expect(player.getAudioPosition()).toBe(30);
+		element.emit('error');
+		await flush();
+		player.stopAudioPlayer();
+		expect(state.audioPlayer.track).toBeNull();
+	});
+
 	it.each([
-		['another file', { ...music, id: 'm3|x', messageId: 'm3' }],
+		['another file', other],
 		['a voice message', voice]
-	])('plays a paused file from its last position after %s has played', (_, other) => {
-		player.holdAudioTrack(music.id);
+	])('plays a paused file from its last position after %s has played', (_, next) => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentTime = 2400;
 		element.pause();
-		player.playAudioTrack(other, 'https://cdn/c1/other?old');
+		player.playAudioTrack(next, 'https://cdn/c1/other?old');
 		element.ended = true;
 		element.emit('ended');
 		element.ended = false;
@@ -325,10 +525,7 @@ describe('audio player', () => {
 		expect(element.currentTime).toBe(2400);
 	});
 
-	it('plays a file from the beginning once it has ended or its last view was gone', async () => {
-		const other = { ...music, id: 'm3|x', messageId: 'm3' };
-		player.holdAudioTrack(other.id);
-		player.holdAudioTrack(music.id);
+	it('plays a file from the beginning once it has ended', () => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentTime = 160;
@@ -338,20 +535,9 @@ describe('audio player', () => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		element.emit('loadedmetadata');
 		expect(element.currentTime).toBe(0);
-
-		const release = player.holdAudioTrack(voice.id);
-		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
-		element.currentTime = 9;
-		player.playAudioTrack(other, 'https://cdn/c1/other.mp3?old');
-		release();
-		await flush();
-		player.playAudioTrack(voice, 'https://cdn/c1/audio-1.m4a?old');
-		element.emit('loadedmetadata');
-		expect(element.currentTime).toBe(0);
 	});
 
 	it('goes on at the same second when the link has expired by the time the music comes back', async () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentSrc = element.src;
@@ -373,7 +559,6 @@ describe('audio player', () => {
 	});
 
 	it('keeps the position of music that a second voice message interrupts while it is still loading', () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentTime = 2400;
@@ -389,7 +574,6 @@ describe('audio player', () => {
 	});
 
 	it('takes a seek made while the file is still loading', () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		element.currentTime = 2400;
@@ -429,7 +613,6 @@ describe('audio player', () => {
 	});
 
 	it('lets a message end when its dragged line leaves the page', () => {
-		player.holdAudioTrack(music.id);
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;
 		player.holdAudioTrack(voice.id);

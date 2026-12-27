@@ -53,7 +53,10 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('../../../ThumbnailAttachmentRender', () => ({ RenderAttachmentThumbnail: () => null }));
+const mockThumbnail = jest.fn<(props: { attachment: Record<string, unknown> }) => null>(() => null);
+jest.mock('../../../ThumbnailAttachmentRender', () => ({
+	RenderAttachmentThumbnail: (props: { attachment: Record<string, unknown> }) => mockThumbnail(props)
+}));
 
 type GlobalWithDocument = { document?: unknown };
 
@@ -111,5 +114,12 @@ describe('FileItem download blob URL cleanup', () => {
 
 		expect(revokeObjectUrlSpy).toHaveBeenCalledTimes(1);
 		expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:test-file');
+	});
+
+	it('tells the player which message and channel the file belongs to', () => {
+		act(() => {
+			renderer = create(<FileItem attachmentData={{ id: '1', url: 'song.mp3', filetype: 'audio/mpeg', message_id: 'm1' }} channelId="ch-1" />);
+		});
+		expect(mockThumbnail.mock.lastCall?.[0].attachment).toMatchObject({ message_id: 'm1', channel_id: 'ch-1' });
 	});
 });

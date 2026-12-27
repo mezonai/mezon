@@ -2,6 +2,7 @@ const { createGlobPatternsForDependencies } = require('@nx/react/tailwind');
 const { join } = require('path');
 const Colors = require('../../libs/ui/src/lib/Variables/Colors');
 const topBarHeight = '50px';
+const topAreaHeight = `${topBarHeight} - var(--mz-audio-bar-h, 0px)`;
 const chatBoxHeight = '52px';
 const chatBoxHeightThread = '60px';
 const profileFooterHeight = '56px';
@@ -15,14 +16,14 @@ const widthResultSearch = '420px';
 const heightModalSearch = '300px';
 const dmProfileWidth = '340px';
 const iconWidth = '160px';
-const heightMessageViewChat = `calc(100dvh - 10px - ${topBarHeight} - ${chatBoxHeight})`;
+const heightMessageViewChat = `calc(100dvh - 10px - ${topAreaHeight} - ${chatBoxHeight})`;
 const heightMessageViewChatMobile = `calc(100dvh - 10px - ${chatBoxHeight})`;
-const heightMessageViewChatDM = `calc(100dvh - 50px - ${topBarHeight})`;
+const heightMessageViewChatDM = `calc(100dvh - 50px - ${topAreaHeight})`;
 const heightMessageViewChatThread = `calc(100dvh - 10px - ${topBarHeight} - ${chatBoxHeightThread})`;
-const heightWithoutTopBar = `calc(100dvh - ${topBarHeight})`;
+const heightWithoutTopBar = `calc(100dvh - ${topAreaHeight})`;
 const heightWithoutTopBarMobile = `calc(100dvh -  ${topBarHeight})`;
 const heightCallDm = `calc(100% - 240px)`;
-const messageViewChatDM = `calc(100dvh -  ${topBarHeight})`;
+const messageViewChatDM = `calc(100dvh -  ${topAreaHeight})`;
 const heighChannelList = `calc(100dvh - ${profileFooterHeight})`;
 
 const plugin = require('tailwindcss/plugin');
@@ -109,7 +110,7 @@ module.exports = {
 			maxHeight: {
 				'4/5': '80%',
 				'9/10': '90%',
-				heightInBox: `calc(100dvh - 168px)`,
+				heightInBox: `calc(100dvh - 168px - var(--mz-audio-bar-h, 0px))`,
 				messageViewChatDM,
 				listMemberRole: `calc(100dvh - 225px)`,
 				'50vh': '50vh'

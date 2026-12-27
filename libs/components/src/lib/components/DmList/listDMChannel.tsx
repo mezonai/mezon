@@ -61,7 +61,7 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 
 		const totalAdjustment = heightAroundComponent + streamAdjustment + callAdjustment + voiceAdjustment + pinnedSectionHeight;
 
-		return `calc(100dvh - ${totalAdjustment}px)`;
+		return `calc(100dvh - ${totalAdjustment}px - var(--mz-audio-bar-h, 0px) + var(--mz-audio-bar-shift, 0px))`;
 	}, [streamPlay, isInCall, isVoiceJoined, pinnedCount]);
 
 	const [height, setHeight] = useState<string | number>(calculateHeight());
