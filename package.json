@@ -8,6 +8,7 @@
     "dev:chat": "nx run chat:serve --host=127.0.0.1 --port=4200",
     "dev:admin": "nx run admin:serve --host=127.0.0.1 --port=4200",
     "dev:discover": "nx run discover:serve",
+    "dev:homepage": "nx run homepage:serve",
     "lint": "nx run-many --target=lint --all",
     "lint:fix": "nx run-many --target=lint --all --fix",
     "test": "nx run-many --target=test --all",
@@ -16,6 +17,7 @@
     "build:chat": "nx build chat --prod",
     "build:admin": "nx build admin --prod",
     "build:discover": "nx build discover --prod",
+    "build:homepage": "nx build homepage --prod",
     "analyze:chat": "cross-env ANALYZE=true nx build chat --prod",
     "prepare": "husky"
   },

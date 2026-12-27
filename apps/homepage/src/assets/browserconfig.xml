@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<browserconfig>
+	<msapplication>
+		<tile>
+			<square150x150logo src="/homepage/assets/mstile-150x150.png?v=20261112"/>
+			<TileColor>#882BDA</TileColor>
+		</tile>
+	</msapplication>
+</browserconfig>

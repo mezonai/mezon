@@ -1,5 +1,5 @@
-import { CustomCookieConsent } from '@mezon/components';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import CustomCookieConsent from '../../components/CustomCookieConsent';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import Footer from './footer';
 import HeaderMezon from './header';

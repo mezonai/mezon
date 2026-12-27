@@ -1,8 +1,9 @@
 import { mezonMarkOnDark } from '@mezon/assets';
+import { Buffer } from 'buffer';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../../constants/constants';
+import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../supportConstants';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
 	QUICK_CHAT_HEADER_MENU_BREAKPOINT,
@@ -15,6 +16,11 @@ import {
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
 import { useQuickChatSession } from './useQuickChatSession';
+
+const globalScope = globalThis as typeof globalThis & { Buffer?: typeof Buffer };
+if (!globalScope.Buffer) {
+	globalScope.Buffer = Buffer;
+}
 
 interface TalkToUsWidgetProps {
 	peerId?: string;

@@ -207,6 +207,7 @@ export default defineConfig(({ mode }) => {
 				'@mezon/themes': path.resolve(__dirname, '../../libs/themes/src/index.ts'),
 				'@mezon/translations': path.resolve(__dirname, '../../libs/translations/src/index.ts'),
 				'@mezon/logger': path.resolve(__dirname, '../../libs/logger/src/index.ts'),
+				'@mezon/site-shell': path.resolve(__dirname, '../../libs/site-shell/src/index.ts'),
 				'mezon-js-protobuf': path.resolve(__dirname, '../../node_modules/mezon-js-protobuf/dist/mezon-js-protobuf.esm.mjs')
 			},
 			extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],

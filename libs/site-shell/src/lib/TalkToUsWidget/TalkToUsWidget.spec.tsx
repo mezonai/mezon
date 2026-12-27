@@ -63,7 +63,7 @@ jest.mock('react-i18next', () => {
 			dicts.set(
 				lang,
 				JSON.parse(
-					fs.readFileSync(path.resolve(__dirname, `../../../../../../libs/translations/src/languages/${lang}/discover.json`), 'utf8')
+					fs.readFileSync(path.resolve(__dirname, `../../../../translations/src/languages/${lang}/discover.json`), 'utf8')
 				) as Record<string, unknown>
 			);
 		}
@@ -85,7 +85,7 @@ jest.mock('react-i18next', () => {
 	};
 });
 jest.mock('@mezon/assets', () => ({ mezonMarkOnDark: 'mezon-mark-on-dark.svg' }), { virtual: true });
-jest.mock('../../constants/constants', () => ({ SUPPORT_PEER_ID: '1783755414765047808', SUPPORT_DISPLAY_NAME: '' }));
+jest.mock('../supportConstants', () => ({ SUPPORT_PEER_ID: '1783755414765047808', SUPPORT_DISPLAY_NAME: '' }));
 jest.mock('react-router-dom', () => ({
 	useLocation: () => mockLocation
 }));

@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import '../../../libs/ui/src/lib/mezon-icons/icon-colors-light-dark.css';
+@import '../../../libs/ui/src/lib/mezon-icons/icon-motion.css';
+@import './mezon-colors.css';
+
+@font-face {
+	font-family: 'gg sans';
+	src: url('./assets/fonts/ggsans-Medium.woff2') format('woff2');
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'gg sans';
+	src: url('./assets/fonts/ggsans-Semibold.woff2') format('woff2');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'gg sans';
+	src: url('./assets/fonts/ggsans-Bold.woff2') format('woff2');
+	font-weight: bold;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'gg sans';
+	src: url('./assets/fonts/ggsans-ExtraBold.woff2') format('woff2');
+	font-weight: 800;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	--background-primary: #f6f6f6;
+	--text-normal: #2e3338;
+	--color-brand-primary: #5865f2;
+	--surface-page: #f4f7f9;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+	display: none;
+}
+
+.scrollbar-hide,
+.hide-scrollbar {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+
+::-webkit-scrollbar {
+	width: 8px;
+}
+
+::-webkit-scrollbar-track {
+	background: #fff;
+	border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+	background: #969696;
+	border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background: #383838;
+}
+
+html,
+body {
+	--tw-bg-opacity: 1;
+	background-color: var(--background-primary);
+	font-family: 'gg sans', sans-serif;
+	color: var(--text-normal);
+}
+
+.line-clamp-1 {
+	display: -webkit-box;
+	-webkit-line-clamp: 1;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.line-clamp-2 {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.line-clamp-3 {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.transition-colors {
+	transition-property: color, background-color, border-color;
+	transition-duration: 200ms;
+}
+
+.transition-shadow {
+	transition-property: box-shadow;
+	transition-duration: 200ms;
+}
+
+.container {
+	max-width: 1200px;
+}
+
+@media (max-width: 768px) {
+	.container {
+		padding-left: 1rem;
+		padding-right: 1rem;
+	}
+}

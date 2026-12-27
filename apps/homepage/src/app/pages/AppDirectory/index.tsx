@@ -1,4 +1,4 @@
-import { mezonLogoOnDark, mezonLogoOnLight } from '@mezon/assets';
+import { appDirectoryBanner, mezonLogoOnDark, mezonLogoOnLight } from '@mezon/assets';
 import { AppDirectoryList } from '@mezon/components';
 import { ThemeManager } from '@mezon/themes';
 import { Button, Icons, Image, MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
@@ -89,12 +89,7 @@ const AppDirectory = () => {
 						</div>
 						<div className="text-blue-500 hover:underline cursor-pointer absolute right-8 top-0">{t('appDirectory.learnMore')}</div>
 						<div className="block1-right w-fit flex flex-col justify-end">
-							<Image
-								src={`assets/images/app-directory-banner.svg`}
-								width={48}
-								height={48}
-								className="object-cover w-[310px] max-lg:hidden"
-							/>
+							<Image src={appDirectoryBanner} width={48} height={48} className="object-cover w-[310px] max-lg:hidden" />
 						</div>
 					</div>
 					<div className="block2 flex w-full justify-between max-xl:flex-wrap gap-y-3">

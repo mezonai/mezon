@@ -1,0 +1,8 @@
+:root {
+  --mezon-violet: #882BDA;
+  --mezon-deep: #5C0F97;
+  --mezon-orbit: #F355FF;
+  --mezon-magenta: #DB2EC9;
+  --mezon-white: #FFFFFF;
+  --mezon-gradient: linear-gradient(180deg, #882BDA, #5C0F97);
+}
