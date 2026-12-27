@@ -1,8 +1,10 @@
 /* eslint-disable @nx/enforce-module-boundaries */
 import {
+	getStore,
 	selectChannelMemberByUserIds,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
+	selectCurrentUserId,
 	selectDmGroupCurrentId,
 	selectMemberByUsername,
 	useAppSelector
@@ -10,6 +12,7 @@ import {
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
+	HEIGHT_PANEL_PROFILE_DM_PEER,
 	TITLE_MENTION_HERE,
 	WIDTH_CHANNEL_LIST_BOX,
 	WIDTH_CLAN_SIDE_BAR,
@@ -127,7 +130,9 @@ const MentionUser = ({
 			const heightPanel =
 				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
 					? HEIGHT_PANEL_PROFILE
-					: HEIGHT_PANEL_PROFILE_DM;
+					: tagUserId === selectCurrentUserId(getStore().getState())
+						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
+						: HEIGHT_PANEL_PROFILE_DM_PEER;
 			if (window.innerHeight - e.clientY > heightPanel) {
 				setPositionShortUser({
 					top: e.clientY,
@@ -152,7 +157,7 @@ const MentionUser = ({
 			setIsShowPanelChannel(!showProfileUser);
 			openProfileItem();
 		},
-		[checkAnonymous, mode, onCloseTooltip, openProfileItem, showProfileUser]
+		[checkAnonymous, mode, tagUserId, onCloseTooltip, openProfileItem, showProfileUser]
 	);
 
 	const renderPerLine = (render: (line: string) => ReactNode) =>

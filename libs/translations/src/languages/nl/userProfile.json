@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Bericht naar @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Mijn documenten",
+		"description": "Bewaar belangrijke berichten",
+		"openError": "Kan ‘Mijn documenten’ niet openen. Probeer het opnieuw."
+	},
 	"statusProfile": {
 		"balance": "Saldo",
 		"transferFunds": "Token overdragen",
