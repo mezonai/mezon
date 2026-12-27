@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { UsersClanEntity } from '@mezon/utils';
-import { createNextState } from '@reduxjs/toolkit';
+import { configureStore, createNextState } from '@reduxjs/toolkit';
 import type { ChannelUserListChannelUser } from 'mezon-js';
 import { ACCOUNT_FEATURE_KEY } from '../account/account.slice';
-import { USERS_CLANS_FEATURE_KEY, usersClanActions, usersClanReducer } from '../clanMembers/clan.members';
+import { clearApiCallTracker } from '../cache-metadata';
+import { USERS_CLANS_FEATURE_KEY, selectBanMeInChannel, usersClanActions, usersClanReducer } from '../clanMembers/clan.members';
 import { USER_STATUS_FEATURE_KEY } from '../direct/status.slice';
+import { ensureSession } from '../helpers';
 import {
 	CHANNEL_MEMBERS_FEATURE_KEY,
 	channelMembersActions,
 	channelMembersReducer,
+	checkBanInChannel,
 	selectAllChannelMembers,
 	selectChannelMemberByUserId,
 	selectChannelMembersSortedByName,
@@ -368,5 +371,43 @@ describe('selectIsPublicClanMemberList and selectChannelMembersSortedByName', ()
 		};
 
 		expect(selectChannelMembersSortedByName(state2 as never, PUBLIC_CHANNEL_ID)).toBe(publicFirst);
+	});
+});
+
+describe('checkBanInChannel', () => {
+	it('clears a stale channel ban from both entity ban_list and bansByUserId when isBanned reports not banned', async () => {
+		clearApiCallTracker();
+		const isBanned = jest.fn().mockResolvedValueOnce({ is_banned: false }).mockResolvedValueOnce({ is_banned: true, expired_ban_time: 60_000 });
+		jest.mocked(ensureSession).mockResolvedValue({ client: { isBanned }, session: { token: 't' } } as never);
+
+		const store = configureStore({
+			reducer: {
+				[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+				[ACCOUNT_FEATURE_KEY]: () => ({ userProfile: { user: { id: 'me-1' } } }),
+				clans: () => ({ currentClanId: CLAN_ID })
+			}
+		});
+
+		store.dispatch(usersClanActions.upsertMany({ clanId: CLAN_ID, users: [makeMember('me-1', { username: 'me' })] }));
+		store.dispatch(
+			usersClanActions.addBannedUser({
+				clanId: CLAN_ID,
+				channelId: PUBLIC_CHANNEL_ID,
+				userIds: ['me-1'],
+				banner_id: 'mod',
+				ban_time: 60_000
+			})
+		);
+		expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toBeTruthy();
+
+		await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID, noCache: true }) as never);
+
+		expect(isBanned).toHaveBeenCalledWith({ token: 't' }, PUBLIC_CHANNEL_ID);
+		expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toBeFalsy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN_ID].entities.entities['me-1']?.ban_list?.[PUBLIC_CHANNEL_ID]).toBeUndefined();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN_ID].bansByUserId?.['me-1']).toBeUndefined();
+
+		await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID, noCache: true }) as never);
+		expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toBeTruthy();
 	});
 });

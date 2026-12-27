@@ -7,7 +7,6 @@ import {
 	selectCurrentClanId,
 	selectTheme,
 	useAppDispatch,
-	useAppSelector,
 	usersClanActions
 } from '@mezon/store';
 import { InputField } from '@mezon/ui';
@@ -82,7 +81,6 @@ const TransferOwnership = () => {
 	const usersClan = useSelector(selectAllUserClans);
 	const currentClanCreatorId = useSelector(selectCurrentClanCreatorId);
 	const appearanceTheme = useSelector(selectTheme);
-	const isPaginationLoading = useAppSelector((state) => selectClanMembersPaginationLoading(state, currentClanId));
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedMember, setSelectedMember] = useState<UsersClanEntity | null>(null);
@@ -90,16 +88,12 @@ const TransferOwnership = () => {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const scrollRAF = useRef(0);
 	const isFetchingRef = useRef(false);
+	const activeFetchRef = useRef<object | null>(null);
 
 	useEffect(() => {
+		activeFetchRef.current = null;
 		isFetchingRef.current = false;
 	}, [currentClanId]);
-
-	useEffect(() => {
-		if (!isPaginationLoading) {
-			isFetchingRef.current = false;
-		}
-	}, [isPaginationLoading]);
 
 	useEffect(() => {
 		return () => {
@@ -123,8 +117,15 @@ const TransferOwnership = () => {
 
 			const { scrollTop, scrollHeight, clientHeight } = scrollElement;
 			if (scrollHeight - scrollTop - clientHeight < 100) {
+				const fetchToken = {};
+				activeFetchRef.current = fetchToken;
 				isFetchingRef.current = true;
-				dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }));
+				void Promise.resolve(dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }))).finally(() => {
+					if (activeFetchRef.current === fetchToken) {
+						activeFetchRef.current = null;
+						isFetchingRef.current = false;
+					}
+				});
 			}
 		});
 	}, [currentClanId, dispatch, searchTerm]);

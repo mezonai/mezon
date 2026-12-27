@@ -25,7 +25,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl, generateE2eId, useWindowSize, userFrameId } from '@mezon/utils';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage, useVirtualizer } from '../../components';
@@ -156,11 +156,10 @@ const MemoizedMemberItem = memo((props: MemberClanProps) => {
 	);
 });
 
-const MemberPaginationLoadingIndicator = memo(({ clanId, isFetchingRef }: { clanId: string; isFetchingRef: MutableRefObject<boolean> }) => {
+const MemberPaginationLoadingIndicator = memo(({ clanId }: { clanId: string }) => {
 	const paginationLoading = useAppSelector((state) => selectClanMembersPaginationLoading(state, clanId));
 
 	if (!paginationLoading) {
-		isFetchingRef.current = false;
 		return null;
 	}
 
@@ -184,9 +183,11 @@ const ListMember = () => {
 	const [showFullList, setShowFullList] = useState(false);
 	const scrollRAF = useRef(0);
 	const isFetchingRef = useRef(false);
+	const activeFetchRef = useRef<object | null>(null);
 
 	useEffect(() => {
 		setShowFullList(false);
+		activeFetchRef.current = null;
 		isFetchingRef.current = false;
 	}, [currentClanId]);
 
@@ -257,8 +258,15 @@ const ListMember = () => {
 			const { scrollTop, scrollHeight, clientHeight } = scrollElement;
 			const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
 			if (distanceFromBottom < SCROLL_THRESHOLD) {
+				const fetchToken = {};
+				activeFetchRef.current = fetchToken;
 				isFetchingRef.current = true;
-				dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }));
+				void Promise.resolve(dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }))).finally(() => {
+					if (activeFetchRef.current === fetchToken) {
+						activeFetchRef.current = null;
+						isFetchingRef.current = false;
+					}
+				});
 			}
 		});
 	}, [currentClanId, dispatch, isPublicClanRoster]);
@@ -314,7 +322,7 @@ const ListMember = () => {
 					);
 				})}
 			</div>
-			{isPublicClanRoster && currentClanId && <MemberPaginationLoadingIndicator clanId={currentClanId} isFetchingRef={isFetchingRef} />}
+			{isPublicClanRoster && currentClanId && <MemberPaginationLoadingIndicator clanId={currentClanId} />}
 		</div>
 	);
 };

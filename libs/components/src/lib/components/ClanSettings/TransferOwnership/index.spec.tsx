@@ -19,7 +19,7 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: ReactElement) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 let mockMembers: UsersClanEntity[] = [];
@@ -34,19 +34,23 @@ let mockRemoteUsers: Array<{
 }> = [];
 let mockRemotePending = false;
 
+let mockHasMore = false;
+let mockPaginationLoading = false;
+const mockDispatch = jest.fn(() => Promise.resolve());
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		getStore: () => ({ getState: () => ({}) }),
 		selectAllUserClans: () => mockMembers,
-		selectClanMembersHasMore: () => false,
-		selectClanMembersPaginationLoading: () => false,
+		selectClanMembersHasMore: () => mockHasMore,
+		selectClanMembersPaginationLoading: () => mockPaginationLoading,
 		selectCurrentClanCreatorId: () => mockCreatorId,
 		selectCurrentClanId: () => 'clan-1',
 		selectTheme: () => 'dark',
-		useAppDispatch: () => jest.fn(),
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
-		usersClanActions: { fetchMoreUsersClan: jest.fn() }
+		usersClanActions: { fetchMoreUsersClan: jest.fn((payload: unknown) => ({ type: 'usersClan/fetchMoreUsersClan', payload })) }
 	}),
 	{ virtual: true }
 );
@@ -155,6 +159,10 @@ describe('TransferOwnership settings page', () => {
 		mockCreatorId = 'owner-1';
 		mockRemoteUsers = [];
 		mockRemotePending = false;
+		mockHasMore = false;
+		mockPaginationLoading = false;
+		mockDispatch.mockClear();
+		mockDispatch.mockImplementation(() => Promise.resolve());
 		mockMembers = [
 			makeMember('owner-1', 'owner_user', 'Owner Display', 'Owner Nick'),
 			makeMember('user-2', 'alice_handle', 'Alice Display', 'Alice Nick'),
@@ -258,5 +266,67 @@ describe('TransferOwnership settings page', () => {
 		expect(texts).toContain('early_joiner');
 		expect(texts).not.toContain('owner_user');
 		r.unmount();
+	});
+
+	it('resets scroll-fetch guard when fetchMoreUsersClan settles even if paginationLoading remained false', async () => {
+		mockHasMore = true;
+		mockPaginationLoading = false;
+		let resolveFirst!: () => void;
+		mockDispatch.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveFirst = resolve;
+				})
+		);
+
+		const scrollEl = { scrollTop: 950, scrollHeight: 1000, clientHeight: 40 };
+		const prevRaf = globalThis.requestAnimationFrame;
+		const prevCancelRaf = globalThis.cancelAnimationFrame;
+		let pendingRaf: FrameRequestCallback | null = null;
+		globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+			pendingRaf = cb;
+			return 1;
+		}) as typeof requestAnimationFrame;
+		globalThis.cancelAnimationFrame = jest.fn(() => {
+			pendingRaf = null;
+		}) as unknown as typeof cancelAnimationFrame;
+
+		try {
+			let r!: TestRenderer;
+			act(() => {
+				r = create(<TransferOwnership />, {
+					createNodeMock: (el) => ((el.props as Record<string, unknown>)?.onScroll ? scrollEl : null)
+				});
+			});
+			const scrollContainer = r.root.findAll((node) => node.type === 'div' && typeof node.props.onScroll === 'function')[0];
+			const onScroll = scrollContainer.props.onScroll as () => void;
+			const triggerScroll = () => {
+				onScroll();
+				const cb = pendingRaf;
+				pendingRaf = null;
+				cb?.(0);
+			};
+
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+			// Second scroll while first dispatch is in flight must be ignored.
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+			await act(async () => {
+				resolveFirst();
+				await Promise.resolve();
+				await Promise.resolve();
+			});
+
+			// Once the dispatch settles, paginationLoading is still false, yet scrolling again triggers the next fetch.
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(2);
+			r.unmount();
+		} finally {
+			globalThis.requestAnimationFrame = prevRaf;
+			globalThis.cancelAnimationFrame = prevCancelRaf;
+		}
 	});
 });

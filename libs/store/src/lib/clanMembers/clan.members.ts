@@ -655,7 +655,8 @@ export const fetchClanMembersWithStatus = createAsyncThunk(
 							clanId,
 							page: membersResponse.page,
 							totalCount: membersResponse.totalCount,
-							hasMore: membersResponse.hasMore
+							hasMore: membersResponse.hasMore,
+							clearReconnectTargetPages: true
 						})
 					);
 				}
@@ -1163,15 +1164,31 @@ export const UsersClanSlice = createSlice({
 			const clan = state.byClans?.[clanId];
 			const clanEntities = clan?.entities?.entities;
 			if (!clan || !clanEntities) return;
-			if (!clan.bansByUserId) {
-				clan.bansByUserId = {};
-			}
 			const updates: Update<UsersClanEntity, string>[] = [];
 			for (let i = 0; i < users.length; i++) {
 				const user = users[i];
-				if (!user?.is_banned) continue;
-
 				if (!user?.user_id) continue;
+				if (!user.is_banned) {
+					if (clan.bansByUserId?.[user.user_id]?.[channelId]) {
+						delete clan.bansByUserId[user.user_id][channelId];
+						if (Object.keys(clan.bansByUserId[user.user_id]).length === 0) {
+							delete clan.bansByUserId[user.user_id];
+						}
+					}
+					const userEntity = clanEntities[user.user_id];
+					if (userEntity?.ban_list?.[channelId]) {
+						const newBanList = { ...userEntity.ban_list };
+						delete newBanList[channelId];
+						updates.push({
+							id: user.user_id,
+							changes: { ban_list: newBanList }
+						});
+					}
+					continue;
+				}
+				if (!clan.bansByUserId) {
+					clan.bansByUserId = {};
+				}
 				const nextBanEntry = {
 					ban_time: user?.expired_ban_time ? Date.now() + (user?.expired_ban_time || 0) : undefined,
 					banner_id: ''
@@ -1193,7 +1210,9 @@ export const UsersClanSlice = createSlice({
 					changes: { ban_list: newBanList }
 				});
 			}
-			UsersClanAdapter.updateMany(clan.entities, updates);
+			if (updates.length > 0) {
+				UsersClanAdapter.updateMany(clan.entities, updates);
+			}
 		}
 	},
 	extraReducers: (builder) => {

@@ -45,7 +45,8 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 		const missing: string[] = [];
 		for (const sender of senders) {
 			const sid = sender?.sender_id;
-			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !clanEntities[sid]) {
+			const hasSenderName = Boolean(sender?.sender_name?.trim());
+			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid]) {
 				missing.push(sid);
 			}
 		}
@@ -261,7 +262,7 @@ const SenderItem: React.FC<SenderItemProps> = ({
 		return undefined;
 	}, shallowEqual);
 
-	const resolvedName = user?.clan_nick || user?.user?.display_name || user?.user?.username || fallbackProfile?.name || sender?.sender_name;
+	const resolvedName = user?.clan_nick || user?.user?.display_name || user?.user?.username || fallbackProfile?.name || sender?.sender_name?.trim();
 	const displayName = resolvedName || t('labels.noInformationShort');
 	const avatarUrl = user?.clan_avatar || user?.user?.avatar_url || fallbackProfile?.avatar || sender?.sender_avatar;
 

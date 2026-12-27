@@ -168,4 +168,53 @@ describe('UserReactionPanel missing profile fetch', () => {
 		expect(names).toEqual(['Alice', 'Legacy Reactor']);
 		renderer.unmount();
 	});
+
+	it('skips fetchMissingClanMembers when a missing sender already has sender_name and only fetches truly unnamed senders', () => {
+		const panelWithDeparted = {
+			id: 'r-2',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-left', count: 1, sender_name: 'Departed User' },
+				{ sender_id: 'u-unnamed', count: 1, sender_name: '   ' }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={panelWithDeparted} message={message} isTopic={false} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-unnamed'] }
+		});
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual([
+			'Alice',
+			'Departed User',
+			'labels.noInformationShort'
+		]);
+		renderer.unmount();
+
+		mockDispatch.mockClear();
+		const allNamedPanel = {
+			id: 'r-3',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-left', count: 1, sender_name: 'Departed User' }
+			]
+		};
+
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={allNamedPanel} message={message} isTopic={false} />);
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Alice', 'Departed User']);
+		renderer.unmount();
+	});
 });

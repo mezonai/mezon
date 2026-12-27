@@ -25,12 +25,16 @@ const { act, create } = jest.requireActual<{
 
 let mockState: Record<string, any> = {};
 let mockGetPollResponse: Record<string, unknown> = {};
+let mockPendingMissingMembersPromise: Promise<void> | null = null;
 
 const mockDispatch = jest.fn((action: { type?: string; payload?: unknown }) => {
 	if (action?.type === 'polls/getPoll') {
 		return { unwrap: async () => mockGetPollResponse };
 	}
 	if (action?.type === 'usersClan/fetchMissingClanMembers') {
+		if (mockPendingMissingMembersPromise) {
+			return mockPendingMissingMembersPromise;
+		}
 		mockState = {
 			...mockState,
 			usersClan: {
@@ -57,9 +61,10 @@ const mockDispatch = jest.fn((action: { type?: string; payload?: unknown }) => {
 
 jest.mock('./PollMessage.scss', () => ({}), { virtual: true });
 
-const MockPollDetailModal = (_props: { open: boolean; votersByOption?: Array<Array<{ userId?: string; displayName: string }>> }) => null;
+const MockPollDetailModal = (_props: { open: boolean; loading?: boolean; votersByOption?: Array<Array<{ userId?: string; displayName: string }>> }) =>
+	null;
 jest.mock('./PollDetailModal', () => ({
-	PollDetailModal: (props: { open: boolean; votersByOption?: Array<Array<{ userId?: string; displayName: string }>> }) => (
+	PollDetailModal: (props: { open: boolean; loading?: boolean; votersByOption?: Array<Array<{ userId?: string; displayName: string }>> }) => (
 		<MockPollDetailModal {...props} />
 	)
 }));
@@ -115,6 +120,7 @@ jest.mock('react-i18next', () => ({
 describe('PollMessage voter profile lookup', () => {
 	beforeEach(() => {
 		mockDispatch.mockClear();
+		mockPendingMissingMembersPromise = null;
 		mockGetPollResponse = {
 			voter_details: [{ answer_index: 0, user_ids: ['u-1', 'u-old'] }]
 		};
@@ -189,6 +195,85 @@ describe('PollMessage voter profile lookup', () => {
 		const detailModal = renderer.root.findAllByType(MockPollDetailModal)[0];
 		expect(detailModal.props.open).toBe(true);
 		const option0Voters = (detailModal.props.votersByOption as Array<Array<{ displayName: string }>> | undefined)?.[0];
+		expect(option0Voters?.map((v) => v.displayName)).toEqual(['Alice', 'Older Voter']);
+		renderer.unmount();
+	});
+
+	it('clears PollDetailModal loading state as soon as getPoll resolves without waiting on fetchMissingClanMembers', async () => {
+		let resolveMissing!: () => void;
+		mockPendingMissingMembersPromise = new Promise<void>((resolve) => {
+			resolveMissing = resolve;
+		});
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<PollMessage
+					question="Lunch?"
+					answers={['Pizza', 'Sushi']}
+					duration="1h"
+					allowMultipleAnswers={false}
+					messageId="msg-1"
+					channelId="chan-1"
+				/>
+			);
+		});
+
+		const totalVotesTrigger = renderer.root.findAll((node) => node.props['data-e2e'] === 'poll.card.total_votes')[0];
+
+		await act(async () => {
+			(totalVotesTrigger.props.onClick as (e: { preventDefault: () => void; stopPropagation: () => void }) => void)({
+				preventDefault: () => undefined,
+				stopPropagation: () => undefined
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const detailModalWhilePaging = renderer.root.findAllByType(MockPollDetailModal)[0];
+		expect(detailModalWhilePaging.props.open).toBe(true);
+		expect(detailModalWhilePaging.props.loading).toBe(false);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-old'] }
+		});
+
+		mockState = {
+			...mockState,
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								...mockState.usersClan?.byClans?.['clan-1']?.entities?.entities,
+								'u-old': {
+									id: 'u-old',
+									clan_nick: 'Older Voter',
+									user: { id: 'u-old', username: 'older_voter', display_name: 'Older Voter' }
+								}
+							}
+						}
+					}
+				}
+			}
+		};
+		await act(async () => {
+			resolveMissing();
+			await Promise.resolve();
+			renderer.update(
+				<PollMessage
+					question="Lunch?"
+					answers={['Pizza', 'Sushi']}
+					duration="1h"
+					allowMultipleAnswers={false}
+					messageId="msg-1"
+					channelId="chan-1"
+				/>
+			);
+		});
+
+		const detailModalAfterPaging = renderer.root.findAllByType(MockPollDetailModal)[0];
+		const option0Voters = (detailModalAfterPaging.props.votersByOption as Array<Array<{ displayName: string }>> | undefined)?.[0];
 		expect(option0Voters?.map((v) => v.displayName)).toEqual(['Alice', 'Older Voter']);
 		renderer.unmount();
 	});

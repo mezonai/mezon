@@ -661,4 +661,67 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		state = usersClanReducer(state, usersClanActions.remove({ clanId: CLAN, userId: 'u-2' }));
 		expect(state.byClans[CLAN].totalCount).toBe(148);
 	});
+
+	it('clears lifted bans in upsertBanFromChannel when is_banned is false and clears reconnectTargetPages on fresh page-1 load', async () => {
+		const store = configureStore({
+			reducer: {
+				[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+				account: () => ({ userProfile: { user: { id: 'me-1' } } }),
+				clans: () => ({ currentClanId: CLAN })
+			},
+			preloadedState: {
+				[USERS_CLANS_FEATURE_KEY]: {
+					...initialUsersClanState,
+					byClans: {
+						[CLAN]: {
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('me-1')]),
+							page: 2,
+							reconnectTargetPages: 2,
+							staleForReconnect: true,
+							totalCount: 2,
+							hasMore: false
+						}
+					}
+				}
+			}
+		});
+
+		store.dispatch(usersClanActions.addBannedUser({ clanId: CLAN, channelId: CHANNEL, userIds: ['me-1'], banner_id: 'mod', ban_time: 600 }));
+		expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeTruthy();
+
+		store.dispatch(
+			usersClanActions.upsertBanFromChannel({
+				clanId: CLAN,
+				channelId: CHANNEL,
+				users: [{ user_id: 'me-1', is_banned: false }] as never
+			})
+		);
+		expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeFalsy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['me-1']).toBeUndefined();
+
+		const listClanUsersStatus = jest.fn().mockResolvedValueOnce({ clan_user_statuses: [] });
+		jest.mocked(ensureSocket).mockResolvedValueOnce({ client: { listClanUsersStatus }, session: { token: 't' } } as never);
+		jest.mocked(fetchDataWithSocketFallback).mockResolvedValueOnce({
+			clan_users: [{ user: { id: 'me-1', username: 'me-1' } }],
+			total_count: 1,
+			has_more: false
+		} as never);
+
+		const page1Store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('me-1')]),
+					page: 1,
+					reconnectTargetPages: 1,
+					staleForReconnect: true,
+					totalCount: 1,
+					hasMore: false
+				}
+			}
+		});
+		await page1Store.dispatch(fetchClanMembersWithStatus({ clanId: CLAN }) as never);
+		expect(page1Store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].staleForReconnect).toBe(false);
+		expect(page1Store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].reconnectTargetPages).toBeUndefined();
+	});
 });

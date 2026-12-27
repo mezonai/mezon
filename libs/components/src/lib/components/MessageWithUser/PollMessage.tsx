@@ -476,7 +476,7 @@ export const PollMessage = ({
 			setIsLoadingPollDetail(true);
 			dispatch(getPoll({ message_id: messageId, channel_id: channelId }))
 				.unwrap()
-				.then(async (response) => {
+				.then((response) => {
 					const pollDataRaw = response as unknown as Record<string, unknown>;
 					const voterDetails = pollDataRaw?.voter_details as ApiPollVoterDetail[] | undefined;
 					if (!Array.isArray(voterDetails)) {
@@ -488,7 +488,7 @@ export const PollMessage = ({
 						const missingIds = collectMissingClanVoterIds(getStore().getState(), pollChannelClanId, voterDetails);
 						if (missingIds.length > 0) {
 							lastAttemptedVoterKeyRef.current = missingIds.join(',');
-							await dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: missingIds }));
+							void dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: missingIds }));
 						}
 					}
 				})

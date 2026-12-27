@@ -384,7 +384,7 @@ export const checkBanInChannelCached = async (
 };
 export const checkBanInChannel = createAsyncThunk(
 	'channelMembers/checkBanInChannel',
-	async ({ clanId, channelId }: { clanId: string; channelId: string }, thunkAPI) => {
+	async ({ clanId, channelId, noCache = false }: { clanId: string; channelId: string; noCache?: boolean }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const state = thunkAPI.getState() as RootState;
@@ -392,12 +392,14 @@ export const checkBanInChannel = createAsyncThunk(
 			if (!userId) {
 				return;
 			}
-			const response = await checkBanInChannelCached(thunkAPI.getState as () => RootState, mezon, clanId, channelId, userId, false);
+			const response = await checkBanInChannelCached(thunkAPI.getState as () => RootState, mezon, clanId, channelId, userId, noCache);
 			if (!response) {
 				return;
 			}
 			if (response.isBan) {
 				thunkAPI.dispatch(usersClanActions.addBannedUser({ clanId, channelId, userIds: [userId], banner_id: '', ban_time: response.time }));
+			} else if (!response.fromCache) {
+				thunkAPI.dispatch(usersClanActions.removeBannedUser({ clanId, channelId, userIds: [userId] }));
 			}
 			return true;
 		} catch (error) {
