@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "Przekazywanie...",
 		"finishing": "Kończenie..."
+	},
+	"audioPlayer": {
+		"play": "Odtwórz",
+		"pause": "Wstrzymaj",
+		"retry": "Spróbuj ponownie",
+		"download": "Pobierz",
+		"seek": "Przewiń w {{name}}",
+		"cantPlay": "Nie można odtworzyć tego pliku. Spróbuj ponownie lub go pobierz.",
+		"cantPlayShort": "Nie można odtworzyć"
 	}
 }

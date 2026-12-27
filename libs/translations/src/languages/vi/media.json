@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "Đang tải lên...",
 		"finishing": "Đang hoàn tất..."
+	},
+	"audioPlayer": {
+		"play": "Phát",
+		"pause": "Tạm dừng",
+		"retry": "Thử lại",
+		"download": "Tải xuống",
+		"seek": "Tua trong {{name}}",
+		"cantPlay": "Không phát được file này. Hãy thử lại hoặc tải xuống.",
+		"cantPlayShort": "Không phát được"
 	}
 }

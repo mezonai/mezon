@@ -12,20 +12,23 @@ import {
 	useRole
 } from '@floating-ui/react';
 import { useCdnUrlSigner, useEscapeKeyClose } from '@mezon/core';
-import type { AttachmentEntity } from '@mezon/store';
+import type { AttachmentEntity, AudioTrack } from '@mezon/store';
 import {
 	appActions,
 	attachmentActions,
 	galleryActions,
+	getAudioTrackId,
 	getStore,
 	mapChannelAttachmentsToEntity,
 	messagesActions,
+	selectAudioTrackStatus,
 	selectCurrentChannelId,
 	selectCurrentClanId,
 	selectCurrentDM,
 	selectGalleryAttachmentsByChannel,
 	selectGalleryPaginationByChannel,
 	selectIsShowCanvas,
+	selectLearnedAudioDuration,
 	selectMessageByMessageId,
 	selectMessageEntitiesByChannelId,
 	useAppDispatch,
@@ -46,7 +49,9 @@ import {
 	isAttachmentPresignPendingForMessage,
 	isMediaTypeNotSupported,
 	isRealClanId,
+	isSoundStickerFile,
 	isTranscodedVideoContainer,
+	isVoiceMessageFile,
 	shouldHidePresignAttachment
 } from '@mezon/utils';
 import { clamp, endOfDay, format, getUnixTime, isSameDay, startOfDay } from 'date-fns';
@@ -55,7 +60,8 @@ import type { RefObject } from 'react';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { MessageAudioControl } from '../MessageWithUser/MessageAudio/MessageAudioControl';
+import { getAudioPosition, holdAudioTrack, seekAudioTrack, toggleAudioTrack } from '../AudioPlayer/audioPlayer';
+import { AudioSeekLine } from '../MessageWithUser/MessageAudio/AudioSeekLine';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 import InfiniteScroll from './InfiniteScroll';
 import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarPopoverBus';
@@ -859,7 +865,7 @@ const GalleryAttachmentTile = React.memo(
 							{attachment.filename || t('gallery.audioFile')}
 						</p>
 					</div>
-					<GalleryAudioPlayer src={signCdnUrl(attachment.url || '')} filename={attachment.filename || ''} t={t} />
+					<GalleryAudioPlayer attachment={attachment} channelId={channelId} src={signCdnUrl(attachment.url || '')} t={t} />
 				</div>
 			);
 		}
@@ -888,39 +894,32 @@ const GalleryAttachmentTile = React.memo(
 GalleryAttachmentTile.displayName = 'GalleryAttachmentTile';
 
 interface GalleryAudioPlayerProps {
+	attachment: AttachmentEntity;
+	channelId: string;
 	src: string;
-	filename: string;
 	t: (key: string, options?: any) => string;
 }
 
-const GalleryAudioPlayer = ({ src, filename, t }: GalleryAudioPlayerProps) => {
-	const [isPlaying, setIsPlaying] = useState(false);
-	const [currentTime, setCurrentTime] = useState(0);
-	const [duration, setDuration] = useState(0);
-	const [isInView, setIsInView] = useState(false);
-	const containerRef = useRef<HTMLDivElement>(null);
-	const audioControlRef = useRef<{ togglePlay: () => void; seekStart: () => void; seek: (time: number) => void; seekEnd: () => void }>(null);
-	useEffect(() => {
-		const container = containerRef.current;
-		if (!container) return;
-		if (typeof IntersectionObserver === 'undefined') {
-			setIsInView(true);
-			return;
-		}
-
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((entry) => entry.isIntersecting)) {
-					setIsInView(true);
-					observer.disconnect();
-				}
-			},
-			{ rootMargin: '100px', threshold: 0.01 }
-		);
-		observer.observe(container);
-
-		return () => observer.disconnect();
-	}, []);
+const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlayerProps) => {
+	const filename = attachment.filename || '';
+	const id = getAudioTrackId(attachment.message_id, attachment.url || src);
+	const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
+	const learnedDuration = useAppSelector((state) => selectLearnedAudioDuration(state, id));
+	const isPlaying = status === 'playing' || status === 'loading';
+	const active = isPlaying || status === 'paused';
+	useEffect(() => holdAudioTrack(id), [id]);
+	const track = useMemo<AudioTrack>(
+		() => ({
+			id,
+			url: attachment.url || src,
+			channelId,
+			messageId: attachment.message_id,
+			filename,
+			size: Number(attachment.filesize) || undefined,
+			kind: isVoiceMessageFile(filename) || isSoundStickerFile(attachment.filetype, filename) ? 'voice' : 'music'
+		}),
+		[id, attachment.url, channelId, attachment.message_id, attachment.filesize, attachment.filetype, filename, src]
+	);
 	const handleDownload = async () => {
 		try {
 			const response = await fetch(src);
@@ -934,40 +933,29 @@ const GalleryAudioPlayer = ({ src, filename, t }: GalleryAudioPlayerProps) => {
 	};
 
 	return (
-		<div ref={containerRef} className="flex w-full min-w-0 items-center gap-1.5">
-			{isInView && (
-				<MessageAudioControl
-					ref={audioControlRef}
-					audioUrl={src}
-					setDuration={setDuration}
-					setCurrentTime={setCurrentTime}
-					setIsPlaying={setIsPlaying}
-					isPlaying={isPlaying}
-				/>
-			)}
+		<div className="flex w-full min-w-0 items-center gap-1.5">
 			<button
 				type="button"
 				aria-label={t(isPlaying ? 'gallery.audioControls.pause' : 'gallery.audioControls.play')}
 				title={t(isPlaying ? 'gallery.audioControls.pause' : 'gallery.audioControls.play')}
-				onClick={() => audioControlRef.current?.togglePlay()}
-				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-theme-primary hover:bg-white/80"
+				onClick={() => src && toggleAudioTrack(track, src)}
+				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-bgSelectItem hover:bg-white/80"
 			>
-				<MezonIcon icon={isPlaying ? MzIcons16.mzPause : MzIcons16.mzPlay} className={isPlaying ? '' : 'ml-0.5'} />
+				<MezonIcon
+					icon={isPlaying ? MzIcons16.mzPause : status === 'error' ? MzIcons16.mzRefresh : MzIcons16.mzPlay}
+					className={isPlaying ? '' : 'ml-0.5'}
+				/>
 			</button>
-			<input
-				type="range"
-				min={0}
-				max={duration || 0}
-				step="any"
-				value={Math.min(currentTime, duration || 0)}
-				aria-label={filename}
-				disabled={!duration}
-				onChange={(event) => audioControlRef.current?.seek(Number(event.target.value))}
-				onPointerDown={(event) => event.button === 0 && audioControlRef.current?.seekStart()}
-				onPointerUp={() => audioControlRef.current?.seekEnd()}
-				onPointerCancel={() => audioControlRef.current?.seekEnd()}
-				className="h-1 min-w-0 flex-1 cursor-pointer accent-white disabled:cursor-default"
-			/>
+			{active ? (
+				<AudioSeekLine
+					active={active}
+					duration={learnedDuration}
+					label={filename}
+					onSeek={(seconds, relative) => seekAudioTrack(id, relative ? getAudioPosition() + seconds : seconds)}
+				/>
+			) : (
+				<span className="block h-1 min-w-0 flex-1 rounded-full bg-[var(--border-primary)]" />
+			)}
 			<button
 				type="button"
 				aria-label={t('fileItem.download')}
