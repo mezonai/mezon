@@ -7,7 +7,8 @@ type ScreenShareAdaptiveProfile = {
 	scaleResolutionDownBy: number;
 };
 
-const SCREEN_ADAPT_HOLD_MS = 3000;
+const SCREEN_ADAPT_HOLD_MS = 10_000;
+const SCREEN_ADAPT_REQUIRED_SAMPLES = 2;
 const SCREEN_LOW_ENTER_KBPS = 550;
 const SCREEN_LOW_EXIT_KBPS = 680;
 const SCREEN_MID_ENTER_KBPS = 1100;
@@ -18,17 +19,51 @@ export const SCREEN_SHARE_PROFILES = {
 	video: { frameRate: 30, contentHint: 'motion', degradationPreference: 'maintain-framerate', scalabilityMode: 'L1T3' }
 } as const;
 
+export const isAdaptiveScreenShareMode = (mode: ScreenShareMode): boolean => mode === 'text';
+
 export const SCREEN_SHARE_ADAPTIVE_TIERS: Record<ScreenShareMode, Record<ScreenShareAdaptiveTier, ScreenShareAdaptiveProfile>> = {
 	text: {
 		high: { degradationPreference: 'maintain-resolution', maxFramerate: 5, scaleResolutionDownBy: 1 },
 		mid: { degradationPreference: 'balanced', maxFramerate: 5, scaleResolutionDownBy: 1 },
 		low: { degradationPreference: 'balanced', maxFramerate: 5, scaleResolutionDownBy: 1.5 }
 	},
+	// Video mode relies on WebRTC's native maintain-framerate + L1T3 adaptation; changing sender parameters restarts the encoder at full size.
 	video: {
 		high: { degradationPreference: 'maintain-framerate', maxFramerate: 30, scaleResolutionDownBy: 1 },
-		mid: { degradationPreference: 'maintain-framerate', maxFramerate: 20, scaleResolutionDownBy: 1.25 },
-		low: { degradationPreference: 'balanced', maxFramerate: 15, scaleResolutionDownBy: 1.5 }
+		mid: { degradationPreference: 'maintain-framerate', maxFramerate: 30, scaleResolutionDownBy: 1 },
+		low: { degradationPreference: 'maintain-framerate', maxFramerate: 30, scaleResolutionDownBy: 1 }
 	}
+};
+
+export const mungeVideoSectionBitrate = (
+	section: string,
+	minKbps: number,
+	startKbps: number,
+	maxKbps: number,
+	codecs: readonly string[] = ['VP8']
+): string => {
+	const normalizedCodecs = codecs.map((codec) => codec.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
+	if (normalizedCodecs.length === 0) return section;
+	const pts = new Set<string>();
+	const rtpmapMatchRe = new RegExp(`^a=rtpmap:(\\d+) (?:${normalizedCodecs.join('|')})\\/`, 'gim');
+	for (const m of section.matchAll(rtpmapMatchRe)) {
+		pts.add(m[1]);
+	}
+	let out = section;
+	for (const pt of pts) {
+		const fmtpRe = new RegExp(`^a=fmtp:${pt} ([^\\r\\n]*)`, 'm');
+		const extras = `x-google-min-bitrate=${minKbps};x-google-start-bitrate=${startKbps};x-google-max-bitrate=${maxKbps}`;
+		if (fmtpRe.test(out)) {
+			out = out.replace(fmtpRe, (_line, rest: string) => {
+				const cleaned = rest.replace(/;?\s*x-google-(?:min|start|max)-bitrate=\d+/gi, '').replace(/^;|;$/g, '');
+				return `a=fmtp:${pt} ${cleaned ? `${cleaned};` : ''}${extras}`;
+			});
+		} else {
+			const rtpmapRe = new RegExp(`^(a=rtpmap:${pt} [^\\r\\n]*)`, 'm');
+			out = out.replace(rtpmapRe, `$1\r\na=fmtp:${pt} ${extras}`);
+		}
+	}
+	return out;
 };
 
 export const getScreenShareConstraints = (mode: ScreenShareMode): MediaTrackConstraints => ({
@@ -189,9 +224,32 @@ export const extractScreenShareBandwidthKbps = (
 	return screenTargetBps !== null ? screenTargetBps / 1000 : null;
 };
 
+const TIER_RANK: Record<ScreenShareAdaptiveTier, number> = {
+	low: 0,
+	mid: 1,
+	high: 2
+};
+
+const evaluateTier = (currentTier: ScreenShareAdaptiveTier, effectiveKbps: number): ScreenShareAdaptiveTier => {
+	if (currentTier === 'low') {
+		return effectiveKbps >= SCREEN_LOW_EXIT_KBPS ? 'mid' : 'low';
+	}
+	if (currentTier === 'high') {
+		if (effectiveKbps < SCREEN_LOW_ENTER_KBPS) return 'low';
+		if (effectiveKbps < SCREEN_MID_ENTER_KBPS) return 'mid';
+		return 'high';
+	}
+	if (effectiveKbps < SCREEN_LOW_ENTER_KBPS) return 'low';
+	if (effectiveKbps >= SCREEN_HIGH_ENTER_KBPS) return 'high';
+	return 'mid';
+};
+
 export class SfuScreenShareAdaptation {
 	private currentTier: ScreenShareAdaptiveTier = 'high';
 	private lastChangedAtMs: number | null = null;
+	private pendingDirection: 'down' | 'up' | null = null;
+	private pendingTier: ScreenShareAdaptiveTier | null = null;
+	private pendingSamples = 0;
 
 	get tier(): ScreenShareAdaptiveTier {
 		return this.currentTier;
@@ -199,32 +257,51 @@ export class SfuScreenShareAdaptation {
 
 	nextTier(effectiveKbps: number | null, nowMs: number): ScreenShareAdaptiveTier {
 		if (effectiveKbps === null || !Number.isFinite(effectiveKbps) || effectiveKbps <= 0) {
+			this.clearPending();
 			return this.currentTier;
 		}
+		const desired = evaluateTier(this.currentTier, effectiveKbps);
+		if (desired === this.currentTier) {
+			this.clearPending();
+			return this.currentTier;
+		}
+
+		const direction: 'down' | 'up' = TIER_RANK[desired] < TIER_RANK[this.currentTier] ? 'down' : 'up';
+		if (this.pendingDirection === direction && this.pendingTier !== null) {
+			this.pendingSamples += 1;
+			if (direction === 'down') {
+				this.pendingTier = TIER_RANK[desired] > TIER_RANK[this.pendingTier] ? desired : this.pendingTier;
+			} else {
+				this.pendingTier = TIER_RANK[desired] < TIER_RANK[this.pendingTier] ? desired : this.pendingTier;
+			}
+		} else {
+			this.pendingDirection = direction;
+			this.pendingTier = desired;
+			this.pendingSamples = 1;
+		}
+
 		const holdElapsed = this.lastChangedAtMs === null || nowMs - this.lastChangedAtMs >= SCREEN_ADAPT_HOLD_MS;
-		if (!holdElapsed) {
-			return this.currentTier;
+		if (this.pendingSamples >= SCREEN_ADAPT_REQUIRED_SAMPLES && holdElapsed) {
+			return this.pendingTier;
 		}
-		if (this.currentTier === 'low') {
-			return effectiveKbps >= SCREEN_LOW_EXIT_KBPS ? 'mid' : 'low';
-		}
-		if (this.currentTier === 'high') {
-			if (effectiveKbps < SCREEN_LOW_ENTER_KBPS) return 'low';
-			if (effectiveKbps < SCREEN_MID_ENTER_KBPS) return 'mid';
-			return 'high';
-		}
-		if (effectiveKbps < SCREEN_LOW_ENTER_KBPS) return 'low';
-		if (effectiveKbps >= SCREEN_HIGH_ENTER_KBPS) return 'high';
-		return 'mid';
+		return this.currentTier;
 	}
 
 	commit(tier: ScreenShareAdaptiveTier, nowMs: number): void {
 		this.currentTier = tier;
 		this.lastChangedAtMs = nowMs;
+		this.clearPending();
 	}
 
 	reset(): void {
 		this.currentTier = 'high';
 		this.lastChangedAtMs = null;
+		this.clearPending();
+	}
+
+	private clearPending(): void {
+		this.pendingDirection = null;
+		this.pendingTier = null;
+		this.pendingSamples = 0;
 	}
 }
