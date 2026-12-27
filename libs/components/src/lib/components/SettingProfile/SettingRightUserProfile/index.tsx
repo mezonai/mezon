@@ -843,7 +843,11 @@ const SettingRightUser = ({
 	};
 	const handleDeleteAccount = async () => {
 		setIsDeleting(true);
-		await dispatch(accountActions.deleteAccount());
+		const action = await dispatch(accountActions.deleteAccount());
+		if (accountActions.deleteAccount.rejected.match(action)) {
+			setIsDeleting(false);
+			setOpenModalDeleteAcc(false);
+		}
 	};
 	const handleCloseModal = () => {
 		setOpenModalDeleteAcc(false);

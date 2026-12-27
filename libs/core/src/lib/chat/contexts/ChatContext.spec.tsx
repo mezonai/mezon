@@ -73,7 +73,7 @@ function mockStoreModule() {
 		selectIsLiveActive: () => false,
 		selectCurrentStreamInfo: () => undefined,
 		buildPeerClanProfileUpdate: (event: unknown) => event,
-		friendsActions: actions('friends', 'upsertFriendRequest'),
+		friendsActions: actions('friends', 'upsertFriendRequest', 'remove'),
 		accountActions: actions('account', 'profileBannerUpdated'),
 		directActions: actions('direct', 'upsertOne', 'followReopenedDirectMessage', 'updateMemberDMGroup'),
 		listChannelsByUserActions: actions('list', 'remove', 'removeByClanId', 'upsertOne'),
@@ -196,6 +196,12 @@ it('applies a clan badge event and drops the badges of a deleted clan and of rem
 	]);
 	await onuserclanremoved({ clan_id: '30', user_ids: ['peer'] });
 	expect(dispatched('decorations/removeClanBadgesForUsers')).toEqual([{ clanId: '30', userIds: ['peer'] }]);
+});
+
+it('drops a purged account from the friend list', () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	mockClientRef.current.ondeleteaccount({ user_id: 'purged' });
+	expect(dispatched('friends/remove')).toEqual(['purged']);
 });
 
 it('moves a channel to its new category and keeps its unread number', async () => {
