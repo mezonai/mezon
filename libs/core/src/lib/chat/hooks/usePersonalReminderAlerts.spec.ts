@@ -10,6 +10,7 @@ let mockUserId = 'user-1';
 let mockStoreReminders: PersonalReminder[] = [];
 let mockStorageReminders: PersonalReminder[] | null = null;
 let mockSimulateStorageWriteFailure = false;
+let mockUseActualSliceOnLoad = false;
 
 jest.mock(
 	'@mezon/store',
@@ -21,28 +22,24 @@ jest.mock(
 			getPersonalRemindersStorageKey: actualSlice.getPersonalRemindersStorageKey,
 			getReminderSeriesStartSeconds: actualSlice.getReminderSeriesStartSeconds,
 			personalRemindersActions: {
-				loadPersonalReminders: (payload: unknown) => ({ type: 'personalReminders/loadPersonalReminders', payload }),
+				loadPersonalReminders: jest.fn((payload: { userId: string; nowSeconds?: number; force?: boolean }) => {
+					if (mockUseActualSliceOnLoad) {
+						const actualResult = actualSlice.personalRemindersReducer(
+							{ byUserId: { [payload.userId]: mockStoreReminders } },
+							actualSlice.personalRemindersActions.loadPersonalReminders(payload)
+						);
+						mockStoreReminders = actualResult.byUserId[payload.userId] ?? [];
+					}
+					return { type: 'personalReminders/loadPersonalReminders', payload };
+				}),
 				markPersonalRemindersAlerted: jest.fn((payload: { userId: string; reminderIds: number[]; alertedAtSeconds?: number }) => {
-					const applyUpdate = (list: PersonalReminder[]) =>
-						list.map((r) => {
-							if (r.userId !== payload.userId || !payload.reminderIds.includes(r.id)) {
-								return r;
-							}
-							const at = payload.alertedAtSeconds ?? 1;
-							const seriesStart = actualSlice.getReminderSeriesStartSeconds(r);
-							const nextStart = actualSlice.computeNextReminderOccurrenceSeconds(seriesStart, r.repeatType, at);
-							if (nextStart !== null) {
-								if (r.startTimeSeconds <= at) {
-									const { alertedAtSeconds: _alerted, ...rest } = r;
-									return { ...rest, startTimeSeconds: nextStart, originalStartTimeSeconds: seriesStart };
-								}
-								return r;
-							}
-							return r.alertedAtSeconds === undefined ? { ...r, alertedAtSeconds: at } : r;
-						});
-					mockStoreReminders = applyUpdate(mockStoreReminders);
+					const actualResult = actualSlice.personalRemindersReducer(
+						{ byUserId: { [payload.userId]: mockStoreReminders } },
+						actualSlice.personalRemindersActions.markPersonalRemindersAlerted(payload)
+					);
+					mockStoreReminders = actualResult.byUserId[payload.userId] ?? [];
 					if (mockStorageReminders !== null && !mockSimulateStorageWriteFailure) {
-						mockStorageReminders = applyUpdate(mockStorageReminders);
+						mockStorageReminders = mockStoreReminders;
 					}
 					return { type: 'personalReminders/markPersonalRemindersAlerted', payload };
 				})
@@ -110,6 +107,7 @@ describe('usePersonalReminderAlerts', () => {
 		mockStoreReminders = [];
 		mockStorageReminders = null;
 		mockSimulateStorageWriteFailure = false;
+		mockUseActualSliceOnLoad = false;
 
 		windowListeners = new Map();
 		documentListeners = new Map();
@@ -550,4 +548,37 @@ describe('usePersonalReminderAlerts', () => {
 
 		unmount();
 	});
+
+	it('alerts a previous-day non-repeating reminder missed within 24h on startup and then prunes it once marked alerted', () => {
+		mockUseActualSliceOnLoad = true;
+		const nowSec = Math.floor(Date.now() / 1000);
+		const lastNight = actualSliceStartOfDay(nowSec) - 60;
+		const missedLastNight: PersonalReminder = {
+			id: 41,
+			userId: 'user-1',
+			title: 'Missed last night',
+			note: 'Check deploy',
+			startTimeSeconds: lastNight,
+			createdAtSeconds: lastNight - 600
+		};
+		mockStoreReminders = [missedLastNight];
+		mockStorageReminders = [missedLastNight];
+
+		const { unmount } = renderHook();
+
+		expect(mockShowBrowserNotification).toHaveBeenCalledTimes(1);
+		expect(mockShowBrowserNotification).toHaveBeenCalledWith('calendarEvent.reminderTitle', {
+			body: 'Missed last night — Check deploy',
+			tag: 'personal-reminder-user-1-41'
+		});
+		expect(mockStoreReminders).toEqual([]);
+		expect(mockStorageReminders).toEqual([]);
+
+		unmount();
+	});
 });
+
+function actualSliceStartOfDay(unixSeconds: number): number {
+	const d = new Date(unixSeconds * 1000);
+	return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime() / 1000);
+}

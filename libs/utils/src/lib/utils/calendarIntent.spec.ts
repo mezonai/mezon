@@ -750,6 +750,64 @@ describe('calendarIntent', () => {
 				title: 'Kèm 15 slide họp',
 				start: localTs(2026, 12, 26, 9, 0)
 			});
+			expect(detectCalendarIntentInText('Mai 8h - 10h kèm 15 slide họp', [], fri2137)).toMatchObject({
+				title: 'Kèm 15 slide họp',
+				start: localTs(2026, 12, 26, 8, 0),
+				end: localTs(2026, 12, 26, 10, 0)
+			});
+		});
+
+		it('handles PR #14517 regressions: trailing next week, unaccented weekdays/relatives, and Vietnamese ordinals', () => {
+			expect(detectCalendarIntentInText('15h họp nhé, tuần sau em đi công tác', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 21, 15, 0)
+			});
+			expect(detectCalendarIntentInText('3pm meeting to plan next week', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 21, 15, 0)
+			});
+			expect(detectCalendarIntentInText('Tuần sau em đi công tác, 15h họp nhé', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 21, 15, 0)
+			});
+			for (const anchor of [fri2137, fri0800]) {
+				for (const unresolved of ['Tuần sau lúc 9h họp', 'Next week 3pm meeting', 'Next week at 3pm meeting']) {
+					expect(detectCalendarIntentInText(unresolved, [], anchor)).toBeNull();
+				}
+			}
+
+			expect(detectCalendarIntentInText('Thu 6 15h họp cho khách', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 25, 15, 0)
+			});
+			expect(detectCalendarIntentInText('Chu nhat 15h họp cho khách', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 27, 15, 0)
+			});
+
+			expect(detectCalendarIntentInText('Nhac toi sau 15 phut hop', [], fri2137)).toMatchObject({
+				start: Math.floor(fri2137.getTime() / 1000) + 15 * 60
+			});
+			expect(detectCalendarIntentInText('Goi tat ca sau 15 phut hop', [], fri2137)).toMatchObject({
+				start: Math.floor(fri2137.getTime() / 1000) + 15 * 60
+			});
+			expect(detectCalendarIntentInText('Nhac toi sau 2h nua hop', [], fri2137)).toMatchObject({
+				start: Math.floor(fri2137.getTime() / 1000) + 2 * 3600
+			});
+			expect(detectCalendarIntentInText('Nhac toi sau 2 ngay 9h hop', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 23, 9, 0)
+			});
+
+			expect(detectCalendarIntentInText('Vấn đề thứ ba: lỗi xảy ra 14:30', [], mon1000)).toBeNull();
+			expect(detectCalendarIntentInText('Thứ hai là lỗi hệ thống 14:30', [], mon1000)).toBeNull();
+			expect(detectCalendarIntentInText('Họp buổi thứ tư 14h', [], mon1000)).toMatchObject({
+				start: localTs(2026, 12, 21, 14, 0)
+			});
+			for (const ordinalToday of ['Họp lần thứ hai lúc 9h', 'Họp buổi thứ hai lúc 9h', 'Bước thứ tư: họp lúc 9h', 'Thứ hai là họp lúc 9h']) {
+				expect(detectCalendarIntentInText(ordinalToday, [], fri0800)).toMatchObject({
+					start: localTs(2026, 12, 25, 9, 0)
+				});
+			}
+			for (const realWeekday of ['Buổi sáng thứ hai 9h họp', 'Gặp Lan thứ hai 9h họp']) {
+				expect(detectCalendarIntentInText(realWeekday, [], fri2137)).toMatchObject({
+					start: localTs(2026, 12, 28, 9, 0)
+				});
+			}
 		});
 	});
 });

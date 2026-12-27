@@ -5,6 +5,7 @@ import {
 	MAX_REMINDER_TITLE_CHARS,
 	MAX_VALID_REMINDER_TIMESTAMP_SECS,
 	PERSONAL_REMINDERS_FEATURE_KEY,
+	REMINDER_ALERT_GRACE_WINDOW_SECS,
 	computeNextReminderOccurrenceSeconds,
 	getPersonalRemindersStorageKey,
 	getReminderSeriesStartSeconds,
@@ -157,7 +158,7 @@ describe('personalReminders.slice', () => {
 				sampleInput({ messageId: 'msg-prev-day', repeatType: undefined, startTimeSeconds: yesterdayLate }),
 				yesterdayLate - 600
 			);
-			list = previousDay?.reminders ?? [];
+			list = (previousDay?.reminders ?? []).map((r) => ({ ...r, alertedAtSeconds: yesterdayLate }));
 
 			const recentExpiredToday = upsertPersonalReminderInList(
 				list,
@@ -165,7 +166,7 @@ describe('personalReminders.slice', () => {
 				now
 			);
 			list = recentExpiredToday?.reminders ?? [];
-			// Previous-day reminder should be pruned on next upsert at `now`, while earlier-today remains
+			// Already-alerted previous-day reminder should be pruned on next upsert at `now`, while earlier-today remains
 			expect(list.some((r) => r.messageId === 'msg-prev-day')).toBe(false);
 			expect(list.some((r) => r.id === recentExpiredToday?.reminder.id)).toBe(true);
 
@@ -208,13 +209,15 @@ describe('personalReminders.slice', () => {
 			expect(finalList.some((r) => r.title === 'Another future')).toBe(true);
 		});
 
-		it('prunes previous-day non-repeating reminders on loadPersonalReminders including cached state on day rollover while keeping same-day and advancing repeating', () => {
+		it('keeps missed under-24h previous-day reminders until alerted, prunes stale/alerted previous-day ones, and prunes on day rollover', () => {
 			const store = createTestStore();
 			const todayMidday = Math.floor(new Date(2027, 0, 15, 12, 0, 0, 0).getTime() / 1000);
 			const todayMidnight = startOfLocalDaySeconds(todayMidday);
 			const yesterdayLastMin = todayMidnight - 60;
+			const twoDaysAgo = todayMidnight - 2 * 86_400;
 			const todayEarlier = todayMidday - 3600;
 			const tomorrowMidday = Math.floor(new Date(2027, 0, 16, 12, 0, 0, 0).getTime() / 1000);
+			expect(todayMidday - yesterdayLastMin).toBeLessThanOrEqual(REMINDER_ALERT_GRACE_WINDOW_SECS);
 
 			mockStorage.setItem(
 				getPersonalRemindersStorageKey('user-7'),
@@ -222,7 +225,7 @@ describe('personalReminders.slice', () => {
 					{
 						id: 1,
 						userId: 'user-7',
-						title: 'Yesterday one-shot',
+						title: 'Missed last night one-shot',
 						note: '',
 						startTimeSeconds: yesterdayLastMin,
 						createdAtSeconds: yesterdayLastMin - 600
@@ -246,29 +249,78 @@ describe('personalReminders.slice', () => {
 					{
 						id: 4,
 						userId: 'user-7',
-						title: 'Yesterday weekly repeating',
+						title: 'Missed last night weekly repeating',
 						note: '',
 						startTimeSeconds: yesterdayLastMin,
 						endTimeSeconds: yesterdayLastMin + 1800,
 						repeatType: 2,
 						createdAtSeconds: yesterdayLastMin - 400
+					},
+					{
+						id: 5,
+						userId: 'user-7',
+						title: 'Already alerted yesterday one-shot',
+						note: '',
+						startTimeSeconds: yesterdayLastMin,
+						createdAtSeconds: yesterdayLastMin - 700,
+						alertedAtSeconds: yesterdayLastMin
+					},
+					{
+						id: 6,
+						userId: 'user-7',
+						title: 'Stale two-day-old one-shot',
+						note: '',
+						startTimeSeconds: twoDaysAgo,
+						createdAtSeconds: twoDaysAgo - 600
+					},
+					{
+						id: 7,
+						userId: 'user-7',
+						title: 'Stale two-day-old weekly repeating',
+						note: '',
+						startTimeSeconds: twoDaysAgo,
+						endTimeSeconds: twoDaysAgo + 1800,
+						repeatType: 2,
+						createdAtSeconds: twoDaysAgo - 600
 					}
 				])
 			);
 
 			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: todayMidday }));
 			const loaded = selectPersonalRemindersByUserId(store.getState(), 'user-7');
-			expect(loaded.map((r) => r.title)).toEqual(['Today midnight one-shot', 'Earlier today one-shot', 'Yesterday weekly repeating']);
-			const advancedRepeat = loaded.find((r) => r.id === 4);
-			expect(advancedRepeat?.startTimeSeconds).toBe(computeNextReminderOccurrenceSeconds(yesterdayLastMin, 2, todayMidday));
-			expect(advancedRepeat?.endTimeSeconds).toBe((advancedRepeat?.startTimeSeconds ?? 0) + 1800);
-			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([2, 3, 4]);
+			// Missed under-24h reminders (1, 4) survive so the alert hook can notify first; stale/alerted previous-day ones (5, 6) are pruned and stale repeat (7) advances.
+			expect(loaded.map((r) => r.id)).toEqual([1, 4, 2, 3, 7]);
+			const advancedStaleRepeat = loaded.find((r) => r.id === 7);
+			expect(advancedStaleRepeat?.startTimeSeconds).toBe(computeNextReminderOccurrenceSeconds(twoDaysAgo, 2, todayMidday));
+			expect(advancedStaleRepeat?.endTimeSeconds).toBe((advancedStaleRepeat?.startTimeSeconds ?? 0) + 1800);
 
-			// Rollover to next day without force=true must still prune already-cached previous-day one-shots and persist
+			// Alerting missed previous-day reminders prunes the one-shot (1) immediately and advances the repeating one (4).
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [1, 4],
+					alertedAtSeconds: todayMidday
+				})
+			);
+			const afterAlert = selectPersonalRemindersByUserId(store.getState(), 'user-7');
+			expect(afterAlert.map((r) => r.id)).toEqual([2, 3, 7, 4]);
+			const advancedYesterdayRepeat = afterAlert.find((r) => r.id === 4);
+			expect(advancedYesterdayRepeat?.startTimeSeconds).toBe(computeNextReminderOccurrenceSeconds(yesterdayLastMin, 2, todayMidday));
+			expect(advancedYesterdayRepeat?.endTimeSeconds).toBe((advancedYesterdayRepeat?.startTimeSeconds ?? 0) + 1800);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([2, 3, 7, 4]);
+
+			// Mark today's one-shots alerted, then rollover to tomorrow prunes them while keeping repeating reminders.
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [2, 3],
+					alertedAtSeconds: todayMidday
+				})
+			);
 			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: tomorrowMidday }));
 			const afterRollover = selectPersonalRemindersByUserId(store.getState(), 'user-7');
-			expect(afterRollover.map((r) => r.id)).toEqual([4]);
-			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([4]);
+			expect(afterRollover.map((r) => r.id)).toEqual([7, 4]);
+			expect(readPersonalRemindersFromStorage('user-7').map((r) => r.id)).toEqual([7, 4]);
 		});
 	});
 
@@ -342,7 +394,7 @@ describe('personalReminders.slice', () => {
 			expect(selectPersonalRemindersByUserId(freshStore.getState(), 'user-7').map((r) => r.title)).toEqual(['Later']);
 		});
 
-		it('clears in-memory state and localStorage on auth/setLogout and auth/resetSession', () => {
+		it('clears only in-memory state on auth/setLogout and auth/resetSession, while clearPersonalRemindersForUser clears only that user from storage', () => {
 			const store = createTestStore();
 			store.dispatch(
 				personalRemindersActions.upsertPersonalReminder({
@@ -360,25 +412,26 @@ describe('personalReminders.slice', () => {
 			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
 			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
 
-			store.dispatch({ type: 'auth/setLogout' });
-			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
-			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
-			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeNull();
-
-			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
-			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
-
-			store.dispatch(
-				personalRemindersActions.upsertPersonalReminder({
-					...sampleInput({ userId: 'user-7', title: 'Again', messageId: 'm-12', startTimeSeconds: 1_800_007_000 }),
-					nowSeconds: 1_700_000_000
-				})
-			);
-			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
-
+			// Expired session or auth/resetSession clears memory without wiping any account's localStorage.
 			store.dispatch({ type: 'auth/resetSession' });
 			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
+
+			store.dispatch({ type: 'auth/setLogout' });
+			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeTruthy();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
+
+			// Reloading restores user-7 from storage after session expiry.
+			store.dispatch(personalRemindersActions.loadPersonalReminders({ userId: 'user-7', nowSeconds: 1_700_000_000 }));
+			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toHaveLength(1);
+
+			// Explicit logout for user-7 clears only user-7 in memory and localStorage while leaving user-8 intact.
+			store.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: 'user-7' }));
+			expect(selectPersonalRemindersByUserId(store.getState(), 'user-7')).toEqual([]);
 			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-7'))).toBeNull();
+			expect(mockStorage.getItem(getPersonalRemindersStorageKey('user-8'))).toBeTruthy();
 		});
 
 		it('lists only personal reminder storage keys across users', () => {
@@ -810,6 +863,154 @@ describe('personalReminders.slice', () => {
 			expect(cleared.repeatType).toBeUndefined();
 			expect(cleared.channelId).toBe('dm-100');
 			expect(cleared.messageId).toBe('msg-200');
+		});
+
+		it('preserves monthly day-31 and leap-day-29 originalStartTimeSeconds anchor across note and time-only edits on the same date', () => {
+			const ts = (y: number, m: number, d: number, h: number, min: number) => Math.floor(new Date(y, m - 1, d, h, min, 0, 0).getTime() / 1000);
+
+			const store = createTestStore();
+			const jan31 = ts(2026, 1, 31, 14, 30);
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({
+						userId: 'user-7',
+						title: 'Pay rent',
+						note: 'Initial',
+						startTimeSeconds: jan31,
+						endTimeSeconds: jan31 + 3600,
+						repeatType: 4,
+						messageId: 'm-rent'
+					}),
+					nowSeconds: jan31 - 3600
+				})
+			);
+			const monthlyId = selectPersonalRemindersByUserId(store.getState(), 'user-7')[0].id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [monthlyId],
+					alertedAtSeconds: ts(2026, 2, 1, 0, 0)
+				})
+			);
+
+			const feb28 = ts(2026, 2, 28, 14, 30);
+			let item = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === monthlyId)!;
+			expect(item.startTimeSeconds).toBe(feb28);
+			expect(item.originalStartTimeSeconds).toBe(jan31);
+
+			// Note-only edit on Feb 28 preserves Jan 31 anchor so March fires on Mar 31.
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: monthlyId,
+					title: 'Pay rent',
+					note: 'Updated note',
+					startTimeSeconds: feb28,
+					endTimeSeconds: feb28 + 3600,
+					repeatType: 4
+				})
+			);
+			item = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === monthlyId)!;
+			expect(item.originalStartTimeSeconds).toBe(jan31);
+
+			// Time-only edit on Feb 28 (14:30 -> 16:00) keeps day-31 anchor adjusted to 16:00.
+			const feb28Later = ts(2026, 2, 28, 16, 0);
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: monthlyId,
+					title: 'Pay rent',
+					note: 'Updated note',
+					startTimeSeconds: feb28Later,
+					endTimeSeconds: feb28Later + 3600,
+					repeatType: 4
+				})
+			);
+			item = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === monthlyId)!;
+			expect(item.originalStartTimeSeconds).toBe(ts(2026, 1, 31, 16, 0));
+
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [monthlyId],
+					alertedAtSeconds: ts(2026, 3, 1, 0, 0)
+				})
+			);
+			item = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === monthlyId)!;
+			expect(item.startTimeSeconds).toBe(ts(2026, 3, 31, 16, 0));
+			expect(item.originalStartTimeSeconds).toBe(ts(2026, 1, 31, 16, 0));
+
+			// Changing the date clears the old day-31 anchor.
+			const feb20 = ts(2026, 2, 20, 10, 0);
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: monthlyId,
+					title: 'Pay rent',
+					note: 'Moved date',
+					startTimeSeconds: feb20,
+					repeatType: 4
+				})
+			);
+			item = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === monthlyId)!;
+			expect(item.originalStartTimeSeconds).toBeUndefined();
+
+			// Annual Feb 29 clamped to Feb 28 preserves anchor 29 on note-only edit, while switching monthly -> annual resets anchor.
+			const leap = ts(2024, 2, 29, 10, 0);
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Leap', startTimeSeconds: leap, repeatType: 5, messageId: 'm-leap' }),
+					nowSeconds: leap - 3600
+				})
+			);
+			const leapId = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.messageId === 'm-leap')!.id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [leapId],
+					alertedAtSeconds: ts(2024, 3, 1, 0, 0)
+				})
+			);
+			const feb28_2025 = ts(2025, 2, 28, 10, 0);
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: leapId,
+					title: 'Leap',
+					note: 'Still Feb 29',
+					startTimeSeconds: feb28_2025,
+					repeatType: 5
+				})
+			);
+			const leapItem = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === leapId)!;
+			expect(leapItem.originalStartTimeSeconds).toBe(leap);
+
+			store.dispatch(
+				personalRemindersActions.upsertPersonalReminder({
+					...sampleInput({ userId: 'user-7', title: 'Switch repeat', startTimeSeconds: jan31, repeatType: 4, messageId: 'm-switch' }),
+					nowSeconds: jan31 - 3600
+				})
+			);
+			const switchId = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.messageId === 'm-switch')!.id;
+			store.dispatch(
+				personalRemindersActions.markPersonalRemindersAlerted({
+					userId: 'user-7',
+					reminderIds: [switchId],
+					alertedAtSeconds: ts(2026, 2, 1, 0, 0)
+				})
+			);
+			store.dispatch(
+				personalRemindersActions.updatePersonalReminder({
+					userId: 'user-7',
+					reminderId: switchId,
+					title: 'Switch repeat',
+					note: '',
+					startTimeSeconds: feb28,
+					repeatType: 5
+				})
+			);
+			const switchedItem = selectPersonalRemindersByUserId(store.getState(), 'user-7').find((r) => r.id === switchId)!;
+			expect(switchedItem.originalStartTimeSeconds).toBeUndefined();
 		});
 	});
 });

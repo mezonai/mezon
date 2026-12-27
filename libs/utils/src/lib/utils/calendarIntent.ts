@@ -1560,7 +1560,7 @@ function isSauModifyingPrecedingWord(view: FoldedView, sauStartB: number): boole
 		case 'thang':
 			return prevOrigLower === 'tháng' || (!hasAccents && prevOrigLower === 'thang');
 		case 'nam':
-			return prevOrigLower === 'năm' || (!hasAccents && (prevOrig === 'nam' || prevPrevIsThu));
+			return prevOrigLower === 'năm' || (!hasAccents && prevOrigLower === 'nam');
 		case 'hom':
 			return prevOrigLower === 'hôm' || (!hasAccents && prevOrigLower === 'hom');
 		case 'ngay':
@@ -1590,11 +1590,7 @@ function isSauModifyingPrecedingWord(view: FoldedView, sauStartB: number): boole
 		case 'dem':
 			return prevOrigLower === 'đêm' || (!hasAccents && prevOrigLower === 'dem');
 		case 'tu':
-			return (
-				prevOrigLower === 'từ' ||
-				(!hasAccents && prevOrigLower === 'tu') ||
-				(prevPrevIsThu && (prevOrigLower === 'tư' || (!hasAccents && prevOrigLower === 'tu')))
-			);
+			return prevOrigLower === 'từ' || (!hasAccents && prevOrigLower === 'tu') || (prevPrevIsThu && prevOrigLower === 'tư');
 		case 't2':
 		case 't3':
 		case 't4':
@@ -1675,10 +1671,10 @@ function findRelativeOffsets(view: FoldedView): RelativeOffset[] {
 		if (m[1]) {
 			if (!isValidRelPrep(view, s, m[1])) continue;
 			if (m[1] === 'sau') {
-				if (isSauModifyingPrecedingWord(view, s)) continue;
 				const unitIsHour = m[3] === 'h' || m[3] === 'gio';
 				const endsWithNua = m[0].endsWith('nua');
 				if (unitIsHour && !endsWithNua) {
+					if (isSauModifyingPrecedingWord(view, s)) continue;
 					if (!view.hasViDiacritics) {
 						const prevSpan = prevWordSpanImmediate(folded, s);
 						if (prevSpan && folded.slice(prevSpan[0], prevSpan[1]) === 'thu') {
@@ -1710,9 +1706,8 @@ function findRelativeOffsets(view: FoldedView): RelativeOffset[] {
 		if (!isWordBoundary(folded, s, e) || hasAdjacentDurationContext(folded, s, e)) {
 			continue;
 		}
-		if (m[1]) {
-			if (!isValidRelPrep(view, s, m[1])) continue;
-			if (m[1] === 'sau' && isSauModifyingPrecedingWord(view, s)) continue;
+		if (m[1] && !isValidRelPrep(view, s, m[1])) {
+			continue;
 		}
 		const numStr = m[2] ?? m[3] ?? m[4];
 		if (!numStr) continue;
@@ -1825,7 +1820,7 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 		const t2RelStart = full.indexOf(t2Raw, searchPos);
 		if (t2RelStart < 0) continue;
 		const t2Start = s + t2RelStart;
-		const t2End = t2Start + t2Raw.length;
+		let t2End = t2Start + t2Raw.length;
 		searchPos = t2RelStart + t2Raw.length;
 
 		let postPeriod: Period | undefined;
@@ -1838,12 +1833,20 @@ function findTimeMatches(view: FoldedView): TimeMatch[] {
 			}
 		}
 
+		let t2EffectiveRaw = t2Raw;
+		const t2FallbackEnd = kemFallbackPrefixEnd(view, t2Start, t2End);
+		if (t2FallbackEnd !== null) {
+			t2End = t2FallbackEnd;
+			t2EffectiveRaw = folded.slice(t2Start, t2End);
+			postPeriod = undefined;
+		}
+
 		const effectiveStart = prePeriod ? s : t1Start;
 		const effectiveEnd = postPeriod ? e : t2End;
 		if (hasBadNumericNeighbor(folded, t1Start, t2End) || !isWordBoundary(folded, effectiveStart, effectiveEnd)) {
 			continue;
 		}
-		if (hasBareRuoiUnitSuffix(folded, t2Raw, t2End) || hasBareRuoiUnitSuffix(folded, t1Raw, t1End)) {
+		if (hasBareRuoiUnitSuffix(folded, t2EffectiveRaw, t2End) || hasBareRuoiUnitSuffix(folded, t1Raw, t1End)) {
 			continue;
 		}
 
@@ -2175,6 +2178,49 @@ function isValidViWeekModifier(foldedMod: string, origMod: string, hasViDiacriti
 	}
 }
 
+function isViSpelledWeekdayOrdinal(view: FoldedView, startB: number, endB: number): boolean {
+	const folded = view.folded;
+	const hasAccents = view.hasViDiacritics;
+	const prevSpan = prevWordSpanImmediate(folded, startB);
+	if (prevSpan) {
+		const [ps, pe] = prevSpan;
+		const prevFolded = folded.slice(ps, pe);
+		const prevOrigLower = foldedOrigSlice(view, ps, pe).normalize('NFC').toLowerCase();
+		let prevIsOrdinalCue = false;
+		switch (prevFolded) {
+			case 'lan':
+				prevIsOrdinalCue = prevOrigLower === 'lần' || (!hasAccents && prevOrigLower === 'lan');
+				break;
+			case 'buoi':
+				prevIsOrdinalCue = prevOrigLower === 'buổi' || (!hasAccents && prevOrigLower === 'buoi');
+				break;
+			case 'buoc':
+				prevIsOrdinalCue = prevOrigLower === 'bước' || (!hasAccents && prevOrigLower === 'buoc');
+				break;
+			case 'de':
+				if (prevOrigLower === 'đề' || (!hasAccents && prevOrigLower === 'de')) {
+					const prevPrevSpan = prevWordSpanImmediate(folded, ps);
+					if (prevPrevSpan && folded.slice(prevPrevSpan[0], prevPrevSpan[1]) === 'van') {
+						const ppOrigLower = foldedOrigSlice(view, prevPrevSpan[0], prevPrevSpan[1]).normalize('NFC').toLowerCase();
+						prevIsOrdinalCue = ppOrigLower === 'vấn' || (!hasAccents && ppOrigLower === 'van');
+					}
+				}
+				break;
+			default:
+				break;
+		}
+		if (prevIsOrdinalCue) return true;
+	}
+	const nextSpan = nextWordSpanImmediate(folded, endB);
+	if (nextSpan && folded.slice(nextSpan[0], nextSpan[1]) === 'la') {
+		const nextOrigLower = foldedOrigSlice(view, nextSpan[0], nextSpan[1]).normalize('NFC').toLowerCase();
+		if (nextOrigLower === 'là' || (!hasAccents && nextOrigLower === 'la')) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function isValidViWeekdayOrig(view: FoldedView, wdStart: number, wdEnd: number, wdStr: string): boolean {
 	const prevSpan = prevWordSpanImmediate(view.folded, wdStart);
 	if (prevSpan && view.folded.slice(prevSpan[0], prevSpan[1]) === 'doanh') {
@@ -2184,18 +2230,18 @@ function isValidViWeekdayOrig(view: FoldedView, wdStart: number, wdEnd: number, 
 	if ((wdStr.startsWith('t') && wdStr.length === 2) || wdStr === 'cn') {
 		return isAsciiOnlyToken(origWd);
 	}
-	const origLower = origWd.normalize('NFC').toLowerCase();
 	if (wdStr.startsWith('chu')) {
-		const origParts = origLower.split(/\s+/);
-		if (origParts.length !== 2) return false;
-		return (origParts[0] === 'chủ' && origParts[1] === 'nhật') || (!view.hasViDiacritics && origParts[0] === 'chu' && origParts[1] === 'nhat');
+		return true;
 	}
 	if (wdStr.startsWith('thu')) {
 		const compact = wdStr.replace(/\s+/g, '');
 		if (/^thu[2-7]$/.test(compact)) {
-			const origThu = origLower.slice(0, 3);
-			return origThu === 'thứ' || (!view.hasViDiacritics && origThu === 'thu');
+			return true;
 		}
+		if (isViSpelledWeekdayOrdinal(view, wdStart, wdEnd)) {
+			return false;
+		}
+		const origLower = origWd.normalize('NFC').toLowerCase();
 		const origParts = origLower.split(/\s+/);
 		const foldedParts = wdStr.split(/\s+/);
 		if (origParts.length !== 2 || foldedParts.length !== 2) return false;
@@ -2891,21 +2937,21 @@ function detectRepeatType(view: FoldedView): number | undefined {
 	return undefined;
 }
 
-function matchesTwoWordAccentedPhrase(view: FoldedView, phrase: string, w1Acc: string, w2Acc: string): boolean {
-	const folded = view.folded;
+function matchesTwoWordAccentedPhraseBefore(view: FoldedView, timeStartB: number, phrase: string, w1Acc: string, w2Acc: string): boolean {
+	const prefix = view.folded.slice(0, timeStartB);
 	const hasAccents = view.hasViDiacritics;
 	const [f1, f2] = phrase.split(' ');
 	let offset = 0;
-	for (let pos = folded.indexOf(phrase, offset); pos !== -1; pos = folded.indexOf(phrase, offset)) {
+	for (let pos = prefix.indexOf(phrase, offset); pos !== -1; pos = prefix.indexOf(phrase, offset)) {
 		const end = pos + phrase.length;
 		offset = end;
-		if (!isWordBoundary(folded, pos, end)) continue;
+		if (!isWordBoundary(view.folded, pos, end)) continue;
 		const origParts = foldedOrigSlice(view, pos, end).normalize('NFC').toLowerCase().split(/\s+/);
 		if (origParts.length !== 2) continue;
 		const [o1, o2] = origParts;
 		const w1Ok = o1 === w1Acc || (!hasAccents && o1 === f1);
 		const w2Ok = o2 === w2Acc || (!hasAccents && o2 === f2);
-		if (w1Ok && w2Ok) return true;
+		if (w1Ok && w2Ok && gapIsCombinable(view.folded, end, timeStartB)) return true;
 	}
 	return false;
 }
@@ -2926,18 +2972,23 @@ const UNRESOLVED_FUTURE_FRAMES: ReadonlyArray<readonly [string, string, string]>
 	['lan sau', 'lần', 'sau']
 ];
 
-function hasUnresolvedFutureDateFrame(view: FoldedView): boolean {
+function hasUnresolvedFutureDateFrameBefore(view: FoldedView, timeStartB: number): boolean {
+	const prefix = view.folded.slice(0, timeStartB);
 	for (const [phrase, w1Acc, w2Acc] of UNRESOLVED_FUTURE_FRAMES) {
-		if (matchesTwoWordAccentedPhrase(view, phrase, w1Acc, w2Acc)) {
+		if (matchesTwoWordAccentedPhraseBefore(view, timeStartB, phrase, w1Acc, w2Acc)) {
 			return true;
 		}
 	}
 	for (const enPhrase of ['next week', 'next month', 'next year']) {
 		let offset = 0;
-		for (let pos = view.folded.indexOf(enPhrase, offset); pos !== -1; pos = view.folded.indexOf(enPhrase, offset)) {
+		for (let pos = prefix.indexOf(enPhrase, offset); pos !== -1; pos = prefix.indexOf(enPhrase, offset)) {
 			const end = pos + enPhrase.length;
 			offset = end;
-			if (isWordBoundary(view.folded, pos, end) && isAsciiOnlyToken(foldedOrigSlice(view, pos, end))) {
+			if (
+				isWordBoundary(view.folded, pos, end) &&
+				isAsciiOnlyToken(foldedOrigSlice(view, pos, end)) &&
+				gapIsCombinable(view.folded, end, timeStartB)
+			) {
 				return true;
 			}
 		}
@@ -3084,9 +3135,9 @@ function pickBestCandidate(
 	}
 
 	const hasDateContext = dates.some((d) => !d.bareNumericSlash) || combinedBareSlashWithTime;
-	if (!hasDateContext && !hasUnresolvedFutureDateFrame(view)) {
+	if (!hasDateContext) {
 		for (const t of times) {
-			if (t.isAmbiguousG) continue;
+			if (t.isAmbiguousG || hasUnresolvedFutureDateFrameBefore(view, t.startB)) continue;
 			const resolved = resolveTimeRange(t, anchorYmd, anchor, anchorYmd, undefined);
 			if (resolved && resolved.startTs > anchorTs + MIN_FUTURE_LEAD_SECS) {
 				candidates.push({

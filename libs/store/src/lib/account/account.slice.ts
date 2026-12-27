@@ -22,6 +22,7 @@ import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
+import { personalRemindersActions } from '../personalReminders/personalReminders.slice';
 import type { RootState } from '../store';
 import { walletActions } from '../wallet/wallet.slice';
 import { profileBannerUpdated } from './profileBanner.actions';
@@ -141,9 +142,13 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		const deletedUserId = (thunkAPI.getState() as RootState)?.account?.userProfile?.user?.id || '';
 
 		const response = await mezon.client.deleteAccount(mezon.session);
 		thunkAPI.dispatch(authActions.setLogout());
+		if (deletedUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: deletedUserId }));
+		}
 		thunkAPI.dispatch(walletActions.setLogout());
 		clearApiCallTracker();
 		return response;

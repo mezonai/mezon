@@ -23,6 +23,12 @@ import { fcmActions } from '../fcm/fcm.slice';
 import { galleryActions } from '../gallery/gallery.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import { messagesActions } from '../messages/messages.slice';
+import {
+	clearPersonalRemindersForUserFromStorage,
+	getPersonalRemindersStorageKey,
+	listPersonalRemindersStorageKeys,
+	personalRemindersActions
+} from '../personalReminders/personalReminders.slice';
 import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
@@ -257,10 +263,16 @@ export const logOut = createAsyncThunk(
 	'auth/logOut',
 	async ({ device_id, platform, skipServerRevoke }: { device_id?: string; platform?: string; skipServerRevoke?: boolean }, thunkAPI) => {
 		const mezon = getMezonCtx(thunkAPI);
-		const sessionState = selectOthersSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
-		const streamState = getVideoStreamState(thunkAPI.getState() as unknown as { [VIDEO_STREAM_FEATURE_KEY]: StreamState });
-		const reduxSession = selectSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
+		const rootState = thunkAPI.getState() as {
+			[AUTH_FEATURE_KEY]: AuthState;
+			[VIDEO_STREAM_FEATURE_KEY]: StreamState;
+			account?: { userProfile?: { user?: { id?: string } } };
+		};
+		const sessionState = selectOthersSession(rootState);
+		const streamState = getVideoStreamState(rootState);
+		const reduxSession = selectSession(rootState);
 		const refSession = mezon?.sessionRef?.current;
+		const logoutUserId = rootState.account?.userProfile?.user?.id || reduxSession?.user_id || refSession?.user_id || '';
 		const sessionToRevoke: ApiSession | null = hasRevocableToken(refSession) ? refSession : hasRevocableToken(reduxSession) ? reduxSession : null;
 		if (!skipServerRevoke && sessionToRevoke && mezon?.revokeSession) {
 			if (!logoutRevokeInFlight) {
@@ -299,6 +311,10 @@ export const logOut = createAsyncThunk(
 			console.error('error: ', error);
 		}
 		thunkAPI.dispatch(authActions.setLogout());
+		if (logoutUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: logoutUserId }));
+			clearPersonalRemindersForUserFromStorage(logoutUserId);
+		}
 		publishSessionUpdate(null, 'logout');
 		thunkAPI.dispatch(walletActions.setLogout());
 		thunkAPI.dispatch(listChannelsByUserActions.removeAll());
@@ -311,6 +327,8 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
+		const ownReminderKey = logoutUserId ? getPersonalRemindersStorageKey(logoutUserId) : null;
+		const otherReminderKeys = listPersonalRemindersStorageKeys().filter((key) => key !== ownReminderKey);
 		const restoreKey = [
 			'persist:apps',
 			'persist:settingsUser',
@@ -319,7 +337,8 @@ export const logOut = createAsyncThunk(
 			'i18nextLng',
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
-			'voice-call-pip-size'
+			'voice-call-pip-size',
+			...otherReminderKeys
 		];
 		if (sessionState) {
 			restoreKey.push('mezon_session');
