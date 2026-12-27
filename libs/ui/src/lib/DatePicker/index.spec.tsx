@@ -170,6 +170,23 @@ describe('DatePicker', () => {
 		expect(change).toHaveBeenCalledWith(new Date(2024, 1, 28));
 	});
 
+	it.each([
+		{ draft: '9/12/2024', caret: 0, completed: '19/12/2024', expected: new Date(2024, 11, 19) },
+		{ draft: '29/2/2024', caret: 3, completed: '29/02/2024', expected: new Date(2024, 1, 29) }
+	])('allows replacing the first digit after Backspace leaves $draft', ({ draft, caret, completed, expected }) => {
+		const change = jest.fn();
+		render(<DatePicker selected={new Date(2024, 11, 29)} onChange={change} />);
+		field().focus();
+		fireEvent.change(field(), { target: { value: draft, selectionStart: caret } });
+		expect(field().value).toBe(draft);
+		expect(field().getAttribute('aria-invalid')).toBe('false');
+		expect(change).not.toHaveBeenCalled();
+
+		fireEvent.change(field(), { target: { value: completed, selectionStart: caret + 1 } });
+		expect(change).toHaveBeenCalledTimes(1);
+		expect(change).toHaveBeenCalledWith(expected);
+	});
+
 	it('reports the full out-of-range date while replacing the day and clears the error on correction or blur', () => {
 		const change = jest.fn();
 		const rangeError = jest.fn();

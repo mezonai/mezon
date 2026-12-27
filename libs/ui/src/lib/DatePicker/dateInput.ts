@@ -17,8 +17,10 @@ export function formatDraft(value: string, editingPart: boolean) {
 	if (!pattern.test(text)) return null;
 
 	const [day, month] = text.split('/');
-	if (Number(day[0]) > 3 || day === '00' || Number(day) > 31) return null;
-	if (month && (Number(month[0]) > 1 || month === '00' || Number(month) > 12)) return null;
+	// When editing in place, the remaining digit may be the units digit.
+	if (!editingPart && (Number(day[0]) > 3 || (month && Number(month[0]) > 1))) return null;
+	if (day === '00' || Number(day) > 31) return null;
+	if (month && (month === '00' || Number(month) > 12)) return null;
 	return text;
 }
 
