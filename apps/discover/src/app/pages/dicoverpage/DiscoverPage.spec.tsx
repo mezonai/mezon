@@ -1224,6 +1224,75 @@ describe('DiscoverPage verifiedOnly default behavior', () => {
 		expect(mockSearch).toBe('verified=0&page=3');
 	});
 
+	it('keeps a hashtag without clans empty when the full list of a cleared search arrives after it', async () => {
+		mockSearch = 'q=zeta&verified=0';
+		let resolveFull!: (value: ApiListClanDiscover) => void;
+		mockListClanDiscover.mockImplementation((req) =>
+			req.item_per_page === 50
+				? new Promise<ApiListClanDiscover>((resolve) => {
+						resolveFull = resolve;
+					})
+				: Promise.resolve({ clan_discover: req.hashtags ? [] : sampleClans, page_count: 1 })
+		);
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		await typeQuery(renderer, '');
+		await pressButton(renderer.root.findAllByType('button').find((btn) => getTextContent(btn).includes('hashtags.items.gaming')));
+		expect(mockSearch).toBe('verified=0&hashtags=gaming');
+
+		await act(async () => {
+			resolveFull({
+				clan_discover: [...sampleClans, makeClan({ clan_id: 'zeta', clan_name: 'Zeta Later', short_url: 'zeta' })],
+				page_count: 1
+			});
+			await flushMicrotasks();
+		});
+		expect(listedClans(renderer)).toEqual([]);
+		expect(findButton(renderer, 'empty.clearFilters')).toBeTruthy();
+
+		await pressButton(findButton(renderer, 'empty.clearFilters'));
+		await typeQuery(renderer, 'zeta');
+		expect(listedClans(renderer)).toEqual(['Zeta Later']);
+	});
+
+	it('does not report a full list that fails after its search was cleared, and loads it on the next search', async () => {
+		mockSearch = 'q=zeta&verified=0';
+		let rejectFull: ((reason: Error) => void) | undefined;
+		mockListClanDiscover.mockImplementation((req) => {
+			if (req.item_per_page !== 50) return Promise.resolve({ clan_discover: req.hashtags ? [] : sampleClans, page_count: 1 });
+			if (rejectFull) {
+				return Promise.resolve({ clan_discover: [makeClan({ clan_id: 'zeta', clan_name: 'Zeta Later', short_url: 'zeta' })], page_count: 1 });
+			}
+			return new Promise<ApiListClanDiscover>((_, reject) => {
+				rejectFull = reject;
+			});
+		});
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+		await typeQuery(renderer, '');
+		await pressButton(renderer.root.findAllByType('button').find((btn) => getTextContent(btn).includes('hashtags.items.gaming')));
+
+		await act(async () => {
+			rejectFull?.(new Error('offline'));
+			await flushMicrotasks();
+		});
+		expect(mockToastError).not.toHaveBeenCalled();
+		expect(findButton(renderer, 'error.retry')).toBeUndefined();
+		expect(findButton(renderer, 'empty.clearFilters')).toBeTruthy();
+
+		await pressButton(findButton(renderer, 'empty.clearFilters'));
+		await typeQuery(renderer, 'zeta');
+		expect(listedClans(renderer)).toEqual(['Zeta Later']);
+	});
+
 	it('opens page 2 of a sorted list from a direct link, although the plain list was never loaded', async () => {
 		mockSearch = 'sort=newest&verified=0';
 		mockListClanDiscover.mockResolvedValue({

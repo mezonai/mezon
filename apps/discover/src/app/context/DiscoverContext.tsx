@@ -98,6 +98,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 	const loadedVerifiedRef = useRef<boolean | null>(null);
 	const allRequestIdRef = useRef(0);
 	const allKeyRef = useRef<string | null>(null);
+	const needsAllClansRef = useRef(false);
 	const tRef = useRef(t);
 	clansRef.current = clans;
 	stageClansRef.current = stageClans;
@@ -115,6 +116,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 	const isDiscoverIndex = location.pathname === '/clans' || location.pathname === '/clans/';
 	const needsAllClans = searchTerm.trim().length >= 2 || sort !== 'recommended';
+	needsAllClansRef.current = needsAllClans;
 	const allClansKey = `${hashtagsParam}|${verifiedOnly}`;
 	const allClans = allState && allState.key === allClansKey ? allState.list : null;
 	const fullListPending = needsAllClans && !allClans && allFailedKey !== allClansKey;
@@ -338,6 +340,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				}
 			}
 			setAllState({ key, list });
+			if (!needsAllClansRef.current) return;
 			if (!clansRef.current.length) setClans(list.slice(0, PAGINATION.ITEMS_PER_PAGE));
 			if (!stageClansRef.current.length) {
 				const stage = list.slice(0, PAGINATION.ITEMS_PER_PAGE);
@@ -347,6 +350,7 @@ export const DiscoverProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		} catch (err) {
 			if (requestId !== allRequestIdRef.current) return;
 			allKeyRef.current = null;
+			if (!needsAllClansRef.current) return;
 			setAllFailedKey(key);
 			setError(err instanceof Error ? err.message : 'An error occurred');
 			toast.error(tRef.current('cannotFetchClans'));
