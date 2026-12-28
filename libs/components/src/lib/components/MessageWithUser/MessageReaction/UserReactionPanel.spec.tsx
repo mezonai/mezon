@@ -20,10 +20,10 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options: { createNodeMock: () => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
-const mockDispatch = jest.fn();
+const mockEnsureClanMembers = jest.fn();
 let mockState: Record<string, any> = {};
 
 jest.mock(
@@ -31,6 +31,7 @@ jest.mock(
 	() => ({
 		useAuth: () => ({ userId: 'me-1' }),
 		useChatReaction: () => ({ reactionMessageDispatch: jest.fn() }),
+		useEnsureClanMembers: (clanId: string, userIds: unknown[]) => mockEnsureClanMembers(clanId, userIds),
 		useUserById: (uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined)
 	}),
 	{ virtual: true }
@@ -39,7 +40,6 @@ jest.mock(
 jest.mock(
 	'@mezon/store',
 	() => ({
-		CLAN_PROFILE_LOOKUP_MAX: 100,
 		getStore: () => ({ getState: () => mockState }),
 		selectChannelMemberByUserId: (state: any, channelId: string, uid: string) =>
 			state.channelMembers?.memberChannels?.[channelId]?.entities?.[uid],
@@ -53,11 +53,7 @@ jest.mock(
 			state.usersClan?.byClans?.[clanId]?.entities?.entities?.[uid] ?? state.usersClan?.byClans?.[clanId]?.profileCache?.[uid] ?? null,
 		selectMemberDMByUserId: () => undefined,
 		selectRolesClanEntities: () => ({}),
-		useAppDispatch: () => mockDispatch,
-		useAppSelector: (selector: (state: any) => unknown) => selector(mockState),
-		usersClanActions: {
-			fetchMissingClanMembers: (payload: unknown) => ({ type: 'usersClan/fetchMissingClanMembers', payload })
-		}
+		useAppSelector: (selector: (state: any) => unknown) => selector(mockState)
 	}),
 	{ virtual: true }
 );
@@ -81,7 +77,9 @@ jest.mock(
 		createImgproxyUrl: (url: string) => url,
 		getSrcEmoji: (id: string) => id,
 		isPublicChannel: () => true,
-		isRealClanId: (id?: string | null) => Boolean(id && id !== '0')
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0'),
+		mergeRefs: (ref: unknown) => ref,
+		useResizeObserver: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -117,8 +115,11 @@ describe('UserReactionPanel missing profile fetch', () => {
 		]
 	};
 
+	let list: { scrollTop: number; clientHeight: number; scrollHeight: number };
+
 	beforeEach(() => {
-		mockDispatch.mockReset();
+		list = { scrollTop: 0, clientHeight: 160, scrollHeight: 160 };
+		mockEnsureClanMembers.mockReset();
 		mockState = {
 			usersClan: {
 				byClans: {
@@ -134,16 +135,15 @@ describe('UserReactionPanel missing profile fetch', () => {
 		};
 	});
 
-	it('dispatches fetchMissingClanMembers for senders missing from loaded clan entities and renders resolved name once loaded', () => {
+	it('looks up the senders on screen and renders the name once loaded', () => {
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={emojiShowPanel} message={message} isTopic={false} />);
+			renderer = create(<UserReactionPanel emojiShowPanel={emojiShowPanel} message={message} isTopic={false} />, {
+				createNodeMock: () => list
+			});
 		});
 
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-old'] }
-		});
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', ['u-1', 'u-old']);
 
 		let names = renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name);
 		expect(names).toEqual(['Alice', 'labels.noInformationShort']);
@@ -172,13 +172,14 @@ describe('UserReactionPanel missing profile fetch', () => {
 		renderer.unmount();
 	});
 
-	it('skips fetchMissingClanMembers when a missing sender already has sender_name and only fetches truly unnamed senders', () => {
+	it('does not look up a sender that already carries a name or no longer reacts', () => {
 		const panelWithDeparted = {
 			id: 'r-2',
 			emojiId: 'e-1',
 			emoji: ':thumbsup:',
 			senders: [
 				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-removed', count: 0 },
 				{ sender_id: 'u-left', count: 1, sender_name: 'Departed User' },
 				{ sender_id: 'u-unnamed', count: 1, sender_name: '   ' }
 			]
@@ -186,99 +187,43 @@ describe('UserReactionPanel missing profile fetch', () => {
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={panelWithDeparted} message={message} isTopic={false} />);
+			renderer = create(<UserReactionPanel emojiShowPanel={panelWithDeparted} message={message} isTopic={false} />, {
+				createNodeMock: () => list
+			});
 		});
 
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-unnamed'] }
-		});
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', ['u-1', undefined, 'u-unnamed']);
 		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual([
 			'Alice',
 			'Departed User',
 			'labels.noInformationShort'
 		]);
 		renderer.unmount();
-
-		mockDispatch.mockClear();
-		const allNamedPanel = {
-			id: 'r-3',
-			emojiId: 'e-1',
-			emoji: ':thumbsup:',
-			senders: [
-				{ sender_id: 'u-1', count: 1 },
-				{ sender_id: 'u-left', count: 1, sender_name: 'Departed User' }
-			]
-		};
-
-		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={allNamedPanel} message={message} isTopic={false} />);
-		});
-
-		expect(mockDispatch).not.toHaveBeenCalled();
-		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Alice', 'Departed User']);
-		renderer.unmount();
 	});
 
-	it('skips fetchMissingClanMembers for stored unnamed senders remembered in fresh profileNotFound across remounts', () => {
-		mockState = {
-			usersClan: {
-				byClans: {
-					'clan-1': {
-						entities: {
-							entities: {
-								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
-							}
-						},
-						profileNotFound: {
-							'u-departed-stored': Date.now() - 10_000
-						}
-					}
-				}
-			}
-		};
-
-		const storedPanel = {
-			id: 'r-4',
-			emojiId: 'e-1',
-			emoji: ':thumbsup:',
-			senders: [
-				{ sender_id: 'u-1', count: 1 },
-				{ sender_id: 'u-departed-stored', count: 1 }
-			]
-		};
-
+	it('asks only for the few senders the panel has room for, and follows the scroll', () => {
+		jest.useFakeTimers({ doNotFake: ['performance'] });
+		const senders = Array.from({ length: 600 }, (_, i) => ({ sender_id: `s-${i}`, count: 1 }));
+		const ids = (from: number, to: number) => senders.slice(from, to).map((sender) => sender.sender_id);
+		list.scrollHeight = 600 * 36;
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={storedPanel} message={message} isTopic={false} />);
+			renderer = create(<UserReactionPanel emojiShowPanel={{ ...emojiShowPanel, senders }} message={message} isTopic={false} />, {
+				createNodeMock: () => list
+			});
 		});
-		expect(mockDispatch).not.toHaveBeenCalled();
-		renderer.unmount();
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', ids(0, 10));
 
-		act(() => {
-			renderer = create(
-				<UserReactionPanel
-					emojiShowPanel={{
-						...storedPanel,
-						senders: [...storedPanel.senders, { sender_id: 'u-new-missing', count: 1 }]
-					}}
-					message={message}
-					isTopic={false}
-				/>
-			);
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-new-missing'] }
-		});
+		list.scrollTop = 400 * 36;
+		const scrollArea = renderer.root.findAllByType('div').find((node) => node.props.onScroll) as TestInstance;
+		act(() => (scrollArea.props.onScroll as () => void)());
+		act(() => jest.advanceTimersByTime(200));
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', ids(395, 410));
 		renderer.unmount();
+		jest.useRealTimers();
 	});
 
-	it('reads SenderItem from profileCache and respects 2-min profileNotFound TTL', () => {
-		const expiredTs = Date.now() - 120_001;
-		const freshTs = Date.now() - 10_000;
+	it('reads the name of a sender from profileCache', () => {
 		mockState = {
 			usersClan: {
 				byClans: {
@@ -290,10 +235,6 @@ describe('UserReactionPanel missing profile fetch', () => {
 						},
 						profileCache: {
 							'u-cached': { id: 'u-cached', clan_nick: 'Cached Reactor', user: { id: 'u-cached', username: 'cached' } }
-						},
-						profileNotFound: {
-							'u-expired': expiredTs,
-							'u-fresh': freshTs
 						}
 					}
 				}
@@ -306,198 +247,16 @@ describe('UserReactionPanel missing profile fetch', () => {
 			emoji: ':thumbsup:',
 			senders: [
 				{ sender_id: 'u-1', count: 1 },
-				{ sender_id: 'u-cached', count: 1 },
-				{ sender_id: 'u-expired', count: 1 },
-				{ sender_id: 'u-fresh', count: 1 }
+				{ sender_id: 'u-cached', count: 1 }
 			]
 		};
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
+			renderer = create(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />, { createNodeMock: () => list });
 		});
 
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-expired'] }
-		});
-		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual([
-			'Alice',
-			'Cached Reactor',
-			'labels.noInformationShort',
-			'labels.noInformationShort'
-		]);
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Alice', 'Cached Reactor']);
 		renderer.unmount();
-	});
-
-	it('asks once per sender across LRU profileCache evictions while mounted and re-fetches on reconnect', () => {
-		mockState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						entities: {
-							entities: {
-								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
-							}
-						},
-						profileCache: {
-							'u-evicted': { id: 'u-evicted', user: { id: 'u-evicted', username: 'evicted', display_name: 'Evicted' } }
-						},
-						profileCacheEpoch: 0
-					}
-				}
-			}
-		};
-
-		const panel = {
-			id: 'r-lru',
-			emojiId: 'e-1',
-			emoji: ':thumbsup:',
-			senders: [
-				{ sender_id: 'u-1', count: 1 },
-				{ sender_id: 'u-evicted', count: 1 },
-				{ sender_id: 'u-miss', count: 1 }
-			]
-		};
-
-		let renderer!: TestRenderer;
-		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
-		});
-
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-miss'] }
-		});
-
-		mockDispatch.mockClear();
-		mockState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						...mockState.usersClan.byClans['clan-1'],
-						profileCache: {}
-					}
-				}
-			}
-		};
-		act(() => {
-			renderer.update(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-evicted'] }
-		});
-
-		mockDispatch.mockClear();
-		mockState = {
-			usersClan: {
-				reconnectEpoch: 1,
-				byClans: {
-					'clan-1': {
-						...mockState.usersClan.byClans['clan-1'],
-						profileCache: {},
-						profileCacheEpoch: 1
-					}
-				}
-			}
-		};
-		act(() => {
-			renderer.update(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-evicted', 'u-miss'] }
-		});
-		renderer.unmount();
-	});
-
-	it('fetches >100 unknown senders sequentially batch by batch and cancels remaining batches on unmount', async () => {
-		const senderIds = Array.from({ length: 300 }, (_, i) => `u-${i}`);
-		mockState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						entities: { entities: {} },
-						profileCache: {},
-						profileCacheEpoch: 0
-					}
-				}
-			}
-		};
-		const resolvers: Array<() => void> = [];
-		mockDispatch.mockImplementation(
-			() =>
-				new Promise<void>((resolve) => {
-					resolvers.push(resolve);
-				})
-		);
-
-		const largePanel = {
-			id: 'r-large',
-			emojiId: 'e-1',
-			emoji: ':thumbsup:',
-			senders: senderIds.map((sender_id) => ({ sender_id, count: 1 }))
-		};
-
-		let renderer!: TestRenderer;
-		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={largePanel} message={message} isTopic={false} />);
-		});
-
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenLastCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: senderIds.slice(0, 100) }
-		});
-
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(2);
-		expect(mockDispatch).toHaveBeenLastCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: senderIds.slice(100, 200) }
-		});
-
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(3);
-		expect(mockDispatch).toHaveBeenLastCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: senderIds.slice(200, 300) }
-		});
-
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(3);
-		renderer.unmount();
-
-		// Unmounting mid-batch cancels remaining batches.
-		mockDispatch.mockClear();
-		act(() => {
-			renderer = create(<UserReactionPanel emojiShowPanel={largePanel} message={message} isTopic={false} />);
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		act(() => {
-			renderer.unmount();
-		});
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
 	});
 });

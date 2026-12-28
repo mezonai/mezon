@@ -15,12 +15,12 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons20, NameComponent } from '@mezon/ui';
 import type { EmojiDataOptionals, IMessageWithUser, SenderInfoOptionals } from '@mezon/utils';
-import { calculateTotalCount, createImgproxyUrl, getSrcEmoji, isPublicChannel, isRealClanId } from '@mezon/utils';
+import { calculateTotalCount, createImgproxyUrl, getSrcEmoji, isPublicChannel, isRealClanId, mergeRefs } from '@mezon/utils';
 import type { ForwardedRef } from 'react';
 import { Fragment, forwardRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shallowEqual, useSelector } from 'react-redux';
-import { useBatchedClanMemberLookup } from '../../../hooks/useBatchedClanMemberLookup';
+import { useEnsureVisibleClanMembers } from '../../../hooks/useEnsureVisibleClanMembers';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
@@ -35,37 +35,14 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	const isClanView = useAppSelector(selectClanView);
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const targetClanId = message?.clan_id && isRealClanId(message.clan_id) ? message.clan_id : (currentClanId ?? '');
-	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
-	const profileCache = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
-	const profileNotFound = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileNotFound : undefined));
-	const profileCacheEpochKey = useAppSelector((state) => {
-		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
-		const clanEpoch = targetClanId ? (state?.usersClan?.byClans?.[targetClanId]?.profileCacheEpoch ?? 0) : 0;
-		return `${reconnectEpoch}:${clanEpoch}`;
-	});
-
-	const missingSenderKey = useMemo(() => {
-		if (!isClanView || !targetClanId || !isRealClanId(targetClanId) || !clanEntities) return '';
-		const senders = emojiShowPanel?.senders ?? [];
-		const missing: string[] = [];
-		const now = Date.now();
-		for (const sender of senders) {
-			const sid = sender?.sender_id;
-			const hasSenderName = Boolean(sender?.sender_name?.trim());
-			const notFoundTs = sid ? profileNotFound?.[sid] : undefined;
-			const isFreshNotFound = Boolean(sid && typeof notFoundTs === 'number' && now - notFoundTs < 120_000);
-			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !profileCache?.[sid] && !isFreshNotFound) {
-				missing.push(sid);
-			}
-		}
-		return Array.from(new Set(missing)).join(',');
-	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, profileCache, profileNotFound]);
-
-	useBatchedClanMemberLookup({
-		clanId: targetClanId,
-		missingIdsKey: missingSenderKey,
-		scopeKey: `${targetClanId}:${profileCacheEpochKey}`
-	});
+	const unnamedSenderIds = useMemo(
+		() =>
+			(emojiShowPanel?.senders ?? [])
+				.filter((sender) => sender.count && sender.count > 0)
+				.map((sender) => (sender.sender_name?.trim() ? undefined : sender.sender_id)),
+		[emojiShowPanel?.senders]
+	);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(isClanView ? targetClanId : '', unnamedSenderIds);
 
 	const { reactionMessageDispatch } = useChatReaction();
 	const userId = useAuth();
@@ -111,8 +88,9 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 					>
 						<PanelHeader emojiId={emojiShowPanel?.emojiId} emojiName={emojiShowPanel?.emoji ?? ''} count={count} />
 						<div
-							ref={ref}
+							ref={mergeRefs(listRef, ref)}
 							tabIndex={-1}
+							onScroll={onScroll}
 							className="flex flex-col gap-1 p-1 max-h-40 overflow-y-auto hide-scrollbar focus-visible:outline-none"
 						>
 							{emojiShowPanel?.senders.map((sender: SenderInfoOptionals, index: number) => {
