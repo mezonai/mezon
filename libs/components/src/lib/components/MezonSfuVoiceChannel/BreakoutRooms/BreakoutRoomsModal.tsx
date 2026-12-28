@@ -21,7 +21,7 @@ import {
 	selectBreakoutPending,
 	selectChannelsByClanId,
 	selectChannelsEntitiesByClanId,
-	selectEntitesUserClans,
+	selectClanMemberPointEntities,
 	selectHostedBreakoutByChannelId,
 	selectListVoiceMemberByClan,
 	selectVoiceJoined,
@@ -57,7 +57,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 	const clanChannels = useSelector((state: RootState) => selectChannelsByClanId(state, clanId));
 	const channelEntities = useSelector((state: RootState) => selectChannelsEntitiesByClanId(state, clanId));
 	const listVoiceMemberByClan = useSelector(selectListVoiceMemberByClan);
-	const clanMembersEntities = useSelector(selectEntitesUserClans);
+	const clanMembersEntities = useSelector(selectClanMemberPointEntities);
 
 	const clanVoiceRooms = listVoiceMemberByClan[clanId];
 

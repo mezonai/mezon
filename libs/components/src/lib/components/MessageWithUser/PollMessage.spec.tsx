@@ -78,7 +78,10 @@ jest.mock(
 		selectCurrentClanId: () => 'clan-1',
 		selectCurrentUserId: () => 'me-1',
 		selectEmojiSrcById: () => '',
-		selectEntitesUserClans: (state: any) => state.usersClan?.byClans?.['clan-1']?.entities?.entities ?? {},
+		selectClanMemberPointEntities: (state: any) => ({
+			...(state.usersClan?.byClans?.['clan-1']?.profileCache ?? {}),
+			...(state.usersClan?.byClans?.['clan-1']?.entities?.entities ?? {})
+		}),
 		selectGroupMembersEntities: () => ({}),
 		selectMemberDMByUserId: () => undefined,
 		selectMessageByMessageId: (state: any) => state.message,

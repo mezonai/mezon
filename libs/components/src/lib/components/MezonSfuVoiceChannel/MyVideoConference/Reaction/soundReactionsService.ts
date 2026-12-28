@@ -1,4 +1,4 @@
-import { getStore, selectEntitesUserClans } from '@mezon/store';
+import { getStore, selectClanMemberPointEntities } from '@mezon/store';
 import { BehaviorSubject } from 'rxjs';
 import type { ActiveSoundReaction } from './types';
 
@@ -15,7 +15,7 @@ class SoundReactionsService {
 
 	handleSoundReaction(participantId: string, soundId: string) {
 		const store = getStore();
-		const clanMembersEntities = selectEntitesUserClans(store.getState());
+		const clanMembersEntities = selectClanMemberPointEntities(store.getState());
 		const userInfo = clanMembersEntities[participantId];
 		const userId = userInfo?.user?.id || null;
 

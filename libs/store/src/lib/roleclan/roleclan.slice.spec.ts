@@ -27,7 +27,7 @@ jest.mock('../helpers', () => ({
 	withRetry: jest.fn()
 }));
 jest.mock('../clanMembers/clan.members', () => ({
-	selectEntitesUserClans: jest.fn()
+	selectClanMemberPointEntities: jest.fn()
 }));
 jest.mock('../policies/policies.slice', () => ({
 	selectAllPermissionsDefaultEntities: jest.fn()
@@ -201,8 +201,8 @@ describe('updateRole with remote members', () => {
 	it('retains remote members outside the cached clan roster using userProfiles or id fallback', async () => {
 		const updateRoleApi = jest.fn().mockResolvedValue(true);
 		jest.mocked(ensureSession).mockResolvedValue({ client: { updateRole: updateRoleApi }, session: { token: 't' } } as never);
-		const { selectEntitesUserClans } = await import('../clanMembers/clan.members');
-		jest.mocked(selectEntitesUserClans).mockReturnValue({
+		const { selectClanMemberPointEntities } = await import('../clanMembers/clan.members');
+		jest.mocked(selectClanMemberPointEntities).mockReturnValue({
 			'u-local': { id: 'u-local', clan_nick: 'Local', user: { id: 'u-local', username: 'local_user', avatar_url: 'a1' } } as never
 		});
 		const { selectAllPermissionsDefaultEntities } = await import('../policies/policies.slice');

@@ -372,6 +372,32 @@ describe('selectIsPublicClanMemberList and selectChannelMembersSortedByName', ()
 
 		expect(selectChannelMembersSortedByName(state2 as never, PUBLIC_CHANNEL_ID)).toBe(publicFirst);
 	});
+
+	it('resolves members present only in profileCache for private channels', () => {
+		const cachedMember = makeMember('u-cached', { clan_nick: 'Beta', username: 'cached_user' });
+		const baseState = buildState({
+			members,
+			onlineIds: [],
+			channelMembers: {
+				[PRIVATE_CHANNEL_ID]: ['u-charlie', 'u-cached', 'u-alice']
+			}
+		});
+		const usersClanWithCache = usersClanReducer(
+			baseState[USERS_CLANS_FEATURE_KEY],
+			usersClanActions.fetchClanUserById.fulfilled({ clanId: CLAN_ID, userId: 'u-cached', member: cachedMember, fromCache: false }, 'req-1', {
+				clanId: CLAN_ID,
+				userId: 'u-cached'
+			})
+		);
+		const stateWithCache = {
+			...baseState,
+			[USERS_CLANS_FEATURE_KEY]: usersClanWithCache
+		};
+
+		const resolved = selectAllChannelMembers(stateWithCache as never, PRIVATE_CHANNEL_ID);
+		expect(resolved.map((m) => m.id)).toEqual(['u-charlie', 'u-cached', 'u-alice']);
+		expect(selectChannelMembersSortedByName(stateWithCache as never, PRIVATE_CHANNEL_ID)).toEqual(['u-alice', 'u-cached', 'u-charlie']);
+	});
 });
 
 describe('checkBanInChannel', () => {

@@ -59,6 +59,7 @@ function mockStoreModule() {
 		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
+		selectClanMemberPointEntities: () => ({ sender: { user: { display_name: 'Sender' } } }),
 		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
 		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),

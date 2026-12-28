@@ -22,7 +22,7 @@ jest.mock(
 	() => ({
 		getStore: () => ({ getState: () => ({}) }),
 		getStoreAsync: () => mockGetStoreAsync(),
-		selectEntitesUserClans: () => ({ u1: { user: { id: 'u1' } } }),
+		selectClanMemberPointEntities: () => ({ u1: { user: { id: 'u1' } } }),
 		selectMemberClanByUserId: () => ({ clan_nick: 'Alice' }),
 		selectVoiceCallEffects: () => mockCallEffects,
 		selectVoiceInfo: () => ({ channelId: 'c1' })

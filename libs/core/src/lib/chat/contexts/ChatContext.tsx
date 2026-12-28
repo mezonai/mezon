@@ -68,6 +68,7 @@ import {
 	selectChannelsByClanId,
 	selectClanBadges,
 	selectClanMemberByClanId,
+	selectClanMemberPointEntities,
 	selectClanView,
 	selectClansEntities,
 	selectClansLoadingStatus,
@@ -2602,7 +2603,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (!senderToken) {
 					return;
 				}
-				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
+				const allMembersClan = selectClanMemberPointEntities(store.getState() as unknown as RootState);
 
 				const member = allMembersClan[senderToken];
 				if (!member) return;

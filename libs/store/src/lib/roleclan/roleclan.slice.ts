@@ -6,7 +6,7 @@ import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } fr
 import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest } from 'mezon-js';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import { selectEntitesUserClans } from '../clanMembers/clan.members';
+import { selectClanMemberPointEntities } from '../clanMembers/clan.members';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import type { PermissionUserEntity } from '../policies/policies.slice';
@@ -293,7 +293,7 @@ export const updateRole = createAsyncThunk(
 
 			const roles = store.rolesclan.entities;
 			const permission = selectAllPermissionsDefaultEntities(store);
-			const listUserClan = selectEntitesUserClans(store);
+			const listUserClan = selectClanMemberPointEntities(store);
 			const updatedRole = roles[roleId];
 
 			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan, userProfiles);

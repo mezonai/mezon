@@ -81,7 +81,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		}
 	}, [dispatch, userId, shouldFetchDecoration]);
 
-	const needsClanLookup = Boolean(userId && !isSelf && !clanMember);
+	const needsClanLookup = Boolean((isDM || !isRealClanId(currentClanId)) && userId && !isSelf && !clanMember);
 	useEffect(() => {
 		if (needsClanLookup && userId) {
 			dispatch(usersClanActions.fetchClanMemberAcrossClans({ userId }));

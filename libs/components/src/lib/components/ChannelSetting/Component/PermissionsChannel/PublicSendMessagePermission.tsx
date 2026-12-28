@@ -5,7 +5,7 @@ import {
 	overriddenPoliciesActions,
 	rolesClanActions,
 	selectAllRolesClan,
-	selectEntitesUserClans,
+	selectClanMemberPointEntities,
 	selectRawDataUserGroup,
 	setOverrideEveryoneChannel,
 	useAppDispatch,
@@ -86,7 +86,7 @@ const PublicSendMessagePermission = ({
 	const { t } = useTranslation('channelSetting');
 	const dispatch = useAppDispatch();
 	const roles = useAppSelector(selectAllRolesClan);
-	const roster = useAppSelector(selectEntitesUserClans);
+	const roster = useAppSelector(selectClanMemberPointEntities);
 	const listing = useAppSelector((state) => selectRawDataUserGroup(state, channelId));
 	const profiles = channelUserProfiles(listing);
 	const [stagedProfiles, setStagedProfiles] = useState<Record<string, AddedChannelUserProfile>>({});

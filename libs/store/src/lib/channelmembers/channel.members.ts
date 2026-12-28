@@ -19,7 +19,6 @@ import {
 	USERS_CLANS_FEATURE_KEY,
 	selectAllUserClans,
 	selectClanMemberPointEntities,
-	selectEntitesUserClans,
 	selectMemberClanByUserId,
 	selectOnlineUserIdsSet,
 	usersClanActions
@@ -741,7 +740,7 @@ export const selectAllChannelMembers = createSelector(
 		selectMemberIdsByChannelId,
 		selectChannelMemberEntitiesByChannelId,
 		selectAllUserClans,
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectMemberByGroupId,
 		(state: RootState, channelId: string) => {
 			const currentClanId = state.clans?.currentClanId;
@@ -781,7 +780,7 @@ export const selectAllChannelMembersClan = createSelector(
 		selectMemberIdsByChannelId,
 		selectChannelMemberEntitiesByChannelId,
 		selectAllUserClans,
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		(state: RootState, channelId: string) => {
 			const currentClanId = state.clans?.currentClanId;
 			const channel = state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId];
@@ -813,7 +812,7 @@ export const selectMemberByUsername = createSelector(
 		selectMemberIdsByChannelId,
 		selectChannelMemberEntitiesByChannelId,
 		selectAllUserClans,
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		(state: RootState, channelId: string, username: string) => {
 			const currentClanId = state.clans?.currentClanId;
 			const channel = state.channels?.byClans[currentClanId as string]?.entities?.entities?.[channelId];
@@ -986,7 +985,7 @@ export const selectChannelMembersSortedByName = createCachedSelector(
 	selectMemberIdsByChannelId,
 	selectChannelMemberEntitiesByChannelId,
 	selectAllUserClans,
-	selectEntitesUserClans,
+	selectClanMemberPointEntities,
 	getChannelPrivacyMeta,
 	(channelMemberIds, channelEntities, allClanMembers, entities, privacyMeta) => {
 		const useChannelFilter = useChannelFilterFromMeta(privacyMeta);

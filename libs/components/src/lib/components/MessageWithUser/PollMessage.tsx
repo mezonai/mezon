@@ -4,10 +4,10 @@ import {
 	getStore,
 	selectChannelById,
 	selectClanMemberInLoadedClans,
+	selectClanMemberPointEntities,
 	selectCurrentClanId,
 	selectCurrentUserId,
 	selectEmojiSrcById,
-	selectEntitesUserClans,
 	selectGroupMembersEntities,
 	selectMemberDMByUserId,
 	selectMessageByMessageId,
@@ -108,7 +108,7 @@ export type PollVoter = {
 	avatar?: string;
 };
 
-type PollVoterMembers = ReturnType<typeof selectGroupMembersEntities> | ReturnType<typeof selectEntitesUserClans>;
+type PollVoterMembers = ReturnType<typeof selectGroupMembersEntities> | ReturnType<typeof selectClanMemberPointEntities>;
 
 const EMPTY_VOTER_MEMBERS: PollVoterMembers = {};
 
@@ -314,7 +314,7 @@ export const PollMessage = ({
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileCache : undefined
 	);
 	const currentClanEntitiesForPoll = useAppSelector((state) =>
-		!pollChannelClanId && state?.clans?.currentClanId ? selectEntitesUserClans(state) : EMPTY_VOTER_MEMBERS
+		!pollChannelClanId && state?.clans?.currentClanId ? selectClanMemberPointEntities(state) : EMPTY_VOTER_MEMBERS
 	);
 	const directGroupMembers = useAppSelector((state) => (isDirect ? selectGroupMembersEntities(state, channelId ?? '') : EMPTY_VOTER_MEMBERS));
 
