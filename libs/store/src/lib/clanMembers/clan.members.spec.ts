@@ -915,11 +915,9 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		await Promise.all([p1, p2]);
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['u-9']?.clan_nick).toBe('Nick9');
 
-		// Delete-on-change: clan profile update deletes instead of patching in place
 		store.dispatch(usersClanActions.updateUserClan({ clanId: CLAN, userId: 'u-9', clanNick: 'Edited9', clanAvt: '' }));
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['u-9']).toBeUndefined();
 
-		// Re-populate in two clans, then verify global profile update deletes across all clans
 		getClanUserById.mockResolvedValue({ clan_users: [{ user: { id: 'u-9', username: 'u9', display_name: 'NineV2' } }] });
 		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-9' }) as never);
 		await store.dispatch(fetchClanUserById({ clanId: 'clan-2', userId: 'u-9' }) as never);
@@ -930,7 +928,6 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['u-9']).toBeUndefined();
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans['clan-2'].profileCache?.['u-9']).toBeUndefined();
 
-		// Role change deletes entry; role deletion clears clan profileCache
 		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-9' }) as never);
 		store.dispatch(usersClanActions.updateManyRoleIds({ clanId: CLAN, updates: [{ userId: 'u-9', roleId: 'r-1' }] }));
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['u-9']).toBeUndefined();
@@ -939,7 +936,6 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		store.dispatch({ type: 'DeleteRole/fetchDeleteRole/fulfilled', meta: { arg: { clanId: CLAN, roleId: 'r-1' } } });
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache).toBeUndefined();
 
-		// Negative cache expires after 2 minutes
 		let fakeNow = 1_000_000;
 		const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => fakeNow);
 		try {
@@ -956,7 +952,6 @@ describe('usersClan paging, selectors, and status fetch', () => {
 			dateSpy.mockRestore();
 		}
 
-		// LRU cap 500 evicts oldest entries
 		const lruStore = makeStore({
 			...initialUsersClanState,
 			byClans: {
