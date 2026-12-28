@@ -2,22 +2,80 @@ import { describe, expect, it } from '@jest/globals';
 import crypto from 'node:crypto';
 import {
 	COMMIT_MAGIC,
+	CONTROL_MAGIC,
 	CappGestureTokenRegistry,
 	CappHostTree,
+	CappPaymentPolicyGuard,
+	CappWasmComputeRunner,
+	CappWebViewStageManager,
+	ControlMsgType,
 	MZA_MAGIC,
 	MZA_TRAILER_MAGIC,
 	NodeKind,
 	Opcode,
 	PROTOCOL_VERSION,
+	PathVerb,
 	PropId,
 	SANDBOX_CSP,
 	SANDBOX_IFRAME_ATTRS,
+	Surface2dOp,
 	TypeTag,
+	buildSandboxCsp,
 	canonicalizeBundlePath,
+	decodeSurface2dFrame,
+	encodeSurface2dFrame,
 	isCappBundleUrl,
 	parseMzaArchive,
 	resolveCappFetchUrl
 } from './cappProtocol';
+import { CappShadowRenderer } from './cappShadowRenderer';
+
+function buildMinimalXorWasm(): Uint8Array {
+	const sec = (id: number, body: number[]): number[] => {
+		const out = [id];
+		let n = body.length;
+		do {
+			let b = n & 0x7f;
+			n >>>= 7;
+			if (n > 0) b |= 0x80;
+			out.push(b);
+		} while (n > 0);
+		out.push(...body);
+		return out;
+	};
+	const str = (s: string) => {
+		const b = Array.from(Buffer.from(s, 'utf8'));
+		return [b.length, ...b];
+	};
+	const vec = (items: number[][]) => [items.length, ...items.flat()];
+
+	const types = sec(
+		1,
+		vec([
+			[0x60, 0x01, 0x7f, 0x01, 0x7f],
+			[0x60, 0x04, 0x7f, 0x7f, 0x7f, 0x7f, 0x01, 0x7f]
+		])
+	);
+	const funcs = sec(3, [0x02, 0x00, 0x01]);
+	const memory = sec(5, [0x01, 0x00, 0x01]);
+	const globals = sec(6, [0x01, 0x7f, 0x01, 0x41, 0x80, 0x08, 0x0b]);
+	const exports = sec(
+		7,
+		vec([
+			[...str('memory'), 0x02, 0x00],
+			[...str('alloc'), 0x00, 0x00],
+			[...str('transform_xor'), 0x00, 0x01]
+		])
+	);
+	const allocBody = [0x00, 0x23, 0x00, 0x23, 0x00, 0x20, 0x00, 0x6a, 0x24, 0x00, 0x0b];
+	const xorBody = [
+		0x01, 0x01, 0x7f, 0x02, 0x40, 0x03, 0x40, 0x20, 0x04, 0x20, 0x01, 0x4f, 0x0d, 0x01, 0x20, 0x02, 0x20, 0x04, 0x6a, 0x20, 0x00,
+		0x20, 0x04, 0x6a, 0x2d, 0x00, 0x00, 0x41, 0x2a, 0x73, 0x3a, 0x00, 0x00, 0x20, 0x04, 0x41, 0x01, 0x6a, 0x21, 0x04, 0x0c, 0x00,
+		0x0b, 0x0b, 0x20, 0x01, 0x0b
+	];
+	const code = sec(10, vec([[allocBody.length, ...allocBody], [xorBody.length, ...xorBody]]));
+	return new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, ...types, ...funcs, ...memory, ...globals, ...exports, ...code]);
+}
 
 function buildCommitPacket(commitSeq: number, ops: Array<{ op: number; payload: Uint8Array }>, strings: string[] = []): Uint8Array {
 	const enc = new TextEncoder();
@@ -207,5 +265,193 @@ describe('mezon-capp Web host protocol', () => {
 		const tok = gestures.mint(1000);
 		expect(gestures.consume(tok, 1500)).toBe(true);
 		expect(gestures.consume(tok, 1600)).toBe(false);
+	});
+
+	it('supports surface2d MZ2D canvas, Core Wasm compute, payment policy, and WebView stage ceiling', async () => {
+		const encoded = encodeSurface2dFrame({
+			nodeId: 2,
+			frameSeq: 1,
+			commands: [
+				{ op: Surface2dOp.CLEAR, colorRgba: 0x101820ff },
+				{ op: Surface2dOp.SAVE },
+				{ op: Surface2dOp.FILL_RECT, x: 4, y: 6, w: 64, h: 32, radius: 4, colorRgba: 0x5865f2ff },
+				{ op: Surface2dOp.STROKE_PATH, strokeWidth: 2, capJoin: 1, colorRgba: 0xffffffff, verbs: [PathVerb.MOVE_TO, PathVerb.LINE_TO], points: [0, 0, 10, 10] },
+				{ op: Surface2dOp.DRAW_TEXT, x: 8, y: 20, sizeDp: 14, colorRgba: 0xffffffff, text: 'MZ2D Web' },
+				{ op: Surface2dOp.RESTORE }
+			]
+		});
+		const decoded = decodeSurface2dFrame(encoded);
+		expect(decoded.nodeId).toBe(2);
+		expect(decoded.commands.length).toBe(6);
+		expect(() =>
+			encodeSurface2dFrame({ nodeId: 2, frameSeq: 2, commands: [{ op: Surface2dOp.RESTORE }] })
+		).toThrow(/underflow/);
+
+		const paintedOps: string[] = [];
+		const makeMockEl = (tag: string): Record<string, any> => {
+			const attrs: Record<string, string> = {};
+			const childNodes: Array<Record<string, any>> = [];
+			const el: Record<string, any> = {
+				tagName: tag.toUpperCase(),
+				className: '',
+				style: {},
+				dataset: {},
+				textContent: '',
+				dir: '',
+				width: 0,
+				height: 0,
+				children: {
+					item: (idx: number) => childNodes[idx] ?? null
+				},
+				setAttribute: (k: string, v: string) => {
+					attrs[k] = v;
+				},
+				getAttribute: (k: string) => attrs[k] ?? null,
+				appendChild: (child: Record<string, any>) => {
+					childNodes.push(child);
+					return child;
+				},
+				insertBefore: (child: Record<string, any>, ref: Record<string, any> | null) => {
+					const idx = ref ? childNodes.indexOf(ref) : -1;
+					if (idx >= 0) childNodes.splice(idx, 0, child);
+					else childNodes.push(child);
+					return child;
+				},
+				remove: () => undefined
+			};
+			if (tag.toLowerCase() === 'canvas') {
+				el.getContext = () => ({
+					save: () => paintedOps.push('save'),
+					restore: () => paintedOps.push('restore'),
+					setTransform: () => undefined,
+					transform: () => paintedOps.push('transform'),
+					beginPath: () => undefined,
+					rect: () => undefined,
+					clip: () => undefined,
+					moveTo: () => undefined,
+					lineTo: () => undefined,
+					quadraticCurveTo: () => undefined,
+					bezierCurveTo: () => undefined,
+					closePath: () => undefined,
+					stroke: () => paintedOps.push('stroke'),
+					fillRect: (_x: number, _y: number, w: number, h: number) => paintedOps.push(`fillRect:${w}x${h}`),
+					fillText: (text: string) => paintedOps.push(`fillText:${text}`),
+					fillStyle: '',
+					strokeStyle: '',
+					lineWidth: 1,
+					font: '',
+					globalAlpha: 1
+				});
+			}
+			return el;
+		};
+		const mockDoc = { createElement: (tag: string) => makeMockEl(tag) };
+		const hostEl = makeMockEl('div');
+		hostEl.ownerDocument = mockDoc;
+		hostEl.attachShadow = () => makeMockEl('shadow-root');
+
+		const sentControl: Uint8Array[] = [];
+		const renderer = new CappShadowRenderer(hostEl as unknown as HTMLElement, {
+			sendControlMessage: (b) => sentControl.push(b)
+		});
+		const pCreate = (nodeId: number, kind: number, parentId: number, index: number) => {
+			const b = new Uint8Array(14);
+			const v = new DataView(b.buffer);
+			v.setUint32(0, nodeId, true);
+			v.setUint16(4, kind, true);
+			v.setUint32(6, parentId, true);
+			v.setUint32(10, index, true);
+			return { op: Opcode.CREATE_NODE, payload: b };
+		};
+		renderer.applyCommit(buildCommitPacket(1, [pCreate(2, NodeKind.SURFACE_2D, 0, 0)]));
+		const canvas = renderer.getElement(2);
+		expect(canvas?.tagName.toLowerCase()).toBe('canvas');
+		renderer.applySurface2dPacket(encoded);
+		expect(renderer.getLastSurface2dFrame(2)?.commands.length).toBe(6);
+		expect(paintedOps).toContain('fillRect:64x32');
+		expect(paintedOps).toContain('stroke');
+		expect(paintedOps).toContain('fillText:MZ2D Web');
+		expect(renderer.dispatchSurfaceFrameTick(2, 16.6, 320, 200)).toBe(true);
+		const lastCtrl = sentControl[sentControl.length - 1]!;
+		const ctrlView = new DataView(lastCtrl.buffer, lastCtrl.byteOffset, lastCtrl.byteLength);
+		expect(ctrlView.getUint32(0, true)).toBe(CONTROL_MAGIC);
+		expect(lastCtrl[4]).toBe(ControlMsgType.SURFACE_FRAME_TICK);
+
+		expect(buildSandboxCsp({ enableWasm: true })).toContain("'wasm-unsafe-eval'");
+		const wasmRunner = new CappWasmComputeRunner({ loadBytes: () => buildMinimalXorWasm() });
+		expect(wasmRunner.isLoaded).toBe(false);
+		const wasmOut = await wasmRunner.invoke('transform_xor', new Uint8Array([1, 2, 3]));
+		expect(Array.from(wasmOut)).toEqual([1 ^ 0x2a, 2 ^ 0x2a, 3 ^ 0x2a]);
+		expect(wasmRunner.isLoaded).toBe(true);
+
+		const manifest = {
+			id: 'ai.mezon.stage-game',
+			version: '1.0.0',
+			version_code: 1,
+			sdk_api_version: 1,
+			min_host_version: '2.5.0',
+			ui_mode: 'webview' as const,
+			entry: 'dist/index.html',
+			requested_tier: 'standard' as const,
+			capabilities: {
+				kv_local_quota_mb: 4,
+				auth_audiences: [],
+				network_allowlist: [],
+				image_proxy_allowlist: [],
+				chat_card_post: false,
+				sfu_audio_meter: true,
+				payments: true
+			},
+			webview: { presentation: 'stage' as const, webgl: true }
+		};
+
+		const stageMgr = new CappWebViewStageManager();
+		const s1 = stageMgr.open({ instanceId: 'i-1', manifest });
+		expect(() => stageMgr.open({ instanceId: 'i-2', manifest })).toThrow(/Single-active/);
+		expect(() =>
+			stageMgr.open({ instanceId: 'i-3', manifest, placement: 'inline', replaceExisting: true })
+		).toThrow(/inline/);
+		s1.close();
+
+		let confirmCalls = 0;
+		const payGuard = new CappPaymentPolicyGuard({
+			manifest,
+			gestures: renderer.gestures,
+			platform: 'ios',
+			onConfirmPayment: () => {
+				confirmCalls += 1;
+				return { approved: true, transactionId: 'tx-ios-1' };
+			}
+		});
+		await expect(
+			payGuard.handlePurchase(renderer.gestures.mint(), {
+				productId: 'pro',
+				amountMinor: 199,
+				currency: 'USD',
+				kind: 'digital_good',
+				provider: 'stripe_external',
+				idempotencyKey: 'k-bad'
+			})
+		).rejects.toThrow(/apple_iap/);
+
+		const r1 = await payGuard.handlePurchase(renderer.gestures.mint(), {
+			productId: 'pro',
+			amountMinor: 199,
+			currency: 'USD',
+			kind: 'digital_good',
+			provider: 'apple_iap',
+			idempotencyKey: 'k-1'
+		});
+		const r2 = await payGuard.handlePurchase(renderer.gestures.mint(), {
+			productId: 'pro',
+			amountMinor: 199,
+			currency: 'USD',
+			kind: 'digital_good',
+			provider: 'apple_iap',
+			idempotencyKey: 'k-1'
+		});
+		expect(r1.transactionId).toBe('tx-ios-1');
+		expect(r2.transactionId).toBe('tx-ios-1');
+		expect(confirmCalls).toBe(1);
 	});
 });

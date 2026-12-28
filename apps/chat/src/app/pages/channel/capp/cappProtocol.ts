@@ -1,15 +1,27 @@
 export const COMMIT_MAGIC = 0x4d5a5549; // "MZUI"
 export const CONTROL_MAGIC = 0x4d5a4d53; // "MZMS"
+export const SURFACE2D_MAGIC = 0x4d5a3244; // "MZ2D"
 export const MZA_MAGIC = 0x31415a4d; // "MZA1"
 export const MZA_TRAILER_MAGIC = 0x53415a4d; // "MZAS"
 export const PROTOCOL_VERSION = 1;
 export const COMMIT_HEADER_SIZE = 24;
+export const SURFACE2D_HEADER_SIZE = 24;
 export const MZA_HEADER_SIZE = 24;
 export const MZA_TRAILER_SIZE = 196;
 export const FLAG_HAS_STRING_TABLE = 0x0001;
+export const MAX_SURFACE2D_STACK_DEPTH = 32;
+export const MAX_SURFACE2D_COMMANDS = 4096;
+export const MAX_SURFACE2D_BYTES = 256 * 1024;
 
 export const SANDBOX_CSP =
 	"default-src 'none'; script-src 'self' blob:; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
+
+export function buildSandboxCsp(opts: { enableWasm?: boolean; allowWebViewMedia?: boolean } = {}): string {
+	const scriptSrc = opts.enableWasm ? "'self' 'wasm-unsafe-eval' blob:" : "'self' blob:";
+	const imgSrc = opts.allowWebViewMedia ? 'asset: blob: data:' : "'none'";
+	const styleSrc = opts.allowWebViewMedia ? "'self' 'unsafe-inline'" : "'none'";
+	return `default-src 'none'; script-src ${scriptSrc}; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
+}
 
 export const SANDBOX_IFRAME_ATTRS = {
 	sandbox: 'allow-scripts'
@@ -30,6 +42,7 @@ export const ControlMsgType = {
 	UI_EVENT: 0x10,
 	HOST_UPDATE: 0x11,
 	ACK_COMMIT: 0x12,
+	SURFACE_FRAME_TICK: 0x13,
 	CAP_CALL: 0x20,
 	CAP_RESULT: 0x21,
 	CAP_STREAM_CHUNK: 0x22,
@@ -52,7 +65,28 @@ export const NodeKind = {
 	INPUT: 12,
 	SWITCH: 13,
 	MODAL: 14,
-	POPOVER: 15
+	POPOVER: 15,
+	SURFACE_2D: 16
+} as const;
+
+export const Surface2dOp = {
+	CLEAR: 1,
+	SAVE: 2,
+	RESTORE: 3,
+	TRANSFORM: 4,
+	CLIP_RECT: 5,
+	FILL_RECT: 6,
+	STROKE_PATH: 7,
+	DRAW_TEXT: 8,
+	BLIT_ASSET: 9
+} as const;
+
+export const PathVerb = {
+	MOVE_TO: 0,
+	LINE_TO: 1,
+	QUAD_TO: 2,
+	CUBIC_TO: 3,
+	CLOSE: 4
 } as const;
 
 export const TypeTag = {
@@ -184,7 +218,8 @@ export const CapId = {
 	CHAT: 4,
 	MEDIA: 5,
 	PAYMENTS: 6,
-	LOG: 7
+	LOG: 7,
+	COMPUTE: 8
 } as const;
 
 export const CapStatus = {
@@ -261,6 +296,16 @@ export interface CappManifest {
 		payments: boolean;
 	};
 	assets?: { icon?: string; preload?: string[] };
+	integrity?: {
+		hash_algorithm: 'sha256';
+		wasm_compute: string | null;
+	};
+	webview?: {
+		presentation: 'stage' | 'modal';
+		webgl?: boolean;
+		webgpu?: boolean;
+		preferred_aspect_ratio?: string;
+	};
 }
 
 export interface ParsedMzaBundle {
@@ -386,6 +431,14 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 		}
 	}
 	const manifest = JSON.parse(dec.decode(bytes.subarray(manifestOffset + 4, tocOffset))) as CappManifest;
+	if (manifest.webview !== undefined) {
+		if (!manifest.webview || typeof manifest.webview !== 'object') {
+			throw new Error('manifest.webview must be an object');
+		}
+		if (manifest.webview.presentation !== 'stage' && manifest.webview.presentation !== 'modal') {
+			throw new Error(`Invalid webview.presentation '${String(manifest.webview.presentation)}': inline placement is forbidden`);
+		}
+	}
 	const signedDigestHex = toHex(bytes.subarray(trailerOffset + 164, trailerOffset + 196));
 	const byPath = new Map(entries.map((e) => [e.path, e]));
 
@@ -749,7 +802,7 @@ export class CappHostTree {
 				switch (op.op) {
 					case Opcode.CREATE_NODE: {
 						if (op.nodeId === 0 || staged.has(op.nodeId)) throw new Error(`Invalid nodeId ${op.nodeId}`);
-						if (op.kind < NodeKind.COLUMN || op.kind > NodeKind.POPOVER) throw new Error(`Invalid kind ${op.kind}`);
+						if (op.kind < NodeKind.COLUMN || op.kind > NodeKind.SURFACE_2D) throw new Error(`Invalid kind ${op.kind}`);
 						if (staged.size >= this.limits.maxNodes) throw new Error('maxNodes exceeded');
 						const parent = staged.get(op.parentId);
 						if (!parent || op.index > parent.children.length) throw new Error('Invalid parent/index');
@@ -982,4 +1035,681 @@ export function decodeControlCapCall(
 	const raw = new TextDecoder().decode(bytes.subarray(25, 25 + len));
 	const payload = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
 	return { reqId, capId, methodId, gestureToken, payload };
+}
+
+export function decodeControlCapCancel(bytes: Uint8Array): { reqId: number } | null {
+	if (bytes.byteLength < 9) return null;
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	if (view.getUint32(0, true) !== CONTROL_MAGIC || view.getUint8(4) !== ControlMsgType.CAP_CANCEL) return null;
+	return { reqId: view.getUint32(5, true) };
+}
+
+export function encodeControlCapStreamChunk(reqId: number, seq: number, isFinal: boolean, payload: unknown): Uint8Array {
+	const payloadBytes = new TextEncoder().encode(JSON.stringify(payload ?? null));
+	const buf = new Uint8Array(18 + payloadBytes.byteLength);
+	const view = new DataView(buf.buffer);
+	view.setUint32(0, CONTROL_MAGIC, true);
+	view.setUint8(4, ControlMsgType.CAP_STREAM_CHUNK);
+	view.setUint32(5, reqId, true);
+	view.setUint32(9, seq, true);
+	view.setUint8(13, isFinal ? 1 : 0);
+	view.setUint32(14, payloadBytes.byteLength, true);
+	buf.set(payloadBytes, 18);
+	return buf;
+}
+
+export function encodeControlSurfaceFrameTick(
+	nodeId: number,
+	frameSeq: number,
+	timestampMs: number,
+	widthDp: number,
+	heightDp: number
+): Uint8Array {
+	const buf = new Uint8Array(29);
+	const view = new DataView(buf.buffer);
+	view.setUint32(0, CONTROL_MAGIC, true);
+	view.setUint8(4, ControlMsgType.SURFACE_FRAME_TICK);
+	view.setUint32(5, nodeId, true);
+	view.setUint32(9, frameSeq, true);
+	view.setFloat64(13, timestampMs, true);
+	view.setFloat32(21, widthDp, true);
+	view.setFloat32(25, heightDp, true);
+	return buf;
+}
+
+// ============================================================================
+// Surface2D Binary Ring ("MZ2D")
+// ============================================================================
+
+export type Surface2dCommand =
+	| { op: typeof Surface2dOp.CLEAR; colorRgba: number }
+	| { op: typeof Surface2dOp.SAVE }
+	| { op: typeof Surface2dOp.RESTORE }
+	| { op: typeof Surface2dOp.TRANSFORM; a: number; b: number; c: number; d: number; tx: number; ty: number }
+	| { op: typeof Surface2dOp.CLIP_RECT; x: number; y: number; w: number; h: number }
+	| { op: typeof Surface2dOp.FILL_RECT; x: number; y: number; w: number; h: number; radius: number; colorRgba: number }
+	| { op: typeof Surface2dOp.STROKE_PATH; strokeWidth: number; capJoin: number; colorRgba: number; verbs: number[]; points: number[] }
+	| { op: typeof Surface2dOp.DRAW_TEXT; x: number; y: number; sizeDp: number; colorRgba: number; text: string }
+	| { op: typeof Surface2dOp.BLIT_ASSET; assetId: number; sx: number; sy: number; sw: number; sh: number; dx: number; dy: number; dw: number; dh: number; alpha: number };
+
+export interface Surface2dFrame {
+	nodeId: number;
+	frameSeq: number;
+	commands: Surface2dCommand[];
+}
+
+function assertFiniteSurface2d(vals: number[], ctx: string): void {
+	for (const v of vals) {
+		if (!Number.isFinite(v)) {
+			throw new Error(`Non-finite float in surface2d ${ctx}`);
+		}
+	}
+}
+
+export function validateSurface2dCommands(commands: Surface2dCommand[]): void {
+	if (commands.length > MAX_SURFACE2D_COMMANDS) {
+		throw new Error(`surface2d command count ${commands.length} exceeds ${MAX_SURFACE2D_COMMANDS}`);
+	}
+	let stackDepth = 0;
+	for (const cmd of commands) {
+		switch (cmd.op) {
+			case Surface2dOp.CLEAR:
+				break;
+			case Surface2dOp.SAVE:
+				stackDepth += 1;
+				if (stackDepth > MAX_SURFACE2D_STACK_DEPTH) {
+					throw new Error(`surface2d stack depth exceeds ${MAX_SURFACE2D_STACK_DEPTH}`);
+				}
+				break;
+			case Surface2dOp.RESTORE:
+				if (stackDepth === 0) throw new Error('surface2d RESTORE underflow');
+				stackDepth -= 1;
+				break;
+			case Surface2dOp.TRANSFORM:
+				assertFiniteSurface2d([cmd.a, cmd.b, cmd.c, cmd.d, cmd.tx, cmd.ty], 'TRANSFORM');
+				break;
+			case Surface2dOp.CLIP_RECT:
+				assertFiniteSurface2d([cmd.x, cmd.y, cmd.w, cmd.h], 'CLIP_RECT');
+				if (cmd.w < 0 || cmd.h < 0) throw new Error('surface2d CLIP_RECT negative dimension');
+				break;
+			case Surface2dOp.FILL_RECT:
+				assertFiniteSurface2d([cmd.x, cmd.y, cmd.w, cmd.h, cmd.radius], 'FILL_RECT');
+				if (cmd.w < 0 || cmd.h < 0 || cmd.radius < 0) throw new Error('surface2d FILL_RECT negative dimension');
+				break;
+			case Surface2dOp.STROKE_PATH:
+				assertFiniteSurface2d([cmd.strokeWidth, ...cmd.points], 'STROKE_PATH');
+				if (cmd.strokeWidth < 0 || cmd.points.length % 2 !== 0) {
+					throw new Error('Invalid surface2d STROKE_PATH geometry');
+				}
+				break;
+			case Surface2dOp.DRAW_TEXT:
+				assertFiniteSurface2d([cmd.x, cmd.y, cmd.sizeDp], 'DRAW_TEXT');
+				if (cmd.sizeDp <= 0) throw new Error('surface2d DRAW_TEXT sizeDp must be > 0');
+				break;
+			case Surface2dOp.BLIT_ASSET:
+				assertFiniteSurface2d([cmd.sx, cmd.sy, cmd.sw, cmd.sh, cmd.dx, cmd.dy, cmd.dw, cmd.dh, cmd.alpha], 'BLIT_ASSET');
+				if (cmd.sw < 0 || cmd.sh < 0 || cmd.dw < 0 || cmd.dh < 0) {
+					throw new Error('surface2d BLIT_ASSET negative rect dimension');
+				}
+				break;
+			default:
+				throw new Error(`Unknown surface2d op ${(cmd as { op: number }).op}`);
+		}
+	}
+}
+
+class Surface2dWriter {
+	private buf: Uint8Array;
+	private view: DataView;
+	private pos = 0;
+
+	constructor(initial = 256) {
+		this.buf = new Uint8Array(initial);
+		this.view = new DataView(this.buf.buffer);
+	}
+
+	get length(): number {
+		return this.pos;
+	}
+
+	private ensure(n: number): void {
+		if (this.pos + n <= this.buf.byteLength) return;
+		let next = this.buf.byteLength * 2;
+		while (next < this.pos + n) next *= 2;
+		const copy = new Uint8Array(next);
+		copy.set(this.buf);
+		this.buf = copy;
+		this.view = new DataView(this.buf.buffer);
+	}
+
+	writeU8(v: number): void {
+		this.ensure(1);
+		this.buf[this.pos++] = v & 0xff;
+	}
+	writeU16(v: number): void {
+		this.ensure(2);
+		this.view.setUint16(this.pos, v & 0xffff, true);
+		this.pos += 2;
+	}
+	writeU32(v: number): void {
+		this.ensure(4);
+		this.view.setUint32(this.pos, v >>> 0, true);
+		this.pos += 4;
+	}
+	writeF32(v: number): void {
+		this.ensure(4);
+		this.view.setFloat32(this.pos, v, true);
+		this.pos += 4;
+	}
+	writeBytes(b: Uint8Array): void {
+		this.ensure(b.byteLength);
+		this.buf.set(b, this.pos);
+		this.pos += b.byteLength;
+	}
+	writeRawAtU16(offset: number, v: number): void {
+		this.view.setUint16(offset, v & 0xffff, true);
+	}
+	writeRawAtU32(offset: number, v: number): void {
+		this.view.setUint32(offset, v >>> 0, true);
+	}
+	toUint8Array(): Uint8Array {
+		return this.buf.slice(0, this.pos);
+	}
+}
+
+const s2dEnc = new TextEncoder();
+const s2dDec = new TextDecoder('utf-8', { fatal: true });
+
+export function encodeSurface2dFrame(frame: Surface2dFrame): Uint8Array {
+	validateSurface2dCommands(frame.commands);
+	const w = new Surface2dWriter(256);
+	const strings: string[] = [];
+	const strMap = new Map<string, number>();
+	const intern = (s: string): number => {
+		const existing = strMap.get(s);
+		if (existing !== undefined) return existing;
+		const idx = strings.length;
+		strings.push(s);
+		strMap.set(s, idx);
+		return idx;
+	};
+
+	w.writeU32(SURFACE2D_MAGIC);
+	w.writeU16(PROTOCOL_VERSION);
+	const flagsOffset = w.length;
+	w.writeU16(0);
+	w.writeU32(frame.nodeId);
+	w.writeU32(frame.frameSeq);
+	w.writeU32(frame.commands.length);
+	const strOffsetPos = w.length;
+	w.writeU32(0);
+
+	for (const cmd of frame.commands) {
+		w.writeU8(cmd.op);
+		switch (cmd.op) {
+			case Surface2dOp.CLEAR:
+				w.writeU32(cmd.colorRgba >>> 0);
+				break;
+			case Surface2dOp.SAVE:
+			case Surface2dOp.RESTORE:
+				break;
+			case Surface2dOp.TRANSFORM:
+				w.writeF32(cmd.a);
+				w.writeF32(cmd.b);
+				w.writeF32(cmd.c);
+				w.writeF32(cmd.d);
+				w.writeF32(cmd.tx);
+				w.writeF32(cmd.ty);
+				break;
+			case Surface2dOp.CLIP_RECT:
+				w.writeF32(cmd.x);
+				w.writeF32(cmd.y);
+				w.writeF32(cmd.w);
+				w.writeF32(cmd.h);
+				break;
+			case Surface2dOp.FILL_RECT:
+				w.writeF32(cmd.x);
+				w.writeF32(cmd.y);
+				w.writeF32(cmd.w);
+				w.writeF32(cmd.h);
+				w.writeF32(cmd.radius);
+				w.writeU32(cmd.colorRgba >>> 0);
+				break;
+			case Surface2dOp.STROKE_PATH:
+				w.writeF32(cmd.strokeWidth);
+				w.writeU8(cmd.capJoin & 0xff);
+				w.writeU32(cmd.colorRgba >>> 0);
+				w.writeU16(cmd.verbs.length);
+				for (const v of cmd.verbs) w.writeU8(v);
+				w.writeU16(cmd.points.length);
+				for (const p of cmd.points) w.writeF32(p);
+				break;
+			case Surface2dOp.DRAW_TEXT:
+				w.writeF32(cmd.x);
+				w.writeF32(cmd.y);
+				w.writeF32(cmd.sizeDp);
+				w.writeU32(cmd.colorRgba >>> 0);
+				w.writeU32(intern(cmd.text));
+				break;
+			case Surface2dOp.BLIT_ASSET:
+				w.writeU16(cmd.assetId);
+				w.writeF32(cmd.sx);
+				w.writeF32(cmd.sy);
+				w.writeF32(cmd.sw);
+				w.writeF32(cmd.sh);
+				w.writeF32(cmd.dx);
+				w.writeF32(cmd.dy);
+				w.writeF32(cmd.dw);
+				w.writeF32(cmd.dh);
+				w.writeF32(cmd.alpha);
+				break;
+		}
+	}
+
+	if (strings.length > 0) {
+		w.writeRawAtU16(flagsOffset, FLAG_HAS_STRING_TABLE);
+		w.writeRawAtU32(strOffsetPos, w.length);
+		w.writeU32(strings.length);
+		for (const s of strings) {
+			const encoded = s2dEnc.encode(s);
+			w.writeU32(encoded.byteLength);
+			w.writeBytes(encoded);
+		}
+	} else {
+		w.writeRawAtU32(strOffsetPos, w.length);
+	}
+
+	const out = w.toUint8Array();
+	if (out.byteLength > MAX_SURFACE2D_BYTES) {
+		throw new Error(`surface2d frame exceeds ${MAX_SURFACE2D_BYTES} bytes`);
+	}
+	return out;
+}
+
+export function decodeSurface2dFrame(bytes: Uint8Array): Surface2dFrame {
+	if (bytes.byteLength < SURFACE2D_HEADER_SIZE || bytes.byteLength > MAX_SURFACE2D_BYTES) {
+		throw new Error(`Invalid surface2d frame size ${bytes.byteLength}`);
+	}
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let pos = 0;
+	const need = (n: number) => {
+		if (pos + n > bytes.byteLength) throw new Error(`Unexpected EOF reading surface2d (${n}B at ${pos})`);
+	};
+	const readU8 = () => {
+		need(1);
+		return view.getUint8(pos++);
+	};
+	const readU16 = () => {
+		need(2);
+		const v = view.getUint16(pos, true);
+		pos += 2;
+		return v;
+	};
+	const readU32 = () => {
+		need(4);
+		const v = view.getUint32(pos, true);
+		pos += 4;
+		return v;
+	};
+	const readF32 = () => {
+		need(4);
+		const v = view.getFloat32(pos, true);
+		pos += 4;
+		return v;
+	};
+
+	const magic = readU32();
+	if (magic !== SURFACE2D_MAGIC) throw new Error(`Invalid surface2d magic: 0x${magic.toString(16)}`);
+	const version = readU16();
+	if (version !== PROTOCOL_VERSION) throw new Error(`Unsupported surface2d version ${version}`);
+	const flags = readU16();
+	const nodeId = readU32();
+	const frameSeq = readU32();
+	const cmdCount = readU32();
+	const strOffset = readU32();
+	if (cmdCount > MAX_SURFACE2D_COMMANDS) throw new Error(`surface2d command count ${cmdCount} exceeds limit`);
+	if (strOffset < SURFACE2D_HEADER_SIZE || strOffset > bytes.byteLength) {
+		throw new Error(`Invalid surface2d string offset ${strOffset}`);
+	}
+
+	const strings: string[] = [];
+	if ((flags & FLAG_HAS_STRING_TABLE) !== 0) {
+		let sPos = strOffset;
+		const sNeed = (n: number) => {
+			if (sPos + n > bytes.byteLength) throw new Error('Truncated surface2d string table');
+		};
+		const sU32 = () => {
+			sNeed(4);
+			const v = view.getUint32(sPos, true);
+			sPos += 4;
+			return v;
+		};
+		const count = sU32();
+		for (let i = 0; i < count; i++) {
+			const len = sU32();
+			sNeed(len);
+			strings.push(s2dDec.decode(bytes.subarray(sPos, sPos + len)));
+			sPos += len;
+		}
+		if (sPos !== bytes.byteLength) throw new Error('Trailing bytes in surface2d string table');
+	} else if (strOffset !== bytes.byteLength) {
+		throw new Error('Unexpected trailing bytes without surface2d string table');
+	}
+
+	const commands: Surface2dCommand[] = [];
+	for (let i = 0; i < cmdCount; i++) {
+		if (pos >= strOffset) throw new Error('surface2d command stream truncated');
+		const op = readU8();
+		switch (op) {
+			case Surface2dOp.CLEAR:
+				commands.push({ op, colorRgba: readU32() });
+				break;
+			case Surface2dOp.SAVE:
+				commands.push({ op });
+				break;
+			case Surface2dOp.RESTORE:
+				commands.push({ op });
+				break;
+			case Surface2dOp.TRANSFORM:
+				commands.push({ op, a: readF32(), b: readF32(), c: readF32(), d: readF32(), tx: readF32(), ty: readF32() });
+				break;
+			case Surface2dOp.CLIP_RECT:
+				commands.push({ op, x: readF32(), y: readF32(), w: readF32(), h: readF32() });
+				break;
+			case Surface2dOp.FILL_RECT:
+				commands.push({ op, x: readF32(), y: readF32(), w: readF32(), h: readF32(), radius: readF32(), colorRgba: readU32() });
+				break;
+			case Surface2dOp.STROKE_PATH: {
+				const strokeWidth = readF32();
+				const capJoin = readU8();
+				const colorRgba = readU32();
+				const verbCount = readU16();
+				const verbs: number[] = [];
+				for (let v = 0; v < verbCount; v++) verbs.push(readU8());
+				const ptCount = readU16();
+				const points: number[] = [];
+				for (let p = 0; p < ptCount; p++) points.push(readF32());
+				commands.push({ op, strokeWidth, capJoin, colorRgba, verbs, points });
+				break;
+			}
+			case Surface2dOp.DRAW_TEXT: {
+				const x = readF32();
+				const y = readF32();
+				const sizeDp = readF32();
+				const colorRgba = readU32();
+				const strRef = readU32();
+				const text = strings[strRef];
+				if (text === undefined) throw new Error(`surface2d DRAW_TEXT string ref OOB: ${strRef}`);
+				commands.push({ op, x, y, sizeDp, colorRgba, text });
+				break;
+			}
+			case Surface2dOp.BLIT_ASSET:
+				commands.push({
+					op,
+					assetId: readU16(),
+					sx: readF32(),
+					sy: readF32(),
+					sw: readF32(),
+					sh: readF32(),
+					dx: readF32(),
+					dy: readF32(),
+					dw: readF32(),
+					dh: readF32(),
+					alpha: readF32()
+				});
+				break;
+			default:
+				throw new Error(`Unknown surface2d op: ${op}`);
+		}
+	}
+
+	if (pos !== strOffset) throw new Error('Unconsumed bytes in surface2d command stream');
+	validateSurface2dCommands(commands);
+	return { nodeId, frameSeq, commands };
+}
+
+// ============================================================================
+// Core Wasm Compute Runner + WebView Stage Manager + Payment Policy Guard
+// ============================================================================
+
+const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d];
+
+export class CappWasmComputeError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'CappWasmComputeError';
+	}
+}
+
+interface CoreWasmExports {
+	memory: WebAssembly.Memory;
+	alloc?: (byteLength: number) => number;
+	dealloc?: (ptr: number, byteLength: number) => void;
+	[fnName: string]: unknown;
+}
+
+export class CappWasmComputeRunner {
+	private readonly maxWasmBytes: number;
+	private readonly maxOutputBytes: number;
+	private instancePromise: Promise<CoreWasmExports> | null = null;
+	private loaded = false;
+
+	constructor(
+		private readonly opts: {
+			loadBytes: () => Uint8Array | Promise<Uint8Array>;
+			maxWasmBytes?: number;
+			maxOutputBytes?: number;
+		}
+	) {
+		this.maxWasmBytes = opts.maxWasmBytes ?? 4 * 1024 * 1024;
+		this.maxOutputBytes = opts.maxOutputBytes ?? 1024 * 1024;
+	}
+
+	get isLoaded(): boolean {
+		return this.loaded;
+	}
+
+	async ensureLoaded(): Promise<CoreWasmExports> {
+		if (!this.instancePromise) {
+			this.instancePromise = (async () => {
+				const raw = await this.opts.loadBytes();
+				if (raw.byteLength < 8 || raw.byteLength > this.maxWasmBytes) {
+					throw new CappWasmComputeError(`Wasm module size invalid (${raw.byteLength} bytes)`);
+				}
+				for (let i = 0; i < WASM_MAGIC.length; i++) {
+					if (raw[i] !== WASM_MAGIC[i]) {
+						throw new CappWasmComputeError('Invalid Core Wasm magic bytes (expected \\0asm)');
+					}
+				}
+				const copy = new Uint8Array(raw.byteLength);
+				copy.set(raw);
+				const mod = await WebAssembly.compile(copy);
+				const instance = await WebAssembly.instantiate(mod, {});
+				const exports = instance.exports as unknown as CoreWasmExports;
+				if (!(exports.memory instanceof WebAssembly.Memory)) {
+					throw new CappWasmComputeError("Core Wasm module must export WebAssembly.Memory 'memory'");
+				}
+				this.loaded = true;
+				return exports;
+			})();
+		}
+		return this.instancePromise;
+	}
+
+	async invoke(fnName: string, input: Uint8Array): Promise<Uint8Array> {
+		const exports = await this.ensureLoaded();
+		const fn = exports[fnName];
+		if (typeof fn !== 'function') throw new CappWasmComputeError(`Exported Core Wasm function '${fnName}' not found`);
+		if (typeof exports.alloc !== 'function') throw new CappWasmComputeError('Core Wasm module must export alloc(byteLength) -> ptr');
+
+		const inLen = input.byteLength;
+		const outCap = Math.min(this.maxOutputBytes, Math.max(64 * 1024, inLen * 2));
+		const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;
+		const outPtr = exports.alloc(outCap);
+
+		try {
+			if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);
+			const written = Number((fn as (a: number, b: number, c: number, d: number) => number)(inPtr, inLen, outPtr, outCap));
+			if (!Number.isInteger(written) || written < 0 || written > outCap) {
+				throw new CappWasmComputeError(`Core Wasm '${fnName}' returned invalid byte count ${written}`);
+			}
+			return new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));
+		} finally {
+			if (typeof exports.dealloc === 'function') {
+				if (inLen > 0) exports.dealloc(inPtr, inLen);
+				exports.dealloc(outPtr, outCap);
+			}
+		}
+	}
+}
+
+export interface WebViewStageSession {
+	readonly appId: string;
+	readonly instanceId: string;
+	readonly placement: 'stage' | 'modal';
+	readonly csp: string;
+	readonly iframeAttrs: {
+		readonly sandbox: 'allow-scripts allow-pointer-lock';
+		readonly allow: 'fullscreen';
+	};
+	readonly webglEnabled: boolean;
+	readonly webgpuEnabled: boolean;
+	close(): void;
+}
+
+export class CappWebViewStageManager {
+	private activeSession: (WebViewStageSession & { closed: boolean }) | null = null;
+
+	get current(): WebViewStageSession | null {
+		return this.activeSession && !this.activeSession.closed ? this.activeSession : null;
+	}
+
+	open(opts: {
+		instanceId: string;
+		manifest: CappManifest;
+		placement?: string;
+		replaceExisting?: boolean;
+		onClose?: () => void;
+	}): WebViewStageSession {
+		if (opts.manifest.ui_mode !== 'webview') {
+			throw new Error(`WebViewStageManager requires ui_mode='webview', got '${opts.manifest.ui_mode}'`);
+		}
+		const placement = opts.placement ?? opts.manifest.webview?.presentation ?? 'stage';
+		if (placement !== 'stage' && placement !== 'modal') {
+			throw new Error(`Invalid webview placement '${placement}': inline placement is forbidden; use 'stage' or 'modal'`);
+		}
+		if (this.current) {
+			if (!opts.replaceExisting) {
+				throw new Error(`Single-active WebView stage limit reached (${this.current.appId} is active)`);
+			}
+			this.current.close();
+		}
+		const session: WebViewStageSession & { closed: boolean } = {
+			appId: opts.manifest.id,
+			instanceId: opts.instanceId,
+			placement,
+			csp: buildSandboxCsp({ enableWasm: true, allowWebViewMedia: true }),
+			iframeAttrs: {
+				sandbox: 'allow-scripts allow-pointer-lock',
+				allow: 'fullscreen'
+			},
+			webglEnabled: opts.manifest.webview?.webgl ?? true,
+			webgpuEnabled: opts.manifest.webview?.webgpu ?? false,
+			closed: false,
+			close: () => {
+				if (session.closed) return;
+				session.closed = true;
+				if (this.activeSession === session) this.activeSession = null;
+				opts.onClose?.();
+			}
+		};
+		this.activeSession = session;
+		return session;
+	}
+
+	closeActive(): void {
+		this.current?.close();
+	}
+}
+
+export interface CappPurchaseReceipt {
+	transactionId: string;
+	provider: string;
+	productId: string;
+	amountMinor: number;
+	currency: string;
+	verified: boolean;
+}
+
+export class CappPaymentPolicyGuard {
+	private readonly receipts = new Map<string, CappPurchaseReceipt>();
+
+	constructor(
+		private readonly opts: {
+			manifest: CappManifest;
+			gestures: CappGestureTokenRegistry;
+			platform?: 'web' | 'desktop' | 'ios' | 'android';
+			onConfirmPayment?: (req: {
+				provider: string;
+				productId: string;
+				amountMinor: number;
+				currency: string;
+				kind: string;
+				idempotencyKey: string;
+			}) => Promise<{ approved: boolean; transactionId?: string }> | { approved: boolean; transactionId?: string };
+		}
+	) {}
+
+	async handlePurchase(gestureToken: bigint, payload: Record<string, unknown>): Promise<CappPurchaseReceipt> {
+		if (!this.opts.manifest.capabilities.payments) {
+			throw Object.assign(new Error('payments disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
+		}
+		if (!this.opts.gestures.consume(gestureToken)) {
+			throw Object.assign(new Error('Valid user_gesture_token required for payment'), { code: CapStatus.GESTURE_REQUIRED });
+		}
+		const productId = String(payload.productId ?? '');
+		const amountMinor = Number(payload.amountMinor ?? 0);
+		const currency = String(payload.currency ?? 'USD');
+		const kind = String(payload.kind ?? 'digital_good');
+		const idempotencyKey = String(payload.idempotencyKey ?? '');
+		if (!productId || !Number.isInteger(amountMinor) || amountMinor <= 0 || !idempotencyKey) {
+			throw Object.assign(new Error('Invalid purchase request parameters'), { code: CapStatus.INVALID_ARGS });
+		}
+		const existing = this.receipts.get(idempotencyKey);
+		if (existing) return existing;
+
+		const platform = this.opts.platform ?? 'web';
+		const requiredProvider = platform === 'ios' ? 'apple_iap' : platform === 'android' ? 'google_play_billing' : 'mezon_web_checkout';
+		const requestedProvider = typeof payload.provider === 'string' ? payload.provider : requiredProvider;
+		if ((platform === 'ios' || platform === 'android') && (kind === 'digital_good' || kind === 'subscription') && requestedProvider !== requiredProvider) {
+			throw Object.assign(new Error(`Platform '${platform}' requires '${requiredProvider}' for ${kind}`), {
+				code: CapStatus.PERMISSION_DENIED
+			});
+		}
+		if (!this.opts.onConfirmPayment) {
+			throw Object.assign(new Error('Host payment confirmation UI is required'), { code: CapStatus.PERMISSION_DENIED });
+		}
+		const confirm = await this.opts.onConfirmPayment({
+			provider: requestedProvider,
+			productId,
+			amountMinor,
+			currency,
+			kind,
+			idempotencyKey
+		});
+		if (!confirm.approved) {
+			throw Object.assign(new Error('User cancelled payment confirmation'), { code: CapStatus.PERMISSION_DENIED });
+		}
+		const fallbackId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+		const receipt: CappPurchaseReceipt = {
+			transactionId: confirm.transactionId ?? globalThis.crypto?.randomUUID?.() ?? fallbackId,
+			provider: requestedProvider,
+			productId,
+			amountMinor,
+			currency,
+			verified: true
+		};
+		this.receipts.set(idempotencyKey, receipt);
+		return receipt;
+	}
 }

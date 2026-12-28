@@ -1,15 +1,19 @@
-import type { DecodedTlv, ParsedMzaBundle } from './cappProtocol';
+import type { DecodedTlv, ParsedMzaBundle, Surface2dCommand, Surface2dFrame } from './cappProtocol';
 import {
 	CappGestureTokenRegistry,
 	CappHostTree,
 	EventFieldId,
 	EventKind,
 	NodeKind,
+	PathVerb,
 	PropId,
 	SizeMode,
+	Surface2dOp,
 	TokenId,
 	TypeTag,
+	decodeSurface2dFrame,
 	encodeControlAckCommit,
+	encodeControlSurfaceFrameTick,
 	encodeControlUiEvent
 } from './cappProtocol';
 
@@ -39,6 +43,7 @@ export const CAPP_SHADOW_CSS = `
 .mz-button[data-variant="danger"] { background: var(--mz-status-danger); color: var(--mz-text-on-accent); border-color: transparent; }
 .mz-input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--mz-border-strong); background: var(--mz-surface-canvas); color: var(--mz-text-primary); font: inherit; }
 .mz-scroll-list { overflow-y: auto; display: flex; flex-direction: column; }
+.mz-surface2d { display: block; width: 100%; height: 200px; border-radius: 8px; background: var(--mz-surface-subtle); }
 `;
 
 function spaceDp(id: number): number | undefined {
@@ -73,6 +78,8 @@ export class CappShadowRenderer {
 	private readonly elements = new Map<number, HTMLElement>();
 	private readonly inputRevisions = new Map<number, number>();
 	private readonly inputComposing = new Map<number, boolean>();
+	private readonly surfaceFrames = new Map<number, Surface2dFrame>();
+	private readonly surfaceTickSeq = new Map<number, number>();
 	public readonly gestures = new CappGestureTokenRegistry();
 	private eventSeq = 1;
 
@@ -141,6 +148,8 @@ export class CappShadowRenderer {
 			this.elements.delete(id);
 			this.inputRevisions.delete(id);
 			this.inputComposing.delete(id);
+			this.surfaceFrames.delete(id);
+			this.surfaceTickSeq.delete(id);
 		}
 
 		const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -252,6 +261,14 @@ export class CappShadowRenderer {
 				el = doc.createElement('div');
 				el.style.display = 'none';
 				break;
+			case NodeKind.SURFACE_2D: {
+				const canvas = doc.createElement('canvas');
+				canvas.className = 'mz-surface2d';
+				canvas.width = 320;
+				canvas.height = 200;
+				el = canvas;
+				break;
+			}
 			default:
 				el = doc.createElement('div');
 		}
@@ -352,6 +369,112 @@ export class CappShadowRenderer {
 		for (const cid of parent.children) {
 			const child = this.elements.get(cid);
 			if (child) parentEl.appendChild(child);
+		}
+	}
+
+	getLastSurface2dFrame(nodeId: number): Surface2dFrame | undefined {
+		return this.surfaceFrames.get(nodeId);
+	}
+
+	applySurface2dPacket(packetBytes: Uint8Array): Surface2dFrame {
+		const frame = decodeSurface2dFrame(packetBytes);
+		const node = this.tree.getNode(frame.nodeId);
+		if (!node || node.kind !== NodeKind.SURFACE_2D) {
+			throw new Error(`surface2d target node ${frame.nodeId} missing or not SURFACE_2D`);
+		}
+		this.surfaceFrames.set(frame.nodeId, frame);
+		const canvas = this.elements.get(frame.nodeId) as HTMLCanvasElement | undefined;
+		const ctx2d = canvas?.getContext?.('2d');
+		if (canvas && ctx2d) {
+			this.paintCanvas2d(ctx2d, canvas, frame.commands);
+		}
+		return frame;
+	}
+
+	dispatchSurfaceFrameTick(nodeId: number, timestampMs = Date.now(), widthDp = 320, heightDp = 200): boolean {
+		const node = this.tree.getNode(nodeId);
+		const el = this.elements.get(nodeId);
+		if (!node || node.kind !== NodeKind.SURFACE_2D || !el) return false;
+		if (el.style.display === 'none' || el.style.visibility === 'hidden') return false;
+		const nextSeq = (this.surfaceTickSeq.get(nodeId) ?? 0) + 1;
+		this.surfaceTickSeq.set(nodeId, nextSeq);
+		this.opts.sendControlMessage(encodeControlSurfaceFrameTick(nodeId, nextSeq, timestampMs, widthDp, heightDp));
+		return true;
+	}
+
+	private rgbaToCss(rgba: number): string {
+		const r = (rgba >>> 24) & 0xff;
+		const g = (rgba >>> 16) & 0xff;
+		const b = (rgba >>> 8) & 0xff;
+		const a = ((rgba & 0xff) / 255).toFixed(3);
+		return `rgba(${r},${g},${b},${a})`;
+	}
+
+	private paintCanvas2d(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, commands: Surface2dCommand[]): void {
+		for (const cmd of commands) {
+			switch (cmd.op) {
+				case Surface2dOp.CLEAR:
+					ctx.save();
+					ctx.setTransform(1, 0, 0, 1, 0, 0);
+					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.restore();
+					break;
+				case Surface2dOp.SAVE:
+					ctx.save();
+					break;
+				case Surface2dOp.RESTORE:
+					ctx.restore();
+					break;
+				case Surface2dOp.TRANSFORM:
+					ctx.transform(cmd.a, cmd.b, cmd.c, cmd.d, cmd.tx, cmd.ty);
+					break;
+				case Surface2dOp.CLIP_RECT:
+					ctx.beginPath();
+					ctx.rect(cmd.x, cmd.y, cmd.w, cmd.h);
+					ctx.clip();
+					break;
+				case Surface2dOp.FILL_RECT:
+					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+					ctx.fillRect(cmd.x, cmd.y, cmd.w, cmd.h);
+					break;
+				case Surface2dOp.STROKE_PATH: {
+					ctx.lineWidth = cmd.strokeWidth;
+					ctx.strokeStyle = this.rgbaToCss(cmd.colorRgba);
+					ctx.beginPath();
+					let pi = 0;
+					for (const v of cmd.verbs) {
+						if (v === PathVerb.MOVE_TO && pi + 1 < cmd.points.length) {
+							ctx.moveTo(cmd.points[pi++]!, cmd.points[pi++]!);
+						} else if (v === PathVerb.LINE_TO && pi + 1 < cmd.points.length) {
+							ctx.lineTo(cmd.points[pi++]!, cmd.points[pi++]!);
+						} else if (v === PathVerb.QUAD_TO && pi + 3 < cmd.points.length) {
+							ctx.quadraticCurveTo(cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!);
+						} else if (v === PathVerb.CUBIC_TO && pi + 5 < cmd.points.length) {
+							ctx.bezierCurveTo(
+								cmd.points[pi++]!,
+								cmd.points[pi++]!,
+								cmd.points[pi++]!,
+								cmd.points[pi++]!,
+								cmd.points[pi++]!,
+								cmd.points[pi++]!
+							);
+						} else if (v === PathVerb.CLOSE) {
+							ctx.closePath();
+						}
+					}
+					ctx.stroke();
+					break;
+				}
+				case Surface2dOp.DRAW_TEXT:
+					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+					ctx.font = `${cmd.sizeDp}px sans-serif`;
+					ctx.fillText(cmd.text, cmd.x, cmd.y);
+					break;
+				case Surface2dOp.BLIT_ASSET:
+					ctx.globalAlpha = Math.max(0, Math.min(1, cmd.alpha));
+					break;
+			}
 		}
 	}
 }
