@@ -23,9 +23,9 @@ function AppWithStore() {
 
 	return (
 		<div className="min-h-screen bg-[var(--surface-page)]">
-			<ScrollToTop />
 			<ToastContainer position="bottom-center" autoClose={2000} hideProgressBar />
 			<Suspense fallback={<LoadingSpinner />}>
+				<ScrollToTop />
 				<Routes>
 					<Route path="/clans" element={<DiscoverPage />} />
 					<Route path="/clans/clan/:id" element={<ClanDetailPage />} />

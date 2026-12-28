@@ -1,45 +1,18 @@
 import { memo, useEffect, useState, type ComponentType } from 'react';
 import { SUPPORT_PEER_ID } from './supportConstants';
+import { useIsMobileMenuViewport } from './useIsMobileMenuViewport';
 
 interface TalkToUsWidgetProps {
 	peerId?: string;
 }
 
-const HEADER_MENU_BREAKPOINT = 1024;
 const LOAD_DELAY_MS = 150;
-
-function checkMobileMenuViewport(): boolean {
-	if (typeof window === 'undefined') return false;
-	if (typeof window.matchMedia === 'function') {
-		return !window.matchMedia(`(min-width: ${HEADER_MENU_BREAKPOINT}px)`).matches;
-	}
-	return window.innerWidth < HEADER_MENU_BREAKPOINT;
-}
 
 const DeferredTalkToUsWidget = memo(({ peerId = SUPPORT_PEER_ID }: TalkToUsWidgetProps) => {
 	const normalizedPeerId = (peerId || '').trim();
-	const [isMobileMenu, setIsMobileMenu] = useState<boolean>(checkMobileMenuViewport);
+	const isMobileMenu = useIsMobileMenuViewport();
 	const [isReady, setIsReady] = useState<boolean>(false);
 	const [Widget, setWidget] = useState<ComponentType<TalkToUsWidgetProps> | null>(null);
-
-	useEffect(() => {
-		if (typeof window === 'undefined') return;
-		if (typeof window.matchMedia === 'function') {
-			const mediaQuery = window.matchMedia(`(min-width: ${HEADER_MENU_BREAKPOINT}px)`);
-			const update = () => setIsMobileMenu(!mediaQuery.matches);
-			update();
-			if (typeof mediaQuery.addEventListener === 'function') {
-				mediaQuery.addEventListener('change', update);
-				return () => mediaQuery.removeEventListener('change', update);
-			}
-			mediaQuery.addListener(update);
-			return () => mediaQuery.removeListener(update);
-		}
-		const handleResize = () => setIsMobileMenu(window.innerWidth < HEADER_MENU_BREAKPOINT);
-		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
-	}, []);
 
 	useEffect(() => {
 		if (!normalizedPeerId || !isMobileMenu || typeof window === 'undefined') return;

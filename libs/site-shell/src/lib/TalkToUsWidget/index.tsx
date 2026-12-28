@@ -4,14 +4,13 @@ import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../supportConstants';
+import { useIsMobileMenuViewport } from '../useIsMobileMenuViewport';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
-	QUICK_CHAT_HEADER_MENU_BREAKPOINT,
 	buildCenteredPopupFeatures,
 	buildQuickChatLoginUrl,
 	formatQuickChatTime,
 	hasOpenChatQueryParam,
-	isMobileMenuViewport,
 	shouldUsePopupQuickChatLogin,
 	stripOpenChatQueryParam
 } from './quickChatHelpers';
@@ -24,37 +23,6 @@ if (!globalScope.Buffer) {
 
 interface TalkToUsWidgetProps {
 	peerId?: string;
-}
-
-function useIsMobileMenuViewport(): boolean {
-	const [isMobileMenu, setIsMobileMenu] = useState<boolean>(() => {
-		if (typeof window === 'undefined') return false;
-		if (typeof window.matchMedia === 'function') {
-			return !window.matchMedia(`(min-width: ${QUICK_CHAT_HEADER_MENU_BREAKPOINT}px)`).matches;
-		}
-		return isMobileMenuViewport(window.innerWidth);
-	});
-
-	useEffect(() => {
-		if (typeof window === 'undefined') return;
-		if (typeof window.matchMedia === 'function') {
-			const mediaQuery = window.matchMedia(`(min-width: ${QUICK_CHAT_HEADER_MENU_BREAKPOINT}px)`);
-			const update = () => setIsMobileMenu(!mediaQuery.matches);
-			update();
-			if (typeof mediaQuery.addEventListener === 'function') {
-				mediaQuery.addEventListener('change', update);
-				return () => mediaQuery.removeEventListener('change', update);
-			}
-			mediaQuery.addListener(update);
-			return () => mediaQuery.removeListener(update);
-		}
-		const handleResize = () => setIsMobileMenu(isMobileMenuViewport(window.innerWidth));
-		handleResize();
-		window.addEventListener('resize', handleResize);
-		return () => window.removeEventListener('resize', handleResize);
-	}, []);
-
-	return isMobileMenu;
 }
 
 const ChatBubbleIcon = () => (
