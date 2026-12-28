@@ -181,6 +181,13 @@
 	"appearance": "Erscheinungsbild",
 	"theme": "Design",
 	"todayAt": "Heute um",
+	"datePicker": {
+		"date": "Datum",
+		"calendar": "Kalender",
+		"previous": "Zurück",
+		"next": "Weiter",
+		"clear": "Alles löschen"
+	},
 	"today": "Heute",
 	"yesterdayAt": "Gestern um",
 	"todayAtTime": "Heute um {{time}}",
