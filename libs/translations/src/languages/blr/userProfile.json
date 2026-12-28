@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Даслаць паведамленне @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Мае дакументы",
+		"description": "Захоўвайце важныя паведамленні",
+		"openError": "Не ўдалося адкрыць «Мае дакументы». Паспрабуйце яшчэ раз."
+	},
 	"statusProfile": {
 		"balance": "Баланс",
 		"transferFunds": "Перавесці токены",

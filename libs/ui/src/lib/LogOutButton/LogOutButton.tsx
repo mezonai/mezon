@@ -46,7 +46,7 @@ export const DeleteAccountModal: React.FC<ModalProps> = ({ handleLogOut, onClose
 	const modal = (
 		<div data-mz-portal-modal="true" className="fixed  inset-0 flex items-center justify-center z-[150]">
 			<div className="fixed inset-0 bg-modal-overlay"></div>
-			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary p-6 rounded-lg text-center w-[90%] sm:w-auto">
+			<div className="mz-glass-modal relative z-10 bg-theme-setting-primary p-6 rounded-lg text-center w-[90%] sm:w-auto sm:max-w-md">
 				<h2 className="text-[30px] font-semibold mb-4 text-theme-primary ">{t('deleteAccount')}</h2>
 				<p
 					className="text-theme-primary

@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Kontot raderat framgångsrikt",
-			"error": "Du är klans ägare"
+			"ownsClan": "Överlåt eller ta bort klanerna du äger innan du tar bort ditt konto",
+			"error": "Det gick inte att ta bort ditt konto. Försök igen."
 		}
 	},
 	"phoneNumberSetting": {

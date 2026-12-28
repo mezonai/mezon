@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Đã xóa thành viên thành công",
       "removeMemberThreadFailed": "Không thể xóa thành viên",
       "transferOwnershipSuccess": "Chuyển quyền sở hữu thành công",
-      "transferOwnershipFailed": "Chuyển quyền sở hữu thất bại"
+      "transferOwnershipFailed": "Chuyển quyền sở hữu thất bại",
+      "transferOwnershipInactiveMember": "Tài khoản của thành viên này đã bị xóa hoặc bị vô hiệu hóa. Vui lòng chọn thành viên khác."
     }
   },
   "action": {

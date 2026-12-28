@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Cuenta eliminada correctamente",
-			"error": "Eres el propietario del clan"
+			"ownsClan": "Transfiere o elimina los clanes que te pertenecen antes de eliminar tu cuenta",
+			"error": "No se pudo eliminar tu cuenta. Inténtalo de nuevo."
 		}
 	},
 	"phoneNumberSetting": {

@@ -1,5 +1,13 @@
 import { useAuth } from '@mezon/core';
-import { clansActions, selectCurrentClanId, selectCurrentClanName, selectMemberClanByUserId, useAppDispatch, useAppSelector } from '@mezon/store';
+import {
+	clansActions,
+	isFailedPreconditionError,
+	selectCurrentClanId,
+	selectCurrentClanName,
+	selectMemberClanByUserId,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { Button, ButtonLoading, MezonIcon, Modal, MzIcons16, MzIcons48 } from '@mezon/ui';
 import { generateE2eId, type ChannelMembersEntity, type UsersClanEntity } from '@mezon/utils';
 import { useState } from 'react';
@@ -44,8 +52,14 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 			}
 			toast.success(tCommon('transferredSuccessfully'));
 			onClose();
-		} catch {
-			toast.error(tClanOverview('permissions.toast.transferOwnershipFailed'));
+		} catch (error) {
+			toast.error(
+				tClanOverview(
+					isFailedPreconditionError(error)
+						? 'permissions.toast.transferOwnershipInactiveMember'
+						: 'permissions.toast.transferOwnershipFailed'
+				)
+			);
 		}
 	};
 

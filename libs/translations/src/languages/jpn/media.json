@@ -15,5 +15,14 @@
 	"attachment": {
 		"uploading": "アップロード中...",
 		"finishing": "完了処理中..."
+	},
+	"audioPlayer": {
+		"play": "再生",
+		"pause": "一時停止",
+		"retry": "再試行",
+		"download": "ダウンロード",
+		"seek": "{{name}} の再生位置",
+		"cantPlay": "このファイルは再生できません。もう一度試すか、ダウンロードしてください。",
+		"cantPlayShort": "再生できません"
 	}
 }
