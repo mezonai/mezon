@@ -157,17 +157,17 @@ type RootStateWithTranslation = {
 	[MESSAGE_TRANSLATION_FEATURE_KEY]?: MessageTranslationState;
 	[CDN_SIGNATURE_FEATURE_KEY]?: CdnSignatureState;
 	direct?: {
-		currentDirectMessageId?: string;
+		currentDirectMessageId?: string | null;
 		entities?: Record<string, { id?: string; e2ee?: number } | undefined>;
 	};
 	clans?: {
-		currentClanId?: string;
+		currentClanId?: string | null;
 	};
 	channels?: {
-		byClans?: Record<string, { currentChannelId?: string } | undefined>;
+		byClans?: Record<string, { currentChannelId?: string | null } | undefined>;
 	};
-	topicDiscussions?: {
-		currentTopicId?: string;
+	topicdiscussions?: {
+		currentTopicId?: string | null;
 	};
 };
 
@@ -249,7 +249,7 @@ export const translateMessage = createAsyncThunk<
 	}
 
 	const activeChannelFallback = resolveActiveChannelFallback(state);
-	const isTopicChannel = Boolean(channelId && state.topicDiscussions?.currentTopicId === channelId);
+	const isTopicChannel = Boolean(channelId && state.topicdiscussions?.currentTopicId === channelId);
 	const signingChannelId = !isTopicChannel && isValidCdnChannelId(channelId) ? channelId : activeChannelFallback;
 
 	try {

@@ -53,7 +53,7 @@ const createTestStore = (
 						? { [options.currentClanId]: { currentChannelId: options.currentChannelId } }
 						: {}
 			}),
-			topicDiscussions: () => ({ currentTopicId: options.currentTopicId })
+			topicdiscussions: () => ({ currentTopicId: options.currentTopicId })
 		}
 	});
 
