@@ -181,6 +181,13 @@
 	"appearance": "Aspetto",
 	"theme": "Tema",
 	"todayAt": "Oggi alle",
+	"datePicker": {
+		"date": "Data",
+		"calendar": "Calendario",
+		"previous": "Precedente",
+		"next": "Successivo",
+		"clear": "Cancella tutto"
+	},
 	"today": "Oggi",
 	"yesterdayAt": "Ieri alle",
 	"todayAtTime": "Oggi alle {{time}}",

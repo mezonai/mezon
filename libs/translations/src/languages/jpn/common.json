@@ -181,6 +181,13 @@
 	"appearance": "外観",
 	"theme": "テーマ",
 	"todayAt": "今日",
+	"datePicker": {
+		"date": "日付",
+		"calendar": "カレンダー",
+		"previous": "前へ",
+		"next": "次へ",
+		"clear": "すべてクリア"
+	},
 	"today": "今日",
 	"yesterdayAt": "昨日",
 	"todayAtTime": "今日 {{time}}",

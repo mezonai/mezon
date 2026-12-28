@@ -181,6 +181,13 @@
 	"appearance": "Uiterlijk",
 	"theme": "Thema",
 	"todayAt": "Vandaag om",
+	"datePicker": {
+		"date": "Datum",
+		"calendar": "Kalender",
+		"previous": "Vorige",
+		"next": "Volgende",
+		"clear": "Alles wissen"
+	},
 	"today": "Vandaag",
 	"yesterdayAt": "Gisteren om",
 	"todayAtTime": "Vandaag om {{time}}",

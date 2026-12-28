@@ -113,11 +113,22 @@ type InputEmbedByType = {
 const InputEmbedByType = ({ messageId, senderId, component, max_options, channelId, observeIntersectionForLoading }: InputEmbedByType) => {
 	switch (component.type) {
 		case EMessageComponentType.INPUT:
+			if (component.component?.type === 'date' && !component.component.textarea) {
+				return (
+					<MessageDatePicker
+						buttonId={component.id}
+						messageId={messageId}
+						defaultValue={component.component.defaultValue}
+						disabled={component.component.disabled}
+						label={component.component.placeholder}
+					/>
+				);
+			}
 			return <MessageInput buttonId={component?.id || ''} messageId={messageId} senderId={senderId} input={component?.component} />;
 		case EMessageComponentType.SELECT:
 			return <MessageSelect buttonId={component.id} messageId={messageId} senderId={senderId} select={component.component} inside={true} />;
 		case EMessageComponentType.DATEPICKER:
-			return <MessageDatePicker buttonId={component.id} messageId={messageId} senderId={senderId} datepicker={component.component} />;
+			return <MessageDatePicker buttonId={component.id} messageId={messageId} defaultValue={component.component?.value} />;
 		case EMessageComponentType.RADIO:
 			return (
 				<EmbedOptionRatio
