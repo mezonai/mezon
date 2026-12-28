@@ -17,6 +17,7 @@
 		"finishing": "完了処理中..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "ボイスメッセージ",
 		"play": "再生",
 		"pause": "一時停止",
 		"retry": "再試行",

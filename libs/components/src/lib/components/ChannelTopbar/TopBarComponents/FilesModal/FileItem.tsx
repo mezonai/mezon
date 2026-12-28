@@ -70,7 +70,7 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 		}
 	};
 	const thumbnailAttachment = RenderAttachmentThumbnail({
-		attachment: { ...attachmentData, url: signCdnUrl(attachmentData.url) },
+		attachment: { ...attachmentData, channel_id: channelId, url: signCdnUrl(attachmentData.url) },
 		size: 'w-8 h-10',
 		isFileList: true,
 		isPresignPending

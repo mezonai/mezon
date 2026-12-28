@@ -529,7 +529,7 @@ const MessageModalImage = () => {
 					<MezonIcon icon={MzIcons16.mzClose} className="text-white" />
 				</div>
 			</div>
-			<div className="flex w-full h-[calc(100dvh_-_30px_-_56px)] bg-[#141414] max-sbm:flex-col">
+			<div className="flex w-full h-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] bg-[#141414] max-sbm:flex-col">
 				<div
 					className="flex-1 flex justify-center items-center px-5 py-3 overflow-hidden h-full w-full relative"
 					onClick={handleClickOutsideImage}
@@ -579,7 +579,7 @@ const MessageModalImage = () => {
 							key={urlImg}
 							src={createImgproxyUrl(signedUrlImg, { width: 0, height: 0, resizeType: 'force' })}
 							alt={urlImg}
-							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px)] h-auto' : 'h-auto'}`}
+							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
 							onWheel={handleWheel}
 							onMouseUp={handleMouseUp}

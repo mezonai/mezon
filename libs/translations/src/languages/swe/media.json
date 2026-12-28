@@ -17,6 +17,7 @@
 		"finishing": "Slutför..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "Röstmeddelande",
 		"play": "Spela upp",
 		"pause": "Pausa",
 		"retry": "Försök igen",

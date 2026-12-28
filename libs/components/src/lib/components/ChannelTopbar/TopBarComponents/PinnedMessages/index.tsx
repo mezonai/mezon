@@ -90,7 +90,7 @@ const PinnedMessages = ({ onClose, rootRef, mode }: PinnedMessagesProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sbm:fixed max-sbm:top-14 max-sbm:left-4 max-sbm:right-4 top-10 right-0 shadow z-50 origin-top-right text-theme-primary"
+			className="absolute max-sbm:fixed max-sbm:top-[calc(3.5rem_+_var(--mz-audio-bar-h,0px))] max-sbm:left-4 max-sbm:right-4 top-10 right-0 shadow z-50 origin-top-right text-theme-primary"
 		>
 			<div className="mz-glass-elevated flex flex-col rounded-xl w-[420px] max-sbm:w-auto max-h-[80vh] overflow-hidden shadow-shadowBorder bg-theme-setting-primary">
 				<div className=" flex flex-row items-center justify-between p-[16px] h-12 border-b-theme-primary bg-theme-setting-nav">

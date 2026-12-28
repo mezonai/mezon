@@ -66,17 +66,18 @@ export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
 						<>
 							<AudioSeekLine
 								active={active}
+								className="relative flex items-center h-4 w-full -my-[4.5px]"
 								duration={duration}
 								label={t('audioPlayer.seek', { name: filename })}
 								onSeek={onSeek}
 								timeRef={timeRef}
 							/>
-							<span ref={timeRef} className="block text-[12.5px] leading-[17px] text-theme-message tabular-nums">
+							<span ref={timeRef} className="block truncate text-[12.5px] leading-[17px] text-theme-message tabular-nums">
 								{duration ? `0:00 / ${formatAudioTime(duration)}` : '0:00'}
 							</span>
 						</>
 					) : (
-						<p className="text-[12.5px] leading-[17px] text-theme-message tabular-nums">
+						<p className="truncate text-[12.5px] leading-[17px] text-theme-message tabular-nums">
 							{details.map((part, index) => (
 								<span key={part}>
 									{index > 0 && <span className="mx-1 opacity-70">·</span>}

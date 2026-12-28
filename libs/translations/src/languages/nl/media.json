@@ -17,6 +17,7 @@
 		"finishing": "Bezig met afronden..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "Spraakbericht",
 		"play": "Afspelen",
 		"pause": "Pauzeren",
 		"retry": "Opnieuw proberen",

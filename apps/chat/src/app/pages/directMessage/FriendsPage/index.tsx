@@ -281,7 +281,7 @@ const FriendsPage = () => {
 	return (
 		<div className="mz-chat-island flex flex-col flex-1 shrink min-w-0  h-[100%]">
 			<div
-				className={`mz-friends-topbar mz-glass-surface mz-glass-bar relative flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}
+				className={`mz-friends-topbar mz-glass-surface mz-glass-bar relative mt-[var(--mz-audio-bar-shift,0px)] flex min-w-0 items-center bg-theme-chat  px-6 py-3 justify-start h-heightHeader border-b-theme-primary`}
 			>
 				{closeMenuMobile && (
 					<div className="text-theme-primary" onClick={() => setStatusMenu(true)}>

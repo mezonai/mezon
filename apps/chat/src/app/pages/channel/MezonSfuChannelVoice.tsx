@@ -631,7 +631,11 @@ const MezonSfuChannelVoiceInner = () => {
 		<Suspense fallback={<div>loading ...</div>}>
 			<div
 				className={`${!isVoiceFullScreen ? 'mz-voice-stage-island ' : ''}${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
-				style={!isVoiceFullScreen ? { width: 'calc(100% - 72px - 272px)', height: '100%' } : { width: '100vw', height: '100vh' }}
+				style={
+					!isVoiceFullScreen
+						? { width: 'calc(100% - 72px - 272px)', height: 'calc(100% - var(--mz-audio-bar-shift, 0px))' }
+						: { width: '100vw', height: '100vh' }
+				}
 			>
 				{!rejoinTarget && (token === '' || !serverUrl || !isRealClanId(voiceInfo?.clanId)) ? (
 					isChannelMezonVoice && (
@@ -705,7 +709,7 @@ class VoiceErrorBoundary extends React.Component<{ children: ReactNode }, VoiceE
 		if (this.state.hasError) {
 			return (
 				<div
-					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center h-full max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
+					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center h-[calc(100%_-_var(--mz-audio-bar-shift,0px))] max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
 					style={{ width: 'calc(100% - 72px - 272px)' }}
 				>
 					<div className="text-center text-textSecondary">

@@ -291,6 +291,15 @@ const persistedComunityReducer = persistReducer(
 	comunityReducer
 );
 
+const persistedAudioPlayerReducer = persistReducer(
+	{
+		key: AUDIO_PLAYER_FEATURE_KEY,
+		storage,
+		whitelist: ['volume']
+	},
+	audioPlayerReducer
+);
+
 const persistedChannelAppReducer = persistReducer(
 	{
 		key: CHANNEL_APP,
@@ -444,7 +453,7 @@ const reducer = {
 	[USER_STATUS_FEATURE_KEY]: statusReducer,
 	[DEVICES_FEATURE_KEY]: devicesReducer,
 	[POLLS_FEATURE_KEY]: persistedPollsReducer,
-	[AUDIO_PLAYER_FEATURE_KEY]: audioPlayerReducer,
+	[AUDIO_PLAYER_FEATURE_KEY]: persistedAudioPlayerReducer,
 	[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
 	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer,
 	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer

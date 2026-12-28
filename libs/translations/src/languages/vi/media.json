@@ -17,6 +17,7 @@
 		"finishing": "Đang hoàn tất..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "Tin nhắn thoại",
 		"play": "Phát",
 		"pause": "Tạm dừng",
 		"retry": "Thử lại",

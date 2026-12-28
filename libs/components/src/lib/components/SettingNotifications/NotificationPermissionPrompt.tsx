@@ -32,7 +32,7 @@ export const NotificationPermissionPrompt = () => {
 	return (
 		<aside
 			aria-label={t('notifications')}
-			className="mz-glass-elevated fixed right-4 top-16 z-30 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-theme-primary bg-theme-contexify px-4 py-3 text-sm text-theme-primary-active shadow-lg"
+			className="mz-glass-elevated fixed right-4 top-[calc(4rem_+_var(--mz-audio-bar-h,0px))] z-30 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-theme-primary bg-theme-contexify px-4 py-3 text-sm text-theme-primary-active shadow-lg"
 		>
 			<MezonIcon icon={MzIcons20.mzBell} className="shrink-0 text-[var(--mz-icon)]" />
 			<span>{t('notification:permissionAlert.features.newMessages.title')}</span>

@@ -616,10 +616,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sm:fixed top-10 max-sm:top-14 max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
+			className="absolute max-sm:fixed top-10 max-sm:top-[calc(3.5rem_+_var(--mz-audio-bar-h,0px))] max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh_-_3.5rem_-_var(--mz-audio-bar-h,0px))] max-sm:min-h-0 max-sm:max-h-[calc(100dvh_-_3.5rem_-_var(--mz-audio-bar-h,0px))] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
 				<div className="bg-theme-setting-nav flex flex-col p-[16px] shrink-0">
 					<div className="flex flex-row items-center justify-between mb-3">
 						<div className="flex flex-row items-center gap-4">
@@ -901,11 +901,12 @@ const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlaye
 			url: attachment.url || src,
 			channelId,
 			messageId: attachment.message_id,
+			senderId: attachment.uploader,
 			filename,
 			size: Number(attachment.filesize) || undefined,
 			kind: isVoiceMessageFile(filename) || isSoundStickerFile(attachment.filetype, filename) ? 'voice' : 'music'
 		}),
-		[id, attachment.url, channelId, attachment.message_id, attachment.filesize, attachment.filetype, filename, src]
+		[id, attachment.url, channelId, attachment.message_id, attachment.uploader, attachment.filesize, attachment.filetype, filename, src]
 	);
 	const handleDownload = async () => {
 		try {
