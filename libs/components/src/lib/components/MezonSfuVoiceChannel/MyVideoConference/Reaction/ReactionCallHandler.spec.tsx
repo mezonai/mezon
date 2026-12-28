@@ -23,6 +23,9 @@ const mockStoreDispatch = jest.fn(async () => undefined);
 const mockGetStoreAsync = jest.fn(async () => ({ getState: () => ({}), dispatch: mockStoreDispatch }));
 const allCallEffectsOn = { showRaisedHands: true, raiseHandSound: true, showEmojiReactions: true, reactionSound: true };
 let mockCallEffects = { ...allCallEffectsOn };
+let mockVoiceInfo = { channelId: 'c1', clanId: 'clan-1' };
+let mockCurrentClanId = 'clan-1';
+const mockSelectMemberByIdAndClanId = jest.fn((_state: unknown, _clanId: string, uid: string) => mockMembersById[uid] ?? null);
 
 jest.mock(
 	'@mezon/store',
@@ -30,11 +33,11 @@ jest.mock(
 		getStore: () => ({ getState: () => ({}), dispatch: mockStoreDispatch }),
 		getStoreAsync: () => mockGetStoreAsync(),
 		selectClanMemberPointEntities: () => ({ u1: { user: { id: 'u1' } } }),
-		selectCurrentClanId: () => 'clan-1',
-		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, uid: string) => mockMembersById[uid] ?? null,
+		selectCurrentClanId: () => mockCurrentClanId,
+		selectMemberByIdAndClanId: (state: unknown, clanId: string, uid: string) => mockSelectMemberByIdAndClanId(state, clanId, uid),
 		selectMemberClanByUserId: (_state: unknown, uid: string) => mockMembersById[uid] ?? null,
 		selectVoiceCallEffects: () => mockCallEffects,
-		selectVoiceInfo: () => ({ channelId: 'c1', clanId: 'clan-1' }),
+		selectVoiceInfo: () => mockVoiceInfo,
 		usersClanActions: {
 			fetchClanUserById: (payload: unknown) => ({ type: 'usersClan/fetchClanUserById', payload })
 		}
@@ -310,6 +313,9 @@ describe('ReactionCallHandler call effect settings', () => {
 		jest.useFakeTimers();
 		globalWithWindow.window = globalThis;
 		mockMembersById = { u1: { clan_nick: 'Alice' } };
+		mockVoiceInfo = { channelId: 'c1', clanId: 'clan-1' };
+		mockCurrentClanId = 'clan-1';
+		mockSelectMemberByIdAndClanId.mockClear();
 		mockStoreDispatch.mockClear();
 		mockGetStoreAsync.mockClear();
 		soundReactionsService.clearAllSound();
@@ -431,6 +437,51 @@ describe('ReactionCallHandler call effect settings', () => {
 			payload: { clanId: 'clan-1', userId: 'u1' }
 		});
 		expect(rendered.root.findAllByType('img')).toHaveLength(1);
+
+		act(() => {
+			rendered.unmount();
+		});
+	});
+
+	it('uses explicit stream clanId rather than voiceInfo clanId when watching a stream in another clan', async () => {
+		mockMembersById = {};
+		mockVoiceInfo = { channelId: 'voice-chan', clanId: 'voice-clan' };
+		mockCurrentClanId = 'current-clan';
+
+		let rendered!: RenderResult;
+		act(() => {
+			rendered = create(<ReactionCallHandler channelId="stream-1" clanId="stream-clan" emojiOnly />);
+		});
+
+		act(() => {
+			socketStub.onvoicereactionmessage({ channel_id: 'stream-1', sender_id: 'u-streamer', emojis: ['emoji-stream'] });
+		});
+		await flush();
+
+		expect(mockSelectMemberByIdAndClanId).toHaveBeenCalledWith(expect.anything(), 'stream-clan', 'u-streamer');
+		expect(mockStoreDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'stream-clan', userId: 'u-streamer' }
+		});
+
+		mockSelectMemberByIdAndClanId.mockClear();
+		mockStoreDispatch.mockClear();
+		act(() => {
+			rendered.unmount();
+		});
+
+		act(() => {
+			rendered = create(<ReactionCallHandler channelId="stream-1" emojiOnly />);
+		});
+		act(() => {
+			socketStub.onvoicereactionmessage({ channel_id: 'stream-1', sender_id: 'u-streamer-2', emojis: ['emoji-stream'] });
+		});
+		await flush();
+
+		expect(mockStoreDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'current-clan', userId: 'u-streamer-2' }
+		});
 
 		act(() => {
 			rendered.unmount();

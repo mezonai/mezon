@@ -32,9 +32,32 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 	const addUsers: string[] = useSelector(getNewAddMembers);
 	const clickRole = useSelector(getSelectedRoleId);
 	const usersClan = useSelector(selectAllUserClans);
-	const profileCache = useSelector((state: { usersClan?: { byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity> }> } }) =>
-		currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined
+	const profileCache = useSelector(
+		(state: {
+			usersClan?: {
+				reconnectEpoch?: number;
+				byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity>; profileCacheEpoch?: number }>;
+			};
+		}) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined)
 	);
+	const profileCacheEpochKey = useSelector(
+		(state: {
+			usersClan?: {
+				reconnectEpoch?: number;
+				byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity>; profileCacheEpoch?: number }>;
+			};
+		}) => {
+			const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+			const clanEpoch = currentClanId ? (state?.usersClan?.byClans?.[currentClanId]?.profileCacheEpoch ?? 0) : 0;
+			return `${reconnectEpoch}:${clanEpoch}`;
+		}
+	);
+	const attemptedLookupRef = useRef<{ clanId: string; roleId: string; cacheEpoch: string; ids: Set<string> }>({
+		clanId: '',
+		roleId: '',
+		cacheEpoch: '',
+		ids: new Set()
+	});
 	const [searchTerm, setSearchTerm] = useState('');
 	const [openModal, setOpenModal] = useState<boolean>(false);
 	const [addedProfiles, setAddedProfiles] = useState<Record<string, AddedChannelUserProfile>>({});
@@ -154,8 +177,20 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 
 	useEffect(() => {
 		if (!unnamedKey || !currentClanId || !isRealClanId(currentClanId)) return;
-		dispatchRole(usersClanActions.fetchMissingClanMembers({ clanId: currentClanId, userIds: unnamedKey.split(',') }));
-	}, [unnamedKey, currentClanId, dispatchRole]);
+		if (
+			attemptedLookupRef.current.clanId !== currentClanId ||
+			attemptedLookupRef.current.roleId !== clickRole ||
+			attemptedLookupRef.current.cacheEpoch !== profileCacheEpochKey
+		) {
+			attemptedLookupRef.current = { clanId: currentClanId, roleId: clickRole, cacheEpoch: profileCacheEpochKey, ids: new Set() };
+		}
+		const toFetch = unnamedKey.split(',').filter((id) => !attemptedLookupRef.current.ids.has(id));
+		if (toFetch.length === 0) return;
+		for (const id of toFetch) {
+			attemptedLookupRef.current.ids.add(id);
+		}
+		dispatchRole(usersClanActions.fetchMissingClanMembers({ clanId: currentClanId, userIds: toFetch }));
+	}, [unnamedKey, currentClanId, clickRole, profileCacheEpochKey, dispatchRole]);
 
 	const searchResults = useMemo(() => {
 		const needle = searchNeedle(searchTerm);

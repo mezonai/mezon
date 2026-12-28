@@ -4,18 +4,18 @@ import {
 	channelSettingActions,
 	selectChannelById,
 	selectCurrentClanId,
+	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectThreadsListByParentId,
 	useAppDispatch,
-	useAppSelector,
-	usersClanActions
+	useAppSelector
 } from '@mezon/store';
 import { Menu, MezonIcon, MzIcons16, MzIcons20, Pagination, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId, getDateLocale, isRealClanId, normalizeString } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId, getDateLocale, normalizeString } from '@mezon/utils';
 import { formatDistance } from 'date-fns';
 import type { ApiChannelMessageHeader, ApiChannelSettingItem } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
-import type { ReactElement } from 'react';
+import type { ReactElement, UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -435,6 +435,71 @@ type ItemInforProps = {
 	isAgeRestricted?: boolean;
 };
 
+const MEMBER_MODAL_PAGE_SIZE = 50;
+const MEMBER_MODAL_ROW_HEIGHT = 40;
+const MEMBER_MODAL_FETCH_STEP = 25;
+
+type ChannelAllMembersModalProps = {
+	clanId: string;
+	userIds: string[];
+	title: string;
+	onClose: () => void;
+};
+
+export const ChannelAllMembersModal = ({ clanId, userIds, title, onClose }: ChannelAllMembersModalProps) => {
+	const [renderedCount, setRenderedCount] = useState(MEMBER_MODAL_PAGE_SIZE);
+	const [windowStart, setWindowStart] = useState(0);
+
+	useEffect(() => {
+		setRenderedCount(MEMBER_MODAL_PAGE_SIZE);
+		setWindowStart(0);
+	}, [clanId]);
+
+	const visibleIds = useMemo(() => userIds.slice(0, renderedCount), [userIds, renderedCount]);
+	const clampedStart = Math.min(windowStart, Math.max(0, visibleIds.length - MEMBER_MODAL_PAGE_SIZE));
+	const ensureIds = useMemo(() => visibleIds.slice(clampedStart, clampedStart + MEMBER_MODAL_PAGE_SIZE), [visibleIds, clampedStart]);
+
+	useEnsureClanMembers(clanId, ensureIds);
+
+	const handleScroll = useCallback(
+		(e: UIEvent<HTMLDivElement>) => {
+			const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+			if (scrollTop + clientHeight >= scrollHeight - 160) {
+				setRenderedCount((prev) => (prev >= userIds.length ? prev : Math.min(userIds.length, prev + MEMBER_MODAL_PAGE_SIZE)));
+			}
+			const topRow = Math.max(0, Math.floor(scrollTop / MEMBER_MODAL_ROW_HEIGHT));
+			const nextStart = Math.floor(topRow / MEMBER_MODAL_FETCH_STEP) * MEMBER_MODAL_FETCH_STEP;
+			setWindowStart((prev) => (prev === nextStart ? prev : nextStart));
+		},
+		[userIds.length]
+	);
+
+	return (
+		<ModalLayout onClose={onClose}>
+			<div className="mz-glass-modal w-full max-w-[440px] max-h-[80vh] rounded-2xl flex flex-col overflow-hidden bg-theme-setting-primary border border-theme-primary text-theme-primary shadow-2xl">
+				<div className="px-5 py-4 border-b border-color-primary flex items-center justify-between gap-2">
+					<h3 className="text-base font-semibold text-theme-primary-active">{title}</h3>
+					<button
+						type="button"
+						onClick={onClose}
+						aria-label="Close"
+						className="w-8 h-8 rounded-full flex items-center justify-center bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
+					>
+						<MezonIcon icon={MzIcons16.mzClose} />
+					</button>
+				</div>
+				<div className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1" onScroll={handleScroll}>
+					{visibleIds.map((member) => (
+						<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
+							<AvatarUserShort id={member} clanId={clanId} showName />
+						</div>
+					))}
+				</div>
+			</div>
+		</ModalLayout>
+	);
+};
+
 const ItemInfor = ({
 	clanId,
 	isThread,
@@ -452,7 +517,6 @@ const ItemInfor = ({
 	isAgeRestricted
 }: ItemInforProps) => {
 	const { t, i18n } = useTranslation('channelSetting');
-	const dispatch = useAppDispatch();
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const creatorChannel = useAppSelector((state) => selectMemberClanByUserId(state, creatorId));
 	const channelEntity = useAppSelector((state) => selectChannelById(state, channelId));
@@ -485,30 +549,15 @@ const ItemInfor = ({
 
 	const [openModalAllMember, closeModalAllMember] = useModal(() => {
 		return (
-			<ModalLayout onClose={closeModalAllMember}>
-				<div className="mz-glass-modal w-full max-w-[440px] max-h-[80vh] rounded-2xl flex flex-col overflow-hidden bg-theme-setting-primary border border-theme-primary text-theme-primary shadow-2xl">
-					<div className="px-5 py-4 border-b border-color-primary flex items-center justify-between gap-2">
-						<h3 className="text-base font-semibold text-theme-primary-active">{t('table.memberModal.listMember')}</h3>
-						<button
-							type="button"
-							onClick={closeModalAllMember}
-							aria-label="Close"
-							className="w-8 h-8 rounded-full flex items-center justify-center bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
-						>
-							<MezonIcon icon={MzIcons16.mzClose} />
-						</button>
-					</div>
-					<div className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1">
-						{userIds.map((member) => (
-							<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
-								<AvatarUserShort id={member} showName />
-							</div>
-						))}
-					</div>
-				</div>
-			</ModalLayout>
+			<ChannelAllMembersModal
+				key={channelId}
+				clanId={targetClanId}
+				userIds={userIds}
+				title={t('table.memberModal.listMember')}
+				onClose={closeModalAllMember}
+			/>
 		);
-	}, [channelId]);
+	}, [channelId, targetClanId, userIds, t]);
 
 	const numberFormatter = Intl.NumberFormat('en-US', {
 		notation: 'compact',
@@ -524,9 +573,6 @@ const ItemInfor = ({
 
 	const handleShowAllMemberList = () => {
 		if (userIds.length > 0) {
-			if (isRealClanId(targetClanId)) {
-				dispatch(usersClanActions.fetchMissingClanMembers({ clanId: targetClanId, userIds }));
-			}
 			openModalAllMember();
 		}
 	};
@@ -727,8 +773,8 @@ const ChannelRow = ({
 
 export default ListChannelSetting;
 
-export const AvatarUserShort = ({ id, showName = false }: { id: string; showName?: boolean }) => {
-	const member = useAppSelector((state) => selectMemberClanByUserId(state, id));
+export const AvatarUserShort = ({ id, clanId, showName = false }: { id: string; clanId?: string; showName?: boolean }) => {
+	const member = useAppSelector((state) => (clanId ? selectMemberByIdAndClanId(state, clanId, id) : selectMemberClanByUserId(state, id)));
 
 	const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || '';
 

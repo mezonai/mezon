@@ -50,6 +50,7 @@ export const buildPeerClanProfileUpdate = (event: {
 export const CLAN_USERS_PAGE_SIZE = 100;
 export const CLAN_USERS_LIST_LIMIT = CLAN_USERS_PAGE_SIZE;
 export const CLAN_PROFILE_CACHE_MAX = 500;
+export const CLAN_PROFILE_LOOKUP_MAX = 100;
 export const CLAN_PROFILE_NOT_FOUND_TTL_MS = 2 * 60 * 1000;
 const CLAN_PROFILE_LOOKUP_CONCURRENCY = 4;
 const MAX_ACROSS_CLAN_LOOKUPS = 10;
@@ -112,6 +113,7 @@ export interface UsersClanState {
 			profileCache?: Record<string, UsersClanEntity>;
 			profileCacheOrder?: string[];
 			profileNotFound?: Record<string, number>;
+			profileCacheEpoch?: number;
 			bansByUserId?: ClanBanMap;
 		}
 	>;
@@ -618,12 +620,13 @@ export const fetchMissingClanMembers = createAsyncThunk(
 				return;
 			}
 
+			const lookupBatch = missing.slice(0, CLAN_PROFILE_LOOKUP_MAX);
 			let cursor = 0;
-			const workerCount = Math.min(CLAN_PROFILE_LOOKUP_CONCURRENCY, missing.length);
+			const workerCount = Math.min(CLAN_PROFILE_LOOKUP_CONCURRENCY, lookupBatch.length);
 			await Promise.all(
 				Array.from({ length: workerCount }, async () => {
-					while (cursor < missing.length) {
-						const targetId = missing[cursor++];
+					while (cursor < lookupBatch.length) {
+						const targetId = lookupBatch[cursor++];
 						await thunkAPI.dispatch(fetchClanUserById({ clanId, userId: targetId }));
 					}
 				})
@@ -712,7 +715,7 @@ export const fetchListBanMembersCached = async (
 	const currentState = getState();
 	const clanData = currentState[USERS_CLANS_FEATURE_KEY].byClans[clanId];
 
-	const apiKey = createApiKey('listBannedUsers', clanId, ensuredMezon.session?.token || '');
+	const apiKey = createApiKey('listBannedUsers', clanId, channelId, ensuredMezon.session?.token || '');
 	const shouldForceCall = shouldForceApiCall(apiKey, clanData?.cache, noCache);
 
 	if (!shouldForceCall) {
@@ -742,12 +745,14 @@ export const fetchListBanUser = createAsyncThunk(
 				return {
 					ban_list: [],
 					fromCache: false,
-					clanId
+					clanId,
+					channelId
 				};
 			}
 			return {
 				ban_list: response.ban_list,
 				clanId,
+				channelId,
 				fromCache: response.fromCache
 			};
 		} catch (error) {
@@ -827,6 +832,7 @@ const clearClanProfileCache = (clan: UsersClanState['byClans'][string] | undefin
 	delete clan.profileCache;
 	delete clan.profileCacheOrder;
 	delete clan.profileNotFound;
+	clan.profileCacheEpoch = (clan.profileCacheEpoch ?? 0) + 1;
 };
 
 const deleteProfileCacheAcrossClans = (state: UsersClanState, userId: string) => {
@@ -848,7 +854,9 @@ function replaceClanRoster(
 	{ clanId, users, skipCacheStamp, page = 1, totalCount, hasMore, staleForReconnect, clearReconnectTargetPages }: ClanRoster
 ) {
 	const prevClan = state.byClans[clanId];
-	const bansByUserId = prevClan?.bansByUserId ? { ...prevClan.bansByUserId } : undefined;
+	const bansByUserId = prevClan?.bansByUserId
+		? Object.fromEntries(Object.entries(prevClan.bansByUserId).map(([uid, channels]) => [uid, { ...channels }]))
+		: undefined;
 	const entities: Record<string, UsersClanEntity> = {};
 	for (const user of users) {
 		const prevBanList = bansByUserId?.[user.id] ?? prevClan?.entities?.entities?.[user.id]?.ban_list;
@@ -864,6 +872,43 @@ function replaceClanRoster(
 				: user;
 		// A fresh roster supersedes socket updates, including when a cover was removed.
 		delete state.profileBanners[user.id];
+	}
+	const prevProfileCacheEpoch = prevClan?.profileCacheEpoch ?? 0;
+	let preservedProfileCache: Record<string, UsersClanEntity> | undefined;
+	let preservedProfileCacheOrder: string[] | undefined;
+	let preservedProfileNotFound: Record<string, number> | undefined;
+	let nextProfileCacheEpoch = prevProfileCacheEpoch;
+	if (prevClan?.staleForReconnect) {
+		if (prevClan.profileCache) {
+			const remainingCache: Record<string, UsersClanEntity> = {};
+			for (const [uid, entry] of Object.entries(prevClan.profileCache)) {
+				if (!entities[uid]) {
+					remainingCache[uid] = entry;
+				}
+			}
+			if (Object.keys(remainingCache).length > 0) {
+				preservedProfileCache = remainingCache;
+				if (prevClan.profileCacheOrder) {
+					const remainingOrder = prevClan.profileCacheOrder.filter((uid) => Boolean(remainingCache[uid]));
+					if (remainingOrder.length > 0) {
+						preservedProfileCacheOrder = remainingOrder;
+					}
+				}
+			}
+		}
+		if (prevClan.profileNotFound) {
+			const remainingNotFound: Record<string, number> = {};
+			for (const [uid, ts] of Object.entries(prevClan.profileNotFound)) {
+				if (!entities[uid]) {
+					remainingNotFound[uid] = ts;
+				}
+			}
+			if (Object.keys(remainingNotFound).length > 0) {
+				preservedProfileNotFound = remainingNotFound;
+			}
+		}
+	} else if (prevClan?.profileCache || prevClan?.profileNotFound) {
+		nextProfileCacheEpoch = prevProfileCacheEpoch + 1;
 	}
 	const resolvedHasMore = hasMore !== undefined ? Boolean(hasMore && users.length > 0) : users.length >= CLAN_USERS_PAGE_SIZE;
 	const resolvedTotalCount = (totalCount ?? 0) > 0 ? Math.max(totalCount ?? 0, users.length) : users.length;
@@ -881,6 +926,10 @@ function replaceClanRoster(
 		fetchGeneration: prevGen + 1,
 		staleForReconnect: Boolean(staleForReconnect),
 		reconciling: false,
+		...(nextProfileCacheEpoch > 0 ? { profileCacheEpoch: nextProfileCacheEpoch } : {}),
+		...(preservedProfileCache ? { profileCache: preservedProfileCache } : {}),
+		...(preservedProfileCacheOrder ? { profileCacheOrder: preservedProfileCacheOrder } : {}),
+		...(preservedProfileNotFound ? { profileNotFound: preservedProfileNotFound } : {}),
 		...(!clearReconnectTargetPages && prevClan?.reconnectTargetPages !== undefined
 			? { reconnectTargetPages: prevClan.reconnectTargetPages }
 			: {}),
@@ -1489,14 +1538,16 @@ export const UsersClanSlice = createSlice({
 				}
 			})
 			.addCase(fetchListBanUser.fulfilled, (state, action) => {
-				const { ban_list, fromCache, clanId } = action.payload;
+				const { ban_list, fromCache, clanId, channelId } = action.payload;
+				const targetChannelId = channelId ?? action.meta?.arg?.channelId ?? '0';
 				state.loadingStatus = 'loaded';
 
 				if (!fromCache) {
 					if (!state.byClans[clanId]) {
 						state.byClans[clanId] = getInitialClanState();
 					}
-					const grouped: Record<string, Record<string, { banner_id?: string; ban_time?: number }>> = {};
+					const clan = state.byClans[clanId];
+					const grouped: Record<string, Record<string, BanEntry>> = {};
 
 					for (const user of ban_list) {
 						if (!user.banned_id || !user.channel_id) continue;
@@ -1514,25 +1565,88 @@ export const UsersClanSlice = createSlice({
 							};
 						}
 					}
-					if (!state.byClans[clanId].bansByUserId) {
-						state.byClans[clanId].bansByUserId = {};
-					}
-					for (const [bannedId, channelSet] of Object.entries(grouped)) {
-						state.byClans[clanId].bansByUserId![bannedId] = {
-							...(state.byClans[clanId].bansByUserId![bannedId] || {}),
-							...channelSet
-						};
-					}
-					if (state.byClans[clanId]?.entities) {
-						const banList: Update<UsersClanEntity, string>[] = Object.entries(grouped).map(([banned_id, channelSet]) => ({
-							id: banned_id,
-							changes: {
-								ban_list: channelSet
-							}
-						}));
 
-						UsersClanAdapter.updateMany(state.byClans[clanId]?.entities, banList);
-						state.byClans[clanId].cache = createCacheMetadata();
+					const isChannelScoped = Boolean(targetChannelId && targetChannelId !== '0');
+					const affectedEntityIds = new Set<string>(Object.keys(grouped));
+
+					if (isChannelScoped) {
+						if (clan.bansByUserId) {
+							for (const userId of Object.keys(clan.bansByUserId)) {
+								if (clan.bansByUserId[userId]?.[targetChannelId] !== undefined && grouped[userId]?.[targetChannelId] === undefined) {
+									delete clan.bansByUserId[userId][targetChannelId];
+									affectedEntityIds.add(userId);
+									if (Object.keys(clan.bansByUserId[userId]).length === 0) {
+										delete clan.bansByUserId[userId];
+									}
+								}
+							}
+						}
+						for (const [bannedId, channelSet] of Object.entries(grouped)) {
+							if (!clan.bansByUserId) {
+								clan.bansByUserId = {};
+							}
+							clan.bansByUserId[bannedId] = {
+								...(clan.bansByUserId[bannedId] || {}),
+								...channelSet
+							};
+						}
+						if (clan.bansByUserId && Object.keys(clan.bansByUserId).length === 0) {
+							delete clan.bansByUserId;
+						}
+					} else {
+						if (clan.bansByUserId) {
+							for (const userId of Object.keys(clan.bansByUserId)) {
+								affectedEntityIds.add(userId);
+							}
+						}
+						if (Object.keys(grouped).length > 0) {
+							clan.bansByUserId = Object.fromEntries(
+								Object.entries(grouped).map(([bannedId, channelSet]) => [bannedId, { ...channelSet }])
+							);
+						} else {
+							delete clan.bansByUserId;
+						}
+					}
+
+					if (clan.entities) {
+						for (const id of clan.entities.ids) {
+							const entity = clan.entities.entities[id];
+							if (!entity?.ban_list) continue;
+							if (isChannelScoped) {
+								if (entity.ban_list[targetChannelId] !== undefined) {
+									affectedEntityIds.add(id);
+								}
+							} else if (Object.keys(entity.ban_list).length > 0) {
+								affectedEntityIds.add(id);
+							}
+						}
+
+						const banUpdates: Update<UsersClanEntity, string>[] = [];
+						for (const id of affectedEntityIds) {
+							const entity = clan.entities.entities[id];
+							if (!entity) continue;
+							let nextBanList: Record<string, BanEntry>;
+							if (isChannelScoped) {
+								nextBanList = { ...(entity.ban_list || {}) };
+								delete nextBanList[targetChannelId];
+								if (grouped[id]) {
+									Object.assign(nextBanList, grouped[id]);
+								}
+							} else {
+								nextBanList = grouped[id] ? { ...grouped[id] } : {};
+							}
+							banUpdates.push({
+								id,
+								changes: {
+									ban_list: nextBanList
+								}
+							});
+						}
+
+						if (banUpdates.length > 0) {
+							UsersClanAdapter.updateMany(clan.entities, banUpdates);
+						}
+						clan.cache = createCacheMetadata();
 					}
 				}
 			})

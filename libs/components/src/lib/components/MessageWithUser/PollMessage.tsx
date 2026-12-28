@@ -254,7 +254,11 @@ export const PollMessage = ({
 		}
 		return currentClanId ?? '';
 	});
-	const lastAttemptedVoterKeyRef = useRef('');
+	const attemptedVoterIdsRef = useRef<{ clanId: string; cacheEpoch: string; ids: Set<string> }>({
+		clanId: '',
+		cacheEpoch: '',
+		ids: new Set()
+	});
 
 	useEffect(() => {
 		if (!messageId || !pollData || !currentUserId) return;
@@ -308,6 +312,11 @@ export const PollMessage = ({
 	const profileNotFound = useAppSelector((state) =>
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileNotFound : undefined
 	);
+	const profileCacheEpochKey = useAppSelector((state) => {
+		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+		const clanEpoch = pollChannelClanId ? (state?.usersClan?.byClans?.[pollChannelClanId]?.profileCacheEpoch ?? 0) : 0;
+		return `${reconnectEpoch}:${clanEpoch}`;
+	});
 
 	const clanEntitiesForPoll = useAppSelector((state) =>
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities : undefined
@@ -365,14 +374,20 @@ export const PollMessage = ({
 
 	useEffect(() => {
 		if (!isDetailModalOpen) {
-			lastAttemptedVoterKeyRef.current = '';
+			attemptedVoterIdsRef.current = { clanId: '', cacheEpoch: '', ids: new Set() };
 			return;
 		}
 		if (isLoadingPollDetail || !missingVoterKey || !isRealClanId(pollChannelClanId)) return;
-		if (lastAttemptedVoterKeyRef.current === missingVoterKey) return;
-		lastAttemptedVoterKeyRef.current = missingVoterKey;
-		dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: missingVoterKey.split(',') }));
-	}, [isDetailModalOpen, isLoadingPollDetail, missingVoterKey, pollChannelClanId, dispatch]);
+		if (attemptedVoterIdsRef.current.clanId !== pollChannelClanId || attemptedVoterIdsRef.current.cacheEpoch !== profileCacheEpochKey) {
+			attemptedVoterIdsRef.current = { clanId: pollChannelClanId, cacheEpoch: profileCacheEpochKey, ids: new Set() };
+		}
+		const toFetch = missingVoterKey.split(',').filter((id) => !attemptedVoterIdsRef.current.ids.has(id));
+		if (toFetch.length === 0) return;
+		for (const id of toFetch) {
+			attemptedVoterIdsRef.current.ids.add(id);
+		}
+		dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: toFetch }));
+	}, [isDetailModalOpen, isLoadingPollDetail, missingVoterKey, pollChannelClanId, profileCacheEpochKey, dispatch]);
 
 	const votersByOptionFromApi = useMemo(() => {
 		const pollDataAny = pollData as Record<string, unknown>;
@@ -510,10 +525,18 @@ export const PollMessage = ({
 					}
 					setDetailVoterDetails(voterDetails);
 					if (!isDirect && isRealClanId(pollChannelClanId)) {
-						const missingIds = collectMissingClanVoterIds(getStore().getState(), pollChannelClanId, voterDetails);
-						if (missingIds.length > 0) {
-							lastAttemptedVoterKeyRef.current = missingIds.join(',');
-							void dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: missingIds }));
+						const latestState = getStore().getState();
+						const latestEpoch = `${latestState?.usersClan?.reconnectEpoch ?? 0}:${latestState?.usersClan?.byClans?.[pollChannelClanId]?.profileCacheEpoch ?? 0}`;
+						if (attemptedVoterIdsRef.current.clanId !== pollChannelClanId || attemptedVoterIdsRef.current.cacheEpoch !== latestEpoch) {
+							attemptedVoterIdsRef.current = { clanId: pollChannelClanId, cacheEpoch: latestEpoch, ids: new Set() };
+						}
+						const missingIds = collectMissingClanVoterIds(latestState, pollChannelClanId, voterDetails);
+						const toFetch = missingIds.filter((id) => !attemptedVoterIdsRef.current.ids.has(id));
+						if (toFetch.length > 0) {
+							for (const id of toFetch) {
+								attemptedVoterIdsRef.current.ids.add(id);
+							}
+							void dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: toFetch }));
 						}
 					}
 				})

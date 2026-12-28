@@ -27,6 +27,7 @@ type AudioWithSink = HTMLAudioElement & { setSinkId?: (id: string) => Promise<vo
 interface ReactionCallHandlerProps {
 	sinkId?: string;
 	channelId?: string;
+	clanId?: string;
 	emojiOnly?: boolean;
 }
 
@@ -49,7 +50,8 @@ const applyOutputSink = async (audio: HTMLAudioElement, sinkId?: string) => {
 	}
 };
 
-export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emojiOnly = false }: ReactionCallHandlerProps = {}) => {
+export const ReactionCallHandler = memo((props: ReactionCallHandlerProps = {}) => {
+	const { sinkId, channelId: channelIdProp, clanId: clanIdProp, emojiOnly = false } = props;
 	const [displayedEmojis, setDisplayedEmojis] = useState<DisplayedEmoji[]>([]);
 	const [raisingList, setRaisingList] = useState<DisplayedHand[]>([]);
 	const timeoutsRef = useRef<Map<string, number>>(new Map());
@@ -60,7 +62,7 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 	const lastEmojiTimestampRef = useRef<number>(0);
 	const voiceInfo = useSelector(selectVoiceInfo);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const clanId = voiceInfo?.clanId || currentClanId || '';
+	const clanId = clanIdProp || (channelIdProp ? currentClanId : voiceInfo?.clanId || currentClanId) || '';
 	const clanIdRef = useRef(clanId);
 	clanIdRef.current = clanId;
 	const activeRaisedIdsRef = useRef<Set<string>>(new Set());

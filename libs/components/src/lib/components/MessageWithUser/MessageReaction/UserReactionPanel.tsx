@@ -40,7 +40,12 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
 	const profileCache = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
 	const profileNotFound = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileNotFound : undefined));
-	const attemptedLookupRef = useRef<{ clanId: string; ids: Set<string> }>({ clanId: '', ids: new Set() });
+	const profileCacheEpochKey = useAppSelector((state) => {
+		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+		const clanEpoch = targetClanId ? (state?.usersClan?.byClans?.[targetClanId]?.profileCacheEpoch ?? 0) : 0;
+		return `${reconnectEpoch}:${clanEpoch}`;
+	});
+	const attemptedLookupRef = useRef<{ clanId: string; cacheEpoch: string; ids: Set<string> }>({ clanId: '', cacheEpoch: '', ids: new Set() });
 
 	const missingSenderKey = useMemo(() => {
 		if (!isClanView || !targetClanId || !isRealClanId(targetClanId) || !clanEntities) return '';
@@ -61,8 +66,8 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 
 	useEffect(() => {
 		if (!missingSenderKey || !targetClanId || !isRealClanId(targetClanId)) return;
-		if (attemptedLookupRef.current.clanId !== targetClanId) {
-			attemptedLookupRef.current = { clanId: targetClanId, ids: new Set() };
+		if (attemptedLookupRef.current.clanId !== targetClanId || attemptedLookupRef.current.cacheEpoch !== profileCacheEpochKey) {
+			attemptedLookupRef.current = { clanId: targetClanId, cacheEpoch: profileCacheEpochKey, ids: new Set() };
 		}
 		const toFetch = missingSenderKey.split(',').filter((id) => !attemptedLookupRef.current.ids.has(id));
 		if (toFetch.length === 0) return;
@@ -70,7 +75,7 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 			attemptedLookupRef.current.ids.add(id);
 		}
 		dispatch(usersClanActions.fetchMissingClanMembers({ clanId: targetClanId, userIds: toFetch }));
-	}, [missingSenderKey, targetClanId, dispatch]);
+	}, [missingSenderKey, targetClanId, profileCacheEpochKey, dispatch]);
 
 	const { reactionMessageDispatch } = useChatReaction();
 	const userId = useAuth();

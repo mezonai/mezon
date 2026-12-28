@@ -1,65 +1,103 @@
 import { isProfileNotFoundFreshInClan, selectMemberByIdAndClanId, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
 import { isRealClanId } from '@mezon/utils';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 export const useEnsureClanMember = (clanId?: string | null, userId?: string | null, enabled = true) => {
 	const dispatch = useAppDispatch();
 	const valid = Boolean(enabled && isRealClanId(clanId) && userId && userId !== '0');
 	const member = useAppSelector((state) => (valid ? selectMemberByIdAndClanId(state, clanId as string, userId as string) : null));
 	const notFound = useAppSelector((state) => (valid ? isProfileNotFoundFreshInClan(state, clanId as string, userId as string) : false));
+	const cacheEpochKey = useAppSelector((state) => {
+		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+		const clanEpoch = valid ? (state?.usersClan?.byClans?.[clanId as string]?.profileCacheEpoch ?? 0) : 0;
+		return `${reconnectEpoch}:${clanEpoch}`;
+	});
 
 	useEffect(() => {
 		if (!valid || member || notFound) return;
 		dispatch(usersClanActions.fetchClanUserById({ clanId: clanId as string, userId: userId as string }));
-	}, [dispatch, valid, clanId, userId, member, notFound]);
+	}, [dispatch, valid, clanId, userId, member, notFound, cacheEpochKey]);
 
 	return member;
 };
 
 export const useEnsureClanMembers = (clanId?: string | null, userIds?: ReadonlyArray<string | null | undefined>, enabled = true) => {
 	const dispatch = useAppDispatch();
-	const userIdsKey = useMemo(() => {
-		if (!enabled || !isRealClanId(clanId) || !userIds?.length) return '';
-		const unique = new Set<string>();
-		for (const id of userIds) {
-			if (id && id !== '0') unique.add(id);
+	const { userIdsKey, orderedIds } = useMemo(() => {
+		if (!enabled || !isRealClanId(clanId) || !userIds?.length) {
+			return { userIdsKey: '', orderedIds: [] as string[] };
 		}
-		return Array.from(unique).sort().join(',');
+		const seen = new Set<string>();
+		const ordered: string[] = [];
+		for (const id of userIds) {
+			if (id && id !== '0' && !seen.has(id)) {
+				seen.add(id);
+				ordered.push(id);
+			}
+		}
+		return {
+			userIdsKey: [...ordered].sort().join(','),
+			orderedIds: ordered
+		};
 	}, [clanId, enabled, userIds]);
+	const orderedIdsRef = useRef(orderedIds);
+	orderedIdsRef.current = orderedIds;
+
+	const cacheEpochKey = useAppSelector((state) => {
+		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+		const clanEpoch = isRealClanId(clanId) ? (state?.usersClan?.byClans?.[clanId]?.profileCacheEpoch ?? 0) : 0;
+		return `${reconnectEpoch}:${clanEpoch}`;
+	});
 
 	useEffect(() => {
 		if (!userIdsKey || !isRealClanId(clanId)) return;
-		dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds: userIdsKey.split(',') }));
-	}, [dispatch, clanId, userIdsKey]);
+		dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds: orderedIdsRef.current }));
+	}, [dispatch, clanId, userIdsKey, cacheEpochKey]);
 };
 
 export const useEnsureClanMembersByClan = (entries?: ReadonlyArray<{ clanId?: string | null; userId?: string | null }>, enabled = true) => {
 	const dispatch = useAppDispatch();
-	const lookupKey = useMemo(() => {
-		if (!enabled || !entries?.length) return '';
-		const byClan = new Map<string, Set<string>>();
+	const { lookupKey, clanIds, groups } = useMemo(() => {
+		if (!enabled || !entries?.length) {
+			return { lookupKey: '', clanIds: [] as string[], groups: [] as Array<{ clanId: string; userIds: string[] }> };
+		}
+		const byClan = new Map<string, { seen: Set<string>; ordered: string[] }>();
 		for (const { clanId, userId } of entries) {
 			if (!isRealClanId(clanId) || !userId || userId === '0') continue;
-			let set = byClan.get(clanId);
-			if (!set) {
-				set = new Set<string>();
-				byClan.set(clanId, set);
+			let group = byClan.get(clanId);
+			if (!group) {
+				group = { seen: new Set<string>(), ordered: [] };
+				byClan.set(clanId, group);
 			}
-			set.add(userId);
+			if (!group.seen.has(userId)) {
+				group.seen.add(userId);
+				group.ordered.push(userId);
+			}
 		}
-		return Array.from(byClan.entries())
+		const sortedGroups = Array.from(byClan.entries())
 			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([clanId, ids]) => `${clanId}:${Array.from(ids).sort().join(',')}`)
-			.join('|');
+			.map(([clanId, group]) => ({ clanId, userIds: group.ordered }));
+		return {
+			lookupKey: sortedGroups.map(({ clanId, userIds }) => `${clanId}:${[...userIds].sort().join(',')}`).join('|'),
+			clanIds: sortedGroups.map((g) => g.clanId),
+			groups: sortedGroups
+		};
 	}, [enabled, entries]);
+	const groupsRef = useRef(groups);
+	groupsRef.current = groups;
+
+	const cacheEpochKey = useAppSelector((state) => {
+		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
+		if (!clanIds.length) return String(reconnectEpoch);
+		return `${reconnectEpoch}|${clanIds.map((id) => state?.usersClan?.byClans?.[id]?.profileCacheEpoch ?? 0).join(',')}`;
+	});
 
 	useEffect(() => {
 		if (!lookupKey) return;
-		for (const group of lookupKey.split('|')) {
-			const [clanId, idsStr] = group.split(':');
-			if (clanId && idsStr) {
-				dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds: idsStr.split(',') }));
+		for (const { clanId, userIds } of groupsRef.current) {
+			if (clanId && userIds.length > 0) {
+				dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds }));
 			}
 		}
-	}, [dispatch, lookupKey]);
+	}, [dispatch, lookupKey, cacheEpochKey]);
 };

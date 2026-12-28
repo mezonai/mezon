@@ -2,25 +2,30 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { UsersClanEntity } from '@mezon/utils';
 import { configureStore } from '@reduxjs/toolkit';
 import { ACCOUNT_FEATURE_KEY, selectProfileBannerByUserId } from '../account/account.slice';
+import { clearApiCallTracker } from '../cache-metadata';
 import { ensureSession, ensureSocket, fetchDataWithSocketFallback } from '../helpers';
 import type { RootState } from '../store';
 import type { UsersClanState } from './clan.members';
 import {
 	CLAN_PROFILE_CACHE_MAX,
+	CLAN_PROFILE_LOOKUP_MAX,
 	CLAN_PROFILE_NOT_FOUND_TTL_MS,
 	USERS_CLANS_FEATURE_KEY,
 	UsersClanAdapter,
 	fetchClanMemberAcrossClans,
 	fetchClanMembersWithStatus,
 	fetchClanUserById,
+	fetchListBanUser,
 	fetchMissingClanMembers,
 	fetchMoreUsersClan,
 	fetchUsersClan,
+	initClanMembersAction,
 	initialUsersClanState,
 	isProfileNotFoundFreshInClan,
 	reconcileClanMembersAfterReconnect,
 	selectAllUserClans,
 	selectBanMeInChannel,
+	selectBanMemberCurrentClanById,
 	selectClanMemberInLoadedClans,
 	selectClanMembersHasMore,
 	selectClanMembersLoadedPage,
@@ -1148,5 +1153,157 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(getClanUserById).toHaveBeenNthCalledWith(1, expect.anything(), 'clan-capped', 'u-target');
 		expect(getClanUserById).toHaveBeenNthCalledWith(2, expect.anything(), 'clan-unloaded-hit', 'u-target');
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans['clan-unloaded-hit'].profileCache?.['u-target']).toBeDefined();
+	});
+
+	it('drops lifted channel bans in fetchListBanUser.fulfilled after reconnect while preserving other channels and scoping cache by channelId', async () => {
+		clearApiCallTracker();
+		const store = configureStore({
+			reducer: {
+				[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+				clans: () => ({ currentClanId: CLAN })
+			},
+			preloadedState: {
+				[USERS_CLANS_FEATURE_KEY]: {
+					...initialUsersClanState,
+					byClans: {
+						[CLAN]: {
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [
+								makeMemberEntity('u-lifted'),
+								makeMemberEntity('u-kept')
+							]),
+							page: 1,
+							totalCount: 150,
+							hasMore: true
+						}
+					}
+				}
+			}
+		});
+
+		store.dispatch(
+			usersClanActions.addBannedUser({ clanId: CLAN, channelId: CHANNEL, userIds: ['u-lifted', 'u-kept', 'u-unloaded'], banner_id: 'mod' })
+		);
+		store.dispatch(
+			usersClanActions.addBannedUser({ clanId: CLAN, channelId: OTHER_CHANNEL, userIds: ['u-lifted', 'u-unloaded'], banner_id: 'mod' })
+		);
+
+		store.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
+		clearApiCallTracker();
+
+		store.dispatch(
+			initClanMembersAction({
+				clanId: CLAN,
+				users: [makeMemberEntity('u-lifted'), makeMemberEntity('u-kept'), makeMemberEntity('u-new')],
+				page: 1,
+				totalCount: 150,
+				hasMore: true
+			})
+		);
+
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-lifted')).toBeTruthy();
+
+		const listBannedUsers = jest
+			.fn()
+			.mockResolvedValueOnce({
+				banned_users: [
+					{ banned_id: 'u-kept', channel_id: CHANNEL, banner_id: 'mod' },
+					{ banned_id: 'u-new', channel_id: CHANNEL, banner_id: 'mod' }
+				]
+			})
+			.mockResolvedValueOnce({ banned_users: [] })
+			.mockResolvedValueOnce({
+				banned_users: [{ banned_id: 'u-kept', channel_id: CHANNEL, banner_id: 'mod' }]
+			});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listBannedUsers }, session: { token: 't-ban' } } as never);
+
+		await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
+		expect(listBannedUsers).toHaveBeenCalledTimes(1);
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-lifted')).toBeUndefined();
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, OTHER_CHANNEL, 'u-lifted')).toBeTruthy();
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-kept')).toBeTruthy();
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-new')).toBeTruthy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['u-unloaded']?.[CHANNEL]).toBeUndefined();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['u-unloaded']?.[OTHER_CHANNEL]).toBeTruthy();
+
+		// Repeat call in same channel hits cache; switching channel still fetches.
+		await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
+		expect(listBannedUsers).toHaveBeenCalledTimes(1);
+
+		await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: OTHER_CHANNEL }) as never);
+		expect(listBannedUsers).toHaveBeenCalledTimes(2);
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, OTHER_CHANNEL, 'u-lifted')).toBeUndefined();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['u-unloaded']).toBeUndefined();
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-kept')).toBeTruthy();
+
+		await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: '0' }) as never);
+		expect(listBannedUsers).toHaveBeenCalledTimes(3);
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-new')).toBeUndefined();
+		expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'u-kept')).toBeTruthy();
+	});
+
+	it('caps fetchMissingClanMembers lookups at CLAN_PROFILE_LOOKUP_MAX and tracks profileCacheEpoch across reconnect and roster replace', async () => {
+		const loaded = Array.from({ length: 10 }, (_, i) => makeMemberEntity(`loaded-${i}`));
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), loaded),
+					page: 1,
+					totalCount: 500,
+					hasMore: true
+				}
+			}
+		});
+
+		const requestedIds: string[] = [];
+		const getClanUserById = jest.fn(async (_s: unknown, _c: string, uid: string) => {
+			requestedIds.push(uid);
+			return { clan_users: [{ user: { id: uid, username: uid } }] };
+		});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { getClanUserById }, session: { token: 't-cap' } } as never);
+
+		const allIds = [...loaded.map((m) => m.id), ...Array.from({ length: CLAN_PROFILE_LOOKUP_MAX + 25 }, (_, i) => `missing-${i}`)];
+		await store.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: allIds }) as never);
+
+		expect(getClanUserById).toHaveBeenCalledTimes(CLAN_PROFILE_LOOKUP_MAX);
+		expect(requestedIds.slice().sort()).toEqual(Array.from({ length: CLAN_PROFILE_LOOKUP_MAX }, (_, i) => `missing-${i}`).sort());
+		expect(requestedIds).not.toContain('loaded-0');
+		expect(requestedIds).not.toContain(`missing-${CLAN_PROFILE_LOOKUP_MAX}`);
+
+		store.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].reconnectEpoch).toBeGreaterThan(0);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(1);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].staleForReconnect).toBe(true);
+
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'post-reconnect-user' }) as never);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['post-reconnect-user']).toBeDefined();
+
+		store.dispatch(
+			initClanMembersAction({
+				clanId: CLAN,
+				users: [makeMemberEntity('loaded-0')],
+				page: 1,
+				totalCount: 500,
+				hasMore: true
+			})
+		);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache?.['post-reconnect-user']).toBeDefined();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(1);
+
+		store.dispatch({ type: 'DeleteRole/fetchDeleteRole/fulfilled', meta: { arg: { clanId: CLAN } } });
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(2);
+
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'after-role-delete' }) as never);
+		store.dispatch(
+			initClanMembersAction({
+				clanId: CLAN,
+				users: [makeMemberEntity('loaded-0')],
+				page: 1,
+				totalCount: 500,
+				hasMore: true
+			})
+		);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache).toBeUndefined();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(3);
 	});
 });

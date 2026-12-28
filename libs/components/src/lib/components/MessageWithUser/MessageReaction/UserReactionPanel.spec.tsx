@@ -329,4 +329,91 @@ describe('UserReactionPanel missing profile fetch', () => {
 		]);
 		renderer.unmount();
 	});
+
+	it('asks once per sender across LRU profileCache evictions while mounted and re-fetches on reconnect', () => {
+		mockState = {
+			usersClan: {
+				reconnectEpoch: 0,
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
+							}
+						},
+						profileCache: {
+							'u-evicted': { id: 'u-evicted', user: { id: 'u-evicted', username: 'evicted', display_name: 'Evicted' } }
+						},
+						profileCacheEpoch: 0
+					}
+				}
+			}
+		};
+
+		const panel = {
+			id: 'r-lru',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-evicted', count: 1 },
+				{ sender_id: 'u-miss', count: 1 }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-miss'] }
+		});
+
+		mockDispatch.mockClear();
+		mockState = {
+			usersClan: {
+				reconnectEpoch: 0,
+				byClans: {
+					'clan-1': {
+						...mockState.usersClan.byClans['clan-1'],
+						profileCache: {}
+					}
+				}
+			}
+		};
+		act(() => {
+			renderer.update(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-evicted'] }
+		});
+
+		mockDispatch.mockClear();
+		mockState = {
+			usersClan: {
+				reconnectEpoch: 1,
+				byClans: {
+					'clan-1': {
+						...mockState.usersClan.byClans['clan-1'],
+						profileCache: {},
+						profileCacheEpoch: 1
+					}
+				}
+			}
+		};
+		act(() => {
+			renderer.update(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-evicted', 'u-miss'] }
+		});
+		renderer.unmount();
+	});
 });

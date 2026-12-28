@@ -38,6 +38,7 @@ let mockRemoteUsers: Array<{
 	clan_avatar?: string;
 }> = [];
 let mockRemotePending = false;
+let mockStoreState: Record<string, unknown> = {};
 
 jest.mock(
 	'@mezon/core',
@@ -96,7 +97,7 @@ jest.mock(
 
 jest.mock('react-redux', () => ({
 	useDispatch: () => mockDispatch,
-	useSelector: (selector: (state: unknown) => unknown) => selector({})
+	useSelector: (selector: (state: unknown) => unknown) => selector(mockStoreState)
 }));
 
 jest.mock('react-i18next', () => ({
@@ -173,6 +174,7 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 		mockUpdateRole.mockClear();
 		mockRemoteUsers = [];
 		mockRemotePending = false;
+		mockStoreState = {};
 		mockUsersClan = [
 			{
 				id: 'u-1',
@@ -258,6 +260,83 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 			}
 		});
 		expect(onClose).toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('asks once per unnamed role member ID across profileCache evictions and resets on reconnect', () => {
+		mockRoleMemberIds = ['u-1', 'u-cached', 'u-miss-1', 'u-miss-2'];
+		mockStoreState = {
+			usersClan: {
+				reconnectEpoch: 0,
+				byClans: {
+					'clan-1': {
+						profileCache: {
+							'u-cached': { id: 'u-cached', user: { id: 'u-cached', username: 'cached_user', display_name: 'Cached User' } }
+						},
+						profileCacheEpoch: 0
+					}
+				}
+			}
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-miss-1', 'u-miss-2'] }
+		});
+
+		mockDispatch.mockClear();
+		mockStoreState = {
+			usersClan: {
+				reconnectEpoch: 0,
+				byClans: {
+					'clan-1': {
+						profileCache: {},
+						profileCacheEpoch: 0
+					}
+				}
+			}
+		};
+
+		act(() => {
+			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-cached'] }
+		});
+
+		mockDispatch.mockClear();
+		act(() => {
+			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+		expect(mockDispatch).not.toHaveBeenCalled();
+
+		mockStoreState = {
+			usersClan: {
+				reconnectEpoch: 1,
+				byClans: {
+					'clan-1': {
+						profileCache: {},
+						profileCacheEpoch: 1
+					}
+				}
+			}
+		};
+		act(() => {
+			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-cached', 'u-miss-1', 'u-miss-2'] }
+		});
 		renderer.unmount();
 	});
 });
