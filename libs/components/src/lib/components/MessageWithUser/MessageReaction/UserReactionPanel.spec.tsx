@@ -220,7 +220,7 @@ describe('UserReactionPanel missing profile fetch', () => {
 		renderer.unmount();
 	});
 
-	it('skips fetchMissingClanMembers for stored unnamed senders remembered in notFoundUserIds across remounts', () => {
+	it('skips fetchMissingClanMembers for stored unnamed senders remembered in fresh profileNotFound across remounts', () => {
 		mockState = {
 			usersClan: {
 				byClans: {
@@ -230,8 +230,8 @@ describe('UserReactionPanel missing profile fetch', () => {
 								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
 							}
 						},
-						notFoundUserIds: {
-							'u-departed-stored': true
+						profileNotFound: {
+							'u-departed-stored': Date.now() - 10_000
 						}
 					}
 				}
@@ -275,7 +275,7 @@ describe('UserReactionPanel missing profile fetch', () => {
 		renderer.unmount();
 	});
 
-	it('reads SenderItem from profileCache and respects 2-min profileNotFound TTL over permanent notFoundUserIds', () => {
+	it('reads SenderItem from profileCache and respects 2-min profileNotFound TTL', () => {
 		const expiredTs = Date.now() - 120_001;
 		const freshTs = Date.now() - 10_000;
 		mockState = {
@@ -289,10 +289,6 @@ describe('UserReactionPanel missing profile fetch', () => {
 						},
 						profileCache: {
 							'u-cached': { id: 'u-cached', clan_nick: 'Cached Reactor', user: { id: 'u-cached', username: 'cached' } }
-						},
-						notFoundUserIds: {
-							'u-expired': true,
-							'u-fresh': true
 						},
 						profileNotFound: {
 							'u-expired': expiredTs,

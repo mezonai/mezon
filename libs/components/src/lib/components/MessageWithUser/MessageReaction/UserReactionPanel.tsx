@@ -39,7 +39,6 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	const targetClanId = message?.clan_id && isRealClanId(message.clan_id) ? message.clan_id : (currentClanId ?? '');
 	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
 	const profileCache = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
-	const notFoundUserIds = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.notFoundUserIds : undefined));
 	const profileNotFound = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileNotFound : undefined));
 	const attemptedLookupRef = useRef<{ clanId: string; ids: Set<string> }>({ clanId: '', ids: new Set() });
 
@@ -52,13 +51,13 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 			const sid = sender?.sender_id;
 			const hasSenderName = Boolean(sender?.sender_name?.trim());
 			const notFoundTs = sid ? profileNotFound?.[sid] : undefined;
-			const isFreshNotFound = Boolean(sid && (typeof notFoundTs === 'number' ? now - notFoundTs < 120_000 : notFoundUserIds?.[sid]));
+			const isFreshNotFound = Boolean(sid && typeof notFoundTs === 'number' && now - notFoundTs < 120_000);
 			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !profileCache?.[sid] && !isFreshNotFound) {
 				missing.push(sid);
 			}
 		}
 		return Array.from(new Set(missing)).join(',');
-	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, profileCache, notFoundUserIds, profileNotFound]);
+	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, profileCache, profileNotFound]);
 
 	useEffect(() => {
 		if (!missingSenderKey || !targetClanId || !isRealClanId(targetClanId)) return;

@@ -281,7 +281,7 @@ describe('PollMessage voter profile lookup', () => {
 		renderer.unmount();
 	});
 
-	it('skips fetchMissingClanMembers for voter IDs remembered in notFoundUserIds', async () => {
+	it('skips fetchMissingClanMembers for voter IDs remembered in fresh profileNotFound', async () => {
 		mockGetPollResponse = {
 			voter_details: [{ answer_index: 0, user_ids: ['u-1', 'u-departed'] }]
 		};
@@ -295,8 +295,8 @@ describe('PollMessage voter profile lookup', () => {
 								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
 							}
 						},
-						notFoundUserIds: {
-							'u-departed': true
+						profileNotFound: {
+							'u-departed': Date.now() - 10_000
 						}
 					}
 				}
@@ -332,7 +332,7 @@ describe('PollMessage voter profile lookup', () => {
 		renderer.unmount();
 	});
 
-	it('respects 2-min profileNotFound TTL over permanent notFoundUserIds when looking up voters', async () => {
+	it('respects 2-min profileNotFound TTL when looking up voters', async () => {
 		const expiredTs = Date.now() - 120_001;
 		const freshTs = Date.now() - 10_000;
 		mockGetPollResponse = {
@@ -347,10 +347,6 @@ describe('PollMessage voter profile lookup', () => {
 							entities: {
 								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
 							}
-						},
-						notFoundUserIds: {
-							'u-expired': true,
-							'u-fresh': true
 						},
 						profileNotFound: {
 							'u-expired': expiredTs,
