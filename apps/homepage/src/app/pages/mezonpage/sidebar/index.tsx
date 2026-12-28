@@ -1,8 +1,8 @@
-import { WINDOW_EVENTS } from '@mezon/transport';
-import debounce from 'lodash.debounce';
-import { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
+import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
+import { DownIcon, NextIcon, OutIcon, resolveAppDownloadHref } from '../icons';
 
 interface SideBarProps {
 	sideBarIsOpen: boolean;
@@ -10,131 +10,139 @@ interface SideBarProps {
 	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
+const getIsLogin = () => {
+	try {
+		const raw = localStorage.getItem('persist:auth');
+		if (!raw) return false;
+		const parsed = JSON.parse(raw);
+		const state = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+		return state?.isLogin === true || state?.isLogin === 'true';
+	} catch {
+		return false;
+	}
+};
+
 export const SideBarMezon = memo((props: SideBarProps) => {
 	const { t } = useTranslation('homepage');
 	const location = useLocation();
-	const getIsLogin = () => {
-		try {
-			const raw = localStorage.getItem('persist:auth');
-			if (!raw) return false;
-
-			const parsed = JSON.parse(raw);
-			const state = typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
-
-			return state?.isLogin === true || state?.isLogin === 'true';
-		} catch {
-			return false;
-		}
-	};
 	const isLogin = getIsLogin();
 	const { sideBarIsOpen, toggleSideBar, scrollToSection } = props;
-
-	const [bodySideBarRef, setBodySideBarRef] = useState(0);
-	const headerSideBarRef = useRef<HTMLDivElement>(null);
-	const footerSideBarRef = useRef<HTMLDivElement>(null);
+	const { downloadUrl, onDownloadClick } = useDesktopDownload();
+	const appDownload = resolveAppDownloadHref(downloadUrl);
+	const navRef = useRef<HTMLElement>(null);
 
 	useEffect(() => {
-		const updateBodyHeight = debounce(() => {
-			const headerHeight = headerSideBarRef.current?.offsetHeight || 0;
-			const footerHeight = footerSideBarRef.current?.offsetHeight || 0;
-			const windowHeight = window.innerHeight;
-			const headerTopHeight = 72;
+		if (!sideBarIsOpen || typeof document === 'undefined' || typeof window === 'undefined') return;
 
-			setBodySideBarRef(windowHeight - headerHeight - footerHeight - headerTopHeight);
-		}, 100);
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
 
-		updateBodyHeight();
-		window.addEventListener(WINDOW_EVENTS.resize, updateBodyHeight);
+		const getFocusables = () =>
+			Array.from(navRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || []);
+
+		const firstFocusable = getFocusables()[0];
+		firstFocusable?.focus();
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				toggleSideBar();
+				document.querySelector<HTMLButtonElement>('header button[aria-label="Menu"]')?.focus();
+				return;
+			}
+			if (event.key !== 'Tab') return;
+			const focusables = getFocusables();
+			if (focusables.length === 0) return;
+			const first = focusables[0];
+			const last = focusables[focusables.length - 1];
+			const active = document.activeElement as HTMLElement | null;
+			if (event.shiftKey) {
+				if (!active || active === first || !navRef.current?.contains(active)) {
+					event.preventDefault();
+					last.focus();
+				}
+			} else if (!active || active === last || !navRef.current?.contains(active)) {
+				event.preventDefault();
+				first.focus();
+			}
+		};
+
+		const handleResize = () => {
+			if (window.innerWidth >= 1280) {
+				toggleSideBar();
+			}
+		};
+
+		window.addEventListener('keydown', handleKeyDown);
+		window.addEventListener('resize', handleResize);
 
 		return () => {
-			window.removeEventListener('resize', updateBodyHeight);
-			updateBodyHeight.cancel();
+			document.body.style.overflow = previousOverflow;
+			window.removeEventListener('keydown', handleKeyDown);
+			window.removeEventListener('resize', handleResize);
 		};
-	}, [sideBarIsOpen]);
+	}, [sideBarIsOpen, toggleSideBar]);
+
+	if (!sideBarIsOpen) return null;
 
 	return (
-		<nav
-			aria-label="Menu"
-			aria-hidden={!sideBarIsOpen}
-			className={`fixed top-[72px] left-0 right-0 z-40 w-full bg-[#0B0E2D] transform transition-all duration-300 ease-in-out max-lg:block hidden ${
-				sideBarIsOpen ? 'translate-y-0 opacity-100' : 'invisible -translate-y-full opacity-0 pointer-events-none'
-			}`}
-			style={{ maxHeight: 'calc(100vh - 72px)' }}
-		>
-			<div
-				className="px-[16px] py-[16px] flex flex-col gap-[16px] overflow-y-auto"
-				style={{
-					backgroundRepeat: 'no-repeat',
-					backgroundSize: 'cover',
-					backgroundPosition: 'center',
-					maxHeight: `${bodySideBarRef}px`
+		<nav ref={navRef} aria-label="Menu" className="mz-hp-menu">
+			<Link
+				to="/"
+				className="mz-hp-row"
+				onClick={(event) => {
+					if (location.pathname === '/' || location.pathname === '') {
+						scrollToSection?.('home', event);
+					} else {
+						toggleSideBar();
+					}
 				}}
 			>
-				<Link
-					to="/"
+				{t('header.home')}
+			</Link>
+			<a href="/developers/" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.developers')}
+				<OutIcon />
+			</a>
+			<a href="https://top.mezon.ai" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.botsApps')}
+				<OutIcon />
+			</a>
+			<a href="/docs/" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.documents')}
+				<OutIcon />
+			</a>
+			<a href="/clans/" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.discover')}
+				<OutIcon />
+			</a>
+			<a href="/blogs/" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.blogs')}
+				<OutIcon />
+			</a>
+			<a href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/meet`} className="mz-hp-row" onClick={toggleSideBar}>
+				{t('header.quickMeeting')}
+				<OutIcon />
+			</a>
+			<div className="mz-hp-acts">
+				<a href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`} className="mz-hp-btn mz-hp-btn-line" onClick={toggleSideBar}>
+					<span>{isLogin ? t('header.openMezon') : t('header.login')}</span>
+					<NextIcon />
+				</a>
+				<a
+					href={appDownload.href}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="mz-hp-btn mz-hp-btn-main"
 					onClick={(event) => {
-						if (location.pathname === '/' || location.pathname === '') {
-							scrollToSection?.('home', event);
-						} else {
-							toggleSideBar();
+						if (appDownload.isLinux) {
+							onDownloadClick(event);
 						}
+						toggleSideBar();
 					}}
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
 				>
-					{t('header.home')}
-				</Link>
-				<a
-					href={'/developers/'}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
-				>
-					{t('header.developers')}
-				</a>
-				<a
-					href={'https://top.mezon.ai'}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
-				>
-					{t('header.botsApps')}
-				</a>
-				<a
-					href={'/docs/'}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
-				>
-					{t('header.documents')}
-				</a>
-				<a
-					href={'/clans/'}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
-				>
-					{t('header.discover')}
-				</a>
-				<a
-					href={'/blogs/'}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-center px-[16px] py-[10px] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] hover:rounded-[8px] focus:rounded-[8px] focus:bg-[#281FB5]"
-				>
-					{t('header.blogs')}
-				</a>
-
-				<a
-					className="text-center px-[16px] py-[10px] rounded-[8px] bg-white text-[#6E4A9E] font-bold text-[16px] leading-[24px] hover:opacity-90 transition-opacity whitespace-nowrap"
-					href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/meet`}
-				>
-					Mezon Meet
-				</a>
-				<a
-					className="text-center px-[16px] py-[10px] rounded-[8px] bg-[#1024D4] text-[#F4F7F9] font-semibold text-[16px] leading-[24px] hover:bg-[#0C1AB2] focus:bg-[#281FB5] whitespace-nowrap"
-					href={`${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`}
-				>
-					{isLogin ? t('header.openMezon') : t('header.login')}
+					<span>{t('footer.getTheApp')}</span>
+					<DownIcon />
 				</a>
 			</div>
 		</nav>

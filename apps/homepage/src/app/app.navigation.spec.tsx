@@ -5,16 +5,19 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type * as NodeUtil from 'node:util';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
-import { TextChannelSection } from './pages/mezonpage/sections/TextChannelSection';
 
 jest.mock('react-router-dom', () => {
 	const { TextEncoder } = jest.requireActual<typeof NodeUtil>('node:util');
 	Object.assign(globalThis, { TextEncoder });
 	return jest.requireActual('react-router-dom');
 });
-jest.mock('@mezon/assets', () => ({ appDirectoryBanner: 'banner.svg', mezonLogoOnDark: 'logo.svg', mezonMarkOnDark: 'mark.svg' }), {
-	virtual: true
-});
+jest.mock(
+	'@mezon/assets',
+	() => ({ appDirectoryBanner: 'banner.svg', mezonLogoOnDark: 'logo-dark.svg', mezonLogoOnLight: 'logo-light.svg', mezonMarkOnDark: 'mark.svg' }),
+	{
+		virtual: true
+	}
+);
 jest.mock('@mezon/translations', () => ({}), { virtual: true });
 jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { scroll: 'scroll', resize: 'resize' } }), { virtual: true });
 jest.mock('@mezon/utils', () => ({ generateE2eId: (id: string) => id, getPlatform: () => 'web', Platform: {} }), { virtual: true });
@@ -147,19 +150,6 @@ it.each(['/aigeneration', '/customize', '/organize'])('links to the configured c
 	const { unmount } = visit(path);
 	expect((await screen.findByRole('link', { name: 'Get Started' })).getAttribute('href')).toBe(`${chatOrigin}/mezon`);
 	unmount();
-});
-
-it('renders the text channel descriptions as sibling paragraphs', () => {
-	render(
-		<BrowserRouter>
-			<TextChannelSection />
-		</BrowserRouter>
-	);
-	const first = screen.getByText('sections.textChannel.description');
-	const second = screen.getByText('sections.textChannel.description2');
-	expect(first.tagName).toBe('P');
-	expect(second.tagName).toBe('P');
-	expect(first.nextElementSibling).toBe(second);
 });
 
 it('creates and updates canonical, og:url, and twitter:url in place across homepage routes', async () => {

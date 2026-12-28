@@ -334,14 +334,14 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 					data-testid="talk-to-us-panel"
 					className={`mb-3 w-[calc(100vw-24px)] max-w-[370px] sm:w-[370px] h-[460px] sm:h-[520px] ${
 						isClanDetailPage ? 'max-h-[calc(100vh-168px)]' : 'max-h-[calc(100vh-100px)] sm:max-h-[calc(100vh-116px)]'
-					} bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[#8960e0]/20 flex flex-col overflow-hidden`}
+					} bg-white text-slate-900 rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-[var(--ttu-border-20,rgba(137,96,224,0.2))] flex flex-col overflow-hidden`}
 				>
-					<div className="bg-gradient-to-r from-[#8960e0] to-[#6E4A9E] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
+					<div className="bg-gradient-to-r from-[var(--ttu-primary,#8960e0)] to-[var(--ttu-header-to,#6E4A9E)] px-4 py-3.5 text-white flex items-center justify-between gap-3 flex-shrink-0">
 						<div className="flex items-center gap-3 min-w-0">
 							<div className="relative w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center flex-shrink-0">
 								<img src={mezonMarkOnDark} alt="Mezon" className="w-6 h-6 object-contain" />
 								{isAuthenticated && status === 'ready' && (
-									<span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#7a54c7]" />
+									<span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[var(--ttu-ring,#7a54c7)]" />
 								)}
 							</div>
 							<div className="min-w-0">
@@ -374,9 +374,9 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 					</div>
 
 					{!isAuthenticated ? (
-						<div className="flex-1 flex flex-col justify-between p-5 bg-[#f8f7fc]" data-testid="talk-to-us-guest-view">
+						<div className="flex-1 flex flex-col justify-between p-5 bg-[var(--ttu-surface,#f8f7fc)]" data-testid="talk-to-us-guest-view">
 							<div className="flex flex-col items-start gap-3">
-								<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3.5 shadow-sm">
+								<div className="bg-white rounded-2xl rounded-tl-sm border border-[var(--ttu-border-15,rgba(137,96,224,0.15))] px-4 py-3.5 shadow-sm">
 									<p className="text-[14px] font-semibold text-slate-900 mb-1">{t('talkToUs.guest.greeting')}</p>
 									<p className="text-[13px] leading-relaxed text-slate-600">{t('talkToUs.guest.description')}</p>
 								</div>
@@ -391,17 +391,17 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								{isAuthenticating ? (
 									<>
 										<div
-											className="w-full rounded-xl bg-white border border-[#8960e0]/20 px-4 py-3.5 text-center shadow-sm"
+											className="w-full rounded-xl bg-white border border-[var(--ttu-border-20,rgba(137,96,224,0.2))] px-4 py-3.5 text-center shadow-sm"
 											data-testid="talk-to-us-auth-waiting"
 										>
-											<div className="mx-auto mb-2 w-6 h-6 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
+											<div className="mx-auto mb-2 w-6 h-6 rounded-full border-2 border-[var(--ttu-border-30,rgba(137,96,224,0.3))] border-t-[var(--ttu-primary,#8960e0)] animate-spin" />
 											<p className="text-[13px] font-medium text-slate-800">{t('talkToUs.guest.signingIn')}</p>
 										</div>
 										<div className="flex items-center gap-2">
 											<button
 												type="button"
 												onClick={handleLoginClick}
-												className="flex-1 py-2.5 px-3 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] text-white font-semibold text-[13px] transition-colors cursor-pointer"
+												className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--ttu-primary,#8960e0)] hover:bg-[var(--ttu-primary-hover,#744ad1)] text-white font-semibold text-[13px] transition-colors cursor-pointer"
 											>
 												{t('talkToUs.guest.continue')}
 											</button>
@@ -419,7 +419,8 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										type="button"
 										onClick={handleLoginClick}
 										data-testid="talk-to-us-login-btn"
-										className="w-full py-3 px-4 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_6px_18px_rgba(137,96,224,0.35)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+										style={{ boxShadow: 'var(--ttu-login-shadow, 0 6px 18px rgba(137, 96, 224, 0.35))' }}
+										className="w-full py-3 px-4 rounded-xl bg-[var(--ttu-primary,#8960e0)] hover:bg-[var(--ttu-primary-hover,#744ad1)] active:scale-[0.99] text-white font-semibold text-[14px] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
 									>
 										<img src={mezonMarkOnDark} alt="" className="w-5 h-5 object-contain" />
 										<span>{t('talkToUs.guest.loginWithMezon')}</span>
@@ -429,10 +430,13 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 						</div>
 					) : (
 						<>
-							<div className="flex-1 overflow-y-auto px-4 py-3.5 bg-[#f8f7fc] flex flex-col gap-2.5" data-testid="talk-to-us-messages">
+							<div
+								className="flex-1 overflow-y-auto px-4 py-3.5 bg-[var(--ttu-surface,#f8f7fc)] flex flex-col gap-2.5"
+								data-testid="talk-to-us-messages"
+							>
 								{status === 'connecting' && messages.length === 0 && (
 									<div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-slate-500 text-[13px]">
-										<div className="w-7 h-7 rounded-full border-2 border-[#8960e0]/30 border-t-[#8960e0] animate-spin" />
+										<div className="w-7 h-7 rounded-full border-2 border-[var(--ttu-border-30,rgba(137,96,224,0.3))] border-t-[var(--ttu-primary,#8960e0)] animate-spin" />
 										<span>{t('talkToUs.status.connecting')}</span>
 									</div>
 								)}
@@ -444,7 +448,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 											type="button"
 											onClick={retry}
 											data-testid="talk-to-us-retry-btn"
-											className="px-4 py-1.5 rounded-lg bg-[#8960e0] hover:bg-[#744ad1] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+											className="px-4 py-1.5 rounded-lg bg-[var(--ttu-primary,#8960e0)] hover:bg-[var(--ttu-primary-hover,#744ad1)] text-white text-[13px] font-semibold transition-colors cursor-pointer"
 										>
 											{t('talkToUs.chat.tryAgain')}
 										</button>
@@ -452,7 +456,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 								)}
 
 								{status === 'ready' && messages.length === 0 && (
-									<div className="bg-white rounded-2xl rounded-tl-sm border border-[#8960e0]/15 px-4 py-3 shadow-sm max-w-[85%]">
+									<div className="bg-white rounded-2xl rounded-tl-sm border border-[var(--ttu-border-15,rgba(137,96,224,0.15))] px-4 py-3 shadow-sm max-w-[85%]">
 										<p className="text-[13px] leading-relaxed text-slate-700">{t('talkToUs.chat.emptyGreeting')}</p>
 									</div>
 								)}
@@ -467,7 +471,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										<div
 											className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-xs ${
 												msg.isOwn
-													? 'bg-[#8960e0] text-white rounded-br-sm'
+													? 'bg-[var(--ttu-primary,#8960e0)] text-white rounded-br-sm'
 													: 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
 											} ${msg.pending ? 'opacity-75' : ''}`}
 										>
@@ -505,7 +509,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										}
 										aria-label={t('talkToUs.chat.inputAriaLabel')}
 										data-testid="talk-to-us-input"
-										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] sm:text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8960e0] focus:bg-white max-h-[88px] disabled:opacity-60"
+										className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] sm:text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--ttu-primary,#8960e0)] focus:bg-white max-h-[88px] disabled:opacity-60"
 									/>
 									<button
 										type="submit"
@@ -513,7 +517,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 										onMouseDown={(event) => event.preventDefault()}
 										aria-label={t('talkToUs.chat.sendAriaLabel')}
 										data-testid="talk-to-us-send-btn"
-										className="w-9 h-9 rounded-xl bg-[#8960e0] hover:bg-[#744ad1] disabled:bg-slate-300 text-white flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+										className="w-9 h-9 rounded-xl bg-[var(--ttu-primary,#8960e0)] hover:bg-[var(--ttu-primary-hover,#744ad1)] disabled:bg-slate-300 text-white flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
 									>
 										<SendIcon />
 									</button>
@@ -531,7 +535,8 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 				aria-label={isOpen ? closeLabel : launcherLabel}
 				title={isOpen ? closeLabel : launcherLabel}
 				data-testid="talk-to-us-launcher"
-				className="relative flex items-center justify-center gap-2.5 w-[52px] h-[52px] p-0 sm:w-auto sm:h-auto sm:px-5 sm:py-3 rounded-full bg-[#8960e0] hover:bg-[#744ad1] active:scale-95 text-white font-semibold text-[14px] shadow-[0_10px_28px_rgba(137,96,224,0.42)] transition-all duration-200 cursor-pointer"
+				style={{ boxShadow: 'var(--ttu-launcher-shadow, 0 10px 28px rgba(137, 96, 224, 0.42))' }}
+				className="relative flex items-center justify-center gap-2.5 w-[52px] h-[52px] p-0 sm:w-auto sm:h-auto sm:px-5 sm:py-3 rounded-full bg-[var(--ttu-primary,#8960e0)] hover:bg-[var(--ttu-primary-hover,#744ad1)] active:scale-95 text-white font-semibold text-[14px] transition-all duration-200 cursor-pointer"
 			>
 				{isOpen ? <CloseIcon className="w-5 h-5" /> : <ChatBubbleIcon />}
 				<span className="hidden sm:inline">{launcherLabel}</span>

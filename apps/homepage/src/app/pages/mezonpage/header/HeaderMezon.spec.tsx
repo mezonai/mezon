@@ -1,5 +1,8 @@
+/** @jest-environment jsdom */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
+import Footer from '../footer';
 import { SideBarMezon } from '../sidebar';
 import HeaderMezon from './index';
 
@@ -22,19 +25,32 @@ const { act, create } = jest.requireActual<{
 
 let mockPathname = '/';
 
-jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'mezon-logo-dark.svg', mezonMarkOnDark: 'mezon-mark-dark.svg' }), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'mezon-logo-dark.svg', mezonLogoOnLight: 'mezon-logo-light.svg' }), { virtual: true });
 jest.mock(
-	'@mezon/ui',
+	'@mezon/utils',
 	() => ({
-		Image: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <img src={src} alt={alt} className={className} />,
-		MezonIcon: () => <span data-testid="menu-icon" />,
-		MzIcons20: { mzClose: 'close', mzMenu: 'menu' }
+		generateE2eId: (id: string) => id,
+		getPlatform: () => 'Windows',
+		Platform: { IOS: 'iOS', ANDROID: 'Android', MACOS: 'macOS', LINUX: 'Linux', WINDOWS: 'Windows' }
 	}),
-	{ virtual: true }
+	{
+		virtual: true
+	}
 );
-jest.mock('@mezon/utils', () => ({ generateE2eId: (id: string) => id }), { virtual: true });
+jest.mock('../../../hooks/useDesktopDownload', () => ({
+	useDesktopDownload: () => ({
+		downloadUrl: 'https://apps.microsoft.com/detail/9pf25lf1fj17',
+		downloadLinks: {
+			windows: 'https://apps.microsoft.com/detail/9pf25lf1fj17',
+			macos: 'https://apps.apple.com/vn/app/mezon-desktop/id6756601798?mt=12',
+			linux: undefined
+		},
+		onDownloadClick: jest.fn()
+	})
+}));
+jest.mock('react-qr-code', () => () => <svg data-testid="qr-code" />);
 jest.mock('react-i18next', () => ({
-	useTranslation: () => ({ t: (key: string) => key })
+	useTranslation: () => ({ t: (key: string) => (key === 'footer.copyright' ? '© 2024 Mezon. All rights reserved.' : key) })
 }));
 jest.mock('react-router-dom', () => ({
 	Link: ({ to, onClick, children, ...rest }: { to: string; onClick?: (e: unknown) => void; children: ReactNode; [key: string]: unknown }) => (
@@ -50,21 +66,9 @@ let scrollToMock: jest.Mock;
 beforeEach(() => {
 	mockPathname = '/';
 	scrollToMock = jest.fn();
-	Object.defineProperty(globalThis, 'window', {
-		configurable: true,
-		writable: true,
-		value: {
-			scrollY: 0,
-			scrollTo: scrollToMock,
-			addEventListener: jest.fn(),
-			removeEventListener: jest.fn()
-		}
-	});
-	Object.defineProperty(globalThis, 'localStorage', {
-		configurable: true,
-		writable: true,
-		value: { getItem: () => null }
-	});
+	window.scrollTo = scrollToMock as unknown as typeof window.scrollTo;
+	document.body.style.overflow = '';
+	localStorage.clear();
 });
 
 it('keeps Mezon Meet separate from ordinary login in the logged-out header and sidebar', () => {
@@ -86,24 +90,18 @@ it('keeps Mezon Meet separate from ordinary login in the logged-out header and s
 });
 
 describe('HeaderMezon mobile logo', () => {
-	it('renders circular mark on mobile/tablet and full wordmark on desktop', () => {
+	it('renders the full light-surface wordmark across all viewports', () => {
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} scrollToSection={jest.fn()} />);
 		});
 
 		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
-		const wrapperClass = String(logoLink.parent?.props.className || '');
-		expect(wrapperClass.split(/\s+/)).toContain('flex');
-		expect(wrapperClass.split(/\s+/)).not.toContain('hidden');
+		expect(logoLink.props.className).toBe('mz-hp-logo');
 
 		const logoImgs = renderer.root.findAllByProps({ alt: 'Mezon' });
-		const mobileMark = logoImgs.find((node) => node.props.src === 'mezon-mark-dark.svg');
-		const desktopWordmark = logoImgs.find((node) => node.props.src === 'mezon-logo-dark.svg');
-		expect(mobileMark).toBeTruthy();
-		expect(String(mobileMark?.props.className || '').split(/\s+/)).toContain('lg:hidden');
-		expect(desktopWordmark).toBeTruthy();
-		expect(String(desktopWordmark?.props.className || '').split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'lg:block']));
+		expect(logoImgs).toHaveLength(1);
+		expect(logoImgs[0].props.src).toBe('mezon-logo-light.svg');
 		renderer.unmount();
 	});
 
@@ -145,5 +143,55 @@ describe('HeaderMezon mobile logo', () => {
 		expect(preventDefault).not.toHaveBeenCalled();
 		expect(scrollToMock).not.toHaveBeenCalled();
 		renderer.unmount();
+	});
+});
+
+describe('SideBarMezon sheet menu accessibility', () => {
+	it('locks body scroll, traps Tab focus inside menu, and closes on Escape', () => {
+		process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
+		const toggleSideBar = jest.fn();
+		const { unmount } = render(
+			<>
+				<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} />
+				<SideBarMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} />
+			</>
+		);
+
+		expect(document.body.style.overflow).toBe('hidden');
+		const menu = screen.getByRole('navigation', { name: 'Menu' });
+		const links = within(menu).getAllByRole('link');
+		expect(document.activeElement).toBe(links[0]);
+
+		fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+		expect(document.activeElement).toBe(links[links.length - 1]);
+
+		fireEvent.keyDown(window, { key: 'Tab' });
+		expect(document.activeElement).toBe(links[0]);
+
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(toggleSideBar).toHaveBeenCalledTimes(1);
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' }));
+
+		unmount();
+		expect(document.body.style.overflow).toBe('');
+	});
+
+	it('preserves header and footer data-e2e markers and renders current copyright year', () => {
+		const { container, unmount } = render(
+			<>
+				<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} />
+				<Footer downloadUrl="https://apps.microsoft.com/detail/9pf25lf1fj17" />
+			</>
+		);
+
+		expect(container.querySelector('[data-e2e="homepage.header.container.navigation"]')).not.toBeNull();
+		expect(container.querySelector('[data-e2e="homepage.header.link"]')).not.toBeNull();
+		expect(container.querySelector('[data-e2e="homepage.header.button.login"]')).not.toBeNull();
+		const copyright = container.querySelector('[data-e2e="homepage.footer.text.copyright"]');
+		expect(copyright).not.toBeNull();
+		expect(copyright?.textContent).toContain(String(new Date().getFullYear()));
+		expect(copyright?.textContent).not.toContain('2024');
+
+		unmount();
 	});
 });

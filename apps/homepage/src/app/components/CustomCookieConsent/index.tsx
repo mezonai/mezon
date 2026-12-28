@@ -42,36 +42,50 @@ export default function CustomCookieConsent() {
 	if (!visible) return null;
 
 	return (
-		<div className="fixed left-6 bottom-6 z-[9999] bg-white text-gray-900 rounded-2xl shadow-xl border border-gray-200 p-6 max-w-sm w-[calc(100vw-48px)] text-[15px] flex flex-col gap-4">
+		<div
+			data-testid="cookie-consent-box"
+			className="mz-hp-cookie-box fixed left-2 right-2 bottom-2 sm:left-6 sm:right-auto sm:bottom-6 z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] max-h-[calc(100vh-96px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
+		>
 			{openSettings ? (
 				<>
-					<div className="flex items-center gap-2 mb-2">
-						<button onClick={handleBack} className="text-indigo-500 hover:text-indigo-600 font-bold text-lg px-2" aria-label="Back">
+					<div className="flex items-center gap-2">
+						<button
+							type="button"
+							onClick={handleBack}
+							className="text-[var(--mezon-violet)] hover:text-[var(--mezon-deep)] font-semibold text-lg px-2"
+							aria-label="Back"
+						>
 							&#8592;
 						</button>
-						<span className="font-semibold text-lg">Cookies settings</span>
+						<span className="font-semibold text-[16px] sm:text-lg text-[#1E1F22]">Cookies settings</span>
 					</div>
-					<div className="text-gray-700 mb-2">
+					<div className="text-[#1E1F22]/[0.78]">
 						Please choose your settings for this site below. You can allow or deny non essential cookies.
 					</div>
-					<div className="border-b border-gray-200 py-3">
-						<div className="font-semibold text-[15px]">Essential</div>
-						<div className="text-[14px] text-gray-600">
+					<div className="border-b border-[#1E1F22]/15 py-2.5 sm:py-3">
+						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Essential</div>
+						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
 							Please see the list of essential cookies in our{' '}
-							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link
+								to="/privacy-policy#cookies"
+								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+							>
 								Cookie Policy
 							</Link>
 						</div>
 						<div className="flex items-center mt-2">
-							<span className="text-[13px] text-gray-500 mr-2">Always active</span>
-							<input type="checkbox" checked disabled className="accent-indigo-500" />
+							<span className="text-[12px] sm:text-[13px] text-[#1E1F22]/[0.78] mr-2">Always active</span>
+							<input type="checkbox" checked disabled className="accent-[var(--mezon-violet)]" />
 						</div>
 					</div>
-					<div className="border-b border-gray-200 py-3">
-						<div className="font-semibold text-[15px]">Marketing/Tracking</div>
-						<div className="text-[14px] text-gray-600">
+					<div className="border-b border-[#1E1F22]/15 py-2.5 sm:py-3">
+						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Marketing/Tracking</div>
+						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
 							Please see the list of marketing/tracking cookies in our{' '}
-							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link
+								to="/privacy-policy#cookies"
+								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+							>
 								Cookie Policy
 							</Link>
 						</div>
@@ -80,21 +94,18 @@ export default function CustomCookieConsent() {
 								type="checkbox"
 								checked={marketingChecked}
 								onChange={() => setMarketingChecked((v) => !v)}
-								className={`peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
-                  bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
-                  after:bg-slate-500 after:transition-all
-                  checked:bg-[#4338CA] checked:after:left-4 checked:after:bg-white
-                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#3730A3] checked:after:hover:bg-white
-                  focus:outline-none focus-visible:outline-none
-                `}
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/25 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/30 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/35 checked:hover:bg-[var(--mezon-deep)]"
 							/>
 						</div>
 					</div>
-					<div className="py-3">
-						<div className="font-semibold text-[15px]">Statistics</div>
-						<div className="text-[14px] text-gray-600">
+					<div className="py-2.5 sm:py-3">
+						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Statistics</div>
+						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
 							Please see the list of statistics cookies in our{' '}
-							<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+							<Link
+								to="/privacy-policy#cookies"
+								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+							>
 								Cookie Policy
 							</Link>
 						</div>
@@ -103,26 +114,22 @@ export default function CustomCookieConsent() {
 								type="checkbox"
 								checked={statisticsChecked}
 								onChange={() => setStatisticsChecked((v) => !v)}
-								className={`peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg
-                  bg-slate-300 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full
-                  after:bg-slate-500 after:transition-all
-                  checked:bg-[#4338CA] checked:after:left-4 checked:after:bg-white
-                  hover:bg-slate-400 after:hover:bg-slate-600 checked:hover:bg-[#3730A3] checked:after:hover:bg-white
-                  focus:outline-none focus-visible:outline-none
-                `}
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/25 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/30 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/35 checked:hover:bg-[var(--mezon-deep)]"
 							/>
 						</div>
 					</div>
-					<div className="flex items-center justify-center gap-4 mt-4">
+					<div className="flex items-center justify-center gap-3 sm:gap-4 mt-1 sm:mt-2">
 						<button
+							type="button"
 							onClick={handleReject}
-							className="w-full max-w-[200px] bg-white text-indigo-500 border border-indigo-500 rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
+							className="w-full max-w-[200px] bg-[#FFFFFF] text-[#1E1F22] border border-[#1E1F22] rounded-full px-3.5 py-2 font-medium text-[13px] sm:text-[15px] hover:bg-[#DCDDE0] transition-colors duration-[330ms]"
 						>
 							Reject all
 						</button>
 						<button
+							type="button"
 							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-indigo-500 text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-indigo-600 transition"
+							className="w-full max-w-[200px] bg-[var(--mezon-violet)] text-[#FFFFFF] border border-[var(--mezon-deep)] rounded-full px-3.5 py-2 font-medium text-[13px] sm:text-[15px] hover:bg-[var(--mezon-deep)] transition-colors duration-[330ms]"
 						>
 							Save settings
 						</button>
@@ -130,29 +137,39 @@ export default function CustomCookieConsent() {
 				</>
 			) : (
 				<>
-					<div className="font-semibold mb-1 text-[20px]">Cookies</div>
-					<div className="leading-relaxed">
-						We use cookies to provide a better experience. Click <b>Accept all</b> to agree to the storing of all cookies, or{' '}
-						<button type="button" className="text-indigo-500 underline hover:text-indigo-600 font-medium" onClick={handleSettings}>
+					<div className="font-semibold text-[13px] sm:text-[20px] text-[#1E1F22]">Cookies</div>
+					<div className="text-[#1E1F22]/[0.78]">
+						We use cookies to provide a better experience. Click <b className="text-[#1E1F22]">Accept all</b> to agree to the storing of
+						all cookies, or{' '}
+						<button
+							type="button"
+							className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+							onClick={handleSettings}
+						>
 							Settings
 						</button>{' '}
-						to manage your preferences. If you choose <b>Reject all</b>, we will only use necessary cookies. To learn more, please read
-						our{' '}
-						<Link to="/privacy-policy#cookies" className="text-indigo-500 no-underline hover:text-indigo-600 font-medium">
+						to manage your preferences. If you choose <b className="text-[#1E1F22]">Reject all</b>, we will only use necessary cookies. To
+						learn more, please read our{' '}
+						<Link
+							to="/privacy-policy#cookies"
+							className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+						>
 							Cookie Policy
 						</Link>
 						.
 					</div>
-					<div className="flex items-center justify-center gap-4 mt-4">
+					<div className="flex items-center justify-center gap-2 sm:gap-4 mt-0.5 sm:mt-2">
 						<button
+							type="button"
 							onClick={handleReject}
-							className="w-full max-w-[200px] bg-white text-indigo-500 border border-indigo-500 rounded-full px-4 py-2 font-semibold text-[15px] hover:bg-orange-50 transition"
+							className="w-full max-w-[200px] bg-[#FFFFFF] text-[#1E1F22] border border-[#1E1F22] rounded-full px-3 py-1.5 sm:px-4 sm:py-2 font-medium text-[12px] sm:text-[15px] hover:bg-[#DCDDE0] transition-colors duration-[330ms]"
 						>
 							Reject all
 						</button>
 						<button
+							type="button"
 							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-indigo-500 text-white border-none rounded-full px-4 py-2 font-semibold text-[15px] shadow hover:bg-indigo-600 transition"
+							className="w-full max-w-[200px] bg-[var(--mezon-violet)] text-[#FFFFFF] border border-[var(--mezon-deep)] rounded-full px-3 py-1.5 sm:px-4 sm:py-2 font-medium text-[12px] sm:text-[15px] hover:bg-[var(--mezon-deep)] transition-colors duration-[330ms]"
 						>
 							Accept all
 						</button>

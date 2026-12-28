@@ -150,13 +150,6 @@ const AiAgentPage = () => {
 			<style>{animationStyles}</style>
 			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
 			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
-			<div
-				className={`fixed inset-0 z-30 bg-black transition-opacity duration-300 ease-in-out max-lg:block hidden ${
-					sideBarIsOpen ? 'opacity-50 pointer-events-auto' : 'opacity-0 pointer-events-none'
-				}`}
-				onClick={toggleSideBar}
-				style={{ top: '72px' }}
-			/>
 
 			{/* Section 1: Voice Summary */}
 			<section

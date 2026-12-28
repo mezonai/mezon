@@ -10,7 +10,6 @@ export default function SubpageNavigation() {
 		<>
 			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
 			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
-			{sideBarIsOpen && <div className="fixed inset-x-0 bottom-0 top-[72px] z-30 bg-black/50 lg:hidden" onClick={toggleSideBar} />}
 		</>
 	);
 }

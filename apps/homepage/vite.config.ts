@@ -169,6 +169,7 @@ export default defineConfig(({ mode }) => {
 		build: {
 			outDir: path.resolve(__dirname, '../../dist/apps/homepage'),
 			emptyOutDir: true,
+			assetsInlineLimit: 0,
 			reportCompressedSize: true,
 			rollupOptions: {
 				treeshake: {

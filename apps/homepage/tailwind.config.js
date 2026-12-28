@@ -55,7 +55,7 @@ module.exports = {
 				600: '600px'
 			},
 			fontFamily: {
-				ggSans: ['gg sans', 'sans-serif']
+				sans: ['Inter', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'Arial', 'sans-serif']
 			},
 			fontSize: {
 				header: ['5rem', '5rem'],

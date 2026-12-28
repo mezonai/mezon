@@ -70,9 +70,18 @@ afterAll(() => {
 	jest.restoreAllMocks();
 });
 
-it('scrolls to #cookies after the lazy privacy policy page mounts on direct open', async () => {
+it('scrolls to #cookies after the lazy privacy policy page mounts and again when fonts finish loading', async () => {
 	scrollToSpy.mockClear();
 	scrollIntoViewSpy.mockClear();
+	let resolveFonts!: () => void;
+	const fontsReady = new Promise<void>((resolve) => {
+		resolveFonts = resolve;
+	});
+	const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+	Object.defineProperty(document, 'fonts', {
+		configurable: true,
+		value: { ready: fontsReady }
+	});
 	window.history.replaceState(null, '', '/privacy-policy#cookies');
 
 	const { unmount } = render(
@@ -88,7 +97,18 @@ it('scrolls to #cookies after the lazy privacy policy page mounts on direct open
 	expect(cookiesSection.id).toBe('cookies');
 	expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
 	expect(scrollIntoViewSpy.mock.instances[0]).toBe(cookiesSection);
+
+	resolveFonts();
+	await fontsReady;
+	await Promise.resolve();
+	expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
+	expect(scrollIntoViewSpy.mock.instances[1]).toBe(cookiesSection);
 	expect(scrollToSpy).not.toHaveBeenCalled();
 
 	unmount();
+	if (originalFonts) {
+		Object.defineProperty(document, 'fonts', originalFonts);
+	} else {
+		Reflect.deleteProperty(document, 'fonts');
+	}
 });
