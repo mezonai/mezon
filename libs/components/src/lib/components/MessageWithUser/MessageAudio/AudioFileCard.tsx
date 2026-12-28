@@ -5,17 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AudioSeekLine } from './AudioSeekLine';
 import type { AudioMessageViewProps } from './types';
 
-export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
-	filename,
-	size,
-	duration,
-	cover,
-	status,
-	onToggle,
-	onSeek,
-	onDownload,
-	quickReaction
-}) => {
+export const AudioFileCard: React.FC<AudioMessageViewProps> = ({ filename, size, duration, cover, status, onToggle, onSeek, onDownload }) => {
 	const { t } = useTranslation('media');
 	const timeRef = useRef<HTMLSpanElement>(null);
 	const active = status === 'loading' || status === 'playing' || status === 'paused';
@@ -96,7 +86,6 @@ export const AudioFileCard: React.FC<AudioMessageViewProps> = ({
 				>
 					<MezonIcon icon={MzIcons20.mzDownload} />
 				</button>
-				{quickReaction}
 			</div>
 		</>
 	);

@@ -1,16 +1,14 @@
 import type { MessagesEntity } from '@mezon/store';
 import { MezonIcon, MzIcons48 } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
-import type { ReactNode } from 'react';
 import { useModal } from 'react-modal-hook';
 import TransactionHistory from '../TransactionHistory';
 
 interface ITokenTransactionMessageProps {
 	message: MessagesEntity;
-	quickReaction?: ReactNode;
 }
 
-const TokenTransactionMessage = ({ message, quickReaction }: ITokenTransactionMessageProps) => {
+const TokenTransactionMessage = ({ message }: ITokenTransactionMessageProps) => {
 	const transactionData = message?.content?.t ?? '';
 	const [title, ...rest] = transactionData.split(' | ');
 	const description = rest.join(' | ');
@@ -19,7 +17,7 @@ const TokenTransactionMessage = ({ message, quickReaction }: ITokenTransactionMe
 	});
 	return (
 		<div className="py-2 w-full min-w-0">
-			<div className="relative w-[360px] max-w-full">
+			<div className="w-[360px] max-w-full">
 				<div className="mz-msg-card border-theme-primary rounded-md text-theme-primary-dark bg-theme-setting-primary shadow-sm">
 					<div className="px-3 py-3.5 flex items-start gap-2.5 w-full">
 						<MezonIcon icon={MzIcons48.mzTransaction} className="shrink-0 dark:text-green-600 text-green-700" />
@@ -52,7 +50,6 @@ const TokenTransactionMessage = ({ message, quickReaction }: ITokenTransactionMe
 						</div>
 					</div>
 				</div>
-				{quickReaction}
 			</div>
 		</div>
 	);
