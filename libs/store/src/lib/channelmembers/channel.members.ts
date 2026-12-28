@@ -18,7 +18,9 @@ import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import {
 	USERS_CLANS_FEATURE_KEY,
 	selectAllUserClans,
+	selectClanMemberPointEntities,
 	selectEntitesUserClans,
+	selectMemberClanByUserId,
 	selectOnlineUserIdsSet,
 	usersClanActions
 } from '../clanMembers/clan.members';
@@ -680,7 +682,7 @@ export const selectChannelMemberEntitiesByChannelId = createSelector(
 );
 
 export const selectChannelMemberByUserId = (state: RootState, channelId: string, userId: string) => {
-	return selectEntitesUserClans(state)[userId] ?? state?.[CHANNEL_MEMBERS_FEATURE_KEY]?.memberChannels?.[channelId]?.entities?.[userId];
+	return selectMemberClanByUserId(state, userId) ?? state?.[CHANNEL_MEMBERS_FEATURE_KEY]?.memberChannels?.[channelId]?.entities?.[userId];
 };
 
 function resolveChannelMemberEntity(
@@ -700,7 +702,7 @@ function resolveChannelMemberEntity(
 
 export const selectMemberCustomStatusByUserId = createSelector(
 	[
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectMemberCustomStatus,
 		(state: RootState, userId: string) => {
 			return userId;
@@ -863,7 +865,7 @@ export const selectAllChannelMemberIds = createSelector(
 
 export const selectChannelMemberByUserIds = createSelector(
 	[
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectDirectMessageEntities,
 		selectAllAccount,
 		selectGroupMembersEntities,

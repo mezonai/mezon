@@ -1,8 +1,10 @@
 /* eslint-disable @nx/enforce-module-boundaries */
+import { useEnsureClanMember } from '@mezon/core';
 import {
 	selectChannelMemberByUserIds,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
+	selectCurrentClanId,
 	selectDmGroupCurrentId,
 	selectMemberByUsername,
 	useAppSelector
@@ -203,6 +205,7 @@ const MentionUser = ({
 export default memo(MentionUser);
 
 const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionShortUser, onClose, rootRef }: UserProfilePopupProps) => {
+	const currentClanId = useSelector(selectCurrentClanId);
 	const getUserByUsername = useAppSelector((state) => selectMemberByUsername(state, channelId ?? '', username ?? ''));
 	const getUserByUserId = useAppSelector((state) =>
 		selectChannelMemberByUserIds(
@@ -217,6 +220,7 @@ const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionSho
 		return getUserByUserId || getUserByUsername;
 	}, [getUserByUserId, getUserByUsername]);
 	const userId = userGetByNameOrId?.id ?? userID;
+	useEnsureClanMember(currentClanId, userId, !isDm);
 
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const positionStyle = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? { right: `120px` } : { left: `${positionShortUser?.left}px` };

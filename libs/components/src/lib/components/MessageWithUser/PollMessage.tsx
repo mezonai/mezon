@@ -178,14 +178,19 @@ const collectMissingClanVoterIds = (state: RootState, clanId: string, voterDetai
 	if (!clanId || !isRealClanId(clanId) || !Array.isArray(voterDetails)) return [];
 	const clan = state?.usersClan?.byClans?.[clanId];
 	const clanEntities = clan?.entities?.entities;
+	const profileCache = clan?.profileCache;
 	const notFoundUserIds = clan?.notFoundUserIds;
+	const profileNotFound = clan?.profileNotFound;
+	const now = Date.now();
 	const missing: string[] = [];
 	const seen = new Set<string>();
 	for (const detail of voterDetails) {
 		for (const uid of detail?.user_ids ?? []) {
 			if (!uid || uid === '0' || seen.has(uid)) continue;
 			seen.add(uid);
-			if (!clanEntities?.[uid] && !notFoundUserIds?.[uid]) {
+			const notFoundTs = profileNotFound?.[uid];
+			const isFreshNotFound = Boolean(notFoundUserIds?.[uid] || (typeof notFoundTs === 'number' && now - notFoundTs < 120_000));
+			if (!clanEntities?.[uid] && !profileCache?.[uid] && !isFreshNotFound) {
 				missing.push(uid);
 			}
 		}
@@ -302,13 +307,25 @@ export const PollMessage = ({
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.notFoundUserIds : undefined
 	);
 
-	const voterMembers = useAppSelector((state) => {
-		if (isDirect) return selectGroupMembersEntities(state, channelId ?? '');
+	const clanEntitiesForPoll = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities : undefined
+	);
+	const profileCacheForPoll = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileCache : undefined
+	);
+	const currentClanEntitiesForPoll = useAppSelector((state) =>
+		!pollChannelClanId && state?.clans?.currentClanId ? selectEntitesUserClans(state) : EMPTY_VOTER_MEMBERS
+	);
+	const directGroupMembers = useAppSelector((state) => (isDirect ? selectGroupMembersEntities(state, channelId ?? '') : EMPTY_VOTER_MEMBERS));
+
+	const voterMembers = useMemo(() => {
+		if (isDirect) return directGroupMembers;
 		if (pollChannelClanId) {
-			return state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities ?? EMPTY_VOTER_MEMBERS;
+			if (!profileCacheForPoll) return clanEntitiesForPoll ?? EMPTY_VOTER_MEMBERS;
+			return clanEntitiesForPoll ? { ...profileCacheForPoll, ...clanEntitiesForPoll } : profileCacheForPoll;
 		}
-		return state?.clans?.currentClanId ? selectEntitesUserClans(state) : EMPTY_VOTER_MEMBERS;
-	});
+		return currentClanEntitiesForPoll;
+	}, [isDirect, directGroupMembers, pollChannelClanId, clanEntitiesForPoll, profileCacheForPoll, currentClanEntitiesForPoll]);
 
 	const detailVotersByOption = useMemo(() => {
 		if (!detailVoterDetails) return undefined;

@@ -37,22 +37,27 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const targetClanId = message?.clan_id && isRealClanId(message.clan_id) ? message.clan_id : (currentClanId ?? '');
 	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
+	const profileCache = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
 	const notFoundUserIds = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.notFoundUserIds : undefined));
+	const profileNotFound = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileNotFound : undefined));
 	const attemptedLookupRef = useRef<{ clanId: string; ids: Set<string> }>({ clanId: '', ids: new Set() });
 
 	const missingSenderKey = useMemo(() => {
 		if (!isClanView || !targetClanId || !isRealClanId(targetClanId) || !clanEntities) return '';
 		const senders = emojiShowPanel?.senders ?? [];
 		const missing: string[] = [];
+		const now = Date.now();
 		for (const sender of senders) {
 			const sid = sender?.sender_id;
 			const hasSenderName = Boolean(sender?.sender_name?.trim());
-			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !notFoundUserIds?.[sid]) {
+			const notFoundTs = sid ? profileNotFound?.[sid] : undefined;
+			const isFreshNotFound = Boolean(sid && (notFoundUserIds?.[sid] || (typeof notFoundTs === 'number' && now - notFoundTs < 120_000)));
+			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !profileCache?.[sid] && !isFreshNotFound) {
 				missing.push(sid);
 			}
 		}
 		return Array.from(new Set(missing)).join(',');
-	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, notFoundUserIds]);
+	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, profileCache, notFoundUserIds, profileNotFound]);
 
 	useEffect(() => {
 		if (!missingSenderKey || !targetClanId || !isRealClanId(targetClanId)) return;

@@ -30,6 +30,7 @@ export * from './lib/chat/hooks/useClickUpToEdit';
 export * from './lib/chat/hooks/useColorsRoleById';
 export * from './lib/chat/hooks/useCustomNavigate';
 export * from './lib/chat/hooks/useDMInvite';
+export * from './lib/chat/hooks/useEnsureClanMember';
 export * from './lib/chat/hooks/useIdleRender';
 export * from './lib/chat/hooks/useMessageObservers';
 export * from './lib/chat/hooks/useUserById';

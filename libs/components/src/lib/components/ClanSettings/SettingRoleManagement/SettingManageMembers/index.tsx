@@ -32,6 +32,9 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 	const addUsers: string[] = useSelector(getNewAddMembers);
 	const clickRole = useSelector(getSelectedRoleId);
 	const usersClan = useSelector(selectAllUserClans);
+	const profileCache = useSelector((state: { usersClan?: { byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity> }> } }) =>
+		currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined
+	);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [openModal, setOpenModal] = useState<boolean>(false);
 	const [addedProfiles, setAddedProfiles] = useState<Record<string, AddedChannelUserProfile>>({});
@@ -66,6 +69,13 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 
 	const commonUsers = useMemo(() => {
 		const usersClanById = new Map<string, UsersClanEntity>();
+		if (profileCache) {
+			for (const member of Object.values(profileCache)) {
+				if (member?.id) {
+					usersClanById.set(member.id, member);
+				}
+			}
+		}
 		for (const member of usersClan) {
 			if (member.id) {
 				usersClanById.set(member.id, member);
@@ -127,7 +137,7 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 			resolved.push({ id, user: { id, username: id } });
 		}
 		return resolved;
-	}, [addUsers, usersClan, activeRole, addedProfiles, remoteUsers]);
+	}, [addUsers, usersClan, profileCache, activeRole, addedProfiles, remoteUsers]);
 
 	const unnamedKey = useMemo(() => {
 		const missing: string[] = [];

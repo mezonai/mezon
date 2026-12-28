@@ -1,4 +1,4 @@
-import { useAuth, useCdnUrlSigner, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
+import { useAuth, useCdnUrlSigner, useEnsureClanMember, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
 import {
 	EventName,
 	appActions,
@@ -654,6 +654,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			isAnonymousMessageSource(latestTopic?.message) ||
 			isAnonymousMessageSource(topicSourceMessage?.message)
 	);
+
+	useEnsureClanMember(currentClanId, topicSenderId, Boolean(topicSenderId && !isTopicSenderAnonymous));
 
 	const topicSenderName = useMemo(() => {
 		if (!topicSenderId) return '';

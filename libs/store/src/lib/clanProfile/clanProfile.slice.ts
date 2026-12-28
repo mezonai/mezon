@@ -115,6 +115,12 @@ export const updateUserClanProfile = createAsyncThunk(
 					setUserClanAvatarOverride(currentUser.user.id, clanId, avatarUrl);
 					thunkAPI.dispatch(accountActions.incrementAvatarVersion());
 				}
+				if (currentUser?.user?.id) {
+					thunkAPI.dispatch({
+						type: 'usersClan/deleteProfileCacheEntry',
+						payload: { clanId, userId: currentUser.user.id }
+					});
+				}
 			}
 			return true;
 		} catch (error) {

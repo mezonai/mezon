@@ -3,6 +3,7 @@ import {
 	useAppNavigation,
 	useAuth,
 	useDirect,
+	useEnsureClanMember,
 	useEscapeKeyClose,
 	useFormatDate,
 	useMemberStatus,
@@ -139,12 +140,13 @@ const ModalUserProfile = ({
 	const { sendInviteMessage } = useSendInviteMessage();
 	const userInvoice = useSelector((state) => selectStatusInVoice(state, userID as string));
 	const status = useMemberStatus(userID || '');
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	useEnsureClanMember(currentClanId, userID, Boolean(!isDM && !isFooterProfile && !isUserRemoved && !checkAnonymous));
 	const userById = useUserById(userID);
 	const currentUserId = useUserByUserId(userID);
-	const isClanRosterCapped = useAppSelector((state: RootState) => {
-		const currentClanId = selectCurrentClanId(state);
-		return isRealClanId(currentClanId) ? selectClanRosterCapped(state, currentClanId) : false;
-	});
+	const isClanRosterCapped = useAppSelector((state: RootState) =>
+		isRealClanId(currentClanId) ? selectClanRosterCapped(state, currentClanId) : false
+	);
 	const isRosterMissedAuthorBlocked = useAppSelector(
 		(state: RootState) => !userById && Boolean(userID) && selectFriendById(state, userID || '')?.state === EStateFriend.BLOCK
 	);
