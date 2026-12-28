@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession, Client } from 'mezon-js';
-import { handleUploadFile, handleUploadPublicFile, uploadFileToPath, type CustomFile } from './index';
+import { handleUploadEmoticon, handleUploadFile, handleUploadPublicFile, uploadFileToPath, type CustomFile } from './index';
 
 const MiB = 1024 * 1024;
 const session = {} as ApiSession;
@@ -30,6 +30,7 @@ function upload(client: ReturnType<typeof makeClient>, filename: string, file: C
 beforeEach(() => {
 	process.env.NX_MEZON_CDN_URL = 'https://cdn.example';
 	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
+	process.env.NX_US_CDN_URL = 'https://us.example';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
 });
@@ -66,7 +67,11 @@ describe('handleUploadFile', () => {
 		expect(client.multipartUploadAttachmentFile).not.toHaveBeenCalled();
 	});
 
-	it.each([1, 2])('returns the stored key on CDN type %i after multipart completion', async (type_cdn) => {
+	it.each([
+		[1, 'https://cdn.example'],
+		[2, 'https://r2.example'],
+		[3, 'https://us.example']
+	])('returns the stored key on CDN type %i after multipart completion', async (type_cdn, cdn) => {
 		const client = makeClient();
 		client.multipartUploadAttachmentFile.mockResolvedValue({
 			upload_id: 'upload',
@@ -76,7 +81,7 @@ describe('handleUploadFile', () => {
 		});
 		const result = await upload(client, 'archive.zip', makeFile(60 * MiB, 'archive.zip', 'application/zip'));
 		expect(result).toMatchObject({
-			url: `${type_cdn === 1 ? 'https://cdn.example' : 'https://r2.example'}/user/stored-archive.zip`,
+			url: `${cdn}/user/stored-archive.zip`,
 			filename: 'archive.zip',
 			filetype: 'application/zip',
 			size: 60 * MiB
@@ -89,6 +94,31 @@ describe('handleUploadFile', () => {
 				parts: Array.from({ length: 6 }, (_, index) => ({ part_number: index + 1, e_tag: 'etag' }))
 			})
 		);
+	});
+
+	it.each([
+		[1, 'https://cdn.example/stored'],
+		[2, 'https://r2.example/stored'],
+		[3, 'https://us.example/stored']
+	])('returns files, emojis, stickers and sounds on CDN type %i', async (type_cdn, url) => {
+		const client = makeClient();
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'stored', url: 'https://storage.example/stored', type_cdn });
+		expect((await upload(client, 'photo.png', makeFile(10, 'photo.png', 'image/png'))).url).toBe(url);
+		for (const [path, type] of [
+			['emojis/1.webp', 'image/webp'],
+			['stickers/1.webp', 'image/webp'],
+			['sounds/1.mp3', 'audio/mpeg']
+		]) {
+			const result = await handleUploadEmoticon(client as unknown as Client, session, path, makeFile(10, path, type));
+			expect(result.url).toBe(url);
+		}
+	});
+
+	it('rejects a US upload instead of publishing it on another CDN when the US CDN is unconfigured', async () => {
+		process.env.NX_US_CDN_URL = '';
+		const client = makeClient();
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'stored', url: 'https://storage.example/stored', type_cdn: 3 });
+		await expect(upload(client, 'photo.png', makeFile(10, 'photo.png', 'image/png'))).rejects.toThrow('CDN URL is not configured');
 	});
 
 	it('keeps the start CDN when finish returns only the completed filename', async () => {

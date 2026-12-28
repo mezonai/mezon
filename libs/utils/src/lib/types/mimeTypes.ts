@@ -15,7 +15,3 @@ export enum EMimeTypes {
 	heic = 'image/heic',
 	sticker = 'sticker'
 }
-export enum ETypesCDN {
-	CLOUDFLARE = 2,
-	MEZON = 1
-}

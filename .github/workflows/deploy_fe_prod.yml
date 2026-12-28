@@ -66,6 +66,7 @@ jobs:
           envkey_NX_CHAT_SENTRY_DSN: ${{ secrets.NX_CHAT_SENTRY_DSN_PROD }}
           envkey_NX_IMGPROXY_BASE_URL: ${{ secrets.NX_IMGPROXY_BASE_URL }}
           envkey_NX_IMGPROXY_KEY: ${{ secrets.NX_IMGPROXY_KEY }}
+          envkey_NX_US_IMGPROXY_BASE_URL: ${{ secrets.NX_US_IMGPROXY_BASE_URL }}
           envkey_NX_WEBRTC_ICESERVERS_URL: ${{ secrets.NX_WEBRTC_ICESERVERS_URL_PROD }}
           envkey_NX_WEBRTC_ICESERVERS_USERNAME: ${{ secrets.NX_WEBRTC_ICESERVERS_USERNAME_PROD }}
           envkey_NX_WEBRTC_ICESERVERS_CREDENTIAL: ${{ secrets.NX_WEBRTC_ICESERVERS_CREDENTIAL_PROD }}
@@ -88,6 +89,7 @@ jobs:
           envkey_NX_LOGO_MEZON: https://cdn.komu.vn/images/mezon_logo.png
           envkey_NX_CLOUDFLARE_CDN_URL: https://cdn.komu.vn
           envkey_NX_MEZON_CDN_URL: https://cdn.mezon.ai
+          envkey_NX_US_CDN_URL: https://cdn.bwl.vn
           envkey_NX_PROFILE_IMG_URL: https://profile.mezon.ai
           envkey_NX_CDN_SIGNATURE_TTL_MS: 10800000
           envkey_NX_CHAT_APP_OAUTH2_LOG_OUT_CALLBACK: https://mezon.ai/logout/callback
