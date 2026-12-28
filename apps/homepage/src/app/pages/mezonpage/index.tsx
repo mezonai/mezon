@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import CustomCookieConsent from '../../components/CustomCookieConsent';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
+import { DesktopDownloadDropdown } from './DesktopDownloadDropdown';
 import avatar1 from './avatars/1.svg';
 import avatar10 from './avatars/10.svg';
 import avatar2 from './avatars/2.svg';
@@ -17,11 +18,8 @@ import avatar8 from './avatars/8.svg';
 import avatar9 from './avatars/9.svg';
 import Footer from './footer';
 import HeaderMezon from './header';
-import { APP_STORE_URL, DownIcon, GOOGLE_PLAY_URL, NextIcon } from './icons';
+import { APP_STORE_URL, DownIcon, GOOGLE_PLAY_URL, NextIcon, prefersReducedMotion, scrollWindowToTop } from './icons';
 import { SideBarMezon } from './sidebar';
-
-const prefersReducedMotion = () =>
-	typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface FeatureBlockProps {
 	className?: string;
@@ -80,8 +78,6 @@ const FeatureBlock = ({ className = '', title, description, learnMore, to, imgSr
 function MezonPage() {
 	const { t } = useTranslation('homepage');
 	const [sideBarIsOpen, setSideBarIsOpen] = useState(false);
-	const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-	const dropdownRef = useRef<HTMLDivElement>(null);
 	const platform = getPlatform();
 	const { downloadUrl, downloadLinks, onDownloadClick } = useDesktopDownload();
 
@@ -91,46 +87,32 @@ function MezonPage() {
 
 	const scrollToSection = (id: string, event: React.MouseEvent) => {
 		event.preventDefault();
+		setSideBarIsOpen(false);
+		if (id === 'home') {
+			scrollWindowToTop();
+			return;
+		}
 		const section = document.getElementById(id);
 		if (!section) return;
 		const offset = window.innerWidth < 768 ? 72 : 80;
 		const sectionTop = section.getBoundingClientRect().top + window.scrollY - offset;
-		setSideBarIsOpen(false);
 		window.scrollTo({
 			behavior: prefersReducedMotion() ? 'auto' : 'smooth',
 			top: Math.max(0, sectionTop)
 		});
 	};
 
-	const handleTryMezon = () => {
+	const interceptHeroDownload = () => {
 		if (platform === Platform.IOS || platform === 'iOS') {
 			window.open(APP_STORE_URL, '_blank', 'noopener,noreferrer');
-		} else if (platform === Platform.ANDROID || platform === 'Android') {
-			window.open(GOOGLE_PLAY_URL, '_blank', 'noopener,noreferrer');
-		} else {
-			setIsDropdownOpen((open) => !open);
+			return true;
 		}
+		if (platform === Platform.ANDROID || platform === 'Android') {
+			window.open(GOOGLE_PLAY_URL, '_blank', 'noopener,noreferrer');
+			return true;
+		}
+		return false;
 	};
-
-	useEffect(() => {
-		if (!isDropdownOpen) return;
-		const handleClickOutside = (event: MouseEvent) => {
-			if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-				setIsDropdownOpen(false);
-			}
-		};
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				setIsDropdownOpen(false);
-			}
-		};
-		document.addEventListener('mousedown', handleClickOutside);
-		window.addEventListener('keydown', handleKeyDown);
-		return () => {
-			document.removeEventListener('mousedown', handleClickOutside);
-			window.removeEventListener('keydown', handleKeyDown);
-		};
-	}, [isDropdownOpen]);
 
 	useEffect(() => {
 		const externalScript = document.createElement('script');
@@ -189,51 +171,21 @@ function MezonPage() {
 							</small>
 						</h1>
 
-						<div className="mz-hp-hero-cta" ref={dropdownRef}>
-							<button type="button" className="mz-hp-btn mz-hp-btn-onviolet" onClick={handleTryMezon} aria-expanded={isDropdownOpen}>
-								<span>{t('sections.hero.tryButton')}</span>
-								<DownIcon />
-							</button>
-
-							{isDropdownOpen && (
-								<div className="mz-hp-hero-dropdown" role="menu">
-									<div className="mz-hp-hero-dropdown-title">{t('sections.hero.choosePlatform')}</div>
-									<a
-										role="menuitem"
-										href={downloadLinks.windows}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="mz-hp-hero-dropdown-item"
-										onClick={() => setIsDropdownOpen(false)}
-									>
-										<span>Windows</span>
-									</a>
-									<a
-										role="menuitem"
-										href={downloadLinks.macos}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="mz-hp-hero-dropdown-item"
-										onClick={() => setIsDropdownOpen(false)}
-									>
-										<span>macOS</span>
-									</a>
-									<a
-										role="menuitem"
-										href={downloadLinks.linux}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="mz-hp-hero-dropdown-item"
-										onClick={(event) => {
-											onDownloadClick(event);
-											setIsDropdownOpen(false);
-										}}
-									>
-										<span>Linux</span>
-									</a>
-								</div>
-							)}
-						</div>
+						<DesktopDownloadDropdown
+							wrapperClassName="mz-hp-hero-cta"
+							buttonClassName="mz-hp-btn mz-hp-btn-onviolet"
+							buttonContent={
+								<>
+									<span>{t('sections.hero.tryButton')}</span>
+									<DownIcon />
+								</>
+							}
+							menuClassName="mz-hp-hero-dropdown"
+							menuTitle={t('sections.hero.choosePlatform')}
+							downloadLinks={downloadLinks}
+							onLinuxDownloadClick={onDownloadClick}
+							onButtonIntercept={interceptHeroDownload}
+						/>
 					</div>
 
 					<div className="mz-hp-hero-art-wrap">
@@ -266,6 +218,8 @@ function MezonPage() {
 						<time>11:59</time>
 					</div>
 				</section>
+
+				<CustomCookieConsent />
 
 				<div className="mz-hp-greet" aria-hidden="true">
 					<span style={{ left: '7%', top: '20px' }}>
@@ -382,7 +336,6 @@ function MezonPage() {
 			</main>
 
 			<Footer downloadUrl={downloadUrl} />
-			<CustomCookieConsent />
 		</div>
 	);
 }

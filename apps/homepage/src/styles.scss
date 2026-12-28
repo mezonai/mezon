@@ -79,14 +79,20 @@ body {
 	background-color: var(--page);
 	font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 	color: var(--ink);
-	overflow-x: clip;
 	-webkit-font-smoothing: antialiased;
+}
+
+body {
+	overflow-x: clip;
 }
 
 :focus-visible {
 	outline: 3px solid var(--mezon-magenta);
 	outline-offset: 3px;
-	border-radius: 6px;
+}
+
+.mz-hp-btn-onviolet:focus-visible {
+	outline-color: #fff;
 }
 
 .scrollbar-hide::-webkit-scrollbar {
@@ -297,10 +303,11 @@ body {
 .mz-hp-menu {
 	position: fixed;
 	inset: 80px 0 0;
-	z-index: 65;
+	z-index: 75;
 	background: #fff;
 	color: var(--ink);
 	overflow: auto;
+	overscroll-behavior: contain;
 	padding: 0 24px;
 	display: flex;
 	flex-direction: column;

@@ -20,9 +20,25 @@ export function resolveAppDownloadHref(desktopDownloadUrl?: string): { href?: st
 	return { href: desktopDownloadUrl, isLinux: false, label: 'Windows', type: 'Microsoft Store' };
 }
 
+export const prefersReducedMotion = (): boolean =>
+	typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const scrollWindowToTop = (): void => {
+	window.scrollTo({
+		top: 0,
+		behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+	});
+};
+
 export const MenuIcon = () => (
 	<svg className="mz-hp-icon" viewBox="0 0 24 24" aria-hidden="true">
 		<path d="M3 8h18M3 16h18" />
+	</svg>
+);
+
+export const CloseMenuIcon = () => (
+	<svg className="mz-hp-icon" viewBox="0 0 24 24" aria-hidden="true">
+		<path d="M6 6l12 12M18 6L6 18" />
 	</svg>
 );
 

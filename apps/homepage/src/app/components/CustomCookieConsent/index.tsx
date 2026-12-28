@@ -44,7 +44,7 @@ export default function CustomCookieConsent() {
 	return (
 		<div
 			data-testid="cookie-consent-box"
-			className="mz-hp-cookie-box fixed left-2 right-2 bottom-2 sm:left-6 sm:right-auto sm:bottom-6 z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] max-h-[calc(100vh-96px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
+			className="mz-hp-cookie-box fixed left-2 right-2 bottom-2 sm:left-auto sm:right-6 sm:bottom-6 z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] max-h-[calc(100vh-96px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
 		>
 			{openSettings ? (
 				<>
@@ -94,7 +94,7 @@ export default function CustomCookieConsent() {
 								type="checkbox"
 								checked={marketingChecked}
 								onChange={() => setMarketingChecked((v) => !v)}
-								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/25 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/30 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/35 checked:hover:bg-[var(--mezon-deep)]"
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep)]"
 							/>
 						</div>
 					</div>
@@ -114,7 +114,7 @@ export default function CustomCookieConsent() {
 								type="checkbox"
 								checked={statisticsChecked}
 								onChange={() => setStatisticsChecked((v) => !v)}
-								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/25 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/30 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/35 checked:hover:bg-[var(--mezon-deep)]"
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep)]"
 							/>
 						</div>
 					</div>

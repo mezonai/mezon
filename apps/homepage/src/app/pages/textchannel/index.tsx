@@ -476,7 +476,7 @@ const TextChannelPage = () => {
 															/>
 														</div>
 														<div className="p-4 sm:p-5 md:p-6 space-y-2 sm:space-y-3 flex-grow flex flex-col">
-															<h3 className=" font-svnAvo text-lg sm:text-xl text-slate-900 line-clamp-2 min-h-[3rem] sm:min-h-[3.5rem] select-text">
+															<h3 className=" font-svnAvo text-lg sm:text-xl text-slate-900 line-clamp-3 min-h-[3rem] sm:min-h-[3.5rem] select-text">
 																{slide.title}
 															</h3>
 															<p className="font-svnAvo text-sm sm:text-base text-slate-600 line-clamp-3 min-h-[3.5rem] sm:min-h-[4.5rem] select-text">

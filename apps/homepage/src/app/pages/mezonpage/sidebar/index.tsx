@@ -2,7 +2,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
-import { DownIcon, NextIcon, OutIcon, resolveAppDownloadHref } from '../icons';
+import { DownIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
 
 interface SideBarProps {
 	sideBarIsOpen: boolean;
@@ -26,10 +26,12 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 	const { t } = useTranslation('homepage');
 	const location = useLocation();
 	const isLogin = getIsLogin();
-	const { sideBarIsOpen, toggleSideBar, scrollToSection } = props;
+	const { sideBarIsOpen, toggleSideBar } = props;
 	const { downloadUrl, onDownloadClick } = useDesktopDownload();
 	const appDownload = resolveAppDownloadHref(downloadUrl);
 	const navRef = useRef<HTMLElement>(null);
+	const toggleSideBarRef = useRef(toggleSideBar);
+	toggleSideBarRef.current = toggleSideBar;
 
 	useEffect(() => {
 		if (!sideBarIsOpen || typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -46,7 +48,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') {
 				event.preventDefault();
-				toggleSideBar();
+				toggleSideBarRef.current();
 				document.querySelector<HTMLButtonElement>('header button[aria-label="Menu"]')?.focus();
 				return;
 			}
@@ -69,19 +71,28 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 
 		const handleResize = () => {
 			if (window.innerWidth >= 1280) {
-				toggleSideBar();
+				toggleSideBarRef.current();
+			}
+		};
+
+		const handleTouchMove = (event: TouchEvent) => {
+			const nav = navRef.current;
+			if (!nav || !nav.contains(event.target as Node) || nav.scrollHeight <= nav.clientHeight) {
+				event.preventDefault();
 			}
 		};
 
 		window.addEventListener('keydown', handleKeyDown);
 		window.addEventListener('resize', handleResize);
+		document.addEventListener('touchmove', handleTouchMove, { passive: false });
 
 		return () => {
 			document.body.style.overflow = previousOverflow;
 			window.removeEventListener('keydown', handleKeyDown);
 			window.removeEventListener('resize', handleResize);
+			document.removeEventListener('touchmove', handleTouchMove);
 		};
-	}, [sideBarIsOpen, toggleSideBar]);
+	}, [sideBarIsOpen]);
 
 	if (!sideBarIsOpen) return null;
 
@@ -91,10 +102,10 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 				to="/"
 				className="mz-hp-row"
 				onClick={(event) => {
+					toggleSideBar();
 					if (location.pathname === '/' || location.pathname === '') {
-						scrollToSection?.('home', event);
-					} else {
-						toggleSideBar();
+						event.preventDefault();
+						scrollWindowToTop();
 					}
 				}}
 			>

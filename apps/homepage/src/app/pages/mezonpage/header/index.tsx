@@ -4,7 +4,7 @@ import React, { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
-import { DownIcon, MenuIcon, NextIcon, OutIcon, resolveAppDownloadHref } from '../icons';
+import { CloseMenuIcon, DownIcon, MenuIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
 
 interface HeaderProps {
 	sideBarIsOpen: boolean;
@@ -38,27 +38,18 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	const { t } = useTranslation('homepage');
 	const isLogin = getIsLogin();
 	const location = useLocation();
-	const { sideBarIsOpen, toggleSideBar, scrollToSection } = props;
+	const { sideBarIsOpen, toggleSideBar } = props;
 	const { downloadUrl, onDownloadClick } = useDesktopDownload();
 	const appDownload = resolveAppDownloadHref(downloadUrl);
 
-	const handleHomeClick = useCallback(
-		(event: React.MouseEvent) => {
-			if (location.pathname === '/' || location.pathname === '') {
-				scrollToSection?.('home', event);
-			}
-		},
-		[location.pathname, scrollToSection]
-	);
-
-	const handleLogoClick = useCallback(
+	const handleGoHome = useCallback(
 		(event: React.MouseEvent) => {
 			if (sideBarIsOpen) {
 				toggleSideBar();
 			}
 			if (location.pathname === '/' || location.pathname === '') {
 				event.preventDefault();
-				window.scrollTo({ top: 0, behavior: 'smooth' });
+				scrollWindowToTop();
 			}
 		},
 		[location.pathname, sideBarIsOpen, toggleSideBar]
@@ -67,15 +58,15 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	return (
 		<header className="mz-hp-top" data-e2e={generateE2eId('homepage.header.container.navigation')}>
 			<button type="button" className="mz-hp-burger" aria-label="Menu" aria-expanded={sideBarIsOpen} onClick={toggleSideBar}>
-				<MenuIcon />
+				{sideBarIsOpen ? <CloseMenuIcon /> : <MenuIcon />}
 			</button>
 
-			<Link to="/" onClick={handleLogoClick} aria-label={t('header.home')} className="mz-hp-logo">
+			<Link to="/" onClick={handleGoHome} aria-label={t('header.home')} className="mz-hp-logo">
 				<img src={mezonLogoOnLight} alt="Mezon" />
 			</Link>
 
 			<nav className="mz-hp-nav" aria-label="Primary">
-				<Link to="/" onClick={handleHomeClick} data-e2e={generateE2eId('homepage.header.link')}>
+				<Link to="/" onClick={handleGoHome} data-e2e={generateE2eId('homepage.header.link')}>
 					{t('header.home')}
 				</Link>
 				<a href="/developers/" target="_blank" rel="noopener noreferrer">

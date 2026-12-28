@@ -298,7 +298,7 @@ const ClanWorld = () => {
 												</h3>
 												<div
 													className={`overflow-hidden transition-all duration-500 ${
-														activeFeature === index ? 'max-h-32 opacity-100' : 'max-h-0 opacity-0'
+														activeFeature === index ? 'max-h-64 opacity-100' : 'max-h-0 opacity-0'
 													}`}
 												>
 													<p className="text-gray-600 text-base leading-relaxed pr-8 select-text">{feature.description}</p>

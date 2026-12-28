@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
+import { DesktopDownloadDropdown } from '../DesktopDownloadDropdown';
 import Footer from '../footer';
 import { SideBarMezon } from '../sidebar';
 import HeaderMezon from './index';
@@ -191,6 +192,103 @@ describe('SideBarMezon sheet menu accessibility', () => {
 		expect(copyright).not.toBeNull();
 		expect(copyright?.textContent).toContain(String(new Date().getFullYear()));
 		expect(copyright?.textContent).not.toContain('2024');
+
+		unmount();
+	});
+
+	it('switches the Menu button icon between hamburger and cross when toggled', () => {
+		const toggleSideBar = jest.fn();
+		const { rerender, unmount } = render(<HeaderMezon sideBarIsOpen={false} toggleSideBar={toggleSideBar} />);
+
+		const menuBtn = screen.getByRole('button', { name: 'Menu' });
+		expect(menuBtn.getAttribute('aria-expanded')).toBe('false');
+		expect(menuBtn.querySelector('path')?.getAttribute('d')).toBe('M3 8h18M3 16h18');
+
+		rerender(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} />);
+		expect(menuBtn.getAttribute('aria-expanded')).toBe('true');
+		expect(menuBtn.querySelector('path')?.getAttribute('d')).toBe('M6 6l12 12M18 6L6 18');
+
+		unmount();
+	});
+
+	it('scrolls to top 0 from both Logo and Home on / and uses instant behavior with reduced motion', () => {
+		const originalMatchMedia = window.matchMedia;
+		const { unmount } = render(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} />);
+
+		const logoLink = document.querySelector('a.mz-hp-logo') as HTMLElement;
+		const homeNavLink = document.querySelector('[data-e2e="homepage.header.link"]') as HTMLElement;
+
+		fireEvent.click(logoLink);
+		fireEvent.click(homeNavLink);
+		expect(scrollToMock).toHaveBeenNthCalledWith(1, { top: 0, behavior: 'smooth' });
+		expect(scrollToMock).toHaveBeenNthCalledWith(2, { top: 0, behavior: 'smooth' });
+
+		window.matchMedia = jest.fn(() => ({ matches: true }) as unknown as MediaQueryList);
+		scrollToMock.mockClear();
+		fireEvent.click(logoLink);
+		fireEvent.click(homeNavLink);
+		expect(scrollToMock).toHaveBeenNthCalledWith(1, { top: 0, behavior: 'auto' });
+		expect(scrollToMock).toHaveBeenNthCalledWith(2, { top: 0, behavior: 'auto' });
+
+		window.matchMedia = originalMatchMedia;
+		unmount();
+	});
+
+	it('keeps focus on the active menu link when SideBarMezon re-renders with a new toggleSideBar callback', () => {
+		const firstToggle = jest.fn();
+		const secondToggle = jest.fn();
+		const { rerender, unmount } = render(
+			<>
+				<HeaderMezon sideBarIsOpen={true} toggleSideBar={firstToggle} />
+				<SideBarMezon sideBarIsOpen={true} toggleSideBar={firstToggle} />
+			</>
+		);
+
+		const menu = screen.getByRole('navigation', { name: 'Menu' });
+		const links = within(menu).getAllByRole('link');
+		links[3].focus();
+		expect(document.activeElement).toBe(links[3]);
+
+		rerender(
+			<>
+				<HeaderMezon sideBarIsOpen={true} toggleSideBar={secondToggle} />
+				<SideBarMezon sideBarIsOpen={true} toggleSideBar={secondToggle} />
+			</>
+		);
+		expect(document.activeElement).toBe(links[3]);
+
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(secondToggle).toHaveBeenCalledTimes(1);
+		expect(firstToggle).not.toHaveBeenCalled();
+
+		unmount();
+	});
+
+	it('returns focus to the trigger button when Escape closes DesktopDownloadDropdown', () => {
+		const { unmount } = render(
+			<DesktopDownloadDropdown
+				wrapperClassName="mz-hp-hero-cta"
+				buttonClassName="mz-hp-btn mz-hp-btn-onviolet"
+				buttonContent={<span>Download</span>}
+				menuClassName="mz-hp-hero-dropdown"
+				downloadLinks={{
+					windows: 'https://apps.microsoft.com/detail/9pf25lf1fj17',
+					macos: 'https://apps.apple.com/vn/app/mezon-desktop/id6756601798?mt=12',
+					linux: 'https://cdn.komu.vn/release/mezon.deb'
+				}}
+				onLinuxDownloadClick={jest.fn()}
+			/>
+		);
+
+		const trigger = screen.getByRole('button', { name: 'Download' });
+		fireEvent.click(trigger);
+		const firstItem = screen.getByRole('menuitem', { name: 'Windows' });
+		firstItem.focus();
+		expect(document.activeElement).toBe(firstItem);
+
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(document.activeElement).toBe(trigger);
 
 		unmount();
 	});

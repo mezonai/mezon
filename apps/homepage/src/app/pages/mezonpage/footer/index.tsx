@@ -1,10 +1,10 @@
 import { mezonLogoOnDark } from '@mezon/assets';
 import { generateE2eId } from '@mezon/utils';
-import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCode from 'react-qr-code';
 import { Link } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
+import { DesktopDownloadDropdown } from '../DesktopDownloadDropdown';
 import { APP_STORE_URL, ChevIcon, DownIcon, GOOGLE_PLAY_URL, resolveAppDownloadHref } from '../icons';
 
 interface FooterProps {
@@ -14,8 +14,6 @@ interface FooterProps {
 const Footer = ({ downloadUrl }: FooterProps) => {
 	const { downloadUrl: resolvedDownloadUrl, downloadLinks, onDownloadClick } = useDesktopDownload();
 	const { t } = useTranslation('homepage');
-	const [isOpen, setIsOpen] = useState(false);
-	const dropdownRef = useRef<HTMLDivElement>(null);
 	const scanQRmobile = typeof window !== 'undefined' ? `${window.location.origin}/mobile-download` : 'https://mezon.ai/mobile-download';
 	const appDownload = resolveAppDownloadHref(downloadUrl ?? resolvedDownloadUrl);
 	const copyrightText = t('footer.copyright').replace('2024', String(new Date().getFullYear()));
@@ -30,26 +28,6 @@ const Footer = ({ downloadUrl }: FooterProps) => {
 			});
 		}
 	};
-
-	useEffect(() => {
-		if (!isOpen) return;
-		const handleClickOutside = (event: MouseEvent) => {
-			if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-				setIsOpen(false);
-			}
-		};
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				setIsOpen(false);
-			}
-		};
-		document.addEventListener('mousedown', handleClickOutside);
-		window.addEventListener('keydown', handleKeyDown);
-		return () => {
-			document.removeEventListener('mousedown', handleClickOutside);
-			window.removeEventListener('keydown', handleKeyDown);
-		};
-	}, [isOpen]);
 
 	return (
 		<footer className="mz-hp-foot">
@@ -169,57 +147,20 @@ const Footer = ({ downloadUrl }: FooterProps) => {
 						<span>Google Play</span>
 					</a>
 
-					<div className="mz-hp-store-wrap" ref={dropdownRef}>
-						<button type="button" className="mz-hp-store" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)}>
-							<span>Desktop</span>
-							<ChevIcon />
-						</button>
-
-						{isOpen && (
-							<div className="mz-hp-store-menu" role="menu">
-								<a
-									role="menuitem"
-									className="mz-hp-hero-dropdown-item"
-									href={downloadLinks.windows}
-									target="_blank"
-									rel="noreferrer"
-									onClick={() => {
-										trackFooterDownloadEvent('Windows', 'Microsoft Store');
-										setIsOpen(false);
-									}}
-								>
-									<span>Windows</span>
-								</a>
-								<a
-									role="menuitem"
-									className="mz-hp-hero-dropdown-item"
-									href={downloadLinks.macos}
-									target="_blank"
-									rel="noreferrer"
-									onClick={() => {
-										trackFooterDownloadEvent('macOS', 'App Store');
-										setIsOpen(false);
-									}}
-								>
-									<span>macOS</span>
-								</a>
-								<a
-									role="menuitem"
-									className="mz-hp-hero-dropdown-item"
-									href={downloadLinks.linux}
-									target="_blank"
-									rel="noreferrer"
-									onClick={(event) => {
-										onDownloadClick(event);
-										trackFooterDownloadEvent('Linux', 'DEB Package');
-										setIsOpen(false);
-									}}
-								>
-									<span>Linux</span>
-								</a>
-							</div>
-						)}
-					</div>
+					<DesktopDownloadDropdown
+						wrapperClassName="mz-hp-store-wrap"
+						buttonClassName="mz-hp-store"
+						buttonContent={
+							<>
+								<span>Desktop</span>
+								<ChevIcon />
+							</>
+						}
+						menuClassName="mz-hp-store-menu"
+						downloadLinks={downloadLinks}
+						onLinuxDownloadClick={onDownloadClick}
+						onItemClick={trackFooterDownloadEvent}
+					/>
 				</div>
 
 				<div className="mz-hp-end">
