@@ -106,7 +106,7 @@ const MessageModalImage = () => {
 	const topicContextId = currentTopicId && channelIdForAttachments === currentTopicId ? currentTopicId : undefined;
 	const sourceMessageId = useAppSelector((state) => {
 		const attachmentMessageId = currentAttachment?.message_id;
-		if (!attachmentMessageId) return undefined;
+		if (!attachmentMessageId || attachmentMessageId === '0') return undefined;
 		const pinnedMessage = selectPinMessageByChannelId(state, channelIdForAttachments).find(
 			(pinMessage) => String(pinMessage.id) === String(attachmentMessageId)
 		);
@@ -329,12 +329,12 @@ const MessageModalImage = () => {
 		}
 	}, [attachments, currentAttachment?.id]);
 
-	const handleDrag = (e: any) => {
+	const handleDrag = (e: React.DragEvent<HTMLImageElement>) => {
 		e.preventDefault();
 		e.stopPropagation();
 	};
 
-	const handleWheel = (event: any) => {
+	const handleWheel = (event: React.WheelEvent<HTMLImageElement>) => {
 		const deltaY = event.deltaY;
 		setScale((prevScale) => {
 			const newScale = deltaY > 0 ? Math.max(1, prevScale - 0.05) : Math.min(5, prevScale + 0.05);
@@ -348,12 +348,12 @@ const MessageModalImage = () => {
 		}
 	};
 
-	const closeModal = () => {
+	const closeModal = useCallback(() => {
 		setOpenModalAttachment(false);
 		setPositionShow(SHOW_POSITION.NONE);
 		setImageURL('');
 		dispatch(attachmentActions.removeCurrentAttachment());
-	};
+	}, [dispatch, setImageURL, setOpenModalAttachment, setPositionShow]);
 
 	const handleJumpToMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
@@ -430,7 +430,7 @@ const MessageModalImage = () => {
 				closeModal();
 				return;
 			}
-			if (event.key === ' ' && isVideo) {
+			if (event.key === ' ' && isVideo && !(event.target instanceof HTMLButtonElement)) {
 				event.preventDefault();
 				toggleVideoPlayback();
 				return;
@@ -443,7 +443,7 @@ const MessageModalImage = () => {
 				handleSelectNextImage();
 			}
 		},
-		[isVideo, toggleVideoPlayback, handleSelectNextImage, handleSelectPreviousImage]
+		[closeModal, isVideo, toggleVideoPlayback, handleSelectNextImage, handleSelectPreviousImage]
 	);
 
 	useEffect(() => {
@@ -466,7 +466,7 @@ const MessageModalImage = () => {
 		});
 	};
 
-	const handleMouseMove = (event: any) => {
+	const handleMouseMove = (event: React.MouseEvent<HTMLImageElement>) => {
 		if (dragging && scale !== 1) {
 			setPosition({
 				x: event.clientX - dragStart.x,
@@ -617,6 +617,7 @@ const MessageModalImage = () => {
 					{messageIdToJump && channelIdToJump && (
 						<button
 							type="button"
+							aria-label={tCommon('jumpToMessage')}
 							onClick={handleJumpToMessage}
 							className="absolute top-5 right-5 z-10 inline-flex items-center rounded-lg bg-bgTertiary px-2 py-1 text-xs text-white shadow-lg hover:bg-bgSecondary"
 						>
