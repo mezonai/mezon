@@ -394,6 +394,19 @@ describe('audio player', () => {
 		expect([element.volume, element.muted]).toEqual([0.8, false]);
 	});
 
+	it('leaves mute at the volume from before, and changes nothing when it is not muted', () => {
+		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
+		player.setAudioVolume(0.4);
+		player.toggleAudioMuted();
+		player.playAudioTrack(unsent, 'blob:1');
+		expect(FakeAudio.last.muted).toBe(true);
+		player.unmuteAudio();
+		expect([FakeAudio.last.volume, FakeAudio.last.muted, state.audioPlayer.muted]).toEqual([0.4, false, false]);
+		actions.length = 0;
+		player.unmuteAudio();
+		expect(actions).toEqual([]);
+	});
+
 	it('brings the music back when a voice message cannot be played', async () => {
 		player.playAudioTrack(music, 'https://cdn/c1/song.mp3?old');
 		const element = FakeAudio.last;

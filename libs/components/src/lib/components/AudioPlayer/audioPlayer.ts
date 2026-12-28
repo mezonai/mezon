@@ -287,6 +287,11 @@ export function toggleAudioMuted() {
 	applyVolume(getAudioElement());
 }
 
+export function unmuteAudio() {
+	const { volume, muted } = getAudioPlayerState(readState());
+	if (muted) setAudioVolume(volume);
+}
+
 export function pauseAudioForCall() {
 	quietForCall = true;
 	if (!audio || !current || audio.paused) return;
