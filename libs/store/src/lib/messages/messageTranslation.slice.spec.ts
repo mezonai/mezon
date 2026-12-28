@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { CDN_SIGNATURE_FEATURE_KEY, cdnSignatureReducer } from '../cdnSignature/cdnSignature.slice';
 import {
 	MAX_TRACKED_TRANSLATIONS,
 	MESSAGE_TRANSLATION_FEATURE_KEY,
@@ -9,7 +10,6 @@ import {
 	selectMessageTranslationById,
 	translateMessage
 } from './messageTranslation.slice';
-import type { TranslateAuthSession } from './translateApi';
 import {
 	DEFAULT_TRANSLATE_API_URL,
 	MAX_TRANSLATE_TEXT_LENGTH,
@@ -19,35 +19,42 @@ import {
 	hasSpoilerMarkup,
 	maskRichTextForTranslation,
 	normalizeTranslateApiUrl,
-	resolveTranslateAuthCredentials,
 	restoreRichTextFromTranslation,
 	translateText
 } from './translateApi';
 
+const mockGenerateCDNSignature = jest.fn();
+
+jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
+jest.mock('@mezon/utils', () => jest.requireActual('../../../../utils/src/lib/utils/cdnSignature'));
+jest.mock('../helpers', () => ({
+	getMezonCtx: () => ({}),
+	ensureSession: async () => ({ client: { generateCDNSignature: mockGenerateCDNSignature }, session: { token: 'session' } })
+}));
+
 const createTestStore = (
-	directEntities: Record<string, { e2ee?: number }> = {},
-	authSession: TranslateAuthSession | null = null,
-	mezonSessionRefCurrent?: TranslateAuthSession | null
+	directEntities: Record<string, { id?: string; e2ee?: number }> = {},
+	options: {
+		currentChannelId?: string;
+		currentClanId?: string;
+		currentDirectMessageId?: string;
+		currentTopicId?: string;
+	} = { currentChannelId: '42', currentClanId: 'clan-1' }
 ) =>
 	configureStore({
 		reducer: {
 			[MESSAGE_TRANSLATION_FEATURE_KEY]: messageTranslationReducer,
-			direct: () => ({ entities: directEntities }),
-			auth: () => ({ session: authSession })
-		},
-		middleware: (getDefaultMiddleware) =>
-			getDefaultMiddleware({
-				thunk:
-					mezonSessionRefCurrent !== undefined
-						? {
-								extraArgument: {
-									mezon: {
-										sessionRef: { current: mezonSessionRefCurrent }
-									}
-								}
-							}
-						: true
-			})
+			[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
+			direct: () => ({ currentDirectMessageId: options.currentDirectMessageId, entities: directEntities }),
+			clans: () => ({ currentClanId: options.currentClanId }),
+			channels: () => ({
+				byClans:
+					options.currentClanId && options.currentChannelId
+						? { [options.currentClanId]: { currentChannelId: options.currentChannelId } }
+						: {}
+			}),
+			topicDiscussions: () => ({ currentTopicId: options.currentTopicId })
+		}
 	});
 
 const createMockResponse = (status: number, body: unknown): Response =>
@@ -112,7 +119,7 @@ describe('translateApi', () => {
 	});
 
 	describe('translateText', () => {
-		it('sends expected POST payload and headers and returns parsed response', async () => {
+		it('sends expected POST payload to HMAC-signed URL without Authorization header and returns parsed response', async () => {
 			const apiResp = {
 				translated_text: 'Xin chào thế giới',
 				source_lang: 'auto',
@@ -125,18 +132,21 @@ describe('translateApi', () => {
 
 			const result = await translateText({
 				text: 'Hello world',
-				targetLang: 'vi'
+				targetLang: 'vi',
+				channelId: '42',
+				hmacSignature: '1791271179-9a%2BRIdL%2FTX8x1c%3D'
 			});
 
 			expect(result).toEqual(apiResp);
 			expect(fetchMock).toHaveBeenCalledTimes(1);
 			const [url, init] = fetchMock.mock.calls[0];
-			expect(url).toBe('https://talk.mezon.vn/api/translate');
+			expect(url).toBe('https://talk.mezon.vn/000000000000002a/api/translate?1791271179-9a%2BRIdL%2FTX8x1c%3D');
 			expect(init.method).toBe('POST');
 			expect(init.headers).toEqual({
 				'Content-Type': 'application/json',
 				Accept: 'application/json'
 			});
+			expect(init.headers.Authorization).toBeUndefined();
 			expect(JSON.parse(init.body)).toEqual({
 				text: 'Hello world',
 				target_lang: 'vi',
@@ -146,12 +156,25 @@ describe('translateApi', () => {
 			});
 		});
 
-		it('rejects empty text and text over max length without calling fetch', async () => {
-			await expect(translateText({ text: '   ', targetLang: 'en' })).rejects.toThrow('cannot be empty');
-			await expect(translateText({ text: 'a'.repeat(MAX_TRANSLATE_TEXT_LENGTH + 1), targetLang: 'en' })).rejects.toThrow(
-				String(MAX_TRANSLATE_TEXT_LENGTH)
+		it('rejects empty text, text over max length, or missing signing context without calling fetch', async () => {
+			await expect(translateText({ text: '   ', targetLang: 'en', channelId: '42', hmacSignature: '179-sig' })).rejects.toThrow(
+				'cannot be empty'
 			);
-			await expect(translateText({ text: 'Hello', targetLang: '  ' })).rejects.toThrow('Target language is required');
+			await expect(
+				translateText({
+					text: 'a'.repeat(MAX_TRANSLATE_TEXT_LENGTH + 1),
+					targetLang: 'en',
+					channelId: '42',
+					hmacSignature: '179-sig'
+				})
+			).rejects.toThrow(String(MAX_TRANSLATE_TEXT_LENGTH));
+			await expect(translateText({ text: 'Hello', targetLang: '  ', channelId: '42', hmacSignature: '179-sig' })).rejects.toThrow(
+				'Target language is required'
+			);
+			await expect(translateText({ text: 'Hello', targetLang: 'vi' })).rejects.toThrow('Unable to sign translation request.');
+			await expect(translateText({ text: 'Hello', targetLang: 'vi', channelId: '0', hmacSignature: '179-sig' })).rejects.toThrow(
+				'Unable to sign translation request.'
+			);
 			expect(fetchMock).not.toHaveBeenCalled();
 		});
 
@@ -159,7 +182,7 @@ describe('translateApi', () => {
 			fetchMock.mockResolvedValueOnce(createMockResponse(502, { detail: 'Translation backend unreachable' }));
 
 			try {
-				await translateText({ text: 'Hello', targetLang: 'vi' });
+				await translateText({ text: 'Hello', targetLang: 'vi', channelId: '42', hmacSignature: '179-sig' });
 				fail('Expected translateText to reject');
 			} catch (error) {
 				expect(error).toBeInstanceOf(TranslateApiError);
@@ -168,8 +191,9 @@ describe('translateApi', () => {
 			}
 		});
 
-		it('attaches Authorization Bearer header when authToken is provided and trims whitespace', async () => {
-			fetchMock.mockResolvedValueOnce(
+		it.each([403, 401])('refreshes HMAC signature and retries once on HTTP %i', async (status) => {
+			const getHmacSignature = jest.fn().mockResolvedValueOnce('1791271179-old%3D').mockResolvedValueOnce('1791271209-new%3D');
+			fetchMock.mockResolvedValueOnce(createMockResponse(status, { detail: 'Signature expired' })).mockResolvedValueOnce(
 				createMockResponse(200, {
 					translated_text: 'Xin chào',
 					source_lang: 'auto',
@@ -180,53 +204,21 @@ describe('translateApi', () => {
 				})
 			);
 
-			await translateText({ text: 'Hello', targetLang: 'vi', authToken: '  sid-token-123  ' });
+			const result = await translateText({
+				text: 'Hello',
+				targetLang: 'vi',
+				channelId: '42',
+				getHmacSignature
+			});
 
-			const [, init] = fetchMock.mock.calls[0];
-			expect(init.headers).toEqual({
-				'Content-Type': 'application/json',
-				Accept: 'application/json',
-				Authorization: 'Bearer sid-token-123'
-			});
-		});
-
-		it('omits Authorization header when authToken is blank', async () => {
-			fetchMock.mockResolvedValueOnce(
-				createMockResponse(200, {
-					translated_text: 'Xin chào',
-					source_lang: 'auto',
-					target_lang: 'Vietnamese',
-					model: 'qwen4',
-					latency_ms: 42,
-					usage: {}
-				})
-			);
-
-			await translateText({ text: 'Hello', targetLang: 'vi', authToken: '   ' });
-
-			const [, init] = fetchMock.mock.calls[0];
-			expect(init.headers).toEqual({
-				'Content-Type': 'application/json',
-				Accept: 'application/json'
-			});
-		});
-
-		it('resolves auth credentials preferring session_id with JWT fallback', () => {
-			expect(resolveTranslateAuthCredentials({ session_id: ' sid-1 ', token: ' jwt-1 ' })).toEqual({
-				primary: 'sid-1',
-				fallback: 'jwt-1'
-			});
-			expect(resolveTranslateAuthCredentials({ session_id: '', token: 'jwt-only' })).toEqual({
-				primary: 'jwt-only'
-			});
-			expect(resolveTranslateAuthCredentials({ session_id: 'same', token: 'same' })).toEqual({
-				primary: 'same',
-				fallback: undefined
-			});
-			expect(resolveTranslateAuthCredentials({ session_id: '   ', token: '   ' })).toEqual({
-				primary: undefined
-			});
-			expect(resolveTranslateAuthCredentials(null)).toEqual({ primary: undefined });
+			expect(result.translated_text).toBe('Xin chào');
+			expect(getHmacSignature).toHaveBeenNthCalledWith(1);
+			expect(getHmacSignature).toHaveBeenNthCalledWith(2, '1791271179-old%3D');
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			expect(fetchMock.mock.calls[0][0]).toBe('https://talk.mezon.vn/000000000000002a/api/translate?1791271179-old%3D');
+			expect(fetchMock.mock.calls[1][0]).toBe('https://talk.mezon.vn/000000000000002a/api/translate?1791271209-new%3D');
+			expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+			expect(fetchMock.mock.calls[1][1].headers.Authorization).toBeUndefined();
 		});
 
 		it('handles request timeout via AbortController', async () => {
@@ -241,7 +233,13 @@ describe('translateApi', () => {
 				});
 			});
 
-			const promise = translateText({ text: 'Hello', targetLang: 'vi', timeoutMs: 500 });
+			const promise = translateText({
+				text: 'Hello',
+				targetLang: 'vi',
+				channelId: '42',
+				hmacSignature: '179-sig',
+				timeoutMs: 500
+			});
 			jest.advanceTimersByTime(500);
 
 			await expect(promise).rejects.toThrow('Translation request timed out.');
@@ -408,6 +406,8 @@ describe('messageTranslationSlice', () => {
 	beforeEach(() => {
 		fetchMock = jest.fn();
 		global.fetch = fetchMock as unknown as typeof fetch;
+		mockGenerateCDNSignature.mockReset();
+		mockGenerateCDNSignature.mockResolvedValue({ signature: '1791271179-testmac%3D' });
 	});
 
 	afterEach(() => {
@@ -854,41 +854,70 @@ describe('messageTranslationSlice', () => {
 		});
 	});
 
-	it('sends session_id as Bearer credential from live mezon sessionRef and falls back to JWT on 401', async () => {
-		const store = createTestStore({}, { session_id: 'stale-redux-sid', token: 'stale-redux-jwt' }, { session_id: 'live-sid', token: 'live-jwt' });
-		fetchMock.mockResolvedValueOnce(createMockResponse(401, { detail: 'Session expired' })).mockResolvedValueOnce(
+	it('signs translate request using CDN HMAC token without Authorization header and retries once on 403/401', async () => {
+		const now = jest.spyOn(Date, 'now').mockReturnValue(1_791_271_179_000);
+		const store = createTestStore();
+		mockGenerateCDNSignature
+			.mockResolvedValueOnce({ signature: '1791271179-first%3D' })
+			.mockResolvedValueOnce({ signature: '1791271209-second%3D' });
+		fetchMock
+			.mockImplementationOnce(async () => {
+				now.mockReturnValue(1_791_271_179_000 + 30_000);
+				return createMockResponse(403, { detail: 'Expired token' });
+			})
+			.mockResolvedValueOnce(
+				createMockResponse(200, {
+					translated_text: 'Xin chào',
+					source_lang: 'auto',
+					target_lang: 'Vietnamese',
+					model: 'qwen4',
+					latency_ms: 50,
+					usage: {}
+				})
+			);
+
+		await store.dispatch(translateMessage({ channelId: '100', messageId: 'm-hmac-retry', text: 'Hello', targetLang: 'vi' }));
+
+		expect(mockGenerateCDNSignature).toHaveBeenCalledTimes(2);
+		expect(mockGenerateCDNSignature).toHaveBeenNthCalledWith(1, { token: 'session' }, { channel_id: '100' });
+		expect(mockGenerateCDNSignature).toHaveBeenNthCalledWith(2, { token: 'session' }, { channel_id: '100' });
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchMock.mock.calls[0][0]).toBe('https://talk.mezon.vn/0000000000000064/api/translate?1791271179-first%3D');
+		expect(fetchMock.mock.calls[1][0]).toBe('https://talk.mezon.vn/0000000000000064/api/translate?1791271209-second%3D');
+		expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBeUndefined();
+		expect(selectMessageTranslationById(store.getState(), 'm-hmac-retry', '100')).toMatchObject({
+			status: 'succeeded',
+			translatedText: 'Xin chào'
+		});
+		now.mockRestore();
+	});
+
+	it('falls back to active channel ID for topic messages and fails cleanly if signing fails', async () => {
+		const store = createTestStore({}, { currentChannelId: '42', currentClanId: 'clan-1', currentTopicId: '999' });
+		fetchMock.mockResolvedValueOnce(
 			createMockResponse(200, {
 				translated_text: 'Xin chào',
 				source_lang: 'auto',
 				target_lang: 'Vietnamese',
 				model: 'qwen4',
-				latency_ms: 50,
+				latency_ms: 30,
 				usage: {}
 			})
 		);
 
-		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-auth-fallback', text: 'Hello', targetLang: 'vi' }));
+		await store.dispatch(translateMessage({ channelId: '999', messageId: 'm-topic', text: 'Hello', targetLang: 'vi' }));
+		expect(mockGenerateCDNSignature).toHaveBeenCalledWith({ token: 'session' }, { channel_id: '42' });
+		expect(fetchMock.mock.calls[0][0]).toBe('https://talk.mezon.vn/000000000000002a/api/translate?1791271179-testmac%3D');
 
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-		expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer live-sid');
-		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer live-jwt');
-		expect(selectMessageTranslationById(store.getState(), 'm-auth-fallback', 'ch-1')).toMatchObject({
-			status: 'succeeded',
-			translatedText: 'Xin chào'
-		});
-	});
-
-	it('falls back to Redux auth session JWT when session_id is missing and does not retry on 401', async () => {
-		const store = createTestStore({}, { token: 'redux-jwt-only' });
-		fetchMock.mockResolvedValueOnce(createMockResponse(401, { detail: 'Invalid token' }));
-
-		await store.dispatch(translateMessage({ channelId: 'ch-1', messageId: 'm-jwt-only', text: 'Hello', targetLang: 'vi' }));
-
+		const unsignedStore = createTestStore({}, {});
+		mockGenerateCDNSignature.mockReset();
+		await unsignedStore.dispatch(translateMessage({ messageId: 'm-no-sig', text: 'Hello', targetLang: 'vi' }));
+		expect(mockGenerateCDNSignature).not.toHaveBeenCalled();
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer redux-jwt-only');
-		expect(selectMessageTranslationById(store.getState(), 'm-jwt-only', 'ch-1')).toMatchObject({
+		expect(selectMessageTranslationById(unsignedStore.getState(), 'm-no-sig')).toMatchObject({
 			status: 'failed',
-			error: 'Invalid token'
+			error: 'Unable to sign translation request.'
 		});
 	});
 });

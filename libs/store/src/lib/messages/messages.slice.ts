@@ -72,6 +72,7 @@ import { getCurrentChannelBadgeCount } from '../badge/badgeHelpers';
 import { badgeService } from '../badge/badgeService';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
+import { ensureCdnSignature } from '../cdnSignature/cdnSignature.slice';
 import { channelMetaActions, selectDmLastSentMessage, selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { channelsActions, selectChannelById, selectLoadingStatus, selectShowScrollDownButton } from '../channels/channels.slice';
 import { selectUserClanProfileByClanID } from '../clanProfile/clanProfile.slice';
@@ -116,10 +117,17 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 
-const fetchLateOgpPreview = (target: OgpPreviewTarget): Promise<OgpEntity | null> =>
+const fetchLateOgpPreview = (
+	target: OgpPreviewTarget,
+	signingChannelId: string,
+	dispatch: (action: unknown) => unknown,
+	getState: () => unknown
+): Promise<OgpEntity | null> =>
 	fetchOgpPreview(target, {
 		unknownClanName: t('linkMessageInvite:unknownClan'),
-		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
+		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count }),
+		signingChannelId,
+		getHmacSignature: (chId, failedSignature) => ensureCdnSignature(dispatch, getState, chId, { failedSignature })
 	});
 
 export const MESSAGES_FEATURE_KEY = 'messages';
@@ -2321,7 +2329,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			const lateOgpPreviewPromise =
 				messageResult?.message_id && lateOgpTarget
-					? fetchLateOgpPreview(lateOgpTarget).catch((error) => {
+					? fetchLateOgpPreview(lateOgpTarget, channelId, thunkAPI.dispatch, thunkAPI.getState).catch((error) => {
 							console.error('Late OGP preview fetch failed:', error);
 							return null;
 						})
