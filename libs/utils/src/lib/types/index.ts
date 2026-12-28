@@ -1658,6 +1658,8 @@ export interface ApiChannelAppResponseExtend extends ApiChannelAppResponse {
 	isBlank?: boolean;
 	code?: string;
 	subpath?: string;
+	ui_mode?: 'retained' | 'webview';
+	bundle_url?: string;
 }
 
 export enum EDragBorderPosition {

@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { buildAppUrl } from './ChannelApp';
+import { buildAppUrl, isCappChannelApp } from './ChannelApp';
 
 jest.mock(
 	'@mezon/store',
@@ -22,6 +22,7 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('./capp/CappHostView', () => ({ CappHostView: () => null }));
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 
 describe('buildAppUrl', () => {
@@ -105,5 +106,20 @@ describe('buildAppUrl', () => {
 		expect(buildAppUrl({ app_url: 'data:text/html,hi', subpath: '/x' })).toBe('');
 		expect(buildAppUrl({ app_url: undefined, subpath: '/x' })).toBe('');
 		expect(buildAppUrl(undefined)).toBe('');
+	});
+});
+
+describe('isCappChannelApp', () => {
+	it('routes .mza bundles, capp:// URLs, and ui_mode=retained to CappHostView', () => {
+		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/standup.mza' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'capp://apps.mezon.ai/poll' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://app.example.com/run', ui_mode: 'retained' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://app.example.com', bundle_url: 'https://cdn.mezon.ai/a.mza' })).toBe(true);
+	});
+
+	it('falls back to legacy webview for explicit ui_mode=webview or plain HTML5 URLs', () => {
+		expect(isCappChannelApp({ app_url: 'https://games.example.com/index.html' })).toBe(false);
+		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/standup.mza', ui_mode: 'webview' })).toBe(false);
+		expect(isCappChannelApp(undefined)).toBe(false);
 	});
 });

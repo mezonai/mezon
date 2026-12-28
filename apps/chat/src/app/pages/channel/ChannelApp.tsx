@@ -12,10 +12,20 @@ import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import { isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
+import { CappHostView } from './capp/CappHostView';
+import { isCappBundleUrl } from './capp/cappProtocol';
 
 const SAFE_SUBPATH = /^[\w\-./~]*$/;
 
 const isSafeSubpath = (subpath: string) => SAFE_SUBPATH.test(subpath) && !subpath.split('/').some((segment) => segment === '.' || segment === '..');
+
+export const isCappChannelApp = (appChannel?: ApiChannelAppResponseExtend) => {
+	if (!appChannel) return false;
+	if (appChannel.ui_mode === 'webview') return false;
+	if (appChannel.ui_mode === 'retained') return true;
+	if (appChannel.bundle_url && isCappBundleUrl(appChannel.bundle_url)) return true;
+	return isCappBundleUrl(appChannel.app_url || '');
+};
 
 export const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
 	if (!appChannel || !isHttpOrHttpsUrl(appChannel.app_url)) return '';
@@ -67,6 +77,8 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 	}, [sendTokenEvent]);
 
 	const appUrl = buildAppUrl(appChannel);
+	const useCappHost = isCappChannelApp(appChannel);
+	const cappBundleUrl = appChannel?.bundle_url || appUrl || appChannel?.app_url || '';
 	const sandbox = (() => {
 		const permissions = 'allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox';
 		if (!appUrl) return permissions;
@@ -79,22 +91,29 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 		}
 	})();
 
-	return appUrl ? (
-		<div className="relative w-full h-full rounded-b-lg">
-			<div className="w-full h-full">
-				<iframe
-					allow="clipboard-read; clipboard-write; camera"
-					sandbox={sandbox}
-					referrerPolicy="no-referrer"
-					title={appChannel?.app_url}
-					src={appUrl}
-					className="w-full h-full rounded-b-lg"
-				/>
+	const renderLegacyWebView = () =>
+		appUrl ? (
+			<div className="relative w-full h-full rounded-b-lg">
+				<div className="w-full h-full">
+					<iframe
+						allow="clipboard-read; clipboard-write; camera"
+						sandbox={sandbox}
+						referrerPolicy="no-referrer"
+						title={appChannel?.app_url}
+						src={appUrl}
+						className="w-full h-full rounded-b-lg"
+					/>
+				</div>
 			</div>
-		</div>
-	) : (
-		<div className="w-full h-full flex items-center justify-center rounded-b-lg">
-			<Loading />
-		</div>
-	);
+		) : (
+			<div className="w-full h-full flex items-center justify-center rounded-b-lg">
+				<Loading />
+			</div>
+		);
+
+	if (useCappHost && cappBundleUrl) {
+		return <CappHostView appChannel={appChannel} bundleUrl={cappBundleUrl} fallbackWebView={renderLegacyWebView} />;
+	}
+
+	return renderLegacyWebView();
 });
