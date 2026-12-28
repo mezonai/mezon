@@ -246,6 +246,7 @@ body {
 .mz-hp-top .mz-hp-logo {
 	display: inline-flex;
 	align-items: center;
+	flex: none;
 }
 
 .mz-hp-top .mz-hp-logo img {
@@ -916,6 +917,32 @@ body {
 	}
 }
 
+@media (min-width: 1280px) {
+	.mz-hp-top.mz-hp-top-tight {
+		gap: 14px;
+	}
+	.mz-hp-top.mz-hp-top-tight .mz-hp-nav {
+		gap: 10px;
+	}
+	.mz-hp-top.mz-hp-top-tight .mz-hp-nav a,
+	.mz-hp-top.mz-hp-top-tight .mz-hp-btn {
+		font-size: 15px;
+	}
+	.mz-hp-top.mz-hp-top-tight .mz-hp-btn {
+		padding: 4px 14px;
+	}
+	.mz-hp-top.mz-hp-top-tight .mz-hp-btn .mz-hp-icon {
+		display: none;
+	}
+}
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+	.mz-hp-top.mz-hp-top-tight .mz-hp-nav a,
+	.mz-hp-top.mz-hp-top-tight .mz-hp-btn {
+		font-size: 14px;
+	}
+}
+
 @media (max-width: 1279px) {
 	:root {
 		--side: 32px;
@@ -1203,6 +1230,37 @@ body {
 	.mz-hp-end {
 		flex-direction: column;
 		align-items: flex-start;
+	}
+}
+
+.mz-hp-cookie-box {
+	position: fixed;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+}
+
+@media (min-width: 640px) {
+	.mz-hp-cookie-box {
+		left: auto;
+		right: 24px;
+		bottom: 24px;
+	}
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+	.mz-hp-cookie-box {
+		left: 24px;
+		right: auto;
+	}
+}
+
+@media (min-width: 640px) and (max-width: 767px) and (max-height: 699px),
+	(min-width: 768px) and (max-width: 1023px) and (max-height: 959px) {
+	.mz-hp-cookie-box {
+		left: auto;
+		right: 24px;
+		bottom: 92px;
 	}
 }
 

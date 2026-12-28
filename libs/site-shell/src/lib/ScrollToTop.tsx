@@ -9,8 +9,9 @@ const ScrollToTop = () => {
 		if (target) {
 			let active = true;
 			target.scrollIntoView();
+			const arrivedAt = window.scrollY;
 			document.fonts?.ready.then(() => {
-				if (active) target.scrollIntoView();
+				if (active && window.scrollY === arrivedAt) target.scrollIntoView();
 			});
 			return () => {
 				active = false;

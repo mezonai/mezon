@@ -25,6 +25,7 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockPathname = '/';
+let mockLanguage = 'en';
 
 jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'mezon-logo-dark.svg', mezonLogoOnLight: 'mezon-logo-light.svg' }), { virtual: true });
 jest.mock(
@@ -51,7 +52,10 @@ jest.mock('../../../hooks/useDesktopDownload', () => ({
 }));
 jest.mock('react-qr-code', () => () => <svg data-testid="qr-code" />);
 jest.mock('react-i18next', () => ({
-	useTranslation: () => ({ t: (key: string) => (key === 'footer.copyright' ? '© 2024 Mezon. All rights reserved.' : key) })
+	useTranslation: () => ({
+		t: (key: string) => (key === 'footer.copyright' ? '© 2024 Mezon. All rights reserved.' : key),
+		i18n: { language: mockLanguage }
+	})
 }));
 jest.mock('react-router-dom', () => ({
 	Link: ({ to, onClick, children, ...rest }: { to: string; onClick?: (e: unknown) => void; children: ReactNode; [key: string]: unknown }) => (
@@ -66,6 +70,7 @@ let scrollToMock: jest.Mock;
 
 beforeEach(() => {
 	mockPathname = '/';
+	mockLanguage = 'en';
 	scrollToMock = jest.fn();
 	window.scrollTo = scrollToMock as unknown as typeof window.scrollTo;
 	document.body.style.overflow = '';
@@ -307,5 +312,21 @@ describe('SideBarMezon sheet menu accessibility', () => {
 		expect(pinchTouch.defaultPrevented).toBe(false);
 
 		unmount();
+	});
+
+	it('adds mz-hp-top-tight only for Cyrillic languages (blr, ru, tt, ukr)', () => {
+		for (const lang of ['blr', 'ru', 'tt', 'ukr']) {
+			mockLanguage = lang;
+			const { container, unmount } = render(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} />);
+			expect(container.querySelector('header')?.className).toBe('mz-hp-top mz-hp-top-tight');
+			unmount();
+		}
+
+		for (const lang of ['en', 'vi']) {
+			mockLanguage = lang;
+			const { container, unmount } = render(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} />);
+			expect(container.querySelector('header')?.className).toBe('mz-hp-top');
+			unmount();
+		}
 	});
 });

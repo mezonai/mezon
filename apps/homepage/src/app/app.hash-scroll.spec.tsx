@@ -112,3 +112,56 @@ it('scrolls to #cookies after the lazy privacy policy page mounts and again when
 		Reflect.deleteProperty(document, 'fonts');
 	}
 });
+
+it('does not jump back to #cookies when fonts finish loading after the user has scrolled', async () => {
+	scrollToSpy.mockClear();
+	scrollIntoViewSpy.mockClear();
+	let resolveFonts!: () => void;
+	const fontsReady = new Promise<void>((resolve) => {
+		resolveFonts = resolve;
+	});
+	const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+	const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+	Object.defineProperty(document, 'fonts', {
+		configurable: true,
+		value: { ready: fontsReady }
+	});
+	Object.defineProperty(window, 'scrollY', {
+		configurable: true,
+		value: 1500
+	});
+	window.history.replaceState(null, '', '/privacy-policy#cookies');
+
+	const { unmount } = render(
+		<BrowserRouter>
+			<App />
+		</BrowserRouter>
+	);
+
+	const cookiesSection = await screen.findByText('Cookies section');
+	expect(cookiesSection.id).toBe('cookies');
+	expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+
+	Object.defineProperty(window, 'scrollY', {
+		configurable: true,
+		value: 2100
+	});
+
+	resolveFonts();
+	await fontsReady;
+	await Promise.resolve();
+	expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+	expect(scrollToSpy).not.toHaveBeenCalled();
+
+	unmount();
+	if (originalFonts) {
+		Object.defineProperty(document, 'fonts', originalFonts);
+	} else {
+		Reflect.deleteProperty(document, 'fonts');
+	}
+	if (originalScrollY) {
+		Object.defineProperty(window, 'scrollY', originalScrollY);
+	} else {
+		Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+	}
+});

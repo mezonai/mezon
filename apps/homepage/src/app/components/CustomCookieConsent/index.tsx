@@ -44,7 +44,7 @@ export default function CustomCookieConsent() {
 	return (
 		<div
 			data-testid="cookie-consent-box"
-			className="mz-hp-cookie-box fixed left-2 right-2 bottom-2 sm:left-auto sm:right-6 sm:bottom-6 z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] max-h-[calc(100vh-96px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
+			className="mz-hp-cookie-box z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] max-h-[calc(100vh-96px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
 		>
 			{openSettings ? (
 				<>

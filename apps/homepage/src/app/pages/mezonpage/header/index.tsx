@@ -34,12 +34,13 @@ const trackHeaderLoginClick = (action: string) => {
 };
 
 const HeaderMezon = memo((props: HeaderProps) => {
-	const { t } = useTranslation('homepage');
+	const { t, i18n } = useTranslation('homepage');
 	const isLogin = getIsLogin();
 	const location = useLocation();
 	const { sideBarIsOpen, toggleSideBar } = props;
 	const { downloadUrl, onDownloadClick } = useDesktopDownload();
 	const appDownload = resolveAppDownloadHref(downloadUrl);
+	const isTightHeader = /^(blr|ru|tt|ukr)(-|$)/i.test(i18n?.resolvedLanguage || i18n?.language || '');
 
 	const handleGoHome = useCallback(
 		(event: React.MouseEvent) => {
@@ -55,7 +56,10 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	);
 
 	return (
-		<header className="mz-hp-top" data-e2e={generateE2eId('homepage.header.container.navigation')}>
+		<header
+			className={isTightHeader ? 'mz-hp-top mz-hp-top-tight' : 'mz-hp-top'}
+			data-e2e={generateE2eId('homepage.header.container.navigation')}
+		>
 			<button type="button" className="mz-hp-burger" aria-label="Menu" aria-expanded={sideBarIsOpen} onClick={toggleSideBar}>
 				{sideBarIsOpen ? <CloseMenuIcon /> : <MenuIcon />}
 			</button>
