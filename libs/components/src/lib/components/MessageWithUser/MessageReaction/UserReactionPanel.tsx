@@ -37,6 +37,7 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const targetClanId = message?.clan_id && isRealClanId(message.clan_id) ? message.clan_id : (currentClanId ?? '');
 	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
+	const notFoundUserIds = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.notFoundUserIds : undefined));
 	const attemptedLookupRef = useRef<{ clanId: string; ids: Set<string> }>({ clanId: '', ids: new Set() });
 
 	const missingSenderKey = useMemo(() => {
@@ -46,12 +47,12 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 		for (const sender of senders) {
 			const sid = sender?.sender_id;
 			const hasSenderName = Boolean(sender?.sender_name?.trim());
-			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid]) {
+			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !notFoundUserIds?.[sid]) {
 				missing.push(sid);
 			}
 		}
 		return Array.from(new Set(missing)).join(',');
-	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities]);
+	}, [isClanView, targetClanId, emojiShowPanel?.senders, clanEntities, notFoundUserIds]);
 
 	useEffect(() => {
 		if (!missingSenderKey || !targetClanId || !isRealClanId(targetClanId)) return;

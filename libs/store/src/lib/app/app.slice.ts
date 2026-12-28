@@ -326,10 +326,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 
 			if (isRealClanId(clanId)) {
 				thunkAPI.dispatch(overriddenPoliciesActions.fetchMaxChannelPermission({ clanId, channelId, noCache: true }));
-				const currentChannel = state.channels?.byClans?.[clanId]?.entities?.entities?.[channelId];
-				if (!currentChannel?.channel_private) {
-					thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId, noCache: true }));
-				}
+				thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId, noCache: true }));
 			}
 		}
 

@@ -176,14 +176,16 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 
 const collectMissingClanVoterIds = (state: RootState, clanId: string, voterDetails?: ApiPollVoterDetail[]): string[] => {
 	if (!clanId || !isRealClanId(clanId) || !Array.isArray(voterDetails)) return [];
-	const clanEntities = state?.usersClan?.byClans?.[clanId]?.entities?.entities;
+	const clan = state?.usersClan?.byClans?.[clanId];
+	const clanEntities = clan?.entities?.entities;
+	const notFoundUserIds = clan?.notFoundUserIds;
 	const missing: string[] = [];
 	const seen = new Set<string>();
 	for (const detail of voterDetails) {
 		for (const uid of detail?.user_ids ?? []) {
 			if (!uid || uid === '0' || seen.has(uid)) continue;
 			seen.add(uid);
-			if (!clanEntities?.[uid]) {
+			if (!clanEntities?.[uid] && !notFoundUserIds?.[uid]) {
 				missing.push(uid);
 			}
 		}
@@ -296,6 +298,9 @@ export const PollMessage = ({
 	}, [pollData, currentUserId, uiVotedIndices, messageId, reduxMyVote]);
 
 	const clanRosterLoaded = useAppSelector((state) => Boolean(pollChannelClanId && state?.usersClan?.byClans?.[pollChannelClanId]));
+	const notFoundUserIds = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.notFoundUserIds : undefined
+	);
 
 	const voterMembers = useAppSelector((state) => {
 		if (isDirect) return selectGroupMembersEntities(state, channelId ?? '');
@@ -330,13 +335,13 @@ export const PollMessage = ({
 			for (const uid of detail?.user_ids ?? []) {
 				if (!uid || uid === '0' || seen.has(uid)) continue;
 				seen.add(uid);
-				if (!voterMembers[uid]) {
+				if (!voterMembers[uid] && !notFoundUserIds?.[uid]) {
 					missing.push(uid);
 				}
 			}
 		}
 		return missing.join(',');
-	}, [isDetailModalOpen, isDirect, clanRosterLoaded, pollChannelClanId, activeVoterDetailsForLookup, voterMembers]);
+	}, [isDetailModalOpen, isDirect, clanRosterLoaded, pollChannelClanId, activeVoterDetailsForLookup, voterMembers, notFoundUserIds]);
 
 	useEffect(() => {
 		if (!isDetailModalOpen) {

@@ -217,4 +217,59 @@ describe('UserReactionPanel missing profile fetch', () => {
 		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Alice', 'Departed User']);
 		renderer.unmount();
 	});
+
+	it('skips fetchMissingClanMembers for stored unnamed senders remembered in notFoundUserIds across remounts', () => {
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
+							}
+						},
+						notFoundUserIds: {
+							'u-departed-stored': true
+						}
+					}
+				}
+			}
+		};
+
+		const storedPanel = {
+			id: 'r-4',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-departed-stored', count: 1 }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={storedPanel} message={message} isTopic={false} />);
+		});
+		expect(mockDispatch).not.toHaveBeenCalled();
+		renderer.unmount();
+
+		act(() => {
+			renderer = create(
+				<UserReactionPanel
+					emojiShowPanel={{
+						...storedPanel,
+						senders: [...storedPanel.senders, { sender_id: 'u-new-missing', count: 1 }]
+					}}
+					message={message}
+					isTopic={false}
+				/>
+			);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-new-missing'] }
+		});
+		renderer.unmount();
+	});
 });

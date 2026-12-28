@@ -662,7 +662,7 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(state.byClans[CLAN].totalCount).toBe(148);
 	});
 
-	it('clears lifted bans in upsertBanFromChannel when is_banned is false and clears reconnectTargetPages on fresh page-1 load', async () => {
+	it('preserves active bans in upsertBanFromChannel when is_banned is false or omitted and clears reconnectTargetPages on fresh page-1 load', async () => {
 		const store = configureStore({
 			reducer: {
 				[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
@@ -674,7 +674,10 @@ describe('usersClan paging, selectors, and status fetch', () => {
 					...initialUsersClanState,
 					byClans: {
 						[CLAN]: {
-							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('me-1')]),
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [
+								makeMemberEntity('me-1'),
+								makeMemberEntity('u-2')
+							]),
 							page: 2,
 							reconnectTargetPages: 2,
 							staleForReconnect: true,
@@ -693,11 +696,13 @@ describe('usersClan paging, selectors, and status fetch', () => {
 			usersClanActions.upsertBanFromChannel({
 				clanId: CLAN,
 				channelId: CHANNEL,
-				users: [{ user_id: 'me-1', is_banned: false }] as never
+				users: [{ user_id: 'me-1', is_banned: false }, { user_id: 'me-1' }, { user_id: 'u-2', is_banned: true }] as never
 			})
 		);
-		expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeFalsy();
-		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['me-1']).toBeUndefined();
+		expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeTruthy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['me-1']?.[CHANNEL]).toBeTruthy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].bansByUserId?.['u-2']?.[CHANNEL]).toBeTruthy();
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].entities.entities['u-2']?.ban_list?.[CHANNEL]).toBeTruthy();
 
 		const listClanUsersStatus = jest.fn().mockResolvedValueOnce({ clan_user_statuses: [] });
 		jest.mocked(ensureSocket).mockResolvedValueOnce({ client: { listClanUsersStatus }, session: { token: 't' } } as never);
@@ -723,5 +728,139 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		await page1Store.dispatch(fetchClanMembersWithStatus({ clanId: CLAN }) as never);
 		expect(page1Store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].staleForReconnect).toBe(false);
 		expect(page1Store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].reconnectTargetPages).toBeUndefined();
+	});
+
+	it('keeps profile-lookup pages out of reconnect count and remembers notFoundUserIds across reconnect until user returns', async () => {
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					totalCount: 1500,
+					hasMore: true,
+					fetchGeneration: 1
+				}
+			}
+		});
+
+		const listClanUsers = jest.fn().mockResolvedValue({
+			clan_users: [{ user: { id: 'u-other', username: 'other' } }],
+			total_count: 1500,
+			has_more: true
+		});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listClanUsers }, session: { token: 't' } } as never);
+
+		await store.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-departed'] }) as never);
+		expect(listClanUsers).toHaveBeenCalledTimes(MAX_PROFILE_LOOKUP_PAGES - 1);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].page).toBe(MAX_PROFILE_LOOKUP_PAGES);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].scrolledPage).toBe(1);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds?.['u-departed']).toBe(true);
+		expect(selectClanMembersReconnectTargetPages(store.getState() as unknown as RootState, CLAN)).toBe(1);
+
+		store.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
+		expect(selectClanMembersReconnectTargetPages(store.getState() as unknown as RootState, CLAN)).toBe(1);
+
+		const listClanUsersStatus = jest.fn().mockResolvedValueOnce({ clan_user_statuses: [] });
+		jest.mocked(ensureSocket).mockResolvedValueOnce({ client: { listClanUsersStatus }, session: { token: 't' } } as never);
+		jest.mocked(fetchDataWithSocketFallback).mockResolvedValueOnce({
+			clan_users: [{ user: { id: 'u-1', username: 'u-1' } }],
+			total_count: 1500,
+			has_more: true
+		} as never);
+
+		await store.dispatch(fetchClanMembersWithStatus({ clanId: CLAN }) as never);
+		const afterReconnect = store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN];
+		expect(afterReconnect.page).toBe(1);
+		expect(afterReconnect.scrolledPage).toBe(1);
+		expect(afterReconnect.staleForReconnect).toBe(false);
+		expect(afterReconnect.notFoundUserIds?.['u-departed']).toBe(true);
+
+		listClanUsers.mockClear();
+		await store.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-departed'] }) as never);
+		expect(listClanUsers).not.toHaveBeenCalled();
+
+		store.dispatch(usersClanActions.add({ clanId: CLAN, user: makeMemberEntity('u-departed') }));
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds).toBeUndefined();
+
+		store.dispatch(usersClanActions.remove({ clanId: CLAN, userId: 'u-departed' }));
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds?.['u-departed']).toBe(true);
+	});
+
+	it('preserves explicit scrolledPage > 1 when profile lookup loads further pages, marks when hasMore is false, and does not mark on error', async () => {
+		const scrolledStore = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					scrolledPage: 1,
+					totalCount: 1500,
+					hasMore: true,
+					fetchGeneration: 1
+				}
+			}
+		});
+
+		const listClanUsers = jest
+			.fn()
+			.mockResolvedValueOnce({
+				clan_users: [{ user: { id: 'u-101', username: 'p2' } }],
+				total_count: 1500,
+				has_more: true
+			})
+			.mockResolvedValueOnce({
+				clan_users: [{ user: { id: 'u-201', username: 'p3' } }],
+				total_count: 1500,
+				has_more: true
+			})
+			.mockResolvedValue({
+				clan_users: [{ user: { id: 'u-other', username: 'other' } }],
+				total_count: 1500,
+				has_more: true
+			});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { listClanUsers }, session: { token: 't' } } as never);
+
+		await scrolledStore.dispatch(fetchMoreUsersClan({ clanId: CLAN }) as never);
+		await scrolledStore.dispatch(fetchMoreUsersClan({ clanId: CLAN }) as never);
+		expect(selectClanMembersReconnectTargetPages(scrolledStore.getState() as unknown as RootState, CLAN)).toBe(3);
+
+		await scrolledStore.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-missing'] }) as never);
+		expect(scrolledStore.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].page).toBe(MAX_PROFILE_LOOKUP_PAGES);
+		expect(selectClanMembersReconnectTargetPages(scrolledStore.getState() as unknown as RootState, CLAN)).toBe(3);
+		expect(scrolledStore.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds?.['u-missing']).toBe(true);
+
+		const exhaustedStore = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					totalCount: 1,
+					hasMore: false,
+					fetchGeneration: 1
+				}
+			}
+		});
+		listClanUsers.mockClear();
+		await exhaustedStore.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-gone'] }) as never);
+		expect(listClanUsers).not.toHaveBeenCalled();
+		expect(exhaustedStore.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds?.['u-gone']).toBe(true);
+
+		const errStore = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					totalCount: 500,
+					hasMore: true,
+					fetchGeneration: 1
+				}
+			}
+		});
+		jest.mocked(ensureSession).mockRejectedValueOnce(new Error('network error'));
+		await errStore.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-transient'] }) as never);
+		expect(errStore.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].notFoundUserIds).toBeUndefined();
 	});
 });
