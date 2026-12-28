@@ -18,14 +18,17 @@ const { act, create } = jest.requireActual<{
 let mockIsClanPro = false;
 let mockEmojis: Array<{ id: string; is_for_sale?: boolean }> = [];
 let mockSounds: Array<{ id: string; shortname?: string; source?: string; is_for_sale?: boolean }> = [];
+let mockClanId = 'clan-1';
+const mockDispatch = jest.fn();
 
 jest.mock('@mezon/core', () => ({ usePermissionChecker: () => [false] }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({
+		emojiSuggestionActions: { fetchEmoji: (payload: unknown) => ({ type: 'emoji/fetch', payload }) },
 		selectAccountProPlan: () => false,
 		selectAudioByClanId: () => mockSounds,
-		selectCurrentClanId: () => 'clan-1',
+		selectCurrentClanId: () => mockClanId,
 		selectCurrentClanProPlan: () => mockIsClanPro,
 		selectCurrentUserId: () => 'user-1',
 		selectEmojiByClanId: () => mockEmojis,
@@ -35,7 +38,7 @@ jest.mock(
 			fetchSoundByUserId: jest.fn(() => ({ type: 'sound/fetch' })),
 			deleteSound: Object.assign(jest.fn(), { fulfilled: { match: () => false } })
 		},
-		useAppDispatch: () => jest.fn(),
+		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
@@ -76,6 +79,8 @@ beforeEach(() => {
 	mockIsClanPro = false;
 	mockEmojis = [];
 	mockSounds = [];
+	mockClanId = 'clan-1';
+	mockDispatch.mockClear();
 });
 
 describe('ClanSettings slot availability', () => {
@@ -129,6 +134,25 @@ describe('ClanSettings slot availability', () => {
 			r.update(render());
 		});
 		expect(hasSlotText(r, key, limit - 1)).toBe(true);
+		r.unmount();
+	});
+
+	it('asks for the emoji of a clan once each time its page opens', () => {
+		const asked = () => mockDispatch.mock.calls.map(([action]) => (action as { payload: unknown }).payload);
+		let r!: RenderResult;
+		act(() => {
+			r = create(<SettingEmoji parentRef={{ current: null }} />);
+		});
+		mockEmojis = makeItems(3);
+		act(() => {
+			r.update(<SettingEmoji parentRef={{ current: null }} />);
+		});
+		expect(asked()).toEqual([{ clanId: 'clan-1' }]);
+		mockClanId = 'clan-2';
+		act(() => {
+			r.update(<SettingEmoji parentRef={{ current: null }} />);
+		});
+		expect(asked()).toEqual([{ clanId: 'clan-1' }, { clanId: 'clan-2' }]);
 		r.unmount();
 	});
 });
