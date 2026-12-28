@@ -10,10 +10,7 @@ import MessageWithUser from '../MessageWithUser';
 
 const isImageAttachment = (attachment: NonNullable<IMessageWithUser['attachments']>[number]) => {
 	const filetype = attachment.filetype ?? '';
-	return (
-		((filetype === 'image' || isImageFileType(filetype)) && !filetype.includes('svg+xml')) ||
-		attachment.url?.split('?')[0].toLowerCase().endsWith('.gif')
-	);
+	return (isImageFileType(filetype) && !filetype.includes('svg+xml')) || attachment.url?.split('?')[0].toLowerCase().endsWith('.gif');
 };
 
 type ModalAddPinMessProps = {
