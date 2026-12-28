@@ -653,16 +653,18 @@ const ImageAlbum = memo(
 		if (images.length === 1 && photoProps) {
 			const firstImage = images[0];
 			const thumbnail = thumbnailSize ? { width: thumbnailSize, height: thumbnailSize } : undefined;
+			const isSticker = photoProps.filetype === EMimeTypes.sticker;
+			const thumbnailFit = isSticker ? '[&_img]:object-contain' : '[&_img]:object-cover';
 			const attachmentId = firstImage ? generateAttachmentId(firstImage, message.id) : message.id;
 			const isPresignPending = isPresignPendingForUrl?.(firstImage?.url);
 			const photoWrapperClass = !quickReaction
 				? ''
-				: photoProps.width || photoProps.filetype === EMimeTypes.sticker
+				: photoProps.width || isSticker
 					? 'relative w-fit max-w-full'
 					: 'relative w-[150px] max-w-full';
 			return (
 				<div
-					className={thumbnail ? 'relative overflow-hidden rounded [&_img]:object-cover [&_img]:object-center' : 'w-full py-1'}
+					className={thumbnail ? `relative overflow-hidden rounded [&_img]:object-center ${thumbnailFit}` : 'w-full py-1'}
 					style={thumbnail}
 				>
 					<div className={photoWrapperClass}>

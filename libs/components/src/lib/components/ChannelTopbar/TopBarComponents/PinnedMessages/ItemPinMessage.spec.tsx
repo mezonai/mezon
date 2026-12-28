@@ -119,6 +119,16 @@ describe('Pinned message attachment preview', () => {
 		expect(html).not.toContain('more file');
 	});
 
+	it('fits the full sticker inside the pinned thumbnail', () => {
+		const attachments = files('sticker', 1);
+		const html = renderPin(encodeAttachments({ attachments }));
+
+		expect(mockImgproxyUrl).toHaveBeenCalledWith(attachments[0].url, { width: 120, height: 120, resizeType: 'fit' });
+		expect(html).toMatch(/<img [^>]*max-width:120px;max-height:120px/);
+		expect(html).toContain('object-contain');
+		expect(html).not.toContain('object-cover');
+	});
+
 	it.each(['video', 'video/mp4'])('keeps a square %s poster', (filetype) => {
 		const html = renderPin(encodeAttachments({ attachments: files(filetype, 1) }));
 		expect(html).toContain('src="https://example.org/poster"');
