@@ -12,12 +12,13 @@ import {
 } from '@mezon/store';
 import { InputField, MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
-import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize, isRealClanId } from '@mezon/utils';
+import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import { useBatchedClanMemberLookup } from '../../../../hooks/useBatchedClanMemberLookup';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import { rankByMatch, searchNeedle, serverRowsFor } from '../../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../../ChannelSetting/Component/useRemoteClanMembers';
@@ -52,12 +53,6 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 			return `${reconnectEpoch}:${clanEpoch}`;
 		}
 	);
-	const attemptedLookupRef = useRef<{ clanId: string; roleId: string; cacheEpoch: string; ids: Set<string> }>({
-		clanId: '',
-		roleId: '',
-		cacheEpoch: '',
-		ids: new Set()
-	});
 	const [searchTerm, setSearchTerm] = useState('');
 	const [openModal, setOpenModal] = useState<boolean>(false);
 	const [addedProfiles, setAddedProfiles] = useState<Record<string, AddedChannelUserProfile>>({});
@@ -175,22 +170,11 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 		return missing.join(',');
 	}, [commonUsers]);
 
-	useEffect(() => {
-		if (!unnamedKey || !currentClanId || !isRealClanId(currentClanId)) return;
-		if (
-			attemptedLookupRef.current.clanId !== currentClanId ||
-			attemptedLookupRef.current.roleId !== clickRole ||
-			attemptedLookupRef.current.cacheEpoch !== profileCacheEpochKey
-		) {
-			attemptedLookupRef.current = { clanId: currentClanId, roleId: clickRole, cacheEpoch: profileCacheEpochKey, ids: new Set() };
-		}
-		const toFetch = unnamedKey.split(',').filter((id) => !attemptedLookupRef.current.ids.has(id));
-		if (toFetch.length === 0) return;
-		for (const id of toFetch) {
-			attemptedLookupRef.current.ids.add(id);
-		}
-		dispatchRole(usersClanActions.fetchMissingClanMembers({ clanId: currentClanId, userIds: toFetch }));
-	}, [unnamedKey, currentClanId, clickRole, profileCacheEpochKey, dispatchRole]);
+	useBatchedClanMemberLookup({
+		clanId: currentClanId,
+		missingIdsKey: unnamedKey,
+		scopeKey: `${currentClanId ?? ''}:${clickRole ?? ''}:${profileCacheEpochKey}`
+	});
 
 	const searchResults = useMemo(() => {
 		const needle = searchNeedle(searchTerm);

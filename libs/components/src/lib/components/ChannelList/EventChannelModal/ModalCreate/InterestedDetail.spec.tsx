@@ -108,9 +108,9 @@ describe('InterestedDetail scroll-windowed ensuring', () => {
 			currentTarget: { scrollTop: number; clientHeight: number; scrollHeight: number };
 		}) => void;
 
-		// Scroll near the bottom of the first 50 rows (50 * 44 = 2200).
+		// Scroll near the bottom of the first 50 rows (50 * 48 = 2400).
 		act(() => {
-			onScroll({ currentTarget: { scrollTop: 1900, clientHeight: 250, scrollHeight: 2200 } });
+			onScroll({ currentTarget: { scrollTop: 2100, clientHeight: 250, scrollHeight: 2400 } });
 		});
 
 		const expandedRows = renderer.root.findAll(
@@ -119,9 +119,22 @@ describe('InterestedDetail scroll-windowed ensuring', () => {
 		expect(expandedRows).toHaveLength(100);
 		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(25, 75));
 
+		// Expand past 500 rows (to 700 rows) and verify 48px stride aligns at row 600 without drift.
+		for (let rendered = 100; rendered < 700; rendered += 50) {
+			const scrollHeight = rendered * 48;
+			act(() => {
+				onScroll({ currentTarget: { scrollTop: scrollHeight - 250, clientHeight: 250, scrollHeight } });
+			});
+		}
+
+		act(() => {
+			onScroll({ currentTarget: { scrollTop: 600 * 48, clientHeight: 250, scrollHeight: 700 * 48 } });
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(600, 650));
+
 		// Scroll back to top; ensured window shifts back to 0..50.
 		act(() => {
-			onScroll({ currentTarget: { scrollTop: 0, clientHeight: 250, scrollHeight: 4400 } });
+			onScroll({ currentTarget: { scrollTop: 0, clientHeight: 250, scrollHeight: 700 * 48 } });
 		});
 		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(0, 50));
 

@@ -1,6 +1,41 @@
-import { isProfileNotFoundFreshInClan, selectMemberByIdAndClanId, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
+import {
+	CLAN_PROFILE_LOOKUP_MAX,
+	isProfileNotFoundFreshInClan,
+	selectMemberByIdAndClanId,
+	useAppDispatch,
+	useAppSelector,
+	usersClanActions
+} from '@mezon/store';
 import { isRealClanId } from '@mezon/utils';
 import { useEffect, useMemo, useRef } from 'react';
+
+const DEFAULT_PROFILE_LOOKUP_BATCH_SIZE = 100;
+
+const getProfileLookupBatchSize = () =>
+	typeof CLAN_PROFILE_LOOKUP_MAX === 'number' && CLAN_PROFILE_LOOKUP_MAX > 0 ? CLAN_PROFILE_LOOKUP_MAX : DEFAULT_PROFILE_LOOKUP_BATCH_SIZE;
+
+const isPromiseLike = (value: unknown): value is PromiseLike<unknown> => Boolean(value && typeof (value as PromiseLike<unknown>).then === 'function');
+
+const dispatchMissingMemberBatches = async (
+	dispatch: ReturnType<typeof useAppDispatch>,
+	clanId: string,
+	userIds: string[],
+	isCancelled: () => boolean
+) => {
+	const batchSize = getProfileLookupBatchSize();
+	for (let offset = 0; offset < userIds.length; offset += batchSize) {
+		if (isCancelled()) return;
+		const result = dispatch(
+			usersClanActions.fetchMissingClanMembers({
+				clanId,
+				userIds: userIds.slice(offset, offset + batchSize)
+			})
+		) as unknown;
+		if (isPromiseLike(result)) {
+			await result;
+		}
+	}
+};
 
 export const useEnsureClanMember = (clanId?: string | null, userId?: string | null, enabled = true) => {
 	const dispatch = useAppDispatch();
@@ -51,7 +86,11 @@ export const useEnsureClanMembers = (clanId?: string | null, userIds?: ReadonlyA
 
 	useEffect(() => {
 		if (!userIdsKey || !isRealClanId(clanId)) return;
-		dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds: orderedIdsRef.current }));
+		let cancelled = false;
+		void dispatchMissingMemberBatches(dispatch, clanId, orderedIdsRef.current, () => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	}, [dispatch, clanId, userIdsKey, cacheEpochKey]);
 };
 
@@ -94,10 +133,15 @@ export const useEnsureClanMembersByClan = (entries?: ReadonlyArray<{ clanId?: st
 
 	useEffect(() => {
 		if (!lookupKey) return;
+		let cancelled = false;
+		const isCancelled = () => cancelled;
 		for (const { clanId, userIds } of groupsRef.current) {
 			if (clanId && userIds.length > 0) {
-				dispatch(usersClanActions.fetchMissingClanMembers({ clanId, userIds }));
+				void dispatchMissingMemberBatches(dispatch, clanId, userIds, isCancelled);
 			}
 		}
+		return () => {
+			cancelled = true;
+		};
 	}, [dispatch, lookupKey, cacheEpochKey]);
 };

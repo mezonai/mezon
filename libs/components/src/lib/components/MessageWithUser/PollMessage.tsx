@@ -15,15 +15,15 @@ import {
 	selectRolesClanEntities,
 	useAppDispatch,
 	useAppSelector,
-	usersClanActions,
 	votePoll
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { generateE2eId, getSrcEmoji, isRealClanId } from '@mezon/utils';
 import type { ApiPollVoterDetail } from 'mezon-js';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBatchedClanMemberLookup } from '../../hooks/useBatchedClanMemberLookup';
 import { PollDetailModal } from './PollDetailModal';
 import './PollMessage.scss';
 
@@ -179,27 +179,6 @@ const isVoterNotFoundFresh = (uid: string, profileNotFound: Record<string, numbe
 	return typeof notFoundTs === 'number' && now - notFoundTs < 120_000;
 };
 
-const collectMissingClanVoterIds = (state: RootState, clanId: string, voterDetails?: ApiPollVoterDetail[]): string[] => {
-	if (!clanId || !isRealClanId(clanId) || !Array.isArray(voterDetails)) return [];
-	const clan = state?.usersClan?.byClans?.[clanId];
-	const clanEntities = clan?.entities?.entities;
-	const profileCache = clan?.profileCache;
-	const profileNotFound = clan?.profileNotFound;
-	const now = Date.now();
-	const missing: string[] = [];
-	const seen = new Set<string>();
-	for (const detail of voterDetails) {
-		for (const uid of detail?.user_ids ?? []) {
-			if (!uid || uid === '0' || seen.has(uid)) continue;
-			seen.add(uid);
-			if (!clanEntities?.[uid] && !profileCache?.[uid] && !isVoterNotFoundFresh(uid, profileNotFound, now)) {
-				missing.push(uid);
-			}
-		}
-	}
-	return missing;
-};
-
 export type PollMessageProps = {
 	question: string;
 	answers: string[];
@@ -253,11 +232,6 @@ export const PollMessage = ({
 			if (ch?.clan_id && isRealClanId(ch.clan_id)) return ch.clan_id;
 		}
 		return currentClanId ?? '';
-	});
-	const attemptedVoterIdsRef = useRef<{ clanId: string; cacheEpoch: string; ids: Set<string> }>({
-		clanId: '',
-		cacheEpoch: '',
-		ids: new Set()
 	});
 
 	useEffect(() => {
@@ -372,22 +346,13 @@ export const PollMessage = ({
 		return missing.join(',');
 	}, [isDetailModalOpen, isDirect, clanRosterLoaded, pollChannelClanId, activeVoterDetailsForLookup, voterMembers, profileNotFound]);
 
-	useEffect(() => {
-		if (!isDetailModalOpen) {
-			attemptedVoterIdsRef.current = { clanId: '', cacheEpoch: '', ids: new Set() };
-			return;
-		}
-		if (isLoadingPollDetail || !missingVoterKey || !isRealClanId(pollChannelClanId)) return;
-		if (attemptedVoterIdsRef.current.clanId !== pollChannelClanId || attemptedVoterIdsRef.current.cacheEpoch !== profileCacheEpochKey) {
-			attemptedVoterIdsRef.current = { clanId: pollChannelClanId, cacheEpoch: profileCacheEpochKey, ids: new Set() };
-		}
-		const toFetch = missingVoterKey.split(',').filter((id) => !attemptedVoterIdsRef.current.ids.has(id));
-		if (toFetch.length === 0) return;
-		for (const id of toFetch) {
-			attemptedVoterIdsRef.current.ids.add(id);
-		}
-		dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: toFetch }));
-	}, [isDetailModalOpen, isLoadingPollDetail, missingVoterKey, pollChannelClanId, profileCacheEpochKey, dispatch]);
+	useBatchedClanMemberLookup({
+		clanId: pollChannelClanId,
+		missingIdsKey: isLoadingPollDetail ? '' : missingVoterKey,
+		scopeKey: `${pollChannelClanId}:${profileCacheEpochKey}`,
+		enabled: isDetailModalOpen,
+		resetOnDisabled: true
+	});
 
 	const votersByOptionFromApi = useMemo(() => {
 		const pollDataAny = pollData as Record<string, unknown>;
@@ -524,21 +489,6 @@ export const PollMessage = ({
 						return;
 					}
 					setDetailVoterDetails(voterDetails);
-					if (!isDirect && isRealClanId(pollChannelClanId)) {
-						const latestState = getStore().getState();
-						const latestEpoch = `${latestState?.usersClan?.reconnectEpoch ?? 0}:${latestState?.usersClan?.byClans?.[pollChannelClanId]?.profileCacheEpoch ?? 0}`;
-						if (attemptedVoterIdsRef.current.clanId !== pollChannelClanId || attemptedVoterIdsRef.current.cacheEpoch !== latestEpoch) {
-							attemptedVoterIdsRef.current = { clanId: pollChannelClanId, cacheEpoch: latestEpoch, ids: new Set() };
-						}
-						const missingIds = collectMissingClanVoterIds(latestState, pollChannelClanId, voterDetails);
-						const toFetch = missingIds.filter((id) => !attemptedVoterIdsRef.current.ids.has(id));
-						if (toFetch.length > 0) {
-							for (const id of toFetch) {
-								attemptedVoterIdsRef.current.ids.add(id);
-							}
-							void dispatch(usersClanActions.fetchMissingClanMembers({ clanId: pollChannelClanId, userIds: toFetch }));
-						}
-					}
 				})
 				.catch(() => setDetailVoterDetails(undefined))
 				.finally(() => setIsLoadingPollDetail(false));

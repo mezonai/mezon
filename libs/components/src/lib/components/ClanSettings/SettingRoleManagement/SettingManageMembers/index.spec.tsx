@@ -51,6 +51,7 @@ jest.mock(
 jest.mock(
 	'@mezon/store',
 	() => ({
+		CLAN_PROFILE_LOOKUP_MAX: 100,
 		getNewAddMembers: () => mockRoleMemberIds,
 		getSelectedRoleId: () => 'role-1',
 		selectAllUserClans: () => mockUsersClan,
@@ -170,7 +171,7 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 	] as unknown as RolesClanEntity[];
 
 	beforeEach(() => {
-		mockDispatch.mockClear();
+		mockDispatch.mockReset();
 		mockUpdateRole.mockClear();
 		mockRemoteUsers = [];
 		mockRemotePending = false;
@@ -338,5 +339,86 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 			payload: { clanId: 'clan-1', userIds: ['u-cached', 'u-miss-1', 'u-miss-2'] }
 		});
 		renderer.unmount();
+	});
+
+	it('fetches >100 unnamed role members sequentially batch by batch and cancels remaining batches on unmount', async () => {
+		const missingIds = Array.from({ length: 300 }, (_, i) => `u-miss-${i}`);
+		mockRoleMemberIds = missingIds;
+		mockStoreState = {
+			usersClan: {
+				reconnectEpoch: 0,
+				byClans: {
+					'clan-1': {
+						profileCache: {},
+						profileCacheEpoch: 0
+					}
+				}
+			}
+		};
+
+		const resolvers: Array<() => void> = [];
+		mockDispatch.mockImplementation((action: unknown) => {
+			if ((action as { type?: string })?.type === 'usersClan/fetchMissingClanMembers') {
+				return new Promise<void>((resolve) => {
+					resolvers.push(resolve);
+				});
+			}
+			return undefined;
+		});
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+
+		const missingCalls = () =>
+			mockDispatch.mock.calls.map(([action]) => action as { type?: string }).filter((a) => a?.type === 'usersClan/fetchMissingClanMembers');
+		expect(missingCalls()).toHaveLength(1);
+		expect(missingCalls()[0]).toEqual({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: missingIds.slice(0, 100) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(missingCalls()).toHaveLength(2);
+		expect(missingCalls()[1]).toEqual({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: missingIds.slice(100, 200) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(missingCalls()).toHaveLength(3);
+		expect(missingCalls()[2]).toEqual({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: missingIds.slice(200, 300) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(missingCalls()).toHaveLength(3);
+		renderer.unmount();
+
+		// Unmounting mid-batch cancels remaining batches.
+		mockDispatch.mockClear();
+		act(() => {
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+		});
+		expect(missingCalls()).toHaveLength(1);
+		act(() => {
+			renderer.unmount();
+		});
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(missingCalls()).toHaveLength(1);
 	});
 });

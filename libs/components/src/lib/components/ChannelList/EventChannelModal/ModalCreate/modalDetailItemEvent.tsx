@@ -302,7 +302,7 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 };
 
 const INTERESTED_PAGE_SIZE = 50;
-const INTERESTED_ROW_HEIGHT = 44;
+const INTERESTED_ROW_HEIGHT = 48;
 const INTERESTED_FETCH_STEP = 25;
 
 type InterestedDetailProps = {

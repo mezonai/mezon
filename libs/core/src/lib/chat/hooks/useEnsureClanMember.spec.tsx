@@ -11,6 +11,7 @@ jest.mock(
 	() => {
 		const reactRedux = jest.requireActual<{ useSelector: unknown }>('react-redux');
 		return {
+			CLAN_PROFILE_LOOKUP_MAX: 100,
 			isProfileNotFoundFreshInClan: (state: any, clanId: string, userId: string) =>
 				Boolean(state?.usersClan?.byClans?.[clanId]?.profileNotFound?.[userId]),
 			selectMemberByIdAndClanId: (state: any, clanId: string, userId: string) =>
@@ -96,7 +97,7 @@ const createEpochStore = () =>
 
 describe('useEnsureClanMember hooks', () => {
 	beforeEach(() => {
-		mockDispatch.mockClear();
+		mockDispatch.mockReset();
 	});
 
 	it('re-dispatches fetchMissingClanMembers in display order on reconnect or clan profileCacheEpoch change', () => {
@@ -216,5 +217,137 @@ describe('useEnsureClanMember hooks', () => {
 		act(() => {
 			renderer.unmount();
 		});
+	});
+
+	it('dispatches useEnsureClanMembers sequentially in CLAN_PROFILE_LOOKUP_MAX batches and cancels remaining batches on unmount', async () => {
+		const store = createEpochStore();
+		const resolvers: Array<() => void> = [];
+		mockDispatch.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolvers.push(resolve);
+				})
+		);
+		const ids = Array.from({ length: 250 }, (_, i) => `u-${i}`);
+		const Harness = ({ userIds }: { userIds: string[] }) => {
+			useEnsureClanMembers('clan-1', userIds);
+			return null;
+		};
+
+		let renderer!: ReturnType<typeof create>;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness userIds={ids} />
+				</Provider>
+			);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids.slice(0, 100) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(2);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids.slice(100, 200) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids.slice(200, 250) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		act(() => {
+			renderer.unmount();
+		});
+
+		mockDispatch.mockClear();
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness userIds={ids} />
+				</Provider>
+			);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		act(() => {
+			renderer.unmount();
+		});
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+	});
+
+	it('dispatches useEnsureClanMembersByClan sequentially in batches and cancels on unmount', async () => {
+		const store = createEpochStore();
+		const resolvers: Array<() => void> = [];
+		mockDispatch.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolvers.push(resolve);
+				})
+		);
+		const clan1Ids = Array.from({ length: 220 }, (_, i) => `c1-${i}`);
+		const entries = [...clan1Ids.map((userId) => ({ clanId: 'clan-1', userId })), { clanId: 'clan-2', userId: 'c2-0' }];
+		const Harness = () => {
+			useEnsureClanMembersByClan(entries);
+			return null;
+		};
+
+		let renderer!: ReturnType<typeof create>;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness />
+				</Provider>
+			);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(2);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: clan1Ids.slice(0, 100) }
+		});
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-2', userIds: ['c2-0'] }
+		});
+
+		await act(async () => {
+			resolvers.splice(0).forEach((resolve) => resolve());
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: clan1Ids.slice(100, 200) }
+		});
+
+		act(() => {
+			renderer.unmount();
+		});
+		await act(async () => {
+			resolvers.splice(0).forEach((resolve) => resolve());
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
 	});
 });
