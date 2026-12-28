@@ -54,10 +54,6 @@ export const CLAN_PROFILE_CACHE_MAX = 500;
 export const CLAN_PROFILE_NOT_FOUND_TTL_MS = 2 * 60 * 1000;
 const CLAN_PROFILE_LOOKUP_CONCURRENCY = 4;
 
-type GetClanUserByIdClient = {
-	getClanUserById?: (session: MezonValueContext['session'], clanId: string, userId: string) => Promise<{ clan_users?: ClanUserListClanUser[] }>;
-};
-
 type BanEntry = { banner_id?: string; ban_time?: number };
 type ClanBanMap = Record<string, Record<string, BanEntry>>;
 
@@ -581,11 +577,10 @@ export const fetchClanUserById = createAsyncThunk(
 		const promise = (async (): Promise<FetchClanUserByIdResult | null> => {
 			try {
 				const mezon = await ensureSession(getMezonCtx(thunkAPI));
-				const client = mezon.client as typeof mezon.client & GetClanUserByIdClient;
-				if (typeof client?.getClanUserById !== 'function') {
+				if (typeof mezon.client?.getClanUserById !== 'function') {
 					return null;
 				}
-				const response = await client.getClanUserById(mezon.session, clanId, userId);
+				const response = await mezon.client.getClanUserById(mezon.session, clanId, userId);
 				const raw = response?.clan_users?.[0];
 				if (raw) {
 					const member = mapUsersClanToEntity(raw);
