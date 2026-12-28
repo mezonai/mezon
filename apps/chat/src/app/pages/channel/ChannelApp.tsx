@@ -9,23 +9,16 @@ import {
 } from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend } from '@mezon/utils';
-import { isHttpOrHttpsUrl } from '@mezon/utils';
+import { isCappChannelApp, isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { CappHostView } from './capp/CappHostView';
-import { isCappBundleUrl } from './capp/cappProtocol';
 
 const SAFE_SUBPATH = /^[\w\-./~]*$/;
 
 const isSafeSubpath = (subpath: string) => SAFE_SUBPATH.test(subpath) && !subpath.split('/').some((segment) => segment === '.' || segment === '..');
 
-export const isCappChannelApp = (appChannel?: ApiChannelAppResponseExtend) => {
-	if (!appChannel) return false;
-	if (appChannel.ui_mode === 'webview') return false;
-	if (appChannel.ui_mode === 'retained') return true;
-	if (appChannel.bundle_url && isCappBundleUrl(appChannel.bundle_url)) return true;
-	return isCappBundleUrl(appChannel.app_url || '');
-};
+export { isCappChannelApp };
 
 export const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
 	if (!appChannel || !isHttpOrHttpsUrl(appChannel.app_url)) return '';

@@ -16,11 +16,107 @@ export const MAX_SURFACE2D_BYTES = 256 * 1024;
 export const SANDBOX_CSP =
 	"default-src 'none'; script-src 'self' blob:; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
 
-export function buildSandboxCsp(opts: { enableWasm?: boolean; allowWebViewMedia?: boolean } = {}): string {
-	const scriptSrc = opts.enableWasm ? "'self' 'wasm-unsafe-eval' blob:" : "'self' blob:";
+export function buildSandboxCsp(opts: { enableWasm?: boolean; allowWebViewMedia?: boolean; scriptNonce?: string } = {}): string {
+	const scriptParts = ["'self'"];
+	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
+	if (opts.scriptNonce) {
+		const safeNonce = opts.scriptNonce.replace(/[^a-zA-Z0-9_-]/g, '');
+		if (safeNonce) scriptParts.push(`'nonce-${safeNonce}'`);
+	}
+	scriptParts.push('blob:');
+	const scriptSrc = scriptParts.join(' ');
 	const imgSrc = opts.allowWebViewMedia ? 'asset: blob: data:' : "'none'";
 	const styleSrc = opts.allowWebViewMedia ? "'self' 'unsafe-inline'" : "'none'";
 	return `default-src 'none'; script-src ${scriptSrc}; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
+}
+
+function generateSandboxNonce(): string {
+	const bytes = new Uint8Array(16);
+	if (typeof globalThis.crypto?.getRandomValues === 'function') {
+		globalThis.crypto.getRandomValues(bytes);
+	} else {
+		for (let i = 0; i < bytes.length; i++) {
+			bytes[i] = Math.floor(Math.random() * 256);
+		}
+	}
+	let hex = '';
+	for (let i = 0; i < bytes.byteLength; i++) {
+		hex += bytes[i]!.toString(16).padStart(2, '0');
+	}
+	return hex;
+}
+
+function serializeForInlineScript(value: unknown): string {
+	return JSON.stringify(value)
+		.replace(/</g, '\\u003c')
+		.replace(/>/g, '\\u003e')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029');
+}
+
+export function buildRetainedSandboxSrcDoc(opts: {
+	entrySource: string;
+	entryPath?: string;
+	appId: string;
+	enableWasm?: boolean;
+	nonce?: string;
+}): string {
+	const safeNonce = (opts.nonce ?? generateSandboxNonce()).replace(/[^a-zA-Z0-9_-]/g, '') || generateSandboxNonce();
+	const csp = buildSandboxCsp({ enableWasm: opts.enableWasm, scriptNonce: safeNonce });
+	const isModule = Boolean(opts.entryPath?.toLowerCase().endsWith('.mjs'));
+	const entryJson = serializeForInlineScript(opts.entrySource);
+	const appIdJson = serializeForInlineScript(opts.appId);
+	const isModuleJson = isModule ? 'true' : 'false';
+	const nonceJson = serializeForInlineScript(safeNonce);
+
+	return [
+		'<!doctype html><html><head>',
+		`<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+		'</head><body>',
+		`<script nonce="${safeNonce}">`,
+		'(function(){',
+		`var APP_ID=${appIdJson};`,
+		`var ENTRY_SRC=${entryJson};`,
+		`var IS_MODULE=${isModuleJson};`,
+		`var NONCE=${nonceJson};`,
+		'var listeners=[];',
+		'function toU8(v){return v instanceof Uint8Array?v:new Uint8Array(v);}',
+		'function post(type,payload){window.parent.postMessage({type:type,payload:payload},"*");}',
+		'window.addEventListener("message",function(ev){',
+		'if(ev.source!==window.parent||!ev.data)return;',
+		'if(ev.data.type==="mezon:capp:host-msg"&&ev.data.payload){',
+		'var bytes=toU8(ev.data.payload);',
+		'for(var i=0;i<listeners.length;i++){try{listeners[i](bytes);}catch(_e){}}',
+		'}',
+		'});',
+		'window.addEventListener("error",function(ev){',
+		'post("mezon:capp:runtime-error",{message:ev&&ev.message?String(ev.message):"Script error"});',
+		'});',
+		'window.addEventListener("unhandledrejection",function(ev){',
+		'var r=ev&&ev.reason;post("mezon:capp:runtime-error",{message:r&&r.message?String(r.message):String(r||"Unhandled rejection")});',
+		'});',
+		'var bridge=Object.freeze({',
+		'appId:APP_ID,',
+		'postCommit:function(b){post("mezon:capp:commit",toU8(b));},',
+		'postSurface2d:function(b){post("mezon:capp:surface2d",toU8(b));},',
+		'postCapCall:function(b){post("mezon:capp:cap-call",toU8(b));},',
+		'postCapCancel:function(b){post("mezon:capp:cap-cancel",toU8(b));},',
+		'onHostMessage:function(fn){if(typeof fn!=="function")return function(){};listeners.push(fn);return function(){var idx=listeners.indexOf(fn);if(idx>=0)listeners.splice(idx,1);};}',
+		'});',
+		'Object.defineProperty(globalThis,"__MEZON_CAPP__",{value:bridge,writable:false,configurable:false});',
+		'var blob=new Blob([ENTRY_SRC],{type:"text/javascript"});',
+		'var blobUrl=URL.createObjectURL(blob);',
+		'var s=document.createElement("script");',
+		's.nonce=NONCE;',
+		'if(IS_MODULE)s.type="module";',
+		's.onload=function(){URL.revokeObjectURL(blobUrl);};',
+		's.onerror=function(){URL.revokeObjectURL(blobUrl);post("mezon:capp:runtime-error",{message:"Failed to execute app entry script"});};',
+		's.src=blobUrl;',
+		'document.body.appendChild(s);',
+		'})();',
+		'</script>',
+		'</body></html>'
+	].join('');
 }
 
 export const SANDBOX_IFRAME_ATTRS = {
@@ -465,6 +561,27 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 		readFile,
 		readText: (p: string) => dec.decode(readFile(p))
 	};
+}
+
+export interface ValidatedMzaBundle {
+	bundle: ParsedMzaBundle;
+	entryText: string;
+	wasmBytes: Uint8Array | null;
+}
+
+export function loadAndValidateMzaBundle(bytes: Uint8Array): ValidatedMzaBundle {
+	const bundle = parseMzaArchive(bytes);
+	const entryPath = typeof bundle.manifest?.entry === 'string' ? bundle.manifest.entry.trim() : '';
+	if (!entryPath) {
+		throw new Error('Manifest entry path is required');
+	}
+	if (!bundle.hasFile(entryPath)) {
+		throw new Error(`Manifest entry '${entryPath}' not found in bundle`);
+	}
+	const entryText = bundle.readText(entryPath);
+	const wasmPath = bundle.manifest.integrity?.wasm_compute ?? null;
+	const wasmBytes = wasmPath ? bundle.readFile(wasmPath) : null;
+	return { bundle, entryText, wasmBytes };
 }
 
 class ByteReader {
@@ -1058,13 +1175,7 @@ export function encodeControlCapStreamChunk(reqId: number, seq: number, isFinal:
 	return buf;
 }
 
-export function encodeControlSurfaceFrameTick(
-	nodeId: number,
-	frameSeq: number,
-	timestampMs: number,
-	widthDp: number,
-	heightDp: number
-): Uint8Array {
+export function encodeControlSurfaceFrameTick(nodeId: number, frameSeq: number, timestampMs: number, widthDp: number, heightDp: number): Uint8Array {
 	const buf = new Uint8Array(29);
 	const view = new DataView(buf.buffer);
 	view.setUint32(0, CONTROL_MAGIC, true);
@@ -1090,7 +1201,19 @@ export type Surface2dCommand =
 	| { op: typeof Surface2dOp.FILL_RECT; x: number; y: number; w: number; h: number; radius: number; colorRgba: number }
 	| { op: typeof Surface2dOp.STROKE_PATH; strokeWidth: number; capJoin: number; colorRgba: number; verbs: number[]; points: number[] }
 	| { op: typeof Surface2dOp.DRAW_TEXT; x: number; y: number; sizeDp: number; colorRgba: number; text: string }
-	| { op: typeof Surface2dOp.BLIT_ASSET; assetId: number; sx: number; sy: number; sw: number; sh: number; dx: number; dy: number; dw: number; dh: number; alpha: number };
+	| {
+			op: typeof Surface2dOp.BLIT_ASSET;
+			assetId: number;
+			sx: number;
+			sy: number;
+			sw: number;
+			sh: number;
+			dx: number;
+			dy: number;
+			dw: number;
+			dh: number;
+			alpha: number;
+	  };
 
 export interface Surface2dFrame {
 	nodeId: number;
@@ -1473,6 +1596,7 @@ export function decodeSurface2dFrame(bytes: Uint8Array): Surface2dFrame {
 // ============================================================================
 
 const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d];
+const DEFAULT_WASM_TIMEOUT_MS = 5000;
 
 export class CappWasmComputeError extends Error {
 	constructor(message: string) {
@@ -1488,30 +1612,107 @@ interface CoreWasmExports {
 	[fnName: string]: unknown;
 }
 
+export interface CappComputeWorkerResponse {
+	id: number;
+	ok: boolean;
+	output?: ArrayBuffer | Uint8Array;
+	error?: string;
+}
+
+export interface CappComputeWorkerLike {
+	postMessage(message: unknown, transfer?: ArrayBuffer[]): void;
+	terminate(): unknown;
+	onmessage: ((ev: { data: CappComputeWorkerResponse }) => void) | null;
+	onerror: ((err: { message?: string } | Error) => void) | null;
+}
+
+export const WASM_COMPUTE_WORKER_SCRIPT = [
+	'let exportsPromise = null;',
+	'self.onmessage = async (ev) => {',
+	'  const msg = ev.data;',
+	'  if (!msg) return;',
+	'  try {',
+	'    if (!exportsPromise) {',
+	'      if (!msg.wasmBytes) throw new Error("Missing Wasm module bytes");',
+	'      const wasmBytes = new Uint8Array(msg.wasmBytes);',
+	'      exportsPromise = WebAssembly.compile(wasmBytes)',
+	'        .then((mod) => WebAssembly.instantiate(mod, {}))',
+	'        .then((inst) => {',
+	'          const exp = inst.exports;',
+	'          if (!(exp.memory instanceof WebAssembly.Memory)) {',
+	'            throw new Error("Core Wasm module must export WebAssembly.Memory \'memory\'");',
+	'          }',
+	'          return exp;',
+	'        });',
+	'    }',
+	'    const exports = await exportsPromise;',
+	'    const fn = exports[msg.fnName];',
+	'    if (typeof fn !== "function") throw new Error("Exported Core Wasm function \'" + msg.fnName + "\' not found");',
+	'    if (typeof exports.alloc !== "function") throw new Error("Core Wasm module must export alloc(byteLength) -> ptr");',
+	'    const input = new Uint8Array(msg.input);',
+	'    const inLen = input.byteLength;',
+	'    const outCap = Math.min(msg.maxOutputBytes, Math.max(64 * 1024, inLen * 2));',
+	'    const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;',
+	'    const outPtr = exports.alloc(outCap);',
+	'    try {',
+	'      if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);',
+	'      const written = Number(fn(inPtr, inLen, outPtr, outCap));',
+	'      if (!Number.isInteger(written) || written < 0 || written > outCap) {',
+	'        throw new Error("Core Wasm \'" + msg.fnName + "\' returned invalid byte count " + written);',
+	'      }',
+	'      const out = new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));',
+	'      self.postMessage({ id: msg.id, ok: true, output: out.buffer }, [out.buffer]);',
+	'    } finally {',
+	'      if (typeof exports.dealloc === "function") {',
+	'        if (inLen > 0) exports.dealloc(inPtr, inLen);',
+	'        exports.dealloc(outPtr, outCap);',
+	'      }',
+	'    }',
+	'  } catch (err) {',
+	'    self.postMessage({ id: msg.id, ok: false, error: err instanceof Error ? err.message : String(err) });',
+	'  }',
+	'};'
+].join('\n');
+
 export class CappWasmComputeRunner {
 	private readonly maxWasmBytes: number;
 	private readonly maxOutputBytes: number;
+	private readonly timeoutMs: number;
+	private readonly requireWorker: boolean;
+	private wasmBytesPromise: Promise<Uint8Array> | null = null;
 	private instancePromise: Promise<CoreWasmExports> | null = null;
+	private worker: CappComputeWorkerLike | null = null;
+	private workerBlobUrl: string | null = null;
+	private workerNeedsInit = true;
+	private nextRequestId = 1;
+	private queue: Promise<void> = Promise.resolve();
+	private activeCancel: ((reason: Error) => void) | null = null;
 	private loaded = false;
+	private terminated = false;
 
 	constructor(
 		private readonly opts: {
 			loadBytes: () => Uint8Array | Promise<Uint8Array>;
 			maxWasmBytes?: number;
 			maxOutputBytes?: number;
+			timeoutMs?: number;
+			requireWorker?: boolean;
+			createWorker?: (scriptSource: string) => CappComputeWorkerLike;
 		}
 	) {
 		this.maxWasmBytes = opts.maxWasmBytes ?? 4 * 1024 * 1024;
 		this.maxOutputBytes = opts.maxOutputBytes ?? 1024 * 1024;
+		this.timeoutMs = opts.timeoutMs ?? DEFAULT_WASM_TIMEOUT_MS;
+		this.requireWorker = opts.requireWorker ?? false;
 	}
 
 	get isLoaded(): boolean {
 		return this.loaded;
 	}
 
-	async ensureLoaded(): Promise<CoreWasmExports> {
-		if (!this.instancePromise) {
-			this.instancePromise = (async () => {
+	private async loadValidatedBytes(): Promise<Uint8Array> {
+		if (!this.wasmBytesPromise) {
+			this.wasmBytesPromise = (async () => {
 				const raw = await this.opts.loadBytes();
 				if (raw.byteLength < 8 || raw.byteLength > this.maxWasmBytes) {
 					throw new CappWasmComputeError(`Wasm module size invalid (${raw.byteLength} bytes)`);
@@ -1523,43 +1724,207 @@ export class CappWasmComputeRunner {
 				}
 				const copy = new Uint8Array(raw.byteLength);
 				copy.set(raw);
+				this.loaded = true;
+				return copy;
+			})();
+		}
+		return this.wasmBytesPromise;
+	}
+
+	private hasWorkerRuntime(): boolean {
+		return Boolean(
+			this.opts.createWorker ||
+				(typeof Worker !== 'undefined' &&
+					typeof Blob !== 'undefined' &&
+					typeof URL !== 'undefined' &&
+					typeof URL.createObjectURL === 'function')
+		);
+	}
+
+	private acquireWorker(): CappComputeWorkerLike {
+		if (this.worker) return this.worker;
+		if (this.opts.createWorker) {
+			this.worker = this.opts.createWorker(WASM_COMPUTE_WORKER_SCRIPT);
+		} else {
+			const blob = new Blob([WASM_COMPUTE_WORKER_SCRIPT], { type: 'text/javascript' });
+			this.workerBlobUrl = URL.createObjectURL(blob);
+			this.worker = new Worker(this.workerBlobUrl) as unknown as CappComputeWorkerLike;
+		}
+		this.workerNeedsInit = true;
+		return this.worker;
+	}
+
+	private killActiveWorker(reason?: Error): void {
+		if (this.worker) {
+			try {
+				this.worker.onmessage = null;
+				this.worker.onerror = null;
+				void this.worker.terminate();
+			} catch {
+				// ignore termination errors
+			}
+			this.worker = null;
+		}
+		if (this.workerBlobUrl) {
+			try {
+				URL.revokeObjectURL(this.workerBlobUrl);
+			} catch {
+				// ignore revoke errors
+			}
+			this.workerBlobUrl = null;
+		}
+		this.workerNeedsInit = true;
+		if (reason && this.activeCancel) {
+			const cancel = this.activeCancel;
+			this.activeCancel = null;
+			cancel(reason);
+		}
+	}
+
+	cancelActive(message = 'Wasm compute cancelled'): void {
+		this.killActiveWorker(Object.assign(new CappWasmComputeError(message), { code: CapStatus.HOST_ERROR }));
+	}
+
+	terminate(): void {
+		this.terminated = true;
+		this.killActiveWorker(Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR }));
+	}
+
+	async ensureLoaded(): Promise<CoreWasmExports> {
+		if (!this.instancePromise) {
+			this.instancePromise = (async () => {
+				const copy = await this.loadValidatedBytes();
 				const mod = await WebAssembly.compile(copy);
 				const instance = await WebAssembly.instantiate(mod, {});
 				const exports = instance.exports as unknown as CoreWasmExports;
 				if (!(exports.memory instanceof WebAssembly.Memory)) {
 					throw new CappWasmComputeError("Core Wasm module must export WebAssembly.Memory 'memory'");
 				}
-				this.loaded = true;
 				return exports;
 			})();
 		}
 		return this.instancePromise;
 	}
 
-	async invoke(fnName: string, input: Uint8Array): Promise<Uint8Array> {
-		const exports = await this.ensureLoaded();
-		const fn = exports[fnName];
-		if (typeof fn !== 'function') throw new CappWasmComputeError(`Exported Core Wasm function '${fnName}' not found`);
-		if (typeof exports.alloc !== 'function') throw new CappWasmComputeError('Core Wasm module must export alloc(byteLength) -> ptr');
-
-		const inLen = input.byteLength;
-		const outCap = Math.min(this.maxOutputBytes, Math.max(64 * 1024, inLen * 2));
-		const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;
-		const outPtr = exports.alloc(outCap);
-
-		try {
-			if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);
-			const written = Number((fn as (a: number, b: number, c: number, d: number) => number)(inPtr, inLen, outPtr, outCap));
-			if (!Number.isInteger(written) || written < 0 || written > outCap) {
-				throw new CappWasmComputeError(`Core Wasm '${fnName}' returned invalid byte count ${written}`);
-			}
-			return new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));
-		} finally {
-			if (typeof exports.dealloc === 'function') {
-				if (inLen > 0) exports.dealloc(inPtr, inLen);
-				exports.dealloc(outPtr, outCap);
-			}
+	private async invokeInWorker(wasmBytes: Uint8Array, fnName: string, input: Uint8Array): Promise<Uint8Array> {
+		if (this.terminated) {
+			throw Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
 		}
+		const worker = this.acquireWorker();
+		const reqId = this.nextRequestId++;
+		const includeWasm = this.workerNeedsInit;
+		this.workerNeedsInit = false;
+
+		return new Promise<Uint8Array>((resolve, reject) => {
+			let settled = false;
+			const finish = (err: Error | null, out?: Uint8Array) => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				if (this.activeCancel === onCancel) {
+					this.activeCancel = null;
+				}
+				if (worker.onmessage === onMessage) worker.onmessage = null;
+				if (worker.onerror === onError) worker.onerror = null;
+				if (err) reject(err);
+				else resolve(out ?? new Uint8Array(0));
+			};
+
+			const onCancel = (reason: Error) => finish(reason);
+			this.activeCancel = onCancel;
+
+			const timer = setTimeout(() => {
+				this.killActiveWorker(
+					Object.assign(new CappWasmComputeError(`Core Wasm '${fnName}' timed out after ${this.timeoutMs}ms`), {
+						code: CapStatus.HOST_ERROR
+					})
+				);
+			}, this.timeoutMs);
+
+			const onMessage = (ev: { data: CappComputeWorkerResponse }) => {
+				const res = ev?.data;
+				if (!res || res.id !== reqId) return;
+				if (res.ok && res.output !== undefined) {
+					const bytes = res.output instanceof Uint8Array ? res.output : new Uint8Array(res.output);
+					finish(null, new Uint8Array(bytes));
+				} else {
+					finish(Object.assign(new CappWasmComputeError(res.error ?? 'Wasm worker execution failed'), { code: CapStatus.HOST_ERROR }));
+				}
+			};
+
+			const onError = (err: { message?: string } | Error) => {
+				const msg = err && 'message' in err && err.message ? err.message : 'Wasm worker error';
+				this.killActiveWorker(Object.assign(new CappWasmComputeError(msg), { code: CapStatus.HOST_ERROR }));
+			};
+
+			worker.onmessage = onMessage;
+			worker.onerror = onError;
+
+			const inputCopy = new Uint8Array(input.byteLength);
+			inputCopy.set(input);
+			const transfer: ArrayBuffer[] = [inputCopy.buffer];
+			const msg: Record<string, unknown> = {
+				id: reqId,
+				fnName,
+				input: inputCopy.buffer,
+				maxOutputBytes: this.maxOutputBytes
+			};
+			if (includeWasm) {
+				const wasmCopy = new Uint8Array(wasmBytes.byteLength);
+				wasmCopy.set(wasmBytes);
+				msg.wasmBytes = wasmCopy.buffer;
+				transfer.push(wasmCopy.buffer);
+			}
+			worker.postMessage(msg, transfer);
+		});
+	}
+
+	async invoke(fnName: string, input: Uint8Array): Promise<Uint8Array> {
+		const run = async (): Promise<Uint8Array> => {
+			if (this.terminated) {
+				throw Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
+			}
+			if (this.hasWorkerRuntime()) {
+				const wasmBytes = await this.loadValidatedBytes();
+				return this.invokeInWorker(wasmBytes, fnName, input);
+			}
+			if (this.requireWorker) {
+				throw Object.assign(new CappWasmComputeError('Web Worker runtime required for Wasm compute'), {
+					code: CapStatus.HOST_ERROR
+				});
+			}
+
+			const exports = await this.ensureLoaded();
+			const fn = exports[fnName];
+			if (typeof fn !== 'function') throw new CappWasmComputeError(`Exported Core Wasm function '${fnName}' not found`);
+			if (typeof exports.alloc !== 'function') throw new CappWasmComputeError('Core Wasm module must export alloc(byteLength) -> ptr');
+
+			const inLen = input.byteLength;
+			const outCap = Math.min(this.maxOutputBytes, Math.max(64 * 1024, inLen * 2));
+			const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;
+			const outPtr = exports.alloc(outCap);
+
+			try {
+				if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);
+				const written = Number((fn as (a: number, b: number, c: number, d: number) => number)(inPtr, inLen, outPtr, outCap));
+				if (!Number.isInteger(written) || written < 0 || written > outCap) {
+					throw new CappWasmComputeError(`Core Wasm '${fnName}' returned invalid byte count ${written}`);
+				}
+				return new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));
+			} finally {
+				if (typeof exports.dealloc === 'function') {
+					if (inLen > 0) exports.dealloc(inPtr, inLen);
+					exports.dealloc(outPtr, outCap);
+				}
+			}
+		};
+
+		const task = this.queue.then(run, run);
+		this.queue = task.then(
+			() => undefined,
+			() => undefined
+		);
+		return task;
 	}
 }
 
@@ -1681,7 +2046,11 @@ export class CappPaymentPolicyGuard {
 		const platform = this.opts.platform ?? 'web';
 		const requiredProvider = platform === 'ios' ? 'apple_iap' : platform === 'android' ? 'google_play_billing' : 'mezon_web_checkout';
 		const requestedProvider = typeof payload.provider === 'string' ? payload.provider : requiredProvider;
-		if ((platform === 'ios' || platform === 'android') && (kind === 'digital_good' || kind === 'subscription') && requestedProvider !== requiredProvider) {
+		if (
+			(platform === 'ios' || platform === 'android') &&
+			(kind === 'digital_good' || kind === 'subscription') &&
+			requestedProvider !== requiredProvider
+		) {
 			throw Object.assign(new Error(`Platform '${platform}' requires '${requiredProvider}' for ${kind}`), {
 				code: CapStatus.PERMISSION_DENIED
 			});

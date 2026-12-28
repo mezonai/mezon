@@ -1528,6 +1528,7 @@ export const channelsSlice = createSlice({
 			}
 
 			state.byClans[clanId].appChannelsListShowOnPopUp = [];
+			state.byClans[clanId].appFocused = {};
 		},
 		setShowPinBadgeOfChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; isShow: boolean }>) => {
 			const { clanId, channelId, isShow } = action.payload;
@@ -2024,6 +2025,15 @@ export const selectToCheckAppIsOpening = createSelector(
 
 export const selectAppChannelsList = createSelector([getChannelsState, (state: RootState) => state.clans.currentClanId as string], (state, clanId) =>
 	Object.values(state.byClans[clanId]?.appChannelsList || {})
+);
+
+export const selectAppChannelFocus = createSelector(
+	[getChannelsState, (state: RootState) => state.clans.currentClanId as string],
+	(state, clanId): ApiChannelAppResponseExtend | undefined => {
+		const focused = state.byClans[clanId]?.appFocused;
+		if (!focused) return undefined;
+		return Object.values(focused)[0];
+	}
 );
 
 const getScrollStateKey = (_: unknown, channelId: string, viewMode?: 'default' | 'timeline') =>

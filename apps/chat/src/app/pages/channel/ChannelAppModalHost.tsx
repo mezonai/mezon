@@ -1,0 +1,78 @@
+import { channelsActions, selectAppChannelFocus, selectCurrentClanId, useAppDispatch } from '@mezon/store';
+import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import { isCappChannelApp } from '@mezon/utils';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { ChannelApps } from './ChannelApp';
+
+export const ChannelAppModalHost = memo(() => {
+	const dispatch = useAppDispatch();
+	const focusedApp = useSelector(selectAppChannelFocus);
+	const currentClanId = useSelector(selectCurrentClanId);
+	const [launchKey, setLaunchKey] = useState(0);
+	const prevAppRef = useRef(focusedApp);
+
+	useEffect(() => {
+		if (focusedApp !== prevAppRef.current) {
+			prevAppRef.current = focusedApp;
+			if (focusedApp && isCappChannelApp(focusedApp)) {
+				setLaunchKey((k) => k + 1);
+			}
+		}
+	}, [focusedApp]);
+
+	const closeModal = useCallback(() => {
+		if (!focusedApp) return;
+		dispatch(
+			channelsActions.removeAppChannelsListShowOnPopUp({
+				clanId: focusedApp.clan_id || currentClanId || '',
+				channelId: focusedApp.channel_id || ''
+			})
+		);
+	}, [currentClanId, dispatch, focusedApp]);
+
+	useEffect(() => {
+		if (!focusedApp || !isCappChannelApp(focusedApp)) return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				closeModal();
+			}
+		};
+		window.addEventListener('keydown', handleKeyDown);
+		return () => window.removeEventListener('keydown', handleKeyDown);
+	}, [closeModal, focusedApp]);
+
+	if (!focusedApp || !isCappChannelApp(focusedApp)) {
+		return null;
+	}
+
+	return (
+		<div
+			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+			role="dialog"
+			aria-modal="true"
+			aria-label={focusedApp.app_name || 'Channel App'}
+			onClick={closeModal}
+		>
+			<div
+				className="relative flex h-[min(85vh,760px)] w-[min(92vw,980px)] flex-col overflow-hidden rounded-xl border border-theme-primary bg-theme-setting-primary shadow-2xl"
+				onClick={(e) => e.stopPropagation()}
+			>
+				<div className="flex items-center justify-between border-b border-theme-primary px-4 py-2.5">
+					<span className="truncate text-sm font-semibold text-theme-primary-active">{focusedApp.app_name || 'Channel App'}</span>
+					<button
+						type="button"
+						aria-label="Close channel app"
+						className="rounded-md p-1 text-theme-primary hover:bg-item-hover"
+						onClick={closeModal}
+					>
+						<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
+					</button>
+				</div>
+				<div className="min-h-0 flex-1 overflow-hidden">
+					<ChannelApps key={launchKey} appChannel={focusedApp} />
+				</div>
+			</div>
+		</div>
+	);
+});

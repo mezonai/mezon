@@ -64,6 +64,23 @@ function radiusDp(id: number): number | undefined {
 	return undefined;
 }
 
+function clearShadowRoot(shadow: ShadowRoot): void {
+	const root = shadow as unknown as {
+		replaceChildren?: (...nodes: Node[]) => void;
+		firstChild?: ChildNode | null;
+		removeChild?: (child: ChildNode) => void;
+	};
+	if (typeof root.replaceChildren === 'function') {
+		root.replaceChildren();
+		return;
+	}
+	if (typeof root.removeChild === 'function') {
+		while (root.firstChild) {
+			root.removeChild(root.firstChild);
+		}
+	}
+}
+
 export interface CappShadowRendererOptions {
 	sendControlMessage: (bytes: Uint8Array) => void;
 	bundle?: ParsedMzaBundle;
@@ -87,7 +104,13 @@ export class CappShadowRenderer {
 		private readonly hostEl: HTMLElement,
 		private readonly opts: CappShadowRendererOptions
 	) {
-		this.shadow = hostEl.attachShadow({ mode: 'open' });
+		const existingShadow = hostEl.shadowRoot;
+		if (existingShadow) {
+			this.shadow = existingShadow;
+			clearShadowRoot(this.shadow);
+		} else {
+			this.shadow = hostEl.attachShadow({ mode: 'open' });
+		}
 		const doc = hostEl.ownerDocument;
 		const styleEl = doc.createElement('style');
 		styleEl.textContent = CAPP_SHADOW_CSS;
@@ -101,6 +124,15 @@ export class CappShadowRenderer {
 
 		this.setTheme(opts.theme ?? 'light');
 		this.setDir(opts.dir ?? 'ltr');
+	}
+
+	destroy(): void {
+		clearShadowRoot(this.shadow);
+		this.elements.clear();
+		this.inputRevisions.clear();
+		this.inputComposing.clear();
+		this.surfaceFrames.clear();
+		this.surfaceTickSeq.clear();
 	}
 
 	getHostTree(): CappHostTree {

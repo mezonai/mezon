@@ -1,4 +1,4 @@
-import { buildChannelAppLaunchUrl } from './channel-app-launch';
+import { buildChannelAppLaunchUrl, isCappBundleUrl, isCappChannelApp } from './channel-app-launch';
 
 describe('buildChannelAppLaunchUrl', () => {
 	const payload = { webAppData: 'd', clanId: '1', clanName: 'c' };
@@ -27,5 +27,27 @@ describe('buildChannelAppLaunchUrl', () => {
 		'not a url'
 	])('refuses %s', (appUrl) => {
 		expect(buildChannelAppLaunchUrl(appUrl, payload)).toBe('');
+	});
+});
+
+describe('isCappBundleUrl and isCappChannelApp', () => {
+	it('classifies .mza, capp://, ui_mode=retained, and format=mza URLs', () => {
+		expect(isCappBundleUrl('https://cdn.mezon.ai/apps/standup.mza')).toBe(true);
+		expect(isCappBundleUrl('capp://apps.mezon.ai/standup')).toBe(true);
+		expect(isCappBundleUrl('https://app.mezon.ai/run?ui_mode=retained')).toBe(true);
+		expect(isCappBundleUrl('https://app.mezon.ai/run?format=mza')).toBe(true);
+		expect(isCappBundleUrl('https://games.example.com/index.html')).toBe(false);
+		expect(isCappBundleUrl('')).toBe(false);
+		expect(isCappBundleUrl(undefined)).toBe(false);
+	});
+
+	it('detects Capp channel apps unless ui_mode is explicitly webview', () => {
+		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/poll.mza' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'capp://apps.mezon.ai/poll' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://app.example.com/run', ui_mode: 'retained' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://app.example.com', bundle_url: 'https://cdn.mezon.ai/a.mza' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://games.example.com/index.html' })).toBe(false);
+		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/poll.mza', ui_mode: 'webview' })).toBe(false);
+		expect(isCappChannelApp(undefined)).toBe(false);
 	});
 });

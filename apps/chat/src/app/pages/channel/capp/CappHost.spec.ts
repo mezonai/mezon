@@ -1,8 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import crypto from 'node:crypto';
+import { Worker } from 'node:worker_threads';
+import { CappIsolatedKvStore, clearInMemoryCappKvForTests, resolveCappStorageNamespace } from './cappKvStore';
+import type { CappComputeWorkerLike } from './cappProtocol';
 import {
 	COMMIT_MAGIC,
 	CONTROL_MAGIC,
+	CapStatus,
 	CappGestureTokenRegistry,
 	CappHostTree,
 	CappPaymentPolicyGuard,
@@ -20,11 +24,13 @@ import {
 	SANDBOX_IFRAME_ATTRS,
 	Surface2dOp,
 	TypeTag,
+	buildRetainedSandboxSrcDoc,
 	buildSandboxCsp,
 	canonicalizeBundlePath,
 	decodeSurface2dFrame,
 	encodeSurface2dFrame,
 	isCappBundleUrl,
+	loadAndValidateMzaBundle,
 	parseMzaArchive,
 	resolveCappFetchUrl
 } from './cappProtocol';
@@ -69,11 +75,16 @@ function buildMinimalXorWasm(): Uint8Array {
 	);
 	const allocBody = [0x00, 0x23, 0x00, 0x23, 0x00, 0x20, 0x00, 0x6a, 0x24, 0x00, 0x0b];
 	const xorBody = [
-		0x01, 0x01, 0x7f, 0x02, 0x40, 0x03, 0x40, 0x20, 0x04, 0x20, 0x01, 0x4f, 0x0d, 0x01, 0x20, 0x02, 0x20, 0x04, 0x6a, 0x20, 0x00,
-		0x20, 0x04, 0x6a, 0x2d, 0x00, 0x00, 0x41, 0x2a, 0x73, 0x3a, 0x00, 0x00, 0x20, 0x04, 0x41, 0x01, 0x6a, 0x21, 0x04, 0x0c, 0x00,
-		0x0b, 0x0b, 0x20, 0x01, 0x0b
+		0x01, 0x01, 0x7f, 0x02, 0x40, 0x03, 0x40, 0x20, 0x04, 0x20, 0x01, 0x4f, 0x0d, 0x01, 0x20, 0x02, 0x20, 0x04, 0x6a, 0x20, 0x00, 0x20, 0x04,
+		0x6a, 0x2d, 0x00, 0x00, 0x41, 0x2a, 0x73, 0x3a, 0x00, 0x00, 0x20, 0x04, 0x41, 0x01, 0x6a, 0x21, 0x04, 0x0c, 0x00, 0x0b, 0x0b, 0x20, 0x01, 0x0b
 	];
-	const code = sec(10, vec([[allocBody.length, ...allocBody], [xorBody.length, ...xorBody]]));
+	const code = sec(
+		10,
+		vec([
+			[allocBody.length, ...allocBody],
+			[xorBody.length, ...xorBody]
+		])
+	);
 	return new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, ...types, ...funcs, ...memory, ...globals, ...exports, ...code]);
 }
 
@@ -275,7 +286,14 @@ describe('mezon-capp Web host protocol', () => {
 				{ op: Surface2dOp.CLEAR, colorRgba: 0x101820ff },
 				{ op: Surface2dOp.SAVE },
 				{ op: Surface2dOp.FILL_RECT, x: 4, y: 6, w: 64, h: 32, radius: 4, colorRgba: 0x5865f2ff },
-				{ op: Surface2dOp.STROKE_PATH, strokeWidth: 2, capJoin: 1, colorRgba: 0xffffffff, verbs: [PathVerb.MOVE_TO, PathVerb.LINE_TO], points: [0, 0, 10, 10] },
+				{
+					op: Surface2dOp.STROKE_PATH,
+					strokeWidth: 2,
+					capJoin: 1,
+					colorRgba: 0xffffffff,
+					verbs: [PathVerb.MOVE_TO, PathVerb.LINE_TO],
+					points: [0, 0, 10, 10]
+				},
 				{ op: Surface2dOp.DRAW_TEXT, x: 8, y: 20, sizeDp: 14, colorRgba: 0xffffffff, text: 'MZ2D Web' },
 				{ op: Surface2dOp.RESTORE }
 			]
@@ -283,9 +301,7 @@ describe('mezon-capp Web host protocol', () => {
 		const decoded = decodeSurface2dFrame(encoded);
 		expect(decoded.nodeId).toBe(2);
 		expect(decoded.commands.length).toBe(6);
-		expect(() =>
-			encodeSurface2dFrame({ nodeId: 2, frameSeq: 2, commands: [{ op: Surface2dOp.RESTORE }] })
-		).toThrow(/underflow/);
+		expect(() => encodeSurface2dFrame({ nodeId: 2, frameSeq: 2, commands: [{ op: Surface2dOp.RESTORE }] })).toThrow(/underflow/);
 
 		const paintedOps: string[] = [];
 		const makeMockEl = (tag: string): Record<string, any> => {
@@ -408,9 +424,7 @@ describe('mezon-capp Web host protocol', () => {
 		const stageMgr = new CappWebViewStageManager();
 		const s1 = stageMgr.open({ instanceId: 'i-1', manifest });
 		expect(() => stageMgr.open({ instanceId: 'i-2', manifest })).toThrow(/Single-active/);
-		expect(() =>
-			stageMgr.open({ instanceId: 'i-3', manifest, placement: 'inline', replaceExisting: true })
-		).toThrow(/inline/);
+		expect(() => stageMgr.open({ instanceId: 'i-3', manifest, placement: 'inline', replaceExisting: true })).toThrow(/inline/);
 		s1.close();
 
 		let confirmCalls = 0;
@@ -453,5 +467,265 @@ describe('mezon-capp Web host protocol', () => {
 		expect(r1.transactionId).toBe('tx-ios-1');
 		expect(r2.transactionId).toBe('tx-ios-1');
 		expect(confirmCalls).toBe(1);
+	});
+
+	it('builds retained sandbox srcDoc with matching nonce, strict CSP, and escaped manifest entry script', () => {
+		const srcDoc = buildRetainedSandboxSrcDoc({
+			appId: 'ai.mezon.test',
+			entryPath: 'dist/entry.js',
+			entrySource: 'const s = "</script>"; globalThis.__MEZON_CAPP__.postCommit(new Uint8Array([1]));',
+			enableWasm: true,
+			nonce: 'abc123'
+		});
+		expect(srcDoc).toContain("connect-src 'none'");
+		expect(srcDoc).toContain("'wasm-unsafe-eval'");
+		expect(srcDoc).toContain("'nonce-abc123'");
+		expect(srcDoc).toContain('<script nonce="abc123">');
+		expect(srcDoc).toContain('\\u003c/script\\u003e');
+		expect(srcDoc).toContain('__MEZON_CAPP__');
+		expect(srcDoc).toContain('URL.createObjectURL(blob)');
+	});
+
+	it('eagerly reads and validates bundle entry and wasm inside loadAndValidateMzaBundle', () => {
+		const enc = new TextEncoder();
+		const buildMza = (opts: { entryCodec?: number; includeEntry?: boolean; wasmBytes?: Uint8Array; wasmCodec?: number }) => {
+			const manifest = enc.encode(
+				JSON.stringify({
+					id: 'ai.mezon.validate',
+					version: '1.0.0',
+					version_code: 1,
+					sdk_api_version: 1,
+					min_host_version: '2.4.0',
+					ui_mode: 'retained',
+					entry: 'dist/app.js',
+					requested_tier: 'standard',
+					capabilities: {
+						kv_local_quota_mb: 1,
+						auth_audiences: [],
+						network_allowlist: [],
+						image_proxy_allowlist: [],
+						chat_card_post: false,
+						sfu_audio_meter: false,
+						payments: false
+					},
+					...(opts.wasmBytes ? { integrity: { hash_algorithm: 'sha256', wasm_compute: 'wasm/mod.wasm' } } : {})
+				})
+			);
+			const files: Array<{ path: string; data: Uint8Array; codec: number }> = [];
+			if (opts.includeEntry !== false) {
+				files.push({ path: 'dist/app.js', data: enc.encode('console.log("ok");'), codec: opts.entryCodec ?? 0 });
+			}
+			if (opts.wasmBytes) {
+				files.push({ path: 'wasm/mod.wasm', data: opts.wasmBytes, codec: opts.wasmCodec ?? 0 });
+			}
+			const tocOffset = 24 + 4 + manifest.byteLength;
+			const tocSize = 4 + files.reduce((s, f) => s + 2 + enc.encode(f.path).byteLength + 49, 0);
+			const chunksStart = tocOffset + tocSize;
+			const chunksTotal = files.reduce((s, f) => s + f.data.byteLength, 0);
+			const total = chunksStart + chunksTotal + 196;
+			const buf = new Uint8Array(total);
+			const v = new DataView(buf.buffer);
+			v.setUint32(0, MZA_MAGIC, true);
+			v.setUint16(4, 1, true);
+			v.setBigUint64(8, 24n, true);
+			v.setBigUint64(16, BigInt(tocOffset), true);
+			v.setUint32(24, manifest.byteLength, true);
+			buf.set(manifest, 28);
+			let tpos = tocOffset;
+			v.setUint32(tpos, files.length, true);
+			tpos += 4;
+			let cpos = chunksStart;
+			for (const f of files) {
+				const pb = enc.encode(f.path);
+				v.setUint16(tpos, pb.byteLength, true);
+				tpos += 2;
+				buf.set(pb, tpos);
+				tpos += pb.byteLength;
+				v.setBigUint64(tpos, BigInt(cpos), true);
+				tpos += 8;
+				v.setUint32(tpos, f.data.byteLength, true);
+				tpos += 4;
+				v.setUint32(tpos, f.data.byteLength, true);
+				tpos += 4;
+				buf[tpos++] = f.codec;
+				buf.set(new Uint8Array(crypto.createHash('sha256').update(f.data).digest()), tpos);
+				tpos += 32;
+				buf.set(f.data, cpos);
+				cpos += f.data.byteLength;
+			}
+			v.setUint32(total - 196, MZA_TRAILER_MAGIC, true);
+			return buf;
+		};
+
+		const valid = loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm() }));
+		expect(valid.entryText).toBe('console.log("ok");');
+		expect(valid.wasmBytes?.byteLength).toBeGreaterThan(8);
+
+		expect(() => loadAndValidateMzaBundle(buildMza({ entryCodec: 1 }))).toThrow(/Zstd/);
+		expect(() => loadAndValidateMzaBundle(buildMza({ includeEntry: false }))).toThrow(/not found/);
+		expect(() => loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm(), wasmCodec: 1 }))).toThrow(/Zstd/);
+	});
+
+	it('reuses an existing shadowRoot across repeated renderer construction and destroys cleanly', () => {
+		const children: Array<Record<string, unknown>> = [];
+		const shadowRoot: Record<string, any> = {
+			appendChild: (node: Record<string, unknown>) => {
+				children.push(node);
+				return node;
+			},
+			replaceChildren: () => {
+				children.length = 0;
+			}
+		};
+		let attachCalls = 0;
+		const hostEl: Record<string, any> = {
+			shadowRoot: null,
+			ownerDocument: {
+				createElement: (tag: string) => ({
+					tagName: tag.toUpperCase(),
+					className: '',
+					style: {},
+					dataset: {},
+					textContent: '',
+					dir: ''
+				})
+			},
+			setAttribute: () => undefined,
+			attachShadow: () => {
+				attachCalls += 1;
+				hostEl.shadowRoot = shadowRoot;
+				return shadowRoot;
+			}
+		};
+
+		const r1 = new CappShadowRenderer(hostEl as unknown as HTMLElement, { sendControlMessage: () => undefined });
+		expect(attachCalls).toBe(1);
+		expect(children).toHaveLength(2);
+		const r2 = new CappShadowRenderer(hostEl as unknown as HTMLElement, { sendControlMessage: () => undefined });
+		expect(attachCalls).toBe(1);
+		expect(children).toHaveLength(2);
+		r2.destroy();
+		expect(children).toHaveLength(0);
+		r1.destroy();
+	});
+
+	it('isolates KV per host-verified identity without localStorage and enforces total namespace quota', async () => {
+		clearInMemoryCappKvForTests();
+		expect(resolveCappStorageNamespace({ hostAppId: 'host-app-1', bundleUrl: 'https://cdn.mezon.ai/a.mza' })).toBe('app:host-app-1');
+		expect(resolveCappStorageNamespace({ hostAppId: undefined, bundleUrl: 'capp://apps.mezon.ai/poll?code=1' })).toBe(
+			'url:https://apps.mezon.ai/poll'
+		);
+
+		const storeA = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
+			quotaBytes: 20
+		});
+		const storeB = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ hostAppId: 'host-b', bundleUrl: 'https://cdn.mezon.ai/b.mza' }),
+			quotaBytes: 20
+		});
+
+		await storeA.set('k1', '123456'); // 2 + 6 = 8 bytes
+		expect(await storeA.get('k1')).toBe('123456');
+		expect(await storeB.get('k1')).toBeNull();
+
+		await storeA.set('k2', 'abcdef'); // 8 + 8 = 16 bytes
+		await expect(storeA.set('k3', 'zzzzzz')).rejects.toMatchObject({ code: CapStatus.QUOTA_EXCEEDED });
+
+		await storeA.delete('k1');
+		await expect(storeA.set('k3', 'zzzzzz')).resolves.toBe(true);
+		expect(await storeA.get('k3')).toBe('zzzzzz');
+	});
+
+	it('runs Core Wasm in a killable worker, kills runaway loops on timeout, and requires worker when configured', async () => {
+		const buildInfiniteLoopWasm = (): Uint8Array => {
+			const sec = (id: number, body: number[]): number[] => {
+				const out = [id];
+				let n = body.length;
+				do {
+					let b = n & 0x7f;
+					n >>>= 7;
+					if (n > 0) b |= 0x80;
+					out.push(b);
+				} while (n > 0);
+				out.push(...body);
+				return out;
+			};
+			const str = (s: string) => {
+				const b = Array.from(Buffer.from(s, 'utf8'));
+				return [b.length, ...b];
+			};
+			const vec = (items: number[][]) => [items.length, ...items.flat()];
+			const types = sec(
+				1,
+				vec([
+					[0x60, 0x01, 0x7f, 0x01, 0x7f],
+					[0x60, 0x04, 0x7f, 0x7f, 0x7f, 0x7f, 0x01, 0x7f]
+				])
+			);
+			const funcs = sec(3, [0x02, 0x00, 0x01]);
+			const memory = sec(5, [0x01, 0x00, 0x01]);
+			const globals = sec(6, [0x01, 0x7f, 0x01, 0x41, 0x80, 0x08, 0x0b]);
+			const exports = sec(
+				7,
+				vec([
+					[...str('memory'), 0x02, 0x00],
+					[...str('alloc'), 0x00, 0x00],
+					[...str('spin'), 0x00, 0x01]
+				])
+			);
+			const allocBody = [0x00, 0x23, 0x00, 0x23, 0x00, 0x20, 0x00, 0x6a, 0x24, 0x00, 0x0b];
+			const spinBody = [0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x41, 0x00, 0x0b];
+			const code = sec(
+				10,
+				vec([
+					[allocBody.length, ...allocBody],
+					[spinBody.length, ...spinBody]
+				])
+			);
+			return new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, ...types, ...funcs, ...memory, ...globals, ...exports, ...code]);
+		};
+
+		const createNodeWorker = (scriptSource: string): CappComputeWorkerLike => {
+			const bootstrap = [
+				"const { parentPort } = require('node:worker_threads');",
+				'const self = { onmessage: null, postMessage: (msg, transfer) => parentPort.postMessage(msg, transfer) };',
+				"parentPort.on('message', (data) => { if (self.onmessage) void self.onmessage({ data }); });",
+				scriptSource
+			].join('\n');
+			const w = new Worker(bootstrap, { eval: true });
+			const adapter: CappComputeWorkerLike = {
+				onmessage: null,
+				onerror: null,
+				postMessage: (msg, transfer) => w.postMessage(msg, transfer as never),
+				terminate: () => w.terminate()
+			};
+			w.on('message', (data) => adapter.onmessage?.({ data }));
+			w.on('error', (err) => adapter.onerror?.(err));
+			return adapter;
+		};
+
+		const xorRunner = new CappWasmComputeRunner({
+			loadBytes: () => buildMinimalXorWasm(),
+			timeoutMs: 2000,
+			createWorker: createNodeWorker
+		});
+		const xorOut = await xorRunner.invoke('transform_xor', new Uint8Array([5, 6]));
+		expect(Array.from(xorOut)).toEqual([5 ^ 0x2a, 6 ^ 0x2a]);
+		xorRunner.terminate();
+
+		const spinRunner = new CappWasmComputeRunner({
+			loadBytes: () => buildInfiniteLoopWasm(),
+			timeoutMs: 50,
+			createWorker: createNodeWorker
+		});
+		await expect(spinRunner.invoke('spin', new Uint8Array([1]))).rejects.toThrow(/timed out/);
+		spinRunner.terminate();
+
+		const noWorkerRunner = new CappWasmComputeRunner({
+			loadBytes: () => buildMinimalXorWasm(),
+			requireWorker: true
+		});
+		await expect(noWorkerRunner.invoke('transform_xor', new Uint8Array([1]))).rejects.toThrow(/Worker runtime required/);
 	});
 });

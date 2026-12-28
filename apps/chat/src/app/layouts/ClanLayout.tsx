@@ -27,6 +27,7 @@ import { ChannelType } from 'mezon-js';
 import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Outlet, useLocation } from 'react-router-dom';
+import { ChannelAppModalHost } from '../pages/channel/ChannelAppModalHost';
 import ChatStream from '../pages/chatStream';
 import Setting from '../pages/setting';
 import ThreadsMain from '../pages/thread';
@@ -173,6 +174,7 @@ const ClanLayout = () => {
 
 			{/* update later */}
 			<Setting isDM={false} />
+			<ChannelAppModalHost />
 
 			<ClanEffects
 				chatStreamRef={chatStreamRef}

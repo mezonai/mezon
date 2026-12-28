@@ -18,7 +18,8 @@ jest.mock('@mezon/ui', () => ({ Loading: () => null }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
 	() => ({
-		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/urlSanitization')
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/utils/urlSanitization'),
+		...jest.requireActual<object>('../../../../../../libs/utils/src/lib/channel-app-launch')
 	}),
 	{ virtual: true }
 );
