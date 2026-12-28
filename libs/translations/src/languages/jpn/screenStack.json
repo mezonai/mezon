@@ -20,8 +20,8 @@
 		"auditLog": "監査ログ",
 		"filterByUser": "ユーザーでフィルター",
 		"filterByAction": "アクションでフィルター",
-		"sound": "サウンド",
-		"createSound": "サウンドエフェクトを作成",
+		"sound": "Sound sticker",
+		"createSound": "Sound stickerを作成",
 		"transferOwnership": "所有権を転送",
 		"manageUser": "ユーザーを管理",
 		"enableCommunity": "コミュニティを有効化"

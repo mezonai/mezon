@@ -70,7 +70,7 @@
 	"stickers": "Nhãn dán",
 	"emojis": "Biểu cảm",
 	"shop": "Cửa hàng",
-	"sounds": "Âm thanh",
+	"sounds": "Sound sticker",
 	"friend": "Bạn bè",
 	"pending": "Đang chờ",
 	"accept": "Chấp nhận",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "Đạt giới hạn biểu cảm",
 		"sticker": "Đạt giới hạn nhãn dán",
-		"voiceSticker": "Đạt giới hạn hiệu ứng âm thanh"
+		"voiceSticker": "Đạt giới hạn Sound sticker"
 	},
 	"cardConversationMessage": {
 		"title": "Cuộc trò chuyện",

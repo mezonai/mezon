@@ -17,6 +17,7 @@ import type { IMessageSendPayload } from '@mezon/utils';
 import { SubPanelName, blankReferenceObj, createImgproxyUrl } from '@mezon/utils';
 import type { ApiMessageAttachment, ApiMessageMention, ApiMessageRef } from 'mezon-js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type ChannelMessageBoxProps = {
 	mode: number;
@@ -50,6 +51,7 @@ const searchSounds = (sounds: ExtendedApiMessageAttachment[], searchTerm: string
 };
 
 function SoundSquare({ mode, onClose, isTopic = false, onSoundSelect }: ChannelMessageBoxProps) {
+	const { t } = useTranslation('clanSoundSetting');
 	const dispatch = useAppDispatch();
 	const channelOrDirect = useCurrentInbox() as ChannelsEntity;
 	const { sendMessage } = useChatSending({
@@ -76,7 +78,7 @@ function SoundSquare({ mode, onClose, isTopic = false, onSoundSelect }: ChannelM
 
 	const userSounds = useMemo(() => {
 		return allSoundsInStore.map((sound) => ({
-			clan_name: sound.clan_name || 'MY SOUNDS',
+			clan_name: sound.clan_name || t('main.mySounds'),
 			logo: sound.logo || '',
 			clan_id: sound.clan_id || '0',
 			id: sound.id || '',
@@ -85,7 +87,7 @@ function SoundSquare({ mode, onClose, isTopic = false, onSoundSelect }: ChannelM
 			url: sound.source || '',
 			filetype: 'audio/mpeg'
 		}));
-	}, [allSoundsInStore]);
+	}, [allSoundsInStore, t]);
 
 	const [searchedSounds, setSearchSounds] = useState<ExtendedApiMessageAttachment[]>([]);
 
@@ -299,6 +301,7 @@ interface ISoundPanelProps {
 }
 
 export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, onClickSendSound }) => {
+	const { t } = useTranslation(['clanSoundSetting', 'clanStickerSetting']);
 	const [playingPreview, setPlayingPreview] = useState<string | null>(null);
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -341,7 +344,7 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 			{soundList.length === 0 && (
 				<div className="col-span-full flex flex-col items-center justify-center py-10 opacity-50 border-2 border-dashed border-theme-primary/10 rounded-lg">
 					<MezonIcon icon={MzIcons32.mzSpeaker} className="mb-2 text-[var(--mz-icon)]" />
-					<p className="text-xs text-theme-primary font-medium">No sounds available</p>
+					<p className="text-xs text-theme-primary font-medium">{t('empty.voiceSticker.title', { ns: 'clanStickerSetting' })}</p>
 				</div>
 			)}
 			{soundList.map((sound) => (
@@ -353,7 +356,7 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 					<button
 						onClick={(e) => handlePreview(e, sound)}
 						className={`group/mzi flex-shrink-0 flex text-theme-primary items-center justify-center w-8 h-8 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 ${playingPreview === sound.id ? 'text-green-500 bg-green-500/10' : 'text-theme-secondary hover:text-[var(--text-theme-primary)] hover:bg-theme-primary/10'}`}
-						title="Preview sound"
+						title={t('modal.preview')}
 					>
 						{playingPreview === sound.id ? (
 							<MezonIcon icon={MzIcons16.mzPause} />
@@ -365,7 +368,7 @@ export const SoundPanel: React.FC<ISoundPanelProps> = React.memo(({ soundList, o
 					<button
 						onClick={() => onClickSendSound(sound)}
 						className="flex-shrink-0 flex items-center justify-center text-theme-primary duration-200  hover:scale-110 active:scale-95"
-						title="Send sound"
+						title={t('button.send')}
 					>
 						<MezonIcon icon={MzIcons16.mzSend} className="text-[var(--mz-icon)]" />
 					</button>

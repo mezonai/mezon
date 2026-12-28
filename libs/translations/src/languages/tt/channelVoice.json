@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Башка көйләүләр",
-	"soundboard": "Тавыш тактасы",
+	"soundboard": "Sound sticker",
 	"reactions": "Реакцияләр",
 	"fullScreen": "Тулы экран",
 	"exitFullScreen": "Тулы экраннан чыгу",
@@ -303,8 +303,8 @@
 			"description": "Шалтырату өстендә эмодзи-реакцияләрне күрсәтү."
 		},
 		"reactionSound": {
-			"title": "Реакция тавыш эффектлары",
-			"description": "Тавыш панеленнән җибәрелгән тавышларны уйнату."
+			"title": "Sound sticker",
+			"description": "Шалтыратуда җибәрелгән Sound sticker уйнату."
 		}
 	}
 }

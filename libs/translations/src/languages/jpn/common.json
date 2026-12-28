@@ -70,7 +70,7 @@
 	"stickers": "スタンプ",
 	"emojis": "絵文字",
 	"shop": "ショップ",
-	"sounds": "サウンド",
+	"sounds": "Sound sticker",
 	"friend": "友達",
 	"pending": "保留中",
 	"accept": "承認",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "絵文字制限に達しました",
 		"sticker": "スタンプ制限に達しました",
-		"voiceSticker": "音声スタンプ制限に達しました"
+		"voiceSticker": "Sound sticker制限に達しました"
 	},
 	"cardConversationMessage": {
 		"title": "会話",

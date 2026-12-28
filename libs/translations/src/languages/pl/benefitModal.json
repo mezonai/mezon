@@ -13,7 +13,7 @@
 			"features": {
 				"voice": { "title": "Kanały głosowe:", "description": "Do 100 użytkowników na jednym kanale" },
 				"livestream": { "title": "Transmisje na żywo:", "description": "Do 1 godziny i 100 użytkowników na jednym kanale" },
-				"soundEffects": { "title": "Efekty dźwiękowe:", "description": "Ograniczony czas trwania każdego efektu" },
+				"soundEffects": { "title": "Sound sticker:", "description": "Ograniczony czas trwania każdego efektu" },
 				"storage": { "title": "Pamięć:", "description": "Ograniczona przestrzeń na obrazy, filmy i pliki" }
 			}
 		},
@@ -21,7 +21,7 @@
 			"name": "User Pro", "label": "DLA OSÓB INDYWIDUALNYCH", "category": "PROFIL / ULEPSZENIE KONTA", "description": "Funkcje premium dla zaawansowanych użytkowników", "price": "500 000 VND", "period": "/ rok", "priceNote": "Około 41 600 VND / miesiąc · Płatność roczna", "featuresTitle": "WSZYSTKO ZE STANDARDU I WIĘCEJ", "buttonText": "Przejdź na User Pro",
 			"features": {
 				"meetings": { "title": "Spotkania zewnętrzne:", "description": "Do 500 użytkowników bez limitu czasu" },
-				"soundEffects": { "title": "Zaawansowane efekty dźwiękowe:", "description": "Twórz dłuższe efekty i dostosowuj je do potrzeb" },
+				"soundEffects": { "title": "Zaawansowane Sound sticker:", "description": "Twórz dłuższe efekty i dostosowuj je do potrzeb" },
 				"storage": { "title": "Pamięć:", "description": "Znacznie więcej miejsca na załączniki i historię" },
 				"badge": { "title": "Ekskluzywna odznaka PRO:", "description": "Błyszcząca odznaka na awatarze i profilu" },
 				"bandwidth": { "title": "Priorytetowe łącze:", "description": "Dźwięk i obraz w jakości studyjnej z minimalnym opóźnieniem" }
@@ -34,7 +34,7 @@
 				"events": { "title": "Wydarzenia zewnętrzne:", "description": "Wydarzenia dla 500 użytkowników bez limitu czasu" },
 				"webinar": { "title": "Webinary:", "description": "Webinary dla maksymalnie 500 uczestników" },
 				"storage": { "title": "Pamięć:", "description": "Więcej miejsca w Clan i pliki do 10 GB" },
-				"soundboard": { "title": "Panel dźwiękowy Clan:", "description": "Twórz dłuższe efekty dźwiękowe dla wszystkich członków" },
+				"soundboard": { "title": "Sound sticker Clan:", "description": "Twórz dłuższe Sound sticker dla wszystkich członków" },
 				"customization": { "title": "Personalizacja Clan:", "description": "Dostosuj role, animowane ikony i wygląd Clan" }
 			}
 		}

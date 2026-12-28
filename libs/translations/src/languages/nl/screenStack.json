@@ -20,8 +20,8 @@
 		"auditLog": "Controlelog",
 		"filterByUser": "Filteren op gebruiker",
 		"filterByAction": "Filteren op actie",
-		"sound": "Geluidseffecten",
-		"createSound": "Geluidseffect aanmaken",
+		"sound": "Sound sticker",
+		"createSound": "Sound sticker aanmaken",
 		"transferOwnership": "Eigendom overdragen",
 		"manageUser": "Gebruiker beheren",
 		"enableCommunity": "Community inschakelen"

@@ -79,7 +79,7 @@
 	"uploadLimit": {
 		"emoji": "Максималь эмодзи чиге арттырылды",
 		"sticker": "Максималь стикер чиге арттырылды",
-		"voiceSticker": "Максималь тавыш стикеры чиге арттырылды"
+		"voiceSticker": "Максималь Sound sticker чиге арттырылды"
 	},
 	"cardConversationMessage": {
 		"title": "Сөйләшү",
@@ -192,7 +192,7 @@
 	"stickers": "Чикләүләр",
 	"emojis": "Emojis",
 	"shop": "Кибет",
-	"sounds": "Тавышлар",
+	"sounds": "Sound sticker",
 	"friend": "Дус",
 	"pending": "Көтү",
 	"accept": "Кабул ит",

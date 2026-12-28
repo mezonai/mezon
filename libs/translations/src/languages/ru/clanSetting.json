@@ -12,7 +12,7 @@
             "webhooks": "Вебхуки",
             "security": "Безопасность",
             "permissionDenied": "У Вас нет разрешений на редактирование.",
-            "sound": "Звуковой эффект",
+            "sound": "Sound sticker",
             "enableCommunity": "Активировать сообщество"
         },
         "community": {

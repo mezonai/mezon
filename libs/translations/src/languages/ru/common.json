@@ -70,7 +70,7 @@
 	"stickers": "Стикеры",
 	"emojis": "Эмодзи",
 	"shop": "Магазин",
-	"sounds": "Звуки",
+	"sounds": "Sound sticker",
 	"friend": "Друг",
 	"pending": "Ожидание",
 	"accept": "Принять",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "Максимальный лимит эмодзи превышен",
 		"sticker": "Максимальное ограничение на стикеры превышено",
-		"voiceSticker": "Превышено максимальное ограничение на наличие голосовых стикеров"
+		"voiceSticker": "Превышено максимальное ограничение на наличие Sound sticker"
 	},
 	"cardConversationMessage": {
 		"title": "Беседа",

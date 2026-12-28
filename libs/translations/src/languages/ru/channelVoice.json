@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Другие параметры",
-	"soundboard": "Звуковая панель",
+	"soundboard": "Sound sticker",
 	"reactions": "Реакции",
 	"fullScreen": "Во весь экран",
 	"exitFullScreen": "Выйти из полноэкранного режима",
@@ -303,8 +303,8 @@
 			"description": "Показывать эмодзи-реакции поверх звонка."
 		},
 		"reactionSound": {
-			"title": "Звуковые эффекты реакций",
-			"description": "Воспроизводить звуки, отправленные из звуковой панели."
+			"title": "Sound sticker",
+			"description": "Воспроизводить Sound sticker, отправленные во время звонка."
 		}
 	}
 }

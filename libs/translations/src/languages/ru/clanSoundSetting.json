@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Загрузить звук",
+		"upload": "Загрузить Sound sticker",
 		"delete": "Удалить",
-		"uploadDetailScreen": "Загрузить"
+		"uploadDetailScreen": "Загрузить",
+		"send": "Отправить Sound sticker"
 	},
 	"content": {
-		"description": "•  Принимает только файлы .mp3 и .wav, не более 1 МБ. •  Используйте запоминающиеся имена для эффектов голоса. •  Голосовые эффекты будут использоваться в уведомлениях или событиях клана.",
+		"description": "•  Принимает только файлы .mp3 и .wav, не более 1 МБ. •  Используйте запоминающиеся имена для Sound sticker. •  Sound sticker будут использоваться в уведомлениях или событиях клана.",
 		"requirements": "ТРЕБОВАНИЯ ПО ЗАГРУЗКЕ",
 		"reqSize": "- Не больше 1024 КБ.",
-		"audioFile": "Аудио-файл",
-		"audioName": "Название звукового эффекта",
-		"preview": "Предпросмотр",
-		"chooseAudioFile": "Выберите аудио-файл"
+		"audioFile": "Файл Sound sticker",
+		"audioName": "Название Sound sticker",
+		"preview": "Предпросмотр Sound sticker",
+		"chooseAudioFile": "Выбрать файл Sound sticker"
 	},
 	"toast": {
 		"errorSizeLimit": "Размер файла не должен превышать 1 МБ",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "ИНСТРУКЦИИ ПО ЗАГРУЗКЕ",
-		"fileRequirements": "Принимает только файлы .mp3 и .wav, не более 1 МБ. Используйте запоминающиеся имена для голосовых эффектов. Голосовые эффекты будут использоваться в уведомлениях или событиях клана.",
+		"fileRequirements": "Принимает только файлы .mp3 и .wav, не более 1 МБ. Используйте запоминающиеся имена для Sound sticker. Sound sticker будут использоваться в уведомлениях или событиях клана.",
 		"uploadHere": "Загрузите сюда!",
-		"personalizeDescription": "Персонализируйте наклейки для Вашего клана!",
-		"uploadSound": "Загрузить голосовую наклейку",
-		"soundEffectList": "Список голосовых наклеек",
-		"noSoundEffects": "Пока нет голосовых наклеек. Нажмите «Загрузить голосовую наклейку», чтобы добавить!"
+		"personalizeDescription": "Персонализируйте Sound sticker для Вашего клана!",
+		"uploadSound": "Загрузить Sound sticker",
+		"soundEffectList": "Список Sound sticker",
+		"noSoundEffects": "Пока нет Sound sticker. Нажмите «Загрузить Sound sticker», чтобы добавить!",
+		"mySounds": "Мои Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Редактирование голосового эффекта",
-		"titleUpload": "Загрузить голосовой эффект",
+		"titleEdit": "Редактирование Sound sticker",
+		"titleUpload": "Загрузить Sound sticker",
 		"subtitle": "Поддерживает форматы MP3, WAV • Максимум 1 МБ",
-		"preview": "Предпросмотр",
-		"audioFile": "Аудио-файл",
-		"soundName": "Название звука",
-		"soundVolume": "Громкость звука",
+		"preview": "Предпросмотр Sound sticker",
+		"audioFile": "Файл Sound sticker",
+		"soundName": "Название Sound sticker",
+		"soundVolume": "Громкость Sound sticker",
 		"chooseOrDrop": "Выберите или перетащите файл",
 		"browse": "Просмотреть",
 		"placeholder": "Пример: поцелуй_котёнка",
@@ -43,12 +45,13 @@
 		"upload": "Загрузить",
 		"errorFileType": "Поддерживаются файлы .MP3 или .WAV",
 		"errorFileSize": "Файл слишком большой, максимум 1 МБ",
-		"errorUploadFailed": "Не удалось загрузить голосовой эффект",
+		"errorUploadFailed": "Не удалось загрузить Sound sticker",
+		"errorLoadFailed": "Не удалось загрузить Sound sticker",
 		"characters": "Название должно содержать от 3 до 64 символов",
-		"errorName": "Название голоса должно быть от {{min}} до {{max}} символов, разрешены только буквы, цифры, _ и -."
+		"errorName": "Название Sound sticker должно быть от {{min}} до {{max}} символов, разрешены только буквы, цифры, _ и -."
 	},
 	"deleteModal": {
-		"title": "Удалить звуковой эффект",
+		"title": "Удалить Sound sticker",
 		"message": "Вы уверены, что хотите удалить {{name}}? Это действие нельзя отменить.",
 		"success": "Удалено: {{name}}"
 	}

@@ -70,7 +70,7 @@
   "stickers": "Стыкеры",
   "emojis": "Эмодзі",
   "shop": "Крама",
-  "sounds": "Гукі",
+  "sounds": "Sound sticker",
   "friend": "Сябры",
   "pending": "Чакае",
   "accept": "Прыняць",
@@ -299,7 +299,7 @@
   "uploadLimit": {
     "emoji": "Дасягнуты ліміт эмодзі",
     "sticker": "Дасягнуты ліміт стыкераў",
-    "voiceSticker": "Дасягнуты ліміт гукавых стыкераў"
+    "voiceSticker": "Дасягнуты ліміт Sound sticker"
   },
   "cardConversationMessage": {
     "title": "Размова",

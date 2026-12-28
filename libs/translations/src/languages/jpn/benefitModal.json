@@ -13,7 +13,7 @@
 			"features": {
 				"voice": { "title": "ボイスチャンネル：", "description": "1つのチャンネルに最大100人が参加可能" },
 				"livestream": { "title": "ライブ配信：", "description": "最大1時間、1つのチャンネルに最大100人が参加可能" },
-				"soundEffects": { "title": "サウンドエフェクト：", "description": "各エフェクトの作成時間に制限あり" },
+				"soundEffects": { "title": "Sound sticker：", "description": "各エフェクトの作成時間に制限あり" },
 				"storage": { "title": "ストレージ：", "description": "画像、動画、ファイルの保存容量に制限あり" }
 			}
 		},
@@ -21,7 +21,7 @@
 			"name": "User Pro", "label": "個人向け", "category": "プロフィール / アカウントのアップグレード", "description": "上級ユーザー向けのプレミアム機能", "price": "500,000 VND", "period": "/ 年", "priceNote": "月額約41,600 VND · 年払い", "featuresTitle": "スタンダードの全機能に加えて", "buttonText": "User Proにアップグレード",
 			"features": {
 				"meetings": { "title": "外部ミーティング：", "description": "時間制限なしで最大500人が参加可能" },
-				"soundEffects": { "title": "高度なサウンドエフェクト：", "description": "より長いエフェクトを作成し、細かくカスタマイズ可能" },
+				"soundEffects": { "title": "高度なSound sticker：", "description": "より長いエフェクトを作成し、細かくカスタマイズ可能" },
 				"storage": { "title": "ストレージ：", "description": "添付ファイルや履歴の容量が大幅に増加" },
 				"badge": { "title": "限定PROバッジ：", "description": "アバターとプロフィールに輝くバッジを表示" },
 				"bandwidth": { "title": "優先帯域幅：", "description": "遅延を抑えたスタジオ品質の音声と映像" }
@@ -34,7 +34,7 @@
 				"events": { "title": "外部イベント：", "description": "時間制限なしで最大500人向けのイベントを開催" },
 				"webinar": { "title": "ウェビナー：", "description": "最大500人が参加できるウェビナーを開催" },
 				"storage": { "title": "ストレージ：", "description": "Clanの保存容量を拡大し、最大10 GBのファイルをアップロード" },
-				"soundboard": { "title": "Clanサウンドボード：", "description": "すべてのメンバー向けに長いサウンドエフェクトを作成" },
+				"soundboard": { "title": "ClanSound sticker：", "description": "すべてのメンバー向けに長いSound stickerを作成" },
 				"customization": { "title": "Clanのカスタマイズ：", "description": "ロール、アニメーションアイコン、Clanのテーマをカスタマイズ" }
 			}
 		}

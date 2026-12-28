@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Plus d'options",
-	"soundboard": "Soundboard",
+	"soundboard": "Sound sticker",
 	"reactions": "Réactions",
 	"fullScreen": "Plein écran",
 	"exitFullScreen": "Quitter le plein écran",
@@ -303,8 +303,8 @@
 			"description": "Afficher les réactions emoji au-dessus de l'appel."
 		},
 		"reactionSound": {
-			"title": "Effets sonores des réactions",
-			"description": "Jouer les sons envoyés depuis la soundboard."
+			"title": "Sound sticker",
+			"description": "Lire les Sound sticker envoyés pendant l’appel."
 		}
 	}
 }

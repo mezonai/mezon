@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Weitere Optionen",
-	"soundboard": "Soundboard",
+	"soundboard": "Sound sticker",
 	"reactions": "Reaktionen",
 	"fullScreen": "Vollbild",
 	"exitFullScreen": "Vollbild beenden",
@@ -303,8 +303,8 @@
 			"description": "Emoji-Reaktionen über dem Anruf anzeigen."
 		},
 		"reactionSound": {
-			"title": "Reaktionstöne",
-			"description": "Vom Soundboard gesendete Töne abspielen."
+			"title": "Sound sticker",
+			"description": "Sound sticker wiedergeben, die im Anruf gesendet werden."
 		}
 	}
 }

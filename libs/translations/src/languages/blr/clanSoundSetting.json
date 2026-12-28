@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Загрузіць гук",
+		"upload": "Загрузіць Sound sticker",
 		"delete": "Выдаліць",
-		"uploadDetailScreen": "Загрузіць"
+		"uploadDetailScreen": "Загрузіць",
+		"send": "Адправіць Sound sticker"
 	},
 	"content": {
-		"description": "•  Прымаюцца толькі файлы .mp3, .wav, максімальны памер 1МБ. \n•  Дайце гукавому эфекту лёгкую для запамінання назву. \n•  Гукавыя эфекты будуць выкарыстоўвацца ў апавяшчэннях або падзеях клана.",
+		"description": "•  Прымаюцца толькі файлы .mp3, .wav, максімальны памер 1МБ. \n•  Дайце Sound sticker лёгкую для запамінання назву. \n•  Sound sticker будуць выкарыстоўвацца ў апавяшчэннях або падзеях клана.",
 		"requirements": "ПАТРАБАВАННІ ЗАГРУЗКІ",
 		"reqSize": "- Не больш за 1024КБ.",
-		"audioFile": "Аўдыё файл",
-		"audioName": "Назва гуку",
-		"preview": "Папярэдні прагляд",
-		"chooseAudioFile": "Абраць аўдыё файл"
+		"audioFile": "Файл Sound sticker",
+		"audioName": "Назва Sound sticker",
+		"preview": "Папярэдні прагляд Sound sticker",
+		"chooseAudioFile": "Абраць файл Sound sticker"
 	},
 	"toast": {
 		"errorSizeLimit": "ПЕРАВЫШАНЫ ліміт памеру 1МБ",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "ІНСТРУКЦЫІ ЗАГРУЗКІ",
-		"fileRequirements": "Прымаюцца толькі файлы .mp3, .wav, максімальны памер 1МБ. Дайце гукавому эфекту лёгкую для запамінання назву. Гукавыя эфекты будуць выкарыстоўвацца ў апавяшчэннях або падзеях клана.",
+		"fileRequirements": "Прымаюцца толькі файлы .mp3, .wav, максімальны памер 1МБ. Дайце Sound sticker лёгкую для запамінання назву. Sound sticker будуць выкарыстоўвацца ў апавяшчэннях або падзеях клана.",
 		"uploadHere": "Загружайце тут!",
-		"personalizeDescription": "Персаналізуйце гукавыя эфекты для вашага клана!",
-		"uploadSound": "Загрузіць гук",
-		"soundEffectList": "Спіс гукавых эфектаў",
-		"noSoundEffects": "Яшчэ няма гукавых эфектаў. Націсніце \"Загрузіць гук\", каб дадаць!"
+		"personalizeDescription": "Персаналізуйце Sound sticker для вашага клана!",
+		"uploadSound": "Загрузіць Sound sticker",
+		"soundEffectList": "Спіс Sound sticker",
+		"noSoundEffects": "Яшчэ няма Sound sticker. Націсніце \"Загрузіць Sound sticker\", каб дадаць!",
+		"mySounds": "Мае Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Рэдагаваць гукавы эфект",
-		"titleUpload": "Загрузіць гукавы эфект",
+		"titleEdit": "Рэдагаваць Sound sticker",
+		"titleUpload": "Загрузіць Sound sticker",
 		"subtitle": "Падтрымка фарматаў MP3, WAV • Максімум 1МБ",
-		"preview": "Папярэдні прагляд",
-		"audioFile": "Аўдыё файл",
-		"soundName": "Назва гуку",
-		"soundVolume": "Гучнасць",
+		"preview": "Папярэдні прагляд Sound sticker",
+		"audioFile": "Файл Sound sticker",
+		"soundName": "Назва Sound sticker",
+		"soundVolume": "Гучнасць Sound sticker",
 		"chooseOrDrop": "Абярыце або перацягніце файл",
 		"browse": "Агляд",
 		"placeholder": "Напрыклад: варкатанне ката",
@@ -43,12 +45,13 @@
 		"upload": "Загрузіць",
 		"errorFileType": "Падтрымліваюцца файлы .mp3 або .wav",
 		"errorFileSize": "Файл занадта вялікі, максімум 1МБ",
-		"errorUploadFailed": "Не атрымалася загрузіць гук",
+		"errorUploadFailed": "Не атрымалася загрузіць Sound sticker",
+		"errorLoadFailed": "Не атрымалася загрузіць Sound sticker",
 		"characters": "Назва павінна мець ад 3 да 64 сімвалаў",
-		"errorName": "Назва гукавога эфекту павінна мець ад {{min}} да {{max}} сімвалаў, толькі літары, лічбы, _ і -"
+		"errorName": "Назва Sound sticker павінна мець ад {{min}} да {{max}} сімвалаў, толькі літары, лічбы, _ і -"
 	},
 	"deleteModal": {
-		"title": "Выдаліць гукавы эфект",
+		"title": "Выдаліць Sound sticker",
 		"message": "Вы ўпэўнены, што хочаце выдаліць {{name}}? Гэта дзеянне нельга адмяніць.",
 		"success": "Выдалена: {{name}}"
 	}

@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Інші параметри",
-	"soundboard": "Звукова панель",
+	"soundboard": "Sound sticker",
 	"reactions": "Реакції",
 	"fullScreen": "На весь екран",
 	"exitFullScreen": "Вийти з повноекранного режиму",
@@ -303,8 +303,8 @@
 			"description": "Показувати емодзі-реакції над дзвінком."
 		},
 		"reactionSound": {
-			"title": "Звукові ефекти реакцій",
-			"description": "Відтворювати звуки, надіслані зі звукової панелі."
+			"title": "Sound sticker",
+			"description": "Відтворювати Sound sticker, надіслані під час виклику."
 		}
 	}
 }

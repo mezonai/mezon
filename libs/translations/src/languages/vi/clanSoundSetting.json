@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Tải lên hiệu ứng âm thanh",
+		"upload": "Tải lên Sound sticker",
 		"delete": "Xoá",
-		"uploadDetailScreen": "Tải lên"
+		"uploadDetailScreen": "Tải lên",
+		"send": "Gửi Sound sticker"
 	},
 	"content": {
-		"description": "•  Chỉ chấp nhận các tệp .mp3, .wav, dung lượng tối đa 1MB. \n•  Hãy đặt tên dễ nhớ cho hiệu ứng âm thanh. \n•  Hiệu ứng âm thanh sẽ được sử dụng trong thông báo hoặc sự kiện của clan.",
+		"description": "•  Chỉ chấp nhận các tệp .mp3, .wav, dung lượng tối đa 1MB. \n•  Hãy đặt tên dễ nhớ cho Sound sticker. \n•  Sound sticker sẽ được sử dụng trong thông báo hoặc sự kiện của clan.",
 		"requirements": "YÊU CẦU TẢI LÊN",
 		"reqSize": "- Không lớn hơn 1024KB.",
-		"audioFile": "Tệp âm thanh",
-		"audioName": "Tên âm thanh",
-		"preview": "Xem trước",
-		"chooseAudioFile": "Chọn tệp âm thanh"
+		"audioFile": "Tệp Sound sticker",
+		"audioName": "Tên Sound sticker",
+		"preview": "Xem trước Sound sticker",
+		"chooseAudioFile": "Chọn tệp Sound sticker"
 	},
 	"toast": {
 		"errorSizeLimit": "Vượt quá giới hạn kích thước 1MB",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "HƯỚNG DẪN TẢI LÊN",
-		"fileRequirements": "Chỉ chấp nhận các tệp .mp3, .wav, dung lượng tối đa 1MB. Hãy đặt tên dễ nhớ cho hiệu ứng âm thanh. Hiệu ứng âm thanh sẽ được sử dụng trong thông báo hoặc sự kiện của clan.",
+		"fileRequirements": "Chỉ chấp nhận các tệp .mp3, .wav, dung lượng tối đa 1MB. Hãy đặt tên dễ nhớ cho Sound sticker. Sound sticker sẽ được sử dụng trong thông báo hoặc sự kiện của clan.",
 		"uploadHere": "Tải lên tại đây!",
-		"personalizeDescription": "Cá nhân hóa hiệu ứng âm thanh cho clan của bạn!",
-		"uploadSound": "Tải lên âm thanh",
-		"soundEffectList": "Danh sách hiệu ứng âm thanh",
-		"noSoundEffects": "Chưa có hiệu ứng âm thanh nào. Nhấp \"Tải lên âm thanh\" để thêm!"
+		"personalizeDescription": "Cá nhân hóa Sound sticker cho clan của bạn!",
+		"uploadSound": "Tải lên Sound sticker",
+		"soundEffectList": "Danh sách Sound sticker",
+		"noSoundEffects": "Chưa có Sound sticker nào. Nhấp \"Tải lên Sound sticker\" để thêm!",
+		"mySounds": "Sound sticker của tôi"
 	},
 	"modal": {
-		"titleEdit": "Chỉnh sửa hiệu ứng âm thanh",
-		"titleUpload": "Tải lên hiệu ứng âm thanh",
+		"titleEdit": "Chỉnh sửa Sound sticker",
+		"titleUpload": "Tải lên Sound sticker",
 		"subtitle": "Hỗ trợ định dạng MP3, WAV • Tối đa 1MB",
-		"preview": "Xem trước",
-		"audioFile": "Tệp âm thanh",
-		"soundName": "Tên âm thanh",
-		"soundVolume": "Âm lượng",
+		"preview": "Xem trước Sound sticker",
+		"audioFile": "Tệp Sound sticker",
+		"soundName": "Tên Sound sticker",
+		"soundVolume": "Âm lượng Sound sticker",
 		"chooseOrDrop": "Chọn hoặc kéo thả tệp",
 		"browse": "Duyệt",
 		"placeholder": "Ví dụ: tiếng mèo kêu",
@@ -43,12 +45,13 @@
 		"upload": "Tải lên",
 		"errorFileType": "Hỗ trợ file .mp3 hoặc .wav",
 		"errorFileSize": "File quá lớn, tối đa 1MB",
-		"errorUploadFailed": "Không thể tải lên âm thanh",
+		"errorUploadFailed": "Không thể tải lên Sound sticker",
+		"errorLoadFailed": "Không thể tải Sound sticker",
 		"characters": "Tên phải từ 3 đến 64 ký tự",
-		"errorName": "Tên hiệu ứng âm thanh phải từ {{min}} đến {{max}} kí tự, chỉ bao gồm chữ cái, chữ số, _ và -"
+		"errorName": "Tên Sound sticker phải từ {{min}} đến {{max}} kí tự, chỉ bao gồm chữ cái, chữ số, _ và -"
 	},
 	"deleteModal": {
-		"title": "Xoá hiệu ứng âm thanh",
+		"title": "Xoá Sound sticker",
 		"message": "Bạn có chắc muốn xoá {{name}}? Hành động này không thể hoàn tác.",
 		"success": "Đã xoá {{name}}"
 	}

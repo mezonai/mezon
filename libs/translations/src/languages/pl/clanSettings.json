@@ -15,7 +15,7 @@
 			"roles": "Role",
 			"emoji": "Emoji",
 			"imageStickers": "Naklejki obrazowe",
-			"voiceStickers": "Naklejki głosowe",
+			"voiceStickers": "Sound sticker",
 			"categoryOrder": "Kolejność kategorii",
 			"integrations": "Integracje",
 			"auditLog": "Dziennik kontroli",

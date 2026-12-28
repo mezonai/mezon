@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Geluidseffect uploaden",
+		"upload": "Sound sticker uploaden",
 		"delete": "Verwijderen",
-		"uploadDetailScreen": "Uploaden"
+		"uploadDetailScreen": "Uploaden",
+		"send": "Sound sticker verzenden"
 	},
 	"content": {
-		"description": "•  Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte 1MB.\\n•  Geef geluidseffecten herkenbare namen.\\n•  Geluidseffecten worden gebruikt in clanmeldingen of evenementen.",
+		"description": "•  Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte 1MB.\\n•  Geef Sound sticker herkenbare namen.\\n•  Sound sticker worden gebruikt in clanmeldingen of evenementen.",
 		"requirements": "UPLOAD EISEN",
 		"reqSize": "- Niet groter dan 1024KB.",
-		"audioFile": "Audio-bestand",
-		"audioName": "Geluidsnaam",
-		"preview": "Voorbeeld",
-		"chooseAudioFile": "Audio-bestand kiezen"
+		"audioFile": "Sound sticker-bestand",
+		"audioName": "Naam van Sound sticker",
+		"preview": "Voorbeeld van Sound sticker",
+		"chooseAudioFile": "Kies een Sound sticker-bestand"
 	},
 	"toast": {
 		"errorSizeLimit": "Groottelimiet van 1MB overschreden",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "UPLOADINSTRUCTIES",
-		"fileRequirements": "Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte 1MB. Geef geluidseffecten herkenbare namen. Geluidseffecten worden gebruikt in clanmeldingen of evenementen.",
+		"fileRequirements": "Alleen .mp3, .wav-bestanden geaccepteerd, maximale grootte 1MB. Geef Sound sticker herkenbare namen. Sound sticker worden gebruikt in clanmeldingen of evenementen.",
 		"uploadHere": "Uploaden hier!",
-		"personalizeDescription": "Pas geluidseffecten aan voor je clan!",
-		"uploadSound": "Geluid uploaden",
-		"soundEffectList": "Lijst met geluidseffecten",
-		"noSoundEffects": "Nog geen geluidseffecten. Druk op 'Geluid uploaden' om toe te voegen!"
+		"personalizeDescription": "Pas Sound sticker aan voor je clan!",
+		"uploadSound": "Sound sticker uploaden",
+		"soundEffectList": "Lijst met Sound sticker",
+		"noSoundEffects": "Nog geen Sound sticker. Druk op 'Sound sticker uploaden' om toe te voegen!",
+		"mySounds": "Mijn Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Geluidseffect bewerken",
-		"titleUpload": "Geluidseffect uploaden",
+		"titleEdit": "Sound sticker bewerken",
+		"titleUpload": "Sound sticker uploaden",
 		"subtitle": "Ondersteunt MP3, WAV-formaat • Maximaal 1MB",
-		"preview": "Voorbeeld",
-		"audioFile": "Audio-bestand",
-		"soundName": "Geluidsnaam",
-		"soundVolume": "Volume",
+		"preview": "Voorbeeld van Sound sticker",
+		"audioFile": "Sound sticker-bestand",
+		"soundName": "Naam van Sound sticker",
+		"soundVolume": "Volume van Sound sticker",
 		"chooseOrDrop": "Kies of sleep het bestand",
 		"browse": "Bladeren",
 		"placeholder": "Bijv: miauw van een kat",
@@ -43,12 +45,13 @@
 		"upload": "Uploaden",
 		"errorFileType": "Ondersteunt .mp3 of .wav bestanden",
 		"errorFileSize": "Bestand is te groot, maximaal 1MB",
-		"errorUploadFailed": "Geluid kon niet worden geüpload",
+		"errorUploadFailed": "Sound sticker kon niet worden geüpload",
+		"errorLoadFailed": "Sound sticker kon niet worden geladen",
 		"characters": "Naam moet van 3 tot 64 tekens zijn",
-		"errorName": "Naam geluidseffect moet van {{min}} tot {{max}} tekens zijn, alleen letters, cijfers, _ en -"
+		"errorName": "Naam Sound sticker moet van {{min}} tot {{max}} tekens zijn, alleen letters, cijfers, _ en -"
 	},
 	"deleteModal": {
-		"title": "Geluidseffect verwijderen",
+		"title": "Sound sticker verwijderen",
 		"message": "Weet je zeker dat je {{name}} wilt verwijderen? Deze actie is onherroepelijk.",
 		"success": "{{name}} is verwijderd"
 	}
