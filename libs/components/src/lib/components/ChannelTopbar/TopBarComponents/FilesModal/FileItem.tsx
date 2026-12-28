@@ -10,7 +10,6 @@ import {
 	isAttachmentPresignPendingForMessage,
 	shouldHidePresignAttachment
 } from '@mezon/utils';
-import type { ChannelStreamMode } from 'mezon-js';
 import { useTranslation } from 'react-i18next';
 import { RenderAttachmentThumbnail } from '../../../ThumbnailAttachmentRender';
 
@@ -18,7 +17,6 @@ export const BLOB_URL_REVOKE_DELAY_MS = 60_000;
 
 type FileItemProps = {
 	readonly attachmentData: AttachmentEntity;
-	readonly mode?: ChannelStreamMode;
 	readonly channelId?: string;
 	readonly isDirect?: boolean;
 	readonly fallbackUsername?: string;
@@ -88,7 +86,7 @@ const FileItem = ({ attachmentData, channelId, isDirect = false, fallbackUsernam
 	return (
 		<div
 			onClick={handleDownload}
-			className={`group/file cursor-pointer break-all w-full gap-3 flex p-3 rounded-lg max-w-full ${hideTheInformationFile ? 'bg-theme-setting-nav border-theme-primary' : ''}`}
+			className={`group/file relative cursor-pointer break-all w-full gap-3 flex p-3 rounded-lg max-w-full [@media(hover:none)]:flex-wrap ${hideTheInformationFile ? 'bg-theme-setting-nav border-theme-primary' : ''}`}
 			role="group"
 			aria-label={attachmentData.filename}
 			data-e2e={generateE2eId('chat.channel_message.header.button.file.item')}
@@ -98,7 +96,7 @@ const FileItem = ({ attachmentData, channelId, isDirect = false, fallbackUsernam
 				<div className="text-red-500">{t('fileItem.attachmentFailed')}</div>
 			) : (
 				hideTheInformationFile && (
-					<div className="min-w-0 flex-1">
+					<div className="min-w-0 flex-1 [@media(hover:none)]:basis-1/2">
 						<p
 							className="text-blue-500 hover:underline w-fit one-line"
 							data-e2e={generateE2eId('chat.channel_message.header.button.file.item.file_name')}
@@ -118,7 +116,11 @@ const FileItem = ({ attachmentData, channelId, isDirect = false, fallbackUsernam
 				)
 			)}
 			{attachmentData.filename !== EFailAttachment.FAIL_ATTACHMENT && (hideTheInformationFile || jumpToMessage) && (
-				<div className="ml-auto flex shrink-0 items-center gap-2 opacity-0 group-hover/file:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+				<div
+					className="absolute right-3 ml-auto flex shrink-0 items-center gap-2 self-center opacity-0
+						group-hover/file:static group-hover/file:opacity-100 focus-within:static focus-within:opacity-100
+						[@media(hover:none)]:static [@media(hover:none)]:opacity-100"
+				>
 					{jumpToMessage && (
 						<button
 							type="button"
