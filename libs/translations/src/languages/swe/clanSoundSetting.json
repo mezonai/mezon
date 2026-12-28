@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personligg ditt clans ljud!",
 		"uploadSound": "Ladda upp ljud",
 		"soundEffectList": "Ljudlista",
+		"slotsAvailable": "{{left}} LEDIGA PLATSER LJUDSTICKERS",
 		"noSoundEffects": "Inga ljud än. Klicka \"Ladda upp ljud\" för att lägga till!"
 	},
 	"modal": {

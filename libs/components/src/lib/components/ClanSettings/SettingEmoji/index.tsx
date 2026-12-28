@@ -17,13 +17,15 @@ import ModalSticker, { EGraphicType } from '../SettingSticker/ModalEditSticker';
 import SettingEmojiList from './SettingEmojiList';
 
 const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) => {
-	const { t } = useTranslation('clanSettings');
+	const { t } = useTranslation(['clanSettings', 'clanEmojiSetting']);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const isClanPro = useSelector(selectCurrentClanProPlan);
 	const emojiLimit = getClanUploadLimits(isClanPro, false).emojis;
 	const [openModal, setOpenModal] = useState(false);
 	const [openModalType, setOpenModalType] = useState(false);
 	const emojiList = useAppSelector((state) => selectEmojiByClanId(state, currentClanId || ''));
+	const usedEmojiCount = emojiList.filter((emoji) => !emoji.is_for_sale).length;
+	const left = Math.max(0, emojiLimit - usedEmojiCount);
 	const [selectedEmoji, setSelectedEmoji] = useState<ClanEmoji | null>(null);
 	const [isOpenEditModal, setIsOpenEditModal] = useState<boolean>(false);
 	const dispatch = useAppDispatch();
@@ -72,6 +74,7 @@ const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) =
 				</div>
 			</div>
 
+			<p className="font-bold text-xs uppercase text-theme-primary-active mb-3">{t('clanEmojiSetting:emojiList.slotsAvailable', { left })}</p>
 			<SettingEmojiList title={t('emoji.title')} emojiList={emojiList} onUpdateEmoji={handleOpenUpdateEmojiModal} />
 
 			<ModalErrorTypeUpload open={openModalType} onClose={() => setOpenModalType(false)} />

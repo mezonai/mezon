@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personalize voice stickers for your clan!",
 		"uploadSound": "Upload voice sticker",
 		"soundEffectList": "Voice Sticker List",
+		"slotsAvailable": "SOUND STICKER {{left}} SLOTS AVAILABLE",
 		"noSoundEffects": "No voice stickers yet. Click \"Upload voice sticker\" to add!"
 	},
 	"modal": {

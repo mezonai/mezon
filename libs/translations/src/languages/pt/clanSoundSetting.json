@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personalize os efeitos sonoros para o seu clã!",
 		"uploadSound": "Carregar áudio",
 		"soundEffectList": "Lista de efeitos sonoros",
+		"slotsAvailable": "Restam {{left}} VAGAS PARA FIGURINHAS DE ÁUDIO",
 		"noSoundEffects": "Nenhum efeito sonoro encontrado. Clique em 'Carregar áudio' para adicionar!"
 	},
 	"modal": {

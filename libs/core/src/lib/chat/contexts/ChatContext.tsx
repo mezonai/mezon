@@ -1589,7 +1589,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					shortname: eventEmoji.short_name,
 					src: eventEmoji.user_id === userId || !eventEmoji.is_for_sale ? eventEmoji.source : undefined,
 					logo: eventEmoji.logo,
-					clan_name: eventEmoji.clan_name
+					clan_name: eventEmoji.clan_name,
+					is_for_sale: eventEmoji.is_for_sale
 				};
 
 				dispatch(emojiSuggestionActions.add(newEmoji));

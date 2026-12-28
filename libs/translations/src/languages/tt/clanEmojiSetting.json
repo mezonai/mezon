@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "ЭМОДЗИ ИСЕМЛЕГЕ",
+		"slotsAvailable": "ЭМОДЗИ {{left}} ДОСТУПЛЫ СЛОТЛАР",
 		"delete": "Бетерү"
 	},
 	"image": "РӘСЕМ",

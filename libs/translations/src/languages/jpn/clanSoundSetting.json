@@ -24,6 +24,7 @@
 		"personalizeDescription": "クランのサウンドエフェクトをパーソナライズしましょう!",
 		"uploadSound": "サウンドをアップロード",
 		"soundEffectList": "サウンドエフェクトリスト",
+		"slotsAvailable": "{{left}} スロットのサウンドスタンプが利用可能",
 		"noSoundEffects": "まだサウンドエフェクトはありません。\"サウンドをアップロード\"をクリックして追加しましょう!"
 	},
 	"modal": {

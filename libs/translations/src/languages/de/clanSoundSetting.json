@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personalisiere die Soundeffekte für deinen Clan!",
 		"uploadSound": "Sound hochladen",
 		"soundEffectList": "Liste der Soundeffekte",
+		"slotsAvailable": "{{left}} SOUND-STICKER-PLÄTZE VERFÜGBAR",
 		"noSoundEffects": "Noch keine Soundeffekte vorhanden. Klicke auf „Sound hochladen“, um einen hinzuzufügen!"
 	},
 	"modal": {

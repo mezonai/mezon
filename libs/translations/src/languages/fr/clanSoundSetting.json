@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personnalisez les effets sonores pour votre clan !",
 		"uploadSound": "Télécharger un son",
 		"soundEffectList": "Liste des effets sonores",
+		"slotsAvailable": "{{left}} EMPLACEMENTS D'AUTOCOLLANTS SONORES DISPONIBLES",
 		"noSoundEffects": "Aucun effet sonore pour le moment. Cliquez sur \\\"Télécharger un son\\\" pour ajouter !"
 	},
 	"modal": {

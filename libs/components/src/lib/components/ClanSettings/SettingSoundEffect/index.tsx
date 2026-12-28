@@ -36,11 +36,13 @@ const SettingSoundEffect = () => {
 	const currentClanId = useAppSelector(selectCurrentClanId) || '';
 	const isClanPro = useAppSelector(selectCurrentClanProPlan);
 	const isUserPro = useAppSelector(selectAccountProPlan);
-	const maxSizeMb = getClanUploadLimits(isClanPro, isUserPro).soundMb;
+	const { sounds: soundLimit, soundMb: maxSizeMb } = getClanUploadLimits(isClanPro, isUserPro);
 	const currentUserId = useAppSelector(selectCurrentUserId) || '';
 	const [canManageClan] = usePermissionChecker([EPermission.manageClan]);
 
 	const sounds = useAppSelector((state) => selectAudioByClanId(state, currentClanId));
+	const usedSoundCount = sounds.filter((sound) => !sound.is_for_sale).length;
+	const left = Math.max(0, soundLimit - usedSoundCount);
 
 	const soundList: SoundType[] = sounds.map((sound) => ({
 		id: sound.id || '',
@@ -128,6 +130,7 @@ const SettingSoundEffect = () => {
 					<span className="flex items-center gap-2">{t('main.uploadSound')}</span>
 				</button>
 			</div>
+			<p className="font-bold text-xs uppercase text-theme-primary-active">{t('main.slotsAvailable', { left })}</p>
 			<div className="flex flex-col gap-4">
 				<div className="flex items-center gap-2 font-semibold text-sm text-theme-primary-active">
 					<MezonIcon icon={MzIcons20.mzSpeaker} className="text-[var(--mz-icon)]" />
