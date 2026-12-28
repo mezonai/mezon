@@ -8,11 +8,13 @@ import {
 	selectAllAccount,
 	selectAllChannelMembers,
 	selectAllEmojiRecent,
+	selectChannelById,
 	selectCurrentChannel,
 	selectLastEmojiRecent,
+	selectMemberByIdAndClanId,
 	useAppDispatch
 } from '@mezon/store';
-import { isDMStreamMode, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
+import { isDMStreamMode, isPublicChannel, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
 import type { ApiClanEmoji } from 'mezon-js';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -102,12 +104,17 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 
 	const addMemberToThread = useCallback(async (userId: string) => {
 		const store = getStore();
-		const channel = selectCurrentChannel(store.getState());
-		const membersOfChild = selectAllChannelMembers(store.getState(), channel?.id as string);
-		const membersOfParent = selectAllChannelMembers(store.getState(), channel?.parent_id as string);
+		const state = store.getState();
+		const channel = selectCurrentChannel(state);
+		if (!channel || !channel.parent_id || channel.parent_id === '0') return;
+		const parentChannel = selectChannelById(state, channel.parent_id);
+		const isParentPublic = parentChannel ? isPublicChannel(parentChannel) : !channel.channel_private;
+		const membersOfChild = selectAllChannelMembers(state, channel?.id as string);
+		const membersOfParent = selectAllChannelMembers(state, channel?.parent_id as string);
 
-		if (channel?.parent_id === '0' || channel?.parent_id === '') return;
-		const existingUserIdOfParent = membersOfParent?.some((member) => member.id === userId);
+		const existingUserIdOfParent =
+			membersOfParent?.some((member) => member.id === userId) ||
+			Boolean(isParentPublic && channel.clan_id && selectMemberByIdAndClanId(state, channel.clan_id, userId));
 		const existingUserIdOfChild = membersOfChild?.some((member) => member.id === userId);
 		if (existingUserIdOfParent && !existingUserIdOfChild) {
 			await updateChannelUsers(channel, [userId], channel?.clan_id as string);

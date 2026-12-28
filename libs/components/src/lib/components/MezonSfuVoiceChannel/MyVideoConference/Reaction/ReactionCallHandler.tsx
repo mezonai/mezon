@@ -1,7 +1,16 @@
-import { getStore, getStoreAsync, selectMemberClanByUserId, selectVoiceCallEffects, selectVoiceInfo } from '@mezon/store';
+import {
+	getStore,
+	getStoreAsync,
+	selectCurrentClanId,
+	selectMemberByIdAndClanId,
+	selectMemberClanByUserId,
+	selectVoiceCallEffects,
+	selectVoiceInfo,
+	usersClanActions
+} from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { createImgproxyUrl, getSrcEmoji, isMezonMediaUrl, sinkIdForHtmlMediaElement } from '@mezon/utils';
+import { createImgproxyUrl, getSrcEmoji, isMezonMediaUrl, isRealClanId, sinkIdForHtmlMediaElement } from '@mezon/utils';
 import type { VoiceReactionSend } from 'mezon-js';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -50,6 +59,11 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 	const emojiQueueRef = useRef<DisplayedEmoji[]>([]);
 	const lastEmojiTimestampRef = useRef<number>(0);
 	const voiceInfo = useSelector(selectVoiceInfo);
+	const currentClanId = useSelector(selectCurrentClanId);
+	const clanId = voiceInfo?.clanId || currentClanId || '';
+	const clanIdRef = useRef(clanId);
+	clanIdRef.current = clanId;
+	const activeRaisedIdsRef = useRef<Set<string>>(new Set());
 	const channelId = channelIdProp ?? voiceInfo?.channelId;
 	const rafRef = useRef<number>();
 	const audioRef = useRef<HTMLAudioElement>(null);
@@ -175,6 +189,9 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 
 		const currentSocket = clientRef.current;
 		const audioMap = audioRefs.current;
+		const timeouts = timeoutsRef.current;
+		const activeRaised = activeRaisedIdsRef.current;
+		let active = true;
 
 		const unsubscribe = subscribeVoiceReaction(currentSocket, (message: VoiceReactionSend) => {
 			if (channelId === message.channel_id) {
@@ -206,34 +223,60 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 						}
 						if (firstEmojiId.startsWith('raising-up:')) {
 							const state = getStore().getState();
-							const members = selectMemberClanByUserId(state, senderId);
-							if (!members) {
+							const targetClanId = clanIdRef.current || selectCurrentClanId(state) || '';
+							const localMember = targetClanId
+								? selectMemberByIdAndClanId(state, targetClanId, senderId)
+								: selectMemberClanByUserId(state, senderId);
+							activeRaisedIdsRef.current.add(senderId);
+
+							const applyRaising = (members: ReturnType<typeof selectMemberClanByUserId> | null | undefined) => {
+								if (!active || !activeRaised.has(senderId)) return;
+								const prevTimeout = timeouts.get(senderId);
+								if (prevTimeout) clearTimeout(prevTimeout);
+								setRaisingList((prev) => [
+									...prev.filter((i) => i.id !== senderId),
+									{
+										id: senderId,
+										avatar: members?.clan_avatar || members?.user?.avatar_url || '',
+										name: members?.clan_nick || members?.user?.display_name || members?.user?.username || ''
+									}
+								]);
+
+								const timeoutId = window.setTimeout(() => {
+									activeRaised.delete(senderId);
+									setRaisingList((list) => list.filter((i) => i.id !== senderId));
+									timeouts.delete(senderId);
+								}, 10000);
+
+								timeouts.set(senderId, timeoutId);
+								if (audioRef.current && raiseHandSoundRef.current) {
+									audioRef.current.play().catch((error) => {
+										console.error(error);
+									});
+								}
+							};
+
+							if (localMember || !isRealClanId(targetClanId)) {
+								applyRaising(localMember);
 								return;
 							}
-							setRaisingList((prev) => [
-								...prev,
-								{
-									id: senderId,
-									avatar: members?.clan_avatar || members?.user?.avatar_url || '',
-									name: members?.clan_nick || members?.user?.display_name || members?.user?.username || ''
+
+							(async () => {
+								const store = await getStoreAsync();
+								try {
+									await store.dispatch(usersClanActions.fetchClanUserById({ clanId: targetClanId, userId: senderId }));
+								} catch {
+									// render fallback
 								}
-							]);
-
-							const timeoutId = window.setTimeout(() => {
-								setRaisingList((list) => list.filter((i) => i.id !== senderId));
-								timeoutsRef.current.delete(senderId);
-							}, 10000);
-
-							timeoutsRef.current.set(senderId, timeoutId);
-							if (audioRef.current && raiseHandSoundRef.current) {
-								audioRef.current.play().catch((error) => {
-									console.error(error);
-								});
-							}
+								if (!active) return;
+								const nextState = store.getState();
+								applyRaising(selectMemberByIdAndClanId(nextState, targetClanId, senderId));
+							})();
 
 							return;
 						}
 						if (firstEmojiId.startsWith('raising-down:')) {
+							activeRaisedIdsRef.current.delete(senderId);
 							const timeoutId = timeoutsRef.current.get(senderId);
 
 							if (timeoutId) {
@@ -259,14 +302,27 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 
 						(async () => {
 							const position = generatePosition();
-							const state = (await getStoreAsync()).getState();
-							const members = selectMemberClanByUserId(state, senderId);
-							if (!showEmojiReactionsRef.current) return;
+							const store = await getStoreAsync();
+							let state = store.getState();
+							const targetClanId = clanIdRef.current || selectCurrentClanId(state) || '';
+							let members = targetClanId
+								? selectMemberByIdAndClanId(state, targetClanId, senderId)
+								: selectMemberClanByUserId(state, senderId);
+							if (!members && isRealClanId(targetClanId)) {
+								try {
+									await store.dispatch(usersClanActions.fetchClanUserById({ clanId: targetClanId, userId: senderId }));
+									state = store.getState();
+									members = selectMemberByIdAndClanId(state, targetClanId, senderId);
+								} catch {
+									// render emoji without sender label
+								}
+							}
+							if (!active || !showEmojiReactionsRef.current) return;
 							const newEmoji: DisplayedEmoji = {
 								id: `${now}-${firstEmojiId}-${Math.random()}`,
 								emoji: '',
 								emojiId: firstEmojiId,
-								timestamp: now,
+								timestamp: Date.now(),
 								displayName: members?.clan_nick || members?.user?.display_name || members?.user?.username || '',
 								position
 							};
@@ -286,7 +342,11 @@ export const ReactionCallHandler = memo(({ sinkId, channelId: channelIdProp, emo
 		});
 
 		return () => {
+			active = false;
 			unsubscribe();
+			timeouts.forEach((timeoutId) => clearTimeout(timeoutId));
+			timeouts.clear();
+			activeRaised.clear();
 			if (!emojiOnly) {
 				audioMap.forEach((audio) => {
 					audio.pause();

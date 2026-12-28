@@ -100,6 +100,7 @@ import {
 	selectLiveChannelId,
 	selectLiveInfo,
 	selectLoadingStatus,
+	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
 	selectThreadCurrentChannel,
@@ -2603,12 +2604,20 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (!senderToken) {
 					return;
 				}
-				const allMembersClan = selectClanMemberPointEntities(store.getState() as unknown as RootState);
-
-				const member = allMembersClan[senderToken];
-				if (!member) return;
-				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+				const state = store.getState() as unknown as RootState;
+				const currentClanId = selectCurrentClanId(state);
+				const clanId = coffeeEvent.clan_id || currentClanId || '';
+				let member = clanId ? selectMemberByIdAndClanId(state, clanId, senderToken) : selectClanMemberPointEntities(state)[senderToken];
+				if (!member && isRealClanId(clanId)) {
+					try {
+						await store.dispatch(usersClanActions.fetchClanUserById({ clanId, userId: senderToken }) as never);
+						member = selectMemberByIdAndClanId(store.getState() as unknown as RootState, clanId, senderToken);
+					} catch {
+						// fallback to anonymous sender label
+					}
+				}
+				const prioritizedName = member?.clan_nick || member?.user?.display_name || member?.user?.username || 'Someone';
+				const prioritizedAvatar = member?.clan_avatar || member?.user?.avatar_url;
 
 				const title = t('tokensSent');
 				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;

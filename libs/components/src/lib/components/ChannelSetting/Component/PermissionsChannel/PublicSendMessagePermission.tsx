@@ -1,3 +1,4 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import type { AddedChannelUserProfile, EveryoneExcludeKind } from '@mezon/store';
 import {
 	fetchOverrideEveryoneChannel,
@@ -162,6 +163,8 @@ const PublicSendMessagePermission = ({
 		dispatch(rolesClanActions.fetchRolesClan({ clanId }));
 		dispatch(fetchUsersClan({ clanId }));
 	}, [value, clanId, dispatch]);
+
+	useEnsureClanMembers(clanId, userIds);
 
 	useEffect(() => {
 		onModalChange(showModal);

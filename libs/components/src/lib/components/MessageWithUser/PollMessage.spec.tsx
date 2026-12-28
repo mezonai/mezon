@@ -331,4 +331,65 @@ describe('PollMessage voter profile lookup', () => {
 		expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'usersClan/fetchMissingClanMembers' }));
 		renderer.unmount();
 	});
+
+	it('respects 2-min profileNotFound TTL over permanent notFoundUserIds when looking up voters', async () => {
+		const expiredTs = Date.now() - 120_001;
+		const freshTs = Date.now() - 10_000;
+		mockGetPollResponse = {
+			voter_details: [{ answer_index: 0, user_ids: ['u-1', 'u-expired', 'u-fresh'] }]
+		};
+		mockState = {
+			...mockState,
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
+							}
+						},
+						notFoundUserIds: {
+							'u-expired': true,
+							'u-fresh': true
+						},
+						profileNotFound: {
+							'u-expired': expiredTs,
+							'u-fresh': freshTs
+						}
+					}
+				}
+			}
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<PollMessage
+					question="Lunch?"
+					answers={['Pizza', 'Sushi']}
+					duration="1h"
+					allowMultipleAnswers={false}
+					messageId="msg-1"
+					channelId="chan-1"
+				/>
+			);
+		});
+
+		const totalVotesTrigger = renderer.root.findAll((node) => node.props['data-e2e'] === 'poll.card.total_votes')[0];
+
+		await act(async () => {
+			(totalVotesTrigger.props.onClick as (e: { preventDefault: () => void; stopPropagation: () => void }) => void)({
+				preventDefault: () => undefined,
+				stopPropagation: () => undefined
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-expired'] }
+		});
+		renderer.unmount();
+	});
 });

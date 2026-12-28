@@ -1,14 +1,17 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import {
 	ETypeFetchChannelSetting,
 	channelSettingActions,
 	selectChannelById,
+	selectCurrentClanId,
 	selectMemberClanByUserId,
 	selectThreadsListByParentId,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	usersClanActions
 } from '@mezon/store';
 import { Menu, MezonIcon, MzIcons16, MzIcons20, Pagination, SpinningIcon } from '@mezon/ui';
-import { createImgproxyUrl, generateE2eId, getDateLocale, normalizeString } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId, getDateLocale, isRealClanId, normalizeString } from '@mezon/utils';
 import { formatDistance } from 'date-fns';
 import type { ApiChannelMessageHeader, ApiChannelSettingItem } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
@@ -163,6 +166,21 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 
 		return sortedChannels.slice(start, end);
 	}, [sortedChannels, currentPage, pageSize]);
+
+	const visibleChannelMemberIds = useMemo(() => {
+		const ids: string[] = [];
+		for (const channel of channelListCut) {
+			if (channel.creator_id) ids.push(channel.creator_id);
+			if (channel.last_sent_message?.sender_id) ids.push(channel.last_sent_message.sender_id);
+			const isScoped = Boolean(channel.channel_private) || Boolean(channel.parent_id && channel.parent_id !== '0');
+			if (isScoped && channel.user_ids?.length) {
+				ids.push(...channel.user_ids.slice(0, 3));
+			}
+		}
+		return ids;
+	}, [channelListCut]);
+
+	useEnsureClanMembers(clanId, visibleChannelMemberIds);
 
 	return (
 		<div className="h-full w-full flex flex-col gap-1 flex-1">
@@ -322,10 +340,26 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 		return channelParent.channel_type === ChannelType.CHANNEL_TYPE_APP;
 	}, [channelParent.channel_type]);
 
+	const visibleThreadMemberIds = useMemo(() => {
+		if (!showThreadsList || searchFilter || !threadsList?.length) return [];
+		const ids: string[] = [];
+		for (const thread of threadsList) {
+			if (thread.creator_id) ids.push(thread.creator_id);
+			if (thread.last_sent_message?.sender_id) ids.push(thread.last_sent_message.sender_id);
+			if (thread.user_ids?.length) {
+				ids.push(...thread.user_ids.slice(0, 3));
+			}
+		}
+		return ids;
+	}, [showThreadsList, searchFilter, threadsList]);
+
+	useEnsureClanMembers(clanId, visibleThreadMemberIds, Boolean(showThreadsList && !searchFilter && threadsList?.length));
+
 	return (
 		<div className="flex flex-col border-b-theme-primary last:border-b-0 no-divider-last">
 			<div className="relative" onClick={handleFetchThreads}>
 				<ItemInfor
+					clanId={clanId}
 					creatorId={channelParent.creator_id as string}
 					label={channelParent.channel_label as string}
 					privateChannel={channelParent.channel_private as number}
@@ -357,6 +391,7 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 					{threadsList?.length > 0 ? (
 						threadsList.map((thread) => (
 							<ItemInfor
+								clanId={clanId}
 								creatorId={thread.creator_id as string}
 								label={thread.channel_label as string}
 								privateChannel={thread.channel_private as number}
@@ -384,6 +419,7 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 };
 
 type ItemInforProps = {
+	clanId?: string;
 	isThread?: boolean;
 	label: string;
 	creatorId: string;
@@ -400,6 +436,7 @@ type ItemInforProps = {
 };
 
 const ItemInfor = ({
+	clanId,
 	isThread,
 	label,
 	creatorId,
@@ -415,9 +452,11 @@ const ItemInfor = ({
 	isAgeRestricted
 }: ItemInforProps) => {
 	const { t, i18n } = useTranslation('channelSetting');
-
+	const dispatch = useAppDispatch();
+	const currentClanId = useAppSelector(selectCurrentClanId);
 	const creatorChannel = useAppSelector((state) => selectMemberClanByUserId(state, creatorId));
 	const channelEntity = useAppSelector((state) => selectChannelById(state, channelId));
+	const targetClanId = clanId || channelEntity?.clan_id || currentClanId || '';
 
 	const itemRef = useRef<HTMLDivElement>(null);
 
@@ -485,6 +524,9 @@ const ItemInfor = ({
 
 	const handleShowAllMemberList = () => {
 		if (userIds.length > 0) {
+			if (isRealClanId(targetClanId)) {
+				dispatch(usersClanActions.fetchMissingClanMembers({ clanId: targetClanId, userIds }));
+			}
 			openModalAllMember();
 		}
 	};

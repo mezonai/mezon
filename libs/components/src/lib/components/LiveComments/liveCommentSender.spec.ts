@@ -267,6 +267,15 @@ describe('liveCommentSender', () => {
 					'10'
 				)
 			).toBe(nameOnly);
+
+			expect(
+				findMemberInAnyLoadedClan(
+					{
+						'clan-1': { entities: { entities: {} }, profileCache: { '10': complete } }
+					},
+					'10'
+				)
+			).toBe(complete);
 		});
 	});
 

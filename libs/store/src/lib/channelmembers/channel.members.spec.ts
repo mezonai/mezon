@@ -16,7 +16,9 @@ import {
 	selectChannelMemberByUserId,
 	selectChannelMembersSortedByName,
 	selectChannelMembersSortedByStatus,
-	selectIsPublicClanMemberList
+	selectIsPublicClanMemberList,
+	selectMemberByUsername,
+	selectUserAddedByUserId
 } from './channel.members';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
@@ -397,6 +399,46 @@ describe('selectIsPublicClanMemberList and selectChannelMembersSortedByName', ()
 		const resolved = selectAllChannelMembers(stateWithCache as never, PRIVATE_CHANNEL_ID);
 		expect(resolved.map((m) => m.id)).toEqual(['u-charlie', 'u-cached', 'u-alice']);
 		expect(selectChannelMembersSortedByName(stateWithCache as never, PRIVATE_CHANNEL_ID)).toEqual(['u-alice', 'u-cached', 'u-charlie']);
+	});
+
+	it('resolves members present only in profileCache in selectMemberByUsername and selectUserAddedByUserId for public channels', () => {
+		const cachedAdder = makeMember('u-adder', { display_name: 'Adder Display', username: 'adder_user' });
+		const baseState = buildState({
+			members,
+			onlineIds: []
+		});
+		const usersClanWithCache = usersClanReducer(
+			baseState[USERS_CLANS_FEATURE_KEY],
+			usersClanActions.fetchClanUserById.fulfilled({ clanId: CLAN_ID, userId: 'u-adder', member: cachedAdder, fromCache: false }, 'req-1', {
+				clanId: CLAN_ID,
+				userId: 'u-adder'
+			})
+		);
+		const stateWithCache = {
+			...baseState,
+			[USERS_CLANS_FEATURE_KEY]: usersClanWithCache,
+			[CHANNEL_MEMBERS_FEATURE_KEY]: {
+				...baseState[CHANNEL_MEMBERS_FEATURE_KEY],
+				memberChannels: {
+					...baseState[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels,
+					[PUBLIC_CHANNEL_ID]: {
+						id: PUBLIC_CHANNEL_ID,
+						ids: ['u-target'],
+						entities: {},
+						memberAddedByUserId: {
+							'u-target': { addedBy: 'u-adder', joinTime: 1000 }
+						}
+					}
+				}
+			}
+		};
+
+		expect(selectMemberByUsername(stateWithCache as never, PUBLIC_CHANNEL_ID, 'adder_user')?.id).toBe('u-adder');
+		expect(selectUserAddedByUserId(stateWithCache as never, PUBLIC_CHANNEL_ID, 'u-target')).toEqual({
+			id: 'u-adder',
+			username: 'adder_user',
+			display_name: 'Adder Display'
+		});
 	});
 });
 

@@ -811,7 +811,6 @@ export const selectMemberByUsername = createSelector(
 	[
 		selectMemberIdsByChannelId,
 		selectChannelMemberEntitiesByChannelId,
-		selectAllUserClans,
 		selectClanMemberPointEntities,
 		(state: RootState, channelId: string, username: string) => {
 			const currentClanId = state.clans?.currentClanId;
@@ -821,11 +820,10 @@ export const selectMemberByUsername = createSelector(
 			return `${channelId},${isPrivate},${parentId},${username}`;
 		}
 	],
-	(channelMembers, channelEntities, allUserClans, usersClanEntities, payload) => {
+	(channelMembers, channelEntities, usersClanEntities, payload) => {
 		const [channelId, isPrivate, parentId, username] = payload.split(',');
 		const isChannelScoped = isPrivate === '1' || (parentId !== '0' && parentId !== '');
-		if (!isChannelScoped && !allUserClans?.length) return null;
-		const ids = isChannelScoped ? channelMembers : allUserClans.map((u: any) => u.id);
+		const ids = isChannelScoped ? channelMembers : Object.keys(usersClanEntities);
 		if (!ids?.length) return null;
 		for (const id of ids) {
 			const member = resolveChannelMemberEntity(usersClanEntities, channelEntities, id, channelId);
@@ -923,8 +921,14 @@ export const selectAllMembersInClan = createSelector([selectAllUserClans], (allU
 });
 
 export const selectUserAddedByUserId = createSelector(
-	[getChannelMembersState, selectAllChannelMembers, (state: RootState, channelId: string, userId: string) => ({ channelId, userId })],
-	(channelMembersState, channelMembers, { channelId, userId }) => {
+	[
+		getChannelMembersState,
+		selectAllChannelMembers,
+		selectClanMemberPointEntities,
+		(_state: RootState, channelId: string, userId: string) => `${channelId}\0${userId}`
+	],
+	(channelMembersState, channelMembers, usersClanEntities, key) => {
+		const [channelId, userId] = key.split('\0');
 		const memberChannelsData = channelMembersState.memberChannels[channelId];
 		const addedByInfo = memberChannelsData?.memberAddedByUserId?.[userId];
 
@@ -932,15 +936,7 @@ export const selectUserAddedByUserId = createSelector(
 			return null;
 		}
 
-		const channelMembersMap = channelMembers.reduce(
-			(acc, member) => {
-				acc[member.id] = member;
-				return acc;
-			},
-			{} as Record<string, (typeof channelMembers)[0]>
-		);
-
-		const addedByUser = channelMembersMap[addedByInfo.addedBy];
+		const addedByUser = channelMembers.find((member) => member.id === addedByInfo.addedBy) ?? usersClanEntities?.[addedByInfo.addedBy];
 
 		if (!addedByUser) {
 			return null;

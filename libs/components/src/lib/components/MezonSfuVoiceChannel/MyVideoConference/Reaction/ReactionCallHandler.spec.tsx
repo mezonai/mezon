@@ -13,19 +13,31 @@ const { act, create } = jest.requireActual<{ act: (fn: () => void) => void; crea
 const socketStub: { onvoicereactionmessage: (msg: { channel_id: string; sender_id: string; emojis: string[] }) => void } = {
 	onvoicereactionmessage: () => undefined
 };
-const mockGetStoreAsync = jest.fn(async () => ({ getState: () => ({}) }));
+let mockMembersById: Record<
+	string,
+	{ clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } } | undefined
+> = {
+	u1: { clan_nick: 'Alice' }
+};
+const mockStoreDispatch = jest.fn(async () => undefined);
+const mockGetStoreAsync = jest.fn(async () => ({ getState: () => ({}), dispatch: mockStoreDispatch }));
 const allCallEffectsOn = { showRaisedHands: true, raiseHandSound: true, showEmojiReactions: true, reactionSound: true };
 let mockCallEffects = { ...allCallEffectsOn };
 
 jest.mock(
 	'@mezon/store',
 	() => ({
-		getStore: () => ({ getState: () => ({}) }),
+		getStore: () => ({ getState: () => ({}), dispatch: mockStoreDispatch }),
 		getStoreAsync: () => mockGetStoreAsync(),
 		selectClanMemberPointEntities: () => ({ u1: { user: { id: 'u1' } } }),
-		selectMemberClanByUserId: () => ({ clan_nick: 'Alice' }),
+		selectCurrentClanId: () => 'clan-1',
+		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, uid: string) => mockMembersById[uid] ?? null,
+		selectMemberClanByUserId: (_state: unknown, uid: string) => mockMembersById[uid] ?? null,
 		selectVoiceCallEffects: () => mockCallEffects,
-		selectVoiceInfo: () => ({ channelId: 'c1' })
+		selectVoiceInfo: () => ({ channelId: 'c1', clanId: 'clan-1' }),
+		usersClanActions: {
+			fetchClanUserById: (payload: unknown) => ({ type: 'usersClan/fetchClanUserById', payload })
+		}
 	}),
 	{ virtual: true }
 );
@@ -34,9 +46,11 @@ jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons20: {}, MzIcons24:
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		createImgproxyUrl: (url: string) => url,
 		getSrcEmoji: (id: string) => `https://cdn.mezon.ai/emojis/${id}.webp`,
 		isMezonMediaUrl: jest.requireActual<{ isMezonMediaUrl: (u?: string) => boolean }>('../../../../../../../utils/src/lib/utils/urlSanitization')
-			.isMezonMediaUrl
+			.isMezonMediaUrl,
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0')
 	}),
 	{ virtual: true }
 );
@@ -295,6 +309,8 @@ describe('ReactionCallHandler call effect settings', () => {
 	beforeEach(() => {
 		jest.useFakeTimers();
 		globalWithWindow.window = globalThis;
+		mockMembersById = { u1: { clan_nick: 'Alice' } };
+		mockStoreDispatch.mockClear();
 		mockGetStoreAsync.mockClear();
 		soundReactionsService.clearAllSound();
 		mockCallEffects = { ...allCallEffectsOn };
@@ -380,6 +396,41 @@ describe('ReactionCallHandler call effect settings', () => {
 		expect(rendered.root.findAllByType('img')).toHaveLength(0);
 		expect(audioInstance.pause).toHaveBeenCalled();
 		expect(soundReactionsService.getCurrentValue().size).toBe(0);
+
+		act(() => {
+			rendered.unmount();
+		});
+	});
+
+	it('fetches missing sender via fetchClanUserById and does not drop raising-up or emoji when sender remains absent', async () => {
+		mockMembersById = {};
+		let rendered!: RenderResult;
+		act(() => {
+			rendered = create(<ReactionCallHandler />);
+		});
+
+		act(() => {
+			socketStub.onvoicereactionmessage({ channel_id: 'c1', sender_id: 'u-missing', emojis: ['raising-up:u-missing'] });
+		});
+		await flush();
+
+		expect(mockStoreDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'clan-1', userId: 'u-missing' }
+		});
+		const raisedPlaceholders = (
+			rendered.root as unknown as { findAll: (p: (n: { type: unknown; props: Record<string, unknown> }) => boolean) => unknown[] }
+		).findAll((node) => node.type === 'div' && node.props.children === '');
+		expect(raisedPlaceholders.length).toBeGreaterThanOrEqual(1);
+
+		mockStoreDispatch.mockClear();
+		send(['emoji-missing']);
+		await flush();
+		expect(mockStoreDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'clan-1', userId: 'u1' }
+		});
+		expect(rendered.root.findAllByType('img')).toHaveLength(1);
 
 		act(() => {
 			rendered.unmount();

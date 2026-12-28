@@ -174,6 +174,16 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 	return { userId, displayName: userId, username: userId };
 };
 
+const isVoterNotFoundFresh = (
+	uid: string,
+	profileNotFound: Record<string, number> | undefined,
+	notFoundUserIds: Record<string, true> | undefined,
+	now: number
+) => {
+	const notFoundTs = profileNotFound?.[uid];
+	return Boolean(typeof notFoundTs === 'number' ? now - notFoundTs < 120_000 : notFoundUserIds?.[uid]);
+};
+
 const collectMissingClanVoterIds = (state: RootState, clanId: string, voterDetails?: ApiPollVoterDetail[]): string[] => {
 	if (!clanId || !isRealClanId(clanId) || !Array.isArray(voterDetails)) return [];
 	const clan = state?.usersClan?.byClans?.[clanId];
@@ -188,9 +198,7 @@ const collectMissingClanVoterIds = (state: RootState, clanId: string, voterDetai
 		for (const uid of detail?.user_ids ?? []) {
 			if (!uid || uid === '0' || seen.has(uid)) continue;
 			seen.add(uid);
-			const notFoundTs = profileNotFound?.[uid];
-			const isFreshNotFound = Boolean(notFoundUserIds?.[uid] || (typeof notFoundTs === 'number' && now - notFoundTs < 120_000));
-			if (!clanEntities?.[uid] && !profileCache?.[uid] && !isFreshNotFound) {
+			if (!clanEntities?.[uid] && !profileCache?.[uid] && !isVoterNotFoundFresh(uid, profileNotFound, notFoundUserIds, now)) {
 				missing.push(uid);
 			}
 		}
@@ -306,6 +314,9 @@ export const PollMessage = ({
 	const notFoundUserIds = useAppSelector((state) =>
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.notFoundUserIds : undefined
 	);
+	const profileNotFound = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileNotFound : undefined
+	);
 
 	const clanEntitiesForPoll = useAppSelector((state) =>
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities : undefined
@@ -346,19 +357,29 @@ export const PollMessage = ({
 		if (!isDetailModalOpen || isDirect || !clanRosterLoaded || !isRealClanId(pollChannelClanId)) return '';
 		const details = activeVoterDetailsForLookup;
 		if (!Array.isArray(details)) return '';
+		const now = Date.now();
 		const missing: string[] = [];
 		const seen = new Set<string>();
 		for (const detail of details) {
 			for (const uid of detail?.user_ids ?? []) {
 				if (!uid || uid === '0' || seen.has(uid)) continue;
 				seen.add(uid);
-				if (!voterMembers[uid] && !notFoundUserIds?.[uid]) {
+				if (!voterMembers[uid] && !isVoterNotFoundFresh(uid, profileNotFound, notFoundUserIds, now)) {
 					missing.push(uid);
 				}
 			}
 		}
 		return missing.join(',');
-	}, [isDetailModalOpen, isDirect, clanRosterLoaded, pollChannelClanId, activeVoterDetailsForLookup, voterMembers, notFoundUserIds]);
+	}, [
+		isDetailModalOpen,
+		isDirect,
+		clanRosterLoaded,
+		pollChannelClanId,
+		activeVoterDetailsForLookup,
+		voterMembers,
+		notFoundUserIds,
+		profileNotFound
+	]);
 
 	useEffect(() => {
 		if (!isDetailModalOpen) {

@@ -8,6 +8,7 @@ import {
 	selectCurrentChannel,
 	selectCurrentClanId,
 	selectEmojiSrcById,
+	selectMemberByIdAndClanId,
 	selectMemberDMByUserId,
 	selectRolesClanEntities,
 	useAppDispatch,
@@ -51,7 +52,7 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 			const sid = sender?.sender_id;
 			const hasSenderName = Boolean(sender?.sender_name?.trim());
 			const notFoundTs = sid ? profileNotFound?.[sid] : undefined;
-			const isFreshNotFound = Boolean(sid && (notFoundUserIds?.[sid] || (typeof notFoundTs === 'number' && now - notFoundTs < 120_000)));
+			const isFreshNotFound = Boolean(sid && (typeof notFoundTs === 'number' ? now - notFoundTs < 120_000 : notFoundUserIds?.[sid]));
 			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !profileCache?.[sid] && !isFreshNotFound) {
 				missing.push(sid);
 			}
@@ -212,7 +213,7 @@ const SenderItem: React.FC<SenderItemProps> = ({
 		const sid = sender?.sender_id;
 		if (!sid || !isClanView || user) return undefined;
 		if (targetClanId) {
-			const targetMember = state?.usersClan?.byClans?.[targetClanId]?.entities?.entities?.[sid];
+			const targetMember = selectMemberByIdAndClanId(state, targetClanId, sid);
 			if (targetMember) {
 				return {
 					name: targetMember.clan_nick || targetMember.user?.display_name || targetMember.user?.username || '',

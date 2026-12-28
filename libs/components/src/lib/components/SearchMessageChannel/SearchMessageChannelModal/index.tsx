@@ -4,6 +4,7 @@ import type { UsersClanEntity } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { clanUserFromMentionUser, useRemoteClanMembers } from '../../ChannelSetting/Component/useRemoteClanMembers';
 import SelectGroup from '../SelectGroup';
 import SelectItem from '../SelectItem';
 import { getSearchOptions } from '../constant';
@@ -30,17 +31,27 @@ const SearchMessageChannelModal = ({
 	const { t } = useTranslation('searchMessageChannel');
 	const translatedSearchOptions = getSearchOptions(t, isClanMode);
 	const usersClan = useSelector(selectAllUserClans);
+	const { users: remoteUsers } = useRemoteClanMembers(isClanMode && !hasKeySearch && valueInputSearch ? (valueDisplay ?? '') : '');
 
 	const userClanSearch = useMemo(() => {
-		return usersClan.length
-			? usersClan
-					.filter((item: UsersClanEntity) => {
-						const name = item.user?.username ?? '';
-						return name.indexOf(valueDisplay ?? '') > -1;
-					})
-					.slice(0, 3)
-			: [];
-	}, [usersClan, valueDisplay]);
+		const localMatches = usersClan.filter((item: UsersClanEntity) => {
+			const name = item.user?.username ?? '';
+			return name.indexOf(valueDisplay ?? '') > -1;
+		});
+		if (localMatches.length >= 3 || !remoteUsers.length) {
+			return localMatches.slice(0, 3);
+		}
+		const seenIds = new Set(localMatches.map((item) => item.id));
+		const merged = [...localMatches];
+		for (const remoteUser of remoteUsers) {
+			if (remoteUser.id && !seenIds.has(remoteUser.id)) {
+				seenIds.add(remoteUser.id);
+				merged.push(clanUserFromMentionUser(remoteUser));
+				if (merged.length >= 3) break;
+			}
+		}
+		return merged;
+	}, [usersClan, remoteUsers, valueDisplay]);
 
 	const [index, setIndex] = useState(0);
 	const totalOptions = translatedSearchOptions.length;

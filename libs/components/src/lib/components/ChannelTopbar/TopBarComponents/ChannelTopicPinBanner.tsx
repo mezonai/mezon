@@ -821,6 +821,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const pinUserNameDisplay = pinUserName || 'Member';
 	const pinSenderId = String(latestPin?.sender_id || pinMessageInStore?.sender_id || '');
 	const isPinDecorAnonymous = Boolean(isPinAnonymous || pinMessageInStore?.isAnonymous);
+	useEnsureClanMember(currentClanId, pinSenderId, Boolean(pinSenderId && !pinUserName && !isPinDecorAnonymous));
 
 	const pinTimeSeconds = pinMessageInStore?.create_time_seconds || latestPin?.create_time_seconds;
 	const pinFormattedTime = useMemo(() => {

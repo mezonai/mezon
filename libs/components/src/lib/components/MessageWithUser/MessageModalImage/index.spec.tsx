@@ -30,7 +30,8 @@ jest.mock(
 	() => ({
 		useAppParams: () => ({ directId: mockDirectId }),
 		useAttachments: () => ({ setOpenModalAttachment: jest.fn() }),
-		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' })
+		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' }),
+		useEnsureClanMember: () => undefined
 	}),
 	{ virtual: true }
 );

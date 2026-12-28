@@ -17,7 +17,7 @@ class SoundReactionsService {
 		const store = getStore();
 		const clanMembersEntities = selectClanMemberPointEntities(store.getState());
 		const userInfo = clanMembersEntities[participantId];
-		const userId = userInfo?.user?.id || null;
+		const userId = userInfo?.user?.id || participantId;
 
 		if (!userId) {
 			return;

@@ -1,19 +1,19 @@
-import { useAppNavigation, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
+import { useAppNavigation, useEnsureClanMember, useEnsureClanMembers, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import type { EventManagementEntity, RootState } from '@mezon/store';
 import {
 	eventManagementActions,
 	selectChannelById,
 	selectChooseEvent,
 	selectCurrentClan,
+	selectCurrentClanId,
 	selectCurrentClanLogo,
 	selectCurrentClanName,
 	selectMemberClanByUserId,
-	selectMembersByUserIds,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { clanFrameId, createImgproxyUrl, generateE2eId, meetingShareUrl } from '@mezon/utils';
+import { clanFrameId, createImgproxyUrl, generateE2eId, isRealClanId, meetingShareUrl } from '@mezon/utils';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -95,7 +95,9 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 					</span>
 				</div>
 				{currentTab === tabs.event && <EventInfoDetail event={event} onClose={clearChooseEvent} onCloseAll={onCloseAll} />}
-				{currentTab === tabs.interest && <InterestedDetail userIds={event?.user_ids?.filter((id) => id !== '0') || []} />}
+				{currentTab === tabs.interest && (
+					<InterestedDetail clanId={event?.clan_id} userIds={event?.user_ids?.filter((id) => id !== '0') || []} />
+				)}
 			</div>
 		</div>
 	);
@@ -114,11 +116,15 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 	const { t } = useTranslation('eventCreator');
 	const channelVoice = useAppSelector((state) => selectChannelById(state, event?.channel_voice_id ?? '')) || {};
 	const currentClan = useSelector(selectCurrentClan);
+	const currentClanId = useSelector(selectCurrentClanId);
 	const currentClanLogo = useSelector(selectCurrentClanLogo);
 	const currentClanName = useSelector(selectCurrentClanName);
 	const clanFrame = clanFrameId(currentClan?.pro_plan, currentClan?.frame);
 	const avatarClan = currentClanName?.charAt(0).toUpperCase();
-	const userCreate = useAppSelector((state) => selectMemberClanByUserId(state, event?.creator_id || ''));
+	const eventClanId = event?.clan_id && isRealClanId(event.clan_id) ? event.clan_id : (currentClanId ?? '');
+	const ensuredCreator = useEnsureClanMember(eventClanId, event?.creator_id);
+	const fallbackCreator = useAppSelector((state) => selectMemberClanByUserId(state, event?.creator_id || ''));
+	const userCreate = ensuredCreator ?? fallbackCreator;
 	const time = useMemo(() => timeFomat((event?.start_time_seconds || 0) * 1000), [event?.start_time_seconds]);
 
 	const { toChannelPage, navigate } = useAppNavigation();
@@ -296,11 +302,17 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 };
 
 type InterestedDetailProps = {
+	clanId?: string;
 	userIds: Array<string>;
 };
 
-const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
-	const userData = useSelector((state: RootState) => selectMembersByUserIds(state, userIds));
+const InterestedDetail = ({ clanId, userIds }: InterestedDetailProps) => {
+	const currentClanId = useSelector(selectCurrentClanId);
+	const targetClanId = clanId && isRealClanId(clanId) ? clanId : (currentClanId ?? '');
+	useEnsureClanMembers(targetClanId, userIds);
+	const clanEntities = useSelector((state: RootState) => (targetClanId ? state.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
+	const profileCache = useSelector((state: RootState) => (targetClanId ? state.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
+	const userData = useMemo(() => userIds.map((uid) => clanEntities?.[uid] ?? profileCache?.[uid] ?? null), [userIds, clanEntities, profileCache]);
 	const { t } = useTranslation('eventCreator');
 
 	return (

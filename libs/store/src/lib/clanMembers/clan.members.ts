@@ -53,6 +53,7 @@ export const MAX_PROFILE_LOOKUP_PAGES = 10;
 export const CLAN_PROFILE_CACHE_MAX = 500;
 export const CLAN_PROFILE_NOT_FOUND_TTL_MS = 2 * 60 * 1000;
 const CLAN_PROFILE_LOOKUP_CONCURRENCY = 4;
+const MAX_ACROSS_CLAN_LOOKUPS = 10;
 
 type BanEntry = { banner_id?: string; ban_time?: number };
 type ClanBanMap = Record<string, Record<string, BanEntry>>;
@@ -411,6 +412,8 @@ export const isProfileNotFoundFreshInClan = (state: RootState, clanId?: string |
 	return isProfileNotFoundFresh(clan, userId, now);
 };
 
+export const selectIsProfileNotFoundFresh = isProfileNotFoundFreshInClan;
+
 // A shared QR supplies an untrusted ID. The username in the path is the actual friend request target.
 export const selectInviteProfile = (state: RootState, username?: string, userId?: string) => {
 	if (!username || !userId || userId === '0') return undefined;
@@ -424,26 +427,23 @@ export const fetchClanMemberAcrossClans = createAsyncThunk(
 	'UsersClan/fetchClanMemberAcrossClans',
 	async ({ userId }: { userId: string }, thunkAPI) => {
 		const getState = thunkAPI.getState as () => RootState;
-		if (!userId || selectClanMemberInLoadedClans(getState(), userId)) return;
+		if (!userId || userId === '0' || selectClanMemberInLoadedClans(getState(), userId)) return;
 		try {
-			const mezon = await ensureSession(getMezonCtx(thunkAPI));
-			const clanIds = (getState().clans?.ids ?? []) as string[];
-			for (const clanId of clanIds) {
-				if (!clanId || clanId === '0' || getState()[USERS_CLANS_FEATURE_KEY].byClans[clanId]?.entities?.ids?.length) continue;
+			const state = getState();
+			const currentClanId = state.clans?.currentClanId;
+			const allClanIds = (state.clans?.ids ?? []) as string[];
+			const orderedClanIds = Array.from(new Set([currentClanId, ...allClanIds].filter((id): id is string => Boolean(id && id !== '0'))));
+			let lookups = 0;
+			for (const clanId of orderedClanIds) {
+				if (lookups >= MAX_ACROSS_CLAN_LOOKUPS) break;
+				const clan = getState()[USERS_CLANS_FEATURE_KEY]?.byClans?.[clanId];
+				const isCompleteRoster = Boolean(
+					clan && !clan.hasMore && !clan.rosterCapped && !clan.staleForReconnect && (clan.entities?.ids?.length ?? 0) > 0
+				);
+				if (isCompleteRoster || isProfileNotFoundFresh(clan, userId)) continue;
+				lookups += 1;
 				try {
-					const response = await fetchUsersClanCached(getState, mezon, clanId, false, false);
-					if (!response.fromCache && response.users.length) {
-						thunkAPI.dispatch(
-							initClanMembersAction({
-								users: response.users,
-								clanId,
-								skipCacheStamp: true,
-								page: response.page,
-								totalCount: response.totalCount,
-								hasMore: response.hasMore
-							})
-						);
-					}
+					await thunkAPI.dispatch(fetchClanUserById({ clanId, userId }));
 				} catch (error) {
 					captureSentryError(error, 'UsersClan/fetchClanMemberAcrossClans');
 				}
@@ -537,6 +537,7 @@ type FetchClanUserByIdResult = {
 	member: UsersClanEntity | null;
 	notFound?: boolean;
 	fromCache?: boolean;
+	fullRosterMiss?: boolean;
 };
 
 const inFlightSingleLookups = new Map<string, Promise<FetchClanUserByIdResult | null>>();
@@ -564,7 +565,7 @@ export const fetchClanUserById = createAsyncThunk(
 				return { clanId, userId, member: null, notFound: true, fromCache: true };
 			}
 			if (clan && !clan.hasMore && !clan.rosterCapped && !clan.staleForReconnect && clan.entities.ids.length > 0) {
-				return { clanId, userId, member: null, notFound: true, fromCache: false };
+				return { clanId, userId, member: null, notFound: true, fullRosterMiss: true, fromCache: false };
 			}
 		}
 
@@ -1413,7 +1414,7 @@ export const UsersClanSlice = createSlice({
 			.addCase(fetchClanUserById.fulfilled, (state, action) => {
 				const payload = action.payload;
 				if (!payload || payload.fromCache) return;
-				const { clanId, userId, member, notFound } = payload;
+				const { clanId, userId, member, notFound, fullRosterMiss } = payload;
 				if (!clanId || clanId === '0' || !userId || userId === '0') return;
 				if (!state.byClans[clanId]) {
 					state.byClans[clanId] = getInitialClanState();
@@ -1423,19 +1424,42 @@ export const UsersClanSlice = createSlice({
 					if (clan.removedUserIds?.[userId]) {
 						delete clan.removedUserIds[userId];
 					}
-					if (!clan.entities.entities[userId]) {
+					if (member.user?.banner !== undefined) {
+						state.profileBanners[userId] = member.user.banner;
+					}
+					const existing = clan.entities.entities[userId];
+					if (existing) {
+						clearNotFoundUserId(clan, userId);
+						deleteProfileNotFoundEntry(clan, userId);
+						deleteProfileCacheEntry(clan, userId);
+						const preservedBanList = member.ban_list ?? existing.ban_list;
+						const existingProPlan = readProPlan(existing.user);
+						const incomingProPlan = readProPlan(member.user);
+						const nextUser =
+							incomingProPlan === undefined && existingProPlan !== undefined && member.user
+								? { ...member.user, pro_plan: existingProPlan }
+								: member.user;
+						UsersClanAdapter.upsertOne(clan.entities, {
+							...member,
+							...(preservedBanList ? { ban_list: preservedBanList } : {}),
+							...(nextUser ? { user: nextUser } : {})
+						});
+					} else {
 						setProfileCacheEntry(clan, member);
 					}
 				} else if (notFound) {
 					deleteProfileCacheEntry(clan, userId);
-					if (!clan.profileNotFound) {
-						clan.profileNotFound = {};
+					if (fullRosterMiss) {
+						if (!clan.notFoundUserIds) {
+							clan.notFoundUserIds = {};
+						}
+						clan.notFoundUserIds[userId] = true;
+					} else {
+						if (!clan.profileNotFound) {
+							clan.profileNotFound = {};
+						}
+						clan.profileNotFound[userId] = Date.now();
 					}
-					clan.profileNotFound[userId] = Date.now();
-					if (!clan.notFoundUserIds) {
-						clan.notFoundUserIds = {};
-					}
-					clan.notFoundUserIds[userId] = true;
 				}
 			})
 			.addCase(initClanMembersAction, (state, action) => {

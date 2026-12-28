@@ -48,6 +48,8 @@ jest.mock(
 		selectCurrentChannel: () => ({ id: 'chan-1', clan_id: 'clan-1', channel_private: 0 }),
 		selectCurrentClanId: () => 'clan-1',
 		selectEmojiSrcById: () => '',
+		selectMemberByIdAndClanId: (state: any, clanId: string, uid: string) =>
+			state.usersClan?.byClans?.[clanId]?.entities?.entities?.[uid] ?? state.usersClan?.byClans?.[clanId]?.profileCache?.[uid] ?? null,
 		selectMemberDMByUserId: () => undefined,
 		selectRolesClanEntities: () => ({}),
 		useAppDispatch: () => mockDispatch,
@@ -270,6 +272,65 @@ describe('UserReactionPanel missing profile fetch', () => {
 			type: 'usersClan/fetchMissingClanMembers',
 			payload: { clanId: 'clan-1', userIds: ['u-new-missing'] }
 		});
+		renderer.unmount();
+	});
+
+	it('reads SenderItem from profileCache and respects 2-min profileNotFound TTL over permanent notFoundUserIds', () => {
+		const expiredTs = Date.now() - 120_001;
+		const freshTs = Date.now() - 10_000;
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': { id: 'u-1', user: { id: 'u-1', username: 'alice', display_name: 'Alice' } }
+							}
+						},
+						profileCache: {
+							'u-cached': { id: 'u-cached', clan_nick: 'Cached Reactor', user: { id: 'u-cached', username: 'cached' } }
+						},
+						notFoundUserIds: {
+							'u-expired': true,
+							'u-fresh': true
+						},
+						profileNotFound: {
+							'u-expired': expiredTs,
+							'u-fresh': freshTs
+						}
+					}
+				}
+			}
+		};
+
+		const panel = {
+			id: 'r-ttl',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1 },
+				{ sender_id: 'u-cached', count: 1 },
+				{ sender_id: 'u-expired', count: 1 },
+				{ sender_id: 'u-fresh', count: 1 }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={panel} message={message} isTopic={false} />);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ['u-expired'] }
+		});
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual([
+			'Alice',
+			'Cached Reactor',
+			'labels.noInformationShort',
+			'labels.noInformationShort'
+		]);
 		renderer.unmount();
 	});
 });
