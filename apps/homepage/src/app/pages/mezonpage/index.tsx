@@ -18,7 +18,7 @@ import avatar8 from './avatars/8.svg';
 import avatar9 from './avatars/9.svg';
 import Footer from './footer';
 import HeaderMezon from './header';
-import { APP_STORE_URL, DownIcon, GOOGLE_PLAY_URL, NextIcon, prefersReducedMotion, scrollWindowToTop } from './icons';
+import { APP_STORE_URL, DownIcon, GOOGLE_PLAY_URL, NextIcon, prefersReducedMotion } from './icons';
 import { SideBarMezon } from './sidebar';
 
 interface FeatureBlockProps {
@@ -85,23 +85,6 @@ function MezonPage() {
 		setSideBarIsOpen((open) => !open);
 	};
 
-	const scrollToSection = (id: string, event: React.MouseEvent) => {
-		event.preventDefault();
-		setSideBarIsOpen(false);
-		if (id === 'home') {
-			scrollWindowToTop();
-			return;
-		}
-		const section = document.getElementById(id);
-		if (!section) return;
-		const offset = window.innerWidth < 768 ? 72 : 80;
-		const sectionTop = section.getBoundingClientRect().top + window.scrollY - offset;
-		window.scrollTo({
-			behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-			top: Math.max(0, sectionTop)
-		});
-	};
-
 	const interceptHeroDownload = () => {
 		if (platform === Platform.IOS || platform === 'iOS') {
 			window.open(APP_STORE_URL, '_blank', 'noopener,noreferrer');
@@ -145,8 +128,8 @@ function MezonPage() {
 
 	return (
 		<div className="mz-hp-page select-text">
-			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
-			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
+			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
+			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
 
 			<main>
 				<section className="mz-hp-hero" id="home">

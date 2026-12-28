@@ -93,11 +93,6 @@ const TextChannelPage = () => {
 		setSideBarIsOpen((prev) => !prev);
 	};
 
-	const scrollToSection = (id: string, event: React.MouseEvent) => {
-		event.preventDefault();
-		setSideBarIsOpen(false);
-	};
-
 	const animationStyles = `
     @keyframes slideInLeft {
       from {
@@ -181,8 +176,8 @@ const TextChannelPage = () => {
 	return (
 		<div className="min-h-screen bg-white relative overflow-x-hidden">
 			<style>{animationStyles}</style>
-			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
-			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
+			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
+			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
 
 			<section
 				ref={section1Ref}

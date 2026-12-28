@@ -74,7 +74,7 @@ beforeEach(() => {
 
 it('keeps Mezon Meet separate from ordinary login in the logged-out header and sidebar', () => {
 	process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
-	const props = { sideBarIsOpen: true, toggleSideBar: jest.fn(), scrollToSection: jest.fn() };
+	const props = { sideBarIsOpen: true, toggleSideBar: jest.fn() };
 	let renderer!: TestRenderer;
 	act(() => {
 		renderer = create(
@@ -94,7 +94,7 @@ describe('HeaderMezon mobile logo', () => {
 	it('renders the full light-surface wordmark across all viewports', () => {
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} scrollToSection={jest.fn()} />);
+			renderer = create(<HeaderMezon sideBarIsOpen={false} toggleSideBar={jest.fn()} />);
 		});
 
 		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
@@ -111,7 +111,7 @@ describe('HeaderMezon mobile logo', () => {
 		const preventDefault = jest.fn();
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} scrollToSection={jest.fn()} />);
+			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} />);
 		});
 
 		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
@@ -131,7 +131,7 @@ describe('HeaderMezon mobile logo', () => {
 		const preventDefault = jest.fn();
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} scrollToSection={jest.fn()} />);
+			renderer = create(<HeaderMezon sideBarIsOpen={true} toggleSideBar={toggleSideBar} />);
 		});
 
 		const logoLink = renderer.root.findByProps({ 'aria-label': 'header.home' });
@@ -289,6 +289,22 @@ describe('SideBarMezon sheet menu accessibility', () => {
 		fireEvent.keyDown(window, { key: 'Escape' });
 		expect(screen.queryByRole('menu')).toBeNull();
 		expect(document.activeElement).toBe(trigger);
+
+		unmount();
+	});
+
+	it('blocks single-finger background touchmove while allowing two-finger pinch zoom over open menu', () => {
+		const { unmount } = render(<SideBarMezon sideBarIsOpen={true} toggleSideBar={jest.fn()} />);
+
+		const singleTouch = new Event('touchmove', { bubbles: true, cancelable: true });
+		Object.defineProperty(singleTouch, 'touches', { value: [{}] });
+		document.body.dispatchEvent(singleTouch);
+		expect(singleTouch.defaultPrevented).toBe(true);
+
+		const pinchTouch = new Event('touchmove', { bubbles: true, cancelable: true });
+		Object.defineProperty(pinchTouch, 'touches', { value: [{}, {}] });
+		document.body.dispatchEvent(pinchTouch);
+		expect(pinchTouch.defaultPrevented).toBe(false);
 
 		unmount();
 	});

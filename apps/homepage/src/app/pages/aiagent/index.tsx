@@ -60,11 +60,6 @@ const AiAgentPage = () => {
 		setSideBarIsOpen((prev) => !prev);
 	};
 
-	const scrollToSection = (id: string, event: React.MouseEvent) => {
-		event.preventDefault();
-		setSideBarIsOpen(false);
-	};
-
 	const animationStyles = `
     @keyframes slideInLeft {
       from {
@@ -148,8 +143,8 @@ const AiAgentPage = () => {
 	return (
 		<div className="min-h-screen bg-white">
 			<style>{animationStyles}</style>
-			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
-			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} scrollToSection={scrollToSection} />
+			<HeaderMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
+			<SideBarMezon sideBarIsOpen={sideBarIsOpen} toggleSideBar={toggleSideBar} />
 
 			{/* Section 1: Voice Summary */}
 			<section

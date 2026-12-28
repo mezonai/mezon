@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
@@ -7,7 +7,6 @@ import { DownIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop 
 interface SideBarProps {
 	sideBarIsOpen: boolean;
 	toggleSideBar: () => void;
-	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
 const getIsLogin = () => {
@@ -76,6 +75,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 		};
 
 		const handleTouchMove = (event: TouchEvent) => {
+			if (event.touches && event.touches.length > 1) return;
 			const nav = navRef.current;
 			if (!nav || !nav.contains(event.target as Node) || nav.scrollHeight <= nav.clientHeight) {
 				event.preventDefault();

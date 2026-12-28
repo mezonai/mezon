@@ -9,7 +9,6 @@ import { CloseMenuIcon, DownIcon, MenuIcon, NextIcon, OutIcon, resolveAppDownloa
 interface HeaderProps {
 	sideBarIsOpen: boolean;
 	toggleSideBar: () => void;
-	scrollToSection?: (id: string, event: React.MouseEvent) => void;
 }
 
 const getIsLogin = () => {
