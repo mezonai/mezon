@@ -38,7 +38,10 @@ jest.mock(
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('rc-tooltip', () => ({ __esModule: true, default: ({ children }: { children?: ReactNode }) => children ?? null }));
-jest.mock('./ClanBadgeChip', () => ({ ClanBadgeChip: ({ badge }: { badge?: { name: string } }) => badge?.name ?? null }));
+jest.mock('./ClanBadgeChip', () => ({
+	ClanBadgeChip: ({ badge, onDark }: { badge?: { name: string }; onDark?: boolean }) =>
+		badge?.name ? (onDark ? `${badge.name}:onDark` : badge.name) : null
+}));
 jest.mock('./useUserDecor', () => ({
 	resolveEffectiveUserId: (userId?: string, options?: { anonymous?: boolean }) => (options?.anonymous ? undefined : userId)
 }));
@@ -141,6 +144,19 @@ describe('ProNameBadge', () => {
 		expect(tile).toContain('bg-[#7c3aed]');
 		expect(tile).toContain('text-white');
 		rendered.unmount();
+	});
+
+	it('passes onDark through to ClanBadgeChip', async () => {
+		const store = createStore();
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated(KOMU));
+
+		const byUser = await render(store, <ProNameBadge userId="wearer" onDark />);
+		expect(text(byUser)).toContain('KOMU:onDark');
+		byUser.unmount();
+
+		const byBadge = await render(store, <ProNameBadge badge="c1:b1" onDark />);
+		expect(text(byBadge)).toContain('KOMU:onDark');
+		byBadge.unmount();
 	});
 
 	it('renders nothing and triggers no badge fetch for invalid badge strings', async () => {
