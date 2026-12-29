@@ -909,11 +909,8 @@ function MessageContextMenu({
 	const isForwardedMessage = Boolean(message?.content?.fwd);
 	const selection = window.getSelection?.();
 	const selectionRange = selection && !selection.isCollapsed && selection.rangeCount ? selection.getRangeAt(0) : null;
-	const messageElement = elementTarget instanceof HTMLElement ? elementTarget.closest('[id^="msg-"]') : null;
-	const selectedText =
-		selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer)
-			? (readCopyRange(selectionRange)?.text ?? selection?.toString() ?? '').trim()
-			: '';
+	const messageElement = elementTarget instanceof Element ? elementTarget.closest('[id^="msg-"]') : null;
+	const selectedText = selectionRange && messageElement?.contains(selectionRange.commonAncestorContainer) ? selection?.toString().trim() || '' : '';
 	const hasSelectedText = !!selectedText;
 	const items = useMemo<ContextMenuItem[]>(() => {
 		const builder = new MenuBuilder();
@@ -1080,7 +1077,8 @@ function MessageContextMenu({
 				hasSelectedText ? t('copyTextSelected') : t('copyText'),
 				async () => {
 					try {
-						await handleCopyLink(selectedText || activeTranslatedText || messagePlainText);
+						const copied = selectedText && selectionRange ? readCopyRange(selectionRange) : null;
+						await handleCopyLink(copied?.text.trim() || selectedText || activeTranslatedText || messagePlainText);
 						showSimpleToast(t('copiedToClipboard'));
 					} catch (error) {
 						console.error(t('errors.failedToCopyText'), error);
@@ -1284,6 +1282,7 @@ function MessageContextMenu({
 		handleResendMessage,
 		handleDeleteErrorMessage,
 		selectedText,
+		selectionRange,
 		canTranslateMessage,
 		activeTranslatedText,
 		messagePlainText,

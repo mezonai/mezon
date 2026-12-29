@@ -3,6 +3,7 @@ const ATOMIC_ENTITY_SELECTOR = ['MessageEntityMentionName', 'MessageEntityMentio
 	.concat('[data-copy-text]')
 	.join(', ');
 const LIST_MARKER_SELECTOR = '[data-md-prefix] > [data-ignore-on-paste]';
+const LIST_TEXT_SELECTOR = `${LIST_MARKER_SELECTOR} ~ div`;
 
 let installed = false;
 
@@ -37,13 +38,33 @@ const expandRangeToEntities = (range: Range) => {
 	}
 };
 
+const listRowAtTextStart = (node: Node, offset: number): HTMLElement | null => {
+	const element = node instanceof Element ? node : node.parentElement;
+	const rowText = element?.closest<HTMLElement>(LIST_TEXT_SELECTOR);
+	if (!rowText) {
+		return null;
+	}
+	const head = document.createRange();
+	head.setStart(rowText, 0);
+	head.setEnd(node, offset);
+	return head.toString() || head.cloneContents().querySelector('img') ? null : rowText.parentElement;
+};
+
 export const readCopyRange = (source: Range): { html: string; text: string } | null => {
 	const range = source.cloneRange();
+	const endRow = listRowAtTextStart(range.endContainer, range.endOffset);
+	if (endRow && !endRow.contains(range.startContainer)) {
+		range.setEndBefore(endRow);
+	}
 	const startMarker = range.startContainer.parentElement?.closest(LIST_MARKER_SELECTOR);
-	if (startMarker?.parentElement) {
-		if (range.startOffset < (range.startContainer.textContent?.length ?? 0)) {
-			range.setStartBefore(startMarker.parentElement);
-		} else {
+	const startRow = startMarker?.parentElement ?? listRowAtTextStart(range.startContainer, range.startOffset);
+	if (startRow) {
+		const isMarkerSelected = !!startMarker && range.startOffset < (range.startContainer.textContent?.length ?? 0);
+		const afterRow = range.cloneRange();
+		afterRow.setStartAfter(startRow);
+		if (isMarkerSelected || afterRow.toString().trim()) {
+			range.setStartBefore(startRow);
+		} else if (startMarker) {
 			range.setStartAfter(startMarker);
 		}
 	}
