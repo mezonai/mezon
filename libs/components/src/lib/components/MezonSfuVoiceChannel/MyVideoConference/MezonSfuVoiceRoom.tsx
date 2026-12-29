@@ -6,19 +6,21 @@ import {
 	getUsersClanState,
 	selectAllAccount,
 	selectClanMemberByClanId,
+	selectClanMemberPointEntities,
 	selectClanRosterCapped,
-	selectEntitesUserClans,
 	selectMemberByIdAndClanId,
 	selectNoiseSuppressionEnabled,
 	selectOpenExternalChatBox,
 	selectShowCamera,
 	selectShowMicrophone,
 	selectShowScreen,
+	selectUserClanProfileByClanID,
 	selectVoiceChannelMembersByChannelId,
 	selectVoiceInfo,
 	selectVoiceRecording,
 	toastActions,
 	useAppDispatch,
+	useAppSelector,
 	voiceActions
 } from '@mezon/store';
 import { WINDOW_EVENTS } from '@mezon/transport';
@@ -661,7 +663,7 @@ export interface MezonSfuVoiceRoomProps {
 }
 
 type SfuOffer = { sdp: string; offer_generation: number };
-const NO_CLAN_MEMBERS: ReturnType<typeof selectEntitesUserClans> = {};
+const NO_CLAN_MEMBERS: ReturnType<typeof selectClanMemberPointEntities> = {};
 const AGENT_AVATAR =
 	'https://imgproxy.komu.vn/K0YUZRIosDOcz5lY6qrgC6UIXmQgWzLjZv7VJ1RAA8c/rs:fit:100:100:1/mb:2097152/plain/https://cdn.mezon.vn/0/0/1779484387973271600/1737423959329_undefined173740153013517374015248704886401586613166392.png@webp';
 const AGENT_DISPLAY_NAME = 'KOMU Agent';
@@ -694,7 +696,7 @@ export function MezonSfuVoiceRoom({
 	const dispatch = useAppDispatch();
 	const { userProfile, userId } = useAuth();
 	const currentUserId = userId || '';
-	const currentClanMembers = useSelector(selectEntitesUserClans);
+	const currentClanMembers = useSelector(selectClanMemberPointEntities);
 	// External meeting people are not members of the clan open in the app: names and avatars come from the call itself
 	const clanMembers = isExternalCalling ? NO_CLAN_MEMBERS : currentClanMembers;
 	const microphoneEnabled = useSelector(selectShowMicrophone);
@@ -3541,14 +3543,17 @@ export function MezonSfuVoiceRoom({
 		},
 		[clanMembers]
 	);
+	const localClanProfile = useAppSelector((state) =>
+		!isExternalCalling && activeClanId && currentUserId ? selectUserClanProfileByClanID(activeClanId, currentUserId)(state) : undefined
+	);
 	const localMember = currentUserId ? clanMembers[currentUserId] || userProfile : undefined;
 	const localDisplayName =
 		username ||
-		getNameForPrioritize(localMember?.clan_nick, localMember?.user?.display_name, localMember?.user?.username) ||
+		getNameForPrioritize(localMember?.clan_nick || localClanProfile?.nick_name, localMember?.user?.display_name, localMember?.user?.username) ||
 		currentUserId ||
 		GUEST_NAME;
 
-	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar, localMember?.user?.avatar_url);
+	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar || localClanProfile?.avatar, localMember?.user?.avatar_url);
 	const handleIncomingRoomComment = useCallback(
 		(message: SignalMessage) => {
 			if (!message.message || !activeClanId || activeClanId === '0' || !message.user_id) return;

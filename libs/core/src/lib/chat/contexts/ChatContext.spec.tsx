@@ -5,12 +5,17 @@ import { StrictMode } from 'react';
 import { ChatContextProvider } from './ChatContext';
 
 const mockDispatch = jest.fn();
+const mockStoreDispatch = jest.fn(async () => undefined);
 const mockNavigate = jest.fn();
 const mockNotify = jest.fn();
 const mockSessionRef = { current: { token: 'session' } };
 const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
 let mockUserId: string;
 let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
+let mockMembersById: Record<
+	string,
+	{ clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
+> = {};
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -43,7 +48,7 @@ jest.mock('@mezon/utils', () => ({
 jest.mock('@mezon/store', () => mockStoreModule(), { virtual: true });
 
 function mockStoreModule() {
-	const store = { getState: () => ({}) };
+	const store = { getState: () => ({}), dispatch: (...args: unknown[]) => mockStoreDispatch(...args) };
 	const actions = (group: string, ...names: string[]) =>
 		Object.fromEntries(names.map((name) => [name, (payload: unknown) => ({ type: `${group}/${name}`, payload })]));
 	return {
@@ -59,7 +64,9 @@ function mockStoreModule() {
 		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
-		selectEntitesUserClans: () => ({ sender: { user: { display_name: 'Sender' } } }),
+		selectClanMemberPointEntities: () => mockMembersById,
+		selectEntitesUserClans: () => mockMembersById,
+		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, userId: string) => mockMembersById[userId] ?? null,
 		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),
 		selectChannelMetaEntities: () => ({}),
@@ -96,7 +103,7 @@ function mockStoreModule() {
 		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'markAccessChanged'),
 		voiceActions: actions('voice', 'removeFromClanInvoice'),
 		channelMembersActions: actions('members', 'removeUserByUserIdAndClan'),
-		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans'),
+		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans', 'fetchClanUserById'),
 		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
 		inviteActions: actions('invite', 'removeByClanId'),
 		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
@@ -117,6 +124,7 @@ beforeEach(() => {
 	jest.clearAllMocks();
 	mockUserId = 'first-user';
 	mockDirectMessages = [];
+	mockMembersById = { sender: { user: { display_name: 'Sender' } } };
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -280,4 +288,16 @@ it('removes the active thread by channel ID and removes clan channels only for t
 	await onuserclanremoved({ clan_id: '20', user_ids: [mockUserId] });
 	expect(dispatched('list/remove')).toEqual(['thread']);
 	expect(dispatched('list/removeByClanId')).toEqual([{ clanId: '20' }]);
+});
+
+it('fetches missing coffee sender via fetchClanUserById and still notifies if sender remains absent', async () => {
+	mockMembersById = {};
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+
+	await mockClientRef.current.oncoffeegiven({ clan_id: '20', receiver_id: mockUserId, sender_id: 'u-remote' });
+	expect(mockStoreDispatch).toHaveBeenCalledWith({
+		type: 'users/fetchClanUserById',
+		payload: { clanId: '20', userId: 'u-remote' }
+	});
+	expect(mockNotify).toHaveBeenCalledWith('tokensSent', expect.objectContaining({ body: expect.stringContaining('Someone') }));
 });

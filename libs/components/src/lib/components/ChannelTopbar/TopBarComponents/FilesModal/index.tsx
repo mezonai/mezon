@@ -1,4 +1,4 @@
-import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
+import { useEnsureClanMembers, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import {
 	appActions,
 	attachmentActions,
@@ -115,6 +115,8 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 	const filteredAttachments = allAttachments.filter(
 		(attachment) => attachment.filename && attachment.filename.toLowerCase().includes(keywordSearch.toLowerCase())
 	);
+	const visibleUploaderIds = useMemo(() => filteredAttachments.map((attachment) => attachment?.uploader), [filteredAttachments]);
+	useEnsureClanMembers(clanId, visibleUploaderIds, !isDirect);
 
 	useEscapeKeyClose(modalRef, onClose);
 	useOnClickOutside(modalRef, onClose, rootRef);

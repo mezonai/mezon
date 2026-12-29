@@ -1,4 +1,4 @@
-import { useAppParams, useAttachments, useCdnUrlSigner } from '@mezon/core';
+import { useAppParams, useAttachments, useCdnUrlSigner, useEnsureClanMember } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import {
 	appActions,
@@ -689,19 +689,23 @@ const SenderUser = () => {
 	const attachment = useAppSelector(selectCurrentAttachmentShowImage);
 	const currentChannelId = useAppSelector(selectCurrentChannelId);
 	const listChannelId = useAppSelector(selectAttachmentListChannelId);
+	const selectedClanId = useAppSelector(selectCurrentClanId);
 	const message = useAppSelector((state) => {
 		const attachmentMessageId = attachment?.message_id || '';
 		if (!attachmentMessageId) return undefined;
 		const fromListChannel = listChannelId ? selectMessageByMessageId(state, listChannelId, attachmentMessageId) : undefined;
 		return fromListChannel ?? selectMessageByMessageId(state, currentChannelId, attachmentMessageId);
 	});
-	const clanUser = useAppSelector((state) => selectMemberClanByUserId(state, attachment?.uploader as string));
-	const dmUser = useAppSelector((state) => selectMemberGroupByUserId(state, directId as string, attachment?.uploader as string));
 	const modeResponsive = useAppSelector(selectModeResponsive);
-	const user = modeResponsive === ModeResponsive.MODE_CLAN ? clanUser : dmUser;
-
+	const attachmentContext = attachment as (AttachmentEntity & { clanId?: string; clan_id?: string }) | null;
+	const clanId = attachmentContext?.clanId || attachmentContext?.clan_id || message?.clan_id || selectedClanId || '';
 	const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 	const isAnonymous = attachment?.uploader === NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const ensuredClanUser = useEnsureClanMember(clanId, attachment?.uploader, Boolean(modeResponsive === ModeResponsive.MODE_CLAN && !isAnonymous));
+	const fallbackClanUser = useAppSelector((state) => selectMemberClanByUserId(state, attachment?.uploader as string));
+	const clanUser = ensuredClanUser ?? fallbackClanUser;
+	const dmUser = useAppSelector((state) => selectMemberGroupByUserId(state, directId as string, attachment?.uploader as string));
+	const user = modeResponsive === ModeResponsive.MODE_CLAN ? clanUser : dmUser;
 	const displayName =
 		user?.clan_nick ||
 		user?.user?.display_name ||

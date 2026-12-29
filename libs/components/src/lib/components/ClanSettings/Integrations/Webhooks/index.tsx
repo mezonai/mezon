@@ -1,9 +1,10 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import { generateWebhook, selectCurrentClanId, useAppDispatch } from '@mezon/store';
 import { Image } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { generateE2eId } from '@mezon/utils';
 import type { ApiWebhook, ApiWebhookCreateRequest } from 'mezon-js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import WebhookItemModal from './WebhookItemModal';
@@ -35,6 +36,8 @@ const Webhooks = ({ allWebhooks, currentChannel, isClanSetting }: IWebhooksProps
 		return webHookAvatars[randomIndex];
 	};
 	const clanId = useSelector(selectCurrentClanId) as string;
+	const creatorIds = useMemo(() => (allWebhooks ?? []).map((webhook) => webhook.creator_id), [allWebhooks]);
+	useEnsureClanMembers(clanId, creatorIds);
 	const handleAddWebhook = () => {
 		const newWebhookReq: ApiWebhookCreateRequest = {
 			channel_id: currentChannel?.channel_id as string,

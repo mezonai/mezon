@@ -1,20 +1,20 @@
-import { useAppNavigation, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
+import { useAppNavigation, useEnsureClanMember, useEnsureClanMembers, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import type { EventManagementEntity, RootState } from '@mezon/store';
 import {
 	eventManagementActions,
 	selectChannelById,
 	selectChooseEvent,
 	selectCurrentClan,
+	selectCurrentClanId,
 	selectCurrentClanLogo,
 	selectCurrentClanName,
 	selectMemberClanByUserId,
-	selectMembersByUserIds,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { clanFrameId, createImgproxyUrl, generateE2eId, meetingShareUrl } from '@mezon/utils';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { clanFrameId, createImgproxyUrl, generateE2eId, isRealClanId, meetingShareUrl } from '@mezon/utils';
+import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ProAvatarFrame, ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
@@ -95,7 +95,9 @@ const ModalDetailItemEvent = (props?: ModalDetailItemEventProps) => {
 					</span>
 				</div>
 				{currentTab === tabs.event && <EventInfoDetail event={event} onClose={clearChooseEvent} onCloseAll={onCloseAll} />}
-				{currentTab === tabs.interest && <InterestedDetail userIds={event?.user_ids?.filter((id) => id !== '0') || []} />}
+				{currentTab === tabs.interest && (
+					<InterestedDetail clanId={event?.clan_id} userIds={event?.user_ids?.filter((id) => id !== '0') || []} />
+				)}
 			</div>
 		</div>
 	);
@@ -114,11 +116,15 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 	const { t } = useTranslation('eventCreator');
 	const channelVoice = useAppSelector((state) => selectChannelById(state, event?.channel_voice_id ?? '')) || {};
 	const currentClan = useSelector(selectCurrentClan);
+	const currentClanId = useSelector(selectCurrentClanId);
 	const currentClanLogo = useSelector(selectCurrentClanLogo);
 	const currentClanName = useSelector(selectCurrentClanName);
 	const clanFrame = clanFrameId(currentClan?.pro_plan, currentClan?.frame);
 	const avatarClan = currentClanName?.charAt(0).toUpperCase();
-	const userCreate = useAppSelector((state) => selectMemberClanByUserId(state, event?.creator_id || ''));
+	const eventClanId = event?.clan_id && isRealClanId(event.clan_id) ? event.clan_id : (currentClanId ?? '');
+	const ensuredCreator = useEnsureClanMember(eventClanId, event?.creator_id);
+	const fallbackCreator = useAppSelector((state) => selectMemberClanByUserId(state, event?.creator_id || ''));
+	const userCreate = ensuredCreator ?? fallbackCreator;
 	const time = useMemo(() => timeFomat((event?.start_time_seconds || 0) * 1000), [event?.start_time_seconds]);
 
 	const { toChannelPage, navigate } = useAppNavigation();
@@ -295,16 +301,58 @@ const EventInfoDetail = (props: EventInfoDetailProps) => {
 	);
 };
 
+const INTERESTED_PAGE_SIZE = 50;
+const INTERESTED_ROW_HEIGHT = 48;
+const INTERESTED_FETCH_STEP = 25;
+
 type InterestedDetailProps = {
+	clanId?: string;
 	userIds: Array<string>;
 };
 
-const InterestedDetail = ({ userIds }: InterestedDetailProps) => {
-	const userData = useSelector((state: RootState) => selectMembersByUserIds(state, userIds));
+export const InterestedDetail = ({ clanId, userIds }: InterestedDetailProps) => {
+	const currentClanId = useSelector(selectCurrentClanId);
+	const targetClanId = clanId && isRealClanId(clanId) ? clanId : (currentClanId ?? '');
+	const [renderedCount, setRenderedCount] = useState(INTERESTED_PAGE_SIZE);
+	const [windowStart, setWindowStart] = useState(0);
+
+	useEffect(() => {
+		setRenderedCount(INTERESTED_PAGE_SIZE);
+		setWindowStart(0);
+	}, [targetClanId]);
+
+	const visibleUserIds = useMemo(() => userIds.slice(0, renderedCount), [userIds, renderedCount]);
+	const clampedStart = Math.min(windowStart, Math.max(0, visibleUserIds.length - INTERESTED_PAGE_SIZE));
+	const ensureIds = useMemo(() => visibleUserIds.slice(clampedStart, clampedStart + INTERESTED_PAGE_SIZE), [visibleUserIds, clampedStart]);
+
+	useEnsureClanMembers(targetClanId, ensureIds);
+
+	const handleScroll = useCallback(
+		(e: UIEvent<HTMLDivElement>) => {
+			const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+			if (scrollTop + clientHeight >= scrollHeight - 120) {
+				setRenderedCount((prev) => (prev >= userIds.length ? prev : Math.min(userIds.length, prev + INTERESTED_PAGE_SIZE)));
+			}
+			const topRow = Math.max(0, Math.floor(scrollTop / INTERESTED_ROW_HEIGHT));
+			const nextStart = Math.floor(topRow / INTERESTED_FETCH_STEP) * INTERESTED_FETCH_STEP;
+			setWindowStart((prev) => (prev === nextStart ? prev : nextStart));
+		},
+		[userIds.length]
+	);
+
+	const clanEntities = useSelector((state: RootState) => (targetClanId ? state.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
+	const profileCache = useSelector((state: RootState) => (targetClanId ? state.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
+	const userData = useMemo(
+		() => visibleUserIds.map((uid) => clanEntities?.[uid] ?? profileCache?.[uid] ?? null),
+		[visibleUserIds, clanEntities, profileCache]
+	);
 	const { t } = useTranslation('eventCreator');
 
 	return (
-		<div className="p-4 space-y-1 dark:text-zinc-300 text-colorTextLightMode text-base font-semibold max-h-[250px] h-[250px] hide-scrollbar overflow-auto">
+		<div
+			onScroll={handleScroll}
+			className="p-4 space-y-1 dark:text-zinc-300 text-colorTextLightMode text-base font-semibold max-h-[250px] h-[250px] hide-scrollbar overflow-auto"
+		>
 			{userData.length === 0 ? (
 				<div className="flex items-center justify-center py-4 h-full">
 					<p className="text-center text-theme-primary py-4">{t('eventDetail.noOneInterested')}</p>

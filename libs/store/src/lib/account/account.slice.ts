@@ -577,10 +577,12 @@ export const selectProfileBannerByUserId = createSelector(
 		if (!userId || userId === '0') return undefined;
 		if (account?.user?.id === userId) return account.banner ?? account.user.banner;
 		if (profileBanners?.[userId] !== undefined) return profileBanners[userId];
-		const currentClanBanner = currentClanId ? clans?.[currentClanId]?.entities.entities[userId]?.user?.banner : undefined;
+		const currentClanBanner = currentClanId
+			? (clans?.[currentClanId]?.entities?.entities?.[userId]?.user?.banner ?? clans?.[currentClanId]?.profileCache?.[userId]?.user?.banner)
+			: undefined;
 		if (currentClanBanner !== undefined) return currentClanBanner;
 		for (const clan of Object.values(clans ?? {})) {
-			const banner = clan.entities.entities[userId]?.user?.banner;
+			const banner = clan?.entities?.entities?.[userId]?.user?.banner ?? clan?.profileCache?.[userId]?.user?.banner;
 			if (banner !== undefined) return banner;
 		}
 		const suppliedBanner = profileUser?.id === userId ? profileUser.banner : undefined;

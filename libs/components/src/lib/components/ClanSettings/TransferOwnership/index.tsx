@@ -1,11 +1,23 @@
-import { selectAllUserClans, selectCurrentClanCreatorId, selectTheme } from '@mezon/store';
+import {
+	getStore,
+	selectAllUserClans,
+	selectClanMembersHasMore,
+	selectClanMembersPaginationLoading,
+	selectCurrentClanCreatorId,
+	selectCurrentClanId,
+	selectTheme,
+	useAppDispatch,
+	usersClanActions
+} from '@mezon/store';
 import { InputField } from '@mezon/ui';
 import type { UsersClanEntity } from '@mezon/utils';
 import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../ChannelSetting/Component/useRemoteClanMembers';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import TransferOwnerModal from '../../TransferOwnerModal';
 import { useVirtualizer } from '../../virtual-core/useVirtualizer';
@@ -64,13 +76,59 @@ const TransferOwnership = () => {
 	const { t } = useTranslation('clanSettings');
 	const { t: tMemberTable } = useTranslation('memberTable');
 	const { t: tClanRoles } = useTranslation('clanRoles');
+	const dispatch = useAppDispatch();
+	const currentClanId = useSelector(selectCurrentClanId);
 	const usersClan = useSelector(selectAllUserClans);
 	const currentClanCreatorId = useSelector(selectCurrentClanCreatorId);
 	const appearanceTheme = useSelector(selectTheme);
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedMember, setSelectedMember] = useState<UsersClanEntity | null>(null);
+	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm);
 	const parentRef = useRef<HTMLDivElement>(null);
+	const scrollRAF = useRef(0);
+	const isFetchingRef = useRef(false);
+	const activeFetchRef = useRef<object | null>(null);
+
+	useEffect(() => {
+		activeFetchRef.current = null;
+		isFetchingRef.current = false;
+	}, [currentClanId]);
+
+	useEffect(() => {
+		return () => {
+			if (scrollRAF.current) {
+				cancelAnimationFrame(scrollRAF.current);
+				scrollRAF.current = 0;
+			}
+		};
+	}, []);
+
+	const handleScroll = useCallback(() => {
+		if (searchTerm.trim() || !currentClanId || scrollRAF.current) return;
+		scrollRAF.current = requestAnimationFrame(() => {
+			scrollRAF.current = 0;
+			if (isFetchingRef.current) return;
+			const scrollElement = parentRef.current;
+			const state = getStore().getState();
+			const hasMore = selectClanMembersHasMore(state, currentClanId);
+			const isLoading = selectClanMembersPaginationLoading(state, currentClanId);
+			if (!scrollElement || !hasMore || isLoading) return;
+
+			const { scrollTop, scrollHeight, clientHeight } = scrollElement;
+			if (scrollHeight - scrollTop - clientHeight < 100) {
+				const fetchToken = {};
+				activeFetchRef.current = fetchToken;
+				isFetchingRef.current = true;
+				void Promise.resolve(dispatch(usersClanActions.fetchMoreUsersClan({ clanId: currentClanId }))).finally(() => {
+					if (activeFetchRef.current === fetchToken) {
+						activeFetchRef.current = null;
+						isFetchingRef.current = false;
+					}
+				});
+			}
+		});
+	}, [currentClanId, dispatch, searchTerm]);
 
 	const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
 		setSearchTerm(e.target.value);
@@ -85,21 +143,26 @@ const TransferOwnership = () => {
 	}, []);
 
 	const eligibleMembers = useMemo(() => {
-		const normalizedQuery = searchTerm.trim().toLowerCase();
-		return usersClan.filter((member) => {
+		const localNonOwner = usersClan.filter((member) => {
 			const memberId = member?.user?.id || member?.id || '';
-			if (currentClanCreatorId && (memberId === currentClanCreatorId || member?.id === currentClanCreatorId)) {
-				return false;
-			}
-			if (!normalizedQuery) {
-				return true;
-			}
-			const clanNick = member?.clan_nick?.toLowerCase() || '';
-			const displayName = member?.user?.display_name?.toLowerCase() || '';
-			const username = member?.user?.username?.toLowerCase() || '';
-			return clanNick.includes(normalizedQuery) || displayName.includes(normalizedQuery) || username.includes(normalizedQuery);
+			return !(currentClanCreatorId && (memberId === currentClanCreatorId || member?.id === currentClanCreatorId));
 		});
-	}, [usersClan, currentClanCreatorId, searchTerm]);
+		const needle = searchNeedle(searchTerm);
+		if (!needle) {
+			return localNonOwner;
+		}
+		const namedLocal = localNonOwner.map((member) => ({
+			...member,
+			display_name: member.user?.display_name,
+			username: member.user?.username
+		}));
+		const localMatches = serverRowsFor({ needle: '', users: namedLocal }, needle);
+		const seen = new Set(localMatches.map((member) => member?.user?.id || member?.id || '').filter(Boolean));
+		const remoteMatches = remoteUsers
+			.filter((user) => Boolean(user.id) && user.id !== currentClanCreatorId && !seen.has(user.id!))
+			.map(clanUserFromMentionUser);
+		return rankByMatch([...localMatches, ...remoteMatches], needle, memberNames);
+	}, [usersClan, currentClanCreatorId, searchTerm, remoteUsers]);
 
 	const getScrollElement = useCallback(() => parentRef.current, []);
 	const estimateSize = useCallback(() => MEMBER_ROW_HEIGHT, []);
@@ -132,11 +195,18 @@ const TransferOwnership = () => {
 			</div>
 			{eligibleMembers.length === 0 ? (
 				<div className="flex justify-center items-center py-12">
-					<p className="text-theme-primary">{tClanRoles('setupMember.noMembersFound')}</p>
+					{remotePending ? (
+						<p role="status" className="text-theme-primary">
+							{tClanRoles('setupMember.loading', { defaultValue: 'Searching...' })}
+						</p>
+					) : (
+						<p className="text-theme-primary">{tClanRoles('setupMember.noMembersFound')}</p>
+					)}
 				</div>
 			) : (
 				<div
 					ref={parentRef}
+					onScroll={handleScroll}
 					className={`h-[calc(100vh-260px)] min-h-[240px] w-full overflow-auto thread-scroll ${appearanceTheme === 'light' ? 'customScrollLightMode' : ''}`}
 				>
 					<div

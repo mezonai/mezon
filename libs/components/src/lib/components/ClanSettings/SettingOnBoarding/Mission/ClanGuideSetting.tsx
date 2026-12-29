@@ -1,9 +1,9 @@
+import { useEnsureClanMember } from '@mezon/core';
 import {
 	selectChannelById,
 	selectCurrentClanCreatorId,
 	selectCurrentClanId,
 	selectFormOnboarding,
-	selectMemberClanByUserId,
 	selectOnboardingByClan,
 	useAppSelector
 } from '@mezon/store';
@@ -168,15 +168,16 @@ const SectionDescription = ({ title, description }: { title: string; description
 };
 const OwnerGreeting = () => {
 	const { t } = useTranslation('onBoardingClan');
+	const currentClanId = useSelector(selectCurrentClanId);
 	const creatorId = useSelector(selectCurrentClanCreatorId);
-	const clanOwner = useAppSelector((state) => selectMemberClanByUserId(state, creatorId as string));
+	const clanOwner = useEnsureClanMember(currentClanId, creatorId);
 	return (
 		<div className="p-[2px] flex items-center justify-center bg-gradient-to-br from-indigo-300 to-purple-300 dark:from-[#9e9e9e] dark:to-[#494949]">
 			<div className="w-full p-3 md:p-4 pt-2 flex flex-col gap-2 bg-gradient-to-br rounded-md">
 				<div className="flex gap-2 md:gap-3">
 					<div className="w-12 relative">
 						<img
-							src={createImgproxyUrl((clanOwner?.clan_avatar || clanOwner.user?.avatar_url) ?? '', {
+							src={createImgproxyUrl((clanOwner?.clan_avatar || clanOwner?.user?.avatar_url) ?? '', {
 								width: 100,
 								height: 100,
 								resizeType: 'fill-down'
@@ -185,7 +186,7 @@ const OwnerGreeting = () => {
 						/>
 					</div>
 					<div className="flex font-semibold text-indigo-600 dark:text-white items-center gap-1 text-sm md:text-base">
-						{clanOwner?.clan_nick ?? clanOwner.user?.display_name ?? clanOwner.user?.username}{' '}
+						{clanOwner?.clan_nick ?? clanOwner?.user?.display_name ?? clanOwner?.user?.username}{' '}
 						<MezonIcon icon={MzIcons16.mzOwner} className="text-[#F0B132]" />
 					</div>
 				</div>

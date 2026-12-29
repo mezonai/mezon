@@ -39,6 +39,7 @@ export interface LiveCommentClanRosterEntry {
 	entities?: {
 		entities?: Record<string, LiveCommentClanMember | undefined>;
 	};
+	profileCache?: Record<string, LiveCommentClanMember | undefined>;
 	rosterCapped?: boolean;
 }
 
@@ -84,7 +85,7 @@ export const findMemberInAnyLoadedClan = (
 	let fallbackMatch: LiveCommentClanMember | null = null;
 	for (const [clanId, clanRoster] of Object.entries(byClans)) {
 		if (excludeClanId && clanId === excludeClanId) continue;
-		const member = clanRoster?.entities?.entities?.[normalizedUserId];
+		const member = clanRoster?.entities?.entities?.[normalizedUserId] ?? clanRoster?.profileCache?.[normalizedUserId];
 		if (!member) continue;
 		const hasUserName = Boolean(member.user?.display_name?.trim() || member.user?.username?.trim());
 		const hasUserAvatar = Boolean(member.user?.avatar_url?.trim());

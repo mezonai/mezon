@@ -37,6 +37,7 @@ const mockCreateDirectMessageWithUser = jest.fn(async () => ({ channel_id: 'dm-1
 const mockSendInviteMessage = jest.fn(async () => undefined);
 const mockNavigate = jest.fn();
 const mockOnClose = jest.fn();
+const mockUseEnsureClanMember = jest.fn();
 
 jest.mock(
 	'@mezon/core',
@@ -48,6 +49,7 @@ jest.mock(
 		}),
 		useAuth: () => ({ userId: 'me-1' }),
 		useDirect: () => ({ createDirectMessageWithUser: mockCreateDirectMessageWithUser }),
+		useEnsureClanMember: (...args: unknown[]) => mockUseEnsureClanMember(...args),
 		useEscapeKeyClose: jest.fn(),
 		useFormatDate: () => ({ timeFormatted: '' }),
 		useMemberStatus: () => ({ status: 'online', user_status: '' }),
@@ -176,6 +178,7 @@ describe('ModalUserProfile', () => {
 		mockSendInviteMessage.mockClear();
 		mockNavigate.mockClear();
 		mockOnClose.mockClear();
+		mockUseEnsureClanMember.mockClear();
 	});
 
 	it.each([{ isFooterProfile: true, userID: '' }, { userID: 'me-1' }])('opens My Documents without sending a message (%o)', async (props) => {
@@ -300,5 +303,17 @@ describe('ModalUserProfile', () => {
 		expect(removedRendered.root.findAll((node) => node.props['data-testid'] === 'profile-clan-badges')).toHaveLength(0);
 		expect(nameBadges(removedRendered)).toEqual(['']);
 		removedRendered.unmount();
+	});
+
+	it('triggers useEnsureClanMember when viewing a clan user profile modal', async () => {
+		mockUseEnsureClanMember.mockClear();
+		const clanRendered = await renderModal({ userID: 'author-1001', isDM: false });
+		expect(mockUseEnsureClanMember).toHaveBeenCalledWith(mockClanId, 'author-1001', true);
+		clanRendered.unmount();
+
+		mockUseEnsureClanMember.mockClear();
+		const dmRendered = await renderModal({ userID: 'author-1001', isDM: true });
+		expect(mockUseEnsureClanMember).toHaveBeenCalledWith(mockClanId, 'author-1001', false);
+		dmRendered.unmount();
 	});
 });

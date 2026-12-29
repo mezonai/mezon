@@ -7,7 +7,8 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { usersClanActions } from '../clanMembers/clan.members';
+import { channelMembersActions } from '../channelmembers/channel.members';
+import { selectClanMembersReconnectTargetPages, usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
 import { sleep } from '../helpers';
@@ -277,11 +278,12 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		clearApiCallTracker();
-
 		const isClanView = isRealClanId(state?.clans?.currentClanId);
 		const currentChannelId = state.channels?.byClans[state.clans?.currentClanId as string]?.currentChannelId;
 		const currentDirectId = state.direct?.currentDirectMessageId;
 		const currentClanId = state.clans?.currentClanId;
+		const savedMemberPages = isClanView && currentClanId ? selectClanMembersReconnectTargetPages(state, currentClanId) : 1;
+		thunkAPI.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
 		const path = window.location.pathname;
 
 		let channelId = null;
@@ -324,6 +326,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 
 			if (isRealClanId(clanId)) {
 				thunkAPI.dispatch(overriddenPoliciesActions.fetchMaxChannelPermission({ clanId, channelId, noCache: true }));
+				thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId, noCache: true }));
 			}
 		}
 
@@ -342,7 +345,13 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 				return { skipped: true, reason: 'stale' as const };
 			}
 
-			thunkAPI.dispatch(usersClanActions.fetchUsersClan({ clanId: currentClanId }));
+			const postJoinState = thunkAPI.getState() as RootState;
+			const clanAfterJoin = postJoinState.usersClan?.byClans?.[currentClanId];
+			const needsReconcile =
+				savedMemberPages > 1 || !clanAfterJoin || clanAfterJoin.staleForReconnect || (clanAfterJoin.page ?? 1) < savedMemberPages;
+			if (needsReconcile) {
+				thunkAPI.dispatch(usersClanActions.reconcileClanMembersAfterReconnect({ clanId: currentClanId, targetPages: savedMemberPages }));
+			}
 
 			await yieldToMain();
 			if (isStaleRefresh(currentGeneration)) {

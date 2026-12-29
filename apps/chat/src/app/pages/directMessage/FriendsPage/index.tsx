@@ -14,7 +14,7 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { Button, Image, InputField, MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
-import { EUserStatus, createImgproxyUrl, generateE2eId } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId } from '@mezon/utils';
 import type { ChangeEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -84,7 +84,6 @@ const FriendsPage = () => {
 	const dispatch = useAppDispatch();
 	const tabData = [
 		{ title: t('tabs.all'), value: 'all' },
-		{ title: t('tabs.online'), value: 'online' },
 		{ title: t('tabs.pending'), value: 'pending' },
 		{ title: t('tabs.block'), value: 'block' }
 	];
@@ -100,6 +99,7 @@ const FriendsPage = () => {
 	const [isInvalidInput, setIsInvalidInput] = useState(false);
 	const [isBlockedUser, setIsBlockedUser] = useState(false);
 	const currentTabStatus = useSelector(selectCurrentTabStatus);
+	const effectiveTabStatus = currentTabStatus === 'online' ? 'all' : currentTabStatus;
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const [sortOrder, setSortOrder] = useState<FriendSortOrder>('recent');
 	const directMessages = useSelector(selectOrderedDirectMessages);
@@ -193,9 +193,7 @@ const FriendsPage = () => {
 
 	const filterStatus = useCallback(
 		(listFriends: FriendsEntity[]) => {
-			switch (currentTabStatus) {
-				case 'online':
-					return listFriends.filter((item) => item.state === 0 && item.user?.online && item.user?.status !== EUserStatus.INVISIBLE);
+			switch (effectiveTabStatus) {
 				case 'all':
 					return listFriends.filter((item) => item.state === 0);
 				case 'pending':
@@ -206,10 +204,10 @@ const FriendsPage = () => {
 					return listFriends;
 			}
 		},
-		[blockedUsers, currentTabStatus]
+		[blockedUsers, effectiveTabStatus]
 	);
 
-	const isSortableTab = currentTabStatus === 'all' || currentTabStatus === 'online';
+	const isSortableTab = effectiveTabStatus === 'all';
 
 	const listFriendFilter = useMemo(() => {
 		return filterStatus(friends).filter((obj) => {
@@ -234,7 +232,7 @@ const FriendsPage = () => {
 
 		return [...listFriendFilter]
 			.sort((start, next) => {
-				if (currentTabStatus === 'pending') {
+				if (effectiveTabStatus === 'pending') {
 					return (next?.state || 0) - (start?.state || 0);
 				}
 				const nameStart = (start.user?.display_name || start.user?.username) ?? '';
@@ -242,15 +240,13 @@ const FriendsPage = () => {
 				return nameStart.localeCompare(nameNext);
 			})
 			.map((friend): FriendListRow => ({ type: 'friend', friend }));
-	}, [currentTabStatus, dmFriendIds, isSortableTab, listFriendFilter, recentFriendIds, sortOrder, textSearch]);
+	}, [effectiveTabStatus, dmFriendIds, isSortableTab, listFriendFilter, recentFriendIds, sortOrder, textSearch]);
 
 	const getEmptyStateMessage = (tab: string) => {
 		if (textSearch.trim()) {
 			switch (tab) {
 				case 'all':
 					return t('statusTapSearchFriends.all');
-				case 'online':
-					return t('statusTapSearchFriends.online');
 				case 'pending':
 					return t('statusTapSearchFriends.pending');
 				case 'block':
@@ -262,8 +258,6 @@ const FriendsPage = () => {
 		switch (tab) {
 			case 'all':
 				return t('statusTapListFriends.all');
-			case 'online':
-				return t('statusTapListFriends.online');
 			case 'pending':
 				return t('statusTapListFriends.pending');
 			case 'block':
@@ -300,8 +294,8 @@ const FriendsPage = () => {
 						{tabData.map((tab, index) => (
 							<div key={index} className="relative flex items-center justify-center">
 								<button
-									data-mz-active={currentTabStatus === tab.value && !openModalAddFriend ? 'true' : undefined}
-									className={`px-3 py-[6px] font-medium rounded-lg text-theme-primary text-theme-primary-hover shadow-none border-none bg-button-hover ${currentTabStatus === tab.value && !openModalAddFriend ? 'bg-active-button text-theme-primary-active' : ''} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[30px]' : ''}`}
+									data-mz-active={effectiveTabStatus === tab.value && !openModalAddFriend ? 'true' : undefined}
+									className={`px-3 py-[6px] font-medium rounded-lg text-theme-primary text-theme-primary-hover shadow-none border-none bg-button-hover ${effectiveTabStatus === tab.value && !openModalAddFriend ? 'bg-active-button text-theme-primary-active' : ''} ${tab.value === 'pending' && quantityPendingRequest !== 0 ? 'pr-[30px]' : ''}`}
 									tabIndex={index}
 									onClick={() => handleChangeTab(tab.value)}
 									data-e2e={generateE2eId(`friend_page.tab`)}
@@ -342,7 +336,7 @@ const FriendsPage = () => {
 									{isSortableTab && <FriendSort value={sortOrder} onChange={setSortOrder} />}
 								</div>
 								<span className="text-[14px]  mb-4 font-bold px-[14px]">
-									{getTranslatedTabName(currentTabStatus)} - {listFriendFilter.length}
+									{getTranslatedTabName(effectiveTabStatus)} - {listFriendFilter.length}
 								</span>
 							</div>
 							<div className="px-8 overflow-hidden flex flex-1 pb-4">
@@ -351,7 +345,7 @@ const FriendsPage = () => {
 								) : (
 									<div className="flex w-full text-theme-primary flex-col items-center justify-center h-full">
 										<div className="flex w-2/3 text-center justify-center mb-[120px]">
-											{getEmptyStateMessage(currentTabStatus)}
+											{getEmptyStateMessage(effectiveTabStatus)}
 										</div>
 									</div>
 								)}

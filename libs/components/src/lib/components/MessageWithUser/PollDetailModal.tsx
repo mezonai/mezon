@@ -2,18 +2,38 @@ import { useEscapeKeyClose } from '@mezon/core';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl } from '@mezon/utils';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useEnsureVisibleClanMembers } from '../../hooks/useEnsureVisibleClanMembers';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import type { PollVoter } from './PollMessage';
 import { renderPollTextWithEmoji } from './PollMessage';
 
 const POLL_DETAIL_OPTIONS_SCROLL_AFTER = 5;
+const NO_VOTERS: PollVoter[] = [];
+
+type PollVoterScrollAreaProps = {
+	clanId: string;
+	voters: PollVoter[];
+	children: ReactNode;
+};
+
+const PollVoterScrollArea = ({ clanId, voters, children }: PollVoterScrollAreaProps) => {
+	const voterIds = useMemo(() => voters.map((voter) => voter.userId), [voters]);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(clanId, voterIds);
+
+	return (
+		<div ref={listRef} className="overflow-y-auto overflow-x-hidden p-3 pr-2 thread-scroll" onScroll={onScroll}>
+			{children}
+		</div>
+	);
+};
 
 export type PollDetailModalProps = {
 	open: boolean;
+	clanId: string;
 	onClose: () => void;
 	question: string;
 	answers: string[];
@@ -27,6 +47,7 @@ export type PollDetailModalProps = {
 
 export const PollDetailModal = ({
 	open,
+	clanId,
 	onClose,
 	question,
 	answers,
@@ -58,7 +79,7 @@ export const PollDetailModal = ({
 
 	if (!open) return null;
 
-	const detailVoters = votersByOption?.[selectedIndex] ?? [];
+	const detailVoters = votersByOption?.[selectedIndex] ?? NO_VOTERS;
 
 	const modalContent = (
 		<>
@@ -127,7 +148,7 @@ export const PollDetailModal = ({
 						</div>
 
 						<div className="flex-1 flex flex-col overflow-hidden">
-							<div className="overflow-y-auto overflow-x-hidden p-3 pr-2 thread-scroll">
+							<PollVoterScrollArea key={selectedIndex} clanId={clanId} voters={loading ? NO_VOTERS : detailVoters}>
 								{loading ? (
 									<p className="text-lg text-theme-primary">{t('poll.loadingVoterDetails', { defaultValue: 'Loading...' })}</p>
 								) : detailVoters.length === 0 ? (
@@ -164,7 +185,7 @@ export const PollDetailModal = ({
 										))}
 									</ul>
 								)}
-							</div>
+							</PollVoterScrollArea>
 						</div>
 					</div>
 				</div>
