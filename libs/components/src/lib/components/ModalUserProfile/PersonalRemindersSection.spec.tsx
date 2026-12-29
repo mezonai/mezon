@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { PersonalReminder } from '@mezon/store';
 import type { ReactElement, ReactNode } from 'react';
 import { createContext, useCallback, useContext, useId, useMemo, useState } from 'react';
+import { formatLocalDateInput, formatLocalTimeInput, parseLocalDateTimeInput } from './PersonalReminderModal';
 import PersonalRemindersSection from './PersonalRemindersSection';
 
 type TestInstance = {
@@ -22,6 +23,7 @@ const { act, create } = jest.requireActual<{
 
 const mockDispatch = jest.fn();
 const mockToastInfo = jest.fn();
+const mockToastSuccess = jest.fn();
 let mockReminders: PersonalReminder[] = [];
 
 const TestModalCtx = createContext<{
@@ -65,6 +67,8 @@ jest.mock(
 	() => ({
 		personalRemindersActions: {
 			loadPersonalReminders: (payload: unknown) => ({ type: 'personalReminders/loadPersonalReminders', payload }),
+			upsertPersonalReminder: (payload: unknown) => ({ type: 'personalReminders/upsertPersonalReminder', payload }),
+			updatePersonalReminder: (payload: unknown) => ({ type: 'personalReminders/updatePersonalReminder', payload }),
 			removePersonalReminder: (payload: unknown) => ({ type: 'personalReminders/removePersonalReminder', payload })
 		},
 		selectPersonalRemindersByUserId: () => mockReminders,
@@ -78,7 +82,15 @@ jest.mock(
 	'@mezon/ui',
 	() => ({
 		MezonIcon: ({ icon }: { icon: string }) => <span data-icon={icon} />,
-		MzIcons16: { mzBell: 'mzBell', mzChevronRight: 'mzChevronRight', mzClock: 'mzClock', mzCalendar: 'mzCalendar', mzTrash: 'mzTrash' },
+		MzIcons16: {
+			mzBell: 'mzBell',
+			mzPlus: 'mzPlus',
+			mzEdit: 'mzEdit',
+			mzChevronRight: 'mzChevronRight',
+			mzClock: 'mzClock',
+			mzCalendar: 'mzCalendar',
+			mzTrash: 'mzTrash'
+		},
 		MzIcons20: { mzBell: 'mzBell' }
 	}),
 	{ virtual: true }
@@ -94,7 +106,12 @@ jest.mock(
 );
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
-jest.mock('react-toastify', () => ({ toast: { info: (...args: unknown[]) => mockToastInfo(...args) } }));
+jest.mock('react-toastify', () => ({
+	toast: {
+		info: (...args: unknown[]) => mockToastInfo(...args),
+		success: (...args: unknown[]) => mockToastSuccess(...args)
+	}
+}));
 
 jest.mock('../Modal', () => ({
 	__esModule: true,
@@ -116,7 +133,7 @@ describe('PersonalRemindersSection and PersonalReminderModal', () => {
 		jest.useRealTimers();
 	});
 
-	it('renders nothing when user has no reminders', async () => {
+	it('renders empty state with + New button and opens custom reminder modal with validation', async () => {
 		const modalRef = { current: false };
 		let renderer!: TestRenderer;
 		await act(async () => {
@@ -126,11 +143,64 @@ describe('PersonalRemindersSection and PersonalReminderModal', () => {
 				</TestModalProvider>
 			);
 		});
-		expect(renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.personal_reminders')).toHaveLength(0);
+		expect(renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.personal_reminders')).toHaveLength(1);
+		expect(renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.personal_reminders.empty')).toHaveLength(1);
+
+		const addBtn = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.personal_reminders.button.add')[0];
+		await act(async () => {
+			(addBtn.props.onClick as () => void)();
+		});
+		expect(modalRef.current).toBe(true);
+
+		const titleInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.title')[0];
+		const dateInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.date')[0];
+		const timeInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.time')[0];
+		const repeatSelect = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.repeat')[0];
+		const noteInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.note')[0];
+		const form = renderer.root.findAll((node) => node.type === 'form')[0];
+
+		// Empty title shows validation error without dispatching
+		await act(async () => {
+			(form.props.onSubmit as (e: { preventDefault: () => void }) => void)({ preventDefault: jest.fn() });
+		});
+		expect(renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.error')).toHaveLength(1);
+		expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'personalReminders/upsertPersonalReminder' }));
+
+		// Fill valid title, future date/time, repeat, and note
+		const futureSec = Math.floor(Date.now() / 1000) + 10_800;
+		const futureDateStr = formatLocalDateInput(futureSec);
+		const futureTimeStr = formatLocalTimeInput(futureSec);
+		await act(async () => {
+			(titleInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Call Mom' } });
+			(dateInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: futureDateStr } });
+			(timeInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: futureTimeStr } });
+			(repeatSelect.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '4' } });
+			(noteInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Ask about weekend' } });
+		});
+		await act(async () => {
+			(form.props.onSubmit as (e: { preventDefault: () => void }) => void)({ preventDefault: jest.fn() });
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/upsertPersonalReminder',
+			payload: {
+				userId: 'user-1',
+				title: 'Call Mom',
+				note: 'Ask about weekend',
+				startTimeSeconds: parseLocalDateTimeInput(futureDateStr, futureTimeStr),
+				repeatType: 4
+			}
+		});
+		expect(mockToastSuccess).toHaveBeenCalledWith('calendarEvent.reminderSavedToast');
+
+		await act(async () => {
+			jest.runAllTimers();
+		});
+		expect(modalRef.current).toBe(false);
 		renderer.unmount();
 	});
 
-	it('renders reminders list, locks modalRef while PersonalReminderModal is open, and deletes with toast.info', async () => {
+	it('renders reminders list, edits existing reminder, and deletes with toast.info', async () => {
 		const future = Math.floor(Date.now() / 1000) + 7200;
 		mockReminders = [
 			{
@@ -182,6 +252,56 @@ describe('PersonalRemindersSection and PersonalReminderModal', () => {
 		});
 		expect(modalRef.current).toBe(false);
 		expect(renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder')).toHaveLength(0);
+
+		// Open again and click Edit to test update flow
+		await act(async () => {
+			(row.props.onClick as () => void)();
+		});
+		const editBtn = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.button.edit')[0];
+		await act(async () => {
+			(editBtn.props.onClick as () => void)();
+		});
+
+		const editTitleInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.title')[0];
+		const editDateInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.date')[0];
+		const editTimeInput = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.time')[0];
+		const editRepeat = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.repeat')[0];
+		const editNote = renderer.root.findAll((node) => node.props['data-e2e'] === 'short_profile.modal.personal_reminder.input.note')[0];
+		const editForm = renderer.root.findAll((node) => node.type === 'form')[0];
+
+		const newFutureSec = future + 7200;
+		const newDateStr = formatLocalDateInput(newFutureSec);
+		const newTimeStr = formatLocalTimeInput(newFutureSec);
+		const parsedNewStart = parseLocalDateTimeInput(newDateStr, newTimeStr)!;
+
+		await act(async () => {
+			(editTitleInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Updated sprint' } });
+			(editDateInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: newDateStr } });
+			(editTimeInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: newTimeStr } });
+			(editRepeat.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '' } });
+			(editNote.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Edited note' } });
+		});
+		await act(async () => {
+			(editForm.props.onSubmit as (e: { preventDefault: () => void }) => void)({ preventDefault: jest.fn() });
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'personalReminders/updatePersonalReminder',
+			payload: {
+				userId: 'user-1',
+				reminderId: 1,
+				title: 'Updated sprint',
+				note: 'Edited note',
+				startTimeSeconds: parsedNewStart,
+				endTimeSeconds: parsedNewStart + 3600,
+				repeatType: null
+			}
+		});
+		expect(mockToastSuccess).toHaveBeenCalledWith('calendarEvent.reminderUpdatedToast');
+
+		await act(async () => {
+			jest.runAllTimers();
+		});
 		renderer.unmount();
 	});
 });

@@ -232,10 +232,19 @@ export const createNewDirectMessage = createAsyncThunk<ApiChannelDescription, Cr
 			const response = await mezon.client.createChannelDesc(mezon.session, body);
 
 			if (response) {
+				const state = thunkAPI.getState() as RootState;
+				const isSelfDm =
+					body.type === ChannelType.CHANNEL_TYPE_DM &&
+					body.user_ids?.length === 1 &&
+					body.user_ids[0] === selectAllAccount(state)?.user?.id;
+				// My Documents opens without sending a message. Keep the actual last message and read position.
+				const channel = isSelfDm
+					? mapDmGroupToEntity(response, selectDirectById(state, response.channel_id || ''))
+					: { ...response, last_sent_message: { timestamp_seconds: Math.floor(Date.now() / 1000) } };
 				thunkAPI.dispatch(
 					directActions.upsertOne({
+						...channel,
 						id: response.channel_id || '0',
-						...response,
 						clan_id: '0',
 						usernames: Array.isArray(username) ? username : username ? [username] : undefined,
 						display_names: Array.isArray(display_names) ? display_names : display_names ? [display_names] : undefined,
@@ -249,10 +258,7 @@ export const createNewDirectMessage = createAsyncThunk<ApiChannelDescription, Cr
 							: avatar || (response.type === ChannelType.CHANNEL_TYPE_GROUP ? '/assets/images/avatar-group.png' : undefined),
 						avatars: Array.isArray(avatar) ? avatar : avatar ? [avatar] : undefined,
 						user_ids: body.user_ids,
-						active: 1,
-						last_sent_message: {
-							timestamp_seconds: Math.floor(Date.now() / 1000)
-						}
+						active: 1
 					})
 				);
 
@@ -995,9 +1001,22 @@ export const directSlice = createSlice({
 			const index = (dmGroup.user_ids ??= []).indexOf(user_id);
 			if (index === -1) return;
 
+			if (dmGroup.type === ChannelType.CHANNEL_TYPE_DM) {
+				if (avatar && (dmGroup.avatars?.length !== 1 || dmGroup.avatars[0] !== avatar)) {
+					dmGroup.avatars = [avatar];
+				}
+				if (display_name) {
+					if (dmGroup.channel_label !== display_name) dmGroup.channel_label = display_name;
+					if (dmGroup.display_names?.length !== 1 || dmGroup.display_names[0] !== display_name) {
+						dmGroup.display_names = [display_name];
+					}
+				}
+				return;
+			}
+
 			if (avatar && dmGroup.channel_avatar) dmGroup.channel_avatar = avatar;
 
-			if (avatar) {
+			if (avatar && dmGroup.avatars?.[index] !== avatar) {
 				const avatars = [...(dmGroup.avatars ?? [])];
 				while (avatars.length <= index) avatars.push('');
 				avatars[index] = avatar;

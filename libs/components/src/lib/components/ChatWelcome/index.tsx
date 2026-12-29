@@ -1,4 +1,4 @@
-import { useAppParams, useFriends } from '@mezon/core';
+import { useAppParams, useEnsureClanMember, useFriends } from '@mezon/core';
 import type { ChannelsEntity, RootState } from '@mezon/store';
 import {
 	EStateFriend,
@@ -69,12 +69,14 @@ function ChatWelCome({ name, username, avatarDM, mode, isPrivate }: ChatWelComeP
 				? threadCurrentChannel || currentChannel
 				: currentChannel;
 
-	const user = useAppSelector((state) => selectMemberClanByUserId(state, selectedChannel?.creator_id as string));
+	const isChannel = mode === ChannelStreamMode.STREAM_MODE_CHANNEL;
+	const isThread = mode === ChannelStreamMode.STREAM_MODE_THREAD;
+	const ensuredThreadCreator = useEnsureClanMember(selectedChannel?.clan_id, selectedChannel?.creator_id, isThread);
+	const fallbackUser = useAppSelector((state) => selectMemberClanByUserId(state, selectedChannel?.creator_id as string));
+	const user = isThread ? (ensuredThreadCreator ?? fallbackUser) : fallbackUser;
 	const preferredUserName = user?.clan_nick || user?.user?.display_name || user?.user?.username || '';
 	const classNameSubtext = 'text-theme-primary opacity-60 text-sm';
 
-	const isChannel = mode === ChannelStreamMode.STREAM_MODE_CHANNEL;
-	const isThread = mode === ChannelStreamMode.STREAM_MODE_THREAD;
 	const isDm = mode === ChannelStreamMode.STREAM_MODE_DM;
 	const isDmGroup = mode === ChannelStreamMode.STREAM_MODE_GROUP;
 	const isChatStream = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING;

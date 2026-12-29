@@ -6,7 +6,7 @@ import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } fr
 import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest } from 'mezon-js';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import { selectEntitesUserClans } from '../clanMembers/clan.members';
+import { selectClanMemberPointEntities } from '../clanMembers/clan.members';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import type { PermissionUserEntity } from '../policies/policies.slice';
@@ -226,6 +226,12 @@ export const fetchCreateRole = createAsyncThunk(
 	}
 );
 
+type RoleMemberProfile = {
+	username?: string;
+	display_name?: string;
+	avatar?: string;
+};
+
 type UpdateRolePayload = {
 	roleId: string;
 	title: string | undefined;
@@ -237,6 +243,7 @@ type UpdateRolePayload = {
 	clanId: string;
 	maxPermissionId: string;
 	roleIcon?: string;
+	userProfiles?: Record<string, RoleMemberProfile>;
 };
 
 export const updateRole = createAsyncThunk(
@@ -252,7 +259,8 @@ export const updateRole = createAsyncThunk(
 			removePermissionIds,
 			clanId,
 			maxPermissionId,
-			roleIcon
+			roleIcon,
+			userProfiles
 		}: UpdateRolePayload,
 		thunkAPI
 	) => {
@@ -285,10 +293,10 @@ export const updateRole = createAsyncThunk(
 
 			const roles = store.rolesclan.entities;
 			const permission = selectAllPermissionsDefaultEntities(store);
-			const listUserClan = selectEntitesUserClans(store);
+			const listUserClan = selectClanMemberPointEntities(store);
 			const updatedRole = roles[roleId];
 
-			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan);
+			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan, userProfiles);
 
 			return updateRoleData;
 		} catch (error) {
@@ -298,14 +306,19 @@ export const updateRole = createAsyncThunk(
 	}
 );
 
-export const updateRoleOrder = createAsyncThunk('UpdateRole/updateRolesOrder', async ({ clan_id, roles }: ApiUpdateRoleOrderRequest, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
-	} catch (e) {
-		console.error('Error', e);
+export const updateRoleOrder = createAsyncThunk<void, ApiUpdateRoleOrderRequest, { rejectedMeta: { error: { toast: boolean } } }>(
+	'UpdateRole/updateRolesOrder',
+	async ({ clan_id, roles }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
+		} catch (e) {
+			captureSentryError(e, 'UpdateRole/updateRolesOrder');
+			if ((e as { code?: number })?.code === 7) thunkAPI.dispatch(fetchRolesClan({ clanId: clan_id, noCache: true }));
+			return thunkAPI.rejectWithValue(e, { error: { toast: false } });
+		}
 	}
-});
+);
 
 type updatePermission = {
 	roleId: string;
@@ -789,7 +802,8 @@ const handleMapUpdateRole = (
 	role: RolesClanEntity,
 	body: ApiUpdateRoleRequest,
 	permissions: Record<string, PermissionUserEntity>,
-	users: Record<string, UsersClanEntity>
+	users: Record<string, UsersClanEntity>,
+	userProfiles?: Record<string, RoleMemberProfile>
 ): RolesClanEntity => {
 	const {
 		active_permission_ids = [],
@@ -820,17 +834,25 @@ const handleMapUpdateRole = (
 		if (removeUserSet.has(id)) continue;
 		if (existingUserIdSet.has(id)) continue;
 		const u = users[id];
-		if (!u) continue;
-
-		userUpdate.push({
-			id: u.id,
-			avatar_url: u.clan_avatar || u.user?.avatar_url,
-			display_name: u.prioritizeName,
-			username: u.user?.username,
-			lang_tag: u.user?.lang_tag,
-			location: u.user?.location,
-			online: u.user?.online
-		});
+		if (u) {
+			userUpdate.push({
+				id: u.id,
+				avatar_url: u.clan_avatar || u.user?.avatar_url,
+				display_name: u.clan_nick || u.prioritizeName || u.user?.display_name,
+				username: u.user?.username,
+				lang_tag: u.user?.lang_tag,
+				location: u.user?.location,
+				online: u.user?.online
+			});
+		} else {
+			const profile = userProfiles?.[id];
+			userUpdate.push({
+				id,
+				...(profile?.avatar ? { avatar_url: profile.avatar } : {}),
+				...(profile?.display_name ? { display_name: profile.display_name } : {}),
+				...(profile?.username ? { username: profile.username } : {})
+			});
+		}
 		existingUserIdSet.add(id);
 	}
 

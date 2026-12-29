@@ -227,6 +227,7 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 										message={
 											{
 												...pinMessage,
+												id: String(pinMessage.message_id || '0'),
 												attachments: [firstAttachment],
 												create_time: validCreateTime,
 												sender_id: senderId,

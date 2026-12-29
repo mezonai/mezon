@@ -1,4 +1,4 @@
-import type { ChannelsEntity, RootState, WriteMessageReactionArgs } from '@mezon/store';
+import type { ChannelsEntity, WriteMessageReactionArgs } from '@mezon/store';
 import {
 	channelMetaActions,
 	channelUsersActions,
@@ -7,13 +7,12 @@ import {
 	reactionActions,
 	selectAllAccount,
 	selectAllChannelMembers,
-	selectAllEmojiRecent,
+	selectChannelById,
 	selectCurrentChannel,
-	selectLastEmojiRecent,
+	selectMemberByIdAndClanId,
 	useAppDispatch
 } from '@mezon/store';
-import { isDMStreamMode, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
-import type { ApiClanEmoji } from 'mezon-js';
+import { isDMStreamMode, isPublicChannel, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 export type UseMessageReactionOption = {
@@ -102,30 +101,21 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 
 	const addMemberToThread = useCallback(async (userId: string) => {
 		const store = getStore();
-		const channel = selectCurrentChannel(store.getState());
-		const membersOfChild = selectAllChannelMembers(store.getState(), channel?.id as string);
-		const membersOfParent = selectAllChannelMembers(store.getState(), channel?.parent_id as string);
+		const state = store.getState();
+		const channel = selectCurrentChannel(state);
+		if (!channel || !channel.parent_id || channel.parent_id === '0') return;
+		const parentChannel = selectChannelById(state, channel.parent_id);
+		const isParentPublic = parentChannel ? isPublicChannel(parentChannel) : !channel.channel_private;
+		const membersOfChild = selectAllChannelMembers(state, channel?.id as string);
+		const membersOfParent = selectAllChannelMembers(state, channel?.parent_id as string);
 
-		if (channel?.parent_id === '0' || channel?.parent_id === '') return;
-		const existingUserIdOfParent = membersOfParent?.some((member) => member.id === userId);
+		const existingUserIdOfParent =
+			membersOfParent?.some((member) => member.id === userId) ||
+			Boolean(isParentPublic && channel.clan_id && selectMemberByIdAndClanId(state, channel.clan_id, userId));
 		const existingUserIdOfChild = membersOfChild?.some((member) => member.id === userId);
 		if (existingUserIdOfParent && !existingUserIdOfChild) {
 			await updateChannelUsers(channel, [userId], channel?.clan_id as string);
 		}
-	}, []);
-
-	const emojiRecentId = useCallback(async (emoji_id: string) => {
-		const store = getStore();
-		const allEmojiRecent = selectAllEmojiRecent(store.getState());
-		const lastEmojiRecent = selectLastEmojiRecent(store.getState() as unknown as RootState);
-		if (lastEmojiRecent.emoji_id === emoji_id) {
-			return '';
-		}
-		const foundEmoji = allEmojiRecent.find((emoji) => emoji.id === emoji_id) as ApiClanEmoji & { emoji_recents_id?: string };
-		if (foundEmoji) {
-			return foundEmoji?.emoji_recents_id || '';
-		}
-		return '0';
 	}, []);
 
 	const reactionMessageDispatch = useCallback(
@@ -153,7 +143,6 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 				isPublicChannel: is_public,
 				isClanView: isClanView as boolean
 			});
-			const emoji_recent_id = await emojiRecentId(emoji_id);
 
 			const payloadDispatchReaction: WriteMessageReactionArgs = {
 				id,
@@ -169,13 +158,12 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 				isPublic: payload.is_public,
 				userId: userId as string,
 				topic_id: isFocusTopicBox ? channelIdOnMessage : '0',
-				emoji_recent_id,
 				sender_name: userName
 			};
 			if (!action_delete) markReactionEffect(messageId, emoji_id);
 			return dispatch(reactionActions.writeMessageReaction(payloadDispatchReaction)).unwrap();
 		},
-		[userId, userName, emojiRecentId, addMemberToThread]
+		[userId, userName, addMemberToThread]
 	);
 
 	return useMemo(

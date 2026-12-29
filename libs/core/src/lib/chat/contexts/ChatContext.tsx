@@ -56,9 +56,11 @@ import {
 	rolesClanActions,
 	selectAllAccount,
 	selectAllChannels,
+	selectAllDirectMessages,
 	selectBadgeClanById,
 	selectBreakoutRoom,
 	selectCategoryById,
+	selectCategoryEntityStateByClanId,
 	selectChannelById,
 	selectChannelByIdAndClanId,
 	selectChannelMetaById,
@@ -67,6 +69,7 @@ import {
 	selectChannelsByClanId,
 	selectClanBadges,
 	selectClanMemberByClanId,
+	selectClanMemberPointEntities,
 	selectClanView,
 	selectClansEntities,
 	selectClansLoadingStatus,
@@ -101,6 +104,7 @@ import {
 	selectLiveInfo,
 	selectLoadingStatus,
 	selectMediaChannelViewMode,
+	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
 	selectShowScrollDownButton,
@@ -1327,9 +1331,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 					if (user.clan_id === currentVoice?.clanId) {
 						dispatch(voiceActions.resetVoiceControl());
-						if (document.pictureInPictureElement) {
-							document.exitPictureInPicture();
-						}
 					}
 					if (user.clan_id === currentStream?.clanId) {
 						dispatch(videoStreamActions.resetPlayback());
@@ -1831,9 +1832,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onmessagereaction = useCallback(
 		async (e: ApiMessageReaction) => {
-			if (e.sender_id === userId && !e.action) {
-				dispatch(emojiRecentActions.setLastEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
-				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
+			if (userId && e.sender_id === userId && !e.action && e.emoji_id) {
+				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id, user_id: userId }));
 			}
 			const reactionEntity = mapReactionToEntity(e);
 			const store = await getStoreAsync();
@@ -2172,10 +2172,16 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(accountActions.setUpdateAccount(accountPatch));
 				}
 			} else {
-				if (userUpdated.channel_id) {
+				const dmId =
+					userUpdated.channel_id && userUpdated.channel_id !== '0'
+						? userUpdated.channel_id
+						: selectAllDirectMessages(getStore().getState() as unknown as RootState).find(
+								({ type, user_ids }) => type === ChannelType.CHANNEL_TYPE_DM && user_ids?.includes(userUpdated.user_id)
+							)?.id;
+				if (dmId) {
 					dispatch(
 						directActions.updateMemberDMGroup({
-							dmId: userUpdated.channel_id,
+							dmId,
 							user_id: userUpdated.user_id,
 							avatar: userUpdated.avatar,
 							display_name: userUpdated.display_name,
@@ -2225,17 +2231,23 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const ondeleteaccount = useCallback(
 		(deleteAccountEvent: DeleteAccountEvent) => {
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+			dispatch(friendsActions.remove(deleteAccountEvent.user_id));
 		},
-		[dispatch, userId]
+		[dispatch]
 	);
 
 	const onchannelupdated = useCallback(
 		async (channelUpdated: ChannelUpdatedEvent) => {
 			channelUpdated.channel_private = channelUpdated.channel_private ? 1 : 0;
 			if (!channelUpdated) return;
-			const { active: _active, ...channelPayload } = channelUpdated;
+			const { active: _active, count_mess_unread: _countMessUnread, app_id, ...changes } = channelUpdated;
 			const store = await getStoreAsync();
+			const category = selectCategoryEntityStateByClanId(store.getState(), channelUpdated.clan_id)?.entities[channelUpdated.category_id];
+			const channelPayload = {
+				...changes,
+				...(app_id && app_id !== '0' && { app_id }),
+				...(category?.category_name && { category_name: category.category_name })
+			};
 			const currentChannelId = selectCurrentChannelId(store.getState() as unknown as RootState);
 			const channelExist = selectChannelByIdAndClanId(
 				store.getState() as unknown as RootState,
@@ -2597,12 +2609,20 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (!senderToken) {
 					return;
 				}
-				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
-
-				const member = allMembersClan[senderToken];
-				if (!member) return;
-				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+				const state = store.getState() as unknown as RootState;
+				const currentClanId = selectCurrentClanId(state);
+				const clanId = coffeeEvent.clan_id || currentClanId || '';
+				let member = clanId ? selectMemberByIdAndClanId(state, clanId, senderToken) : selectClanMemberPointEntities(state)[senderToken];
+				if (!member && isRealClanId(clanId)) {
+					try {
+						await store.dispatch(usersClanActions.fetchClanUserById({ clanId, userId: senderToken }) as never);
+						member = selectMemberByIdAndClanId(store.getState() as unknown as RootState, clanId, senderToken);
+					} catch {
+						// fallback to anonymous sender label
+					}
+				}
+				const prioritizedName = member?.clan_nick || member?.user?.display_name || member?.user?.username || 'Someone';
+				const prioritizedAvatar = member?.clan_avatar || member?.user?.avatar_url;
 
 				const title = t('tokensSent');
 				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;

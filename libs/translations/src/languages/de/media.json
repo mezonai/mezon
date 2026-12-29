@@ -15,5 +15,15 @@
 	"attachment": {
 		"uploading": "Wird hochgeladen...",
 		"finishing": "Wird abgeschlossen..."
+	},
+	"audioPlayer": {
+		"voiceMessage": "Sprachnachricht",
+		"play": "Abspielen",
+		"pause": "Pause",
+		"retry": "Erneut versuchen",
+		"download": "Herunterladen",
+		"seek": "In {{name}} springen",
+		"cantPlay": "Diese Datei kann nicht abgespielt werden. Versuche es erneut oder lade sie herunter.",
+		"cantPlayShort": "Nicht abspielbar"
 	}
 }

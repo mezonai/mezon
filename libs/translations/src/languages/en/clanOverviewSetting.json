@@ -54,7 +54,8 @@
 			"removeMemberThreadSuccess": "Member removed successfully",
 			"removeMemberThreadFailed": "Failed to remove member",
 			"transferOwnershipSuccess": "Transfer successfully",
-			"transferOwnershipFailed": "Transfer fail"
+			"transferOwnershipFailed": "Transfer fail",
+			"transferOwnershipInactiveMember": "This member's account was deleted or disabled. Please choose another member."
 		}
 	},
 	"action": {

@@ -1,6 +1,15 @@
-import { ColorRoleProvider, useChatSending, useCurrentInbox, useDeleteMessage, useEditMessage, useEscapeKeyClose } from '@mezon/core';
+import {
+	ColorRoleProvider,
+	useChatSending,
+	useCurrentInbox,
+	useDeleteMessage,
+	useEditMessage,
+	useEnsureClanMember,
+	useEscapeKeyClose
+} from '@mezon/core';
 import {
 	selectAllAccount,
+	selectCurrentClanId,
 	selectCurrentTopicId,
 	selectInitTopicMessageId,
 	selectMemberClanByUserId,
@@ -12,6 +21,7 @@ import { MzIcons20, SpinningIcon } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
 import { TypeMessage, generateE2eId } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
+import { ChannelStreamMode } from 'mezon-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
@@ -33,7 +43,10 @@ type ModalDeleteMessProps = {
 const ModalDeleteMess = (props: ModalDeleteMessProps) => {
 	const { mess, closeModal, mode, isRemoveAttachmentNoContent, attachmentData, isRemoveAttachmentAction = false, isTopic } = props;
 	const { t } = useTranslation('message');
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const isDM = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
 	const userId = useSelector(selectAllAccount)?.user?.id;
+	useEnsureClanMember(currentClanId, userId, !isDM);
 	const currentClanUser = useAppSelector((state) => selectMemberClanByUserId(state, userId as string));
 	const dispatch = useDispatch();
 	const current = useCurrentInbox() || undefined;

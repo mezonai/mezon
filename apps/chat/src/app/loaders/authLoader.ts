@@ -3,7 +3,6 @@ import {
 	accountActions,
 	clansActions,
 	directActions,
-	emojiRecentActions,
 	emojiSuggestionActions,
 	fcmActions,
 	friendsActions,
@@ -35,7 +34,6 @@ const loadSignedInData = async (dispatch: AppDispatch) => {
 	dispatch(clansActions.listClanBadgeCount());
 	dispatch(friendsActions.fetchListFriends({}));
 	dispatch(directActions.joinDirectMessageSpace({ restart: true }));
-	dispatch(emojiRecentActions.fetchEmojiRecent({}));
 	dispatch(emojiSuggestionActions.fetchEmoji({ clanId: '0' }));
 	dispatch(messagesActions.resumePendingUploads());
 

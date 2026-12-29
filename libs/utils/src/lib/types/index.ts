@@ -754,6 +754,8 @@ export type EmojiDataOptionals = {
 export type SenderInfoOptionals = {
 	sender_id?: string;
 	count: number | undefined;
+	sender_name?: string;
+	sender_avatar?: string;
 };
 
 export type ChannelDraftMessages = {
@@ -953,7 +955,7 @@ export enum NotificationCode {
 	USER_REACTIONED = -10,
 	USER_REPLIED = -11,
 	NOTIFICATION_CLAN = -12,
-	NOTIFICATION_TOPIC = -13
+	TRANSFER_FUND = -13
 }
 
 export enum NotificationCategory {
@@ -1132,9 +1134,7 @@ export enum EUserSettings {
 	SERVER = 'Server',
 	VOICE = 'Voice',
 	STREAMER_MODE = 'Streamer Mode',
-	ADVANCED = 'Advanced',
-	LOG_OUT = 'Log Out',
-	START_UP = 'START_UP'
+	LOG_OUT = 'Log Out'
 }
 
 export enum ENotificationTypes {
@@ -1240,13 +1240,6 @@ export type IActivity = {
 	user_id?: string;
 	id: string;
 };
-
-export interface ActivitiesInfo {
-	appName: string;
-	windowTitle: string;
-	startTime: string;
-	typeActivity: number;
-}
 
 export enum ActivitiesType {
 	VISUAL_STUDIO_CODE = 1,

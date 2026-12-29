@@ -20,7 +20,6 @@ import { CURRENCY, ID_MENTION_HERE } from '../constant';
 import { reportMediaAccessGranted } from '../hooks/mediaPermissions';
 import type {
 	ChannelMembersEntity,
-	IAttachmentEntity,
 	IChannel,
 	IEmojiOnMessage,
 	IExtendedMessage,
@@ -31,7 +30,6 @@ import type {
 	IRolesClan,
 	MentionDataProps,
 	MentionItem,
-	MessagesEntity,
 	NotificationEntity,
 	SearchItemProps,
 	SenderInfoOptionals,
@@ -47,6 +45,7 @@ import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
 import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
+export * from './audioMessage';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
@@ -228,6 +227,7 @@ export {
 	isChannelInvite,
 	normalizeChatInviteBase64,
 	parseMezonInviteUrl,
+	shortLinkResolveUrl,
 	type ChatInvitePayload,
 	type InviteTarget,
 	type MezonInviteLink
@@ -1172,42 +1172,6 @@ export const getChannelMode = (chatType: number) => {
 		default:
 			return ChannelStreamMode.STREAM_MODE_CHANNEL;
 	}
-};
-
-export const getAttachmentDataForWindow = (
-	imageList: IAttachmentEntity[],
-	currentChatUsersEntities: Record<string, ChannelMembersEntity> | Record<string, UsersClanEntity>,
-	currentChatMessageEntities?: Record<string, MessagesEntity>
-) => {
-	return imageList.map((image) => {
-		let uploader = currentChatUsersEntities?.[image.uploader as string];
-		const isVideo = image?.isVideo || image?.filetype?.startsWith('video') || image.filetype?.includes('mp4') || image?.filetype?.includes('mov');
-
-		if (!uploader && currentChatMessageEntities) {
-			uploader = {
-				clan_nick: currentChatMessageEntities[image?.message_id as string]?.clan_nick,
-				id: image?.uploader as string,
-				clan_avatar: currentChatMessageEntities[image?.message_id as string]?.clan_avatar,
-				user: {
-					display_name: currentChatMessageEntities[image?.message_id as string]?.display_name,
-					username: currentChatMessageEntities[image?.message_id as string]?.username,
-					avatar_url: currentChatMessageEntities[image?.message_id as string]?.avatar
-				}
-			};
-		}
-		return {
-			...image,
-			uploaderData: {
-				avatar: (uploader?.clan_avatar ||
-					uploader?.user?.avatar_url ||
-					`${window.location.origin}/assets/images/anonymous-avatar.jpg`) as string,
-				name: uploader?.clan_nick || uploader?.user?.display_name || uploader?.user?.username || 'Anonymous'
-			},
-			url: image.url,
-			realUrl: image.url || '',
-			isVideo
-		};
-	});
 };
 
 type Payload = Record<string, any>;

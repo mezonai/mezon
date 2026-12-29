@@ -50,6 +50,7 @@ export const DATA_E2E_IDENTIFIER = {
 		},
 		button: {
 			edit_profile: '',
+			my_documents: '',
 			add_role: ''
 		},
 		action: {
@@ -70,14 +71,29 @@ export const DATA_E2E_IDENTIFIER = {
 				}
 			},
 			personal_reminder: {
+				input: {
+					title: '',
+					date: '',
+					time: '',
+					repeat: '',
+					note: ''
+				},
+				error: '',
 				button: {
 					delete: '',
-					close: ''
+					edit: '',
+					close: '',
+					cancel: '',
+					save: ''
 				}
 			}
 		},
 		personal_reminders: {
-			item: ''
+			item: '',
+			empty: '',
+			button: {
+				add: ''
+			}
 		},
 		role: {
 			button: {
@@ -287,6 +303,7 @@ export const DATA_E2E_IDENTIFIER = {
 				start_modal: '',
 				button_create: '',
 				button_create_dropdown: '',
+				button_create_meeting_link: '',
 				button_edit: '',
 				button_close: '',
 				next: '',

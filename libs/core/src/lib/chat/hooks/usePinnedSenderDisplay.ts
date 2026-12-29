@@ -33,14 +33,14 @@ export function usePinnedSenderDisplay({
 	isAnonymous: isAnonymousOverride
 }: UsePinnedSenderDisplayOptions) {
 	const { priorityAvatar, namePriority, isAnonymous: isAnonymousSender } = useGetPriorityNameFromUserClan(senderId);
-	const directMembers = useAppSelector((state) => (channelId ? selectMemberByGroupId(state, channelId) : undefined));
-	const directName = useMemo(() => {
-		const member = directMembers?.find((item) => String(item.id) === senderId);
-		return member?.user?.display_name || member?.user?.username || '';
-	}, [directMembers, senderId]);
-
-	const isDirectMode = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
+	const isGroup = mode === ChannelStreamMode.STREAM_MODE_GROUP;
+	const isDirectMode = mode === ChannelStreamMode.STREAM_MODE_DM || isGroup;
 	const isAnonymous = isAnonymousOverride ?? (isAnonymousSender || senderId === NX_CHAT_APP_ANNONYMOUS_USER_ID);
+
+	const directMembers = useAppSelector((state) => (isDirectMode && channelId ? selectMemberByGroupId(state, channelId) : undefined));
+	const directUser = useMemo(() => directMembers?.find((item) => String(item.id) === senderId)?.user, [directMembers, senderId]);
+	const directName = directUser?.display_name || directUser?.username || '';
+	const groupAvatar = isGroup ? directUser?.avatar_url : undefined;
 
 	const displayName = useMemo(() => {
 		const nameFromMessage = getShowName(message?.clan_nick ?? '', message?.display_name ?? '', message?.username ?? '', senderId) || '';
@@ -57,10 +57,10 @@ export function usePinnedSenderDisplay({
 			return message?.avatar || '';
 		}
 		if (isDirectMode) {
-			return priorityAvatar || message?.avatar || pinAvatar || '';
+			return groupAvatar || priorityAvatar || message?.avatar || pinAvatar || '';
 		}
 		return priorityAvatar || message?.clan_avatar || message?.avatar || pinAvatar || '';
-	}, [isAnonymous, isDirectMode, message?.avatar, pinUsername, message?.clan_avatar, pinAvatar, priorityAvatar]);
+	}, [isAnonymous, isDirectMode, groupAvatar, message?.avatar, message?.clan_avatar, pinAvatar, priorityAvatar]);
 
 	return {
 		displayName,

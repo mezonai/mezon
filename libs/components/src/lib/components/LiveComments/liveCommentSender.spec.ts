@@ -267,6 +267,15 @@ describe('liveCommentSender', () => {
 					'10'
 				)
 			).toBe(nameOnly);
+
+			expect(
+				findMemberInAnyLoadedClan(
+					{
+						'clan-1': { entities: { entities: {} }, profileCache: { '10': complete } }
+					},
+					'10'
+				)
+			).toBe(complete);
 		});
 	});
 
@@ -305,6 +314,19 @@ describe('liveCommentSender', () => {
 					fallbackName: 'Tile Name'
 				})
 			).toBeNull();
+		});
+
+		it('uses the fallback name and avatar when no member is known on a capped roster', () => {
+			expect(
+				resolveLiveCommentSender({
+					userId: '10',
+					clanMember: null,
+					rosterLoaded: true,
+					rosterCapped: true,
+					fallbackName: 'Viewer One',
+					fallbackAvatar: 'https://cdn/viewer.png'
+				})
+			).toEqual({ userId: '10', name: 'Viewer One', avatar: 'https://cdn/viewer.png' });
 		});
 
 		it('resolves target clan member first over fallback member and fallback name', () => {

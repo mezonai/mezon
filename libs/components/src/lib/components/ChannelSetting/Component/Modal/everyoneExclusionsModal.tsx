@@ -1,7 +1,8 @@
 import { useEscapeKeyClose } from '@mezon/core';
 import type { AddedChannelUserProfile, EveryoneExcludeKind } from '@mezon/store';
-import { selectAllRolesClan, selectAllUserClans, useAppSelector } from '@mezon/store';
+import { selectAllRolesClan, selectClanMemberPointEntities, useAppSelector } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import type { UsersClanEntity } from '@mezon/utils';
 import { generateE2eId } from '@mezon/utils';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -32,7 +33,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 	const selected = selections[kind];
 	const [query, setQuery] = useState('');
 	const roles = useAppSelector(selectAllRolesClan);
-	const members = useAppSelector(selectAllUserClans);
+	const memberEntities = useAppSelector(selectClanMemberPointEntities);
 	const remote = useRemoteClanMembers(kind === 'users' ? query : '');
 	useEscapeKeyClose(modalRef, onCancel);
 	useEffect(() => {
@@ -46,7 +47,10 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 		return rankByMatch(serverRowsFor({ needle: '', users: named }, needle), needle, (role) => [role.title]);
 	}, [roles, clanId, needle]);
 	const memberRows = useMemo(() => {
-		const rows = new Map(members.filter((member) => member.id && member.id !== '0').map((member) => [member.id, member]));
+		const rows = new Map<string, UsersClanEntity>();
+		for (const member of Object.values(memberEntities)) {
+			if (member?.id && member.id !== '0') rows.set(member.id, member);
+		}
 		for (const user of remote.users) {
 			if (user.id && user.id !== '0' && !rows.has(user.id)) rows.set(user.id, clanUserFromMentionUser(user));
 		}
@@ -65,7 +69,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 			username: member.user?.username
 		}));
 		return rankByMatch(serverRowsFor({ needle: '', users: named }, needle), needle, memberNames);
-	}, [members, remote.users, userIds, profiles, needle]);
+	}, [memberEntities, remote.users, userIds, profiles, needle]);
 
 	const changeKind = (next: EveryoneExcludeKind) => {
 		if (next === kind) return;
