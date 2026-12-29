@@ -221,7 +221,15 @@ const TransactionHistory = ({ onClose }: IProps) => {
 	);
 
 	return (
-		<div className="outline-none justify-center flex overflow-x-hidden items-center overflow-y-auto fixed inset-0 z-30 focus:outline-none bg-black bg-opacity-80 dark:text-white text-black hide-scrollbar overflow-hidden">
+		<div
+			className="outline-none justify-center flex overflow-x-hidden items-center overflow-y-auto fixed inset-0 z-30 focus:outline-none bg-black bg-opacity-80 dark:text-white text-black hide-scrollbar overflow-hidden"
+			onClick={(event) => {
+				event.stopPropagation();
+				if (event.target === event.currentTarget) {
+					onClose();
+				}
+			}}
+		>
 			<div className="relative w-full sm:h-auto rounded-xl max-w-[800px] mx-4 transition-all duration-300">
 				<div className="dark:bg-bgPrimary bg-bgLightMode rounded-t-xl border-b dark:border-gray-700 border-gray-200">
 					<div className="flex items-center justify-between p-6 bg-theme-surface rounded-t-lg">
