@@ -45,10 +45,6 @@
 		"chat": "Chatt",
 		"webBrowser": "Webbläsare",
 		"appIcon": "Ikon",
-		"advanced": "Avancerad",
-		"appVersion": "Appversion",
-		"startUp": "Starta upp",
-		"quitApp": "Avsluta app",
 		"server": "Server"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Den här nyckeln har gått ut. Skapa en ny för att sända live.",
 		"error": "Kunde inte hämta streamnyckeln. Försök igen."
 	},
-	"autoStart": {
-		"title": "Starta app automatiskt",
-		"description": "Öppna app automatiskt när datorn startar så du kan använda den direkt."
-	},
-	"hardwareAcceleration": {
-		"title": "Använd grafikacceleration när tillgänglig",
-		"description": "När det är på, appen kommer att utnyttja GPU (grafikchips) kraft för att bearbeta djup grafiska uppgifter som 3D-rendering och videodekodning. Detta ökar bildfrekvens och gränssnittets respons. Om du upplevis visualisering fel eller appen fryser, prova att stänga av denna funktion för att förbära stabiliteten."
-	},
-	"autoHidden": {
-		"title": "Starta gömd med operativsystem",
-		"description": "App kommer automatiskt starta i gömt läge när den körs med operativsystem."
-	},
 	"activity": {
 		"title": "Visa min aktivitet",
 		"description": "Dela dina nuvarande aktiviteter med vänner. Detta hjälper dem att veta vad du gör och koppla lättare!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Vad är nytt",
 		"whatsNew": "Vad är nytt"
-	},
-	"updateGate": {
-		"outOfDateVersion": "Ny Version Tillgänglig",
-		"updateExperience": "Snabb uppdatering behövs för att fortsätta använda våra senaste funktioner.",
-		"updateNow": "Uppdatera nu",
-		"versionInfo": "VERSION"
 	},
 	"language": {
 		"title": "Språk",

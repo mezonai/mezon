@@ -1,3 +1,4 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import {
 	emojiSuggestionActions,
 	selectCurrentClanId,
@@ -10,7 +11,7 @@ import {
 import { generateE2eId, getClanUploadLimits } from '@mezon/utils';
 import type { ClanEmoji } from 'mezon-js';
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalErrorTypeUpload, ModalLayout, ModalOverData } from '../../../components';
@@ -27,6 +28,8 @@ const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) =
 	const emojiList = useAppSelector((state) => selectEmojiByClanId(state, currentClanId || ''));
 	const usedEmojiCount = emojiList.filter((emoji) => !emoji.is_for_sale).length;
 	const left = Math.max(0, emojiLimit - usedEmojiCount);
+	const creatorIds = useMemo(() => emojiList.map((emoji) => emoji.creator_id), [emojiList]);
+	useEnsureClanMembers(currentClanId, creatorIds);
 	const [selectedEmoji, setSelectedEmoji] = useState<ClanEmoji | null>(null);
 	const [isOpenEditModal, setIsOpenEditModal] = useState<boolean>(false);
 	const dispatch = useAppDispatch();

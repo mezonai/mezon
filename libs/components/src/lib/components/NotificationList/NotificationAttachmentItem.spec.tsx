@@ -39,7 +39,10 @@ jest.mock(
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('../DraggablePopup', () => ({ usePopup: () => [jest.fn()] }));
 jest.mock('../PDFViewer', () => ({ PDFFooter: () => null, PDFHeader: () => null, PDFViewerModal: () => null }));
-jest.mock('../ThumbnailAttachmentRender', () => ({ RenderAttachmentThumbnail: () => null }));
+const mockThumbnail = jest.fn<(props: { attachment: ApiMessageAttachment }) => null>(() => null);
+jest.mock('../ThumbnailAttachmentRender', () => ({
+	RenderAttachmentThumbnail: (props: { attachment: ApiMessageAttachment }) => mockThumbnail(props)
+}));
 
 type Global = { window?: unknown; fetch?: unknown };
 
@@ -103,5 +106,14 @@ describe('NotificationAttachmentItem download fallback', () => {
 		renderer = renderItem({ url, filename: 'report.zip', filetype: 'application/zip' });
 		await clickDownload(renderer);
 		expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer');
+	});
+
+	it('tells the player which message and channel the file belongs to', () => {
+		act(() => {
+			renderer = create(
+				<NotificationAttachmentItem attachment={{ url: 'song.mp3', filetype: 'audio/mpeg' }} index={0} channelId="c1" messageId="m1" />
+			);
+		});
+		expect(mockThumbnail.mock.lastCall?.[0].attachment).toMatchObject({ message_id: 'm1', channel_id: 'c1' });
 	});
 });

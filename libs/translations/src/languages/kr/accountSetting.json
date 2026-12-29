@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "계정 성공적으로 삭제",
-			"error": "귀하는 클랜 소유자입니다"
+			"ownsClan": "계정을 삭제하기 전에 소유한 클랜을 양도하거나 삭제해 주세요",
+			"error": "계정을 삭제할 수 없습니다. 다시 시도해 주세요."
 		}
 	},
 	"phoneNumberSetting": {

@@ -51,7 +51,3 @@ export const FULL_WIDTH_HEIGHT = {
 export const FULL_WIDTH = {
 	width: '100%'
 } as const;
-
-export const WEBKIT_NO_DRAG = {
-	WebkitAppRegion: 'no-drag'
-} as React.CSSProperties;

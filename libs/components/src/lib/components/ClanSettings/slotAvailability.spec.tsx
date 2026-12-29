@@ -21,7 +21,7 @@ let mockSounds: Array<{ id: string; shortname?: string; source?: string; is_for_
 let mockClanId = 'clan-1';
 const mockDispatch = jest.fn();
 
-jest.mock('@mezon/core', () => ({ usePermissionChecker: () => [false] }), { virtual: true });
+jest.mock('@mezon/core', () => ({ useEnsureClanMembers: () => undefined, usePermissionChecker: () => [false] }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({

@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Xóa tài khoản thành công",
-			"error": "Bạn là chủ của clan"
+			"ownsClan": "Hãy chuyển quyền sở hữu hoặc xóa các clan của bạn trước khi xóa tài khoản",
+			"error": "Không thể xóa tài khoản. Vui lòng thử lại."
 		}
 	},
 	"phoneNumberSetting": {

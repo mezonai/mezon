@@ -271,7 +271,13 @@ const Attachments: React.FC<{
 					audio.map((audioItem, index) => (
 						<MessageAudio
 							key={`${index}_${audioItem.url}`}
-							audioUrl={isAwaitingSignature(audioItem.url) ? '' : signCdnUrl(audioItem.url || '')}
+							attachment={audioItem}
+							src={isAwaitingSignature(audioItem.url) ? '' : signCdnUrl(audioItem.url || '')}
+							cover={isAwaitingSignature(audioItem.thumbnail) ? undefined : signCdnUrl(audioItem.thumbnail)}
+							channelId={message.channel_id}
+							topicId={message.topic_id}
+							messageId={message.id}
+							senderName={message.clan_nick || message.display_name || message.username}
 							isPresignPending={message.isSending || isPresignPendingForUrl(audioItem.url)}
 							quickReaction={quickReactionTarget === 'audio' && index === audio.length - 1 ? quickReaction : undefined}
 						/>

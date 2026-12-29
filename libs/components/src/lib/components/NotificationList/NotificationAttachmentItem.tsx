@@ -27,6 +27,7 @@ export type NotificationAttachmentItemProps = {
 	readonly index: number;
 	readonly compact?: boolean;
 	readonly channelId?: string;
+	readonly messageId?: string;
 	readonly isPresignPending?: boolean;
 };
 
@@ -35,6 +36,7 @@ export const NotificationAttachmentItem = ({
 	index,
 	compact = false,
 	channelId,
+	messageId,
 	isPresignPending
 }: NotificationAttachmentItemProps) => {
 	const { signCdnUrl } = useCdnUrlSigner([rawAttachment?.url, rawAttachment?.thumbnail], channelId);
@@ -127,6 +129,8 @@ export const NotificationAttachmentItem = ({
 		RenderAttachmentThumbnail({
 			attachment: {
 				...attachment,
+				channel_id: channelId,
+				message_id: messageId,
 				filename: attachment?.filename || displayName
 			},
 			size: thumbnailSize,
