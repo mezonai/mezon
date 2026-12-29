@@ -69,15 +69,50 @@ import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarP
 
 const GALLERY_MIN_DATE = new Date(2020, 0, 1);
 const GALLERY_PAGE_LIMIT = 50;
+const MAX_VIEWPORT_AUTOFILL_PAGES = 2;
+const STICKER_FILETYPE = EMimeTypes.sticker ?? 'sticker';
+const IMAGE_URL_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif', 'apng']);
+const VIDEO_URL_EXTENSIONS = new Set(['mp4', 'webm', 'ogg', 'mov', 'avi', 'flv', 'mkv', 'm4v', 'm2ts', 'mts', 'wmv']);
 
-const isVideoAttachment = (filetype?: string, url?: string) =>
-	Boolean(
-		(filetype?.startsWith(ETypeLinkMedia.VIDEO_PREFIX) && !filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) || isTranscodedVideoContainer(url)
-	);
+const getAttachmentUrlExtension = (url?: string): string | undefined => {
+	if (!url) return undefined;
+	const path = url.split(/[?#]/, 1)[0];
+	const name = path.slice(path.lastIndexOf('/') + 1);
+	const tail = name.slice(name.lastIndexOf('@') + 1);
+	const dot = tail.lastIndexOf('.');
+	if (dot <= 0 || dot === tail.length - 1) return undefined;
+	return tail.slice(dot + 1).toLowerCase();
+};
 
 const isAudioAttachment = (filetype?: string) => {
 	const mimeType = filetype?.split(';', 1)[0].trim().toLowerCase();
 	return mimeType === 'audio' || Boolean(mimeType?.startsWith('audio/'));
+};
+
+const isVideoAttachment = (filetype?: string, url?: string) => {
+	if (isAudioAttachment(filetype)) return false;
+	const normalizedType = filetype?.toLowerCase() ?? '';
+	if (isTranscodedVideoContainer(url)) return true;
+	const ext = getAttachmentUrlExtension(url);
+	if (ext && VIDEO_URL_EXTENSIONS.has(ext)) return true;
+	if (normalizedType.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) return false;
+	if (normalizedType === ETypeLinkMedia.VIDEO_PREFIX || normalizedType.startsWith(`${ETypeLinkMedia.VIDEO_PREFIX}/`)) {
+		return true;
+	}
+	return normalizedType.includes('mp4') || normalizedType.includes('mov') || normalizedType.includes('webm');
+};
+
+const isImageAttachment = (filetype?: string, url?: string) => {
+	if (isAudioAttachment(filetype) || isVideoAttachment(filetype, url)) return false;
+	const normalizedType = filetype?.toLowerCase() ?? '';
+	if (normalizedType === STICKER_FILETYPE || normalizedType.includes('svg+xml') || normalizedType.endsWith(ETypeLinkMedia.VIDEO_TS_FILE)) {
+		return false;
+	}
+	if (normalizedType.startsWith(ETypeLinkMedia.IMAGE_PREFIX)) {
+		return true;
+	}
+	const ext = getAttachmentUrlExtension(url);
+	return Boolean(ext && IMAGE_URL_EXTENSIONS.has(ext));
 };
 
 const getRangeBounds = (startDate: Date | null, endDate: Date | null) => {
@@ -124,22 +159,24 @@ export function useGalleryTarget() {
 
 export function GalleryButton() {
 	const { t } = useTranslation('channelTopbar');
-	const [isShowGallery, setIsShowGallery] = useState<boolean>(false);
+	const [openedChannelKey, setOpenedChannelKey] = useState<string | null>(null);
 	const dispatch = useAppDispatch();
 	const { channelId: currentChannelId, clanId: currentClanId } = useGalleryTarget();
+	const targetKey = currentChannelId ? `${currentClanId}:${currentChannelId}` : '';
+	const isShowGallery = Boolean(targetKey && openedChannelKey === targetKey);
 	const galleryRef = useRef<HTMLDivElement | null>(null);
 	const openRequestIdRef = useRef(0);
 
 	useEffect(() => {
 		openRequestIdRef.current += 1;
-		setIsShowGallery(false);
-	}, [currentClanId, currentChannelId]);
+		setOpenedChannelKey((prev) => (prev === targetKey ? prev : null));
+	}, [targetKey]);
 
 	useEffect(() => {
 		return subscribeTopbarPopoverOpen((activeId) => {
 			if (activeId !== 'gallery') {
 				openRequestIdRef.current += 1;
-				setIsShowGallery(false);
+				setOpenedChannelKey(null);
 			}
 		});
 	}, []);
@@ -153,11 +190,12 @@ export function GalleryButton() {
 	const handleShowGallery = async () => {
 		if (isShowGallery) {
 			openRequestIdRef.current += 1;
-			setIsShowGallery(false);
+			setOpenedChannelKey(null);
 			return;
 		}
 		if (!currentChannelId) return;
 		announceTopbarPopoverOpen('gallery');
+		const requestTargetKey = targetKey;
 		const requestId = ++openRequestIdRef.current;
 		await dispatch(
 			galleryActions.fetchGalleryAttachments({
@@ -169,12 +207,12 @@ export function GalleryButton() {
 			})
 		);
 		if (openRequestIdRef.current !== requestId) return;
-		setIsShowGallery(true);
+		setOpenedChannelKey(requestTargetKey);
 	};
 
 	const handleClose = useCallback(() => {
 		openRequestIdRef.current += 1;
-		setIsShowGallery(false);
+		setOpenedChannelKey(null);
 	}, []);
 
 	return (
@@ -208,9 +246,18 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const [isDateDropdownOpen, setIsDateDropdownOpen] = useState(false);
 	const [dateValidationError, setDateValidationError] = useState<string | null>(null);
 	const [mediaFilter, setMediaFilter] = useState<MediaFilterType>('image');
+	const [autofillRemaining, setAutofillRemaining] = useState<number>(MAX_VIEWPORT_AUTOFILL_PAGES);
+	const activeItemCountRef = useRef<number>(0);
 	const today = new Date();
 
 	const modalRef = useRef<HTMLDivElement>(null);
+
+	const audioFeed = paginationState.audio;
+	const isAudioTab = mediaFilter === 'audio';
+	const audioExhausted = Boolean(audioFeed?.exhausted);
+	const isLoadingForTab = isAudioTab ? Boolean(audioFeed?.isLoading || paginationState.isLoading) : Boolean(paginationState.isLoading);
+	const hasMoreBeforeForTab = isAudioTab ? !audioExhausted || Boolean(paginationState.hasMoreBefore) : Boolean(paginationState.hasMoreBefore);
+	const autofillsForTab = !isAudioTab || !(audioExhausted || audioFeed?.failed);
 
 	const rangeAttachments = useMemo(() => {
 		if (!attachments || attachments.length === 0) return [];
@@ -218,7 +265,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		let listAttach = [...attachments];
 
 		if (mediaFilter === 'image') {
-			listAttach = listAttach.filter((att) => att.filetype?.startsWith(ETypeLinkMedia.IMAGE_PREFIX) || att.filetype === EMimeTypes.sticker);
+			listAttach = listAttach.filter((att) => isImageAttachment(att.filetype, att.url));
 		} else if (mediaFilter === 'video') {
 			listAttach = listAttach.filter((att) => isVideoAttachment(att.filetype, att.url));
 		} else if (mediaFilter === 'audio') {
@@ -299,11 +346,13 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 
 	useEscapeKeyClose(modalRef, onClose);
 
-	// Opening, switching tab, applying or clearing a range all start a new view: the 'initial' fetch replaces the list.
+	// Opening, applying, or clearing a date range starts a fresh view; switching tabs keeps the shared channel feed (matching mezon-desktop).
 	const fetchGalleryView = useCallback(
 		(filter: MediaFilterType, start: Date | null, end: Date | null) => {
 			if (!currentChannelId) return;
 			const { after, before } = getRangeBounds(start, end);
+			activeItemCountRef.current = 0;
+			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
 			dispatch(
 				galleryActions.fetchGalleryAttachments({
 					clanId: currentClanId,
@@ -323,11 +372,11 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 
 	const handleLoadMoreAttachments = useCallback(
 		async (direction: 'before' | 'after') => {
-			if (paginationState.isLoading || !currentChannelId) {
+			if (isLoadingForTab || !currentChannelId) {
 				return;
 			}
 
-			if (direction === 'before' && !paginationState.hasMoreBefore) {
+			if (direction === 'before' && !hasMoreBeforeForTab) {
 				return;
 			}
 			if (direction === 'after' && !paginationState.hasMoreAfter) {
@@ -336,10 +385,16 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			dispatch(galleryActions.setGalleryLoading({ channelId: currentChannelId, isLoading: true }));
 
 			try {
-				// Page from the edge of what the current view shows; the raw list may also hold new socket items or the other media type.
-				const edge = direction === 'before' ? rangeAttachments[rangeAttachments.length - 1] : rangeAttachments[0];
-				const cursor = edge?.create_time_seconds ? Number(edge.create_time_seconds) : undefined;
 				const range = getRangeBounds(startDate, endDate);
+				const newestEdge = attachments?.[0];
+				const afterCursor = newestEdge?.create_time_seconds ? Number(newestEdge.create_time_seconds) : undefined;
+				const beforeCursor =
+					paginationState.oldestFetched !== undefined
+						? paginationState.oldestFetched + 1
+						: rangeAttachments[rangeAttachments.length - 1]?.create_time_seconds
+							? Number(rangeAttachments[rangeAttachments.length - 1].create_time_seconds) + 1
+							: undefined;
+				const isAudioFeedLoad = isAudioTab && direction === 'before' && !audioExhausted;
 
 				await dispatch(
 					galleryActions.fetchGalleryAttachments({
@@ -349,8 +404,8 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 						mediaFilter,
 						limit: paginationState.limit,
 						direction,
-						before: direction === 'before' ? (cursor ?? range.before) : range.before,
-						after: direction === 'after' ? (cursor ?? range.after) : range.after
+						before: direction === 'before' ? (isAudioFeedLoad ? range.before : (beforeCursor ?? range.before)) : range.before,
+						after: direction === 'after' ? (afterCursor ?? range.after) : range.after
 					})
 				);
 			} catch (error) {
@@ -359,12 +414,16 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			}
 		},
 		[
-			paginationState.isLoading,
+			isLoadingForTab,
 			paginationState.limit,
-			paginationState.hasMoreBefore,
 			paginationState.hasMoreAfter,
+			paginationState.oldestFetched,
+			hasMoreBeforeForTab,
+			isAudioTab,
+			audioExhausted,
 			currentChannelId,
 			currentClanId,
+			attachments,
 			rangeAttachments,
 			startDate,
 			endDate,
@@ -372,6 +431,38 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			dispatch
 		]
 	);
+
+	useEffect(() => {
+		if (filteredAttachments.length > activeItemCountRef.current) {
+			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
+		}
+		activeItemCountRef.current = filteredAttachments.length;
+	}, [filteredAttachments.length]);
+
+	useEffect(() => {
+		if (isDateDropdownOpen || isLoadingForTab || !hasMoreBeforeForTab || autofillRemaining <= 0) {
+			return;
+		}
+		if (!autofillsForTab) {
+			setAutofillRemaining(0);
+			return;
+		}
+		const scrollEl = modalRef.current?.querySelector<HTMLDivElement>('.thread-scroll');
+		const listOverflowsViewport = Boolean(scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 1);
+		if (filteredAttachments.length > 0 && listOverflowsViewport) {
+			return;
+		}
+		setAutofillRemaining((prev) => Math.max(0, prev - 1));
+		void handleLoadMoreAttachments('before');
+	}, [
+		isDateDropdownOpen,
+		isLoadingForTab,
+		hasMoreBeforeForTab,
+		autofillsForTab,
+		autofillRemaining,
+		filteredAttachments.length,
+		handleLoadMoreAttachments
+	]);
 
 	useEffect(() => {
 		const handleClickOutside = (event: MouseEvent) => {
@@ -518,10 +609,12 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const handleMediaFilterChange = useCallback(
 		(filter: MediaFilterType) => {
 			if (filter === mediaFilter) return;
+			setIsDateDropdownOpen(false);
+			activeItemCountRef.current = 0;
+			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
 			setMediaFilter(filter);
-			fetchGalleryView(filter, startDate, endDate);
 		},
-		[mediaFilter, startDate, endDate, fetchGalleryView]
+		[mediaFilter]
 	);
 
 	const getDateRangeText = useCallback(() => {
@@ -587,13 +680,13 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 					attachmentActions.setChannelAttachments({
 						channelId,
 						attachments: filteredAttachments.map((att) => mapChannelAttachmentsToEntity(att, channelId, clanId)),
-						hasMoreBefore: paginationState.hasMoreBefore,
+						hasMoreBefore: hasMoreBeforeForTab,
 						hasMoreAfter: false
 					})
 				);
 			}
 		},
-		[dispatch, filteredAttachments, paginationState.hasMoreBefore]
+		[dispatch, filteredAttachments, hasMoreBeforeForTab]
 	);
 
 	const handleJumpToMessage = useCallback(
@@ -764,26 +857,38 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 				<div className="flex flex-col gap-4 py-4 px-[16px] min-h-0 flex-1 overflow-hidden">
 					{virtualData.length === 0 ? (
 						<div className="flex flex-col items-center justify-center h-64 text-center">
-							<MezonIcon
-								icon={mediaFilter === 'audio' ? MzIcons48.mzFileAudio : MzIcons48.mzFileImage}
-								className="text-[var(--mz-icon)] opacity-50 mb-4"
-							/>
-							<p className="text-theme-secondary text-sm">
-								{mediaFilter === 'image'
-									? t('gallery.emptyState.noImages')
-									: mediaFilter === 'video'
-										? t('gallery.emptyState.noVideos')
-										: mediaFilter === 'audio'
-											? t('gallery.emptyState.noAudio')
-											: startDate || endDate
-												? t('gallery.emptyState.noMediaFilesDateRange')
-												: t('gallery.emptyState.noMediaFiles')}
-							</p>
-							{(startDate || endDate) && (
-								<button onClick={clearDateFilter} className="text-theme-primary text-theme-primary-hover text-sm underline mt-2">
-									{t('gallery.buttons.clearDateFilter')}
-								</button>
-							)}
+							{isLoadingForTab || (hasMoreBeforeForTab && autofillsForTab && autofillRemaining > 0) ? (
+								<div className="flex items-center justify-center py-4 text-theme-secondary text-sm">
+									<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-theme-primary mr-2"></div>
+									{t('gallery.loading.filterChange')}
+								</div>
+							) : !(autofillRemaining === 0 && !isDateDropdownOpen && hasMoreBeforeForTab && (!isAudioTab || !audioExhausted)) ? (
+								<>
+									<MezonIcon
+										icon={mediaFilter === 'audio' ? MzIcons48.mzFileAudio : MzIcons48.mzFileImage}
+										className="text-[var(--mz-icon)] opacity-50 mb-4"
+									/>
+									<p className="text-theme-secondary text-sm">
+										{startDate || endDate
+											? t('gallery.emptyState.noMediaFilesDateRange')
+											: mediaFilter === 'image'
+												? t('gallery.emptyState.noImages')
+												: mediaFilter === 'video'
+													? t('gallery.emptyState.noVideos')
+													: mediaFilter === 'audio'
+														? t('gallery.emptyState.noAudio')
+														: t('gallery.emptyState.noMediaFiles')}
+									</p>
+									{(startDate || endDate) && (
+										<button
+											onClick={clearDateFilter}
+											className="text-theme-primary text-theme-primary-hover text-sm underline mt-2"
+										>
+											{t('gallery.buttons.clearDateFilter')}
+										</button>
+									)}
+								</>
+							) : null}
 						</div>
 					) : (
 						<GalleryContent
@@ -794,12 +899,23 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 							formatDate={formatDate}
 							mediaFilter={mediaFilter}
 							onLoadMore={handleLoadMoreAttachments}
-							isLoading={paginationState.isLoading}
-							hasMoreBefore={paginationState.hasMoreBefore}
+							isLoading={isLoadingForTab}
+							hasMoreBefore={hasMoreBeforeForTab}
 							hasMoreAfter={paginationState.hasMoreAfter}
 							t={t}
 							jumpLabel={tCommon('jumpTo')}
 						/>
+					)}
+					{autofillRemaining === 0 && !isDateDropdownOpen && hasMoreBeforeForTab && !isLoadingForTab && (
+						<div className="flex shrink-0 items-center justify-center pt-1">
+							<button
+								type="button"
+								onClick={() => void handleLoadMoreAttachments('before')}
+								className="px-3 py-1 text-xs rounded bg-theme-surface text-theme-primary hover:bg-theme-surface-hover transition-colors"
+							>
+								{t('screenShare:loadMore')}
+							</button>
+						</div>
 					)}
 				</div>
 			</div>

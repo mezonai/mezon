@@ -213,6 +213,7 @@ describe('GalleryButton channel switching and stale open fetches (ASTRA-F1-01)',
 		});
 		expect(listChannelAttachments).toHaveBeenCalledTimes(1);
 		expect(listChannelAttachments.mock.calls[0][2]).toBe('channel-a');
+		expect(listChannelAttachments.mock.calls[0][3]).toBe('');
 
 		// User switches to unopened channel B while A's open request is still in flight.
 		await act(async () => {
@@ -264,6 +265,7 @@ describe('GalleryButton channel switching and stale open fetches (ASTRA-F1-01)',
 		await clickGallery();
 		expect(listChannelAttachments).toHaveBeenCalledTimes(2);
 		expect(listChannelAttachments.mock.calls[1][2]).toBe('channel-b');
+		expect(listChannelAttachments.mock.calls[1][3]).toBe('');
 		expect(renderer.root.findAllByProps({ 'data-e2e': 'clan_page.modal.gallery' })).toHaveLength(1);
 
 		let liveB2!: ReturnType<typeof dispatchLivePhotoToB>;

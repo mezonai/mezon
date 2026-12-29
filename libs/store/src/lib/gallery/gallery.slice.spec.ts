@@ -1,9 +1,18 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { GALLERY_FEATURE_KEY, fetchGalleryAttachments, galleryActions, galleryReducer, selectGalleryAttachmentsByChannel } from './gallery.slice';
+import {
+	AUDIO_GALLERY_FILE_TYPES,
+	GALLERY_EMPTY_PAGE_CHAIN,
+	GALLERY_FEATURE_KEY,
+	fetchGalleryAttachments,
+	galleryActions,
+	galleryReducer,
+	selectGalleryAttachmentsByChannel,
+	selectGalleryPaginationByChannel
+} from './gallery.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
-	ETypeLinkMedia: { IMAGE_PREFIX: 'image', VIDEO_PREFIX: 'video' }
+	ETypeLinkMedia: { IMAGE_PREFIX: 'image', VIDEO_PREFIX: 'video', VIDEO_TS_FILE: 'vnd.dlna.mpeg-tts' }
 }));
 jest.mock('../cache-metadata', () => ({
 	createApiKey: (...args: unknown[]) => args.join(':'),
@@ -35,7 +44,112 @@ function setupGalleryStore(listChannelAttachments = jest.fn()) {
 	});
 }
 
-describe('gallery slice live updates (ASTRA-F1-01)', () => {
+describe('gallery slice (Desktop parity & live updates)', () => {
+	it('loads pre-August legacy MIME types and URL-extension media in a single unfiltered ("") request while excluding stickers and .ts files', async () => {
+		const list = jest.fn(async (_session, _clan, _channel, fileType: string) => {
+			expect(fileType).toBe('');
+			return {
+				attachments: [
+					{ id: 'aug21', url: 'https://cdn.example/aug21.jpg', filetype: 'image', message_id: 'm1', create_time_seconds: 500 },
+					{ id: 'aug20-jpeg', url: 'https://cdn.example/aug20.jpeg', filetype: 'IMAGE/JPEG', message_id: 'm2', create_time_seconds: 400 },
+					{ id: 'aug10-jpg', url: 'https://cdn.example/aug10.jpg', filetype: 'image/jpg', message_id: 'm3', create_time_seconds: 350 },
+					{
+						id: 'jul-octet',
+						url: 'https://cdn.example/checkin.png',
+						filetype: 'application/octet-stream',
+						message_id: 'm4',
+						create_time_seconds: 300
+					},
+					{ id: 'jul-mov', url: 'https://cdn.example/clip.mov', filetype: 'video/quicktime', message_id: 'm5', create_time_seconds: 250 },
+					{ id: 'sticker-1', url: 'https://cdn.example/stickers/7.webp', filetype: 'sticker', message_id: 'm6', create_time_seconds: 450 },
+					{
+						id: 'ts-source',
+						url: 'https://cdn.example/app.ts',
+						filetype: 'video/vnd.dlna.mpeg-tts',
+						message_id: 'm7',
+						create_time_seconds: 420
+					}
+				]
+			};
+		});
+
+		const store = setupGalleryStore(list);
+		await store.dispatch(
+			fetchGalleryAttachments({
+				clanId: 'clan-1',
+				channelId: 'checkin-ch',
+				mediaFilter: 'image',
+				direction: 'initial',
+				noCache: true
+			})
+		);
+
+		expect(list).toHaveBeenCalledTimes(1);
+		const saved = selectGalleryAttachmentsByChannel(store.getState(), 'checkin-ch');
+		expect(saved.map((att) => att.id)).toEqual(['aug21', 'aug20-jpeg', 'aug10-jpg', 'jul-octet', 'jul-mov']);
+		expect(saved.find((att) => att.id === 'jul-mov')?.isVideo).toBe(true);
+		// Since rawCount (7) < limit (50), AudioFeed is marked exhausted immediately without needing 15 extra requests.
+		expect(selectGalleryPaginationByChannel(store.getState(), 'checkin-ch').audio?.exhausted).toBe(true);
+	});
+
+	it('pages past sticker-only pages and preserves split boundary-second messages using oldestFetched + 1', async () => {
+		const rows = [
+			{ id: '10', url: 'https://cdn.example/10.png', filetype: 'image/png', message_id: 'm10', create_time_seconds: 100 },
+			{ id: '9', url: 'https://cdn.example/s9.webp', filetype: 'sticker', message_id: 'm9', create_time_seconds: 90 },
+			{ id: '8', url: 'https://cdn.example/s8.webp', filetype: 'sticker', message_id: 'm8', create_time_seconds: 89 },
+			{ id: '7', url: 'https://cdn.example/s7.webp', filetype: 'sticker', message_id: 'm7', create_time_seconds: 88 },
+			{ id: '12', url: 'https://cdn.example/s12.webp', filetype: 'sticker', message_id: 'm12', create_time_seconds: 87 },
+			{ id: '6', url: 'https://cdn.example/doc.pdf', filetype: 'application/pdf', message_id: 'm6', create_time_seconds: 80 },
+			{ id: '5', url: 'https://cdn.example/5.jpeg', filetype: 'image/jpeg', message_id: 'm6', create_time_seconds: 80 },
+			{ id: '4', url: 'https://cdn.example/4.jpg', filetype: 'image/jpg', message_id: 'm4', create_time_seconds: 70 }
+		];
+
+		const list = jest.fn(async (_session, _clan, _channel, _fileType, _state, limit = 3, before?: number) => ({
+			attachments: rows.filter((row) => before === undefined || row.create_time_seconds < before).slice(0, limit)
+		}));
+
+		const store = setupGalleryStore(list);
+
+		// Page 1 (limit 3): gets [10 (ts=100), sticker 9 (ts=90), sticker 8 (ts=89)] -> 1 image added, oldestFetched = 89.
+		await store.dispatch(
+			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'initial', noCache: true })
+		);
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10']);
+		expect(selectGalleryPaginationByChannel(store.getState(), 'ch').oldestFetched).toBe(89);
+
+		// Load more ('before') automatically uses oldestFetched + 1 (= 90), chains past the all-sticker page [89, 88, 87],
+		// and recovers photo '5' (sharing ts=80 with pdf '6' right after that page).
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'before' }));
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10', '5']);
+
+		// Next 'before' page uses oldestFetched + 1 (= 81), dedupes ts=80, and reaches photo '4' (ts=70).
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'before' }));
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10', '5', '4']);
+	});
+
+	it('stops automatic empty-page chaining after GALLERY_EMPTY_PAGE_CHAIN pages while keeping hasMoreBefore true', async () => {
+		const nonMatchingRows = Array.from({ length: 40 }, (_, idx) => ({
+			id: `doc-${idx}`,
+			url: `https://cdn.example/doc-${idx}.pdf`,
+			filetype: 'application/pdf',
+			message_id: `mdoc-${idx}`,
+			create_time_seconds: 1000 - idx
+		}));
+
+		const list = jest.fn(async (_session, _clan, _channel, _fileType, _state, limit = 2, before?: number) => ({
+			attachments: nonMatchingRows.filter((row) => before === undefined || row.create_time_seconds < before).slice(0, limit)
+		}));
+
+		const store = setupGalleryStore(list);
+		await store.dispatch(
+			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'docs-ch', mediaFilter: 'image', limit: 2, direction: 'initial', noCache: true })
+		);
+
+		expect(list).toHaveBeenCalledTimes(GALLERY_EMPTY_PAGE_CHAIN);
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'docs-ch')).toEqual([]);
+		expect(selectGalleryPaginationByChannel(store.getState(), 'docs-ch').hasMoreBefore).toBe(true);
+	});
+
 	it('keeps successful audio results when a recorded MIME type fails', async () => {
 		const list = jest.fn(async (_session, _clan, _channel, fileType) => {
 			if (fileType === 'audio/webm;codecs=opus') throw new Error('network error');
@@ -48,26 +162,59 @@ describe('gallery slice live updates (ASTRA-F1-01)', () => {
 			expect(result.payload.attachments).toHaveLength(1);
 			expect(result.payload.partial).toBe(true);
 		}
-		expect(list).toHaveBeenCalledTimes(7);
+		expect(list).toHaveBeenCalledTimes(AUDIO_GALLERY_FILE_TYPES.length);
 		expect(store.getState().gallery.galleryByChannel['audio-ch'].cache).toBeUndefined();
 	});
 
-	it('loads older voice recordings and soundboard audio', async () => {
-		const list = jest.fn(async (_session, _clan, _channel, fileType) => ({
-			attachments: ['audio/mp3', 'audio/mpeg'].includes(fileType)
-				? [{ ...makeAttachment(fileType === 'audio/mp3' ? 1 : 2), filetype: fileType }]
-				: []
-		}));
+	it('loads older voice recordings and soundboard audio and respects non-exhausted stream horizon', async () => {
+		const list = jest.fn(async (_session, _clan, _channel, fileType, _state, limit = 2, before?: number) => {
+			if (fileType === 'audio') {
+				const items = [
+					{ ...makeAttachment(30), id: 'a-300', filetype: 'audio', create_time_seconds: 300 },
+					{ ...makeAttachment(20), id: 'a-200', filetype: 'audio', create_time_seconds: 200 },
+					{ ...makeAttachment(15), id: 'a-150', filetype: 'audio', create_time_seconds: 150 }
+				];
+				return { attachments: items.filter((item) => before === undefined || item.create_time_seconds < before).slice(0, limit) };
+			}
+			if (fileType === 'audio/mpeg') {
+				const items = [{ ...makeAttachment(10), id: 'mp3-100', filetype: 'audio/mpeg', create_time_seconds: 100 }];
+				return { attachments: items.filter((item) => before === undefined || item.create_time_seconds < before).slice(0, limit) };
+			}
+			return { attachments: [] };
+		});
 		const store = setupGalleryStore(list);
-		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio' }));
-		expect(store.getState().gallery.galleryByChannel['audio-ch'].attachments.map((item) => item.filetype)).toEqual(['audio/mpeg', 'audio/mp3']);
+
+		// First audio page (limit 2): 'audio' has 2 items (min ts = 200, has more!), so 'mp3-100' (ts = 100 < 200) is held back until page 2.
+		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2 }));
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual(['a-300', 'a-200']);
+		expect(selectGalleryPaginationByChannel(store.getState(), 'audio-ch').audio?.exhausted).toBe(false);
+
+		// Second audio page ('before' from 200 + 1 = 201): 'audio' returns [200, 150] (full page of 2 -> horizon moves to 150),
+		// still holding 'mp3-100' until 'audio' confirms nothing exists between 150 and 100.
+		await store.dispatch(
+			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2, direction: 'before' })
+		);
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual(['a-300', 'a-200', 'a-150']);
+		expect(selectGalleryPaginationByChannel(store.getState(), 'audio-ch').audio?.exhausted).toBe(false);
+
+		// Third audio page ('before' from 150 + 1 = 151): 'audio' returns [150] (< limit), exhausting all streams and releasing 'mp3-100'.
+		await store.dispatch(
+			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2, direction: 'before' })
+		);
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual([
+			'a-300',
+			'a-200',
+			'a-150',
+			'mp3-100'
+		]);
+		expect(selectGalleryPaginationByChannel(store.getState(), 'audio-ch').audio?.exhausted).toBe(true);
 	});
 
-	it('replaces the previous tab and resets pagination on a partial initial audio load', async () => {
+	it('replaces the previous view and resets pagination on a partial initial audio load', async () => {
 		const list = jest.fn(async (_session, _clan, _channel, fileType) => {
 			if (fileType === 'audio/webm;codecs=opus') throw new Error('network error');
 			return {
-				attachments: fileType === 'image' ? [makeAttachment(1)] : fileType === 'audio' ? [{ ...makeAttachment(2), filetype: 'audio' }] : []
+				attachments: fileType === '' ? [makeAttachment(1)] : fileType === 'audio' ? [{ ...makeAttachment(2), filetype: 'audio' }] : []
 			};
 		});
 		const store = setupGalleryStore(list);
