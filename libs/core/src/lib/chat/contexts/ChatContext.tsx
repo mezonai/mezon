@@ -100,6 +100,7 @@ import {
 	selectLiveChannelId,
 	selectLiveInfo,
 	selectLoadingStatus,
+	selectMediaChannelViewMode,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
 	selectShowScrollDownButton,
@@ -3524,6 +3525,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	useEffect(() => {
 		notificationService.setOnScreenResolver((channelId, topicId) => {
+			if (document.querySelector('.mz-glass-settings-shell')) return false;
+
 			const state = getStore().getState() as unknown as RootState;
 			const channelType = selectChannelById(state, channelId)?.type;
 			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
@@ -3534,6 +3537,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (isStream && !selectIsShowChatStream(state)) return false;
 
 			if (!topicId || topicId === '0') {
+				if (selectClanView(state) && selectMediaChannelViewMode(state)) return false;
 				return !((isVoice || isStream) && isTopicOpen) && !selectShowScrollDownButton(state, channelId);
 			}
 			return (

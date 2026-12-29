@@ -87,7 +87,8 @@ function mockStoreModule() {
 		mapReactionToEntity: (event: unknown) => event,
 		selectIsShowCreateTopic: () => Boolean(mockView.topicId),
 		selectCurrentTopicId: () => mockView.topicId,
-		selectClanView: () => true,
+		selectClanView: () => !mockView.direct,
+		selectMediaChannelViewMode: () => Boolean(mockView.mediaView),
 		selectIsShowChatVoice: () => Boolean(mockView.voiceChat),
 		selectIsShowChatStream: () => Boolean(mockView.streamChat),
 		selectBreakoutRoom: () => mockView.breakout,
@@ -257,8 +258,10 @@ describe('tells the notification service whether a message is on screen', () => 
 
 	it.each([
 		['a text channel at the latest message', { type: text }, '0', true],
-		['a direct message', {}, undefined, true],
+		['a direct message', { direct: true }, undefined, true],
+		['a direct message opened after a channel in Media view', { direct: true, mediaView: true }, undefined, true],
 		['a text channel scrolled up', { type: text, scrolledUp: 'thread' }, '0', false],
+		['a text channel in Media view', { type: text, mediaView: true }, '0', false],
 		['a text channel next to an open topic', { type: text, topicId: 'topic' }, '0', true],
 		['a voice room with its chat closed', { type: voice }, '0', false],
 		['a voice room with its chat open', { type: voice, voiceChat: true }, '0', true],
@@ -268,6 +271,7 @@ describe('tells the notification service whether a message is on screen', () => 
 		['a stream with its chat closed', { type: stream }, '0', false],
 		['a stream with its chat open', { type: stream, streamChat: true }, '0', true],
 		['a topic that is open', { type: text, topicId: 'topic' }, 'topic', true],
+		['a topic that is open next to Media view', { type: text, topicId: 'topic', mediaView: true }, 'topic', true],
 		['a topic that is closed', { type: text }, 'topic', false],
 		['another topic', { type: text, topicId: 'other' }, 'topic', false],
 		['an open topic scrolled up', { type: text, topicId: 'topic', scrolledUp: 'topic' }, 'topic', false]
@@ -278,5 +282,21 @@ describe('tells the notification service whether a message is on screen', () => 
 		expect(resolver('thread', topicId)).toBe(expected);
 		unmount();
 		expect(mockSetOnScreenResolver).toHaveBeenLastCalledWith(null);
+	});
+
+	it.each([
+		['a text channel', { type: text }, '0'],
+		['a direct message', { direct: true }, undefined],
+		['an open topic', { type: text, topicId: 'topic' }, 'topic']
+	])('%s is hidden while a settings page covers it', (_name, view, topicId) => {
+		Object.assign(mockView, view);
+		render(<ChatContextProvider>{null}</ChatContextProvider>);
+		const [resolver] = mockSetOnScreenResolver.mock.calls[0];
+		const settings = document.createElement('div');
+		settings.className = 'mz-glass-settings-shell';
+		document.body.appendChild(settings);
+		expect(resolver('thread', topicId)).toBe(false);
+		settings.remove();
+		expect(resolver('thread', topicId)).toBe(true);
 	});
 });
