@@ -17,12 +17,13 @@ import {
 } from '@mezon/components';
 import {
 	VOICE_JOIN_WAITING_TIMEOUT_MS,
-	authActions,
 	generateMeetTokenExternal,
 	getMeetJoinStatus,
+	normalizeSfuWsUrl,
 	selectAllAccount,
+	selectExternalSfuUrl,
 	selectExternalToken,
-	selectGuestAccessToken,
+	selectGuestUserId,
 	selectIsLogin,
 	selectJoinCallExtStatus,
 	selectShowCamera,
@@ -33,7 +34,6 @@ import {
 } from '@mezon/store';
 import { grpcCodeFromEnvelopeStatus } from '@mezon/transport';
 import {
-	GUEST_NAME,
 	buildLoginPath,
 	ensureMediaPermission,
 	getPreferredInputDeviceId,
@@ -46,7 +46,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import { OpenInDesktopAppModal, readLandingMeetingDesktopAppLink } from '../../layouts/OpenInDesktopAppPrompt';
 import { OpenInMobileAppModal, meetingMobileAppLinkFor } from '../../layouts/OpenInMobileAppPrompt';
 import { useMeetingHostWaitingRoom } from './useMeetingHostWaitingRoom';
@@ -139,13 +138,15 @@ export default function PreJoinCalling() {
 
 	const dispatch = useAppDispatch();
 	const { code } = useParams<{ code: string }>();
+	const prevCodeRef = useRef(code);
 	const mobileAppLink = useMemo(() => meetingMobileAppLinkFor(code), [code]);
 	const meetingId = useMemo(() => meetingIdFromCode(code), [code]);
 
 	const getExternalToken = useSelector(selectExternalToken);
+	const externalSfuUrl = useSelector(selectExternalSfuUrl);
+	const guestUserId = useSelector(selectGuestUserId);
 	const getJoinCallExtStatus = useSelector(selectJoinCallExtStatus);
-	const getGuestAccessToken = useSelector(selectGuestAccessToken);
-	useMeetingHostWaitingRoom(getExternalToken && !waitingGuestId && !approvedGuestId ? meetingId : undefined);
+	useMeetingHostWaitingRoom(isLogin && getExternalToken && !waitingGuestId && !approvedGuestId && !guestUserId ? meetingId : undefined);
 	const isVoiceFullScreen = useSelector(selectVoiceFullScreen);
 	const roomCameraOn = useSelector(selectShowCamera);
 	const cameraEnabled = getExternalToken ? joinRole === 'speaker' && roomCameraOn : cameraOn;
@@ -155,48 +156,20 @@ export default function PreJoinCalling() {
 	const needsManagedCamera = getExternalToken ? Boolean(shareCamera && selectedBg) : cameraOn;
 
 	useEffect(() => {
-		function decodeJWT(token: string) {
-			try {
-				const parts = token.split('.');
-				if (parts.length !== 3) throw new Error('JWT must have 3 parts');
-				const payload = parts[1];
-				const decoded = atob(payload);
-				return JSON.parse(decoded);
-			} catch (err) {
-				toast.error(t('invalidJWT'));
-				return {};
-			}
-		}
-
-		function createGuestSessionData(token: string) {
-			const payload = decodeJWT(token);
-			const now = Math.floor(Date.now() / 1000);
-			return {
-				created: false,
-				token,
-				created_at: now,
-				expires_at: payload.exp,
-				refresh_expires_at: undefined,
-				username: payload.usn || payload.usr || payload.sub || GUEST_NAME,
-				user_id: payload.uid?.toString(),
-				vars: payload.vrs || {},
-				is_remember: false
-			};
-		}
-
-		if (getGuestAccessToken && getGuestAccessToken !== '0') {
-			const session = createGuestSessionData(getGuestAccessToken as string);
-			dispatch(authActions.setSession(session));
-			dispatch(authActions.checkSessionWithToken());
-		}
-	}, [getGuestAccessToken, dispatch, t]);
+		if (prevCodeRef.current === code) return;
+		prevCodeRef.current = code;
+		setWaitingGuestId(null);
+		setApprovedGuestId(null);
+		setError(null);
+		dispatch(voiceActions.resetExternalCall());
+	}, [code, dispatch]);
 
 	useEffect(() => {
 		if (typeof getJoinCallExtStatus === 'number' && getJoinCallExtStatus) {
 			const errorCode = grpcCodeFromEnvelopeStatus(getJoinCallExtStatus);
 			setError(errorExternal(errorCode === 16 ? 'invalid_meeting_link' : `error_${errorCode}`));
 		}
-	}, [getJoinCallExtStatus]);
+	}, [getJoinCallExtStatus, errorExternal]);
 
 	// Same mic test as Settings > Voice; the meter is drawn on the DOM so the page does not re-render every frame
 	const {
@@ -239,11 +212,13 @@ export default function PreJoinCalling() {
 			const result = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: waitingGuestId as string }));
 			if (cancelled) return;
 			if (getMeetJoinStatus.fulfilled.match(result)) {
-				const { status, token } = result.payload;
+				const { status, token, url } = result.payload;
 				if (status === MeetJoinStatus.APPROVED && token) {
 					stopMicTest();
 					setApprovedGuestId(waitingGuestId);
 					setWaitingGuestId(null);
+					const nextUrl = normalizeSfuWsUrl(url);
+					if (nextUrl) dispatch(voiceActions.setExternalSfuUrl(nextUrl));
 					dispatch(voiceActions.setExternalToken(token));
 					return;
 				}
@@ -283,7 +258,7 @@ export default function PreJoinCalling() {
 		dispatch(voiceActions.setShowMicrophone(joinRole === 'speaker' && micOn));
 	}, [waitingGuestId, joinRole, cameraOn, micOn, dispatch]);
 
-	const serverUrl = process.env.NX_CHAT_APP_SFU_WS_URL || process.env.NX_CHAT_APP_MEET_WS_URL || '';
+	const serverUrl = externalSfuUrl || process.env.NX_CHAT_APP_SFU_WS_URL || process.env.NX_CHAT_APP_MEET_WS_URL || '';
 
 	const dismissDesktopAppPopup = useCallback(() => {
 		setDesktopAppLink(null);
@@ -304,8 +279,10 @@ export default function PreJoinCalling() {
 				processorRef.current.destroy();
 				processorRef.current = null;
 			}
+
+			dispatch(voiceActions.resetExternalCall());
 		};
-	}, []);
+	}, [dispatch]);
 
 	// Device lists for the mic/camera menus; labels show up once a permission is granted
 	useEffect(() => {
@@ -526,7 +503,7 @@ export default function PreJoinCalling() {
 		[getExternalToken, releaseCamera, startProcessorOnRawStream, stopProcessor]
 	);
 
-	const isUser = !!(getDisplayName && getAvatar);
+	const isUser = Boolean(isLogin && (account?.user?.id || getDisplayName));
 	const loginPath = isLogin ? null : buildLoginPath(`${pathname}${search}${hash}`);
 
 	const executeJoin = useCallback(
@@ -566,9 +543,12 @@ export default function PreJoinCalling() {
 				const knownGuestId = knownGuest && knownGuest.name === joinName ? knownGuest.guestId : null;
 				if (knownGuestId) {
 					const known = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: knownGuestId }));
+					if (!isMountedRef.current) return;
 					const knownStatus = getMeetJoinStatus.fulfilled.match(known) ? known.payload : null;
 					if (knownStatus?.status === MeetJoinStatus.APPROVED && knownStatus.token) {
 						setApprovedGuestId(knownGuestId);
+						const nextUrl = normalizeSfuWsUrl(knownStatus.url);
+						if (nextUrl) dispatch(voiceActions.setExternalSfuUrl(nextUrl));
 						dispatch(voiceActions.setExternalToken(knownStatus.token));
 						return;
 					}
@@ -670,27 +650,70 @@ export default function PreJoinCalling() {
 		[username]
 	);
 
+	const requestFreshExternalMeetCredentials = useCallback(async (): Promise<{ token: string; url: string } | undefined> => {
+		if (approvedGuestId) {
+			const statusResult = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: approvedGuestId }));
+			if (
+				getMeetJoinStatus.fulfilled.match(statusResult) &&
+				statusResult.payload?.status === MeetJoinStatus.APPROVED &&
+				statusResult.payload.token
+			) {
+				return {
+					token: statusResult.payload.token,
+					url: normalizeSfuWsUrl(statusResult.payload.url)
+				};
+			}
+		}
+
+		const trimmedName = username.trim();
+		const refreshMetadata = trimmedName || avatar || getAvatar ? `${trimmedName};${avatar || getAvatar || ''}` : '';
+		const result = await dispatch(
+			generateMeetTokenExternal({
+				token: code as string,
+				username: sanitizeUsername(account?.user?.username || trimmedName),
+				metadata: refreshMetadata,
+				isGuest: !isUser,
+				silent: true
+			})
+		);
+		if (generateMeetTokenExternal.fulfilled.match(result) && result.payload?.token) {
+			return {
+				token: result.payload.token,
+				url: normalizeSfuWsUrl(result.payload.url)
+			};
+		}
+		return undefined;
+	}, [approvedGuestId, dispatch, code, username, avatar, getAvatar, account?.user?.username, isUser]);
+
 	const handleRefreshToken = useCallback(async () => {
 		try {
-			if (approvedGuestId) {
-				const joinStatus = await dispatch(getMeetJoinStatus({ token: code as string, guestUserId: approvedGuestId })).unwrap();
-				return joinStatus.token || undefined;
+			const next = await requestFreshExternalMeetCredentials();
+			if (!next) return undefined;
+			if (next.url) {
+				dispatch(voiceActions.setExternalSfuUrl(next.url));
 			}
-			const refreshMetadata = username || avatar || getAvatar ? `${username};${avatar || getAvatar || ''}` : '';
-			const res = await dispatch(
-				generateMeetTokenExternal({
-					token: code as string,
-					username: sanitizeUsername(account?.user?.username || username.trim()),
-					metadata: refreshMetadata,
-					isGuest: !isUser
-				})
-			).unwrap();
-			return res?.token;
+			return next.token;
 		} catch (err) {
 			console.error('Error refreshing external meet token:', err);
 			return undefined;
 		}
-	}, [dispatch, code, username, avatar, getAvatar, isUser, approvedGuestId]);
+	}, [requestFreshExternalMeetCredentials, dispatch]);
+
+	const handleSfuFailover = useCallback(
+		async (failedServerUrl: string) => {
+			try {
+				const next = await requestFreshExternalMeetCredentials();
+				if (!next?.url || next.url === failedServerUrl) {
+					return undefined;
+				}
+				return next;
+			} catch (err) {
+				console.error('Error failing over external SFU endpoint:', err);
+				return undefined;
+			}
+		},
+		[requestFreshExternalMeetCredentials]
+	);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -711,11 +734,13 @@ export default function PreJoinCalling() {
 
 	const handleCancelWaiting = useCallback(() => {
 		setWaitingGuestId(null);
+		setError(null);
 		dispatch(voiceActions.resetExternalCall());
 	}, [dispatch]);
 
 	const handleLeaveRoom = useCallback(async () => {
 		setApprovedGuestId(null);
+		setError(null);
 		dispatch(voiceActions.resetExternalCall());
 	}, [dispatch]);
 
@@ -738,6 +763,7 @@ export default function PreJoinCalling() {
 						isFullScreen={!!isVoiceFullScreen}
 						isExternalCalling={true}
 						onRefreshToken={handleRefreshToken}
+						onSfuFailover={handleSfuFailover}
 						onLeaveRoom={handleLeaveRoom}
 						onFullScreen={handleFullScreen}
 						onToggleChat={toggleChat}

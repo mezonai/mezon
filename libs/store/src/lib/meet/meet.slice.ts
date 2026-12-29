@@ -4,6 +4,9 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import type { ApiGenerateMeetTokenRequest } from 'mezon-js';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, ensureSocket, getMezonCtx } from '../helpers';
+import { normalizeSfuWsUrl } from './sfuUrl';
+
+export { normalizeSfuWsUrl };
 
 type generateMeetTokenPayload = {
 	channelId: string;
@@ -41,21 +44,6 @@ const generateMeetTokenCached = async (mezon: MezonValueContext, channelId: stri
 	const currentEndpointId = avoidingSfuUrl ? sfuClusterIndex(avoidingSfuUrl) : undefined;
 	if (currentEndpointId !== undefined) body.current_endpoint_id = currentEndpointId;
 	return await mezon.client.generateMeetToken(mezon.session, body);
-};
-
-const normalizeSfuWsUrl = (raw?: string): string => {
-	const value = raw?.trim() ?? '';
-	if (!value) return '';
-	try {
-		const url = new URL(value.includes('://') ? value : `wss://${value}`);
-		if (url.protocol === 'https:') url.protocol = 'wss:';
-		if (url.protocol === 'http:') url.protocol = 'ws:';
-		if ((url.protocol !== 'wss:' && url.protocol !== 'ws:') || !url.hostname) return '';
-		if (url.pathname === '' || url.pathname === '/') url.pathname = '/ws';
-		return url.toString();
-	} catch {
-		return '';
-	}
 };
 
 export const generateMeetToken = createAsyncThunk(
