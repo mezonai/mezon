@@ -32,6 +32,7 @@ const ErrorRoutes = () => {
 			'i18nextLng',
 			'persist:wallet',
 			'persist:settingsUser',
+			'persist:emojiRecent',
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
 			...listPersonalRemindersStorageKeys()

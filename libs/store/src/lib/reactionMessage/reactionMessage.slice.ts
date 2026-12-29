@@ -1,9 +1,8 @@
 import { captureSentryError } from '@mezon/logger';
-import type { EmojiStorage, IReaction } from '@mezon/utils';
+import type { IReaction } from '@mezon/utils';
 import type { EntityState } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import type { ApiMessageReaction } from 'mezon-js';
-import { safeJSONParse } from 'mezon-js';
 import { ensureSession, getMezonCtx } from '../helpers';
 import { toastActions } from '../toasts';
 
@@ -70,7 +69,6 @@ export type WriteMessageReactionArgs = {
 	isPublic: boolean;
 	userId: string;
 	topic_id?: string;
-	emoji_recent_id?: string;
 	sender_name?: string;
 };
 
@@ -145,7 +143,6 @@ export const writeMessageReaction = createAsyncThunk(
 			isPublic,
 			userId,
 			topic_id,
-			emoji_recent_id,
 			sender_name
 		}: WriteMessageReactionArgs,
 		thunkAPI
@@ -180,7 +177,7 @@ export const writeMessageReaction = createAsyncThunk(
 										messageSenderId,
 										actionDelete,
 										topic_id || '0',
-										emoji_recent_id || '0',
+										'0',
 										sender_name
 									),
 									2000,
@@ -210,20 +207,10 @@ export const writeMessageReaction = createAsyncThunk(
 						messageSenderId || '0',
 						actionDelete,
 						topic_id || '0',
-						emoji_recent_id || '0',
+						'0',
 						sender_name
 					);
 				}
-
-				const emojiLastest: EmojiStorage = {
-					emojiId: emoji_id,
-					emoji,
-					messageId,
-					senderId: userId,
-					action: actionDelete,
-					channel_id: channelId
-				};
-				saveRecentEmoji(emojiLastest);
 			} catch (error) {
 				console.error('WriteMessageReaction failed:', error);
 				captureSentryError(error, 'messages/writeMessageReaction');
@@ -270,39 +257,6 @@ export const reactionSlice = createSlice({
 		}
 	}
 });
-function saveRecentEmoji(emojiLastest: EmojiStorage) {
-	const storedEmojis = localStorage.getItem('recentEmojis');
-	let emojisRecentParse = storedEmojis ? safeJSONParse(storedEmojis) : [];
-	if (!Array.isArray(emojisRecentParse)) {
-		emojisRecentParse = [];
-	}
-
-	if (emojisRecentParse.length > 0) {
-		const lastEmoji = emojisRecentParse[emojisRecentParse.length - 1];
-		if (lastEmoji.emoji === emojiLastest.emoji && lastEmoji.senderId === emojiLastest.senderId) {
-			return;
-		}
-	}
-	const duplicateIndex = emojisRecentParse.findIndex(
-		(item: EmojiStorage) => item.emoji === emojiLastest.emoji && item.senderId === emojiLastest.senderId
-	);
-
-	if (emojiLastest.action === true) {
-		if (duplicateIndex !== -1) {
-			emojisRecentParse.splice(duplicateIndex, 1);
-		}
-	} else {
-		if (duplicateIndex === -1) {
-			emojisRecentParse.push(emojiLastest);
-		}
-	}
-
-	if (emojisRecentParse.length > 20) {
-		emojisRecentParse.splice(0, emojisRecentParse.length - 20);
-	}
-
-	localStorage.setItem('recentEmojis', JSON.stringify(emojisRecentParse));
-}
 
 export const reactionReducer = reactionSlice.reducer;
 

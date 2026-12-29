@@ -168,7 +168,8 @@ const persistedEmojiSuggestionReducer = persistReducer(
 const persistedEmojiRecentReducer = persistReducer(
 	{
 		key: 'emojiRecent',
-		storage
+		storage,
+		blacklist: ['loadingStatus', 'pendingUnlockMap']
 	},
 	emojiRecentReducer
 );

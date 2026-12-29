@@ -93,7 +93,7 @@ function mockStoreModule() {
 		channelMembers: { actions: actions('members', 'remove') },
 		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId', 'updateChannelSocket', 'updateAppChannel'),
 		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
-		emojiRecentActions: actions('emojiRecent', 'setLastEmojiRecent', 'addFirstEmojiRecent'),
+		emojiRecentActions: actions('emojiRecent', 'addFirstEmojiRecent'),
 		mapReactionToEntity: (event: unknown) => event,
 		selectIsShowCreateTopic: () => false,
 		selectCurrentTopicId: () => undefined,
@@ -252,12 +252,12 @@ it('updates the direct message with a person whose profile event names only a cl
 it('moves an emoji to the front of the recent list when the current user adds a reaction, not when they take it back', async () => {
 	render(<ChatContextProvider>{null}</ChatContextProvider>);
 	const { onmessagereaction } = mockClientRef.current;
-	const reaction = { sender_id: mockUserId, emoji_id: '7', emoji_recent_id: '70' };
+	const reaction = { sender_id: mockUserId, emoji_id: '7' };
 	await onmessagereaction({ ...reaction, action: true });
 	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([]);
 	await onmessagereaction({ ...reaction, action: false });
 	await onmessagereaction({ ...reaction, sender_id: 'peer', action: false });
-	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_recents_id: '70', emoji_id: '7' }]);
+	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_id: '7' }]);
 	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
 });
 
