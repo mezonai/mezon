@@ -3444,10 +3444,10 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	html .mz-topbar-float[data-tight][data-side-panel] .mz-search-bar.w-80 {
 		width: 12rem;
 	}
-	html .mz-topbar-float[data-tight][data-side-panel] :not(:focus-within) > .mz-search-bar.w-80 {
+	html .mz-topbar-float[data-tight][data-side-panel] :is(:not(:focus-within), [data-results]) > .mz-search-bar.w-80 {
 		width: 6rem;
 	}
-	html .mz-topbar-float[data-tight][data-side-panel]:has(:focus-within > .mz-search-bar.w-80) .mz-topbar-tools {
+	html .mz-topbar-float[data-tight][data-side-panel]:has(:focus-within:not([data-results]) > .mz-search-bar.w-80) .mz-topbar-tools {
 		display: none;
 	}
 	html .mz-topbar-float[data-tight][data-side-panel] .mz-topbar-tools > div > div {
