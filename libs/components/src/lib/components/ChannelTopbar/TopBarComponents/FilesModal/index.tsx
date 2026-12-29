@@ -125,7 +125,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-10 right-0 max-md:fixed max-md:top-14 max-md:left-4 max-md:right-4 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-10 right-0 max-md:fixed max-md:top-[calc(3.5rem_+_var(--mz-audio-bar-h,0px))] max-md:left-4 max-md:right-4 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
 		>
 			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-full md:w-[480px] max-h-[80vh] lg:w-[540px]  shadow-sm overflow-hidden">
 				<div className=" bg-theme-setting-nav flex flex-row items-center justify-between p-[16px] h-12">

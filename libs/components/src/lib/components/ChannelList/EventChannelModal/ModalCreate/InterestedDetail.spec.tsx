@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement, ReactNode } from 'react';
 import { InterestedDetail } from './modalDetailItemEvent';
 
@@ -17,7 +17,7 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: ReactElement<{ onScroll?: unknown }>) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 const mockUseEnsureClanMembers = jest.fn();
@@ -69,7 +69,8 @@ jest.mock(
 		createImgproxyUrl: (url: string) => url,
 		generateE2eId: (id: string) => id,
 		isRealClanId: (id?: string | null) => Boolean(id && id !== '0'),
-		meetingShareUrl: () => ''
+		meetingShareUrl: () => '',
+		useResizeObserver: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -84,59 +85,64 @@ jest.mock('../../../ProfileBadges', () => ({
 jest.mock('../eventHelper', () => ({ renderDescriptionWithLinks: (text?: string) => text ?? '' }));
 jest.mock('../timeFomatEvent', () => ({ timeFomat: () => '' }));
 
-describe('InterestedDetail scroll-windowed ensuring', () => {
+describe('InterestedDetail visible-row debounced ensuring', () => {
 	beforeEach(() => {
+		jest.useFakeTimers({ doNotFake: ['performance'] });
+		(globalThis as { window?: unknown }).window ??= globalThis;
+		(globalThis as { document?: unknown }).document ??= { body: { style: {} } };
 		mockUseEnsureClanMembers.mockClear();
 	});
 
-	it('renders and ensures only the first 50 interested users initially and shifts the ensured window on scroll', () => {
-		const userIds = Array.from({ length: 1000 }, (_, i) => `u-${i}`);
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('ensures only rows on screen plus overscan and debounces fast scrolling across 620 users', () => {
+		const userIds = Array.from({ length: 620 }, (_, i) => `u-${i}`);
+		const list = { scrollTop: 0, clientHeight: 250, scrollHeight: 620 * 48 };
 		let renderer!: TestRenderer;
 
 		act(() => {
-			renderer = create(<InterestedDetail clanId="clan-1" userIds={userIds} />);
+			renderer = create(<InterestedDetail clanId="clan-1" userIds={userIds} />, {
+				createNodeMock: ({ props }) => (props.onScroll ? list : null)
+			});
 		});
 
-		const initialRows = renderer.root.findAll(
-			(n) => n.props['data-e2e'] === 'clan_page.modal.create_event.event_management.item.modal_detail_item.user_interested.item'
-		);
-		expect(initialRows).toHaveLength(50);
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(0, 50));
+		const lastLookup = () => mockUseEnsureClanMembers.mock.calls[mockUseEnsureClanMembers.mock.calls.length - 1];
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(0, 11)]);
 
 		const scrollBox = renderer.root.findAll((n) => n.type === 'div' && typeof n.props.onScroll === 'function')[0];
 		const onScroll = scrollBox.props.onScroll as (e: {
 			currentTarget: { scrollTop: number; clientHeight: number; scrollHeight: number };
 		}) => void;
 
-		// Scroll near the bottom of the first 50 rows (50 * 48 = 2400).
-		act(() => {
-			onScroll({ currentTarget: { scrollTop: 2100, clientHeight: 250, scrollHeight: 2400 } });
-		});
+		const callsBeforeFastScroll = mockUseEnsureClanMembers.mock.calls.length;
 
-		const expandedRows = renderer.root.findAll(
-			(n) => n.props['data-e2e'] === 'clan_page.modal.create_event.event_management.item.modal_detail_item.user_interested.item'
-		);
-		expect(expandedRows).toHaveLength(100);
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(25, 75));
-
-		// Expand past 500 rows (to 700 rows) and verify 48px stride aligns at row 600 without drift.
-		for (let rendered = 100; rendered < 700; rendered += 50) {
-			const scrollHeight = rendered * 48;
+		for (const row of [100, 250, 420, 615]) {
+			list.scrollTop = row * 48;
 			act(() => {
-				onScroll({ currentTarget: { scrollTop: scrollHeight - 250, clientHeight: 250, scrollHeight } });
+				onScroll({ currentTarget: list });
+			});
+			act(() => {
+				jest.advanceTimersByTime(40);
 			});
 		}
 
-		act(() => {
-			onScroll({ currentTarget: { scrollTop: 600 * 48, clientHeight: 250, scrollHeight: 700 * 48 } });
-		});
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(600, 650));
+		expect(mockUseEnsureClanMembers.mock.calls.length).toBe(callsBeforeFastScroll);
 
-		// Scroll back to top; ensured window shifts back to 0..50.
 		act(() => {
-			onScroll({ currentTarget: { scrollTop: 0, clientHeight: 250, scrollHeight: 700 * 48 } });
+			jest.advanceTimersByTime(200);
 		});
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(0, 50));
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(610, 620)]);
+
+		list.scrollTop = 0;
+		act(() => {
+			onScroll({ currentTarget: list });
+		});
+		act(() => {
+			jest.advanceTimersByTime(200);
+		});
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(0, 11)]);
 
 		act(() => {
 			renderer.unmount();

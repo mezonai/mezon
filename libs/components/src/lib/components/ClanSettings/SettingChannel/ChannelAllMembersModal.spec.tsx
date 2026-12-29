@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement, ReactNode } from 'react';
 import { ChannelAllMembersModal } from './index';
 
@@ -17,7 +17,7 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: ReactElement<{ onScroll?: unknown }>) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 const mockUseEnsureClanMembers = jest.fn();
@@ -68,7 +68,8 @@ jest.mock(
 		createImgproxyUrl: (url: string) => url,
 		generateE2eId: (id: string) => id,
 		getDateLocale: () => undefined,
-		normalizeString: (s: string) => s
+		normalizeString: (s: string) => s,
+		useResizeObserver: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -87,46 +88,61 @@ jest.mock('../../ProfileBadges', () => ({
 }));
 jest.mock('./SortableChannelHeader', () => ({ SortableChannelHeader: () => null }));
 
-describe('ChannelAllMembersModal scroll-windowed ensuring', () => {
+describe('ChannelAllMembersModal visible-row debounced ensuring', () => {
 	beforeEach(() => {
+		jest.useFakeTimers({ doNotFake: ['performance'] });
+		(globalThis as { window?: unknown }).window ??= globalThis;
+		(globalThis as { document?: unknown }).document ??= { body: { style: {} } };
 		mockUseEnsureClanMembers.mockClear();
 	});
 
-	it('renders and ensures only the first 50 members initially and shifts the ensured window on scroll', () => {
-		const userIds = Array.from({ length: 1000 }, (_, i) => `u-${i}`);
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('ensures only rows on screen plus overscan and debounces fast scrolling across 150 members', () => {
+		const userIds = Array.from({ length: 150 }, (_, i) => `u-${i}`);
+		const list = { scrollTop: 0, clientHeight: 400, scrollHeight: 150 * 40 };
 		let renderer!: TestRenderer;
 
 		act(() => {
-			renderer = create(<ChannelAllMembersModal clanId="clan-1" userIds={userIds} title="Members" onClose={jest.fn()} />);
+			renderer = create(<ChannelAllMembersModal clanId="clan-1" userIds={userIds} title="Members" onClose={jest.fn()} />, {
+				createNodeMock: ({ props }) => (props.onScroll ? list : null)
+			});
 		});
 
-		const initialRows = renderer.root.findAll(
-			(n) => n.type === 'div' && typeof n.props.className === 'string' && n.props.className.includes('px-2.5 py-1.5')
-		);
-		expect(initialRows).toHaveLength(50);
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(0, 50));
+		const lastLookup = () => mockUseEnsureClanMembers.mock.calls[mockUseEnsureClanMembers.mock.calls.length - 1];
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(0, 15)]);
 
 		const scrollBox = renderer.root.findAll((n) => n.type === 'div' && typeof n.props.onScroll === 'function')[0];
-		const onScroll = scrollBox.props.onScroll as (e: {
-			currentTarget: { scrollTop: number; clientHeight: number; scrollHeight: number };
-		}) => void;
+		const onScroll = scrollBox.props.onScroll as () => void;
+		const callsBeforeFastScroll = mockUseEnsureClanMembers.mock.calls.length;
 
-		// Scroll near the bottom of the first 50 rows (50 * 40 = 2000).
+		for (const row of [30, 80, 140]) {
+			list.scrollTop = row * 40;
+			act(() => {
+				onScroll();
+			});
+			act(() => {
+				jest.advanceTimersByTime(40);
+			});
+		}
+
+		expect(mockUseEnsureClanMembers.mock.calls.length).toBe(callsBeforeFastScroll);
+
 		act(() => {
-			onScroll({ currentTarget: { scrollTop: 1500, clientHeight: 400, scrollHeight: 2000 } });
+			jest.advanceTimersByTime(200);
 		});
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(135, 150)]);
 
-		const expandedRows = renderer.root.findAll(
-			(n) => n.type === 'div' && typeof n.props.className === 'string' && n.props.className.includes('px-2.5 py-1.5')
-		);
-		expect(expandedRows).toHaveLength(100);
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(25, 75));
-
-		// Scroll back to the top; ensured window returns to 0..50.
+		list.scrollTop = 0;
 		act(() => {
-			onScroll({ currentTarget: { scrollTop: 0, clientHeight: 400, scrollHeight: 4000 } });
+			onScroll();
 		});
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', userIds.slice(0, 50));
+		act(() => {
+			jest.advanceTimersByTime(200);
+		});
+		expect(lastLookup()).toEqual(['clan-1', userIds.slice(0, 15)]);
 
 		act(() => {
 			renderer.unmount();

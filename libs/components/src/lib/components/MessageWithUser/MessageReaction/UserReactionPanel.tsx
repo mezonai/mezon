@@ -15,12 +15,12 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons20, NameComponent } from '@mezon/ui';
 import type { EmojiDataOptionals, IMessageWithUser, SenderInfoOptionals } from '@mezon/utils';
-import { calculateTotalCount, createImgproxyUrl, getSrcEmoji, isPublicChannel, isRealClanId } from '@mezon/utils';
+import { calculateTotalCount, createImgproxyUrl, getSrcEmoji, isPublicChannel, isRealClanId, mergeRefs } from '@mezon/utils';
 import type { ForwardedRef } from 'react';
 import { Fragment, forwardRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shallowEqual, useSelector } from 'react-redux';
-import { useBatchedClanMemberLookup } from '../../../hooks/useBatchedClanMemberLookup';
+import { useEnsureVisibleClanMembers } from '../../../hooks/useEnsureVisibleClanMembers';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
 import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 
@@ -30,53 +30,20 @@ type UserReactionPanelProps = {
 	isTopic: boolean;
 };
 
-const LegacyMissingSenderLookup: React.FC<{ message: IMessageWithUser; senders: SenderInfoOptionals[] }> = ({ message, senders }) => {
+const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: UserReactionPanelProps, ref: ForwardedRef<HTMLDivElement>) => {
+	const isFocusTopicBox = useSelector(selectClickedOnTopicStatus);
 	const isClanView = useAppSelector(selectClanView);
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const targetClanId = message?.clan_id && isRealClanId(message.clan_id) ? message.clan_id : (currentClanId ?? '');
-	const clanEntities = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.entities?.entities : undefined));
-	const profileCache = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileCache : undefined));
-	const profileNotFound = useAppSelector((state) => (targetClanId ? state?.usersClan?.byClans?.[targetClanId]?.profileNotFound : undefined));
-	const profileCacheEpochKey = useAppSelector((state) => {
-		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
-		const clanEpoch = targetClanId ? (state?.usersClan?.byClans?.[targetClanId]?.profileCacheEpoch ?? 0) : 0;
-		return `${reconnectEpoch}:${clanEpoch}`;
-	});
-
-	const missingSenderKey = useMemo(() => {
-		if (!isClanView || !targetClanId || !isRealClanId(targetClanId) || !clanEntities) return '';
-		const missing: string[] = [];
-		const now = Date.now();
-		for (const sender of senders) {
-			const sid = sender?.sender_id;
-			const hasSenderName = Boolean(sender?.sender_name?.trim());
-			const notFoundTs = sid ? profileNotFound?.[sid] : undefined;
-			const isFreshNotFound = Boolean(sid && typeof notFoundTs === 'number' && now - notFoundTs < 120_000);
-			if ((sender?.count ?? 0) > 0 && sid && sid !== '0' && !hasSenderName && !clanEntities[sid] && !profileCache?.[sid] && !isFreshNotFound) {
-				missing.push(sid);
-			}
-		}
-		return Array.from(new Set(missing)).join(',');
-	}, [isClanView, targetClanId, senders, clanEntities, profileCache, profileNotFound]);
-
-	useBatchedClanMemberLookup({
-		clanId: targetClanId,
-		missingIdsKey: missingSenderKey,
-		scopeKey: `${targetClanId}:${profileCacheEpochKey}`
-	});
-
-	return null;
-};
-
-const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: UserReactionPanelProps, ref: ForwardedRef<HTMLDivElement>) => {
-	const isFocusTopicBox = useSelector(selectClickedOnTopicStatus);
-	const hasUnnamedSenders = useMemo(
+	const unnamedSenderIds = useMemo(
 		() =>
-			(emojiShowPanel?.senders ?? []).some(
-				(s) => (s?.count ?? 0) > 0 && Boolean(s?.sender_id) && s.sender_id !== '0' && !s?.sender_name?.trim()
-			),
+			(emojiShowPanel?.senders ?? [])
+				.filter((sender) => sender.count && sender.count > 0)
+				.map((sender) => (sender.sender_name?.trim() ? undefined : sender.sender_id)),
 		[emojiShowPanel?.senders]
 	);
+	const hasUnnamedSenders = useMemo(() => unnamedSenderIds.some((id) => Boolean(id) && id !== '0'), [unnamedSenderIds]);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(isClanView && hasUnnamedSenders ? targetClanId : '', unnamedSenderIds);
 
 	const { reactionMessageDispatch } = useChatReaction();
 	const userId = useAuth();
@@ -114,7 +81,6 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 	return (
 		// eslint-disable-next-line react/jsx-no-useless-fragment
 		<>
-			{hasUnnamedSenders && <LegacyMissingSenderLookup message={message} senders={emojiShowPanel?.senders ?? []} />}
 			{count > 0 && (
 				<div className=" flex flex-col justify-center  ">
 					<div
@@ -123,8 +89,9 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 					>
 						<PanelHeader emojiId={emojiShowPanel?.emojiId} emojiName={emojiShowPanel?.emoji ?? ''} count={count} />
 						<div
-							ref={ref}
+							ref={mergeRefs(listRef, ref)}
 							tabIndex={-1}
+							onScroll={onScroll}
 							className="flex flex-col gap-1 p-1 max-h-40 overflow-y-auto hide-scrollbar focus-visible:outline-none"
 						>
 							{emojiShowPanel?.senders.map((sender: SenderInfoOptionals, index: number) => {
@@ -150,7 +117,8 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 												emojiShowPanel={emojiShowPanel}
 												userId={userId}
 												channelId={message?.channel_id ?? ''}
-												messageClanId={message?.clan_id}
+												targetClanId={targetClanId}
+												isClanView={isClanView}
 												removeEmojiSender={removeEmojiSender}
 												hideSenderOnPanel={hideSenderOnPanel}
 											/>
@@ -256,7 +224,8 @@ type LegacySenderItemProps = {
 	emojiShowPanel: EmojiDataOptionals;
 	userId: { userId?: string | null };
 	channelId: string;
-	messageClanId?: string;
+	targetClanId: string;
+	isClanView: boolean;
 	removeEmojiSender: (id: string, emoji_id: string, emoji: string, message_sender_id: string, countRemoved: number) => Promise<void>;
 	hideSenderOnPanel: (emojiData: EmojiDataOptionals, senderId: string) => void;
 };
@@ -266,13 +235,11 @@ const LegacySenderItem: React.FC<LegacySenderItemProps> = ({
 	emojiShowPanel,
 	userId,
 	channelId,
-	messageClanId,
+	targetClanId,
+	isClanView,
 	removeEmojiSender,
 	hideSenderOnPanel
 }) => {
-	const isClanView = useAppSelector(selectClanView);
-	const currentClanId = useAppSelector(selectCurrentClanId);
-	const targetClanId = messageClanId && isRealClanId(messageClanId) ? messageClanId : (currentClanId ?? '');
 	const user = useUserById(sender.sender_id);
 	const fallbackProfile = useAppSelector((state) => {
 		const sid = sender?.sender_id;

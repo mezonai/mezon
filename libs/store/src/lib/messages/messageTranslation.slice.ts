@@ -1,15 +1,10 @@
+import { isValidCdnChannelId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import type { TranslateAuthSession, TranslateRichContent } from './translateApi';
-import {
-	TranslateApiError,
-	hasE2EEContent,
-	hasSpoilerMarkup,
-	maskRichTextForTranslation,
-	resolveTranslateAuthCredentials,
-	restoreRichTextFromTranslation,
-	translateText
-} from './translateApi';
+import type { CDN_SIGNATURE_FEATURE_KEY, CdnSignatureState } from '../cdnSignature/cdnSignature.slice';
+import { ensureCdnSignature } from '../cdnSignature/cdnSignature.slice';
+import type { TranslateRichContent } from './translateApi';
+import { hasE2EEContent, hasSpoilerMarkup, maskRichTextForTranslation, restoreRichTextFromTranslation, translateText } from './translateApi';
 
 // Mirrors TypeMessage.ChatRemove (2) and TypeMessage.DeleteEphemeralMsg (15) in @mezon/utils
 // without importing the @mezon/utils barrel into this standalone slice.
@@ -160,20 +155,39 @@ interface TranslateMessageResult {
 
 type RootStateWithTranslation = {
 	[MESSAGE_TRANSLATION_FEATURE_KEY]?: MessageTranslationState;
+	[CDN_SIGNATURE_FEATURE_KEY]?: CdnSignatureState;
 	direct?: {
-		entities?: Record<string, { e2ee?: number } | undefined>;
+		currentDirectMessageId?: string | null;
+		entities?: Record<string, { id?: string; e2ee?: number } | undefined>;
 	};
-	auth?: {
-		session?: TranslateAuthSession | null;
+	clans?: {
+		currentClanId?: string | null;
+	};
+	channels?: {
+		byClans?: Record<string, { currentChannelId?: string | null } | undefined>;
+	};
+	topicdiscussions?: {
+		currentTopicId?: string | null;
 	};
 };
 
-type ThunkExtraWithSession = {
-	mezon?: {
-		sessionRef?: {
-			current?: TranslateAuthSession | null;
-		};
-	};
+const resolveActiveChannelFallback = (state: RootStateWithTranslation): string | undefined => {
+	const currentClanId = state.clans?.currentClanId;
+	if (currentClanId && currentClanId !== '0' && !currentClanId.startsWith('-')) {
+		const currentChannelId = state.channels?.byClans?.[currentClanId]?.currentChannelId;
+		if (isValidCdnChannelId(currentChannelId)) {
+			return currentChannelId;
+		}
+	}
+	const currentDmId = state.direct?.currentDirectMessageId;
+	if (isValidCdnChannelId(currentDmId)) {
+		return currentDmId;
+	}
+	const dmEntityId = currentDmId ? state.direct?.entities?.[currentDmId]?.id : undefined;
+	if (isValidCdnChannelId(dmEntityId)) {
+		return dmEntityId;
+	}
+	return undefined;
 };
 
 const touchTrackedMessage = (state: MessageTranslationState, key: string) => {
@@ -234,31 +248,18 @@ export const translateMessage = createAsyncThunk<
 		return thunkAPI.rejectWithValue('Message has no translatable text.');
 	}
 
-	const extraSession = (thunkAPI.extra as ThunkExtraWithSession | undefined)?.mezon?.sessionRef?.current;
-	const activeSession = extraSession ?? state.auth?.session;
-	const { primary: primaryAuthToken, fallback: fallbackAuthToken } = resolveTranslateAuthCredentials(activeSession);
+	const activeChannelFallback = resolveActiveChannelFallback(state);
+	const isTopicChannel = Boolean(channelId && state.topicdiscussions?.currentTopicId === channelId);
+	const signingChannelId = !isTopicChannel && isValidCdnChannelId(channelId) ? channelId : activeChannelFallback;
 
 	try {
-		let response;
-		try {
-			response = await translateText({
-				text: masked.maskedText,
-				targetLang,
-				authToken: primaryAuthToken,
-				signal: thunkAPI.signal
-			});
-		} catch (error) {
-			if (error instanceof TranslateApiError && error.status === 401 && fallbackAuthToken && !thunkAPI.signal.aborted) {
-				response = await translateText({
-					text: masked.maskedText,
-					targetLang,
-					authToken: fallbackAuthToken,
-					signal: thunkAPI.signal
-				});
-			} else {
-				throw error;
-			}
-		}
+		const response = await translateText({
+			text: masked.maskedText,
+			targetLang,
+			channelId: signingChannelId,
+			getHmacSignature: (failedSignature) => ensureCdnSignature(thunkAPI.dispatch, thunkAPI.getState, signingChannelId, { failedSignature }),
+			signal: thunkAPI.signal
+		});
 		const restored = restoreRichTextFromTranslation(response.translated_text, masked);
 		return {
 			key,

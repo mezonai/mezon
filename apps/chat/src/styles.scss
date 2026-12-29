@@ -1700,61 +1700,75 @@ input:-webkit-autofill:active {
 	}
 }
 
-html.mobile-open-app-banner-active {
-	--mobile-open-app-banner-offset: calc(56px + env(safe-area-inset-top, 0px));
-	--mobile-app-vh: calc(100dvh - var(--mobile-open-app-banner-offset));
-}
+@mixin app-below-top-strip {
+	--mobile-app-vh: calc(100dvh - var(--app-top-strip));
 
-html.mobile-open-app-banner-active #root {
-	position: fixed;
-	top: var(--mobile-open-app-banner-offset);
-	right: 0;
-	bottom: 0;
-	left: 0;
-	overflow: clip;
-}
+	#root {
+		position: fixed;
+		top: var(--app-top-strip);
+		right: 0;
+		bottom: 0;
+		left: 0;
+		overflow: clip;
+	}
 
-html.mobile-open-app-banner-active .fixed.top-0:not(.relative):not([data-testid='mobile-open-app-banner']),
-html.mobile-open-app-banner-active .fixed.inset-0:not(.relative):not([data-testid='mobile-open-app-modal']) {
-	top: var(--mobile-open-app-banner-offset);
-	max-height: var(--mobile-app-vh);
-}
+	.fixed.top-0:not(.relative):not([data-testid='mobile-open-app-banner']),
+	.fixed.inset-0:not(.relative):not([data-testid='mobile-open-app-modal']) {
+		top: var(--app-top-strip);
+		max-height: var(--mobile-app-vh);
+	}
 
-@media (min-width: 480px) {
-	html.mobile-open-app-banner-active .sbm\:relative.top-0 {
-		top: 0;
-		max-height: none;
+	@media (min-width: 480px) {
+		.sbm\:relative.top-0 {
+			top: 0;
+			max-height: none;
+		}
+	}
+
+	.h-dvh {
+		height: var(--mobile-app-vh);
+	}
+
+	.h-heightWithoutTopBar,
+	.h-heightWithoutTopBarMobile,
+	.h-messageViewChatDM {
+		height: calc(var(--mobile-app-vh) - 50px);
+	}
+
+	.h-heighChannelList {
+		height: calc(var(--mobile-app-vh) - 56px);
+	}
+
+	.h-heightMessageViewChat {
+		height: calc(var(--mobile-app-vh) - 112px);
+	}
+
+	.h-heightMessageViewChatMobile {
+		height: calc(var(--mobile-app-vh) - 62px);
+	}
+
+	.h-heightMessageViewChatDM {
+		height: calc(var(--mobile-app-vh) - 100px);
+	}
+
+	.h-heightMessageViewChatThread {
+		height: calc(var(--mobile-app-vh) - 120px);
 	}
 }
 
-html.mobile-open-app-banner-active .h-dvh {
-	height: var(--mobile-app-vh);
+html.mobile-open-app-banner-active {
+	--mobile-open-app-banner-offset: calc(56px + env(safe-area-inset-top, 0px));
+	--app-top-strip: var(--mobile-open-app-banner-offset);
+
+	@include app-below-top-strip;
 }
 
-html.mobile-open-app-banner-active .h-heightWithoutTopBar,
-html.mobile-open-app-banner-active .h-heightWithoutTopBarMobile,
-html.mobile-open-app-banner-active .h-messageViewChatDM {
-	height: calc(var(--mobile-app-vh) - 50px);
-}
+@media (max-width: 767.98px) {
+	html.mz-audio-bar-open {
+		--app-top-strip: calc(var(--mobile-open-app-banner-offset, 0px) + 44px);
 
-html.mobile-open-app-banner-active .h-heighChannelList {
-	height: calc(var(--mobile-app-vh) - 56px);
-}
-
-html.mobile-open-app-banner-active .h-heightMessageViewChat {
-	height: calc(var(--mobile-app-vh) - 112px);
-}
-
-html.mobile-open-app-banner-active .h-heightMessageViewChatMobile {
-	height: calc(var(--mobile-app-vh) - 62px);
-}
-
-html.mobile-open-app-banner-active .h-heightMessageViewChatDM {
-	height: calc(var(--mobile-app-vh) - 100px);
-}
-
-html.mobile-open-app-banner-active .h-heightMessageViewChatThread {
-	height: calc(var(--mobile-app-vh) - 120px);
+		@include app-below-top-strip;
+	}
 }
 
 .mz-typing-dots {

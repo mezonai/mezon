@@ -276,7 +276,7 @@ const ListMember = () => {
 			ref={parentRef}
 			className={`custom-member-list ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'} `}
 			style={{
-				height,
+				height: `calc(${height}px - var(--mz-audio-bar-h, 0px))`,
 				overflow: 'auto'
 			}}
 			onScroll={handleScroll}

@@ -87,4 +87,18 @@ describe('AudioSeekLine', () => {
 		fireEvent.pointerUp(input, { button: 0 });
 		expect(onSeek.mock.calls).toEqual([[15]]);
 	});
+
+	it('shows the time under the pointer, the same one a click there seeks to', () => {
+		const { container } = render(<AudioSeekLine active label="Seek" onSeek={onSeek} showTimeAtPointer />);
+		const input = screen.getByRole('slider') as HTMLInputElement;
+		input.getBoundingClientRect = () => ({ left: 100, width: 216 }) as DOMRect;
+		const label = container.querySelector('[aria-hidden]') as HTMLElement;
+		const moveTo = (clientX: number) => {
+			fireEvent.pointerMove(input, { clientX });
+			return [label.textContent, label.style.left];
+		};
+		expect(moveTo(208)).toEqual(['50', '108px']);
+		expect(moveTo(90)).toEqual(['0', '0px']);
+		expect(moveTo(500)).toEqual(['100', '216px']);
+	});
 });

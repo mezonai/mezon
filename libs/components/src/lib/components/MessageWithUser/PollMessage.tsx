@@ -23,7 +23,6 @@ import type { ApiPollVoterDetail } from 'mezon-js';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBatchedClanMemberLookup } from '../../hooks/useBatchedClanMemberLookup';
 import { PollDetailModal } from './PollDetailModal';
 import './PollMessage.scss';
 
@@ -174,11 +173,6 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 	return { userId, displayName: userId, username: userId };
 };
 
-const isVoterNotFoundFresh = (uid: string, profileNotFound: Record<string, number> | undefined, now: number) => {
-	const notFoundTs = profileNotFound?.[uid];
-	return typeof notFoundTs === 'number' && now - notFoundTs < 120_000;
-};
-
 export type PollMessageProps = {
 	question: string;
 	answers: string[];
@@ -282,16 +276,6 @@ export const PollMessage = ({
 		return messageId ? (reduxMyVote?.[messageId] ?? []) : [];
 	}, [pollData, currentUserId, uiVotedIndices, messageId, reduxMyVote]);
 
-	const clanRosterLoaded = useAppSelector((state) => Boolean(pollChannelClanId && state?.usersClan?.byClans?.[pollChannelClanId]));
-	const profileNotFound = useAppSelector((state) =>
-		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileNotFound : undefined
-	);
-	const profileCacheEpochKey = useAppSelector((state) => {
-		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
-		const clanEpoch = pollChannelClanId ? (state?.usersClan?.byClans?.[pollChannelClanId]?.profileCacheEpoch ?? 0) : 0;
-		return `${reconnectEpoch}:${clanEpoch}`;
-	});
-
 	const clanEntitiesForPoll = useAppSelector((state) =>
 		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities : undefined
 	);
@@ -325,34 +309,6 @@ export const PollMessage = ({
 		});
 		return result;
 	}, [detailVoterDetails, answers.length, voterMembers]);
-
-	const activeVoterDetailsForLookup = detailVoterDetails ?? (pollData?.voter_details as ApiPollVoterDetail[] | undefined);
-	const missingVoterKey = useMemo(() => {
-		if (!isDetailModalOpen || isDirect || !clanRosterLoaded || !isRealClanId(pollChannelClanId)) return '';
-		const details = activeVoterDetailsForLookup;
-		if (!Array.isArray(details)) return '';
-		const now = Date.now();
-		const missing: string[] = [];
-		const seen = new Set<string>();
-		for (const detail of details) {
-			for (const uid of detail?.user_ids ?? []) {
-				if (!uid || uid === '0' || seen.has(uid)) continue;
-				seen.add(uid);
-				if (!voterMembers[uid] && !isVoterNotFoundFresh(uid, profileNotFound, now)) {
-					missing.push(uid);
-				}
-			}
-		}
-		return missing.join(',');
-	}, [isDetailModalOpen, isDirect, clanRosterLoaded, pollChannelClanId, activeVoterDetailsForLookup, voterMembers, profileNotFound]);
-
-	useBatchedClanMemberLookup({
-		clanId: pollChannelClanId,
-		missingIdsKey: isLoadingPollDetail ? '' : missingVoterKey,
-		scopeKey: `${pollChannelClanId}:${profileCacheEpochKey}`,
-		enabled: isDetailModalOpen,
-		resetOnDisabled: true
-	});
 
 	const votersByOptionFromApi = useMemo(() => {
 		const pollDataAny = pollData as Record<string, unknown>;
@@ -686,6 +642,7 @@ export const PollMessage = ({
 
 			<PollDetailModal
 				open={!interactionDisabled && isDetailModalOpen}
+				clanId={pollChannelClanId}
 				onClose={() => setIsDetailModalOpen(false)}
 				question={question}
 				answers={answers}

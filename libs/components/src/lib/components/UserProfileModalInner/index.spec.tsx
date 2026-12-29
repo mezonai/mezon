@@ -33,6 +33,7 @@ jest.mock('@mezon/transport', () => ({ isOnline: jest.fn(), socketState: {} }), 
 jest.mock(
 	'@mezon/core',
 	() => ({
+		useEnsureClanMember: jest.fn(),
 		useEscapeKeyClose: jest.fn(),
 		useMemberStatus: () => ({ status: 'online', user_status: '' }),
 		useOnClickOutside: jest.fn(),
@@ -106,6 +107,7 @@ jest.mock(
 			SYSTEM_SENDER_ID: '0',
 			createImgproxyUrl: (url: string) => url,
 			generateE2eId: (id: string) => id,
+			isRealClanId: (id?: string | null) => Boolean(id && id !== '0'),
 			userFrameId: () => undefined
 		};
 	},
