@@ -333,6 +333,7 @@ export const logOut = createAsyncThunk(
 			'persist:apps',
 			'persist:audioPlayer',
 			'persist:settingsUser',
+			'persist:emojiRecent',
 			'current-theme',
 			'hideNotificationContent',
 			'i18nextLng',

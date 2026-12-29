@@ -42,7 +42,8 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 				.map((sender) => (sender.sender_name?.trim() ? undefined : sender.sender_id)),
 		[emojiShowPanel?.senders]
 	);
-	const { listRef, onScroll } = useEnsureVisibleClanMembers(isClanView ? targetClanId : '', unnamedSenderIds);
+	const hasUnnamedSenders = useMemo(() => unnamedSenderIds.some((id) => Boolean(id) && id !== '0'), [unnamedSenderIds]);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(isClanView && hasUnnamedSenders ? targetClanId : '', unnamedSenderIds);
 
 	const { reactionMessageDispatch } = useChatReaction();
 	const userId = useAuth();
@@ -94,10 +95,24 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 							className="flex flex-col gap-1 p-1 max-h-40 overflow-y-auto hide-scrollbar focus-visible:outline-none"
 						>
 							{emojiShowPanel?.senders.map((sender: SenderInfoOptionals, index: number) => {
-								if (sender.count && sender.count > 0) {
-									return (
-										<Fragment key={`${index}_${sender.sender_id}`}>
-											<SenderItem
+								if (!sender.count || sender.count <= 0) {
+									return null;
+								}
+								const directName = sender?.sender_name?.trim();
+								return (
+									<Fragment key={`${index}_${sender.sender_id}`}>
+										{directName ? (
+											<SenderRow
+												sender={sender}
+												resolvedName={directName}
+												avatarUrl={sender?.sender_avatar}
+												emojiShowPanel={emojiShowPanel}
+												userId={userId}
+												removeEmojiSender={removeEmojiSender}
+												hideSenderOnPanel={hideSenderOnPanel}
+											/>
+										) : (
+											<LegacySenderItem
 												sender={sender}
 												emojiShowPanel={emojiShowPanel}
 												userId={userId}
@@ -107,10 +122,9 @@ const UserReactionPanel = forwardRef(({ emojiShowPanel, message, isTopic }: User
 												removeEmojiSender={removeEmojiSender}
 												hideSenderOnPanel={hideSenderOnPanel}
 											/>
-										</Fragment>
-									);
-								}
-								return null;
+										)}
+									</Fragment>
+								);
 							})}
 						</div>
 					</div>
@@ -145,27 +159,17 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({ emojiId, emojiName, count }) 
 	);
 };
 
-type SenderItemProps = {
+type SenderRowProps = {
 	sender: SenderInfoOptionals;
+	resolvedName: string | undefined;
+	avatarUrl: string | undefined;
 	emojiShowPanel: EmojiDataOptionals;
 	userId: { userId?: string | null };
-	channelId: string;
-	targetClanId: string;
-	isClanView: boolean;
 	removeEmojiSender: (id: string, emoji_id: string, emoji: string, message_sender_id: string, countRemoved: number) => Promise<void>;
 	hideSenderOnPanel: (emojiData: EmojiDataOptionals, senderId: string) => void;
 };
 
-const SenderItem: React.FC<SenderItemProps> = ({
-	sender,
-	emojiShowPanel,
-	userId,
-	channelId,
-	targetClanId,
-	isClanView,
-	removeEmojiSender,
-	hideSenderOnPanel
-}) => {
+const SenderRow: React.FC<SenderRowProps> = ({ sender, resolvedName, avatarUrl, emojiShowPanel, userId, removeEmojiSender, hideSenderOnPanel }) => {
 	const { t } = useTranslation('userProfile');
 	const handleRemoveEmojiSender = async (e: React.MouseEvent<HTMLDivElement>) => {
 		e.stopPropagation();
@@ -180,6 +184,62 @@ const SenderItem: React.FC<SenderItemProps> = ({
 		hideSenderOnPanel(emojiShowPanel, sender.sender_id ?? '');
 	};
 
+	const displayName = resolvedName || t('labels.noInformationShort');
+
+	return (
+		<div className="flex flex-row items-center gap-2 px-1">
+			<div className="w-8 h-8 shrink-0">
+				<UserAvatarFrame userId={sender?.sender_id}>
+					<AvatarImage
+						className="w-8 h-8"
+						alt="user avatar"
+						useUserPlaceholder
+						username={resolvedName}
+						srcImgProxy={createImgproxyUrl(avatarUrl ?? '', {
+							width: 100,
+							height: 100,
+							resizeType: 'fill-down'
+						})}
+						src={avatarUrl}
+					/>
+				</UserAvatarFrame>
+			</div>
+
+			<div className="flex flex-1 items-center min-w-0 max-w-[150px]">
+				<NameComponent id={sender.sender_id ?? ''} name={displayName} />
+				<ProNameBadge userId={sender?.sender_id} className="ml-1 shrink-0" />
+			</div>
+			<p className="text-xs text-theme-secondary">{sender.count}</p>
+			{sender.sender_id === userId.userId && sender.count && sender.count > 0 && (
+				<div onClick={handleRemoveEmojiSender} className="cursor-pointer text-theme-primary hover:text-red-500 group/mzi">
+					<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-red-500" />
+				</div>
+			)}
+		</div>
+	);
+};
+
+type LegacySenderItemProps = {
+	sender: SenderInfoOptionals;
+	emojiShowPanel: EmojiDataOptionals;
+	userId: { userId?: string | null };
+	channelId: string;
+	targetClanId: string;
+	isClanView: boolean;
+	removeEmojiSender: (id: string, emoji_id: string, emoji: string, message_sender_id: string, countRemoved: number) => Promise<void>;
+	hideSenderOnPanel: (emojiData: EmojiDataOptionals, senderId: string) => void;
+};
+
+const LegacySenderItem: React.FC<LegacySenderItemProps> = ({
+	sender,
+	emojiShowPanel,
+	userId,
+	channelId,
+	targetClanId,
+	isClanView,
+	removeEmojiSender,
+	hideSenderOnPanel
+}) => {
 	const user = useUserById(sender.sender_id);
 	const fallbackProfile = useAppSelector((state) => {
 		const sid = sender?.sender_id;
@@ -242,38 +302,17 @@ const SenderItem: React.FC<SenderItemProps> = ({
 	}, shallowEqual);
 
 	const resolvedName = user?.clan_nick || user?.user?.display_name || user?.user?.username || fallbackProfile?.name || sender?.sender_name?.trim();
-	const displayName = resolvedName || t('labels.noInformationShort');
 	const avatarUrl = user?.clan_avatar || user?.user?.avatar_url || fallbackProfile?.avatar || sender?.sender_avatar;
 
 	return (
-		<div className="flex flex-row items-center gap-2 px-1">
-			<div className="w-8 h-8 shrink-0">
-				<UserAvatarFrame userId={sender?.sender_id}>
-					<AvatarImage
-						className="w-8 h-8"
-						alt="user avatar"
-						useUserPlaceholder
-						username={resolvedName}
-						srcImgProxy={createImgproxyUrl(avatarUrl ?? '', {
-							width: 100,
-							height: 100,
-							resizeType: 'fill-down'
-						})}
-						src={avatarUrl}
-					/>
-				</UserAvatarFrame>
-			</div>
-
-			<div className="flex flex-1 items-center min-w-0 max-w-[150px]">
-				<NameComponent id={sender.sender_id ?? ''} name={displayName} />
-				<ProNameBadge userId={sender?.sender_id} className="ml-1 shrink-0" />
-			</div>
-			<p className="text-xs text-theme-secondary">{sender.count}</p>
-			{sender.sender_id === userId.userId && sender.count && sender.count > 0 && (
-				<div onClick={handleRemoveEmojiSender} className="cursor-pointer text-theme-primary hover:text-red-500 group/mzi">
-					<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)] group-hover/mzi:text-red-500" />
-				</div>
-			)}
-		</div>
+		<SenderRow
+			sender={sender}
+			resolvedName={resolvedName}
+			avatarUrl={avatarUrl}
+			emojiShowPanel={emojiShowPanel}
+			userId={userId}
+			removeEmojiSender={removeEmojiSender}
+			hideSenderOnPanel={hideSenderOnPanel}
+		/>
 	);
 };

@@ -2935,4 +2935,92 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 			start: 1797904800
 		});
 	});
+
+	it('preserves and updates sender_name and sender_avatar in updateMessageReactions', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const baseState = messagesReducer(
+			initState,
+			messagesActions.addOneMessage({
+				id: 'msg-react-1',
+				channel_id: 'channel-react',
+				code: TypeMessage.Chat,
+				content: { t: 'hello' },
+				reactions: []
+			} as never)
+		);
+
+		const afterFirst = messagesReducer(
+			baseState,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				sender_name: 'Alice',
+				sender_avatar: 'https://cdn.example/a1.png',
+				count: 1,
+				action: false
+			} as never)
+		);
+
+		expect(afterFirst.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				sender_name: 'Alice',
+				sender_avatar: 'https://cdn.example/a1.png',
+				count: 1
+			})
+		]);
+
+		const afterRepeat = messagesReducer(
+			afterFirst,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				sender_name: 'Alice Updated',
+				sender_avatar: 'https://cdn.example/a2.png',
+				count: 1,
+				action: false
+			} as never)
+		);
+
+		expect(afterRepeat.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				sender_name: 'Alice Updated',
+				sender_avatar: 'https://cdn.example/a2.png',
+				count: 2
+			})
+		]);
+
+		const afterRemove = messagesReducer(
+			afterRepeat,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				count: 0,
+				action: true
+			} as never)
+		);
+
+		expect(afterRemove.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				count: 0
+			})
+		]);
+	});
 });
