@@ -217,6 +217,7 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 		(event: React.KeyboardEvent<HTMLTextAreaElement> | React.KeyboardEvent<HTMLInputElement>) => {
 			if (valueInputSearch && event.key === 'Enter') {
 				setIsShowSearchMessageModal(false);
+				searchRef.current?.blur();
 				dispatch(searchMessagesActions.setIsSearchMessage({ channelId, isSearchMessage: true }));
 				dispatch(searchMessagesActions.setCurrentPage({ channelId, page: 1 }));
 				setIsShowCreateThread(false, currentChannel?.parent_id !== '0' ? currentChannel?.parent_id : currentChannel.channel_id);
