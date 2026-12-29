@@ -3603,6 +3603,13 @@ export function MezonSfuVoiceRoom({
 	};
 	const getParticipantProfile = useCallback(
 		(participant: RemoteMedia) => {
+			const voiceMember = participant.userId ? channelVoiceMembers.find((vm) => vm.user_id === participant.userId) : undefined;
+			if (voiceMember?.user_name?.trim()) {
+				return {
+					displayName: voiceMember.user_name.trim(),
+					avatar: voiceMember.user_avatar || participant.avatar || ''
+				};
+			}
 			const member = participant.userId ? clanMembers[participant.userId] : undefined;
 			return {
 				displayName:
@@ -3613,7 +3620,7 @@ export function MezonSfuVoiceRoom({
 				avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || participant.avatar || ''
 			};
 		},
-		[clanMembers]
+		[channelVoiceMembers, clanMembers]
 	);
 	const localClanProfile = useAppSelector((state) =>
 		!isExternalCalling && activeClanId && currentUserId ? selectUserClanProfileByClanID(activeClanId, currentUserId)(state) : undefined
@@ -3644,15 +3651,19 @@ export function MezonSfuVoiceRoom({
 				? null
 				: (findMemberInAnyLoadedClan(getUsersClanState(state)?.byClans, senderId, activeClanId) ??
 					(account?.user?.id === senderId ? { user: account.user } : null));
+			const voiceMember = clanMember ? undefined : channelVoiceMembers.find((vm) => vm.user_id === senderId);
 			const participant = clanMember ? undefined : participants.find((item) => item.userId === senderId);
-			const fallbackName = participant ? getParticipantProfile(participant).displayName : undefined;
+			const participantProfile = participant ? getParticipantProfile(participant) : undefined;
+			const fallbackName = voiceMember?.user_name?.trim() || participantProfile?.displayName;
+			const fallbackAvatar = voiceMember?.user_avatar || participantProfile?.avatar;
 			const sender = resolveLiveCommentSender({
 				userId: senderId,
 				clanMember,
 				rosterLoaded,
 				rosterCapped,
 				fallbackMember,
-				fallbackName
+				fallbackName,
+				fallbackAvatar
 			});
 			if (!sender) return;
 			addLiveComment({
@@ -3663,7 +3674,7 @@ export function MezonSfuVoiceRoom({
 				timestamp: parsed.timestamp
 			});
 		},
-		[activeClanId, addLiveComment, getParticipantProfile, participants]
+		[activeClanId, addLiveComment, channelVoiceMembers, getParticipantProfile, participants]
 	);
 	handleIncomingRoomCommentRef.current = handleIncomingRoomComment;
 	const presentUserIds = useMemo(
@@ -3692,9 +3703,11 @@ export function MezonSfuVoiceRoom({
 				continue;
 			}
 			seen.add(uid);
-			const member = clanMembers[uid];
-			const displayName = getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || vm.user_name || uid;
-			const avatarUrl = getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || vm.user_avatar || undefined;
+			const directName = vm.user_name?.trim() || '';
+			const member = directName ? undefined : clanMembers[uid];
+			const displayName = directName || getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || uid;
+			const avatarUrl =
+				(directName ? vm.user_avatar : getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || vm.user_avatar) || undefined;
 			out.push({
 				userId: uid,
 				displayName,

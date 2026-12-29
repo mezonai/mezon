@@ -29,14 +29,17 @@ jest.mock(
 	{ virtual: true }
 );
 
+const mockSelectMemberClanByUserId = jest.fn((..._args: unknown[]) => undefined);
+const mockSelectMemberGroupByUserId = jest.fn((..._args: unknown[]) => undefined);
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		getStoreAsync: jest.fn(),
 		messagesActions: { jumpToMessage: jest.fn() },
 		selectCurrentChannelId: () => 'chan-1',
-		selectMemberClanByUserId: () => undefined,
-		selectMemberGroupByUserId: () => undefined,
+		selectMemberClanByUserId: (...args: unknown[]) => mockSelectMemberClanByUserId(...args),
+		selectMemberGroupByUserId: (...args: unknown[]) => mockSelectMemberGroupByUserId(...args),
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
@@ -99,6 +102,8 @@ describe('MessageReply memoized parsed reference content', () => {
 		messageLineRenderCount = 0;
 		latestMessageLineContent = undefined;
 		mockSafeJSONParse.mockClear();
+		mockSelectMemberClanByUserId.mockClear();
+		mockSelectMemberGroupByUserId.mockClear();
 	});
 
 	it('parses reference content once and avoids re-rendering MessageLine when raw content is unchanged', () => {
@@ -148,6 +153,35 @@ describe('MessageReply memoized parsed reference content', () => {
 		expect(mockSafeJSONParse).toHaveBeenCalledTimes(2);
 		expect(messageLineRenderCount).toBe(2);
 		expect(latestMessageLineContent).toEqual({ t: 'updated reply' });
+
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('skips clan/group store selection when server reference sender name is provided', () => {
+		const message = {
+			id: 'msg-2',
+			channel_id: 'chan-1',
+			clan_id: 'clan-1',
+			references: [
+				{
+					message_ref_id: 'ref-2',
+					message_sender_id: 'user-2',
+					message_sender_clan_nick: 'Server Nick',
+					message_sender_avatar: 'https://cdn/server-ref.png',
+					content: '{"t":"from server"}'
+				}
+			]
+		} as unknown as IMessageWithUser;
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageReply message={message} mode={2} onClick={jest.fn()} />);
+		});
+
+		expect(mockSelectMemberClanByUserId).not.toHaveBeenCalled();
+		expect(mockSelectMemberGroupByUserId).not.toHaveBeenCalled();
 
 		act(() => {
 			renderer.unmount();

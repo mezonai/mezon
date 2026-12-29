@@ -745,31 +745,67 @@ const ChannelRow = ({
 
 export default ListChannelSetting;
 
-export const AvatarUserShort = ({ id, clanId, showName = false }: { id: string; clanId?: string; showName?: boolean }) => {
+type AvatarUserShortViewProps = {
+	id: string;
+	displayName: string;
+	avatarUrl: string;
+	showName: boolean;
+};
+
+const AvatarUserShortView = ({ id, displayName, avatarUrl, showName }: AvatarUserShortViewProps) => (
+	<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>
+		<UserAvatarFrame userId={id}>
+			<AvatarImage
+				alt={displayName || 'User avatar'}
+				username={displayName}
+				src={avatarUrl}
+				srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+				className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
+			/>
+		</UserAvatarFrame>
+
+		{showName ? (
+			<div className="flex items-center min-w-0">
+				<span className="truncate">{displayName}</span>
+				<ProNameBadge userId={id} className="ml-1" />
+			</div>
+		) : null}
+	</div>
+);
+
+const AvatarUserShortFromStore = ({
+	id,
+	clanId,
+	showName,
+	fallbackAvatar = ''
+}: {
+	id: string;
+	clanId?: string;
+	showName: boolean;
+	fallbackAvatar?: string;
+}) => {
 	const member = useAppSelector((state) => (clanId ? selectMemberByIdAndClanId(state, clanId, id) : selectMemberClanByUserId(state, id)));
-
 	const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || '';
+	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || fallbackAvatar;
+	return <AvatarUserShortView id={id} displayName={displayName} avatarUrl={avatarUrl} showName={showName} />;
+};
 
-	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || '';
-
-	return (
-		<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>
-			<UserAvatarFrame userId={id}>
-				<AvatarImage
-					alt={displayName || 'User avatar'}
-					username={displayName}
-					src={avatarUrl}
-					srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-					className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
-				/>
-			</UserAvatarFrame>
-
-			{showName ? (
-				<div className="flex items-center min-w-0">
-					<span className="truncate">{displayName}</span>
-					<ProNameBadge userId={id} className="ml-1" />
-				</div>
-			) : null}
-		</div>
-	);
+export const AvatarUserShort = ({
+	id,
+	clanId,
+	showName = false,
+	name,
+	avatar = ''
+}: {
+	id: string;
+	clanId?: string;
+	showName?: boolean;
+	name?: string;
+	avatar?: string;
+}) => {
+	const directName = name?.trim() || '';
+	if (directName) {
+		return <AvatarUserShortView id={id} displayName={directName} avatarUrl={avatar || ''} showName={showName} />;
+	}
+	return <AvatarUserShortFromStore id={id} clanId={clanId} showName={showName} fallbackAvatar={avatar} />;
 };

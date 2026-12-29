@@ -316,6 +316,19 @@ describe('liveCommentSender', () => {
 			).toBeNull();
 		});
 
+		it('uses the fallback name and avatar when no member is known on a capped roster', () => {
+			expect(
+				resolveLiveCommentSender({
+					userId: '10',
+					clanMember: null,
+					rosterLoaded: true,
+					rosterCapped: true,
+					fallbackName: 'Viewer One',
+					fallbackAvatar: 'https://cdn/viewer.png'
+				})
+			).toEqual({ userId: '10', name: 'Viewer One', avatar: 'https://cdn/viewer.png' });
+		});
+
 		it('resolves target clan member first over fallback member and fallback name', () => {
 			expect(
 				resolveLiveCommentSender({
