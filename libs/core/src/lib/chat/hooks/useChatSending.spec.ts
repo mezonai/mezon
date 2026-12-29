@@ -232,4 +232,26 @@ describe('useChatSending calendar intent integration', () => {
 
 		unmount();
 	});
+
+	it('skips calendar intent detection when existingMessage content carries e2ee as an object or JSON string', async () => {
+		const { hook, unmount } = renderUseChatSending({ clan_id: '0', channel_id: 'dm-1', type: 3 }, 4);
+
+		mockExistingMessage = {
+			id: 'msg-e2ee-obj',
+			code: TypeMessage.Chat,
+			content: { t: 'Mai 9h họp', e2ee: 1 }
+		};
+		await hook.editSendMessage({ t: 'Mai 9h họp sprint' }, 'msg-e2ee-obj', []);
+		expect(JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]).cal).toBeUndefined();
+
+		mockExistingMessage = {
+			id: 'msg-e2ee-str',
+			code: TypeMessage.Chat,
+			content: JSON.stringify({ t: 'Mai 9h họp', e2ee: 1 })
+		};
+		await hook.editSendMessage({ t: 'Mai 9h họp sprint' }, 'msg-e2ee-str', []);
+		expect(JSON.parse(mockUpdateChannelMessage.mock.calls[1][6]).cal).toBeUndefined();
+
+		unmount();
+	});
 });

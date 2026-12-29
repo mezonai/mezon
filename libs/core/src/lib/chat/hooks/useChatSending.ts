@@ -47,6 +47,19 @@ function isDispatchFailed(result: { meta: { requestStatus: string }; payload?: u
 	return result.meta.requestStatus === 'rejected' || result.payload === false;
 }
 
+/** Returns whether message content (parsed object or JSON string) carries a truthy `e2ee` flag. */
+function hasE2EEFlag(content: IMessageSendPayload | string | undefined): boolean {
+	if (typeof content === 'string') {
+		try {
+			const parsed = JSON.parse(content) as { e2ee?: unknown } | null;
+			return Boolean(parsed?.e2ee);
+		} catch {
+			return false;
+		}
+	}
+	return Boolean(content?.e2ee);
+}
+
 // TODO: separate this hook into 2 hooks for send and edit message
 export function useChatSending({ mode, channelOrDirect, fromTopic = false }: UseChatSendingOptions) {
 	const dispatch = useAppDispatch();
@@ -316,10 +329,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 			};
 			addChannelLinkDetails(trimContent);
 			const hasBankTransfer = Boolean((trimContent as Record<string, unknown>)?.bk);
-			const isE2EEMessage =
-				Boolean((trimContent as Record<string, unknown>)?.e2ee) ||
-				Boolean((existingMessage?.content as Record<string, unknown> | undefined)?.e2ee) ||
-				Boolean((channelOrDirect as { e2ee?: number } | undefined)?.e2ee);
+			const isE2EEMessage = Boolean(trimContent?.e2ee) || hasE2EEFlag(existingMessage?.content) || Boolean(channelOrDirect?.e2ee);
 			const canDetectCalendarOnEdit =
 				!existingMessage ||
 				existingMessage.code === undefined ||

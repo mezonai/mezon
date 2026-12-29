@@ -30,12 +30,17 @@ type MessageReplyProps = {
 
 const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isTopic, isAnonymousReplied }) => {
 	const { t } = useTranslation('message');
-	const senderIdMessageRef = message?.references?.[0]?.message_sender_id as string;
-	const messageIdRef = message?.references?.[0]?.message_ref_id;
-	const messageUsernameSenderRef = message?.references?.[0]?.message_sender_username ?? '';
+	const ref = message?.references?.[0];
+	const senderIdMessageRef = ref?.message_sender_id as string;
+	const messageIdRef = ref?.message_ref_id;
+	const refClanNick = ref?.message_sender_clan_nick?.trim() || '';
+	const refDisplayName = ref?.message_sender_display_name?.trim() || '';
+	const messageUsernameSenderRef = ref?.message_sender_username ?? '';
+	const refUsername = messageUsernameSenderRef.trim();
+	const hasServerRefName = Boolean(refClanNick || refDisplayName || refUsername);
 	const isChannelMode = mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD;
 	const messageSender = useAppSelector((state) => {
-		if (!senderIdMessageRef) return undefined;
+		if (!senderIdMessageRef || hasServerRefName) return undefined;
 		if (isChannelMode) {
 			return selectMemberClanByUserId(state, senderIdMessageRef);
 		}
@@ -43,9 +48,9 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 		if (!dmChannelId) return undefined;
 		return selectMemberGroupByUserId(state, dmChannelId, senderIdMessageRef);
 	});
-	const rawRefContent = message?.references?.[0]?.content;
+	const rawRefContent = ref?.content;
 	const content = useMemo(() => safeJSONParse(rawRefContent ?? '{}'), [rawRefContent]);
-	const hasAttachmentInMessageRef = message?.references?.[0]?.has_attachment;
+	const hasAttachmentInMessageRef = ref?.has_attachment;
 	const isEmbedMessage = !content?.t && content?.embed;
 	const isPollMessageRef = !!(content?.poll_id || (content?.question && content?.answers));
 
@@ -73,14 +78,13 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 	const markUpOnReplyParent = useRef<HTMLDivElement | null>(null);
 
 	const nameShowed = getShowName(
-		messageSender?.clan_nick || message?.references?.[0]?.message_sender_clan_nick || '',
-		messageSender?.user?.display_name || message?.references?.[0]?.message_sender_display_name || '',
-		messageSender?.user?.username || messageUsernameSenderRef || '',
+		refClanNick || messageSender?.clan_nick || '',
+		refDisplayName || messageSender?.user?.display_name || '',
+		refUsername || messageSender?.user?.username || '',
 		senderIdMessageRef ?? ''
 	);
 
-	const priorityDisplayName =
-		messageSender?.user?.display_name || message?.references?.[0]?.message_sender_display_name || messageUsernameSenderRef;
+	const priorityDisplayName = refDisplayName || messageSender?.user?.display_name || messageUsernameSenderRef || messageSender?.user?.username;
 
 	const getAvatarProps = () => {
 		if (senderIdMessageRef === '0') {
@@ -90,7 +94,13 @@ const MessageReply: React.FC<MessageReplyProps> = ({ message, mode, onClick, isT
 			};
 		}
 
-		const messageRefAvatar = message?.references?.[0]?.message_sender_avatar ?? '';
+		const messageRefAvatar = ref?.message_sender_avatar ?? '';
+		if (hasServerRefName) {
+			return {
+				srcImgProxy: createImgproxyUrl(messageRefAvatar, { width: 100, height: 100, resizeType: 'fill-down' }),
+				src: messageRefAvatar
+			};
+		}
 		const userAvatar = getAvatarForPrioritize(messageSender?.clan_avatar, messageSender?.user?.avatar_url) || '';
 
 		const finalAvatar = isChannelMode ? userAvatar || messageRefAvatar : messageRefAvatar;
