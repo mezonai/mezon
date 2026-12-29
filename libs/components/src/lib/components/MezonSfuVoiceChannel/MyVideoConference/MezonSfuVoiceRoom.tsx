@@ -3603,21 +3603,16 @@ export function MezonSfuVoiceRoom({
 	};
 	const getParticipantProfile = useCallback(
 		(participant: RemoteMedia) => {
-			const voiceMember = participant.userId ? channelVoiceMembers.find((vm) => vm.user_id === participant.userId) : undefined;
-			if (voiceMember?.user_name?.trim()) {
-				return {
-					displayName: voiceMember.user_name.trim(),
-					avatar: voiceMember.user_avatar || participant.avatar || ''
-				};
-			}
 			const member = participant.userId ? clanMembers[participant.userId] : undefined;
+			const voiceMember = participant.userId ? channelVoiceMembers.find((vm) => vm.user_id === participant.userId) : undefined;
 			return {
 				displayName:
 					getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) ||
+					voiceMember?.user_name?.trim() ||
 					participant.username ||
 					participant.userId ||
 					GUEST_NAME,
-				avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || participant.avatar || ''
+				avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || voiceMember?.user_avatar || participant.avatar || ''
 			};
 		},
 		[channelVoiceMembers, clanMembers]
@@ -3703,11 +3698,10 @@ export function MezonSfuVoiceRoom({
 				continue;
 			}
 			seen.add(uid);
-			const directName = vm.user_name?.trim() || '';
-			const member = directName ? undefined : clanMembers[uid];
-			const displayName = directName || getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || uid;
-			const avatarUrl =
-				(directName ? vm.user_avatar : getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || vm.user_avatar) || undefined;
+			const member = clanMembers[uid];
+			const displayName =
+				getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || vm.user_name?.trim() || uid;
+			const avatarUrl = getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || vm.user_avatar || undefined;
 			out.push({
 				userId: uid,
 				displayName,

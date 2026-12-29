@@ -1,6 +1,8 @@
+import { useEnsureClanMember } from '@mezon/core';
 import {
 	badgeService,
 	EventName,
+	selectClanOverPageSize,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectMemberClanByUserId,
@@ -103,12 +105,24 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 	const rplCount = topicMeata?.rpl || 0;
 	const creatorId = message?.content?.cid as string | undefined;
 	const matchesSender = Boolean(creatorId && creatorId === message?.sender_id);
-	const directName = matchesSender ? message?.clan_nick || message?.display_name || message?.username || '' : '';
-	const directAvatar = matchesSender ? message?.clan_avatar || message?.avatar || '' : '';
-	const hasDirectCreator = Boolean(directName.trim());
-	const topicCreator = useAppSelector((state) => (hasDirectCreator ? undefined : selectMemberClanByUserId(state, creatorId as string)));
-	const avatarToDisplay = hasDirectCreator ? directAvatar : topicCreator?.clan_avatar || topicCreator?.user?.avatar_url;
-	const topicCreatorUsername = hasDirectCreator ? directName : topicCreator?.user?.username;
+	const storeCreator = useAppSelector((state) => (creatorId ? selectMemberClanByUserId(state, creatorId) : undefined));
+	const isClanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, message?.clan_id));
+	const ensuredCreator = useEnsureClanMember(
+		message?.clan_id,
+		creatorId,
+		Boolean(creatorId && !storeCreator && !matchesSender && isClanOverPageSize)
+	);
+	const topicCreator = storeCreator ?? ensuredCreator;
+	const avatarToDisplay = topicCreator
+		? topicCreator.clan_avatar || topicCreator.user?.avatar_url
+		: matchesSender
+			? message?.clan_avatar || message?.avatar
+			: undefined;
+	const topicCreatorUsername = topicCreator
+		? topicCreator.clan_nick || topicCreator.user?.display_name || topicCreator.user?.username
+		: matchesSender
+			? message?.clan_nick || message?.display_name || message?.username
+			: undefined;
 	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || creatorId;
 	const handleOpenTopic = useCallback(() => {
 		dispatch(topicsActions.setIsShowCreateTopic(true));

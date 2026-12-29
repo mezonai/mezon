@@ -60,7 +60,10 @@ export function VoiceChannelUsers({ voiceChannelMembers, total }: VoiceChannelUs
 	);
 }
 
-function VoiceUserAvatarView({ userId, username, avatar }: { userId: string; username: string; avatar: string }) {
+export function VoiceUserItem({ userId, userName, userAvatar }: { userId: string; userName: string; userAvatar: string }) {
+	const userVoice = useAppSelector((state) => selectMemberClanByUserId(state, userId));
+	const username = getNameForPrioritize(userVoice?.clan_nick, userVoice?.user?.display_name, userVoice?.user?.username) || userName?.trim() || '';
+	const avatar = getAvatarForPrioritize(userVoice?.clan_avatar, userVoice?.user?.avatar_url) || userAvatar || '';
 	const avatarUrl = avatar ? createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined;
 
 	return (
@@ -77,19 +80,4 @@ function VoiceUserAvatarView({ userId, username, avatar }: { userId: string; use
 			</UserAvatarFrame>
 		</div>
 	);
-}
-
-function VoiceUserItemFromStore({ userId, fallbackAvatar }: { userId: string; fallbackAvatar: string }) {
-	const userVoice = useAppSelector((state) => selectMemberClanByUserId(state, userId));
-	const username = getNameForPrioritize(userVoice?.clan_nick, userVoice?.user?.display_name, userVoice?.user?.username) || '';
-	const avatar = getAvatarForPrioritize(userVoice?.clan_avatar, userVoice?.user?.avatar_url) || fallbackAvatar;
-	return <VoiceUserAvatarView userId={userId} username={username} avatar={avatar} />;
-}
-
-export function VoiceUserItem({ userId, userName, userAvatar }: { userId: string; userName: string; userAvatar: string }) {
-	const directName = userName?.trim() || '';
-	if (directName) {
-		return <VoiceUserAvatarView userId={userId} username={directName} avatar={userAvatar || ''} />;
-	}
-	return <VoiceUserItemFromStore userId={userId} fallbackAvatar={userAvatar || ''} />;
 }
