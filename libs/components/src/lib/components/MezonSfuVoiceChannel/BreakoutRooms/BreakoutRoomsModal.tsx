@@ -1,3 +1,4 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import type { BreakoutMenuPlacement, BreakoutParticipantItem, DraftBreakoutRoom, RootState } from '@mezon/store';
 import {
 	API_FAILED_PRECONDITION,
@@ -21,7 +22,7 @@ import {
 	selectBreakoutPending,
 	selectChannelsByClanId,
 	selectChannelsEntitiesByClanId,
-	selectClanMemberPointEntities,
+	selectClanMemberByClanId,
 	selectHostedBreakoutByChannelId,
 	selectListVoiceMemberByClan,
 	selectVoiceJoined,
@@ -38,6 +39,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ProNameBadge } from '../../ProfileBadges';
+import { mergeClanMemberEntities } from '../MyVideoConference/remoteMediaLifecycle';
 
 export interface BreakoutRoomsModalProps {
 	clanId: string;
@@ -57,7 +59,8 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 	const clanChannels = useSelector((state: RootState) => selectChannelsByClanId(state, clanId));
 	const channelEntities = useSelector((state: RootState) => selectChannelsEntitiesByClanId(state, clanId));
 	const listVoiceMemberByClan = useSelector(selectListVoiceMemberByClan);
-	const clanMembersEntities = useSelector(selectClanMemberPointEntities);
+	const voiceClan = useSelector((state: RootState) => (clanId ? selectClanMemberByClanId(state, clanId) : undefined));
+	const clanMembersEntities = useMemo(() => mergeClanMemberEntities(voiceClan?.entities?.entities, voiceClan?.profileCache), [voiceClan]);
 
 	const clanVoiceRooms = listVoiceMemberByClan[clanId];
 
@@ -419,6 +422,15 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 		});
 		return statuses;
 	}, [channelEntities, clanVoiceRooms, hostedBreakout, resolveUserDisplay, structureLoaded, t]);
+
+	const missingIds = useMemo(
+		() =>
+			hostedRoomStatuses.flatMap((r) =>
+				r.members.filter((m) => !participantById.has(m.userId) && m.displayName === m.userId).map((m) => m.userId)
+			),
+		[hostedRoomStatuses, participantById]
+	);
+	useEnsureClanMembers(clanId, missingIds, isHostedActive);
 
 	const headerTemplate = t('channelVoice:breakout.createHeader');
 	const [createPrefix, createSuffix] = useMemo(() => {
