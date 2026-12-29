@@ -62,8 +62,14 @@ export const MEZON_CDN_DOMAINS = [...(process.env.NX_MEZON_CDN_URL ? [process.en
 
 export const CLOUDFLARE_CDN_DOMAINS = [...(process.env.NX_CLOUDFLARE_CDN_URL ? [process.env.NX_CLOUDFLARE_CDN_URL] : ['https://cdn.komu.vn'])];
 
+export const US_CDN_DOMAINS = [...(process.env.NX_US_CDN_URL ? [process.env.NX_US_CDN_URL.replace(/\/+$/, '')] : [])];
+
 export function isMezonCdnUrl(url: string | undefined): boolean {
-	return isFromAllowedDomain(url, MEZON_CDN_DOMAINS) || isCloudflareCdnUrl(url);
+	return isFromAllowedDomain(url, MEZON_CDN_DOMAINS) || isCloudflareCdnUrl(url) || isUsCdnUrl(url);
+}
+
+export function isUsCdnUrl(url: string | undefined): boolean {
+	return isFromAllowedDomain(url, US_CDN_DOMAINS);
 }
 
 export function isCloudflareCdnUrl(url: string | undefined): boolean {

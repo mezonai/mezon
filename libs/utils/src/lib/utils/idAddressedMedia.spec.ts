@@ -60,3 +60,70 @@ it('registers the fallback under the wrapped sticker url the image actually load
 	expect(primary).toBe(wrap(`https://cdn.mezon.ai/stickers/${id}.webp`));
 	expect(getCdnFallbackUrl(primary)).toBe(wrap(`https://cdn.komu.vn/stickers/${id}.webp`));
 });
+
+describe('with a US CDN', () => {
+	const US_FILE = 'https://us-cdn.example/198b4ed087001000/1840651530236071937_abc.png';
+	const path = 'key/rs:fit:100:100:1/mb:2097152/plain';
+	const load = () => {
+		let modules!: typeof import('./index') & typeof import('./cdnSignature') & typeof import('./urlSanitization');
+		jest.isolateModules(() => {
+			modules = { ...require('./index'), ...require('./cdnSignature'), ...require('./urlSanitization') };
+		});
+		return modules;
+	};
+
+	beforeEach(() => {
+		process.env.NX_US_CDN_URL = 'https://us-cdn.example/';
+		process.env.NX_US_IMGPROXY_BASE_URL = 'https://us-imgproxy.example';
+	});
+
+	afterEach(() => {
+		delete process.env.NX_US_CDN_URL;
+		delete process.env.NX_US_IMGPROXY_BASE_URL;
+	});
+
+	it('picks the image proxy from the host of the file', () => {
+		const { createImgproxyUrl } = load();
+		expect(createImgproxyUrl(US_FILE)).toBe(`https://us-imgproxy.example/${path}/${US_FILE}@webp`);
+		expect(createImgproxyUrl(`${US_FILE}?1-x`)).toBe(`https://us-imgproxy.example/${path}/${encodeURIComponent(`${US_FILE}?1-x`)}@webp`);
+		for (const file of ['https://cdn.mezon.ai/a.png', 'https://cdn.komu.vn/a.png', 'https://profile.mezon.ai/a.png']) {
+			expect(createImgproxyUrl(file)).toBe(`https://imgproxy.mezon.ai/${path}/${file}@webp`);
+		}
+		expect(createImgproxyUrl('https://us-cdn.example.test/a.png')).toBe('https://us-cdn.example.test/a.png');
+	});
+
+	it('loads the US file directly when no US image proxy is configured', () => {
+		process.env.NX_US_IMGPROXY_BASE_URL = '';
+		expect(load().createImgproxyUrl(US_FILE)).toBe(US_FILE);
+	});
+
+	it('knows and signs the US host, and only when it is configured', () => {
+		const known = load();
+		expect(known.isMezonCdnUrl(US_FILE)).toBe(true);
+		expect(known.getCdnSignatureChannelId(US_FILE)).toBe('1840651530236071936');
+		expect(known.appendCdnSignature(US_FILE, '1-x')).toBe(`${US_FILE}?1-x`);
+
+		process.env.NX_US_CDN_URL = '';
+		const unknown = load();
+		expect(unknown.isMezonCdnUrl(US_FILE)).toBe(false);
+		expect(unknown.appendCdnSignature(US_FILE, '1-x')).toBe(US_FILE);
+	});
+
+	it('tries the US CDN last for media known only by id', () => {
+		const { getCdnFallbackUrl, getSrcSticker, markCdnPrimaryFailed } = load();
+		const [mezon, cloudflare, us] = ['https://cdn.mezon.ai', 'https://cdn.komu.vn', 'https://us-cdn.example'].map(
+			(cdn) => `${cdn}/stickers/7.webp`
+		);
+
+		expect(getSrcSticker('7')).toBe(mezon);
+		expect(getCdnFallbackUrl(mezon)).toBe(cloudflare);
+		expect(getCdnFallbackUrl(cloudflare)).toBe(us);
+		expect(getCdnFallbackUrl(us)).toBeUndefined();
+
+		markCdnPrimaryFailed(mezon);
+		expect(getSrcSticker('7')).toBe(cloudflare);
+		markCdnPrimaryFailed(cloudflare);
+		markCdnPrimaryFailed(us);
+		expect(getSrcSticker('7')).toBe(us);
+	});
+});

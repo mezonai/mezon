@@ -103,6 +103,7 @@ jobs:
           NX_CHAT_APP_API_SECURE: ${{ secrets.NX_CHAT_APP_API_SECURE_PROD }}
           NX_IMGPROXY_BASE_URL: ${{ secrets.NX_IMGPROXY_BASE_URL }}
           NX_IMGPROXY_KEY: ${{ secrets.NX_IMGPROXY_KEY }}
+          NX_US_IMGPROXY_BASE_URL: ${{ secrets.NX_US_IMGPROXY_BASE_URL }}
         run: |
           node -e '
             const fs = require("fs");
@@ -113,7 +114,8 @@ jobs:
               "NX_CHAT_APP_API_KEY",
               "NX_CHAT_APP_API_SECURE",
               "NX_IMGPROXY_BASE_URL",
-              "NX_IMGPROXY_KEY"
+              "NX_IMGPROXY_KEY",
+              "NX_US_IMGPROXY_BASE_URL"
             ];
             const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/) : [];
             const seen = new Set();

@@ -5,6 +5,7 @@ import { handleUploadEmoticon, useMezon } from '@mezon/transport';
 import { Button, ButtonLoading, Checkbox, InputField, MezonIcon, MzIcons20, MzIcons48 } from '@mezon/ui';
 import {
 	LIMIT_SIZE_UPLOAD_IMG,
+	US_CDN_DOMAINS,
 	createImgproxyUrl,
 	fileTypeImage,
 	generateE2eId,
@@ -438,6 +439,8 @@ const PreviewStickerBox = ({ preview }: { preview: string }) => {
 			process.env.NX_MEZON_CDN_URL || 'https://cdn.mezon.ai',
 			process.env.NX_CLOUDFLARE_CDN_URL || 'https://cdn.komu.vn',
 			process.env.NX_IMGPROXY_BASE_URL || 'https://imgproxy.mezon.ai',
+			...US_CDN_DOMAINS,
+			...(process.env.NX_US_IMGPROXY_BASE_URL ? [process.env.NX_US_IMGPROXY_BASE_URL] : []),
 			'https://tenor.com'
 		],
 		maxLength: 2048
