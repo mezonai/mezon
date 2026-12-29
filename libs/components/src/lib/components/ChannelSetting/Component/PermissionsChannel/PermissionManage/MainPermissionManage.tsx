@@ -4,8 +4,8 @@ import {
 	selectAllPermissionRoleChannel,
 	selectAllRolesClan,
 	selectAllUserClans,
+	selectClanMemberPointEntities,
 	selectCurrentClanId,
-	selectEntitesUserClans,
 	selectIsPermissionRoleChannelLoading,
 	selectPermissionChannel,
 	selectRawDataUserGroup,
@@ -74,7 +74,7 @@ const MainPermissionManage: React.FC<MainPermissionManageProps> = ({
 	const userIds = useSelector((state) => selectUserChannelIds(state, channelId));
 	const channelUsers = useAppSelector((state) => selectRawDataUserGroup(state, channelId));
 	const currentClanId = useSelector(selectCurrentClanId);
-	const usersClanEntities = useSelector(selectEntitesUserClans);
+	const usersClanEntities = useSelector(selectClanMemberPointEntities);
 	const usersClan = useSelector(selectAllUserClans);
 	const profiles = useMemo(() => channelUserProfiles(channelUsers), [channelUsers]);
 	// Members take the same row the member list above draws, identity fallback included:

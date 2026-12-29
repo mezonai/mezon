@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Сообщение @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Мои документы",
+		"description": "Сохраняйте важные сообщения",
+		"openError": "Не удалось открыть «Мои документы». Попробуйте ещё раз."
+	},
 	"statusProfile": {
 		"balance": "Баланс",
 		"transferFunds": "Перевести средства",

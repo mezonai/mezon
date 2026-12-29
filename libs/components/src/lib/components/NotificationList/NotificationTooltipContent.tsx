@@ -1,3 +1,4 @@
+import { useEnsureClanMembersByClan } from '@mezon/core';
 import {
 	fetchListNotification,
 	notificationActions,
@@ -14,7 +15,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
-import { NotificationCategory, generateE2eId, isRealClanId, sortNotificationsByDate } from '@mezon/utils';
+import { NX_CHAT_APP_ANNONYMOUS_USER_ID, NotificationCategory, generateE2eId, isRealClanId, sortNotificationsByDate } from '@mezon/utils';
 import type { ApiSdTopic } from 'mezon-js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,6 +65,22 @@ export function NotificationTooltipContent({ onCloseTooltip }: NotificationToolt
 	const getAllTopic = useSelector(selectTopicsSort);
 	const hasMoreTopics = useSelector(selectHasMoreTopics);
 	const hasFetchedTopics = useSelector(selectHasFetchedTopics);
+
+	const topicSenderEntries = useMemo(() => {
+		if (currentTabNotify !== InboxType.TOPICS || !getAllTopic.length) return [];
+		return getAllTopic
+			.map((topic) => {
+				const userId = topic?.last_sent_message?.sender_id || topic?.creator_id || '';
+				if (!userId || userId === NX_CHAT_APP_ANNONYMOUS_USER_ID) return null;
+				return {
+					clanId: topic?.clan_id && isRealClanId(topic.clan_id) ? topic.clan_id : currentClanId,
+					userId
+				};
+			})
+			.filter((entry): entry is { clanId: string | null | undefined; userId: string } => Boolean(entry));
+	}, [currentTabNotify, getAllTopic, currentClanId]);
+
+	useEnsureClanMembersByClan(topicSenderEntries, currentTabNotify === InboxType.TOPICS);
 
 	const fetchedTabsRef = useRef<{ clanId: string; tabs: Set<string> }>({
 		clanId: '',

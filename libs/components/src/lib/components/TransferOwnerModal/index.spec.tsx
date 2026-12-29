@@ -40,6 +40,7 @@ jest.mock(
 		clansActions: {
 			transferClan: (payload: unknown) => mockTransferClan(payload)
 		},
+		isFailedPreconditionError: (error: { code?: number }) => error.code === 9,
 		selectCurrentClanId: () => 'clan-1',
 		selectCurrentClanName: () => 'Test Clan',
 		selectMemberClanByUserId: () => ({
@@ -181,9 +182,12 @@ describe('TransferOwnerModal', () => {
 		r.unmount();
 	});
 
-	it('shows failure toast, does not show success toast, and stays open when transferClan rejects', async () => {
+	it.each([
+		{ error: new Error('PermissionDenied'), message: 'permissions.toast.transferOwnershipFailed' },
+		{ error: { code: 9 }, message: 'permissions.toast.transferOwnershipInactiveMember' }
+	])('explains the refusal, does not show success toast, and stays open when transferClan rejects: %p', async ({ error, message }) => {
 		mockDispatch.mockReturnValue({
-			unwrap: () => Promise.reject(new Error('PermissionDenied'))
+			unwrap: () => Promise.reject(error)
 		});
 		const onClose = jest.fn();
 
@@ -202,7 +206,7 @@ describe('TransferOwnerModal', () => {
 			await (confirmButton.props.onClick as () => Promise<void>)();
 		});
 
-		expect(mockToastError).toHaveBeenCalledWith('permissions.toast.transferOwnershipFailed');
+		expect(mockToastError).toHaveBeenCalledWith(message);
 		expect(mockToastSuccess).not.toHaveBeenCalled();
 		expect(onClose).not.toHaveBeenCalled();
 		r.unmount();

@@ -4,6 +4,7 @@ import {
 	CDN_SIGNATURE_FEATURE_KEY,
 	cdnSignatureActions,
 	cdnSignatureReducer,
+	ensureCdnSignature,
 	fetchCdnSignature,
 	selectCdnSignatureByChannelId,
 	selectCdnSignatureEntry,
@@ -22,7 +23,10 @@ jest.mock('../helpers', () => ({
 
 const {
 	appendCdnSignature,
+	buildCdnSignedServiceUrl,
+	formatCdnChannelHex,
 	getCdnSignatureChannelId,
+	isValidCdnChannelId,
 	needsCdnSignature,
 	parseSignedCdnMediaSrc,
 	CDN_SIGNATURE_TTL_MS: TTL_MS
@@ -419,5 +423,83 @@ describe('appendCdnSignature', () => {
 		expect(appendCdnSignature('https://cdn.mezon.ai/0000000000000000/abc.png', 'sig=1')).toBe('https://cdn.mezon.ai/0000000000000000/abc.png');
 		expect(appendCdnSignature(CHANNEL_FILE, undefined)).toBe(CHANNEL_FILE);
 		expect(appendCdnSignature(undefined, 'sig=1')).toBeUndefined();
+	});
+});
+
+describe('buildCdnSignedServiceUrl', () => {
+	it('validates channel IDs and formats 16-char lowercase hex prefixes', () => {
+		expect(isValidCdnChannelId('42')).toBe(true);
+		expect(isValidCdnChannelId('1840651530236071936')).toBe(true);
+		expect(isValidCdnChannelId('0')).toBe(false);
+		expect(isValidCdnChannelId('')).toBe(false);
+		expect(isValidCdnChannelId('CREATING_TOPIC')).toBe(false);
+		expect(isValidCdnChannelId('CREATING_THREAD')).toBe(false);
+		expect(isValidCdnChannelId('-1')).toBe(false);
+		expect(isValidCdnChannelId('18446744073709551616')).toBe(false);
+
+		expect(formatCdnChannelHex('42')).toBe('000000000000002a');
+		expect(formatCdnChannelHex('1840651530236071936')).toBe('198b4ed087001000');
+		expect(formatCdnChannelHex('0')).toBeUndefined();
+	});
+
+	it('prefixes service paths with /<16hex> and preserves %3D/%2B/%2F in MAC verbatim', () => {
+		const sig = '1791271179-9a%2BRIdLbHDV7EBzQ7rxqlgvqxUPiG7Ljrq6V%2FTX8x1c%3D';
+		expect(buildCdnSignedServiceUrl('https://talk.mezon.vn/api/translate', '42', sig)).toBe(
+			`https://talk.mezon.vn/000000000000002a/api/translate?${sig}`
+		);
+		expect(buildCdnSignedServiceUrl('https://ogp.mezon.ai/ogp', '1840651530236071936', `?${sig}`)).toBe(
+			`https://ogp.mezon.ai/198b4ed087001000/ogp?${sig}`
+		);
+		expect(buildCdnSignedServiceUrl('http://172.16.100.183:7348/ogp', '42', '179-sig')).toBe(
+			'http://172.16.100.183:7348/000000000000002a/ogp?179-sig'
+		);
+		expect(buildCdnSignedServiceUrl('https://ogp.mezon.ai/000000000000002a//ogp/?old=1#hash', '42', '&179-sig')).toBe(
+			'https://ogp.mezon.ai/000000000000002a/ogp?179-sig'
+		);
+		expect(buildCdnSignedServiceUrl('https://talk.mezon.vn/', '42', '179-sig')).toBe('https://talk.mezon.vn/000000000000002a?179-sig');
+	});
+
+	it('returns undefined for invalid channel IDs, empty signatures, or invalid URLs', () => {
+		expect(buildCdnSignedServiceUrl('https://ogp.mezon.ai/ogp', '0', '179-sig')).toBeUndefined();
+		expect(buildCdnSignedServiceUrl('https://ogp.mezon.ai/ogp', 'CREATING_TOPIC', '179-sig')).toBeUndefined();
+		expect(buildCdnSignedServiceUrl('https://ogp.mezon.ai/ogp', '42', '   ')).toBeUndefined();
+		expect(buildCdnSignedServiceUrl('not-a-url', '42', '179-sig')).toBeUndefined();
+	});
+});
+
+describe('ensureCdnSignature', () => {
+	it('awaits an already in-flight fetchCdnSignature and reuses the cached result', async () => {
+		let resolveRequest!: (value: { signature: string }) => void;
+		mockGenerateCDNSignature.mockReturnValueOnce(new Promise((resolve) => (resolveRequest = resolve)));
+		const store = createStore();
+
+		const pendingThunk = store.dispatch(fetchCdnSignature({ channelId: '42' }));
+		const ensuredPromise = ensureCdnSignature(store.dispatch, store.getState, '42');
+
+		resolveRequest({ signature: '1791259679-shared%3D' });
+		const [thunkResult, ensured] = await Promise.all([pendingThunk, ensuredPromise]);
+
+		expect(fetchCdnSignature.fulfilled.match(thunkResult)).toBe(true);
+		expect(ensured).toBe('1791259679-shared%3D');
+		expect(mockGenerateCDNSignature).toHaveBeenCalledTimes(1);
+
+		const cached = await ensureCdnSignature(store.dispatch, store.getState, '42');
+		expect(cached).toBe('1791259679-shared%3D');
+		expect(mockGenerateCDNSignature).toHaveBeenCalledTimes(1);
+	});
+
+	it('refreshes a failed signature after retry cooldown and returns undefined if unchanged', async () => {
+		const now = jest.spyOn(Date, 'now').mockReturnValue(1_791_259_679_000);
+		mockGenerateCDNSignature.mockResolvedValueOnce({ signature: '1791259679-old%3D' }).mockResolvedValueOnce({ signature: '1791259709-new%3D' });
+		const store = createStore();
+
+		expect(await ensureCdnSignature(store.dispatch, store.getState, '42')).toBe('1791259679-old%3D');
+		expect(await ensureCdnSignature(store.dispatch, store.getState, '42', { failedSignature: '1791259679-old%3D' })).toBeUndefined();
+		expect(mockGenerateCDNSignature).toHaveBeenCalledTimes(1);
+
+		now.mockReturnValue(1_791_259_679_000 + 30_000);
+		expect(await ensureCdnSignature(store.dispatch, store.getState, '42', { failedSignature: '1791259679-old%3D' })).toBe('1791259709-new%3D');
+		expect(mockGenerateCDNSignature).toHaveBeenCalledTimes(2);
+		now.mockRestore();
 	});
 });

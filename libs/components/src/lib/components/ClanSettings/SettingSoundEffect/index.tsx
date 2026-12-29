@@ -1,4 +1,4 @@
-import { usePermissionChecker } from '@mezon/core';
+import { useEnsureClanMembers, usePermissionChecker } from '@mezon/core';
 import {
 	selectAudioByClanId,
 	selectCurrentClanId,
@@ -10,7 +10,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons40 } from '@mezon/ui';
 import { EPermission, createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { toast } from 'react-toastify';
@@ -43,6 +43,8 @@ const SettingSoundEffect = () => {
 		url: sound.source || '',
 		creator_id: sound.creator_id || ''
 	}));
+	const creatorIds = useMemo(() => sounds.map((sound) => sound.creator_id), [sounds]);
+	useEnsureClanMembers(currentClanId, creatorIds);
 
 	useEffect(() => {
 		dispatch(soundEffectActions.fetchSoundByUserId({ noCache: false, clanId: currentClanId }));

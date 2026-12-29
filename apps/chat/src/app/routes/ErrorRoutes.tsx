@@ -24,6 +24,7 @@ const ErrorRoutes = () => {
 			'mezon_session',
 			'mezon_refresh_session',
 			'persist:apps',
+			'persist:audioPlayer',
 			'persist:categories',
 			'persist:clans',
 			'hideNotificationContent',

@@ -1,8 +1,10 @@
 import { useInvite } from '@mezon/core';
 import {
 	clansActions,
+	ensureCdnSignature,
 	fetchOgpPreview,
 	getProfileOgpPreview,
+	getStore,
 	referencesActions,
 	resolveAcceptedInvitePath,
 	selectCurrentChannelId,
@@ -11,7 +13,7 @@ import {
 	useAppDispatch
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
-import { createImgproxyUrl, isTikTokLink, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
+import { createImgproxyUrl, isTikTokLink, isValidCdnChannelId, isYouTubeLink, parseMezonInviteUrl } from '@mezon/utils';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -89,11 +91,21 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 		const previewDelay = inviteLink?.qrValue ? 0 : 300;
 		const timeoutId = setTimeout(async () => {
 			try {
+				const fallbackChannelId = isValidCdnChannelId(currentChannelId)
+					? currentChannelId
+					: isValidCdnChannelId(currentDmId)
+						? currentDmId
+						: undefined;
+				const primaryChannelId = isValidCdnChannelId(ogpLink.channel_id) ? ogpLink.channel_id : fallbackChannelId;
 				const previewData = await fetchOgpPreview(
 					{ url: ogpLink.url, index: ogpLink.index, channel_id: ogpLink.channel_id },
 					{
 						unknownClanName: t('unknownClan'),
-						formatMemberCount: (count) => t('memberCount', { count })
+						formatMemberCount: (count) => t('memberCount', { count }),
+						signingChannelId: primaryChannelId,
+						fallbackSigningChannelId: fallbackChannelId,
+						getHmacSignature: (chId, failedSignature) =>
+							ensureCdnSignature(dispatch, () => getStore().getState(), chId, { failedSignature })
 					}
 				);
 				if (cancelled) return;
@@ -115,7 +127,7 @@ function PreviewOgp({ contextId }: PreviewOgpProps) {
 			cancelled = true;
 			clearTimeout(timeoutId);
 		};
-	}, [dispatch, inviteLink, ogpLink, t]);
+	}, [currentChannelId, currentDmId, dispatch, inviteLink, ogpLink, t]);
 
 	const clearOgpData = useCallback(() => {
 		dispatch(referencesActions.clearOgpData());

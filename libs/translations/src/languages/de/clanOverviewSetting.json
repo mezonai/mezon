@@ -54,7 +54,8 @@
       "removeMemberThreadSuccess": "Mitglied aus dem Thread erfolgreich entfernt",
       "removeMemberThreadFailed": "Mitglied konnte nicht aus dem Thread entfernt werden",
       "transferOwnershipSuccess": "Inhaberschaft erfolgreich übertragen",
-      "transferOwnershipFailed": "Übertragung der Inhaberschaft fehlgeschlagen"
+      "transferOwnershipFailed": "Übertragung der Inhaberschaft fehlgeschlagen",
+      "transferOwnershipInactiveMember": "Das Konto dieses Mitglieds wurde gelöscht oder deaktiviert. Bitte wähle ein anderes Mitglied."
     }
   },
   "action": {

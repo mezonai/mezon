@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import ImageWithSkeleton from '../../components/common/ImageWithSkeleton';
 import ClanLiveStats from './ClanLiveStats';
 import { getClanHashtags, getClanHref, getClanInitials, type DiscoverClan } from './communityUtils';
 
@@ -9,17 +8,25 @@ interface ClanIndexProps {
 	clans: DiscoverClan[];
 	loading?: boolean;
 	startIndex?: number;
+	showRank?: boolean;
 	onSelect?: (clan: DiscoverClan, meta: { section?: string; position?: number }) => void;
 }
 
-const ClanIndex: React.FC<ClanIndexProps> = ({ clans, loading, startIndex = 0, onSelect }) => {
+const LIST_CLASS = 'grid grid-cols-1 lg:grid-cols-2 lg:gap-x-12';
+const ROW_CLASS = 'flex items-center gap-3 sm:gap-4 py-3 min-h-[89px]';
+
+const ClanIndex: React.FC<ClanIndexProps> = ({ clans, loading, startIndex = 0, showRank = true, onSelect }) => {
 	if (loading) {
 		return (
-			<div className="space-y-8 py-8">
-				{Array.from({ length: 4 }).map((_, index) => (
-					<div key={index} className="flex items-center gap-6">
-						<div className="h-16 w-16 rounded-full skeleton" />
-						<div className="flex-1 h-16 skeleton rounded-none" />
+			<div className={LIST_CLASS} aria-hidden>
+				{Array.from({ length: 6 }).map((_, index) => (
+					<div key={index} className={`border-t border-[#131221]/10 ${ROW_CLASS}`}>
+						<div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-full skeleton" />
+						<div className="flex-1 min-w-0 space-y-2">
+							<div className="h-5 w-1/2 skeleton" />
+							<div className="h-4 w-3/4 skeleton" />
+							<div className="h-3 w-1/3 skeleton" />
+						</div>
 					</div>
 				))}
 			</div>
@@ -27,9 +34,15 @@ const ClanIndex: React.FC<ClanIndexProps> = ({ clans, loading, startIndex = 0, o
 	}
 
 	return (
-		<ol>
+		<ol className={LIST_CLASS}>
 			{clans.map((clan, index) => (
-				<IndexRow key={clan.clan_id || clan.short_url || index} clan={clan} index={startIndex + index} onSelect={onSelect} />
+				<IndexRow
+					key={clan.clan_id || clan.short_url || index}
+					clan={clan}
+					index={startIndex + index}
+					showRank={showRank}
+					onSelect={onSelect}
+				/>
 			))}
 		</ol>
 	);
@@ -38,88 +51,57 @@ const ClanIndex: React.FC<ClanIndexProps> = ({ clans, loading, startIndex = 0, o
 const IndexRow = ({
 	clan,
 	index,
+	showRank,
 	onSelect
 }: {
 	clan: DiscoverClan;
 	index: number;
+	showRank: boolean;
 	onSelect?: (clan: DiscoverClan, meta: { section?: string; position?: number }) => void;
 }) => {
-	const { t } = useTranslation('discover');
+	const { t } = useTranslation(['discover', 'onBoardingClan']);
 	const [error, setError] = useState(false);
 	const name = clan.clan_name || t('detail.unnamed');
 	const src = clan.banner || clan.clan_logo;
-	const flip = index % 2 === 1;
+	const tags = getClanHashtags(clan).slice(0, 2);
 
 	return (
-		<li className="border-t border-[#131221]/10">
+		<li className="min-w-0 border-t border-[#131221]/10">
 			<Link
 				to={getClanHref(clan)}
 				onClick={() => onSelect?.(clan, { section: 'index', position: index })}
-				className="group grid grid-cols-12 gap-3 md:gap-8 items-center py-8 md:py-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5865f2]"
+				className={`group ${ROW_CLASS} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865f2]`}
 			>
-				<span className="col-span-2 text-3xl md:text-6xl font-light tabular-nums text-[#5865f2]/35 group-hover:text-[#5865f2] transition-colors">
-					{String(index + 1).padStart(2, '0')}
-				</span>
-				{flip ? (
-					<>
-						<div className="col-span-3 md:col-span-3 flex justify-start">
-							<IndexAvatar name={name} src={src} error={error} onError={() => setError(true)} />
-						</div>
-						<div className="col-span-7 md:col-span-7 text-right">
-							<IndexCopy name={name} clan={clan} align="right" />
-						</div>
-					</>
-				) : (
-					<>
-						<div className="col-span-7 md:col-span-7">
-							<IndexCopy name={name} clan={clan} />
-						</div>
-						<div className="col-span-3 md:col-span-3 flex justify-end">
-							<IndexAvatar name={name} src={src} error={error} onError={() => setError(true)} />
-						</div>
-					</>
-				)}
+				{showRank ? (
+					<span className="w-6 sm:w-8 shrink-0 text-base sm:text-xl font-light tabular-nums text-[#4752c4] group-hover:text-[#5865f2] transition-colors">
+						{String(index + 1).padStart(2, '0')}
+					</span>
+				) : null}
+				<div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-full overflow-hidden ring-2 ring-[#8960e0]/25 group-hover:ring-[#5865f2] transition-shadow bg-[#404eed]">
+					{src && !error ? (
+						<img src={src} alt="" className="w-full h-full object-cover" onError={() => setError(true)} loading="lazy" />
+					) : (
+						<div className="w-full h-full flex items-center justify-center text-white text-base font-bold">{getClanInitials(name)}</div>
+					)}
+				</div>
+				<div className="min-w-0 flex-1">
+					<h3 className="truncate text-[17px] sm:text-[20px] leading-6 font-extrabold tracking-[-0.02em] text-[#131221] group-hover:text-[#5865f2] transition-colors">
+						{name}
+					</h3>
+					<p className="truncate text-sm leading-5 text-[#5b6f8a]">{clan.description || t('card.fallbackDescription')}</p>
+					<div className="mt-1 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs leading-4 text-[#6E4A9E]">
+						<ClanLiveStats clan={clan} className="shrink-0 leading-4 !flex-nowrap !gap-x-1.5" />
+						{tags.map((tag) => (
+							<span key={tag} className="shrink-0 rounded-full bg-[#8960e0]/10 px-2">
+								<span className="opacity-60">#</span>
+								{t(`communitySettings.hashtags.items.${tag}`, { ns: 'onBoardingClan', defaultValue: tag })}
+							</span>
+						))}
+					</div>
+				</div>
 			</Link>
 		</li>
 	);
 };
-
-const IndexCopy = ({ name, clan, align = 'left' }: { name: string; clan: DiscoverClan; align?: 'left' | 'right' }) => {
-	const { t } = useTranslation(['discover', 'onBoardingClan']);
-	const tags = getClanHashtags(clan);
-
-	return (
-		<>
-			<h3 className="text-[28px] md:text-[56px] leading-[0.9] font-extrabold tracking-[-0.05em] text-[#131221] group-hover:text-[#5865f2] transition-colors break-words">
-				{name}
-			</h3>
-			<p className="mt-3 text-sm md:text-base text-[#7c92af] line-clamp-2">{clan.description || t('card.fallbackDescription')}</p>
-			{tags.length > 0 ? (
-				<div className={`mt-3 flex flex-wrap items-center gap-1.5 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
-					{tags.map((tag) => (
-						<span
-							key={tag}
-							className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#8960e0]/10 text-[#6E4A9E] border border-[#8960e0]/15 group-hover:border-[#5865f2]/25 group-hover:bg-[#5865f2]/10 group-hover:text-[#5865f2] transition-colors"
-						>
-							<span className="font-bold opacity-60">#</span>
-							<span>{t(`communitySettings.hashtags.items.${tag}`, { ns: 'onBoardingClan', defaultValue: tag })}</span>
-						</span>
-					))}
-				</div>
-			) : null}
-			<ClanLiveStats clan={clan} align={align} className="mt-3 text-xs tracking-[0.18em] uppercase text-[#8960e0]" />
-		</>
-	);
-};
-
-const IndexAvatar = ({ name, src, error, onError }: { name: string; src?: string; error: boolean; onError: () => void }) => (
-	<div className="w-16 h-16 md:w-40 md:h-40 rounded-full overflow-hidden ring-4 ring-[#8960e0]/25 group-hover:ring-[#5865f2] group-hover:rotate-6 transition-transform duration-300 motion-reduce:transform-none bg-[#404eed]">
-		{src && !error ? (
-			<ImageWithSkeleton src={src} alt="" className="w-full h-full object-cover" onError={onError} loading="lazy" />
-		) : (
-			<div className="w-full h-full flex items-center justify-center text-white text-2xl font-bold">{getClanInitials(name)}</div>
-		)}
-	</div>
-);
 
 export default ClanIndex;

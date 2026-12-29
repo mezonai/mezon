@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { toast } from 'react-toastify';
 import { ensureSession, withRetry } from '../helpers';
 import {
 	ACCOUNT_FEATURE_KEY,
@@ -19,7 +20,12 @@ jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({ notificationService: { setUserStatus: jest.fn() } }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
-jest.mock('../auth/auth.slice', () => ({ authActions: { updateSession: (payload: unknown) => ({ type: 'auth/updateSession', payload }) } }));
+jest.mock('../auth/auth.slice', () => ({
+	authActions: {
+		setLogout: () => ({ type: 'auth/setLogout' }),
+		updateSession: (payload: unknown) => ({ type: 'auth/updateSession', payload })
+	}
+}));
 jest.mock('../cache-metadata', () => ({
 	clearApiCallTracker: jest.fn(),
 	createApiKey: jest.fn(),
@@ -35,7 +41,10 @@ jest.mock('../decorations/decorations.slice', () => ({
 }));
 jest.mock('../helpers', () => ({ ensureSession: jest.fn(), getMezonCtx: jest.fn(), withRetry: jest.fn() }));
 jest.mock('../wallet/wallet.slice', () => ({
-	walletActions: { fetchWalletDetail: jest.fn((arg: unknown) => ({ type: 'wallet/fetchWalletDetail', payload: arg })) }
+	walletActions: {
+		setLogout: () => ({ type: 'wallet/setLogout' }),
+		fetchWalletDetail: jest.fn((arg: unknown) => ({ type: 'wallet/fetchWalletDetail', payload: arg }))
+	}
 }));
 
 const createStore = () => configureStore({ reducer: { [ACCOUNT_FEATURE_KEY]: accountReducer, auth: () => ({ session: null }) } });
@@ -84,6 +93,36 @@ describe('confirmLinkMezonOTP', () => {
 
 		await expect(createStore().dispatch(confirmLinkMezonOTP(request)).unwrap()).rejects.toBe('Session unavailable');
 		expect(mockConfirmLinkMezonOTP).not.toHaveBeenCalled();
+	});
+});
+
+describe('deleteAccount', () => {
+	const mockDeleteAccount = jest.fn();
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		mockDeleteAccount.mockReset();
+		jest.mocked(ensureSession).mockResolvedValue({ client: { deleteAccount: mockDeleteAccount }, session: { token: 't' } } as never);
+	});
+
+	it('signs out without an error once the account is deleted', async () => {
+		mockDeleteAccount.mockResolvedValueOnce({ code: 0 });
+		const action = await createStore().dispatch(accountActions.deleteAccount());
+		expect(accountActions.deleteAccount.fulfilled.match(action)).toBe(true);
+		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		{ error: { code: 9 }, message: 'accountSetting:toast.deleteAccount.ownsClan' },
+		{ error: { status: 412 }, message: 'accountSetting:toast.deleteAccount.ownsClan' },
+		{ error: { status: 400 }, message: 'accountSetting:toast.deleteAccount.error' },
+		{ error: { code: 13 }, message: 'accountSetting:toast.deleteAccount.error' },
+		{ error: 'Request timed out.', message: 'accountSetting:toast.deleteAccount.error' }
+	])('explains why the account was kept: %p', async ({ error, message }) => {
+		mockDeleteAccount.mockRejectedValueOnce(error);
+		const action = await createStore().dispatch(accountActions.deleteAccount());
+		expect(accountActions.deleteAccount.rejected.match(action)).toBe(true);
+		expect(toast.error).toHaveBeenCalledWith(message);
 	});
 });
 

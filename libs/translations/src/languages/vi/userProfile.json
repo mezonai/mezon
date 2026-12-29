@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Gửi tin nhắn cho @{{username}}"
 	},
+	"myDocuments": {
+		"title": "Tài liệu của tôi",
+		"description": "Lưu trữ các tin nhắn quan trọng",
+		"openError": "Không thể mở Tài liệu của tôi. Vui lòng thử lại."
+	},
 	"statusProfile": {
 		"balance": "Số dư",
 		"transferFunds": "Chuyển token",
