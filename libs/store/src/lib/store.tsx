@@ -150,7 +150,6 @@ const persistedAppReducer = persistReducer(
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
-			'history',
 			'isOpenRecommand'
 		]
 	},

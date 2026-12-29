@@ -164,7 +164,6 @@ export default defineConfig(({ mode }) => {
 				'@mezon/logger': path.resolve(__dirname, '../../libs/logger/src/index.ts'),
 				'@mezon/assets': path.resolve(__dirname, '../../libs/assets/src/index.ts'),
 				'@mezon/chat-scroll': path.resolve(__dirname, '../../libs/chat-scroll/src/index.ts'),
-				'@mezon/package-js': path.resolve(__dirname, '../../package.json'),
 				'mezon-js-protobuf': path.resolve(__dirname, '../../node_modules/mezon-js-protobuf/dist/mezon-js-protobuf.esm.mjs'),
 				buffer: path.resolve(workspaceRoot, 'node_modules/buffer/index.js')
 			},
