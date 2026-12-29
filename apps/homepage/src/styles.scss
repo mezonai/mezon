@@ -362,23 +362,12 @@ body {
 	pointer-events: none;
 }
 
-.mz-hp-hero .mz-hp-ring {
-	position: absolute;
-	width: 980px;
-	height: 980px;
-	border-radius: 50%;
-	border: 64px solid rgba(255, 255, 255, 0.07);
-	right: -262px;
-	top: -170px;
-}
-
 .mz-hp-hero .mz-hp-orbit {
 	position: absolute;
 	width: 1010px;
 	height: 1010px;
 	right: -282px;
 	top: -196px;
-	transform: rotate(-38deg);
 }
 
 .mz-hp-hero .mz-hp-say {
@@ -905,9 +894,6 @@ body {
 		right: -110px;
 		top: 136px;
 	}
-	.mz-hp-hero .mz-hp-ring {
-		right: -360px;
-	}
 	.mz-hp-hero .mz-hp-orbit {
 		right: -380px;
 	}
@@ -983,9 +969,6 @@ body {
 	.mz-hp-hero .b1 {
 		display: none;
 	}
-	.mz-hp-hero .mz-hp-ring {
-		right: -530px;
-	}
 	.mz-hp-hero .mz-hp-orbit {
 		right: -550px;
 	}
@@ -1019,16 +1002,10 @@ body {
 		display: block;
 		padding: 72px 0 0;
 	}
-	.mz-hp-hero .mz-hp-ring {
-		top: auto;
-		right: -170px;
-		bottom: -590px;
-	}
 	.mz-hp-hero .mz-hp-orbit {
 		top: auto;
 		right: -190px;
 		bottom: -594px;
-		transform: rotate(20deg);
 	}
 	.mz-hp-hero h1 {
 		font-size: 64px;
@@ -1125,13 +1102,6 @@ body {
 	}
 	.mz-hp-hero-art-wrap {
 		border-radius: 0 0 15px 15px;
-	}
-	.mz-hp-hero .mz-hp-ring {
-		width: 520px;
-		height: 520px;
-		border-width: 34px;
-		right: -110px;
-		bottom: -300px;
 	}
 	.mz-hp-hero .mz-hp-orbit {
 		width: 536px;
