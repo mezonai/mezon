@@ -16,6 +16,7 @@ let mockMembersById: Record<
 	string,
 	{ clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
 > = {};
+let mockProfileCacheById: typeof mockMembersById = {};
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -64,9 +65,10 @@ function mockStoreModule() {
 		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
-		selectClanMemberPointEntities: () => mockMembersById,
+		selectClanMemberPointEntities: () => ({ ...mockProfileCacheById, ...mockMembersById }),
 		selectEntitesUserClans: () => mockMembersById,
-		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, userId: string) => mockMembersById[userId] ?? null,
+		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, userId: string) =>
+			mockMembersById[userId] ?? mockProfileCacheById[userId] ?? null,
 		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),
 		selectChannelMetaEntities: () => ({}),
@@ -100,10 +102,10 @@ function mockStoreModule() {
 		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
-		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'markAccessChanged'),
+		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'addUserChannel', 'markAccessChanged'),
 		voiceActions: actions('voice', 'removeFromClanInvoice'),
-		channelMembersActions: actions('members', 'removeUserByUserIdAndClan'),
-		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans', 'fetchClanUserById'),
+		channelMembersActions: actions('members', 'removeUserByUserIdAndClan', 'addNewMember'),
+		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans', 'fetchClanUserById', 'upsertMany'),
 		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
 		inviteActions: actions('invite', 'removeByClanId'),
 		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
@@ -125,6 +127,7 @@ beforeEach(() => {
 	mockUserId = 'first-user';
 	mockDirectMessages = [];
 	mockMembersById = { sender: { user: { display_name: 'Sender' } } };
+	mockProfileCacheById = {};
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -300,4 +303,27 @@ it('fetches missing coffee sender via fetchClanUserById and still notifies if se
 		payload: { clanId: '20', userId: 'u-remote' }
 	});
 	expect(mockNotify).toHaveBeenCalledWith('tokensSent', expect.objectContaining({ body: expect.stringContaining('Someone') }));
+});
+
+it('skips looked-up profileCache members in onuserchanneladded while upserting unknown members', async () => {
+	mockMembersById = { loaded: { clan_nick: 'LoadedNick', user: { username: 'loaded' } } };
+	mockProfileCacheById = { cached: { clan_nick: 'CachedNick', clan_avatar: 'https://cdn/cached.png', user: { username: 'cached' } } };
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+
+	await mockClientRef.current.onuserchanneladded({
+		clan_id: '10',
+		channel_desc: { channel_id: 'ch-priv', type: ChannelType.CHANNEL_TYPE_CHANNEL },
+		users: [
+			{ user_id: 'loaded', username: 'loaded', display_name: 'Loaded', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'cached', username: 'cached', display_name: 'Cached', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'unknown', username: 'unknown', display_name: 'Unknown', avatar: 'https://cdn/u.png', create_time_second: 1, online: true }
+		]
+	});
+
+	expect(dispatched('users/upsertMany')).toEqual([
+		expect.objectContaining({
+			clanId: '10',
+			users: [expect.objectContaining({ id: 'unknown' })]
+		})
+	]);
 });

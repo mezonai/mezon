@@ -373,16 +373,18 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 			if (fromCall) {
 				return { displayName: fromCall.displayName, avatarUrl: fromCall.avatarUrl };
 			}
+			const member = clanMembersEntities?.[uid];
+			const memberName = member?.clan_nick || member?.user?.display_name || member?.user?.username;
+			if (memberName) {
+				return { displayName: memberName, avatarUrl: member?.clan_avatar || member?.user?.avatar_url };
+			}
 			for (const room of Object.values(clanVoiceRooms ?? {})) {
 				const vm = room?.entities?.[uid];
 				if (vm?.user_name?.trim()) {
 					return { displayName: vm.user_name.trim(), avatarUrl: vm.user_avatar || undefined };
 				}
 			}
-			const member = clanMembersEntities?.[uid];
-			const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || uid;
-			const avatarUrl = member?.clan_avatar || member?.user?.avatar_url;
-			return { displayName, avatarUrl };
+			return { displayName: uid, avatarUrl: member?.clan_avatar || member?.user?.avatar_url };
 		},
 		[clanMembersEntities, clanVoiceRooms, participantById]
 	);

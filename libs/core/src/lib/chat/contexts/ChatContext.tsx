@@ -84,7 +84,6 @@ import {
 	selectDirectById,
 	selectDmGroupCurrentId,
 	selectDmMetaEntities,
-	selectEntitesUserClans,
 	selectEntitiesChannelsByUser,
 	selectEstablishedCall,
 	selectFriendById,
@@ -1476,7 +1475,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDmOrGroupChannelType(channel_desc.type) && isRealClanId(clan_id) && currentClanId === clan_id) {
 				// Only members the roster lacks: an entry replaces the roster's whole user, and the event carries just the id
 				// when the server has no cached profile, which blanked the member's name everywhere until the next fetch.
-				const roster = selectEntitesUserClans(store.getState() as unknown as RootState);
+				const roster = selectClanMemberPointEntities(store.getState() as unknown as RootState);
 				const members = users
 					.filter((user) => user?.user_id && !roster[user.user_id] && (user.username || user.display_name))
 					.map((user) => ({
