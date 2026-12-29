@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { noteServerIssuedToken, persistSessionTokens, publishSessionUpdate } from '@mezon/transport';
 import { notificationService, type IUserAccount, type LoadingStatus } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
@@ -324,12 +325,15 @@ export const updateAccountUsername = createAsyncThunk<string, ApiUpdateUsernameR
 			const currentSession = (thunkAPI.getState() as RootState).auth.session ?? (mezon.session as ISession);
 			const nextSession = {
 				...currentSession,
-				token: updatedSession.token,
-				refresh_token: updatedSession.refresh_token,
+				token: updatedSession.token || currentSession.token,
+				refresh_token: updatedSession.refresh_token || currentSession.refresh_token,
 				created: false
 			};
 			mezon.sessionRef.current = nextSession;
+			noteServerIssuedToken(nextSession.token);
+			persistSessionTokens(nextSession);
 			thunkAPI.dispatch(authActions.updateSession(nextSession));
+			publishSessionUpdate(nextSession, 'refresh');
 			return updatedSession.username || (request.username || '').toLowerCase().replace(/\s/g, '');
 		} catch (error) {
 			captureSentryError(error, 'userstatusapi/updateAccountUsername');

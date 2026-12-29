@@ -4,6 +4,7 @@ import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { publishSessionUpdate } from '../sessionBridge';
 import { socketState } from '../socketState';
+import { MezonAdminContext, MezonAdminContextProvider, type MezonAdminContextValue } from './AdminContext';
 import {
 	DEFAULT_WS_URL,
 	MezonContext,
@@ -17,8 +18,15 @@ import {
 	type MezonContextValue
 } from './MezonContext';
 
-jest.mock('mezon-js', () => ({}));
-jest.mock('mmn-client-js', () => ({}));
+jest.mock('mezon-js', () => ({
+	Client: jest.fn(() => ({}))
+}));
+jest.mock('mmn-client-js', () => ({
+	ZkClient: jest.fn(() => ({})),
+	DongClient: jest.fn(() => ({})),
+	MmnClient: jest.fn(() => ({})),
+	IndexerClient: jest.fn(() => ({}))
+}));
 
 const createMemoryStorage = () => {
 	const store = new Map<string, string>();
@@ -468,5 +476,109 @@ describe('logOutMezon', () => {
 
 		expect(disconnect).toHaveBeenCalledWith(false);
 		expect(socketState.status).toBe('disconnected');
+	});
+});
+
+describe('onrefreshsession cross-tab token preservation and MezonAdminContextProvider', () => {
+	const originalFetch = globalThis.fetch;
+	let storage: ReturnType<typeof createMemoryStorage>;
+	let renderer: ReactTestRenderer | null = null;
+
+	const makeAccountSession = (uid: string, accessVer: string, refreshVer: string, sid: string, expOffsetSec = 600) => ({
+		token: `header.${Buffer.from(JSON.stringify({ uid, jti: accessVer, exp: Math.floor(Date.now() / 1000) + expOffsetSec })).toString('base64url')}.sig`,
+		refresh_token: `header.${Buffer.from(JSON.stringify({ uid, jti: refreshVer, exp: Math.floor(Date.now() / 1000) + 86400 })).toString('base64url')}.sig`,
+		session_id: sid,
+		api_url: 'https://api.mezon.ai'
+	});
+
+	beforeEach(() => {
+		storage = createMemoryStorage();
+		Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+		globalThis.fetch = jest.fn() as unknown as typeof fetch;
+	});
+
+	afterEach(() => {
+		if (renderer) {
+			act(() => {
+				renderer?.unmount();
+			});
+			renderer = null;
+		}
+		globalThis.fetch = originalFetch;
+	});
+
+	it('preserves fresher Admin-rotated tokens in persist:auth when Chat receives onrefreshsession', async () => {
+		let ctx!: MezonContextValue;
+		const Capture = () => {
+			ctx = React.useContext(MezonContext);
+			return null;
+		};
+		act(() => {
+			renderer = create(
+				React.createElement(
+					MezonContextProvider,
+					{ mezon: { host: 'gw.mezon.ai', port: '443', key: 'key', ssl: true } },
+					React.createElement(Capture)
+				)
+			);
+		});
+
+		const client = (await ctx.createClient()) as unknown as { onrefreshsession?: (s: unknown) => void };
+		const staleInChat = makeAccountSession('user-1', 'old-access', 'old-refresh', 'sid-1', -120);
+		const rotatedByAdmin = makeAccountSession('user-1', 'admin-new-access', 'admin-new-refresh', 'sid-1', 600);
+		ctx.sessionRef.current = staleInChat as never;
+		storage.setItem('persist:auth', JSON.stringify({ session: JSON.stringify(rotatedByAdmin), isLogin: 'true' }));
+
+		// Even if socket refresh_session_event echoes the old/expired token alongside a new session_id,
+		// Admin's fresher rotated token and refresh_token MUST NOT be downgraded.
+		act(() => {
+			client.onrefreshsession?.({
+				session_id: 'sid-2',
+				token: staleInChat.token,
+				refresh_token: staleInChat.refresh_token
+			});
+		});
+
+		const persisted = JSON.parse(JSON.parse(storage.getItem('persist:auth') ?? '{}').session);
+		expect(persisted.token).toBe(rotatedByAdmin.token);
+		expect(persisted.refresh_token).toBe(rotatedByAdmin.refresh_token);
+		expect(persisted.session_id).toBe('sid-2');
+		expect(ctx.sessionRef.current?.token).toBe(rotatedByAdmin.token);
+
+		// Explicit logout in storage must not be resurrected by a late socket refresh event.
+		storage.setItem('persist:auth', JSON.stringify({ session: 'null', isLogin: 'false' }));
+		act(() => {
+			client.onrefreshsession?.({ session_id: 'sid-3' });
+		});
+		expect(JSON.parse(storage.getItem('persist:auth') ?? '{}').session).toBe('null');
+	});
+
+	it('memoizes client across MezonAdminContextProvider re-renders and revokes session over HTTP on Admin logout', async () => {
+		const capturedValues: MezonAdminContextValue[] = [];
+		const CaptureAdmin = () => {
+			capturedValues.push(React.useContext(MezonAdminContext));
+			return null;
+		};
+		const renderProvider = (options = { host: 'api.mezon.ai', port: '443', key: 'key', ssl: true }) =>
+			React.createElement(MezonAdminContextProvider, { mezon: options }, React.createElement(CaptureAdmin));
+
+		act(() => {
+			renderer = create(renderProvider());
+		});
+		act(() => {
+			renderer?.update(renderProvider({ host: 'api.mezon.ai', port: '443', key: 'key', ssl: true }));
+		});
+
+		expect(capturedValues).toHaveLength(2);
+		expect(capturedValues[0]).toBe(capturedValues[1]);
+		expect(capturedValues[0].client).toBe(capturedValues[1].client);
+
+		const fetchMock = jest.mocked(globalThis.fetch);
+		fetchMock.mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+		const activeSession = makeAccountSession('user-1', 'valid-access', 'valid-refresh', 'sid-admin');
+		await capturedValues[0].revokeSession?.(activeSession as never, 'dev-1', 'web');
+
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toBe('https://api.mezon.ai/mezon.api.Mezon/SessionLogout');
 	});
 });

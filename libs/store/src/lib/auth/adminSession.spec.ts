@@ -1,5 +1,5 @@
 import { fetchSessionRefresh, isJwtExpired, publishSessionUpdate, readStoredSession } from '@mezon/transport';
-import { getAdminSession, isAdminSessionExpiredError } from './adminSession';
+import { getAdminApiUrl, getAdminSession, isAdminSessionExpiredError } from './adminSession';
 import type { ISession } from './auth.slice';
 
 jest.mock(
@@ -195,5 +195,212 @@ describe('getAdminSession', () => {
 			expect(isAdminSessionExpiredError(error)).toBe(false);
 		}
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('adopts a fresher rotated session from localStorage on the fast path before returning a stale Redux token', async () => {
+		const siblingFresh: ISession = { ...baseSession, token: token('sibling-fresh'), refresh_token: token('sibling-refresh') };
+		storeSession(siblingFresh);
+		jest.mocked(isJwtExpired).mockReturnValue(false);
+		const ctx = makeContext({ ...baseSession, token: token('still-unexpired-locally') });
+
+		const result = await getAdminSession(ctx as never);
+
+		expect(result).toEqual(siblingFresh);
+		expect(ctx.getState().auth.session).toEqual(siblingFresh);
+		expect(fetchSessionRefresh).not.toHaveBeenCalled();
+	});
+
+	it('expires immediately on the fast path when localStorage records an explicit cross-tab logout', async () => {
+		storage.set('persist:auth', JSON.stringify({ session: 'null', isLogin: 'false' }));
+		jest.mocked(isJwtExpired).mockReturnValue(false);
+		const ctx = makeContext({ ...baseSession });
+
+		await expect(getAdminSession(ctx as never)).rejects.toMatchObject({ name: 'AdminSessionExpiredError' });
+		expect(ctx.getState().auth.session).toBeNull();
+		expect(fetchSessionRefresh).not.toHaveBeenCalled();
+	});
+
+	it('remembers multiple rejected tokens so a second rejection cannot resurrect an earlier rejected token from storage', async () => {
+		const t1 = token('rejected-1');
+		const t2 = token('rejected-2');
+		const t3 = token('accepted-3');
+		jest.mocked(isJwtExpired).mockReturnValue(false);
+		jest.mocked(fetchSessionRefresh)
+			.mockResolvedValueOnce({ status: 200, tokens: { token: t2, refresh_token: token('refresh-2') } })
+			.mockResolvedValueOnce({ status: 200, tokens: { token: t3, refresh_token: token('refresh-3') } });
+
+		const s1 = { ...baseSession, token: t1 };
+		storeSession(s1);
+		const ctx = makeContext(s1);
+
+		const afterFirst = await getAdminSession(ctx as never, { rejectedSession: s1 });
+		expect(afterFirst.token).toBe(t2);
+
+		// Simulate a stale writer clobbering localStorage back to t1 before t2 is also rejected.
+		storeSession(s1);
+		const afterSecond = await getAdminSession(ctx as never, { rejectedSession: afterFirst });
+		expect(afterSecond.token).toBe(t3);
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(2);
+	});
+
+	it('resets Redux session when a sibling-rotated refresh_token in storage is also refused on retry', async () => {
+		const rotatedDead: ISession = { ...baseSession, refresh_token: token('rotated-dead-refresh') };
+		jest.mocked(isJwtExpired).mockImplementation((value) => value === baseSession.token);
+		jest.mocked(fetchSessionRefresh)
+			.mockImplementationOnce(async () => {
+				storeSession(rotatedDead);
+				return { status: 401, tokens: null };
+			})
+			.mockResolvedValueOnce({ status: 401, tokens: null });
+
+		const ctx = makeContext({ ...baseSession });
+		const promise = getAdminSession(ctx as never).catch((err) => err);
+		await jest.advanceTimersByTimeAsync(1000);
+		const error = await promise;
+
+		expect(isAdminSessionExpiredError(error)).toBe(true);
+		expect(ctx.getState().auth.session).toBeNull();
+	});
+
+	it('releases the Web Lock during the 1s refusal confirmation wait so a sibling tab can complete its refresh', async () => {
+		let lockHeld = false;
+		const lockEvents: string[] = [];
+		Object.defineProperty(globalThis, 'navigator', {
+			value: {
+				locks: {
+					request: async (_name: string, work: () => Promise<unknown>) => {
+						lockHeld = true;
+						lockEvents.push('acquire');
+						try {
+							return await work();
+						} finally {
+							lockHeld = false;
+							lockEvents.push('release');
+						}
+					}
+				}
+			},
+			configurable: true
+		});
+
+		const siblingRotated: ISession = { ...baseSession, token: token('sibling-access'), refresh_token: token('sibling-refresh') };
+		jest.mocked(isJwtExpired).mockImplementation((value) => value === baseSession.token);
+		jest.mocked(fetchSessionRefresh).mockResolvedValueOnce({ status: 401, tokens: null });
+
+		const ctx = makeContext({ ...baseSession });
+		const promise = getAdminSession(ctx as never);
+		await jest.advanceTimersByTimeAsync(100);
+
+		// Lock must NOT be held during the 1000ms confirmation sleep.
+		expect(lockHeld).toBe(false);
+		expect(lockEvents).toEqual(['acquire', 'release']);
+		storeSession(siblingRotated);
+
+		await jest.advanceTimersByTimeAsync(1000);
+		const result = await promise;
+		expect(result).toEqual(siblingRotated);
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
+		delete (globalThis as { navigator?: unknown }).navigator;
+	});
+
+	it('trusts a freshly server-issued token across separate stores despite fast local clock skew', async () => {
+		const skewedFreshToken = token('skewed-fresh');
+		// Simulate fast PC clock where even a newly issued JWT looks expired locally.
+		jest.mocked(isJwtExpired).mockReturnValue(true);
+		jest.mocked(fetchSessionRefresh).mockResolvedValueOnce({
+			status: 200,
+			tokens: { token: skewedFreshToken, refresh_token: token('new-refresh') }
+		});
+
+		const tabA = makeContext({ ...baseSession });
+		const renewed = await getAdminSession(tabA as never);
+		expect(renewed.token).toBe(skewedFreshToken);
+
+		// Tab B has an independent getState WeakMap key, but trusts the cross-tab server-issued timestamp without refreshing again.
+		const tabB = makeContext({ ...renewed });
+		const verifiedInTabB = await getAdminSession(tabB as never);
+		expect(verifiedInTabB.token).toBe(skewedFreshToken);
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('falls back to trusted session.api_url when primary host fails with status 0 or NX_CHAT_APP_API_HOST is unset', async () => {
+		const regionalSession: ISession = { ...baseSession, api_url: 'https://api-vn.mezon.ai/' };
+		storeSession(regionalSession);
+		jest.mocked(isJwtExpired).mockImplementation((val) => val === baseSession.token);
+		jest.mocked(fetchSessionRefresh)
+			.mockResolvedValueOnce({ status: 0, tokens: null })
+			.mockResolvedValueOnce({ status: 200, tokens: { token: token('regional-access'), refresh_token: token('regional-rt') } });
+
+		const ctx = makeContext({ ...regionalSession });
+		const renewed = await getAdminSession(ctx as never);
+
+		expect(renewed.token).toBe(token('regional-access'));
+		expect(fetchSessionRefresh).toHaveBeenNthCalledWith(1, 'https://api.mezon.ai:443', 'key', regionalSession.refresh_token, true);
+		expect(fetchSessionRefresh).toHaveBeenNthCalledWith(2, 'https://api-vn.mezon.ai', 'key', regionalSession.refresh_token, true);
+
+		delete process.env.NX_CHAT_APP_API_HOST;
+		expect(getAdminApiUrl(regionalSession)).toBe('https://api-vn.mezon.ai');
+
+		process.env.NX_CHAT_APP_API_HOST = 'api.mezon.ai';
+		delete process.env.NX_CHAT_APP_API_PORT;
+		expect(getAdminApiUrl(regionalSession)).toBe('https://api.mezon.ai');
+	});
+
+	it('recovers on a 3rd attempt when a sibling rotates refresh_token again while the 2nd confirmation request is in flight', async () => {
+		const rotated1: ISession = { ...baseSession, refresh_token: token('rt-sibling-1') };
+		const rotated2: ISession = { ...baseSession, refresh_token: token('rt-sibling-2') };
+		jest.mocked(isJwtExpired).mockImplementation((val) => val === baseSession.token);
+		jest.mocked(fetchSessionRefresh)
+			.mockImplementationOnce(async () => {
+				storeSession(rotated1);
+				return { status: 401, tokens: null };
+			})
+			.mockImplementationOnce(async () => {
+				storeSession(rotated2);
+				return { status: 401, tokens: null };
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				tokens: { token: token('third-try-access'), refresh_token: token('third-try-rt') }
+			});
+
+		const ctx = makeContext({ ...baseSession });
+		const promise = getAdminSession(ctx as never);
+		await jest.advanceTimersByTimeAsync(1000);
+		const result = await promise;
+
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(3);
+		expect(fetchSessionRefresh).toHaveBeenNthCalledWith(2, 'https://api.mezon.ai:443', 'key', rotated1.refresh_token, true);
+		expect(fetchSessionRefresh).toHaveBeenNthCalledWith(3, 'https://api.mezon.ai:443', 'key', rotated2.refresh_token, true);
+		expect(result.token).toBe(token('third-try-access'));
+	});
+
+	it('evicts oldest entries cleanly after 40+ rejected tokens while keeping recent rejections blocked', async () => {
+		jest.mocked(isJwtExpired).mockReturnValue(false);
+		let counter = 0;
+		jest.mocked(fetchSessionRefresh).mockImplementation(async () => {
+			counter += 1;
+			return {
+				status: 200,
+				tokens: { token: token(`issued-${counter}`), refresh_token: token(`rt-${counter}`) }
+			};
+		});
+
+		let current: ISession = { ...baseSession, token: token('issued-0') };
+		storeSession(current);
+		const ctx = makeContext(current);
+
+		for (let i = 0; i < 40; i += 1) {
+			current = await getAdminSession(ctx as never, { rejectedSession: current });
+		}
+
+		expect(fetchSessionRefresh).toHaveBeenCalledTimes(40);
+		expect(current.token).toBe(token('issued-40'));
+
+		// Recent rejected token #39 written back into storage must NOT be re-adopted!
+		const recentRejected = { ...baseSession, token: token('issued-39'), refresh_token: token('rt-39') };
+		storeSession(recentRejected);
+		const after41 = await getAdminSession(ctx as never, { rejectedSession: current });
+		expect(after41.token).toBe(token('issued-41'));
 	});
 });

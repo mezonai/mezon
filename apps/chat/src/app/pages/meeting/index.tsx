@@ -184,7 +184,19 @@ export default function PreJoinCalling() {
 			};
 		}
 
-		if (getGuestAccessToken && getGuestAccessToken !== '0') {
+		const hasPersistedRefreshSession = (() => {
+			try {
+				if (typeof localStorage === 'undefined') return false;
+				const raw = localStorage.getItem('persist:auth');
+				const outer = raw ? JSON.parse(raw) : null;
+				const stored = outer?.session ? JSON.parse(outer.session) : null;
+				return Boolean(stored && typeof stored.refresh_token === 'string' && stored.refresh_token.trim());
+			} catch {
+				return false;
+			}
+		})();
+
+		if (getGuestAccessToken && getGuestAccessToken !== '0' && !hasPersistedRefreshSession) {
 			const session = createGuestSessionData(getGuestAccessToken as string);
 			dispatch(authActions.setSession(session));
 			dispatch(authActions.checkSessionWithToken());

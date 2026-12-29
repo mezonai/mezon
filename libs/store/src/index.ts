@@ -11,6 +11,7 @@ export * from './lib/auditLog/auditLog.slice';
 export * from './lib/auditLog/auditLogFilter.slice';
 export * from './lib/auth/adminSession';
 export * from './lib/auth/auth.slice';
+export * from './lib/auth/authPersistStorage';
 export * from './lib/avatarOverride/avatarOverride';
 export * from './lib/badge/badgeHelpers';
 export { EventName, badgeService } from './lib/badge/badgeService';

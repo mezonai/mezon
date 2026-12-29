@@ -34,7 +34,7 @@ export const Routes = () => {
 				await loaderFunction({
 					...props,
 					dispatch,
-					initialPath
+					initialPath: initialPath || props.request?.url
 				});
 		},
 		[dispatch, initialPath]
