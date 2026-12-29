@@ -179,7 +179,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 				<StreamVideoSlot poster={poster} />
 			</div>
 			<StreamVideoBuffering />
-			<ReactionCallHandler channelId={channelId} emojiOnly />
+			<ReactionCallHandler channelId={channelId} clanId={resolvedClanId} emojiOnly />
 			<div
 				className={`pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3 text-white transition-opacity duration-200 ${controlsVisible ? 'opacity-100' : 'opacity-0'}`}
 			>

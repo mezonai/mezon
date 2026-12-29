@@ -15,5 +15,15 @@
 	"attachment": {
 		"uploading": "Uploading...",
 		"finishing": "Finishing..."
+	},
+	"audioPlayer": {
+		"voiceMessage": "Voice message",
+		"play": "Play",
+		"pause": "Pause",
+		"retry": "Try again",
+		"download": "Download",
+		"seek": "Seek in {{name}}",
+		"cantPlay": "Can't play this file. Try again or download it.",
+		"cantPlayShort": "Can't play"
 	}
 }

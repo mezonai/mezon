@@ -142,3 +142,24 @@ export const getRemoteParticipants = (media: Iterable<SfuRemoteMedia>, selfPeerI
 	}
 	return [...byPeer.values()];
 };
+
+export const getUnnamedVoiceParticipantIds = (
+	participants: ReadonlyArray<Pick<SfuRemoteMedia, 'userId' | 'username'>>,
+	currentUserId?: string,
+	agentUserId?: string
+): string[] =>
+	participants
+		.filter(
+			(participant) =>
+				!participant.username?.trim() &&
+				Boolean(participant.userId) &&
+				participant.userId !== currentUserId &&
+				participant.userId !== agentUserId &&
+				/^\d+$/.test(participant.userId as string)
+		)
+		.map((participant) => participant.userId as string);
+
+export const mergeClanMemberEntities = <T>(
+	entities?: Record<string, T | undefined>,
+	profileCache?: Record<string, T>
+): Record<string, T | undefined> => (profileCache ? { ...profileCache, ...entities } : (entities ?? {}));

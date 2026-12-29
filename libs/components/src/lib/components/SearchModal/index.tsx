@@ -12,9 +12,9 @@ import {
 	selectAllCtrlK,
 	selectAllDirectMessages,
 	selectChannelMetaEntities,
+	selectClanMemberPointEntities,
 	selectClansEntities,
 	selectDmMetaEntities,
-	selectEntitesUserClans,
 	selectPreviousChannels,
 	useAppDispatch,
 	useAppSelector,
@@ -107,7 +107,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 	const { t } = useTranslation('common');
 	const dispatch = useAppDispatch();
 	const currentUser = useAppSelector(selectAllAccount)?.user;
-	const allClanUsersEntities = useAppSelector(selectEntitesUserClans);
+	const allClanUsersEntities = useAppSelector(selectClanMemberPointEntities);
 	const dmGroupChatList = useAppSelector(selectAllDirectMessages);
 	const dmMetaEntities = useAppSelector(selectDmMetaEntities);
 	const cltrKList = useAppSelector(selectAllCtrlK);

@@ -101,9 +101,15 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 	const dispatch = useAppDispatch();
 	const topicMeata = useAppSelector((state) => selectTopicMetaById(state, message.content.tp || ''));
 	const rplCount = topicMeata?.rpl || 0;
-	const topicCreator = useAppSelector((state) => selectMemberClanByUserId(state, message?.content?.cid as string));
-	const avatarToDisplay = topicCreator?.clan_avatar ? topicCreator?.clan_avatar : topicCreator?.user?.avatar_url;
-	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || (message?.content?.cid as string | undefined);
+	const creatorId = message?.content?.cid as string | undefined;
+	const matchesSender = Boolean(creatorId && creatorId === message?.sender_id);
+	const directName = matchesSender ? message?.clan_nick || message?.display_name || message?.username || '' : '';
+	const directAvatar = matchesSender ? message?.clan_avatar || message?.avatar || '' : '';
+	const hasDirectCreator = Boolean(directName.trim());
+	const topicCreator = useAppSelector((state) => (hasDirectCreator ? undefined : selectMemberClanByUserId(state, creatorId as string)));
+	const avatarToDisplay = hasDirectCreator ? directAvatar : topicCreator?.clan_avatar || topicCreator?.user?.avatar_url;
+	const topicCreatorUsername = hasDirectCreator ? directName : topicCreator?.user?.username;
+	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || creatorId;
 	const handleOpenTopic = useCallback(() => {
 		dispatch(topicsActions.setIsShowCreateTopic(true));
 		dispatch(threadsActions.setIsShowCreateThread({ channelId: message.channel_id as string, isShowCreateThread: false }));
@@ -123,8 +129,8 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 				<div className="shrink-0">
 					<UserAvatarFrame userId={topicCreatorId}>
 						<AvatarImage
-							alt={`${topicCreator?.user?.username}'s avatar`}
-							username={topicCreator?.user?.username}
+							alt={`${topicCreatorUsername}'s avatar`}
+							username={topicCreatorUsername}
 							className="!size-7 rounded-md object-cover"
 							srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
 							src={avatarToDisplay}

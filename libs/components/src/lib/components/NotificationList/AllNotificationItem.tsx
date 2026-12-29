@@ -383,6 +383,7 @@ function AllTabContent({ message, subject, category, code, clanId, senderId, emb
 					index={index}
 					compact={true}
 					channelId={message.channel_id}
+					messageId={message.message_id}
 					isPresignPending={isPresignPending}
 				/>
 			</div>

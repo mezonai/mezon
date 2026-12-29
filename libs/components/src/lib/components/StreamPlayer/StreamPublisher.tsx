@@ -3,6 +3,7 @@ import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { shallowEqual } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
 import { VoiceChannelUsers } from '../MezonSfuVoiceChannel/PreJoinVoiceChannel/VoiceChannelUsers/VoiceChannelUsers';
 import { UserAvatarFrame } from '../ProfileBadges';
@@ -10,14 +11,24 @@ import { UserAvatarFrame } from '../ProfileBadges';
 export type StreamPublisherInfo = { userId: string; name: string; avatar: string };
 
 export function useStreamPublisher(channelId: string): StreamPublisherInfo | null {
-	const publisher = useAppSelector((state) => selectStreamMembersByChannelId(state, channelId)[0]);
-	const member = useAppSelector((state) => selectMemberClanByUserId(state, publisher?.user_id ?? ''));
-	if (!publisher) return null;
-	return {
-		userId: publisher.user_id,
-		name: getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || publisher.user_name || '',
-		avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || publisher.user_avatar || ''
-	};
+	return useAppSelector((state) => {
+		const publisher = selectStreamMembersByChannelId(state, channelId)[0];
+		if (!publisher) return null;
+		const directName = publisher.user_name?.trim();
+		if (directName) {
+			return {
+				userId: publisher.user_id,
+				name: directName,
+				avatar: publisher.user_avatar || ''
+			};
+		}
+		const member = selectMemberClanByUserId(state, publisher.user_id ?? '');
+		return {
+			userId: publisher.user_id,
+			name: getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || '',
+			avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || publisher.user_avatar || ''
+		};
+	}, shallowEqual);
 }
 
 export function StreamPublisherAvatar({

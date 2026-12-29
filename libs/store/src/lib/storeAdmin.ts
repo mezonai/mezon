@@ -37,8 +37,7 @@ const persistedAppReducer = persistReducer(
 			'chatStreamWidth',
 			'isShowCanvas',
 			'isShowSettingFooter',
-			'isShowWelcomeMobile',
-			'history'
+			'isShowWelcomeMobile'
 		]
 	},
 	appReducer

@@ -72,6 +72,7 @@ import { getCurrentChannelBadgeCount } from '../badge/badgeHelpers';
 import { badgeService } from '../badge/badgeService';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
+import { ensureCdnSignature } from '../cdnSignature/cdnSignature.slice';
 import { channelMetaActions, selectDmLastSentMessage, selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { channelsActions, selectChannelById, selectLoadingStatus, selectShowScrollDownButton } from '../channels/channels.slice';
 import { selectUserClanProfileByClanID } from '../clanProfile/clanProfile.slice';
@@ -116,10 +117,17 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 
-const fetchLateOgpPreview = (target: OgpPreviewTarget): Promise<OgpEntity | null> =>
+const fetchLateOgpPreview = (
+	target: OgpPreviewTarget,
+	signingChannelId: string,
+	dispatch: (action: unknown) => unknown,
+	getState: () => unknown
+): Promise<OgpEntity | null> =>
 	fetchOgpPreview(target, {
 		unknownClanName: t('linkMessageInvite:unknownClan'),
-		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
+		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count }),
+		signingChannelId,
+		getHmacSignature: (chId, failedSignature) => ensureCdnSignature(dispatch, getState, chId, { failedSignature })
 	});
 
 export const MESSAGES_FEATURE_KEY = 'messages';
@@ -1398,7 +1406,7 @@ export const sendMessageViaApi = createAsyncThunk('messages/sendMessageViaApi', 
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -2101,7 +2109,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -2321,7 +2329,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			const lateOgpPreviewPromise =
 				messageResult?.message_id && lateOgpTarget
-					? fetchLateOgpPreview(lateOgpTarget).catch((error) => {
+					? fetchLateOgpPreview(lateOgpTarget, channelId, thunkAPI.dispatch, thunkAPI.getState).catch((error) => {
 							console.error('Late OGP preview fetch failed:', error);
 							return null;
 						})
@@ -2803,7 +2811,7 @@ export const messagesSlice = createSlice({
 		},
 
 		updateMessageReactions: (state, action: PayloadAction<ReactionEntity>) => {
-			const { channel_id, message_id, emoji_id, sender_id, action: remove } = action.payload;
+			const { channel_id, message_id, emoji_id, sender_id, action: remove, sender_name, sender_avatar } = action.payload;
 
 			if (!state.channelMessages[channel_id]?.entities[message_id]) return;
 			const message = state.channelMessages[channel_id].entities[message_id];
@@ -2814,7 +2822,14 @@ export const messagesSlice = createSlice({
 				? message.reactions.findIndex((r) => r.emoji_id === emoji_id && r.sender_id === sender_id)
 				: -1;
 			if (existingReactionIndex !== -1) {
-				!remove ? message.reactions[existingReactionIndex].count++ : (message.reactions[existingReactionIndex].count = 0);
+				const existing = message.reactions[existingReactionIndex];
+				if (!remove) {
+					existing.count++;
+					if (sender_name) existing.sender_name = sender_name;
+					if (sender_avatar !== undefined) existing.sender_avatar = sender_avatar;
+				} else {
+					existing.count = 0;
+				}
 			} else {
 				message.reactions.push(action.payload);
 			}

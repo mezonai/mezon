@@ -45,10 +45,6 @@
 		"chat": "Chat",
 		"webBrowser": "Browser web",
 		"appIcon": "Icona",
-		"advanced": "Avanzate",
-		"appVersion": "Versione app",
-		"startUp": "Avvio",
-		"quitApp": "Esci dall'app",
 		"server": "Server"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Questa chiave è scaduta. Generane una nuova per andare in diretta.",
 		"error": "Impossibile ottenere la chiave di streaming. Riprova."
 	},
-	"autoStart": {
-		"title": "Avvio automatico app",
-		"description": "Apri automaticamente l'app all'avvio del computer per poterla utilizzare subito."
-	},
-	"hardwareAcceleration": {
-		"title": "Usa l'accelerazione hardware quando disponibile",
-		"description": "Se attivata, l'app utilizzerà la potenza della GPU per gestire compiti grafici intensivi come il rendering 3D e la decodifica video. Ciò migliora la fluidità e la reattività dell'interfaccia. In caso di problemi di visualizzazione o crash, prova a disattivare questa funzione per migliorare la stabilità."
-	},
-	"autoHidden": {
-		"title": "Avvio nascosto con il sistema operativo",
-		"description": "L'app si avvierà automaticamente in modalità nascosta all'avvio del sistema operativo."
-	},
 	"activity": {
 		"title": "Mostra la mia attività",
 		"description": "Condividi le tue attività attuali con gli amici. Aiuterà loro a sapere cosa stai facendo e renderà più facile connettersi!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Novità",
 		"whatsNew": "Novità"
-	},
-	"updateGate": {
-		"outOfDateVersion": "NUOVA VERSIONE DISPONIBILE",
-		"updateExperience": "È necessario un aggiornamento rapido per continuare a utilizzare le nostre ultime funzionalità per la famiglia.",
-		"updateNow": "Aggiorna ora",
-		"versionInfo": "VERSIONE"
 	},
 	"language": {
 		"title": "Lingua",

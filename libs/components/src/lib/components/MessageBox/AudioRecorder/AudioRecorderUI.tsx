@@ -22,7 +22,7 @@ export const AudioRecorderUI: React.FC<AudioRecorderUIProps> = React.memo(
 					{isRecording ? (
 						<span>{new Date(seconds * 1000).toISOString().substring(14, 19)}</span>
 					) : audioUrl ? (
-						<MessageAudio audioUrl={audioUrl} />
+						<MessageAudio attachment={{ url: audioUrl }} src={audioUrl} kind="voice" />
 					) : null}
 
 					{isRecording && (
