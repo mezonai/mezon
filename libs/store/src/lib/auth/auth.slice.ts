@@ -315,6 +315,7 @@ export const logOut = createAsyncThunk(
 		const restoreKey = [
 			'persist:apps',
 			'persist:settingsUser',
+			'persist:emojiRecent',
 			'current-theme',
 			'hideNotificationContent',
 			'i18nextLng',

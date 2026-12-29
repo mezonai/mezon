@@ -1826,8 +1826,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onmessagereaction = useCallback(
 		async (e: ApiMessageReaction) => {
-			if (e.sender_id === userId && !e.action && e.emoji_id) {
-				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id }));
+			if (userId && e.sender_id === userId && !e.action && e.emoji_id) {
+				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id, user_id: userId }));
 			}
 			const reactionEntity = mapReactionToEntity(e);
 			const store = await getStoreAsync();

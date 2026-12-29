@@ -257,7 +257,7 @@ it('moves an emoji to the front of the recent list when the current user adds a 
 	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([]);
 	await onmessagereaction({ ...reaction, action: false });
 	await onmessagereaction({ ...reaction, sender_id: 'peer', action: false });
-	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_id: '7' }]);
+	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_id: '7', user_id: mockUserId }]);
 	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
 });
 
