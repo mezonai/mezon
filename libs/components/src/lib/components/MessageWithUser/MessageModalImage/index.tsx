@@ -54,11 +54,14 @@ import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { useVideoSource } from '../useVideoSource';
 import ListAttachment from './listAttachment';
 export const MAX_SCALE_IMAGE = 5;
+const VIEWER_IMAGE_PROXY_OPTIONS = { width: 1600, height: 1600, resizeType: 'fit', enlarge: false };
+const ORIGINAL_IMAGE_PROXY_OPTIONS = { width: 0, height: 0, resizeType: 'force' };
 
 const MessageModalImage = () => {
 	const { directId } = useAppParams();
 	const [scale, setScale] = useState(1);
 	const [rotate, setRotate] = useState(0);
+	const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
 	const modalRef = useRef<HTMLDivElement>(null);
 	const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -76,6 +79,7 @@ const MessageModalImage = () => {
 	const openModalAttachment = useAppSelector(selectOpenModalAttachment);
 	const attachment = useAppSelector(selectAttachment);
 	const urlImg = currentAttachment ? (currentAttachment.url ?? '') : attachment;
+	const useOriginalSize = Boolean(urlImg) && zoomedImageUrl === urlImg;
 	const [currentIndexAtt, setCurrentIndexAtt] = useState(-1);
 	const { showMessageContextMenu, setPositionShow, setImageURL } = useMessageContextMenu();
 	const [isPlaying, setIsPlaying] = useState(false);
@@ -315,6 +319,7 @@ const MessageModalImage = () => {
 		setScale(1);
 		setRotate(0);
 		setPosition({ x: 0, y: 0 });
+		setZoomedImageUrl(null);
 		setIsPlaying(false);
 		if (videoRef.current) {
 			videoRef.current.pause();
@@ -336,6 +341,9 @@ const MessageModalImage = () => {
 
 	const handleWheel = (event: React.WheelEvent<HTMLImageElement>) => {
 		const deltaY = event.deltaY;
+		if (deltaY <= 0 && urlImg) {
+			setZoomedImageUrl(urlImg);
+		}
 		setScale((prevScale) => {
 			const newScale = deltaY > 0 ? Math.max(1, prevScale - 0.05) : Math.min(5, prevScale + 0.05);
 			return newScale;
@@ -396,6 +404,7 @@ const MessageModalImage = () => {
 			setScale(1);
 			setRotate(0);
 			setPosition({ x: 0, y: 0 });
+			setZoomedImageUrl(null);
 			setCurrentIndexAtt(newIndex);
 			dispatch(attachmentActions.setCurrentAttachment(attachments[newIndex]));
 		},
@@ -493,6 +502,9 @@ const MessageModalImage = () => {
 
 	const handleScaleImage = (scaleUp: boolean) => {
 		if (scaleUp) {
+			if (urlImg) {
+				setZoomedImageUrl(urlImg);
+			}
 			if (scale < MAX_SCALE_IMAGE) {
 				setScale(scale + 1.5);
 			}
@@ -577,7 +589,7 @@ const MessageModalImage = () => {
 					) : (
 						<img
 							key={urlImg}
-							src={createImgproxyUrl(signedUrlImg, { width: 1600, height: 1600, resizeType: 'fit', enlarge: false })}
+							src={createImgproxyUrl(signedUrlImg, useOriginalSize ? ORIGINAL_IMAGE_PROXY_OPTIONS : VIEWER_IMAGE_PROXY_OPTIONS)}
 							alt={urlImg}
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
