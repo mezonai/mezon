@@ -116,6 +116,9 @@ jest.mock('../../../ProfileBadges', () => ({
 	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
 }));
 
+const mockRemoteUsersDefault: Array<{ id?: string }> = [];
+const mockSaveSelectedUsers = jest.fn();
+
 jest.mock('../../../ChannelSetting/Component/useRemoteClanMembers', () => ({
 	clanUserFromMentionUser: (user: {
 		id?: string;
@@ -136,8 +139,8 @@ jest.mock('../../../ChannelSetting/Component/useRemoteClanMembers', () => ({
 		}
 	}),
 	memberNames: (member: UsersClanEntity) => [member.clan_nick, member.user?.display_name, member.user?.username],
-	useRemoteClanMembers: () => ({
-		users: mockRemoteUsers,
+	useRemoteClanMembers: (_query: string, opts?: { hasLocalMatch?: boolean }) => ({
+		users: opts?.hasLocalMatch ? mockRemoteUsersDefault : mockRemoteUsers,
 		pending: mockRemotePending,
 		profilesOf: (userIds: string[]) => {
 			const out: Record<string, { username: string; display_name: string; avatar: string }> = {};
@@ -152,7 +155,8 @@ jest.mock('../../../ChannelSetting/Component/useRemoteClanMembers', () => ({
 				}
 			}
 			return out;
-		}
+		},
+		saveSelectedUsers: mockSaveSelectedUsers
 	})
 }));
 
@@ -182,6 +186,7 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 		mockUseEnsureClanMembers.mockClear();
 		mockRemoteUsers = [];
 		mockRemotePending = false;
+		mockSaveSelectedUsers.mockClear();
 		mockStoreState = {};
 		mockUsersClan = [
 			{
@@ -271,6 +276,7 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 				avatar: 'av-999'
 			}
 		});
+		expect(mockSaveSelectedUsers).toHaveBeenCalledWith(['u-999']);
 		expect(onClose).toHaveBeenCalled();
 		renderer.unmount();
 	});

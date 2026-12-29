@@ -5,10 +5,11 @@ import {
 	selectAllChannels,
 	selectAllRolesClan,
 	selectChannelById,
-	selectClanOverPageSize,
+	selectClanRosterCapped,
 	selectCurrentChannelId,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	usersClanActions
 } from '@mezon/store';
 import {
 	RECENT_EMOJI_CATEGORY,
@@ -32,6 +33,7 @@ import MentionsInput, { type FormattedText, type MentionsInputHandle } from '../
 import SuggestItem from '../../components/MessageBox/ReactionMentionInput/SuggestItem';
 import {
 	appendRemoteMembers,
+	hasLocalUserMentionMatch,
 	mentionScopeChannelId,
 	useRemoteMentionSearch
 } from '../../components/MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
@@ -67,17 +69,18 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 	const isDmMode = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
 	const mentionClanId = message?.clan_id ?? '';
 	const messageChannel = useAppSelector((state) => selectChannelById(state, message?.channel_id ?? ''));
-	const clanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, mentionClanId));
-	const esOnlyMentions = !isDmMode && clanOverPageSize && isRealClanId(mentionClanId);
+	const clanRosterCapped = useAppSelector((state) => selectClanRosterCapped(state, mentionClanId));
 	const { t } = useTranslation('searchMessageChannel');
 	const {
 		searchMembers: searchRemoteMembers,
+		getRemoteMember,
+		cancelSearch: cancelRemoteMentionSearch,
 		isSearching: isSearchingRemoteMembers,
 		lateAnswers: remoteMentionAnswers
 	} = useRemoteMentionSearch({
 		clanId: mentionClanId,
 		channelId: mentionScopeChannelId(messageChannel),
-		enabled: esOnlyMentions
+		enabled: !isDmMode && clanRosterCapped && isRealClanId(mentionClanId)
 	});
 	const rolesClan = useSelector(selectAllRolesClan);
 	useChannelMembers({ channelId, mode: ChannelStreamMode.STREAM_MODE_CHANNEL ?? 0 });
@@ -221,18 +224,30 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 
 	// Stable across renders: the picker reloads its query whenever these change.
 	const searchLocalUserMentions = useCallback(
-		(search: string): MentionData[] => {
-			const baseMentions = esOnlyMentions
-				? (mentionListData ?? []).filter((item) => Boolean((item as { isRole?: boolean }).isRole) || item.display === TITLE_MENTION_HERE)
-				: (mentionListData ?? []);
-			return searchMentionsHashtag(search, baseMentions) as MentionData[];
-		},
-		[esOnlyMentions, mentionListData]
+		(search: string): MentionData[] => searchMentionsHashtag(search, mentionListData ?? []) as MentionData[],
+		[mentionListData]
 	);
 
 	const handleSearchUserMention = useCallback(
-		async (search: string): Promise<MentionData[]> => appendRemoteMembers(searchLocalUserMentions(search), await searchRemoteMembers(search)),
-		[searchLocalUserMentions, searchRemoteMembers]
+		async (search: string): Promise<MentionData[]> => {
+			const localMentions = searchLocalUserMentions(search);
+			if (!search.trim() || hasLocalUserMentionMatch(localMentions)) {
+				cancelRemoteMentionSearch();
+				return localMentions;
+			}
+			return appendRemoteMembers(localMentions, await searchRemoteMembers(search));
+		},
+		[searchLocalUserMentions, cancelRemoteMentionSearch, searchRemoteMembers]
+	);
+
+	const handleMentionUserAdd = useCallback(
+		(userId: string) => {
+			if (isDmMode || !isRealClanId(mentionClanId)) return;
+			const remoteUser = getRemoteMember(userId);
+			if (!remoteUser) return;
+			dispatch(usersClanActions.upsertMentionUsers({ clanId: mentionClanId, users: [remoteUser] }));
+		},
+		[dispatch, getRemoteMember, isDmMode, mentionClanId]
 	);
 
 	const handleSearchHashtag = (search: string): MentionData[] => {
@@ -280,6 +295,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 						refreshKey={remoteMentionAnswers}
 						isSearching={isSearchingRemoteMembers}
 						searchingLabel={t('searching')}
+						onAdd={handleMentionUserAdd}
 						displayPrefix="@"
 						markup="@[__display__](__id__)"
 						appendSpaceOnAdd={true}

@@ -1,5 +1,5 @@
-import { selectChannelById, selectClanRosterCapped, useAppSelector } from '@mezon/store';
-import { generateE2eId, searchMentionsHashtag } from '@mezon/utils';
+import { selectChannelById, selectClanRosterCapped, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
+import { generateE2eId, isRealClanId, searchMentionsHashtag } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
 import type { Component } from 'react';
@@ -9,7 +9,12 @@ import type { MentionsInputProps } from 'react-mentions';
 import { Mention as MentionComponent, MentionsInput as MentionsInputComponent } from 'react-mentions';
 import { rankByMatch, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import type { MentionData } from '../MessageBox/ReactionMentionInput/Mention';
-import { appendRemoteMembers, mentionScopeChannelId, useRemoteMentionSearch } from '../MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
+import {
+	appendRemoteMembers,
+	hasLocalUserMentionMatch,
+	mentionScopeChannelId,
+	useRemoteMentionSearch
+} from '../MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
 import { UserMentionList } from '../UserMentionList';
 import SelectGroup from './SelectGroup';
 import SelectItemUser from './SelectItemUser';
@@ -53,8 +58,9 @@ const SearchInput = ({
 		channelMode: mode
 	});
 	const channel = useAppSelector((state) => selectChannelById(state, channelId));
+	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, currentClanId ?? ''));
-	const { searchMembers, lateAnswers } = useRemoteMentionSearch({
+	const { searchMembers, getRemoteMember, cancelSearch, lateAnswers } = useRemoteMentionSearch({
 		clanId: currentClanId ?? '',
 		channelId: mentionScopeChannelId(channel),
 		enabled: mode === ChannelStreamMode.STREAM_MODE_CHANNEL && rosterCapped
@@ -91,6 +97,12 @@ const SearchInput = ({
 	const searchUsers = useCallback(
 		(search: string, callback: (users: MentionData[]) => void) => {
 			const localUsers = searchMentionsHashtag(search, userListData) as MentionData[];
+			if (!search.trim() || hasLocalUserMentionMatch(localUsers)) {
+				cancelSearch();
+				askServerRef.current = null;
+				callback(localUsers);
+				return;
+			}
 			const withFound = (found: ApiMentionUser[]) => {
 				const users = appendRemoteMembers(localUsers, found);
 				return users.length === localUsers.length
@@ -118,7 +130,17 @@ const SearchInput = ({
 			askServerRef.current = askServer;
 			askServer();
 		},
-		[userListData, searchMembers]
+		[userListData, cancelSearch, searchMembers]
+	);
+
+	const handleAddUserFilter = useCallback(
+		(userId: string) => {
+			if (mode !== ChannelStreamMode.STREAM_MODE_CHANNEL || !currentClanId || !isRealClanId(currentClanId)) return;
+			const remoteUser = getRemoteMember(userId);
+			if (!remoteUser) return;
+			dispatch(usersClanActions.upsertMentionUsers({ clanId: currentClanId, users: [remoteUser] }));
+		},
+		[mode, currentClanId, getRemoteMember, dispatch]
 	);
 
 	const handleKeyDown: typeof onKeyDown = (event) => {
@@ -203,6 +225,7 @@ const SearchInput = ({
 				markup=">[__display__](__id__)"
 				appendSpaceOnAdd={true}
 				data={handleSearchUserMentionFrom}
+				onAdd={handleAddUserFilter}
 				trigger=">"
 				displayTransform={(id: string, display: string) => `${mentionPrefixFrom}${display}`}
 				renderSuggestion={(suggestion: any, search: any, highlightedDisplay: any, index: any, focused: any) => (
@@ -221,6 +244,7 @@ const SearchInput = ({
 				markup="~[__display__](__id__)"
 				appendSpaceOnAdd={true}
 				data={handleSearchUserMentionMentions}
+				onAdd={handleAddUserFilter}
 				trigger="~"
 				displayTransform={(id: string, display: string) => `${mentionPrefixMentions}${display}`}
 				renderSuggestion={(suggestion: any, search: any, highlightedDisplay: any, index: any, focused: any) => (

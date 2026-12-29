@@ -4,6 +4,7 @@ import type { UsersClanEntity } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { searchNeedle, serverRowsFor } from '../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { clanUserFromMentionUser, useRemoteClanMembers } from '../../ChannelSetting/Component/useRemoteClanMembers';
 import SelectGroup from '../SelectGroup';
 import SelectItem from '../SelectItem';
@@ -31,18 +32,26 @@ const SearchMessageChannelModal = ({
 	const { t } = useTranslation('searchMessageChannel');
 	const translatedSearchOptions = getSearchOptions(t, isClanMode);
 	const usersClan = useSelector(selectAllUserClans);
-	const { users: remoteUsers } = useRemoteClanMembers(isClanMode && !hasKeySearch && valueInputSearch ? (valueDisplay ?? '') : '');
+	const searchQuery = isClanMode && !hasKeySearch && valueInputSearch ? (valueDisplay ?? '') : '';
+	const localMatches = useMemo(() => {
+		if (!searchQuery) return [];
+		const needle = searchNeedle(searchQuery);
+		if (!needle) return [];
+		const named = usersClan.map((member) => ({
+			...member,
+			display_name: member.user?.display_name,
+			username: member.user?.username
+		}));
+		return serverRowsFor({ needle: '', users: named }, needle);
+	}, [usersClan, searchQuery]);
+	const { users: remoteUsers } = useRemoteClanMembers(searchQuery, { hasLocalMatch: localMatches.length > 0 });
 
 	const userClanSearch = useMemo(() => {
-		const localMatches = usersClan.filter((item: UsersClanEntity) => {
-			const name = item.user?.username ?? '';
-			return name.indexOf(valueDisplay ?? '') > -1;
-		});
-		if (localMatches.length >= 3 || !remoteUsers.length) {
+		if (localMatches.length > 0 || !remoteUsers.length) {
 			return localMatches.slice(0, 3);
 		}
-		const seenIds = new Set(localMatches.map((item) => item.id));
-		const merged = [...localMatches];
+		const merged: UsersClanEntity[] = [];
+		const seenIds = new Set<string>();
 		for (const remoteUser of remoteUsers) {
 			if (remoteUser.id && !seenIds.has(remoteUser.id)) {
 				seenIds.add(remoteUser.id);
@@ -51,7 +60,7 @@ const SearchMessageChannelModal = ({
 			}
 		}
 		return merged;
-	}, [usersClan, remoteUsers, valueDisplay]);
+	}, [localMatches, remoteUsers]);
 
 	const [index, setIndex] = useState(0);
 	const totalOptions = translatedSearchOptions.length;

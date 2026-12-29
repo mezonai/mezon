@@ -124,6 +124,40 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const trimmedQuery = searchQuery.trim().normalize('NFC');
 	const queryKey = trimmedQuery.toLowerCase();
 	const queryCharLen = Array.from(trimmedQuery).length;
+	const foldedQuery = foldSearchText(trimmedQuery);
+
+	const usersWithPrioritizeName = useMemo(
+		() =>
+			usersClan.map((member: UsersClanEntity) => ({
+				...member,
+				prioritizeName: getNameForPrioritize(member.clan_nick ?? '', member.user?.display_name ?? '', member.user?.username ?? '')
+			})),
+		[usersClan]
+	);
+
+	const usersClanById = useMemo(() => {
+		const map = new Map<string, UsersClanEntity & { prioritizeName?: string }>();
+		for (const member of usersWithPrioritizeName) {
+			if (member.id) map.set(member.id, member);
+		}
+		return map;
+	}, [usersWithPrioritizeName]);
+
+	const localFiltered = useMemo(
+		() =>
+			foldedQuery
+				? usersWithPrioritizeName.filter((member) => {
+						const prioritizeNameMatch = foldSearchText(member.prioritizeName ?? '').includes(foldedQuery);
+						const clanNickMatch = member.clan_nick ? foldSearchText(member.clan_nick).includes(foldedQuery) : false;
+						const displayNameMatch = member.user?.display_name ? foldSearchText(member.user.display_name).includes(foldedQuery) : false;
+						const usernameMatch = member.user?.username ? foldSearchText(member.user.username).includes(foldedQuery) : false;
+						return prioritizeNameMatch || clanNickMatch || displayNameMatch || usernameMatch;
+					})
+				: usersWithPrioritizeName,
+		[usersWithPrioritizeName, foldedQuery]
+	);
+
+	const hasLocalMatch = Boolean(trimmedQuery) && localFiltered.length > 0;
 
 	useEffect(() => {
 		const requestSeq = ++seqRef.current;
@@ -131,6 +165,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 		if (
 			!remoteSearchEnabled ||
 			!currentClanId ||
+			hasLocalMatch ||
 			queryCharLen < MIN_REMOTE_QUERY_CHARS ||
 			queryCharLen > MAX_REMOTE_QUERY_CHARS ||
 			Date.now() < unsupportedUntilRef.current
@@ -184,40 +219,11 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			cancelled = true;
 			clearTimeout(timer);
 		};
-	}, [remoteSearchEnabled, currentClanId, trimmedQuery, queryKey, queryCharLen, dispatch, refreshNonce]);
-
-	const usersWithPrioritizeName = useMemo(
-		() =>
-			usersClan.map((member: UsersClanEntity) => ({
-				...member,
-				prioritizeName: getNameForPrioritize(member.clan_nick ?? '', member.user?.display_name ?? '', member.user?.username ?? '')
-			})),
-		[usersClan]
-	);
-
-	const usersClanById = useMemo(() => {
-		const map = new Map<string, UsersClanEntity & { prioritizeName?: string }>();
-		for (const member of usersWithPrioritizeName) {
-			if (member.id) map.set(member.id, member);
-		}
-		return map;
-	}, [usersWithPrioritizeName]);
+	}, [remoteSearchEnabled, currentClanId, hasLocalMatch, trimmedQuery, queryKey, queryCharLen, dispatch, refreshNonce]);
 
 	const filteredMembers = useMemo(() => {
-		const foldedQuery = foldSearchText(trimmedQuery);
-
-		const localFiltered = foldedQuery
-			? usersWithPrioritizeName.filter((member) => {
-					const prioritizeNameMatch = foldSearchText(member.prioritizeName ?? '').includes(foldedQuery);
-					const clanNickMatch = member.clan_nick ? foldSearchText(member.clan_nick).includes(foldedQuery) : false;
-					const displayNameMatch = member.user?.display_name ? foldSearchText(member.user.display_name).includes(foldedQuery) : false;
-					const usernameMatch = member.user?.username ? foldSearchText(member.user.username).includes(foldedQuery) : false;
-					return prioritizeNameMatch || clanNickMatch || displayNameMatch || usernameMatch;
-				})
-			: usersWithPrioritizeName;
-
 		let combined: Array<UsersClanEntity & { prioritizeName?: string }> = localFiltered;
-		if (remoteSearchEnabled && queryCharLen >= MIN_REMOTE_QUERY_CHARS && remoteState.users.length > 0) {
+		if (remoteSearchEnabled && !hasLocalMatch && queryCharLen >= MIN_REMOTE_QUERY_CHARS && remoteState.users.length > 0) {
 			const activeRemote =
 				remoteState.key === queryKey ? remoteState.users : remoteState.users.filter((user) => matchesMentionUser(user, foldedQuery));
 			if (activeRemote.length > 0) {
@@ -261,9 +267,10 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			return sortDirection === 'asc' ? result : -result;
 		});
 	}, [
-		usersWithPrioritizeName,
+		localFiltered,
+		foldedQuery,
+		hasLocalMatch,
 		usersClanById,
-		trimmedQuery,
 		queryKey,
 		queryCharLen,
 		remoteSearchEnabled,

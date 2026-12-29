@@ -114,6 +114,7 @@ export interface UsersClanState {
 			profileCacheOrder?: string[];
 			profileNotFound?: Record<string, number>;
 			profileCacheEpoch?: number;
+			partialProfileIds?: Record<string, true>;
 			bansByUserId?: ClanBanMap;
 		}
 	>;
@@ -543,7 +544,10 @@ const inFlightSingleLookups = new Map<string, Promise<FetchClanUserByIdResult | 
 const findMissingClanMemberIds = (state: RootState, clanId: string, userIds: string[], now = Date.now()): string[] => {
 	const clan = state[USERS_CLANS_FEATURE_KEY]?.byClans?.[clanId];
 	if (!clan) return userIds;
-	return userIds.filter((id) => !clan.entities?.entities?.[id] && !clan.profileCache?.[id] && !isProfileNotFoundFresh(clan, id, now));
+	return userIds.filter(
+		(id) =>
+			!(clan.entities?.entities?.[id] && !clan.partialProfileIds?.[id]) && !clan.profileCache?.[id] && !isProfileNotFoundFresh(clan, id, now)
+	);
 };
 
 export const fetchClanUserById = createAsyncThunk(
@@ -555,7 +559,7 @@ export const fetchClanUserById = createAsyncThunk(
 		const now = Date.now();
 		const clan = getState()[USERS_CLANS_FEATURE_KEY]?.byClans?.[clanId];
 		if (!force) {
-			const existing = clan?.entities?.entities?.[userId] ?? clan?.profileCache?.[userId];
+			const existing = (!clan?.partialProfileIds?.[userId] ? clan?.entities?.entities?.[userId] : undefined) ?? clan?.profileCache?.[userId];
 			if (existing) {
 				return { clanId, userId, member: existing, fromCache: true };
 			}
@@ -790,6 +794,24 @@ const deleteProfileNotFoundEntry = (clan: UsersClanState['byClans'][string], use
 	}
 };
 
+const deletePartialProfileId = (clan: UsersClanState['byClans'][string] | undefined, userId: string) => {
+	if (clan?.partialProfileIds?.[userId]) {
+		delete clan.partialProfileIds[userId];
+		if (Object.keys(clan.partialProfileIds).length === 0) {
+			delete clan.partialProfileIds;
+		}
+	}
+};
+
+const mergeMentionUserFields = (base: UsersClanEntity, mentionUser: ApiMentionUser) => {
+	const clanNick = mentionUser.clan_nick !== undefined ? mentionUser.clan_nick : base.clan_nick;
+	const clanAvatar = mentionUser.clan_avatar || base.clan_avatar;
+	const username = mentionUser.username || base.user?.username;
+	const displayName = mentionUser.display_name !== undefined ? mentionUser.display_name : base.user?.display_name;
+	const avatarUrl = mentionUser.avatar_url || base.user?.avatar_url;
+	return { clanNick, clanAvatar, username, displayName, avatarUrl };
+};
+
 const deleteProfileCacheEntry = (clan: UsersClanState['byClans'][string], userId: string) => {
 	if (clan.profileCache?.[userId]) {
 		delete clan.profileCache[userId];
@@ -954,6 +976,7 @@ function appendClanRosterPage(state: UsersClanState, { clanId, users, page, tota
 		}
 		deleteProfileCacheEntry(clan, user.id);
 		deleteProfileNotFoundEntry(clan, user.id);
+		deletePartialProfileId(clan, user.id);
 		const storedBan = clan.bansByUserId?.[user.id] ?? clan.entities.entities[user.id]?.ban_list;
 		if (!storedBan) return user;
 		return {
@@ -1040,6 +1063,7 @@ export const UsersClanSlice = createSlice({
 			}
 			deleteProfileCacheEntry(clan, user.id);
 			deleteProfileNotFoundEntry(clan, user.id);
+			deletePartialProfileId(clan, user.id);
 			const prevLen = clan.entities.ids.length;
 			const existed = Boolean(clan.entities.entities[user.id]);
 			UsersClanAdapter.addOne(clan.entities, user);
@@ -1060,6 +1084,7 @@ export const UsersClanSlice = createSlice({
 				}
 				deleteProfileCacheEntry(clan, incoming.id);
 				deleteProfileNotFoundEntry(clan, incoming.id);
+				deletePartialProfileId(clan, incoming.id);
 				const existingProPlan = readProPlan(existingEntities[incoming.id]?.user);
 				const incomingProPlan = readProPlan(incoming.user);
 				if (incomingProPlan === undefined && existingProPlan !== undefined && incoming.user) {
@@ -1076,6 +1101,93 @@ export const UsersClanSlice = createSlice({
 			clan.entities = UsersClanAdapter.upsertMany(clan.entities, mergedUsers);
 			clan.totalCount = Math.max(clan.totalCount ?? 0, clan.entities.ids.length);
 		},
+		upsertMentionUsers: (state, action: PayloadAction<{ clanId: string; users: ApiMentionUser[] }>) => {
+			const { clanId, users } = action.payload;
+			if (!clanId || clanId === '0' || clanId.startsWith('-') || !users?.length) return;
+			if (!state.byClans[clanId]) {
+				state.byClans[clanId] = getInitialClanState();
+			}
+			const clan = state.byClans[clanId];
+			for (const mentionUser of users) {
+				const userId = mentionUser?.id;
+				if (!userId || userId === '0') continue;
+				if (clan.removedUserIds?.[userId]) {
+					delete clan.removedUserIds[userId];
+				}
+				deleteProfileNotFoundEntry(clan, userId);
+
+				const existing = clan.entities.entities[userId];
+				if (existing) {
+					const merged = mergeMentionUserFields(existing, mentionUser);
+					if (
+						merged.clanNick === existing.clan_nick &&
+						merged.clanAvatar === existing.clan_avatar &&
+						merged.username === existing.user?.username &&
+						merged.displayName === existing.user?.display_name &&
+						merged.avatarUrl === existing.user?.avatar_url
+					) {
+						continue;
+					}
+					UsersClanAdapter.updateOne(clan.entities, {
+						id: userId,
+						changes: {
+							clan_nick: merged.clanNick,
+							clan_avatar: merged.clanAvatar,
+							user: {
+								...existing.user,
+								id: userId,
+								username: merged.username,
+								display_name: merged.displayName,
+								avatar_url: merged.avatarUrl
+							}
+						}
+					});
+					continue;
+				}
+
+				const cached = clan.profileCache?.[userId];
+				if (cached) {
+					const merged = mergeMentionUserFields(cached, mentionUser);
+					UsersClanAdapter.upsertOne(clan.entities, {
+						...cached,
+						clan_nick: merged.clanNick,
+						clan_avatar: merged.clanAvatar,
+						user: {
+							...cached.user,
+							id: userId,
+							username: merged.username,
+							display_name: merged.displayName,
+							avatar_url: merged.avatarUrl
+						}
+					});
+					deleteProfileCacheEntry(clan, userId);
+					deletePartialProfileId(clan, userId);
+					continue;
+				}
+
+				const nextEntity: UsersClanEntity = {
+					id: userId,
+					clan_id: clanId,
+					clan_nick: mentionUser.clan_nick ?? '',
+					clan_avatar: mentionUser.clan_avatar ?? '',
+					...(clan.bansByUserId?.[userId] ? { ban_list: { ...clan.bansByUserId[userId] } } : {}),
+					user: {
+						id: userId,
+						username: mentionUser.username ?? '',
+						display_name: mentionUser.display_name ?? '',
+						avatar_url: mentionUser.avatar_url ?? ''
+					}
+				};
+				UsersClanAdapter.upsertOne(clan.entities, nextEntity);
+				if (!clan.partialProfileIds) {
+					clan.partialProfileIds = {};
+				}
+				clan.partialProfileIds[userId] = true;
+			}
+			if (clan.totalCount !== undefined) {
+				clan.totalCount = Math.max(clan.totalCount, clan.entities.ids.length);
+			}
+		},
 
 		remove: (state, action: PayloadAction<{ clanId: string; userId: string }>) => {
 			const { clanId, userId } = action.payload;
@@ -1083,6 +1195,7 @@ export const UsersClanSlice = createSlice({
 			if (clan) {
 				if (userId && userId !== '0') {
 					deleteProfileCacheEntry(clan, userId);
+					deletePartialProfileId(clan, userId);
 					if (!clan.profileNotFound) {
 						clan.profileNotFound = {};
 					}
@@ -1115,6 +1228,7 @@ export const UsersClanSlice = createSlice({
 				for (const id of uniqueIds) {
 					if (id !== '0') {
 						deleteProfileCacheEntry(clan, id);
+						deletePartialProfileId(clan, id);
 						if (!clan.profileNotFound) {
 							clan.profileNotFound = {};
 						}
@@ -1435,6 +1549,7 @@ export const UsersClanSlice = createSlice({
 					if (existing) {
 						deleteProfileNotFoundEntry(clan, userId);
 						deleteProfileCacheEntry(clan, userId);
+						deletePartialProfileId(clan, userId);
 						const preservedBanList = member.ban_list ?? existing.ban_list;
 						const existingProPlan = readProPlan(existing.user);
 						const incomingProPlan = readProPlan(member.user);
@@ -1448,10 +1563,12 @@ export const UsersClanSlice = createSlice({
 							...(nextUser ? { user: nextUser } : {})
 						});
 					} else {
+						deletePartialProfileId(clan, userId);
 						setProfileCacheEntry(clan, member);
 					}
 				} else if (notFound) {
 					deleteProfileCacheEntry(clan, userId);
+					deletePartialProfileId(clan, userId);
 					if (!clan.profileNotFound) {
 						clan.profileNotFound = {};
 					}

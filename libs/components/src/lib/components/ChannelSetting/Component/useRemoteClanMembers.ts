@@ -1,5 +1,5 @@
 import type { AddedChannelUserProfile } from '@mezon/store';
-import { selectClanRosterCapped, selectCurrentClanId, useAppSelector } from '@mezon/store';
+import { selectClanRosterCapped, selectCurrentClanId, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
 import type { UsersClanEntity } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
@@ -42,11 +42,13 @@ export const listingProfileOf = (user: ApiMentionUser): AddedChannelUserProfile 
  * Members the server finds for `query` in a clan larger than the roster ListClanUsers returns (it stops at 1000), so a
  * channel picker can offer someone who joined before the newest 1000. Clans the roster holds whole send no request.
  */
-export const useRemoteClanMembers = (query: string) => {
+export const useRemoteClanMembers = (query: string, options?: { hasLocalMatch?: boolean }) => {
 	const clanId = useSelector(selectCurrentClanId) ?? '';
+	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, clanId));
 	const enabled = rosterCapped && isRealClanId(clanId);
-	const { searchMembers, isSearching, lateAnswers } = useRemoteMentionSearch({ clanId, channelId: CLAN_SCOPE, enabled });
+	const hasLocalMatch = Boolean(options?.hasLocalMatch);
+	const { searchMembers, cancelSearch, isSearching, lateAnswers } = useRemoteMentionSearch({ clanId, channelId: CLAN_SCOPE, enabled });
 	const [answer, setAnswer] = useState<ServerAnswer<ApiMentionUser>>(NO_ANSWER);
 	const [pending, setPending] = useState(false);
 	// Everyone the server listed while the picker is open: a member picked under one query keeps their identity after the
@@ -55,7 +57,8 @@ export const useRemoteClanMembers = (query: string) => {
 	const needle = searchNeedle(query);
 
 	useEffect(() => {
-		if (!enabled || Array.from(needle).length < MIN_QUERY_CHARS) {
+		if (!enabled || hasLocalMatch || Array.from(needle).length < MIN_QUERY_CHARS) {
+			cancelSearch();
 			setAnswer(NO_ANSWER);
 			setPending(false);
 			return;
@@ -73,7 +76,7 @@ export const useRemoteClanMembers = (query: string) => {
 		return () => {
 			cancelled = true;
 		};
-	}, [enabled, needle, lateAnswers, searchMembers, isSearching]);
+	}, [enabled, hasLocalMatch, needle, lateAnswers, searchMembers, cancelSearch, isSearching]);
 
 	const users = useMemo(() => serverRowsFor(answer, needle), [answer, needle]);
 
@@ -86,5 +89,25 @@ export const useRemoteClanMembers = (query: string) => {
 		return profiles;
 	}, []);
 
-	return { users, pending, profilesOf };
+	const saveSelectedUsers = useCallback(
+		(userIds: string[]) => {
+			if (!isRealClanId(clanId) || !userIds.length) return;
+			const toSave: ApiMentionUser[] = [];
+			const seen = new Set<string>();
+			for (const userId of userIds) {
+				if (!userId || seen.has(userId)) continue;
+				const found = known.current.get(userId);
+				if (found) {
+					seen.add(userId);
+					toSave.push(found);
+				}
+			}
+			if (toSave.length > 0) {
+				dispatch(usersClanActions.upsertMentionUsers({ clanId, users: toSave }));
+			}
+		},
+		[clanId, dispatch]
+	);
+
+	return { users, pending, profilesOf, saveSelectedUsers };
 };

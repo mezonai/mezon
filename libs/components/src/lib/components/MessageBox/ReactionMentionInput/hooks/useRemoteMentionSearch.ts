@@ -1,6 +1,6 @@
 import type { ChannelsEntity } from '@mezon/store';
 import { searchMentionUsers, useAppDispatch } from '@mezon/store';
-import { getNameForPrioritize, normalizeString, sleep } from '@mezon/utils';
+import { ID_MENTION_HERE, TITLE_MENTION_HERE, getNameForPrioritize, normalizeString, sleep } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MentionData } from '../Mention';
@@ -43,8 +43,9 @@ interface SearchSession {
 	// The query whose search outlasted HOLD_MS and is still running.
 	slow: string | null;
 	inFlight: number;
-	// Every member the server listed for this channel, kept past the answer cache for the thread add-member check.
-	members: Set<string>;
+	// Every member the server listed for this channel, kept past the answer cache for the thread add-member check and
+	// for saving selected remote members into the local clan roster.
+	members: Map<string, ApiMentionUser>;
 	// When a query that failed for a passing reason may be asked again.
 	retryAt: Map<string, number>;
 	// Queries already asked a second time, and those waiting for it.
@@ -87,6 +88,9 @@ const lookup = (session: SearchSession, key: string): Answer | undefined => {
 export const mentionScopeChannelId = (channel?: Pick<ChannelsEntity, 'id' | 'parent_id'> | null) =>
 	channel?.parent_id && channel.parent_id !== '0' ? channel.parent_id : (channel?.id ?? '0');
 
+export const hasLocalUserMentionMatch = (mentions: MentionData[]): boolean =>
+	mentions.some((item) => !item.isRole && item.id !== ID_MENTION_HERE && item.display !== TITLE_MENTION_HERE);
+
 // The server matches after the local ones, minus members the local list already shows.
 export const appendRemoteMembers = (local: MentionData[], users: ApiMentionUser[], skipUserId?: string): MentionData[] => {
 	if (!users.length) return local;
@@ -98,6 +102,8 @@ export const appendRemoteMembers = (local: MentionData[], users: ApiMentionUser[
 		remote.push({
 			id: user.id,
 			display: getNameForPrioritize(user.clan_nick, user.display_name, user.username) ?? '',
+			displayName: user.display_name,
+			clanNick: user.clan_nick,
 			avatarUrl: user.clan_avatar || user.avatar_url || '',
 			username: user.username,
 			isRemote: true
@@ -127,7 +133,7 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 			latest: '',
 			slow: null,
 			inFlight: 0,
-			members: new Set(),
+			members: new Map(),
 			retryAt: new Map(),
 			retried: new Set(),
 			retrying: new Set(),
@@ -165,7 +171,7 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 				const answer: Answer = 'users' in result ? { users: result.users } : null;
 				if (answer) {
 					for (const user of answer.users) {
-						if (user.id) session.members.add(user.id);
+						if (user.id) session.members.set(user.id, user);
 					}
 				}
 				session.answers.set(key, answer);
@@ -260,5 +266,12 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 	// Whether the server listed this user for the current channel, i.e. as a member the store may lack.
 	const isRemoteMember = useCallback((userId: string) => session.members.has(userId), [session]);
 
-	return { searchMembers, isRemoteMember, isSearching, lateAnswers };
+	const getRemoteMember = useCallback((userId: string) => session.members.get(userId), [session]);
+
+	const cancelSearch = useCallback(() => {
+		session.latest = '';
+		session.slow = null;
+	}, [session]);
+
+	return { searchMembers, isRemoteMember, getRemoteMember, cancelSearch, isSearching, lateAnswers };
 };

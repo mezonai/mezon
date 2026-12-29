@@ -1307,3 +1307,276 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(3);
 	});
 });
+
+describe('upsertMentionUsers and partialProfileIds', () => {
+	const makeStore = (preloadedState?: UsersClanState) =>
+		configureStore({
+			reducer: {
+				[USERS_CLANS_FEATURE_KEY]: usersClanReducer
+			},
+			preloadedState: preloadedState ? { [USERS_CLANS_FEATURE_KEY]: preloadedState } : undefined
+		});
+
+	it('inserts a new remote mention user without incrementing totalCount or altering pagination, and marks partialProfileIds', () => {
+		const initial: UsersClanState = {
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					totalCount: 150,
+					hasMore: true,
+					rosterCapped: true
+				}
+			}
+		};
+
+		const mentionUser = {
+			id: 'u-remote',
+			username: 'alice_dev',
+			display_name: 'Alice Dev',
+			clan_nick: 'Ali',
+			avatar_url: 'https://cdn/a.png',
+			clan_avatar: 'https://cdn/ca.png'
+		};
+
+		const next = usersClanReducer(initial, usersClanActions.upsertMentionUsers({ clanId: CLAN, users: [mentionUser] }));
+		const clan = next.byClans[CLAN];
+
+		expect(clan.entities.entities['u-remote']).toEqual({
+			id: 'u-remote',
+			clan_id: CLAN,
+			clan_nick: 'Ali',
+			clan_avatar: 'https://cdn/ca.png',
+			user: {
+				id: 'u-remote',
+				username: 'alice_dev',
+				display_name: 'Alice Dev',
+				avatar_url: 'https://cdn/a.png'
+			}
+		});
+		expect(clan.totalCount).toBe(150);
+		expect(clan.page).toBe(1);
+		expect(clan.hasMore).toBe(true);
+		expect(clan.rosterCapped).toBe(true);
+		expect(clan.partialProfileIds).toEqual({ 'u-remote': true });
+
+		const rootState = { [USERS_CLANS_FEATURE_KEY]: next, clans: { currentClanId: CLAN } } as unknown as RootState;
+		expect(selectAllUserClans(rootState).map((m) => m.id)).toEqual(['u-1', 'u-remote']);
+
+		const nextAgain = usersClanReducer(next, usersClanActions.upsertMentionUsers({ clanId: CLAN, users: [mentionUser] }));
+		expect(nextAgain).toBe(next);
+		expect(nextAgain.byClans[CLAN].entities.ids).toEqual(['u-1', 'u-remote']);
+	});
+
+	it('ignores invalid clanIds, empty user lists, and zero user ids', () => {
+		const initial = withMembers([makeMemberEntity('u-1')]);
+
+		expect(usersClanReducer(initial, usersClanActions.upsertMentionUsers({ clanId: '0', users: [{ id: 'u-2', username: 'b' }] }))).toBe(initial);
+		expect(usersClanReducer(initial, usersClanActions.upsertMentionUsers({ clanId: '-999001', users: [{ id: 'u-2', username: 'b' }] }))).toBe(
+			initial
+		);
+		expect(usersClanReducer(initial, usersClanActions.upsertMentionUsers({ clanId: CLAN, users: [] }))).toBe(initial);
+
+		const afterZero = usersClanReducer(initial, usersClanActions.upsertMentionUsers({ clanId: CLAN, users: [{ id: '0', username: 'zero' }] }));
+		expect(afterZero.byClans[CLAN].entities.ids).toEqual(['u-1']);
+	});
+
+	it('merges name and avatar fields into an existing full member without overwriting role_id, ban_list, or pro_plan', () => {
+		const fullMember = {
+			id: 'u-full',
+			clan_id: CLAN,
+			clan_nick: 'OldNick',
+			clan_avatar: 'https://cdn/old-ca.png',
+			role_id: ['role-1'],
+			ban_list: { [CHANNEL]: { banner_id: 'mod' } },
+			user: {
+				id: 'u-full',
+				username: 'orig_user',
+				display_name: 'Old Display',
+				avatar_url: 'https://cdn/old-av.png',
+				about_me: 'keep bio',
+				pro_plan: true
+			}
+		} as unknown as UsersClanEntity;
+
+		const initial = withMembers([fullMember]);
+		const next = usersClanReducer(
+			initial,
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [
+					{
+						id: 'u-full',
+						username: '',
+						display_name: 'New Display',
+						clan_nick: 'NewNick',
+						avatar_url: '',
+						clan_avatar: 'https://cdn/new-ca.png'
+					}
+				]
+			})
+		);
+
+		const updated = next.byClans[CLAN].entities.entities['u-full'] as UsersClanEntity & { user: { about_me?: string; pro_plan?: boolean } };
+		expect(updated.clan_nick).toBe('NewNick');
+		expect(updated.clan_avatar).toBe('https://cdn/new-ca.png');
+		expect(updated.user.username).toBe('orig_user');
+		expect(updated.user.display_name).toBe('New Display');
+		expect(updated.user.avatar_url).toBe('https://cdn/old-av.png');
+		expect(updated.role_id).toEqual(['role-1']);
+		expect(updated.ban_list).toEqual({ [CHANNEL]: { banner_id: 'mod' } });
+		expect(updated.user.about_me).toBe('keep bio');
+		expect(updated.user.pro_plan).toBe(true);
+		expect(next.byClans[CLAN].partialProfileIds).toBeUndefined();
+	});
+
+	it('promotes and merges a profileCache entry into entities and clears profileCache without marking partialProfileIds', () => {
+		const initial: UsersClanState = {
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.getInitialState(),
+					profileCache: {
+						'u-cached': {
+							id: 'u-cached',
+							clan_id: CLAN,
+							clan_nick: 'OldCached',
+							clan_avatar: 'https://cdn/ca-1.png',
+							role_id: ['role-2'],
+							user: {
+								id: 'u-cached',
+								username: 'cached_u',
+								display_name: 'Old Cached',
+								avatar_url: 'https://cdn/av-1.png',
+								about_me: 'keep'
+							}
+						}
+					},
+					profileCacheOrder: ['u-cached']
+				}
+			}
+		};
+
+		const next = usersClanReducer(
+			initial,
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [
+					{
+						id: 'u-cached',
+						username: 'cached_u',
+						display_name: 'Updated Cached',
+						clan_nick: 'NewCached',
+						avatar_url: 'https://cdn/av-2.png',
+						clan_avatar: ''
+					}
+				]
+			})
+		);
+
+		const promoted = next.byClans[CLAN].entities.entities['u-cached'];
+		expect(promoted?.clan_nick).toBe('NewCached');
+		expect(promoted?.clan_avatar).toBe('https://cdn/ca-1.png');
+		expect(promoted?.user?.display_name).toBe('Updated Cached');
+		expect(promoted?.user?.avatar_url).toBe('https://cdn/av-2.png');
+		expect(promoted?.role_id).toEqual(['role-2']);
+		expect(promoted?.user?.about_me).toBe('keep');
+		expect(next.byClans[CLAN].profileCache).toBeUndefined();
+		expect(next.byClans[CLAN].profileCacheOrder).toBeUndefined();
+		expect(next.byClans[CLAN].partialProfileIds).toBeUndefined();
+	});
+
+	it('still fetches full profile in fetchClanUserById for partialProfileIds users and clears partialProfileIds on fulfillment', async () => {
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+					page: 1,
+					totalCount: 200,
+					hasMore: true
+				}
+			}
+		});
+
+		store.dispatch(
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [{ id: 'u-partial', username: 'alice_dev', display_name: 'Alice Dev', clan_nick: 'Ali' }]
+			})
+		);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].partialProfileIds).toEqual({ 'u-partial': true });
+
+		const getClanUserById = jest.fn().mockResolvedValue({
+			clan_id: CLAN,
+			clan_users: [
+				{
+					clan_id: CLAN,
+					clan_nick: 'Ali Full',
+					role_id: ['role-9'],
+					user: { id: 'u-partial', username: 'alice_dev', display_name: 'Alice Full', about_me: 'full bio' }
+				}
+			]
+		});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { getClanUserById }, session: { token: 't-partial' } } as never);
+
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-partial' }) as never);
+		expect(getClanUserById).toHaveBeenCalledTimes(1);
+
+		const clan = store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN];
+		expect(clan.entities.entities['u-partial']?.role_id).toEqual(['role-9']);
+		expect(clan.entities.entities['u-partial']?.user?.about_me).toBe('full bio');
+		expect(clan.partialProfileIds).toBeUndefined();
+
+		getClanUserById.mockClear();
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-partial' }) as never);
+		expect(getClanUserById).not.toHaveBeenCalled();
+	});
+
+	it('clears partialProfileIds on fetchMoreUsersClan and remove', () => {
+		let state: UsersClanState = {
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.getInitialState(),
+					page: 1,
+					totalCount: 150,
+					hasMore: true
+				}
+			}
+		};
+
+		state = usersClanReducer(
+			state,
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [
+					{ id: 'u-p1', username: 'p1', display_name: 'P1', clan_nick: 'P1' },
+					{ id: 'u-p2', username: 'p2', display_name: 'P2', clan_nick: 'P2' }
+				]
+			})
+		);
+		expect(state.byClans[CLAN].partialProfileIds).toEqual({ 'u-p1': true, 'u-p2': true });
+
+		state = usersClanReducer(
+			state,
+			fetchMoreUsersClan.fulfilled(
+				{
+					clanId: CLAN,
+					users: [makeMemberEntity('u-p1')],
+					page: 2,
+					totalCount: 150,
+					hasMore: true,
+					reconciled: false
+				},
+				'req-more',
+				{ clanId: CLAN }
+			)
+		);
+		expect(state.byClans[CLAN].partialProfileIds).toEqual({ 'u-p2': true });
+
+		state = usersClanReducer(state, usersClanActions.remove({ clanId: CLAN, userId: 'u-p2' }));
+		expect(state.byClans[CLAN].partialProfileIds).toBeUndefined();
+	});
+});

@@ -13,7 +13,7 @@ import {
 	selectAnonymousMode,
 	selectAttachmentByChannelId,
 	selectChannelMetaById,
-	selectClanOverPageSize,
+	selectClanRosterCapped,
 	selectCloseMenu,
 	selectCurrentTopicId,
 	selectDataMentions,
@@ -31,7 +31,8 @@ import {
 	threadsActions,
 	toastActions,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	usersClanActions
 } from '@mezon/store';
 import { MzIcons16, SpinningIcon } from '@mezon/ui';
 import type {
@@ -87,6 +88,7 @@ import SuggestItem from './SuggestItem';
 import { ChatBoxToolbarWrapper } from './components';
 import {
 	appendRemoteMembers,
+	hasLocalUserMentionMatch,
 	mentionScopeChannelId,
 	useClickUpToEditMessage,
 	useEmojiPicker,
@@ -273,17 +275,18 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	const mentionClanId = currentChannel?.clan_id ?? '';
 	const isAnonymousSend =
 		!isDm && isRealClanId(mentionClanId || props.currentClanId) && (props.isTopic ? Boolean(currTopicId) && topicAnonymousMode : anonymousMode);
-	const clanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, mentionClanId));
-	const esOnlyMentions = !isDm && clanOverPageSize && isRealClanId(mentionClanId);
+	const clanRosterCapped = useAppSelector((state) => selectClanRosterCapped(state, mentionClanId));
 	const {
 		searchMembers: searchRemoteMembers,
 		isRemoteMember,
+		getRemoteMember,
+		cancelSearch: cancelRemoteMentionSearch,
 		isSearching: isSearchingRemoteMembers,
 		lateAnswers: remoteMentionAnswers
 	} = useRemoteMentionSearch({
 		clanId: mentionClanId,
 		channelId: mentionScopeChannelId(currentChannel),
-		enabled: esOnlyMentions
+		enabled: !isDm && clanRosterCapped && isRealClanId(mentionClanId)
 	});
 
 	useEffect(() => {
@@ -1028,16 +1031,13 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			if (isAnonymousSend) {
 				return [];
 			}
-			const baseMentions = esOnlyMentions
-				? props.listMentions?.filter((item) => Boolean((item as { isRole?: boolean }).isRole) || item.display === TITLE_MENTION_HERE)
-				: props.listMentions;
 			const filteredMentions = !isEphemeralMode
-				? baseMentions || []
-				: baseMentions?.filter((item) => item.display !== TITLE_MENTION_HERE && item.id !== userProfile?.user?.id) || [];
+				? props.listMentions || []
+				: props.listMentions?.filter((item) => item.display !== TITLE_MENTION_HERE && item.id !== userProfile?.user?.id) || [];
 
 			return searchMentionsHashtag(search, filteredMentions) as MentionData[];
 		},
-		[esOnlyMentions, isAnonymousSend, props.listMentions, isEphemeralMode, userProfile?.user?.id]
+		[isAnonymousSend, props.listMentions, isEphemeralMode, userProfile?.user?.id]
 	);
 
 	const handleSearchUserMention = useCallback(
@@ -1056,6 +1056,10 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			}
 
 			const localMentions = searchLocalUserMentions(search);
+			if (!search.trim() || hasLocalUserMentionMatch(localMentions)) {
+				cancelRemoteMentionSearch();
+				return localMentions;
+			}
 			return appendRemoteMembers(localMentions, await searchRemoteMembers(search), isEphemeralMode ? userProfile?.user?.id : undefined);
 		},
 		[
@@ -1065,10 +1069,21 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			props.currentChannelId,
 			dispatch,
 			searchLocalUserMentions,
+			cancelRemoteMentionSearch,
 			searchRemoteMembers,
 			isEphemeralMode,
 			userProfile?.user?.id
 		]
+	);
+
+	const handleMentionUserAdd = useCallback(
+		(userId: string) => {
+			if (isDm || !isRealClanId(mentionClanId)) return;
+			const remoteUser = getRemoteMember(userId);
+			if (!remoteUser) return;
+			dispatch(usersClanActions.upsertMentionUsers({ clanId: mentionClanId, users: [remoteUser] }));
+		},
+		[dispatch, getRemoteMember, isDm, mentionClanId]
 	);
 
 	const generateCommandsList = useCallback(
@@ -1208,6 +1223,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 						refreshKey={remoteMentionAnswers}
 						isSearching={isSearchingRemoteMembers}
 						searchingLabel={t('searchMessageChannel:searching')}
+						onAdd={handleMentionUserAdd}
 						allowSpaceInQuery={true}
 						allowedCharacters="._-"
 						renderSuggestion={(

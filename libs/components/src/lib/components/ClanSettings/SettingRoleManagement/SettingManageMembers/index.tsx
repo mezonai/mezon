@@ -47,32 +47,8 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 	const prevClanIdRef = useRef(currentClanId);
 	const activeRole = RolesClan.find((role) => role.id === clickRole);
 	const currentRoleIcon = useSelector(selectCurrentRoleIcon);
-	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm);
 
-	useEffect(() => {
-		if (prevClanIdRef.current !== currentClanId) {
-			prevClanIdRef.current = currentClanId;
-			knownRemoteRef.current.clear();
-		}
-	}, [currentClanId]);
-
-	useEffect(() => {
-		for (const user of remoteUsers) {
-			if (user.id) {
-				knownRemoteRef.current.set(user.id, user);
-			}
-		}
-	}, [remoteUsers]);
-
-	useEffect(() => {
-		setAddedProfiles({});
-	}, [clickRole]);
-
-	const handleAddMemberProfiles = useCallback((profiles: Record<string, AddedChannelUserProfile>) => {
-		setAddedProfiles((prev) => ({ ...prev, ...profiles }));
-	}, []);
-
-	const commonUsers = useMemo(() => {
+	const localResolvedUsers = useMemo(() => {
 		const usersClanById = new Map<string, UsersClanEntity>();
 		if (profileCache) {
 			for (const member of Object.values(profileCache)) {
@@ -92,12 +68,6 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 				roleUsersById.set(roleUser.id, roleUser);
 			}
 		}
-		const remoteUsersById = new Map<string, ApiMentionUser>(knownRemoteRef.current);
-		for (const user of remoteUsers) {
-			if (user.id) {
-				remoteUsersById.set(user.id, user);
-			}
-		}
 		const seen = new Set<string>();
 		const resolved: UsersClanEntity[] = [];
 		for (const id of addUsers) {
@@ -106,11 +76,6 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 			const clanMember = usersClanById.get(id);
 			if (clanMember) {
 				resolved.push(clanMember);
-				continue;
-			}
-			const remoteUser = remoteUsersById.get(id);
-			if (remoteUser) {
-				resolved.push(clanUserFromMentionUser(remoteUser));
 				continue;
 			}
 			const roleUser = roleUsersById.get(id);
@@ -137,17 +102,81 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 						avatar_url: added.avatar
 					}
 				});
+			}
+		}
+		return resolved;
+	}, [addUsers, usersClan, profileCache, activeRole, addedProfiles]);
+
+	const needle = searchNeedle(searchTerm);
+	const hasLocalMatch = useMemo(() => {
+		if (!needle) return false;
+		const named = localResolvedUsers.map((member) => ({
+			...member,
+			display_name: member.user?.display_name,
+			username: member.user?.username
+		}));
+		return serverRowsFor({ needle: '', users: named }, needle).length > 0;
+	}, [localResolvedUsers, needle]);
+	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm, { hasLocalMatch });
+
+	useEffect(() => {
+		if (prevClanIdRef.current !== currentClanId) {
+			prevClanIdRef.current = currentClanId;
+			knownRemoteRef.current.clear();
+		}
+	}, [currentClanId]);
+
+	useEffect(() => {
+		for (const user of remoteUsers) {
+			if (user.id) {
+				knownRemoteRef.current.set(user.id, user);
+			}
+		}
+	}, [remoteUsers]);
+
+	useEffect(() => {
+		setAddedProfiles({});
+	}, [clickRole]);
+
+	const handleAddMemberProfiles = useCallback((profiles: Record<string, AddedChannelUserProfile>) => {
+		setAddedProfiles((prev) => ({ ...prev, ...profiles }));
+	}, []);
+
+	const commonUsers = useMemo(() => {
+		const localById = new Map<string, UsersClanEntity>();
+		for (const member of localResolvedUsers) {
+			const id = member.id || member.user?.id;
+			if (id) localById.set(id, member);
+		}
+		const remoteUsersById = new Map<string, ApiMentionUser>(knownRemoteRef.current);
+		for (const user of remoteUsers) {
+			if (user.id) {
+				remoteUsersById.set(user.id, user);
+			}
+		}
+		const seen = new Set<string>();
+		const resolved: UsersClanEntity[] = [];
+		for (const id of addUsers) {
+			if (!id || seen.has(id)) continue;
+			seen.add(id);
+			const localMember = localById.get(id);
+			if (localMember) {
+				resolved.push(localMember);
+				continue;
+			}
+			const remoteUser = remoteUsersById.get(id);
+			if (remoteUser) {
+				resolved.push(clanUserFromMentionUser(remoteUser));
 				continue;
 			}
 			resolved.push({ id, user: { id, username: id } });
 		}
 		return resolved;
-	}, [addUsers, usersClan, profileCache, activeRole, addedProfiles, remoteUsers]);
+	}, [addUsers, localResolvedUsers, remoteUsers]);
 
 	const searchResults = useMemo(() => {
-		const needle = searchNeedle(searchTerm);
 		if (!needle) return commonUsers;
-		const remoteIds = new Set(remoteUsers.map((u) => u.id).filter((id): id is string => Boolean(id)));
+		const remoteIds = hasLocalMatch ? new Set<string>() : new Set(remoteUsers.map((u) => u.id).filter((id): id is string => Boolean(id)));
 		const matched = commonUsers.filter((member) => {
 			const id = member?.user?.id || member?.id || '';
 			if (id && remoteIds.has(id)) return true;
@@ -159,7 +188,7 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 			return serverRowsFor({ needle: '', users: [named] }, needle).length > 0;
 		});
 		return rankByMatch(matched, needle, memberNames);
-	}, [commonUsers, searchTerm, remoteUsers]);
+	}, [commonUsers, needle, hasLocalMatch, remoteUsers]);
 
 	const rowLookupIds = useMemo(
 		() =>

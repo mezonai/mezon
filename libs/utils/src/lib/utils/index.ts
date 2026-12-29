@@ -440,7 +440,14 @@ export function searchMentionsHashtag(searchValue: string, list: MentionDataProp
 	const filteredList: MentionDataProps[] = list.filter((mention) => {
 		const displayNormalized = normalizeSearchString(mention.display ?? '');
 		const usernameNormalized = normalizeSearchString(mention.username ?? '');
-		return displayNormalized.includes(normalizedSearchValue) || usernameNormalized.includes(normalizedSearchValue);
+		const displayNameNormalized = normalizeSearchString(mention.displayName ?? '');
+		const clanNickNormalized = normalizeSearchString(mention.clanNick ?? '');
+		return (
+			displayNormalized.includes(normalizedSearchValue) ||
+			usernameNormalized.includes(normalizedSearchValue) ||
+			displayNameNormalized.includes(normalizedSearchValue) ||
+			clanNickNormalized.includes(normalizedSearchValue)
+		);
 	});
 	const sortedList = filteredList.sort((a, b) => compareObjects(a, b, normalizedSearchValue, 'display', 'display'));
 	return sortedList;

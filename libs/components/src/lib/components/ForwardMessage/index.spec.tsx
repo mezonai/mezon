@@ -134,9 +134,9 @@ jest.mock('../ChannelSetting/Component/useRemoteClanMembers', () => ({
 		clan_avatar: u.clan_avatar,
 		user: { id: u.id, username: u.username, display_name: u.display_name, avatar_url: u.avatar_url }
 	}),
-	useRemoteClanMembers: (q: string) => {
-		mockUseRemoteClanMembers(q);
-		return { users: q ? mockRemoteUsers : [], pending: false };
+	useRemoteClanMembers: (q: string, options?: { hasLocalMatch?: boolean }) => {
+		mockUseRemoteClanMembers(q, options);
+		return { users: q && !options?.hasLocalMatch ? mockRemoteUsers : [], pending: false, saveSelectedUsers: jest.fn() };
 	}
 }));
 jest.mock('./ListSearchForwardMessage', () => ({
@@ -205,12 +205,15 @@ describe('ForwardMessageModal member completion and lookups', () => {
 
 		const input = screen.getByPlaceholderText('modal.searchPlaceholder');
 		fireEvent.change(input, { target: { value: 'Remote Clan Nick' } });
-		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Remote Clan Nick');
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Remote Clan Nick', { hasLocalMatch: false });
 		expect(mockUseEnsureVisibleClanMembers).toHaveBeenLastCalledWith('clan-1', []);
 		expect(screen.queryByTestId('row-u-outsider')).toBeNull();
 
+		fireEvent.change(input, { target: { value: 'Friend Clan Nick' } });
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Friend Clan Nick', { hasLocalMatch: true });
+
 		fireEvent.change(input, { target: { value: '#general' } });
-		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('');
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('', { hasLocalMatch: false });
 
 		cleanup();
 		mockModeResponsive = 2;
@@ -220,6 +223,6 @@ describe('ForwardMessageModal member completion and lookups', () => {
 
 		render(<ForwardMessageModal />);
 		expect(mockUseEnsureVisibleClanMembers).toHaveBeenLastCalledWith('', []);
-		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('');
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('', { hasLocalMatch: false });
 	});
 });

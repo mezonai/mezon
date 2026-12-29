@@ -96,7 +96,19 @@ jest.mock('../../ChannelSetting/Component/useRemoteClanMembers', () => {
 	return {
 		clanUserFromMentionUser: actual.clanUserFromMentionUser,
 		memberNames: actual.memberNames,
-		useRemoteClanMembers: () => ({ users: mockRemoteUsers, pending: mockRemotePending, profilesOf: () => ({}) })
+		useRemoteClanMembers: (query: string, opts?: { hasLocalMatch?: boolean }) => {
+			const needle = query.trim().toLowerCase();
+			return {
+				users: opts?.hasLocalMatch
+					? []
+					: mockRemoteUsers.filter(
+							(user) =>
+								!needle || [user.clan_nick, user.display_name, user.username].some((value) => value?.toLowerCase().includes(needle))
+						),
+				pending: mockRemotePending,
+				profilesOf: () => ({})
+			};
+		}
 	};
 });
 
@@ -246,7 +258,7 @@ describe('TransferOwnership settings page', () => {
 		r.unmount();
 	});
 
-	it('merges remote server search results outside page 1, deduplicates local hits, and excludes the owner', () => {
+	it('checks local members first and only merges remote results when no local member matches, excluding the owner', () => {
 		mockRemoteUsers = [
 			{ id: 'owner-1', username: 'owner_user', display_name: 'Owner Display' },
 			{ id: 'user-2', username: 'alice_handle', display_name: 'Alice Display', clan_nick: 'Alice Nick' },
@@ -259,10 +271,17 @@ describe('TransferOwnership settings page', () => {
 			(searchInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'alice' } });
 		});
 
-		const rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
-		expect(rows).toHaveLength(2);
+		let rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(1);
+		expect(getRowTexts(rows)).toContain('alice_handle');
+		expect(getRowTexts(rows)).not.toContain('early_joiner');
+
+		act(() => {
+			(r.root.findAllByType('input')[0].props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'legacy' } });
+		});
+		rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(1);
 		const texts = getRowTexts(rows);
-		expect(texts).toContain('alice_handle');
 		expect(texts).toContain('early_joiner');
 		expect(texts).not.toContain('owner_user');
 		r.unmount();

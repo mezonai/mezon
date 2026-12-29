@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useThrottledCallback } from 'use-debounce';
-import { rankByMatch } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import ListMemberInviteItem from './ListMemberInviteItem';
 import { processUserData } from './dataHelper';
@@ -28,7 +28,21 @@ const ListMemberInvite = (props: ModalParam) => {
 	const [sendIds, setSendIds] = useState<Record<string, boolean>>({});
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const { userId } = useAuth();
-	const { users: remoteUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '');
+	const searchNeedleValue = searchNeedle(searchTerm);
+	const hasLocalUserMatch = useMemo(() => {
+		if (!props.includeClanMembers || !searchNeedleValue) return false;
+		const skippedIds = new Set([userId, ...(blockedUsers ?? []).map((user) => user.id)]);
+		const localUsers = (listDMInvite ?? [])
+			.filter((dm) => dm.type !== ChannelType.CHANNEL_TYPE_GROUP && !skippedIds.has(dm.user_ids?.[0] || dm.id))
+			.map((dm) => ({
+				display_name: dm.channel_label,
+				username: dm.usernames?.toString()
+			}));
+		return serverRowsFor({ needle: '', users: localUsers }, searchNeedleValue).length > 0;
+	}, [props.includeClanMembers, searchNeedleValue, listDMInvite, blockedUsers, userId]);
+	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '', {
+		hasLocalMatch: hasLocalUserMatch
+	});
 
 	const [filteredListDMBySearch, setFilterListSearch] = useState<DirectEntity[] | undefined>(listDMInvite);
 
@@ -87,7 +101,14 @@ const ListMemberInvite = (props: ModalParam) => {
 		[throttledSetSearchTerm]
 	);
 
-	const handleSend = (dmGroup: DirectEntity) => {
+	const handleSend = (dmGroup?: DirectEntity) => {
+		if (dmGroup) {
+			const ids = dmGroup.user_ids?.length ? dmGroup.user_ids : dmGroup.id ? [dmGroup.id] : [];
+			if (ids.length > 0) {
+				saveSelectedUsers?.(ids);
+			}
+		}
+		if (!dmGroup?.id) return;
 		setSendIds((ids) => {
 			return {
 				...ids,

@@ -40,7 +40,6 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedUserIds, setSelectedUserIds] = useState<Record<string, boolean>>({});
-	const { users: remoteUsers, pending: remotePending, profilesOf } = useRemoteClanMembers(isOpen ? searchTerm : '');
 
 	const selectedRole = useMemo(() => {
 		return RolesClan.find((role) => role.id === selectedRoleId);
@@ -62,20 +61,30 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 		return usersClan.filter((user) => !userIdsInSelectedRole[user.id]);
 	}, [usersClan, userIdsInSelectedRole]);
 
-	const displayUsers = useMemo(() => {
-		const needle = searchNeedle(searchTerm);
+	const needle = searchNeedle(searchTerm);
+	const localMatches = useMemo(() => {
 		const namedLocal = usersNotInSelectedRole.map((member) => ({
 			...member,
 			display_name: member.user?.display_name,
 			username: member.user?.username
 		}));
-		const localMatches = needle ? serverRowsFor({ needle: '', users: namedLocal }, needle) : usersNotInSelectedRole;
-		const seen = new Set(localMatches.map((user) => user.id));
-		const remoteMatches = needle
-			? remoteUsers.filter((user) => Boolean(user.id) && !userIdsInSelectedRole?.[user.id!] && !seen.has(user.id!)).map(clanUserFromMentionUser)
-			: [];
+		return needle ? serverRowsFor({ needle: '', users: namedLocal }, needle) : usersNotInSelectedRole;
+	}, [usersNotInSelectedRole, needle]);
+	const hasLocalMatch = Boolean(needle) && localMatches.length > 0;
+	const {
+		users: remoteUsers,
+		pending: remotePending,
+		profilesOf,
+		saveSelectedUsers
+	} = useRemoteClanMembers(isOpen ? searchTerm : '', { hasLocalMatch });
+
+	const displayUsers = useMemo(() => {
+		const remoteMatches =
+			needle && !hasLocalMatch
+				? remoteUsers.filter((user) => Boolean(user.id) && !userIdsInSelectedRole?.[user.id!]).map(clanUserFromMentionUser)
+				: [];
 		return rankByMatch([...localMatches, ...remoteMatches], needle, memberNames);
-	}, [searchTerm, usersNotInSelectedRole, remoteUsers, userIdsInSelectedRole]);
+	}, [needle, hasLocalMatch, localMatches, remoteUsers, userIdsInSelectedRole]);
 
 	const handleUserToggle = useCallback((id: string, checked: boolean) => {
 		setSelectedUserIds((userIds) => {
@@ -94,6 +103,7 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 			return;
 		}
 		const userIds = Object.keys(selectedUserIds);
+		saveSelectedUsers?.(userIds);
 		const addedProfiles = profilesOf(userIds);
 		for (const member of displayUsers) {
 			if (member.id && selectedUserIds[member.id] && !addedProfiles[member.id]) {
@@ -138,6 +148,7 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 		selectedUserIds,
 		hasPermissionEdit,
 		profilesOf,
+		saveSelectedUsers,
 		displayUsers,
 		onAddMemberProfiles,
 		currentRoleIcon,

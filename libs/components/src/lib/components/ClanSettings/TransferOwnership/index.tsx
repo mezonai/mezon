@@ -84,7 +84,28 @@ const TransferOwnership = () => {
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedMember, setSelectedMember] = useState<UsersClanEntity | null>(null);
-	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm);
+	const localNonOwner = useMemo(
+		() =>
+			usersClan.filter((member) => {
+				const memberId = member?.user?.id || member?.id || '';
+				return !(currentClanCreatorId && (memberId === currentClanCreatorId || member?.id === currentClanCreatorId));
+			}),
+		[usersClan, currentClanCreatorId]
+	);
+	const needle = searchNeedle(searchTerm);
+	const localMatches = useMemo(() => {
+		if (!needle) {
+			return localNonOwner;
+		}
+		const namedLocal = localNonOwner.map((member) => ({
+			...member,
+			display_name: member.user?.display_name,
+			username: member.user?.username
+		}));
+		return serverRowsFor({ needle: '', users: namedLocal }, needle);
+	}, [localNonOwner, needle]);
+	const hasLocalMatch = Boolean(needle) && localMatches.length > 0;
+	const { users: remoteUsers, pending: remotePending, saveSelectedUsers } = useRemoteClanMembers(searchTerm, { hasLocalMatch });
 	const parentRef = useRef<HTMLDivElement>(null);
 	const scrollRAF = useRef(0);
 	const isFetchingRef = useRef(false);
@@ -134,35 +155,31 @@ const TransferOwnership = () => {
 		setSearchTerm(e.target.value);
 	}, []);
 
-	const handleSelectMember = useCallback((member: UsersClanEntity) => {
-		setSelectedMember(member);
-	}, []);
+	const handleSelectMember = useCallback(
+		(member: UsersClanEntity) => {
+			const memberId = member?.user?.id || member?.id || '';
+			if (memberId) {
+				saveSelectedUsers?.([memberId]);
+			}
+			setSelectedMember(member);
+		},
+		[saveSelectedUsers]
+	);
 
 	const handleCloseModal = useCallback(() => {
 		setSelectedMember(null);
 	}, []);
 
 	const eligibleMembers = useMemo(() => {
-		const localNonOwner = usersClan.filter((member) => {
-			const memberId = member?.user?.id || member?.id || '';
-			return !(currentClanCreatorId && (memberId === currentClanCreatorId || member?.id === currentClanCreatorId));
-		});
-		const needle = searchNeedle(searchTerm);
 		if (!needle) {
 			return localNonOwner;
 		}
-		const namedLocal = localNonOwner.map((member) => ({
-			...member,
-			display_name: member.user?.display_name,
-			username: member.user?.username
-		}));
-		const localMatches = serverRowsFor({ needle: '', users: namedLocal }, needle);
-		const seen = new Set(localMatches.map((member) => member?.user?.id || member?.id || '').filter(Boolean));
-		const remoteMatches = remoteUsers
-			.filter((user) => Boolean(user.id) && user.id !== currentClanCreatorId && !seen.has(user.id!))
-			.map(clanUserFromMentionUser);
-		return rankByMatch([...localMatches, ...remoteMatches], needle, memberNames);
-	}, [usersClan, currentClanCreatorId, searchTerm, remoteUsers]);
+		if (hasLocalMatch) {
+			return rankByMatch(localMatches, needle, memberNames);
+		}
+		const remoteMatches = remoteUsers.filter((user) => Boolean(user.id) && user.id !== currentClanCreatorId).map(clanUserFromMentionUser);
+		return rankByMatch(remoteMatches, needle, memberNames);
+	}, [localNonOwner, localMatches, hasLocalMatch, currentClanCreatorId, needle, remoteUsers]);
 
 	const getScrollElement = useCallback(() => parentRef.current, []);
 	const estimateSize = useCallback(() => MEMBER_ROW_HEIGHT, []);
