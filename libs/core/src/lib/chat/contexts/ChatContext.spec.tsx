@@ -14,7 +14,7 @@ let mockUserId: string;
 let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
 let mockMembersById: Record<
 	string,
-	{ clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
+	{ id?: string; clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
 > = {};
 let mockProfileCacheById: typeof mockMembersById = {};
 
@@ -305,9 +305,12 @@ it('fetches missing coffee sender via fetchClanUserById and still notifies if se
 	expect(mockNotify).toHaveBeenCalledWith('tokensSent', expect.objectContaining({ body: expect.stringContaining('Someone') }));
 });
 
-it('skips looked-up profileCache members in onuserchanneladded while upserting unknown members', async () => {
-	mockMembersById = { loaded: { clan_nick: 'LoadedNick', user: { username: 'loaded' } } };
-	mockProfileCacheById = { cached: { clan_nick: 'CachedNick', clan_avatar: 'https://cdn/cached.png', user: { username: 'cached' } } };
+it('upserts cached clan members with their stored profile and unknown members in onuserchanneladded while skipping loaded roster members', async () => {
+	mockMembersById = { loaded: { id: 'loaded', clan_nick: 'LoadedNick', user: { username: 'loaded' } } };
+	mockProfileCacheById = {
+		cached: { id: 'cached', clan_nick: 'CachedNick', clan_avatar: 'https://cdn/cached.png', user: { username: 'cached' } },
+		cachedIdOnly: { id: 'cachedIdOnly', clan_nick: 'IdOnlyNick', clan_avatar: 'https://cdn/idonly.png', user: { username: 'idonly' } }
+	};
 	render(<ChatContextProvider>{null}</ChatContextProvider>);
 
 	await mockClientRef.current.onuserchanneladded({
@@ -316,14 +319,28 @@ it('skips looked-up profileCache members in onuserchanneladded while upserting u
 		users: [
 			{ user_id: 'loaded', username: 'loaded', display_name: 'Loaded', avatar: '', create_time_second: 1, online: true },
 			{ user_id: 'cached', username: 'cached', display_name: 'Cached', avatar: '', create_time_second: 1, online: true },
-			{ user_id: 'unknown', username: 'unknown', display_name: 'Unknown', avatar: 'https://cdn/u.png', create_time_second: 1, online: true }
+			{ user_id: 'cachedIdOnly', username: '', display_name: '', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'unknown', username: 'unknown', display_name: 'Unknown', avatar: 'https://cdn/u.png', create_time_second: 1, online: true },
+			{ user_id: 'unknownIdOnly', username: '', display_name: '', avatar: '', create_time_second: 1, online: true }
 		]
 	});
 
 	expect(dispatched('users/upsertMany')).toEqual([
-		expect.objectContaining({
+		{
 			clanId: '10',
-			users: [expect.objectContaining({ id: 'unknown' })]
-		})
+			users: [
+				mockProfileCacheById.cached,
+				mockProfileCacheById.cachedIdOnly,
+				expect.objectContaining({
+					id: 'unknown',
+					user: expect.objectContaining({
+						id: 'unknown',
+						username: 'unknown',
+						display_name: 'Unknown',
+						avatar_url: 'https://cdn/u.png'
+					})
+				})
+			]
+		}
 	]);
 });

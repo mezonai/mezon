@@ -84,6 +84,7 @@ import {
 	selectDirectById,
 	selectDmGroupCurrentId,
 	selectDmMetaEntities,
+	selectEntitesUserClans,
 	selectEntitiesChannelsByUser,
 	selectEstablishedCall,
 	selectFriendById,
@@ -1475,21 +1476,26 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDmOrGroupChannelType(channel_desc.type) && isRealClanId(clan_id) && currentClanId === clan_id) {
 				// Only members the roster lacks: an entry replaces the roster's whole user, and the event carries just the id
 				// when the server has no cached profile, which blanked the member's name everywhere until the next fetch.
-				const roster = selectClanMemberPointEntities(store.getState() as unknown as RootState);
+				const state = store.getState() as unknown as RootState;
+				const roster = selectEntitesUserClans(state);
+				const known = selectClanMemberPointEntities(state);
 				const members = users
-					.filter((user) => user?.user_id && !roster[user.user_id] && (user.username || user.display_name))
-					.map((user) => ({
-						id: user.user_id,
-						user: {
-							id: user.user_id,
-							avatar_url: user.avatar,
-							display_name: user.display_name,
-							metadata: user.custom_status,
-							username: user.username,
-							create_time: new Date(user.create_time_second * 1000).toISOString(),
-							online: user.online
-						}
-					}));
+					.filter((user) => user?.user_id && !roster[user.user_id] && (known[user.user_id] || user.username || user.display_name))
+					.map(
+						(user) =>
+							known[user.user_id] ?? {
+								id: user.user_id,
+								user: {
+									id: user.user_id,
+									avatar_url: user.avatar,
+									display_name: user.display_name,
+									metadata: user.custom_status,
+									username: user.username,
+									create_time: new Date(user.create_time_second * 1000).toISOString(),
+									online: user.online
+								}
+							}
+					);
 
 				dispatch(usersClanActions.upsertMany({ users: members, clanId: clan_id }));
 
