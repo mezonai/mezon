@@ -26,6 +26,9 @@ export type UpdateReactionMessageArgs = {
 	emoji: string;
 	count?: number;
 	sender_id?: string;
+	sender_name?: string;
+	sender_avatar?: string;
+	topic_id?: string;
 	action?: boolean;
 };
 

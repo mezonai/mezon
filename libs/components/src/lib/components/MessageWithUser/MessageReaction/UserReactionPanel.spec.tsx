@@ -25,13 +25,14 @@ const { act, create } = jest.requireActual<{
 
 const mockDispatch = jest.fn();
 let mockState: Record<string, any> = {};
+const mockUseUserById = jest.fn((uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined));
 
 jest.mock(
 	'@mezon/core',
 	() => ({
 		useAuth: () => ({ userId: 'me-1' }),
 		useChatReaction: () => ({ reactionMessageDispatch: jest.fn() }),
-		useUserById: (uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined)
+		useUserById: (uid?: string) => mockUseUserById(uid)
 	}),
 	{ virtual: true }
 );
@@ -94,7 +95,11 @@ jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (k: string) => k })
 }));
 
-jest.mock('../../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
+const MockAvatarImage = (_props: { src?: string; srcImgProxy?: string; username?: string }) => null;
+
+jest.mock('../../AvatarImage/AvatarImage', () => ({
+	AvatarImage: (props: { src?: string; srcImgProxy?: string; username?: string }) => <MockAvatarImage {...props} />
+}));
 jest.mock('../../ProfileBadges', () => ({
 	ProNameBadge: () => null,
 	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
@@ -119,6 +124,7 @@ describe('UserReactionPanel missing profile fetch', () => {
 
 	beforeEach(() => {
 		mockDispatch.mockReset();
+		mockUseUserById.mockClear();
 		mockState = {
 			usersClan: {
 				byClans: {
@@ -499,5 +505,77 @@ describe('UserReactionPanel missing profile fetch', () => {
 			await Promise.resolve();
 		});
 		expect(mockDispatch).toHaveBeenCalledTimes(1);
+	});
+
+	it('displays sender_name and sender_avatar directly without selecting from clan user store', () => {
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': {
+									id: 'u-1',
+									clan_nick: 'Store Alice',
+									clan_avatar: 'https://cdn.example/store-alice.png',
+									user: { id: 'u-1', username: 'alice', display_name: 'Alice', avatar_url: 'https://cdn.example/user-alice.png' }
+								}
+							}
+						}
+					}
+				}
+			}
+		};
+
+		const directPanel = {
+			id: 'r-direct',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1, sender_name: 'Event Alice', sender_avatar: 'https://cdn.example/event-alice.png' },
+				{ sender_id: 'u-not-in-store', count: 2, sender_name: 'External Reactor', sender_avatar: 'https://cdn.example/external.png' }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={directPanel} message={message} isTopic={false} />);
+		});
+
+		expect(mockUseUserById).not.toHaveBeenCalled();
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Event Alice', 'External Reactor']);
+		expect(renderer.root.findAllByType(MockAvatarImage).map((a) => ({ username: a.props.username, src: a.props.src }))).toEqual([
+			{ username: 'Event Alice', src: 'https://cdn.example/event-alice.png' },
+			{ username: 'External Reactor', src: 'https://cdn.example/external.png' }
+		]);
+		renderer.unmount();
+	});
+
+	it('calls useUserById only for legacy unnamed senders in a mixed panel', () => {
+		const mixedPanel = {
+			id: 'r-mixed',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-named', count: 1, sender_name: 'Direct Reactor', sender_avatar: 'https://cdn.example/direct.png' },
+				{ sender_id: 'u-1', count: 1 }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={mixedPanel} message={message} isTopic={false} />);
+		});
+
+		expect(mockUseUserById).toHaveBeenCalledTimes(1);
+		expect(mockUseUserById).toHaveBeenCalledWith('u-1');
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Direct Reactor', 'Alice']);
+		expect(renderer.root.findAllByType(MockAvatarImage).map((a) => ({ username: a.props.username, src: a.props.src }))).toEqual([
+			{ username: 'Direct Reactor', src: 'https://cdn.example/direct.png' },
+			{ username: 'Alice', src: undefined }
+		]);
+		renderer.unmount();
 	});
 });
