@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { MEZON_LOGO } from '../../constants/constants';
 
 const Footer: React.FC = () => {
@@ -14,9 +13,9 @@ const Footer: React.FC = () => {
 						<img src={MEZON_LOGO.ON_DARK} alt="Mezon" className="h-8 md:h-10 w-auto object-contain" />
 					</div>
 					<nav className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-3 text-sm">
-						<Link to="/about" className="text-white/70 hover:text-[#de82e6]">
+						<a href="/about" className="text-white/70 hover:text-[#de82e6]">
 							About
-						</Link>
+						</a>
 						<a href="https://mezon.ai/blogs/" target="_blank" rel="noreferrer" className="text-white/70 hover:text-[#de82e6]">
 							Blog
 						</a>
@@ -32,18 +31,18 @@ const Footer: React.FC = () => {
 						<a href="https://mezon.ai/docs" target="_blank" rel="noreferrer" className="text-white/70 hover:text-[#de82e6]">
 							Docs
 						</a>
-						<Link to="/brand-center" className="text-white/70 hover:text-[#de82e6]">
+						<a href="/brand-center" className="text-white/70 hover:text-[#de82e6]">
 							Brand
-						</Link>
-						<Link to="/contact-us" className="text-white/70 hover:text-[#de82e6]">
+						</a>
+						<a href="/contact-us" className="text-white/70 hover:text-[#de82e6]">
 							Contact
-						</Link>
-						<Link to="/privacy-policy" className="text-white/70 hover:text-[#de82e6]">
+						</a>
+						<a href="/privacy-policy" className="text-white/70 hover:text-[#de82e6]">
 							Privacy
-						</Link>
-						<Link to="/terms-of-service" className="text-white/70 hover:text-[#de82e6]">
+						</a>
+						<a href="/terms-of-service" className="text-white/70 hover:text-[#de82e6]">
 							Terms
-						</Link>
+						</a>
 					</nav>
 				</div>
 				<div className="flex flex-col md:flex-row justify-between items-center gap-3 pt-8">
