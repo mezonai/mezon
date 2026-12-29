@@ -885,9 +885,10 @@ describe('logOut clean-up order', () => {
 		consoleError.mockRestore();
 	});
 
-	it('preserves personal reminder storage keys across logout restoreLocalStorage', async () => {
+	it('clears only the logging-out user personal reminders on logOut and preserves other accounts in restoreLocalStorage', async () => {
 		const storageMap = new Map<string, string>([
 			['mezon:personal_reminders:v1:user-7', '[{"id":1}]'],
+			['mezon:personal_reminders:v1:user-8', '[{"id":2}]'],
 			['other_ephemeral_key', 'gone']
 		]);
 		const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -918,12 +919,15 @@ describe('logOut clean-up order', () => {
 
 		try {
 			const store = createStore();
-			store.dispatch(authActions.setSession(sessionWithoutIdToken));
+			store.dispatch(authActions.setSession({ ...sessionWithoutIdToken, user_id: 'user-7' }));
 			const pending = store.dispatch(logOut({}));
 			finishServerLogout();
 			await pending;
 
-			expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-7']));
+			expect(storageMap.has('mezon:personal_reminders:v1:user-7')).toBe(false);
+			expect(storageMap.has('mezon:personal_reminders:v1:user-8')).toBe(true);
+			expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-7']));
+			expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-8']));
 			expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['other_ephemeral_key']));
 		} finally {
 			if (prevDescriptor) {
