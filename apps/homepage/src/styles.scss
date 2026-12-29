@@ -1240,6 +1240,10 @@ body {
 	bottom: 8px;
 }
 
+body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
+	display: none;
+}
+
 @media (min-width: 640px) {
 	.mz-hp-cookie-box {
 		left: auto;
