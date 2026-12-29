@@ -417,6 +417,27 @@ it.each([undefined, 'topic'])('inserts a placeholder before session or presign r
 	expect(store.getState().messages.channelMessages[key].entities['900'].isSending).toBe(false);
 });
 
+it('keeps the real avatar off an anonymous message so a reply cannot quote it', async () => {
+	const acknowledgement = deferred<{ message_id: string }>();
+	const { store, client } = setup();
+	client.writeChatMessage.mockReturnValue(acknowledgement.promise);
+	const request = store.dispatch(
+		sendMessage({ ...payload, clanId: '1', content: { t: 'hi' }, attachments: [], avatar: 'https://cdn.example/real.png', anonymous: true })
+	);
+	const [id] = store.getState().messages.channelMessages.channel.ids;
+	expect(store.getState().messages.channelMessages.channel.entities[id].clan_avatar).toBeUndefined();
+	await new Promise(setImmediate);
+	const persona = { username: 'hoicham', avatar: 'https://cdn.example/persona.webp' };
+	store.dispatch(
+		messagesActions.newMessage({ id: '900', channel_id: 'channel', code: 0, content: { t: 'hi' }, create_time_seconds: 1, ...persona } as any)
+	);
+	acknowledgement.resolve({ message_id: '900' });
+	await request.unwrap();
+	const message = store.getState().messages.channelMessages.channel.entities['900'];
+	expect(message).toMatchObject(persona);
+	expect(message.clan_avatar).toBeUndefined();
+});
+
 it('keeps a topic placeholder throughout upload and sends the real channel and topic IDs', async () => {
 	const upload = deferred<string[]>();
 	jest.mocked(getWebUploadedAttachments).mockReturnValue(upload.promise);
