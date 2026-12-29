@@ -82,6 +82,7 @@ export { default as SettingAppearance } from './components/SettingAppearance';
 export { default as SettingDevices } from './components/SettingDevices';
 export { SettingLanguage } from './components/SettingLanguage';
 export { default as SettingNotifications } from './components/SettingNotifications';
+export { NotificationPermissionPrompt } from './components/SettingNotifications/NotificationPermissionPrompt';
 export * from './components/SettingProfile';
 export { SettingServer } from './components/SettingServer';
 export { SettingVoice } from './components/SettingVoice';
@@ -128,6 +129,7 @@ export { default as ChannelMessageThread } from './components/MessageBox/Reactio
 export { default as MessageWithSystem } from './components/MessageWithSystem';
 export { default as ModalInputMessageBuzz } from './components/ModalInputMessageBuzz';
 
+export * from './components/AudioPlayer';
 export * from './components/LiveComments';
 export * from './components/MezonSfuVoiceChannel';
 export * from './components/StreamPlayer';

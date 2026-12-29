@@ -116,7 +116,8 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 	const { acceptFriend, deleteFriend, blockFriend, unBlockFriend } = useFriends();
 	const { openRemoveFriendModal } = useRemoveFriendModal((username, userId) => deleteFriend(username, userId));
 	const currentTabStatus = useSelector(selectCurrentTabStatus);
-	const userStatus = useMemberStatus(friend?.user?.id || '');
+	const shownUserId = friend?.user?.username ? friend.user.id || '' : '';
+	const userStatus = useMemberStatus(shownUserId);
 
 	const dispatch = useDispatch();
 
@@ -260,9 +261,9 @@ const FriendsListItem = ({ friend }: FriendProps) => {
 								<span className="group-hover:inline-block hidden text-theme-primary-hover">{friend?.user?.username}</span>
 							</>
 						}
-						status={userStatus?.status}
+						hideIcon={true}
 						userStatus={userStatus?.user_status}
-						userId={friend?.user?.id}
+						userId={shownUserId}
 					/>
 				</div>
 				<div className="flex-shrink-0 w-auto min-w-fit" onClick={(e) => e.stopPropagation()}>

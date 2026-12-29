@@ -12,6 +12,7 @@ import {
 	selectCurrentChannelParentId,
 	selectCurrentChannelType,
 	selectCurrentClanId,
+	selectCurrentTopicId,
 	selectIsMessageChannelIdMatched,
 	selectMessageByMessageId,
 	threadsActions,
@@ -242,12 +243,14 @@ function useGiveACoffeeMenuBuilder(message: IMessageWithUser, isTopic: boolean) 
 	const handleItemClick = useCallback(async () => {
 		const store = getStore();
 		const currentChannel = selectCurrentChannel(store.getState());
+		const isTopicReply = isTopic && message.code !== TypeMessage.Topic;
 		try {
 			const checkSendCoffee = await dispatch(
 				giveCoffeeActions.updateGiveCoffee({
-					channel_id: message.channel_id,
+					channel_id: isTopicReply ? currentChannel?.id || '' : message.channel_id,
 					clan_id: message.clan_id ?? '',
 					message_ref_id: message.id,
+					topic_id: isTopicReply ? selectCurrentTopicId(store.getState()) : undefined,
 					receiver_id: message.sender_id,
 					sender_id: userId,
 					receiver_name: message.username || message.user?.username || ''
@@ -279,7 +282,7 @@ function useGiveACoffeeMenuBuilder(message: IMessageWithUser, isTopic: boolean) 
 		} catch (error) {
 			console.error('Failed to give cofffee message', error);
 		}
-	}, [isFocusTopicBox]);
+	}, [isFocusTopicBox, isTopic, message]);
 
 	return createMenuBuilderPlugin((builder) => {
 		builder.when(

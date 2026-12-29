@@ -1,4 +1,4 @@
-import { useAuth, useCdnUrlSigner, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
+import { useAuth, useCdnUrlSigner, useEnsureClanMember, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
 import {
 	EventName,
 	appActions,
@@ -655,6 +655,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			isAnonymousMessageSource(topicSourceMessage?.message)
 	);
 
+	useEnsureClanMember(currentClanId, topicSenderId, Boolean(topicSenderId && !isTopicSenderAnonymous));
+
 	const topicSenderName = useMemo(() => {
 		if (!topicSenderId) return '';
 		if (isTopicSenderAnonymous) return 'Anonymous';
@@ -819,6 +821,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const pinUserNameDisplay = pinUserName || 'Member';
 	const pinSenderId = String(latestPin?.sender_id || pinMessageInStore?.sender_id || '');
 	const isPinDecorAnonymous = Boolean(isPinAnonymous || pinMessageInStore?.isAnonymous);
+	useEnsureClanMember(currentClanId, pinSenderId, Boolean(pinSenderId && !pinUserName && !isPinDecorAnonymous));
 
 	const pinTimeSeconds = pinMessageInStore?.create_time_seconds || latestPin?.create_time_seconds;
 	const pinFormattedTime = useMemo(() => {

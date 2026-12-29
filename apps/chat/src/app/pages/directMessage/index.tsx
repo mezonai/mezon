@@ -12,10 +12,6 @@ const Direct = () => {
 
 	useEffect(() => {
 		dispatch(clansActions.setCurrentClanId('0'));
-		const recentEmojis = localStorage.getItem('recentEmojis');
-		if (!recentEmojis) {
-			localStorage.setItem('recentEmojis', JSON.stringify([]));
-		}
 	}, []);
 
 	return (

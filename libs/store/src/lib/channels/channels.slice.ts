@@ -445,9 +445,7 @@ export const joinChannel = createAsyncThunk(
 							channelMembersActions.fetchChannelMembers({ clanId, channelId, channelType: ChannelType.CHANNEL_TYPE_CHANNEL })
 						);
 					}
-					if (!channel?.channel_private) {
-						thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
-					}
+					thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
 				}
 			}
 			thunkAPI.dispatch(channelsActions.setModeResponsive({ clanId, mode: ModeResponsive.MODE_CLAN }));

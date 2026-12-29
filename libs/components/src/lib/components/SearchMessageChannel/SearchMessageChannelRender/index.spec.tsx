@@ -8,6 +8,16 @@ const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
 const mockSetIsSearchMessage = jest.fn((payload: unknown) => ({ type: 'searchMessages/setIsSearchMessage', payload }));
 const mockJumpToMessage = jest.fn((payload: unknown) => ({ type: 'messages/jumpToMessage', payload }));
+const mockUseEnsureClanMember = jest.fn();
+const mockMessageWithUser = jest.fn();
+
+jest.mock(
+	'@mezon/core',
+	() => ({
+		useEnsureClanMember: (...args: unknown[]) => mockUseEnsureClanMember(...args)
+	}),
+	{ virtual: true }
+);
 
 jest.mock(
 	'@mezon/store',
@@ -58,7 +68,13 @@ jest.mock('react-redux', () => ({ useSelector: (selector: (state: unknown) => un
 jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
 jest.mock('../../ContextMenu', () => ({ MessageContextMenuProvider: ({ children }: { children: ReactNode }) => <>{children}</> }));
 jest.mock('../../MarkdownFormatText/PlainText', () => ({ SearchHighlightContext: createContext<string[]>([]) }));
-jest.mock('../../MessageWithUser', () => ({ __esModule: true, default: () => <div data-testid="search-msg" /> }));
+jest.mock('../../MessageWithUser', () => ({
+	__esModule: true,
+	default: (props: unknown) => {
+		mockMessageWithUser(props);
+		return <div data-testid="search-msg" />;
+	}
+}));
 jest.mock('./EmptySearch', () => ({ __esModule: true, default: () => null }));
 
 const makeMessage = (channelId: string) =>
@@ -78,6 +94,9 @@ describe('SearchMessageChannelRender jump behavior', () => {
 		mockNavigate.mockClear();
 		mockSetIsSearchMessage.mockClear();
 		mockJumpToMessage.mockClear();
+		mockUseEnsureClanMember.mockReset();
+		mockUseEnsureClanMember.mockReturnValue(null);
+		mockMessageWithUser.mockClear();
 		document.documentElement.removeAttribute('data-mz-material');
 		Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1440 });
 	});
@@ -123,5 +142,58 @@ describe('SearchMessageChannelRender jump behavior', () => {
 
 		expect(mockSetIsSearchMessage).not.toHaveBeenCalled();
 		expect(mockJumpToMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it('dispatches jumpToMessage without navigate when isDm is true', () => {
+		render(
+			<SearchMessageChannelRender
+				searchMessages={[{ ...(makeMessage('dm-1') as object), clan_id: '0' } as never]}
+				currentPage={1}
+				totalResult={1}
+				channelId="dm-1"
+				isDm
+			/>
+		);
+		fireEvent.click(screen.getByText('jump'));
+
+		expect(mockJumpToMessage).toHaveBeenCalledWith({
+			clanId: '0',
+			messageId: 'msg-1',
+			channelId: 'dm-1'
+		});
+	});
+
+	it('looks up missing clan sender profile for search results and skips lookup in DMs', () => {
+		mockUseEnsureClanMember.mockImplementation((_clanId: unknown, _userId: unknown, enabled: unknown) =>
+			enabled ? { clan_nick: 'Biet Danh 3601', clan_avatar: 'https://cdn.example/clan.png' } : null
+		);
+
+		const msg = { ...(makeMessage('ch-1') as object), sender_id: 'u-3601' } as never;
+		render(<SearchMessageChannelRender searchMessages={[msg]} currentPage={1} totalResult={1} channelId="ch-1" />);
+
+		expect(mockUseEnsureClanMember).toHaveBeenCalledWith('clan-1', 'u-3601', true);
+		expect((mockMessageWithUser.mock.calls[0]?.[0] as { message?: { clan_nick?: string; clan_avatar?: string } })?.message).toMatchObject({
+			clan_nick: 'Biet Danh 3601',
+			clan_avatar: 'https://cdn.example/clan.png'
+		});
+
+		cleanup();
+		mockUseEnsureClanMember.mockClear();
+		mockMessageWithUser.mockClear();
+
+		render(
+			<SearchMessageChannelRender
+				searchMessages={[{ ...(makeMessage('dm-1') as object), clan_id: '0', sender_id: 'u-3601' } as never]}
+				currentPage={1}
+				totalResult={1}
+				channelId="dm-1"
+				isDm
+			/>
+		);
+
+		expect(mockUseEnsureClanMember).toHaveBeenCalledWith('0', 'u-3601', false);
+		expect(
+			(mockMessageWithUser.mock.calls[0]?.[0] as { message?: { clan_nick?: string; clan_avatar?: string } })?.message?.clan_nick
+		).toBeUndefined();
 	});
 });

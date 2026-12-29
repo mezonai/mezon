@@ -7,7 +7,8 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { usersClanActions } from '../clanMembers/clan.members';
+import { channelMembersActions } from '../channelmembers/channel.members';
+import { selectClanMembersReconnectTargetPages, usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
 import { sleep } from '../helpers';
@@ -119,6 +120,17 @@ export interface showSettingFooterProps {
 
 export type VoiceCallPipAutoOpen = 'never' | 'always';
 
+export type VoiceCallEffect = 'showRaisedHands' | 'raiseHandSound' | 'showEmojiReactions' | 'reactionSound';
+
+export type VoiceCallEffects = Record<VoiceCallEffect, boolean>;
+
+export const DEFAULT_VOICE_CALL_EFFECTS: VoiceCallEffects = {
+	showRaisedHands: true,
+	raiseHandSound: true,
+	showEmojiReactions: true,
+	reactionSound: true
+};
+
 export interface AppState {
 	themeApp: ThemeName;
 	currentLanguage: 'en' | 'vi';
@@ -153,6 +165,8 @@ export interface AppState {
 	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
+	voiceCallEffects: VoiceCallEffects;
+	isQuickEventDefault: boolean;
 }
 
 const getInitialLanguage = (): 'en' | 'vi' => {
@@ -210,7 +224,9 @@ export const initialAppState: AppState = {
 	quickReactionEmoji: null,
 	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
-	voiceCallPipAutoOpen: 'never'
+	voiceCallPipAutoOpen: 'never',
+	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS,
+	isQuickEventDefault: false
 };
 
 export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI) => {
@@ -260,11 +276,12 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		clearApiCallTracker();
-
 		const isClanView = isRealClanId(state?.clans?.currentClanId);
 		const currentChannelId = state.channels?.byClans[state.clans?.currentClanId as string]?.currentChannelId;
 		const currentDirectId = state.direct?.currentDirectMessageId;
 		const currentClanId = state.clans?.currentClanId;
+		const savedMemberPages = isClanView && currentClanId ? selectClanMembersReconnectTargetPages(state, currentClanId) : 1;
+		thunkAPI.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
 		const path = window.location.pathname;
 
 		let channelId = null;
@@ -307,6 +324,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 
 			if (isRealClanId(clanId)) {
 				thunkAPI.dispatch(overriddenPoliciesActions.fetchMaxChannelPermission({ clanId, channelId, noCache: true }));
+				thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId, noCache: true }));
 			}
 		}
 
@@ -325,7 +343,13 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 				return { skipped: true, reason: 'stale' as const };
 			}
 
-			thunkAPI.dispatch(usersClanActions.fetchUsersClan({ clanId: currentClanId }));
+			const postJoinState = thunkAPI.getState() as RootState;
+			const clanAfterJoin = postJoinState.usersClan?.byClans?.[currentClanId];
+			const needsReconcile =
+				savedMemberPages > 1 || !clanAfterJoin || clanAfterJoin.staleForReconnect || (clanAfterJoin.page ?? 1) < savedMemberPages;
+			if (needsReconcile) {
+				thunkAPI.dispatch(usersClanActions.reconcileClanMembersAfterReconnect({ clanId: currentClanId, targetPages: savedMemberPages }));
+			}
 
 			await yieldToMain();
 			if (isStaleRefresh(currentGeneration)) {
@@ -389,6 +413,14 @@ export const appSlice = createSlice({
 		},
 		setVoiceCallPipAutoOpen: (state, action: PayloadAction<VoiceCallPipAutoOpen>) => {
 			state.voiceCallPipAutoOpen = action.payload;
+		},
+		setIsQuickEventDefault: (state, action: PayloadAction<boolean>) => {
+			state.isQuickEventDefault = action.payload;
+		},
+		toggleVoiceCallEffect: (state, action: PayloadAction<VoiceCallEffect>) => {
+			const effects = { ...DEFAULT_VOICE_CALL_EFFECTS, ...state.voiceCallEffects };
+			effects[action.payload] = !effects[action.payload];
+			state.voiceCallEffects = effects;
 		},
 		setLanguage: (state, action) => {
 			state.currentLanguage = action.payload;
@@ -542,6 +574,13 @@ export const selectTheme = createSelector(getAppState, (state: AppState) => stat
 export const selectCurrentLanguage = createSelector(getAppState, (state: AppState) => state.currentLanguage || 'en');
 
 export const selectVoiceCallPipAutoOpen = createSelector(getAppState, (state: AppState) => state.voiceCallPipAutoOpen ?? 'never');
+
+export const selectIsQuickEventDefault = createSelector(getAppState, (state: AppState) => state.isQuickEventDefault ?? false);
+
+export const selectVoiceCallEffects = createSelector(
+	(rootState: { [APP_FEATURE_KEY]: AppState }) => getAppState(rootState).voiceCallEffects,
+	(effects): VoiceCallEffects => ({ ...DEFAULT_VOICE_CALL_EFFECTS, ...effects })
+);
 
 export const selectIsShowMemberList = createSelector(getAppState, (state: AppState) => state.isShowMemberList);
 

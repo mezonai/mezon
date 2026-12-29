@@ -754,6 +754,8 @@ export type EmojiDataOptionals = {
 export type SenderInfoOptionals = {
 	sender_id?: string;
 	count: number | undefined;
+	sender_name?: string;
+	sender_avatar?: string;
 };
 
 export type ChannelDraftMessages = {
@@ -953,7 +955,7 @@ export enum NotificationCode {
 	USER_REACTIONED = -10,
 	USER_REPLIED = -11,
 	NOTIFICATION_CLAN = -12,
-	NOTIFICATION_TOPIC = -13
+	TRANSFER_FUND = -13
 }
 
 export enum NotificationCategory {

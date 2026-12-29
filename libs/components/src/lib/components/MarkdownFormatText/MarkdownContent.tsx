@@ -361,7 +361,12 @@ const LinkContent = memo<LinkContentProps>(({ content, linkLabel, messageId, isJ
 							}
 							return;
 						}
-						if (parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:' || parsedContent.protocol === 'mailto:') {
+						if (
+							((parsedContent.protocol === 'http:' || parsedContent.protocol === 'https:') &&
+								!parsedContent.username &&
+								!parsedContent.password) ||
+							parsedContent.protocol === 'mailto:'
+						) {
 							window.open(content, '_blank', 'noopener,noreferrer');
 						}
 					} catch (error) {

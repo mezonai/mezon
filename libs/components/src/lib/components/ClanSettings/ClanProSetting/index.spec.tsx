@@ -567,4 +567,14 @@ describe('ClanProSetting', () => {
 		expect(mockAddToast).toHaveBeenCalledWith({ message: 'clanPro.badge.saved', type: 'success' });
 		ownSaveRenderer.unmount();
 	});
+
+	it.each([31, 42])('renders 42 clan frames and saves clan_pro frame %i', async (frame) => {
+		const r = await renderComponent();
+		const btns = r.root.findAllByType('button').filter((btn) => typeof btn.props['aria-pressed'] === 'boolean');
+		expect(btns).toHaveLength(43);
+		await act(async () => (btns[frame].props.onClick as () => void)());
+		await act(async () => (findButton(r, 'save-action')?.props.onClick as () => void)());
+		expect(mockUpdateClan).toHaveBeenLastCalledWith(expect.objectContaining({ request: expect.objectContaining({ frame }) }));
+		r.unmount();
+	});
 });

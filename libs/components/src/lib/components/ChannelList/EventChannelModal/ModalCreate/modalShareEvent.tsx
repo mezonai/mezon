@@ -50,36 +50,33 @@ const ModalShareEvent = (props: ModalShareEventProps) => {
 		>
 			<div
 				ref={panelRef}
-				className="mz-glass-modal w-fit h-fit dark:bg-bgPrimary bg-bgLightModeThird rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
+				className="mz-glass-modal w-fit h-fit bg-theme-setting-primary rounded-xl flex-col justify-start  items-start gap-3 inline-flex overflow-hidden"
 			>
-				<div className="dark:text-white text-black w-[440px] p-4">
+				<div className="text-theme-primary w-[440px] p-4">
 					<div className="flex justify-between pb-4 font-bold text-base">
-						<h3>{t('eventDetail.inviteFriends')}</h3>
+						<h3 className="text-theme-primary-active">{t('eventDetail.inviteFriends')}</h3>
 						<button
 							title="Close"
 							onClick={closeModal}
-							className="dark:hover:text-white hover:text-colorTextLightMode transition"
+							className="text-theme-primary-hover transition"
 							data-e2e={generateE2eId('clan_page.modal.create_event.event_management.item.button.close_modal_copy_link')}
 						>
 							✕
 						</button>
 					</div>
-					<div className="pb-4 flex gap-x-2">
-						<MezonIcon icon={isPrivateVoice ? MzIcons20.mzSpeakerLock : MzIcons20.mzSpeaker} />
+					<div className="pb-4 flex items-center gap-x-2 text-theme-primary-active">
+						<MezonIcon icon={isPrivateVoice ? MzIcons20.mzSpeakerLock : MzIcons20.mzSpeaker} className="text-[var(--mz-icon)]" />
 						<p>{channelLabel}</p>
 					</div>
 					<p className="pb-4">{t('eventDetail.shareLink')}</p>
-					<div className={`flex items-center dark:bg-black bg-gray-300 py-2 px-1 pr-2 rounded-lg border `}>
+					<div className="flex items-center bg-theme-input border-theme-primary py-2 px-1 pr-2 rounded-lg">
 						<input
 							type="text"
 							value={link}
 							readOnly
-							className="bg-transparent dark:text-white text-black flex-1 px-2 outline-none truncate"
+							className="bg-transparent text-theme-primary-active flex-1 px-2 outline-none truncate"
 						/>
-						<ButtonCopy
-							copyText={link}
-							className={`bg-transparent text-white  py-[6px] px-2 rounded-md text-sm font-medium text-center`}
-						/>
+						<ButtonCopy copyText={link} className="py-[6px] px-2 rounded-md" />
 					</div>
 				</div>
 			</div>

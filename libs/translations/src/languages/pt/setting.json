@@ -176,6 +176,10 @@
 			"title": "Não receber mensagens de desconhecidos",
 			"description": "Quando ativado, apenas pessoas que são suas amigas podem iniciar uma conversa com você.",
 			"denied": "Você não pode enviar uma mensagem para este usuário."
+		},
+		"allowFindMe": {
+			"title": "Permitir que pessoas me encontrem para me adicionar como amigo",
+			"description": "Quando desativado, as pessoas ainda podem enviar pedidos de amizade para você, mas só verão seu nome e avatar depois que você aceitar."
 		}
 	}
 }

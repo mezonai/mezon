@@ -291,6 +291,22 @@ describe('MarkdownContent LinkContent channel-app URL matching', () => {
 		expect(mockWindowOpen).toHaveBeenCalledWith('https://shared.host/legit-app/%2e%2e/evil/', '_blank', 'noopener,noreferrer');
 	});
 
+	it.each(['https://shared.host/evil/..%2flegit-app', 'https://shared.host/evil/..%5clegit-app', 'https://shared.host/evil/%2e%2e%2flegit-app'])(
+		'does not send the hash of the legit app to %s, which the server can route to /evil/',
+		async (link) => {
+			await clickLink(link);
+
+			expect(mockGenerateAppUserHash).not.toHaveBeenCalled();
+			expect(mockWindowOpen).toHaveBeenCalledWith(link, '_blank', 'noopener,noreferrer');
+		}
+	);
+
+	it('launches the legit app for a path that contains an encoded percent sign', async () => {
+		await clickLink('https://shared.host/legit-app/50%25-off');
+
+		expect(mockGenerateAppUserHash).toHaveBeenCalledWith({ appId: 'legit-app-id' });
+	});
+
 	it('launches the legit app with its hash for a normal link under app_url', async () => {
 		await clickLink('https://shared.host/legit-app/dashboard');
 

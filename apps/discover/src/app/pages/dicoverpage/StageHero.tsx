@@ -1,5 +1,4 @@
-import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import ClanLiveStats from './ClanLiveStats';
@@ -10,15 +9,12 @@ import { getClanHref, type DiscoverClan } from './communityUtils';
 interface StageHeroProps {
 	clan?: DiscoverClan | null;
 	loading?: boolean;
-	searchTerm: string;
-	onSearch: (term: string) => void;
 	onSelect?: (clan: DiscoverClan) => void;
 	children?: React.ReactNode;
 }
 
-const StageHero: React.FC<StageHeroProps> = ({ clan, loading, searchTerm, onSearch, onSelect, children }) => {
+const StageHero: React.FC<StageHeroProps> = ({ clan, loading, onSelect, children }) => {
 	const { t } = useTranslation('discover');
-	const searchInputRef = useRef<HTMLInputElement>(null);
 	const [bannerError, setBannerError] = useState(false);
 	const clanName = clan?.clan_name || t('title');
 	const href = clan ? getClanHref(clan) : '/clans';
@@ -28,7 +24,7 @@ const StageHero: React.FC<StageHeroProps> = ({ clan, loading, searchTerm, onSear
 	}, [clan?.clan_id, clan?.banner]);
 
 	return (
-		<section className="relative min-h-[100svh] bg-[var(--surface-ink)] text-white overflow-hidden">
+		<section className="relative min-h-[56svh] bg-[var(--surface-ink)] text-white overflow-hidden">
 			<ClanStageArt
 				src={clan?.banner}
 				broken={bannerError}
@@ -40,7 +36,7 @@ const StageHero: React.FC<StageHeroProps> = ({ clan, loading, searchTerm, onSear
 				MEZON
 			</p>
 
-			<div className="relative min-h-[100svh] flex flex-col justify-end px-4 md:px-8 lg:px-12 pb-8 md:pb-10 pt-28">
+			<div className="relative min-h-[56svh] flex flex-col justify-end px-4 md:px-8 lg:px-12 pb-8 md:pb-10 pt-28">
 				<div className="discover-title-plate">
 					<p className="discover-kicker-on-art text-base sm:text-lg md:text-2xl font-bold tracking-[0.18em] uppercase mb-3 md:mb-4">
 						{t('overline')}
@@ -82,32 +78,6 @@ const StageHero: React.FC<StageHeroProps> = ({ clan, loading, searchTerm, onSear
 					)}
 				</div>
 
-				<form
-					className="mt-6 md:mt-8 max-w-2xl"
-					onSubmit={(event) => {
-						event.preventDefault();
-						searchInputRef.current?.blur();
-					}}
-				>
-					<label htmlFor="discover-search" className="sr-only">
-						{t('searchLabel')}
-					</label>
-					<div className="relative">
-						<div className="absolute inset-y-0 left-0 pl-0 flex items-center pointer-events-none">
-							<MezonIcon icon={MzIcons20.mzSearch} className="text-white/80" />
-						</div>
-						<input
-							id="discover-search"
-							ref={searchInputRef}
-							type="search"
-							value={searchTerm}
-							onChange={(event) => onSearch(event.target.value)}
-							placeholder={t('searchPlaceholder')}
-							autoComplete="off"
-							className="block w-full h-12 md:h-14 pl-8 pr-4 rounded-none border-0 border-b border-white/40 bg-transparent text-white placeholder:text-white/55 focus:outline-none focus:border-[#de82e6]"
-						/>
-					</div>
-				</form>
 				<div className="mt-5">{children}</div>
 				{loading ? <span className="sr-only">{t('loadingMore')}</span> : null}
 			</div>

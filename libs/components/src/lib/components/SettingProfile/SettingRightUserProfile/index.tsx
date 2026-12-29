@@ -89,6 +89,7 @@ const UserFrameAvatar = ({ size, avatar, username }: UserFrameAvatarProps) => {
 const USER_FRAME_GROUP_TITLE_KEYS: Record<
 	UserFrameGroupKey,
 	| 'proAvatarFrame.groups.cosmos'
+	| 'proAvatarFrame.groups.clouds'
 	| 'proAvatarFrame.groups.tet'
 	| 'proAvatarFrame.groups.xmas'
 	| 'proAvatarFrame.groups.avengers_doomsday'
@@ -99,6 +100,7 @@ const USER_FRAME_GROUP_TITLE_KEYS: Record<
 	| 'proAvatarFrame.groups.it'
 > = {
 	cosmos: 'proAvatarFrame.groups.cosmos',
+	clouds: 'proAvatarFrame.groups.clouds',
 	tet: 'proAvatarFrame.groups.tet',
 	xmas: 'proAvatarFrame.groups.xmas',
 	avengers_doomsday: 'proAvatarFrame.groups.avengers_doomsday',
@@ -841,7 +843,11 @@ const SettingRightUser = ({
 	};
 	const handleDeleteAccount = async () => {
 		setIsDeleting(true);
-		await dispatch(accountActions.deleteAccount());
+		const action = await dispatch(accountActions.deleteAccount());
+		if (accountActions.deleteAccount.rejected.match(action)) {
+			setIsDeleting(false);
+			setOpenModalDeleteAcc(false);
+		}
 	};
 	const handleCloseModal = () => {
 		setOpenModalDeleteAcc(false);

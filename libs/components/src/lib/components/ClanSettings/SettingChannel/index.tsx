@@ -1,7 +1,10 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import {
 	ETypeFetchChannelSetting,
 	channelSettingActions,
 	selectChannelById,
+	selectCurrentClanId,
+	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectThreadsListByParentId,
 	useAppDispatch,
@@ -18,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 
+import { useEnsureVisibleClanMembers } from '../../../hooks/useEnsureVisibleClanMembers';
 import { AnchorScroll } from '../../AnchorScroll/AnchorScroll';
 import AvatarGroup, { AvatarCount } from '../../Avatar/AvatarGroup';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -163,6 +167,21 @@ const ListChannelSetting = ({ listChannel, clanId, countChannel, searchFilter }:
 
 		return sortedChannels.slice(start, end);
 	}, [sortedChannels, currentPage, pageSize]);
+
+	const visibleChannelMemberIds = useMemo(() => {
+		const ids: string[] = [];
+		for (const channel of channelListCut) {
+			if (channel.creator_id) ids.push(channel.creator_id);
+			if (channel.last_sent_message?.sender_id) ids.push(channel.last_sent_message.sender_id);
+			const isScoped = Boolean(channel.channel_private) || Boolean(channel.parent_id && channel.parent_id !== '0');
+			if (isScoped && channel.user_ids?.length) {
+				ids.push(...channel.user_ids.slice(0, 3));
+			}
+		}
+		return ids;
+	}, [channelListCut]);
+
+	useEnsureClanMembers(clanId, visibleChannelMemberIds);
 
 	return (
 		<div className="h-full w-full flex flex-col gap-1 flex-1">
@@ -322,10 +341,26 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 		return channelParent.channel_type === ChannelType.CHANNEL_TYPE_APP;
 	}, [channelParent.channel_type]);
 
+	const visibleThreadMemberIds = useMemo(() => {
+		if (!showThreadsList || searchFilter || !threadsList?.length) return [];
+		const ids: string[] = [];
+		for (const thread of threadsList) {
+			if (thread.creator_id) ids.push(thread.creator_id);
+			if (thread.last_sent_message?.sender_id) ids.push(thread.last_sent_message.sender_id);
+			if (thread.user_ids?.length) {
+				ids.push(...thread.user_ids.slice(0, 3));
+			}
+		}
+		return ids;
+	}, [showThreadsList, searchFilter, threadsList]);
+
+	useEnsureClanMembers(clanId, visibleThreadMemberIds, Boolean(showThreadsList && !searchFilter && threadsList?.length));
+
 	return (
 		<div className="flex flex-col border-b-theme-primary last:border-b-0 no-divider-last">
 			<div className="relative" onClick={handleFetchThreads}>
 				<ItemInfor
+					clanId={clanId}
 					creatorId={channelParent.creator_id as string}
 					label={channelParent.channel_label as string}
 					privateChannel={channelParent.channel_private as number}
@@ -357,6 +392,7 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 					{threadsList?.length > 0 ? (
 						threadsList.map((thread) => (
 							<ItemInfor
+								clanId={clanId}
 								creatorId={thread.creator_id as string}
 								label={thread.channel_label as string}
 								privateChannel={thread.channel_private as number}
@@ -384,6 +420,7 @@ const RenderChannelAndThread = ({ channelParent, clanId, currentPage, pageSize, 
 };
 
 type ItemInforProps = {
+	clanId?: string;
 	isThread?: boolean;
 	label: string;
 	creatorId: string;
@@ -399,7 +436,44 @@ type ItemInforProps = {
 	isAgeRestricted?: boolean;
 };
 
+type ChannelAllMembersModalProps = {
+	clanId: string;
+	userIds: string[];
+	title: string;
+	onClose: () => void;
+};
+
+export const ChannelAllMembersModal = ({ clanId, userIds, title, onClose }: ChannelAllMembersModalProps) => {
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(clanId, userIds);
+
+	return (
+		<ModalLayout onClose={onClose}>
+			<div className="mz-glass-modal w-full max-w-[440px] max-h-[80vh] rounded-2xl flex flex-col overflow-hidden bg-theme-setting-primary border border-theme-primary text-theme-primary shadow-2xl">
+				<div className="px-5 py-4 border-b border-color-primary flex items-center justify-between gap-2">
+					<h3 className="text-base font-semibold text-theme-primary-active">{title}</h3>
+					<button
+						type="button"
+						onClick={onClose}
+						aria-label="Close"
+						className="w-8 h-8 rounded-full flex items-center justify-center bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
+					>
+						<MezonIcon icon={MzIcons16.mzClose} />
+					</button>
+				</div>
+				<div ref={listRef} className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1" onScroll={onScroll}>
+					{userIds.map((member) => (
+						<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
+							<AvatarUserShort id={member} clanId={clanId} showName />
+						</div>
+					))}
+				</div>
+			</div>
+		</ModalLayout>
+	);
+};
+
 const ItemInfor = ({
+	clanId,
 	isThread,
 	label,
 	creatorId,
@@ -415,9 +489,10 @@ const ItemInfor = ({
 	isAgeRestricted
 }: ItemInforProps) => {
 	const { t, i18n } = useTranslation('channelSetting');
-
+	const currentClanId = useAppSelector(selectCurrentClanId);
 	const creatorChannel = useAppSelector((state) => selectMemberClanByUserId(state, creatorId));
 	const channelEntity = useAppSelector((state) => selectChannelById(state, channelId));
+	const targetClanId = clanId || channelEntity?.clan_id || currentClanId || '';
 
 	const itemRef = useRef<HTMLDivElement>(null);
 
@@ -446,30 +521,15 @@ const ItemInfor = ({
 
 	const [openModalAllMember, closeModalAllMember] = useModal(() => {
 		return (
-			<ModalLayout onClose={closeModalAllMember}>
-				<div className="mz-glass-modal w-full max-w-[440px] max-h-[80vh] rounded-2xl flex flex-col overflow-hidden bg-theme-setting-primary border border-theme-primary text-theme-primary shadow-2xl">
-					<div className="px-5 py-4 border-b border-color-primary flex items-center justify-between gap-2">
-						<h3 className="text-base font-semibold text-theme-primary-active">{t('table.memberModal.listMember')}</h3>
-						<button
-							type="button"
-							onClick={closeModalAllMember}
-							aria-label="Close"
-							className="w-8 h-8 rounded-full flex items-center justify-center bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)] cursor-pointer transition-colors"
-						>
-							<MezonIcon icon={MzIcons16.mzClose} />
-						</button>
-					</div>
-					<div className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1">
-						{userIds.map((member) => (
-							<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
-								<AvatarUserShort id={member} showName />
-							</div>
-						))}
-					</div>
-				</div>
-			</ModalLayout>
+			<ChannelAllMembersModal
+				key={channelId}
+				clanId={targetClanId}
+				userIds={userIds}
+				title={t('table.memberModal.listMember')}
+				onClose={closeModalAllMember}
+			/>
 		);
-	}, [channelId]);
+	}, [channelId, targetClanId, userIds, t]);
 
 	const numberFormatter = Intl.NumberFormat('en-US', {
 		notation: 'compact',
@@ -685,31 +745,67 @@ const ChannelRow = ({
 
 export default ListChannelSetting;
 
-export const AvatarUserShort = ({ id, showName = false }: { id: string; showName?: boolean }) => {
-	const member = useAppSelector((state) => selectMemberClanByUserId(state, id));
+type AvatarUserShortViewProps = {
+	id: string;
+	displayName: string;
+	avatarUrl: string;
+	showName: boolean;
+};
 
+const AvatarUserShortView = ({ id, displayName, avatarUrl, showName }: AvatarUserShortViewProps) => (
+	<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>
+		<UserAvatarFrame userId={id}>
+			<AvatarImage
+				alt={displayName || 'User avatar'}
+				username={displayName}
+				src={avatarUrl}
+				srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
+				className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
+			/>
+		</UserAvatarFrame>
+
+		{showName ? (
+			<div className="flex items-center min-w-0">
+				<span className="truncate">{displayName}</span>
+				<ProNameBadge userId={id} className="ml-1" />
+			</div>
+		) : null}
+	</div>
+);
+
+const AvatarUserShortFromStore = ({
+	id,
+	clanId,
+	showName,
+	fallbackAvatar = ''
+}: {
+	id: string;
+	clanId?: string;
+	showName: boolean;
+	fallbackAvatar?: string;
+}) => {
+	const member = useAppSelector((state) => (clanId ? selectMemberByIdAndClanId(state, clanId, id) : selectMemberClanByUserId(state, id)));
 	const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || '';
+	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || fallbackAvatar;
+	return <AvatarUserShortView id={id} displayName={displayName} avatarUrl={avatarUrl} showName={showName} />;
+};
 
-	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || '';
-
-	return (
-		<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>
-			<UserAvatarFrame userId={id}>
-				<AvatarImage
-					alt={displayName || 'User avatar'}
-					username={displayName}
-					src={avatarUrl}
-					srcImgProxy={createImgproxyUrl(avatarUrl, { width: 100, height: 100, resizeType: 'fill-down' })}
-					className="rounded-full h-6 w-6 min-w-6 min-h-6 max-w-6 max-h-6"
-				/>
-			</UserAvatarFrame>
-
-			{showName ? (
-				<div className="flex items-center min-w-0">
-					<span className="truncate">{displayName}</span>
-					<ProNameBadge userId={id} className="ml-1" />
-				</div>
-			) : null}
-		</div>
-	);
+export const AvatarUserShort = ({
+	id,
+	clanId,
+	showName = false,
+	name,
+	avatar = ''
+}: {
+	id: string;
+	clanId?: string;
+	showName?: boolean;
+	name?: string;
+	avatar?: string;
+}) => {
+	const directName = name?.trim() || '';
+	if (directName) {
+		return <AvatarUserShortView id={id} displayName={directName} avatarUrl={avatar || ''} showName={showName} />;
+	}
+	return <AvatarUserShortFromStore id={id} clanId={clanId} showName={showName} fallbackAvatar={avatar} />;
 };

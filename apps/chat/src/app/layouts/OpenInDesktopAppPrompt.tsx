@@ -91,7 +91,7 @@ const OpenInDesktopAppPrompt = () => {
 	};
 
 	return (
-		<div className="mz-glass-elevated fixed z-50 top-3 left-1/2 -translate-x-1/2 flex items-center gap-3 pl-4 pr-2 py-2 rounded-xl shadow-xl bg-theme-setting-primary border-theme-primary text-theme-primary">
+		<div className="mz-glass-elevated fixed z-50 top-[calc(0.75rem_+_var(--mz-audio-bar-bottom,0px))] left-1/2 -translate-x-1/2 flex items-center gap-3 pl-4 pr-2 py-2 rounded-xl shadow-xl bg-theme-setting-primary border-theme-primary text-theme-primary">
 			<span className="text-sm font-medium whitespace-nowrap">{t('openInDesktopApp.title')}</span>
 			<button
 				onClick={openInApp}

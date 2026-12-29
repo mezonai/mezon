@@ -79,7 +79,7 @@ export function processUserData(membersClan: UsersClanEntity[], dmGroupChatList:
 	const usersFromFriends: ProcessedUser[] = friends.reduce<ProcessedUser[]>((acc, friend) => {
 		const user = friend.user;
 
-		if (!user?.id) return acc;
+		if (!user?.id || !user.username) return acc;
 		const direct = existingUserMap.get(user.id);
 		if (!direct) {
 			const data: ProcessedUser = {

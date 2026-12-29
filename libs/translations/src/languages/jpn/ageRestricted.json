@@ -3,6 +3,7 @@
   "description": "このチャンネルにはアダルトコンテンツが含まれており、年齢制限が表示されています。続行しますか？",
   "continue": "続行",
   "nope": "なし",
+  "dateOfBirth": "生年月日",
   "confirmBirthdayTitle": "生年月日を確認してください",
   "confirmBirthdayMessage": "ユーザーの安全性を確保するために、年齢を確認する必要があります。これは一度だけ尋ねます。",
   "submit": "確認",

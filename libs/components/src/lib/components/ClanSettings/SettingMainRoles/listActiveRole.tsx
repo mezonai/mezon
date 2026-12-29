@@ -13,6 +13,7 @@ import ModalSaveChanges from '../ClanSettingOverview/ModalSaveChanges';
 
 type ListActiveRoleProps = {
 	activeRoles: RolesClanEntity[];
+	canReorder: boolean;
 	setShowModal: (roleId: string) => void;
 	setOpenEdit: React.Dispatch<React.SetStateAction<boolean>>;
 	handleRoleClick: (roleId: string) => void;
@@ -20,7 +21,7 @@ type ListActiveRoleProps = {
 
 const ListActiveRole = (props: ListActiveRoleProps) => {
 	const { t } = useTranslation('clanRoles');
-	const { activeRoles, handleRoleClick, setShowModal, setOpenEdit } = props;
+	const { activeRoles, canReorder, handleRoleClick, setShowModal, setOpenEdit } = props;
 	const isClanOwner = useClanOwner();
 	const userMaxPermissionLevel = useSelector(selectUserMaxPermissionLevel);
 	const {
@@ -38,8 +39,8 @@ const ListActiveRole = (props: ListActiveRoleProps) => {
 	const [isLoading, setIsLoading] = useState<boolean>(false);
 
 	const [openSaveChangesModal, closeSaveChangesModal] = useModal(() => {
-		return <ModalSaveChanges onSave={handleUpdateRolesOrder} onReset={resetRolesList} isLoading={isLoading} />;
-	}, [isLoading]);
+		return <ModalSaveChanges onSave={handleUpdateRolesOrder} onReset={resetRolesList} disableSave={isLoading} />;
+	}, [isLoading, activeRoles]);
 	const dispatch = useAppDispatch();
 
 	const handleOpenDeleteRoleModal = (e: React.MouseEvent, roleId: string) => {
@@ -68,6 +69,7 @@ const ListActiveRole = (props: ListActiveRoleProps) => {
 			};
 
 			dispatch(rolesClanActions.updateRoleOrder(requestBody))
+				.unwrap()
 				.then(() => {
 					dispatch(rolesClanActions.setAll({ roles: currentRoles, clanId: currentClanId as string }));
 				})
@@ -91,6 +93,7 @@ const ListActiveRole = (props: ListActiveRoleProps) => {
 		<>
 			{rolesList.map((role, index) => {
 				const hasPermissionEdit = checkHasPermissionEditRole(isClanOwner, userMaxPermissionLevel, role);
+				const canDrag = hasPermissionEdit && canReorder;
 				return (
 					<tr
 						key={role.id}
@@ -103,8 +106,8 @@ const ListActiveRole = (props: ListActiveRoleProps) => {
 								: ''
 						}`}
 						onClick={() => handleOpenEditRole(role.id)}
-						draggable={hasPermissionEdit}
-						onDragStart={() => handleDragStart(index)}
+						draggable={canDrag}
+						onDragStart={() => canDrag && handleDragStart(index)}
 						onDragOver={handleDragOver}
 						onDragEnd={handleDragEnd}
 						onDragEnter={() => handleDragEnter(index)}

@@ -1,16 +1,8 @@
+import { buildCdnSignedServiceUrl } from '@mezon/utils';
+
 export const DEFAULT_TRANSLATE_API_URL = 'https://talk.mezon.vn/api/translate';
 export const MAX_TRANSLATE_TEXT_LENGTH = 12000;
 export const DEFAULT_TRANSLATE_TIMEOUT_MS = 30000;
-
-export interface TranslateAuthSession {
-	session_id?: string | null;
-	token?: string | null;
-}
-
-export interface TranslateAuthCredentials {
-	primary?: string;
-	fallback?: string;
-}
 
 export class TranslateApiError extends Error {
 	readonly status?: number;
@@ -22,18 +14,6 @@ export class TranslateApiError extends Error {
 	}
 }
 
-export const resolveTranslateAuthCredentials = (session?: TranslateAuthSession | null): TranslateAuthCredentials => {
-	const sessionId = session?.session_id?.trim() || undefined;
-	const token = session?.token?.trim() || undefined;
-	if (sessionId) {
-		return {
-			primary: sessionId,
-			fallback: token && token !== sessionId ? token : undefined
-		};
-	}
-	return { primary: token };
-};
-
 export interface TranslateTextParams {
 	text: string;
 	targetLang: string;
@@ -41,7 +21,9 @@ export interface TranslateTextParams {
 	tone?: string;
 	preserveFormatting?: boolean;
 	apiUrl?: string;
-	authToken?: string;
+	channelId?: string;
+	hmacSignature?: string;
+	getHmacSignature?: (failedSignature?: string) => Promise<string | undefined>;
 	timeoutMs?: number;
 	signal?: AbortSignal;
 }
@@ -360,8 +342,7 @@ const postTranslateJson = async <TResponse>(
 	url: string,
 	payload: unknown,
 	timeoutMs = DEFAULT_TRANSLATE_TIMEOUT_MS,
-	externalSignal?: AbortSignal,
-	authToken?: string
+	externalSignal?: AbortSignal
 ): Promise<TResponse> => {
 	if (externalSignal?.aborted) {
 		throw createAbortError();
@@ -387,10 +368,6 @@ const postTranslateJson = async <TResponse>(
 		'Content-Type': 'application/json',
 		Accept: 'application/json'
 	};
-	const bearer = authToken?.trim();
-	if (bearer) {
-		headers.Authorization = `Bearer ${bearer}`;
-	}
 
 	try {
 		const response = await fetch(url, {
@@ -432,7 +409,9 @@ export const translateText = async ({
 	tone = 'natural',
 	preserveFormatting = true,
 	apiUrl,
-	authToken,
+	channelId,
+	hmacSignature,
+	getHmacSignature,
 	timeoutMs = DEFAULT_TRANSLATE_TIMEOUT_MS,
 	signal
 }: TranslateTextParams): Promise<TranslateTextResponse> => {
@@ -448,19 +427,38 @@ export const translateText = async ({
 	}
 
 	const endpoint = apiUrl !== undefined ? normalizeTranslateApiUrl(apiUrl) : getTranslateApiUrl();
-	const data = await postTranslateJson<TranslateTextResponse>(
-		endpoint,
-		{
-			text,
-			target_lang: trimmedTarget,
-			source_lang: sourceLang?.trim() || 'auto',
-			tone: tone?.trim() || 'natural',
-			preserve_formatting: preserveFormatting
-		},
-		timeoutMs,
-		signal,
-		authToken
-	);
+	const initialSignature = hmacSignature?.trim() || (await getHmacSignature?.());
+	const signedUrl = buildCdnSignedServiceUrl(endpoint, channelId, initialSignature);
+	if (!signedUrl) {
+		throw new TranslateApiError('Unable to sign translation request.');
+	}
+
+	const requestBody = {
+		text,
+		target_lang: trimmedTarget,
+		source_lang: sourceLang?.trim() || 'auto',
+		tone: tone?.trim() || 'natural',
+		preserve_formatting: preserveFormatting
+	};
+
+	let data: TranslateTextResponse;
+	try {
+		data = await postTranslateJson<TranslateTextResponse>(signedUrl, requestBody, timeoutMs, signal);
+	} catch (error) {
+		const isAuthFailure = error instanceof TranslateApiError && (error.status === 403 || error.status === 401);
+		if (!isAuthFailure || !getHmacSignature || signal?.aborted) {
+			throw error;
+		}
+		const refreshedSignature = await getHmacSignature(initialSignature);
+		if (!refreshedSignature || refreshedSignature === initialSignature) {
+			throw error;
+		}
+		const retryUrl = buildCdnSignedServiceUrl(endpoint, channelId, refreshedSignature);
+		if (!retryUrl) {
+			throw error;
+		}
+		data = await postTranslateJson<TranslateTextResponse>(retryUrl, requestBody, timeoutMs, signal);
+	}
 
 	if (!data || typeof data.translated_text !== 'string') {
 		throw new Error('Invalid translation response.');

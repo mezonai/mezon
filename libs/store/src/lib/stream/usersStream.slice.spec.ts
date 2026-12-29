@@ -129,12 +129,12 @@ describe('fetchStreamChannelMembers', () => {
 		expect(store.getState()[USERS_STREAM_FEATURE_KEY].ids).toEqual(['u3:ch-3', 'u1:ch-1']);
 	});
 
-	it('takes is_publisher and the participant name from the list and keeps a known avatar', async () => {
+	it('takes is_publisher, the participant name and the avatar from the list and keeps a known avatar', async () => {
 		const store = createStore();
 		store.dispatch(usersStreamActions.add({ ...viewer('clan-a', 'ch-1', 'v1'), user_avatar: 'https://avatar/v1' }));
 		mockFetchDataWithSocketFallback.mockResolvedValueOnce({
 			streaming_channel_users: [
-				{ id: 'row-u1', user_id: 'u1', channel_id: 'ch-1', is_publisher: true },
+				{ id: 'row-u1', user_id: 'u1', channel_id: 'ch-1', is_publisher: true, avatar: 'https://avatar/u1' },
 				{ id: '0', user_id: 'v1', channel_id: 'ch-1', participant: 'Viewer One' }
 			]
 		});
@@ -149,7 +149,7 @@ describe('fetchStreamChannelMembers', () => {
 				user_avatar
 			}))
 		).toEqual([
-			{ user_id: 'u1', is_publisher: true, user_name: '', user_avatar: '' },
+			{ user_id: 'u1', is_publisher: true, user_name: '', user_avatar: 'https://avatar/u1' },
 			{ user_id: 'v1', is_publisher: undefined, user_name: 'Viewer One', user_avatar: 'https://avatar/v1' }
 		]);
 		expect(selectStreamViewerCount(store.getState(), 'ch-1')).toBe(1);

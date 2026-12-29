@@ -175,15 +175,19 @@ export const sendRequestAddFriend = createAsyncThunk(
 								source_id: currentUserId,
 								state: EStateFriend.OTHER_PENDING,
 								user: {
-									username: usernames,
+									username: response.usernames?.[0] ?? usernames,
 									id: response?.ids?.[0],
-									avatar_url: avatar,
-									display_name: displayName
+									avatar_url: response.avatars?.[0] ?? avatar,
+									display_name: response.display_names?.[0] ?? displayName
 								}
 							})
 						);
 						if (!isMobile) {
-							toast.success(i18n.t('friends:toast.sendAddFriendSuccess'));
+							if (state.friends.entities[response.ids[0]]?.state === EStateFriend.OTHER_PENDING) {
+								toast.warn(i18n.t('friends:toast.friendRequestAlreadySent'));
+							} else {
+								toast.success(i18n.t('friends:toast.sendAddFriendSuccess'));
+							}
 						}
 					} else {
 						thunkAPI.dispatch(friendsActions.acceptFriend(`${ids}`));
@@ -247,7 +251,13 @@ export const upsertFriendRequest = createAsyncThunk(
 		if (currentFriendApi) {
 			const accepted = user.accepted || currentFriendApi.state === EStateFriend.OTHER_PENDING;
 			if (accepted && currentFriendApi.state !== EStateFriend.FRIEND && currentFriendApi.state !== EStateFriend.BLOCK) {
-				thunkAPI.dispatch(friendsActions.acceptFriend(user.user_id));
+				thunkAPI.dispatch(
+					friendsActions.upsertFriend({
+						...currentFriendApi,
+						state: EStateFriend.FRIEND,
+						user: { ...currentFriendApi.user, username: user.username, avatar_url: user.avatar, display_name: user.display_name }
+					})
+				);
 			}
 			return;
 		}

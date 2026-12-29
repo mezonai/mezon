@@ -286,5 +286,25 @@
 			"never": "Nunca",
 			"always": "Sempre mostrar automaticamente"
 		}
+	},
+	"callEffects": {
+		"title": "Mãos e reações",
+		"description": "Estas configurações valem apenas neste dispositivo. Os outros participantes continuam vendo e ouvindo tudo.",
+		"showRaisedHands": {
+			"title": "Mostrar mãos levantadas",
+			"description": "Mostrar os participantes que levantam a mão."
+		},
+		"raiseHandSound": {
+			"title": "Som de mão levantada",
+			"description": "Tocar um som quando alguém levanta a mão."
+		},
+		"showEmojiReactions": {
+			"title": "Mostrar reações de emoji",
+			"description": "Mostrar reações de emoji sobre a chamada."
+		},
+		"reactionSound": {
+			"title": "Efeitos sonoros de reação",
+			"description": "Tocar sons enviados pelo painel de sons."
+		}
 	}
 }

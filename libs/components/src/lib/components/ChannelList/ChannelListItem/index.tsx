@@ -136,7 +136,7 @@ const CollapsedMemberList = ({ channelId, clanId, channelType }: ICollapsedMembe
 	return (
 		<AvatarGroup className={'px-6'}>
 			{[...channelMemberList].slice(0, 5).map((user, index) => (
-				<AvatarUserShort id={user.user_id || ''} key={(user.user_id || '') + index} />
+				<AvatarUserShort id={user.user_id || ''} key={(user.user_id || '') + index} name={user.user_name} avatar={user.user_avatar} />
 			))}
 			{hiddenMembers > 0 && <AvatarCount number={Math.min(hiddenMembers, 99)} />}
 		</AvatarGroup>

@@ -287,5 +287,25 @@
 			"never": "Never show automatically",
 			"always": "Always show automatically"
 		}
+	},
+	"callEffects": {
+		"title": "Hands & reactions",
+		"description": "These settings only apply on this device. Other participants still see and hear everything.",
+		"showRaisedHands": {
+			"title": "Show raised hands",
+			"description": "Show participants who raise their hand."
+		},
+		"raiseHandSound": {
+			"title": "Raise-hand sound",
+			"description": "Play a sound when someone raises their hand."
+		},
+		"showEmojiReactions": {
+			"title": "Show emoji reactions",
+			"description": "Show emoji reactions floating over the call."
+		},
+		"reactionSound": {
+			"title": "Reaction sound effects",
+			"description": "Play sounds sent from the soundboard."
+		}
 	}
 }

@@ -6,22 +6,15 @@ import { memo } from 'react';
 import { AvatarImage } from '../../components';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
-function UserListItem({
-	id,
-	user_name,
-	user_avatar,
-	showScreenShareIcon = true,
-	children
-}: {
+type UserListItemViewProps = {
 	id: string;
-	user_name: string;
-	user_avatar: string;
-	showScreenShareIcon?: boolean;
+	name: string;
+	avatar: string;
+	showScreenShareIcon: boolean;
 	children?: ReactNode;
-}) {
-	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
-	const name = getNameForPrioritize(userStream?.clan_nick || user_name, userStream?.user?.display_name, userStream?.user?.username);
-	const avatar = getAvatarForPrioritize(userStream?.clan_avatar || user_avatar, userStream?.user?.avatar_url);
+};
+
+function UserListItemView({ id, name, avatar, showScreenShareIcon, children }: UserListItemViewProps) {
 	const invoiceStatus = useAppSelector((state) => selectStatusInVoice(state, id));
 	return (
 		<div
@@ -65,7 +58,60 @@ function UserListItem({
 	);
 }
 
+function UserListItemFromStore({
+	id,
+	user_avatar,
+	showScreenShareIcon,
+	children
+}: {
+	id: string;
+	user_avatar: string;
+	showScreenShareIcon: boolean;
+	children?: ReactNode;
+}) {
+	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
+	const name = getNameForPrioritize(userStream?.clan_nick, userStream?.user?.display_name, userStream?.user?.username) || '';
+	const avatar = getAvatarForPrioritize(userStream?.clan_avatar || user_avatar, userStream?.user?.avatar_url) || '';
+	return (
+		<UserListItemView id={id} name={name} avatar={avatar} showScreenShareIcon={showScreenShareIcon}>
+			{children}
+		</UserListItemView>
+	);
+}
+
+function UserListItem({
+	id,
+	user_name,
+	user_avatar,
+	showScreenShareIcon = true,
+	children
+}: {
+	id: string;
+	user_name: string;
+	user_avatar: string;
+	showScreenShareIcon?: boolean;
+	children?: ReactNode;
+}) {
+	const directName = user_name?.trim() || '';
+	if (directName) {
+		return (
+			<UserListItemView id={id} name={directName} avatar={user_avatar || ''} showScreenShareIcon={showScreenShareIcon}>
+				{children}
+			</UserListItemView>
+		);
+	}
+	return (
+		<UserListItemFromStore id={id} user_avatar={user_avatar} showScreenShareIcon={showScreenShareIcon}>
+			{children}
+		</UserListItemFromStore>
+	);
+}
+
 export default memo(
 	UserListItem,
-	(prevProps, nextProps) => prevProps.id === nextProps.id && prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
+	(prevProps, nextProps) =>
+		prevProps.id === nextProps.id &&
+		prevProps.user_name === nextProps.user_name &&
+		prevProps.user_avatar === nextProps.user_avatar &&
+		prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
 );

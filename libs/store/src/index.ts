@@ -6,6 +6,7 @@ export * from './lib/app/app.slice';
 export * from './lib/app/setting.slice';
 export * from './lib/application/applications.slice';
 export * from './lib/attachment/attachments.slice';
+export * from './lib/audioPlayer/audioPlayer.slice';
 export * from './lib/auditLog/auditLog.slice';
 export * from './lib/auditLog/auditLogFilter.slice';
 export * from './lib/auth/adminSession';

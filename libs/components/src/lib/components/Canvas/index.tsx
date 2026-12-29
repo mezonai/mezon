@@ -41,7 +41,7 @@ function Canvas() {
 
 	if (error) {
 		return (
-			<div className="w-full h-[calc(100vh-50px)] max-w-[80%] flex items-center justify-center text-theme-message">
+			<div className="w-full h-[calc(100vh_-_50px_-_var(--mz-audio-bar-h,0px))] max-w-[80%] flex items-center justify-center text-theme-message">
 				<div className="flex flex-col items-center gap-4">
 					<div className="text-red-500 text-lg">{t('error.title')}</div>
 					<span>{error}</span>
@@ -52,7 +52,7 @@ function Canvas() {
 
 	return (
 		<>
-			<div className="w-full h-[calc(100vh-50px)] max-w-[80%] relative">
+			<div className="w-full h-[calc(100vh_-_50px_-_var(--mz-audio-bar-h,0px))] max-w-[80%] relative">
 				{isLoading ? (
 					<>
 						<TitleSkeleton />

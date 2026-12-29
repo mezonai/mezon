@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { ReactElement, Ref, RefObject } from 'react';
-import ChannelMessages, { resolveShouldShowUnreadBreak } from './ChannelMessages';
+import ChannelMessages, { isOwnMessage, resolveShouldShowUnreadBreak } from './ChannelMessages';
 
 const mockDispatch = jest.fn();
 const mockScroll = jest.fn();
@@ -160,6 +160,25 @@ it.each([
 		jest.advanceTimersByTime(20);
 	});
 	expect(mockScroll).toHaveBeenCalledWith(expect.objectContaining({ margin: expectedMargin }));
+});
+
+it('tells an own anonymous message from the anonymous message of someone else', () => {
+	const row = { sender_id: 'anonymous', isAnonymous: true, content: { t: 'hi' } };
+	const pending = { ...row, isMe: true, isSending: true };
+	const picture = { attachments: [{ url: 'a.png' }] };
+	const isOwn = (message: object, next?: object) => isOwnMessage({ message, next } as never, ['message', 'next'], 0, 'self');
+
+	expect(isOwn({ sender_id: 'self' })).toBe(true);
+	expect(isOwn({ ...row, isMe: true })).toBe(true);
+	expect(isOwn(row, pending)).toBe(true);
+
+	expect(isOwn(row)).toBe(false);
+	expect(isOwn({ ...row, isAnonymous: false }, pending)).toBe(false);
+	expect(isOwn(row, { ...pending, isSending: false })).toBe(false);
+	expect(isOwn(row, { ...pending, isAnonymous: false })).toBe(false);
+	expect(isOwn(row, { ...pending, content: { t: 'bye' } })).toBe(false);
+	expect(isOwn(row, { ...pending, ...picture })).toBe(false);
+	expect(isOwn({ ...row, ...picture }, { ...pending, ...picture })).toBe(true);
 });
 
 it('skips UpdateChannelLastMessage on channel switch while leaving non-manually-unread channels intact', async () => {

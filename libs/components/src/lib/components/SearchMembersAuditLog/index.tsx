@@ -11,10 +11,11 @@ import {
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IUserAuditLog, UsersClanEntity } from '@mezon/utils';
 import { createImgproxyUrl, getAvatarForPrioritize, getNameForPrioritize } from '@mezon/utils';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
+import { clanUserFromMentionUser, useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 type AvatarUserProps = {
@@ -22,7 +23,8 @@ type AvatarUserProps = {
 };
 
 const AvatarUser = ({ user }: AvatarUserProps) => {
-	const userClan = useAppSelector((state) => selectMemberClanByUserId(state, user?.id ?? ''));
+	const storeUserClan = useAppSelector((state) => selectMemberClanByUserId(state, user?.id ?? ''));
+	const userClan = storeUserClan ?? user;
 	const username = userClan?.user?.username;
 	const avatar = getAvatarForPrioritize(userClan?.clan_avatar, userClan?.user?.avatar_url);
 	return (
@@ -78,19 +80,35 @@ const SearchMemberAuditLogModal = ({
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedUser, setSelectedUser] = useState<string>(userFilter?.userId || '');
 	const usersClan = useSelector(selectAllUserClans);
+	const { users: remoteUsers } = useRemoteClanMembers(searchTerm);
 
-	const users: Users[] = [
-		{
-			name: t('allUsers'),
-			icon: <MezonIcon icon={MzIcons20.mzMembers} className={selectedUser === '' ? '' : 'text-[var(--mz-icon)]'} />,
-			userId: ''
-		},
-		...usersClan.map((item: UsersClanEntity) => ({
-			name: getNameForPrioritize(item?.clan_nick, item?.user?.display_name, item?.user?.username) || '',
-			icon: <AvatarUser user={item} />,
-			userId: item?.id || item?.user?.id || ''
-		}))
-	];
+	const { users, remoteUserIds } = useMemo(() => {
+		const mergedMembers = [...usersClan];
+		const localIds = new Set(usersClan.map((item) => item?.id || item?.user?.id || '').filter(Boolean));
+		const remoteIds = new Set<string>();
+		for (const remoteUser of remoteUsers) {
+			if (remoteUser.id && !localIds.has(remoteUser.id)) {
+				localIds.add(remoteUser.id);
+				remoteIds.add(remoteUser.id);
+				mergedMembers.push(clanUserFromMentionUser(remoteUser));
+			}
+		}
+		return {
+			users: [
+				{
+					name: t('allUsers'),
+					icon: <MezonIcon icon={MzIcons20.mzMembers} className={selectedUser === '' ? '' : 'text-[var(--mz-icon)]'} />,
+					userId: ''
+				},
+				...mergedMembers.map((item: UsersClanEntity) => ({
+					name: getNameForPrioritize(item?.clan_nick, item?.user?.display_name, item?.user?.username) || '',
+					icon: <AvatarUser user={item} />,
+					userId: item?.id || item?.user?.id || ''
+				}))
+			] as Users[],
+			remoteUserIds: remoteIds
+		};
+	}, [usersClan, remoteUsers, t, selectedUser]);
 
 	const handleMemberClick = (user: Users) => {
 		setSelectedUser(user?.userId);
@@ -139,12 +157,14 @@ const SearchMemberAuditLogModal = ({
 				<div
 					className={`max-h-64 ml-2 mr-2 pr-1 pb-2 overflow-y-auto ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'}`}
 				>
-					{users.filter((user) => user?.name?.toLowerCase().includes(searchTerm.toLowerCase())).length > 0 ? (
-						users
-							.filter((user) => user?.name?.toLowerCase().includes(searchTerm.toLowerCase()))
-							.map((user, index) => (
+					{(() => {
+						const filteredUsers = users.filter(
+							(user) => remoteUserIds.has(user.userId) || user?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+						);
+						return filteredUsers.length > 0 ? (
+							filteredUsers.map((user, index) => (
 								<div
-									key={index}
+									key={user.userId || index}
 									className={`flex items-center px-2 py-[10px] mb-1 text-theme-primary font-medium rounded cursor-pointer transition-colors bg-item-theme-hover ${
 										selectedUser === user?.userId ? 'bg-[#5865F2] text-white hover:text-buttonProfile' : ''
 									}`}
@@ -162,12 +182,13 @@ const SearchMemberAuditLogModal = ({
 									)}
 								</div>
 							))
-					) : (
-						<div className="w-full h-full text-center text-gray-400 flex flex-col justify-center items-center">
-							<div className="text-theme-primary font-medium text-xl">{t('noResults.title')}</div>
-							<div>{t('noResults.description')}</div>
-						</div>
-					)}
+						) : (
+							<div className="w-full h-full text-center text-gray-400 flex flex-col justify-center items-center">
+								<div className="text-theme-primary font-medium text-xl">{t('noResults.title')}</div>
+								<div>{t('noResults.description')}</div>
+							</div>
+						);
+					})()}
 				</div>
 			</div>
 		</div>
