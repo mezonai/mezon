@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "INSTRUCCIONES DE CARGA",
 		"title": "Emojis",
-		"description": "Añade hasta 250 emojis personalizados que cualquiera pueda usar en este clan.",
+		"description": "Añade hasta {{count}} emojis personalizados que cualquiera pueda usar en este clan.",
 		"uploadRequirements": "REQUISITOS DE CARGA",
 		"requirements": {
 			"fileType": "Tipo de archivo: JPEG, PNG, GIF",

@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "INSTRUÇÕES DE CARREGAMENTO",
 		"title": "Emoji",
-		"description": "Adicione até 250 emojis personalizados que todos podem usar neste servidor.",
+		"description": "Adicione até {{count}} emojis personalizados que todos podem usar neste servidor.",
 		"uploadRequirements": "REQUISITOS DE CARREGAMENTO",
 		"requirements": {
 			"fileType": "Tipo de arquivo: JPEG, PNG, GIF",

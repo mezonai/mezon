@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "UPLOAD-ANLEITUNG",
 		"title": "Emojis",
-		"description": "Füge bis zu 250 benutzerdefinierte Emojis hinzu, die alle in diesem Server verwenden können.",
+		"description": "Füge bis zu {{count}} benutzerdefinierte Emojis hinzu, die alle in diesem Server verwenden können.",
 		"uploadRequirements": "UPLOAD-ANFORDERUNGEN",
 		"requirements": {
 			"fileType": "Dateityp: JPEG, PNG, GIF",

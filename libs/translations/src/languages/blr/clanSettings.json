@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "ІНСТРУКЦЫІ ЗАГРУЗКІ",
 		"title": "Эмодзі",
-		"description": "Дадайце да 250 уласных эмодзі, якімі можна карыстацца ў гэтым клане.",
+		"description": "Дадайце да {{count}} уласных эмодзі, якімі можна карыстацца ў гэтым клане.",
 		"uploadRequirements": "ПАТРАБЫ ЗАГРУЗКІ",
 		"requirements": {
 			"fileType": "Тып файла: JPEG, PNG, GIF",

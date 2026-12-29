@@ -1,17 +1,24 @@
-import { MediaType, selectCurrentClanId, soundEffectActions, useAppDispatch } from '@mezon/store';
+import {
+	MediaType,
+	planLimitActions,
+	selectAccountProPlan,
+	selectAudioByClanId,
+	selectCurrentClanId,
+	selectCurrentClanProPlan,
+	soundEffectActions,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { WINDOW_EVENTS, handleUploadEmoticon, useMezon } from '@mezon/transport';
 import { InputField, MezonIcon, Modal, MzIcons16, MzIcons20, MzIcons48 } from '@mezon/ui';
-import { generateE2eId, getIdSaleItemFromSource } from '@mezon/utils';
+import { CLAN_UPLOAD_LIMITS_PRO, generateE2eId, getClanUploadLimits, getIdSaleItemFromSource, isPlanLimitError } from '@mezon/utils';
 import { Snowflake } from '@theinternetfolks/snowflake';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { ELimitSize } from '../../ModalValidateFile';
 import { ModalErrorTypeUploadVoice, ModalOverData } from '../../ModalValidateFile/ModalOverData';
 import AudioVisualizer from './AudioVisualizer';
 import type { SoundType } from './index';
-
-const MAX_TRIM = 10;
 
 type TrimSeconds = {
 	startSec: number;
@@ -131,11 +138,13 @@ function WaveformPlayer({
 	blob,
 	src,
 	volume,
+	maxTrimSeconds,
 	onTrimChange
 }: {
 	blob: Blob | null;
 	src: string;
 	volume: number;
+	maxTrimSeconds: number;
 	onTrimChange?: (trim: TrimSeconds) => void;
 }) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -287,7 +296,7 @@ function WaveformPlayer({
 					</button>
 					<div
 						className={`mt-1 text-xs font-medium transition-colors duration-200 text-center w-full ${
-							trimEnd > 0 && trimEnd - trimStart <= MAX_TRIM ? 'text-colorSuccess' : 'text-colorDanger'
+							trimEnd > 0 && trimEnd - trimStart <= maxTrimSeconds ? 'text-colorSuccess' : 'text-colorDanger'
 						}`}
 					>
 						{formatTime(trimEnd > 0 ? trimEnd - trimStart : duration || 0)}
@@ -389,6 +398,11 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 
 	const dispatch = useAppDispatch();
 	const currentClanId = useSelector(selectCurrentClanId) || '';
+	const isClanPro = useSelector(selectCurrentClanProPlan);
+	const isUserPro = useSelector(selectAccountProPlan);
+	const sounds = useAppSelector((state) => selectAudioByClanId(state, currentClanId));
+	const limits = getClanUploadLimits(isClanPro, isUserPro);
+	const maxTrimSeconds = limits.soundSeconds;
 	const { sessionRef, clientRef } = useMezon();
 
 	useEffect(() => {
@@ -426,8 +440,12 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 			}
 			return;
 		}
-		if (f.size > 1024 * 1024) {
-			setOpenModalSize(true);
+		if (f.size > limits.soundMb * 1024 * 1024) {
+			if (limits.soundMb < CLAN_UPLOAD_LIMITS_PRO.soundMb) {
+				dispatch(planLimitActions.show('soundFile'));
+			} else {
+				setOpenModalSize(true);
+			}
 			if (inputRef.current) {
 				inputRef.current.value = '';
 			}
@@ -461,6 +479,17 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 
 	const handleUpload = async () => {
 		if (!name.trim()) return;
+		if ((!sound || validFile) && selectedTrimDurationSec > maxTrimSeconds) {
+			dispatch(planLimitActions.show('soundFile'));
+			return;
+		}
+		if (!sound) {
+			const usedSounds = (sounds ?? []).filter((item) => item?.is_for_sale !== true).length;
+			if (usedSounds >= limits.sounds) {
+				dispatch(planLimitActions.show('sound'));
+				return;
+			}
+		}
 		if (isUploadingRef.current) {
 			return;
 		}
@@ -529,7 +558,10 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 					onSuccess({ id: sound.id, name: name.trim(), url: attachment.url });
 				} else {
 					const id = getIdSaleItemFromSource(attachment.url);
-					await dispatch(soundEffectActions.createSound({ request: { ...request, id }, clanId: currentClanId }));
+					const result = await dispatch(soundEffectActions.createSound({ request: { ...request, id }, clanId: currentClanId }));
+					if (soundEffectActions.createSound.rejected.match(result) && isPlanLimitError(result.payload)) {
+						return;
+					}
 					onSuccess({ id, name: name.trim(), url: attachment.url });
 				}
 			}
@@ -574,7 +606,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 								<h2 className="text-lg font-bold text-theme-primary-active">
 									{sound ? t('modal.titleEdit') : t('modal.titleUpload')}
 								</h2>
-								<p className=" text-xs">{t('modal.subtitle')}</p>
+								<p className=" text-xs">{t('modal.subtitle', { size: limits.soundMb })}</p>
 							</div>
 						</div>
 
@@ -583,8 +615,10 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 								<div className="space-y-1">
 									<div className="flex items-center gap-2">
 										<span className="text-xs font-bold uppercase text-theme-primary-active">{t('modal.preview')}</span>
-										{previewUrl && selectedTrimDurationSec > MAX_TRIM && (
-											<span className="text-xs italic text-colorDanger whitespace-nowrap">Maximum duration is 10 seconds.</span>
+										{previewUrl && selectedTrimDurationSec > maxTrimSeconds && (
+											<span className="text-xs italic text-colorDanger whitespace-nowrap">
+												{t('modal.maxDuration', { seconds: maxTrimSeconds })}
+											</span>
 										)}
 									</div>
 
@@ -595,6 +629,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 													src={previewUrl}
 													blob={audioBlob}
 													volume={soundVolume}
+													maxTrimSeconds={maxTrimSeconds}
 													onTrimChange={handleTrimChange}
 												/>
 											) : (
@@ -763,7 +798,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 										name.length < 3 ||
 										name.length > 64 ||
 										selectedTrimDurationSec <= 0 ||
-										selectedTrimDurationSec > MAX_TRIM ||
+										(maxTrimSeconds === CLAN_UPLOAD_LIMITS_PRO.soundSeconds && selectedTrimDurationSec > maxTrimSeconds) ||
 										trimEndSec <= trimStartSec
 									}
 									data-e2e={generateE2eId('button.base')}
@@ -786,7 +821,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 			</Modal>
 
 			<ModalErrorTypeUploadVoice open={openModalType} onClose={() => setOpenModalType(false)} />
-			<ModalOverData open={openModalSize} onClose={() => setOpenModalSize(false)} size={ELimitSize.MB} />
+			<ModalOverData open={openModalSize} onClose={() => setOpenModalSize(false)} size={`${CLAN_UPLOAD_LIMITS_PRO.soundMb} MB`} />
 		</>
 	);
 };

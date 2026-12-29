@@ -18,6 +18,7 @@ import {
 	AudioPlayerSession,
 	BreakoutSessionHost,
 	LivePublishSession,
+	PlanLimitModal,
 	StreamPipSession,
 	StreamPlaybackSession,
 	TooManyUpload,
@@ -180,6 +181,7 @@ const MainLayout = memo(
 				<GlobalEventListener />
 
 				<TooManyUploadWrapper />
+				<PlanLimitModal />
 			</div>
 		);
 	},

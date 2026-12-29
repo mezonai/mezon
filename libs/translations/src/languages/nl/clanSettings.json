@@ -78,7 +78,7 @@
 	"emoji": {
 		"uploadInstructions": "UPLOADINSTRUCTIES",
 		"title": "Emoji's",
-		"description": "Voeg maximaal 250 aangepaste emoji's toe die mensen kunnen gebruiken in deze server.",
+		"description": "Voeg maximaal {{count}} aangepaste emoji's toe die mensen kunnen gebruiken in deze server.",
 		"uploadRequirements": "UPLOAD EISEN",
 		"requirements": {
 			"fileType": "Bestandstype: JPEG, PNG, GIF",
