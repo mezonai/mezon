@@ -1,6 +1,7 @@
 import { captureSentryError } from '@mezon/logger';
 import type { MezonContextValue } from '@mezon/transport';
 import {
+	getSessionUserId,
 	grpcCodeFromEnvelopeStatus,
 	isDifferentSessionAccount,
 	publishSessionUpdate,
@@ -272,7 +273,13 @@ export const logOut = createAsyncThunk(
 		const streamState = getVideoStreamState(rootState);
 		const reduxSession = selectSession(rootState);
 		const refSession = mezon?.sessionRef?.current;
-		const logoutUserId = rootState.account?.userProfile?.user?.id || reduxSession?.user_id || refSession?.user_id || '';
+		const logoutUserId =
+			rootState.account?.userProfile?.user?.id ||
+			reduxSession?.user_id ||
+			(reduxSession ? getSessionUserId(reduxSession) : null) ||
+			(refSession as (ApiSession & { user_id?: string }) | null | undefined)?.user_id ||
+			(refSession ? getSessionUserId(refSession) : null) ||
+			'';
 		const sessionToRevoke: ApiSession | null = hasRevocableToken(refSession) ? refSession : hasRevocableToken(reduxSession) ? reduxSession : null;
 		if (!skipServerRevoke && sessionToRevoke && mezon?.revokeSession) {
 			if (!logoutRevokeInFlight) {
