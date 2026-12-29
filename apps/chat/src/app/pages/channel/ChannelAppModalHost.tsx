@@ -1,7 +1,8 @@
 import { channelsActions, selectAppChannelFocus, selectCurrentClanId, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import { isCappChannelApp } from '@mezon/utils';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { ChannelApps } from './ChannelApp';
 
@@ -9,17 +10,18 @@ export const ChannelAppModalHost = memo(() => {
 	const dispatch = useAppDispatch();
 	const focusedApp = useSelector(selectAppChannelFocus);
 	const currentClanId = useSelector(selectCurrentClanId);
-	const [launchKey, setLaunchKey] = useState(0);
-	const prevAppRef = useRef(focusedApp);
+	const isCappFocused = Boolean(focusedApp && isCappChannelApp(focusedApp));
+	const [launchState, setLaunchState] = useState<{
+		app: ApiChannelAppResponseExtend | undefined;
+		key: number;
+	}>(() => ({ app: focusedApp, key: 0 }));
 
-	useEffect(() => {
-		if (focusedApp !== prevAppRef.current) {
-			prevAppRef.current = focusedApp;
-			if (focusedApp && isCappChannelApp(focusedApp)) {
-				setLaunchKey((k) => k + 1);
-			}
-		}
-	}, [focusedApp]);
+	let launchKey = launchState.key;
+	if (focusedApp !== launchState.app) {
+		const wasCappOpen = Boolean(launchState.app && isCappChannelApp(launchState.app));
+		launchKey = wasCappOpen && isCappFocused ? launchState.key + 1 : launchState.key;
+		setLaunchState({ app: focusedApp, key: launchKey });
+	}
 
 	const closeModal = useCallback(() => {
 		if (!focusedApp) return;

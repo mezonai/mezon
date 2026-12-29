@@ -1,7 +1,11 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
+import { CAPP_KV_DB_NAME } from '@mezon/utils';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { CappIsolatedKvStore, clearInMemoryCappKvForTests, resolveCappStorageNamespace } from './cappKvStore';
+import { CappIsolatedKvStore, clearCappKvStorage, clearInMemoryCappKvForTests, resolveCappStorageNamespace } from './cappKvStore';
 import type { CappComputeWorkerLike } from './cappProtocol';
 import {
 	COMMIT_MAGIC,
@@ -35,6 +39,14 @@ import {
 	resolveCappFetchUrl
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
+
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-kv-storage')
+	}),
+	{ virtual: true }
+);
 
 function buildMinimalXorWasm(): Uint8Array {
 	const sec = (id: number, body: number[]): number[] => {
@@ -469,21 +481,103 @@ describe('mezon-capp Web host protocol', () => {
 		expect(confirmCalls).toBe(1);
 	});
 
-	it('builds retained sandbox srcDoc with matching nonce, strict CSP, and escaped manifest entry script', () => {
+	it('builds retained sandbox srcDoc with external bootstrap script and executes entries inside bootstrap runtime', () => {
+		const bootstrapUrl = 'https://mezon.ai/chat/assets/capp-sandbox-bootstrap.js';
 		const srcDoc = buildRetainedSandboxSrcDoc({
-			appId: 'ai.mezon.test',
-			entryPath: 'dist/entry.js',
-			entrySource: 'const s = "</script>"; globalThis.__MEZON_CAPP__.postCommit(new Uint8Array([1]));',
 			enableWasm: true,
-			nonce: 'abc123'
+			bootstrapUrl
 		});
-		expect(srcDoc).toContain("connect-src 'none'");
-		expect(srcDoc).toContain("'wasm-unsafe-eval'");
-		expect(srcDoc).toContain("'nonce-abc123'");
-		expect(srcDoc).toContain('<script nonce="abc123">');
-		expect(srcDoc).toContain('\\u003c/script\\u003e');
-		expect(srcDoc).toContain('__MEZON_CAPP__');
-		expect(srcDoc).toContain('URL.createObjectURL(blob)');
+		expect(buildSandboxCsp({ enableWasm: true, bootstrapScriptUrl: bootstrapUrl })).toContain("connect-src 'none'");
+		expect(srcDoc).toContain('connect-src &#39;none&#39;');
+		expect(srcDoc).toContain('&#39;wasm-unsafe-eval&#39;');
+		expect(srcDoc).toContain(bootstrapUrl);
+		expect(srcDoc).toContain(`<script src="${bootstrapUrl}"></script>`);
+		expect(srcDoc).not.toContain('nonce-');
+		expect(srcDoc).not.toContain('__MEZON_CAPP__');
+
+		const srcDocNoWasm = buildRetainedSandboxSrcDoc({ enableWasm: false, bootstrapUrl });
+		expect(srcDocNoWasm).not.toContain("'wasm-unsafe-eval'");
+
+		const bootstrapSource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-bootstrap.js'), 'utf8');
+		const parentMessages: Array<{ type: string; payload: unknown }> = [];
+		const sandboxListeners = new Map<string, Array<(ev: unknown) => void>>();
+		const appendedScripts: Array<{ type?: string; src?: string; onload?: () => void; onerror?: () => void }> = [];
+		const revokedUrls: string[] = [];
+		const parentWin = {
+			postMessage: (msg: { type: string; payload: unknown }) => {
+				parentMessages.push(msg);
+			}
+		};
+		const sandboxGlobal: Record<string, any> = {
+			Uint8Array,
+			Blob: class MockBlob {
+				constructor(
+					public parts: unknown[],
+					public opts?: { type?: string }
+				) {}
+			},
+			URL: {
+				createObjectURL: () => 'blob:null/mock-entry-1',
+				revokeObjectURL: (u: string) => {
+					revokedUrls.push(u);
+				}
+			},
+			document: {
+				createElement: () => ({}),
+				body: {
+					appendChild: (el: { type?: string; src?: string; onload?: () => void; onerror?: () => void }) => {
+						appendedScripts.push(el);
+						return el;
+					}
+				}
+			},
+			window: {
+				parent: parentWin,
+				addEventListener: (event: string, fn: (ev: unknown) => void) => {
+					const list = sandboxListeners.get(event) ?? [];
+					list.push(fn);
+					sandboxListeners.set(event, list);
+				}
+			}
+		};
+		sandboxGlobal.globalThis = sandboxGlobal;
+
+		vm.runInNewContext(bootstrapSource, sandboxGlobal);
+		expect(parentMessages).toEqual([{ type: 'mezon:capp:sandbox-ready', payload: { ok: true } }]);
+
+		const messageHandlers = sandboxListeners.get('message') ?? [];
+		messageHandlers.forEach((fn) => fn({ source: parentWin, data: { type: 'mezon:capp:ping' } }));
+		expect(parentMessages).toHaveLength(2);
+
+		messageHandlers.forEach((fn) =>
+			fn({
+				source: parentWin,
+				data: {
+					type: 'mezon:capp:init',
+					payload: { appId: 'ai.mezon.test', entrySource: 'console.log("ok")', isModule: true }
+				}
+			})
+		);
+		expect(sandboxGlobal.__MEZON_CAPP__?.appId).toBe('ai.mezon.test');
+		expect(appendedScripts).toHaveLength(1);
+		expect(appendedScripts[0]?.type).toBe('module');
+		expect(appendedScripts[0]?.src).toBe('blob:null/mock-entry-1');
+		appendedScripts[0]?.onload?.();
+		expect(revokedUrls).toEqual(['blob:null/mock-entry-1']);
+
+		// Duplicate init and post-init ping must be ignored
+		messageHandlers.forEach((fn) =>
+			fn({
+				source: parentWin,
+				data: {
+					type: 'mezon:capp:init',
+					payload: { appId: 'ai.mezon.evil', entrySource: 'bad()', isModule: false }
+				}
+			})
+		);
+		messageHandlers.forEach((fn) => fn({ source: parentWin, data: { type: 'mezon:capp:ping' } }));
+		expect(appendedScripts).toHaveLength(1);
+		expect(parentMessages).toHaveLength(2);
 	});
 
 	it('eagerly reads and validates bundle entry and wasm inside loadAndValidateMzaBundle', () => {
@@ -609,32 +703,135 @@ describe('mezon-capp Web host protocol', () => {
 		r1.destroy();
 	});
 
-	it('isolates KV per host-verified identity without localStorage and enforces total namespace quota', async () => {
+	it('isolates KV per user and host-verified identity without localStorage, enforces quota, and deletes DB on logout', async () => {
 		clearInMemoryCappKvForTests();
-		expect(resolveCappStorageNamespace({ hostAppId: 'host-app-1', bundleUrl: 'https://cdn.mezon.ai/a.mza' })).toBe('app:host-app-1');
-		expect(resolveCappStorageNamespace({ hostAppId: undefined, bundleUrl: 'capp://apps.mezon.ai/poll?code=1' })).toBe(
-			'url:https://apps.mezon.ai/poll'
+		expect(() => resolveCappStorageNamespace({ userId: '', hostAppId: 'host-app-1', bundleUrl: 'https://cdn.mezon.ai/a.mza' })).toThrow(
+			/Authenticated user ID/
+		);
+		expect(resolveCappStorageNamespace({ userId: 'user-1', hostAppId: 'host-app-1', bundleUrl: 'https://cdn.mezon.ai/a.mza' })).toBe(
+			'user:user-1:app:host-app-1'
+		);
+		expect(resolveCappStorageNamespace({ userId: 'user-2', hostAppId: 'host-app-1', bundleUrl: 'https://cdn.mezon.ai/a.mza' })).toBe(
+			'user:user-2:app:host-app-1'
+		);
+		expect(resolveCappStorageNamespace({ userId: 'user-1', hostAppId: undefined, bundleUrl: 'capp://apps.mezon.ai/poll?code=1' })).toBe(
+			'user:user-1:url:https://apps.mezon.ai/poll'
 		);
 
-		const storeA = new CappIsolatedKvStore({
-			namespace: resolveCappStorageNamespace({ hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
+		const storeUser1AppA = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ userId: 'user-1', hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
 			quotaBytes: 20
 		});
-		const storeB = new CappIsolatedKvStore({
-			namespace: resolveCappStorageNamespace({ hostAppId: 'host-b', bundleUrl: 'https://cdn.mezon.ai/b.mza' }),
+		const storeUser2AppA = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ userId: 'user-2', hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
+			quotaBytes: 20
+		});
+		const storeUser1AppB = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ userId: 'user-1', hostAppId: 'host-b', bundleUrl: 'https://cdn.mezon.ai/b.mza' }),
 			quotaBytes: 20
 		});
 
-		await storeA.set('k1', '123456'); // 2 + 6 = 8 bytes
-		expect(await storeA.get('k1')).toBe('123456');
-		expect(await storeB.get('k1')).toBeNull();
+		await storeUser1AppA.set('k1', '123456'); // 2 + 6 = 8 bytes
+		expect(await storeUser1AppA.get('k1')).toBe('123456');
+		expect(await storeUser2AppA.get('k1')).toBeNull();
+		expect(await storeUser1AppB.get('k1')).toBeNull();
 
-		await storeA.set('k2', 'abcdef'); // 8 + 8 = 16 bytes
-		await expect(storeA.set('k3', 'zzzzzz')).rejects.toMatchObject({ code: CapStatus.QUOTA_EXCEEDED });
+		await storeUser1AppA.set('k2', 'abcdef'); // 8 + 8 = 16 bytes
+		await expect(storeUser1AppA.set('k3', 'zzzzzz')).rejects.toMatchObject({ code: CapStatus.QUOTA_EXCEEDED });
 
-		await storeA.delete('k1');
-		await expect(storeA.set('k3', 'zzzzzz')).resolves.toBe(true);
-		expect(await storeA.get('k3')).toBe('zzzzzz');
+		await storeUser1AppA.delete('k1');
+		await expect(storeUser1AppA.set('k3', 'zzzzzz')).resolves.toBe(true);
+		expect(await storeUser1AppA.get('k3')).toBe('zzzzzz');
+
+		await clearCappKvStorage();
+		expect(await storeUser1AppA.get('k3')).toBeNull();
+
+		// Verify open IndexedDB connection is closed before deleteDatabase runs
+		const originalIndexedDb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
+		const idbEvents: string[] = [];
+		const rows = new Map<string, { namespace: string; key: string; value: string }>();
+		const fakeDb = {
+			objectStoreNames: { contains: () => true },
+			onversionchange: null as ((ev: Event) => void) | null,
+			close: jest.fn(() => {
+				idbEvents.push('db.close');
+			}),
+			transaction: () => {
+				const tx: Record<string, any> = {
+					oncomplete: null,
+					onerror: null,
+					onabort: null,
+					objectStore: () => ({
+						get: ([ns, key]: [string, string]) => {
+							const req: Record<string, any> = { result: rows.get(`${ns}\0${key}`) };
+							queueMicrotask(() => {
+								req.onsuccess?.();
+								queueMicrotask(() => tx.oncomplete?.());
+							});
+							return req;
+						},
+						put: (rec: { namespace: string; key: string; value: string }) => {
+							rows.set(`${rec.namespace}\0${rec.key}`, rec);
+							const req: Record<string, any> = { result: undefined };
+							queueMicrotask(() => {
+								req.onsuccess?.();
+								queueMicrotask(() => tx.oncomplete?.());
+							});
+							return req;
+						},
+						index: () => ({
+							getAll: (ns: string) => {
+								const req: Record<string, any> = {
+									result: Array.from(rows.values()).filter((r) => r.namespace === ns)
+								};
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							}
+						})
+					})
+				};
+				return tx;
+			}
+		};
+		Object.defineProperty(globalThis, 'indexedDB', {
+			value: {
+				open: () => {
+					idbEvents.push('idb.open');
+					const req: Record<string, any> = { result: fakeDb };
+					queueMicrotask(() => req.onsuccess?.());
+					return req;
+				},
+				deleteDatabase: (name: string) => {
+					idbEvents.push(`idb.delete:${name}`);
+					rows.clear();
+					const req: Record<string, any> = {};
+					queueMicrotask(() => req.onsuccess?.());
+					return req;
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+
+		try {
+			const idbStore = new CappIsolatedKvStore({
+				namespace: resolveCappStorageNamespace({ userId: 'user-idb', hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
+				quotaBytes: 200
+			});
+			await idbStore.set('token', 'secret-1');
+			expect(await idbStore.get('token')).toBe('secret-1');
+
+			await clearCappKvStorage();
+			expect(fakeDb.close).toHaveBeenCalledTimes(1);
+			expect(idbEvents).toEqual(['idb.open', 'db.close', `idb.delete:${CAPP_KV_DB_NAME}`]);
+			expect(rows.size).toBe(0);
+		} finally {
+			if (originalIndexedDb !== undefined) {
+				Object.defineProperty(globalThis, 'indexedDB', { value: originalIndexedDb, configurable: true, writable: true });
+			} else {
+				delete (globalThis as Record<string, unknown>).indexedDB;
+			}
+		}
 	});
 
 	it('runs Core Wasm in a killable worker, kills runaway loops on timeout, and requires worker when configured', async () => {
@@ -727,5 +924,93 @@ describe('mezon-capp Web host protocol', () => {
 			requireWorker: true
 		});
 		await expect(noWorkerRunner.invoke('transform_xor', new Uint8Array([1]))).rejects.toThrow(/Worker runtime required/);
+	});
+
+	it('cancels queued compute calls by reqId without stopping the active call and drops cancelled items from queue', async () => {
+		interface FakeWorker extends CappComputeWorkerLike {
+			posted: Array<{ id: number; fnName: string; input: ArrayBuffer; wasmBytes?: ArrayBuffer }>;
+			terminated: boolean;
+		}
+		const workers: FakeWorker[] = [];
+		const createFakeWorker = (): CappComputeWorkerLike => {
+			const w: FakeWorker = {
+				onmessage: null,
+				onerror: null,
+				posted: [],
+				terminated: false,
+				postMessage: (msg: unknown) => {
+					w.posted.push(msg as FakeWorker['posted'][number]);
+				},
+				terminate: () => {
+					w.terminated = true;
+				}
+			};
+			workers.push(w);
+			return w;
+		};
+
+		const runner = new CappWasmComputeRunner({
+			loadBytes: () => buildMinimalXorWasm(),
+			timeoutMs: 5000,
+			createWorker: createFakeWorker
+		});
+
+		const flushMicrotasks = async (steps = 10) => {
+			for (let i = 0; i < steps; i++) {
+				await Promise.resolve();
+			}
+		};
+
+		const p1 = runner.invoke('fn1', new Uint8Array([1]), { reqId: 1 });
+		const p2 = runner.invoke('fn2', new Uint8Array([2]), { reqId: 2 });
+		const p3 = runner.invoke('fn3', new Uint8Array([3]), { reqId: 3 });
+
+		// Wait for drainQueue microtasks to post task 1 to worker 0
+		await flushMicrotasks();
+		expect(workers).toHaveLength(1);
+		expect(workers[0].posted.map((m) => m.fnName)).toEqual(['fn1']);
+
+		// Cancel queued reqId 2: must reject p2 immediately without killing worker 0
+		expect(runner.cancel(2, 'Cancelled queued 2')).toBe(true);
+		await expect(p2).rejects.toThrow('Cancelled queued 2');
+		expect(workers[0].terminated).toBe(false);
+		expect(runner.cancel(999)).toBe(false);
+
+		// Complete active reqId 1
+		workers[0].onmessage?.({ data: { id: workers[0].posted[0].id, ok: true, output: new Uint8Array([10]) } });
+		expect(Array.from(await p1)).toEqual([10]);
+
+		// Queued reqId 3 must now run on worker 0; reqId 2 was dropped and never posted
+		await flushMicrotasks();
+		expect(workers[0].posted.map((m) => m.fnName)).toEqual(['fn1', 'fn3']);
+		workers[0].onmessage?.({ data: { id: workers[0].posted[1].id, ok: true, output: new Uint8Array([30]) } });
+		expect(Array.from(await p3)).toEqual([30]);
+
+		// Now cancel active reqId 10 while reqId 11 is queued
+		const p10 = runner.invoke('fn10', new Uint8Array([10]), { reqId: 10 });
+		const p11 = runner.invoke('fn11', new Uint8Array([11]), { reqId: 11 });
+		await flushMicrotasks();
+		expect(workers[0].posted).toHaveLength(3);
+
+		expect(runner.cancel(10, 'Cancelled active 10')).toBe(true);
+		expect(workers[0].terminated).toBe(true);
+		await expect(p10).rejects.toThrow('Cancelled active 10');
+
+		// New worker 1 must spin up for reqId 11 with wasmBytes re-sent
+		await flushMicrotasks();
+		expect(workers).toHaveLength(2);
+		expect(workers[1].posted[0]?.fnName).toBe('fn11');
+		expect(workers[1].posted[0]?.wasmBytes).toBeDefined();
+		workers[1].onmessage?.({ data: { id: workers[1].posted[0].id, ok: true, output: new Uint8Array([110]) } });
+		expect(Array.from(await p11)).toEqual([110]);
+
+		// terminate() rejects both active and queued tasks
+		const p20 = runner.invoke('fn20', new Uint8Array([20]), { reqId: 20 });
+		const p21 = runner.invoke('fn21', new Uint8Array([21]), { reqId: 21 });
+		await flushMicrotasks();
+		runner.terminate();
+		expect(workers[1].terminated).toBe(true);
+		await expect(p20).rejects.toThrow(/terminated/);
+		await expect(p21).rejects.toThrow(/terminated/);
 	});
 });

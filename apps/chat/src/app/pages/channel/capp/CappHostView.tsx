@@ -1,4 +1,4 @@
-import { channelAppActions, selectTheme, useAppDispatch } from '@mezon/store';
+import { channelAppActions, selectCurrentUserId, selectSession, selectTheme, useAppDispatch } from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +18,8 @@ import {
 	encodeControlCapResult,
 	hasMzaMagic,
 	loadAndValidateMzaBundle,
-	resolveCappFetchUrl
+	resolveCappFetchUrl,
+	resolveRetainedSandboxBootstrapUrl
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
 
@@ -56,6 +57,9 @@ interface CappHostViewProps {
 export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChannel, bundleUrl, fallbackWebView, onConfirmPayment, onPickMedia }) => {
 	const dispatch = useAppDispatch();
 	const appearanceTheme = useSelector(selectTheme);
+	const accountUserId = useSelector(selectCurrentUserId);
+	const sessionUserId = useSelector(selectSession)?.user_id;
+	const currentUserId = (accountUserId || sessionUserId || '').trim();
 	const mountRef = useRef<HTMLDivElement | null>(null);
 	const iframeRef = useRef<HTMLIFrameElement | null>(null);
 	const rendererRef = useRef<CappShadowRenderer | null>(null);
@@ -138,15 +142,17 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		if (!mountRef.current) return;
 
 		let disposed = false;
+		let sandboxInitSent = false;
 		const container = mountRef.current;
 		const tierMaxBytes = (bundle.manifest.requested_tier === 'elevated' ? 32 : 16) * 1024 * 1024;
 		const quotaBytes = Math.min(tierMaxBytes, Math.floor(bundle.manifest.capabilities.kv_local_quota_mb * 1024 * 1024));
-		const kvStore = new CappIsolatedKvStore({
-			namespace: resolveCappStorageNamespace({ hostAppId: appChannel.app_id, bundleUrl }),
-			quotaBytes
-		});
+		const kvStore = currentUserId
+			? new CappIsolatedKvStore({
+					namespace: resolveCappStorageNamespace({ userId: currentUserId, hostAppId: appChannel.app_id, bundleUrl }),
+					quotaBytes
+				})
+			: null;
 		const audioMeterSubs = new Set<number>();
-		const activeComputeReqIds = new Set<number>();
 
 		const wasmRunner = wasmBytes
 			? new CappWasmComputeRunner({
@@ -159,6 +165,22 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		const sendToSandbox = (bytes: Uint8Array) => {
 			if (disposed) return;
 			iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:host-msg', payload: bytes }, '*');
+		};
+
+		const sendSandboxInit = () => {
+			if (disposed || sandboxInitSent || !iframeRef.current?.contentWindow) return;
+			sandboxInitSent = true;
+			iframeRef.current.contentWindow.postMessage(
+				{
+					type: 'mezon:capp:init',
+					payload: {
+						appId: bundle.manifest.id,
+						entrySource: loadedBundle.entryText,
+						isModule: bundle.manifest.entry.toLowerCase().endsWith('.mjs')
+					}
+				},
+				'*'
+			);
 		};
 
 		const renderer = new CappShadowRenderer(container, {
@@ -184,6 +206,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		const handleMessage = async (ev: MessageEvent) => {
 			if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
 			const msg = ev.data as { type?: string; payload?: unknown };
+			if (msg.type === 'mezon:capp:sandbox-ready') {
+				sendSandboxInit();
+				return;
+			}
 			if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {
 				const message = String((msg.payload as { message?: unknown }).message ?? 'Sandbox runtime error');
 				if (renderer.getHostTree().commitSeq === 0) {
@@ -206,9 +232,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				const cancel = decodeControlCapCancel(msg.payload);
 				if (cancel) {
 					audioMeterSubs.delete(cancel.reqId);
-					if (activeComputeReqIds.delete(cancel.reqId)) {
-						wasmRunner?.cancelActive(`Wasm compute request ${cancel.reqId} cancelled`);
-					}
+					wasmRunner?.cancel(cancel.reqId, `Wasm compute request ${cancel.reqId} cancelled`);
 				}
 				return;
 			}
@@ -218,6 +242,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				try {
 					let result: unknown = null;
 					if (call.capId === CapId.KV) {
+						if (!kvStore) {
+							throw Object.assign(new Error('Authenticated user required for KV storage'), { code: CapStatus.PERMISSION_DENIED });
+						}
 						if (call.methodId === 1) {
 							result = await kvStore.get(call.payload.key);
 						} else if (call.methodId === 2) {
@@ -286,13 +313,8 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 						if (!fnName) {
 							throw Object.assign(new Error('compute fnName required'), { code: CapStatus.INVALID_ARGS });
 						}
-						activeComputeReqIds.add(call.reqId);
-						try {
-							const out = await wasmRunner.invoke(fnName, base64ToBytes(String(call.payload.inputBase64 ?? '')));
-							result = { outputBase64: bytesToBase64(out) };
-						} finally {
-							activeComputeReqIds.delete(call.reqId);
-						}
+						const out = await wasmRunner.invoke(fnName, base64ToBytes(String(call.payload.inputBase64 ?? '')), { reqId: call.reqId });
+						result = { outputBase64: bytesToBase64(out) };
 					}
 					if (!disposed) {
 						sendToSandbox(encodeControlCapResult(call.reqId, CapStatus.OK, result));
@@ -307,24 +329,23 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		};
 
 		window.addEventListener('message', handleMessage);
+		iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:ping' }, '*');
 		return () => {
 			disposed = true;
 			window.removeEventListener('message', handleMessage);
 			audioMeterSubs.clear();
-			activeComputeReqIds.clear();
+			kvStore?.close();
 			wasmRunner?.terminate();
 			renderer.destroy();
 			rendererRef.current = null;
 		};
-	}, [status, loadedBundle, appChannel.app_id, bundleUrl, dispatch]);
+	}, [status, loadedBundle, appChannel.app_id, bundleUrl, currentUserId, dispatch]);
 
 	const sandboxSrcDoc = useMemo(() => {
 		if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
 		return buildRetainedSandboxSrcDoc({
-			entrySource: loadedBundle.entryText,
-			entryPath: loadedBundle.bundle.manifest.entry,
-			appId: loadedBundle.bundle.manifest.id,
-			enableWasm: Boolean(loadedBundle.wasmBytes)
+			enableWasm: Boolean(loadedBundle.wasmBytes),
+			bootstrapUrl: resolveRetainedSandboxBootstrapUrl()
 		});
 	}, [loadedBundle]);
 
@@ -369,6 +390,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 	return (
 		<div className="relative w-full h-full rounded-b-lg overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
 			<iframe
+				key={`${bundleUrl}:${currentUserId}`}
 				ref={iframeRef}
 				title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
 				sandbox={SANDBOX_IFRAME_ATTRS.sandbox}

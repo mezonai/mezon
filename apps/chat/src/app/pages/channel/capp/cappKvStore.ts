@@ -1,8 +1,8 @@
+import { CAPP_KV_DB_NAME, CAPP_KV_NAMESPACE_INDEX, CAPP_KV_STORE_NAME, clearCappKvStorage, registerCappKvCleanup } from '@mezon/utils';
 import { CapStatus, resolveCappFetchUrl } from './cappProtocol';
 
-const CAPP_KV_DB_NAME = 'mezon-capp-kv-v1';
-const CAPP_KV_STORE_NAME = 'entries';
-const CAPP_KV_NAMESPACE_INDEX = 'by_namespace';
+export { clearCappKvStorage };
+
 const MAX_KEY_BYTES = 256;
 const MAX_KEYS_PER_NAMESPACE = 2048;
 
@@ -22,18 +22,25 @@ function makeKvError(message: string, code: number): Error & { code: number } {
 	return Object.assign(new Error(message), { code });
 }
 
-export function resolveCappStorageNamespace(opts: { hostAppId?: string | null; bundleUrl: string }): string {
+export function resolveCappStorageNamespace(opts: { userId?: string | null; hostAppId?: string | null; bundleUrl: string }): string {
+	const userId = typeof opts.userId === 'string' ? opts.userId.trim() : '';
+	if (!userId) {
+		throw makeKvError('Authenticated user ID is required for Capp KV storage', CapStatus.PERMISSION_DENIED);
+	}
 	const hostAppId = typeof opts.hostAppId === 'string' ? opts.hostAppId.trim() : '';
+	let appScope: string;
 	if (hostAppId) {
-		return `app:${hostAppId}`;
+		appScope = `app:${encodeURIComponent(hostAppId)}`;
+	} else {
+		const resolvedUrl = resolveCappFetchUrl(opts.bundleUrl);
+		try {
+			const parsed = new URL(resolvedUrl);
+			appScope = `url:${parsed.origin}${parsed.pathname}`;
+		} catch {
+			appScope = `url:${resolvedUrl}`;
+		}
 	}
-	const resolvedUrl = resolveCappFetchUrl(opts.bundleUrl);
-	try {
-		const parsed = new URL(resolvedUrl);
-		return `url:${parsed.origin}${parsed.pathname}`;
-	} catch {
-		return `url:${resolvedUrl}`;
-	}
+	return `user:${encodeURIComponent(userId)}:${appScope}`;
 }
 
 function openCappKvDatabase(): Promise<IDBDatabase> {
@@ -69,14 +76,26 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 
 const memoryStorageByNamespace = new Map<string, Map<string, string>>();
 const namespaceOperationQueues = new Map<string, Promise<void>>();
+const activeStores = new Set<CappIsolatedKvStore>();
+
+registerCappKvCleanup(() => {
+	for (const store of Array.from(activeStores)) {
+		store.close();
+	}
+	memoryStorageByNamespace.clear();
+});
 
 export function clearInMemoryCappKvForTests(): void {
+	for (const store of Array.from(activeStores)) {
+		store.close();
+	}
 	memoryStorageByNamespace.clear();
 }
 
 export class CappIsolatedKvStore {
 	private readonly namespace: string;
 	private readonly quotaBytes: number;
+	private db: IDBDatabase | null = null;
 	private dbPromise: Promise<IDBDatabase | null> | null = null;
 
 	constructor(opts: { namespace: string; quotaBytes: number }) {
@@ -85,6 +104,20 @@ export class CappIsolatedKvStore {
 		}
 		this.namespace = opts.namespace;
 		this.quotaBytes = Math.max(0, Math.floor(opts.quotaBytes));
+	}
+
+	close(): void {
+		activeStores.delete(this);
+		this.dbPromise = null;
+		if (this.db) {
+			try {
+				this.db.onversionchange = null;
+				this.db.close();
+			} catch {
+				// ignore database close errors
+			}
+			this.db = null;
+		}
 	}
 
 	private validateKey(rawKey: unknown): string {
@@ -115,8 +148,27 @@ export class CappIsolatedKvStore {
 
 	private async getDatabase(): Promise<IDBDatabase | null> {
 		if (typeof indexedDB === 'undefined') return null;
+		if (this.db) return this.db;
 		if (!this.dbPromise) {
-			this.dbPromise = openCappKvDatabase().catch(() => null);
+			const openPromise = openCappKvDatabase()
+				.then((db) => {
+					if (this.dbPromise !== openPromise) {
+						try {
+							db.close();
+						} catch {
+							// ignore database close errors
+						}
+						return null;
+					}
+					this.db = db;
+					activeStores.add(this);
+					db.onversionchange = () => {
+						this.close();
+					};
+					return db;
+				})
+				.catch(() => null);
+			this.dbPromise = openPromise;
 		}
 		return this.dbPromise;
 	}

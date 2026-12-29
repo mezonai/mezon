@@ -16,12 +16,52 @@ export const MAX_SURFACE2D_BYTES = 256 * 1024;
 export const SANDBOX_CSP =
 	"default-src 'none'; script-src 'self' blob:; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
 
-export function buildSandboxCsp(opts: { enableWasm?: boolean; allowWebViewMedia?: boolean; scriptNonce?: string } = {}): string {
+export const RETAINED_SANDBOX_BOOTSTRAP_PATH = '/assets/capp-sandbox-bootstrap.js';
+
+export function resolveRetainedSandboxBootstrapUrl(origin?: string): string {
+	const basePrefix = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production' ? '/chat' : '';
+	const pathname = `${basePrefix}${RETAINED_SANDBOX_BOOTSTRAP_PATH}`;
+	const resolvedOrigin = (
+		typeof origin === 'string'
+			? origin
+			: typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+				? window.location.origin
+				: ''
+	).trim();
+	return resolvedOrigin ? `${resolvedOrigin.replace(/\/+$/, '')}${pathname}` : pathname;
+}
+
+function sanitizeBootstrapScriptUrl(rawUrl: string): string {
+	const trimmed = rawUrl.trim();
+	if (!trimmed || /[\s;'"<>]/.test(trimmed)) return '';
+	if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+		return trimmed;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+		return `${parsed.origin}${parsed.pathname}`;
+	} catch {
+		return '';
+	}
+}
+
+function escapeHtmlAttr(value: string): string {
+	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+export function buildSandboxCsp(
+	opts: { enableWasm?: boolean; allowWebViewMedia?: boolean; scriptNonce?: string; bootstrapScriptUrl?: string } = {}
+): string {
 	const scriptParts = ["'self'"];
 	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
 	if (opts.scriptNonce) {
 		const safeNonce = opts.scriptNonce.replace(/[^a-zA-Z0-9_-]/g, '');
 		if (safeNonce) scriptParts.push(`'nonce-${safeNonce}'`);
+	}
+	if (opts.bootstrapScriptUrl) {
+		const safeBootstrapUrl = sanitizeBootstrapScriptUrl(opts.bootstrapScriptUrl);
+		if (safeBootstrapUrl) scriptParts.push(safeBootstrapUrl);
 	}
 	scriptParts.push('blob:');
 	const scriptSrc = scriptParts.join(' ');
@@ -30,91 +70,15 @@ export function buildSandboxCsp(opts: { enableWasm?: boolean; allowWebViewMedia?
 	return `default-src 'none'; script-src ${scriptSrc}; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
 }
 
-function generateSandboxNonce(): string {
-	const bytes = new Uint8Array(16);
-	if (typeof globalThis.crypto?.getRandomValues === 'function') {
-		globalThis.crypto.getRandomValues(bytes);
-	} else {
-		for (let i = 0; i < bytes.length; i++) {
-			bytes[i] = Math.floor(Math.random() * 256);
-		}
-	}
-	let hex = '';
-	for (let i = 0; i < bytes.byteLength; i++) {
-		hex += bytes[i]!.toString(16).padStart(2, '0');
-	}
-	return hex;
-}
-
-function serializeForInlineScript(value: unknown): string {
-	return JSON.stringify(value)
-		.replace(/</g, '\\u003c')
-		.replace(/>/g, '\\u003e')
-		.replace(/\u2028/g, '\\u2028')
-		.replace(/\u2029/g, '\\u2029');
-}
-
-export function buildRetainedSandboxSrcDoc(opts: {
-	entrySource: string;
-	entryPath?: string;
-	appId: string;
-	enableWasm?: boolean;
-	nonce?: string;
-}): string {
-	const safeNonce = (opts.nonce ?? generateSandboxNonce()).replace(/[^a-zA-Z0-9_-]/g, '') || generateSandboxNonce();
-	const csp = buildSandboxCsp({ enableWasm: opts.enableWasm, scriptNonce: safeNonce });
-	const isModule = Boolean(opts.entryPath?.toLowerCase().endsWith('.mjs'));
-	const entryJson = serializeForInlineScript(opts.entrySource);
-	const appIdJson = serializeForInlineScript(opts.appId);
-	const isModuleJson = isModule ? 'true' : 'false';
-	const nonceJson = serializeForInlineScript(safeNonce);
+export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstrapUrl?: string } = {}): string {
+	const safeBootstrapUrl = (opts.bootstrapUrl ? sanitizeBootstrapScriptUrl(opts.bootstrapUrl) : '') || resolveRetainedSandboxBootstrapUrl();
+	const csp = buildSandboxCsp({ enableWasm: opts.enableWasm, bootstrapScriptUrl: safeBootstrapUrl });
 
 	return [
 		'<!doctype html><html><head>',
-		`<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+		`<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}">`,
 		'</head><body>',
-		`<script nonce="${safeNonce}">`,
-		'(function(){',
-		`var APP_ID=${appIdJson};`,
-		`var ENTRY_SRC=${entryJson};`,
-		`var IS_MODULE=${isModuleJson};`,
-		`var NONCE=${nonceJson};`,
-		'var listeners=[];',
-		'function toU8(v){return v instanceof Uint8Array?v:new Uint8Array(v);}',
-		'function post(type,payload){window.parent.postMessage({type:type,payload:payload},"*");}',
-		'window.addEventListener("message",function(ev){',
-		'if(ev.source!==window.parent||!ev.data)return;',
-		'if(ev.data.type==="mezon:capp:host-msg"&&ev.data.payload){',
-		'var bytes=toU8(ev.data.payload);',
-		'for(var i=0;i<listeners.length;i++){try{listeners[i](bytes);}catch(_e){}}',
-		'}',
-		'});',
-		'window.addEventListener("error",function(ev){',
-		'post("mezon:capp:runtime-error",{message:ev&&ev.message?String(ev.message):"Script error"});',
-		'});',
-		'window.addEventListener("unhandledrejection",function(ev){',
-		'var r=ev&&ev.reason;post("mezon:capp:runtime-error",{message:r&&r.message?String(r.message):String(r||"Unhandled rejection")});',
-		'});',
-		'var bridge=Object.freeze({',
-		'appId:APP_ID,',
-		'postCommit:function(b){post("mezon:capp:commit",toU8(b));},',
-		'postSurface2d:function(b){post("mezon:capp:surface2d",toU8(b));},',
-		'postCapCall:function(b){post("mezon:capp:cap-call",toU8(b));},',
-		'postCapCancel:function(b){post("mezon:capp:cap-cancel",toU8(b));},',
-		'onHostMessage:function(fn){if(typeof fn!=="function")return function(){};listeners.push(fn);return function(){var idx=listeners.indexOf(fn);if(idx>=0)listeners.splice(idx,1);};}',
-		'});',
-		'Object.defineProperty(globalThis,"__MEZON_CAPP__",{value:bridge,writable:false,configurable:false});',
-		'var blob=new Blob([ENTRY_SRC],{type:"text/javascript"});',
-		'var blobUrl=URL.createObjectURL(blob);',
-		'var s=document.createElement("script");',
-		's.nonce=NONCE;',
-		'if(IS_MODULE)s.type="module";',
-		's.onload=function(){URL.revokeObjectURL(blobUrl);};',
-		's.onerror=function(){URL.revokeObjectURL(blobUrl);post("mezon:capp:runtime-error",{message:"Failed to execute app entry script"});};',
-		's.src=blobUrl;',
-		'document.body.appendChild(s);',
-		'})();',
-		'</script>',
+		`<script src="${escapeHtmlAttr(safeBootstrapUrl)}"></script>`,
 		'</body></html>'
 	].join('');
 }
@@ -1674,6 +1638,21 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'};'
 ].join('\n');
 
+interface QueuedComputeTask {
+	reqId: number;
+	fnName: string;
+	input: Uint8Array;
+	resolve: (out: Uint8Array) => void;
+	reject: (err: Error) => void;
+}
+
+interface ActiveComputeTask {
+	reqId: number;
+	cancelled: boolean;
+	cancelReason: Error | null;
+	cancel: ((reason: Error) => void) | null;
+}
+
 export class CappWasmComputeRunner {
 	private readonly maxWasmBytes: number;
 	private readonly maxOutputBytes: number;
@@ -1684,9 +1663,11 @@ export class CappWasmComputeRunner {
 	private worker: CappComputeWorkerLike | null = null;
 	private workerBlobUrl: string | null = null;
 	private workerNeedsInit = true;
-	private nextRequestId = 1;
-	private queue: Promise<void> = Promise.resolve();
-	private activeCancel: ((reason: Error) => void) | null = null;
+	private nextWorkerMsgId = 1;
+	private nextAutoReqId = -1;
+	private pendingQueue: QueuedComputeTask[] = [];
+	private activeTask: ActiveComputeTask | null = null;
+	private isDraining = false;
 	private loaded = false;
 	private terminated = false;
 
@@ -1774,20 +1755,42 @@ export class CappWasmComputeRunner {
 			this.workerBlobUrl = null;
 		}
 		this.workerNeedsInit = true;
-		if (reason && this.activeCancel) {
-			const cancel = this.activeCancel;
-			this.activeCancel = null;
+		if (reason && this.activeTask?.cancel) {
+			const cancel = this.activeTask.cancel;
+			this.activeTask.cancel = null;
 			cancel(reason);
 		}
 	}
 
-	cancelActive(message = 'Wasm compute cancelled'): void {
-		this.killActiveWorker(Object.assign(new CappWasmComputeError(message), { code: CapStatus.HOST_ERROR }));
+	cancel(reqId: number, message = 'Wasm compute cancelled'): boolean {
+		const err = Object.assign(new CappWasmComputeError(message), { code: CapStatus.HOST_ERROR });
+		let cancelled = false;
+
+		for (let i = this.pendingQueue.length - 1; i >= 0; i--) {
+			const queued = this.pendingQueue[i]!;
+			if (queued.reqId === reqId) {
+				this.pendingQueue.splice(i, 1);
+				cancelled = true;
+				queued.reject(err);
+			}
+		}
+
+		if (this.activeTask && this.activeTask.reqId === reqId) {
+			cancelled = true;
+			this.killActiveWorker(err);
+		}
+
+		return cancelled;
 	}
 
 	terminate(): void {
 		this.terminated = true;
-		this.killActiveWorker(Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR }));
+		const err = Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
+		const queued = this.pendingQueue.splice(0);
+		for (const task of queued) {
+			task.reject(err);
+		}
+		this.killActiveWorker(err);
 	}
 
 	async ensureLoaded(): Promise<CoreWasmExports> {
@@ -1806,12 +1809,15 @@ export class CappWasmComputeRunner {
 		return this.instancePromise;
 	}
 
-	private async invokeInWorker(wasmBytes: Uint8Array, fnName: string, input: Uint8Array): Promise<Uint8Array> {
+	private async invokeInWorker(wasmBytes: Uint8Array, fnName: string, input: Uint8Array, active: ActiveComputeTask): Promise<Uint8Array> {
 		if (this.terminated) {
 			throw Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
 		}
+		if (active.cancelled) {
+			throw active.cancelReason ?? Object.assign(new CappWasmComputeError('Wasm compute cancelled'), { code: CapStatus.HOST_ERROR });
+		}
 		const worker = this.acquireWorker();
-		const reqId = this.nextRequestId++;
+		const workerMsgId = this.nextWorkerMsgId++;
 		const includeWasm = this.workerNeedsInit;
 		this.workerNeedsInit = false;
 
@@ -1821,8 +1827,8 @@ export class CappWasmComputeRunner {
 				if (settled) return;
 				settled = true;
 				clearTimeout(timer);
-				if (this.activeCancel === onCancel) {
-					this.activeCancel = null;
+				if (active.cancel === onCancel) {
+					active.cancel = null;
 				}
 				if (worker.onmessage === onMessage) worker.onmessage = null;
 				if (worker.onerror === onError) worker.onerror = null;
@@ -1830,20 +1836,27 @@ export class CappWasmComputeRunner {
 				else resolve(out ?? new Uint8Array(0));
 			};
 
-			const onCancel = (reason: Error) => finish(reason);
-			this.activeCancel = onCancel;
+			const onCancel = (reason: Error) => {
+				active.cancelled = true;
+				active.cancelReason = reason;
+				finish(reason);
+			};
+			active.cancel = onCancel;
 
 			const timer = setTimeout(() => {
-				this.killActiveWorker(
-					Object.assign(new CappWasmComputeError(`Core Wasm '${fnName}' timed out after ${this.timeoutMs}ms`), {
-						code: CapStatus.HOST_ERROR
-					})
-				);
+				const timeoutErr = Object.assign(new CappWasmComputeError(`Core Wasm '${fnName}' timed out after ${this.timeoutMs}ms`), {
+					code: CapStatus.HOST_ERROR
+				});
+				if (this.activeTask === active) {
+					this.killActiveWorker(timeoutErr);
+				} else {
+					finish(timeoutErr);
+				}
 			}, this.timeoutMs);
 
 			const onMessage = (ev: { data: CappComputeWorkerResponse }) => {
 				const res = ev?.data;
-				if (!res || res.id !== reqId) return;
+				if (!res || res.id !== workerMsgId) return;
 				if (res.ok && res.output !== undefined) {
 					const bytes = res.output instanceof Uint8Array ? res.output : new Uint8Array(res.output);
 					finish(null, new Uint8Array(bytes));
@@ -1854,7 +1867,12 @@ export class CappWasmComputeRunner {
 
 			const onError = (err: { message?: string } | Error) => {
 				const msg = err && 'message' in err && err.message ? err.message : 'Wasm worker error';
-				this.killActiveWorker(Object.assign(new CappWasmComputeError(msg), { code: CapStatus.HOST_ERROR }));
+				const workerErr = Object.assign(new CappWasmComputeError(msg), { code: CapStatus.HOST_ERROR });
+				if (this.activeTask === active) {
+					this.killActiveWorker(workerErr);
+				} else {
+					finish(workerErr);
+				}
 			};
 
 			worker.onmessage = onMessage;
@@ -1864,7 +1882,7 @@ export class CappWasmComputeRunner {
 			inputCopy.set(input);
 			const transfer: ArrayBuffer[] = [inputCopy.buffer];
 			const msg: Record<string, unknown> = {
-				id: reqId,
+				id: workerMsgId,
 				fnName,
 				input: inputCopy.buffer,
 				maxOutputBytes: this.maxOutputBytes
@@ -1879,52 +1897,120 @@ export class CappWasmComputeRunner {
 		});
 	}
 
-	async invoke(fnName: string, input: Uint8Array): Promise<Uint8Array> {
-		const run = async (): Promise<Uint8Array> => {
-			if (this.terminated) {
-				throw Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
-			}
-			if (this.hasWorkerRuntime()) {
-				const wasmBytes = await this.loadValidatedBytes();
-				return this.invokeInWorker(wasmBytes, fnName, input);
-			}
-			if (this.requireWorker) {
-				throw Object.assign(new CappWasmComputeError('Web Worker runtime required for Wasm compute'), {
-					code: CapStatus.HOST_ERROR
-				});
-			}
-
-			const exports = await this.ensureLoaded();
-			const fn = exports[fnName];
-			if (typeof fn !== 'function') throw new CappWasmComputeError(`Exported Core Wasm function '${fnName}' not found`);
-			if (typeof exports.alloc !== 'function') throw new CappWasmComputeError('Core Wasm module must export alloc(byteLength) -> ptr');
-
-			const inLen = input.byteLength;
-			const outCap = Math.min(this.maxOutputBytes, Math.max(64 * 1024, inLen * 2));
-			const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;
-			const outPtr = exports.alloc(outCap);
-
-			try {
-				if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);
-				const written = Number((fn as (a: number, b: number, c: number, d: number) => number)(inPtr, inLen, outPtr, outCap));
-				if (!Number.isInteger(written) || written < 0 || written > outCap) {
-					throw new CappWasmComputeError(`Core Wasm '${fnName}' returned invalid byte count ${written}`);
-				}
-				return new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));
-			} finally {
-				if (typeof exports.dealloc === 'function') {
-					if (inLen > 0) exports.dealloc(inPtr, inLen);
-					exports.dealloc(outPtr, outCap);
-				}
-			}
+	private async executeTask(task: QueuedComputeTask, active: ActiveComputeTask): Promise<Uint8Array> {
+		let rejectPreWorker: ((reason: Error) => void) | null = null;
+		active.cancel = (reason: Error) => {
+			active.cancelled = true;
+			active.cancelReason = reason;
+			rejectPreWorker?.(reason);
 		};
 
-		const task = this.queue.then(run, run);
-		this.queue = task.then(
-			() => undefined,
-			() => undefined
-		);
-		return task;
+		const racePreWorkerCancel = <T>(promise: Promise<T>): Promise<T> =>
+			new Promise<T>((resolve, reject) => {
+				if (active.cancelled) {
+					reject(active.cancelReason ?? Object.assign(new CappWasmComputeError('Wasm compute cancelled'), { code: CapStatus.HOST_ERROR }));
+					return;
+				}
+				rejectPreWorker = reject;
+				promise.then(
+					(val) => {
+						if (rejectPreWorker === reject) rejectPreWorker = null;
+						if (active.cancelled) {
+							reject(
+								active.cancelReason ??
+									Object.assign(new CappWasmComputeError('Wasm compute cancelled'), { code: CapStatus.HOST_ERROR })
+							);
+						} else {
+							resolve(val);
+						}
+					},
+					(err) => {
+						if (rejectPreWorker === reject) rejectPreWorker = null;
+						reject(err);
+					}
+				);
+			});
+
+		if (this.terminated) {
+			throw Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR });
+		}
+		if (this.hasWorkerRuntime()) {
+			const wasmBytes = await racePreWorkerCancel(this.loadValidatedBytes());
+			return this.invokeInWorker(wasmBytes, task.fnName, task.input, active);
+		}
+		if (this.requireWorker) {
+			throw Object.assign(new CappWasmComputeError('Web Worker runtime required for Wasm compute'), {
+				code: CapStatus.HOST_ERROR
+			});
+		}
+
+		const exports = await racePreWorkerCancel(this.ensureLoaded());
+		const fn = exports[task.fnName];
+		if (typeof fn !== 'function') throw new CappWasmComputeError(`Exported Core Wasm function '${task.fnName}' not found`);
+		if (typeof exports.alloc !== 'function') throw new CappWasmComputeError('Core Wasm module must export alloc(byteLength) -> ptr');
+
+		const inLen = task.input.byteLength;
+		const outCap = Math.min(this.maxOutputBytes, Math.max(64 * 1024, inLen * 2));
+		const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;
+		const outPtr = exports.alloc(outCap);
+
+		try {
+			if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(task.input);
+			const written = Number((fn as (a: number, b: number, c: number, d: number) => number)(inPtr, inLen, outPtr, outCap));
+			if (!Number.isInteger(written) || written < 0 || written > outCap) {
+				throw new CappWasmComputeError(`Core Wasm '${task.fnName}' returned invalid byte count ${written}`);
+			}
+			return new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));
+		} finally {
+			if (typeof exports.dealloc === 'function') {
+				if (inLen > 0) exports.dealloc(inPtr, inLen);
+				exports.dealloc(outPtr, outCap);
+			}
+		}
+	}
+
+	private async drainQueue(): Promise<void> {
+		if (this.isDraining) return;
+		this.isDraining = true;
+		try {
+			while (this.pendingQueue.length > 0) {
+				const task = this.pendingQueue.shift()!;
+				if (this.terminated) {
+					task.reject(Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR }));
+					continue;
+				}
+				const active: ActiveComputeTask = {
+					reqId: task.reqId,
+					cancelled: false,
+					cancelReason: null,
+					cancel: null
+				};
+				this.activeTask = active;
+				try {
+					const out = await this.executeTask(task, active);
+					task.resolve(out);
+				} catch (err) {
+					task.reject(err as Error);
+				} finally {
+					if (this.activeTask === active) {
+						this.activeTask = null;
+					}
+				}
+			}
+		} finally {
+			this.isDraining = false;
+		}
+	}
+
+	invoke(fnName: string, input: Uint8Array, opts?: { reqId?: number }): Promise<Uint8Array> {
+		if (this.terminated) {
+			return Promise.reject(Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR }));
+		}
+		const reqId = typeof opts?.reqId === 'number' ? opts.reqId : this.nextAutoReqId--;
+		return new Promise<Uint8Array>((resolve, reject) => {
+			this.pendingQueue.push({ reqId, fnName, input, resolve, reject });
+			void this.drainQueue();
+		});
 	}
 }
 

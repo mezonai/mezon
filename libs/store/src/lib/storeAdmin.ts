@@ -9,7 +9,7 @@ import { setupAuthStorageSync } from './auth/authStorageSync';
 import type { MezonAdminContextValue } from '@mezon/transport';
 import { adminApplicationReducer } from './application/applications.slice';
 import { categoriesReducer } from './categories/categories.slice';
-import { channelsReducer } from './channels/channels.slice';
+import { channelsPersistTransform, channelsReducer } from './channels/channels.slice';
 import { clansReducer } from './clans/clans.slice';
 import { dashboardReducer } from './dashboard/dashboard.slice';
 import { ERRORS_FEATURE_KEY, errorsReducer } from './errors';
@@ -72,7 +72,8 @@ const persistedChannelReducer = persistReducer(
 	{
 		key: 'channels',
 		storage,
-		blacklist: ['request', 'previousChannels', 'showScrollDownButton', 'scrollPosition']
+		blacklist: ['request', 'previousChannels', 'showScrollDownButton', 'scrollPosition'],
+		transforms: [channelsPersistTransform]
 	},
 	channelsReducer
 );

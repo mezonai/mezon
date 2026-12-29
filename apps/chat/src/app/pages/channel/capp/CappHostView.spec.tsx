@@ -5,27 +5,51 @@ import crypto from 'node:crypto';
 import type * as NodeUtilModule from 'node:util';
 import type * as ReactModule from 'react';
 import type { CappHostView as CappHostViewComponent } from './CappHostView';
+import type { CapId as CapIdMap, CapStatus as CapStatusMap, ControlMsgType as ControlMsgTypeMap } from './cappProtocol';
 
 let mockTheme = 'light';
-const mockThemeListeners = new Set<() => void>();
+let mockUserId = 'user-1';
+const mockStateListeners = new Set<() => void>();
+const notifyStateListeners = () => {
+	mockStateListeners.forEach((fn) => fn());
+};
 const setMockTheme = (next: string) => {
 	mockTheme = next;
-	mockThemeListeners.forEach((fn) => fn());
+	notifyStateListeners();
 };
+const setMockUserId = (next: string) => {
+	mockUserId = next;
+	notifyStateListeners();
+};
+
 let CappHostView: typeof CappHostViewComponent;
 let MZA_MAGIC: number;
 let MZA_TRAILER_MAGIC: number;
+let CONTROL_MAGIC: number;
+let ControlMsgType: typeof ControlMsgTypeMap;
+let CapId: typeof CapIdMap;
+let CapStatus: typeof CapStatusMap;
+let clearInMemoryCappKvForTests: () => void;
 
 jest.mock(
 	'@mezon/store',
 	() => ({
 		channelAppActions: { generateAppUserHash: jest.fn() },
+		selectCurrentUserId: () => mockUserId,
+		selectSession: () => (mockUserId ? { user_id: mockUserId } : null),
 		selectTheme: () => mockTheme,
 		useAppDispatch: () => jest.fn()
 	}),
 	{ virtual: true }
 );
 jest.mock('@mezon/ui', () => ({ Loading: () => <div data-testid="loading" /> }), { virtual: true });
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-kv-storage')
+	}),
+	{ virtual: true }
+);
 jest.mock('react-redux', () => {
 	const ReactActual = jest.requireActual<typeof ReactModule>('react');
 	return {
@@ -33,9 +57,9 @@ jest.mock('react-redux', () => {
 			const [, setTick] = ReactActual.useState(0);
 			ReactActual.useEffect(() => {
 				const cb = () => setTick((n) => n + 1);
-				mockThemeListeners.add(cb);
+				mockStateListeners.add(cb);
 				return () => {
-					mockThemeListeners.delete(cb);
+					mockStateListeners.delete(cb);
 				};
 			}, []);
 			return selector({});
@@ -100,6 +124,30 @@ function makeTestMza(entrySource: string, codec = 0): Uint8Array {
 	return buf;
 }
 
+function encodeCapCall(reqId: number, capId: number, methodId: number, payload: unknown): Uint8Array {
+	const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
+	const buf = new Uint8Array(25 + payloadBytes.byteLength);
+	const view = new DataView(buf.buffer);
+	view.setUint32(0, CONTROL_MAGIC, true);
+	view.setUint8(4, ControlMsgType.CAP_CALL);
+	view.setUint32(5, reqId, true);
+	view.setUint16(9, capId, true);
+	view.setUint16(11, methodId, true);
+	view.setBigUint64(13, 0n, true);
+	view.setUint32(21, payloadBytes.byteLength, true);
+	buf.set(payloadBytes, 25);
+	return buf;
+}
+
+function decodeCapResult(bytes: Uint8Array): { reqId: number; status: number; payload: unknown } {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const reqId = view.getUint32(5, true);
+	const status = view.getUint16(9, true);
+	const len = view.getUint32(11, true);
+	const raw = new TextDecoder().decode(bytes.subarray(15, 15 + len));
+	return { reqId, status, payload: JSON.parse(raw) };
+}
+
 describe('CappHostView', () => {
 	const originalFetch = global.fetch;
 
@@ -107,12 +155,15 @@ describe('CappHostView', () => {
 		const { TextDecoder, TextEncoder } = jest.requireActual<typeof NodeUtilModule>('node:util');
 		Object.assign(globalThis, { TextDecoder, TextEncoder });
 		({ CappHostView } = await import('./CappHostView'));
-		({ MZA_MAGIC, MZA_TRAILER_MAGIC } = await import('./cappProtocol'));
+		({ MZA_MAGIC, MZA_TRAILER_MAGIC, CONTROL_MAGIC, ControlMsgType, CapId, CapStatus } = await import('./cappProtocol'));
+		({ clearInMemoryCappKvForTests } = await import('./cappKvStore'));
 	});
 
 	beforeEach(() => {
 		mockTheme = 'light';
-		mockThemeListeners.clear();
+		mockUserId = 'user-1';
+		mockStateListeners.clear();
+		clearInMemoryCappKvForTests();
 	});
 
 	afterEach(() => {
@@ -120,7 +171,7 @@ describe('CappHostView', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('executes manifest.entry in the sandbox iframe and updates theme without re-running attachShadow or reloading iframe', async () => {
+	it('loads external sandbox bootstrap without inline script, dispatches init on sandbox-ready, and updates theme without reloading', async () => {
 		const mzaBytes = makeTestMza('window.__ENTRY_RAN__ = true;');
 		global.fetch = jest.fn(async () => ({
 			ok: true,
@@ -141,9 +192,33 @@ describe('CappHostView', () => {
 
 		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
 		const initialSrcDoc = iframe.getAttribute('srcdoc') ?? iframe.srcdoc;
-		expect(initialSrcDoc).toContain('window.__ENTRY_RAN__ = true;');
-		expect(initialSrcDoc).toContain('__MEZON_CAPP__');
+		expect(initialSrcDoc).toContain('capp-sandbox-bootstrap.js');
+		expect(initialSrcDoc).not.toContain('window.__ENTRY_RAN__');
 		expect(initialSrcDoc).not.toContain('<body></body>');
+
+		const postMessageSpy = jest.fn();
+		Object.defineProperty(iframe.contentWindow, 'postMessage', { value: postMessageSpy, configurable: true });
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:sandbox-ready', payload: { ok: true } }
+				})
+			);
+		});
+
+		expect(postMessageSpy).toHaveBeenCalledWith(
+			{
+				type: 'mezon:capp:init',
+				payload: {
+					appId: 'ai.mezon.test-host',
+					entrySource: 'window.__ENTRY_RAN__ = true;',
+					isModule: false
+				}
+			},
+			'*'
+		);
 
 		const mountDiv = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
 		expect(mountDiv.getAttribute('data-theme')).toBe('light');
@@ -155,6 +230,68 @@ describe('CappHostView', () => {
 		expect(attachShadowSpy).toHaveBeenCalledTimes(1);
 		expect(mountDiv.getAttribute('data-theme')).toBe('dark');
 		expect(iframe.getAttribute('srcdoc') ?? iframe.srcdoc).toBe(initialSrcDoc);
+	});
+
+	it('isolates KV calls per userId and rejects KV access with PERMISSION_DENIED when unauthenticated', async () => {
+		const mzaBytes = makeTestMza('console.log("kv-test");');
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mzaBytes.buffer.slice(mzaBytes.byteOffset, mzaBytes.byteOffset + mzaBytes.byteLength)
+		})) as unknown as typeof fetch;
+
+		const appChannel = { app_id: 'app-kv', channel_id: 'chan-1', app_url: 'https://cdn.mezon.ai/apps/kv.mza' };
+		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/kv.mza" />);
+
+		await waitFor(() => {
+			expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
+		});
+
+		const sendKvCall = async (reqId: number, methodId: number, payload: unknown) => {
+			const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
+			const sent: Array<{ type: string; payload: Uint8Array }> = [];
+			Object.defineProperty(iframe.contentWindow, 'postMessage', {
+				value: (msg: { type: string; payload: Uint8Array }) => {
+					sent.push(msg);
+				},
+				configurable: true
+			});
+
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(reqId, CapId.KV, methodId, payload) }
+					})
+				);
+				await Promise.resolve();
+			});
+
+			await waitFor(() => {
+				expect(sent.some((m) => m.type === 'mezon:capp:host-msg')).toBe(true);
+			});
+			const hostMsg = sent.find((m) => m.type === 'mezon:capp:host-msg')!;
+			return decodeCapResult(hostMsg.payload);
+		};
+
+		const setRes = await sendKvCall(1, 2, { key: 'secret', value: 'user1-value' });
+		expect(setRes).toEqual({ reqId: 1, status: CapStatus.OK, payload: true });
+
+		const getUser1Res = await sendKvCall(2, 1, { key: 'secret' });
+		expect(getUser1Res).toEqual({ reqId: 2, status: CapStatus.OK, payload: 'user1-value' });
+
+		await act(async () => {
+			setMockUserId('user-2');
+		});
+		const getUser2Res = await sendKvCall(3, 1, { key: 'secret' });
+		expect(getUser2Res).toEqual({ reqId: 3, status: CapStatus.OK, payload: null });
+
+		await act(async () => {
+			setMockUserId('');
+		});
+		const unauthRes = await sendKvCall(4, 1, { key: 'secret' });
+		expect(unauthRes.reqId).toBe(4);
+		expect(unauthRes.status).toBe(CapStatus.PERMISSION_DENIED);
 	});
 
 	it('catches compressed bundle entry validation errors in load() instead of crashing render', async () => {
