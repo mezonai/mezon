@@ -577,7 +577,7 @@ const MessageModalImage = () => {
 					) : (
 						<img
 							key={urlImg}
-							src={createImgproxyUrl(signedUrlImg, { width: 0, height: 0, resizeType: 'force' })}
+							src={createImgproxyUrl(signedUrlImg, { width: 1600, height: 1600, resizeType: 'fit', enlarge: false })}
 							alt={urlImg}
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}

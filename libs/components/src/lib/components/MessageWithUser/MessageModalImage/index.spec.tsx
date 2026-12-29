@@ -105,7 +105,7 @@ jest.mock(
 		ETypeLinkMedia: { VIDEO_PREFIX: 'video', VIDEO_TS_FILE: 'vnd.dlna.mpeg-tts' },
 		ModeResponsive: { MODE_CLAN: 'CLAN' },
 		SHOW_POSITION: { NONE: 'NONE', IN_VIEWER: 'IN_VIEWER' },
-		createImgproxyUrl: (url: string) => `proxy:${url}`,
+		createImgproxyUrl: jest.fn((url: string) => `proxy:${url}`),
 		formatDateI18n: () => '27/11/2026',
 		handleSaveImage: jest.fn(),
 		isAttachmentPresignPendingForMessage: () => false,
@@ -259,6 +259,23 @@ describe('MessageModalImage jump to message', () => {
 		mockListChannelId = 't1';
 		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
 		expect(jump({ channel_id: 'c1' })).toMatchObject({ channelId: 'c1', messageId: 'm1', topicId: undefined });
+	});
+
+	it('requests bounded 1600x1600 fit imgproxy options without enlarging for the main modal image', () => {
+		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
+		createImgproxyUrl.mockClear();
+		mockCurrentAttachment = { id: 'a-proxy', url: 'https://cdn.mezon.ai/1/photo.png', filetype: 'image/png', message_id: 'm1' };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		expect(createImgproxyUrl).toHaveBeenCalledWith('https://cdn.mezon.ai/1/photo.png', {
+			width: 1600,
+			height: 1600,
+			resizeType: 'fit',
+			enlarge: false
+		});
+		renderer.unmount();
 	});
 
 	it('stays on the open DM and passes the DM type when it has to open one', () => {

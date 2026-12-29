@@ -945,6 +945,7 @@ type ImgproxyOptions = {
 	width?: number;
 	height?: number;
 	resizeType?: string;
+	enlarge?: boolean;
 };
 
 export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptions = { width: 100, height: 100, resizeType: 'fit' }) => {
@@ -956,8 +957,9 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
-	const { width, height, resizeType } = options;
-	const processingOptions = `rs:${resizeType}:${width}:${height}:1/mb:2097152`;
+	const { width, height, resizeType, enlarge = true } = options;
+	const enlargeFlag = enlarge ? 1 : 0;
+	const processingOptions = `rs:${resizeType}:${width}:${height}:${enlargeFlag}/mb:2097152`;
 	// imgproxy reads a plain source url up to its own `?` / `@`, so a CDN url that
 	// carries its signature as a query string has to be escaped to reach the CDN whole.
 	const source = /[?@]/.test(sourceImageUrl) ? encodeURIComponent(sourceImageUrl) : sourceImageUrl;

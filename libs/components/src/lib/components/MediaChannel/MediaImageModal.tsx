@@ -262,7 +262,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 						/>
 					) : (
 						<img
-							src={createImgproxyUrl(currentUrl, { width: 0, height: 0, resizeType: 'force' })}
+							src={createImgproxyUrl(currentUrl, { width: 1600, height: 1600, resizeType: 'fit', enlarge: false })}
 							alt=""
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}

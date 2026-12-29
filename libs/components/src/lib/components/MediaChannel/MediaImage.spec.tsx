@@ -52,7 +52,7 @@ jest.mock(
 	() => ({
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/videoSource'),
 		ETypeLinkMedia: { VIDEO_PREFIX: 'video', VIDEO_TS_FILE: 'vnd.dlna.mpeg-tts' },
-		createImgproxyUrl: (url: string) => `proxy:${url}`,
+		createImgproxyUrl: jest.fn((url: string) => `proxy:${url}`),
 		handleSaveImage: jest.fn()
 	}),
 	{ virtual: true }
@@ -118,6 +118,26 @@ describe('MediaImage and MediaImageModal video extension handling', () => {
 		});
 		expect(renderer.root.findAllByType('video')).toHaveLength(2);
 		expect(renderer.root.findAllByType('img')).toHaveLength(3);
+		renderer.unmount();
+	});
+
+	it('requests bounded 1600x1600 fit imgproxy options without enlarging for the main media modal image', () => {
+		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
+		createImgproxyUrl.mockClear();
+		const attachments = [
+			{ id: '10', file_url: 'https://cdn.mezon.ai/1/large.png', file_type: 'image/png', file_name: 'large.png' }
+		] as ChannelTimelineAttachment[];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MediaImageModal attachments={attachments} initialIndex={0} onClose={jest.fn()} />);
+		});
+		expect(createImgproxyUrl).toHaveBeenCalledWith('https://cdn.mezon.ai/1/large.png', {
+			width: 1600,
+			height: 1600,
+			resizeType: 'fit',
+			enlarge: false
+		});
 		renderer.unmount();
 	});
 });

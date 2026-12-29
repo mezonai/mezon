@@ -30,7 +30,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ imageUrl, onClose })
 		>
 			<img
 				ref={imageRef}
-				src={createImgproxyUrl(imageUrl, { width: 0, height: 0, resizeType: 'force' })}
+				src={createImgproxyUrl(imageUrl, { width: 1600, height: 1600, resizeType: 'fit', enlarge: false })}
 				alt=""
 				className={'max-h-full w-auto max-w-full'}
 			/>
