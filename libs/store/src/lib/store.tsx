@@ -151,7 +151,9 @@ const persistedAppReducer = persistReducer(
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
 			'history',
-			'isOpenRecommand'
+			'isOpenRecommand',
+			'quickReactionEmoji',
+			'isQuickReactionEnabled'
 		]
 	},
 	appReducer

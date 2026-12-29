@@ -66,11 +66,24 @@ export const invalidateQuickReactionSetting = () => {
 	loadPromise = null;
 };
 
+const resetQuickReaction = (): QuickReactionState => {
+	epoch++;
+	serverState = null;
+	loadPromise = null;
+	savesPending = 0;
+	saveQueue = Promise.resolve();
+	revertTo = null;
+	return defaultQuickReactionState;
+};
+
 export const quickReactionSlice = createSlice({
 	name: QUICK_REACTION_FEATURE_KEY,
 	initialState: initialQuickReactionState,
 	reducers: {
 		setQuickReaction: (_state, action: PayloadAction<QuickReactionState>) => action.payload
+	},
+	extraReducers: (builder) => {
+		builder.addCase('auth/setLogout', resetQuickReaction).addCase('auth/resetSession', resetQuickReaction);
 	}
 });
 
@@ -111,16 +124,6 @@ export const receiveQuickReactionSetting = createAsyncThunk('quickReaction/recei
 	if (!setting) return;
 	setServerState(setting);
 	if (!savesPending) thunkAPI.dispatch(quickReactionSlice.actions.setQuickReaction(setting));
-});
-
-export const resetQuickReactionSetting = createAsyncThunk('quickReaction/reset', async (_, thunkAPI) => {
-	epoch++;
-	serverState = null;
-	loadPromise = null;
-	savesPending = 0;
-	saveQueue = Promise.resolve();
-	revertTo = null;
-	thunkAPI.dispatch(quickReactionSlice.actions.setQuickReaction(getInitialQuickReactionState()));
 });
 
 export const updateQuickReactionSetting = createAsyncThunk<void, Partial<QuickReactionState>, ThunkConfigWithError>(
@@ -175,7 +178,6 @@ export const quickReactionActions = {
 	...quickReactionSlice.actions,
 	fetchQuickReactionSetting,
 	receiveQuickReactionSetting,
-	resetQuickReactionSetting,
 	updateQuickReactionSetting
 };
 
