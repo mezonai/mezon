@@ -184,6 +184,7 @@ const SFU_PARTICIPANT_ACTION_ERRORS = new Set([
 	'unsupported_participant_action',
 	'auth_not_configured'
 ]);
+const CHAT_BESIDE_CALL_MIN_WIDTH = 1280;
 const SFU_HEADER_ICON_BUTTON_CLASS = '[--sfu-header-icon-fill:var(--mz-icon)] hover:[--sfu-header-icon-fill:var(--text-secondary)] transition-colors';
 const SFU_MEDIA_REFUSALS = new Map<string, { media: 'camera' | 'screen'; toast: string }>([
 	['camera_capacity_full', { media: 'camera', toast: 'toast.cameraLimitReached' }],
@@ -4208,13 +4209,15 @@ export function MezonSfuVoiceRoom({
 		wsRef.current?.send(JSON.stringify({ type: 'send_message', message }));
 	};
 	const handleToggleComment = useCallback(() => {
-		if (commentsHidden) {
+		const chatCoversCall = isChatOpen && window.innerWidth < CHAT_BESIDE_CALL_MIN_WIDTH;
+		if (chatCoversCall) onToggleChat();
+		if (commentsHidden || chatCoversCall) {
 			showLiveComments();
 			setShowCommentInput(true);
 			return;
 		}
 		setShowCommentInput((prev) => !prev);
-	}, [commentsHidden, showLiveComments]);
+	}, [commentsHidden, isChatOpen, onToggleChat, showLiveComments]);
 
 	const handleSendLiveComment = useCallback(
 		(text: string): boolean => {
@@ -4287,12 +4290,12 @@ export function MezonSfuVoiceRoom({
 						</button>
 					</div>
 				)}
-				<header className="mz-sfu-header mz-glass-surface mz-glass-bar relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 px-4 text-sm bg-theme-setting-nav border-b-theme-primary">
-					<div className="flex min-w-0 items-center gap-2 text-[var(--mz-icon)]">
+				<header className="mz-sfu-header mz-glass-surface mz-glass-bar relative z-20 flex h-heightTopBar shrink-0 items-center justify-between gap-4 max-md:gap-2 px-4 max-md:px-3 text-sm bg-theme-setting-nav border-b-theme-primary">
+					<div className="flex min-w-0 items-center gap-2 overflow-hidden text-[var(--mz-icon)]">
 						{isPrivateVoice ? <MezonIcon icon={MzIcons24.mzSpeakerLock} /> : <MezonIcon icon={MzIcons24.mzSpeaker} />}
 						<strong className="truncate text-base">{channelLabel || roomId}</strong>
 						<span
-							className={`shrink-0 whitespace-nowrap ${
+							className={`min-w-0 shrink-[9999] truncate ${
 								connectionState === 'failed'
 									? 'text-red-400'
 									: connectionState === 'connected' && !weakNetwork
@@ -4303,7 +4306,7 @@ export function MezonSfuVoiceRoom({
 							· {connectionLabel}
 						</span>
 					</div>
-					<div className="flex items-center gap-4">
+					<div className="flex shrink-0 items-center gap-4 max-md:gap-2">
 						{headerActions}
 						{!isExternalCalling && <NotificationTooltip useSfuHeaderIconFill />}
 						<button

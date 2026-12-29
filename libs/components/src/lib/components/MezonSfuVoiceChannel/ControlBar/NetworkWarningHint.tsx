@@ -1,5 +1,7 @@
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStayInRoom } from './useStayInRoom';
 
 interface NetworkWarningHintProps {
 	onDismiss: () => void;
@@ -7,9 +9,14 @@ interface NetworkWarningHintProps {
 
 export const NetworkWarningHint = ({ onDismiss }: NetworkWarningHintProps) => {
 	const { t } = useTranslation('channelVoice');
+	const hintRef = useRef<HTMLDivElement>(null);
+	useStayInRoom(hintRef);
 
 	return (
-		<div className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-1 w-[352px] max-md:hidden">
+		<div
+			ref={hintRef}
+			className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-[calc(4px_+_var(--mz-sfu-recording-row,0px))] w-[352px] max-md:hidden"
+		>
 			<div
 				role="status"
 				className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-[#fde8d7] py-3 pl-4 pr-3 text-left text-[#202124] shadow-xl"
@@ -30,7 +37,13 @@ export const NetworkWarningHint = ({ onDismiss }: NetworkWarningHintProps) => {
 					<MezonIcon icon={MzIcons16.mzClose} />
 				</button>
 			</div>
-			<svg className="ml-[32px] block h-[6px] w-3 text-[#fde8d7]" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
+			<svg
+				style={{ marginLeft: 'calc(32px - var(--mz-room-shift, 0px))' }}
+				className="block h-[6px] w-3 text-[#fde8d7]"
+				viewBox="0 0 12 6"
+				fill="currentColor"
+				aria-hidden="true"
+			>
 				<path d="M6 6 0 0h12Z" />
 			</svg>
 		</div>
