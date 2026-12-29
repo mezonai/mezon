@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Fler alternativ",
-	"soundboard": "Ljudtavla",
+	"soundboard": "Sound sticker",
 	"reactions": "Reaktioner",
 	"fullScreen": "Helskärm",
 	"exitFullScreen": "Avsluta helskärm",
@@ -303,8 +303,8 @@
 			"description": "Visa emoji-reaktioner över samtalet."
 		},
 		"reactionSound": {
-			"title": "Ljudeffekter för reaktioner",
-			"description": "Spela upp ljud som skickas från ljudpanelen."
+			"title": "Sound sticker",
+			"description": "Spela upp Sound sticker som skickas i samtalet."
 		}
 	}
 }

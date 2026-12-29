@@ -2,6 +2,7 @@ import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { ChannelStreamMode } from 'mezon-js';
 import Tooltip from 'rc-tooltip';
 import { memo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import SoundSquare from '../../GifsStickersEmojis/SoundSquare';
 
 interface SoundReactionControlProps {
@@ -13,6 +14,7 @@ interface SoundReactionControlProps {
 }
 
 export const SoundReactionControl = memo(({ showSoundPanel, onVisibleChange, onSoundSelect }: SoundReactionControlProps) => {
+	const { t } = useTranslation('channelVoice');
 	const handleClose = useCallback(() => {
 		onVisibleChange(false);
 	}, [onVisibleChange]);
@@ -41,7 +43,7 @@ export const SoundReactionControl = memo(({ showSoundPanel, onVisibleChange, onS
 			}
 			destroyTooltipOnHide
 		>
-			<div>
+			<div title={t('soundboard')}>
 				<MezonIcon icon={MzIcons20.mzSoundboard} className={iconClassName} />
 			</div>
 		</Tooltip>

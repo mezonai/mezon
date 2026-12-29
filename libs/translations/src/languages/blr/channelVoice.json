@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Іншыя параметры",
-	"soundboard": "Гукавая панэль",
+	"soundboard": "Sound sticker",
 	"reactions": "Рэакцыі",
 	"fullScreen": "На ўвесь экран",
 	"exitFullScreen": "Выйсці з поўнаэкраннага рэжыму",
@@ -303,8 +303,8 @@
 			"description": "Паказваць эмодзі-рэакцыі над званком."
 		},
 		"reactionSound": {
-			"title": "Гукавыя эфекты рэакцый",
-			"description": "Прайграваць гукі, дасланыя з гукавой панэлі."
+			"title": "Sound sticker",
+			"description": "Прайграваць Sound sticker, дасланыя ў выкліку."
 		}
 	}
 }

@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Mais opções",
-	"soundboard": "Painel de sons",
+	"soundboard": "Sound sticker",
 	"reactions": "Reações",
 	"fullScreen": "Tela cheia",
 	"exitFullScreen": "Sair da tela cheia",
@@ -303,8 +303,8 @@
 			"description": "Mostrar reações de emoji sobre a chamada."
 		},
 		"reactionSound": {
-			"title": "Efeitos sonoros de reação",
-			"description": "Tocar sons enviados pelo painel de sons."
+			"title": "Sound sticker",
+			"description": "Reproduzir Sound sticker enviados na chamada."
 		}
 	}
 }

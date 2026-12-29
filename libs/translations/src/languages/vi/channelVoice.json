@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Thêm tùy chọn",
-	"soundboard": "Bảng âm thanh",
+	"soundboard": "Sound sticker",
 	"reactions": "Biểu cảm",
 	"fullScreen": "Toàn màn hình",
 	"exitFullScreen": "Thoát toàn màn hình",
@@ -304,8 +304,8 @@
 			"description": "Hiện emoji bay lên trong cuộc gọi."
 		},
 		"reactionSound": {
-			"title": "Hiệu ứng âm thanh",
-			"description": "Phát âm thanh được gửi từ bảng âm thanh."
+			"title": "Sound sticker",
+			"description": "Phát Sound sticker được gửi trong cuộc gọi."
 		}
 	}
 }

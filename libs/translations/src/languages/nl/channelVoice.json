@@ -1,6 +1,6 @@
 {
 	"moreOptions": "Meer opties",
-	"soundboard": "Soundboard",
+	"soundboard": "Sound sticker",
 	"reactions": "Reacties",
 	"fullScreen": "Volledig scherm",
 	"exitFullScreen": "Volledig scherm afsluiten",
@@ -303,8 +303,8 @@
 			"description": "Emoji-reacties boven het gesprek tonen."
 		},
 		"reactionSound": {
-			"title": "Reactiegeluiden",
-			"description": "Geluiden van het soundboard afspelen."
+			"title": "Sound sticker",
+			"description": "Speel Sound sticker af die tijdens het gesprek worden verstuurd."
 		}
 	}
 }

@@ -20,8 +20,8 @@
 		"auditLog": "Журнал аудита",
 		"filterByUser": "Фильтр по пользователю",
 		"filterByAction": "Фильтр по действию",
-		"sound": "Звуковой эффект",
-		"createSound": "Создать звуковой эффект",
+		"sound": "Sound sticker",
+		"createSound": "Создать Sound sticker",
 		"transferOwnership": "Передать право собственности",
 		"manageUser": "Управление пользователем",
 		"enableCommunity": "Включить сообщество"

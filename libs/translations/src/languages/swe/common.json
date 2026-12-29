@@ -70,7 +70,7 @@
 	"stickers": "Sticker",
 	"emojis": "Uttryck",
 	"shop": "Butik",
-	"sounds": "Ljud",
+	"sounds": "Sound sticker",
 	"friend": "Vän",
 	"pending": "Pågående",
 	"accept": "Acceptera",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "Uttrycksgräns nådd",
 		"sticker": "Sticker-gräns nådd",
-		"voiceSticker": "Ljudstickers-gräns nådd"
+		"voiceSticker": "Sound sticker-gräns nådd"
 	},
 	"cardConversationMessage": {
 		"title": "Samtal",

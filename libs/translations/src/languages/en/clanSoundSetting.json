@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Upload Sound",
+		"upload": "Upload Sound sticker",
 		"delete": "Delete",
-		"uploadDetailScreen": "Upload"
+		"uploadDetailScreen": "Upload",
+		"send": "Send Sound sticker"
 	},
 	"content": {
-		"description": "•  Only accepts .mp3, .wav files, maximum 1MB. \n•  Use memorable names for Voice effects. \n•  Voice effects will be used in clan notifications or events.",
+		"description": "•  Only accepts .mp3, .wav files, maximum 1MB. \n•  Use memorable names for Sound stickers. \n•  Sound stickers will be used in clan notifications or events.",
 		"requirements": "UPLOAD REQUIREMENTS",
 		"reqSize": "- No larger than 1024KB.",
-		"audioFile": "Audio file",
-		"audioName": "Voice Name",
-		"preview": "Preview",
-		"chooseAudioFile": "Choose an audio file"
+		"audioFile": "Sound sticker file",
+		"audioName": "Sound sticker name",
+		"preview": "Preview Sound sticker",
+		"chooseAudioFile": "Choose a Sound sticker file"
 	},
 	"toast": {
 		"errorSizeLimit": "File size limit exceeded 1MB",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "UPLOAD INSTRUCTIONS",
-		"fileRequirements": "Only accepts .mp3, .wav files, maximum 1MB. Use memorable names for voice stickers. Voice stickers will be used in clan notifications or events.",
+		"fileRequirements": "Only accepts .mp3, .wav files, maximum 1MB. Use memorable names for Sound stickers. Sound stickers will be used in clan notifications or events.",
 		"uploadHere": "Upload it here!",
-		"personalizeDescription": "Personalize voice stickers for your clan!",
-		"uploadSound": "Upload voice sticker",
-		"soundEffectList": "Voice Sticker List",
-		"noSoundEffects": "No voice stickers yet. Click \"Upload voice sticker\" to add!"
+		"personalizeDescription": "Personalize Sound stickers for your clan!",
+		"uploadSound": "Upload Sound sticker",
+		"soundEffectList": "Sound sticker list",
+		"noSoundEffects": "No Sound sticker found. Click \"Upload Sound sticker\" to add one!",
+		"mySounds": "My Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Edit Voice Effect",
-		"titleUpload": "Upload Voice Effect",
+		"titleEdit": "Edit Sound sticker",
+		"titleUpload": "Upload Sound sticker",
 		"subtitle": "Supports MP3, WAV formats • Max 1MB",
-		"preview": "Preview",
-		"audioFile": "Audio File",
-		"soundName": "Voice Name",
-		"soundVolume": "Sound Volume",
+		"preview": "Preview Sound sticker",
+		"audioFile": "Sound sticker file",
+		"soundName": "Sound sticker name",
+		"soundVolume": "Sound sticker volume",
 		"chooseOrDrop": "Choose or drop a file",
 		"browse": "Browse",
 		"placeholder": "Ex.cat hug",
@@ -43,12 +45,13 @@
 		"upload": "Upload",
 		"errorFileType": "Support file .mp3 or .wav",
 		"errorFileSize": "File too big, max 1MB",
-		"errorUploadFailed": "Failed to upload voice",
+		"errorUploadFailed": "Failed to upload Sound sticker",
+		"errorLoadFailed": "Failed to load Sound sticker",
 		"characters": "The name must be between 3 and 64 characters",
-		"errorName": "Voice name must be between {{min}} and {{max}} characters, only letters, numbers, _ and - are allowed"
+		"errorName": "Sound sticker name must be between {{min}} and {{max}} characters, only letters, numbers, _ and - are allowed"
 	},
 	"deleteModal": {
-		"title": "Delete Voice Effect",
+		"title": "Delete Sound sticker",
 		"message": "Are you sure you want to delete {{name}}? This cannot be undone.",
 		"success": "{{name}} has been deleted"
 	}

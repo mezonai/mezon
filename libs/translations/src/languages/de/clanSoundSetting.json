@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Soundeffekt hochladen",
+		"upload": "Sound sticker hochladen",
 		"delete": "Löschen",
-		"uploadDetailScreen": "Hochladen"
+		"uploadDetailScreen": "Hochladen",
+		"send": "Sound sticker senden"
 	},
 	"content": {
-		"description": "• Es werden nur .mp3- und .wav-Dateien mit einer maximalen Größe von 1 MB akzeptiert.\n• Wähle einen leicht merklichen Namen für den Soundeffekt.\n• Der Soundeffekt wird in Clan-Benachrichtigungen oder -Events verwendet.",
+		"description": "• Es werden nur .mp3- und .wav-Dateien mit einer maximalen Größe von 1 MB akzeptiert.\n• Wähle einen leicht merklichen Namen für den Sound sticker.\n• Der Sound sticker wird in Clan-Benachrichtigungen oder -Events verwendet.",
 		"requirements": "UPLOAD-ANFORDERUNGEN",
 		"reqSize": "- Nicht größer als 1024 KB.",
-		"audioFile": "Audiodatei",
-		"audioName": "Soundname",
-		"preview": "Vorschau",
-		"chooseAudioFile": "Audiodatei auswählen"
+		"audioFile": "Sound sticker-Datei",
+		"audioName": "Name des Sound sticker",
+		"preview": "Sound sticker-Vorschau",
+		"chooseAudioFile": "Sound sticker-Datei auswählen"
 	},
 	"toast": {
 		"errorSizeLimit": "Größenlimit von 1 MB überschritten",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "UPLOAD-ANLEITUNG",
-		"fileRequirements": "Es werden nur .mp3- und .wav-Dateien mit einer maximalen Größe von 1 MB akzeptiert. Wähle einen leicht merklichen Namen für den Soundeffekt. Der Soundeffekt wird in Clan-Benachrichtigungen oder -Events verwendet.",
+		"fileRequirements": "Es werden nur .mp3- und .wav-Dateien mit einer maximalen Größe von 1 MB akzeptiert. Wähle einen leicht merklichen Namen für den Sound sticker. Der Sound sticker wird in Clan-Benachrichtigungen oder -Events verwendet.",
 		"uploadHere": "Hier hochladen!",
-		"personalizeDescription": "Personalisiere die Soundeffekte für deinen Clan!",
-		"uploadSound": "Sound hochladen",
-		"soundEffectList": "Liste der Soundeffekte",
-		"noSoundEffects": "Noch keine Soundeffekte vorhanden. Klicke auf „Sound hochladen“, um einen hinzuzufügen!"
+		"personalizeDescription": "Personalisiere die Sound sticker für deinen Clan!",
+		"uploadSound": "Sound sticker hochladen",
+		"soundEffectList": "Liste der Sound sticker",
+		"noSoundEffects": "Noch keine Sound sticker vorhanden. Klicke auf „Sound sticker hochladen“, um einen hinzuzufügen!",
+		"mySounds": "Meine Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Soundeffekt bearbeiten",
-		"titleUpload": "Soundeffekt hochladen",
+		"titleEdit": "Sound sticker bearbeiten",
+		"titleUpload": "Sound sticker hochladen",
 		"subtitle": "Unterstützt MP3, WAV • Max. 1 MB",
-		"preview": "Vorschau",
-		"audioFile": "Audiodatei",
-		"soundName": "Soundname",
-		"soundVolume": "Lautstärke",
+		"preview": "Sound sticker-Vorschau",
+		"audioFile": "Sound sticker-Datei",
+		"soundName": "Name des Sound sticker",
+		"soundVolume": "Sound sticker-Lautstärke",
 		"chooseOrDrop": "Datei auswählen oder per Drag & Drop ablegen",
 		"browse": "Durchsuchen",
 		"placeholder": "z. B. Katzenmiau",
@@ -43,12 +45,13 @@
 		"upload": "Hochladen",
 		"errorFileType": "Nur .mp3 oder .wav Dateien unterstützt",
 		"errorFileSize": "Datei zu groß, maximal 1 MB",
-		"errorUploadFailed": "Sound konnte nicht hochgeladen werden",
+		"errorUploadFailed": "Sound sticker konnte nicht hochgeladen werden",
+		"errorLoadFailed": "Sound sticker konnte nicht geladen werden",
 		"characters": "Der Name muss zwischen 3 und 64 Zeichen lang sein",
-		"errorName": "Der Name des Soundeffekts muss zwischen {{min}} und {{max}} Zeichen lang sein und darf nur Buchstaben, Zahlen, _ und - enthalten."
+		"errorName": "Der Name des Sound sticker muss zwischen {{min}} und {{max}} Zeichen lang sein und darf nur Buchstaben, Zahlen, _ und - enthalten."
 	},
 	"deleteModal": {
-		"title": "Soundeffekt löschen",
+		"title": "Sound sticker löschen",
 		"message": "Möchtest du {{name}} wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
 		"success": "{{name}} wurde gelöscht"
 	}

@@ -1,6 +1,6 @@
 {
 	"moreOptions": "추가 옵션",
-	"soundboard": "사운드보드",
+	"soundboard": "Sound sticker",
 	"reactions": "반응",
 	"fullScreen": "전체 화면",
 	"exitFullScreen": "전체 화면 종료",
@@ -303,8 +303,8 @@
 			"description": "통화 위에 이모지 반응을 표시합니다."
 		},
 		"reactionSound": {
-			"title": "반응 효과음",
-			"description": "사운드보드에서 보낸 소리를 재생합니다."
+			"title": "Sound sticker",
+			"description": "통화 중 전송된 Sound sticker를 재생합니다."
 		}
 	}
 }

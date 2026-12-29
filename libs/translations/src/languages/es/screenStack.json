@@ -20,8 +20,8 @@
 		"auditLog": "Registro de auditoría",
 		"filterByUser": "Filtrar por usuario",
 		"filterByAction": "Filtrar por acción",
-		"sound": "Efecto de sonido",
-		"createSound": "Crear efecto de sonido",
+		"sound": "Sound sticker",
+		"createSound": "Crear Sound sticker",
 		"transferOwnership": "Transferir propiedad",
 		"manageUser": "Gestionar usuario",
 		"enableCommunity": "Activar comunidad"

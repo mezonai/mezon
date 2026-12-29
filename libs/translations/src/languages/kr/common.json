@@ -70,7 +70,7 @@
 	"stickers": "스티커",
 	"emojis": "이모지",
 	"shop": "샵",
-	"sounds": "사운드",
+	"sounds": "Sound sticker",
 	"friend": "친구",
 	"pending": "대기 중",
 	"accept": "수락",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "이모지 제한 도달",
 		"sticker": "스티커 제한 도달",
-		"voiceSticker": "사운드 효과 제한 도달"
+		"voiceSticker": "Sound sticker 제한 도달"
 	},
 	"cardConversationMessage": {
 		"title": "대화",

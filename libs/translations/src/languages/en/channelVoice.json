@@ -1,6 +1,6 @@
 {
 	"moreOptions": "More options",
-	"soundboard": "Soundboard",
+	"soundboard": "Sound sticker",
 	"reactions": "Reactions",
 	"fullScreen": "Full screen",
 	"exitFullScreen": "Exit full screen",
@@ -304,8 +304,8 @@
 			"description": "Show emoji reactions floating over the call."
 		},
 		"reactionSound": {
-			"title": "Reaction sound effects",
-			"description": "Play sounds sent from the soundboard."
+			"title": "Sound sticker",
+			"description": "Play Sound stickers sent in the call."
 		}
 	}
 }

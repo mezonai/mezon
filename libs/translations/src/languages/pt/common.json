@@ -70,7 +70,7 @@
 	"stickers": "Figurinhas",
 	"emojis": "Emojis",
 	"shop": "Loja",
-	"sounds": "Sons",
+	"sounds": "Sound sticker",
 	"friend": "Amigo",
 	"pending": "Pendente",
 	"accept": "Aceitar",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "Limite de emojis atingido",
 		"sticker": "Limite de figurinhas atingido",
-		"voiceSticker": "Limite de efeitos sonoros atingido"
+		"voiceSticker": "Limite de Sound sticker atingido"
 	},
 	"cardConversationMessage": {
 		"title": "Conversa",

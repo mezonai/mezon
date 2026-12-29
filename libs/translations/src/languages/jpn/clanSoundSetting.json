@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "サウンドエフェクトをアップロード",
+		"upload": "Sound stickerをアップロード",
 		"delete": "削除",
-		"uploadDetailScreen": "アップロード"
+		"uploadDetailScreen": "アップロード",
+		"send": "Sound stickerを送信"
 	},
 	"content": {
-		"description": "• .mp3、.wavファイルのみ許可、最大1MB。 \n• サウンドエフェクトに覚えやすい名前をつけましょう。 \n• サウンドエフェクトはクランの通知またはイベントで使用されます。",
+		"description": "• .mp3、.wavファイルのみ許可、最大1MB。 \n• Sound stickerに覚えやすい名前をつけましょう。 \n• Sound stickerはクランの通知またはイベントで使用されます。",
 		"requirements": "アップロード要件",
 		"reqSize": "- 1024KBを超えてはなりません。",
-		"audioFile": "オーディオファイル",
-		"audioName": "サウンド名",
-		"preview": "プレビュー",
-		"chooseAudioFile": "オーディオファイルを選択"
+		"audioFile": "Sound stickerファイル",
+		"audioName": "Sound sticker名",
+		"preview": "Sound stickerのプレビュー",
+		"chooseAudioFile": "Sound stickerファイルを選択"
 	},
 	"toast": {
 		"errorSizeLimit": "1MBのサイズ制限を超えています",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "アップロードガイドライン",
-		"fileRequirements": ".mp3、.wavファイルのみ許可、最大1MB。サウンドエフェクトに覚えやすい名前をつけましょう。サウンドエフェクトはクランの通知またはイベントで使用されます。",
+		"fileRequirements": ".mp3、.wavファイルのみ許可、最大1MB。Sound stickerに覚えやすい名前をつけましょう。Sound stickerはクランの通知またはイベントで使用されます。",
 		"uploadHere": "ここでアップロード!",
-		"personalizeDescription": "クランのサウンドエフェクトをパーソナライズしましょう!",
-		"uploadSound": "サウンドをアップロード",
-		"soundEffectList": "サウンドエフェクトリスト",
-		"noSoundEffects": "まだサウンドエフェクトはありません。\"サウンドをアップロード\"をクリックして追加しましょう!"
+		"personalizeDescription": "クランのSound stickerをパーソナライズしましょう!",
+		"uploadSound": "Sound stickerをアップロード",
+		"soundEffectList": "Sound stickerリスト",
+		"noSoundEffects": "まだSound stickerはありません。\"Sound stickerをアップロード\"をクリックして追加しましょう!",
+		"mySounds": "自分のSound sticker"
 	},
 	"modal": {
-		"titleEdit": "サウンドエフェクトを編集",
-		"titleUpload": "サウンドエフェクトをアップロード",
+		"titleEdit": "Sound stickerを編集",
+		"titleUpload": "Sound stickerをアップロード",
 		"subtitle": "MP3、WAV形式をサポート • 最大1MB",
-		"preview": "プレビュー",
-		"audioFile": "オーディオファイル",
-		"soundName": "サウンド名",
-		"soundVolume": "音量",
+		"preview": "Sound stickerのプレビュー",
+		"audioFile": "Sound stickerファイル",
+		"soundName": "Sound sticker名",
+		"soundVolume": "Sound stickerの音量",
 		"chooseOrDrop": "ファイルを選択またはドラッグ＆ドロップ",
 		"browse": "参照",
 		"placeholder": "例：猫の鳴き声",
@@ -43,12 +45,13 @@
 		"upload": "アップロード",
 		"errorFileType": ".mp3または.wavファイルをサポート",
 		"errorFileSize": "ファイルが大きすぎます、最大1MB",
-		"errorUploadFailed": "サウンドをアップロードできません",
+		"errorUploadFailed": "Sound stickerをアップロードできません",
+		"errorLoadFailed": "Sound stickerを読み込めませんでした",
 		"characters": "名前は3〜64文字である必要があります",
-		"errorName": "サウンドエフェクト名は{{min}}から{{max}}文字、文字、数字、_および-のみを含む必要があります"
+		"errorName": "Sound sticker名は{{min}}から{{max}}文字、文字、数字、_および-のみを含む必要があります"
 	},
 	"deleteModal": {
-		"title": "サウンドエフェクトを削除",
+		"title": "Sound stickerを削除",
 		"message": "{{name}} を削除してもよろしいですか？この操作は元に戻せません。",
 		"success": "{{name}} を削除しました"
 	}

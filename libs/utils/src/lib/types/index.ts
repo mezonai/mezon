@@ -1330,7 +1330,7 @@ export const serverSettingsMenuList = [
 		value: ServerSettingsMenuValue.Stickers
 	},
 	{
-		label: 'Soundboard',
+		label: 'Sound sticker',
 		value: ServerSettingsMenuValue.Soundboard
 	},
 	{

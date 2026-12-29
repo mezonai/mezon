@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Ladda upp ljud",
+		"upload": "Ladda upp Sound sticker",
 		"delete": "Ta bort",
-		"uploadDetailScreen": "Ladda upp"
+		"uploadDetailScreen": "Ladda upp",
+		"send": "Skicka Sound sticker"
 	},
 	"content": {
-		"description": "•  Bara accepterar .mp3, .wav filer, max 1MB. \n•  Ge ljudet ett minnesvärt namn. \n•  Ljud används i clan-notiser eller händelser.",
+		"description": "•  Bara accepterar .mp3, .wav filer, max 1MB. \n•  Ge ljudet ett minnesvärt namn. \n•  Sound sticker används i clan-notiser eller händelser.",
 		"requirements": "UPPLADDNINGSKRAV",
 		"reqSize": "- Inte större än 1024KB.",
-		"audioFile": "Ljudfil",
-		"audioName": "Ljudnamn",
-		"preview": "Förhandsvisning",
-		"chooseAudioFile": "Välj ljudfil"
+		"audioFile": "Sound sticker-fil",
+		"audioName": "Namn på Sound sticker",
+		"preview": "Förhandsvisa Sound sticker",
+		"chooseAudioFile": "Välj en Sound sticker-fil"
 	},
 	"toast": {
 		"errorSizeLimit": "Överstiger 1MB storleksgräns",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "UPPLADDNINGSGUID",
-		"fileRequirements": "Bara accepterar .mp3, .wav filer, max 1MB. Ge ljudet ett minnesvärt namn. Ljud används i clan-notiser eller händelser.",
+		"fileRequirements": "Bara accepterar .mp3, .wav filer, max 1MB. Ge ljudet ett minnesvärt namn. Sound sticker används i clan-notiser eller händelser.",
 		"uploadHere": "Ladda upp här!",
-		"personalizeDescription": "Personligg ditt clans ljud!",
-		"uploadSound": "Ladda upp ljud",
-		"soundEffectList": "Ljudlista",
-		"noSoundEffects": "Inga ljud än. Klicka \"Ladda upp ljud\" för att lägga till!"
+		"personalizeDescription": "Personligg ditt clans Sound sticker!",
+		"uploadSound": "Ladda upp Sound sticker",
+		"soundEffectList": "Lista över Sound sticker",
+		"noSoundEffects": "Inga Sound sticker än. Klicka \"Ladda upp Sound sticker\" för att lägga till!",
+		"mySounds": "Mina Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Redigera ljud",
-		"titleUpload": "Ladda upp ljud",
+		"titleEdit": "Redigera Sound sticker",
+		"titleUpload": "Ladda upp Sound sticker",
 		"subtitle": "Stöder MP3, WAV-format • Max 1MB",
-		"preview": "Förhandsvisning",
-		"audioFile": "Ljudfil",
-		"soundName": "Ljudnamn",
-		"soundVolume": "Volym",
+		"preview": "Förhandsvisa Sound sticker",
+		"audioFile": "Sound sticker-fil",
+		"soundName": "Namn på Sound sticker",
+		"soundVolume": "Volym för Sound sticker",
 		"chooseOrDrop": "Välj eller dra och släpp fil",
 		"browse": "Bläddra",
 		"placeholder": "T.ex. kattljud",
@@ -43,12 +45,13 @@
 		"upload": "Ladda upp",
 		"errorFileType": "Stöder .mp3 eller .wav fil",
 		"errorFileSize": "Fil är för stor, max 1MB",
-		"errorUploadFailed": "Kunde inte ladda upp ljud",
+		"errorUploadFailed": "Kunde inte ladda upp Sound sticker",
+		"errorLoadFailed": "Kunde inte läsa in Sound sticker",
 		"characters": "Namn måste vara från 3 till 64 tecken",
-		"errorName": "Ljudnamn måste vara från {{min}} till {{max}} tecken, bara bokstäver, siffror, _ och -"
+		"errorName": "Namn på Sound sticker måste vara från {{min}} till {{max}} tecken, bara bokstäver, siffror, _ och -"
 	},
 	"deleteModal": {
-		"title": "Ta bort ljud",
+		"title": "Ta bort Sound sticker",
 		"message": "Är du säker på att du vill ta bort {{name}}? Denna åtgärd kan inte ångras.",
 		"success": "{{name}} har tagits bort"
 	}

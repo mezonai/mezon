@@ -13,7 +13,7 @@
 			"features": {
 				"voice": { "title": "Röstkanaler:", "description": "Upp till 100 användare i en kanal" },
 				"livestream": { "title": "Livesändningar:", "description": "Upp till 1 timme och 100 användare i en kanal" },
-				"soundEffects": { "title": "Ljudeffekter:", "description": "Begränsad längd för varje ljudeffekt" },
+				"soundEffects": { "title": "Sound sticker:", "description": "Begränsad längd för varje Sound sticker" },
 				"storage": { "title": "Lagring:", "description": "Begränsat utrymme för bilder, videor och filer" }
 			}
 		},
@@ -21,7 +21,7 @@
 			"name": "User Pro", "label": "FÖR PRIVATPERSONER", "category": "PROFIL / KONTOUPPGRADERING", "description": "Premiumfunktioner för avancerade användare", "price": "500 000 VND", "period": "/ år", "priceNote": "Cirka 41 600 VND / månad · Betalas årsvis", "featuresTitle": "ALLT I STANDARD OCH MER", "buttonText": "Uppgradera till User Pro",
 			"features": {
 				"meetings": { "title": "Externa möten:", "description": "Upp till 500 användare utan tidsgräns" },
-				"soundEffects": { "title": "Avancerade ljudeffekter:", "description": "Skapa längre effekter med fler anpassningsalternativ" },
+				"soundEffects": { "title": "Avancerade Sound sticker:", "description": "Skapa längre effekter med fler anpassningsalternativ" },
 				"storage": { "title": "Lagring:", "description": "Mycket mer utrymme för bilagor och historik" },
 				"badge": { "title": "Exklusivt PRO-märke:", "description": "Ett glittrande märke på din avatar och profil" },
 				"bandwidth": { "title": "Prioriterad bandbredd:", "description": "Ljud och video i studiokvalitet med mycket låg fördröjning" }
@@ -34,7 +34,7 @@
 				"events": { "title": "Externa evenemang:", "description": "Evenemang för upp till 500 användare utan tidsgräns" },
 				"webinar": { "title": "Webbinarier:", "description": "Webbinarier med upp till 500 deltagare" },
 				"storage": { "title": "Lagring:", "description": "Mer Clan-lagring och uppladdningar på upp till 10 GB" },
-				"soundboard": { "title": "Clan-ljudpanel:", "description": "Skapa längre ljudeffekter för alla medlemmar" },
+				"soundboard": { "title": "Clan-Sound sticker:", "description": "Skapa längre Sound sticker för alla medlemmar" },
 				"customization": { "title": "Anpassa Clan:", "description": "Anpassa roller, animerade ikoner och Clan-tema" }
 			}
 		}

@@ -1,6 +1,6 @@
 {
 	"moreOptions": "その他のオプション",
-	"soundboard": "サウンドボード",
+	"soundboard": "Sound sticker",
 	"reactions": "リアクション",
 	"fullScreen": "全画面表示",
 	"exitFullScreen": "全画面表示を終了",
@@ -303,8 +303,8 @@
 			"description": "通話の上に絵文字リアクションを表示します。"
 		},
 		"reactionSound": {
-			"title": "リアクションの効果音",
-			"description": "サウンドボードから送られた音を再生します。"
+			"title": "Sound sticker",
+			"description": "通話中に送信されたSound stickerを再生します。"
 		}
 	}
 }

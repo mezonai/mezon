@@ -20,8 +20,8 @@
 		"auditLog": "감사 로그",
 		"filterByUser": "사용자별로 필터링",
 		"filterByAction": "작업별로 필터링",
-		"sound": "사운드 효과",
-		"createSound": "사운드 효과 만들기",
+		"sound": "Sound sticker",
+		"createSound": "Sound sticker 만들기",
 		"transferOwnership": "소유권 이전",
 		"manageUser": "사용자 관리",
 		"enableCommunity": "커뮤니티 활성화"

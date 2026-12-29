@@ -29,7 +29,7 @@
 			"features": {
 				"voice": { "title": "Voice channels:", "description": "Up to 100 users can join one channel" },
 				"livestream": { "title": "Livestreams:", "description": "Up to 1 hour, with up to 100 users in one channel" },
-				"soundEffects": { "title": "Sound effects:", "description": "Limited duration for each sound effect" },
+				"soundEffects": { "title": "Sound sticker:", "description": "Limited duration for each Sound sticker" },
 				"storage": { "title": "Storage:", "description": "Limited storage for images, videos, and files" }
 			}
 		},
@@ -45,7 +45,7 @@
 			"buttonText": "Upgrade to User Pro",
 			"features": {
 				"meetings": { "title": "External meetings:", "description": "Up to 500 users with no time limit" },
-				"soundEffects": { "title": "Advanced sound effects:", "description": "Create longer sound effects with more customization" },
+				"soundEffects": { "title": "Advanced Sound sticker:", "description": "Create longer Sound stickers with more customization" },
 				"storage": { "title": "Storage:", "description": "Much more space for attachments and history" },
 				"badge": { "title": "Exclusive PRO badge:", "description": "A sparkling badge on your avatar and profile" },
 				"bandwidth": { "title": "Priority bandwidth:", "description": "Studio-quality voice and video with very low latency" }
@@ -66,7 +66,7 @@
 				"events": { "title": "External events:", "description": "Host events for up to 500 users with no time limit" },
 				"webinar": { "title": "Webinars:", "description": "Host webinars with up to 500 participants" },
 				"storage": { "title": "Storage:", "description": "Expanded Clan storage with uploads up to 10 GB" },
-				"soundboard": { "title": "Clan soundboard:", "description": "Create longer sound effects for all members" },
+				"soundboard": { "title": "Clan Sound sticker:", "description": "Create longer Sound stickers for all members" },
 				"customization": { "title": "Clan customization:", "description": "Customize roles, animated icons, and your Clan theme" }
 			}
 		}

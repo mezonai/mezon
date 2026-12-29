@@ -13,7 +13,7 @@
 			"features": {
 				"voice": { "title": "Canali vocali:", "description": "Fino a 100 utenti in un canale" },
 				"livestream": { "title": "Dirette streaming:", "description": "Fino a 1 ora e 100 utenti in un canale" },
-				"soundEffects": { "title": "Effetti sonori:", "description": "Durata limitata per ogni effetto sonoro" },
+				"soundEffects": { "title": "Sound sticker:", "description": "Durata limitata per ogni Sound sticker" },
 				"storage": { "title": "Archiviazione:", "description": "Spazio limitato per immagini, video e file" }
 			}
 		},
@@ -21,7 +21,7 @@
 			"name": "User Pro", "label": "PER SINGOLI UTENTI", "category": "PROFILO / UPGRADE ACCOUNT", "description": "Funzioni premium per utenti esperti", "price": "500.000 VND", "period": "/ anno", "priceNote": "Circa 41.600 VND / mese · Fatturazione annuale", "featuresTitle": "TUTTO LO STANDARD, PIÙ ALTRO", "buttonText": "Passa a User Pro",
 			"features": {
 				"meetings": { "title": "Riunioni esterne:", "description": "Fino a 500 utenti senza limiti di durata" },
-				"soundEffects": { "title": "Effetti sonori avanzati:", "description": "Crea effetti più lunghi e personalizzali" },
+				"soundEffects": { "title": "Sound sticker avanzati:", "description": "Crea effetti più lunghi e personalizzali" },
 				"storage": { "title": "Archiviazione:", "description": "Molto più spazio per allegati e cronologia" },
 				"badge": { "title": "Badge PRO esclusivo:", "description": "Un badge scintillante sul tuo avatar e profilo" },
 				"bandwidth": { "title": "Banda prioritaria:", "description": "Audio e video di qualità da studio con latenza minima" }
@@ -34,7 +34,7 @@
 				"events": { "title": "Eventi esterni:", "description": "Eventi per fino a 500 utenti senza limiti di durata" },
 				"webinar": { "title": "Webinar:", "description": "Webinar con fino a 500 partecipanti" },
 				"storage": { "title": "Archiviazione:", "description": "Più spazio per il Clan e caricamenti fino a 10 GB" },
-				"soundboard": { "title": "Soundboard del Clan:", "description": "Crea effetti sonori più lunghi per tutti i membri" },
+				"soundboard": { "title": "Sound sticker del Clan:", "description": "Crea Sound sticker più lunghi per tutti i membri" },
 				"customization": { "title": "Personalizzazione Clan:", "description": "Personalizza ruoli, icone animate e tema del Clan" }
 			}
 		}

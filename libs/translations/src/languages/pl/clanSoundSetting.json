@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Prześlij efekt dźwiękowy",
+		"upload": "Prześlij Sound sticker",
 		"delete": "Usuń",
-		"uploadDetailScreen": "Prześlij"
+		"uploadDetailScreen": "Prześlij",
+		"send": "Wyślij Sound sticker"
 	},
 	"content": {
-		"description": "•  Akceptowane są tylko pliki .mp3, .wav, maksymalnie 1MB. \\n•  Nadaj efektom dźwiękowym łatwe do zapamiętania nazwy. \\n•  Efekty dźwiękowe będą używane w powiadomieniach lub wydarzeniach clanu.",
+		"description": "•  Akceptowane są tylko pliki .mp3, .wav, maksymalnie 1MB. \\n•  Nadaj Sound sticker łatwe do zapamiętania nazwy. \\n•  Sound sticker będą używane w powiadomieniach lub wydarzeniach clanu.",
 		"requirements": "WYMAGANIA PRZEKAZYWANIA",
 		"reqSize": "- Nie większe niż 1024KB.",
-		"audioFile": "Plik audio",
-		"audioName": "Nazwa dźwięku",
-		"preview": "Podgląd",
-		"chooseAudioFile": "Wybierz plik audio"
+		"audioFile": "Plik Sound sticker",
+		"audioName": "Nazwa Sound sticker",
+		"preview": "Podgląd Sound sticker",
+		"chooseAudioFile": "Wybierz plik Sound sticker"
 	},
 	"toast": {
 		"errorSizeLimit": "Przekroczono limit rozmiaru 1MB",
@@ -19,21 +20,22 @@
 	},
 	"main": {
 		"uploadInstructions": "INSTRUKCJE PRZEKAZYWANIA",
-		"fileRequirements": "Tylko pliki .mp3, .wav, maksymalnie 1MB. Nadaj efektom dźwiękowym łatwe do zapamiętania nazwy. Efekty dźwiękowe będą używane w powiadomieniach lub wydarzeniach clanu.",
+		"fileRequirements": "Tylko pliki .mp3, .wav, maksymalnie 1MB. Nadaj Sound sticker łatwe do zapamiętania nazwy. Sound sticker będą używane w powiadomieniach lub wydarzeniach clanu.",
 		"uploadHere": "Prześlij tutaj!",
-		"personalizeDescription": "Dostosuj efekty dźwiękowe dla swojego clanu!",
-		"uploadSound": "Prześlij dźwięk",
-		"soundEffectList": "Lista efektów dźwiękowych",
-		"noSoundEffects": "Nie ma jeszcze efektów dźwiękowych. Kliknij \"Prześlij dźwięk\", aby dodać!"
+		"personalizeDescription": "Dostosuj Sound sticker dla swojego clanu!",
+		"uploadSound": "Prześlij Sound sticker",
+		"soundEffectList": "Lista Sound sticker",
+		"noSoundEffects": "Nie ma jeszcze Sound sticker. Kliknij \"Prześlij Sound sticker\", aby dodać!",
+		"mySounds": "Moje Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Edytuj efekt dźwiękowy",
-		"titleUpload": "Prześlij efekt dźwiękowy",
+		"titleEdit": "Edytuj Sound sticker",
+		"titleUpload": "Prześlij Sound sticker",
 		"subtitle": "Obsługa formatów MP3, WAV • Maksymalnie 1MB",
-		"preview": "Podgląd",
-		"audioFile": "Plik audio",
-		"soundName": "Nazwa dźwięku",
-		"soundVolume": "Głośność",
+		"preview": "Podgląd Sound sticker",
+		"audioFile": "Plik Sound sticker",
+		"soundName": "Nazwa Sound sticker",
+		"soundVolume": "Głośność Sound sticker",
 		"chooseOrDrop": "Wybierz lub przeciągnij plik",
 		"browse": "Przeglądaj",
 		"placeholder": "NP: miau kota",
@@ -43,12 +45,13 @@
 		"upload": "Prześlij",
 		"errorFileType": "Obsługa plików .mp3 lub .wav",
 		"errorFileSize": "Plik jest zbyt duży, maksymalnie 1MB",
-		"errorUploadFailed": "Nie można przesłać dźwięku",
+		"errorUploadFailed": "Nie można przesłać Sound sticker",
+		"errorLoadFailed": "Nie udało się wczytać Sound sticker",
 		"characters": "Nazwa musi mieć od 3 do 64 znaków",
-		"errorName": "Nazwa efektu dźwiękowego musi mieć od {{min}} do {{max}} znaków, może zawierać tylko litery, cyfry, _ i -"
+		"errorName": "Nazwa Sound sticker musi mieć od {{min}} do {{max}} znaków, może zawierać tylko litery, cyfry, _ i -"
 	},
 	"deleteModal": {
-		"title": "Usuń efekt dźwiękowy",
+		"title": "Usuń Sound sticker",
 		"message": "Czy na pewno chcesz usunąć {{name}}? Tej akcji nie można cofnąć.",
 		"success": "Usunięto {{name}}"
 	}

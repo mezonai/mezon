@@ -111,7 +111,7 @@ export const communitySettingsList: ItemObjProps[] = [
 export const listItemEmotions: ItemObjProps[] = [
 	{ id: ItemSetting.EMOJI, name: 'Emoji' },
 	{ id: ItemSetting.IMAGE_STICKERS, name: 'Image Stickers' },
-	{ id: ItemSetting.VOIDE_STICKERS, name: 'Voice Stickers' }
+	{ id: ItemSetting.VOIDE_STICKERS, name: 'Sound sticker' }
 ];
 
 export const sideBarListItem: ListSideBarProps[] = [
@@ -141,7 +141,7 @@ export const listItemSettingClanPermission: ItemObjProps[] = [
 	{ id: ItemSetting.OVERVIEW, name: 'Overview' },
 	{ id: ItemSetting.EMOJI, name: 'Emoji' },
 	{ id: ItemSetting.IMAGE_STICKERS, name: 'Image Stickers' },
-	{ id: ItemSetting.VOIDE_STICKERS, name: 'Voice Sticker' }
+	{ id: ItemSetting.VOIDE_STICKERS, name: 'Sound sticker' }
 	// { id: ItemSetting.NOTIFICATION_SOUND, name: 'Notification Sound' }
 ];
 

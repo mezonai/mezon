@@ -1,17 +1,18 @@
 {
 	"button": {
-		"upload": "Тавыш йөкләү",
+		"upload": "Sound sticker йөкләү",
 		"delete": "Бетерү",
-		"uploadDetailScreen": "Йөкләү"
+		"uploadDetailScreen": "Йөкләү",
+		"send": "Sound sticker җибәрү"
 	},
 	"content": {
-		"description": "•  Бары тик .mp3 һәм .wav файллары гына кабул ителә, 1 МБ тан да ким. •  Тавыш эффектлары өчен истә калырлык исемнәр кулланыгыз. •  Тавыш эффектлары белдермәләрдә яки клан вакыйгаларында кулланылачак.",
+		"description": "•  Бары тик .mp3 һәм .wav файллары гына кабул ителә, 1 МБ тан да ким. •  Sound sticker өчен истә калырлык исемнәр кулланыгыз. •  Sound sticker белдермәләрдә яки клан вакыйгаларында кулланылачак.",
 		"requirements": "ЙӨКЛӘҮ ТАЛӘПЛӘРЕ",
 		"reqSize": "- 1024 КБ тан да ким.",
-		"audioFile": "Аудио-файл",
-		"audioName": "Тавыш эффекты исеме",
-		"preview": "Алдан карау",
-		"chooseAudioFile": "Аудио-файл сайлау"
+		"audioFile": "Sound sticker файлы",
+		"audioName": "Sound sticker исеме",
+		"preview": "Sound sticker алдан карау",
+		"chooseAudioFile": "Sound sticker файлын сайлау"
 	},
 	"toast": {
 		"errorSizeLimit": "Файл зурлыгы 1 МБ тан артмаска тиеш",
@@ -19,20 +20,21 @@
 	},
 	"main": {
 		"uploadInstructions": "ЙӨКЛӘҮ КҮРСӘТМӘЛӘРЕ",
-		"fileRequirements": "Бары тик .mp3 һәм .wav файллары гына кабул ителә, 1 МБ тан да ким. Тавыш эффектлары өчен истә калырлык исемнәр кулланыгыз. Тавыш эффектлары белдермәләрдә яки клан вакыйгаларында кулланылачак.",
+		"fileRequirements": "Бары тик .mp3 һәм .wav файллары гына кабул ителә, 1 МБ тан да ким. Sound sticker өчен истә калырлык исемнәр кулланыгыз. Sound sticker белдермәләрдә яки клан вакыйгаларында кулланылачак.",
 		"uploadHere": "Монда йөкләгез!",
-		"personalizeDescription": "Кланыгыз өчен наклейкаларны персонализацияләгез!",
-		"uploadSound": "Тавыш наклейкасы йөкләү",
-		"soundEffectList": "Тавыш наклейкалары исемлеге",
-		"noSoundEffects": "Әлегә тавыш наклейкалары юк. Өстәү өчен «Тавыш наклейкасы йөкләү»гә басыгыз!"
+		"personalizeDescription": "Кланыгыз өчен Sound sticker персонализацияләгез!",
+		"uploadSound": "Sound sticker йөкләү",
+		"soundEffectList": "Sound sticker исемлеге",
+		"noSoundEffects": "Әлегә Sound sticker юк. Өстәү өчен «Sound sticker йөкләү»гә басыгыз!",
+		"mySounds": "Минем Sound sticker"
 	},
 	"modal": {
-		"titleEdit": "Тавыш эффектын үзгәртү",
-		"titleUpload": "Тавыш эффекты йөкләү",
+		"titleEdit": "Sound sticker үзгәртү",
+		"titleUpload": "Sound sticker йөкләү",
 		"subtitle": "MP3, WAV форматларын тота • Максимум 1 МБ",
-		"preview": "Алдан карау",
-		"audioFile": "Аудио-файл",
-		"soundName": "Тавыш исеме",
+		"preview": "Sound sticker алдан карау",
+		"audioFile": "Sound sticker файлы",
+		"soundName": "Sound sticker исеме",
 		"chooseOrDrop": "Файл сайлагыз яки күчереп ташлагыз",
 		"browse": "Күзәтү",
 		"placeholder": "Мисал: мәче_үбеше",
@@ -42,13 +44,14 @@
 		"upload": "Йөкләү",
 		"errorFileType": ".MP3 яки .WAV файллары гына тотыла",
 		"errorFileSize": "Файл бик зур, максимум 1 МБ",
-		"errorUploadFailed": "Тавыш эффектын йөкләп булмады",
+		"errorUploadFailed": "Sound sticker йөкләп булмады",
+		"errorLoadFailed": "Sound sticker йөкләп булмады",
 		"characters": "Исем 3-64 символдан торырга тиеш",
-		"errorName": "Тавыш исеме {{min}} - {{max}} символдан торырга тиеш, бары тик хәрефләр, саннар, _ һәм - рөхсәт ителә.",
-		"soundVolume": "Тавыш дәрәҗәсе"
+		"errorName": "Sound sticker исеме {{min}} - {{max}} символдан торырга тиеш, бары тик хәрефләр, саннар, _ һәм - рөхсәт ителә.",
+		"soundVolume": "Sound sticker тавыш дәрәҗәсе"
 	},
 	"deleteModal": {
-		"title": "Тавыш эффектын бетерү",
+		"title": "Sound sticker бетерү",
 		"message": "{{name}} бетерергә телисезме? Моны кире кайтарып булмый.",
 		"success": "{{name}} бетерелде"
 	}

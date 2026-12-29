@@ -70,7 +70,7 @@
 	"stickers": "Naklejki",
 	"emojis": "Emoji",
 	"shop": "Sklep",
-	"sounds": "Dźwięki",
+	"sounds": "Sound sticker",
 	"friend": "Przyjaciel",
 	"pending": "Oczekujące",
 	"accept": "Akceptuj",
@@ -299,7 +299,7 @@
 	"uploadLimit": {
 		"emoji": "Osiągnięto limit emoji",
 		"sticker": "Osiągnięto limit naklejek",
-		"voiceSticker": "Osiągnięto limit efektów dźwiękowych"
+		"voiceSticker": "Osiągnięto limit Sound sticker"
 	},
 	"cardConversationMessage": {
 		"title": "Konwersacja",

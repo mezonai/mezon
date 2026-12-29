@@ -29,7 +29,7 @@
 			"features": {
 				"voice": { "title": "Kênh thoại:", "description": "Tối đa 100 người dùng có thể tham gia cùng một kênh" },
 				"livestream": { "title": "Livestream:", "description": "Tối đa 1 giờ, tối đa 100 người dùng có thể tham gia cùng một kênh" },
-				"soundEffects": { "title": "Hiệu ứng âm thanh:", "description": "Giới hạn thời lượng tạo mỗi hiệu ứng âm thanh" },
+				"soundEffects": { "title": "Sound sticker:", "description": "Giới hạn thời lượng tạo mỗi Sound sticker" },
 				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Giới hạn lưu trữ hình ảnh, video và tệp" }
 			}
 		},
@@ -45,7 +45,7 @@
 			"buttonText": "Nâng cấp User Pro",
 			"features": {
 				"meetings": { "title": "Phòng họp bên ngoài:", "description": "Tối đa 500 người dùng tham gia, không giới hạn thời gian" },
-				"soundEffects": { "title": "Hiệu ứng âm thanh nâng cao:", "description": "Tạo hiệu ứng âm thanh dài hơn với nhiều tùy chọn" },
+				"soundEffects": { "title": "Sound sticker nâng cao:", "description": "Tạo Sound sticker dài hơn với nhiều tùy chọn" },
 				"storage": { "title": "Dung lượng lưu trữ:", "description": "Tăng đáng kể dung lượng tệp đính kèm và lịch sử lưu trữ" },
 				"badge": { "title": "Huy hiệu PRO độc quyền:", "description": "Huy hiệu lấp lánh hiển thị trên ảnh đại diện và hồ sơ" },
 				"bandwidth": { "title": "Băng thông ưu tiên:", "description": "Âm thanh và video chất lượng studio, độ trễ cực thấp" }
@@ -66,7 +66,7 @@
 				"events": { "title": "Sự kiện bên ngoài:", "description": "Tạo sự kiện tối đa 500 người dùng, không giới hạn thời gian" },
 				"webinar": { "title": "Webinar:", "description": "Hỗ trợ tạo webinar cho tối đa 500 người dùng cùng tham gia" },
 				"storage": { "title": "Dung lượng & lưu trữ:", "description": "Kho lưu trữ Clan lớn hơn, cho phép tải tệp lên đến 10 GB" },
-				"soundboard": { "title": "Soundboard Clan:", "description": "Tạo hiệu ứng âm thanh dài hơn cho toàn bộ thành viên" },
+				"soundboard": { "title": "Sound sticker Clan:", "description": "Tạo Sound sticker dài hơn cho toàn bộ thành viên" },
 				"customization": { "title": "Tùy biến Clan:", "description": "Tùy chỉnh vai trò, icon động và giao diện Clan độc quyền" }
 			}
 		}
