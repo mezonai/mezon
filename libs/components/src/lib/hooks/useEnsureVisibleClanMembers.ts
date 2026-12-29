@@ -6,8 +6,11 @@ import { useDebouncedCallback } from 'use-debounce';
 const LOOKUP_OVERSCAN_ROWS = 5;
 const LOOKUP_DELAY_MS = 150;
 
-export const useEnsureVisibleClanMembers = (clanId: string, rowUserIds: ReadonlyArray<string | undefined>) => {
-	const listRef = useRef<HTMLDivElement>(null);
+export const useEnsureVisibleClanMembers = <T extends HTMLElement = HTMLDivElement>(
+	clanId: string,
+	rowUserIds: ReadonlyArray<string | undefined>
+) => {
+	const listRef = useRef<T>(null);
 	const [firstRow, setFirstRow] = useState(0);
 	const [endRow, setEndRow] = useState(0);
 	const lookupIds = useMemo(() => rowUserIds.slice(firstRow, endRow), [rowUserIds, firstRow, endRow]);
