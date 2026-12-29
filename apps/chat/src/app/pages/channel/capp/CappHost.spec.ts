@@ -17,6 +17,7 @@ import {
 	CappWasmComputeRunner,
 	CappWebViewStageManager,
 	ControlMsgType,
+	ELEVATED_CAPP_LIMITS,
 	MZA_MAGIC,
 	MZA_TRAILER_MAGIC,
 	NodeKind,
@@ -26,24 +27,34 @@ import {
 	PropId,
 	SANDBOX_CSP,
 	SANDBOX_IFRAME_ATTRS,
+	STANDARD_CAPP_LIMITS,
 	Surface2dOp,
 	TypeTag,
+	VideoFit,
+	VideoQuality,
 	buildRetainedSandboxSrcDoc,
 	buildSandboxCsp,
+	buildScopedRemoteVideoState,
 	canonicalizeBundlePath,
 	decodeSurface2dFrame,
 	encodeSurface2dFrame,
+	executeCappNetFetch,
+	isBlockedIpLiteral,
 	isCappBundleUrl,
 	loadAndValidateMzaBundle,
+	normalizeHttpsOrigin,
 	parseMzaArchive,
-	resolveCappFetchUrl
+	resolveCappFetchUrl,
+	resolveCappWireLimits,
+	sha256Hex
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
 
 jest.mock(
 	'@mezon/utils',
 	() => ({
-		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-kv-storage')
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-kv-storage'),
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-remote-video')
 	}),
 	{ virtual: true }
 );
@@ -1012,5 +1023,355 @@ describe('mezon-capp Web host protocol', () => {
 		expect(workers[1].terminated).toBe(true);
 		await expect(p20).rejects.toThrow(/terminated/);
 		await expect(p21).rejects.toThrow(/terminated/);
+	});
+
+	it('computes RFC SHA-256, scopes remote video tracks, and enforces video tile limits & TLV depth', () => {
+		const expectedHash = crypto.createHash('sha256').update('chess:chan-1:peer-7').digest('hex');
+		expect(sha256Hex('chess:chan-1:peer-7')).toBe(expectedHash);
+
+		const scoped = buildScopedRemoteVideoState(
+			{
+				callActive: true,
+				roomId: 'room-1',
+				entries: [
+					{
+						peerKey: 'peer-7',
+						displayName: 'Bob',
+						source: 'camera',
+						enabled: true,
+						muted: false,
+						track: { id: 'cam-t1' } as unknown as MediaStreamTrack
+					}
+				]
+			},
+			{ appId: 'chess', channelId: 'chan-1' }
+		);
+		expect(scoped.snapshot.callActive).toBe(true);
+		expect(scoped.snapshot.tracks).toEqual([
+			{
+				trackId: `cam-${expectedHash.slice(0, 32)}`,
+				participantScopedId: expectedHash.slice(0, 32),
+				displayName: 'Bob',
+				source: 'camera',
+				enabled: true,
+				muted: false
+			}
+		]);
+		expect(scoped.tracksById.has(`cam-${expectedHash.slice(0, 32)}`)).toBe(true);
+
+		const mkHeader = (commitSeq: number, flags: number, strOff: number, opCount: number) => {
+			const b = new Uint8Array(24);
+			const dv = new DataView(b.buffer);
+			dv.setUint32(0, COMMIT_MAGIC, true);
+			dv.setUint16(4, PROTOCOL_VERSION, true);
+			dv.setUint16(6, flags, true);
+			dv.setUint32(8, commitSeq, true);
+			dv.setUint32(12, 0, true);
+			dv.setUint32(16, strOff, true);
+			dv.setUint32(20, opCount, true);
+			return b;
+		};
+		const mkCreate = (nodeId: number, kind: number, index: number) => {
+			const b = new Uint8Array(17);
+			const dv = new DataView(b.buffer);
+			b[0] = Opcode.CREATE_NODE;
+			dv.setUint16(1, 14, true);
+			dv.setUint32(3, nodeId, true);
+			dv.setUint16(7, kind, true);
+			dv.setUint32(9, 0, true);
+			dv.setUint32(13, index, true);
+			return b;
+		};
+		const mkDestroy = (nodeId: number) => {
+			const b = new Uint8Array(7);
+			const dv = new DataView(b.buffer);
+			b[0] = Opcode.DESTROY_SUBTREE;
+			dv.setUint16(1, 4, true);
+			dv.setUint32(3, nodeId, true);
+			return b;
+		};
+		const concat = (...parts: Uint8Array[]) => {
+			const out = new Uint8Array(parts.reduce((s, p) => s + p.byteLength, 0));
+			let off = 0;
+			for (const p of parts) {
+				out.set(p, off);
+				off += p.byteLength;
+			}
+			return out;
+		};
+		const commitOps = (commitSeq: number, ops: Uint8Array[]) => {
+			const body = concat(...ops);
+			return concat(mkHeader(commitSeq, 0, 24 + body.byteLength, ops.length), body);
+		};
+
+		// Limits resolve to 0 when sfu_remote_video is disabled, 4 standard, 6 elevated.
+		expect(
+			resolveCappWireLimits({
+				id: 'x',
+				version: '1.0.0',
+				version_code: 1,
+				sdk_api_version: 1,
+				min_host_version: '2.5.0',
+				ui_mode: 'retained',
+				entry: 'app.js',
+				requested_tier: 'elevated',
+				capabilities: {
+					kv_local_quota_mb: 1,
+					auth_audiences: [],
+					network_allowlist: [],
+					image_proxy_allowlist: [],
+					chat_card_post: false,
+					sfu_audio_meter: false,
+					sfu_remote_video: false,
+					payments: false
+				}
+			}).maxVideoTiles
+		).toBe(0);
+		expect(STANDARD_CAPP_LIMITS.maxVideoTiles).toBe(4);
+		expect(ELEVATED_CAPP_LIMITS.maxVideoTiles).toBe(6);
+
+		const tree = new CappHostTree(STANDARD_CAPP_LIMITS);
+		for (let i = 1; i <= 4; i++) {
+			tree.applyCommitBytes(commitOps(i, [mkCreate(i, NodeKind.VIDEO_TILE, i - 1)]));
+		}
+		expect(() => tree.applyCommitBytes(commitOps(5, [mkCreate(5, NodeKind.VIDEO_TILE, 4)]))).toThrow(/maxVideoTiles/);
+		tree.applyCommitBytes(commitOps(5, [mkDestroy(1)]));
+		expect(() => tree.applyCommitBytes(commitOps(6, [mkCreate(6, NodeKind.VIDEO_TILE, 3)]))).not.toThrow();
+
+		// Deeply nested TLV_STRUCT (> 32) is rejected.
+		let nestedTlv = new Uint8Array([0, 0, TypeTag.BOOL, 1, 0, 1]);
+		for (let d = 0; d < 35; d++) {
+			const hdr = new Uint8Array(7);
+			const dv = new DataView(hdr.buffer);
+			dv.setUint16(0, PropId.VARIANT, true);
+			hdr[2] = TypeTag.TLV_STRUCT;
+			dv.setUint16(3, 2 + nestedTlv.byteLength, true);
+			dv.setUint16(5, 1, true);
+			nestedTlv = concat(hdr, nestedTlv);
+		}
+		const patchHeader = new Uint8Array(9);
+		const pdv = new DataView(patchHeader.buffer);
+		patchHeader[0] = Opcode.PATCH_PROPS;
+		pdv.setUint16(1, 6 + nestedTlv.byteLength, true);
+		pdv.setUint32(3, 2, true);
+		pdv.setUint16(7, 1, true);
+		expect(() => tree.applyCommitBytes(commitOps(7, [concat(patchHeader, nestedTlv)]))).toThrow(/nesting depth/);
+	});
+
+	it('renders VIDEO_TILE <video> elements with fit/mirror/muted/state transitions and cleanup', () => {
+		const makeMockEl = (tag: string): Record<string, any> => {
+			const attrs: Record<string, string> = {};
+			const childNodes: Array<Record<string, any>> = [];
+			return {
+				tagName: tag.toUpperCase(),
+				className: '',
+				style: {},
+				dataset: {},
+				textContent: '',
+				dir: '',
+				muted: false,
+				controls: true,
+				autoplay: false,
+				playsInline: false,
+				disablePictureInPicture: false,
+				srcObject: null,
+				children: { item: (idx: number) => childNodes[idx] ?? null },
+				addEventListener: () => undefined,
+				setAttribute: (k: string, v: string) => {
+					attrs[k] = v;
+				},
+				getAttribute: (k: string) => attrs[k] ?? null,
+				appendChild: (child: Record<string, any>) => {
+					childNodes.push(child);
+					return child;
+				},
+				insertBefore: (child: Record<string, any>, ref: Record<string, any> | null) => {
+					const idx = ref ? childNodes.indexOf(ref) : -1;
+					if (idx >= 0) childNodes.splice(idx, 0, child);
+					else childNodes.push(child);
+					return child;
+				},
+				remove: () => undefined
+			};
+		};
+		const mockDoc = { createElement: (tag: string) => makeMockEl(tag) };
+		const hostEl = makeMockEl('div');
+		hostEl.ownerDocument = mockDoc;
+		hostEl.attachShadow = () => makeMockEl('shadow-root');
+
+		const mockStream = { id: 'stream-peer', getTracks: () => [{ id: 'trk-1' }] } as unknown as MediaStream;
+		const renderer = new CappShadowRenderer(hostEl as unknown as HTMLElement, {
+			sendControlMessage: () => undefined,
+			limits: STANDARD_CAPP_LIMITS,
+			sfuRemoteVideoEnabled: true,
+			resolveRemoteVideoStream: (tid) => (tid === 'cam-peer' ? mockStream : null)
+		});
+		renderer.setAuthorizedRemoteVideoTracks([]);
+
+		const strings = ['cam-peer'];
+		const strTable = (() => {
+			const sBytes = new TextEncoder().encode(strings[0]!);
+			const out = new Uint8Array(8 + sBytes.byteLength);
+			const dv = new DataView(out.buffer);
+			dv.setUint32(0, 1, true);
+			dv.setUint32(4, sBytes.byteLength, true);
+			out.set(sBytes, 8);
+			return out;
+		})();
+
+		const buildOpsCommit = (seq: number, withStrings: boolean, ops: Uint8Array[]) => {
+			const bodyLen = ops.reduce((s, o) => s + o.byteLength, 0);
+			const st = withStrings ? strTable : new Uint8Array(0);
+			const out = new Uint8Array(24 + bodyLen + st.byteLength);
+			const dv = new DataView(out.buffer);
+			dv.setUint32(0, COMMIT_MAGIC, true);
+			dv.setUint16(4, PROTOCOL_VERSION, true);
+			dv.setUint16(6, withStrings ? 1 : 0, true);
+			dv.setUint32(8, seq, true);
+			dv.setUint32(12, 0, true);
+			dv.setUint32(16, 24 + bodyLen, true);
+			dv.setUint32(20, ops.length, true);
+			let off = 24;
+			for (const op of ops) {
+				out.set(op, off);
+				off += op.byteLength;
+			}
+			out.set(st, off);
+			return out;
+		};
+
+		const opCreate = new Uint8Array(17);
+		{
+			const dv = new DataView(opCreate.buffer);
+			opCreate[0] = Opcode.CREATE_NODE;
+			dv.setUint16(1, 14, true);
+			dv.setUint32(3, 10, true);
+			dv.setUint16(7, NodeKind.VIDEO_TILE, true);
+			dv.setUint32(9, 0, true);
+			dv.setUint32(13, 0, true);
+		}
+		const opPatch = new Uint8Array(3 + 4 + 2 + 9 + 9 + 6 + 9);
+		{
+			const dv = new DataView(opPatch.buffer);
+			opPatch[0] = Opcode.PATCH_PROPS;
+			dv.setUint16(1, opPatch.byteLength - 3, true);
+			dv.setUint32(3, 10, true);
+			dv.setUint16(7, 4, true);
+			// TRACK_ID = STRING_REF 0
+			dv.setUint16(9, PropId.TRACK_ID, true);
+			opPatch[11] = TypeTag.STRING_REF;
+			dv.setUint16(12, 4, true);
+			dv.setUint32(14, 0, true);
+			// VIDEO_FIT = CONTAIN (1)
+			dv.setUint16(18, PropId.VIDEO_FIT, true);
+			opPatch[20] = TypeTag.I32;
+			dv.setUint16(21, 4, true);
+			dv.setInt32(23, VideoFit.CONTAIN, true);
+			// MIRROR = true
+			dv.setUint16(27, PropId.MIRROR, true);
+			opPatch[29] = TypeTag.BOOL;
+			dv.setUint16(30, 1, true);
+			opPatch[32] = 1;
+			// VIDEO_QUALITY = HIGH (3)
+			dv.setUint16(33, PropId.VIDEO_QUALITY, true);
+			opPatch[35] = TypeTag.I32;
+			dv.setUint16(36, 4, true);
+			dv.setInt32(38, VideoQuality.HIGH, true);
+		}
+
+		renderer.applyCommit(buildOpsCommit(1, true, [opCreate, opPatch]));
+		const videoEl = renderer.getElement(10) as unknown as Record<string, any>;
+		expect(videoEl.tagName).toBe('VIDEO');
+		expect(videoEl.muted).toBe(true);
+		expect(videoEl.controls).toBe(false);
+		expect(videoEl.playsInline).toBe(true);
+		expect(videoEl.style.objectFit).toBe('contain');
+		expect(videoEl.style.transform).toBe('scaleX(-1)');
+		expect(videoEl.dataset.videoQuality).toBe('high');
+		expect(videoEl.dataset.videoState).toBe('unavailable');
+		expect(videoEl.srcObject).toBeNull();
+
+		renderer.setAuthorizedRemoteVideoTracks(['cam-peer']);
+		expect(videoEl.dataset.videoState).toBe('active');
+		expect(videoEl.srcObject).toBe(mockStream);
+		expect(renderer.getBoundVideoTiles()).toEqual([
+			{ nodeId: 10, trackId: 'cam-peer', fit: 'contain', mirror: true, quality: 'high', state: 'active' }
+		]);
+
+		renderer.destroy();
+		expect(videoEl.srcObject).toBeNull();
+	});
+
+	it('hardens NET URLs, IP literals, headers, redirects, sizes, and AbortSignal cancellation', async () => {
+		expect(normalizeHttpsOrigin('https://Api.Example.com:443/v1/move')).toEqual({
+			origin: 'https://api.example.com',
+			hostname: 'api.example.com'
+		});
+		expect(normalizeHttpsOrigin('https://user:pass@api.example.com/v1')).toBeNull();
+		expect(isBlockedIpLiteral('127.0.0.1')).toBe(true);
+		expect(isBlockedIpLiteral('169.254.169.254')).toBe(true);
+		expect(isBlockedIpLiteral('[::ffff:7f00:1]')).toBe(true);
+		expect(isBlockedIpLiteral('[::1]')).toBe(true);
+		expect(isBlockedIpLiteral('93.184.216.34')).toBe(false);
+
+		await expect(
+			executeCappNetFetch(
+				{ url: 'https://127.0.0.1/secret' },
+				{ allowlist: ['https://127.0.0.1'] }
+			)
+		).rejects.toMatchObject({ code: CapStatus.SSRF_BLOCKED });
+
+		await expect(
+			executeCappNetFetch(
+				{ url: 'https://api.example.com/redirect' },
+				{
+					allowlist: ['https://api.example.com'],
+					fetchImpl: (async () => ({ status: 302, type: 'basic', headers: new Headers(), text: async () => '' })) as unknown as typeof fetch
+				}
+			)
+		).rejects.toMatchObject({ code: CapStatus.SSRF_BLOCKED });
+
+		let seenInit: RequestInit | undefined;
+		const okRes = await executeCappNetFetch(
+			{
+				url: 'https://api.example.com/move',
+				init: {
+					method: 'POST',
+					headers: { Authorization: 'Bearer tok', Cookie: 'secret=1', 'X-Ctl': 'a\nb' },
+					body: '{"move":"e2e4"}'
+				}
+			},
+			{
+				allowlist: ['https://api.example.com/'],
+				fetchImpl: (async (_u: RequestInfo | URL, init?: RequestInit) => {
+					seenInit = init;
+					return {
+						status: 200,
+						type: 'basic',
+						headers: new Headers({ 'content-type': 'application/json', 'set-cookie': 'a=b' }),
+						text: async () => '{"ok":true}'
+					} as unknown as Response;
+				}) as typeof fetch
+			}
+		);
+		expect(seenInit?.credentials).toBe('omit');
+		expect(seenInit?.redirect).toBe('manual');
+		expect(seenInit?.headers).toEqual({ Authorization: 'Bearer tok' });
+		expect(okRes).toEqual({ status: 200, headers: { 'content-type': 'application/json' }, body: '{"ok":true}' });
+
+		await expect(
+			executeCappNetFetch(
+				{ url: 'https://api.example.com/big-resp' },
+				{
+					allowlist: ['https://api.example.com'],
+					fetchImpl: (async () => ({
+						status: 200,
+						type: 'basic',
+						headers: new Headers({ 'content-length': String(3 * 1024 * 1024) }),
+						text: async () => ''
+					})) as unknown as typeof fetch
+				}
+			)
+		).rejects.toMatchObject({ code: CapStatus.QUOTA_EXCEEDED });
 	});
 });

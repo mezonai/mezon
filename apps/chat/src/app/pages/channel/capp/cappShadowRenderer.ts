@@ -1,4 +1,14 @@
-import type { DecodedTlv, ParsedMzaBundle, Surface2dCommand, Surface2dFrame } from './cappProtocol';
+import type {
+	BoundVideoTileInfo,
+	CappWireLimits,
+	DecodedTlv,
+	ParsedMzaBundle,
+	RemoteVideoAttachBinding,
+	Surface2dCommand,
+	Surface2dFrame,
+	VideoFitName,
+	VideoQualityName
+} from './cappProtocol';
 import {
 	CappGestureTokenRegistry,
 	CappHostTree,
@@ -11,6 +21,8 @@ import {
 	Surface2dOp,
 	TokenId,
 	TypeTag,
+	VideoFit,
+	VideoQuality,
 	decodeSurface2dFrame,
 	encodeControlAckCommit,
 	encodeControlSurfaceFrameTick,
@@ -44,6 +56,7 @@ export const CAPP_SHADOW_CSS = `
 .mz-input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--mz-border-strong); background: var(--mz-surface-canvas); color: var(--mz-text-primary); font: inherit; }
 .mz-scroll-list { overflow-y: auto; display: flex; flex-direction: column; }
 .mz-surface2d { display: block; width: 100%; height: 200px; border-radius: 8px; background: var(--mz-surface-subtle); }
+.mz-video-tile { display: block; width: 100%; min-height: 120px; border-radius: 8px; background: var(--mz-surface-subtle); object-fit: cover; }
 `;
 
 function spaceDp(id: number): number | undefined {
@@ -87,16 +100,22 @@ export interface CappShadowRendererOptions {
 	imageProxyAllowlist?: string[];
 	theme?: 'light' | 'dark' | 'high-contrast';
 	dir?: 'ltr' | 'rtl';
+	limits?: CappWireLimits;
+	sfuRemoteVideoEnabled?: boolean;
+	resolveRemoteVideoStream?: (trackId: string, quality: VideoQualityName) => MediaStream | null;
+	onAttachRemoteVideo?: (videoEl: HTMLVideoElement, binding: RemoteVideoAttachBinding) => void;
 }
 
 export class CappShadowRenderer {
 	private readonly shadow: ShadowRoot;
-	private readonly tree = new CappHostTree();
+	private readonly tree: CappHostTree;
 	private readonly elements = new Map<number, HTMLElement>();
 	private readonly inputRevisions = new Map<number, number>();
 	private readonly inputComposing = new Map<number, boolean>();
 	private readonly surfaceFrames = new Map<number, Surface2dFrame>();
 	private readonly surfaceTickSeq = new Map<number, number>();
+	private readonly videoBindings = new Map<number, BoundVideoTileInfo>();
+	private authorizedVideoTrackIds: Set<string> | null = null;
 	public readonly gestures = new CappGestureTokenRegistry();
 	private eventSeq = 1;
 
@@ -104,6 +123,7 @@ export class CappShadowRenderer {
 		private readonly hostEl: HTMLElement,
 		private readonly opts: CappShadowRendererOptions
 	) {
+		this.tree = new CappHostTree(opts.limits);
 		const existingShadow = hostEl.shadowRoot;
 		if (existingShadow) {
 			this.shadow = existingShadow;
@@ -127,12 +147,20 @@ export class CappShadowRenderer {
 	}
 
 	destroy(): void {
+		for (const [nodeId, binding] of this.videoBindings.entries()) {
+			const el = this.elements.get(nodeId) as HTMLVideoElement | undefined;
+			if (el) {
+				const wasAttached = binding.state === 'active' || binding.state === 'bound';
+				this.detachVideoElement(nodeId, el, binding.fit, binding.mirror, binding.quality, wasAttached);
+			}
+		}
 		clearShadowRoot(this.shadow);
 		this.elements.clear();
 		this.inputRevisions.clear();
 		this.inputComposing.clear();
 		this.surfaceFrames.clear();
 		this.surfaceTickSeq.clear();
+		this.videoBindings.clear();
 	}
 
 	getHostTree(): CappHostTree {
@@ -169,6 +197,9 @@ export class CappShadowRenderer {
 				const idx = parentNode.children.indexOf(id);
 				parentEl.insertBefore(el, parentEl.children.item(idx) ?? null);
 			}
+			if (node.kind === NodeKind.VIDEO_TILE) {
+				this.syncVideoTileBinding(id);
+			}
 		}
 
 		for (const id of diff.updatedProps) this.syncProps(id);
@@ -176,6 +207,15 @@ export class CappShadowRenderer {
 		for (const pid of diff.reorderedParents) this.syncOrder(pid);
 		for (const mv of diff.moved) this.syncOrder(mv.newParentId);
 		for (const id of diff.destroyed) {
+			const prevBinding = this.videoBindings.get(id);
+			if (prevBinding) {
+				const prevEl = this.elements.get(id) as HTMLVideoElement | undefined;
+				if (prevEl) {
+					const wasAttached = prevBinding.state === 'active' || prevBinding.state === 'bound';
+					this.detachVideoElement(id, prevEl, prevBinding.fit, prevBinding.mirror, prevBinding.quality, wasAttached);
+				}
+				this.videoBindings.delete(id);
+			}
 			this.elements.get(id)?.remove();
 			this.elements.delete(id);
 			this.inputRevisions.delete(id);
@@ -301,6 +341,34 @@ export class CappShadowRenderer {
 				el = canvas;
 				break;
 			}
+			case NodeKind.VIDEO_TILE: {
+				const video = doc.createElement('video');
+				video.className = 'mz-video-tile';
+				video.autoplay = true;
+				video.muted = true;
+				video.controls = false;
+				video.setAttribute('autoplay', '');
+				video.setAttribute('playsinline', '');
+				video.setAttribute('muted', '');
+				if ('playsInline' in video) {
+					video.playsInline = true;
+				}
+				if ('disablePictureInPicture' in video) {
+					(video as HTMLVideoElement & { disablePictureInPicture?: boolean }).disablePictureInPicture = true;
+				}
+				video.dataset.videoState = 'idle';
+				video.dataset.videoFit = 'cover';
+				video.dataset.videoQuality = 'auto';
+				video.dataset.mirror = 'false';
+				video.addEventListener('click', () => {
+					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.PRESS);
+					if (hid !== undefined) {
+						this.opts.sendControlMessage(encodeControlUiEvent(hid, nodeId, EventKind.PRESS, this.eventSeq++, this.gestures.mint(), []));
+					}
+				});
+				el = video;
+				break;
+			}
 			default:
 				el = doc.createElement('div');
 		}
@@ -384,6 +452,162 @@ export class CappShadowRenderer {
 				img.removeAttribute('src');
 			}
 		}
+
+		if (node.kind === NodeKind.VIDEO_TILE) {
+			const fit = this.readVideoFit(nodeId);
+			const mirror = this.readVideoMirror(nodeId);
+			const quality = this.readVideoQuality(nodeId);
+			el.style.objectFit = fit;
+			el.dataset.videoFit = fit;
+			el.dataset.mirror = mirror ? 'true' : 'false';
+			el.style.transform = mirror ? 'scaleX(-1)' : '';
+			el.dataset.videoQuality = quality;
+			this.syncVideoTileBinding(nodeId);
+		}
+	}
+
+	setAuthorizedRemoteVideoTracks(trackIds: Iterable<string> | null): void {
+		this.authorizedVideoTrackIds = trackIds === null ? null : new Set(trackIds);
+		for (const [nodeId, el] of this.elements.entries()) {
+			const node = this.tree.getNode(nodeId);
+			if (node?.kind === NodeKind.VIDEO_TILE && el) {
+				this.syncVideoTileBinding(nodeId);
+			}
+		}
+	}
+
+	getBoundVideoTiles(): BoundVideoTileInfo[] {
+		return Array.from(this.videoBindings.values()).map((b) => ({ ...b }));
+	}
+
+	private readVideoFit(nodeId: number): VideoFitName {
+		const fitVal = this.tree.getNode(nodeId)?.props.get(PropId.VIDEO_FIT)?.value;
+		return fitVal?.tag === TypeTag.I32 && fitVal.value === VideoFit.CONTAIN ? 'contain' : 'cover';
+	}
+
+	private readVideoQuality(nodeId: number): VideoQualityName {
+		const qVal = this.tree.getNode(nodeId)?.props.get(PropId.VIDEO_QUALITY)?.value;
+		if (qVal?.tag === TypeTag.I32) {
+			if (qVal.value === VideoQuality.LOW) return 'low';
+			if (qVal.value === VideoQuality.MEDIUM) return 'medium';
+			if (qVal.value === VideoQuality.HIGH) return 'high';
+		}
+		return 'auto';
+	}
+
+	private readVideoMirror(nodeId: number): boolean {
+		const mVal = this.tree.getNode(nodeId)?.props.get(PropId.MIRROR)?.value;
+		return mVal?.tag === TypeTag.BOOL && mVal.value;
+	}
+
+	private detachVideoElement(
+		nodeId: number,
+		videoEl: HTMLVideoElement,
+		fit: VideoFitName,
+		mirror: boolean,
+		quality: VideoQualityName,
+		wasAttached: boolean
+	): void {
+		(videoEl as unknown as { srcObject: unknown }).srcObject = null;
+		if (wasAttached && this.opts.onAttachRemoteVideo) {
+			this.opts.onAttachRemoteVideo(videoEl, {
+				nodeId,
+				trackId: null,
+				fit,
+				mirror,
+				quality
+			});
+		}
+	}
+
+	private hasSameStreamTrack(currentObj: unknown, nextStream: MediaStream | null): boolean {
+		if (!currentObj || !nextStream) return currentObj === nextStream;
+		if (currentObj === nextStream) return true;
+		const curTracks = (currentObj as Partial<MediaStream>).getTracks?.();
+		const nextTracks = nextStream.getTracks?.();
+		if (!curTracks || !nextTracks || curTracks.length !== nextTracks.length) return false;
+		return curTracks.every((t, idx) => t === nextTracks[idx]);
+	}
+
+	private syncVideoTileBinding(nodeId: number): void {
+		const node = this.tree.getNode(nodeId);
+		const el = this.elements.get(nodeId);
+		if (!node || !el || node.kind !== NodeKind.VIDEO_TILE) return;
+		const videoEl = el as HTMLVideoElement;
+		videoEl.muted = true;
+		videoEl.controls = false;
+
+		const fit = this.readVideoFit(nodeId);
+		const mirror = this.readVideoMirror(nodeId);
+		const quality = this.readVideoQuality(nodeId);
+		const trackProp = node.props.get(PropId.TRACK_ID)?.value;
+		const trackId = trackProp?.tag === TypeTag.STRING_REF ? trackProp.text : null;
+		const prev = this.videoBindings.get(nodeId);
+		const wasAttached = prev?.state === 'active' || prev?.state === 'bound';
+
+		if (!this.opts.sfuRemoteVideoEnabled) {
+			this.detachVideoElement(nodeId, videoEl, fit, mirror, quality, wasAttached);
+			delete videoEl.dataset.trackId;
+			videoEl.dataset.videoState = 'denied';
+			this.videoBindings.set(nodeId, {
+				nodeId,
+				trackId: null,
+				fit,
+				mirror,
+				quality,
+				state: 'denied'
+			});
+			return;
+		}
+
+		if (!trackId || (this.authorizedVideoTrackIds !== null && !this.authorizedVideoTrackIds.has(trackId))) {
+			this.detachVideoElement(nodeId, videoEl, fit, mirror, quality, wasAttached);
+			if (trackId) {
+				videoEl.dataset.trackId = trackId;
+			} else {
+				delete videoEl.dataset.trackId;
+			}
+			const nextState: BoundVideoTileInfo['state'] = trackId ? 'unavailable' : 'idle';
+			videoEl.dataset.videoState = nextState;
+			this.videoBindings.set(nodeId, {
+				nodeId,
+				trackId,
+				fit,
+				mirror,
+				quality,
+				state: nextState
+			});
+			return;
+		}
+
+		videoEl.dataset.trackId = trackId;
+		let nextState: BoundVideoTileInfo['state'] = 'bound';
+		if (this.opts.onAttachRemoteVideo) {
+			this.opts.onAttachRemoteVideo(videoEl, {
+				nodeId,
+				trackId,
+				fit,
+				mirror,
+				quality
+			});
+			nextState = 'active';
+		} else if (this.opts.resolveRemoteVideoStream) {
+			const stream = this.opts.resolveRemoteVideoStream(trackId, quality) ?? null;
+			const srcHolder = videoEl as unknown as { srcObject: unknown };
+			if (!this.hasSameStreamTrack(srcHolder.srcObject, stream)) {
+				srcHolder.srcObject = stream;
+			}
+			nextState = stream ? 'active' : 'unavailable';
+		}
+		videoEl.dataset.videoState = nextState;
+		this.videoBindings.set(nodeId, {
+			nodeId,
+			trackId,
+			fit,
+			mirror,
+			quality,
+			state: nextState
+		});
 	}
 
 	private syncText(nodeId: number): void {

@@ -1,24 +1,30 @@
 import { channelAppActions, selectCurrentUserId, selectSession, selectTheme, useAppDispatch } from '@mezon/store';
 import { Loading } from '@mezon/ui';
-import type { ApiChannelAppResponseExtend } from '@mezon/utils';
+import { getCappRemoteVideoState, subscribeCappRemoteVideoState, type ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { CappIsolatedKvStore, resolveCappStorageNamespace } from './cappKvStore';
-import type { ValidatedMzaBundle, WebViewStageSession } from './cappProtocol';
+import type { RemoteVideoTracksSnapshot, ValidatedMzaBundle, WebViewStageSession } from './cappProtocol';
 import {
 	CapId,
 	CapStatus,
 	CappPaymentPolicyGuard,
 	CappWasmComputeRunner,
 	CappWebViewStageManager,
+	MAX_IN_FLIGHT_NET_REQS,
 	SANDBOX_IFRAME_ATTRS,
+	areRemoteVideoSnapshotsEqual,
 	buildRetainedSandboxSrcDoc,
+	buildScopedRemoteVideoState,
 	decodeControlCapCall,
 	decodeControlCapCancel,
 	encodeControlCapResult,
+	encodeControlCapStreamChunk,
+	executeCappNetFetch,
 	hasMzaMagic,
 	loadAndValidateMzaBundle,
 	resolveCappFetchUrl,
+	resolveCappWireLimits,
 	resolveRetainedSandboxBootstrapUrl
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
@@ -153,6 +159,11 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				})
 			: null;
 		const audioMeterSubs = new Set<number>();
+		const remoteVideoSubs = new Map<number, number>();
+		const inFlightNetControllers = new Map<number, AbortController>();
+		const sfuRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video);
+		let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
+		let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
 
 		const wasmRunner = wasmBytes
 			? new CappWasmComputeRunner({
@@ -187,9 +198,52 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 			bundle,
 			imageProxyAllowlist: bundle.manifest.capabilities.image_proxy_allowlist,
 			theme: themeModeRef.current,
+			limits: resolveCappWireLimits(bundle.manifest),
+			sfuRemoteVideoEnabled,
+			resolveRemoteVideoStream: (trackId) => {
+				const track = remoteVideoTracksById.get(trackId);
+				if (!track || typeof MediaStream === 'undefined') return null;
+				return new MediaStream([track]);
+			},
 			sendControlMessage: sendToSandbox
 		});
 		rendererRef.current = renderer;
+
+		const syncRemoteVideo = (notifySubscribers = true) => {
+			if (disposed) return;
+			if (!sfuRemoteVideoEnabled) {
+				renderer.setAuthorizedRemoteVideoTracks([]);
+				return;
+			}
+			const next = buildScopedRemoteVideoState(getCappRemoteVideoState(), {
+				appId: String(appChannel.app_id ?? bundle.manifest.id),
+				channelId: String(appChannel.channel_id ?? '')
+			});
+			remoteVideoTracksById = next.tracksById;
+			const authorizedIds: string[] = [];
+			for (const desc of next.snapshot.tracks) {
+				if (next.snapshot.callActive && desc.enabled && !desc.muted && next.tracksById.has(desc.trackId)) {
+					authorizedIds.push(desc.trackId);
+				}
+			}
+			const snapshotChanged = !areRemoteVideoSnapshotsEqual(remoteVideoSnapshot, next.snapshot);
+			remoteVideoSnapshot = next.snapshot;
+			renderer.setAuthorizedRemoteVideoTracks(authorizedIds);
+
+			if (notifySubscribers && snapshotChanged) {
+				for (const [reqId, seq] of remoteVideoSubs.entries()) {
+					sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, remoteVideoSnapshot));
+					remoteVideoSubs.set(reqId, seq + 1);
+				}
+			}
+		};
+
+		syncRemoteVideo(false);
+		const unsubRemoteVideo = sfuRemoteVideoEnabled
+			? subscribeCappRemoteVideoState(() => {
+					syncRemoteVideo(true);
+				})
+			: null;
 
 		const paymentGuard = new CappPaymentPolicyGuard({
 			manifest: bundle.manifest,
@@ -232,6 +286,12 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				const cancel = decodeControlCapCancel(msg.payload);
 				if (cancel) {
 					audioMeterSubs.delete(cancel.reqId);
+					remoteVideoSubs.delete(cancel.reqId);
+					const netCtrl = inFlightNetControllers.get(cancel.reqId);
+					if (netCtrl) {
+						inFlightNetControllers.delete(cancel.reqId);
+						netCtrl.abort();
+					}
 					wasmRunner?.cancel(cancel.reqId, `Wasm compute request ${cancel.reqId} cancelled`);
 				}
 				return;
@@ -264,14 +324,19 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 						).unwrap();
 						result = resp.web_app_data;
 					} else if (call.capId === CapId.NET) {
-						const target = String(call.payload.url ?? '');
-						const u = new URL(target);
-						if (u.protocol !== 'https:' || !bundle.manifest.capabilities.network_allowlist.includes(u.origin)) {
-							throw Object.assign(new Error('Origin not in network_allowlist'), { code: CapStatus.PERMISSION_DENIED });
+						if (inFlightNetControllers.size >= MAX_IN_FLIGHT_NET_REQS) {
+							throw Object.assign(new Error('Too many concurrent network requests'), { code: CapStatus.RATE_LIMITED });
 						}
-						const init = (call.payload.init as RequestInit | undefined) ?? {};
-						const r = await fetch(target, { method: init.method ?? 'GET', headers: init.headers, body: init.body, redirect: 'manual' });
-						result = { status: r.status, headers: {}, body: await r.text() };
+						const controller = new AbortController();
+						inFlightNetControllers.set(call.reqId, controller);
+						try {
+							result = await executeCappNetFetch(call.payload, {
+								allowlist: bundle.manifest.capabilities.network_allowlist,
+								signal: controller.signal
+							});
+						} finally {
+							inFlightNetControllers.delete(call.reqId);
+						}
 					} else if (call.capId === CapId.CHAT) {
 						if (call.methodId === 1) {
 							result = bundle.manifest.capabilities.chat_card_post;
@@ -294,6 +359,19 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 							result = onPickMediaRef.current
 								? await onPickMediaRef.current(call.payload)
 								: { assetToken: 'media_web_default', mimeType: 'image/png', width: 512, height: 512, byteSize: 1024 };
+						} else if (call.methodId === 3) {
+							if (!sfuRemoteVideoEnabled) {
+								throw Object.assign(new Error('sfu_remote_video disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
+							}
+							syncRemoteVideo(false);
+							result = remoteVideoSnapshot;
+						} else if (call.methodId === 4) {
+							if (!sfuRemoteVideoEnabled) {
+								throw Object.assign(new Error('sfu_remote_video disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
+							}
+							syncRemoteVideo(false);
+							remoteVideoSubs.set(call.reqId, 2);
+							result = { subscribed: true, snapshot: remoteVideoSnapshot };
 						} else {
 							throw Object.assign(new Error(`Unsupported MEDIA method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
 						}
@@ -318,11 +396,23 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 					}
 					if (!disposed) {
 						sendToSandbox(encodeControlCapResult(call.reqId, CapStatus.OK, result));
+						if (call.capId === CapId.MEDIA && call.methodId === 4) {
+							sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, remoteVideoSnapshot));
+						}
 					}
 				} catch (err: unknown) {
 					if (!disposed) {
-						const code = typeof err === 'object' && err && 'code' in err ? Number((err as { code: number }).code) : CapStatus.HOST_ERROR;
-						sendToSandbox(encodeControlCapResult(call.reqId, code, { error: String(err) }));
+						const errObj = typeof err === 'object' && err !== null ? (err as { code?: unknown; isCappCapError?: boolean }) : null;
+						const rawCode = errObj?.code;
+						const hasKnownCapCode =
+							typeof rawCode === 'number' &&
+							Number.isInteger(rawCode) &&
+							rawCode >= 0 &&
+							rawCode <= CapStatus.HOST_ERROR &&
+							(errObj?.isCappCapError === true || !(err instanceof DOMException));
+						const code = hasKnownCapCode ? rawCode : CapStatus.HOST_ERROR;
+						const message = hasKnownCapCode && err instanceof Error ? err.message : 'Host capability request failed';
+						sendToSandbox(encodeControlCapResult(call.reqId, code, { error: message }));
 					}
 				}
 			}
@@ -333,13 +423,19 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		return () => {
 			disposed = true;
 			window.removeEventListener('message', handleMessage);
+			unsubRemoteVideo?.();
+			for (const ctrl of inFlightNetControllers.values()) {
+				ctrl.abort();
+			}
+			inFlightNetControllers.clear();
+			remoteVideoSubs.clear();
 			audioMeterSubs.clear();
 			kvStore?.close();
 			wasmRunner?.terminate();
 			renderer.destroy();
 			rendererRef.current = null;
 		};
-	}, [status, loadedBundle, appChannel.app_id, bundleUrl, currentUserId, dispatch]);
+	}, [status, loadedBundle, appChannel.app_id, appChannel.channel_id, bundleUrl, currentUserId, dispatch]);
 
 	const sandboxSrcDoc = useMemo(() => {
 		if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';

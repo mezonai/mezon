@@ -1,3 +1,5 @@
+import type { CappLiveRemoteVideoState } from '@mezon/utils';
+
 export const COMMIT_MAGIC = 0x4d5a5549; // "MZUI"
 export const CONTROL_MAGIC = 0x4d5a4d53; // "MZMS"
 export const SURFACE2D_MAGIC = 0x4d5a3244; // "MZ2D"
@@ -12,6 +14,7 @@ export const FLAG_HAS_STRING_TABLE = 0x0001;
 export const MAX_SURFACE2D_STACK_DEPTH = 32;
 export const MAX_SURFACE2D_COMMANDS = 4096;
 export const MAX_SURFACE2D_BYTES = 256 * 1024;
+export const MAX_TLV_DEPTH = 32;
 
 export const SANDBOX_CSP =
 	"default-src 'none'; script-src 'self' blob:; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
@@ -126,7 +129,8 @@ export const NodeKind = {
 	SWITCH: 13,
 	MODAL: 14,
 	POPOVER: 15,
-	SURFACE_2D: 16
+	SURFACE_2D: 16,
+	VIDEO_TILE: 17
 } as const;
 
 export const Surface2dOp = {
@@ -168,6 +172,18 @@ export const SizeMode = {
 	DP: 2
 } as const;
 
+export const VideoFit = {
+	COVER: 0,
+	CONTAIN: 1
+} as const;
+
+export const VideoQuality = {
+	AUTO: 0,
+	LOW: 1,
+	MEDIUM: 2,
+	HIGH: 3
+} as const;
+
 export const PropId = {
 	WIDTH: 1,
 	HEIGHT: 2,
@@ -204,6 +220,10 @@ export const PropId = {
 	ESTIMATED_ITEM_SIZE: 39,
 	OVERSCAN_COUNT: 40,
 	INCLUDE_COMPOSING: 41,
+	TRACK_ID: 42,
+	VIDEO_FIT: 43,
+	MIRROR: 44,
+	VIDEO_QUALITY: 45,
 	ROLE: 50,
 	ACCESSIBILITY_LABEL: 51,
 	ACCESSIBILITY_HINT: 52,
@@ -300,6 +320,7 @@ export interface CappWireLimits {
 	maxStringBytes: number;
 	maxStringTableBytes: number;
 	maxHandlers: number;
+	maxVideoTiles: number;
 }
 
 export const STANDARD_CAPP_LIMITS: CappWireLimits = {
@@ -308,8 +329,27 @@ export const STANDARD_CAPP_LIMITS: CappWireLimits = {
 	maxPatchBytesPerCommit: 256 * 1024,
 	maxStringBytes: 64 * 1024,
 	maxStringTableBytes: 128 * 1024,
-	maxHandlers: 4096
+	maxHandlers: 4096,
+	maxVideoTiles: 4
 };
+
+export const ELEVATED_CAPP_LIMITS: CappWireLimits = {
+	maxNodes: 8000,
+	maxTreeDepth: 64,
+	maxPatchBytesPerCommit: 256 * 1024,
+	maxStringBytes: 64 * 1024,
+	maxStringTableBytes: 128 * 1024,
+	maxHandlers: 4096,
+	maxVideoTiles: 6
+};
+
+export function resolveCappWireLimits(manifest: CappManifest): CappWireLimits {
+	const base = manifest.requested_tier === 'elevated' ? ELEVATED_CAPP_LIMITS : STANDARD_CAPP_LIMITS;
+	return {
+		...base,
+		maxVideoTiles: manifest.capabilities.sfu_remote_video ? base.maxVideoTiles : 0
+	};
+}
 
 export type DecodedTlv = {
 	propId: number;
@@ -353,6 +393,7 @@ export interface CappManifest {
 		image_proxy_allowlist: string[];
 		chat_card_post: boolean;
 		sfu_audio_meter: boolean;
+		sfu_remote_video?: boolean;
 		payments: boolean;
 	};
 	assets?: { icon?: string; preload?: string[] };
@@ -618,7 +659,10 @@ class ByteReader {
 	}
 }
 
-function decodeTlvList(r: ByteReader, count: number, strings: string[]): DecodedTlv[] {
+function decodeTlvList(r: ByteReader, count: number, strings: string[], depth = 0): DecodedTlv[] {
+	if (depth > MAX_TLV_DEPTH) {
+		throw new Error(`TLV struct nesting depth exceeds ${MAX_TLV_DEPTH}`);
+	}
 	const out: DecodedTlv[] = [];
 	for (let i = 0; i < count; i++) {
 		const propId = r.readU16();
@@ -662,7 +706,7 @@ function decodeTlvList(r: ByteReader, count: number, strings: string[]): Decoded
 				break;
 			case TypeTag.TLV_STRUCT: {
 				const nested = sub.readU16();
-				value = { tag: TypeTag.TLV_STRUCT, fields: decodeTlvList(sub, nested, strings) };
+				value = { tag: TypeTag.TLV_STRUCT, fields: decodeTlvList(sub, nested, strings, depth + 1) };
 				break;
 			}
 			default:
@@ -883,8 +927,17 @@ export class CappHostTree {
 				switch (op.op) {
 					case Opcode.CREATE_NODE: {
 						if (op.nodeId === 0 || staged.has(op.nodeId)) throw new Error(`Invalid nodeId ${op.nodeId}`);
-						if (op.kind < NodeKind.COLUMN || op.kind > NodeKind.SURFACE_2D) throw new Error(`Invalid kind ${op.kind}`);
+						if (op.kind < NodeKind.COLUMN || op.kind > NodeKind.VIDEO_TILE) throw new Error(`Invalid kind ${op.kind}`);
 						if (staged.size >= this.limits.maxNodes) throw new Error('maxNodes exceeded');
+						if (op.kind === NodeKind.VIDEO_TILE) {
+							let tileCount = 0;
+							for (const existing of staged.values()) {
+								if (existing.kind === NodeKind.VIDEO_TILE) tileCount += 1;
+							}
+							if (tileCount >= this.limits.maxVideoTiles) {
+								throw new Error(`maxVideoTiles (${this.limits.maxVideoTiles}) exceeded`);
+							}
+						}
 						const parent = staged.get(op.parentId);
 						if (!parent || op.index > parent.children.length) throw new Error('Invalid parent/index');
 						if (this.depthOf(staged, op.parentId) + 1 > this.limits.maxTreeDepth) throw new Error('maxTreeDepth exceeded');
@@ -2166,5 +2219,534 @@ export class CappPaymentPolicyGuard {
 		};
 		this.receipts.set(idempotencyKey, receipt);
 		return receipt;
+	}
+}
+
+// ============================================================================
+// Remote Video Track Authorization & Scoped IDs
+// ============================================================================
+
+export type RemoteVideoTrackSource = 'camera' | 'screen';
+export type VideoFitName = 'cover' | 'contain';
+export type VideoQualityName = 'auto' | 'low' | 'medium' | 'high';
+
+export interface RemoteVideoTrackDescriptor {
+	trackId: string;
+	participantScopedId: string;
+	displayName: string;
+	source: RemoteVideoTrackSource;
+	enabled: boolean;
+	muted: boolean;
+	width?: number;
+	height?: number;
+}
+
+export interface RemoteVideoTracksSnapshot {
+	callActive: boolean;
+	tracks: RemoteVideoTrackDescriptor[];
+}
+
+export interface BoundVideoTileInfo {
+	nodeId: number;
+	trackId: string | null;
+	fit: VideoFitName;
+	mirror: boolean;
+	quality: VideoQualityName;
+	state: 'idle' | 'bound' | 'active' | 'unavailable' | 'denied';
+}
+
+export interface RemoteVideoAttachBinding {
+	nodeId: number;
+	trackId: string | null;
+	fit: VideoFitName;
+	mirror: boolean;
+	quality: VideoQualityName;
+}
+
+const SHA256_K = new Uint32Array([
+	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+	0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+	0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+	0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+	0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+	0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+function rotr(x: number, n: number): number {
+	return (x >>> n) | (x << (32 - n));
+}
+
+export function sha256Hex(input: string): string {
+	const bytes = new TextEncoder().encode(input);
+	const bitLen = bytes.byteLength * 8;
+	const paddedLen = Math.ceil((bytes.byteLength + 9) / 64) * 64;
+	const padded = new Uint8Array(paddedLen);
+	padded.set(bytes);
+	padded[bytes.byteLength] = 0x80;
+	const dv = new DataView(padded.buffer);
+	dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+	dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+	const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+	const w = new Uint32Array(64);
+	for (let off = 0; off < paddedLen; off += 64) {
+		for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+		for (let i = 16; i < 64; i++) {
+			const s0 = rotr(w[i - 15]!, 7) ^ rotr(w[i - 15]!, 18) ^ (w[i - 15]! >>> 3);
+			const s1 = rotr(w[i - 2]!, 17) ^ rotr(w[i - 2]!, 19) ^ (w[i - 2]! >>> 10);
+			w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
+		}
+		let [a, b, c, d, e, f, g, hh] = [h[0]!, h[1]!, h[2]!, h[3]!, h[4]!, h[5]!, h[6]!, h[7]!];
+		for (let i = 0; i < 64; i++) {
+			const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+			const ch = (e & f) ^ (~e & g);
+			const temp1 = (hh + S1 + ch + SHA256_K[i]! + w[i]!) >>> 0;
+			const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+			const maj = (a & b) ^ (a & c) ^ (b & c);
+			const temp2 = (S0 + maj) >>> 0;
+			hh = g;
+			g = f;
+			f = e;
+			e = (d + temp1) >>> 0;
+			d = c;
+			c = b;
+			b = a;
+			a = (temp1 + temp2) >>> 0;
+		}
+		h[0] = (h[0]! + a) >>> 0;
+		h[1] = (h[1]! + b) >>> 0;
+		h[2] = (h[2]! + c) >>> 0;
+		h[3] = (h[3]! + d) >>> 0;
+		h[4] = (h[4]! + e) >>> 0;
+		h[5] = (h[5]! + f) >>> 0;
+		h[6] = (h[6]! + g) >>> 0;
+		h[7] = (h[7]! + hh) >>> 0;
+	}
+	let hex = '';
+	for (let i = 0; i < 8; i++) hex += h[i]!.toString(16).padStart(8, '0');
+	return hex;
+}
+
+export function deriveScopedVideoParticipantId(appId: string, channelId: string, peerKey: string): string {
+	return sha256Hex(`${appId}:${channelId}:${peerKey}`).slice(0, 32);
+}
+
+export function isRemoteVideoTrackAuthorized(
+	snapshot: RemoteVideoTracksSnapshot,
+	trackId: string,
+	sfuRemoteVideoEnabled: boolean
+): boolean {
+	if (!sfuRemoteVideoEnabled || !snapshot.callActive || !trackId) {
+		return false;
+	}
+	return snapshot.tracks.some((track) => track.enabled && !track.muted && track.trackId === trackId);
+}
+
+export function buildScopedRemoteVideoState(
+	liveState: CappLiveRemoteVideoState,
+	scope: { appId: string; channelId: string }
+): { snapshot: RemoteVideoTracksSnapshot; tracksById: Map<string, MediaStreamTrack> } {
+	const tracks: RemoteVideoTrackDescriptor[] = [];
+	const tracksById = new Map<string, MediaStreamTrack>();
+	const seen = new Set<string>();
+	const callActive = Boolean(liveState.callActive);
+
+	for (const entry of liveState.entries) {
+		if (!entry.peerKey) continue;
+		const scopedId = deriveScopedVideoParticipantId(scope.appId, scope.channelId, entry.peerKey);
+		const prefix = entry.source === 'screen' ? 'screen' : 'cam';
+		const trackId = `${prefix}-${scopedId}`;
+		if (seen.has(trackId)) continue;
+		seen.add(trackId);
+
+		const desc: RemoteVideoTrackDescriptor = {
+			trackId,
+			participantScopedId: scopedId,
+			displayName: entry.displayName || 'Participant',
+			source: entry.source,
+			enabled: Boolean(entry.enabled),
+			muted: Boolean(entry.muted)
+		};
+		if (typeof entry.width === 'number') desc.width = entry.width;
+		if (typeof entry.height === 'number') desc.height = entry.height;
+		tracks.push(desc);
+
+		if (callActive && desc.enabled && !desc.muted && entry.track) {
+			tracksById.set(trackId, entry.track);
+		}
+	}
+
+	return {
+		snapshot: { callActive, tracks },
+		tracksById
+	};
+}
+
+export function areRemoteVideoSnapshotsEqual(a: RemoteVideoTracksSnapshot, b: RemoteVideoTracksSnapshot): boolean {
+	if (a.callActive !== b.callActive || a.tracks.length !== b.tracks.length) return false;
+	for (let i = 0; i < a.tracks.length; i++) {
+		const x = a.tracks[i]!;
+		const y = b.tracks[i]!;
+		if (
+			x.trackId !== y.trackId ||
+			x.participantScopedId !== y.participantScopedId ||
+			x.displayName !== y.displayName ||
+			x.source !== y.source ||
+			x.enabled !== y.enabled ||
+			x.muted !== y.muted ||
+			x.width !== y.width ||
+			x.height !== y.height
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// ============================================================================
+// Hardened CapId.NET Helper
+// ============================================================================
+
+export const MAX_NET_URL_BYTES = 4096;
+export const MAX_NET_HEADER_COUNT = 32;
+export const MAX_NET_HEADER_TOTAL_BYTES = 16_384;
+export const MAX_NET_BODY_BYTES = 1024 * 1024;
+export const MAX_NET_RESPONSE_BYTES = 2 * 1024 * 1024;
+export const MAX_IN_FLIGHT_NET_REQS = 16;
+
+const MAX_NET_RESP_HEADERS = 64;
+const MAX_NET_RESP_HEADER_BYTES = 16_384;
+const ALLOWED_NET_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']);
+const BLOCKED_NET_HEADERS = new Set([
+	'host',
+	'connection',
+	'content-length',
+	'transfer-encoding',
+	'cookie',
+	'proxy-authorization',
+	'proxy-connection',
+	'keep-alive',
+	'te',
+	'trailer',
+	'upgrade',
+	'expect',
+	'origin',
+	'referer'
+]);
+
+function hasCtlChars(s: string): boolean {
+	for (let i = 0; i < s.length; i++) {
+		const code = s.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) return true;
+	}
+	return false;
+}
+
+export function normalizeHttpsOrigin(rawUrl: string): { origin: string; hostname: string } | null {
+	const trimmed = rawUrl.trim();
+	if (!trimmed || trimmed.length > MAX_NET_URL_BYTES) return null;
+	try {
+		const u = new URL(trimmed);
+		if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || !u.hostname) {
+			return null;
+		}
+		return { origin: u.origin, hostname: u.hostname };
+	} catch {
+		return null;
+	}
+}
+
+function parseIpv4Octets(hostname: string): [number, number, number, number] | null {
+	const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
+	if (!m) return null;
+	const parts = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+	if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+	return [parts[0]!, parts[1]!, parts[2]!, parts[3]!];
+}
+
+function isBlockedIpv4Octets(a: number, b: number, c: number, _d: number): boolean {
+	if (a === 0 || a === 10 || a === 127) return true;
+	if (a === 100 && b >= 64 && b <= 127) return true;
+	if (a === 169 && b === 254) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 168) return true;
+	if (a === 192 && b === 0 && c === 0) return true;
+	if (a >= 224) return true;
+	return false;
+}
+
+function parseIpv6Words(hostname: string): number[] | null {
+	if (!hostname.includes(':')) return null;
+	const dbl = hostname.indexOf('::');
+	if (dbl !== -1 && hostname.indexOf('::', dbl + 2) !== -1) return null;
+
+	const parseHalf = (part: string): number[] | null => {
+		if (!part) return [];
+		const segs = part.split(':');
+		const out: number[] = [];
+		for (let i = 0; i < segs.length; i++) {
+			const seg = segs[i]!;
+			if (seg.includes('.')) {
+				if (i !== segs.length - 1) return null;
+				const oct = parseIpv4Octets(seg);
+				if (!oct) return null;
+				out.push(((oct[0] << 8) | oct[1]) >>> 0, ((oct[2] << 8) | oct[3]) >>> 0);
+			} else {
+				if (!/^[0-9a-f]{1,4}$/.test(seg)) return null;
+				out.push(Number.parseInt(seg, 16));
+			}
+		}
+		return out;
+	};
+
+	if (dbl === -1) {
+		const words = parseHalf(hostname);
+		return words && words.length === 8 ? words : null;
+	}
+	const left = parseHalf(hostname.slice(0, dbl));
+	const right = parseHalf(hostname.slice(dbl + 2));
+	if (!left || !right || left.length + right.length >= 8) return null;
+	const zeros = new Array<number>(8 - left.length - right.length).fill(0);
+	return [...left, ...zeros, ...right];
+}
+
+export function isBlockedIpLiteral(rawHostname: string): boolean {
+	let h = rawHostname.trim().toLowerCase();
+	if (!h) return true;
+	if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
+	const zoneIdx = h.indexOf('%');
+	if (zoneIdx !== -1) h = h.slice(0, zoneIdx);
+	if (h.endsWith('.')) h = h.slice(0, -1);
+	if (!h) return true;
+
+	if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) {
+		return true;
+	}
+
+	const ipv4 = parseIpv4Octets(h);
+	if (ipv4) {
+		return isBlockedIpv4Octets(ipv4[0], ipv4[1], ipv4[2], ipv4[3]);
+	}
+
+	const words = parseIpv6Words(h);
+	if (words) {
+		const allZeroExceptLast = words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0;
+		if (allZeroExceptLast && (words[6] === 0 || words[6] !== undefined)) {
+			if (words[6] === 0 && (words[7] === 0 || words[7] === 1)) return true;
+			if (allZeroExceptLast && words[6] !== 0) {
+				return isBlockedIpv4Octets((words[6]! >> 8) & 0xff, words[6]! & 0xff, (words[7]! >> 8) & 0xff, words[7]! & 0xff);
+			}
+		}
+		if ((words[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+		if ((words[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+		if ((words[0]! & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+		const isV4Mapped = words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0xffff;
+		if (isV4Mapped) {
+			return isBlockedIpv4Octets((words[6]! >> 8) & 0xff, words[6]! & 0xff, (words[7]! >> 8) & 0xff, words[7]! & 0xff);
+		}
+	}
+
+	return false;
+}
+
+function collectSafeResponseHeaders(rawHeaders: unknown): Record<string, string> {
+	const out: Record<string, string> = {};
+	if (!rawHeaders || typeof rawHeaders !== 'object') return out;
+	let count = 0;
+	let totalBytes = 0;
+
+	const addEntry = (rawKey: string, rawVal: string) => {
+		const k = rawKey.toLowerCase();
+		if (k === 'set-cookie' || k === 'set-cookie2') return;
+		if (count >= MAX_NET_RESP_HEADERS || totalBytes + k.length + rawVal.length > MAX_NET_RESP_HEADER_BYTES) return;
+		totalBytes += k.length + rawVal.length;
+		count += 1;
+		out[k] = rawVal;
+	};
+
+	const maybeHeaders = rawHeaders as { forEach?: (cb: (val: string, key: string) => void) => void };
+	if (typeof maybeHeaders.forEach === 'function') {
+		maybeHeaders.forEach((val, key) => addEntry(String(key), String(val)));
+	} else {
+		for (const [key, val] of Object.entries(rawHeaders as Record<string, unknown>)) {
+			if (typeof val === 'string') addEntry(key, val);
+		}
+	}
+	return out;
+}
+
+function capError(message: string, code: number): Error & { code: number; isCappCapError: true } {
+	return Object.assign(new Error(message), { code, isCappCapError: true as const });
+}
+
+export async function executeCappNetFetch(
+	payload: Record<string, unknown>,
+	opts: { allowlist: string[]; signal?: AbortSignal; fetchImpl?: typeof fetch }
+): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+	const rawUrl = typeof payload.url === 'string' ? payload.url : '';
+	if (!rawUrl || rawUrl.length > MAX_NET_URL_BYTES || hasCtlChars(rawUrl)) {
+		throw capError('Invalid or oversized request URL', CapStatus.INVALID_ARGS);
+	}
+	const parsed = normalizeHttpsOrigin(rawUrl);
+	if (!parsed) {
+		throw capError('Only credential-free HTTPS URLs are allowed', CapStatus.INVALID_ARGS);
+	}
+	if (isBlockedIpLiteral(parsed.hostname)) {
+		throw capError('Blocked by network SSRF policy', CapStatus.SSRF_BLOCKED);
+	}
+	const allowedOrigins = new Set<string>();
+	for (const entry of opts.allowlist) {
+		const normalized = normalizeHttpsOrigin(entry);
+		if (normalized) allowedOrigins.add(normalized.origin);
+	}
+	if (!allowedOrigins.has(parsed.origin)) {
+		throw capError('Origin not in network_allowlist', CapStatus.PERMISSION_DENIED);
+	}
+
+	const rawInit = payload.init;
+	if (rawInit !== undefined && (typeof rawInit !== 'object' || rawInit === null || Array.isArray(rawInit))) {
+		throw capError('Invalid request init object', CapStatus.INVALID_ARGS);
+	}
+	const init = (rawInit as Record<string, unknown> | undefined) ?? {};
+	const method = typeof init.method === 'string' ? init.method.toUpperCase() : 'GET';
+	if (!ALLOWED_NET_METHODS.has(method)) {
+		throw capError('Unsupported HTTP method', CapStatus.INVALID_ARGS);
+	}
+
+	const safeHeaders: Record<string, string> = {};
+	if (init.headers !== undefined) {
+		if (typeof init.headers !== 'object' || init.headers === null || Array.isArray(init.headers)) {
+			throw capError('Request headers must be an object', CapStatus.INVALID_ARGS);
+		}
+		let headerBytes = 0;
+		let headerCount = 0;
+		for (const [k, v] of Object.entries(init.headers as Record<string, unknown>)) {
+			if (typeof v !== 'string') continue;
+			if (headerCount >= MAX_NET_HEADER_COUNT) {
+				throw capError('Too many request headers', CapStatus.INVALID_ARGS);
+			}
+			const kLow = k.toLowerCase();
+			if (BLOCKED_NET_HEADERS.has(kLow)) continue;
+			if (!k || k.includes(':') || hasCtlChars(k) || hasCtlChars(v)) continue;
+			headerBytes += new TextEncoder().encode(k).byteLength + new TextEncoder().encode(v).byteLength;
+			if (headerBytes > MAX_NET_HEADER_TOTAL_BYTES) {
+				throw capError('Request headers exceed 16 KiB limit', CapStatus.INVALID_ARGS);
+			}
+			headerCount += 1;
+			safeHeaders[k] = v;
+		}
+	}
+
+	let body: string | undefined;
+	if (init.body !== undefined && init.body !== null) {
+		if (typeof init.body !== 'string') {
+			throw capError('Request body must be a string', CapStatus.INVALID_ARGS);
+		}
+		if (new TextEncoder().encode(init.body).byteLength > MAX_NET_BODY_BYTES) {
+			throw capError('Request body exceeds 1 MiB limit', CapStatus.INVALID_ARGS);
+		}
+		if (method !== 'GET' && method !== 'HEAD') {
+			body = init.body;
+		}
+	}
+
+	const rawTimeout = typeof init.timeoutMs === 'number' && Number.isFinite(init.timeoutMs) ? init.timeoutMs : 15_000;
+	const timeoutMs = Math.min(30_000, Math.max(100, Math.floor(rawTimeout)));
+
+	if (opts.signal?.aborted) {
+		throw capError('Network request cancelled', CapStatus.HOST_ERROR);
+	}
+
+	const timeoutController = new AbortController();
+	let timedOut = false;
+	const timeoutId = setTimeout(() => {
+		timedOut = true;
+		timeoutController.abort();
+	}, timeoutMs);
+	const onExternalAbort = () => {
+		timeoutController.abort();
+	};
+	opts.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+	try {
+		const fetchFn = opts.fetchImpl ?? fetch;
+		const resp = await fetchFn(rawUrl, {
+			method,
+			headers: safeHeaders,
+			body,
+			credentials: 'omit',
+			redirect: 'manual',
+			signal: timeoutController.signal
+		});
+
+		if (resp.type === 'opaqueredirect' || (resp.status >= 300 && resp.status < 400)) {
+			throw capError('HTTP redirects are blocked by Capp network policy', CapStatus.SSRF_BLOCKED);
+		}
+
+		const contentLenRaw = typeof resp.headers?.get === 'function' ? resp.headers.get('content-length') : null;
+		if (contentLenRaw) {
+			const parsedLen = Number(contentLenRaw);
+			if (Number.isFinite(parsedLen) && parsedLen > MAX_NET_RESPONSE_BYTES) {
+				throw capError('Response body exceeds 2 MiB limit', CapStatus.QUOTA_EXCEEDED);
+			}
+		}
+
+		const respHeaders = collectSafeResponseHeaders(resp.headers);
+		let respBody = '';
+		const reader =
+			resp.body && typeof (resp.body as ReadableStream<Uint8Array>).getReader === 'function'
+				? (resp.body as ReadableStream<Uint8Array>).getReader()
+				: null;
+
+		if (reader) {
+			const chunks: Uint8Array[] = [];
+			let totalBytes = 0;
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (value) {
+					totalBytes += value.byteLength;
+					if (totalBytes > MAX_NET_RESPONSE_BYTES) {
+						await reader.cancel().catch(() => undefined);
+						throw capError('Response body exceeds 2 MiB limit', CapStatus.QUOTA_EXCEEDED);
+					}
+					chunks.push(value);
+				}
+			}
+			const combined = new Uint8Array(totalBytes);
+			let offset = 0;
+			for (const chunk of chunks) {
+				combined.set(chunk, offset);
+				offset += chunk.byteLength;
+			}
+			respBody = new TextDecoder().decode(combined);
+		} else {
+			respBody = await resp.text();
+			if (new TextEncoder().encode(respBody).byteLength > MAX_NET_RESPONSE_BYTES) {
+				throw capError('Response body exceeds 2 MiB limit', CapStatus.QUOTA_EXCEEDED);
+			}
+		}
+
+		return {
+			status: resp.status,
+			headers: respHeaders,
+			body: respBody
+		};
+	} catch (err: unknown) {
+		if (timedOut) {
+			throw capError('Network request timed out', CapStatus.HOST_ERROR);
+		}
+		if (opts.signal?.aborted) {
+			throw capError('Network request cancelled', CapStatus.HOST_ERROR);
+		}
+		if (typeof err === 'object' && err !== null && 'isCappCapError' in err && (err as { isCappCapError?: boolean }).isCappCapError) {
+			throw err;
+		}
+		throw capError('Network request failed', CapStatus.HOST_ERROR);
+	} finally {
+		clearTimeout(timeoutId);
+		opts.signal?.removeEventListener('abort', onExternalAbort);
 	}
 }

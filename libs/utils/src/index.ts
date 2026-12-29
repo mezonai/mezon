@@ -1,5 +1,6 @@
 export * from './lib/async';
 export * from './lib/capp-kv-storage';
+export * from './lib/capp-remote-video';
 export * from './lib/channel-app-launch';
 export * from './lib/clan';
 export * from './lib/constant';
