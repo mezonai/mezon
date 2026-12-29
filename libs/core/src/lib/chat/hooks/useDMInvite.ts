@@ -26,22 +26,18 @@ export function useDMInvite(channelID?: string, includeClanMembers = false) {
 	const friendList = useSelector(selectFriendsEntities);
 
 	const listDMInvite = useMemo(() => {
-		const clanIds = new Set(usersClan.map((user) => user.id));
 		const listId = new Set<string>();
 		const filteredListUserClan = dmGroupChatList.filter((item) => {
-			const friend = friendList[item.user_ids?.[0] || ''];
+			const otherId = item.user_ids?.[0] || '';
+			const friend = friendList[otherId];
 			const hasBlockedUser = friend?.state === EStateFriend.BLOCK && (friend?.source_id === userId || friend.user?.id === userId);
 			if (hasBlockedUser) {
 				return false;
 			}
-
-			if (
-				(item.user_ids && item.user_ids.length > 1) ||
-				(item.user_ids && item.user_ids.length === 1 && (includeClanMembers || !clanIds.has(item.user_ids[0])))
-			) {
-				if (!includeClanMembers || item.type === ChannelType.CHANNEL_TYPE_DM) listId.add(item.user_ids[0]);
-				return true;
-			} else if (item.type === ChannelType.CHANNEL_TYPE_GROUP) {
+			if (item.type === ChannelType.CHANNEL_TYPE_GROUP || (item.user_ids && item.user_ids.length > 1)) return true;
+			if (item.user_ids && item.user_ids.length === 1) {
+				if (!includeClanMembers && friend?.state !== EStateFriend.FRIEND) return false;
+				if (item.type === ChannelType.CHANNEL_TYPE_DM) listId.add(otherId);
 				return true;
 			}
 			return false;
@@ -52,6 +48,7 @@ export function useDMInvite(channelID?: string, includeClanMembers = false) {
 			if (hasBlockedUser || !friend.user?.username || listId.has(friend.user.id || '')) {
 				return;
 			}
+			if (!includeClanMembers && friend.state !== EStateFriend.FRIEND) return;
 			filteredListUserClan.push({
 				id: friend.user?.id || '',
 				user_ids: [friend.user?.id || ''],

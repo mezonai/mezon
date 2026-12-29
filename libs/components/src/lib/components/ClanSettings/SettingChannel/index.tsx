@@ -745,12 +745,22 @@ const ChannelRow = ({
 
 export default ListChannelSetting;
 
-export const AvatarUserShort = ({ id, clanId, showName = false }: { id: string; clanId?: string; showName?: boolean }) => {
+export const AvatarUserShort = ({
+	id,
+	clanId,
+	showName = false,
+	name,
+	avatar = ''
+}: {
+	id: string;
+	clanId?: string;
+	showName?: boolean;
+	name?: string;
+	avatar?: string;
+}) => {
 	const member = useAppSelector((state) => (clanId ? selectMemberByIdAndClanId(state, clanId, id) : selectMemberClanByUserId(state, id)));
-
-	const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || '';
-
-	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || '';
+	const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || name?.trim() || '';
+	const avatarUrl = member?.clan_avatar || member?.user?.avatar_url || avatar || '';
 
 	return (
 		<div className="flex items-center gap-3" data-e2e={generateE2eId('clan_page.channel_list.item.user_list_collapsed.item')}>

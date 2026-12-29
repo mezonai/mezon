@@ -62,6 +62,7 @@ const selectCachedStreamMembers = createSelector(
 				user_id: entity.user_id,
 				channel_id: entity.streaming_channel_id,
 				participant: entity.participant,
+				avatar: entity.user_avatar,
 				id: entity.id,
 				is_publisher: entity.is_publisher
 			})
@@ -203,7 +204,7 @@ export const usersStreamSlice = createSlice({
 						streaming_channel_label: '',
 						id: stream.id || '',
 						user_name: stream.participant || known?.user_name || '',
-						user_avatar: known?.user_avatar || '',
+						user_avatar: stream.avatar || known?.user_avatar || '',
 						is_publisher: stream.is_publisher
 					};
 				});

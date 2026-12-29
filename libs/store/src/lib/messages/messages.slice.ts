@@ -1406,7 +1406,7 @@ export const sendMessageViaApi = createAsyncThunk('messages/sendMessageViaApi', 
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -2109,7 +2109,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -2811,7 +2811,7 @@ export const messagesSlice = createSlice({
 		},
 
 		updateMessageReactions: (state, action: PayloadAction<ReactionEntity>) => {
-			const { channel_id, message_id, emoji_id, sender_id, action: remove } = action.payload;
+			const { channel_id, message_id, emoji_id, sender_id, action: remove, sender_name, sender_avatar } = action.payload;
 
 			if (!state.channelMessages[channel_id]?.entities[message_id]) return;
 			const message = state.channelMessages[channel_id].entities[message_id];
@@ -2822,7 +2822,14 @@ export const messagesSlice = createSlice({
 				? message.reactions.findIndex((r) => r.emoji_id === emoji_id && r.sender_id === sender_id)
 				: -1;
 			if (existingReactionIndex !== -1) {
-				!remove ? message.reactions[existingReactionIndex].count++ : (message.reactions[existingReactionIndex].count = 0);
+				const existing = message.reactions[existingReactionIndex];
+				if (!remove) {
+					existing.count++;
+					if (sender_name) existing.sender_name = sender_name;
+					if (sender_avatar !== undefined) existing.sender_avatar = sender_avatar;
+				} else {
+					existing.count = 0;
+				}
 			} else {
 				message.reactions.push(action.payload);
 			}

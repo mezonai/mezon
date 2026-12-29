@@ -14,8 +14,9 @@ let mockUserId: string;
 let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
 let mockMembersById: Record<
 	string,
-	{ clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
+	{ id?: string; clan_nick?: string; clan_avatar?: string; user?: { display_name?: string; username?: string; avatar_url?: string } }
 > = {};
+let mockProfileCacheById: typeof mockMembersById = {};
 
 jest.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ userId: mockUserId }) }));
 jest.mock('../hooks/useCustomNavigate', () => ({ useCustomNavigate: () => mockNavigate }));
@@ -64,9 +65,10 @@ function mockStoreModule() {
 		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
 		selectChannelsByClanId: () => [],
-		selectClanMemberPointEntities: () => mockMembersById,
+		selectClanMemberPointEntities: () => ({ ...mockProfileCacheById, ...mockMembersById }),
 		selectEntitesUserClans: () => mockMembersById,
-		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, userId: string) => mockMembersById[userId] ?? null,
+		selectMemberByIdAndClanId: (_state: unknown, _clanId: string, userId: string) =>
+			mockMembersById[userId] ?? mockProfileCacheById[userId] ?? null,
 		selectAllDirectMessages: () => mockDirectMessages,
 		selectDmMetaEntities: () => ({}),
 		selectChannelMetaEntities: () => ({}),
@@ -93,17 +95,17 @@ function mockStoreModule() {
 		channelMembers: { actions: actions('members', 'remove') },
 		channelsActions: actions('channels', 'removePreviousChannel', 'removeByClanId', 'updateChannelSocket', 'updateAppChannel'),
 		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
-		emojiRecentActions: actions('emojiRecent', 'setLastEmojiRecent', 'addFirstEmojiRecent'),
+		emojiRecentActions: actions('emojiRecent', 'addFirstEmojiRecent'),
 		mapReactionToEntity: (event: unknown) => event,
 		selectIsShowCreateTopic: () => false,
 		selectCurrentTopicId: () => undefined,
 		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
-		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'markAccessChanged'),
+		userChannelsActions: actions('userChannels', 'removeOneCtrlK', 'removeUserChannel', 'addUserChannel', 'markAccessChanged'),
 		voiceActions: actions('voice', 'removeFromClanInvoice'),
-		channelMembersActions: actions('members', 'removeUserByUserIdAndClan'),
-		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans', 'fetchClanUserById'),
+		channelMembersActions: actions('members', 'removeUserByUserIdAndClan', 'addNewMember'),
+		usersClanActions: actions('users', 'remove', 'updateUserProfileAcrossClans', 'fetchClanUserById', 'upsertMany'),
 		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
 		inviteActions: actions('invite', 'removeByClanId'),
 		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
@@ -125,6 +127,7 @@ beforeEach(() => {
 	mockUserId = 'first-user';
 	mockDirectMessages = [];
 	mockMembersById = { sender: { user: { display_name: 'Sender' } } };
+	mockProfileCacheById = {};
 	mockClientRef.current = { ondisconnect: jest.fn(), onjoinchannelappevent: jest.fn(), forwardWebrtcSignaling: jest.fn() };
 	mockNotify.mockResolvedValue(true);
 });
@@ -252,12 +255,12 @@ it('updates the direct message with a person whose profile event names only a cl
 it('moves an emoji to the front of the recent list when the current user adds a reaction, not when they take it back', async () => {
 	render(<ChatContextProvider>{null}</ChatContextProvider>);
 	const { onmessagereaction } = mockClientRef.current;
-	const reaction = { sender_id: mockUserId, emoji_id: '7', emoji_recent_id: '70' };
+	const reaction = { sender_id: mockUserId, emoji_id: '7' };
 	await onmessagereaction({ ...reaction, action: true });
 	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([]);
 	await onmessagereaction({ ...reaction, action: false });
 	await onmessagereaction({ ...reaction, sender_id: 'peer', action: false });
-	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_recents_id: '70', emoji_id: '7' }]);
+	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_id: '7', user_id: mockUserId }]);
 	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
 });
 
@@ -300,4 +303,44 @@ it('fetches missing coffee sender via fetchClanUserById and still notifies if se
 		payload: { clanId: '20', userId: 'u-remote' }
 	});
 	expect(mockNotify).toHaveBeenCalledWith('tokensSent', expect.objectContaining({ body: expect.stringContaining('Someone') }));
+});
+
+it('upserts cached clan members with their stored profile and unknown members in onuserchanneladded while skipping loaded roster members', async () => {
+	mockMembersById = { loaded: { id: 'loaded', clan_nick: 'LoadedNick', user: { username: 'loaded' } } };
+	mockProfileCacheById = {
+		cached: { id: 'cached', clan_nick: 'CachedNick', clan_avatar: 'https://cdn/cached.png', user: { username: 'cached' } },
+		cachedIdOnly: { id: 'cachedIdOnly', clan_nick: 'IdOnlyNick', clan_avatar: 'https://cdn/idonly.png', user: { username: 'idonly' } }
+	};
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+
+	await mockClientRef.current.onuserchanneladded({
+		clan_id: '10',
+		channel_desc: { channel_id: 'ch-priv', type: ChannelType.CHANNEL_TYPE_CHANNEL },
+		users: [
+			{ user_id: 'loaded', username: 'loaded', display_name: 'Loaded', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'cached', username: 'cached', display_name: 'Cached', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'cachedIdOnly', username: '', display_name: '', avatar: '', create_time_second: 1, online: true },
+			{ user_id: 'unknown', username: 'unknown', display_name: 'Unknown', avatar: 'https://cdn/u.png', create_time_second: 1, online: true },
+			{ user_id: 'unknownIdOnly', username: '', display_name: '', avatar: '', create_time_second: 1, online: true }
+		]
+	});
+
+	expect(dispatched('users/upsertMany')).toEqual([
+		{
+			clanId: '10',
+			users: [
+				mockProfileCacheById.cached,
+				mockProfileCacheById.cachedIdOnly,
+				expect.objectContaining({
+					id: 'unknown',
+					user: expect.objectContaining({
+						id: 'unknown',
+						username: 'unknown',
+						display_name: 'Unknown',
+						avatar_url: 'https://cdn/u.png'
+					})
+				})
+			]
+		}
+	]);
 });

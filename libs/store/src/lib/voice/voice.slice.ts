@@ -799,10 +799,12 @@ export const voiceSlice = createSlice({
 			state.listVoiceMemberByClan[clan_id] ??= {};
 			const room = (state.listVoiceMemberByClan[clan_id][channel_id] ??= UsersInVoiceAdapter.getInitialState());
 			const previous = room.entities[user_id];
+			const trimmedName = user_name?.trim() || '';
+			const trimmedAvatar = user_avatar?.trim() || '';
 			state.listVoiceMemberByClan[clan_id][channel_id] = UsersInVoiceAdapter.upsertOne(room, {
 				user_id,
-				user_name: user_name || previous?.user_name || '',
-				user_avatar: user_avatar || previous?.user_avatar || ''
+				user_name: trimmedName || previous?.user_name || '',
+				user_avatar: trimmedAvatar || previous?.user_avatar || ''
 			});
 			if (user_id) {
 				const status = state.listInVoiceStatus[user_id];
@@ -1265,12 +1267,17 @@ export const voiceSlice = createSlice({
 						if (status.clanId === clanId && status.channelId === channelId) delete state.listInVoiceStatus[userId];
 					}
 					const listIdInVoice: VoiceUserData[] = [];
-					for (const id of new Set(listUser)) {
+					const seen = new Set<string>();
+					listUser.forEach((id, index) => {
+						if (seen.has(id)) return;
+						seen.add(id);
 						if (id.length === LENGHT_USER_ID) {
+							const serverName = list.names?.[index]?.trim() || '';
+							const serverAvatar = list.avatars?.[index]?.trim() || '';
 							listIdInVoice.push({
 								user_id: id,
-								user_avatar: previousRoom?.entities[id]?.user_avatar ?? '',
-								user_name: previousRoom?.entities[id]?.user_name ?? ''
+								user_avatar: serverAvatar || previousRoom?.entities[id]?.user_avatar || '',
+								user_name: serverName || previousRoom?.entities[id]?.user_name || ''
 							});
 							state.listInVoiceStatus[id] = {
 								clanId,
@@ -1278,7 +1285,7 @@ export const voiceSlice = createSlice({
 								status: list.share_screen_ids?.length && listShare.has(id) ? EInvoice.SHARING_SCREEN : EInvoice.INVOICE
 							};
 						}
-					}
+					});
 					if (!state.listVoiceMemberByClan[clanId][channelId]) {
 						state.listVoiceMemberByClan[clanId][channelId] = UsersInVoiceAdapter.getInitialState();
 					}

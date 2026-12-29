@@ -83,7 +83,14 @@ jest.mock(
 	'@mezon/ui',
 	() => ({
 		MezonIcon: ({ icon }: { icon: string }) => <span data-icon={icon} />,
-		MzIcons16: { mzCalendar: 'mzCalendar', mzCheck: 'mzCheck', mzChevronRight: 'mzChevronRight', mzClock: 'mzClock', mzTrash: 'mzTrash' },
+		MzIcons16: {
+			mzCalendar: 'mzCalendar',
+			mzCheck: 'mzCheck',
+			mzChevronRight: 'mzChevronRight',
+			mzClock: 'mzClock',
+			mzEdit: 'mzEdit',
+			mzTrash: 'mzTrash'
+		},
 		MzIcons20: { mzBell: 'mzBell' }
 	}),
 	{ virtual: true }
@@ -118,7 +125,14 @@ jest.mock('../ChannelList/EventChannelModal/ModalCreate', () => ({
 
 jest.mock('../ModalUserProfile/PersonalReminderModal', () => ({
 	__esModule: true,
-	default: (props: Record<string, unknown>) => <div data-testid="personal-reminder-modal" data-reminder={JSON.stringify(props.reminder)} />
+	default: (props: Record<string, unknown>) => (
+		<div
+			data-testid="personal-reminder-modal"
+			data-reminder={props.reminder ? JSON.stringify(props.reminder) : undefined}
+			data-draft={props.initialDraft ? JSON.stringify(props.initialDraft) : undefined}
+			data-userid={props.userId ? String(props.userId) : undefined}
+		/>
+	)
 }));
 
 const futureStart = Math.floor(Date.now() / 1000) + 3600;
@@ -194,7 +208,7 @@ describe('CalendarEventButton', () => {
 		renderer.unmount();
 	});
 
-	it('saves personal reminder + shows toast on first click in DM, and opens PersonalReminderModal when already saved', async () => {
+	it('opens pre-filled PersonalReminderModal in create mode on first click in DM, and view mode when already saved', async () => {
 		mockCurrentClanId = '0';
 		const dmMessage = makeMessage({ clan_id: '0', channel_id: 'dm-1' });
 
@@ -212,21 +226,23 @@ describe('CalendarEventButton', () => {
 			(button.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: jest.fn() });
 		});
 
-		expect(mockDispatch).toHaveBeenCalledWith(
-			expect.objectContaining({
-				type: 'personalReminders/upsertPersonalReminder',
-				payload: expect.objectContaining({
-					userId: 'user-1',
-					title: 'Họp sprint',
-					channelId: 'dm-1',
-					messageId: 'msg-1'
-				})
-			})
-		);
-		expect(mockToastSuccess).toHaveBeenCalledWith('calendarEvent.reminderSavedToast');
+		const createModals = renderer.root.findAll((node) => node.props['data-testid'] === 'personal-reminder-modal');
+		expect(createModals).toHaveLength(1);
+		expect(createModals[0].props['data-userid']).toBe('user-1');
+		expect(JSON.parse(String(createModals[0].props['data-draft']))).toEqual({
+			userId: 'user-1',
+			title: 'Họp sprint',
+			note: 'Mai 9h họp sprint',
+			startTimeSeconds: futureStart,
+			endTimeSeconds: futureStart + 1800,
+			repeatType: 2,
+			channelId: 'dm-1',
+			messageId: 'msg-1'
+		});
+		expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'personalReminders/upsertPersonalReminder' }));
 		renderer.unmount();
 
-		// When reminder already exists, clicking opens PersonalReminderModal
+		// When reminder already exists, clicking opens PersonalReminderModal with the saved reminder
 		mockSavedReminder = {
 			id: 1,
 			userId: 'user-1',
@@ -252,7 +268,9 @@ describe('CalendarEventButton', () => {
 		await act(async () => {
 			(savedButton.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: jest.fn() });
 		});
-		expect(renderer.root.findAll((node) => node.props['data-testid'] === 'personal-reminder-modal')).toHaveLength(1);
+		const viewModals = renderer.root.findAll((node) => node.props['data-testid'] === 'personal-reminder-modal');
+		expect(viewModals).toHaveLength(1);
+		expect(JSON.parse(String(viewModals[0].props['data-reminder']))).toEqual(mockSavedReminder);
 		renderer.unmount();
 	});
 });

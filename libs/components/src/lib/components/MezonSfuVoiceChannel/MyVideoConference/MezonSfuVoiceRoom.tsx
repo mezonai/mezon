@@ -117,9 +117,14 @@ import {
 import { ScreenKeyframeRecovery } from './screenKeyframeRecovery';
 import {
 	SCREEN_SHARE_PROFILES,
+	SfuScreenShareAdaptation,
 	applyScreenShareEncoding,
+	extractScreenShareBandwidthKbps,
 	getScreenShareConstraints,
+	isAdaptiveScreenShareMode,
+	mungeVideoSectionBitrate,
 	updateScreenShareQuality,
+	type ScreenShareAdaptiveTier,
 	type ScreenShareMode
 } from './screenShareQuality';
 import { isSelfMuteShortcut, runSelfMuteShortcut } from './selfMuteShortcut';
@@ -537,8 +542,8 @@ export const openCameraStream = async (video: MediaTrackConstraints): Promise<Me
 	}
 };
 
-const SCREEN_MIN_BITRATE_KBPS = 400;
-const SCREEN_START_BITRATE_KBPS = 1000;
+const SCREEN_MIN_BITRATE_KBPS = 200;
+const SCREEN_START_BITRATE_KBPS = 800;
 const SCREEN_MAX_BITRATE_KBPS = 5000;
 
 type ScreenCaptureController = {
@@ -574,28 +579,6 @@ const forceVideoCodec = (transceiver: RTCRtpTransceiver, codecName: string) => {
 	return false;
 };
 
-const mungeVideoSectionBitrate = (section: string, minKbps: number, startKbps: number, maxKbps: number) => {
-	const pts = new Set<string>();
-	for (const m of section.matchAll(/^a=rtpmap:(\d+) VP8\//gim)) {
-		pts.add(m[1]);
-	}
-	let out = section;
-	for (const pt of pts) {
-		const fmtpRe = new RegExp(`^a=fmtp:${pt} (.*)$`, 'm');
-		const extras = `x-google-min-bitrate=${minKbps};x-google-start-bitrate=${startKbps};x-google-max-bitrate=${maxKbps}`;
-		if (fmtpRe.test(out)) {
-			out = out.replace(fmtpRe, (_line, rest) => {
-				const cleaned = rest.replace(/;?\s*x-google-(?:min|start|max)-bitrate=\d+/gi, '').replace(/^;|;$/g, '');
-				return `a=fmtp:${pt} ${cleaned ? `${cleaned};` : ''}${extras}`;
-			});
-		} else {
-			const rtpmapRe = new RegExp(`^(a=rtpmap:${pt} .*)$`, 'm');
-			out = out.replace(rtpmapRe, `$1\r\na=fmtp:${pt} ${extras}`);
-		}
-	}
-	return out;
-};
-
 const mungeVideoBitrates = (sdp: string | undefined, cameraTierIndex: number) => {
 	if (!sdp) return sdp;
 	const { kbps } = cameraTierAt(cameraTierIndex);
@@ -604,10 +587,13 @@ const mungeVideoBitrates = (sdp: string | undefined, cameraTierIndex: number) =>
 		.map((section) => {
 			const mid = section.match(/^a=mid:(\S+)/m)?.[1];
 			if (mid === '1') {
-				return mungeVideoSectionBitrate(section, kbps / 4, kbps / 2, kbps);
+				return mungeVideoSectionBitrate(section, kbps / 4, kbps / 2, kbps, [CAMERA_CODEC]);
 			}
 			if (mid === '2') {
-				return mungeVideoSectionBitrate(section, SCREEN_MIN_BITRATE_KBPS, SCREEN_START_BITRATE_KBPS, SCREEN_MAX_BITRATE_KBPS);
+				return mungeVideoSectionBitrate(section, SCREEN_MIN_BITRATE_KBPS, SCREEN_START_BITRATE_KBPS, SCREEN_MAX_BITRATE_KBPS, [
+					SCREEN_CODEC,
+					CAMERA_CODEC
+				]);
 			}
 			return section;
 		})
@@ -789,6 +775,20 @@ export function MezonSfuVoiceRoom({
 	}, []);
 	const screenShareModeRef = useRef<ScreenShareMode>('text');
 	const changingScreenShareModeRef = useRef(false);
+	const screenAdaptationRef = useRef(new SfuScreenShareAdaptation());
+	const screenAdaptGenRef = useRef(0);
+	const screenProfileUpdatingRef = useRef(false);
+	const screenEncodingNeedsResyncRef = useRef(false);
+	const resetScreenAdaptation = useCallback((options?: { preserveResync?: boolean }) => {
+		const shouldResync =
+			Boolean(options?.preserveResync) &&
+			Boolean(screenStreamRef.current) &&
+			(screenAdaptationRef.current.tier !== 'high' || screenProfileUpdatingRef.current || screenEncodingNeedsResyncRef.current);
+		screenAdaptGenRef.current += 1;
+		screenProfileUpdatingRef.current = false;
+		screenAdaptationRef.current.reset();
+		screenEncodingNeedsResyncRef.current = shouldResync;
+	}, []);
 	const cameraTrackRef = useRef<MediaStreamTrack | null>(null);
 	const cameraQualityTierRef = useRef(0);
 	const cameraCountTierRef = useRef(0);
@@ -1176,12 +1176,48 @@ export function MezonSfuVoiceRoom({
 		if (connectionState !== 'connected') {
 			setWeakNetwork(false);
 			setCameraUplinkLimited(false);
+			resetScreenAdaptation({ preserveResync: true });
 			return;
 		}
 		let cancelled = false;
 		const quality = new SfuNetworkQuality();
 		const uplinkQuality = new SfuNetworkQuality('uplink');
 		const cameraUplink = new SfuCameraUplinkQuality();
+		const syncScreenEncoding = (pc: RTCPeerConnection, nextTier: ScreenShareAdaptiveTier, forceApply: boolean) => {
+			if (!screenStreamRef.current || changingScreenShareModeRef.current || screenProfileUpdatingRef.current) return;
+			if (!forceApply && nextTier === screenAdaptationRef.current.tier) return;
+			const sender = pc.getTransceivers().find((item) => item.mid === '2')?.sender ?? null;
+			const expectedTrack = sender?.track ?? null;
+			if (!sender || !expectedTrack) return;
+			const adaptGen = screenAdaptGenRef.current;
+			const mode = screenShareModeRef.current;
+			screenProfileUpdatingRef.current = true;
+			void applyScreenShareEncoding(sender, mode, nextTier)
+				.then(() => {
+					if (
+						!cancelled &&
+						pcRef.current === pc &&
+						screenStreamRef.current &&
+						screenAdaptGenRef.current === adaptGen &&
+						sender.track === expectedTrack &&
+						screenShareModeRef.current === mode
+					) {
+						if (nextTier !== screenAdaptationRef.current.tier) {
+							screenAdaptationRef.current.commit(nextTier, performance.now());
+						}
+						screenEncodingNeedsResyncRef.current = false;
+					}
+				})
+				.catch((e) => {
+					console.warn('adaptive screen encoding update failed:', e);
+				})
+				.finally(() => {
+					screenProfileUpdatingRef.current = false;
+				});
+		};
+		if (screenEncodingNeedsResyncRef.current && pcRef.current) {
+			syncScreenEncoding(pcRef.current, screenAdaptationRef.current.tier, true);
+		}
 		const timer = window.setInterval(() => {
 			const pc = pcRef.current;
 			if (!pc) return;
@@ -1192,6 +1228,17 @@ export function MezonSfuVoiceRoom({
 					const uplinkLossy = uplinkQuality.isWeak(report);
 					const encoderLimited = cameraUplink.isLimited(report, cameraTierAt(cameraQualityTierRef.current).kbps * 1000);
 					setCameraUplinkLimited(uplinkLossy || encoderLimited);
+					if (screenStreamRef.current && !changingScreenShareModeRef.current && !screenProfileUpdatingRef.current) {
+						if (isAdaptiveScreenShareMode(screenShareModeRef.current)) {
+							const effectiveKbps = extractScreenShareBandwidthKbps(report, {
+								subtractOtherVideo: desiredMediaRef.current.cameraEnabled
+							});
+							const nextTier = screenAdaptationRef.current.nextTier(effectiveKbps, performance.now());
+							syncScreenEncoding(pc, nextTier, screenEncodingNeedsResyncRef.current);
+						} else if (screenEncodingNeedsResyncRef.current) {
+							syncScreenEncoding(pc, 'high', true);
+						}
+					}
 				})
 				.catch(() => undefined);
 		}, NETWORK_QUALITY_INTERVAL_MS);
@@ -1199,7 +1246,7 @@ export function MezonSfuVoiceRoom({
 			cancelled = true;
 			window.clearInterval(timer);
 		};
-	}, [connectionState]);
+	}, [connectionState, resetScreenAdaptation]);
 
 	const findUplinkVideoSender = useCallback((mid = '1') => {
 		const pc = pcRef.current;
@@ -1222,7 +1269,8 @@ export function MezonSfuVoiceRoom({
 	const applyScreenEncodingParams = useCallback(async (sender: RTCRtpSender) => {
 		if (!sender || typeof sender.getParameters !== 'function') return;
 		try {
-			await applyScreenShareEncoding(sender, screenShareModeRef.current);
+			await applyScreenShareEncoding(sender, screenShareModeRef.current, screenAdaptationRef.current.tier);
+			screenEncodingNeedsResyncRef.current = false;
 		} catch (e) {
 			console.warn('applyScreenEncodingParams failed:', e);
 		}
@@ -1238,7 +1286,13 @@ export function MezonSfuVoiceRoom({
 				if (track?.readyState === 'live') {
 					const sender = findUplinkVideoSender('2');
 					if (!sender) throw new Error('Screen sender is not negotiated');
-					await updateScreenShareQuality(track, sender, mode);
+					screenAdaptGenRef.current += 1;
+					const targetTier = isAdaptiveScreenShareMode(mode) ? screenAdaptationRef.current.tier : 'high';
+					await updateScreenShareQuality(track, sender, mode, targetTier);
+					screenEncodingNeedsResyncRef.current = false;
+					if (!isAdaptiveScreenShareMode(mode)) {
+						resetScreenAdaptation();
+					}
 					await screenAnnotationRef.current?.applyScreenShareMode(getScreenShareConstraints(mode), SCREEN_SHARE_PROFILES[mode].contentHint);
 				}
 				screenShareModeRef.current = mode;
@@ -1250,7 +1304,7 @@ export function MezonSfuVoiceRoom({
 				setChangingScreenShareMode(false);
 			}
 		},
-		[findUplinkVideoSender]
+		[findUplinkVideoSender, resetScreenAdaptation]
 	);
 
 	const syncRemoteMedia = useCallback((pc: RTCPeerConnection) => {
@@ -3099,6 +3153,7 @@ export function MezonSfuVoiceRoom({
 	const stopLocalScreenCapture = () => {
 		stopScreenAnnotationCompositor();
 		releaseScreenAudio();
+		resetScreenAdaptation();
 		const stream = screenStreamRef.current;
 		if (!stream) return;
 		stream.getTracks().forEach((track) => {
@@ -3148,6 +3203,7 @@ export function MezonSfuVoiceRoom({
 		const sender = findUplinkVideoSender('2');
 		let stream: MediaStream | undefined;
 		let audioContext: AudioContext | null = null;
+		resetScreenAdaptation();
 		try {
 			if (joinRole === 'speaker') {
 				audioContext = new AudioContext({ latencyHint: 'interactive' });
@@ -3548,16 +3604,18 @@ export function MezonSfuVoiceRoom({
 	const getParticipantProfile = useCallback(
 		(participant: RemoteMedia) => {
 			const member = participant.userId ? clanMembers[participant.userId] : undefined;
+			const voiceMember = participant.userId ? channelVoiceMembers.find((vm) => vm.user_id === participant.userId) : undefined;
 			return {
 				displayName:
 					getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) ||
+					voiceMember?.user_name?.trim() ||
 					participant.username ||
 					participant.userId ||
 					GUEST_NAME,
-				avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || participant.avatar || ''
+				avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || voiceMember?.user_avatar || participant.avatar || ''
 			};
 		},
-		[clanMembers]
+		[channelVoiceMembers, clanMembers]
 	);
 	const localClanProfile = useAppSelector((state) =>
 		!isExternalCalling && activeClanId && currentUserId ? selectUserClanProfileByClanID(activeClanId, currentUserId)(state) : undefined
@@ -3588,15 +3646,19 @@ export function MezonSfuVoiceRoom({
 				? null
 				: (findMemberInAnyLoadedClan(getUsersClanState(state)?.byClans, senderId, activeClanId) ??
 					(account?.user?.id === senderId ? { user: account.user } : null));
+			const voiceMember = clanMember ? undefined : channelVoiceMembers.find((vm) => vm.user_id === senderId);
 			const participant = clanMember ? undefined : participants.find((item) => item.userId === senderId);
-			const fallbackName = participant ? getParticipantProfile(participant).displayName : undefined;
+			const participantProfile = participant ? getParticipantProfile(participant) : undefined;
+			const fallbackName = voiceMember?.user_name?.trim() || participantProfile?.displayName;
+			const fallbackAvatar = voiceMember?.user_avatar || participantProfile?.avatar;
 			const sender = resolveLiveCommentSender({
 				userId: senderId,
 				clanMember,
 				rosterLoaded,
 				rosterCapped,
 				fallbackMember,
-				fallbackName
+				fallbackName,
+				fallbackAvatar
 			});
 			if (!sender) return;
 			addLiveComment({
@@ -3607,7 +3669,7 @@ export function MezonSfuVoiceRoom({
 				timestamp: parsed.timestamp
 			});
 		},
-		[activeClanId, addLiveComment, getParticipantProfile, participants]
+		[activeClanId, addLiveComment, channelVoiceMembers, getParticipantProfile, participants]
 	);
 	handleIncomingRoomCommentRef.current = handleIncomingRoomComment;
 	const presentUserIds = useMemo(
@@ -3637,7 +3699,8 @@ export function MezonSfuVoiceRoom({
 			}
 			seen.add(uid);
 			const member = clanMembers[uid];
-			const displayName = getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || vm.user_name || uid;
+			const displayName =
+				getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || vm.user_name?.trim() || uid;
 			const avatarUrl = getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || vm.user_avatar || undefined;
 			out.push({
 				userId: uid,

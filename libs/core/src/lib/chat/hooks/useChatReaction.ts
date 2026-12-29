@@ -1,4 +1,4 @@
-import type { ChannelsEntity, RootState, WriteMessageReactionArgs } from '@mezon/store';
+import type { ChannelsEntity, WriteMessageReactionArgs } from '@mezon/store';
 import {
 	channelMetaActions,
 	channelUsersActions,
@@ -7,15 +7,12 @@ import {
 	reactionActions,
 	selectAllAccount,
 	selectAllChannelMembers,
-	selectAllEmojiRecent,
 	selectChannelById,
 	selectCurrentChannel,
-	selectLastEmojiRecent,
 	selectMemberByIdAndClanId,
 	useAppDispatch
 } from '@mezon/store';
 import { isDMStreamMode, isPublicChannel, isRealClanId, transformPayloadWriteSocket } from '@mezon/utils';
-import type { ApiClanEmoji } from 'mezon-js';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 export type UseMessageReactionOption = {
@@ -121,20 +118,6 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 		}
 	}, []);
 
-	const emojiRecentId = useCallback(async (emoji_id: string) => {
-		const store = getStore();
-		const allEmojiRecent = selectAllEmojiRecent(store.getState());
-		const lastEmojiRecent = selectLastEmojiRecent(store.getState() as unknown as RootState);
-		if (lastEmojiRecent.emoji_id === emoji_id) {
-			return '';
-		}
-		const foundEmoji = allEmojiRecent.find((emoji) => emoji.id === emoji_id) as ApiClanEmoji & { emoji_recents_id?: string };
-		if (foundEmoji) {
-			return foundEmoji?.emoji_recents_id || '';
-		}
-		return '0';
-	}, []);
-
 	const reactionMessageDispatch = useCallback(
 		async ({
 			id,
@@ -160,7 +143,6 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 				isPublicChannel: is_public,
 				isClanView: isClanView as boolean
 			});
-			const emoji_recent_id = await emojiRecentId(emoji_id);
 
 			const payloadDispatchReaction: WriteMessageReactionArgs = {
 				id,
@@ -176,13 +158,12 @@ export function useChatReaction({ isMobile = false, isClanViewMobile = undefined
 				isPublic: payload.is_public,
 				userId: userId as string,
 				topic_id: isFocusTopicBox ? channelIdOnMessage : '0',
-				emoji_recent_id,
 				sender_name: userName
 			};
 			if (!action_delete) markReactionEffect(messageId, emoji_id);
 			return dispatch(reactionActions.writeMessageReaction(payloadDispatchReaction)).unwrap();
 		},
-		[userId, userName, emojiRecentId, addMemberToThread]
+		[userId, userName, addMemberToThread]
 	);
 
 	return useMemo(

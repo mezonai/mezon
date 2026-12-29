@@ -1476,21 +1476,26 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDmOrGroupChannelType(channel_desc.type) && isRealClanId(clan_id) && currentClanId === clan_id) {
 				// Only members the roster lacks: an entry replaces the roster's whole user, and the event carries just the id
 				// when the server has no cached profile, which blanked the member's name everywhere until the next fetch.
-				const roster = selectEntitesUserClans(store.getState() as unknown as RootState);
+				const state = store.getState() as unknown as RootState;
+				const roster = selectEntitesUserClans(state);
+				const known = selectClanMemberPointEntities(state);
 				const members = users
-					.filter((user) => user?.user_id && !roster[user.user_id] && (user.username || user.display_name))
-					.map((user) => ({
-						id: user.user_id,
-						user: {
-							id: user.user_id,
-							avatar_url: user.avatar,
-							display_name: user.display_name,
-							metadata: user.custom_status,
-							username: user.username,
-							create_time: new Date(user.create_time_second * 1000).toISOString(),
-							online: user.online
-						}
-					}));
+					.filter((user) => user?.user_id && !roster[user.user_id] && (known[user.user_id] || user.username || user.display_name))
+					.map(
+						(user) =>
+							known[user.user_id] ?? {
+								id: user.user_id,
+								user: {
+									id: user.user_id,
+									avatar_url: user.avatar,
+									display_name: user.display_name,
+									metadata: user.custom_status,
+									username: user.username,
+									create_time: new Date(user.create_time_second * 1000).toISOString(),
+									online: user.online
+								}
+							}
+					);
 
 				dispatch(usersClanActions.upsertMany({ users: members, clanId: clan_id }));
 
@@ -1826,9 +1831,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onmessagereaction = useCallback(
 		async (e: ApiMessageReaction) => {
-			if (e.sender_id === userId && !e.action) {
-				dispatch(emojiRecentActions.setLastEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
-				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
+			if (userId && e.sender_id === userId && !e.action && e.emoji_id) {
+				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id, user_id: userId }));
 			}
 			const reactionEntity = mapReactionToEntity(e);
 			const store = await getStoreAsync();

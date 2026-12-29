@@ -25,6 +25,7 @@ const { act, create } = jest.requireActual<{
 
 const mockEnsureClanMembers = jest.fn();
 let mockState: Record<string, any> = {};
+const mockUseUserById = jest.fn((uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined));
 
 jest.mock(
 	'@mezon/core',
@@ -32,7 +33,7 @@ jest.mock(
 		useAuth: () => ({ userId: 'me-1' }),
 		useChatReaction: () => ({ reactionMessageDispatch: jest.fn() }),
 		useEnsureClanMembers: (clanId: string, userIds: unknown[]) => mockEnsureClanMembers(clanId, userIds),
-		useUserById: (uid?: string) => (uid ? mockState.usersClan?.byClans?.['clan-1']?.entities?.entities?.[uid] : undefined)
+		useUserById: (uid?: string) => mockUseUserById(uid)
 	}),
 	{ virtual: true }
 );
@@ -92,7 +93,11 @@ jest.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (k: string) => k })
 }));
 
-jest.mock('../../AvatarImage/AvatarImage', () => ({ AvatarImage: () => null }));
+const MockAvatarImage = (_props: { src?: string; srcImgProxy?: string; username?: string }) => null;
+
+jest.mock('../../AvatarImage/AvatarImage', () => ({
+	AvatarImage: (props: { src?: string; srcImgProxy?: string; username?: string }) => <MockAvatarImage {...props} />
+}));
 jest.mock('../../ProfileBadges', () => ({
 	ProNameBadge: () => null,
 	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
@@ -120,6 +125,7 @@ describe('UserReactionPanel missing profile fetch', () => {
 	beforeEach(() => {
 		list = { scrollTop: 0, clientHeight: 160, scrollHeight: 160 };
 		mockEnsureClanMembers.mockReset();
+		mockUseUserById.mockClear();
 		mockState = {
 			usersClan: {
 				byClans: {
@@ -257,6 +263,83 @@ describe('UserReactionPanel missing profile fetch', () => {
 		});
 
 		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Alice', 'Cached Reactor']);
+		renderer.unmount();
+	});
+
+	it('displays sender_name and sender_avatar directly without selecting from clan user store', () => {
+		mockState = {
+			usersClan: {
+				byClans: {
+					'clan-1': {
+						entities: {
+							entities: {
+								'u-1': {
+									id: 'u-1',
+									clan_nick: 'Store Alice',
+									clan_avatar: 'https://cdn.example/store-alice.png',
+									user: { id: 'u-1', username: 'alice', display_name: 'Alice', avatar_url: 'https://cdn.example/user-alice.png' }
+								}
+							}
+						}
+					}
+				}
+			}
+		};
+
+		const directPanel = {
+			id: 'r-direct',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-1', count: 1, sender_name: 'Event Alice', sender_avatar: 'https://cdn.example/event-alice.png' },
+				{ sender_id: 'u-not-in-store', count: 2, sender_name: 'External Reactor', sender_avatar: 'https://cdn.example/external.png' }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={directPanel} message={message} isTopic={false} />, {
+				createNodeMock: () => list
+			});
+		});
+
+		expect(mockUseUserById).not.toHaveBeenCalled();
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('', [undefined, undefined]);
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Event Alice', 'External Reactor']);
+		expect(renderer.root.findAllByType(MockAvatarImage).map((a) => ({ username: a.props.username, src: a.props.src }))).toEqual([
+			{ username: 'Event Alice', src: 'https://cdn.example/event-alice.png' },
+			{ username: 'External Reactor', src: 'https://cdn.example/external.png' }
+		]);
+		renderer.unmount();
+	});
+
+	it('calls useUserById only for legacy unnamed senders in a mixed panel', () => {
+		const mixedPanel = {
+			id: 'r-mixed',
+			emojiId: 'e-1',
+			emoji: ':thumbsup:',
+			senders: [
+				{ sender_id: 'u-named', count: 1, sender_name: 'Direct Reactor', sender_avatar: 'https://cdn.example/direct.png' },
+				{ sender_id: 'u-1', count: 1 }
+			]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<UserReactionPanel emojiShowPanel={mixedPanel} message={message} isTopic={false} />, {
+				createNodeMock: () => list
+			});
+		});
+
+		expect(mockUseUserById).toHaveBeenCalledWith('u-1');
+		expect(mockUseUserById).not.toHaveBeenCalledWith('u-named');
+		expect(new Set(mockUseUserById.mock.calls.map(([id]) => id))).toEqual(new Set(['u-1']));
+		expect(mockEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', [undefined, 'u-1']);
+		expect(renderer.root.findAllByType(MockNameComponent).map((n) => n.props.name)).toEqual(['Direct Reactor', 'Alice']);
+		expect(renderer.root.findAllByType(MockAvatarImage).map((a) => ({ username: a.props.username, src: a.props.src }))).toEqual([
+			{ username: 'Direct Reactor', src: 'https://cdn.example/direct.png' },
+			{ username: 'Alice', src: undefined }
+		]);
 		renderer.unmount();
 	});
 });

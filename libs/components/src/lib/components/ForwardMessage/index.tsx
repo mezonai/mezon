@@ -10,10 +10,11 @@ import {
 	selectAllChannelsByUser,
 	selectAllDirectMessages,
 	selectAllFriends,
-	selectAllUserClans,
+	selectClanMemberPointEntities,
 	selectClansEntities,
 	selectCurrentChannel,
 	selectCurrentChannelId,
+	selectCurrentClanId,
 	selectDmGroupCurrentId,
 	selectLoadingStatus,
 	selectMessageByMessageId,
@@ -36,6 +37,7 @@ import {
 	isAttachmentPresignPendingForMessage,
 	isFileAttachment,
 	isImageFileType,
+	isRealClanId,
 	isVideoFileType,
 	normalizeString,
 	pickRecentSuggestions,
@@ -46,6 +48,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalLayout } from '../../components';
+import { useEnsureVisibleClanMembers } from '../../hooks/useEnsureVisibleClanMembers';
+import { clanUserFromMentionUser, useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import MessageContent from '../MessageWithUser/MessageContent';
 import ListSearchForwardMessage from './ListSearchForwardMessage';
 
@@ -336,7 +340,10 @@ const ForwardMessageModal = () => {
 		dispatch(toggleIsShowPopupForwardFalse());
 	};
 
-	const usersClan = useSelector(selectAllUserClans);
+	const currentClanId = useSelector(selectCurrentClanId) ?? '';
+	const isInClan = modeResponsive === ModeResponsive.MODE_CLAN && isRealClanId(currentClanId);
+	const clanMemberEntities = useSelector(selectClanMemberPointEntities);
+	const { users: remoteUsers, pending: isSearchingRemote } = useRemoteClanMembers(!isInClan || searchText.trim().startsWith('#') ? '' : searchText);
 	const friends = useSelector(selectAllFriends);
 
 	const blockedUserIds = useMemo(() => {
@@ -375,20 +382,11 @@ const ForwardMessageModal = () => {
 				})
 			: [];
 
-		const listUserClanSearch = usersClan.length
-			? usersClan.map((itemUserClan: UsersClanEntity) => {
-					return {
-						id: itemUserClan?.id ?? '',
-						name: itemUserClan?.user?.username ?? '',
-						avatarUser: getAvatarForPrioritize(itemUserClan.clan_avatar, itemUserClan?.user?.avatar_url),
-						displayName: itemUserClan?.user?.display_name ?? '',
-						clanNick: itemUserClan?.clan_nick ?? '',
-						lastSentTimeStamp: '0',
-						idDM: '',
-						type: TypeSearch.Dm_Type
-					};
-				})
-			: [];
+		const usersClanMap = new Map(
+			(isInClan ? [...(Object.values(clanMemberEntities) as UsersClanEntity[]), ...remoteUsers.map(clanUserFromMentionUser)] : [])
+				.filter((u) => u?.id && !blockedUserIds.has(u.id))
+				.map((u) => [u.id, u] as const)
+		);
 
 		const listFriendsSearch = allFriends.length
 			? allFriends
@@ -409,25 +407,24 @@ const ForwardMessageModal = () => {
 					})
 			: [];
 
-		const usersClanMap = new Map(listUserClanSearch.filter((user) => !blockedUserIds.has(user.id)).map((user) => [user.id, user]));
+		const applyClan = <T extends { id: string; displayName?: string; avatarUser?: string }>(item: T) => {
+			const u = usersClanMap.get(item.id);
+			if (!u) return item;
+			return {
+				...item,
+				clanNick: u.clan_nick || '',
+				displayName: u.user?.display_name || item.displayName,
+				avatarUser: getAvatarForPrioritize(u.clan_avatar, u.user?.avatar_url) || item.avatarUser || ''
+			};
+		};
 
 		const listSearch = [
-			...listDMSearch.map((itemDM) => {
-				const user = usersClanMap.get(itemDM.id);
-				return user
-					? {
-							...itemDM,
-							clanNick: user.clanNick || '',
-							displayName: user.displayName || itemDM.displayName,
-							avatarUser: user.avatarUser || ''
-						}
-					: itemDM;
-			}),
+			...listDMSearch.map(applyClan),
 			...listGroupSearch,
-			...listFriendsSearch.filter((friend) => !listDMSearch.some((dm) => dm.id === friend.id))
+			...listFriendsSearch.filter((friend) => !listDMSearch.some((dm) => dm.id === friend.id)).map(applyClan)
 		];
 		return removeDuplicatesById(listSearch.filter((item) => item.id !== accountId).filter((item) => !blockedUserIds.has(item.id)));
-	}, [accountId, listDM, listGroup, usersClan, blockedUserIds, allFriends]);
+	}, [accountId, listDM, listGroup, isInClan, clanMemberEntities, remoteUsers, blockedUserIds, allFriends]);
 
 	const listChannelSearch = useMemo(() => {
 		const listChannelForward = listChannels.filter(
@@ -503,6 +500,12 @@ const ForwardMessageModal = () => {
 	const normalizedSearchText = normalizeString(searchText.trim());
 	const channelSearchText = normalizedSearchText.slice(1).trim();
 
+	const visibleIds = useMemo(
+		() => (isInClan && !normalizedSearchText ? suggestionList.map((i) => (i.typeChat === ChannelType.CHANNEL_TYPE_DM ? i.id : undefined)) : []),
+		[isInClan, normalizedSearchText, suggestionList]
+	);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(isInClan ? currentClanId : '', visibleIds);
+
 	const isNoResult = useMemo(
 		() => (normalizedSearchText ? filterListByName(totalsSearch, normalizedSearchText, false).length === 0 : suggestionList.length === 0),
 		[totalsSearch, normalizedSearchText, suggestionList]
@@ -512,7 +515,8 @@ const ForwardMessageModal = () => {
 		[listAllChannelSearch, channelSearchText]
 	);
 
-	const emptyState = isSearchingServer ? (
+	const isSearching = isSearchingServer || isSearchingRemote;
+	const emptyState = isSearching ? (
 		<span className=" flex flex-row justify-center ">
 			<SpinningIcon icon={MzIcons20.mzSpinner} className="text-[var(--mz-icon)]" />
 		</span>
@@ -626,7 +630,7 @@ const ForwardMessageModal = () => {
 						onKeyDown={(e) => handleInputKeyDown(e)}
 						data-e2e={generateE2eId('modal.forward_message.input.search')}
 					/>
-					<div className={`mt-4 mb-2 overflow-y-auto h-[300px] thread-scroll `}>
+					<div ref={listRef} onScroll={onScroll} className={`mt-4 mb-2 overflow-y-auto h-[300px] thread-scroll `}>
 						{!normalizedSearchText.startsWith('@') && !normalizedSearchText.startsWith('#') ? (
 							<>
 								<ListSearchForwardMessage

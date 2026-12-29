@@ -1,3 +1,4 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import type { BreakoutMenuPlacement, BreakoutParticipantItem, DraftBreakoutRoom, RootState } from '@mezon/store';
 import {
 	API_FAILED_PRECONDITION,
@@ -21,7 +22,7 @@ import {
 	selectBreakoutPending,
 	selectChannelsByClanId,
 	selectChannelsEntitiesByClanId,
-	selectClanMemberPointEntities,
+	selectClanMemberByClanId,
 	selectHostedBreakoutByChannelId,
 	selectListVoiceMemberByClan,
 	selectVoiceJoined,
@@ -38,6 +39,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ProNameBadge } from '../../ProfileBadges';
+import { mergeClanMemberEntities } from '../MyVideoConference/remoteMediaLifecycle';
 
 export interface BreakoutRoomsModalProps {
 	clanId: string;
@@ -57,7 +59,8 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 	const clanChannels = useSelector((state: RootState) => selectChannelsByClanId(state, clanId));
 	const channelEntities = useSelector((state: RootState) => selectChannelsEntitiesByClanId(state, clanId));
 	const listVoiceMemberByClan = useSelector(selectListVoiceMemberByClan);
-	const clanMembersEntities = useSelector(selectClanMemberPointEntities);
+	const voiceClan = useSelector((state: RootState) => (clanId ? selectClanMemberByClanId(state, clanId) : undefined));
+	const clanMembersEntities = useMemo(() => mergeClanMemberEntities(voiceClan?.entities?.entities, voiceClan?.profileCache), [voiceClan]);
 
 	const clanVoiceRooms = listVoiceMemberByClan[clanId];
 
@@ -371,11 +374,19 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 				return { displayName: fromCall.displayName, avatarUrl: fromCall.avatarUrl };
 			}
 			const member = clanMembersEntities?.[uid];
-			const displayName = member?.clan_nick || member?.user?.display_name || member?.user?.username || uid;
-			const avatarUrl = member?.clan_avatar || member?.user?.avatar_url;
-			return { displayName, avatarUrl };
+			const memberName = member?.clan_nick || member?.user?.display_name || member?.user?.username;
+			if (memberName) {
+				return { displayName: memberName, avatarUrl: member?.clan_avatar || member?.user?.avatar_url };
+			}
+			for (const room of Object.values(clanVoiceRooms ?? {})) {
+				const vm = room?.entities?.[uid];
+				if (vm?.user_name?.trim()) {
+					return { displayName: vm.user_name.trim(), avatarUrl: vm.user_avatar || undefined };
+				}
+			}
+			return { displayName: uid, avatarUrl: member?.clan_avatar || member?.user?.avatar_url };
 		},
-		[clanMembersEntities, participantById]
+		[clanMembersEntities, clanVoiceRooms, participantById]
 	);
 
 	const isHostedActive = Boolean(hostedBreakout && hostedBreakout.roomIds.length > 0);
@@ -413,6 +424,15 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 		});
 		return statuses;
 	}, [channelEntities, clanVoiceRooms, hostedBreakout, resolveUserDisplay, structureLoaded, t]);
+
+	const missingIds = useMemo(
+		() =>
+			hostedRoomStatuses.flatMap((r) =>
+				r.members.filter((m) => !participantById.has(m.userId) && m.displayName === m.userId).map((m) => m.userId)
+			),
+		[hostedRoomStatuses, participantById]
+	);
+	useEnsureClanMembers(clanId, missingIds, isHostedActive);
 
 	const headerTemplate = t('channelVoice:breakout.createHeader');
 	const [createPrefix, createSuffix] = useMemo(() => {
