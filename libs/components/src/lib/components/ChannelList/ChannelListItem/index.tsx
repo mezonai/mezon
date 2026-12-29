@@ -132,11 +132,17 @@ const CollapsedMemberList = ({ channelId, clanId, channelType }: ICollapsedMembe
 		if (channelType === ChannelType.CHANNEL_TYPE_STREAMING) return streamChannelMembers;
 		return [];
 	}, [channelType, voiceChannelMembers, streamChannelMembers]);
+	const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
 	const hiddenMembers = Math.max(0, channelMemberList.length - 5);
 	return (
 		<AvatarGroup className={'px-6'}>
 			{[...channelMemberList].slice(0, 5).map((user, index) => (
-				<AvatarUserShort id={user.user_id || ''} key={(user.user_id || '') + index} />
+				<AvatarUserShort
+					id={user.user_id || ''}
+					key={(user.user_id || '') + index}
+					fallbackName={isStream ? user.user_name : undefined}
+					fallbackAvatar={isStream ? user.user_avatar : undefined}
+				/>
 			))}
 			{hiddenMembers > 0 && <AvatarCount number={Math.min(hiddenMembers, 99)} />}
 		</AvatarGroup>

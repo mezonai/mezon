@@ -57,6 +57,7 @@ export interface ResolveLiveCommentSenderInput {
 	rosterCapped: boolean;
 	fallbackMember?: LiveCommentClanMember | null;
 	fallbackName?: string | null;
+	fallbackAvatar?: string | null;
 }
 
 export const truncateLiveComment = (text: string, maxLength = MAX_LIVE_COMMENT_LENGTH): string => {
@@ -103,7 +104,8 @@ export const resolveLiveCommentSender = ({
 	rosterLoaded,
 	rosterCapped,
 	fallbackMember,
-	fallbackName
+	fallbackName,
+	fallbackAvatar
 }: ResolveLiveCommentSenderInput): LiveCommentSender | null => {
 	const normalizedUserId = typeof userId === 'string' ? userId.trim() : '';
 	if (
@@ -139,6 +141,7 @@ export const resolveLiveCommentSender = ({
 	const memberAvatar =
 		getAvatarForPrioritize(clanMember?.clan_avatar?.trim() || undefined, clanMember?.user?.avatar_url?.trim() || undefined) ||
 		fallbackMember?.user?.avatar_url?.trim() ||
+		fallbackAvatar?.trim() ||
 		'';
 	if (fallbackMemberName) {
 		return {

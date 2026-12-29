@@ -67,5 +67,9 @@ function UserListItem({
 
 export default memo(
 	UserListItem,
-	(prevProps, nextProps) => prevProps.id === nextProps.id && prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
+	(prevProps, nextProps) =>
+		prevProps.id === nextProps.id &&
+		prevProps.user_name === nextProps.user_name &&
+		prevProps.user_avatar === nextProps.user_avatar &&
+		prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
 );
