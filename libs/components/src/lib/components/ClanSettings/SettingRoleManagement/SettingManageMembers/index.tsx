@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { useBatchedClanMemberLookup } from '../../../../hooks/useBatchedClanMemberLookup';
+import { useEnsureVisibleClanMembers } from '../../../../hooks/useEnsureVisibleClanMembers';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import { rankByMatch, searchNeedle, serverRowsFor } from '../../../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../../../ChannelSetting/Component/useRemoteClanMembers';
@@ -36,22 +36,9 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 	const profileCache = useSelector(
 		(state: {
 			usersClan?: {
-				reconnectEpoch?: number;
-				byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity>; profileCacheEpoch?: number }>;
+				byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity> }>;
 			};
 		}) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined)
-	);
-	const profileCacheEpochKey = useSelector(
-		(state: {
-			usersClan?: {
-				reconnectEpoch?: number;
-				byClans?: Record<string, { profileCache?: Record<string, UsersClanEntity>; profileCacheEpoch?: number }>;
-			};
-		}) => {
-			const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
-			const clanEpoch = currentClanId ? (state?.usersClan?.byClans?.[currentClanId]?.profileCacheEpoch ?? 0) : 0;
-			return `${reconnectEpoch}:${clanEpoch}`;
-		}
 	);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [openModal, setOpenModal] = useState<boolean>(false);
@@ -157,25 +144,6 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 		return resolved;
 	}, [addUsers, usersClan, profileCache, activeRole, addedProfiles, remoteUsers]);
 
-	const unnamedKey = useMemo(() => {
-		const missing: string[] = [];
-		for (const member of commonUsers) {
-			const id = member?.user?.id || member?.id || '';
-			if (!id) continue;
-			const hasName = Boolean(member.clan_nick || member.user?.display_name || (member.user?.username && member.user.username !== id));
-			if (!hasName) {
-				missing.push(id);
-			}
-		}
-		return missing.join(',');
-	}, [commonUsers]);
-
-	useBatchedClanMemberLookup({
-		clanId: currentClanId,
-		missingIdsKey: unnamedKey,
-		scopeKey: `${currentClanId ?? ''}:${clickRole ?? ''}:${profileCacheEpochKey}`
-	});
-
 	const searchResults = useMemo(() => {
 		const needle = searchNeedle(searchTerm);
 		if (!needle) return commonUsers;
@@ -192,6 +160,19 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 		});
 		return rankByMatch(matched, needle, memberNames);
 	}, [commonUsers, searchTerm, remoteUsers]);
+
+	const rowLookupIds = useMemo(
+		() =>
+			searchResults.map((member) => {
+				const id = member?.user?.id || member?.id || '';
+				if (!id) return undefined;
+				const hasName = Boolean(member.clan_nick || member.user?.display_name || (member.user?.username && member.user.username !== id));
+				return hasName ? undefined : id;
+			}),
+		[searchResults]
+	);
+
+	const { listRef, onScroll } = useEnsureVisibleClanMembers<HTMLUListElement>(currentClanId ?? '', rowLookupIds);
 
 	const handleOpenModal = () => {
 		setOpenModal(true);
@@ -259,7 +240,7 @@ const SettingManageMembers = ({ RolesClan, hasPermissionEdit }: { RolesClan: Rol
 			<br />
 
 			{searchResults.length > 0 ? (
-				<ul className="flex flex-col gap-y-4 max-h-listMemberRole overflow-y-auto thread-scroll">
+				<ul ref={listRef} onScroll={onScroll} className="flex flex-col gap-y-4 max-h-listMemberRole overflow-y-auto thread-scroll">
 					{searchResults.map((member: UsersClanEntity) => {
 						const memberId = member?.user?.id || member?.id || '';
 						return (

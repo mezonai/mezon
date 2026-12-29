@@ -1,4 +1,4 @@
-import { useAuth } from '@mezon/core';
+import { useAuth, useEnsureClanMembers } from '@mezon/core';
 import type { BreakoutParticipantItem } from '@mezon/store';
 import {
 	generateMeetToken,
@@ -106,9 +106,11 @@ import {
 	getDepartedMids,
 	getMsidOccupantsByMidFromSdp,
 	getRemoteParticipants,
+	getUnnamedVoiceParticipantIds,
 	isCurrentSfuPeer,
 	isReceivingRemoteTrack,
 	isRemoteScreenSharing,
+	mergeClanMemberEntities,
 	mergeRemotePeerState,
 	type RetiredSource
 } from './remoteMediaLifecycle';
@@ -696,9 +698,20 @@ export function MezonSfuVoiceRoom({
 	const dispatch = useAppDispatch();
 	const { userProfile, userId } = useAuth();
 	const currentUserId = userId || '';
+	const voiceInfo = useSelector(selectVoiceInfo);
+	const activeClanId = voiceInfo?.clanId || '';
+	const voiceClan = useAppSelector((state) => (activeClanId ? selectClanMemberByClanId(state, activeClanId) : undefined));
 	const currentClanMembers = useSelector(selectClanMemberPointEntities);
 	// External meeting people are not members of the clan open in the app: names and avatars come from the call itself
-	const clanMembers = isExternalCalling ? NO_CLAN_MEMBERS : currentClanMembers;
+	const clanMembers = useMemo(
+		() =>
+			isExternalCalling
+				? NO_CLAN_MEMBERS
+				: activeClanId
+					? mergeClanMemberEntities(voiceClan?.entities?.entities, voiceClan?.profileCache)
+					: currentClanMembers,
+		[activeClanId, currentClanMembers, isExternalCalling, voiceClan?.entities?.entities, voiceClan?.profileCache]
+	);
 	const microphoneEnabled = useSelector(selectShowMicrophone);
 	const cameraEnabled = useSelector(selectShowCamera);
 	const screenSharing = useSelector(selectShowScreen);
@@ -1006,8 +1019,6 @@ export function MezonSfuVoiceRoom({
 		resetLiveComments();
 		setShowCommentInput(false);
 	}, [roomId, resetLiveComments]);
-	const voiceInfo = useSelector(selectVoiceInfo);
-	const activeClanId = voiceInfo?.clanId || '';
 	const channelVoiceMembers = useSelector((state) => selectVoiceChannelMembersByChannelId(state, roomId, activeClanId));
 	const [isPopoutOpen, setIsPopoutOpen] = useState(false);
 	const [popoutTrackId, setPopoutTrackId] = useState<string>();
@@ -3433,6 +3444,11 @@ export function MezonSfuVoiceRoom({
 	}, [pushToTalkActive]);
 
 	const participants = useMemo(() => getRemoteParticipants(remoteMedia.values(), selfPeerId), [remoteMedia, selfPeerId]);
+	const unnamedParticipantIds = useMemo(
+		() => getUnnamedVoiceParticipantIds(participants, currentUserId, process.env.NX_VOICE_AGENT_ID),
+		[currentUserId, participants]
+	);
+	useEnsureClanMembers(activeClanId, unnamedParticipantIds, !isExternalCalling);
 	const agentInRoom = useMemo(
 		() =>
 			participants.some((participant) => participant.userId === process.env.NX_VOICE_AGENT_ID) ||
@@ -3546,14 +3562,15 @@ export function MezonSfuVoiceRoom({
 	const localClanProfile = useAppSelector((state) =>
 		!isExternalCalling && activeClanId && currentUserId ? selectUserClanProfileByClanID(activeClanId, currentUserId)(state) : undefined
 	);
-	const localMember = currentUserId ? clanMembers[currentUserId] || userProfile : undefined;
+	const localClanMember = currentUserId ? clanMembers[currentUserId] : undefined;
+	const localUser = localClanMember?.user ?? userProfile?.user;
 	const localDisplayName =
 		username ||
-		getNameForPrioritize(localMember?.clan_nick || localClanProfile?.nick_name, localMember?.user?.display_name, localMember?.user?.username) ||
+		getNameForPrioritize(localClanMember?.clan_nick || localClanProfile?.nick_name, localUser?.display_name, localUser?.username) ||
 		currentUserId ||
 		GUEST_NAME;
 
-	const localAvatar = getAvatarForPrioritize(localMember?.clan_avatar || localClanProfile?.avatar, localMember?.user?.avatar_url);
+	const localAvatar = getAvatarForPrioritize(localClanMember?.clan_avatar || localClanProfile?.avatar, localUser?.avatar_url);
 	const handleIncomingRoomComment = useCallback(
 		(message: SignalMessage) => {
 			if (!message.message || !activeClanId || activeClanId === '0' || !message.user_id) return;

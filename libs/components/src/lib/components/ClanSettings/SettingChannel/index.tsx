@@ -15,12 +15,13 @@ import { createImgproxyUrl, generateE2eId, getDateLocale, normalizeString } from
 import { formatDistance } from 'date-fns';
 import type { ApiChannelMessageHeader, ApiChannelSettingItem } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
-import type { ReactElement, UIEvent } from 'react';
+import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 
+import { useEnsureVisibleClanMembers } from '../../../hooks/useEnsureVisibleClanMembers';
 import { AnchorScroll } from '../../AnchorScroll/AnchorScroll';
 import AvatarGroup, { AvatarCount } from '../../Avatar/AvatarGroup';
 import { AvatarImage } from '../../AvatarImage/AvatarImage';
@@ -435,10 +436,6 @@ type ItemInforProps = {
 	isAgeRestricted?: boolean;
 };
 
-const MEMBER_MODAL_PAGE_SIZE = 50;
-const MEMBER_MODAL_ROW_HEIGHT = 40;
-const MEMBER_MODAL_FETCH_STEP = 25;
-
 type ChannelAllMembersModalProps = {
 	clanId: string;
 	userIds: string[];
@@ -447,32 +444,7 @@ type ChannelAllMembersModalProps = {
 };
 
 export const ChannelAllMembersModal = ({ clanId, userIds, title, onClose }: ChannelAllMembersModalProps) => {
-	const [renderedCount, setRenderedCount] = useState(MEMBER_MODAL_PAGE_SIZE);
-	const [windowStart, setWindowStart] = useState(0);
-
-	useEffect(() => {
-		setRenderedCount(MEMBER_MODAL_PAGE_SIZE);
-		setWindowStart(0);
-	}, [clanId]);
-
-	const visibleIds = useMemo(() => userIds.slice(0, renderedCount), [userIds, renderedCount]);
-	const clampedStart = Math.min(windowStart, Math.max(0, visibleIds.length - MEMBER_MODAL_PAGE_SIZE));
-	const ensureIds = useMemo(() => visibleIds.slice(clampedStart, clampedStart + MEMBER_MODAL_PAGE_SIZE), [visibleIds, clampedStart]);
-
-	useEnsureClanMembers(clanId, ensureIds);
-
-	const handleScroll = useCallback(
-		(e: UIEvent<HTMLDivElement>) => {
-			const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
-			if (scrollTop + clientHeight >= scrollHeight - 160) {
-				setRenderedCount((prev) => (prev >= userIds.length ? prev : Math.min(userIds.length, prev + MEMBER_MODAL_PAGE_SIZE)));
-			}
-			const topRow = Math.max(0, Math.floor(scrollTop / MEMBER_MODAL_ROW_HEIGHT));
-			const nextStart = Math.floor(topRow / MEMBER_MODAL_FETCH_STEP) * MEMBER_MODAL_FETCH_STEP;
-			setWindowStart((prev) => (prev === nextStart ? prev : nextStart));
-		},
-		[userIds.length]
-	);
+	const { listRef, onScroll } = useEnsureVisibleClanMembers(clanId, userIds);
 
 	return (
 		<ModalLayout onClose={onClose}>
@@ -488,8 +460,8 @@ export const ChannelAllMembersModal = ({ clanId, userIds, title, onClose }: Chan
 						<MezonIcon icon={MzIcons16.mzClose} />
 					</button>
 				</div>
-				<div className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1" onScroll={handleScroll}>
-					{visibleIds.map((member) => (
+				<div ref={listRef} className="p-3 overflow-y-auto thread-scroll flex flex-col gap-1" onScroll={onScroll}>
+					{userIds.map((member) => (
 						<div className="px-2.5 py-1.5 rounded-lg bg-item-hover flex items-center gap-3" key={member}>
 							<AvatarUserShort id={member} clanId={clanId} showName />
 						</div>

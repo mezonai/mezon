@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { RolesClanEntity } from '@mezon/store';
 import type { UsersClanEntity } from '@mezon/utils';
 import type { ReactElement } from 'react';
@@ -22,11 +22,12 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: ReactElement<{ onScroll?: unknown }>) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 const mockDispatch = jest.fn();
 const mockUpdateRole = jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
+const mockUseEnsureClanMembers = jest.fn();
 let mockUsersClan: UsersClanEntity[] = [];
 let mockRoleMemberIds: string[] = [];
 let mockRemoteUsers: Array<{
@@ -43,6 +44,7 @@ let mockStoreState: Record<string, unknown> = {};
 jest.mock(
 	'@mezon/core',
 	() => ({
+		useEnsureClanMembers: (...args: unknown[]) => mockUseEnsureClanMembers(...args),
 		useRoles: () => ({ updateRole: mockUpdateRole })
 	}),
 	{ virtual: true }
@@ -91,7 +93,8 @@ jest.mock(
 		createImgproxyUrl: (url: string) => url,
 		getAvatarForPrioritize: (clanAvatar?: string, avatar?: string) => clanAvatar || avatar || '',
 		getNameForPrioritize: (clanNick?: string, displayName?: string, username?: string) => clanNick || displayName || username || '',
-		isRealClanId: (id?: string | null) => Boolean(id && id !== '0')
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0'),
+		useResizeObserver: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -171,8 +174,12 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 	] as unknown as RolesClanEntity[];
 
 	beforeEach(() => {
+		jest.useFakeTimers({ doNotFake: ['performance'] });
+		(globalThis as { window?: unknown }).window ??= globalThis;
+		(globalThis as { document?: unknown }).document ??= { body: { style: {} } };
 		mockDispatch.mockReset();
 		mockUpdateRole.mockClear();
+		mockUseEnsureClanMembers.mockClear();
 		mockRemoteUsers = [];
 		mockRemotePending = false;
 		mockStoreState = {};
@@ -185,18 +192,22 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 		mockRoleMemberIds = ['u-1', 'u-old', 'u-id-only'];
 	});
 
-	it('renders and searches role members missing from page 1 and fetches missing profiles for unnamed IDs', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('renders and searches role members missing from page 1 and ensures visible unnamed IDs', () => {
+		const list = { scrollTop: 0, clientHeight: 400, scrollHeight: 120 };
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />, {
+				createNodeMock: ({ props }) => (props.onScroll ? list : null)
+			});
 		});
 
 		const items = renderer.root.findAllByType('li');
 		expect(items).toHaveLength(3);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-id-only'] }
-		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', [undefined, undefined, 'u-id-only']);
 
 		const input = renderer.root.findAllByType('input')[0];
 		act(() => {
@@ -264,161 +275,66 @@ describe('SettingManageMembers and AddMembersModal beyond page 1', () => {
 		renderer.unmount();
 	});
 
-	it('asks once per unnamed role member ID across profileCache evictions and resets on reconnect', () => {
-		mockRoleMemberIds = ['u-1', 'u-cached', 'u-miss-1', 'u-miss-2'];
-		mockStoreState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						profileCache: {
-							'u-cached': { id: 'u-cached', user: { id: 'u-cached', username: 'cached_user', display_name: 'Cached User' } }
-						},
-						profileCacheEpoch: 0
-					}
-				}
-			}
-		};
+	it('ensures only visible rows plus overscan for a 150-member role and debounces fast scrolling', () => {
+		const missingIds = Array.from({ length: 150 }, (_, i) => `u-miss-${i}`);
+		mockRoleMemberIds = missingIds;
+		const list = { scrollTop: 0, clientHeight: 400, scrollHeight: 150 * 40 };
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />, {
+				createNodeMock: ({ props }) => (props.onScroll ? list : null)
+			});
 		});
 
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-miss-1', 'u-miss-2'] }
-		});
+		const lastLookup = () => mockUseEnsureClanMembers.mock.calls[mockUseEnsureClanMembers.mock.calls.length - 1];
+		expect(lastLookup()).toEqual(['clan-1', missingIds.slice(0, 15)]);
 
-		mockDispatch.mockClear();
-		mockStoreState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						profileCache: {},
-						profileCacheEpoch: 0
-					}
-				}
-			}
-		};
+		const ul = renderer.root.findAllByType('ul')[0];
+		const onScroll = ul.props.onScroll as () => void;
+		const callsBeforeFastScroll = mockUseEnsureClanMembers.mock.calls.length;
+
+		for (const row of [30, 80, 140]) {
+			list.scrollTop = row * 40;
+			act(() => {
+				onScroll();
+			});
+			act(() => {
+				jest.advanceTimersByTime(40);
+			});
+		}
+
+		expect(mockUseEnsureClanMembers.mock.calls.length).toBe(callsBeforeFastScroll);
 
 		act(() => {
-			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+			jest.advanceTimersByTime(200);
 		});
-
-		expect(mockDispatch).toHaveBeenCalledTimes(1);
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-cached'] }
-		});
-
-		mockDispatch.mockClear();
-		act(() => {
-			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
-		});
-		expect(mockDispatch).not.toHaveBeenCalled();
-
-		mockStoreState = {
-			usersClan: {
-				reconnectEpoch: 1,
-				byClans: {
-					'clan-1': {
-						profileCache: {},
-						profileCacheEpoch: 1
-					}
-				}
-			}
-		};
-		act(() => {
-			renderer.update(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
-		});
-
-		expect(mockDispatch).toHaveBeenCalledWith({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: ['u-cached', 'u-miss-1', 'u-miss-2'] }
-		});
+		expect(lastLookup()).toEqual(['clan-1', missingIds.slice(135, 150)]);
 		renderer.unmount();
 	});
 
-	it('fetches >100 unnamed role members sequentially batch by batch and cancels remaining batches on unmount', async () => {
-		const missingIds = Array.from({ length: 300 }, (_, i) => `u-miss-${i}`);
+	it('still finds an off-screen uncached role member by name via remote search', () => {
+		const missingIds = Array.from({ length: 150 }, (_, i) => `u-miss-${i}`);
 		mockRoleMemberIds = missingIds;
-		mockStoreState = {
-			usersClan: {
-				reconnectEpoch: 0,
-				byClans: {
-					'clan-1': {
-						profileCache: {},
-						profileCacheEpoch: 0
-					}
-				}
-			}
-		};
-
-		const resolvers: Array<() => void> = [];
-		mockDispatch.mockImplementation((action: unknown) => {
-			if ((action as { type?: string })?.type === 'usersClan/fetchMissingClanMembers') {
-				return new Promise<void>((resolve) => {
-					resolvers.push(resolve);
-				});
-			}
-			return undefined;
-		});
+		const list = { scrollTop: 0, clientHeight: 400, scrollHeight: 150 * 40 };
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
+			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />, {
+				createNodeMock: ({ props }) => (props.onScroll ? list : null)
+			});
 		});
 
-		const missingCalls = () =>
-			mockDispatch.mock.calls.map(([action]) => action as { type?: string }).filter((a) => a?.type === 'usersClan/fetchMissingClanMembers');
-		expect(missingCalls()).toHaveLength(1);
-		expect(missingCalls()[0]).toEqual({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: missingIds.slice(0, 100) }
+		mockRemoteUsers = [{ id: 'u-miss-149', username: 'dev_stresser_149', display_name: 'Dev Stresser 149' }];
+		const input = renderer.root.findAllByType('input')[0];
+		act(() => {
+			(input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Stresser 149' } });
 		});
 
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(missingCalls()).toHaveLength(2);
-		expect(missingCalls()[1]).toEqual({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: missingIds.slice(100, 200) }
-		});
-
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(missingCalls()).toHaveLength(3);
-		expect(missingCalls()[2]).toEqual({
-			type: 'usersClan/fetchMissingClanMembers',
-			payload: { clanId: 'clan-1', userIds: missingIds.slice(200, 300) }
-		});
-
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(missingCalls()).toHaveLength(3);
+		const filteredItems = renderer.root.findAllByType('li');
+		expect(filteredItems).toHaveLength(1);
+		const spans = filteredItems[0].findAllByType('span').map((s) => s.props.children);
+		expect(spans).toContain('Dev Stresser 149');
 		renderer.unmount();
-
-		// Unmounting mid-batch cancels remaining batches.
-		mockDispatch.mockClear();
-		act(() => {
-			renderer = create(<SettingManageMembers RolesClan={rolesClan} hasPermissionEdit={true} />);
-		});
-		expect(missingCalls()).toHaveLength(1);
-		act(() => {
-			renderer.unmount();
-		});
-		await act(async () => {
-			resolvers.shift()?.();
-			await Promise.resolve();
-		});
-		expect(missingCalls()).toHaveLength(1);
 	});
 });
