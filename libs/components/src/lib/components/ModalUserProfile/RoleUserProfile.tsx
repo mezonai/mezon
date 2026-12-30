@@ -82,7 +82,7 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 	};
 
 	const addRole = async (roleId: string) => {
-		setIsVisible(false);
+		setAddRoleBottom(null);
 		const activeRole = RolesClan.find((role) => role.id === roleId);
 		const userIDArray = userById?.user?.id?.split(',');
 
@@ -113,15 +113,16 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 		updateRoleUsersList(activeRole, 'remove');
 	};
 	const appearanceTheme = useSelector(selectTheme);
-	const [isVisible, setIsVisible] = useState(false);
+	const [addRoleBottom, setAddRoleBottom] = useState<number | null>(null);
 	const [showAllRoles, setShowAllRoles] = useState(false);
 
 	const handleOpenAddRoleModal = (e: React.MouseEvent<HTMLButtonElement>) => {
 		e.stopPropagation();
-		setIsVisible(true);
+		const panel = (e.currentTarget.offsetParent ?? document.body).getBoundingClientRect();
+		setAddRoleBottom(panel.bottom - e.currentTarget.getBoundingClientRect().top);
 	};
 	const handleCloseAddRoleModal = () => {
-		setIsVisible(false);
+		setAddRoleBottom(null);
 	};
 	const handleShowAllRoles = (e: React.MouseEvent<HTMLSpanElement>) => {
 		e.stopPropagation();
@@ -167,9 +168,12 @@ const RoleUserProfile = ({ userID }: RoleUserProfileProps) => {
 				</div>
 			)}
 			<UserRestrictionZone policy={hasPermissionEditRole}>
-				<div className="mz-profile-add-role relative flex items-center justify-center border-theme-primary mt-1">
-					{isVisible ? (
-						<div className="absolute bottom-8 dark:bg-transparent bg-transparent p-0 max-h-60 w-full">
+				<div className="mz-profile-add-role flex items-center justify-center border-theme-primary mt-1">
+					{addRoleBottom !== null ? (
+						<div
+							className="absolute left-6 z-10 flex dark:bg-transparent bg-transparent p-0 max-h-[min(15rem,100%)]"
+							style={{ bottom: `clamp(0px, calc(100% - 15rem), ${addRoleBottom}px)` }}
+						>
 							<AddRolesComp addRole={addRole} filteredListRoleBySearch={filteredListRoleBySearch} setSearchTerm={setSearchTerm} />
 						</div>
 					) : null}

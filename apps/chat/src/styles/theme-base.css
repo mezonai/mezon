@@ -3064,7 +3064,9 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-footer-profile-popout {
-		bottom: calc(var(--mz-island-pad) + var(--mz-dock-lift) + var(--mz-dock-row-h) + var(--mz-island-gap)) !important;
+		--mz-footer-popout-bottom: calc(var(--mz-island-pad) + var(--mz-dock-lift) + var(--mz-dock-row-h) + var(--mz-island-gap));
+		bottom: var(--mz-footer-popout-bottom) !important;
+		max-height: calc(100dvh - var(--mz-footer-popout-bottom) - 10px) !important;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-subpage-below-topbar {

@@ -388,11 +388,11 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`mz-profile-card outline-none ${classWrapper ?? ''} ${isDM && isOwnProfile && !isFooterProfile && !isDmPanel ? 'max-h-[100dvh] overflow-y-auto' : ''}`}
+			className={`mz-profile-card outline-none flex flex-col min-h-0 ${classWrapper ?? ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
-				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} ${!color && !banner ? 'mz-profile-cover-fallback ' : ''}flex justify-end gap-x-2 p-2 `}
+				className={`${classBanner ? classBanner : 'rounded-tl-lg bg-indigo-400 rounded-tr-lg h-[105px]'} ${!color && !banner ? 'mz-profile-cover-fallback ' : ''}shrink-0 flex justify-end gap-x-2 p-2 `}
 				color={color}
 				banner={banner}
 			>
@@ -408,22 +408,24 @@ const ModalUserProfile = ({
 					/>
 				)}
 			</ProfileCover>
-			<AvatarProfile
-				avatar={avatar || avatarByUserId}
-				username={
-					(isFooterProfile && userProfile?.user?.username) || message?.username || userById?.user?.username || currentUserId?.username
-				}
-				userToDisplay={isFooterProfile ? userProfile : userById}
-				customStatus={status.user_status}
-				isAnonymous={checkAnonymous}
-				userID={userID}
-				frameUserId={effectiveUserId}
-				positionType={positionType}
-				isFooterProfile={isFooterProfile}
-				statusOnline={isOwnProfile ? (userStatus?.status as EUserStatus) : undefined}
-				isPro={showProAvatar}
-			/>
-			<div className="px-[16px]">
+			<div className="shrink-0">
+				<AvatarProfile
+					avatar={avatar || avatarByUserId}
+					username={
+						(isFooterProfile && userProfile?.user?.username) || message?.username || userById?.user?.username || currentUserId?.username
+					}
+					userToDisplay={isFooterProfile ? userProfile : userById}
+					customStatus={status.user_status}
+					isAnonymous={checkAnonymous}
+					userID={userID}
+					frameUserId={effectiveUserId}
+					positionType={positionType}
+					isFooterProfile={isFooterProfile}
+					statusOnline={isOwnProfile ? (userStatus?.status as EUserStatus) : undefined}
+					isPro={showProAvatar}
+				/>
+			</div>
+			<div className="px-[16px] min-h-0 overflow-y-auto">
 				<div className="mz-profile-info-card w-full border border-color-theme p-2 my-[16px] text-theme-primary rounded-[10px] flex flex-col bg-theme-surface">
 					{!hasProfileDetails && (
 						<p

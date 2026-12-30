@@ -23,11 +23,12 @@ import {
 	getNameForPrioritize
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import ModalUserProfile from '../ModalUserProfile';
+import { placeProfile } from '../ModalUserProfile/placeProfile';
 
 type ChannelHashtagProps = {
 	tagUserName?: string;
@@ -51,7 +52,7 @@ type UserProfilePopupProps = {
 	userID: string;
 	channelId?: string;
 	mode?: number;
-	positionShortUser: { top: number; left: number } | null;
+	positionShortUser: CSSProperties | null;
 	isDm?: boolean;
 	rootRef?: RefObject<HTMLElement>;
 	onClose: () => void;
@@ -106,7 +107,7 @@ const MentionUser = ({
 
 	const [showProfileUser, setIsShowPanelChannel] = useState(false);
 
-	const [positionShortUser, setPositionShortUser] = useState<{ top: number; left: number } | null>(null);
+	const [positionShortUser, setPositionShortUser] = useState<CSSProperties | null>(null);
 
 	const [openProfileItem, closeProfileItem] = useModal(() => {
 		return (
@@ -135,27 +136,15 @@ const MentionUser = ({
 					: tagUserId === selectCurrentUserId(getStore().getState())
 						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
 						: HEIGHT_PANEL_PROFILE_DM_PEER;
-			if (window.innerHeight - e.clientY > heightPanel) {
-				setPositionShortUser({
-					top: e.clientY,
-					left:
-						e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
-							? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
-							: screenX < e.clientX + WIDTH_PANEL_PROFILE
-								? screenX - WIDTH_PANEL_PROFILE
-								: e.clientX
-				});
-			} else {
-				setPositionShortUser({
-					top: window.innerHeight - heightPanel,
-					left:
-						e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
-							? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
-							: screenX < e.clientX + WIDTH_PANEL_PROFILE
-								? screenX - WIDTH_PANEL_PROFILE
-								: e.clientX
-				});
-			}
+			setPositionShortUser({
+				...placeProfile(e.clientY, heightPanel),
+				left:
+					e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
+						? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
+						: screenX < e.clientX + WIDTH_PANEL_PROFILE
+							? screenX - WIDTH_PANEL_PROFILE
+							: e.clientX
+			});
 			setIsShowPanelChannel(!showProfileUser);
 			openProfileItem();
 		},
@@ -228,7 +217,7 @@ const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionSho
 	useEnsureClanMember(currentClanId, userId, !isDm);
 
 	const currentChannelType = useSelector(selectCurrentChannelType);
-	const positionStyle = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? { right: `120px` } : { left: `${positionShortUser?.left}px` };
+	const positionStyle = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? { left: undefined, right: `120px` } : undefined;
 	const prioritizeName = getNameForPrioritize(
 		userGetByNameOrId?.clan_nick ?? '',
 		userGetByNameOrId?.user?.display_name ?? '',
@@ -246,7 +235,7 @@ const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionSho
 		<div
 			className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9 bg-outside-footer w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in`}
 			style={{
-				top: `${positionShortUser?.top}px`,
+				...positionShortUser,
 				...positionStyle
 			}}
 		>

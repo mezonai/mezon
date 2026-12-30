@@ -1,7 +1,9 @@
 import type { ChannelMembersEntity } from '@mezon/store';
+import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useModal } from 'react-modal-hook';
 import { ModalUserProfile } from '../../components';
+import { placeProfile } from '../../components/ModalUserProfile/placeProfile';
 import UserProfileModalInner from '../../components/UserProfileModalInner/index';
 
 export interface ModalsProps {
@@ -14,8 +16,8 @@ export interface ModalsState {
 		userProfile: boolean;
 	}>;
 	currentUser: ChannelMembersEntity | null;
-	positionShortUser: { top: number; left: number } | null;
-	setPositionShortUser: (position: { top: number; left: number } | null) => void;
+	positionShortUser: CSSProperties | null;
+	setPositionShortUser: (position: CSSProperties | null) => void;
 	showUserProfileModal: () => void;
 	hideUserProfileModal: () => void;
 	showProfileItemModal: () => void;
@@ -25,7 +27,7 @@ export interface ModalsState {
 }
 
 export const useModals = ({ currentUser }: ModalsProps): ModalsState => {
-	const [positionShortUser, setPositionShortUser] = useState<{ top: number; left: number } | null>(null);
+	const [positionShortUser, setPositionShortUser] = useState<CSSProperties | null>(null);
 	const [popupHeight, setPopupHeight] = useState<number>(500);
 
 	const modalState = useRef({
@@ -92,10 +94,7 @@ export const useModals = ({ currentUser }: ModalsProps): ModalsState => {
 			<div
 				ref={parentRef}
 				className="mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9 bg-outside-footer w-[300px] max-w-[89vw] rounded-lg flex flex-col duration-300 ease-in-out animate-fly_in"
-				style={{
-					top: `${positionShortUser?.top}px`,
-					left: `${positionShortUser?.left}px`
-				}}
+				style={positionShortUser}
 			>
 				<ModalUserProfile
 					onClose={() => {
@@ -132,13 +131,11 @@ export const useModals = ({ currentUser }: ModalsProps): ModalsState => {
 			const padding = 50;
 
 			const windowWidth = window.innerWidth;
-			const windowHeight = window.innerHeight;
 
 			const mouseX = event.clientX;
 			const mouseY = event.clientY;
 
 			let left = mouseX + padding;
-			let top = mouseY;
 
 			if (left + popupWidth > windowWidth - padding) {
 				left = mouseX - popupWidth - padding;
@@ -148,18 +145,7 @@ export const useModals = ({ currentUser }: ModalsProps): ModalsState => {
 				left = Math.max(padding, (windowWidth - popupWidth) / 2);
 			}
 
-			if (top + popupHeight + padding > windowHeight) {
-				top = windowHeight - popupHeight - padding;
-			}
-
-			if (top < padding) {
-				top = padding;
-			}
-
-			setPositionShortUser({
-				top,
-				left
-			});
+			setPositionShortUser({ ...placeProfile(mouseY, popupHeight, padding), left });
 
 			showProfileItemModal();
 		},
