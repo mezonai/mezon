@@ -5,6 +5,13 @@ import { useCallback, useState } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import { UserAvatarFrame } from '../../../ProfileBadges';
 
+const getMemberRowKey = (user: VoiceUserData, index: number) => {
+	if (!('streaming_channel_id' in user) && user.id && user.id !== '0') {
+		return user.id;
+	}
+	return `${user.user_id}-${index}`;
+};
+
 export type VoiceChannelUsersProps = {
 	voiceChannelMembers: VoiceUserData[];
 	total?: number;
@@ -47,7 +54,7 @@ export function VoiceChannelUsers({ voiceChannelMembers, total }: VoiceChannelUs
 	return (
 		<div className="flex items-center gap-2">
 			{displayedMembers.map((user, index) => (
-				<div key={user.id ?? `${user.user_id}-${index}`} className="flex items-center">
+				<div key={getMemberRowKey(user, index)} className="flex items-center">
 					<VoiceUserItem userId={user.user_id || ''} userAvatar={user.user_avatar} userName={user.user_name} />
 				</div>
 			))}

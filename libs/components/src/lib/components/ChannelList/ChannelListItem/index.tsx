@@ -127,18 +127,19 @@ interface ICollapsedMemberListProps {
 const CollapsedMemberList = ({ channelId, clanId, channelType }: ICollapsedMemberListProps) => {
 	const voiceChannelMembers = useAppSelector((state) => selectVoiceChannelMembersByChannelId(state, channelId, clanId));
 	const streamChannelMembers = useAppSelector((state) => selectStreamMembersByChannelId(state, channelId));
+	const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE || channelType === ChannelType.CHANNEL_TYPE_APP;
 	const channelMemberList = useMemo(() => {
-		if (channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE || channelType === ChannelType.CHANNEL_TYPE_APP) return voiceChannelMembers;
+		if (isVoice) return voiceChannelMembers;
 		if (channelType === ChannelType.CHANNEL_TYPE_STREAMING) return streamChannelMembers;
 		return [];
-	}, [channelType, voiceChannelMembers, streamChannelMembers]);
+	}, [isVoice, channelType, voiceChannelMembers, streamChannelMembers]);
 	const hiddenMembers = Math.max(0, channelMemberList.length - 5);
 	return (
 		<AvatarGroup className={'px-6'}>
 			{[...channelMemberList].slice(0, 5).map((user, index) => (
 				<AvatarUserShort
 					id={user.user_id || ''}
-					key={'id' in user && user.id ? user.id : `${user.user_id || ''}-${index}`}
+					key={isVoice && 'id' in user && user.id && user.id !== '0' ? user.id : `${user.user_id || ''}-${index}`}
 					name={user.user_name}
 					avatar={user.user_avatar}
 				/>
@@ -172,7 +173,13 @@ function UserListVoiceChannel({ channelId, channelType, clanId }: UserListVoiceC
 		<>
 			{channelMemberList.map((user, index) => {
 				const isPublisher = isStream && index === 0;
-				const key = isPublisher ? `publisher:${user.user_id}` : 'id' in user && user.id ? user.id : `${user.user_id}-${index}`;
+				const key = isStream
+					? isPublisher
+						? `publisher:${user.user_id}`
+						: user.user_id || `${index}`
+					: 'id' in user && user.id && user.id !== '0'
+						? user.id
+						: `${user.user_id}-${index}`;
 				return (
 					<div key={key} className={'mt-[1px]'}>
 						<UserListItem

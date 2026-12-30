@@ -1644,7 +1644,15 @@ export const selectVoiceChannelMembersByChannelId = createSelector(
 	}
 );
 
-export const selectNumberMemberVoiceChannel = createSelector([selectVoiceChannelMembersByChannelId], (members) => members.length);
+export const selectNumberMemberVoiceChannel = createSelector([selectVoiceChannelMembersByChannelId], (members) => {
+	const distinctUserIds = new Set<string>();
+	for (const member of members) {
+		if (member.user_id) {
+			distinctUserIds.add(member.user_id);
+		}
+	}
+	return distinctUserIds.size;
+});
 
 export const selectVoiceContextMenu = createSelector(getVoiceState, (state) => state.contextMenu);
 

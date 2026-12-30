@@ -3,6 +3,7 @@ import { ChannelType } from 'mezon-js';
 import {
 	VOICE_FEATURE_KEY,
 	fetchVoiceChannelMembers,
+	selectNumberMemberVoiceChannel,
 	selectStatusInVoice,
 	selectVoiceChannelMembersByChannelId,
 	voiceActions,
@@ -402,5 +403,71 @@ describe('fetchVoiceChannelMembers', () => {
 		store.dispatch(voiceActions.removeFromClanInvoice({ clanId: 'clan-1', id: USER_A }));
 		expect(selectVoiceChannelMembersByChannelId(store.getState() as never, 'ch-2', 'clan-1')).toEqual([]);
 		expect(selectStatusInVoice(store.getState() as never, USER_A)).toBeUndefined();
+	});
+
+	it('counts distinct user_ids in selectNumberMemberVoiceChannel across multi-device sessions', () => {
+		const store = createStore();
+		store.dispatch(
+			voiceActions.add({
+				clan_id: 'clan-1',
+				channel_id: 'ch-1',
+				user_id: USER_A,
+				user_name: 'Alice',
+				user_avatar: '',
+				peer_id: 10,
+				device_type: 'desktop'
+			})
+		);
+		store.dispatch(
+			voiceActions.add({
+				clan_id: 'clan-1',
+				channel_id: 'ch-1',
+				user_id: USER_A,
+				user_name: 'Alice',
+				user_avatar: '',
+				peer_id: 20,
+				device_type: 'mobile'
+			})
+		);
+
+		expect(selectVoiceChannelMembersByChannelId(store.getState() as never, 'ch-1', 'clan-1')).toHaveLength(2);
+		expect(selectNumberMemberVoiceChannel(store.getState() as never, 'ch-1', 'clan-1')).toBe(1);
+
+		store.dispatch(
+			voiceActions.add({
+				clan_id: 'clan-1',
+				channel_id: 'ch-1',
+				user_id: USER_B,
+				user_name: 'Bob',
+				user_avatar: '',
+				peer_id: 30,
+				device_type: 'desktop'
+			})
+		);
+		expect(selectNumberMemberVoiceChannel(store.getState() as never, 'ch-1', 'clan-1')).toBe(2);
+
+		store.dispatch(
+			voiceActions.remove({
+				id: 'ev-a-desktop',
+				clan_id: 'clan-1',
+				voice_channel_id: 'ch-1',
+				voice_user_id: USER_A,
+				peer_id: 10,
+				device_type: 'desktop'
+			})
+		);
+		expect(selectNumberMemberVoiceChannel(store.getState() as never, 'ch-1', 'clan-1')).toBe(2);
+
+		store.dispatch(
+			voiceActions.remove({
+				id: 'ev-b-desktop',
+				clan_id: 'clan-1',
+				voice_channel_id: 'ch-1',
+				voice_user_id: USER_B,
+				peer_id: 30,
+				device_type: 'desktop'
+			})
+		);
+		expect(selectNumberMemberVoiceChannel(store.getState() as never, 'ch-1', 'clan-1')).toBe(1);
 	});
 });
