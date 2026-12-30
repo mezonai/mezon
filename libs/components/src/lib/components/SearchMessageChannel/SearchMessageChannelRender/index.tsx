@@ -1,3 +1,4 @@
+import { useEnsureClanMember } from '@mezon/core';
 import type { ChannelsEntity, SearchMessageEntity } from '@mezon/store';
 import {
 	getStore,
@@ -6,7 +7,6 @@ import {
 	selectAllAccount,
 	selectAllChannels,
 	selectChannelById,
-	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectMessageByMessageId,
 	selectSearchedContentByChannelId,
@@ -22,7 +22,6 @@ import {
 	getMessageCreateTimeSeconds,
 	getPresignExpiryDelayMs,
 	getPresignMarkersMaxAgeSec,
-	isRealClanId,
 	withoutExpiredPresignFinish
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
@@ -201,9 +200,7 @@ const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: I
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
 	const clanId = searchMessage.clan_id || searchChannel.clan_id;
-	const sender = useAppSelector((state) =>
-		!isDm && isRealClanId(clanId) ? selectMemberByIdAndClanId(state, clanId, searchMessage.sender_id || '') : null
-	);
+	const sender = useEnsureClanMember(clanId, searchMessage.sender_id, !isDm);
 
 	const createTimeSeconds = getMessageCreateTimeSeconds(searchMessage);
 	const hasPresignFinish = !!searchMessage.content && 'presign_finish' in searchMessage.content;
@@ -282,7 +279,7 @@ const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: I
 				clanId: searchMessage?.clan_id || '0',
 				messageId: searchMessage?.message_id || searchMessage.id,
 				channelId: searchMessage?.channel_id as string,
-				navigate
+				...(isDm ? {} : { navigate })
 			})
 		);
 	};

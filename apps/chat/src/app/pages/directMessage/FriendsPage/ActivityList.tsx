@@ -111,7 +111,7 @@ const ActivityList = ({ listFriend }: ListActivityProps) => {
 			ref={parentRef}
 			className={`flex h-full flex-col overflow-y-auto w-full custom-member-list ${appearanceTheme === 'light' ? 'customSmallScrollLightMode' : 'thread-scroll'}`}
 			style={{
-				height
+				height: `calc(${height}px - var(--mz-audio-bar-h, 0px))`
 			}}
 		>
 			<div

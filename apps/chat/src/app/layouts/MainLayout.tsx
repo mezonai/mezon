@@ -22,7 +22,16 @@ import {
 import { IS_SAFARI, MessageCrypt, UploadLimitReason, throttle } from '@mezon/utils';
 
 // eslint-disable-next-line @nx/enforce-module-boundaries -- shared shell components are required before route-level lazy chunks mount
-import { BreakoutSessionHost, LivePublishSession, StreamPlaybackSession, TooManyUpload, useClanLimitModalErrorHandler } from '@mezon/components';
+import {
+	AudioPlayerSession,
+	BreakoutSessionHost,
+	LivePublishSession,
+	PlanLimitModal,
+	StreamPipSession,
+	StreamPlaybackSession,
+	TooManyUpload,
+	useClanLimitModalErrorHandler
+} from '@mezon/components';
 import { selectTotalUnreadDM, useAppSelector } from '@mezon/store';
 import { MezonSuspense, WINDOW_EVENTS } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
@@ -174,11 +183,14 @@ const MainLayout = memo(
 				{shouldRender && <MezonSfuChannelVoice />}
 				{shouldRender && <BreakoutSessionHost />}
 				<StreamPlaybackSession />
+				<StreamPipSession />
+				<AudioPlayerSession />
 				<LivePublishSession />
 				<Outlet />
 				<GlobalEventListener />
 
 				<TooManyUploadWrapper />
+				<PlanLimitModal />
 			</div>
 		);
 	},

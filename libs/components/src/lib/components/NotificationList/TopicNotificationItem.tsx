@@ -8,9 +8,11 @@ import {
 	notificationActions,
 	selectChannelById,
 	selectCurrentChannelId,
+	selectCurrentClanId,
 	selectIsShowCanvas,
 	selectIsShowInbox,
 	selectIsTopicUnread,
+	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectMessageByMessageId,
 	threadsActions,
@@ -19,7 +21,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import type { IMessageWithUser } from '@mezon/utils';
-import { createImgproxyUrl, generateE2eId, getShareContactInfo } from '@mezon/utils';
+import { createImgproxyUrl, generateE2eId, getShareContactInfo, isRealClanId } from '@mezon/utils';
 import type { ApiChannelMessageHeader, ApiSdTopic } from 'mezon-js';
 import { safeJSONParse } from 'mezon-js';
 import { useEffect, useMemo, useRef } from 'react';
@@ -200,8 +202,13 @@ function AllTabContent({ messageReplied, subject, topic }: ITopicTabContent) {
 		return senderId;
 	}, [topic?.last_sent_message?.sender_id, topic?.creator_id]);
 
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const targetClanId = topic?.clan_id && isRealClanId(topic.clan_id) ? topic.clan_id : (currentClanId ?? '');
 	const { priorityAvatar, isAnonymous } = useGetPriorityNameFromUserClan(resolvedSenderId);
-	const lastSentUser = useAppSelector((state) => selectMemberClanByUserId(state, resolvedSenderId));
+	const lastSentUser = useAppSelector((state) =>
+		targetClanId ? selectMemberByIdAndClanId(state, targetClanId, resolvedSenderId) : selectMemberClanByUserId(state, resolvedSenderId)
+	);
+	const memberAvatar = lastSentUser?.clan_avatar || lastSentUser?.user?.avatar_url || priorityAvatar;
 	const isDecorAnonymous = Boolean(isAnonymous || (!topic?.last_sent_message?.sender_id && originalMessage?.isAnonymous));
 
 	const renderMessagePreview = () => {
@@ -240,13 +247,13 @@ function AllTabContent({ messageReplied, subject, topic }: ITopicTabContent) {
 							srcImgProxy={
 								isAnonymous
 									? ''
-									: createImgproxyUrl((priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url) ?? '', {
+									: createImgproxyUrl(memberAvatar ?? '', {
 											width: 100,
 											height: 100,
 											resizeType: 'fill-down'
 										})
 							}
-							src={isAnonymous ? '' : priorityAvatar ? priorityAvatar : lastSentUser?.user?.avatar_url}
+							src={isAnonymous ? '' : memberAvatar}
 						/>
 					</UserAvatarFrame>
 				</div>

@@ -1,4 +1,4 @@
-import { useAppNavigation, useEscapeKeyClose, useOnClickOutside, usePermissionChecker, useReference } from '@mezon/core';
+import { useAppNavigation, useEnsureClanMembers, useEscapeKeyClose, useOnClickOutside, usePermissionChecker, useReference } from '@mezon/core';
 import type { ChannelsEntity } from '@mezon/store';
 import {
 	hasGrandchildModal,
@@ -14,7 +14,7 @@ import {
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { EOverriddenPermission, LIMIT, checkIsThread, generateE2eId } from '@mezon/utils';
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -83,6 +83,16 @@ const ThreadModal = ({ onClose, rootRef }: ThreadsProps) => {
 	const showThreadList = threadFetched.length > 0 && !threadsSearched;
 	const showEmpty = noResultSearched || threadFetched.length === 0;
 	const showThreadSearch = threadsSearched && threadsSearched?.length > 0;
+	const visibleThreadUserIds = useMemo(() => {
+		const visibleThreads = showThreadSearch ? threadsSearched : showThreadList ? threadFetched : [];
+		const ids: string[] = [];
+		for (const thread of visibleThreads ?? []) {
+			if (thread?.creator_id) ids.push(thread.creator_id);
+			if (thread?.last_sent_message?.sender_id) ids.push(thread.last_sent_message.sender_id);
+		}
+		return ids;
+	}, [showThreadSearch, showThreadList, threadsSearched, threadFetched]);
+	useEnsureClanMembers(currentClanId, visibleThreadUserIds);
 	const [page, setPage] = useState(1);
 	const [hasMore, setHasMore] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);

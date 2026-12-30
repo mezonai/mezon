@@ -20,8 +20,10 @@ import { ReactionCallHandler } from '../MezonSfuVoiceChannel/MyVideoConference/R
 import { ProNameBadge } from '../ProfileBadges';
 import { StreamMenu } from './StreamMenu';
 import { StreamOutputDeviceMenu } from './StreamOutputDeviceMenu';
+import { StreamPipControl } from './StreamPipControl';
 import { StreamLiveBadge, StreamPublisherAvatar, StreamViewerCount, useStreamPublisher } from './StreamPublisher';
 import { StreamVideoBuffering, StreamVideoSlot } from './StreamVideoSlot';
+import { closeStreamPip } from './streamPip';
 
 const CONTROLS_HIDE_DELAY_MS = 3000;
 const CONTROL_BUTTON_CLASS = 'flex h-9 w-9 items-center justify-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white';
@@ -141,7 +143,11 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 
 	const toggleFullscreen = () => {
 		if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-		else void stageRef.current?.requestFullscreen().catch(() => undefined);
+		else
+			void stageRef.current
+				?.requestFullscreen()
+				.then(closeStreamPip)
+				.catch(() => undefined);
 	};
 
 	const toggleMute = () => {
@@ -173,7 +179,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 				<StreamVideoSlot poster={poster} />
 			</div>
 			<StreamVideoBuffering />
-			<ReactionCallHandler channelId={channelId} emojiOnly />
+			<ReactionCallHandler channelId={channelId} clanId={resolvedClanId} emojiOnly />
 			<div
 				className={`pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3 text-white transition-opacity duration-200 ${controlsVisible ? 'opacity-100' : 'opacity-0'}`}
 			>
@@ -182,7 +188,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 						<StreamPublisherAvatar publisher={publisher} className="!size-7 !min-w-7" classNameText="!text-xs" />
 						<div className="flex min-w-0 items-center">
 							<span className="truncate font-semibold">{publisher.name}</span>
-							<ProNameBadge userId={publisher.userId} className="ml-1" />
+							<ProNameBadge userId={publisher.userId} className="ml-1" onDark />
 						</div>
 					</>
 				)}
@@ -279,6 +285,7 @@ export function StreamStage({ channelId, clanId, poster, onLeave }: StreamStageP
 					<MezonIcon icon={MzIcons24.mzCallEnd} />
 				</button>
 				<div className="flex min-w-0 items-center justify-end gap-1">
+					<StreamPipControl className={CONTROL_BUTTON_CLASS} />
 					<StreamMenu
 						label={t('quality')}
 						trigger={<span className="text-sm font-medium">{t(STREAM_QUALITY_LABEL_KEYS[quality])}</span>}

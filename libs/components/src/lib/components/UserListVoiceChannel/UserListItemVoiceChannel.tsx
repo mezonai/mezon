@@ -20,8 +20,8 @@ function UserListItem({
 	children?: ReactNode;
 }) {
 	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
-	const name = getNameForPrioritize(userStream?.clan_nick || user_name, userStream?.user?.display_name, userStream?.user?.username);
-	const avatar = getAvatarForPrioritize(userStream?.clan_avatar || user_avatar, userStream?.user?.avatar_url);
+	const name = getNameForPrioritize(userStream?.clan_nick, userStream?.user?.display_name, userStream?.user?.username) || user_name?.trim() || '';
+	const avatar = getAvatarForPrioritize(userStream?.clan_avatar, userStream?.user?.avatar_url) || user_avatar || '';
 	const invoiceStatus = useAppSelector((state) => selectStatusInVoice(state, id));
 	return (
 		<div
@@ -67,5 +67,9 @@ function UserListItem({
 
 export default memo(
 	UserListItem,
-	(prevProps, nextProps) => prevProps.id === nextProps.id && prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
+	(prevProps, nextProps) =>
+		prevProps.id === nextProps.id &&
+		prevProps.user_name === nextProps.user_name &&
+		prevProps.user_avatar === nextProps.user_avatar &&
+		prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
 );

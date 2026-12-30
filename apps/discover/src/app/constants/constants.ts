@@ -61,7 +61,9 @@ export const DEFAULT_IMAGES = {
 
 export const PAGINATION = {
 	ITEMS_PER_PAGE: 24,
-	MAX_PAGE_NUMBERS: 5
+	MAX_PAGE_NUMBERS: 5,
+	FULL_LIST_PAGE_SIZE: 50,
+	FULL_LIST_MAX_PAGES: 10
 };
 
 export const DISCOVER_LAYOUT = {
@@ -71,8 +73,6 @@ export const DISCOVER_LAYOUT = {
 
 /** Clan ID (`clan_id`) pinned to the Discover homepage hero. Set via `NX_DISCOVER_FEATURED_CLAN_ID`. */
 export const FEATURED_CLAN_ID = (process.env.NX_DISCOVER_FEATURED_CLAN_ID || '').trim();
-export const SUPPORT_PEER_ID = (process.env.NX_DISCOVER_SUPPORT_PEER_ID || '').trim();
-export const SUPPORT_DISPLAY_NAME = (process.env.NX_DISCOVER_SUPPORT_TITLE || '').trim();
 
 export {
 	COMMUNITY_HASHTAGS,

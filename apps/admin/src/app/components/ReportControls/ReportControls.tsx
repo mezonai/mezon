@@ -1,4 +1,4 @@
-import { DatePickerWrapper } from '@mezon/components';
+import { DatePicker } from '@mezon/ui';
 import { useTranslation } from 'react-i18next';
 import { formatDateInput, getCurrentUtcDateInput, parseDateInput } from '../../utils/dashboard/reportUtils';
 import Button from '../controls/Button';
@@ -89,23 +89,25 @@ export default function ReportControls({
 					<>
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.startDate')}</label>
-							<DatePickerWrapper
+							<DatePicker
 								selected={parseDateInput(safeCustomStartDate)}
 								onChange={handleStartDateChange}
-								dateFormat="yyyy-MM-dd"
+								label={t('reportControls.startDate')}
 								maxDate={maxStartDate}
-								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+								today={latestAllowedDate}
+								wrapperClassName="w-44"
 							/>
 						</div>
 						<div>
 							<label className="block text-sm font-medium dark:text-textSecondary mb-2">{t('reportControls.endDate')}</label>
-							<DatePickerWrapper
+							<DatePicker
 								selected={parseDateInput(safeCustomEndDate)}
 								onChange={handleEndDateChange}
-								dateFormat="yyyy-MM-dd"
+								label={t('reportControls.endDate')}
 								minDate={parseDateInput(safeCustomStartDate)}
 								maxDate={latestAllowedDate}
-								className="px-3 py-2 border dark:border-[#4d4f52] bg-white dark:bg-[#1e1f22] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+								today={latestAllowedDate}
+								wrapperClassName="w-44"
 							/>
 						</div>
 					</>

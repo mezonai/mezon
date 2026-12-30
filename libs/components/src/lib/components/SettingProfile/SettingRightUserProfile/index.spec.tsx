@@ -52,6 +52,12 @@ const mockUpdateUserDecoration = jest.fn((arg: unknown) => {
 });
 const mockAddToast = jest.fn((payload: unknown) => ({ type: 'toast/addToast', payload }));
 let lastPreviewProps: Record<string, unknown> | undefined;
+type DeleteModalProps = { handleLogOut: () => Promise<void>; onClose: () => void; isDeleting: boolean };
+let lastDeleteModalProps: DeleteModalProps | undefined;
+const mockDeleteAccount = Object.assign(
+	jest.fn(() => createAction('account/deleteaccount', undefined)),
+	{ rejected: { match: (action: { type?: string }) => action.type === 'account/deleteaccount/rejected' } }
+);
 
 type MockClan = {
 	id: string;
@@ -123,7 +129,11 @@ const classifyMockError = (error: unknown): string => {
 jest.mock(
 	'@mezon/store',
 	() => ({
-		accountActions: { deleteAccount: jest.fn() },
+		accountActions: {
+			get deleteAccount() {
+				return mockDeleteAccount;
+			}
+		},
 		clanBadgesActions: {
 			requestClanBadgesInView: (clanIds: string[]) => mockFetchClanBadges(clanIds)
 		},
@@ -188,7 +198,10 @@ jest.mock(
 jest.mock(
 	'@mezon/ui',
 	() => ({
-		DeleteAccountModal: () => null,
+		DeleteAccountModal: (props: DeleteModalProps) => {
+			lastDeleteModalProps = props;
+			return <p>delete-account-modal</p>;
+		},
 		InputField: () => null,
 		MezonIcon: () => null,
 		MzIcons32: { mzPlusCircle: 'plus' }
@@ -393,6 +406,27 @@ describe('SettingRightUser profile saves', () => {
 		await act(async () => getBarButtons(r, 'save_changes')[0].props.onClick?.());
 		expect(mockUpdateUser).toHaveBeenCalledTimes(1);
 		expect(mockError).toHaveBeenCalledTimes(coverChanged ? 1 : 0);
+		r.unmount();
+	});
+});
+
+describe('SettingRightUser delete account', () => {
+	const isModalOpen = (r: RenderResult) => r.root.findAllByType('p').some((node) => getTextContent(node) === 'delete-account-modal');
+	const openModal = (r: RenderResult) => {
+		const button = r.root.findAllByType('button').find((node) => String(node.props.className).includes('bg-danger-readable'));
+		act(() => button?.props.onClick?.());
+	};
+
+	it('closes the dialog and allows another try when the server refuses', async () => {
+		const r = renderPicker();
+		openModal(r);
+		expect(isModalOpen(r)).toBe(true);
+		mockDispatch.mockReturnValueOnce({ type: 'account/deleteaccount/rejected' } as never);
+		await act(async () => lastDeleteModalProps?.handleLogOut());
+		expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
+		expect(isModalOpen(r)).toBe(false);
+		openModal(r);
+		expect(lastDeleteModalProps?.isDeleting).toBe(false);
 		r.unmount();
 	});
 });

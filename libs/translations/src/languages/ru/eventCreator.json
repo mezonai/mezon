@@ -105,7 +105,14 @@
 		"back": "Назад",
 		"cancel": "Отменить",
 		"createQuickEvent": "Создать быстрое событие",
-		"quickEventTitle": "Быстрое событие"
+		"createMeetingLink": "Создать ссылку на встречу"
+	},
+	"quickEvent": {
+		"title": "Быстрая встреча с {{name}}",
+		"description": "Быстрая встреча с {{name}} для {{clan}}.",
+		"optionDescription": "Сразу создайте внешнюю встречу. Её можно изменить позже.",
+		"fullOptionDescription": "Заполните все детали перед созданием события.",
+		"createFailed": "Не удалось создать быстрое событие. Попробуйте ещё раз."
 	},
 	"tabs": {
 		"location": "Локация",

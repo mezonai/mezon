@@ -1,8 +1,10 @@
 import { captureVideoPosterFromUrl } from '../helper/videoPoster';
+import { readAudioDuration } from './audio';
 import { createLocalPreviewUrl, forgetLocalPreview, processFile, revokePreSendAttachmentUrls } from './file';
 
 jest.mock('../constant', () => ({ MAX_FILE_ATTACHMENTS: 10 }));
 jest.mock('../helper/videoPoster', () => ({ captureVideoPosterFromUrl: jest.fn() }));
+jest.mock('./audio', () => ({ readAudioDuration: jest.fn() }));
 
 it('creates a video poster URL independent of composer cleanup without retaining the video file', () => {
 	const poster = new Blob(['poster'], { type: 'image/png' });
@@ -49,6 +51,49 @@ it('treats files with Windows mpeg-tts MIME as non-media without video poster ca
 		expect(attachment.filetype).toBe('video/vnd.dlna.mpeg-tts');
 		expect(attachment.url).toBe('blob:ts-file');
 		expect(captureVideoPosterFromUrl).not.toHaveBeenCalled();
+	} finally {
+		createUrl.mockRestore();
+	}
+});
+
+it('reads the length of a picked audio file from its local copy', async () => {
+	const createUrl = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:song');
+	const song = new File(['id3'], 'City lights.mp3', { type: 'audio/mpeg' });
+	jest.mocked(readAudioDuration).mockResolvedValueOnce(230);
+	try {
+		await expect(processFile(song)).resolves.toEqual({
+			filename: 'City lights.mp3',
+			filetype: 'audio/mpeg',
+			size: song.size,
+			url: 'blob:song',
+			duration: 230,
+			_sourceFile: song
+		});
+		expect(readAudioDuration).toHaveBeenCalledWith('blob:song');
+	} finally {
+		createUrl.mockRestore();
+	}
+});
+
+it('sends an Ogg file that Firefox types as application/ogg as audio', async () => {
+	const createUrl = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ogg');
+	const ogg = new File(['OggS'], 'note.ogg', { type: 'application/ogg' });
+	jest.mocked(readAudioDuration).mockResolvedValueOnce(42);
+	try {
+		await expect(processFile(ogg)).resolves.toMatchObject({ filename: 'note.ogg', filetype: 'audio/ogg', duration: 42, _sourceFile: ogg });
+	} finally {
+		createUrl.mockRestore();
+	}
+});
+
+it('sends an audio file without a length when the browser cannot read one', async () => {
+	const createUrl = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:odd');
+	const odd = new File(['?'], 'odd.amr', { type: 'audio/amr' });
+	jest.mocked(readAudioDuration).mockResolvedValueOnce(undefined);
+	try {
+		const attachment = await processFile<{ duration?: number; _sourceFile?: File }>(odd);
+		expect(attachment).not.toHaveProperty('duration');
+		expect(attachment._sourceFile).toBe(odd);
 	} finally {
 		createUrl.mockRestore();
 	}

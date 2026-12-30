@@ -22,6 +22,15 @@ This document provides a detailed overview of Mezon's technical architecture and
 - **Features**: User management, analytics, system monitoring
 - **Security**: Role-based access control with JWT authentication
 
+#### Homepage Application (`apps/homepage`)
+- **Purpose**: Public marketing site, product pages, legal pages, brand center, app directory, and mobile download page
+- **Routing**: React Router (`/`, `/about`, `/contact-us`, `/terms-of-service`, `/privacy-policy`, `/apps`, `/mobile-download`, and feature pages)
+- **Build Tool**: Nx with Vite (`base: '/homepage/'`)
+
+#### Discover Application (`apps/discover`)
+- **Purpose**: Public clan discovery directory and clan detail pages (`/clans`, `/clans/:id`, `/clans/clan/:id`)
+- **Build Tool**: Nx with Vite
+
 Desktop builds live in the separate [mezon-desktop](https://github.com/mezonai/mezon-desktop) repository.
 
 ### Core Libraries
@@ -87,6 +96,7 @@ WebSocket Events → Socket Middleware → Action Dispatch → State Update → 
 ```
 apps/chat      → libs/*
 apps/admin     → libs/*
+apps/homepage  → libs/*
 apps/discover  → libs/*
 
 libs/components → libs/ui

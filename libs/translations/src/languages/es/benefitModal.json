@@ -13,16 +13,19 @@
 			"features": {
 				"voice": { "title": "Canales de voz:", "description": "Hasta 100 usuarios en un canal" },
 				"livestream": { "title": "Retransmisiones:", "description": "Hasta 1 hora y 100 usuarios en un canal" },
-				"soundEffects": { "title": "Efectos de sonido:", "description": "Duración limitada para cada efecto" },
-				"storage": { "title": "Almacenamiento:", "description": "Espacio limitado para imágenes, vídeos y archivos" }
+				"clanLimits": { "title": "Cada Clan:", "description": "500 canales e hilos, 100 emojis, 10 stickers, 10 efectos de sonido" },
+				"messages": { "title": "Mensajes:", "description": "Hasta 2.048 caracteres cada uno" },
+				"soundEffects": { "title": "Efectos de sonido:", "description": "Hasta 10 segundos y 1 MB cada uno" },
+				"storage": { "title": "Almacenamiento:", "description": "Imágenes de hasta 50 MB, otros archivos de hasta 1 GB, guardados durante 1 mes" }
 			}
 		},
 		"user": {
 			"name": "User Pro", "label": "PARA PARTICULARES", "category": "PERFIL / MEJORA DE CUENTA", "description": "Funciones premium para usuarios avanzados", "price": "500.000 VND", "period": "/ año", "priceNote": "Aproximadamente 41.600 VND / mes · Pago anual", "featuresTitle": "TODO LO DEL PLAN ESTÁNDAR Y MÁS", "buttonText": "Mejorar a User Pro",
 			"features": {
-				"meetings": { "title": "Reuniones externas:", "description": "Hasta 500 usuarios sin límite de tiempo" },
-				"soundEffects": { "title": "Efectos de sonido avanzados:", "description": "Crea efectos más largos y personalízalos" },
-				"storage": { "title": "Almacenamiento:", "description": "Mucho más espacio para archivos e historial" },
+				"meetings": { "title": "Reuniones externas:", "description": "Hasta 100 personas sin límite de tiempo" },
+				"messages": { "title": "Mensajes:", "description": "Hasta 4.096 caracteres cada uno" },
+				"soundEffects": { "title": "Efectos de sonido avanzados:", "description": "Hasta 30 segundos y 5 MB cada uno" },
+				"storage": { "title": "Almacenamiento:", "description": "Imágenes de hasta 50 MB, otros archivos de hasta 1 GB, guardados para siempre" },
 				"badge": { "title": "Insignia PRO exclusiva:", "description": "Insignia brillante en tu avatar y perfil" },
 				"bandwidth": { "title": "Ancho de banda prioritario:", "description": "Voz y vídeo con calidad de estudio y latencia muy baja" }
 			}
@@ -30,13 +33,36 @@
 		"clan": {
 			"name": "Clan Pro", "label": "PARA COMUNIDADES", "category": "AJUSTES DE CLAN / MEJORA A CLAN PRO", "description": "Amplía al máximo la capacidad de tu Clan y comunidad", "price": "2.000.000 VND", "period": "/ año", "priceNote": "Aproximadamente 166.000 VND / mes", "featuresTitle": "MEJORA COMPLETA PARA TU CLAN", "buttonText": "Mejorar a Clan Pro",
 			"features": {
-				"livestream": { "title": "Retransmisiones:", "description": "Retransmisiones más largas con hasta 500 participantes" },
-				"events": { "title": "Eventos externos:", "description": "Eventos para hasta 500 usuarios sin límite de tiempo" },
+				"voice": { "title": "Canales de voz:", "description": "Hasta 500 personas en un canal" },
+				"livestream": { "title": "Retransmisiones:", "description": "Hasta 500 espectadores sin límite de tiempo" },
+				"events": { "title": "Eventos externos:", "description": "Hasta 100 personas sin límite de tiempo" },
 				"webinar": { "title": "Webinars:", "description": "Webinars con hasta 500 participantes" },
-				"storage": { "title": "Almacenamiento:", "description": "Más espacio para Clan y archivos de hasta 10 GB" },
-				"soundboard": { "title": "Panel de sonido de Clan:", "description": "Crea efectos más largos para todos los miembros" },
+				"clanLimits": { "title": "Tu Clan:", "description": "1.000 canales e hilos, 500 emojis, 100 stickers, 100 efectos de sonido" },
+				"storage": { "title": "Almacenamiento:", "description": "Imágenes de hasta 50 MB, otros archivos de hasta 1 GB, guardados para siempre" },
+				"soundboard": { "title": "Panel de sonido de Clan:", "description": "Hasta 30 segundos y 5 MB por cada efecto de sonido" },
 				"customization": { "title": "Personalización de Clan:", "description": "Personaliza roles, iconos animados y el tema de tu Clan" }
 			}
+		}
+	},
+	"limit": {
+		"freePlan": "Gratuito",
+		"title": "Has alcanzado el límite del plan {{plan}}",
+		"maybeLater": "Quizás más tarde",
+		"upgrade": "Mejorar",
+		"askOwner": "Pide al propietario del clan que mejore el plan",
+		"reached": {
+			"emoji": "Este clan ya tiene {{free}} emojis. Clan Pro aumenta el límite a {{pro}}.",
+			"sticker": "Este clan ya tiene {{free}} stickers. Clan Pro aumenta el límite a {{pro}}.",
+			"sound": "Este clan ya tiene {{free}} efectos de sonido. Clan Pro aumenta el límite a {{pro}}.",
+			"soundFile": "Los efectos de sonido gratuitos están limitados a {{freeSeconds}} segundos y {{freeMb}} MB. User Pro aumenta el límite a {{proSeconds}} segundos y {{proMb}} MB.",
+			"channel": "Este clan ya tiene {{free}} canales e hilos. Clan Pro aumenta el límite a {{pro}}.",
+			"message": "Los mensajes gratuitos están limitados a {{free}} caracteres. User Pro aumenta el límite a {{pro}}."
+		},
+		"proReached": {
+			"emoji": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} emojis.",
+			"sticker": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} stickers.",
+			"sound": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} efectos de sonido.",
+			"channel": "Este clan ha alcanzado el límite de Clan Pro de {{pro}} canales e hilos."
 		}
 	}
 }

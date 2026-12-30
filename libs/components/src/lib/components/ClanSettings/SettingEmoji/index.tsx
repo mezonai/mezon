@@ -1,8 +1,16 @@
-import { selectCurrentClanId, selectEmojiByClanId, settingClanStickerActions, useAppDispatch, useAppSelector } from '@mezon/store';
-import { generateE2eId } from '@mezon/utils';
+import { useEnsureClanMembers } from '@mezon/core';
+import {
+	selectCurrentClanId,
+	selectCurrentClanProPlan,
+	selectEmojiByClanId,
+	settingClanStickerActions,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
+import { generateE2eId, getClanUploadLimits } from '@mezon/utils';
 import type { ClanEmoji } from 'mezon-js';
 import type { RefObject } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalErrorTypeUpload, ModalLayout, ModalOverData } from '../../../components';
@@ -12,9 +20,13 @@ import SettingEmojiList from './SettingEmojiList';
 const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) => {
 	const { t } = useTranslation('clanSettings');
 	const currentClanId = useSelector(selectCurrentClanId);
+	const isClanPro = useSelector(selectCurrentClanProPlan);
+	const emojiLimit = getClanUploadLimits(isClanPro, false).emojis;
 	const [openModal, setOpenModal] = useState(false);
 	const [openModalType, setOpenModalType] = useState(false);
 	const emojiList = useAppSelector((state) => selectEmojiByClanId(state, currentClanId || ''));
+	const creatorIds = useMemo(() => emojiList.map((emoji) => emoji.creator_id), [emojiList]);
+	useEnsureClanMembers(currentClanId, creatorIds);
 	const [selectedEmoji, setSelectedEmoji] = useState<ClanEmoji | null>(null);
 	const [isOpenEditModal, setIsOpenEditModal] = useState<boolean>(false);
 	const dispatch = useAppDispatch();
@@ -45,7 +57,7 @@ const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) =
 				<div className={'flex flex-col gap-2'}>
 					<p className="font-bold text-xs uppercase text-theme-primary-active">{t('emoji.uploadInstructions')}</p>
 
-					<p className={''}>{t('emoji.description')}</p>
+					<p className={''}>{t('emoji.description', { count: emojiLimit })}</p>
 					<p className={'uppercase text-xs'}>{t('emoji.uploadRequirements')}</p>
 					<ul className={'list-disc ml-[16px]'}>
 						<li>{t('emoji.requirements.fileType')}</li>

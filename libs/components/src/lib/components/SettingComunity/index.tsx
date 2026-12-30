@@ -26,6 +26,8 @@ import { ELimitSize } from '../ModalValidateFile';
 import { COMMUNITY_HASHTAGS, DEFAULT_COMMUNITY_HASHTAG, MAX_COMMUNITY_HASHTAGS as MAX_HASHTAGS } from './constants';
 export type { HashtagItem } from './constants';
 
+const COMMUNITY_URL_PREFIX = `${process.env.NX_DOMAIN_URL || 'https://mezon.ai'}/clans/`;
+
 const HashtagSection = ({
 	selectedHashtags,
 	onToggle,
@@ -193,6 +195,7 @@ const SettingComunity = ({
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const { sessionRef, clientRef } = useMezon();
 
+	const communityUrl = `${COMMUNITY_URL_PREFIX}${encodeURIComponent(vanityUrl)}`;
 	const isHashtagsChanged = selectedHashtags.length !== initialHashtags.length || selectedHashtags.some((tag, i) => tag !== initialHashtags[i]);
 
 	const hasChanges =
@@ -672,7 +675,7 @@ const SettingComunity = ({
 									className={`flex items-center border md:border-2 rounded-lg md:rounded-xl bg-theme-input focus-within:border-blue-400 dark:focus-within:border-blue-500 focus-within:ring-2 md:focus-within:ring-4 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30 transition-all duration-200 ${vanityUrlError ? 'border-red-500' : 'border-gray-200 dark:border-gray-600'}`}
 								>
 									<span className="px-2 py-2 text-xs md:px-4 md:py-3 md:text-base text-theme-primary opacity-75 border-r bg-item-theme rounded-l-lg md:rounded-l-xl whitespace-nowrap">
-										mezon.ai/clans/clan/
+										{COMMUNITY_URL_PREFIX}
 									</span>
 									<input
 										type="text"
@@ -688,9 +691,7 @@ const SettingComunity = ({
 									<div className="mt-2 p-2 md:p-3 border border-blue-200 rounded-lg flex items-center gap-2">
 										<p className="text-xs md:text-sm text-blue-700 flex flex-col md:flex-row md:items-center gap-1 min-w-0 flex-1">
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
-											<span className="truncate max-w-full md:max-w-[300px] min-w-0 block">
-												mezon.ai/clans/clan/{vanityUrl}
-											</span>
+											<span className="truncate max-w-full md:max-w-[300px] min-w-0 block">{communityUrl}</span>
 										</p>
 									</div>
 								)}
@@ -870,7 +871,7 @@ const SettingComunity = ({
 									className={`flex items-center border md:border-2 rounded-lg md:rounded-xl bg-theme-input focus-within:border-blue-400 dark:focus-within:border-blue-500 focus-within:ring-2 md:focus-within:ring-4 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30 transition-all duration-200 ${vanityUrlError ? 'border-red-500' : 'border-gray-200 dark:border-gray-600'}`}
 								>
 									<span className="px-2 py-2 text-xs md:px-4 md:py-3 md:text-base text-theme-primary opacity-75 border-r border-gray-300 bg-item-theme rounded-l-lg md:rounded-l-xl whitespace-nowrap">
-										{process.env.NX_DOMAIN_URL}/clans/clan/
+										{COMMUNITY_URL_PREFIX}
 									</span>
 									<input
 										type="text"
@@ -887,25 +888,19 @@ const SettingComunity = ({
 											<span className="font-medium">{t('communitySettings.vanityUrl.previewLabel')}</span>
 											{vanityUrl === initialVanityUrl ? (
 												<a
-													href={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(vanityUrl)}`}
+													href={communityUrl}
 													target="_blank"
 													rel="noopener noreferrer"
 													className="truncate max-w-[300px] min-w-0 block hover:underline"
 												>
-													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
+													{communityUrl}
 												</a>
 											) : (
-												<span className="truncate max-w-[300px] min-w-0 block">
-													{process.env.NX_DOMAIN_URL}/clans/clan/{vanityUrl}
-												</span>
+												<span className="truncate max-w-[300px] min-w-0 block">{communityUrl}</span>
 											)}
 										</p>
 										{vanityUrl === initialVanityUrl && (
-											<ButtonCopy
-												copyText={`${process.env.NX_DOMAIN_URL}/clans/clan/${encodeURIComponent(initialVanityUrl)}`}
-												ariaLabel={t('contextMenu:copyLink')}
-												className="shrink-0"
-											/>
+											<ButtonCopy copyText={communityUrl} ariaLabel={t('contextMenu:copyLink')} className="shrink-0" />
 										)}
 									</div>
 								)}

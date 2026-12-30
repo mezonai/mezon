@@ -1,7 +1,15 @@
+import { selectChannelById, selectClanRosterCapped, useAppSelector } from '@mezon/store';
 import { generateE2eId, searchMentionsHashtag } from '@mezon/utils';
-import { memo, useCallback, useMemo, useState } from 'react';
+import type { ApiMentionUser } from 'mezon-js';
+import { ChannelStreamMode } from 'mezon-js';
+import type { Component } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { MentionsInputProps } from 'react-mentions';
 import { Mention as MentionComponent, MentionsInput as MentionsInputComponent } from 'react-mentions';
+import { rankByMatch, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import type { MentionData } from '../MessageBox/ReactionMentionInput/Mention';
+import { appendRemoteMembers, mentionScopeChannelId, useRemoteMentionSearch } from '../MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
 import { UserMentionList } from '../UserMentionList';
 import SelectGroup from './SelectGroup';
 import SelectItemUser from './SelectItemUser';
@@ -44,6 +52,29 @@ const SearchInput = ({
 		channelID: channelId,
 		channelMode: mode
 	});
+	const channel = useAppSelector((state) => selectChannelById(state, channelId));
+	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, currentClanId ?? ''));
+	const { searchMembers, lateAnswers } = useRemoteMentionSearch({
+		clanId: currentClanId ?? '',
+		channelId: mentionScopeChannelId(channel),
+		enabled: mode === ChannelStreamMode.STREAM_MODE_CHANNEL && rosterCapped
+	});
+	const foundRef = useRef<ApiMentionUser[]>([]);
+	const askServerRef = useRef<(() => void) | null>(null);
+	const pickerRef = useRef<Component<MentionsInputProps, { suggestions?: object; focusIndex?: number }> & { _queryId?: number }>(null);
+
+	useEffect(() => {
+		foundRef.current = [];
+		askServerRef.current = null;
+	}, [searchMembers]);
+
+	useEffect(() => {
+		if (!valueInputSearch) askServerRef.current = null;
+	}, [valueInputSearch]);
+
+	useEffect(() => {
+		askServerRef.current?.();
+	}, [lateAnswers]);
 
 	const [valueHighlight, setValueHighlight] = useState<string>('');
 	const [activeTrigger, setActiveTrigger] = useState<string>('');
@@ -57,22 +88,60 @@ const SearchInput = ({
 		[t]
 	);
 
+	const searchUsers = useCallback(
+		(search: string, callback: (users: MentionData[]) => void) => {
+			const localUsers = searchMentionsHashtag(search, userListData) as MentionData[];
+			const withFound = (found: ApiMentionUser[]) => {
+				const users = appendRemoteMembers(localUsers, found);
+				return users.length === localUsers.length
+					? localUsers
+					: rankByMatch(users, search, (user) => [user.display, user.username as string | undefined]);
+			};
+			let shownUsers = withFound(serverRowsFor({ needle: '', users: foundRef.current }, search));
+			callback(shownUsers);
+			const pickerQuery = pickerRef.current?._queryId;
+			const askServer = async () => {
+				const found = await searchMembers(search);
+				if (!found.length || askServerRef.current !== askServer || pickerRef.current?._queryId !== pickerQuery) return;
+				foundRef.current = found;
+				const { suggestions = {}, focusIndex = 0 } = pickerRef.current?.state ?? {};
+				const focusedId = Object.keys(suggestions).length ? shownUsers[focusIndex]?.id : undefined;
+				shownUsers = withFound(found);
+				callback(shownUsers);
+				pickerRef.current?.setState({
+					focusIndex: Math.max(
+						shownUsers.findIndex((user) => user.id === focusedId),
+						0
+					)
+				});
+			};
+			askServerRef.current = askServer;
+			askServer();
+		},
+		[userListData, searchMembers]
+	);
+
+	const handleKeyDown: typeof onKeyDown = (event) => {
+		if (event.key === 'Enter') askServerRef.current = null;
+		onKeyDown(event);
+	};
+
 	const handleSearchUserMentionFrom = useCallback(
 		(search: string, callback: any) => {
 			setActiveTrigger('>');
 			setValueHighlight(search);
-			callback(searchMentionsHashtag(search, userListData || []));
+			searchUsers(search, callback);
 		},
-		[userListData]
+		[searchUsers]
 	);
 
 	const handleSearchUserMentionMentions = useCallback(
 		(search: string, callback: any) => {
 			setActiveTrigger('~');
 			setValueHighlight(search);
-			callback(searchMentionsHashtag(search, userListData || []));
+			searchUsers(search, callback);
 		},
-		[userListData]
+		[searchUsers]
 	);
 
 	const handleSearchHasOptions = useCallback((search: string, callback: any) => {
@@ -108,6 +177,7 @@ const SearchInput = ({
 
 	return (
 		<MentionsInput
+			ref={pickerRef}
 			inputRef={searchRef as any}
 			placeholder={t('searchPlaceholder')}
 			value={valueInputSearch ?? ''}
@@ -124,7 +194,7 @@ const SearchInput = ({
 			allowSpaceInQuery={true}
 			singleLine={true}
 			onClick={onInputClick}
-			onKeyDown={onKeyDown}
+			onKeyDown={handleKeyDown}
 			customSuggestionsContainer={renderSuggestionsContainer as any}
 			data-e2e={generateE2eId('chat.search_message.input.select')}
 		>

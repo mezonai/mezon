@@ -445,9 +445,7 @@ export const joinChannel = createAsyncThunk(
 							channelMembersActions.fetchChannelMembers({ clanId, channelId, channelType: ChannelType.CHANNEL_TYPE_CHANNEL })
 						);
 					}
-					if (!channel?.channel_private) {
-						thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
-					}
+					thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
 				}
 			}
 			thunkAPI.dispatch(channelsActions.setModeResponsive({ clanId, mode: ModeResponsive.MODE_CLAN }));
@@ -517,7 +515,8 @@ export const createNewChannel = createAsyncThunk('channels/createNewChannel', as
 		const errorMess = error.code ? t(`errors:error_${error.code}`) : error?.message || 'Something went wrong';
 
 		return thunkAPI.rejectWithValue({
-			message: errorMess
+			message: errorMess,
+			code: error?.code
 		});
 	}
 });

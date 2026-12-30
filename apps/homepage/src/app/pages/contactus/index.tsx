@@ -1,0 +1,113 @@
+import { Button } from '@mezon/ui';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useDesktopDownload } from '../../hooks/useDesktopDownload';
+import SubpageNavigation from '../mezonpage/SubpageNavigation';
+import { ContactUs } from '../mezonpage/components/ContactUs';
+import Footer from '../mezonpage/footer';
+
+const ContactUsPage = () => {
+	const { downloadUrl } = useDesktopDownload();
+	const [isContactFormOpen, setIsContactFormOpen] = useState(false);
+
+	useEffect(() => {
+		window.scrollTo(0, 0);
+	}, []);
+
+	return (
+		<div className="min-h-screen bg-white">
+			<SubpageNavigation />
+
+			<div className="pt-[80px] pb-16">
+				<div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+					<div className="py-12 sm:py-16">
+						<h1 className="text-5xl sm:text-6xl  text-gray-900 mb-4 select-text">Contact Mezon</h1>
+						<p className="text-lg sm:text-xl text-gray-600 max-w-2xl select-text">
+							Get in touch with our team for support, accessibility, enterprise inquiries, or privacy questions.
+						</p>
+					</div>
+
+					<section className="mb-12">
+						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Mezon Support</h2>
+						<p className="text-base sm:text-lg text-gray-700 mb-6 select-text">For all questions related to Mezon, contact us</p>
+						<Button
+							onClick={() => setIsContactFormOpen(true)}
+							className="px-6 py-3 text-white rounded-lg bg-gradient-to-r from-[#563B9C] to-[#4B439D] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
+						>
+							Contact Us
+						</Button>
+					</section>
+
+					<section className="mb-12">
+						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Mezon Accessibility and Assistive Technology Support</h2>
+						<p className="text-base sm:text-lg text-gray-700 mb-4 select-text">
+							To report accessibility-related issues or share suggestions, contact us
+						</p>
+						<p className="text-base sm:text-lg text-gray-700 mb-4 select-text">
+							For all inquiries from users with disabilities including support with screen readers and assistive technology or with
+							accessibility feedback about Mezon products contact us:{' '}
+							<a href="mailto:accessibility@mezon.vn" className="text-[#4338CA] hover:underline font-medium">
+								hello@mezon.vn
+							</a>
+						</p>
+						<p className="text-sm sm:text-base text-gray-600 italic select-text">
+							<strong>Important:</strong> If the request is not related to accessibility or is specific for Account Recovery or if you
+							can't sign into your Mezon Account, contact account help
+						</p>
+					</section>
+
+					<section className="mb-12">
+						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Mezon Enterprise Solutions</h2>
+						<p className="text-base sm:text-lg text-gray-700 mb-6 select-text">
+							If you are interested in testing our business solutions for large enterprises, you can fill out this survey
+						</p>
+						<Button
+							onClick={() => setIsContactFormOpen(true)}
+							className="px-6 py-3 text-white rounded-lg bg-gradient-to-r from-[#563B9C] to-[#4B439D] hover:bg-gradient-to-l transition-all duration-200 shadow-md hover:shadow-lg"
+						>
+							Fill Out Survey
+						</Button>
+					</section>
+
+					<section className="mb-12">
+						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Privacy Policy Questions</h2>
+						<p className="text-base sm:text-lg text-gray-700 mb-6 select-text">
+							For all questions related to our Privacy Policy,{' '}
+							<Link className="text-[#4338CA] underline" to="/privacy-policy">
+								Click here
+							</Link>
+						</p>
+					</section>
+
+					<section className="mb-12">
+						<h2 className="text-3xl  text-gray-900 mb-4 select-text">Corporate Address</h2>
+						<div className="text-base sm:text-lg text-gray-700 space-y-2 select-text">
+							<p className=" text-xl">Mezon</p>
+							<p>2nd Floor, CT3 The Pride</p>
+							<p>To Huu Street, Ha Dong</p>
+							<p>Ha Noi, Vietnam</p>
+							<p className="mt-4">
+								Email:{' '}
+								<a href="mailto:hello@mezon.vn" className="text-[#4338CA] hover:underline font-medium">
+									hello@mezon.vn
+								</a>
+							</p>
+							<p>
+								Phone:{' '}
+								<a href="tel:+842466874606" className="text-[#4338CA] hover:underline font-medium">
+									(+84) 2466874606
+								</a>
+							</p>
+						</div>
+					</section>
+				</div>
+			</div>
+
+			<Footer downloadUrl={downloadUrl} />
+
+			<ContactUs isOpen={isContactFormOpen} onClose={() => setIsContactFormOpen(false)} />
+		</div>
+	);
+};
+
+export default ContactUsPage;

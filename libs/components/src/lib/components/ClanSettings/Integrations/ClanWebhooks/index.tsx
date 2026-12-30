@@ -1,8 +1,9 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import { generateClanWebhook, selectCurrentClanId, useAppDispatch } from '@mezon/store';
 import { Image } from '@mezon/ui';
 import { generateE2eId } from '@mezon/utils';
 import type { ApiClanWebhook, ApiGenerateClanWebhookRequest } from 'mezon-js';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import ClanWebhookItemModal from './ClanWebhookItemModal';
@@ -32,6 +33,8 @@ const ClanWebhooks = ({ allClanWebhooks }: IClanWebhooksProps) => {
 		return webHookAvatars[randomIndex];
 	};
 	const clanId = useSelector(selectCurrentClanId) as string;
+	const creatorIds = useMemo(() => (allClanWebhooks ?? []).map((webhook) => webhook.creator_id), [allClanWebhooks]);
+	useEnsureClanMembers(clanId, creatorIds);
 	const handleAddWebhook = () => {
 		const newWebhookReq: ApiGenerateClanWebhookRequest = {
 			webhook_name: getRandomWebhookName(),

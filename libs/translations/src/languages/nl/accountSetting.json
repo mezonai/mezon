@@ -101,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Account succesvol verwijderd",
-			"error": "Jij bent de clan-eigenaar"
+			"ownsClan": "Draag je clans over of verwijder ze voordat je je account verwijdert",
+			"error": "Je account kon niet worden verwijderd. Probeer het opnieuw."
 		}
 	},
 	"phoneNumberSetting": {

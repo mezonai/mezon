@@ -6,6 +6,7 @@ jest.mock(
 	'@mezon/transport',
 	() => ({
 		...jest.requireActual('../../../../transport/src/lib/ingest'),
+		getCdnFileUrl: jest.requireActual('../../../../transport/src/lib/minio').getCdnFileUrl,
 		uploadFileToPath: jest.fn(async () => new Response(null, { status: 200 })),
 		uploadToFileIngest: jest.fn(async () => undefined),
 		isFileIngestStored: jest.fn(async () => false)
@@ -30,12 +31,12 @@ const prepared = (filename: string, filetype: string, size: number, ingest = fal
 	};
 };
 
-const prepare = async (attachments: { filename: string; filetype: string; size: number }[], ingest?: boolean, host?: string) => {
+const prepare = async (attachments: { filename: string; filetype: string; size: number }[], ingest?: boolean, host?: string, type_cdn = 1) => {
 	const client = {
 		uploadAttachmentFile: jest.fn(async (_session: ApiSession, request: { filename: string }) => ({
 			filename: `0000000000031031/1846031000000002001_${request.filename}`,
 			url: presigned(request.filename, host),
-			type_cdn: 1
+			type_cdn
 		}))
 	};
 	const result = await generatePathAttachments(
@@ -51,12 +52,14 @@ const prepare = async (attachments: { filename: string; filetype: string; size: 
 
 beforeEach(() => {
 	process.env.NX_CHAT_APP_FILE_INGEST = 'cdn-api-dev.nccsoft.vn=https://streaming.nccsoft.vn';
+	process.env.NX_MEZON_CDN_URL = 'https://cdn-dev.nccsoft.vn';
 	jest.clearAllMocks();
 });
 
 afterEach(() => {
 	delete process.env.NX_CHAT_APP_FILE_INGEST;
 	delete process.env.NX_MEZON_CDN_URL;
+	delete process.env.NX_US_CDN_URL;
 });
 
 describe('generatePathAttachments', () => {
@@ -88,13 +91,23 @@ describe('generatePathAttachments', () => {
 	};
 
 	it('sends the uploaded poster url, and never the local blob poster when its upload fails', async () => {
-		process.env.NX_MEZON_CDN_URL = 'https://cdn-dev.nccsoft.vn';
-
 		const uploaded = (await prepare([withPoster])).result[0].thumbnail;
 		expect(uploaded).toMatch(/^https:\/\/cdn-dev\.nccsoft\.vn\/0000000000031031\/1846031000000002001_\d+_thumbnail\.jpg$/);
 
 		jest.mocked(uploadFileToPath).mockResolvedValueOnce(false);
 		expect((await prepare([withPoster])).result[0].thumbnail).toBeUndefined();
+	});
+
+	it('puts the video and its poster on the US CDN for type 3 and refuses the send when that CDN is unconfigured', async () => {
+		process.env.NX_US_CDN_URL = 'https://us-cdn.example';
+		const { result } = await prepare([withPoster], true, 'account.r2.cloudflarestorage.com', 3);
+		expect(result[0].url).toBe('https://us-cdn.example/0000000000031031/1846031000000002001_clip.mp4');
+		expect(result[0].thumbnail).toMatch(/^https:\/\/us-cdn\.example\/0000000000031031\/1846031000000002001_\d+_thumbnail\.jpg$/);
+
+		const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		process.env.NX_US_CDN_URL = '';
+		await expect(prepare([clip], true, undefined, 3)).rejects.toThrow('CDN URL is not configured');
+		logged.mockRestore();
 	});
 
 	it('still prepares the video, without a poster, when the poster presign is refused', async () => {

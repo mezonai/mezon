@@ -96,7 +96,7 @@ jest.mock(
 		selectChannelMetaEntities: () => EMPTY_OBJ,
 		selectClansEntities: () => EMPTY_OBJ,
 		selectDmMetaEntities: () => EMPTY_OBJ,
-		selectEntitesUserClans: () => mockClanUsersEntities,
+		selectClanMemberPointEntities: () => mockClanUsersEntities,
 		selectPreviousChannels: () => EMPTY_ARR,
 		useAppDispatch: () => () => Promise.resolve(true),
 		useAppSelector: (selector: () => unknown) => selector(),
