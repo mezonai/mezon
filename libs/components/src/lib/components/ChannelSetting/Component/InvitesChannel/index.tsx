@@ -102,7 +102,7 @@ const InvitesChannel = ({ target }: { target: InvitePeopleTarget }) => {
 							value={url}
 							displayName={clan?.clan_name || ''}
 							avatarUrl={clan?.logo || ''}
-							memberCount={clan?.total_members || membersCount || 0}
+							memberCount={membersCount}
 							expiryTimeSeconds={expiry}
 						/>
 					)}
