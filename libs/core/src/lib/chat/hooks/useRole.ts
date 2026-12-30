@@ -1,4 +1,11 @@
-import { rolesClanActions, selectCurrentClanId, setAddPermissions, setRemovePermissions, useAppDispatch } from '@mezon/store';
+import {
+	rolesClanActions,
+	selectCurrentClanId,
+	setAddPermissions,
+	setRemovePermissions,
+	useAppDispatch,
+	type AddedChannelUserProfile
+} from '@mezon/store';
 import type { ApiRole } from 'mezon-js';
 import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -43,7 +50,8 @@ export function useRoles() {
 			activePermissionIds: string[],
 			removeUserIds: string[],
 			removePermissionIds: string[],
-			roleIcon?: string
+			roleIcon?: string,
+			userProfiles?: Record<string, AddedChannelUserProfile>
 		) => {
 			const response = await dispatch(
 				rolesClanActions.updateRole({
@@ -56,7 +64,8 @@ export function useRoles() {
 					removePermissionIds,
 					clanId,
 					maxPermissionId,
-					roleIcon
+					roleIcon,
+					userProfiles
 				})
 			);
 			if (activePermissionIds.length) dispatch(setAddPermissions([]));

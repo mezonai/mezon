@@ -5,6 +5,7 @@ import {
 	emojiSuggestionActions,
 	getStore,
 	gifsStickerEmojiActions,
+	planLimitActions,
 	quickMenuActions,
 	referencesActions,
 	selectAddEmojiState,
@@ -13,7 +14,7 @@ import {
 	selectAnonymousMode,
 	selectAttachmentByChannelId,
 	selectChannelMetaById,
-	selectClanRosterCapped,
+	selectClanOverPageSize,
 	selectCloseMenu,
 	selectCurrentTopicId,
 	selectDataMentions,
@@ -273,7 +274,8 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	const mentionClanId = currentChannel?.clan_id ?? '';
 	const isAnonymousSend =
 		!isDm && isRealClanId(mentionClanId || props.currentClanId) && (props.isTopic ? Boolean(currTopicId) && topicAnonymousMode : anonymousMode);
-	const clanRosterCapped = useAppSelector((state) => selectClanRosterCapped(state, mentionClanId));
+	const clanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, mentionClanId));
+	const esOnlyMentions = !isDm && clanOverPageSize && isRealClanId(mentionClanId);
 	const {
 		searchMembers: searchRemoteMembers,
 		isRemoteMember,
@@ -282,7 +284,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 	} = useRemoteMentionSearch({
 		clanId: mentionClanId,
 		channelId: mentionScopeChannelId(currentChannel),
-		enabled: !isDm && clanRosterCapped && isRealClanId(mentionClanId)
+		enabled: esOnlyMentions
 	});
 
 	useEffect(() => {
@@ -483,6 +485,10 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 				}
 
 				if (charCount > messageCharLimit && (isCreatingThread || (props.isTopic && !currTopicId))) {
+					if (!isProUser) {
+						dispatch(planLimitActions.show('message'));
+						return;
+					}
 					toast.error(t('channelTopbar:createThread.toast.messageLimitExceeded', { limit: messageCharLimit }));
 					return;
 				}
@@ -648,6 +654,10 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			}
 
 			if (charCount > messageCharLimit && (isCreatingThread || (props.isTopic && !currTopicId))) {
+				if (!isProUser) {
+					dispatch(planLimitActions.show('message'));
+					return;
+				}
 				toast.error(t('channelTopbar:createThread.toast.messageLimitExceeded', { limit: messageCharLimit }));
 				return;
 			}
@@ -853,6 +863,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			tMessage,
 			fileCharLimit,
 			messageCharLimit,
+			isProUser,
 			isCreatingThread,
 			openLongMessageConfirm,
 			t
@@ -1027,13 +1038,16 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			if (isAnonymousSend) {
 				return [];
 			}
+			const baseMentions = esOnlyMentions
+				? props.listMentions?.filter((item) => Boolean((item as { isRole?: boolean }).isRole) || item.display === TITLE_MENTION_HERE)
+				: props.listMentions;
 			const filteredMentions = !isEphemeralMode
-				? props.listMentions || []
-				: props.listMentions?.filter((item) => item.display !== TITLE_MENTION_HERE && item.id !== userProfile?.user?.id) || [];
+				? baseMentions || []
+				: baseMentions?.filter((item) => item.display !== TITLE_MENTION_HERE && item.id !== userProfile?.user?.id) || [];
 
 			return searchMentionsHashtag(search, filteredMentions) as MentionData[];
 		},
-		[isAnonymousSend, props.listMentions, isEphemeralMode, userProfile?.user?.id]
+		[esOnlyMentions, isAnonymousSend, props.listMentions, isEphemeralMode, userProfile?.user?.id]
 	);
 
 	const handleSearchUserMention = useCallback(

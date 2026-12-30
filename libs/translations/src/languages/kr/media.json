@@ -17,6 +17,7 @@
 		"finishing": "마무리 중..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "음성 메시지",
 		"play": "재생",
 		"pause": "일시정지",
 		"retry": "다시 시도",

@@ -32,10 +32,12 @@ jest.mock(
 jest.mock(
 	'@mezon/store',
 	() => ({
+		quickReactionActions: { fetchQuickReactionSetting: jest.fn() },
 		selectBanMeInChannel: () => false,
 		selectEmojiSrcById: () => '',
 		selectIsQuickReactionEnabled: () => mockIsQuickReactionEnabled,
 		selectMessageByMessageId: () => ({ reactions: mockStoreReactions }),
+		useAppDispatch: () => jest.fn(),
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }

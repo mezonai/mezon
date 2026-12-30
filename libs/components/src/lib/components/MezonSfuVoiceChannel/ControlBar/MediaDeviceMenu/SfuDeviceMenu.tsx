@@ -1,6 +1,7 @@
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStayInRoom } from '../useStayInRoom';
 
 interface SfuDeviceMenuProps {
 	label: string;
@@ -14,6 +15,8 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 	const { t } = useTranslation('channelVoice');
 	const [isOpen, setIsOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	useStayInRoom(panelRef);
 
 	useEffect(() => {
 		onOpenChange?.(isOpen);
@@ -43,7 +46,10 @@ export const SfuDeviceMenu = ({ label, devices, selectedDeviceId, onSelect, onOp
 				{isOpen ? <MezonIcon icon={MzIcons16.mzChevronUp} /> : <MezonIcon icon={MzIcons16.mzChevronDown} />}
 			</button>
 			{isOpen && (
-				<div className="mz-glass-elevated absolute bottom-8 right-0 min-w-[280px] rounded-xl border border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto">
+				<div
+					ref={panelRef}
+					className="mz-glass-elevated absolute bottom-8 right-0 min-w-[280px] rounded-xl border border-theme-primary bg-theme-contexify p-2 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] max-md:fixed max-md:inset-x-4 max-md:bottom-[calc(var(--mz-sfu-bar-space,57px)_+_7px)] max-md:max-h-[50vh] max-md:min-w-0 max-md:overflow-y-auto"
+				>
 					<p className="px-2 pb-2 text-xs font-semibold uppercase text-theme-primary">{label}</p>
 					{devices.length ? (
 						devices.map((device) => (

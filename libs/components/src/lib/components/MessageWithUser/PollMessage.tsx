@@ -2,19 +2,24 @@ import type { RootState } from '@mezon/store';
 import {
 	getPoll,
 	getStore,
+	selectChannelById,
+	selectClanMemberInLoadedClans,
+	selectClanMemberPointEntities,
+	selectCurrentClanId,
 	selectCurrentUserId,
 	selectEmojiSrcById,
-	selectEntitesUserClans,
 	selectGroupMembersEntities,
 	selectMemberDMByUserId,
 	selectMessageByMessageId,
 	selectMyVote,
+	selectRolesClanEntities,
 	useAppDispatch,
 	useAppSelector,
 	votePoll
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import { generateE2eId, getSrcEmoji } from '@mezon/utils';
+import { generateE2eId, getSrcEmoji, isRealClanId } from '@mezon/utils';
+import type { ApiPollVoterDetail } from 'mezon-js';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -102,11 +107,13 @@ export type PollVoter = {
 	avatar?: string;
 };
 
-type PollVoterMembers = ReturnType<typeof selectGroupMembersEntities> | ReturnType<typeof selectEntitesUserClans>;
+type PollVoterMembers = ReturnType<typeof selectGroupMembersEntities> | ReturnType<typeof selectClanMemberPointEntities>;
+
+const EMPTY_VOTER_MEMBERS: PollVoterMembers = {};
 
 const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: string): PollVoter => {
 	const entry = members[userId];
-	const member = entry?.user?.username || entry?.user?.display_name ? entry : undefined;
+	const member = entry?.clan_nick || entry?.user?.username || entry?.user?.display_name ? entry : undefined;
 	if (member) {
 		return {
 			userId,
@@ -115,8 +122,47 @@ const resolvePollVoter = (state: RootState, members: PollVoterMembers, userId: s
 			avatar: member.clan_avatar || member.user?.avatar_url
 		};
 	}
-	const dmProfile = selectMemberDMByUserId(state, userId);
-	if (dmProfile) {
+	const acrossClans = selectClanMemberInLoadedClans(state, userId);
+	if (acrossClans?.clan_nick || acrossClans?.user?.username || acrossClans?.user?.display_name) {
+		return {
+			userId,
+			displayName: acrossClans.clan_nick || acrossClans.user?.display_name || acrossClans.user?.username || userId,
+			username: acrossClans.user?.username || userId,
+			avatar: acrossClans.clan_avatar || acrossClans.user?.avatar_url
+		};
+	}
+	const selfUser = state?.account?.userProfile?.user;
+	if (selfUser?.id === userId && (selfUser.display_name || selfUser.username)) {
+		return {
+			userId,
+			displayName: selfUser.display_name || selfUser.username || userId,
+			username: selfUser.username || userId,
+			avatar: selfUser.avatar_url
+		};
+	}
+	const roles = state?.clans?.currentClanId && state?.rolesclan?.byClans ? selectRolesClanEntities(state) : {};
+	for (const role of Object.values(roles)) {
+		const roleUser = role?.role_user_list?.role_users?.find((ru) => ru?.id === userId);
+		if (roleUser && (roleUser.display_name || roleUser.username)) {
+			return {
+				userId,
+				displayName: roleUser.display_name || roleUser.username || userId,
+				username: roleUser.username || userId,
+				avatar: roleUser.avatar_url
+			};
+		}
+	}
+	const friendUser = state?.friends?.entities?.[userId]?.user;
+	if (friendUser && (friendUser.display_name || friendUser.username)) {
+		return {
+			userId,
+			displayName: friendUser.display_name || friendUser.username || userId,
+			username: friendUser.username || userId,
+			avatar: friendUser.avatar_url
+		};
+	}
+	const dmProfile = state?.direct ? selectMemberDMByUserId(state, userId) : undefined;
+	if (dmProfile && (dmProfile.display_name || dmProfile.username)) {
 		return {
 			userId,
 			displayName: dmProfile.display_name || dmProfile.username || userId,
@@ -166,8 +212,19 @@ export const PollMessage = ({
 	const [isVoting, setIsVoting] = useState(false);
 	const [isClosing, setIsClosing] = useState(false);
 	const [isLoadingPollDetail, setIsLoadingPollDetail] = useState(false);
-	const [detailVotersByOption, setDetailVotersByOption] = useState<PollVoter[][] | undefined>(undefined);
+	const [detailVoterDetails, setDetailVoterDetails] = useState<ApiPollVoterDetail[] | undefined>(undefined);
 	const currentUserId = useAppSelector(selectCurrentUserId);
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const pollChannelClanId = useAppSelector((state) => {
+		if (isDirect) return '';
+		const msgClanId = messageId && channelId ? selectMessageByMessageId(state, channelId, messageId)?.clan_id : undefined;
+		if (msgClanId && isRealClanId(msgClanId)) return msgClanId;
+		if (channelId && state?.channels?.byClans) {
+			const ch = selectChannelById(state, channelId);
+			if (ch?.clan_id && isRealClanId(ch.clan_id)) return ch.clan_id;
+		}
+		return currentClanId ?? '';
+	});
 
 	useEffect(() => {
 		if (!messageId || !pollData || !currentUserId) return;
@@ -217,7 +274,39 @@ export const PollMessage = ({
 		return messageId ? (reduxMyVote?.[messageId] ?? []) : [];
 	}, [pollData, currentUserId, uiVotedIndices, messageId, reduxMyVote]);
 
-	const voterMembers = useAppSelector((state) => (isDirect ? selectGroupMembersEntities(state, channelId ?? '') : selectEntitesUserClans(state)));
+	const clanEntitiesForPoll = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.entities?.entities : undefined
+	);
+	const profileCacheForPoll = useAppSelector((state) =>
+		pollChannelClanId ? state?.usersClan?.byClans?.[pollChannelClanId]?.profileCache : undefined
+	);
+	const currentClanEntitiesForPoll = useAppSelector((state) =>
+		!pollChannelClanId && state?.clans?.currentClanId ? selectClanMemberPointEntities(state) : EMPTY_VOTER_MEMBERS
+	);
+	const directGroupMembers = useAppSelector((state) => (isDirect ? selectGroupMembersEntities(state, channelId ?? '') : EMPTY_VOTER_MEMBERS));
+
+	const voterMembers = useMemo(() => {
+		if (isDirect) return directGroupMembers;
+		if (pollChannelClanId) {
+			if (!profileCacheForPoll) return clanEntitiesForPoll ?? EMPTY_VOTER_MEMBERS;
+			return clanEntitiesForPoll ? { ...profileCacheForPoll, ...clanEntitiesForPoll } : profileCacheForPoll;
+		}
+		return currentClanEntitiesForPoll;
+	}, [isDirect, directGroupMembers, pollChannelClanId, clanEntitiesForPoll, profileCacheForPoll, currentClanEntitiesForPoll]);
+
+	const detailVotersByOption = useMemo(() => {
+		if (!detailVoterDetails) return undefined;
+		const result: PollVoter[][] = Array.from({ length: answers.length }, () => []);
+		const state = getStore().getState();
+		detailVoterDetails.forEach((detail) => {
+			const answerIndex = detail?.answer_index ?? 0;
+			const userIds = detail?.user_ids ?? [];
+			if (answerIndex >= 0 && answerIndex < answers.length) {
+				result[answerIndex] = userIds.map((userId) => resolvePollVoter(state, voterMembers, userId));
+			}
+		});
+		return result;
+	}, [detailVoterDetails, answers.length, voterMembers]);
 
 	const votersByOptionFromApi = useMemo(() => {
 		const pollDataAny = pollData as Record<string, unknown>;
@@ -348,24 +437,14 @@ export const PollMessage = ({
 				.unwrap()
 				.then((response) => {
 					const pollDataRaw = response as unknown as Record<string, unknown>;
-					const voterDetails = pollDataRaw?.voter_details;
+					const voterDetails = pollDataRaw?.voter_details as ApiPollVoterDetail[] | undefined;
 					if (!Array.isArray(voterDetails)) {
-						setDetailVotersByOption(undefined);
+						setDetailVoterDetails(undefined);
 						return;
 					}
-					const result: PollVoter[][] = Array.from({ length: answers.length }, () => []);
-					const state = getStore().getState();
-					voterDetails.forEach((detail: unknown) => {
-						const detailObj = detail as Record<string, unknown>;
-						const answerIndex = (detailObj.answer_index as number) ?? 0;
-						const userIds = (detailObj.user_ids as string[]) ?? [];
-						if (answerIndex >= 0 && answerIndex < answers.length) {
-							result[answerIndex] = userIds.map((userId) => resolvePollVoter(state, voterMembers, userId));
-						}
-					});
-					setDetailVotersByOption(result);
+					setDetailVoterDetails(voterDetails);
 				})
-				.catch(() => setDetailVotersByOption(undefined))
+				.catch(() => setDetailVoterDetails(undefined))
 				.finally(() => setIsLoadingPollDetail(false));
 		}
 	};
@@ -560,6 +639,7 @@ export const PollMessage = ({
 
 			<PollDetailModal
 				open={!interactionDisabled && isDetailModalOpen}
+				clanId={pollChannelClanId}
 				onClose={() => setIsDetailModalOpen(false)}
 				question={question}
 				answers={answers}

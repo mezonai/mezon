@@ -45,10 +45,6 @@
 		"chat": "Chat",
 		"webBrowser": "Navegador web",
 		"appIcon": "Icono de la aplicación",
-		"advanced": "Avanzado",
-		"appVersion": "Versión de la aplicación",
-		"startUp": "Inicio",
-		"quitApp": "Salir de la aplicación",
 		"server": "Servidor"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Esta clave ha caducado. Genera una nueva para transmitir.",
 		"error": "No se pudo obtener la clave de transmisión. Inténtalo de nuevo."
 	},
-	"autoStart": {
-		"title": "Iniciar aplicación automáticamente",
-		"description": "Lanza la aplicación automáticamente cuando tu computadora se enciende para que esté lista para usar de inmediato."
-	},
-	"hardwareAcceleration": {
-		"title": "Usar aceleración gráfica cuando esté disponible",
-		"description": "Cuando está habilitado, la aplicación aprovecha tu GPU (tarjeta gráfica) para manejar tareas gráficas intensivas como renderizado 3D y decodificación de video. Esto mejora los cuadros por segundo y la respuesta de la interfaz. Si experimentas problemas de visualización o cierres inesperados de la aplicación, intenta desactivar esta función para mejorar la estabilidad."
-	},
-	"autoHidden": {
-		"title": "Iniciar la aplicación oculta con el SO",
-		"description": "Comienza oculto cuando la aplicación se lanza con el SO."
-	},
 	"activity": {
 		"title": "Mostrar mi actividad",
 		"description": "Muestra tus actividades actuales a tus amigos. Esto les permite ver qué estás haciendo y facilita la conexión."
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Novedades",
 		"whatsNew": "Novedades"
-	},
-	"updateGate": {
-		"outOfDateVersion": "Nueva versión lista",
-		"updateExperience": "Se necesita una actualización rápida para continuar usando nuestras últimas funciones familiares.",
-		"updateNow": "Actualizar ahora",
-		"versionInfo": "VERSIÓN"
 	},
 	"language": {
 		"title": "Idioma",

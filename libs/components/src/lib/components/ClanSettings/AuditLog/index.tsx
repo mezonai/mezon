@@ -1,8 +1,9 @@
-import { selectActionAuditLog, selectUserAuditLog } from '@mezon/store';
+import { useEnsureClanMembers } from '@mezon/core';
+import { selectActionAuditLog, selectAllAuditLogData, selectUserAuditLog } from '@mezon/store';
 import { DatePicker, MezonIcon, MzIcons20 } from '@mezon/ui';
 import { ActionLog, UserAuditLog } from '@mezon/utils';
 import { format } from 'date-fns';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import SearchActionAuditLogModal from '../../SearchActionAuditLog';
@@ -17,6 +18,9 @@ const AuditLog = ({ currentClanId }: AuditLogProps) => {
 	const { t } = useTranslation('auditLogSearch');
 	const actionFilter = useSelector(selectActionAuditLog);
 	const userFilter = useSelector(selectUserAuditLog);
+	const auditLogData = useSelector(selectAllAuditLogData);
+	const auditLogUserIds = useMemo(() => (auditLogData ?? []).map((log) => log?.user_id), [auditLogData]);
+	useEnsureClanMembers(currentClanId, auditLogUserIds);
 	const [isShowSearchActionModal, setIsShowSearchActionModal] = useState(false);
 	const [isShowSearchMemberModal, setIsShowSearchMemberModal] = useState(false);
 	const actionModalRef = useRef<HTMLDivElement | null>(null);

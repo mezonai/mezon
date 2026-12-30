@@ -1,8 +1,9 @@
+import { useEnsureClanMembers } from '@mezon/core';
 import { selectCurrentClanId, selectStickersByClanId, settingClanStickerActions, useAppDispatch } from '@mezon/store';
 import { Button, MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { ClanSticker } from 'mezon-js';
 import type { RefObject } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalLayout } from '../../../components';
@@ -15,6 +16,8 @@ const SettingSticker = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> })
 	const [editSticker, setEditSticker] = useState<ClanSticker | null>(null);
 	const currentClanId = useSelector(selectCurrentClanId) || '';
 	const listSticker = useSelector(selectStickersByClanId(currentClanId));
+	const creatorIds = useMemo(() => listSticker.map((sticker) => sticker.creator_id), [listSticker]);
+	useEnsureClanMembers(currentClanId, creatorIds);
 
 	const dispatch = useAppDispatch();
 	const handleUpdateSticker = (sticker: ClanSticker) => {

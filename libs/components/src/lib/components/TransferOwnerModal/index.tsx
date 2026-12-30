@@ -34,7 +34,14 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 
 	const currentOwnerId = dataInClan?.user?.id || userProfile?.user?.id;
 	const newOwnerId = member?.user?.id || member?.id;
-	const currentOwnerName = dataInClan?.clan_nick || dataInClan?.user?.display_name || dataInClan?.user?.username;
+	const currentOwnerName =
+		dataInClan?.clan_nick ||
+		dataInClan?.user?.display_name ||
+		dataInClan?.user?.username ||
+		userProfile?.user?.display_name ||
+		userProfile?.user?.username ||
+		'';
+	const currentOwnerAvatar = dataInClan?.clan_avatar || dataInClan?.user?.avatar_url || userProfile?.user?.avatar_url || '';
 	const newOwnerName = member?.clan_nick || member?.user?.display_name || member?.user?.username;
 
 	const handleCheckInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,8 +87,8 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 						<UserAvatarFrame userId={currentOwnerId}>
 							<AvatarImage
 								username={currentOwnerName}
-								srcImgProxy={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
-								src={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
+								srcImgProxy={currentOwnerAvatar}
+								src={currentOwnerAvatar}
 								alt="Avatar"
 								className="w-20 h-20 rounded-full"
 							/>

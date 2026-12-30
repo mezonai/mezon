@@ -1,6 +1,8 @@
+import { useEnsureClanMember } from '@mezon/core';
 import {
 	badgeService,
 	EventName,
+	selectClanOverPageSize,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectMemberClanByUserId,
@@ -98,9 +100,27 @@ export const TopicViewButton = ({ message }: { message: IMessageWithUser }) => {
 	const dispatch = useAppDispatch();
 	const topicMeata = useAppSelector((state) => selectTopicMetaById(state, message.content.tp || ''));
 	const rplCount = topicMeata?.rpl || 0;
-	const topicCreator = useAppSelector((state) => selectMemberClanByUserId(state, message?.content?.cid as string));
-	const avatarToDisplay = topicCreator?.clan_avatar ? topicCreator?.clan_avatar : topicCreator?.user?.avatar_url;
-	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || (message?.content?.cid as string | undefined);
+	const creatorId = message?.content?.cid as string | undefined;
+	const matchesSender = Boolean(creatorId && creatorId === message?.sender_id);
+	const storeCreator = useAppSelector((state) => (creatorId ? selectMemberClanByUserId(state, creatorId) : undefined));
+	const isClanOverPageSize = useAppSelector((state) => selectClanOverPageSize(state, message?.clan_id));
+	const ensuredCreator = useEnsureClanMember(
+		message?.clan_id,
+		creatorId,
+		Boolean(creatorId && !storeCreator && !matchesSender && isClanOverPageSize)
+	);
+	const topicCreator = storeCreator ?? ensuredCreator;
+	const avatarToDisplay = topicCreator
+		? topicCreator.clan_avatar || topicCreator.user?.avatar_url
+		: matchesSender
+			? message?.clan_avatar || message?.avatar
+			: undefined;
+	const topicCreatorUsername = topicCreator
+		? topicCreator.clan_nick || topicCreator.user?.display_name || topicCreator.user?.username
+		: matchesSender
+			? message?.clan_nick || message?.display_name || message?.username
+			: undefined;
+	const topicCreatorId = topicCreator?.user?.id || topicCreator?.id || creatorId;
 	const handleOpenTopic = useCallback(() => {
 		dispatch(topicsActions.setIsShowCreateTopic(true));
 		dispatch(threadsActions.setIsShowCreateThread({ channelId: message.channel_id as string, isShowCreateThread: false }));
@@ -120,8 +140,8 @@ export const TopicViewButton = ({ message }: { message: IMessageWithUser }) => {
 				<div className="shrink-0">
 					<UserAvatarFrame userId={topicCreatorId}>
 						<AvatarImage
-							alt={`${topicCreator?.user?.username}'s avatar`}
-							username={topicCreator?.user?.username}
+							alt={`${topicCreatorUsername}'s avatar`}
+							username={topicCreatorUsername}
 							className="!size-7 rounded-md object-cover"
 							srcImgProxy={createImgproxyUrl(avatarToDisplay ?? '', { width: 100, height: 100, resizeType: 'fill-down' })}
 							src={avatarToDisplay}

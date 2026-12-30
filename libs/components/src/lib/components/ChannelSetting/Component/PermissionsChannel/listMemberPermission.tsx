@@ -3,8 +3,8 @@ import type { AddedChannelUserProfile, removeChannelUsersPayload } from '@mezon/
 import {
 	channelUsersActions,
 	fetchUserChannels,
+	selectClanMemberPointEntities,
 	selectCurrentClanId,
-	selectEntitesUserClans,
 	selectRawDataUserGroup,
 	selectUserChannelIds,
 	useAppDispatch,
@@ -54,7 +54,7 @@ const ListMemberPermission = (props: ListMemberPermissionProps) => {
 		// The list is dropped when the channel switches between private and public.
 		if (isPrivateChannel && !channelUsers) dispatch(fetchUserChannels({ channelId: channel.id }));
 	}, [channel.id, channelUsers, dispatch, isPrivateChannel]);
-	const rosterMembers = useSelector(selectEntitesUserClans);
+	const rosterMembers = useSelector(selectClanMemberPointEntities);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const navigate = useCustomNavigate();
 	const userProfile = useAuth();

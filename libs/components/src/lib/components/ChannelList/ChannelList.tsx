@@ -466,7 +466,7 @@ const RowVirtualizerDynamic = memo(
 				<div
 					ref={parentRef}
 					style={{
-						height
+						height: `calc(${height}px - var(--app-top-strip, 0px))`
 					}}
 					className="thread-scroll [overflow-anchor:none]"
 					onWheelCapture={() => {

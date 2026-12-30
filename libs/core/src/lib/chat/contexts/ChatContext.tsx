@@ -51,6 +51,7 @@ import {
 	permissionRoleChannelActions,
 	pinMessageActions,
 	policiesActions,
+	quickReactionActions,
 	referencesActions,
 	resetRefreshState,
 	rolesClanActions,
@@ -58,6 +59,7 @@ import {
 	selectAllChannels,
 	selectAllDirectMessages,
 	selectBadgeClanById,
+	selectBreakoutRoom,
 	selectCategoryById,
 	selectCategoryEntityStateByClanId,
 	selectChannelById,
@@ -68,6 +70,7 @@ import {
 	selectChannelsByClanId,
 	selectClanBadges,
 	selectClanMemberByClanId,
+	selectClanMemberPointEntities,
 	selectClanView,
 	selectClansEntities,
 	selectClansLoadingStatus,
@@ -91,6 +94,8 @@ import {
 	selectIsInCall,
 	selectIsLiveActive,
 	selectIsProUser,
+	selectIsShowChatStream,
+	selectIsShowChatVoice,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectLastMessageByChannelId,
@@ -99,8 +104,12 @@ import {
 	selectLiveChannelId,
 	selectLiveInfo,
 	selectLoadingStatus,
+	selectMediaChannelViewMode,
+	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
+	selectOpenModalAttachment,
+	selectShowScrollDownButton,
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
@@ -165,6 +174,7 @@ import {
 	isRealClanId,
 	isUiActive,
 	normalizeClanId,
+	notificationService,
 	subBigInt,
 	useLastCallback
 } from '@mezon/utils';
@@ -183,6 +193,7 @@ import type {
 	ApiNotification,
 	ApiNotificationUserChannel,
 	ApiPermissionUpdate,
+	ApiQuickReactionSetting,
 	ApiTokenSentEvent,
 	ApiUpdateCategoryDescRequest,
 	ApiWebhook,
@@ -1474,21 +1485,26 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDmOrGroupChannelType(channel_desc.type) && isRealClanId(clan_id) && currentClanId === clan_id) {
 				// Only members the roster lacks: an entry replaces the roster's whole user, and the event carries just the id
 				// when the server has no cached profile, which blanked the member's name everywhere until the next fetch.
-				const roster = selectEntitesUserClans(store.getState() as unknown as RootState);
+				const state = store.getState() as unknown as RootState;
+				const roster = selectEntitesUserClans(state);
+				const known = selectClanMemberPointEntities(state);
 				const members = users
-					.filter((user) => user?.user_id && !roster[user.user_id] && (user.username || user.display_name))
-					.map((user) => ({
-						id: user.user_id,
-						user: {
-							id: user.user_id,
-							avatar_url: user.avatar,
-							display_name: user.display_name,
-							metadata: user.custom_status,
-							username: user.username,
-							create_time: new Date(user.create_time_second * 1000).toISOString(),
-							online: user.online
-						}
-					}));
+					.filter((user) => user?.user_id && !roster[user.user_id] && (known[user.user_id] || user.username || user.display_name))
+					.map(
+						(user) =>
+							known[user.user_id] ?? {
+								id: user.user_id,
+								user: {
+									id: user.user_id,
+									avatar_url: user.avatar,
+									display_name: user.display_name,
+									metadata: user.custom_status,
+									username: user.username,
+									create_time: new Date(user.create_time_second * 1000).toISOString(),
+									online: user.online
+								}
+							}
+					);
 
 				dispatch(usersClanActions.upsertMany({ users: members, clanId: clan_id }));
 
@@ -1824,9 +1840,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onmessagereaction = useCallback(
 		async (e: ApiMessageReaction) => {
-			if (e.sender_id === userId && !e.action) {
-				dispatch(emojiRecentActions.setLastEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
-				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
+			if (userId && e.sender_id === userId && !e.action && e.emoji_id) {
+				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id, user_id: userId }));
 			}
 			const reactionEntity = mapReactionToEntity(e);
 			const store = await getStoreAsync();
@@ -2222,6 +2237,13 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
+	const onquickreactionsettingupdated = useCallback(
+		(setting: ApiQuickReactionSetting) => {
+			dispatch(quickReactionActions.receiveQuickReactionSetting(setting));
+		},
+		[dispatch]
+	);
+
 	const ondeleteaccount = useCallback(
 		(deleteAccountEvent: DeleteAccountEvent) => {
 			dispatch(friendsActions.remove(deleteAccountEvent.user_id));
@@ -2602,12 +2624,20 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (!senderToken) {
 					return;
 				}
-				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
-
-				const member = allMembersClan[senderToken];
-				if (!member) return;
-				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+				const state = store.getState() as unknown as RootState;
+				const currentClanId = selectCurrentClanId(state);
+				const clanId = coffeeEvent.clan_id || currentClanId || '';
+				let member = clanId ? selectMemberByIdAndClanId(state, clanId, senderToken) : selectClanMemberPointEntities(state)[senderToken];
+				if (!member && isRealClanId(clanId)) {
+					try {
+						await store.dispatch(usersClanActions.fetchClanUserById({ clanId, userId: senderToken }) as never);
+						member = selectMemberByIdAndClanId(store.getState() as unknown as RootState, clanId, senderToken);
+					} catch {
+						// fallback to anonymous sender label
+					}
+				}
+				const prioritizedName = member?.clan_nick || member?.user?.display_name || member?.user?.username || 'Someone';
+				const prioritizedAvatar = member?.clan_avatar || member?.user?.avatar_url;
 
 				const title = t('tokensSent');
 				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
@@ -3209,6 +3239,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				onuserprofileupdate,
 				onuserdecorationupdated,
 				onclanbadgesupdated,
+				onquickreactionsettingupdated,
 				ondeleteaccount,
 				onpermissionset,
 				onpermissionchanged,
@@ -3250,6 +3281,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onuserprofileupdate,
 			onuserdecorationupdated,
 			onclanbadgesupdated,
+			onquickreactionsettingupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,
@@ -3527,6 +3559,40 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const socket = clientRef.current;
 		if (socket) return setCallbackEventFn(socket);
 	}, [clientRef, setCallbackEventFn]);
+
+	useEffect(() => {
+		notificationService.setOnScreenResolver((channelId, topicId) => {
+			if (document.querySelector('.mz-glass-settings-shell')) return false;
+
+			const state = getStore().getState() as unknown as RootState;
+			if (selectOpenModalAttachment(state)) return false;
+
+			const channelType = selectChannelById(state, channelId)?.type;
+			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+			const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
+			const isTopicOpen = selectIsShowCreateTopic(state);
+
+			if (isVoice && (!selectIsShowChatVoice(state) || selectBreakoutRoom(state)?.parentChannelId === channelId)) return false;
+			if (isStream && !selectIsShowChatStream(state)) return false;
+
+			if (!topicId || topicId === '0') {
+				if (selectClanView(state) && selectMediaChannelViewMode(state)) return false;
+				return !((isVoice || isStream) && isTopicOpen) && !selectShowScrollDownButton(state, channelId);
+			}
+			return (
+				isTopicConversationVisible({
+					channelId,
+					topicId,
+					currentChannelId: selectCurrentChannelId(state),
+					currentTopicId: selectCurrentTopicId(state),
+					isTopicOpen,
+					isClanView: selectClanView(state),
+					isFocused: true
+				}) && !selectShowScrollDownButton(state, topicId)
+			);
+		});
+		return () => notificationService.setOnScreenResolver(null);
+	}, []);
 
 	const value = React.useMemo<ChatContextValue>(
 		() => ({

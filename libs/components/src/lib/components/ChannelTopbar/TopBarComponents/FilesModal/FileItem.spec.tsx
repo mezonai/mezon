@@ -53,11 +53,14 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('../../../ThumbnailAttachmentRender', () => ({ RenderAttachmentThumbnail: () => null }));
+const mockThumbnail = jest.fn<(props: { attachment: Record<string, unknown> }) => null>(() => null);
+jest.mock('../../../ThumbnailAttachmentRender', () => ({
+	RenderAttachmentThumbnail: (props: { attachment: Record<string, unknown> }) => mockThumbnail(props)
+}));
 
 type GlobalWithDocument = { document?: unknown };
 
-describe('FileItem download blob URL cleanup', () => {
+describe('FileItem actions', () => {
 	const globals = globalThis as unknown as GlobalWithDocument;
 	const savedDocument = globals.document;
 	let anchor: { href: string; download: string; click: jest.Mock };
@@ -83,6 +86,33 @@ describe('FileItem download blob URL cleanup', () => {
 		jest.useRealTimers();
 	});
 
+	it('can jump to the source before hover without triggering a download', () => {
+		const attachment = { id: '1', message_id: 'm1', filename: 'report.pdf', filetype: 'application/pdf' };
+		const onJumpToMessage = jest.fn();
+		act(() => {
+			renderer = create(<FileItem attachmentData={attachment} channelId="ch-1" onJumpToMessage={onJumpToMessage} />);
+		});
+		const [jump] = (renderer as TestRenderer).root.findAllByProps({ 'aria-label': 'jumpToMessage' });
+		const stopPropagation = jest.fn();
+		act(() => {
+			(jump.props.onClick as (event: unknown) => void)({ stopPropagation });
+		});
+
+		expect(stopPropagation).toHaveBeenCalledTimes(1);
+		expect(onJumpToMessage).toHaveBeenCalledWith(attachment);
+		expect(mockFetchDownloadBlob).not.toHaveBeenCalled();
+	});
+
+	it.each([undefined, '0'])('keeps only download when the message id is %s', (message_id) => {
+		const attachment = { id: '1', message_id, filename: 'report.pdf', filetype: 'application/pdf' };
+		act(() => {
+			renderer = create(<FileItem attachmentData={attachment} channelId="ch-1" onJumpToMessage={jest.fn()} />);
+		});
+		const { root } = renderer as TestRenderer;
+		expect(root.findAllByProps({ 'aria-label': 'jumpToMessage' })).toHaveLength(0);
+		expect(root.findAllByProps({ 'aria-label': 'fileItem.download' })).toHaveLength(1);
+	});
+
 	it('revokes the created blob URL after triggering download', async () => {
 		act(() => {
 			renderer = create(
@@ -93,8 +123,8 @@ describe('FileItem download blob URL cleanup', () => {
 			);
 		});
 
-		const [rootButton] = (renderer as TestRenderer).root.findAllByProps({ role: 'button' });
-		const onClick = rootButton.props.onClick as (event: { stopPropagation: () => void }) => Promise<void>;
+		const [row] = (renderer as TestRenderer).root.findAllByProps({ 'data-e2e': 'chat.channel_message.header.button.file.item' });
+		const onClick = row.props.onClick as (event: { stopPropagation: () => void }) => Promise<void>;
 
 		await act(async () => {
 			await onClick({ stopPropagation: () => undefined });
@@ -111,5 +141,12 @@ describe('FileItem download blob URL cleanup', () => {
 
 		expect(revokeObjectUrlSpy).toHaveBeenCalledTimes(1);
 		expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:test-file');
+	});
+
+	it('tells the player which message and channel the file belongs to', () => {
+		act(() => {
+			renderer = create(<FileItem attachmentData={{ id: '1', url: 'song.mp3', filetype: 'audio/mpeg', message_id: 'm1' }} channelId="ch-1" />);
+		});
+		expect(mockThumbnail.mock.lastCall?.[0].attachment).toMatchObject({ message_id: 'm1', channel_id: 'ch-1' });
 	});
 });

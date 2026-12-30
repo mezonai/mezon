@@ -1,4 +1,5 @@
-import { selectCurrentUserId, selectMemberClanByUserId, selectVoiceInfo, useAppSelector } from '@mezon/store';
+import { useEnsureClanMember } from '@mezon/core';
+import { selectCurrentClanId, selectCurrentUserId, selectMemberClanByUserId, selectVoiceInfo, useAppSelector } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import type { VoiceInteractiveEvent } from 'mezon-js';
 import type { MutableRefObject } from 'react';
@@ -65,7 +66,7 @@ export const GiveFlowersVoiceHandle = memo(
 				<canvas ref={canvasRef} className="h-full w-full" />
 
 				{currentSender && (
-					<div className="pointer-events-none absolute left-1/2 bottom-[70px] z-[41] -translate-x-1/2">
+					<div className="pointer-events-none absolute left-1/2 bottom-[calc(70px_+_var(--mz-sfu-recording-row,0px))] z-[41] -translate-x-1/2">
 						<div
 							className="
 						rounded-full
@@ -90,11 +91,18 @@ export const GiveFlowersVoiceHandle = memo(
 const FlowerDetail = ({ event }: { event: VoiceInteractiveEvent }) => {
 	const { t } = useTranslation('token');
 	const currentUserId = useAppSelector((state) => selectCurrentUserId(state));
+	const voiceInfo = useAppSelector(selectVoiceInfo);
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const clanId = voiceInfo?.clanId || currentClanId || '';
 
-	const sender = useAppSelector((state) => selectMemberClanByUserId(state, event.sender_id));
-	const receiver = useAppSelector((state) => selectMemberClanByUserId(state, event.receiver_id));
+	const ensuredSender = useEnsureClanMember(clanId, event.sender_id);
+	const ensuredReceiver = useEnsureClanMember(clanId, event.receiver_id);
+	const fallbackSender = useAppSelector((state) => selectMemberClanByUserId(state, event.sender_id));
+	const fallbackReceiver = useAppSelector((state) => selectMemberClanByUserId(state, event.receiver_id));
+	const sender = ensuredSender ?? fallbackSender;
+	const receiver = ensuredReceiver ?? fallbackReceiver;
 
-	if (currentUserId === receiver?.id) {
+	if (currentUserId === event.receiver_id) {
 		return (
 			<div className="flex gap-1">
 				<p>{t('flowers.received')}</p>

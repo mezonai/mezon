@@ -7,7 +7,8 @@ import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { ChannelType } from 'mezon-js';
 import { badgeService } from '../badge/badgeService';
 import { clearApiCallTracker } from '../cache-metadata';
-import { usersClanActions } from '../clanMembers/clan.members';
+import { channelMembersActions } from '../channelmembers/channel.members';
+import { selectClanMembersReconnectTargetPages, usersClanActions } from '../clanMembers/clan.members';
 import { clansActions } from '../clans/clans.slice';
 import { directActions } from '../direct/direct.slice';
 import { sleep } from '../helpers';
@@ -156,13 +157,8 @@ export interface AppState {
 	isShowWelcomeMobile: boolean;
 	isShowUpdateUsername: boolean;
 	isTimelineViewMode: boolean;
-	autoStart: boolean;
-	hardwareAcceleration: boolean;
 	isMediaChannelViewMode: boolean;
-	autoHidden: boolean;
 	isQuickReply: boolean;
-	quickReactionEmoji: { id: string; shortname: string } | null;
-	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
 	voiceCallEffects: VoiceCallEffects;
@@ -218,12 +214,7 @@ export const initialAppState: AppState = {
 	isShowUpdateUsername: false,
 	isTimelineViewMode: false,
 	isMediaChannelViewMode: false,
-	autoStart: false,
-	hardwareAcceleration: true,
-	autoHidden: false,
 	isQuickReply: false,
-	quickReactionEmoji: null,
-	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
 	voiceCallPipAutoOpen: 'never',
 	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS,
@@ -277,11 +268,12 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 		}
 
 		clearApiCallTracker();
-
 		const isClanView = isRealClanId(state?.clans?.currentClanId);
 		const currentChannelId = state.channels?.byClans[state.clans?.currentClanId as string]?.currentChannelId;
 		const currentDirectId = state.direct?.currentDirectMessageId;
 		const currentClanId = state.clans?.currentClanId;
+		const savedMemberPages = isClanView && currentClanId ? selectClanMembersReconnectTargetPages(state, currentClanId) : 1;
+		thunkAPI.dispatch(usersClanActions.markAllCachedClansStaleForReconnect());
 		const path = window.location.pathname;
 
 		let channelId = null;
@@ -324,6 +316,7 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 
 			if (isRealClanId(clanId)) {
 				thunkAPI.dispatch(overriddenPoliciesActions.fetchMaxChannelPermission({ clanId, channelId, noCache: true }));
+				thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId, noCache: true }));
 			}
 		}
 
@@ -342,7 +335,13 @@ export const refreshApp = createAsyncThunk('app/refreshApp', async (_, thunkAPI)
 				return { skipped: true, reason: 'stale' as const };
 			}
 
-			thunkAPI.dispatch(usersClanActions.fetchUsersClan({ clanId: currentClanId }));
+			const postJoinState = thunkAPI.getState() as RootState;
+			const clanAfterJoin = postJoinState.usersClan?.byClans?.[currentClanId];
+			const needsReconcile =
+				savedMemberPages > 1 || !clanAfterJoin || clanAfterJoin.staleForReconnect || (clanAfterJoin.page ?? 1) < savedMemberPages;
+			if (needsReconcile) {
+				thunkAPI.dispatch(usersClanActions.reconcileClanMembersAfterReconnect({ clanId: currentClanId, targetPages: savedMemberPages }));
+			}
 
 			await yieldToMain();
 			if (isStaleRefresh(currentGeneration)) {
@@ -514,29 +513,14 @@ export const appSlice = createSlice({
 		setTimelineViewMode: (state, action: PayloadAction<boolean>) => {
 			state.isTimelineViewMode = action.payload;
 		},
-		toggleHardwareAcceleration: (state) => {
-			state.hardwareAcceleration = !state.hardwareAcceleration;
-		},
 		setMediaChannelViewMode: (state, action: PayloadAction<boolean>) => {
 			state.isMediaChannelViewMode = action.payload;
 			if (action.payload) {
 				state.isTimelineViewMode = false;
 			}
 		},
-		toggleAutoStart: (state) => {
-			state.autoStart = state.autoStart === undefined ? false : !state.autoStart;
-		},
-		toggleAutoHidden: (state) => {
-			state.autoHidden = state.autoHidden === undefined ? true : !state.autoHidden;
-		},
 		toggleIsQuickReply: (state) => {
 			state.isQuickReply = !state.isQuickReply;
-		},
-		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
-			state.quickReactionEmoji = action.payload;
-		},
-		toggleIsQuickReactionEnabled: (state) => {
-			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
 		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
@@ -615,15 +599,9 @@ export const selectIsShowUpdateUsername = createSelector(getAppState, (state: Ap
 
 export const selectTimelineViewMode = createSelector(getAppState, (state: AppState) => state.isTimelineViewMode);
 
-export const selectAutoStart = createSelector(getAppState, (state: AppState) => state.autoStart);
-
-export const selectHardwareAcceleration = createSelector(getAppState, (state: AppState) => state.hardwareAcceleration);
 export const selectMediaChannelViewMode = createSelector(getAppState, (state: AppState) => state.isMediaChannelViewMode);
 
-export const selectAutoHidden = createSelector(getAppState, (state: AppState) => state.autoHidden);
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
-export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
-export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

@@ -16,7 +16,6 @@ const mockFetchClans = jest.fn(() => ({ type: 'clans/fetch' }));
 const mockListClanBadgeCount = jest.fn(() => ({ type: 'clans/badge' }));
 const mockFetchListFriends = jest.fn(() => ({ type: 'friends/fetch' }));
 const mockJoinDirectMessageSpace = jest.fn(() => ({ type: 'direct/join' }));
-const mockFetchEmojiRecent = jest.fn(() => ({ type: 'emoji/recent' }));
 const mockFetchEmoji = jest.fn(() => ({ type: 'emoji/fetch' }));
 const mockConnectNotificationService = jest.fn(() => ({ type: 'fcm/connect' }));
 
@@ -29,7 +28,6 @@ jest.mock(
 		clansActions: { fetchClans: mockFetchClans, listClanBadgeCount: mockListClanBadgeCount },
 		friendsActions: { fetchListFriends: mockFetchListFriends },
 		directActions: { joinDirectMessageSpace: mockJoinDirectMessageSpace },
-		emojiRecentActions: { fetchEmojiRecent: mockFetchEmojiRecent },
 		emojiSuggestionActions: { fetchEmoji: mockFetchEmoji },
 		fcmActions: { connectNotificationService: mockConnectNotificationService },
 		messagesActions: { resumePendingUploads: jest.fn(() => ({ type: 'messages/resumePendingUploads' })) }

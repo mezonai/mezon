@@ -17,6 +17,7 @@
 		"finishing": "Kończenie..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "Wiadomość głosowa",
 		"play": "Odtwórz",
 		"pause": "Wstrzymaj",
 		"retry": "Spróbuj ponownie",

@@ -57,13 +57,13 @@ const shown = (username: string) => {
 	act(() => {
 		create(<FriendsListItem friend={friend} />);
 	});
-	const { userId, status, userStatus } = mockProfile.mock.lastCall?.[0] ?? {};
-	return { userId, status, userStatus };
+	const { userId, hideIcon, status, userStatus } = mockProfile.mock.lastCall?.[0] ?? {};
+	return { userId, hideIcon, status, userStatus };
 };
 
 it('gives away no status, frame or badge of a hidden person', () => {
-	expect(shown('')).toEqual({ userId: '', status: 'Invisible', userStatus: undefined });
-	expect(shown('bich')).toEqual({ userId: '7', status: 'Online', userStatus: 'In a meeting' });
+	expect(shown('')).toEqual({ userId: '', hideIcon: true, status: undefined, userStatus: undefined });
+	expect(shown('bich')).toEqual({ userId: '7', hideIcon: true, status: undefined, userStatus: 'In a meeting' });
 });
 
 it('leaves a hidden person out of the activity column', () => {

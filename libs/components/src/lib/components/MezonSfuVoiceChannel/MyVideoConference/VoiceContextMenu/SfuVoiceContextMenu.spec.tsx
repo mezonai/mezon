@@ -16,15 +16,18 @@ const { act, create } = jest.requireActual<{
 
 const mockDispatch = jest.fn<(action: Action) => unknown>();
 const mockSendTokenUnwrap = jest.fn<() => Promise<unknown>>();
+const mockFetchClanUserUnwrap = jest.fn<() => Promise<{ member?: unknown } | undefined>>();
 const mockCreateDirectMessage = jest.fn<(...args: unknown[]) => Promise<{ channel_id?: string } | undefined>>();
 const mockSendInviteMessage = jest.fn<(...args: unknown[]) => Promise<void>>();
 let mockBalance = '100000000000';
+let mockMember: { id: string; user: { id: string; username: string; display_name: string; avatar_url: string } } | undefined;
 
 jest.mock(
 	'@mezon/core',
 	() => ({
 		useAuth: () => ({ userId: 'sender-1', userProfile: { user: { username: 'alice' } } }),
 		useDirect: () => ({ createDirectMessageWithUser: mockCreateDirectMessage }),
+		useEnsureClanMember: () => mockMember,
 		useOnClickOutside: () => undefined,
 		usePermissionChecker: () => [false],
 		useSendInviteMessage: () => ({ sendInviteMessage: mockSendInviteMessage })
@@ -35,14 +38,21 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		appActions: { setVoiceUserVolume: (payload: unknown) => ({ type: 'app/setVoiceUserVolume', payload }) },
+		getStore: () => ({ getState: () => ({}) }),
 		giveCoffeeActions: { sendToken: (payload: unknown) => ({ type: 'token/sendToken', payload }) },
-		selectMemberClanByUserId: () => ({ id: 'receiver-1', user: { id: 'receiver-1', username: 'bob', display_name: 'Bob', avatar_url: '' } }),
+		selectCurrentClanId: () => 'clan-1',
+		selectMemberByIdAndClanId: () => mockMember ?? null,
+		selectMemberClanByUserId: () => mockMember,
 		selectVoiceContextMenu: () => ({ openedParticipantId: 'receiver-1', position: { x: 0, y: 0 } }),
+		selectVoiceInfo: () => ({ clanId: 'clan-1' }),
 		selectVoiceUserVolume: () => 100,
 		selectWalletDetail: () => ({ balance: mockBalance }),
 		toastActions: { addToast: (payload: unknown) => ({ type: 'toast/add', payload }) },
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
+		usersClanActions: {
+			fetchClanUserById: (payload: unknown) => ({ type: 'usersClan/fetchClanUserById', payload })
+		},
 		voiceActions: {
 			closeVoiceContextMenu: () => ({ type: 'voice/closeVoiceContextMenu' }),
 			giveFlowers: (payload: unknown) => ({ type: 'meet/giveFlowers', payload })
@@ -64,7 +74,8 @@ jest.mock(
 		EPermission: { manageChannel: 'manageChannel' },
 		TypeMessage: { SendToken: 9 },
 		compareBigInt: (a: string, b: string) => (BigInt(a || '0') < BigInt(b || '0') ? -1 : BigInt(a || '0') > BigInt(b || '0') ? 1 : 0),
-		generateE2eId: (id: string) => id
+		generateE2eId: (id: string) => id,
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0')
 	}),
 	{ virtual: true }
 );
@@ -93,13 +104,17 @@ describe('SfuVoiceContextMenu give flowers', () => {
 
 	beforeEach(() => {
 		mockBalance = '100000000000';
+		mockMember = { id: 'receiver-1', user: { id: 'receiver-1', username: 'bob', display_name: 'Bob', avatar_url: '' } };
 		mockDispatch.mockReset();
 		mockDispatch.mockImplementation((action: Action) => {
 			if (action.type === 'token/sendToken') return { unwrap: mockSendTokenUnwrap };
 			if (action.type === 'meet/giveFlowers') return { unwrap: () => Promise.resolve({}) };
+			if (action.type === 'usersClan/fetchClanUserById') return { unwrap: mockFetchClanUserUnwrap };
 			return action;
 		});
 		mockSendTokenUnwrap.mockReset();
+		mockFetchClanUserUnwrap.mockReset();
+		mockFetchClanUserUnwrap.mockResolvedValue(undefined);
 		mockCreateDirectMessage.mockReset();
 		mockCreateDirectMessage.mockResolvedValue({ channel_id: 'dm-1' });
 		mockSendInviteMessage.mockReset();
@@ -150,5 +165,22 @@ describe('SfuVoiceContextMenu give flowers', () => {
 
 		expect(mockSendInviteMessage).toHaveBeenCalledWith('Funds Transferred: 50000₫ | giveFlowers', 'dm-1', 4, 9);
 		expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to send flower:', expect.any(Error));
+	});
+
+	it('fetches missing receiver via fetchClanUserById before sending flowers when absent from local store', async () => {
+		mockMember = undefined;
+		mockSendTokenUnwrap.mockResolvedValue({ ok: true });
+		mockFetchClanUserUnwrap.mockResolvedValue({
+			member: { id: 'receiver-1', user: { id: 'receiver-1', username: 'remote_bob', display_name: 'Remote Bob', avatar_url: 'avt.png' } }
+		});
+
+		await clickGiveFlowers();
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'clan-1', userId: 'receiver-1' }
+		});
+		expect(mockCreateDirectMessage).toHaveBeenCalledWith('receiver-1', 'Remote Bob', 'remote_bob', 'avt.png');
+		expect(mockSendInviteMessage).toHaveBeenCalledWith('Funds Transferred: 50000₫ | giveFlowers', 'dm-1', 4, 9);
 	});
 });

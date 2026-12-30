@@ -1,8 +1,15 @@
 import { useIdleRender, useQuickReactionEmoji } from '@mezon/core';
-import { selectBanMeInChannel, selectIsQuickReactionEnabled, selectMessageByMessageId, useAppSelector } from '@mezon/store';
+import {
+	quickReactionActions,
+	selectBanMeInChannel,
+	selectIsQuickReactionEnabled,
+	selectMessageByMessageId,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
 import type { CSSProperties } from 'react';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
 import ItemEmojiSkeleton from './ItemEmojiSkeleton';
@@ -33,6 +40,11 @@ export const QuickReaction = ({ message, isTopic, reactions }: QuickReactionProp
 	const popRef = useRef<HTMLSpanElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
 	const [burst, setBurst] = useState<{ key: number; src: string; left: number; top: number } | null>(null);
+	const dispatch = useAppDispatch();
+
+	useEffect(() => {
+		dispatch(quickReactionActions.fetchQuickReactionSetting());
+	}, [dispatch]);
 
 	if (!quickReaction?.id || isBanned || !isEnabled) {
 		return null;
@@ -172,7 +184,9 @@ export function combineMessageReactions(reactions: any[], message_id: string): a
 		//if (!reaction.sender_name) continue;
 		const newSender = {
 			sender_id: reaction.sender_id,
-			count: reaction.count
+			count: reaction.count,
+			...(reaction.sender_name ? { sender_name: reaction.sender_name } : {}),
+			...(reaction.sender_avatar ? { sender_avatar: reaction.sender_avatar } : {})
 		};
 
 		const reactionData = dataCombined[emojiId];
@@ -182,6 +196,12 @@ export function combineMessageReactions(reactions: any[], message_id: string): a
 			reactionData.senders.push(newSender);
 		} else if (reactionData?.senders[senderIndex]) {
 			reactionData.senders[senderIndex].count = newSender.count;
+			if (newSender.sender_name) {
+				reactionData.senders[senderIndex].sender_name = newSender.sender_name;
+			}
+			if (newSender.sender_avatar) {
+				reactionData.senders[senderIndex].sender_avatar = newSender.sender_avatar;
+			}
 		}
 	}
 

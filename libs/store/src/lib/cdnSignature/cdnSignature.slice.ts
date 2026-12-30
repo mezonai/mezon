@@ -1,5 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
-import { CDN_SIGNATURE_TTL_MS } from '@mezon/utils';
+import { CDN_SIGNATURE_TTL_MS, isValidCdnChannelId } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { CacheMetadata } from '../cache-metadata';
@@ -42,7 +42,14 @@ type FetchCdnSignatureResult = {
 	outcome: 'signed' | 'denied' | 'failed';
 };
 
-const isSignableChannelId = (channelId?: string): channelId is string => !!channelId && channelId !== '0';
+type InFlightSignatureEntry = {
+	requestId: string;
+	promise: Promise<FetchCdnSignatureResult>;
+};
+
+const inFlightSignatures = new Map<string, InFlightSignatureEntry>();
+
+const isSignableChannelId = (channelId?: string): channelId is string => isValidCdnChannelId(channelId);
 
 const getServerErrorCode = (error: unknown): number | undefined => {
 	const code = (error as { code?: unknown } | undefined)?.code;
@@ -65,18 +72,33 @@ export const getCdnSignatureState = (rootState: CdnSignatureRootState): CdnSigna
 export const fetchCdnSignature = createAsyncThunk(
 	'cdnSignature/fetchCdnSignature',
 	async ({ channelId }: FetchCdnSignaturePayload, thunkAPI): Promise<FetchCdnSignatureResult> => {
+		const workPromise = (async (): Promise<FetchCdnSignatureResult> => {
+			try {
+				const mezon = await ensureSession(getMezonCtx(thunkAPI));
+				const response = await withTimeout(
+					mezon.client.generateCDNSignature(mezon.session, { channel_id: channelId }),
+					CDN_SIGNATURE_TIMEOUT_MS
+				);
+				if (response === TIMED_OUT) return { channelId, signature: '', outcome: 'failed' };
+				const signature = response?.signature;
+				if (!signature) throw new Error('cannot generate cdn signature');
+				return { channelId, signature, outcome: 'signed' };
+			} catch (error) {
+				const code = getServerErrorCode(error);
+				if (code !== undefined && CDN_SIGNATURE_DENIED_CODES.has(code)) return { channelId, signature: '', outcome: 'denied' };
+				if (error instanceof Error) captureSentryError(error, 'cdnSignature/fetchCdnSignature');
+				return { channelId, signature: '', outcome: 'failed' };
+			}
+		})();
+
+		const flightEntry: InFlightSignatureEntry = { requestId: thunkAPI.requestId, promise: workPromise };
+		inFlightSignatures.set(channelId, flightEntry);
 		try {
-			const mezon = await ensureSession(getMezonCtx(thunkAPI));
-			const response = await withTimeout(mezon.client.generateCDNSignature(mezon.session, { channel_id: channelId }), CDN_SIGNATURE_TIMEOUT_MS);
-			if (response === TIMED_OUT) return { channelId, signature: '', outcome: 'failed' };
-			const signature = response?.signature;
-			if (!signature) throw new Error('cannot generate cdn signature');
-			return { channelId, signature, outcome: 'signed' };
-		} catch (error) {
-			const code = getServerErrorCode(error);
-			if (code !== undefined && CDN_SIGNATURE_DENIED_CODES.has(code)) return { channelId, signature: '', outcome: 'denied' };
-			if (error instanceof Error) captureSentryError(error, 'cdnSignature/fetchCdnSignature');
-			return { channelId, signature: '', outcome: 'failed' };
+			return await workPromise;
+		} finally {
+			if (inFlightSignatures.get(channelId) === flightEntry) {
+				inFlightSignatures.delete(channelId);
+			}
 		}
 	},
 	{
@@ -98,10 +120,14 @@ export const cdnSignatureSlice = createSlice({
 	initialState: initialCdnSignatureState,
 	reducers: {
 		removeByChannelId: (state, action: PayloadAction<string>) => {
+			inFlightSignatures.delete(action.payload);
 			delete state.byChannelId[action.payload];
 			delete state.requestIdByChannelId[action.payload];
 		},
-		removeAll: () => initialCdnSignatureState
+		removeAll: () => {
+			inFlightSignatures.clear();
+			return initialCdnSignatureState;
+		}
 	},
 	extraReducers: (builder) => {
 		builder
@@ -131,6 +157,54 @@ export const cdnSignatureActions = {
 	...cdnSignatureSlice.actions,
 	fetchCdnSignature
 };
+
+const awaitInFlightSignature = async (getState: () => unknown, channelId: string): Promise<void> => {
+	const inFlight = inFlightSignatures.get(channelId);
+	if (!inFlight) return;
+	await inFlight.promise;
+	// RTK commits fulfilled state on the microtask immediately after payload resolution.
+	for (let i = 0; i < 4; i++) {
+		if (getCdnSignatureState(getState() as CdnSignatureRootState).requestIdByChannelId[channelId] !== inFlight.requestId) {
+			break;
+		}
+		await Promise.resolve();
+	}
+};
+
+export async function ensureCdnSignature(
+	dispatch: (action: unknown) => unknown,
+	getState: () => unknown,
+	channelId?: string,
+	options?: { failedSignature?: string }
+): Promise<string | undefined> {
+	if (!isValidCdnChannelId(channelId)) return undefined;
+	const normalizedChannelId = channelId.trim();
+
+	if (options?.failedSignature === undefined) {
+		const entry = selectCdnSignatureEntry(getState() as CdnSignatureRootState, normalizedChannelId);
+		if (entry?.signature && isCacheValid(entry.cache)) {
+			return entry.signature;
+		}
+		if (inFlightSignatures.has(normalizedChannelId)) {
+			await awaitInFlightSignature(getState, normalizedChannelId);
+			return selectCdnSignatureByChannelId(getState() as CdnSignatureRootState, normalizedChannelId);
+		}
+		await Promise.resolve(dispatch(fetchCdnSignature({ channelId: normalizedChannelId })));
+		return selectCdnSignatureByChannelId(getState() as CdnSignatureRootState, normalizedChannelId);
+	}
+
+	if (inFlightSignatures.has(normalizedChannelId)) {
+		await awaitInFlightSignature(getState, normalizedChannelId);
+		const existing = selectCdnSignatureByChannelId(getState() as CdnSignatureRootState, normalizedChannelId);
+		if (existing && existing !== options.failedSignature) {
+			return existing;
+		}
+	}
+
+	await Promise.resolve(dispatch(fetchCdnSignature({ channelId: normalizedChannelId, failedSignature: options.failedSignature })));
+	const updated = selectCdnSignatureByChannelId(getState() as CdnSignatureRootState, normalizedChannelId);
+	return updated && updated !== options.failedSignature ? updated : undefined;
+}
 
 export const selectCdnSignatureEntry = (rootState: CdnSignatureRootState, channelId?: string): CdnSignatureEntry | undefined =>
 	channelId ? getCdnSignatureState(rootState).byChannelId[channelId] : undefined;

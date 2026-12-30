@@ -1,5 +1,13 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { getScreenShareConstraints, updateScreenShareQuality } from './screenShareQuality';
+import {
+	SfuScreenShareAdaptation,
+	applyScreenShareEncoding,
+	extractScreenShareBandwidthKbps,
+	getScreenShareConstraints,
+	isAdaptiveScreenShareMode,
+	mungeVideoSectionBitrate,
+	updateScreenShareQuality
+} from './screenShareQuality';
 
 const createMedia = () => {
 	let constraints = getScreenShareConstraints('text');
@@ -81,5 +89,159 @@ describe('screen share quality changes', () => {
 		await expect(changeMode('video')).rejects.toThrow('Share ended');
 		expect(track.applyConstraints).toHaveBeenCalledTimes(1);
 		expect(track.stop).not.toHaveBeenCalled();
+	});
+});
+
+describe('adaptive screen share encoding', () => {
+	const createSender = () => {
+		let parameters = {
+			transactionId: 'negotiated-transaction',
+			codecs: [{ mimeType: 'video/VP9' }],
+			encodings: [{ rid: 'screen', active: true }]
+		};
+		return {
+			getParameters: () => JSON.parse(JSON.stringify(parameters)),
+			setParameters: jest.fn(async (next: typeof parameters) => {
+				parameters = next;
+			})
+		};
+	};
+
+	const createStatsReport = (entries: Array<Record<string, unknown>>): RTCStatsReport => {
+		const map = new Map(entries.map((entry, index) => [String(entry.id ?? `stat-${index}`), entry]));
+		return map as unknown as RTCStatsReport;
+	};
+
+	it('applies low, mid, and high encoding profiles for text mode and keeps native video settings across tiers', async () => {
+		expect(isAdaptiveScreenShareMode('text')).toBe(true);
+		expect(isAdaptiveScreenShareMode('video')).toBe(false);
+
+		const textSender = createSender();
+		await applyScreenShareEncoding(textSender as unknown as RTCRtpSender, 'text', 'mid');
+		expect(textSender.getParameters()).toMatchObject({
+			degradationPreference: 'balanced',
+			encodings: [{ maxFramerate: 5, scaleResolutionDownBy: 1, scalabilityMode: 'L1T1' }]
+		});
+		await applyScreenShareEncoding(textSender as unknown as RTCRtpSender, 'text', 'low');
+		expect(textSender.getParameters()).toMatchObject({
+			degradationPreference: 'balanced',
+			encodings: [{ maxFramerate: 5, scaleResolutionDownBy: 1.5, scalabilityMode: 'L1T1' }]
+		});
+
+		const videoSender = createSender();
+		for (const tier of ['high', 'mid', 'low'] as const) {
+			await applyScreenShareEncoding(videoSender as unknown as RTCRtpSender, 'video', tier);
+			expect(videoSender.getParameters()).toMatchObject({
+				degradationPreference: 'maintain-framerate',
+				encodings: [{ maxFramerate: 30, scaleResolutionDownBy: 1, scalabilityMode: 'L1T3' }]
+			});
+		}
+	});
+
+	it('requires two consecutive qualifying samples, enforces 10s hold, avoids steady-link oscillation, and resets cleanly', () => {
+		const adapt = new SfuScreenShareAdaptation();
+		expect(adapt.tier).toBe('high');
+
+		expect(adapt.nextTier(null, 1000)).toBe('high');
+		expect(adapt.nextTier(0, 1000)).toBe('high');
+
+		// Single sample does not flip the tier; steady 720 kbps link with isolated dip stays at mid.
+		expect(adapt.nextTier(900, 1000)).toBe('high');
+		expect(adapt.nextTier(900, 6000)).toBe('mid');
+		expect(adapt.tier).toBe('high');
+		adapt.commit('mid', 6000);
+
+		expect(adapt.nextTier(400, 17_000)).toBe('mid');
+		expect(adapt.nextTier(720, 22_000)).toBe('mid');
+		expect(adapt.nextTier(400, 27_000)).toBe('mid');
+		expect(adapt.nextTier(720, 32_000)).toBe('mid');
+
+		// Two consecutive qualifying samples transition to low once hold has elapsed.
+		expect(adapt.nextTier(400, 36_000)).toBe('mid');
+		expect(adapt.nextTier(400, 41_000)).toBe('low');
+		adapt.commit('low', 41_000);
+
+		// Recovery from low -> mid requires both 2 consecutive samples and the 10s hold after commit.
+		expect(adapt.nextTier(679, 45_000)).toBe('low');
+		expect(adapt.nextTier(720, 46_000)).toBe('low');
+		expect(adapt.nextTier(720, 50_000)).toBe('low');
+		expect(adapt.nextTier(720, 52_000)).toBe('mid');
+		adapt.commit('mid', 52_000);
+
+		expect(adapt.nextTier(1399, 63_000)).toBe('mid');
+		expect(adapt.nextTier(1400, 68_000)).toBe('mid');
+		expect(adapt.nextTier(1400, 73_000)).toBe('high');
+		adapt.commit('high', 73_000);
+
+		// Conservative combination across [900 ('mid'), 400 ('low')] selects 'mid'; [400, 400] selects 'low'.
+		expect(adapt.nextTier(900, 84_000)).toBe('high');
+		expect(adapt.nextTier(400, 89_000)).toBe('mid');
+		adapt.commit('mid', 89_000);
+
+		expect(adapt.nextTier(400, 100_000)).toBe('mid');
+		expect(adapt.nextTier(400, 105_000)).toBe('low');
+		adapt.commit('low', 105_000);
+
+		// Null or 0 sample clears any pending progression, and reset restores high.
+		expect(adapt.nextTier(720, 116_000)).toBe('low');
+		expect(adapt.nextTier(null, 117_000)).toBe('low');
+		expect(adapt.nextTier(720, 121_000)).toBe('low');
+		adapt.reset();
+		expect(adapt.tier).toBe('high');
+		expect(adapt.nextTier(900, 122_000)).toBe('high');
+		expect(adapt.nextTier(900, 127_000)).toBe('mid');
+	});
+
+	it('munges VP9 screen SDP bitrate lines cleanly without breaking CRLF or missing fmtp', () => {
+		const sdpWithFmtp = [
+			'm=video 9 UDP/TLS/RTP/SAVPF 96 98',
+			'a=mid:2',
+			'a=rtpmap:96 VP8/90000',
+			'a=fmtp:96 x-google-min-bitrate=400;x-google-start-bitrate=1000',
+			'a=rtpmap:98 VP9/90000',
+			'a=fmtp:98 profile-id=0',
+			'a=rtcp-fb:98 nack'
+		].join('\r\n');
+
+		const mungedWithFmtp = mungeVideoSectionBitrate(sdpWithFmtp, 200, 800, 5000, ['VP9', 'VP8']);
+		expect(mungedWithFmtp).toContain('a=fmtp:98 profile-id=0;x-google-min-bitrate=200;x-google-start-bitrate=800;x-google-max-bitrate=5000\r\n');
+		expect(mungedWithFmtp).toContain('a=fmtp:96 x-google-min-bitrate=200;x-google-start-bitrate=800;x-google-max-bitrate=5000\r\n');
+		expect(mungedWithFmtp).not.toMatch(/\r[^\n]/);
+
+		const sdpWithoutFmtp = ['m=video 9 UDP/TLS/RTP/SAVPF 98', 'a=mid:2', 'a=rtpmap:98 VP9/90000', 'a=rtcp-fb:98 nack'].join('\r\n');
+		const mungedWithoutFmtp = mungeVideoSectionBitrate(sdpWithoutFmtp, 200, 800, 5000, ['VP9']);
+		expect(mungedWithoutFmtp).toContain(
+			'a=rtpmap:98 VP9/90000\r\na=fmtp:98 x-google-min-bitrate=200;x-google-start-bitrate=800;x-google-max-bitrate=5000\r\na=rtcp-fb:98 nack'
+		);
+	});
+
+	it('extracts screen share bandwidth from candidate pair and falls back cleanly', () => {
+		const bweReport = createStatsReport([
+			{ id: 't0', type: 'transport', selectedCandidatePairId: 'cp-selected' },
+			{ id: 'cp-other', type: 'candidate-pair', state: 'succeeded', availableOutgoingBitrate: 5_000_000 },
+			{ id: 'cp-selected', type: 'candidate-pair', state: 'succeeded', availableOutgoingBitrate: 1_000_000 },
+			{ id: 'out-cam', type: 'outbound-rtp', kind: 'video', mid: '1', active: true, targetBitrate: 300_000, transportId: 't0' },
+			{ id: 'out-scr', type: 'outbound-rtp', kind: 'video', mid: '2', active: true, targetBitrate: 450_000, transportId: 't0' }
+		]);
+		expect(extractScreenShareBandwidthKbps(bweReport, { subtractOtherVideo: false })).toBe(1000);
+		expect(extractScreenShareBandwidthKbps(bweReport, { subtractOtherVideo: true })).toBe(700);
+
+		const saturatedReport = createStatsReport([
+			{ id: 't0', type: 'transport', selectedCandidatePairId: 'cp-selected' },
+			{ id: 'cp-selected', type: 'candidate-pair', nominated: true, availableOutgoingBitrate: 250_000 },
+			{ id: 'out-cam', type: 'outbound-rtp', kind: 'video', mid: '1', active: true, targetBitrate: 300_000, transportId: 't0' },
+			{ id: 'out-scr', type: 'outbound-rtp', kind: 'video', mid: '2', active: true, targetBitrate: 100_000, transportId: 't0' }
+		]);
+		const saturatedKbps = extractScreenShareBandwidthKbps(saturatedReport, { subtractOtherVideo: true });
+		expect(saturatedKbps).not.toBeNull();
+		if (saturatedKbps !== null) {
+			expect(saturatedKbps).toBeGreaterThan(0);
+			expect(saturatedKbps).toBeLessThan(1);
+		}
+
+		const firefoxFallbackReport = createStatsReport([
+			{ id: 'out-scr', type: 'outbound-rtp', kind: 'video', mid: '2', active: true, targetBitrate: 420_000 }
+		]);
+		expect(extractScreenShareBandwidthKbps(firefoxFallbackReport, { subtractOtherVideo: true })).toBe(420);
 	});
 });

@@ -1,4 +1,4 @@
-import { useAuth, useCdnUrlSigner, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
+import { useAuth, useCdnUrlSigner, useEnsureClanMember, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
 import {
 	EventName,
 	appActions,
@@ -25,7 +25,15 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { NX_CHAT_APP_ANNONYMOUS_USER_ID, TypeMessage, createImgproxyUrl, generateE2eId, isImageFileType, isRealClanId } from '@mezon/utils';
+import {
+	NX_CHAT_APP_ANNONYMOUS_USER_ID,
+	TypeMessage,
+	createImgproxyUrl,
+	generateE2eId,
+	isImageFileType,
+	isRealClanId,
+	isVideoFileType
+} from '@mezon/utils';
 import { format } from 'date-fns';
 import type { ApiSdTopic } from 'mezon-js';
 import { ChannelType, decodeAttachments, safeJSONParse } from 'mezon-js';
@@ -106,11 +114,10 @@ const isAnonymousMessageSource = (message: unknown): boolean => {
 };
 
 type ExtractedAttachment = {
-	url: string;
+	thumbnail?: string;
 	filename: string;
 	filetype: string;
 	size: number;
-	isImage: boolean;
 };
 
 const extractAttachment = (rawAttachments: any, content: any): ExtractedAttachment | null => {
@@ -173,11 +180,10 @@ const extractAttachment = (rawAttachments: any, content: any): ExtractedAttachme
 		/\.(jpg|jpeg|png|webp|avif|gif|svg|heic)$/i.test(url);
 
 	return {
-		url,
+		thumbnail: isVideoFileType(filetype) ? firstAtt.thumbnail : isImage ? url : undefined,
 		filename,
 		filetype,
-		size,
-		isImage
+		size
 	};
 };
 
@@ -219,15 +225,19 @@ const renderFileIcon = (filename: string, filetype: string) => {
 };
 
 const AttachmentThumbnail = memo(({ attachment }: { attachment: ExtractedAttachment }) => {
-	const { signCdnUrl } = useCdnUrlSigner([attachment.url]);
-	if (attachment.isImage && attachment.url) {
+	const { thumbnail } = attachment;
+	const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner([thumbnail]);
+	if (thumbnail) {
 		return (
-			<div className="shrink-0 flex items-center justify-center">
-				<img
-					src={createImgproxyUrl(signCdnUrl(attachment.url), { width: 64, height: 64, resizeType: 'fit' })}
-					alt={attachment.filename}
-					className="w-7 h-7 rounded object-cover shrink-0 bg-item-theme border border-theme-primary"
-				/>
+			<div className="relative w-7 h-7 shrink-0 flex items-center justify-center rounded overflow-hidden bg-item-theme border border-theme-primary">
+				{!isAwaitingSignature(thumbnail) && (
+					<img
+						src={createImgproxyUrl(signCdnUrl(thumbnail), { width: 64, height: 64, resizeType: 'fit' })}
+						alt={attachment.filename}
+						className="w-full h-full object-cover"
+					/>
+				)}
+				{isVideoFileType(attachment.filetype) && <MezonIcon icon={MzIcons20.mzPlay} className="absolute text-white drop-shadow" />}
 			</div>
 		);
 	}
@@ -655,6 +665,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			isAnonymousMessageSource(topicSourceMessage?.message)
 	);
 
+	useEnsureClanMember(currentClanId, topicSenderId, Boolean(topicSenderId && !isTopicSenderAnonymous));
+
 	const topicSenderName = useMemo(() => {
 		if (!topicSenderId) return '';
 		if (isTopicSenderAnonymous) return 'Anonymous';
@@ -819,6 +831,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const pinUserNameDisplay = pinUserName || 'Member';
 	const pinSenderId = String(latestPin?.sender_id || pinMessageInStore?.sender_id || '');
 	const isPinDecorAnonymous = Boolean(isPinAnonymous || pinMessageInStore?.isAnonymous);
+	useEnsureClanMember(currentClanId, pinSenderId, Boolean(pinSenderId && !pinUserName && !isPinDecorAnonymous));
 
 	const pinTimeSeconds = pinMessageInStore?.create_time_seconds || latestPin?.create_time_seconds;
 	const pinFormattedTime = useMemo(() => {

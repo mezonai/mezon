@@ -1,10 +1,9 @@
-import { useAppNavigation, useDirect, useMemberStatus } from '@mezon/core';
+import { useAppNavigation, useDirect } from '@mezon/core';
 import {
 	EStateFriend,
 	audioCallActions,
 	messagesActions,
 	selectAllAccount,
-	selectCurrentChannelId,
 	selectFriendById,
 	selectIsInCall,
 	toastActions,
@@ -19,7 +18,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
-import { UserStatusIconClan } from '../MemberProfile';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
 interface ShareContactCardProps {
@@ -32,7 +30,6 @@ const ShareContactCard = ({ embed }: ShareContactCardProps) => {
 	const dispatch = useAppDispatch();
 	const { createDirectMessageWithUser } = useDirect();
 	const isInCall = useSelector(selectIsInCall);
-	const currentChannelId = useAppSelector(selectCurrentChannelId);
 
 	const fields = embed.fields || [];
 	const getFieldValue = (name: string) => fields.find((f) => f.name === name)?.value || '';
@@ -42,7 +39,6 @@ const ShareContactCard = ({ embed }: ShareContactCardProps) => {
 	const displayName = getFieldValue('display_name');
 	const avatar = getFieldValue('avatar');
 
-	const userMeta = useMemberStatus(userId);
 	const { toDmGroupPageFromMainApp, navigate } = useAppNavigation();
 
 	const friendStatus = useAppSelector((state) => selectFriendById(state, userId));
@@ -201,9 +197,6 @@ const ShareContactCard = ({ embed }: ShareContactCardProps) => {
 								src={avatar}
 							/>
 						</UserAvatarFrame>
-						<div className="rounded-full right-[-4px] absolute bottom-0 z-10 inline-flex items-center justify-center gap-1 p-[3px] text-sm ">
-							<UserStatusIconClan channelId={currentChannelId || ''} userId={userId || ''} status={userMeta?.status} isShareContact />
-						</div>
 					</div>
 					<div className="flex-1 min-w-0">
 						<div className="flex items-center min-w-0">

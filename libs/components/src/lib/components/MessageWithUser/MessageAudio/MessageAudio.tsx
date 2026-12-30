@@ -15,6 +15,7 @@ type MessageAudioProps = {
 	channelId?: string;
 	topicId?: string;
 	messageId?: string;
+	senderName?: string;
 	kind?: AudioTrackKind;
 	posInPopUp?: boolean;
 	/** The row exists but the object is not on the CDN yet. */
@@ -38,7 +39,7 @@ export const getAudioTrackKind = (attachment: ApiMessageAttachment): AudioTrackK
 	isVoiceMessageFile(attachment.filename) || isSoundStickerFile(attachment.filetype, attachment.filename) ? 'voice' : 'music';
 
 export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
-	({ attachment, src, cover, channelId, topicId, messageId, kind, posInPopUp = false, isPresignPending = false }) => {
+	({ attachment, src, cover, channelId, topicId, messageId, senderName, kind, posInPopUp = false, isPresignPending = false }) => {
 		const url = attachment.url || src;
 		const id = getAudioTrackId(messageId, url);
 		const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
@@ -56,13 +57,14 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
 				channelId,
 				topicId,
 				messageId,
+				senderName,
 				filename,
 				size: attachment.size,
 				duration: attachment.duration || undefined,
 				cover: cover || undefined,
 				kind: trackKind
 			}),
-			[id, url, channelId, topicId, messageId, filename, attachment.size, attachment.duration, cover, trackKind]
+			[id, url, channelId, topicId, messageId, senderName, filename, attachment.size, attachment.duration, cover, trackKind]
 		);
 
 		const handleToggle = useCallback(() => {

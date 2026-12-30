@@ -55,6 +55,7 @@ import {
 	shouldHidePresignAttachment
 } from '@mezon/utils';
 import { clamp, endOfDay, format, getUnixTime, isSameDay, startOfDay } from 'date-fns';
+import type { TFunction } from 'i18next';
 
 import type { RefObject } from 'react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -616,10 +617,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute max-sm:fixed top-10 max-sm:top-14 max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
+			className="absolute max-sm:fixed top-10 max-sm:top-[calc(3.5rem_+_var(--mz-audio-bar-h,0px))] max-sm:w-full right-0 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[9999] origin-top-right"
 			data-e2e={generateE2eId('clan_page.modal.gallery')}
 		>
-			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh-3.5rem)] max-sm:min-h-0 max-sm:max-h-[calc(100dvh-3.5rem)] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
+			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-[480px] max-sm:h-[calc(100dvh_-_3.5rem_-_var(--mz-audio-bar-h,0px))] max-sm:min-h-0 max-sm:max-h-[calc(100dvh_-_3.5rem_-_var(--mz-audio-bar-h,0px))] max-sm:w-full sm:max-h-[80vh] lg:w-[540px] shadow-sm overflow-hidden">
 				<div className="bg-theme-setting-nav flex flex-col p-[16px] shrink-0">
 					<div className="flex flex-row items-center justify-between mb-3">
 						<div className="flex flex-row items-center gap-4">
@@ -813,7 +814,7 @@ interface GalleryAttachmentTileProps {
 	attachmentIndex: number;
 	onClick: (attachment: AttachmentEntity) => void;
 	onJump: (attachment: AttachmentEntity) => void;
-	t: (key: string, options?: any) => string;
+	t: TFunction<'channelTopbar'>;
 	jumpLabel: string;
 }
 
@@ -824,7 +825,14 @@ const GalleryAttachmentTile = React.memo(
 		);
 		const isPresignPending = isAttachmentPresignPendingForMessage(attachment.url, sourceMessage);
 		const { signCdnUrl } = useCdnUrlSigner([attachment.url], channelId);
-		const handleJump = useCallback(() => onJump(attachment), [attachment, onJump]);
+		const canJump = Boolean(channelId && attachment.message_id && attachment.message_id !== '0');
+		const handleJump = useCallback(
+			(event: React.MouseEvent<HTMLButtonElement>) => {
+				event.stopPropagation();
+				onJump(attachment);
+			},
+			[attachment, onJump]
+		);
 
 		const cacheKey = attachment.id || attachment.message_id || `${dateKey}-${attachment.url}-${attachmentIndex}`;
 		const isVideo = isVideoAttachment(attachment.filetype, attachment.url);
@@ -840,6 +848,7 @@ const GalleryAttachmentTile = React.memo(
 		}
 
 		if (isAudio) {
+			const jumpTitle = t('common:jumpToMessage');
 			return (
 				<div
 					key={cacheKey}
@@ -851,6 +860,17 @@ const GalleryAttachmentTile = React.memo(
 						<p className="min-w-0 flex-1 truncate text-[10px] text-theme-primary" title={attachment.filename || ''}>
 							{attachment.filename || t('gallery.audioFile')}
 						</p>
+						{canJump && (
+							<button
+								type="button"
+								aria-label={jumpTitle}
+								title={jumpTitle}
+								onClick={handleJump}
+								className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-item-hover text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]"
+							>
+								<MezonIcon icon={MzIcons16.mzArrowUpRight} />
+							</button>
+						)}
 					</div>
 					<GalleryAudioPlayer attachment={attachment} channelId={channelId} src={signCdnUrl(attachment.url || '')} t={t} />
 				</div>
@@ -868,7 +888,7 @@ const GalleryAttachmentTile = React.memo(
 				}
 				alt={attachment.filename || 'Media'}
 				onClick={() => onClick(attachment)}
-				onJump={attachment.message_id ? handleJump : undefined}
+				onJump={canJump ? handleJump : undefined}
 				jumpLabel={jumpLabel}
 				isVideo={isVideo}
 				filetype={attachment.filetype}
@@ -901,11 +921,12 @@ const GalleryAudioPlayer = ({ attachment, channelId, src, t }: GalleryAudioPlaye
 			url: attachment.url || src,
 			channelId,
 			messageId: attachment.message_id,
+			senderId: attachment.uploader,
 			filename,
 			size: Number(attachment.filesize) || undefined,
 			kind: isVoiceMessageFile(filename) || isSoundStickerFile(attachment.filetype, filename) ? 'voice' : 'music'
 		}),
-		[id, attachment.url, channelId, attachment.message_id, attachment.filesize, attachment.filetype, filename, src]
+		[id, attachment.url, channelId, attachment.message_id, attachment.uploader, attachment.filesize, attachment.filetype, filename, src]
 	);
 	const handleDownload = async () => {
 		try {
@@ -967,7 +988,7 @@ interface GalleryContentProps {
 	isLoading?: boolean;
 	hasMoreBefore?: boolean;
 	hasMoreAfter?: boolean;
-	t: (key: string, options?: any) => string;
+	t: TFunction<'channelTopbar'>;
 	jumpLabel: string;
 }
 
@@ -977,8 +998,8 @@ interface ImageWithLoadingProps {
 	className?: string;
 	onClick?: () => void;
 	cacheKey?: string;
-	t?: (key: string, options?: any) => string;
-	onJump?: () => void;
+	t: TFunction<'channelTopbar'>;
+	onJump?: React.MouseEventHandler<HTMLButtonElement>;
 	jumpLabel?: string;
 	isVideo?: boolean;
 	filetype?: string;
@@ -1033,15 +1054,13 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 		};
 
 		return (
-			<div ref={containerRef} className="mz-hover group aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
-				{!isVideo && onJump && (
+			<div ref={containerRef} className="mz-hover group/tile aspect-square relative cursor-pointer bg-theme-setting-nav" onClick={onClick}>
+				{onJump && (
 					<button
 						type="button"
-						onClick={(event) => {
-							event.stopPropagation();
-							onJump();
-						}}
-						className="absolute top-1.5 right-1.5 z-10 inline-flex items-center rounded-md bg-black/70 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-black/90"
+						aria-label={t('common:jumpToMessage')}
+						onClick={onJump}
+						className="absolute top-1.5 right-1.5 z-10 inline-flex items-center rounded-md bg-black/70 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 hover:bg-black/90 [@media(hover:none)]:opacity-100"
 					>
 						<span>{jumpLabel}</span>
 					</button>
@@ -1056,7 +1075,7 @@ const ImageWithLoading = React.memo<ImageWithLoadingProps>(
 					<div className="absolute inset-0 bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
 						<div className="text-center">
 							<MezonIcon icon={MzIcons32.mzWarning} className="text-gray-400 dark:text-gray-500 mx-auto mb-1" />
-							<span className="text-xs text-gray-500">{t?.('gallery.imageError') || 'Error'}</span>
+							<span className="text-xs text-gray-500">{t('gallery.imageError') || 'Error'}</span>
 						</div>
 					</div>
 				)}

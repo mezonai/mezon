@@ -264,7 +264,7 @@ describe('ClanProSetting', () => {
 		renderer.unmount();
 	});
 
-	it('handles IME composition, decomposed NCC-rẻ, người sôi nổi, 17th char limit, invalid name block, and server errors including NotFound reload', async () => {
+	it('handles IME composition, decomposed NCC-rẻ, người, 7th char limit, invalid name block, and server errors including NotFound reload', async () => {
 		const renderer = await renderComponent();
 
 		await act(async () => {
@@ -290,14 +290,27 @@ describe('ClanProSetting', () => {
 		expect(getNameInput(renderer).props.value).toBe('NCC-rẻ');
 
 		await act(async () => {
-			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'người sôi nổi' } });
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'người' } });
 		});
-		expect(getNameInput(renderer).props.value).toBe('người sôi nổi');
+		expect(getNameInput(renderer).props.value).toBe('người');
 
 		await act(async () => {
-			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '12345678901234567' } });
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '1234567' } });
 		});
-		expect(getNameInput(renderer).props.value).toBe('1234567890123456');
+		expect(getNameInput(renderer).props.value).toBe('123456');
+
+		for (const [isComposing, shown] of [
+			[true, '12345678'],
+			[false, '123456']
+		] as const) {
+			await act(async () => {
+				(getNameInput(renderer).props.onChange as (e: { target: { value: string }; nativeEvent: { isComposing: boolean } }) => void)({
+					target: { value: '12345678' },
+					nativeEvent: { isComposing }
+				});
+			});
+			expect(getNameInput(renderer).props.value).toBe(shown);
+		}
 
 		await act(async () => {
 			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'a' } });
@@ -346,7 +359,7 @@ describe('ClanProSetting', () => {
 			...mockState,
 			savedBadges: [
 				{ id: '10', clanId: 'clan-1', name: 'KOMU', icon: 18, color: 1 },
-				{ id: '11', clanId: 'clan-1', name: 'Mezoner', icon: 14, color: 2 }
+				{ id: '11', clanId: 'clan-1', name: 'Mezon', icon: 14, color: 2 }
 			]
 		};
 		const renderer = await renderComponent();
@@ -384,7 +397,7 @@ describe('ClanProSetting', () => {
 		expect(mockUpdateClanBadges).toHaveBeenCalledWith({
 			clanId: 'clan-1',
 			badges: [
-				{ id: '11', name: 'Mezoner', icon: 14, color: 2 },
+				{ id: '11', name: 'Mezon', icon: 14, color: 2 },
 				{ id: '0', name: 'NCC-rẻ', icon: 4, color: 3 }
 			]
 		});
@@ -539,21 +552,21 @@ describe('ClanProSetting', () => {
 		};
 		const ownSaveRenderer = await renderComponent();
 		await act(async () => {
-			(getNameInput(ownSaveRenderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Mezoner' } });
+			(getNameInput(ownSaveRenderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'Mezon' } });
 		});
 		await act(async () => {
 			(findButton(ownSaveRenderer, 'save-action')?.props.onClick as () => void)();
 		});
 		mockState = {
 			...mockState,
-			savedBadges: [{ id: '10', clanId: 'clan-1', name: 'Mezoner', icon: 1, color: 1 }]
+			savedBadges: [{ id: '10', clanId: 'clan-1', name: 'Mezon', icon: 1, color: 1 }]
 		};
 		await act(async () => {
 			ownSaveRenderer.update(<ClanProSetting />);
 		});
 		mockState = {
 			...mockState,
-			savedBadges: [{ id: '10', clanId: 'clan-1', name: 'Mezoner', icon: 1, color: 1 }]
+			savedBadges: [{ id: '10', clanId: 'clan-1', name: 'Mezon', icon: 1, color: 1 }]
 		};
 		await act(async () => {
 			ownSaveRenderer.update(<ClanProSetting />);
@@ -566,6 +579,81 @@ describe('ClanProSetting', () => {
 		expect(mockAddToast).toHaveBeenCalledTimes(1);
 		expect(mockAddToast).toHaveBeenCalledWith({ message: 'clanPro.badge.saved', type: 'success' });
 		ownSaveRenderer.unmount();
+	});
+
+	it('keeps an unchanged saved 9-char badge valid on color save, refuses growth past it, refuses edited 8-char save, and saves at 6 chars', async () => {
+		mockState = {
+			...mockState,
+			savedBadges: [{ id: '10', clanId: 'clan-1', name: 'MezonTeam', icon: 1, color: 1 }]
+		};
+		const renderer = await renderComponent();
+
+		expect(renderer.root.findAllByType('span').some((node) => node.children.join('') === '9/6')).toBe(true);
+		expect(renderer.root.findAll((node) => node.props?.role === 'alert')).toHaveLength(0);
+
+		await act(async () => {
+			(findButton(renderer, 'clanPro.badge.colors.red')?.props.onClick as () => void)();
+		});
+		await act(async () => {
+			(findButton(renderer, 'save-action')?.props.onClick as () => void)();
+		});
+		expect(mockUpdateClanBadges).toHaveBeenCalledWith({
+			clanId: 'clan-1',
+			badges: [{ id: '10', name: 'MezonTeam', icon: 1, color: 2 }]
+		});
+
+		await act(async () => {
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'MezonTeams' } });
+		});
+		expect(getNameInput(renderer).props.value).toBe('MezonTeam');
+
+		await act(async () => {
+			(getNameInput(renderer).props.onCompositionStart as () => void)();
+		});
+		await act(async () => {
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string }; nativeEvent: { isComposing: boolean } }) => void)({
+				target: { value: 'MezonTeams' },
+				nativeEvent: { isComposing: true }
+			});
+		});
+		await act(async () => {
+			(getNameInput(renderer).props.onCompositionEnd as (e: { currentTarget: { value: string } }) => void)({
+				currentTarget: { value: 'MezonTeams' }
+			});
+		});
+		expect(getNameInput(renderer).props.value).toBe('MezonTeam');
+
+		mockUpdateClanBadges.mockClear();
+		await act(async () => {
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'MezonTea' } });
+		});
+		expect(getNameInput(renderer).props.value).toBe('MezonTea');
+		expect(renderer.root.findAllByType('span').some((node) => node.children.join('') === '8/6')).toBe(true);
+		expect(renderer.root.findAll((node) => node.props?.role === 'alert')[0].children).toEqual(['clanPro.badge.invalidName']);
+		await act(async () => {
+			(findButton(renderer, 'save-action')?.props.onClick as () => void)();
+		});
+		expect(mockUpdateClanBadges).not.toHaveBeenCalled();
+
+		await act(async () => {
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'MezonTeam' } });
+		});
+		expect(getNameInput(renderer).props.value).toBe('MezonTeam');
+		expect(renderer.root.findAll((node) => node.props?.role === 'alert')).toHaveLength(0);
+
+		await act(async () => {
+			(getNameInput(renderer).props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'MezonT' } });
+		});
+		expect(getNameInput(renderer).props.value).toBe('MezonT');
+		expect(renderer.root.findAll((node) => node.props?.role === 'alert')).toHaveLength(0);
+		await act(async () => {
+			(findButton(renderer, 'save-action')?.props.onClick as () => void)();
+		});
+		expect(mockUpdateClanBadges).toHaveBeenCalledWith({
+			clanId: 'clan-1',
+			badges: [{ id: '10', name: 'MezonT', icon: 1, color: 2 }]
+		});
+		renderer.unmount();
 	});
 
 	it.each([31, 42])('renders 42 clan frames and saves clan_pro frame %i', async (frame) => {

@@ -112,6 +112,9 @@ export const CreateNewChannelModal = () => {
 		};
 
 		const newChannelCreatedId = await dispatch(createNewChannel(body));
+		if (createNewChannel.rejected.match(newChannelCreatedId)) {
+			return;
+		}
 		dispatch(channelsActions.invalidateCache({ clanId: currentClanId as string }));
 		const payload = newChannelCreatedId.payload as ApiCreateChannelDescRequest;
 		const channelID = payload.channel_id;

@@ -45,10 +45,6 @@
 		"chat": "Trò chuyện",
 		"webBrowser": "Trình duyệt web",
 		"appIcon": "Biểu tượng",
-		"advanced": "Nâng cao",
-		"appVersion": "Phiên bản ứng dụng",
-		"startUp": "Khởi chạy",
-		"quitApp": "Thoát ứng dụng",
 		"server": "Máy chủ"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Khoá đã hết hạn. Tạo khoá mới để lên sóng.",
 		"error": "Không lấy được khoá phát. Vui lòng thử lại."
 	},
-	"autoStart": {
-		"title": "Tự động khởi động ứng dụng",
-		"description": "Tự động mở ứng dụng khi máy tính khởi động để bạn có thể sử dụng ngay."
-	},
-	"hardwareAcceleration": {
-		"title": "Sử dụng gia tốc đồ họa khi có sẵn",
-		"description": "Khi được bật, ứng dụng sẽ tận dụng sức mạnh của GPU (card đồ họa) để xử lý các tác vụ đồ họa chuyên sâu như kết xuất hình ảnh 3D và giải mã video. Điều này giúp tăng tốc độ khung hình và độ phản hồi của giao diện. Trong trường hợp xảy ra lỗi hiển thị hoặc ứng dụng bị treo, hãy thử tắt tính năng này để cải thiện độ ổn định."
-	},
-	"autoHidden": {
-		"title": "Khởi động ẩn cùng hệ điều hành",
-		"description": "App sẽ tự động khởi động ở chế độ ẩn khi chạy cùng hệ điều hành."
-	},
 	"activity": {
 		"title": "Hiển thị hoạt động của tôi",
 		"description": "Chia sẻ những hoạt động hiện tại của bạn với bạn bè. Điều này giúp họ biết bạn đang làm gì và dễ dàng kết nối hơn!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Có gì mới",
 		"whatsNew": "Có gì mới"
-	},
-	"updateGate": {
-		"outOfDateVersion": "Phiên Bản Mới Đã Sẵn Sàng",
-		"updateExperience": "Cần cập nhật nhanh để tiếp tục sử dụng các tính năng gia đình mới nhất của chúng tôi.",
-		"updateNow": "Cập nhật ngay",
-		"versionInfo": "PHIÊN BẢN"
 	},
 	"language": {
 		"title": "Ngôn ngữ",

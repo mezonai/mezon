@@ -76,7 +76,7 @@ const lookup = (session: SearchSession, key: string): Answer | undefined => {
 	}
 	// An answer shorter than a page holds every member matching its query, so it also answers longer queries starting with it.
 	for (const [prefix, answer] of session.answers) {
-		if (answer && answer.users.length < SERVER_PAGE_SIZE && key.startsWith(prefix)) {
+		if (prefix && answer && answer.users.length < SERVER_PAGE_SIZE && key.startsWith(prefix)) {
 			return { users: answer.users.filter((user) => matchesQuery(user, key)) };
 		}
 	}

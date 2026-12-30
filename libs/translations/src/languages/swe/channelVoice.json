@@ -213,9 +213,9 @@
 		"undo": "Ångra",
 		"redo": "Gör om",
 		"clear": "Rensa alla teckningar",
-		"textPlaceholder": "Skriv en anteckning, Enter för att placera",
-		"commit": "Placera (Enter)",
-		"cancel": "Avbryt (Esc)"
+		"textPlaceholder": "Skriv en anteckning, Esc eller {{shortcut}} för att slutföra",
+		"commit": "Placera (Esc, {{shortcut}})",
+		"cancel": "Avbryt"
 	},
 	"breakout": {
 		"title": "Grupprum",
