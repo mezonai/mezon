@@ -478,4 +478,75 @@ describe('checkBanInChannel', () => {
 		await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID, noCache: true }) as never);
 		expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toBeTruthy();
 	});
+
+	it('converts expired_ban_time seconds to millisecond expiry, keeps it intact across cached channel switches, and clears it once expired', async () => {
+		clearApiCallTracker();
+		let fakeNow = 1_700_000_000_000;
+		const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+
+		try {
+			const isBanned = jest
+				.fn()
+				.mockResolvedValueOnce({ is_banned: true, expired_ban_time: 892 })
+				.mockResolvedValueOnce({ is_banned: true, expired_ban_time: 0 });
+			jest.mocked(ensureSession).mockResolvedValue({ client: { isBanned }, session: { token: 't-cache' } } as never);
+
+			const store = configureStore({
+				reducer: {
+					[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+					[ACCOUNT_FEATURE_KEY]: () => ({ userProfile: { user: { id: 'me-1' } } }),
+					clans: () => ({ currentClanId: CLAN_ID })
+				}
+			});
+
+			// Seed clan cache metadata via roster initialization (as in normal clan open)
+			store.dispatch(usersClanActions.upsertMany({ clanId: CLAN_ID, users: [makeMember('me-1', { username: 'me' })] }));
+			store.dispatch({
+				type: 'UsersClan/initClanMembers',
+				payload: { clanId: CLAN_ID, users: [makeMember('me-1', { username: 'me' })], page: 1, totalCount: 1, hasMore: false }
+			});
+
+			// 1st open of channel: fetches from server (892 seconds remaining)
+			await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID }) as never);
+			expect(isBanned).toHaveBeenCalledTimes(1);
+			const expectedExpiryMs = fakeNow + 892_000;
+			expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toEqual({
+				banner_id: '',
+				ban_time: expectedExpiryMs
+			});
+
+			// 2nd open after switching away and back 15s later: hits cache without corrupting millisecond ban_time
+			fakeNow += 15_000;
+			await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID }) as never);
+			expect(isBanned).toHaveBeenCalledTimes(1);
+			expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toEqual({
+				banner_id: '',
+				ban_time: expectedExpiryMs
+			});
+
+			// Re-opening after the 892s timed ban expires while user was in another channel: clears expired cached ban
+			fakeNow = expectedExpiryMs + 1_000;
+			await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PUBLIC_CHANNEL_ID }) as never);
+			expect(isBanned).toHaveBeenCalledTimes(1);
+			expect(selectBanMeInChannel(store.getState() as never, PUBLIC_CHANNEL_ID)).toBeUndefined();
+
+			// Permanent ban (expired_ban_time = 0) stays indefinite across cached channel switches
+			await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PRIVATE_CHANNEL_ID }) as never);
+			expect(isBanned).toHaveBeenCalledTimes(2);
+			expect(selectBanMeInChannel(store.getState() as never, PRIVATE_CHANNEL_ID)).toEqual({
+				banner_id: '',
+				ban_time: undefined
+			});
+
+			fakeNow += 60_000;
+			await store.dispatch(checkBanInChannel({ clanId: CLAN_ID, channelId: PRIVATE_CHANNEL_ID }) as never);
+			expect(isBanned).toHaveBeenCalledTimes(2);
+			expect(selectBanMeInChannel(store.getState() as never, PRIVATE_CHANNEL_ID)).toEqual({
+				banner_id: '',
+				ban_time: undefined
+			});
+		} finally {
+			dateSpy.mockRestore();
+		}
+	});
 });

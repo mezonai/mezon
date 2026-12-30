@@ -363,13 +363,29 @@ export const checkBanInChannelCached = async (
 	const shouldForceCall = shouldForceApiCall(apiKey, clanMemberState.byClans?.[clanId]?.cache, noCache);
 
 	if (!shouldForceCall) {
-		const isBanned =
+		const cachedBan =
 			clanMemberState.byClans?.[clanId]?.entities?.entities?.[userId]?.ban_list?.[channelId] ??
 			clanMemberState.byClans?.[clanId]?.bansByUserId?.[userId]?.[channelId];
+		const now = Date.now();
+		const expiredInCache =
+			Boolean(cachedBan) && typeof cachedBan?.ban_time === 'number' && Number.isFinite(cachedBan.ban_time) && cachedBan.ban_time <= now;
+		if (!cachedBan || expiredInCache) {
+			return {
+				isBan: false,
+				time: undefined,
+				fromCache: true,
+				expiredInCache
+			};
+		}
+		const remainingSec =
+			typeof cachedBan.ban_time === 'number' && Number.isFinite(cachedBan.ban_time)
+				? Math.max(1, Math.ceil((cachedBan.ban_time - now) / 1000))
+				: Infinity;
 		return {
-			isBan: !!isBanned,
-			time: !isBanned ? undefined : isBanned.ban_time || Infinity,
-			fromCache: true
+			isBan: true,
+			time: remainingSec,
+			fromCache: true,
+			expiredInCache: false
 		};
 	}
 
@@ -380,7 +396,8 @@ export const checkBanInChannelCached = async (
 	return {
 		isBan: response.is_banned || false,
 		time: !response.is_banned ? undefined : response.expired_ban_time || Infinity,
-		fromCache: false
+		fromCache: false,
+		expiredInCache: false
 	};
 };
 export const checkBanInChannel = createAsyncThunk(
@@ -389,7 +406,7 @@ export const checkBanInChannel = createAsyncThunk(
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const state = thunkAPI.getState() as RootState;
-			const userId = state.account?.userProfile?.user?.id;
+			const userId = state.account?.userProfile?.user?.id || state.auth?.session?.user_id;
 			if (!userId) {
 				return;
 			}
@@ -397,9 +414,15 @@ export const checkBanInChannel = createAsyncThunk(
 			if (!response) {
 				return;
 			}
+			if (response.fromCache) {
+				if (response.expiredInCache) {
+					thunkAPI.dispatch(usersClanActions.removeBannedUser({ clanId, channelId, userIds: [userId] }));
+				}
+				return true;
+			}
 			if (response.isBan) {
 				thunkAPI.dispatch(usersClanActions.addBannedUser({ clanId, channelId, userIds: [userId], banner_id: '', ban_time: response.time }));
-			} else if (!response.fromCache) {
+			} else {
 				thunkAPI.dispatch(usersClanActions.removeBannedUser({ clanId, channelId, userIds: [userId] }));
 			}
 			return true;
