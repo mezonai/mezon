@@ -58,6 +58,7 @@ export function useBackgroundMode(onBlur?: AnyToVoidFunction, onFocus?: AnyToVoi
 }
 
 export function isBackgroundModeActive() {
+	ensureBackgroundFocusListeners();
 	return !isFocused;
 }
 
